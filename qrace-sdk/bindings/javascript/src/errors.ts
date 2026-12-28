@@ -12,12 +12,25 @@
 
 import type { AlqStatus } from '../generated/alqontrol/index.js';
 
-/** What went wrong: a value that cannot be used, what is not supported, or a fault of ours. */
-export type ErrorKind = 'invalid input' | 'unsupported' | 'internal error';
+/**
+ * What went wrong: a server that cannot be reached, one that did not answer in time, a failure that
+ * a server or a quantum computer reports, a value that cannot be used, what is not supported, or a
+ * fault of ours.
+ */
+export type ErrorKind =
+  | 'connection error'
+  | 'timeout'
+  | 'backend error'
+  | 'invalid input'
+  | 'unsupported'
+  | 'internal error';
 
 /** The kind of each status of the C ABI. A call that is refused has another than `OK`. */
 const KINDS: Record<AlqStatus, ErrorKind> = {
   0: 'internal error',
+  1: 'connection error',
+  2: 'timeout',
+  4: 'backend error',
   5: 'unsupported',
   6: 'invalid input',
   7: 'internal error',

@@ -22,6 +22,63 @@ import "C"
 
 import "unsafe"
 
+// A quantum computer that a server knows.
+type Backend handle
+
+// Close frees it, or has the last call that uses it free it. It is freed too once nothing refers to it.
+func (value *Backend) Close() {
+	(*handle)(value).close()
+}
+
+func (value *Backend) native() *C.AlqBackend {
+	return (*C.AlqBackend)((*handle)(value).get())
+}
+
+func newBackend(pointer *C.AlqBackend) *Backend {
+	free := func(pointer unsafe.Pointer) {
+		C.alq_backend_free((*C.AlqBackend)(pointer))
+	}
+	return (*Backend)(newHandle("Backend", true, unsafe.Pointer(pointer), free))
+}
+
+// The quantum computers a server knew when it was asked.
+type Backends handle
+
+// Close frees it, or has the last call that uses it free it. It is freed too once nothing refers to it.
+func (value *Backends) Close() {
+	(*handle)(value).close()
+}
+
+func (value *Backends) native() *C.AlqBackends {
+	return (*C.AlqBackends)((*handle)(value).get())
+}
+
+func newBackends(pointer *C.AlqBackends) *Backends {
+	free := func(pointer unsafe.Pointer) {
+		C.alq_backends_free((*C.AlqBackends)(pointer))
+	}
+	return (*Backends)(newHandle("Backends", true, unsafe.Pointer(pointer), free))
+}
+
+// Circuits to be sent as one job.
+type Circuits handle
+
+// Close frees it, or has the last call that uses it free it. It is freed too once nothing refers to it.
+func (value *Circuits) Close() {
+	(*handle)(value).close()
+}
+
+func (value *Circuits) native() *C.AlqCircuits {
+	return (*C.AlqCircuits)((*handle)(value).get())
+}
+
+func newCircuits(pointer *C.AlqCircuits) *Circuits {
+	free := func(pointer unsafe.Pointer) {
+		C.alq_circuits_free((*C.AlqCircuits)(pointer))
+	}
+	return (*Circuits)(newHandle("Circuits", false, unsafe.Pointer(pointer), free))
+}
+
 // A count for each key, in the order of the keys as text: how many shots measured each value
 // of the bits, or how many of each operation a circuit has.
 type Counts handle
@@ -141,6 +198,44 @@ func newInstructions(pointer *C.AlqInstructions) *Instructions {
 	return (*Instructions)(newHandle("Instructions", false, unsafe.Pointer(pointer), free))
 }
 
+// Circuits that were sent to a quantum computer.
+type Job handle
+
+// Close frees it, or has the last call that uses it free it. It is freed too once nothing refers to it.
+func (value *Job) Close() {
+	(*handle)(value).close()
+}
+
+func (value *Job) native() *C.AlqJob {
+	return (*C.AlqJob)((*handle)(value).get())
+}
+
+func newJob(pointer *C.AlqJob) *Job {
+	free := func(pointer unsafe.Pointer) {
+		C.alq_job_free((*C.AlqJob)(pointer))
+	}
+	return (*Job)(newHandle("Job", true, unsafe.Pointer(pointer), free))
+}
+
+// What the circuits of a job measured.
+type JobResult handle
+
+// Close frees it, or has the last call that uses it free it. It is freed too once nothing refers to it.
+func (value *JobResult) Close() {
+	(*handle)(value).close()
+}
+
+func (value *JobResult) native() *C.AlqJobResult {
+	return (*C.AlqJobResult)((*handle)(value).get())
+}
+
+func newJobResult(pointer *C.AlqJobResult) *JobResult {
+	free := func(pointer unsafe.Pointer) {
+		C.alq_job_result_free((*C.AlqJobResult)(pointer))
+	}
+	return (*JobResult)(newHandle("JobResult", true, unsafe.Pointer(pointer), free))
+}
+
 // How a circuit is drawn as LaTeX. Each option is set by a function of its own.
 type LatexOptions handle
 
@@ -220,6 +315,25 @@ func newNoiseModel(pointer *C.AlqNoiseModel) *NoiseModel {
 	return (*NoiseModel)(newHandle("NoiseModel", false, unsafe.Pointer(pointer), free))
 }
 
+// A server that knows some quantum computers, and the token of an account on it.
+type Provider handle
+
+// Close frees it, or has the last call that uses it free it. It is freed too once nothing refers to it.
+func (value *Provider) Close() {
+	(*handle)(value).close()
+}
+
+func (value *Provider) native() *C.AlqProvider {
+	return (*C.AlqProvider)((*handle)(value).get())
+}
+
+func newProvider(pointer *C.AlqProvider) *Provider {
+	free := func(pointer unsafe.Pointer) {
+		C.alq_provider_free((*C.AlqProvider)(pointer))
+	}
+	return (*Provider)(newHandle("Provider", true, unsafe.Pointer(pointer), free))
+}
+
 // A quantum circuit: an OpenQASM 3 program, and what is added to it.
 //
 // A qubit is the number of its place among the qubits of the circuit, from 0, and a bit that
@@ -240,6 +354,25 @@ func newQuantumCircuit(pointer *C.AlqQuantumCircuit) *QuantumCircuit {
 		C.alq_quantum_circuit_free((*C.AlqQuantumCircuit)(pointer))
 	}
 	return (*QuantumCircuit)(newHandle("QuantumCircuit", false, unsafe.Pointer(pointer), free))
+}
+
+// How the circuits of a job are run.
+type RunOptions handle
+
+// Close frees it, or has the last call that uses it free it. It is freed too once nothing refers to it.
+func (value *RunOptions) Close() {
+	(*handle)(value).close()
+}
+
+func (value *RunOptions) native() *C.AlqRunOptions {
+	return (*C.AlqRunOptions)((*handle)(value).get())
+}
+
+func newRunOptions(pointer *C.AlqRunOptions) *RunOptions {
+	free := func(pointer unsafe.Pointer) {
+		C.alq_run_options_free((*C.AlqRunOptions)(pointer))
+	}
+	return (*RunOptions)(newHandle("RunOptions", false, unsafe.Pointer(pointer), free))
 }
 
 // What is asked of a simulation.

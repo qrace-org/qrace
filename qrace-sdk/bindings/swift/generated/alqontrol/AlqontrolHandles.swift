@@ -15,6 +15,45 @@
 import CAlqontrol
 
 extension AlqontrolLayer {
+    /// A quantum computer that a server knows.
+    final class Backend {
+        let pointer: OpaquePointer?
+
+        init(_ pointer: OpaquePointer?) {
+            self.pointer = pointer
+        }
+
+        deinit {
+            alq_backend_free(pointer)
+        }
+    }
+
+    /// The quantum computers a server knew when it was asked.
+    final class Backends {
+        let pointer: OpaquePointer?
+
+        init(_ pointer: OpaquePointer?) {
+            self.pointer = pointer
+        }
+
+        deinit {
+            alq_backends_free(pointer)
+        }
+    }
+
+    /// Circuits to be sent as one job.
+    final class Circuits {
+        let pointer: OpaquePointer?
+
+        init(_ pointer: OpaquePointer?) {
+            self.pointer = pointer
+        }
+
+        deinit {
+            alq_circuits_free(pointer)
+        }
+    }
+
     /// A count for each key, in the order of the keys as text: how many shots measured each value
     /// of the bits, or how many of each operation a circuit has.
     final class Counts {
@@ -98,6 +137,32 @@ extension AlqontrolLayer {
         }
     }
 
+    /// Circuits that were sent to a quantum computer.
+    final class Job {
+        let pointer: OpaquePointer?
+
+        init(_ pointer: OpaquePointer?) {
+            self.pointer = pointer
+        }
+
+        deinit {
+            alq_job_free(pointer)
+        }
+    }
+
+    /// What the circuits of a job measured.
+    final class JobResult {
+        let pointer: OpaquePointer?
+
+        init(_ pointer: OpaquePointer?) {
+            self.pointer = pointer
+        }
+
+        deinit {
+            alq_job_result_free(pointer)
+        }
+    }
+
     /// How a circuit is drawn as LaTeX. Each option is set by a function of its own.
     final class LatexOptions {
         let pointer: OpaquePointer?
@@ -153,6 +218,19 @@ extension AlqontrolLayer {
         }
     }
 
+    /// A server that knows some quantum computers, and the token of an account on it.
+    final class Provider {
+        let pointer: OpaquePointer?
+
+        init(_ pointer: OpaquePointer?) {
+            self.pointer = pointer
+        }
+
+        deinit {
+            alq_provider_free(pointer)
+        }
+    }
+
     /// A quantum circuit: an OpenQASM 3 program, and what is added to it.
     ///
     /// A qubit is the number of its place among the qubits of the circuit, from 0, and a bit that
@@ -166,6 +244,19 @@ extension AlqontrolLayer {
 
         deinit {
             alq_quantum_circuit_free(pointer)
+        }
+    }
+
+    /// How the circuits of a job are run.
+    final class RunOptions {
+        let pointer: OpaquePointer?
+
+        init(_ pointer: OpaquePointer?) {
+            self.pointer = pointer
+        }
+
+        deinit {
+            alq_run_options_free(pointer)
         }
     }
 

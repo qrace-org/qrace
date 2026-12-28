@@ -17,8 +17,8 @@ let job = backend.run(&[fitted.circuit], &RunOptions { shots: 1000 })?;
 println!("{:?}", job.result()?.counts[0]);
 ```
 
-[Running on a backend](../running-on-a-backend.md) has a whole program, and so has
-`crates/interface/rust/examples/run_on_backend.rs`.
+`crates/interface/rust/examples/run_on_backend.rs` is a whole program, and
+[each language](../running-on-a-backend.md) has one too.
 
 ## The server
 

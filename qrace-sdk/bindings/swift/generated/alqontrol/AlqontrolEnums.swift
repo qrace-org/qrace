@@ -39,12 +39,40 @@ extension AlqontrolLayer {
         }
     }
 
+    /// How far a job is.
+    enum JobStatus: Int {
+        /// It waits for its turn.
+        case queued = 0
+        case running = 1
+        /// It ran, and what it measured can be read.
+        case done = 2
+        case cancelled = 3
+        case failed = 4
+
+        static func read(_ native: CAlqontrol.AlqJobStatus) -> JobStatus {
+            guard let value = JobStatus(rawValue: Int(native.rawValue)) else {
+                fatalError("the library gave \(native.rawValue), which is no JobStatus: it is of another version")
+            }
+            return value
+        }
+
+        var native: CAlqontrol.AlqJobStatus {
+            CAlqontrol.AlqJobStatus(rawValue: numericCast(rawValue))
+        }
+    }
+
     /// What a call came to. Anything but `ALQ_OK` is a failure.
     ///
     /// The numbers are those of rfqontrol's `RfqStatus`, which has more of them: alqontrol has no
     /// instrument to fail.
     enum Status: Int {
         case ok = 0
+        /// A server could not be reached, or the connection broke.
+        case connectionError = 1
+        /// A server did not answer in time.
+        case timeout = 2
+        /// A server or a quantum computer reported a failure of its own, such as a job that failed.
+        case backendError = 4
         /// What is asked is not supported: a statement that is not simulated yet, or a circuit of
         /// more qubits than fit in memory.
         case unsupported = 5

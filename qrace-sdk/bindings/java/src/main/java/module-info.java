@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-/** Quantum circuits as OpenQASM 3 programs: built with Qiskit's names, drawn, and simulated. */
+/** Quantum circuits as OpenQASM 3 programs: built with Qiskit's names, drawn, simulated and run on backends. */
 module alqontrol {
     exports alqontrol;
 }

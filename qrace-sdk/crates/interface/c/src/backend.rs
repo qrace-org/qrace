@@ -1,0 +1,249 @@
+// This code is part of alqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! The C ABI's quantum computers, which run circuits as jobs.
+
+use std::ffi::{CString, c_char};
+
+use alqontrol::{Backend, QuantumCircuit, Result, RunOptions};
+
+use crate::circuit::AlqQuantumCircuit;
+use crate::error::{AlqStatus, run};
+use crate::handles::{free, get, get_mut, put, set};
+use crate::job::AlqJob;
+use crate::target::AlqTarget;
+use crate::text::get_c_string;
+
+/// A quantum computer that a server knows.
+pub struct AlqBackend {
+    backend: Backend,
+    // C reads text that ends in a zero byte, which Rust's own has not.
+    name: CString,
+    version: CString,
+    description: CString,
+}
+
+/// What a server says of a quantum computer.
+#[repr(C)]
+#[derive(Debug)]
+pub struct AlqBackendInfo {
+    /// Zero-terminated text the backend owns, valid until it is freed, as are the two below.
+    pub name: *const c_char,
+    pub version: *const c_char,
+    /// What its owners say of it, or empty text.
+    pub description: *const c_char,
+    pub num_qubits: usize,
+    pub is_online: bool,
+    pub is_simulator: bool,
+}
+
+/// Circuits to be sent as one job.
+pub struct AlqCircuits(Vec<QuantumCircuit>);
+
+/// How the circuits of a job are run.
+pub struct AlqRunOptions(RunOptions);
+
+impl AlqBackend {
+    pub(crate) fn new(backend: Backend) -> Result<Self> {
+        Ok(Self {
+            name: get_c_string(&backend.name)?,
+            version: get_c_string(&backend.version)?,
+            description: get_c_string(&backend.description)?,
+            backend,
+        })
+    }
+}
+
+/// Writes to `*info` what the server said of the backend when it was asked for it.
+///
+/// # Safety
+///
+/// `backend` must be a handle of a backend, and `info` must point to memory an `AlqBackendInfo` can
+/// be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_backend_get_info(
+    backend: *const AlqBackend,
+    info: *mut AlqBackendInfo,
+) -> AlqStatus {
+    run(|| {
+        // SAFETY: as the caller guarantees.
+        let handle = unsafe { get(backend, "backend") }?;
+        let found = AlqBackendInfo {
+            name: handle.name.as_ptr(),
+            version: handle.version.as_ptr(),
+            description: handle.description.as_ptr(),
+            num_qubits: handle.backend.num_qubits,
+            is_online: handle.backend.is_online,
+            is_simulator: handle.backend.is_simulator,
+        };
+        // SAFETY: as the caller guarantees.
+        unsafe { set(info, "info", found) }
+    })
+}
+
+/// Asks the server for the gates of the backend and the qubits it couples, as its latest
+/// calibration has them: what to transpile a circuit to before it is run.
+///
+/// On success `*target` is a handle to free with `alq_target_free`; on failure it is null.
+///
+/// # Safety
+///
+/// `backend` must be a handle of a backend, and `target` must point to memory a pointer can be
+/// written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_backend_get_target(
+    backend: *const AlqBackend,
+    target: *mut *mut AlqTarget,
+) -> AlqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        put(target, "target", || {
+            let handle = get(backend, "backend")?;
+            Ok(AlqTarget(handle.backend.target()?))
+        })
+    }
+}
+
+/// Makes a list of circuits, empty, to be sent as one job.
+///
+/// On success `*circuits` is a handle to free with `alq_circuits_free`; on failure it is null.
+///
+/// # Safety
+///
+/// `circuits` must point to memory a pointer can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_circuits_new(circuits: *mut *mut AlqCircuits) -> AlqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe { put(circuits, "circuits", || Ok(AlqCircuits(Vec::new()))) }
+}
+
+/// Adds a copy of a circuit to the end of the list.
+///
+/// # Safety
+///
+/// `circuits` must be a handle of a list of circuits that nothing else uses meanwhile, and
+/// `circuit` a handle of a circuit.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_circuits_add(
+    circuits: *mut AlqCircuits,
+    circuit: *const AlqQuantumCircuit,
+) -> AlqStatus {
+    run(|| {
+        // SAFETY: as the caller guarantees.
+        let circuits = unsafe { get_mut(circuits, "circuits") }?;
+        // SAFETY: as the caller guarantees.
+        let handle = unsafe { get(circuit, "circuit") }?;
+        circuits.0.push(handle.circuit.clone());
+        Ok(())
+    })
+}
+
+/// Makes the options of a job: 1024 shots.
+///
+/// On success `*options` is a handle to free with `alq_run_options_free`; on failure it is null.
+///
+/// # Safety
+///
+/// `options` must point to memory a pointer can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_run_options_new(options: *mut *mut AlqRunOptions) -> AlqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        put(options, "options", || {
+            Ok(AlqRunOptions(RunOptions::default()))
+        })
+    }
+}
+
+/// Sets how many times each circuit is run.
+///
+/// # Safety
+///
+/// `options` must be a handle of options that nothing else uses meanwhile.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_run_options_set_shots(
+    options: *mut AlqRunOptions,
+    shots: u64,
+) -> AlqStatus {
+    run(|| {
+        // SAFETY: as the caller guarantees.
+        let options = unsafe { get_mut(options, "options") }?;
+        options.0.shots = shots;
+        Ok(())
+    })
+}
+
+/// Sends circuits to be run, as one job, without waiting for it. `options` may be null for the
+/// default ones.
+///
+/// Qubit 0 of a circuit is qubit 0 of the backend, which refuses a gate on two qubits that it does
+/// not couple: a circuit of several qubits is best transpiled to `alq_backend_get_target` first.
+///
+/// On success `*job` is a handle to free with `alq_job_free`; on failure it is null.
+///
+/// # Safety
+///
+/// `backend` must be a handle of a backend, `circuits` one of a list of circuits, `options` null or
+/// a handle of options, and `job` must point to memory a pointer can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_backend_run(
+    backend: *const AlqBackend,
+    circuits: *const AlqCircuits,
+    options: *const AlqRunOptions,
+    job: *mut *mut AlqJob,
+) -> AlqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        put(job, "job", || {
+            let handle = get(backend, "backend")?;
+            let circuits = get(circuits, "circuits")?;
+            let options = match options.as_ref() {
+                Some(options) => options.0.clone(),
+                None => RunOptions::default(),
+            };
+            AlqJob::new(handle.backend.run(&circuits.0, &options)?)
+        })
+    }
+}
+
+/// Frees a backend. Passing null does nothing.
+///
+/// # Safety
+///
+/// `backend` must be null or a handle of a backend that was not freed before.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_backend_free(backend: *mut AlqBackend) {
+    // SAFETY: as the caller guarantees.
+    unsafe { free(backend) }
+}
+
+/// Frees a list of circuits, and not the circuits it was given. Passing null does nothing.
+///
+/// # Safety
+///
+/// `circuits` must be null or a handle of a list of circuits that was not freed before.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_circuits_free(circuits: *mut AlqCircuits) {
+    // SAFETY: as the caller guarantees.
+    unsafe { free(circuits) }
+}
+
+/// Frees the options of a job. Passing null does nothing.
+///
+/// # Safety
+///
+/// `options` must be null or a handle of options that was not freed before.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_run_options_free(options: *mut AlqRunOptions) {
+    // SAFETY: as the caller guarantees.
+    unsafe { free(options) }
+}

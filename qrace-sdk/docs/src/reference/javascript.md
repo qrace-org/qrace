@@ -237,6 +237,35 @@ console.log(getCountsOfShots(circuit, measured));
 
 The circuit is the one that ran, that of `transpile`. The values of a bit are an array or a `Float64Array`.
 
+## Running on a backend
+
+A [backend](provider.md) is a quantum computer that takes circuits as jobs, through a server at any address:
+
+```js,ignore
+import { Provider, transpile } from '@placeholder/alqontrol';
+
+const backend = await new Provider('http://localhost:8002', 'my-app-token').getBackend('sim_2q');
+const fitted = await transpile(circuit, await backend.target());
+const job = await backend.run(fitted.circuit, { shots: 1000 });
+console.log((await job.result()).getCounts());
+```
+
+| | |
+|---|---|
+| `new Provider(url, token?)` | The server, and the app token of an account on it |
+| `provider.backends()`, `provider.getBackend(name)` | The backends it knows, or the one of a name |
+| `provider.job(jobId)` | A job that was sent before |
+| `backend.name`, `version`, `description`, `numQubits`, `isOnline`, `isSimulator` | What the server said of it |
+| `backend.target()` | Its gates and couplings, asked of the server |
+| `backend.run(circuits, { shots })` | Sends one circuit or several, as one `Job` |
+| `job.jobId`, `job.status()` | Its id, and how far it is: a `JobStatus` |
+| `job.wait({ timeout, signal })` | The `JobStatus` once it has ended, or `timeout` seconds are over |
+| `job.result({ signal })` | Waits for its end, and gives a `JobResult` |
+| `job.cancel()` | Asks the backend to cancel it |
+| `result.shots`, `result.getCounts(circuit)` | How many times each circuit was run, and what one of them measured |
+
+An `AbortSignal` as `signal` ends a wait, and the job goes on. All that asks the server gives a promise.
+
 ## Errors
 
 What the library refuses is thrown as an `AlqontrolError`:
@@ -254,8 +283,10 @@ try {
 }
 ```
 
-`line` and `column` are where in a program the mistake is, from 1, and 0 if it is in none. `kind` is
-`'invalid input'`, `'unsupported'` or `'internal error'`, a fault of alqontrol's own.
+`line` and `column` are where in a program the mistake is, from 1, and 0 if it is in none. `kind` is `'invalid
+input'`, `'unsupported'` or `'internal error'`, a fault of alqontrol's own. A provider and what comes from it also
+have `'connection error'`, `'timeout'` and `'backend error'`, for a [job that failed](provider.md#what-goes-wrong)
+too.
 
 An argument of another type is refused too, by its name, and nothing is made into a number: `{ shots: '10' }` is an
 error, and not 10 shots. Options, noise and the values of parameters are plain objects, and a name they do not have is

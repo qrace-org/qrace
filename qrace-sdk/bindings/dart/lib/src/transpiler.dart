@@ -28,6 +28,8 @@ final class Target {
   /// Qubits and couplings that are not calibrated are left out.
   Target.fromDeviceConfig(String text) : _handle = layer.targetFromDeviceConfig(text);
 
+  Target._(this._handle);
+
   final layer.Target _handle;
 
   /// The numbers of its qubits. One may be missing, as that of a qubit out of use.
@@ -44,6 +46,9 @@ final class Target {
 }
 
 /// A circuit fitted to a target.
+/// A target of a handle of the generated layer.
+Target makeTarget(layer.Target handle) => Target._(handle);
+
 final class FittedCircuit {
   const FittedCircuit._(this.circuit, this.initialLayout, this.finalLayout);
 

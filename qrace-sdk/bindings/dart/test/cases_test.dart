@@ -76,6 +76,9 @@ Future<Json> _getOutcomeOrError(Json testCase, Uri folder) async {
       ErrorKind.invalidInput => 'invalid input',
       ErrorKind.unsupported => 'unsupported',
       ErrorKind.internal => 'internal error',
+      ErrorKind.connectionError => 'connection error',
+      ErrorKind.timeout => 'timeout',
+      ErrorKind.backendError => 'backend error',
     };
     return {
       'error': {'kind': kind, 'line': error.line, 'column': error.column, 'message': error.message},

@@ -57,6 +57,37 @@
       ]
     },
     {
+      "name": "AlqJobStatus",
+      "docs": "How far a job is.",
+      "variants": [
+        {
+          "name": "ALQ_JOB_QUEUED",
+          "docs": "It waits for its turn.",
+          "value": 0
+        },
+        {
+          "name": "ALQ_JOB_RUNNING",
+          "docs": "",
+          "value": 1
+        },
+        {
+          "name": "ALQ_JOB_DONE",
+          "docs": "It ran, and what it measured can be read.",
+          "value": 2
+        },
+        {
+          "name": "ALQ_JOB_CANCELLED",
+          "docs": "",
+          "value": 3
+        },
+        {
+          "name": "ALQ_JOB_FAILED",
+          "docs": "",
+          "value": 4
+        }
+      ]
+    },
+    {
       "name": "AlqStatus",
       "docs": "What a call came to. Anything but `ALQ_OK` is a failure.\n\nThe numbers are those of rfqontrol's `RfqStatus`, which has more of them: alqontrol has no\ninstrument to fail.",
       "variants": [
@@ -64,6 +95,21 @@
           "name": "ALQ_OK",
           "docs": "",
           "value": 0
+        },
+        {
+          "name": "ALQ_CONNECTION_ERROR",
+          "docs": "A server could not be reached, or the connection broke.",
+          "value": 1
+        },
+        {
+          "name": "ALQ_TIMEOUT",
+          "docs": "A server did not answer in time.",
+          "value": 2
+        },
+        {
+          "name": "ALQ_BACKEND_ERROR",
+          "docs": "A server or a quantum computer reported a failure of its own, such as a job that failed.",
+          "value": 4
         },
         {
           "name": "ALQ_UNSUPPORTED",
@@ -100,6 +146,50 @@
     }
   ],
   "structs": [
+    {
+      "name": "AlqBackendInfo",
+      "docs": "What a server says of a quantum computer.",
+      "is_input": false,
+      "is_output": true,
+      "fields": [
+        {
+          "name": "name",
+          "docs": "Zero-terminated text the backend owns, valid until it is freed, as are the two below.",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "version",
+          "docs": "",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "description",
+          "docs": "What its owners say of it, or empty text.",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "num_qubits",
+          "docs": "",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "is_online",
+          "docs": "",
+          "type": "bool",
+          "pass": "value"
+        },
+        {
+          "name": "is_simulator",
+          "docs": "",
+          "type": "bool",
+          "pass": "value"
+        }
+      ]
+    },
     {
       "name": "AlqComplex",
       "docs": "A complex number: a real and an imaginary part.",
@@ -209,6 +299,24 @@
   ],
   "handles": [
     {
+      "name": "AlqBackend",
+      "docs": "A quantum computer that a server knows.",
+      "free": "alq_backend_free",
+      "is_shared": true
+    },
+    {
+      "name": "AlqBackends",
+      "docs": "The quantum computers a server knew when it was asked.",
+      "free": "alq_backends_free",
+      "is_shared": true
+    },
+    {
+      "name": "AlqCircuits",
+      "docs": "Circuits to be sent as one job.",
+      "free": "alq_circuits_free",
+      "is_shared": false
+    },
+    {
       "name": "AlqCounts",
       "docs": "A count for each key, in the order of the keys as text: how many shots measured each value\nof the bits, or how many of each operation a circuit has.",
       "free": "alq_counts_free",
@@ -245,6 +353,18 @@
       "is_shared": false
     },
     {
+      "name": "AlqJob",
+      "docs": "Circuits that were sent to a quantum computer.",
+      "free": "alq_job_free",
+      "is_shared": true
+    },
+    {
+      "name": "AlqJobResult",
+      "docs": "What the circuits of a job measured.",
+      "free": "alq_job_result_free",
+      "is_shared": true
+    },
+    {
       "name": "AlqLatexOptions",
       "docs": "How a circuit is drawn as LaTeX. Each option is set by a function of its own.",
       "free": "alq_latex_options_free",
@@ -269,9 +389,21 @@
       "is_shared": false
     },
     {
+      "name": "AlqProvider",
+      "docs": "A server that knows some quantum computers, and the token of an account on it.",
+      "free": "alq_provider_free",
+      "is_shared": true
+    },
+    {
       "name": "AlqQuantumCircuit",
       "docs": "A quantum circuit: an OpenQASM 3 program, and what is added to it.\n\nA qubit is the number of its place among the qubits of the circuit, from 0, and a bit that\nof its place among the bits.",
       "free": "alq_quantum_circuit_free",
+      "is_shared": false
+    },
+    {
+      "name": "AlqRunOptions",
+      "docs": "How the circuits of a job are run.",
+      "free": "alq_run_options_free",
       "is_shared": false
     },
     {
@@ -334,6 +466,215 @@
           "name": "circuit",
           "type": {
             "handle": "AlqQuantumCircuit"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_backend_free",
+      "docs": "Frees a backend. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "backend",
+          "type": {
+            "handle": "AlqBackend"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_backend_get_info",
+      "docs": "Writes to `*info` what the server said of the backend when it was asked for it.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "backend",
+          "type": {
+            "handle": "AlqBackend"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "info",
+          "type": {
+            "struct": "AlqBackendInfo"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_backend_get_target",
+      "docs": "Asks the server for the gates of the backend and the qubits it couples, as its latest\ncalibration has them: what to transpile a circuit to before it is run.\n\nOn success `*target` is a handle to free with `alq_target_free`; on failure it is null.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "backend",
+          "type": {
+            "handle": "AlqBackend"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "target",
+          "type": {
+            "handle": "AlqTarget"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_backend_run",
+      "docs": "Sends circuits to be run, as one job, without waiting for it. `options` may be null for the\ndefault ones.\n\nQubit 0 of a circuit is qubit 0 of the backend, which refuses a gate on two qubits that it does\nnot couple: a circuit of several qubits is best transpiled to `alq_backend_get_target` first.\n\nOn success `*job` is a handle to free with `alq_job_free`; on failure it is null.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "backend",
+          "type": {
+            "handle": "AlqBackend"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "circuits",
+          "type": {
+            "handle": "AlqCircuits"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "options",
+          "type": {
+            "handle": "AlqRunOptions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "job",
+          "type": {
+            "handle": "AlqJob"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_backends_free",
+      "docs": "Frees backends. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "backends",
+          "type": {
+            "handle": "AlqBackends"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_backends_get_backend",
+      "docs": "Gives the backend at `index`, from 0, as a handle of its own.\n\nOn success `*backend` is a handle to free with `alq_backend_free`; on failure it is null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "backends",
+          "type": {
+            "handle": "AlqBackends"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "index",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "backend",
+          "type": {
+            "handle": "AlqBackend"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_backends_get_count",
+      "docs": "Writes to `*count` how many backends there are.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "backends",
+          "type": {
+            "handle": "AlqBackends"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "count",
+          "type": "usize",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_circuits_add",
+      "docs": "Adds a copy of a circuit to the end of the list.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "circuits",
+          "type": {
+            "handle": "AlqCircuits"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_circuits_free",
+      "docs": "Frees a list of circuits, and not the circuits it was given. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "circuits",
+          "type": {
+            "handle": "AlqCircuits"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_circuits_new",
+      "docs": "Makes a list of circuits, empty, to be sent as one job.\n\nOn success `*circuits` is a handle to free with `alq_circuits_free`; on failure it is null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "circuits",
+          "type": {
+            "handle": "AlqCircuits"
           },
           "pass": "out"
         }
@@ -1446,6 +1787,209 @@
       ]
     },
     {
+      "name": "alq_job_cancel",
+      "docs": "Asks the backend to cancel the job. Only the program that sent a job can.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "job",
+          "type": {
+            "handle": "AlqJob"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_job_free",
+      "docs": "Frees a job, which goes on running. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "job",
+          "type": {
+            "handle": "AlqJob"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_job_get_id",
+      "docs": "Writes to `*job_id` the id that the server knows the job by, for `alq_provider_get_job`.\n\nIt is zero-terminated text the job owns: do not free it. It is valid until the job is freed.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "job",
+          "type": {
+            "handle": "AlqJob"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "job_id",
+          "type": "text",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_job_get_result",
+      "docs": "Waits until the job has ended, and gives what its circuits measured. A job that failed or was\ncancelled is refused with the reason.\n\nOn success `*result` is a handle to free with `alq_job_result_free`; on failure it is null.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "job",
+          "type": {
+            "handle": "AlqJob"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "result",
+          "type": {
+            "handle": "AlqJobResult"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_job_get_status",
+      "docs": "Asks the server how far the job is, and writes it to `*job_status`.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "job",
+          "type": {
+            "handle": "AlqJob"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "job_status",
+          "type": {
+            "enum": "AlqJobStatus"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_job_result_free",
+      "docs": "Frees the result of a job. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "result",
+          "type": {
+            "handle": "AlqJobResult"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_job_result_get_circuit_count",
+      "docs": "Writes to `*count` how many circuits the job had.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "result",
+          "type": {
+            "handle": "AlqJobResult"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "count",
+          "type": "usize",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_job_result_get_counts",
+      "docs": "Gives how many shots gave each value of the bits of the circuit at `index`, from 0.\n\nOn success `*counts` is a handle to free with `alq_counts_free`; on failure it is null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "result",
+          "type": {
+            "handle": "AlqJobResult"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "index",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "counts",
+          "type": {
+            "handle": "AlqCounts"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_job_result_get_shots",
+      "docs": "Writes to `*shots` how many times each circuit was run.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "result",
+          "type": {
+            "handle": "AlqJobResult"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "shots",
+          "type": "u64",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_job_wait",
+      "docs": "Waits until the job has ended, or for `timeout` seconds, and writes to `*job_status` how far it\nis then. A job that has not ended is no failure: it may be waited for again.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "job",
+          "type": {
+            "handle": "AlqJob"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "timeout",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "job_status",
+          "type": {
+            "enum": "AlqJobStatus"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
       "name": "alq_last_error_column",
       "docs": "The column of the program that the last failure on the calling thread is at, from 1 and in\ncharacters, or 0 as `alq_last_error_line` is.",
       "is_long": false,
@@ -1980,6 +2524,122 @@
           "name": "circuit",
           "type": {
             "handle": "AlqQuantumCircuit"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_provider_free",
+      "docs": "Frees a provider. What it gave stays as it is. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "provider",
+          "type": {
+            "handle": "AlqProvider"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_provider_get_backend",
+      "docs": "Asks the server for the quantum computer of a name.\n\nOn success `*backend` is a handle to free with `alq_backend_free`; on failure it is null.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "provider",
+          "type": {
+            "handle": "AlqProvider"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "backend",
+          "type": {
+            "handle": "AlqBackend"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_provider_get_backends",
+      "docs": "Asks the server for the quantum computers it knows, those that are offline too.\n\nOn success `*backends` is a handle to free with `alq_backends_free`; on failure it is null.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "provider",
+          "type": {
+            "handle": "AlqProvider"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "backends",
+          "type": {
+            "handle": "AlqBackends"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_provider_get_job",
+      "docs": "Asks the server for a job that was sent before, by its id, from this program or another. The\nbits of its counts are in one register, unless the server has kept the circuits.\n\nOn success `*job` is a handle to free with `alq_job_free`; on failure it is null.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "provider",
+          "type": {
+            "handle": "AlqProvider"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "job_id",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "job",
+          "type": {
+            "handle": "AlqJob"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_provider_new",
+      "docs": "Makes a provider of the server at `url`, such as `https://api.example.com` or\n`http://localhost:8002`. `token` is the app token of an account on it, or null for a server\nthat asks for none. Nothing is sent yet.\n\nOn success `*provider` is a handle to free with `alq_provider_free`; on failure it is null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "url",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "token",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "provider",
+          "type": {
+            "handle": "AlqProvider"
           },
           "pass": "out"
         }
@@ -2903,6 +3563,56 @@
             "handle": "AlqQuantumCircuit"
           },
           "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_run_options_free",
+      "docs": "Frees the options of a job. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "AlqRunOptions"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_run_options_new",
+      "docs": "Makes the options of a job: 1024 shots.\n\nOn success `*options` is a handle to free with `alq_run_options_free`; on failure it is null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "AlqRunOptions"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_run_options_set_shots",
+      "docs": "Sets how many times each circuit is run.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "AlqRunOptions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "shots",
+          "type": "u64",
+          "pass": "value"
         }
       ]
     },

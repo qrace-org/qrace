@@ -22,6 +22,15 @@ enum ErrorKind {
 
   /// A fault of alqontrol's own.
   internal,
+
+  /// A server could not be reached, or the connection broke.
+  connectionError,
+
+  /// A server did not answer in time.
+  timeout,
+
+  /// A server or a quantum computer reported a failure of its own, such as a job that failed.
+  backendError,
 }
 
 /// The library refused what it was asked.
@@ -46,6 +55,9 @@ final class AlqontrolException implements Exception {
 /// Makes what the generated layer throws. The library gives no detail besides the message.
 AlqontrolException makeLibraryError(layer.Status status, String message, int line, int column, String? _) {
   final kind = switch (status) {
+    layer.Status.connectionError => ErrorKind.connectionError,
+    layer.Status.timeout => ErrorKind.timeout,
+    layer.Status.backendError => ErrorKind.backendError,
     layer.Status.invalidInput => ErrorKind.invalidInput,
     layer.Status.unsupported => ErrorKind.unsupported,
     layer.Status.internalError || layer.Status.ok => ErrorKind.internal,

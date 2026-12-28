@@ -47,6 +47,9 @@ public sealed class AlqontrolException : Exception
     {
         return status switch
         {
+            AlqStatus.ConnectionError => ErrorKind.ConnectionError,
+            AlqStatus.Timeout => ErrorKind.Timeout,
+            AlqStatus.BackendError => ErrorKind.BackendError,
             AlqStatus.InvalidInput => ErrorKind.InvalidInput,
             AlqStatus.Unsupported => ErrorKind.Unsupported,
             _ => ErrorKind.InternalError,

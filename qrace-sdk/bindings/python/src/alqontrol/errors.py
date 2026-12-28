@@ -24,6 +24,12 @@ if TYPE_CHECKING:
 class ErrorKind(enum.Enum):
     """What went wrong."""
 
+    # A server could not be reached, or the connection broke.
+    CONNECTION_ERROR = "connection error"
+    # A server did not answer in time.
+    TIMEOUT = "timeout"
+    # A server or a quantum computer reported a failure of its own, such as a job that failed.
+    BACKEND_ERROR = "backend error"
     INVALID_INPUT = "invalid input"
     UNSUPPORTED = "unsupported"
     # A fault of alqontrol's own.

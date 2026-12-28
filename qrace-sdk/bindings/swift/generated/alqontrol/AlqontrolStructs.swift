@@ -15,6 +15,29 @@
 import CAlqontrol
 
 extension AlqontrolLayer {
+    /// What a server says of a quantum computer.
+    struct BackendInfo: Equatable {
+        /// Zero-terminated text the backend owns, valid until it is freed, as are the two below.
+        var name: String? = nil
+        var version_: String? = nil
+        /// What its owners say of it, or empty text.
+        var description: String? = nil
+        var numQubits: Int = 0
+        var isOnline: Bool = false
+        var isSimulator: Bool = false
+
+        static func read(_ native: CAlqontrol.AlqBackendInfo) -> BackendInfo {
+            var value = BackendInfo()
+            value.name = readText(native.name)
+            value.version_ = readText(native.version)
+            value.description = readText(native.description)
+            value.numQubits = native.num_qubits
+            value.isOnline = native.is_online
+            value.isSimulator = native.is_simulator
+            return value
+        }
+    }
+
     /// A complex number: a real and an imaginary part.
     struct Complex: Equatable {
         var re: Double = 0

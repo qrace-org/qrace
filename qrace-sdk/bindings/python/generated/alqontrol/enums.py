@@ -31,6 +31,18 @@ class Entanglement(enum.Enum):
     FULL = 3
 
 
+class JobStatus(enum.Enum):
+    """How far a job is."""
+
+    # It waits for its turn.
+    QUEUED = 0
+    RUNNING = 1
+    # It ran, and what it measured can be read.
+    DONE = 2
+    CANCELLED = 3
+    FAILED = 4
+
+
 class Status(enum.Enum):
     """What a call came to. Anything but `ALQ_OK` is a failure.
 
@@ -39,6 +51,12 @@ class Status(enum.Enum):
     """
 
     OK = 0
+    # A server could not be reached, or the connection broke.
+    CONNECTION_ERROR = 1
+    # A server did not answer in time.
+    TIMEOUT = 2
+    # A server or a quantum computer reported a failure of its own, such as a job that failed.
+    BACKEND_ERROR = 4
     # What is asked is not supported: a statement that is not simulated yet, or a circuit of
     # more qubits than fit in memory.
     UNSUPPORTED = 5

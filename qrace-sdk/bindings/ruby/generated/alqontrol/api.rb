@@ -61,6 +61,91 @@ module AlqontrolLayer
     end
   end
 
+  # Writes to `*info` what the server said of the backend when it was asked for it.
+  def self.backend_get_info(backend)
+    call([check_handle(backend, Backend)]) do |arena|
+      backend_native = (backend&.address || 0)
+      info_native = arena.allocate(40)
+      check(Native::BACKEND_GET_INFO.call(backend_native, info_native))
+      read_backend_info(read_bytes(info_native, 40))
+    end
+  end
+
+  # Asks the server for the gates of the backend and the qubits it couples, as its latest
+  # calibration has them: what to transpile a circuit to before it is run.
+  #
+  # On success `*target` is a handle to free with `alq_target_free`; on failure it is null.
+  def self.backend_get_target(backend)
+    call([check_handle(backend, Backend)]) do |arena|
+      backend_native = (backend&.address || 0)
+      target_native = arena.allocate(8)
+      check(Native::BACKEND_GET_TARGET.call(backend_native, target_native))
+      Target.new(read_numbers(target_native, 1, 8, 'J').first)
+    end
+  end
+
+  # Sends circuits to be run, as one job, without waiting for it. `options` may be null for the
+  # default ones.
+  #
+  # Qubit 0 of a circuit is qubit 0 of the backend, which refuses a gate on two qubits that it does
+  # not couple: a circuit of several qubits is best transpiled to `alq_backend_get_target` first.
+  #
+  # On success `*job` is a handle to free with `alq_job_free`; on failure it is null.
+  def self.backend_run(backend, circuits, options)
+    call([check_handle(backend, Backend), check_handle(circuits, Circuits), check_handle(options, RunOptions)]) do |arena|
+      backend_native = (backend&.address || 0)
+      circuits_native = (circuits&.address || 0)
+      options_native = (options&.address || 0)
+      job_native = arena.allocate(8)
+      check(Native::BACKEND_RUN.call(backend_native, circuits_native, options_native, job_native))
+      Job.new(read_numbers(job_native, 1, 8, 'J').first)
+    end
+  end
+
+  # Gives the backend at `index`, from 0, as a handle of its own.
+  #
+  # On success `*backend` is a handle to free with `alq_backend_free`; on failure it is null.
+  def self.backends_get_backend(backends, index)
+    call([check_handle(backends, Backends)]) do |arena|
+      backends_native = (backends&.address || 0)
+      index_native = check_range(index, 0, 0xFFFF_FFFF_FFFF_FFFF, 'index')
+      backend_native = arena.allocate(8)
+      check(Native::BACKENDS_GET_BACKEND.call(backends_native, index_native, backend_native))
+      Backend.new(read_numbers(backend_native, 1, 8, 'J').first)
+    end
+  end
+
+  # Writes to `*count` how many backends there are.
+  def self.backends_get_count(backends)
+    call([check_handle(backends, Backends)]) do |arena|
+      backends_native = (backends&.address || 0)
+      count_native = arena.allocate(8)
+      check(Native::BACKENDS_GET_COUNT.call(backends_native, count_native))
+      read_numbers(count_native, 1, 8, 'J').first
+    end
+  end
+
+  # Adds a copy of a circuit to the end of the list.
+  def self.circuits_add(circuits, circuit)
+    call([check_handle(circuits, Circuits), check_handle(circuit, QuantumCircuit)]) do
+      circuits_native = (circuits&.address || 0)
+      circuit_native = (circuit&.address || 0)
+      check(Native::CIRCUITS_ADD.call(circuits_native, circuit_native))
+      nil
+    end
+  end
+
+  # Makes a list of circuits, empty, to be sent as one job.
+  #
+  # On success `*circuits` is a handle to free with `alq_circuits_free`; on failure it is null.
+  def self.circuits_new
+    call([]) do |arena|
+      circuits_native = arena.allocate(8)
+      check(Native::CIRCUITS_NEW.call(circuits_native))
+      Circuits.new(read_numbers(circuits_native, 1, 8, 'J').first)
+    end
+  end
+
   # Writes an OpenQASM 2 program as OpenQASM 3, each statement on the line it was on: the version
   # becomes 3.0, and `qelib1.inc` becomes `stdgates.inc` with definitions of the gates that file
   # lacks and the program uses.
@@ -596,6 +681,95 @@ module AlqontrolLayer
     end
   end
 
+  # Asks the backend to cancel the job. Only the program that sent a job can.
+  def self.job_cancel(job)
+    call([check_handle(job, Job)]) do
+      job_native = (job&.address || 0)
+      check(Native::JOB_CANCEL.call(job_native))
+      nil
+    end
+  end
+
+  # Writes to `*job_id` the id that the server knows the job by, for `alq_provider_get_job`.
+  #
+  # It is zero-terminated text the job owns: do not free it. It is valid until the job is freed.
+  def self.job_get_id(job)
+    call([check_handle(job, Job)]) do |arena|
+      job_native = (job&.address || 0)
+      job_id_native = arena.allocate(8)
+      check(Native::JOB_GET_ID.call(job_native, job_id_native))
+      read_text(read_numbers(job_id_native, 1, 8, 'J').first)
+    end
+  end
+
+  # Waits until the job has ended, and gives what its circuits measured. A job that failed or was
+  # cancelled is refused with the reason.
+  #
+  # On success `*result` is a handle to free with `alq_job_result_free`; on failure it is null.
+  def self.job_get_result(job)
+    call([check_handle(job, Job)]) do |arena|
+      job_native = (job&.address || 0)
+      result_native = arena.allocate(8)
+      check(Native::JOB_GET_RESULT.call(job_native, result_native))
+      JobResult.new(read_numbers(result_native, 1, 8, 'J').first)
+    end
+  end
+
+  # Asks the server how far the job is, and writes it to `*job_status`.
+  def self.job_get_status(job)
+    call([check_handle(job, Job)]) do |arena|
+      job_native = (job&.address || 0)
+      job_status_native = arena.allocate(4)
+      check(Native::JOB_GET_STATUS.call(job_native, job_status_native))
+      get_choice(JOB_STATUS, read_numbers(job_status_native, 1, 4, 'l').first)
+    end
+  end
+
+  # Writes to `*count` how many circuits the job had.
+  def self.job_result_get_circuit_count(result)
+    call([check_handle(result, JobResult)]) do |arena|
+      result_native = (result&.address || 0)
+      count_native = arena.allocate(8)
+      check(Native::JOB_RESULT_GET_CIRCUIT_COUNT.call(result_native, count_native))
+      read_numbers(count_native, 1, 8, 'J').first
+    end
+  end
+
+  # Gives how many shots gave each value of the bits of the circuit at `index`, from 0.
+  #
+  # On success `*counts` is a handle to free with `alq_counts_free`; on failure it is null.
+  def self.job_result_get_counts(result, index)
+    call([check_handle(result, JobResult)]) do |arena|
+      result_native = (result&.address || 0)
+      index_native = check_range(index, 0, 0xFFFF_FFFF_FFFF_FFFF, 'index')
+      counts_native = arena.allocate(8)
+      check(Native::JOB_RESULT_GET_COUNTS.call(result_native, index_native, counts_native))
+      Counts.new(read_numbers(counts_native, 1, 8, 'J').first)
+    end
+  end
+
+  # Writes to `*shots` how many times each circuit was run.
+  def self.job_result_get_shots(result)
+    call([check_handle(result, JobResult)]) do |arena|
+      result_native = (result&.address || 0)
+      shots_native = arena.allocate(8)
+      check(Native::JOB_RESULT_GET_SHOTS.call(result_native, shots_native))
+      read_numbers(shots_native, 1, 8, 'Q').first
+    end
+  end
+
+  # Waits until the job has ended, or for `timeout` seconds, and writes to `*job_status` how far it
+  # is then. A job that has not ended is no failure: it may be waited for again.
+  def self.job_wait(job, timeout)
+    call([check_handle(job, Job)]) do |arena|
+      job_native = (job&.address || 0)
+      timeout_native = check_number(timeout, 'timeout')
+      job_status_native = arena.allocate(4)
+      check(Native::JOB_WAIT.call(job_native, timeout_native, job_status_native))
+      get_choice(JOB_STATUS, read_numbers(job_status_native, 1, 4, 'l').first)
+    end
+  end
+
   # Makes the options a LaTeX drawing has unless told otherwise: rows of at most 25 columns.
   #
   # On success `*options` is a handle to free with `alq_latex_options_free`; on failure it is
@@ -856,6 +1030,60 @@ module AlqontrolLayer
       circuit_native = arena.allocate(8)
       check(Native::PREPARE_STATE.call(amplitudes_native, amplitude_count_native, circuit_native))
       QuantumCircuit.new(read_numbers(circuit_native, 1, 8, 'J').first)
+    end
+  end
+
+  # Asks the server for the quantum computer of a name.
+  #
+  # On success `*backend` is a handle to free with `alq_backend_free`; on failure it is null.
+  def self.provider_get_backend(provider, name_)
+    call([check_handle(provider, Provider)]) do |arena|
+      provider_native = (provider&.address || 0)
+      name_native = arena.copy_text(name_)
+      backend_native = arena.allocate(8)
+      check(Native::PROVIDER_GET_BACKEND.call(provider_native, name_native, backend_native))
+      Backend.new(read_numbers(backend_native, 1, 8, 'J').first)
+    end
+  end
+
+  # Asks the server for the quantum computers it knows, those that are offline too.
+  #
+  # On success `*backends` is a handle to free with `alq_backends_free`; on failure it is null.
+  def self.provider_get_backends(provider)
+    call([check_handle(provider, Provider)]) do |arena|
+      provider_native = (provider&.address || 0)
+      backends_native = arena.allocate(8)
+      check(Native::PROVIDER_GET_BACKENDS.call(provider_native, backends_native))
+      Backends.new(read_numbers(backends_native, 1, 8, 'J').first)
+    end
+  end
+
+  # Asks the server for a job that was sent before, by its id, from this program or another. The
+  # bits of its counts are in one register, unless the server has kept the circuits.
+  #
+  # On success `*job` is a handle to free with `alq_job_free`; on failure it is null.
+  def self.provider_get_job(provider, job_id)
+    call([check_handle(provider, Provider)]) do |arena|
+      provider_native = (provider&.address || 0)
+      job_id_native = arena.copy_text(job_id)
+      job_native = arena.allocate(8)
+      check(Native::PROVIDER_GET_JOB.call(provider_native, job_id_native, job_native))
+      Job.new(read_numbers(job_native, 1, 8, 'J').first)
+    end
+  end
+
+  # Makes a provider of the server at `url`, such as `https://api.example.com` or
+  # `http://localhost:8002`. `token` is the app token of an account on it, or null for a server
+  # that asks for none. Nothing is sent yet.
+  #
+  # On success `*provider` is a handle to free with `alq_provider_free`; on failure it is null.
+  def self.provider_new(url, token)
+    call([]) do |arena|
+      url_native = arena.copy_text(url)
+      token_native = arena.copy_text(token)
+      provider_native = arena.allocate(8)
+      check(Native::PROVIDER_NEW.call(url_native, token_native, provider_native))
+      Provider.new(read_numbers(provider_native, 1, 8, 'J').first)
     end
   end
 
@@ -1326,6 +1554,27 @@ module AlqontrolLayer
       circuit_native = arena.allocate(8)
       check(Native::REAL_AMPLITUDES.call(num_qubits_native, entanglement_native, reps_native, circuit_native))
       QuantumCircuit.new(read_numbers(circuit_native, 1, 8, 'J').first)
+    end
+  end
+
+  # Makes the options of a job: 1024 shots.
+  #
+  # On success `*options` is a handle to free with `alq_run_options_free`; on failure it is null.
+  def self.run_options_new
+    call([]) do |arena|
+      options_native = arena.allocate(8)
+      check(Native::RUN_OPTIONS_NEW.call(options_native))
+      RunOptions.new(read_numbers(options_native, 1, 8, 'J').first)
+    end
+  end
+
+  # Sets how many times each circuit is run.
+  def self.run_options_set_shots(options, shots)
+    call([check_handle(options, RunOptions)]) do
+      options_native = (options&.address || 0)
+      shots_native = check_range(shots, 0, 0xFFFF_FFFF_FFFF_FFFF, 'shots')
+      check(Native::RUN_OPTIONS_SET_SHOTS.call(options_native, shots_native))
+      nil
     end
   end
 

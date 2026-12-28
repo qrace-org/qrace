@@ -25,6 +25,66 @@ module AlqontrolLayer
       Fiddle::TYPE_INT
     )
 
+    BACKEND_FREE = Fiddle::Function.new(
+      LIBRARY['alq_backend_free'],
+      [Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_VOID
+    )
+
+    BACKEND_GET_INFO = Fiddle::Function.new(
+      LIBRARY['alq_backend_get_info'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    BACKEND_GET_TARGET = Fiddle::Function.new(
+      LIBRARY['alq_backend_get_target'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    BACKEND_RUN = Fiddle::Function.new(
+      LIBRARY['alq_backend_run'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    BACKENDS_FREE = Fiddle::Function.new(
+      LIBRARY['alq_backends_free'],
+      [Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_VOID
+    )
+
+    BACKENDS_GET_BACKEND = Fiddle::Function.new(
+      LIBRARY['alq_backends_get_backend'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_SIZE_T, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    BACKENDS_GET_COUNT = Fiddle::Function.new(
+      LIBRARY['alq_backends_get_count'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    CIRCUITS_ADD = Fiddle::Function.new(
+      LIBRARY['alq_circuits_add'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    CIRCUITS_FREE = Fiddle::Function.new(
+      LIBRARY['alq_circuits_free'],
+      [Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_VOID
+    )
+
+    CIRCUITS_NEW = Fiddle::Function.new(
+      LIBRARY['alq_circuits_new'],
+      [Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
     CONVERT_QASM2 = Fiddle::Function.new(
       LIBRARY['alq_convert_qasm2'],
       [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
@@ -289,6 +349,66 @@ module AlqontrolLayer
       Fiddle::TYPE_INT
     )
 
+    JOB_CANCEL = Fiddle::Function.new(
+      LIBRARY['alq_job_cancel'],
+      [Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    JOB_FREE = Fiddle::Function.new(
+      LIBRARY['alq_job_free'],
+      [Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_VOID
+    )
+
+    JOB_GET_ID = Fiddle::Function.new(
+      LIBRARY['alq_job_get_id'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    JOB_GET_RESULT = Fiddle::Function.new(
+      LIBRARY['alq_job_get_result'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    JOB_GET_STATUS = Fiddle::Function.new(
+      LIBRARY['alq_job_get_status'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    JOB_RESULT_FREE = Fiddle::Function.new(
+      LIBRARY['alq_job_result_free'],
+      [Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_VOID
+    )
+
+    JOB_RESULT_GET_CIRCUIT_COUNT = Fiddle::Function.new(
+      LIBRARY['alq_job_result_get_circuit_count'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    JOB_RESULT_GET_COUNTS = Fiddle::Function.new(
+      LIBRARY['alq_job_result_get_counts'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_SIZE_T, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    JOB_RESULT_GET_SHOTS = Fiddle::Function.new(
+      LIBRARY['alq_job_result_get_shots'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    JOB_WAIT = Fiddle::Function.new(
+      LIBRARY['alq_job_wait'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_DOUBLE, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
     LAST_ERROR_COLUMN = Fiddle::Function.new(
       LIBRARY['alq_last_error_column'],
       [],
@@ -448,6 +568,36 @@ module AlqontrolLayer
     PREPARE_STATE = Fiddle::Function.new(
       LIBRARY['alq_prepare_state'],
       [Fiddle::TYPE_VOIDP, Fiddle::TYPE_SIZE_T, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    PROVIDER_FREE = Fiddle::Function.new(
+      LIBRARY['alq_provider_free'],
+      [Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_VOID
+    )
+
+    PROVIDER_GET_BACKEND = Fiddle::Function.new(
+      LIBRARY['alq_provider_get_backend'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    PROVIDER_GET_BACKENDS = Fiddle::Function.new(
+      LIBRARY['alq_provider_get_backends'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    PROVIDER_GET_JOB = Fiddle::Function.new(
+      LIBRARY['alq_provider_get_job'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    PROVIDER_NEW = Fiddle::Function.new(
+      LIBRARY['alq_provider_new'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
       Fiddle::TYPE_INT
     )
 
@@ -658,6 +808,24 @@ module AlqontrolLayer
     REAL_AMPLITUDES = Fiddle::Function.new(
       LIBRARY['alq_real_amplitudes'],
       [Fiddle::TYPE_SIZE_T, Fiddle::TYPE_INT, Fiddle::TYPE_SIZE_T, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    RUN_OPTIONS_FREE = Fiddle::Function.new(
+      LIBRARY['alq_run_options_free'],
+      [Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_VOID
+    )
+
+    RUN_OPTIONS_NEW = Fiddle::Function.new(
+      LIBRARY['alq_run_options_new'],
+      [Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    RUN_OPTIONS_SET_SHOTS = Fiddle::Function.new(
+      LIBRARY['alq_run_options_set_shots'],
+      [Fiddle::TYPE_VOIDP, -Fiddle::TYPE_LONG_LONG],
       Fiddle::TYPE_INT
     )
 

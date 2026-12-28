@@ -45,6 +45,24 @@ internal enum AlqEntanglement
 }
 
 /// <summary>
+/// How far a job is.
+/// </summary>
+internal enum AlqJobStatus
+{
+    /// <summary>
+    /// It waits for its turn.
+    /// </summary>
+    Queued = 0,
+    Running = 1,
+    /// <summary>
+    /// It ran, and what it measured can be read.
+    /// </summary>
+    Done = 2,
+    Cancelled = 3,
+    Failed = 4,
+}
+
+/// <summary>
 /// What a call came to. Anything but `ALQ_OK` is a failure.
 ///
 /// The numbers are those of rfqontrol's `RfqStatus`, which has more of them: alqontrol has no
@@ -53,6 +71,18 @@ internal enum AlqEntanglement
 internal enum AlqStatus
 {
     Ok = 0,
+    /// <summary>
+    /// A server could not be reached, or the connection broke.
+    /// </summary>
+    ConnectionError = 1,
+    /// <summary>
+    /// A server did not answer in time.
+    /// </summary>
+    Timeout = 2,
+    /// <summary>
+    /// A server or a quantum computer reported a failure of its own, such as a job that failed.
+    /// </summary>
+    BackendError = 4,
     /// <summary>
     /// What is asked is not supported: a statement that is not simulated yet, or a circuit of
     /// more qubits than fit in memory.

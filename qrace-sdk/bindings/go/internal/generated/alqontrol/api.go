@@ -59,6 +59,123 @@ func Adder(numStateQubits int) (circuit *QuantumCircuit, err error) {
 	return newQuantumCircuit(circuitNative), nil
 }
 
+// Writes to `*info` what the server said of the backend when it was asked for it.
+func BackendGetInfo(backend *Backend) (info BackendInfo, err error) {
+	call := newCall((*handle)(backend))
+	defer call.end()
+	backendNative := backend.native()
+	var infoNative C.AlqBackendInfo
+	err = call.run(func() int32 {
+		return int32(C.alq_backend_get_info(backendNative, &infoNative))
+	})
+	if err != nil {
+		return
+	}
+	return readBackendInfo(infoNative), nil
+}
+
+// Asks the server for the gates of the backend and the qubits it couples, as its latest
+// calibration has them: what to transpile a circuit to before it is run.
+//
+// On success `*target` is a handle to free with `alq_target_free`; on failure it is null.
+func BackendGetTarget(backend *Backend) (target *Target, err error) {
+	call := newCall((*handle)(backend))
+	defer call.end()
+	backendNative := backend.native()
+	var targetNative *C.AlqTarget
+	err = call.run(func() int32 {
+		return int32(C.alq_backend_get_target(backendNative, &targetNative))
+	})
+	if err != nil {
+		return
+	}
+	return newTarget(targetNative), nil
+}
+
+// Sends circuits to be run, as one job, without waiting for it. `options` may be null for the
+// default ones.
+//
+// Qubit 0 of a circuit is qubit 0 of the backend, which refuses a gate on two qubits that it does
+// not couple: a circuit of several qubits is best transpiled to `alq_backend_get_target` first.
+//
+// On success `*job` is a handle to free with `alq_job_free`; on failure it is null.
+func BackendRun(backend *Backend, circuits *Circuits, options *RunOptions) (job *Job, err error) {
+	call := newCall((*handle)(backend), (*handle)(circuits), (*handle)(options))
+	defer call.end()
+	backendNative := backend.native()
+	circuitsNative := circuits.native()
+	optionsNative := options.native()
+	var jobNative *C.AlqJob
+	err = call.run(func() int32 {
+		return int32(C.alq_backend_run(backendNative, circuitsNative, optionsNative, &jobNative))
+	})
+	if err != nil {
+		return
+	}
+	return newJob(jobNative), nil
+}
+
+// Gives the backend at `index`, from 0, as a handle of its own.
+//
+// On success `*backend` is a handle to free with `alq_backend_free`; on failure it is null.
+func BackendsGetBackend(backends *Backends, index_ int) (backend *Backend, err error) {
+	call := newCall((*handle)(backends))
+	defer call.end()
+	backendsNative := backends.native()
+	indexNative := call.size("index", index_)
+	var backendNative *C.AlqBackend
+	err = call.run(func() int32 {
+		return int32(C.alq_backends_get_backend(backendsNative, indexNative, &backendNative))
+	})
+	if err != nil {
+		return
+	}
+	return newBackend(backendNative), nil
+}
+
+// Writes to `*count` how many backends there are.
+func BackendsGetCount(backends *Backends) (count int, err error) {
+	call := newCall((*handle)(backends))
+	defer call.end()
+	backendsNative := backends.native()
+	var countNative C.size_t
+	err = call.run(func() int32 {
+		return int32(C.alq_backends_get_count(backendsNative, &countNative))
+	})
+	if err != nil {
+		return
+	}
+	return int(countNative), nil
+}
+
+// Adds a copy of a circuit to the end of the list.
+func CircuitsAdd(circuits *Circuits, circuit *QuantumCircuit) (err error) {
+	call := newCall((*handle)(circuits), (*handle)(circuit))
+	defer call.end()
+	circuitsNative := circuits.native()
+	circuitNative := circuit.native()
+	err = call.run(func() int32 {
+		return int32(C.alq_circuits_add(circuitsNative, circuitNative))
+	})
+	return err
+}
+
+// Makes a list of circuits, empty, to be sent as one job.
+//
+// On success `*circuits` is a handle to free with `alq_circuits_free`; on failure it is null.
+func CircuitsNew() (circuits *Circuits, err error) {
+	call := newCall()
+	defer call.end()
+	var circuitsNative *C.AlqCircuits
+	err = call.run(func() int32 {
+		return int32(C.alq_circuits_new(&circuitsNative))
+	})
+	if err != nil {
+		return
+	}
+	return newCircuits(circuitsNative), nil
+}
+
 // Writes an OpenQASM 2 program as OpenQASM 3, each statement on the line it was on: the version
 // becomes 3.0, and `qelib1.inc` becomes `stdgates.inc` with definitions of the gates that file
 // lacks and the program uses.
@@ -770,6 +887,132 @@ func InstructionsGetQubits(instructions *Instructions, index_ int) (qubits []int
 	return readAll(qubitsNative, qubitCountNative, func(item C.size_t) int { return int(item) }), nil
 }
 
+// Asks the backend to cancel the job. Only the program that sent a job can.
+func JobCancel(job *Job) (err error) {
+	call := newCall((*handle)(job))
+	defer call.end()
+	jobNative := job.native()
+	err = call.run(func() int32 {
+		return int32(C.alq_job_cancel(jobNative))
+	})
+	return err
+}
+
+// Writes to `*job_id` the id that the server knows the job by, for `alq_provider_get_job`.
+//
+// It is zero-terminated text the job owns: do not free it. It is valid until the job is freed.
+func JobGetId(job *Job) (jobId *string, err error) {
+	call := newCall((*handle)(job))
+	defer call.end()
+	jobNative := job.native()
+	var jobIdNative *C.char
+	err = call.run(func() int32 {
+		return int32(C.alq_job_get_id(jobNative, &jobIdNative))
+	})
+	if err != nil {
+		return
+	}
+	return readText(jobIdNative), nil
+}
+
+// Waits until the job has ended, and gives what its circuits measured. A job that failed or was
+// cancelled is refused with the reason.
+//
+// On success `*result` is a handle to free with `alq_job_result_free`; on failure it is null.
+func JobGetResult(job *Job) (result *JobResult, err error) {
+	call := newCall((*handle)(job))
+	defer call.end()
+	jobNative := job.native()
+	var resultNative *C.AlqJobResult
+	err = call.run(func() int32 {
+		return int32(C.alq_job_get_result(jobNative, &resultNative))
+	})
+	if err != nil {
+		return
+	}
+	return newJobResult(resultNative), nil
+}
+
+// Asks the server how far the job is, and writes it to `*job_status`.
+func JobGetStatus(job *Job) (jobStatus JobStatus, err error) {
+	call := newCall((*handle)(job))
+	defer call.end()
+	jobNative := job.native()
+	var jobStatusNative C.enum_AlqJobStatus
+	err = call.run(func() int32 {
+		return int32(C.alq_job_get_status(jobNative, &jobStatusNative))
+	})
+	if err != nil {
+		return
+	}
+	return JobStatus(jobStatusNative), nil
+}
+
+// Writes to `*count` how many circuits the job had.
+func JobResultGetCircuitCount(result *JobResult) (count int, err error) {
+	call := newCall((*handle)(result))
+	defer call.end()
+	resultNative := result.native()
+	var countNative C.size_t
+	err = call.run(func() int32 {
+		return int32(C.alq_job_result_get_circuit_count(resultNative, &countNative))
+	})
+	if err != nil {
+		return
+	}
+	return int(countNative), nil
+}
+
+// Gives how many shots gave each value of the bits of the circuit at `index`, from 0.
+//
+// On success `*counts` is a handle to free with `alq_counts_free`; on failure it is null.
+func JobResultGetCounts(result *JobResult, index_ int) (counts *Counts, err error) {
+	call := newCall((*handle)(result))
+	defer call.end()
+	resultNative := result.native()
+	indexNative := call.size("index", index_)
+	var countsNative *C.AlqCounts
+	err = call.run(func() int32 {
+		return int32(C.alq_job_result_get_counts(resultNative, indexNative, &countsNative))
+	})
+	if err != nil {
+		return
+	}
+	return newCounts(countsNative), nil
+}
+
+// Writes to `*shots` how many times each circuit was run.
+func JobResultGetShots(result *JobResult) (shots uint64, err error) {
+	call := newCall((*handle)(result))
+	defer call.end()
+	resultNative := result.native()
+	var shotsNative C.uint64_t
+	err = call.run(func() int32 {
+		return int32(C.alq_job_result_get_shots(resultNative, &shotsNative))
+	})
+	if err != nil {
+		return
+	}
+	return uint64(shotsNative), nil
+}
+
+// Waits until the job has ended, or for `timeout` seconds, and writes to `*job_status` how far it
+// is then. A job that has not ended is no failure: it may be waited for again.
+func JobWait(job *Job, timeout float64) (jobStatus JobStatus, err error) {
+	call := newCall((*handle)(job))
+	defer call.end()
+	jobNative := job.native()
+	timeoutNative := C.double(timeout)
+	var jobStatusNative C.enum_AlqJobStatus
+	err = call.run(func() int32 {
+		return int32(C.alq_job_wait(jobNative, timeoutNative, &jobStatusNative))
+	})
+	if err != nil {
+		return
+	}
+	return JobStatus(jobStatusNative), nil
+}
+
 // Makes the options a LaTeX drawing has unless told otherwise: rows of at most 25 columns.
 //
 // On success `*options` is a handle to free with `alq_latex_options_free`; on failure it is
@@ -1098,6 +1341,80 @@ func PrepareState(amplitudes []Complex) (circuit *QuantumCircuit, err error) {
 		return
 	}
 	return newQuantumCircuit(circuitNative), nil
+}
+
+// Asks the server for the quantum computer of a name.
+//
+// On success `*backend` is a handle to free with `alq_backend_free`; on failure it is null.
+func ProviderGetBackend(provider *Provider, name *string) (backend *Backend, err error) {
+	call := newCall((*handle)(provider))
+	defer call.end()
+	providerNative := provider.native()
+	nameNative := call.text("name", name)
+	var backendNative *C.AlqBackend
+	err = call.run(func() int32 {
+		return int32(C.alq_provider_get_backend(providerNative, nameNative, &backendNative))
+	})
+	if err != nil {
+		return
+	}
+	return newBackend(backendNative), nil
+}
+
+// Asks the server for the quantum computers it knows, those that are offline too.
+//
+// On success `*backends` is a handle to free with `alq_backends_free`; on failure it is null.
+func ProviderGetBackends(provider *Provider) (backends *Backends, err error) {
+	call := newCall((*handle)(provider))
+	defer call.end()
+	providerNative := provider.native()
+	var backendsNative *C.AlqBackends
+	err = call.run(func() int32 {
+		return int32(C.alq_provider_get_backends(providerNative, &backendsNative))
+	})
+	if err != nil {
+		return
+	}
+	return newBackends(backendsNative), nil
+}
+
+// Asks the server for a job that was sent before, by its id, from this program or another. The
+// bits of its counts are in one register, unless the server has kept the circuits.
+//
+// On success `*job` is a handle to free with `alq_job_free`; on failure it is null.
+func ProviderGetJob(provider *Provider, jobId *string) (job *Job, err error) {
+	call := newCall((*handle)(provider))
+	defer call.end()
+	providerNative := provider.native()
+	jobIdNative := call.text("job_id", jobId)
+	var jobNative *C.AlqJob
+	err = call.run(func() int32 {
+		return int32(C.alq_provider_get_job(providerNative, jobIdNative, &jobNative))
+	})
+	if err != nil {
+		return
+	}
+	return newJob(jobNative), nil
+}
+
+// Makes a provider of the server at `url`, such as `https://api.example.com` or
+// `http://localhost:8002`. `token` is the app token of an account on it, or null for a server
+// that asks for none. Nothing is sent yet.
+//
+// On success `*provider` is a handle to free with `alq_provider_free`; on failure it is null.
+func ProviderNew(url *string, token *string) (provider *Provider, err error) {
+	call := newCall()
+	defer call.end()
+	urlNative := call.text("url", url)
+	tokenNative := call.text("token", token)
+	var providerNative *C.AlqProvider
+	err = call.run(func() int32 {
+		return int32(C.alq_provider_new(urlNative, tokenNative, &providerNative))
+	})
+	if err != nil {
+		return
+	}
+	return newProvider(providerNative), nil
 }
 
 // Makes the ansatz of QAOA for a cost to make the least: every value alike, and then `reps`
@@ -1711,6 +2028,34 @@ func RealAmplitudes(numQubits int, entanglement Entanglement, reps int) (circuit
 		return
 	}
 	return newQuantumCircuit(circuitNative), nil
+}
+
+// Makes the options of a job: 1024 shots.
+//
+// On success `*options` is a handle to free with `alq_run_options_free`; on failure it is null.
+func RunOptionsNew() (options *RunOptions, err error) {
+	call := newCall()
+	defer call.end()
+	var optionsNative *C.AlqRunOptions
+	err = call.run(func() int32 {
+		return int32(C.alq_run_options_new(&optionsNative))
+	})
+	if err != nil {
+		return
+	}
+	return newRunOptions(optionsNative), nil
+}
+
+// Sets how many times each circuit is run.
+func RunOptionsSetShots(options *RunOptions, shots uint64) (err error) {
+	call := newCall((*handle)(options))
+	defer call.end()
+	optionsNative := options.native()
+	shotsNative := C.uint64_t(shots)
+	err = call.run(func() int32 {
+		return int32(C.alq_run_options_set_shots(optionsNative, shotsNative))
+	})
+	return err
 }
 
 // Runs a circuit shot by shot, with the noise of the options if they have any, and counts what

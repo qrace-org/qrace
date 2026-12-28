@@ -13,7 +13,9 @@
 module Alqontrol
   # The library refused what it was asked.
   class Error < StandardError
-    # What went wrong: `:invalid_input`, `:unsupported`, or `:internal_error`, a fault of alqontrol's own.
+    # What went wrong: `:invalid_input`, `:unsupported`, `:connection_error` and `:timeout`, of a server that could not
+    # be reached or did not answer in time, `:backend_error`, of one that reports a failure, such as a failed job, or
+    # `:internal_error`, a fault of alqontrol's own.
     attr_reader :kind
     # The line and the column of a program the mistake is at, from 1, or nil if it is in none.
     attr_reader :line, :column

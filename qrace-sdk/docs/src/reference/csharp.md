@@ -277,6 +277,40 @@ foreach (var (bits, count) in Counts.FromShots(circuit, measured))
 
 The circuit is the one that ran, that of `Transpiler.Transpile`.
 
+## Running on a backend
+
+A [backend](provider.md) is a quantum computer that takes circuits as jobs, through a server at any address:
+
+```csharp,ignore
+using Alqontrol;
+
+using var provider = new Provider("http://localhost:8002", "my-app-token");
+using var backend = provider.GetBackend("sim_2q");
+using var target = backend.Target();
+var fitted = Transpiler.Transpile(circuit, target);
+using var job = backend.Run(fitted.Circuit, new RunOptions { Shots = 1000 });
+foreach (var (bits, count) in job.Result().GetCounts())
+{
+    Console.WriteLine($"{bits}: {count}");
+}
+```
+
+| | |
+|---|---|
+| `new Provider(url, token)` | The server, and the app token of an account on it |
+| `provider.Backends()`, `provider.GetBackend(name)` | The backends it knows, or the one of a name |
+| `provider.Job(jobId)` | A job that was sent before |
+| `backend.Name`, `Version`, `Description`, `NumQubits`, `IsOnline`, `IsSimulator` | What the server said of it |
+| `backend.Target()` | Its gates and couplings, asked of the server |
+| `backend.Run(circuits, options)` | Sends one circuit or several, as one `Job` |
+| `job.JobId`, `job.Status()` | Its id, and how far it is: a `JobStatus` |
+| `job.Wait(timeout, cancellationToken)` | The `JobStatus` once it has ended, or the `TimeSpan` is over |
+| `job.Result(cancellationToken)` | Waits for its end, and gives a `JobResult` |
+| `job.Cancel()` | Asks the backend to cancel it |
+| `result.Shots`, `result.GetCounts(circuit)` | How many times each circuit was run, and what one of them measured |
+
+A `CancellationToken` ends a wait within a second or so, and the job goes on.
+
 ## Errors
 
 What the library refuses is thrown as an `AlqontrolException`:
@@ -295,7 +329,9 @@ catch (AlqontrolException error)
 ```
 
 `Line` and `Column` are where in a program the mistake is, from 1, and 0 if it is in none. `Kind` is
-`ErrorKind.InvalidInput`, `ErrorKind.Unsupported` or `ErrorKind.InternalError`, a fault of alqontrol's own.
+`ErrorKind.InvalidInput`, `ErrorKind.Unsupported` or `ErrorKind.InternalError`, a fault of alqontrol's own. A provider
+and what comes from it also have `ErrorKind.ConnectionError`, `ErrorKind.Timeout` and `ErrorKind.BackendError`, for a
+[job that failed](provider.md#what-goes-wrong) too.
 
 An argument that is a mistake in the program that calls is .NET's own exception, with the name of the argument: an
 `ArgumentNullException` for a null, an `ArgumentOutOfRangeException` for a qubit or a number of shots below 0, and an

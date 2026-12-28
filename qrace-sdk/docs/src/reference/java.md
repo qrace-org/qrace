@@ -277,6 +277,36 @@ try (QuantumCircuit circuit = QuantumCircuit.fromQasm("bit[2] c; c[0] = measure 
 
 The circuit is the one that ran, that of `Transpiler.transpile`.
 
+## Running on a backend
+
+A [backend](provider.md) is a quantum computer that takes circuits as jobs, through a server at any address:
+
+```java,ignore
+try (Provider provider = new Provider("http://localhost:8002", "my-app-token");
+        Backend backend = provider.getBackend("sim_2q");
+        Target target = backend.target();
+        FittedCircuit fitted = Transpiler.transpile(circuit, target);
+        Job job = backend.run(fitted.circuit(), new RunOptions().withShots(1000))) {
+    System.out.println(job.result().getCounts());
+}
+```
+
+| | |
+|---|---|
+| `new Provider(url, token)` | The server, and the app token of an account on it |
+| `provider.backends()`, `provider.getBackend(name)` | The backends it knows, or the one of a name |
+| `provider.job(jobId)` | A job that was sent before |
+| `backend.name()`, `version()`, `description()`, `numQubits()`, `isOnline()`, `isSimulator()` | What the server said of it |
+| `backend.target()` | Its gates and couplings, asked of the server |
+| `backend.run(circuits, options)` | Sends one circuit or several, as one `Job` |
+| `job.jobId()`, `job.status()` | Its id, and how far it is: a `JobStatus` |
+| `job.waitFor()`, `job.waitFor(timeout)` | The `JobStatus` once it has ended, or the `Duration` is over |
+| `job.result()` | Waits for its end, and gives a `JobResult` |
+| `job.cancel()` | Asks the backend to cancel it |
+| `result.shots()`, `result.getCounts(circuit)` | How many times each circuit was run, and what one of them measured |
+
+An interrupt ends a wait with an `InterruptedException` within a second or so, and the job goes on.
+
 ## Errors
 
 What the library refuses is thrown as an `AlqontrolException`, which is unchecked:
@@ -291,7 +321,9 @@ try (QuantumCircuit circuit = QuantumCircuit.fromQasm("qubit q;\nh q")) {
 ```
 
 The line and the column are where in a program the mistake is, from 1, and 0 if it is in none. The kind is
-`ErrorKind.INVALID_INPUT`, `ErrorKind.UNSUPPORTED` or `ErrorKind.INTERNAL_ERROR`, a fault of alqontrol's own.
+`ErrorKind.INVALID_INPUT`, `ErrorKind.UNSUPPORTED` or `ErrorKind.INTERNAL_ERROR`, a fault of alqontrol's own. A
+provider and what comes from it also have `ErrorKind.CONNECTION_ERROR`, `ErrorKind.TIMEOUT` and
+`ErrorKind.BACKEND_ERROR`, for a [job that failed](provider.md#what-goes-wrong) too.
 
 An argument that is a mistake in the program that calls is Java's own exception, with the name of the argument: a
 `NullPointerException` for a null, in a list or a map too, and an `IllegalArgumentException` for a qubit or a number of

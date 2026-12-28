@@ -11,7 +11,7 @@
 # that they have been altered from the originals.
 
 name: alqontrol
-description: Builds, draws and simulates quantum circuits with Qiskit's names, and fits them to a device.
+description: Builds, draws, simulates and runs quantum circuits with Qiskit's names, and fits them to a device.
 version: 2026.12.0
 publish_to: none
 

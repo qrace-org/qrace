@@ -84,7 +84,7 @@ publishing {
         create<MavenPublication>("package") {
             from(components["java"])
             pom {
-                description = "Quantum circuits as OpenQASM 3 programs: built, drawn and simulated."
+                description = "Quantum circuits as OpenQASM 3 programs: built, drawn, simulated and run on backends."
                 licenses {
                     license {
                         name = "Apache-2.0"

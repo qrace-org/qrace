@@ -16,6 +16,27 @@ require_relative 'native'
 require_relative 'runtime'
 
 module AlqontrolLayer
+  # A quantum computer that a server knows.
+  class Backend < NativeHandle
+    FREE = Native::BACKEND_FREE
+    # Whether several threads may read one at the same time.
+    IS_SHARED = true
+  end
+
+  # The quantum computers a server knew when it was asked.
+  class Backends < NativeHandle
+    FREE = Native::BACKENDS_FREE
+    # Whether several threads may read one at the same time.
+    IS_SHARED = true
+  end
+
+  # Circuits to be sent as one job.
+  class Circuits < NativeHandle
+    FREE = Native::CIRCUITS_FREE
+    # Whether several threads may read one at the same time.
+    IS_SHARED = false
+  end
+
   # A count for each key, in the order of the keys as text: how many shots measured each value
   # of the bits, or how many of each operation a circuit has.
   class Counts < NativeHandle
@@ -63,6 +84,20 @@ module AlqontrolLayer
     IS_SHARED = false
   end
 
+  # Circuits that were sent to a quantum computer.
+  class Job < NativeHandle
+    FREE = Native::JOB_FREE
+    # Whether several threads may read one at the same time.
+    IS_SHARED = true
+  end
+
+  # What the circuits of a job measured.
+  class JobResult < NativeHandle
+    FREE = Native::JOB_RESULT_FREE
+    # Whether several threads may read one at the same time.
+    IS_SHARED = true
+  end
+
   # How a circuit is drawn as LaTeX. Each option is set by a function of its own.
   class LatexOptions < NativeHandle
     FREE = Native::LATEX_OPTIONS_FREE
@@ -94,12 +129,26 @@ module AlqontrolLayer
     IS_SHARED = false
   end
 
+  # A server that knows some quantum computers, and the token of an account on it.
+  class Provider < NativeHandle
+    FREE = Native::PROVIDER_FREE
+    # Whether several threads may read one at the same time.
+    IS_SHARED = true
+  end
+
   # A quantum circuit: an OpenQASM 3 program, and what is added to it.
   #
   # A qubit is the number of its place among the qubits of the circuit, from 0, and a bit that
   # of its place among the bits.
   class QuantumCircuit < NativeHandle
     FREE = Native::QUANTUM_CIRCUIT_FREE
+    # Whether several threads may read one at the same time.
+    IS_SHARED = false
+  end
+
+  # How the circuits of a job are run.
+  class RunOptions < NativeHandle
+    FREE = Native::RUN_OPTIONS_FREE
     # Whether several threads may read one at the same time.
     IS_SHARED = false
   end

@@ -24,19 +24,27 @@ from typing import NamedTuple
 from ..errors import make_library_error
 from . import native, runtime, structs
 from .enums import Entanglement as Entanglement
+from .enums import JobStatus as JobStatus
 from .enums import Status as Status
 from .enums import Theme as Theme
+from .handles import Backend as Backend
+from .handles import Backends as Backends
+from .handles import Circuits as Circuits
 from .handles import Counts as Counts
 from .handles import DrawOptions as DrawOptions
 from .handles import FittedCircuit as FittedCircuit
 from .handles import Gradient as Gradient
 from .handles import HistogramOptions as HistogramOptions
 from .handles import Instructions as Instructions
+from .handles import Job as Job
+from .handles import JobResult as JobResult
 from .handles import LatexOptions as LatexOptions
 from .handles import MeasuredBits as MeasuredBits
 from .handles import MeasuredState as MeasuredState
 from .handles import NoiseModel as NoiseModel
+from .handles import Provider as Provider
 from .handles import QuantumCircuit as QuantumCircuit
+from .handles import RunOptions as RunOptions
 from .handles import SimulationOptions as SimulationOptions
 from .handles import SimulationResult as SimulationResult
 from .handles import SparsePauliOp as SparsePauliOp
@@ -44,6 +52,7 @@ from .handles import Statevector as Statevector
 from .handles import SvgOptions as SvgOptions
 from .handles import Target as Target
 from .handles import TranspileOptions as TranspileOptions
+from .structs import BackendInfo as BackendInfo
 from .structs import Complex as Complex
 from .structs import Count as Count
 from .structs import Coupling as Coupling
@@ -92,6 +101,77 @@ def adder(num_state_qubits: int) -> QuantumCircuit:
     circuit_native = ctypes.c_void_p()
     check(native.alq_adder(num_state_qubits_native, ctypes.byref(circuit_native)))
     return QuantumCircuit(circuit_native.value)
+
+
+def backend_get_info(backend: Backend | None) -> BackendInfo:
+    """Writes to `*info` what the server said of the backend when it was asked for it."""
+    with runtime.use_handles((backend, Backend)) as (backend_native,):
+        info_native = native.AlqBackendInfo()
+        check(native.alq_backend_get_info(backend_native, ctypes.byref(info_native)))
+        return structs.read_backend_info(info_native)
+
+
+def backend_get_target(backend: Backend | None) -> Target:
+    """Asks the server for the gates of the backend and the qubits it couples, as its latest
+    calibration has them: what to transpile a circuit to before it is run.
+
+    On success `*target` is a handle to free with `alq_target_free`; on failure it is null.
+    """
+    with runtime.use_handles((backend, Backend)) as (backend_native,):
+        target_native = ctypes.c_void_p()
+        check(native.alq_backend_get_target(backend_native, ctypes.byref(target_native)))
+        return Target(target_native.value)
+
+
+def backend_run(backend: Backend | None, circuits: Circuits | None, options: RunOptions | None) -> Job:
+    """Sends circuits to be run, as one job, without waiting for it. `options` may be null for the
+    default ones.
+
+    Qubit 0 of a circuit is qubit 0 of the backend, which refuses a gate on two qubits that it does
+    not couple: a circuit of several qubits is best transpiled to `alq_backend_get_target` first.
+
+    On success `*job` is a handle to free with `alq_job_free`; on failure it is null.
+    """
+    with runtime.use_handles((backend, Backend), (circuits, Circuits), (options, RunOptions)) as (backend_native, circuits_native, options_native,):
+        job_native = ctypes.c_void_p()
+        check(native.alq_backend_run(backend_native, circuits_native, options_native, ctypes.byref(job_native)))
+        return Job(job_native.value)
+
+
+def backends_get_backend(backends: Backends | None, index: int) -> Backend:
+    """Gives the backend at `index`, from 0, as a handle of its own.
+
+    On success `*backend` is a handle to free with `alq_backend_free`; on failure it is null.
+    """
+    with runtime.use_handles((backends, Backends)) as (backends_native,):
+        index_native = runtime.check_integer(index, 0, 0xFFFF_FFFF_FFFF_FFFF, "index")
+        backend_native = ctypes.c_void_p()
+        check(native.alq_backends_get_backend(backends_native, index_native, ctypes.byref(backend_native)))
+        return Backend(backend_native.value)
+
+
+def backends_get_count(backends: Backends | None) -> int:
+    """Writes to `*count` how many backends there are."""
+    with runtime.use_handles((backends, Backends)) as (backends_native,):
+        count_native = ctypes.c_size_t()
+        check(native.alq_backends_get_count(backends_native, ctypes.byref(count_native)))
+        return count_native.value
+
+
+def circuits_add(circuits: Circuits | None, circuit: QuantumCircuit | None) -> None:
+    """Adds a copy of a circuit to the end of the list."""
+    with runtime.use_handles((circuits, Circuits), (circuit, QuantumCircuit)) as (circuits_native, circuit_native,):
+        check(native.alq_circuits_add(circuits_native, circuit_native))
+
+
+def circuits_new() -> Circuits:
+    """Makes a list of circuits, empty, to be sent as one job.
+
+    On success `*circuits` is a handle to free with `alq_circuits_free`; on failure it is null.
+    """
+    circuits_native = ctypes.c_void_p()
+    check(native.alq_circuits_new(ctypes.byref(circuits_native)))
+    return Circuits(circuits_native.value)
 
 
 def convert_qasm2(qasm: str | None) -> str:
@@ -576,6 +656,82 @@ def instructions_get_qubits(instructions: Instructions | None, index: int) -> li
         return runtime.read_array(qubits_native, qubit_count_native.value)
 
 
+def job_cancel(job: Job | None) -> None:
+    """Asks the backend to cancel the job. Only the program that sent a job can."""
+    with runtime.use_handles((job, Job)) as (job_native,):
+        check(native.alq_job_cancel(job_native))
+
+
+def job_get_id(job: Job | None) -> str | None:
+    """Writes to `*job_id` the id that the server knows the job by, for `alq_provider_get_job`.
+
+    It is zero-terminated text the job owns: do not free it. It is valid until the job is freed.
+    """
+    with runtime.use_handles((job, Job)) as (job_native,):
+        job_id_native = ctypes.c_char_p()
+        check(native.alq_job_get_id(job_native, ctypes.byref(job_id_native)))
+        return runtime.read_text(job_id_native.value)
+
+
+def job_get_result(job: Job | None) -> JobResult:
+    """Waits until the job has ended, and gives what its circuits measured. A job that failed or was
+    cancelled is refused with the reason.
+
+    On success `*result` is a handle to free with `alq_job_result_free`; on failure it is null.
+    """
+    with runtime.use_handles((job, Job)) as (job_native,):
+        result_native = ctypes.c_void_p()
+        check(native.alq_job_get_result(job_native, ctypes.byref(result_native)))
+        return JobResult(result_native.value)
+
+
+def job_get_status(job: Job | None) -> JobStatus:
+    """Asks the server how far the job is, and writes it to `*job_status`."""
+    with runtime.use_handles((job, Job)) as (job_native,):
+        job_status_native = ctypes.c_int32()
+        check(native.alq_job_get_status(job_native, ctypes.byref(job_status_native)))
+        return JobStatus(job_status_native.value)
+
+
+def job_result_get_circuit_count(result: JobResult | None) -> int:
+    """Writes to `*count` how many circuits the job had."""
+    with runtime.use_handles((result, JobResult)) as (result_native,):
+        count_native = ctypes.c_size_t()
+        check(native.alq_job_result_get_circuit_count(result_native, ctypes.byref(count_native)))
+        return count_native.value
+
+
+def job_result_get_counts(result: JobResult | None, index: int) -> Counts:
+    """Gives how many shots gave each value of the bits of the circuit at `index`, from 0.
+
+    On success `*counts` is a handle to free with `alq_counts_free`; on failure it is null.
+    """
+    with runtime.use_handles((result, JobResult)) as (result_native,):
+        index_native = runtime.check_integer(index, 0, 0xFFFF_FFFF_FFFF_FFFF, "index")
+        counts_native = ctypes.c_void_p()
+        check(native.alq_job_result_get_counts(result_native, index_native, ctypes.byref(counts_native)))
+        return Counts(counts_native.value)
+
+
+def job_result_get_shots(result: JobResult | None) -> int:
+    """Writes to `*shots` how many times each circuit was run."""
+    with runtime.use_handles((result, JobResult)) as (result_native,):
+        shots_native = ctypes.c_uint64()
+        check(native.alq_job_result_get_shots(result_native, ctypes.byref(shots_native)))
+        return shots_native.value
+
+
+def job_wait(job: Job | None, timeout: float) -> JobStatus:
+    """Waits until the job has ended, or for `timeout` seconds, and writes to `*job_status` how far it
+    is then. A job that has not ended is no failure: it may be waited for again.
+    """
+    with runtime.use_handles((job, Job)) as (job_native,):
+        timeout_native = runtime.check_number(timeout, "timeout")
+        job_status_native = ctypes.c_int32()
+        check(native.alq_job_wait(job_native, timeout_native, ctypes.byref(job_status_native)))
+        return JobStatus(job_status_native.value)
+
+
 def latex_options_new() -> LatexOptions:
     """Makes the options a LaTeX drawing has unless told otherwise: rows of at most 25 columns.
 
@@ -800,6 +956,56 @@ def prepare_state(amplitudes: Sequence[Complex]) -> QuantumCircuit:
     circuit_native = ctypes.c_void_p()
     check(native.alq_prepare_state(amplitudes_native, amplitude_count_native, ctypes.byref(circuit_native)))
     return QuantumCircuit(circuit_native.value)
+
+
+def provider_get_backend(provider: Provider | None, name: str | None) -> Backend:
+    """Asks the server for the quantum computer of a name.
+
+    On success `*backend` is a handle to free with `alq_backend_free`; on failure it is null.
+    """
+    with runtime.use_handles((provider, Provider)) as (provider_native,):
+        name_native = runtime.encode_text(name, "name")
+        backend_native = ctypes.c_void_p()
+        check(native.alq_provider_get_backend(provider_native, name_native, ctypes.byref(backend_native)))
+        return Backend(backend_native.value)
+
+
+def provider_get_backends(provider: Provider | None) -> Backends:
+    """Asks the server for the quantum computers it knows, those that are offline too.
+
+    On success `*backends` is a handle to free with `alq_backends_free`; on failure it is null.
+    """
+    with runtime.use_handles((provider, Provider)) as (provider_native,):
+        backends_native = ctypes.c_void_p()
+        check(native.alq_provider_get_backends(provider_native, ctypes.byref(backends_native)))
+        return Backends(backends_native.value)
+
+
+def provider_get_job(provider: Provider | None, job_id: str | None) -> Job:
+    """Asks the server for a job that was sent before, by its id, from this program or another. The
+    bits of its counts are in one register, unless the server has kept the circuits.
+
+    On success `*job` is a handle to free with `alq_job_free`; on failure it is null.
+    """
+    with runtime.use_handles((provider, Provider)) as (provider_native,):
+        job_id_native = runtime.encode_text(job_id, "job_id")
+        job_native = ctypes.c_void_p()
+        check(native.alq_provider_get_job(provider_native, job_id_native, ctypes.byref(job_native)))
+        return Job(job_native.value)
+
+
+def provider_new(url: str | None, token: str | None) -> Provider:
+    """Makes a provider of the server at `url`, such as `https://api.example.com` or
+    `http://localhost:8002`. `token` is the app token of an account on it, or null for a server
+    that asks for none. Nothing is sent yet.
+
+    On success `*provider` is a handle to free with `alq_provider_free`; on failure it is null.
+    """
+    url_native = runtime.encode_text(url, "url")
+    token_native = runtime.encode_text(token, "token")
+    provider_native = ctypes.c_void_p()
+    check(native.alq_provider_new(url_native, token_native, ctypes.byref(provider_native)))
+    return Provider(provider_native.value)
 
 
 def qaoa_ansatz(cost_operator: SparsePauliOp | None, reps: int) -> QuantumCircuit:
@@ -1217,6 +1423,23 @@ def real_amplitudes(num_qubits: int, entanglement: Entanglement, reps: int) -> Q
     circuit_native = ctypes.c_void_p()
     check(native.alq_real_amplitudes(num_qubits_native, entanglement_native, reps_native, ctypes.byref(circuit_native)))
     return QuantumCircuit(circuit_native.value)
+
+
+def run_options_new() -> RunOptions:
+    """Makes the options of a job: 1024 shots.
+
+    On success `*options` is a handle to free with `alq_run_options_free`; on failure it is null.
+    """
+    options_native = ctypes.c_void_p()
+    check(native.alq_run_options_new(ctypes.byref(options_native)))
+    return RunOptions(options_native.value)
+
+
+def run_options_set_shots(options: RunOptions | None, shots: int) -> None:
+    """Sets how many times each circuit is run."""
+    with runtime.use_handles((options, RunOptions)) as (options_native,):
+        shots_native = runtime.check_integer(shots, 0, 0xFFFF_FFFF_FFFF_FFFF, "shots")
+        check(native.alq_run_options_set_shots(options_native, shots_native))
 
 
 def simulate(circuit: QuantumCircuit | None, options: SimulationOptions | None) -> SimulationResult:

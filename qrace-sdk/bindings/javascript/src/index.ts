@@ -13,7 +13,7 @@
 // A program that does not name the types of `using` gets them with the package.
 /// <reference lib="esnext.disposable" preserve="true" />
 
-/** Quantum circuits as OpenQASM 3 programs: built, drawn and simulated. */
+/** Quantum circuits as OpenQASM 3 programs: built, drawn, simulated and run on quantum computers. */
 
 export { type Angle, QuantumCircuit, type Register } from './circuit.js';
 export type { Condition, Instruction } from './instructions.js';
@@ -54,5 +54,7 @@ export type {
   Theme,
 } from './drawing.js';
 export { convertQasm2, formatQasm } from './qasm.js';
+export { Backend, isFinalStatus, Job, JobResult, Provider } from './provider.js';
+export type { JobStatus, ResultOptions, RunOptions, WaitOptions } from './provider.js';
 export { AlqontrolError, type ErrorKind } from './errors.js';
 export { version } from './native.js';

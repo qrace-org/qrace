@@ -19,6 +19,7 @@
 #include <alqontrol/drawing.hpp>
 #include <alqontrol/error.hpp>
 #include <alqontrol/observable.hpp>
+#include <alqontrol/provider.hpp>
 #include <alqontrol/qasm.hpp>
 #include <alqontrol/simulation.hpp>
 #include <alqontrol/statevector.hpp>

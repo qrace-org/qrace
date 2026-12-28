@@ -23,4 +23,13 @@ public enum ErrorKind
 
     /// <summary>A fault of alqontrol's own.</summary>
     InternalError,
+
+    /// <summary>A server could not be reached, or the connection broke.</summary>
+    ConnectionError,
+
+    /// <summary>A server did not answer in time.</summary>
+    Timeout,
+
+    /// <summary>A server or a quantum computer reported a failure of its own, such as a job that failed.</summary>
+    BackendError,
 }

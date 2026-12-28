@@ -47,6 +47,100 @@ internal static unsafe class AlqApi
     }
 
     /// <summary>
+    /// Writes to `*info` what the server said of the backend when it was asked for it.
+    /// </summary>
+    public static AlqBackendInfo BackendGetInfo(AlqBackend? backend)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(backend);
+        AlqBackendInfoNative infoNative = default;
+        Check(Native.alq_backend_get_info(uses.GetPointer(backend), &infoNative));
+        return AlqBackendInfo.FromNative(infoNative);
+    }
+
+    /// <summary>
+    /// Asks the server for the gates of the backend and the qubits it couples, as its latest
+    /// calibration has them: what to transpile a circuit to before it is run.
+    ///
+    /// On success `*target` is a handle to free with `alq_target_free`; on failure it is null.
+    /// </summary>
+    public static AlqTarget BackendGetTarget(AlqBackend? backend)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(backend);
+        nint targetNative = default;
+        Check(Native.alq_backend_get_target(uses.GetPointer(backend), &targetNative));
+        return new AlqTarget(targetNative);
+    }
+
+    /// <summary>
+    /// Sends circuits to be run, as one job, without waiting for it. `options` may be null for the
+    /// default ones.
+    ///
+    /// Qubit 0 of a circuit is qubit 0 of the backend, which refuses a gate on two qubits that it does
+    /// not couple: a circuit of several qubits is best transpiled to `alq_backend_get_target` first.
+    ///
+    /// On success `*job` is a handle to free with `alq_job_free`; on failure it is null.
+    /// </summary>
+    public static AlqJob BackendRun(AlqBackend? backend, AlqCircuits? circuits, AlqRunOptions? options)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(backend, circuits, options);
+        nint jobNative = default;
+        Check(Native.alq_backend_run(uses.GetPointer(backend), uses.GetPointer(circuits), uses.GetPointer(options), &jobNative));
+        return new AlqJob(jobNative);
+    }
+
+    /// <summary>
+    /// Gives the backend at `index`, from 0, as a handle of its own.
+    ///
+    /// On success `*backend` is a handle to free with `alq_backend_free`; on failure it is null.
+    /// </summary>
+    public static AlqBackend BackendsGetBackend(AlqBackends? backends, nuint index)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(backends);
+        nint backendNative = default;
+        Check(Native.alq_backends_get_backend(uses.GetPointer(backends), index, &backendNative));
+        return new AlqBackend(backendNative);
+    }
+
+    /// <summary>
+    /// Writes to `*count` how many backends there are.
+    /// </summary>
+    public static nuint BackendsGetCount(AlqBackends? backends)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(backends);
+        nuint countNative = default;
+        Check(Native.alq_backends_get_count(uses.GetPointer(backends), &countNative));
+        return countNative;
+    }
+
+    /// <summary>
+    /// Adds a copy of a circuit to the end of the list.
+    /// </summary>
+    public static void CircuitsAdd(AlqCircuits? circuits, AlqQuantumCircuit? circuit)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(circuits, circuit);
+        Check(Native.alq_circuits_add(uses.GetPointer(circuits), uses.GetPointer(circuit)));
+    }
+
+    /// <summary>
+    /// Makes a list of circuits, empty, to be sent as one job.
+    ///
+    /// On success `*circuits` is a handle to free with `alq_circuits_free`; on failure it is null.
+    /// </summary>
+    public static AlqCircuits CircuitsNew()
+    {
+        using var arena = new Arena();
+        nint circuitsNative = default;
+        Check(Native.alq_circuits_new(&circuitsNative));
+        return new AlqCircuits(circuitsNative);
+    }
+
+    /// <summary>
     /// Writes an OpenQASM 2 program as OpenQASM 3, each statement on the line it was on: the version
     /// becomes 3.0, and `qelib1.inc` becomes `stdgates.inc` with definitions of the gates that file
     /// lacks and the program uses.
@@ -633,6 +727,108 @@ internal static unsafe class AlqApi
     }
 
     /// <summary>
+    /// Asks the backend to cancel the job. Only the program that sent a job can.
+    /// </summary>
+    public static void JobCancel(AlqJob? job)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(job);
+        Check(Native.alq_job_cancel(uses.GetPointer(job)));
+    }
+
+    /// <summary>
+    /// Writes to `*job_id` the id that the server knows the job by, for `alq_provider_get_job`.
+    ///
+    /// It is zero-terminated text the job owns: do not free it. It is valid until the job is freed.
+    /// </summary>
+    public static string? JobGetId(AlqJob? job)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(job);
+        byte* jobIdNative = null;
+        Check(Native.alq_job_get_id(uses.GetPointer(job), &jobIdNative));
+        return Arena.ReadText(jobIdNative);
+    }
+
+    /// <summary>
+    /// Waits until the job has ended, and gives what its circuits measured. A job that failed or was
+    /// cancelled is refused with the reason.
+    ///
+    /// On success `*result` is a handle to free with `alq_job_result_free`; on failure it is null.
+    /// </summary>
+    public static AlqJobResult JobGetResult(AlqJob? job)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(job);
+        nint resultNative = default;
+        Check(Native.alq_job_get_result(uses.GetPointer(job), &resultNative));
+        return new AlqJobResult(resultNative);
+    }
+
+    /// <summary>
+    /// Asks the server how far the job is, and writes it to `*job_status`.
+    /// </summary>
+    public static AlqJobStatus JobGetStatus(AlqJob? job)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(job);
+        int jobStatusNative = default;
+        Check(Native.alq_job_get_status(uses.GetPointer(job), &jobStatusNative));
+        return (AlqJobStatus)jobStatusNative;
+    }
+
+    /// <summary>
+    /// Writes to `*count` how many circuits the job had.
+    /// </summary>
+    public static nuint JobResultGetCircuitCount(AlqJobResult? result)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(result);
+        nuint countNative = default;
+        Check(Native.alq_job_result_get_circuit_count(uses.GetPointer(result), &countNative));
+        return countNative;
+    }
+
+    /// <summary>
+    /// Gives how many shots gave each value of the bits of the circuit at `index`, from 0.
+    ///
+    /// On success `*counts` is a handle to free with `alq_counts_free`; on failure it is null.
+    /// </summary>
+    public static AlqCounts JobResultGetCounts(AlqJobResult? result, nuint index)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(result);
+        nint countsNative = default;
+        Check(Native.alq_job_result_get_counts(uses.GetPointer(result), index, &countsNative));
+        return new AlqCounts(countsNative);
+    }
+
+    /// <summary>
+    /// Writes to `*shots` how many times each circuit was run.
+    /// </summary>
+    public static ulong JobResultGetShots(AlqJobResult? result)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(result);
+        ulong shotsNative = default;
+        Check(Native.alq_job_result_get_shots(uses.GetPointer(result), &shotsNative));
+        return shotsNative;
+    }
+
+    /// <summary>
+    /// Waits until the job has ended, or for `timeout` seconds, and writes to `*job_status` how far it
+    /// is then. A job that has not ended is no failure: it may be waited for again.
+    /// </summary>
+    public static AlqJobStatus JobWait(AlqJob? job, double timeout)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(job);
+        int jobStatusNative = default;
+        Check(Native.alq_job_wait(uses.GetPointer(job), timeout, &jobStatusNative));
+        return (AlqJobStatus)jobStatusNative;
+    }
+
+    /// <summary>
     /// Makes the options a LaTeX drawing has unless told otherwise: rows of at most 25 columns.
     ///
     /// On success `*options` is a handle to free with `alq_latex_options_free`; on failure it is
@@ -908,6 +1104,64 @@ internal static unsafe class AlqApi
         nint circuitNative = default;
         Check(Native.alq_prepare_state(amplitudesNative, amplitudeCountNative, &circuitNative));
         return new AlqQuantumCircuit(circuitNative);
+    }
+
+    /// <summary>
+    /// Asks the server for the quantum computer of a name.
+    ///
+    /// On success `*backend` is a handle to free with `alq_backend_free`; on failure it is null.
+    /// </summary>
+    public static AlqBackend ProviderGetBackend(AlqProvider? provider, string? name)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(provider);
+        nint backendNative = default;
+        Check(Native.alq_provider_get_backend(uses.GetPointer(provider), arena.Text(name), &backendNative));
+        return new AlqBackend(backendNative);
+    }
+
+    /// <summary>
+    /// Asks the server for the quantum computers it knows, those that are offline too.
+    ///
+    /// On success `*backends` is a handle to free with `alq_backends_free`; on failure it is null.
+    /// </summary>
+    public static AlqBackends ProviderGetBackends(AlqProvider? provider)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(provider);
+        nint backendsNative = default;
+        Check(Native.alq_provider_get_backends(uses.GetPointer(provider), &backendsNative));
+        return new AlqBackends(backendsNative);
+    }
+
+    /// <summary>
+    /// Asks the server for a job that was sent before, by its id, from this program or another. The
+    /// bits of its counts are in one register, unless the server has kept the circuits.
+    ///
+    /// On success `*job` is a handle to free with `alq_job_free`; on failure it is null.
+    /// </summary>
+    public static AlqJob ProviderGetJob(AlqProvider? provider, string? jobId)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(provider);
+        nint jobNative = default;
+        Check(Native.alq_provider_get_job(uses.GetPointer(provider), arena.Text(jobId), &jobNative));
+        return new AlqJob(jobNative);
+    }
+
+    /// <summary>
+    /// Makes a provider of the server at `url`, such as `https://api.example.com` or
+    /// `http://localhost:8002`. `token` is the app token of an account on it, or null for a server
+    /// that asks for none. Nothing is sent yet.
+    ///
+    /// On success `*provider` is a handle to free with `alq_provider_free`; on failure it is null.
+    /// </summary>
+    public static AlqProvider ProviderNew(string? url, string? token)
+    {
+        using var arena = new Arena();
+        nint providerNative = default;
+        Check(Native.alq_provider_new(arena.Text(url), arena.Text(token), &providerNative));
+        return new AlqProvider(providerNative);
     }
 
     /// <summary>
@@ -1411,6 +1665,29 @@ internal static unsafe class AlqApi
         nint circuitNative = default;
         Check(Native.alq_real_amplitudes(numQubits, (int)Arena.Checked(entanglement), reps, &circuitNative));
         return new AlqQuantumCircuit(circuitNative);
+    }
+
+    /// <summary>
+    /// Makes the options of a job: 1024 shots.
+    ///
+    /// On success `*options` is a handle to free with `alq_run_options_free`; on failure it is null.
+    /// </summary>
+    public static AlqRunOptions RunOptionsNew()
+    {
+        using var arena = new Arena();
+        nint optionsNative = default;
+        Check(Native.alq_run_options_new(&optionsNative));
+        return new AlqRunOptions(optionsNative);
+    }
+
+    /// <summary>
+    /// Sets how many times each circuit is run.
+    /// </summary>
+    public static void RunOptionsSetShots(AlqRunOptions? options, ulong shots)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(options);
+        Check(Native.alq_run_options_set_shots(uses.GetPointer(options), shots));
     }
 
     /// <summary>

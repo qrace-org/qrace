@@ -22,6 +22,7 @@
 #include "case_tests.hpp"
 #include "circuit_tests.hpp"
 #include "drawing_tests.hpp"
+#include "provider_tests.hpp"
 #include "simulation_tests.hpp"
 #include "transpile_tests.hpp"
 #include "utils/testing.hpp"
@@ -41,6 +42,7 @@ int main(int argument_count, char** arguments) {
              simulation_tests(),
              algorithm_tests(),
              transpile_tests(),
+             provider_tests(repository),
          }) {
         tests.insert(tests.end(), group.begin(), group.end());
     }

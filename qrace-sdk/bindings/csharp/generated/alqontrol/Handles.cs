@@ -21,6 +21,54 @@ using System;
 using System.Runtime.InteropServices;
 
 /// <summary>
+/// A quantum computer that a server knows.
+/// </summary>
+internal sealed class AlqBackend : AlqHandle
+{
+    internal AlqBackend(nint pointer)
+        : base(pointer, isShared: true)
+    {
+    }
+
+    private protected override void Free(nint pointer)
+    {
+        Native.alq_backend_free(pointer);
+    }
+}
+
+/// <summary>
+/// The quantum computers a server knew when it was asked.
+/// </summary>
+internal sealed class AlqBackends : AlqHandle
+{
+    internal AlqBackends(nint pointer)
+        : base(pointer, isShared: true)
+    {
+    }
+
+    private protected override void Free(nint pointer)
+    {
+        Native.alq_backends_free(pointer);
+    }
+}
+
+/// <summary>
+/// Circuits to be sent as one job.
+/// </summary>
+internal sealed class AlqCircuits : AlqHandle
+{
+    internal AlqCircuits(nint pointer)
+        : base(pointer, isShared: false)
+    {
+    }
+
+    private protected override void Free(nint pointer)
+    {
+        Native.alq_circuits_free(pointer);
+    }
+}
+
+/// <summary>
 /// A count for each key, in the order of the keys as text: how many shots measured each value
 /// of the bits, or how many of each operation a circuit has.
 /// </summary>
@@ -122,6 +170,38 @@ internal sealed class AlqInstructions : AlqHandle
 }
 
 /// <summary>
+/// Circuits that were sent to a quantum computer.
+/// </summary>
+internal sealed class AlqJob : AlqHandle
+{
+    internal AlqJob(nint pointer)
+        : base(pointer, isShared: true)
+    {
+    }
+
+    private protected override void Free(nint pointer)
+    {
+        Native.alq_job_free(pointer);
+    }
+}
+
+/// <summary>
+/// What the circuits of a job measured.
+/// </summary>
+internal sealed class AlqJobResult : AlqHandle
+{
+    internal AlqJobResult(nint pointer)
+        : base(pointer, isShared: true)
+    {
+    }
+
+    private protected override void Free(nint pointer)
+    {
+        Native.alq_job_result_free(pointer);
+    }
+}
+
+/// <summary>
 /// How a circuit is drawn as LaTeX. Each option is set by a function of its own.
 /// </summary>
 internal sealed class AlqLatexOptions : AlqHandle
@@ -189,6 +269,22 @@ internal sealed class AlqNoiseModel : AlqHandle
 }
 
 /// <summary>
+/// A server that knows some quantum computers, and the token of an account on it.
+/// </summary>
+internal sealed class AlqProvider : AlqHandle
+{
+    internal AlqProvider(nint pointer)
+        : base(pointer, isShared: true)
+    {
+    }
+
+    private protected override void Free(nint pointer)
+    {
+        Native.alq_provider_free(pointer);
+    }
+}
+
+/// <summary>
 /// A quantum circuit: an OpenQASM 3 program, and what is added to it.
 ///
 /// A qubit is the number of its place among the qubits of the circuit, from 0, and a bit that
@@ -204,6 +300,22 @@ internal sealed class AlqQuantumCircuit : AlqHandle
     private protected override void Free(nint pointer)
     {
         Native.alq_quantum_circuit_free(pointer);
+    }
+}
+
+/// <summary>
+/// How the circuits of a job are run.
+/// </summary>
+internal sealed class AlqRunOptions : AlqHandle
+{
+    internal AlqRunOptions(nint pointer)
+        : base(pointer, isShared: false)
+    {
+    }
+
+    private protected override void Free(nint pointer)
+    {
+        Native.alq_run_options_free(pointer);
     }
 }
 

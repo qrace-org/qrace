@@ -46,7 +46,7 @@ public sealed class Target : IDisposable
         handle = AlqApi.TargetNew(Arguments.CheckCount(numQubits, nameof(numQubits)), [.. couplings], [.. gates]);
     }
 
-    private Target(AlqTarget handle)
+    internal Target(AlqTarget handle)
     {
         this.handle = handle;
     }

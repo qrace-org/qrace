@@ -34,6 +34,21 @@ AlqCoupling <- function(qubit1 = NULL, qubit2 = NULL) {
 }
 
 # Frees it now, and not once R finds that nothing holds it. A second time does nothing.
+alq_backend_free <- function(handle) {
+  invisible(.Call(C_alq_backend_free, handle))
+}
+
+# Frees it now, and not once R finds that nothing holds it. A second time does nothing.
+alq_backends_free <- function(handle) {
+  invisible(.Call(C_alq_backends_free, handle))
+}
+
+# Frees it now, and not once R finds that nothing holds it. A second time does nothing.
+alq_circuits_free <- function(handle) {
+  invisible(.Call(C_alq_circuits_free, handle))
+}
+
+# Frees it now, and not once R finds that nothing holds it. A second time does nothing.
 alq_counts_free <- function(handle) {
   invisible(.Call(C_alq_counts_free, handle))
 }
@@ -64,6 +79,16 @@ alq_instructions_free <- function(handle) {
 }
 
 # Frees it now, and not once R finds that nothing holds it. A second time does nothing.
+alq_job_free <- function(handle) {
+  invisible(.Call(C_alq_job_free, handle))
+}
+
+# Frees it now, and not once R finds that nothing holds it. A second time does nothing.
+alq_job_result_free <- function(handle) {
+  invisible(.Call(C_alq_job_result_free, handle))
+}
+
+# Frees it now, and not once R finds that nothing holds it. A second time does nothing.
 alq_latex_options_free <- function(handle) {
   invisible(.Call(C_alq_latex_options_free, handle))
 }
@@ -84,8 +109,18 @@ alq_noise_model_free <- function(handle) {
 }
 
 # Frees it now, and not once R finds that nothing holds it. A second time does nothing.
+alq_provider_free <- function(handle) {
+  invisible(.Call(C_alq_provider_free, handle))
+}
+
+# Frees it now, and not once R finds that nothing holds it. A second time does nothing.
 alq_quantum_circuit_free <- function(handle) {
   invisible(.Call(C_alq_quantum_circuit_free, handle))
+}
+
+# Frees it now, and not once R finds that nothing holds it. A second time does nothing.
+alq_run_options_free <- function(handle) {
+  invisible(.Call(C_alq_run_options_free, handle))
 }
 
 # Frees it now, and not once R finds that nothing holds it. A second time does nothing.
@@ -135,6 +170,54 @@ alq_transpile_options_free <- function(handle) {
 # null.
 alq_adder <- function(num_state_qubits) {
   alq_check(.Call(C_alq_adder, num_state_qubits))
+}
+
+# Writes to `*info` what the server said of the backend when it was asked for it.
+alq_backend_get_info <- function(backend) {
+  alq_check(.Call(C_alq_backend_get_info, backend))
+}
+
+# Asks the server for the gates of the backend and the qubits it couples, as its latest
+# calibration has them: what to transpile a circuit to before it is run.
+#
+# On success `*target` is a handle to free with `alq_target_free`; on failure it is null.
+alq_backend_get_target <- function(backend) {
+  alq_check(.Call(C_alq_backend_get_target, backend))
+}
+
+# Sends circuits to be run, as one job, without waiting for it. `options` may be null for the
+# default ones.
+#
+# Qubit 0 of a circuit is qubit 0 of the backend, which refuses a gate on two qubits that it does
+# not couple: a circuit of several qubits is best transpiled to `alq_backend_get_target` first.
+#
+# On success `*job` is a handle to free with `alq_job_free`; on failure it is null.
+alq_backend_run <- function(backend, circuits, options) {
+  alq_check(.Call(C_alq_backend_run, backend, circuits, options))
+}
+
+# Gives the backend at `index`, from 0, as a handle of its own.
+#
+# On success `*backend` is a handle to free with `alq_backend_free`; on failure it is null.
+alq_backends_get_backend <- function(backends, index) {
+  alq_check(.Call(C_alq_backends_get_backend, backends, index))
+}
+
+# Writes to `*count` how many backends there are.
+alq_backends_get_count <- function(backends) {
+  alq_check(.Call(C_alq_backends_get_count, backends))
+}
+
+# Adds a copy of a circuit to the end of the list.
+alq_circuits_add <- function(circuits, circuit) {
+  alq_check(.Call(C_alq_circuits_add, circuits, circuit))
+}
+
+# Makes a list of circuits, empty, to be sent as one job.
+#
+# On success `*circuits` is a handle to free with `alq_circuits_free`; on failure it is null.
+alq_circuits_new <- function() {
+  alq_check(.Call(C_alq_circuits_new))
 }
 
 # Writes an OpenQASM 2 program as OpenQASM 3, each statement on the line it was on: the version
@@ -452,6 +535,54 @@ alq_instructions_get_qubits <- function(instructions, index) {
   alq_check(.Call(C_alq_instructions_get_qubits, instructions, index))
 }
 
+# Asks the backend to cancel the job. Only the program that sent a job can.
+alq_job_cancel <- function(job) {
+  alq_check(.Call(C_alq_job_cancel, job))
+}
+
+# Writes to `*job_id` the id that the server knows the job by, for `alq_provider_get_job`.
+#
+# It is zero-terminated text the job owns: do not free it. It is valid until the job is freed.
+alq_job_get_id <- function(job) {
+  alq_check(.Call(C_alq_job_get_id, job))
+}
+
+# Waits until the job has ended, and gives what its circuits measured. A job that failed or was
+# cancelled is refused with the reason.
+#
+# On success `*result` is a handle to free with `alq_job_result_free`; on failure it is null.
+alq_job_get_result <- function(job) {
+  alq_check(.Call(C_alq_job_get_result, job))
+}
+
+# Asks the server how far the job is, and writes it to `*job_status`.
+alq_job_get_status <- function(job) {
+  alq_check(.Call(C_alq_job_get_status, job))
+}
+
+# Writes to `*count` how many circuits the job had.
+alq_job_result_get_circuit_count <- function(result) {
+  alq_check(.Call(C_alq_job_result_get_circuit_count, result))
+}
+
+# Gives how many shots gave each value of the bits of the circuit at `index`, from 0.
+#
+# On success `*counts` is a handle to free with `alq_counts_free`; on failure it is null.
+alq_job_result_get_counts <- function(result, index) {
+  alq_check(.Call(C_alq_job_result_get_counts, result, index))
+}
+
+# Writes to `*shots` how many times each circuit was run.
+alq_job_result_get_shots <- function(result) {
+  alq_check(.Call(C_alq_job_result_get_shots, result))
+}
+
+# Waits until the job has ended, or for `timeout` seconds, and writes to `*job_status` how far it
+# is then. A job that has not ended is no failure: it may be waited for again.
+alq_job_wait <- function(job, timeout) {
+  alq_check(.Call(C_alq_job_wait, job, timeout))
+}
+
 # Makes the options a LaTeX drawing has unless told otherwise: rows of at most 25 columns.
 #
 # On success `*options` is a handle to free with `alq_latex_options_free`; on failure it is
@@ -606,6 +737,37 @@ alq_phase_estimation <- function(num_evaluation_qubits, unitary) {
 # null.
 alq_prepare_state <- function(amplitudes) {
   alq_check(.Call(C_alq_prepare_state, amplitudes))
+}
+
+# Asks the server for the quantum computer of a name.
+#
+# On success `*backend` is a handle to free with `alq_backend_free`; on failure it is null.
+alq_provider_get_backend <- function(provider, name) {
+  alq_check(.Call(C_alq_provider_get_backend, provider, name))
+}
+
+# Asks the server for the quantum computers it knows, those that are offline too.
+#
+# On success `*backends` is a handle to free with `alq_backends_free`; on failure it is null.
+alq_provider_get_backends <- function(provider) {
+  alq_check(.Call(C_alq_provider_get_backends, provider))
+}
+
+# Asks the server for a job that was sent before, by its id, from this program or another. The
+# bits of its counts are in one register, unless the server has kept the circuits.
+#
+# On success `*job` is a handle to free with `alq_job_free`; on failure it is null.
+alq_provider_get_job <- function(provider, job_id) {
+  alq_check(.Call(C_alq_provider_get_job, provider, job_id))
+}
+
+# Makes a provider of the server at `url`, such as `https://api.example.com` or
+# `http://localhost:8002`. `token` is the app token of an account on it, or null for a server
+# that asks for none. Nothing is sent yet.
+#
+# On success `*provider` is a handle to free with `alq_provider_free`; on failure it is null.
+alq_provider_new <- function(url, token) {
+  alq_check(.Call(C_alq_provider_new, url, token))
 }
 
 # Makes the ansatz of QAOA for a cost to make the least: every value alike, and then `reps`
@@ -874,6 +1036,18 @@ alq_quantum_circuit_to_qasm <- function(circuit) {
 # null.
 alq_real_amplitudes <- function(num_qubits, entanglement, reps) {
   alq_check(.Call(C_alq_real_amplitudes, num_qubits, entanglement, reps))
+}
+
+# Makes the options of a job: 1024 shots.
+#
+# On success `*options` is a handle to free with `alq_run_options_free`; on failure it is null.
+alq_run_options_new <- function() {
+  alq_check(.Call(C_alq_run_options_new))
+}
+
+# Sets how many times each circuit is run.
+alq_run_options_set_shots <- function(options, shots) {
+  alq_check(.Call(C_alq_run_options_set_shots, options, shots))
 }
 
 # Runs a circuit shot by shot, with the noise of the options if they have any, and counts what

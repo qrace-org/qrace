@@ -36,12 +36,40 @@ enum Entanglement {
   }
 }
 
+/// How far a job is.
+enum JobStatus {
+  /// It waits for its turn.
+  queued(0),
+  running(1),
+  /// It ran, and what it measured can be read.
+  done(2),
+  cancelled(3),
+  failed(4);
+
+  const JobStatus(this.value);
+
+  final int value;
+
+  static JobStatus read(int value) {
+    return values.firstWhere(
+      (item) => item.value == value,
+      orElse: () => throw StateError('the library gave $value, which is no JobStatus: it is of another version'),
+    );
+  }
+}
+
 /// What a call came to. Anything but `ALQ_OK` is a failure.
 ///
 /// The numbers are those of rfqontrol's `RfqStatus`, which has more of them: alqontrol has no
 /// instrument to fail.
 enum Status {
   ok(0),
+  /// A server could not be reached, or the connection broke.
+  connectionError(1),
+  /// A server did not answer in time.
+  timeout(2),
+  /// A server or a quantum computer reported a failure of its own, such as a job that failed.
+  backendError(4),
   /// What is asked is not supported: a statement that is not simulated yet, or a circuit of
   /// more qubits than fit in memory.
   unsupported(5),

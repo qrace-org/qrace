@@ -23,6 +23,12 @@ namespace alqontrol {
 
 /// What went wrong in a call the library refused.
 enum class ErrorKind {
+    /// A server could not be reached, or the connection broke.
+    connection_error,
+    /// A server did not answer in time.
+    timeout,
+    /// A server or a quantum computer reported a failure of its own, such as a job that failed.
+    backend_error,
     /// A value cannot be used, or a program has a mistake in it.
     invalid_input,
     /// What is asked is not supported.
@@ -78,6 +84,9 @@ private:
     /// Gives the kind of error a status of the C ABI is.
     static ErrorKind get_kind(std::int32_t status) {
         switch (status) {
+        case ALQ_CONNECTION_ERROR: return ErrorKind::connection_error;
+        case ALQ_TIMEOUT: return ErrorKind::timeout;
+        case ALQ_BACKEND_ERROR: return ErrorKind::backend_error;
         case ALQ_INVALID_INPUT: return ErrorKind::invalid_input;
         case ALQ_UNSUPPORTED: return ErrorKind::unsupported;
         default: return ErrorKind::internal_error;

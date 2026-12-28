@@ -34,6 +34,10 @@ public struct Target: @unchecked Sendable {
         handle = try AlqontrolLayer.targetFromDeviceConfig(text: deviceConfig)
     }
 
+    init(_ handle: AlqontrolLayer.Target) {
+        self.handle = handle
+    }
+
     /// The numbers of its qubits. One may be missing, as that of a qubit out of use.
     public var qubits: [Int] {
         readInfallibly { try AlqontrolLayer.targetGetQubits(target: handle) }

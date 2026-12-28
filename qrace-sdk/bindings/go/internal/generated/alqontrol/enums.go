@@ -38,6 +38,27 @@ func (value Entanglement) isKnown() bool {
 	return false
 }
 
+// How far a job is.
+type JobStatus int32
+
+const (
+	// It waits for its turn.
+	JobStatusQueued  JobStatus = 0
+	JobStatusRunning JobStatus = 1
+	// It ran, and what it measured can be read.
+	JobStatusDone      JobStatus = 2
+	JobStatusCancelled JobStatus = 3
+	JobStatusFailed    JobStatus = 4
+)
+
+func (value JobStatus) isKnown() bool {
+	switch value {
+	case JobStatusQueued, JobStatusRunning, JobStatusDone, JobStatusCancelled, JobStatusFailed:
+		return true
+	}
+	return false
+}
+
 // What a call came to. Anything but `ALQ_OK` is a failure.
 //
 // The numbers are those of rfqontrol's `RfqStatus`, which has more of them: alqontrol has no
@@ -46,6 +67,12 @@ type Status int32
 
 const (
 	StatusOk Status = 0
+	// A server could not be reached, or the connection broke.
+	StatusConnectionError Status = 1
+	// A server did not answer in time.
+	StatusTimeout Status = 2
+	// A server or a quantum computer reported a failure of its own, such as a job that failed.
+	StatusBackendError Status = 4
 	// What is asked is not supported: a statement that is not simulated yet, or a circuit of
 	// more qubits than fit in memory.
 	StatusUnsupported Status = 5
@@ -57,7 +84,7 @@ const (
 
 func (value Status) isKnown() bool {
 	switch value {
-	case StatusOk, StatusUnsupported, StatusInvalidInput, StatusInternalError:
+	case StatusOk, StatusConnectionError, StatusTimeout, StatusBackendError, StatusUnsupported, StatusInvalidInput, StatusInternalError:
 		return true
 	}
 	return false

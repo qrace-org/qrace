@@ -22,8 +22,34 @@ from collections.abc import Sequence
 
 from . import native, runtime
 from .enums import Entanglement
+from .enums import JobStatus
 from .enums import Status
 from .enums import Theme
+
+
+@dataclasses.dataclass
+class BackendInfo:
+    """What a server says of a quantum computer."""
+
+    # Zero-terminated text the backend owns, valid until it is freed, as are the two below.
+    name: str | None = None
+    version: str | None = None
+    # What its owners say of it, or empty text.
+    description: str | None = None
+    num_qubits: int = 0
+    is_online: bool = False
+    is_simulator: bool = False
+
+
+def read_backend_info(item: native.AlqBackendInfo) -> BackendInfo:
+    return BackendInfo(
+        name=runtime.read_text(item.name),
+        version=runtime.read_text(item.version),
+        description=runtime.read_text(item.description),
+        num_qubits=item.num_qubits,
+        is_online=item.is_online,
+        is_simulator=item.is_simulator,
+    )
 
 
 @dataclasses.dataclass

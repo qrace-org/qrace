@@ -19,6 +19,17 @@ import ctypes
 from .._library import open_library
 
 
+class AlqBackendInfo(ctypes.Structure):
+    _fields_ = [
+        ("name", ctypes.c_char_p),
+        ("version", ctypes.c_char_p),
+        ("description", ctypes.c_char_p),
+        ("num_qubits", ctypes.c_size_t),
+        ("is_online", ctypes.c_bool),
+        ("is_simulator", ctypes.c_bool),
+    ]
+
+
 class AlqComplex(ctypes.Structure):
     _fields_ = [
         ("re", ctypes.c_double),
@@ -60,6 +71,46 @@ LIBRARY = open_library("alqontrol_ffi")
 alq_adder = LIBRARY.alq_adder
 alq_adder.argtypes = [ctypes.c_size_t, ctypes.POINTER(ctypes.c_void_p)]
 alq_adder.restype = ctypes.c_int32
+
+alq_backend_free = LIBRARY.alq_backend_free
+alq_backend_free.argtypes = [ctypes.c_void_p]
+alq_backend_free.restype = None
+
+alq_backend_get_info = LIBRARY.alq_backend_get_info
+alq_backend_get_info.argtypes = [ctypes.c_void_p, ctypes.POINTER(AlqBackendInfo)]
+alq_backend_get_info.restype = ctypes.c_int32
+
+alq_backend_get_target = LIBRARY.alq_backend_get_target
+alq_backend_get_target.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
+alq_backend_get_target.restype = ctypes.c_int32
+
+alq_backend_run = LIBRARY.alq_backend_run
+alq_backend_run.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
+alq_backend_run.restype = ctypes.c_int32
+
+alq_backends_free = LIBRARY.alq_backends_free
+alq_backends_free.argtypes = [ctypes.c_void_p]
+alq_backends_free.restype = None
+
+alq_backends_get_backend = LIBRARY.alq_backends_get_backend
+alq_backends_get_backend.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(ctypes.c_void_p)]
+alq_backends_get_backend.restype = ctypes.c_int32
+
+alq_backends_get_count = LIBRARY.alq_backends_get_count
+alq_backends_get_count.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_size_t)]
+alq_backends_get_count.restype = ctypes.c_int32
+
+alq_circuits_add = LIBRARY.alq_circuits_add
+alq_circuits_add.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+alq_circuits_add.restype = ctypes.c_int32
+
+alq_circuits_free = LIBRARY.alq_circuits_free
+alq_circuits_free.argtypes = [ctypes.c_void_p]
+alq_circuits_free.restype = None
+
+alq_circuits_new = LIBRARY.alq_circuits_new
+alq_circuits_new.argtypes = [ctypes.POINTER(ctypes.c_void_p)]
+alq_circuits_new.restype = ctypes.c_int32
 
 alq_convert_qasm2 = LIBRARY.alq_convert_qasm2
 alq_convert_qasm2.argtypes = [ctypes.c_char_p, ctypes.POINTER(ctypes.c_void_p)]
@@ -237,6 +288,46 @@ alq_instructions_get_qubits = LIBRARY.alq_instructions_get_qubits
 alq_instructions_get_qubits.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(ctypes.POINTER(ctypes.c_size_t)), ctypes.POINTER(ctypes.c_size_t)]
 alq_instructions_get_qubits.restype = ctypes.c_int32
 
+alq_job_cancel = LIBRARY.alq_job_cancel
+alq_job_cancel.argtypes = [ctypes.c_void_p]
+alq_job_cancel.restype = ctypes.c_int32
+
+alq_job_free = LIBRARY.alq_job_free
+alq_job_free.argtypes = [ctypes.c_void_p]
+alq_job_free.restype = None
+
+alq_job_get_id = LIBRARY.alq_job_get_id
+alq_job_get_id.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_char_p)]
+alq_job_get_id.restype = ctypes.c_int32
+
+alq_job_get_result = LIBRARY.alq_job_get_result
+alq_job_get_result.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
+alq_job_get_result.restype = ctypes.c_int32
+
+alq_job_get_status = LIBRARY.alq_job_get_status
+alq_job_get_status.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_int32)]
+alq_job_get_status.restype = ctypes.c_int32
+
+alq_job_result_free = LIBRARY.alq_job_result_free
+alq_job_result_free.argtypes = [ctypes.c_void_p]
+alq_job_result_free.restype = None
+
+alq_job_result_get_circuit_count = LIBRARY.alq_job_result_get_circuit_count
+alq_job_result_get_circuit_count.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_size_t)]
+alq_job_result_get_circuit_count.restype = ctypes.c_int32
+
+alq_job_result_get_counts = LIBRARY.alq_job_result_get_counts
+alq_job_result_get_counts.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(ctypes.c_void_p)]
+alq_job_result_get_counts.restype = ctypes.c_int32
+
+alq_job_result_get_shots = LIBRARY.alq_job_result_get_shots
+alq_job_result_get_shots.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint64)]
+alq_job_result_get_shots.restype = ctypes.c_int32
+
+alq_job_wait = LIBRARY.alq_job_wait
+alq_job_wait.argtypes = [ctypes.c_void_p, ctypes.c_double, ctypes.POINTER(ctypes.c_int32)]
+alq_job_wait.restype = ctypes.c_int32
+
 alq_last_error_column = LIBRARY.alq_last_error_column
 alq_last_error_column.argtypes = []
 alq_last_error_column.restype = ctypes.c_uint32
@@ -344,6 +435,26 @@ alq_phase_estimation.restype = ctypes.c_int32
 alq_prepare_state = LIBRARY.alq_prepare_state
 alq_prepare_state.argtypes = [ctypes.POINTER(AlqComplex), ctypes.c_size_t, ctypes.POINTER(ctypes.c_void_p)]
 alq_prepare_state.restype = ctypes.c_int32
+
+alq_provider_free = LIBRARY.alq_provider_free
+alq_provider_free.argtypes = [ctypes.c_void_p]
+alq_provider_free.restype = None
+
+alq_provider_get_backend = LIBRARY.alq_provider_get_backend
+alq_provider_get_backend.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.POINTER(ctypes.c_void_p)]
+alq_provider_get_backend.restype = ctypes.c_int32
+
+alq_provider_get_backends = LIBRARY.alq_provider_get_backends
+alq_provider_get_backends.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
+alq_provider_get_backends.restype = ctypes.c_int32
+
+alq_provider_get_job = LIBRARY.alq_provider_get_job
+alq_provider_get_job.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.POINTER(ctypes.c_void_p)]
+alq_provider_get_job.restype = ctypes.c_int32
+
+alq_provider_new = LIBRARY.alq_provider_new
+alq_provider_new.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.POINTER(ctypes.c_void_p)]
+alq_provider_new.restype = ctypes.c_int32
 
 alq_qaoa_ansatz = LIBRARY.alq_qaoa_ansatz
 alq_qaoa_ansatz.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(ctypes.c_void_p)]
@@ -484,6 +595,18 @@ alq_quantum_circuit_to_qasm.restype = ctypes.c_int32
 alq_real_amplitudes = LIBRARY.alq_real_amplitudes
 alq_real_amplitudes.argtypes = [ctypes.c_size_t, ctypes.c_int32, ctypes.c_size_t, ctypes.POINTER(ctypes.c_void_p)]
 alq_real_amplitudes.restype = ctypes.c_int32
+
+alq_run_options_free = LIBRARY.alq_run_options_free
+alq_run_options_free.argtypes = [ctypes.c_void_p]
+alq_run_options_free.restype = None
+
+alq_run_options_new = LIBRARY.alq_run_options_new
+alq_run_options_new.argtypes = [ctypes.POINTER(ctypes.c_void_p)]
+alq_run_options_new.restype = ctypes.c_int32
+
+alq_run_options_set_shots = LIBRARY.alq_run_options_set_shots
+alq_run_options_set_shots.argtypes = [ctypes.c_void_p, ctypes.c_uint64]
+alq_run_options_set_shots.restype = ctypes.c_int32
 
 alq_simulate = LIBRARY.alq_simulate
 alq_simulate.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]

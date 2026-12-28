@@ -58,12 +58,54 @@ struct Convert<Entanglement> {
     }
 };
 
+/// How far a job is.
+enum class JobStatus {
+    /// It waits for its turn.
+    queued = 0,
+    running = 1,
+    /// It ran, and what it measured can be read.
+    done = 2,
+    cancelled = 3,
+    failed = 4,
+};
+
+template <>
+struct Convert<JobStatus> {
+    using Native = ::AlqJobStatus;
+
+    static ::AlqJobStatus to_native(JobStatus value, Arena&) {
+        switch (value) {
+        case JobStatus::queued:
+            return ::ALQ_JOB_QUEUED;
+        case JobStatus::running:
+            return ::ALQ_JOB_RUNNING;
+        case JobStatus::done:
+            return ::ALQ_JOB_DONE;
+        case JobStatus::cancelled:
+            return ::ALQ_JOB_CANCELLED;
+        case JobStatus::failed:
+            return ::ALQ_JOB_FAILED;
+        }
+        throw std::invalid_argument("no value of JobStatus is " + std::to_string(static_cast<int>(value)));
+    }
+
+    static JobStatus from_native(::AlqJobStatus native) {
+        return static_cast<JobStatus>(native);
+    }
+};
+
 /// What a call came to. Anything but `ALQ_OK` is a failure.
 ///
 /// The numbers are those of rfqontrol's `RfqStatus`, which has more of them: alqontrol has no
 /// instrument to fail.
 enum class Status {
     ok = 0,
+    /// A server could not be reached, or the connection broke.
+    connection_error = 1,
+    /// A server did not answer in time.
+    timeout = 2,
+    /// A server or a quantum computer reported a failure of its own, such as a job that failed.
+    backend_error = 4,
     /// What is asked is not supported: a statement that is not simulated yet, or a circuit of
     /// more qubits than fit in memory.
     unsupported = 5,
@@ -81,6 +123,12 @@ struct Convert<Status> {
         switch (value) {
         case Status::ok:
             return ::ALQ_OK;
+        case Status::connection_error:
+            return ::ALQ_CONNECTION_ERROR;
+        case Status::timeout:
+            return ::ALQ_TIMEOUT;
+        case Status::backend_error:
+            return ::ALQ_BACKEND_ERROR;
         case Status::unsupported:
             return ::ALQ_UNSUPPORTED;
         case Status::invalid_input:

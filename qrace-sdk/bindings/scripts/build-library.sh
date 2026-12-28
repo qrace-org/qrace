@@ -37,11 +37,12 @@ Darwin)
     ;;
 *)
     built_name="$built_name.so"
-    # The calls of `hypot` go to old_hypot.c, which asks glibc for one that 2.34 has too.
-    hypot_dir=$(mktemp -d)
-    trap 'rm -rf "$hypot_dir"' EXIT
-    cc -O2 -fPIC -c "$repository_dir/bindings/scripts/old_hypot.c" -o "$hypot_dir/old_hypot.o"
-    set -- -C "link-arg=$hypot_dir/old_hypot.o" -C link-arg=-Wl,--wrap=hypot
+    # Some calls to glibc go to old_glibc.c, which asks for functions that 2.34 has too.
+    glibc_dir=$(mktemp -d)
+    trap 'rm -rf "$glibc_dir"' EXIT
+    cc -O2 -fPIC -c "$repository_dir/bindings/scripts/old_glibc.c" -o "$glibc_dir/old_glibc.o"
+    set -- -C "link-arg=$glibc_dir/old_glibc.o" -C link-arg=-Wl,--wrap=hypot \
+        -C link-arg=-Wl,--wrap=__isoc23_strtol -C link-arg=-Wl,--wrap=__isoc23_sscanf
     ;;
 esac
 

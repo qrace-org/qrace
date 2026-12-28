@@ -233,6 +233,26 @@ reads both libraries.
 | `alq_measured_bits_new(&measured)`, `alq_measured_bits_free(measured)` | What a device measured, with no bit in it yet. |
 | `alq_measured_bits_set(measured, name, values, value_count)` | What a bit was measured as, by its name, `c[0]`: a 0 or a 1 for every shot. |
 | `alq_get_counts_of_shots(circuit, measured, &counts)` | The [counts](../running-on-hardware.md) of what a device measured, as an `AlqCounts`. `circuit` is the one that ran. |
+| `alq_provider_new(url, token, &provider)`, `alq_provider_free(provider)` | The [server](./provider.md#the-server) at a URL. `token` may be null. Nothing is sent yet. |
+| `alq_provider_get_backends(provider, &backends)` | The [backends](./provider.md#backends) the server knows, as an `AlqBackends`. |
+| `alq_backends_get_count(backends, &count)`, `alq_backends_get_backend(backends, index, &backend)`, `alq_backends_free(backends)` | How many they are, and each of them. |
+| `alq_provider_get_backend(provider, name, &backend)` | The backend of a name. |
+| `alq_backend_get_info(backend, &info)` | What the server said of it, an `AlqBackendInfo`: its `name`, `version`, `description`, `num_qubits`, `is_online` and `is_simulator`. The texts are the backend's. |
+| `alq_backend_get_target(backend, &target)` | Its gates and couplings, to transpile a circuit to. |
+| `alq_circuits_new(&circuits)`, `alq_circuits_add(circuits, circuit)`, `alq_circuits_free(circuits)` | The circuits of one job. Each is copied. |
+| `alq_run_options_new(&options)`, `alq_run_options_set_shots(options, shots)`, `alq_run_options_free(options)` | How they are run: 1024 shots unless told otherwise. |
+| `alq_backend_run(backend, circuits, options, &job)` | Sends them as a [job](./provider.md#jobs), without waiting for it. `options` may be null. |
+| `alq_backend_free(backend)` | Frees a backend. |
+| `alq_provider_get_job(provider, job_id, &job)` | A job that was sent before. |
+| `alq_job_get_id(job, &job_id)` | The id it is found by, a text of the job's. |
+| `alq_job_get_status(job, &job_status)` | How far it is: `ALQ_JOB_QUEUED`, `_RUNNING`, `_DONE`, `_CANCELLED` or `_FAILED`. |
+| `alq_job_wait(job, timeout, &job_status)` | The same, once it has ended or `timeout` seconds are over. |
+| `alq_job_get_result(job, &result)` | What it measured, as an `AlqJobResult`. It waits for the end of the job, however long that takes. |
+| `alq_job_cancel(job)` | Asks the backend to cancel it. |
+| `alq_job_free(job)` | Frees a job, which goes on running. |
+| `alq_job_result_get_shots(result, &shots)`, `alq_job_result_get_circuit_count(result, &count)` | How many times each circuit was run, and how many circuits there were. |
+| `alq_job_result_get_counts(result, index, &counts)` | What a circuit measured, as an `AlqCounts`. |
+| `alq_job_result_free(result)` | Frees the result of a job. |
 | `alq_get_version(&version)` | The version of the library that is loaded, as `2026.12.0`. |
 | `alq_format_qasm(qasm, &formatted)` | A program written the one way the library writes OpenQASM 3, with its comments. |
 | `alq_convert_qasm2(qasm, &converted)` | An OpenQASM 2 program [as OpenQASM 3](./circuit.md#openqasm-2), each statement on the line it was on. |
@@ -246,8 +266,11 @@ binary, with `num_qubits` digits, and it leaves out the values of probability 0.
 | Status | Value | Means |
 | --- | --- | --- |
 | `ALQ_OK` | 0 | The call did what it was asked. |
+| `ALQ_CONNECTION_ERROR` | 1 | A server or a backend could not be reached. |
+| `ALQ_TIMEOUT` | 2 | It did not answer in time. |
+| `ALQ_BACKEND_ERROR` | 4 | It failed itself, or a job did. |
 | `ALQ_UNSUPPORTED` | 5 | What is asked is not supported: a statement that is not simulated yet, or a circuit of more qubits than fit in memory. |
 | `ALQ_INVALID_INPUT` | 6 | A value cannot be used: a program that is not OpenQASM 3, a qubit the circuit lacks, no shots, or a null pointer. |
 | `ALQ_INTERNAL_ERROR` | 7 | A fault in alqontrol itself. |
 
-The values are those of rfqontrol's `RfqStatus`, which has more of them: alqontrol has no instrument to fail.
+The values are those of rfqontrol's `RfqStatus`, whose 4 is a failure of an instrument.

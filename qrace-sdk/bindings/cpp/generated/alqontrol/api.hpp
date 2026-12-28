@@ -71,6 +71,77 @@ inline QuantumCircuit adder(std::size_t num_state_qubits) {
     return QuantumCircuit(circuit_native);
 }
 
+/// Writes to `*info` what the server said of the backend when it was asked for it.
+inline BackendInfo backend_get_info(const Backend& backend) {
+    auto* backend_native = backend.get();
+    Native<BackendInfo> info_native{};
+    check(::alq_backend_get_info(backend_native, &info_native));
+    return from_native<BackendInfo>(info_native);
+}
+
+/// Asks the server for the gates of the backend and the qubits it couples, as its latest
+/// calibration has them: what to transpile a circuit to before it is run.
+///
+/// On success `*target` is a handle to free with `alq_target_free`; on failure it is null.
+inline Target backend_get_target(const Backend& backend) {
+    auto* backend_native = backend.get();
+    ::AlqTarget* target_native = nullptr;
+    check(::alq_backend_get_target(backend_native, &target_native));
+    return Target(target_native);
+}
+
+/// Sends circuits to be run, as one job, without waiting for it. `options` may be null for the
+/// default ones.
+///
+/// Qubit 0 of a circuit is qubit 0 of the backend, which refuses a gate on two qubits that it does
+/// not couple: a circuit of several qubits is best transpiled to `alq_backend_get_target` first.
+///
+/// On success `*job` is a handle to free with `alq_job_free`; on failure it is null.
+inline Job backend_run(const Backend& backend, const Circuits& circuits, const RunOptions& options) {
+    auto* backend_native = backend.get();
+    auto* circuits_native = circuits.get();
+    auto* options_native = options.get();
+    ::AlqJob* job_native = nullptr;
+    check(::alq_backend_run(backend_native, circuits_native, options_native, &job_native));
+    return Job(job_native);
+}
+
+/// Gives the backend at `index`, from 0, as a handle of its own.
+///
+/// On success `*backend` is a handle to free with `alq_backend_free`; on failure it is null.
+inline Backend backends_get_backend(const Backends& backends, std::size_t index) {
+    Arena arena;
+    auto* backends_native = backends.get();
+    const auto index_native = to_native(index, arena);
+    ::AlqBackend* backend_native = nullptr;
+    check(::alq_backends_get_backend(backends_native, index_native, &backend_native));
+    return Backend(backend_native);
+}
+
+/// Writes to `*count` how many backends there are.
+inline std::size_t backends_get_count(const Backends& backends) {
+    auto* backends_native = backends.get();
+    Native<std::size_t> count_native{};
+    check(::alq_backends_get_count(backends_native, &count_native));
+    return from_native<std::size_t>(count_native);
+}
+
+/// Adds a copy of a circuit to the end of the list.
+inline void circuits_add(const Circuits& circuits, const QuantumCircuit& circuit) {
+    auto* circuits_native = circuits.get();
+    auto* circuit_native = circuit.get();
+    check(::alq_circuits_add(circuits_native, circuit_native));
+}
+
+/// Makes a list of circuits, empty, to be sent as one job.
+///
+/// On success `*circuits` is a handle to free with `alq_circuits_free`; on failure it is null.
+inline Circuits circuits_new() {
+    ::AlqCircuits* circuits_native = nullptr;
+    check(::alq_circuits_new(&circuits_native));
+    return Circuits(circuits_native);
+}
+
 /// Writes an OpenQASM 2 program as OpenQASM 3, each statement on the line it was on: the version
 /// becomes 3.0, and `qelib1.inc` becomes `stdgates.inc` with definitions of the gates that file
 /// lacks and the program uses.
@@ -562,6 +633,80 @@ inline std::vector<std::size_t> instructions_get_qubits(const Instructions& inst
     return read_array<std::size_t>(qubits_native, qubit_count_native);
 }
 
+/// Asks the backend to cancel the job. Only the program that sent a job can.
+inline void job_cancel(const Job& job) {
+    auto* job_native = job.get();
+    check(::alq_job_cancel(job_native));
+}
+
+/// Writes to `*job_id` the id that the server knows the job by, for `alq_provider_get_job`.
+///
+/// It is zero-terminated text the job owns: do not free it. It is valid until the job is freed.
+inline std::optional<std::string> job_get_id(const Job& job) {
+    auto* job_native = job.get();
+    Native<std::optional<std::string>> job_id_native{};
+    check(::alq_job_get_id(job_native, &job_id_native));
+    return from_native<std::optional<std::string>>(job_id_native);
+}
+
+/// Waits until the job has ended, and gives what its circuits measured. A job that failed or was
+/// cancelled is refused with the reason.
+///
+/// On success `*result` is a handle to free with `alq_job_result_free`; on failure it is null.
+inline JobResult job_get_result(const Job& job) {
+    auto* job_native = job.get();
+    ::AlqJobResult* result_native = nullptr;
+    check(::alq_job_get_result(job_native, &result_native));
+    return JobResult(result_native);
+}
+
+/// Asks the server how far the job is, and writes it to `*job_status`.
+inline JobStatus job_get_status(const Job& job) {
+    auto* job_native = job.get();
+    Native<JobStatus> job_status_native{};
+    check(::alq_job_get_status(job_native, &job_status_native));
+    return from_native<JobStatus>(job_status_native);
+}
+
+/// Writes to `*count` how many circuits the job had.
+inline std::size_t job_result_get_circuit_count(const JobResult& result) {
+    auto* result_native = result.get();
+    Native<std::size_t> count_native{};
+    check(::alq_job_result_get_circuit_count(result_native, &count_native));
+    return from_native<std::size_t>(count_native);
+}
+
+/// Gives how many shots gave each value of the bits of the circuit at `index`, from 0.
+///
+/// On success `*counts` is a handle to free with `alq_counts_free`; on failure it is null.
+inline Counts job_result_get_counts(const JobResult& result, std::size_t index) {
+    Arena arena;
+    auto* result_native = result.get();
+    const auto index_native = to_native(index, arena);
+    ::AlqCounts* counts_native = nullptr;
+    check(::alq_job_result_get_counts(result_native, index_native, &counts_native));
+    return Counts(counts_native);
+}
+
+/// Writes to `*shots` how many times each circuit was run.
+inline std::uint64_t job_result_get_shots(const JobResult& result) {
+    auto* result_native = result.get();
+    Native<std::uint64_t> shots_native{};
+    check(::alq_job_result_get_shots(result_native, &shots_native));
+    return from_native<std::uint64_t>(shots_native);
+}
+
+/// Waits until the job has ended, or for `timeout` seconds, and writes to `*job_status` how far it
+/// is then. A job that has not ended is no failure: it may be waited for again.
+inline JobStatus job_wait(const Job& job, double timeout) {
+    Arena arena;
+    auto* job_native = job.get();
+    const auto timeout_native = to_native(timeout, arena);
+    Native<JobStatus> job_status_native{};
+    check(::alq_job_wait(job_native, timeout_native, &job_status_native));
+    return from_native<JobStatus>(job_status_native);
+}
+
 /// Makes the options a LaTeX drawing has unless told otherwise: rows of at most 25 columns.
 ///
 /// On success `*options` is a handle to free with `alq_latex_options_free`; on failure it is
@@ -796,6 +941,55 @@ inline QuantumCircuit prepare_state(const std::vector<Complex>& amplitudes) {
     ::AlqQuantumCircuit* circuit_native = nullptr;
     check(::alq_prepare_state(amplitudes_native, amplitude_count_native, &circuit_native));
     return QuantumCircuit(circuit_native);
+}
+
+/// Asks the server for the quantum computer of a name.
+///
+/// On success `*backend` is a handle to free with `alq_backend_free`; on failure it is null.
+inline Backend provider_get_backend(const Provider& provider, const std::optional<std::string>& name) {
+    Arena arena;
+    auto* provider_native = provider.get();
+    const auto name_native = to_native(name, arena);
+    ::AlqBackend* backend_native = nullptr;
+    check(::alq_provider_get_backend(provider_native, name_native, &backend_native));
+    return Backend(backend_native);
+}
+
+/// Asks the server for the quantum computers it knows, those that are offline too.
+///
+/// On success `*backends` is a handle to free with `alq_backends_free`; on failure it is null.
+inline Backends provider_get_backends(const Provider& provider) {
+    auto* provider_native = provider.get();
+    ::AlqBackends* backends_native = nullptr;
+    check(::alq_provider_get_backends(provider_native, &backends_native));
+    return Backends(backends_native);
+}
+
+/// Asks the server for a job that was sent before, by its id, from this program or another. The
+/// bits of its counts are in one register, unless the server has kept the circuits.
+///
+/// On success `*job` is a handle to free with `alq_job_free`; on failure it is null.
+inline Job provider_get_job(const Provider& provider, const std::optional<std::string>& job_id) {
+    Arena arena;
+    auto* provider_native = provider.get();
+    const auto job_id_native = to_native(job_id, arena);
+    ::AlqJob* job_native = nullptr;
+    check(::alq_provider_get_job(provider_native, job_id_native, &job_native));
+    return Job(job_native);
+}
+
+/// Makes a provider of the server at `url`, such as `https://api.example.com` or
+/// `http://localhost:8002`. `token` is the app token of an account on it, or null for a server
+/// that asks for none. Nothing is sent yet.
+///
+/// On success `*provider` is a handle to free with `alq_provider_free`; on failure it is null.
+inline Provider provider_new(const std::optional<std::string>& url, const std::optional<std::string>& token) {
+    Arena arena;
+    const auto url_native = to_native(url, arena);
+    const auto token_native = to_native(token, arena);
+    ::AlqProvider* provider_native = nullptr;
+    check(::alq_provider_new(url_native, token_native, &provider_native));
+    return Provider(provider_native);
 }
 
 /// Makes the ansatz of QAOA for a cost to make the least: every value alike, and then `reps`
@@ -1242,6 +1436,23 @@ inline QuantumCircuit real_amplitudes(std::size_t num_qubits, Entanglement entan
     ::AlqQuantumCircuit* circuit_native = nullptr;
     check(::alq_real_amplitudes(num_qubits_native, entanglement_native, reps_native, &circuit_native));
     return QuantumCircuit(circuit_native);
+}
+
+/// Makes the options of a job: 1024 shots.
+///
+/// On success `*options` is a handle to free with `alq_run_options_free`; on failure it is null.
+inline RunOptions run_options_new() {
+    ::AlqRunOptions* options_native = nullptr;
+    check(::alq_run_options_new(&options_native));
+    return RunOptions(options_native);
+}
+
+/// Sets how many times each circuit is run.
+inline void run_options_set_shots(const RunOptions& options, std::uint64_t shots) {
+    Arena arena;
+    auto* options_native = options.get();
+    const auto shots_native = to_native(shots, arena);
+    check(::alq_run_options_set_shots(options_native, shots_native));
 }
 
 /// Runs a circuit shot by shot, with the noise of the options if they have any, and counts what

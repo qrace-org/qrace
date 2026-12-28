@@ -53,6 +53,85 @@ extension AlqontrolLayer {
         return QuantumCircuit(circuitNative)
     }
 
+    /// Writes to `*info` what the server said of the backend when it was asked for it.
+    static func backendGetInfo(backend: Backend?) throws -> BackendInfo {
+        defer { withExtendedLifetime(backend) {} }
+        let backendNative = backend?.pointer
+        var infoNative = CAlqontrol.AlqBackendInfo()
+        try check(alq_backend_get_info(backendNative, &infoNative))
+        return BackendInfo.read(infoNative)
+    }
+
+    /// Asks the server for the gates of the backend and the qubits it couples, as its latest
+    /// calibration has them: what to transpile a circuit to before it is run.
+    ///
+    /// On success `*target` is a handle to free with `alq_target_free`; on failure it is null.
+    static func backendGetTarget(backend: Backend?) throws -> Target {
+        defer { withExtendedLifetime(backend) {} }
+        let backendNative = backend?.pointer
+        var targetNative: OpaquePointer?
+        try check(alq_backend_get_target(backendNative, &targetNative))
+        return Target(targetNative)
+    }
+
+    /// Sends circuits to be run, as one job, without waiting for it. `options` may be null for the
+    /// default ones.
+    ///
+    /// Qubit 0 of a circuit is qubit 0 of the backend, which refuses a gate on two qubits that it does
+    /// not couple: a circuit of several qubits is best transpiled to `alq_backend_get_target` first.
+    ///
+    /// On success `*job` is a handle to free with `alq_job_free`; on failure it is null.
+    static func backendRun(backend: Backend?, circuits: Circuits?, options: RunOptions?) throws -> Job {
+        defer { withExtendedLifetime(backend) {} }
+        defer { withExtendedLifetime(circuits) {} }
+        defer { withExtendedLifetime(options) {} }
+        let backendNative = backend?.pointer
+        let circuitsNative = circuits?.pointer
+        let optionsNative = options?.pointer
+        var jobNative: OpaquePointer?
+        try check(alq_backend_run(backendNative, circuitsNative, optionsNative, &jobNative))
+        return Job(jobNative)
+    }
+
+    /// Gives the backend at `index`, from 0, as a handle of its own.
+    ///
+    /// On success `*backend` is a handle to free with `alq_backend_free`; on failure it is null.
+    static func backendsGetBackend(backends: Backends?, index: Int) throws -> Backend {
+        defer { withExtendedLifetime(backends) {} }
+        let backendsNative = backends?.pointer
+        let indexNative = index
+        var backendNative: OpaquePointer?
+        try check(alq_backends_get_backend(backendsNative, indexNative, &backendNative))
+        return Backend(backendNative)
+    }
+
+    /// Writes to `*count` how many backends there are.
+    static func backendsGetCount(backends: Backends?) throws -> Int {
+        defer { withExtendedLifetime(backends) {} }
+        let backendsNative = backends?.pointer
+        var countNative = Int()
+        try check(alq_backends_get_count(backendsNative, &countNative))
+        return countNative
+    }
+
+    /// Adds a copy of a circuit to the end of the list.
+    static func circuitsAdd(circuits: Circuits?, circuit: QuantumCircuit?) throws {
+        defer { withExtendedLifetime(circuits) {} }
+        defer { withExtendedLifetime(circuit) {} }
+        let circuitsNative = circuits?.pointer
+        let circuitNative = circuit?.pointer
+        try check(alq_circuits_add(circuitsNative, circuitNative))
+    }
+
+    /// Makes a list of circuits, empty, to be sent as one job.
+    ///
+    /// On success `*circuits` is a handle to free with `alq_circuits_free`; on failure it is null.
+    static func circuitsNew() throws -> Circuits {
+        var circuitsNative: OpaquePointer?
+        try check(alq_circuits_new(&circuitsNative))
+        return Circuits(circuitsNative)
+    }
+
     /// Writes an OpenQASM 2 program as OpenQASM 3, each statement on the line it was on: the version
     /// becomes 3.0, and `qelib1.inc` becomes `stdgates.inc` with definitions of the gates that file
     /// lacks and the program uses.
@@ -570,6 +649,86 @@ extension AlqontrolLayer {
         return readArray(qubitsNative, qubitCountNative)
     }
 
+    /// Asks the backend to cancel the job. Only the program that sent a job can.
+    static func jobCancel(job: Job?) throws {
+        defer { withExtendedLifetime(job) {} }
+        let jobNative = job?.pointer
+        try check(alq_job_cancel(jobNative))
+    }
+
+    /// Writes to `*job_id` the id that the server knows the job by, for `alq_provider_get_job`.
+    ///
+    /// It is zero-terminated text the job owns: do not free it. It is valid until the job is freed.
+    static func jobGetId(job: Job?) throws -> String? {
+        defer { withExtendedLifetime(job) {} }
+        let jobNative = job?.pointer
+        var jobIdNative: UnsafePointer<CChar>?
+        try check(alq_job_get_id(jobNative, &jobIdNative))
+        return readText(jobIdNative)
+    }
+
+    /// Waits until the job has ended, and gives what its circuits measured. A job that failed or was
+    /// cancelled is refused with the reason.
+    ///
+    /// On success `*result` is a handle to free with `alq_job_result_free`; on failure it is null.
+    static func jobGetResult(job: Job?) throws -> JobResult {
+        defer { withExtendedLifetime(job) {} }
+        let jobNative = job?.pointer
+        var resultNative: OpaquePointer?
+        try check(alq_job_get_result(jobNative, &resultNative))
+        return JobResult(resultNative)
+    }
+
+    /// Asks the server how far the job is, and writes it to `*job_status`.
+    static func jobGetStatus(job: Job?) throws -> JobStatus {
+        defer { withExtendedLifetime(job) {} }
+        let jobNative = job?.pointer
+        var jobStatusNative = CAlqontrol.AlqJobStatus(rawValue: 0)
+        try check(alq_job_get_status(jobNative, &jobStatusNative))
+        return JobStatus.read(jobStatusNative)
+    }
+
+    /// Writes to `*count` how many circuits the job had.
+    static func jobResultGetCircuitCount(result: JobResult?) throws -> Int {
+        defer { withExtendedLifetime(result) {} }
+        let resultNative = result?.pointer
+        var countNative = Int()
+        try check(alq_job_result_get_circuit_count(resultNative, &countNative))
+        return countNative
+    }
+
+    /// Gives how many shots gave each value of the bits of the circuit at `index`, from 0.
+    ///
+    /// On success `*counts` is a handle to free with `alq_counts_free`; on failure it is null.
+    static func jobResultGetCounts(result: JobResult?, index: Int) throws -> Counts {
+        defer { withExtendedLifetime(result) {} }
+        let resultNative = result?.pointer
+        let indexNative = index
+        var countsNative: OpaquePointer?
+        try check(alq_job_result_get_counts(resultNative, indexNative, &countsNative))
+        return Counts(countsNative)
+    }
+
+    /// Writes to `*shots` how many times each circuit was run.
+    static func jobResultGetShots(result: JobResult?) throws -> UInt64 {
+        defer { withExtendedLifetime(result) {} }
+        let resultNative = result?.pointer
+        var shotsNative = UInt64()
+        try check(alq_job_result_get_shots(resultNative, &shotsNative))
+        return shotsNative
+    }
+
+    /// Waits until the job has ended, or for `timeout` seconds, and writes to `*job_status` how far it
+    /// is then. A job that has not ended is no failure: it may be waited for again.
+    static func jobWait(job: Job?, timeout: Double) throws -> JobStatus {
+        defer { withExtendedLifetime(job) {} }
+        let jobNative = job?.pointer
+        let timeoutNative = timeout
+        var jobStatusNative = CAlqontrol.AlqJobStatus(rawValue: 0)
+        try check(alq_job_wait(jobNative, timeoutNative, &jobStatusNative))
+        return JobStatus.read(jobStatusNative)
+    }
+
     /// Makes the options a LaTeX drawing has unless told otherwise: rows of at most 25 columns.
     ///
     /// On success `*options` is a handle to free with `alq_latex_options_free`; on failure it is
@@ -801,6 +960,61 @@ extension AlqontrolLayer {
         var circuitNative: OpaquePointer?
         try check(alq_prepare_state(amplitudesNative, amplitudeCountNative, &circuitNative))
         return QuantumCircuit(circuitNative)
+    }
+
+    /// Asks the server for the quantum computer of a name.
+    ///
+    /// On success `*backend` is a handle to free with `alq_backend_free`; on failure it is null.
+    static func providerGetBackend(provider: Provider?, name: String?) throws -> Backend {
+        let arena = Arena()
+        defer { arena.free() }
+        defer { withExtendedLifetime(provider) {} }
+        let providerNative = provider?.pointer
+        let nameNative = try arena.copyText(name)
+        var backendNative: OpaquePointer?
+        try check(alq_provider_get_backend(providerNative, nameNative, &backendNative))
+        return Backend(backendNative)
+    }
+
+    /// Asks the server for the quantum computers it knows, those that are offline too.
+    ///
+    /// On success `*backends` is a handle to free with `alq_backends_free`; on failure it is null.
+    static func providerGetBackends(provider: Provider?) throws -> Backends {
+        defer { withExtendedLifetime(provider) {} }
+        let providerNative = provider?.pointer
+        var backendsNative: OpaquePointer?
+        try check(alq_provider_get_backends(providerNative, &backendsNative))
+        return Backends(backendsNative)
+    }
+
+    /// Asks the server for a job that was sent before, by its id, from this program or another. The
+    /// bits of its counts are in one register, unless the server has kept the circuits.
+    ///
+    /// On success `*job` is a handle to free with `alq_job_free`; on failure it is null.
+    static func providerGetJob(provider: Provider?, jobId: String?) throws -> Job {
+        let arena = Arena()
+        defer { arena.free() }
+        defer { withExtendedLifetime(provider) {} }
+        let providerNative = provider?.pointer
+        let jobIdNative = try arena.copyText(jobId)
+        var jobNative: OpaquePointer?
+        try check(alq_provider_get_job(providerNative, jobIdNative, &jobNative))
+        return Job(jobNative)
+    }
+
+    /// Makes a provider of the server at `url`, such as `https://api.example.com` or
+    /// `http://localhost:8002`. `token` is the app token of an account on it, or null for a server
+    /// that asks for none. Nothing is sent yet.
+    ///
+    /// On success `*provider` is a handle to free with `alq_provider_free`; on failure it is null.
+    static func providerNew(url: String?, token: String?) throws -> Provider {
+        let arena = Arena()
+        defer { arena.free() }
+        let urlNative = try arena.copyText(url)
+        let tokenNative = try arena.copyText(token)
+        var providerNative: OpaquePointer?
+        try check(alq_provider_new(urlNative, tokenNative, &providerNative))
+        return Provider(providerNative)
     }
 
     /// Makes the ansatz of QAOA for a cost to make the least: every value alike, and then `reps`
@@ -1258,6 +1472,23 @@ extension AlqontrolLayer {
         var circuitNative: OpaquePointer?
         try check(alq_real_amplitudes(numQubitsNative, entanglementNative, repsNative, &circuitNative))
         return QuantumCircuit(circuitNative)
+    }
+
+    /// Makes the options of a job: 1024 shots.
+    ///
+    /// On success `*options` is a handle to free with `alq_run_options_free`; on failure it is null.
+    static func runOptionsNew() throws -> RunOptions {
+        var optionsNative: OpaquePointer?
+        try check(alq_run_options_new(&optionsNative))
+        return RunOptions(optionsNative)
+    }
+
+    /// Sets how many times each circuit is run.
+    static func runOptionsSetShots(options: RunOptions?, shots: UInt64) throws {
+        defer { withExtendedLifetime(options) {} }
+        let optionsNative = options?.pointer
+        let shotsNative = shots
+        try check(alq_run_options_set_shots(optionsNative, shotsNative))
     }
 
     /// Runs a circuit shot by shot, with the noise of the options if they have any, and counts what

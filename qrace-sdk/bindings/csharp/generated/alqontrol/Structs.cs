@@ -21,6 +21,49 @@ using System;
 using System.Runtime.InteropServices;
 
 /// <summary>
+/// What a server says of a quantum computer.
+/// </summary>
+internal sealed record AlqBackendInfo
+{
+    /// <summary>
+    /// Zero-terminated text the backend owns, valid until it is freed, as are the two below.
+    /// </summary>
+    public string? Name { get; init; }
+
+    public string? Version { get; init; }
+
+    /// <summary>
+    /// What its owners say of it, or empty text.
+    /// </summary>
+    public string? Description { get; init; }
+
+    public nuint NumQubits { get; init; }
+
+    public bool IsOnline { get; init; }
+
+    public bool IsSimulator { get; init; }
+
+    internal static unsafe AlqBackendInfo FromNative(AlqBackendInfoNative native)
+    {
+        var nameNativeRead = Arena.ReadText(native.name);
+        var versionNativeRead = Arena.ReadText(native.version);
+        var descriptionNativeRead = Arena.ReadText(native.description);
+        var numQubitsNativeRead = native.num_qubits;
+        var isOnlineNativeRead = native.is_online != 0;
+        var isSimulatorNativeRead = native.is_simulator != 0;
+        return new AlqBackendInfo
+        {
+            Name = nameNativeRead,
+            Version = versionNativeRead,
+            Description = descriptionNativeRead,
+            NumQubits = numQubitsNativeRead,
+            IsOnline = isOnlineNativeRead,
+            IsSimulator = isSimulatorNativeRead,
+        };
+    }
+}
+
+/// <summary>
 /// A complex number: a real and an imaginary part.
 /// </summary>
 internal sealed record AlqComplex

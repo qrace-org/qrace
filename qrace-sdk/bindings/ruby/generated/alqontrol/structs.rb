@@ -16,6 +16,32 @@ require_relative 'enums'
 require_relative 'runtime'
 
 module AlqontrolLayer
+  # What a server says of a quantum computer.
+  BackendInfo = Struct.new(
+    # Zero-terminated text the backend owns, valid until it is freed, as are the two below.
+    :name,
+    :version,
+    # What its owners say of it, or empty text.
+    :description,
+    :num_qubits,
+    :is_online,
+    :is_simulator,
+    keyword_init: true
+  )
+
+  # Makes BackendInfo of the bytes C has for it.
+  def self.read_backend_info(bytes)
+    name_, version, description, num_qubits, is_online, is_simulator = bytes.unpack('JJJJCCx6')
+    BackendInfo.new(
+      name: read_text(name_),
+      version: read_text(version),
+      description: read_text(description),
+      num_qubits: num_qubits,
+      is_online: (is_online != 0),
+      is_simulator: (is_simulator != 0),
+    )
+  end
+
   # A complex number: a real and an imaginary part.
   Complex = Struct.new(
     :re,

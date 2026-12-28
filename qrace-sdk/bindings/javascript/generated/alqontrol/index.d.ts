@@ -52,6 +52,24 @@ export declare const AlqEntanglement: {
 export type AlqEntanglement = (typeof AlqEntanglement)[keyof typeof AlqEntanglement];
 
 /**
+ * How far a job is.
+ */
+export declare const AlqJobStatus: {
+  /**
+   * It waits for its turn.
+   */
+  readonly QUEUED: 0;
+  readonly RUNNING: 1;
+  /**
+   * It ran, and what it measured can be read.
+   */
+  readonly DONE: 2;
+  readonly CANCELLED: 3;
+  readonly FAILED: 4;
+};
+export type AlqJobStatus = (typeof AlqJobStatus)[keyof typeof AlqJobStatus];
+
+/**
  * What a call came to. Anything but `ALQ_OK` is a failure.
  *
  * The numbers are those of rfqontrol's `RfqStatus`, which has more of them: alqontrol has no
@@ -59,6 +77,18 @@ export type AlqEntanglement = (typeof AlqEntanglement)[keyof typeof AlqEntanglem
  */
 export declare const AlqStatus: {
   readonly OK: 0;
+  /**
+   * A server could not be reached, or the connection broke.
+   */
+  readonly CONNECTION_ERROR: 1;
+  /**
+   * A server did not answer in time.
+   */
+  readonly TIMEOUT: 2;
+  /**
+   * A server or a quantum computer reported a failure of its own, such as a job that failed.
+   */
+  readonly BACKEND_ERROR: 4;
   /**
    * What is asked is not supported: a statement that is not simulated yet, or a circuit of
    * more qubits than fit in memory.
@@ -89,6 +119,27 @@ export declare const AlqTheme: {
   readonly DARK: 1;
 };
 export type AlqTheme = (typeof AlqTheme)[keyof typeof AlqTheme];
+
+/**
+ * A quantum computer that a server knows.
+ */
+export declare class AlqBackend extends AlqHandle {
+  private readonly type: 'AlqBackend';
+}
+
+/**
+ * The quantum computers a server knew when it was asked.
+ */
+export declare class AlqBackends extends AlqHandle {
+  private readonly type: 'AlqBackends';
+}
+
+/**
+ * Circuits to be sent as one job.
+ */
+export declare class AlqCircuits extends AlqHandle {
+  private readonly type: 'AlqCircuits';
+}
 
 /**
  * A count for each key, in the order of the keys as text: how many shots measured each value
@@ -138,6 +189,20 @@ export declare class AlqInstructions extends AlqHandle {
 }
 
 /**
+ * Circuits that were sent to a quantum computer.
+ */
+export declare class AlqJob extends AlqHandle {
+  private readonly type: 'AlqJob';
+}
+
+/**
+ * What the circuits of a job measured.
+ */
+export declare class AlqJobResult extends AlqHandle {
+  private readonly type: 'AlqJobResult';
+}
+
+/**
  * How a circuit is drawn as LaTeX. Each option is set by a function of its own.
  */
 export declare class AlqLatexOptions extends AlqHandle {
@@ -169,6 +234,13 @@ export declare class AlqNoiseModel extends AlqHandle {
 }
 
 /**
+ * A server that knows some quantum computers, and the token of an account on it.
+ */
+export declare class AlqProvider extends AlqHandle {
+  private readonly type: 'AlqProvider';
+}
+
+/**
  * A quantum circuit: an OpenQASM 3 program, and what is added to it.
  *
  * A qubit is the number of its place among the qubits of the circuit, from 0, and a bit that
@@ -176,6 +248,13 @@ export declare class AlqNoiseModel extends AlqHandle {
  */
 export declare class AlqQuantumCircuit extends AlqHandle {
   private readonly type: 'AlqQuantumCircuit';
+}
+
+/**
+ * How the circuits of a job are run.
+ */
+export declare class AlqRunOptions extends AlqHandle {
+  private readonly type: 'AlqRunOptions';
 }
 
 /**
@@ -231,6 +310,24 @@ export declare class AlqTarget extends AlqHandle {
  */
 export declare class AlqTranspileOptions extends AlqHandle {
   private readonly type: 'AlqTranspileOptions';
+}
+
+/**
+ * What a server says of a quantum computer.
+ */
+export interface AlqBackendInfo {
+  /**
+   * Zero-terminated text the backend owns, valid until it is freed, as are the two below.
+   */
+  name?: string;
+  version?: string;
+  /**
+   * What its owners say of it, or empty text.
+   */
+  description?: string;
+  numQubits: number;
+  isOnline: boolean;
+  isSimulator: boolean;
 }
 
 /**
@@ -303,6 +400,54 @@ export interface AlqRegister {
  * null.
  */
 export declare function adder(numStateQubits: number): AlqQuantumCircuit;
+
+/**
+ * Writes to `*info` what the server said of the backend when it was asked for it.
+ */
+export declare function backendGetInfo(backend: AlqBackend | null): AlqBackendInfo;
+
+/**
+ * Asks the server for the gates of the backend and the qubits it couples, as its latest
+ * calibration has them: what to transpile a circuit to before it is run.
+ *
+ * On success `*target` is a handle to free with `alq_target_free`; on failure it is null.
+ */
+export declare function backendGetTarget(backend: AlqBackend | null): Promise<AlqTarget>;
+
+/**
+ * Sends circuits to be run, as one job, without waiting for it. `options` may be null for the
+ * default ones.
+ *
+ * Qubit 0 of a circuit is qubit 0 of the backend, which refuses a gate on two qubits that it does
+ * not couple: a circuit of several qubits is best transpiled to `alq_backend_get_target` first.
+ *
+ * On success `*job` is a handle to free with `alq_job_free`; on failure it is null.
+ */
+export declare function backendRun(backend: AlqBackend | null, circuits: AlqCircuits | null, options: AlqRunOptions | null): Promise<AlqJob>;
+
+/**
+ * Gives the backend at `index`, from 0, as a handle of its own.
+ *
+ * On success `*backend` is a handle to free with `alq_backend_free`; on failure it is null.
+ */
+export declare function backendsGetBackend(backends: AlqBackends | null, index: number): AlqBackend;
+
+/**
+ * Writes to `*count` how many backends there are.
+ */
+export declare function backendsGetCount(backends: AlqBackends | null): number;
+
+/**
+ * Adds a copy of a circuit to the end of the list.
+ */
+export declare function circuitsAdd(circuits: AlqCircuits | null, circuit: AlqQuantumCircuit | null): void;
+
+/**
+ * Makes a list of circuits, empty, to be sent as one job.
+ *
+ * On success `*circuits` is a handle to free with `alq_circuits_free`; on failure it is null.
+ */
+export declare function circuitsNew(): AlqCircuits;
 
 /**
  * Writes an OpenQASM 2 program as OpenQASM 3, each statement on the line it was on: the version
@@ -620,6 +765,54 @@ export declare function instructionsGetParams(instructions: AlqInstructions | nu
 export declare function instructionsGetQubits(instructions: AlqInstructions | null, index: number): number[];
 
 /**
+ * Asks the backend to cancel the job. Only the program that sent a job can.
+ */
+export declare function jobCancel(job: AlqJob | null): Promise<void>;
+
+/**
+ * Writes to `*job_id` the id that the server knows the job by, for `alq_provider_get_job`.
+ *
+ * It is zero-terminated text the job owns: do not free it. It is valid until the job is freed.
+ */
+export declare function jobGetId(job: AlqJob | null): string | null;
+
+/**
+ * Waits until the job has ended, and gives what its circuits measured. A job that failed or was
+ * cancelled is refused with the reason.
+ *
+ * On success `*result` is a handle to free with `alq_job_result_free`; on failure it is null.
+ */
+export declare function jobGetResult(job: AlqJob | null): Promise<AlqJobResult>;
+
+/**
+ * Asks the server how far the job is, and writes it to `*job_status`.
+ */
+export declare function jobGetStatus(job: AlqJob | null): Promise<AlqJobStatus>;
+
+/**
+ * Writes to `*count` how many circuits the job had.
+ */
+export declare function jobResultGetCircuitCount(result: AlqJobResult | null): number;
+
+/**
+ * Gives how many shots gave each value of the bits of the circuit at `index`, from 0.
+ *
+ * On success `*counts` is a handle to free with `alq_counts_free`; on failure it is null.
+ */
+export declare function jobResultGetCounts(result: AlqJobResult | null, index: number): AlqCounts;
+
+/**
+ * Writes to `*shots` how many times each circuit was run.
+ */
+export declare function jobResultGetShots(result: AlqJobResult | null): bigint;
+
+/**
+ * Waits until the job has ended, or for `timeout` seconds, and writes to `*job_status` how far it
+ * is then. A job that has not ended is no failure: it may be waited for again.
+ */
+export declare function jobWait(job: AlqJob | null, timeout: number): Promise<AlqJobStatus>;
+
+/**
  * Makes the options a LaTeX drawing has unless told otherwise: rows of at most 25 columns.
  *
  * On success `*options` is a handle to free with `alq_latex_options_free`; on failure it is
@@ -774,6 +967,37 @@ export declare function phaseEstimation(numEvaluationQubits: number, unitary: Al
  * null.
  */
 export declare function prepareState(amplitudes: AlqComplex[]): AlqQuantumCircuit;
+
+/**
+ * Asks the server for the quantum computer of a name.
+ *
+ * On success `*backend` is a handle to free with `alq_backend_free`; on failure it is null.
+ */
+export declare function providerGetBackend(provider: AlqProvider | null, name: string | null): Promise<AlqBackend>;
+
+/**
+ * Asks the server for the quantum computers it knows, those that are offline too.
+ *
+ * On success `*backends` is a handle to free with `alq_backends_free`; on failure it is null.
+ */
+export declare function providerGetBackends(provider: AlqProvider | null): Promise<AlqBackends>;
+
+/**
+ * Asks the server for a job that was sent before, by its id, from this program or another. The
+ * bits of its counts are in one register, unless the server has kept the circuits.
+ *
+ * On success `*job` is a handle to free with `alq_job_free`; on failure it is null.
+ */
+export declare function providerGetJob(provider: AlqProvider | null, jobId: string | null): Promise<AlqJob>;
+
+/**
+ * Makes a provider of the server at `url`, such as `https://api.example.com` or
+ * `http://localhost:8002`. `token` is the app token of an account on it, or null for a server
+ * that asks for none. Nothing is sent yet.
+ *
+ * On success `*provider` is a handle to free with `alq_provider_free`; on failure it is null.
+ */
+export declare function providerNew(url: string | null, token: string | null): AlqProvider;
 
 /**
  * Makes the ansatz of QAOA for a cost to make the least: every value alike, and then `reps`
@@ -1042,6 +1266,18 @@ export declare function quantumCircuitToQasm(circuit: AlqQuantumCircuit | null):
  * null.
  */
 export declare function realAmplitudes(numQubits: number, entanglement: AlqEntanglement, reps: number): AlqQuantumCircuit;
+
+/**
+ * Makes the options of a job: 1024 shots.
+ *
+ * On success `*options` is a handle to free with `alq_run_options_free`; on failure it is null.
+ */
+export declare function runOptionsNew(): AlqRunOptions;
+
+/**
+ * Sets how many times each circuit is run.
+ */
+export declare function runOptionsSetShots(options: AlqRunOptions | null, shots: bigint): void;
 
 /**
  * Runs a circuit shot by shot, with the noise of the options if they have any, and counts what

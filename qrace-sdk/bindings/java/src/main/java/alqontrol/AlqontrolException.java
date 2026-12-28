@@ -14,7 +14,7 @@ package alqontrol;
 
 import alqontrol.generated.AlqStatus;
 
-/** What the library refuses: a program with a mistake in it, or a circuit it cannot simulate. */
+/** What the library refuses, such as a program with a mistake in it, and what fails on a server. */
 public final class AlqontrolException extends RuntimeException {
     private static final long serialVersionUID = 1L;
 
@@ -58,6 +58,9 @@ public final class AlqontrolException extends RuntimeException {
 
     private static ErrorKind getKind(AlqStatus status) {
         return switch (status) {
+            case CONNECTION_ERROR -> ErrorKind.CONNECTION_ERROR;
+            case TIMEOUT -> ErrorKind.TIMEOUT;
+            case BACKEND_ERROR -> ErrorKind.BACKEND_ERROR;
             case INVALID_INPUT -> ErrorKind.INVALID_INPUT;
             case UNSUPPORTED -> ErrorKind.UNSUPPORTED;
             default -> ErrorKind.INTERNAL_ERROR;

@@ -14,7 +14,8 @@
 \alias{close.alqontrol_object}
 \title{Free what an object holds}
 \description{
-Frees the memory of a circuit, a state, an observable, a target or a noise model at once. R does so some time after
+Frees the memory of a circuit, a state, an observable, a target, a noise model, a provider, a backend or a job at
+once. A job that is freed goes on at the server. R does so some time after
 nothing uses it, but does not see how much it is: a state of 20 qubits takes 16 MiB, and one of 28 takes 4 GiB.
 }
 \usage{

@@ -43,6 +43,12 @@ thread_local! {
 #[allow(non_camel_case_types, clippy::upper_case_acronyms)]
 pub enum AlqStatus {
     ALQ_OK = 0,
+    /// A server could not be reached, or the connection broke.
+    ALQ_CONNECTION_ERROR = 1,
+    /// A server did not answer in time.
+    ALQ_TIMEOUT = 2,
+    /// A server or a quantum computer reported a failure of its own, such as a job that failed.
+    ALQ_BACKEND_ERROR = 4,
     /// What is asked is not supported: a statement that is not simulated yet, or a circuit of
     /// more qubits than fit in memory.
     ALQ_UNSUPPORTED = 5,
@@ -161,6 +167,10 @@ pub(crate) fn get_internal_error(message: &str) -> Error {
 /// The status a kind of error is told as.
 fn get_status(kind: ErrorKind) -> AlqStatus {
     match kind {
+        ErrorKind::Connection => AlqStatus::ALQ_CONNECTION_ERROR,
+        ErrorKind::Timeout => AlqStatus::ALQ_TIMEOUT,
+        // What rfqontrol calls an instrument is a server or a quantum computer here.
+        ErrorKind::Instrument => AlqStatus::ALQ_BACKEND_ERROR,
         ErrorKind::Unsupported => AlqStatus::ALQ_UNSUPPORTED,
         ErrorKind::InvalidInput => AlqStatus::ALQ_INVALID_INPUT,
         // The kind `get_internal_error` gives.

@@ -21,6 +21,12 @@ import "fmt"
 type Kind int32
 
 const (
+	// ConnectionError: a server could not be reached, or the connection broke.
+	ConnectionError Kind = 1
+	// Timeout: a server did not answer in time.
+	Timeout Kind = 2
+	// BackendError: a server or a quantum computer reported a failure of its own, such as a job that failed.
+	BackendError Kind = 4
 	// Unsupported: what is asked is not supported.
 	Unsupported Kind = 5
 	// InvalidInput: a value cannot be used, or a program has a mistake in it.
@@ -32,6 +38,12 @@ const (
 // String names the kind, as in "invalid input".
 func (k Kind) String() string {
 	switch k {
+	case ConnectionError:
+		return "connection error"
+	case Timeout:
+		return "timeout"
+	case BackendError:
+		return "backend error"
 	case Unsupported:
 		return "unsupported"
 	case InvalidInput:

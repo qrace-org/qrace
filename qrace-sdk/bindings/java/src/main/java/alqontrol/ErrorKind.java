@@ -21,5 +21,14 @@ public enum ErrorKind {
     UNSUPPORTED,
 
     /** A fault of alqontrol's own. */
-    INTERNAL_ERROR
+    INTERNAL_ERROR,
+
+    /** A server could not be reached, or the connection broke. */
+    CONNECTION_ERROR,
+
+    /** A server did not answer in time. */
+    TIMEOUT,
+
+    /** A server or a quantum computer reported a failure of its own, such as a job that failed. */
+    BACKEND_ERROR
 }

@@ -18,6 +18,27 @@ from . import native
 from .runtime import NativeHandle
 
 
+class Backend(NativeHandle):
+    """A quantum computer that a server knows."""
+
+    FREE = native.alq_backend_free
+    IS_SHARED = True
+
+
+class Backends(NativeHandle):
+    """The quantum computers a server knew when it was asked."""
+
+    FREE = native.alq_backends_free
+    IS_SHARED = True
+
+
+class Circuits(NativeHandle):
+    """Circuits to be sent as one job."""
+
+    FREE = native.alq_circuits_free
+    IS_SHARED = False
+
+
 class Counts(NativeHandle):
     """A count for each key, in the order of the keys as text: how many shots measured each value
     of the bits, or how many of each operation a circuit has.
@@ -68,6 +89,20 @@ class Instructions(NativeHandle):
     IS_SHARED = False
 
 
+class Job(NativeHandle):
+    """Circuits that were sent to a quantum computer."""
+
+    FREE = native.alq_job_free
+    IS_SHARED = True
+
+
+class JobResult(NativeHandle):
+    """What the circuits of a job measured."""
+
+    FREE = native.alq_job_result_free
+    IS_SHARED = True
+
+
 class LatexOptions(NativeHandle):
     """How a circuit is drawn as LaTeX. Each option is set by a function of its own."""
 
@@ -100,6 +135,13 @@ class NoiseModel(NativeHandle):
     IS_SHARED = False
 
 
+class Provider(NativeHandle):
+    """A server that knows some quantum computers, and the token of an account on it."""
+
+    FREE = native.alq_provider_free
+    IS_SHARED = True
+
+
 class QuantumCircuit(NativeHandle):
     """A quantum circuit: an OpenQASM 3 program, and what is added to it.
 
@@ -108,6 +150,13 @@ class QuantumCircuit(NativeHandle):
     """
 
     FREE = native.alq_quantum_circuit_free
+    IS_SHARED = False
+
+
+class RunOptions(NativeHandle):
+    """How the circuits of a job are run."""
+
+    FREE = native.alq_run_options_free
     IS_SHARED = False
 
 

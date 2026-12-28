@@ -20,6 +20,29 @@ package layer
 */
 import "C"
 
+// What a server says of a quantum computer.
+type BackendInfo struct {
+	// Zero-terminated text the backend owns, valid until it is freed, as are the two below.
+	Name    *string
+	Version *string
+	// What its owners say of it, or empty text.
+	Description *string
+	NumQubits   int
+	IsOnline    bool
+	IsSimulator bool
+}
+
+func readBackendInfo(native C.AlqBackendInfo) BackendInfo {
+	var value BackendInfo
+	value.Name = readText(native.name)
+	value.Version = readText(native.version)
+	value.Description = readText(native.description)
+	value.NumQubits = int(native.num_qubits)
+	value.IsOnline = bool(native.is_online)
+	value.IsSimulator = bool(native.is_simulator)
+	return value
+}
+
 // A complex number: a real and an imaginary part.
 type Complex struct {
 	Re float64

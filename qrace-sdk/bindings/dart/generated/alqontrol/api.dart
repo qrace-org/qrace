@@ -75,6 +75,143 @@ int _adder(int numStateQubits) {
   }
 }
 
+/// Writes to `*info` what the server said of the backend when it was asked for it.
+BackendInfo backendGetInfo(Backend? backend) {
+  final backendAddress = getAddress(backend);
+  return runNow([backend], () => _backendGetInfo(backendAddress));
+}
+
+BackendInfo _backendGetInfo(int backendAddress) {
+  final arena = Arena();
+  try {
+    final backendNative = Pointer<Void>.fromAddress(backendAddress);
+    final infoNative = arena<native.BackendInfo>();
+    check(native.backendGetInfo(backendNative, infoNative));
+    return BackendInfo.read(infoNative.ref);
+  } finally {
+    arena.freeAll();
+  }
+}
+
+/// Asks the server for the gates of the backend and the qubits it couples, as its latest
+/// calibration has them: what to transpile a circuit to before it is run.
+///
+/// On success `*target` is a handle to free with `alq_target_free`; on failure it is null.
+Future<Target> backendGetTarget(Backend? backend) async {
+  final backendAddress = getAddress(backend);
+  return Target(await runApart([backend], () => _backendGetTarget(backendAddress)));
+}
+
+int _backendGetTarget(int backendAddress) {
+  final arena = Arena();
+  try {
+    final backendNative = Pointer<Void>.fromAddress(backendAddress);
+    final targetNative = arena<Pointer<Void>>();
+    check(native.backendGetTarget(backendNative, targetNative));
+    return targetNative.value.address;
+  } finally {
+    arena.freeAll();
+  }
+}
+
+/// Sends circuits to be run, as one job, without waiting for it. `options` may be null for the
+/// default ones.
+///
+/// Qubit 0 of a circuit is qubit 0 of the backend, which refuses a gate on two qubits that it does
+/// not couple: a circuit of several qubits is best transpiled to `alq_backend_get_target` first.
+///
+/// On success `*job` is a handle to free with `alq_job_free`; on failure it is null.
+Future<Job> backendRun(Backend? backend, Circuits? circuits, RunOptions? options) async {
+  final backendAddress = getAddress(backend);
+  final circuitsAddress = getAddress(circuits);
+  final optionsAddress = getAddress(options);
+  return Job(await runApart([backend, circuits, options], () => _backendRun(backendAddress, circuitsAddress, optionsAddress)));
+}
+
+int _backendRun(int backendAddress, int circuitsAddress, int optionsAddress) {
+  final arena = Arena();
+  try {
+    final backendNative = Pointer<Void>.fromAddress(backendAddress);
+    final circuitsNative = Pointer<Void>.fromAddress(circuitsAddress);
+    final optionsNative = Pointer<Void>.fromAddress(optionsAddress);
+    final jobNative = arena<Pointer<Void>>();
+    check(native.backendRun(backendNative, circuitsNative, optionsNative, jobNative));
+    return jobNative.value.address;
+  } finally {
+    arena.freeAll();
+  }
+}
+
+/// Gives the backend at `index`, from 0, as a handle of its own.
+///
+/// On success `*backend` is a handle to free with `alq_backend_free`; on failure it is null.
+Backend backendsGetBackend(Backends? backends, int index_) {
+  final backendsAddress = getAddress(backends);
+  return Backend(runNow([backends], () => _backendsGetBackend(backendsAddress, index_)));
+}
+
+int _backendsGetBackend(int backendsAddress, int index_) {
+  final arena = Arena();
+  try {
+    final backendsNative = Pointer<Void>.fromAddress(backendsAddress);
+    final indexNative = checkRange(index_, 0, maxSize, 'index');
+    final backendNative = arena<Pointer<Void>>();
+    check(native.backendsGetBackend(backendsNative, indexNative, backendNative));
+    return backendNative.value.address;
+  } finally {
+    arena.freeAll();
+  }
+}
+
+/// Writes to `*count` how many backends there are.
+int backendsGetCount(Backends? backends) {
+  final backendsAddress = getAddress(backends);
+  return runNow([backends], () => _backendsGetCount(backendsAddress));
+}
+
+int _backendsGetCount(int backendsAddress) {
+  final arena = Arena();
+  try {
+    final backendsNative = Pointer<Void>.fromAddress(backendsAddress);
+    final countNative = arena<Size>();
+    check(native.backendsGetCount(backendsNative, countNative));
+    return countNative.value;
+  } finally {
+    arena.freeAll();
+  }
+}
+
+/// Adds a copy of a circuit to the end of the list.
+void circuitsAdd(Circuits? circuits, QuantumCircuit? circuit) {
+  final circuitsAddress = getAddress(circuits);
+  final circuitAddress = getAddress(circuit);
+  return runNow([circuits, circuit], () => _circuitsAdd(circuitsAddress, circuitAddress));
+}
+
+void _circuitsAdd(int circuitsAddress, int circuitAddress) {
+  final circuitsNative = Pointer<Void>.fromAddress(circuitsAddress);
+  final circuitNative = Pointer<Void>.fromAddress(circuitAddress);
+  check(native.circuitsAdd(circuitsNative, circuitNative));
+}
+
+/// Makes a list of circuits, empty, to be sent as one job.
+///
+/// On success `*circuits` is a handle to free with `alq_circuits_free`; on failure it is null.
+Circuits circuitsNew() {
+  return Circuits(runNow([], () => _circuitsNew()));
+}
+
+int _circuitsNew() {
+  final arena = Arena();
+  try {
+    final circuitsNative = arena<Pointer<Void>>();
+    check(native.circuitsNew(circuitsNative));
+    return circuitsNative.value.address;
+  } finally {
+    arena.freeAll();
+  }
+}
+
 /// Writes an OpenQASM 2 program as OpenQASM 3, each statement on the line it was on: the version
 /// becomes 3.0, and `qelib1.inc` becomes `stdgates.inc` with definitions of the gates that file
 /// lacks and the program uses.
@@ -900,6 +1037,153 @@ List<int> _instructionsGetQubits(int instructionsAddress, int index_) {
   }
 }
 
+/// Asks the backend to cancel the job. Only the program that sent a job can.
+Future<void> jobCancel(Job? job) async {
+  final jobAddress = getAddress(job);
+  return await runApart([job], () => _jobCancel(jobAddress));
+}
+
+void _jobCancel(int jobAddress) {
+  final jobNative = Pointer<Void>.fromAddress(jobAddress);
+  check(native.jobCancel(jobNative));
+}
+
+/// Writes to `*job_id` the id that the server knows the job by, for `alq_provider_get_job`.
+///
+/// It is zero-terminated text the job owns: do not free it. It is valid until the job is freed.
+String? jobGetId(Job? job) {
+  final jobAddress = getAddress(job);
+  return runNow([job], () => _jobGetId(jobAddress));
+}
+
+String? _jobGetId(int jobAddress) {
+  final arena = Arena();
+  try {
+    final jobNative = Pointer<Void>.fromAddress(jobAddress);
+    final jobIdNative = arena<Pointer<Char>>();
+    check(native.jobGetId(jobNative, jobIdNative));
+    return readText(jobIdNative.value);
+  } finally {
+    arena.freeAll();
+  }
+}
+
+/// Waits until the job has ended, and gives what its circuits measured. A job that failed or was
+/// cancelled is refused with the reason.
+///
+/// On success `*result` is a handle to free with `alq_job_result_free`; on failure it is null.
+Future<JobResult> jobGetResult(Job? job) async {
+  final jobAddress = getAddress(job);
+  return JobResult(await runApart([job], () => _jobGetResult(jobAddress)));
+}
+
+int _jobGetResult(int jobAddress) {
+  final arena = Arena();
+  try {
+    final jobNative = Pointer<Void>.fromAddress(jobAddress);
+    final resultNative = arena<Pointer<Void>>();
+    check(native.jobGetResult(jobNative, resultNative));
+    return resultNative.value.address;
+  } finally {
+    arena.freeAll();
+  }
+}
+
+/// Asks the server how far the job is, and writes it to `*job_status`.
+Future<JobStatus> jobGetStatus(Job? job) async {
+  final jobAddress = getAddress(job);
+  return await runApart([job], () => _jobGetStatus(jobAddress));
+}
+
+JobStatus _jobGetStatus(int jobAddress) {
+  final arena = Arena();
+  try {
+    final jobNative = Pointer<Void>.fromAddress(jobAddress);
+    final jobStatusNative = arena<Int32>();
+    check(native.jobGetStatus(jobNative, jobStatusNative));
+    return JobStatus.read(jobStatusNative.value);
+  } finally {
+    arena.freeAll();
+  }
+}
+
+/// Writes to `*count` how many circuits the job had.
+int jobResultGetCircuitCount(JobResult? result) {
+  final resultAddress = getAddress(result);
+  return runNow([result], () => _jobResultGetCircuitCount(resultAddress));
+}
+
+int _jobResultGetCircuitCount(int resultAddress) {
+  final arena = Arena();
+  try {
+    final resultNative = Pointer<Void>.fromAddress(resultAddress);
+    final countNative = arena<Size>();
+    check(native.jobResultGetCircuitCount(resultNative, countNative));
+    return countNative.value;
+  } finally {
+    arena.freeAll();
+  }
+}
+
+/// Gives how many shots gave each value of the bits of the circuit at `index`, from 0.
+///
+/// On success `*counts` is a handle to free with `alq_counts_free`; on failure it is null.
+Counts jobResultGetCounts(JobResult? result, int index_) {
+  final resultAddress = getAddress(result);
+  return Counts(runNow([result], () => _jobResultGetCounts(resultAddress, index_)));
+}
+
+int _jobResultGetCounts(int resultAddress, int index_) {
+  final arena = Arena();
+  try {
+    final resultNative = Pointer<Void>.fromAddress(resultAddress);
+    final indexNative = checkRange(index_, 0, maxSize, 'index');
+    final countsNative = arena<Pointer<Void>>();
+    check(native.jobResultGetCounts(resultNative, indexNative, countsNative));
+    return countsNative.value.address;
+  } finally {
+    arena.freeAll();
+  }
+}
+
+/// Writes to `*shots` how many times each circuit was run.
+int jobResultGetShots(JobResult? result) {
+  final resultAddress = getAddress(result);
+  return runNow([result], () => _jobResultGetShots(resultAddress));
+}
+
+int _jobResultGetShots(int resultAddress) {
+  final arena = Arena();
+  try {
+    final resultNative = Pointer<Void>.fromAddress(resultAddress);
+    final shotsNative = arena<Uint64>();
+    check(native.jobResultGetShots(resultNative, shotsNative));
+    return shotsNative.value;
+  } finally {
+    arena.freeAll();
+  }
+}
+
+/// Waits until the job has ended, or for `timeout` seconds, and writes to `*job_status` how far it
+/// is then. A job that has not ended is no failure: it may be waited for again.
+Future<JobStatus> jobWait(Job? job, double timeout) async {
+  final jobAddress = getAddress(job);
+  return await runApart([job], () => _jobWait(jobAddress, timeout));
+}
+
+JobStatus _jobWait(int jobAddress, double timeout) {
+  final arena = Arena();
+  try {
+    final jobNative = Pointer<Void>.fromAddress(jobAddress);
+    final timeoutNative = timeout;
+    final jobStatusNative = arena<Int32>();
+    check(native.jobWait(jobNative, timeoutNative, jobStatusNative));
+    return JobStatus.read(jobStatusNative.value);
+  } finally {
+    arena.freeAll();
+  }
+}
+
 /// Makes the options a LaTeX drawing has unless told otherwise: rows of at most 25 columns.
 ///
 /// On success `*options` is a handle to free with `alq_latex_options_free`; on failure it is
@@ -1257,6 +1541,91 @@ int _prepareState(List<Complex> amplitudes) {
     final circuitNative = arena<Pointer<Void>>();
     check(native.prepareState(amplitudesNative, amplitudeCountNative, circuitNative));
     return circuitNative.value.address;
+  } finally {
+    arena.freeAll();
+  }
+}
+
+/// Asks the server for the quantum computer of a name.
+///
+/// On success `*backend` is a handle to free with `alq_backend_free`; on failure it is null.
+Future<Backend> providerGetBackend(Provider? provider, String? name) async {
+  final providerAddress = getAddress(provider);
+  return Backend(await runApart([provider], () => _providerGetBackend(providerAddress, name)));
+}
+
+int _providerGetBackend(int providerAddress, String? name) {
+  final arena = Arena();
+  try {
+    final providerNative = Pointer<Void>.fromAddress(providerAddress);
+    final nameNative = arena.copyText(name);
+    final backendNative = arena<Pointer<Void>>();
+    check(native.providerGetBackend(providerNative, nameNative, backendNative));
+    return backendNative.value.address;
+  } finally {
+    arena.freeAll();
+  }
+}
+
+/// Asks the server for the quantum computers it knows, those that are offline too.
+///
+/// On success `*backends` is a handle to free with `alq_backends_free`; on failure it is null.
+Future<Backends> providerGetBackends(Provider? provider) async {
+  final providerAddress = getAddress(provider);
+  return Backends(await runApart([provider], () => _providerGetBackends(providerAddress)));
+}
+
+int _providerGetBackends(int providerAddress) {
+  final arena = Arena();
+  try {
+    final providerNative = Pointer<Void>.fromAddress(providerAddress);
+    final backendsNative = arena<Pointer<Void>>();
+    check(native.providerGetBackends(providerNative, backendsNative));
+    return backendsNative.value.address;
+  } finally {
+    arena.freeAll();
+  }
+}
+
+/// Asks the server for a job that was sent before, by its id, from this program or another. The
+/// bits of its counts are in one register, unless the server has kept the circuits.
+///
+/// On success `*job` is a handle to free with `alq_job_free`; on failure it is null.
+Future<Job> providerGetJob(Provider? provider, String? jobId) async {
+  final providerAddress = getAddress(provider);
+  return Job(await runApart([provider], () => _providerGetJob(providerAddress, jobId)));
+}
+
+int _providerGetJob(int providerAddress, String? jobId) {
+  final arena = Arena();
+  try {
+    final providerNative = Pointer<Void>.fromAddress(providerAddress);
+    final jobIdNative = arena.copyText(jobId);
+    final jobNative = arena<Pointer<Void>>();
+    check(native.providerGetJob(providerNative, jobIdNative, jobNative));
+    return jobNative.value.address;
+  } finally {
+    arena.freeAll();
+  }
+}
+
+/// Makes a provider of the server at `url`, such as `https://api.example.com` or
+/// `http://localhost:8002`. `token` is the app token of an account on it, or null for a server
+/// that asks for none. Nothing is sent yet.
+///
+/// On success `*provider` is a handle to free with `alq_provider_free`; on failure it is null.
+Provider providerNew(String? url, String? token) {
+  return Provider(runNow([], () => _providerNew(url, token)));
+}
+
+int _providerNew(String? url, String? token) {
+  final arena = Arena();
+  try {
+    final urlNative = arena.copyText(url);
+    final tokenNative = arena.copyText(token);
+    final providerNative = arena<Pointer<Void>>();
+    check(native.providerNew(urlNative, tokenNative, providerNative));
+    return providerNative.value.address;
   } finally {
     arena.freeAll();
   }
@@ -1993,6 +2362,36 @@ int _realAmplitudes(int numQubits, Entanglement entanglement, int reps) {
   } finally {
     arena.freeAll();
   }
+}
+
+/// Makes the options of a job: 1024 shots.
+///
+/// On success `*options` is a handle to free with `alq_run_options_free`; on failure it is null.
+RunOptions runOptionsNew() {
+  return RunOptions(runNow([], () => _runOptionsNew()));
+}
+
+int _runOptionsNew() {
+  final arena = Arena();
+  try {
+    final optionsNative = arena<Pointer<Void>>();
+    check(native.runOptionsNew(optionsNative));
+    return optionsNative.value.address;
+  } finally {
+    arena.freeAll();
+  }
+}
+
+/// Sets how many times each circuit is run.
+void runOptionsSetShots(RunOptions? options, int shots) {
+  final optionsAddress = getAddress(options);
+  return runNow([options], () => _runOptionsSetShots(optionsAddress, shots));
+}
+
+void _runOptionsSetShots(int optionsAddress, int shots) {
+  final optionsNative = Pointer<Void>.fromAddress(optionsAddress);
+  final shotsNative = shots;
+  check(native.runOptionsSetShots(optionsNative, shotsNative));
 }
 
 /// Runs a circuit shot by shot, with the noise of the options if they have any, and counts what

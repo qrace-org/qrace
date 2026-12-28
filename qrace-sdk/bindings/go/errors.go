@@ -30,6 +30,12 @@ const Version = layer.Version
 type ErrorKind = failure.Kind
 
 const (
+	// ConnectionError: a server could not be reached, or the connection broke.
+	ConnectionError = failure.ConnectionError
+	// Timeout: a server did not answer in time.
+	Timeout = failure.Timeout
+	// BackendError: a server or a quantum computer reported a failure of its own, such as a job that failed.
+	BackendError = failure.BackendError
 	// Unsupported: what is asked is not supported.
 	Unsupported = failure.Unsupported
 	// InvalidInput: a value cannot be used, or a program has a mistake in it.

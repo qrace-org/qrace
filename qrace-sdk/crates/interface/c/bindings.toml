@@ -19,12 +19,21 @@ that they have been altered from the originals.
 internal = ["csharp"]
 
 # The functions that may take long, as they work on the state of every qubit or look for the
-# shortest of many circuits: a wrapper for a language with an event loop runs them off it.
+# shortest of many circuits, or ask a server: a wrapper for a language with an event loop runs them off it.
 long = [
+  "alq_backend_get_target",
+  "alq_backend_run",
   "alq_estimate_expectation_value",
   "alq_get_expectation_value",
   "alq_get_gradient",
   "alq_get_statevector",
+  "alq_job_cancel",
+  "alq_job_get_result",
+  "alq_job_get_status",
+  "alq_job_wait",
+  "alq_provider_get_backend",
+  "alq_provider_get_backends",
+  "alq_provider_get_job",
   "alq_simulate",
   "alq_statevector_evolve",
   "alq_statevector_measure",
@@ -34,10 +43,15 @@ long = [
 
 # What several threads may read at the same time. A circuit is not here, as a method may change it.
 shared = [
+  "AlqBackend",
+  "AlqBackends",
   "AlqCounts",
   "AlqFittedCircuit",
   "AlqGradient",
+  "AlqJob",
+  "AlqJobResult",
   "AlqMeasuredState",
+  "AlqProvider",
   "AlqSimulationResult",
   "AlqSparsePauliOp",
   "AlqStatevector",

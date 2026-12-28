@@ -451,6 +451,9 @@ class CasesTests {
             case INVALID_INPUT -> "invalid input";
             case UNSUPPORTED -> "unsupported";
             case INTERNAL_ERROR -> "internal error";
+            case CONNECTION_ERROR -> "connection error";
+            case TIMEOUT -> "timeout";
+            case BACKEND_ERROR -> "backend error";
         };
         return Map.of(
             "kind", kind,

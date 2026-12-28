@@ -22,6 +22,12 @@ public struct AlqontrolError: LocalizedError, Equatable, CustomStringConvertible
         case unsupported
         /// A fault of alqontrol's own.
         case internalError
+        /// A server could not be reached, or the connection broke.
+        case connectionError
+        /// A server did not answer in time.
+        case timeout
+        /// A server or a quantum computer reported a failure of its own, such as a job that failed.
+        case backendError
     }
 
     public let kind: Kind
@@ -67,6 +73,9 @@ enum LibraryFailure {
 
     private static func getKind(_ status: AlqontrolLayer.Status) -> AlqontrolError.Kind {
         switch status {
+        case .connectionError: .connectionError
+        case .timeout: .timeout
+        case .backendError: .backendError
         case .invalidInput: .invalidInput
         case .unsupported: .unsupported
         case .internalError, .ok: .internalError

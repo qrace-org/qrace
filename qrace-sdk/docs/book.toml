@@ -14,6 +14,7 @@ additional-css = ["site/languages.css"]
 [output.html.redirect]
 "/docs/src/getting-started.html" = "../../getting-started.html"
 "/docs/src/tutorial.html" = "../../tutorial.html"
+"/docs/src/running-on-a-backend.html" = "../../running-on-a-backend.html"
 "/docs/src/running-on-hardware.html" = "../../running-on-hardware.html"
 "/docs/src/design.html" = "../../design.html"
 "/docs/src/roadmap.html" = "../../roadmap.html"

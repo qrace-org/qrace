@@ -26,6 +26,8 @@
 
 namespace alqontrol {
 
+class Backend;
+
 /// A device, as a circuit is fitted to it: its qubits, its gates and which qubits are coupled.
 class Target {
 public:
@@ -81,6 +83,8 @@ public:
     }
 
 private:
+    friend class Backend;
+
     /// Takes a target of the generated layer.
     explicit Target(generated::Target handle) : handle_(std::move(handle)) {}
 

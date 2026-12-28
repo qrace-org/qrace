@@ -286,6 +286,35 @@ for (bits, count) in try getCountsOfShots(circuit, measured).sorted(by: <) {
 
 The circuit is the one that ran, that of `transpile`.
 
+## Running on a backend
+
+A [backend](provider.md) is a quantum computer that takes circuits as jobs, through a server at any address:
+
+```swift,ignore
+import Alqontrol
+
+let backend = try await Provider(url: "http://localhost:8002", token: "my-app-token").getBackend("sim_2q")
+let fitted = try await transpile(circuit, target: try await backend.target())
+let job = try await backend.run(fitted.circuit, options: RunOptions(shots: 1000))
+print(try await job.result().getCounts())
+```
+
+| | |
+|---|---|
+| `Provider(url:token:)` | The server, and the app token of an account on it |
+| `provider.backends()`, `provider.getBackend(name)` | The backends it knows, or the one of a name |
+| `provider.job(jobId)` | A job that was sent before |
+| `backend.name`, `version`, `description`, `numQubits`, `isOnline`, `isSimulator` | What the server said of it |
+| `backend.target()` | Its gates and couplings, asked of the server |
+| `backend.run(circuits, options: RunOptions(shots: 1024))` | Sends one circuit or several, as one `Job` |
+| `job.jobId`, `job.status()` | Its id, and how far it is: a `JobStatus` |
+| `job.wait(timeout:)` | The `JobStatus` once it has ended, or the `Duration` is over |
+| `job.result()` | Waits for its end, and gives a `JobResult` |
+| `job.cancel()` | Asks the backend to cancel it |
+| `result.shots`, `result.getCounts(circuit:)` | How many times each circuit was run, and what one of them measured |
+
+A task that is cancelled waits no longer, and the job goes on.
+
 ## Errors
 
 What the library refuses is thrown as an `AlqontrolError`:
@@ -301,7 +330,8 @@ do {
 ```
 
 `line` and `column` are where in a program the mistake is, from 1, and 0 if it is in none. `kind` is `.invalidInput`,
-`.unsupported` or `.internalError`, a fault of alqontrol's own.
+`.unsupported` or `.internalError`, a fault of alqontrol's own. A provider and what comes from it also have
+`.connectionError`, `.timeout` and `.backendError`, for a [job that failed](provider.md#what-goes-wrong) too.
 
 An argument that is a mistake in the program that calls, such as a qubit or a number of shots below 0, is an
 `AlqontrolError` of the kind `.invalidInput` too, whose message names it.

@@ -17,6 +17,27 @@ import 'dart:ffi';
 import 'native.dart' as native;
 import 'runtime.dart';
 
+/// A quantum computer that a server knows.
+final class Backend extends NativeHandle {
+  Backend(int address) : super(address, _finalizer, native.backendFree, isShared: true);
+
+  static final _finalizer = NativeFinalizer(library.lookup('alq_backend_free'));
+}
+
+/// The quantum computers a server knew when it was asked.
+final class Backends extends NativeHandle {
+  Backends(int address) : super(address, _finalizer, native.backendsFree, isShared: true);
+
+  static final _finalizer = NativeFinalizer(library.lookup('alq_backends_free'));
+}
+
+/// Circuits to be sent as one job.
+final class Circuits extends NativeHandle {
+  Circuits(int address) : super(address, _finalizer, native.circuitsFree, isShared: false);
+
+  static final _finalizer = NativeFinalizer(library.lookup('alq_circuits_free'));
+}
+
 /// A count for each key, in the order of the keys as text: how many shots measured each value
 /// of the bits, or how many of each operation a circuit has.
 final class Counts extends NativeHandle {
@@ -64,6 +85,20 @@ final class Instructions extends NativeHandle {
   static final _finalizer = NativeFinalizer(library.lookup('alq_instructions_free'));
 }
 
+/// Circuits that were sent to a quantum computer.
+final class Job extends NativeHandle {
+  Job(int address) : super(address, _finalizer, native.jobFree, isShared: true);
+
+  static final _finalizer = NativeFinalizer(library.lookup('alq_job_free'));
+}
+
+/// What the circuits of a job measured.
+final class JobResult extends NativeHandle {
+  JobResult(int address) : super(address, _finalizer, native.jobResultFree, isShared: true);
+
+  static final _finalizer = NativeFinalizer(library.lookup('alq_job_result_free'));
+}
+
 /// How a circuit is drawn as LaTeX. Each option is set by a function of its own.
 final class LatexOptions extends NativeHandle {
   LatexOptions(int address) : super(address, _finalizer, native.latexOptionsFree, isShared: false);
@@ -95,6 +130,13 @@ final class NoiseModel extends NativeHandle {
   static final _finalizer = NativeFinalizer(library.lookup('alq_noise_model_free'));
 }
 
+/// A server that knows some quantum computers, and the token of an account on it.
+final class Provider extends NativeHandle {
+  Provider(int address) : super(address, _finalizer, native.providerFree, isShared: true);
+
+  static final _finalizer = NativeFinalizer(library.lookup('alq_provider_free'));
+}
+
 /// A quantum circuit: an OpenQASM 3 program, and what is added to it.
 ///
 /// A qubit is the number of its place among the qubits of the circuit, from 0, and a bit that
@@ -103,6 +145,13 @@ final class QuantumCircuit extends NativeHandle {
   QuantumCircuit(int address) : super(address, _finalizer, native.quantumCircuitFree, isShared: false);
 
   static final _finalizer = NativeFinalizer(library.lookup('alq_quantum_circuit_free'));
+}
+
+/// How the circuits of a job are run.
+final class RunOptions extends NativeHandle {
+  RunOptions(int address) : super(address, _finalizer, native.runOptionsFree, isShared: false);
+
+  static final _finalizer = NativeFinalizer(library.lookup('alq_run_options_free'));
 }
 
 /// What is asked of a simulation.

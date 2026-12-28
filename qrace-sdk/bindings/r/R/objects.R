@@ -55,7 +55,10 @@ print.alqontrol_object <- function(x, ...) {
 close.alqontrol_object <- function(con, ...) {
   free <- switch(
     con[["type"]],
+    backend = alq_backend_free,
+    job = alq_job_free,
     noise_model = alq_noise_model_free,
+    provider = alq_provider_free,
     quantum_circuit = alq_quantum_circuit_free,
     sparse_pauli_op = alq_sparse_pauli_op_free,
     statevector = alq_statevector_free,

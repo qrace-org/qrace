@@ -22,6 +22,7 @@
 
 mod algorithms;
 mod arrays;
+mod backend;
 mod circuit;
 mod combining;
 mod counts;
@@ -30,11 +31,13 @@ mod error;
 mod gradient;
 mod handles;
 mod instructions;
+mod job;
 mod latex;
 mod measured;
 mod noise;
 mod observables;
 mod parameters;
+mod provider;
 mod qasm;
 mod registers;
 mod simulate;
@@ -47,6 +50,7 @@ mod transpile;
 mod version;
 
 pub use algorithms::*;
+pub use backend::*;
 pub use circuit::*;
 pub use combining::*;
 pub use counts::*;
@@ -60,11 +64,13 @@ pub use instructions::{
     alq_instructions_get_name, alq_instructions_get_params, alq_instructions_get_qubits,
     alq_quantum_circuit_get_instructions,
 };
+pub use job::*;
 pub use latex::*;
 pub use measured::*;
 pub use noise::*;
 pub use observables::*;
 pub use parameters::*;
+pub use provider::*;
 pub use qasm::{alq_convert_qasm2, alq_format_qasm};
 pub use registers::*;
 pub use simulate::*;

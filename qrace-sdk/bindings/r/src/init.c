@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-// Tells R which functions of the package it may call: those of the generated layer, and one written by hand.
+// Tells R which functions of the package it may call: those of the generated layer, and two written by hand.
 
 #include <stddef.h>
 
@@ -19,6 +19,7 @@
 #include <R_ext/Visibility.h>
 
 #include "amplitudes.h"
+#include "interrupt.h"
 
 #define MAX_FUNCTIONS 256
 
@@ -27,8 +28,11 @@ extern const R_CallMethodDef alqontrol_functions[];
 // R calls this when it loads the package.
 void attribute_visible R_init_alqontrol(DllInfo *library) {
     // R copies the table, and takes one only.
-    R_CallMethodDef all[MAX_FUNCTIONS + 1] = {{"C_copy_amplitudes", (DL_FUNC)&C_copy_amplitudes, 1}};
-    int count = 1;
+    R_CallMethodDef all[MAX_FUNCTIONS + 1] = {
+        {"C_copy_amplitudes", (DL_FUNC)&C_copy_amplitudes, 1},
+        {"C_check_interrupt", (DL_FUNC)&C_check_interrupt, 0},
+    };
+    int count = 2;
     for (int index = 0; alqontrol_functions[index].name != NULL; index++) {
         if (count == MAX_FUNCTIONS) {
             Rf_error("alqontrol has more than %d functions", MAX_FUNCTIONS);

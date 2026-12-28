@@ -31,6 +31,7 @@ from alqontrol.counts import draw_histogram_svg, get_counts_of_shots, get_expect
 from alqontrol.errors import AlqontrolError, ErrorKind
 from alqontrol.instructions import Condition, Instruction
 from alqontrol.observable import SparsePauliOp
+from alqontrol.provider import Backend, Job, JobResult, JobStatus, Provider
 from alqontrol.qasm import convert_qasm2, format_qasm
 from alqontrol.simulation import (
     LocalNoise,
@@ -48,12 +49,17 @@ from alqontrol.transpiler import FittedCircuit, Target, transpile
 
 __all__ = [
     "AlqontrolError",
+    "Backend",
     "Condition",
     "ErrorKind",
     "FittedCircuit",
     "Instruction",
+    "Job",
+    "JobResult",
+    "JobStatus",
     "LocalNoise",
     "NoiseModel",
+    "Provider",
     "QuantumCircuit",
     "Register",
     "Relaxation",

@@ -209,6 +209,9 @@ private func describeError(_ error: AlqontrolError) -> JSON {
         case .invalidInput: "invalid input"
         case .unsupported: "unsupported"
         case .internalError: "internal error"
+        case .connectionError: "connection error"
+        case .timeout: "timeout"
+        case .backendError: "backend error"
         }
     return .object([
         "kind": .text(kind),

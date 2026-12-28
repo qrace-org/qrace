@@ -93,8 +93,19 @@ const AlqEntanglement = Object.freeze({
   FULL: 3,
 });
 
+const AlqJobStatus = Object.freeze({
+  QUEUED: 0,
+  RUNNING: 1,
+  DONE: 2,
+  CANCELLED: 3,
+  FAILED: 4,
+});
+
 const AlqStatus = Object.freeze({
   OK: 0,
+  CONNECTION_ERROR: 1,
+  TIMEOUT: 2,
+  BACKEND_ERROR: 4,
   UNSUPPORTED: 5,
   INVALID_INPUT: 6,
   INTERNAL_ERROR: 7,
@@ -104,6 +115,12 @@ const AlqTheme = Object.freeze({
   LIGHT: 0,
   DARK: 1,
 });
+
+class AlqBackend extends AlqHandle {}
+
+class AlqBackends extends AlqHandle {}
+
+class AlqCircuits extends AlqHandle {}
 
 class AlqCounts extends AlqHandle {}
 
@@ -117,6 +134,10 @@ class AlqHistogramOptions extends AlqHandle {}
 
 class AlqInstructions extends AlqHandle {}
 
+class AlqJob extends AlqHandle {}
+
+class AlqJobResult extends AlqHandle {}
+
 class AlqLatexOptions extends AlqHandle {}
 
 class AlqMeasuredBits extends AlqHandle {}
@@ -125,7 +146,11 @@ class AlqMeasuredState extends AlqHandle {}
 
 class AlqNoiseModel extends AlqHandle {}
 
+class AlqProvider extends AlqHandle {}
+
 class AlqQuantumCircuit extends AlqHandle {}
+
+class AlqRunOptions extends AlqHandle {}
 
 class AlqSimulationOptions extends AlqHandle {}
 
@@ -149,6 +174,62 @@ class AlqTranspileOptions extends AlqHandle {}
 function adder(numStateQubits) {
   try {
     return new AlqQuantumCircuit(addon.alqAdder(numStateQubits));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function backendGetInfo(backend) {
+  try {
+    return addon.alqBackendGetInfo(unwrap(backend, AlqBackend, 'backend'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+async function backendGetTarget(backend) {
+  try {
+    return new AlqTarget(await addon.alqBackendGetTarget(unwrap(backend, AlqBackend, 'backend')));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+async function backendRun(backend, circuits, options) {
+  try {
+    return new AlqJob(await addon.alqBackendRun(unwrap(backend, AlqBackend, 'backend'), unwrap(circuits, AlqCircuits, 'circuits'), unwrap(options, AlqRunOptions, 'options')));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function backendsGetBackend(backends, index) {
+  try {
+    return new AlqBackend(addon.alqBackendsGetBackend(unwrap(backends, AlqBackends, 'backends'), index));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function backendsGetCount(backends) {
+  try {
+    return addon.alqBackendsGetCount(unwrap(backends, AlqBackends, 'backends'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function circuitsAdd(circuits, circuit) {
+  try {
+    return addon.alqCircuitsAdd(unwrap(circuits, AlqCircuits, 'circuits'), unwrap(circuit, AlqQuantumCircuit, 'circuit'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function circuitsNew() {
+  try {
+    return new AlqCircuits(addon.alqCircuitsNew());
   } catch (error) {
     throw convert(error);
   }
@@ -450,6 +531,70 @@ function instructionsGetQubits(instructions, index) {
   }
 }
 
+async function jobCancel(job) {
+  try {
+    return await addon.alqJobCancel(unwrap(job, AlqJob, 'job'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function jobGetId(job) {
+  try {
+    return addon.alqJobGetId(unwrap(job, AlqJob, 'job'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+async function jobGetResult(job) {
+  try {
+    return new AlqJobResult(await addon.alqJobGetResult(unwrap(job, AlqJob, 'job')));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+async function jobGetStatus(job) {
+  try {
+    return await addon.alqJobGetStatus(unwrap(job, AlqJob, 'job'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function jobResultGetCircuitCount(result) {
+  try {
+    return addon.alqJobResultGetCircuitCount(unwrap(result, AlqJobResult, 'result'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function jobResultGetCounts(result, index) {
+  try {
+    return new AlqCounts(addon.alqJobResultGetCounts(unwrap(result, AlqJobResult, 'result'), index));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function jobResultGetShots(result) {
+  try {
+    return addon.alqJobResultGetShots(unwrap(result, AlqJobResult, 'result'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+async function jobWait(job, timeout) {
+  try {
+    return await addon.alqJobWait(unwrap(job, AlqJob, 'job'), timeout);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
 function latexOptionsNew() {
   try {
     return new AlqLatexOptions(addon.alqLatexOptionsNew());
@@ -605,6 +750,38 @@ function phaseEstimation(numEvaluationQubits, unitary) {
 function prepareState(amplitudes) {
   try {
     return new AlqQuantumCircuit(addon.alqPrepareState(amplitudes));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+async function providerGetBackend(provider, name) {
+  try {
+    return new AlqBackend(await addon.alqProviderGetBackend(unwrap(provider, AlqProvider, 'provider'), name));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+async function providerGetBackends(provider) {
+  try {
+    return new AlqBackends(await addon.alqProviderGetBackends(unwrap(provider, AlqProvider, 'provider')));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+async function providerGetJob(provider, jobId) {
+  try {
+    return new AlqJob(await addon.alqProviderGetJob(unwrap(provider, AlqProvider, 'provider'), jobId));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function providerNew(url, token) {
+  try {
+    return new AlqProvider(addon.alqProviderNew(url, token));
   } catch (error) {
     throw convert(error);
   }
@@ -877,6 +1054,22 @@ function quantumCircuitToQasm(circuit) {
 function realAmplitudes(numQubits, entanglement, reps) {
   try {
     return new AlqQuantumCircuit(addon.alqRealAmplitudes(numQubits, entanglement, reps));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function runOptionsNew() {
+  try {
+    return new AlqRunOptions(addon.alqRunOptionsNew());
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function runOptionsSetShots(options, shots) {
+  try {
+    return addon.alqRunOptionsSetShots(unwrap(options, AlqRunOptions, 'options'), shots);
   } catch (error) {
     throw convert(error);
   }
@@ -1198,19 +1391,27 @@ module.exports = {
   version,
   AlqHandle,
   AlqEntanglement,
+  AlqJobStatus,
   AlqStatus,
   AlqTheme,
+  AlqBackend,
+  AlqBackends,
+  AlqCircuits,
   AlqCounts,
   AlqDrawOptions,
   AlqFittedCircuit,
   AlqGradient,
   AlqHistogramOptions,
   AlqInstructions,
+  AlqJob,
+  AlqJobResult,
   AlqLatexOptions,
   AlqMeasuredBits,
   AlqMeasuredState,
   AlqNoiseModel,
+  AlqProvider,
   AlqQuantumCircuit,
+  AlqRunOptions,
   AlqSimulationOptions,
   AlqSimulationResult,
   AlqSparsePauliOp,
@@ -1219,6 +1420,13 @@ module.exports = {
   AlqTarget,
   AlqTranspileOptions,
   adder,
+  backendGetInfo,
+  backendGetTarget,
+  backendRun,
+  backendsGetBackend,
+  backendsGetCount,
+  circuitsAdd,
+  circuitsNew,
   convertQasm2,
   countsFromList,
   countsGet,
@@ -1256,6 +1464,14 @@ module.exports = {
   instructionsGetName,
   instructionsGetParams,
   instructionsGetQubits,
+  jobCancel,
+  jobGetId,
+  jobGetResult,
+  jobGetStatus,
+  jobResultGetCircuitCount,
+  jobResultGetCounts,
+  jobResultGetShots,
+  jobWait,
   latexOptionsNew,
   latexOptionsSetFold,
   measuredBitsNew,
@@ -1276,6 +1492,10 @@ module.exports = {
   optimalNumIterations,
   phaseEstimation,
   prepareState,
+  providerGetBackend,
+  providerGetBackends,
+  providerGetJob,
+  providerNew,
   qaoaAnsatz,
   qft,
   quantumCircuitAddClassicalRegister,
@@ -1310,6 +1530,8 @@ module.exports = {
   quantumCircuitSize,
   quantumCircuitToQasm,
   realAmplitudes,
+  runOptionsNew,
+  runOptionsSetShots,
   simulate,
   simulationOptionsNew,
   simulationOptionsSetMaxQubits,

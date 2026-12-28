@@ -21,8 +21,9 @@ argument that cannot be right, such as a qubit below 0, stops with a plain error
 A condition with
 \describe{
   \item{\code{message}}{What is wrong.}
-  \item{\code{kind}}{\code{"invalid_input"}, \code{"unsupported"}, or \code{"internal_error"} for a fault of alqontrol's
-    own.}
+  \item{\code{kind}}{\code{"invalid_input"}, \code{"unsupported"}, \code{"connection_error"} for a connection that failed,
+    \code{"timeout"} for a server that did not answer in time, \code{"backend_error"} for a failure that the server or
+    the backend reports, or \code{"internal_error"} for a fault of alqontrol's own.}
   \item{\code{line}, \code{column}}{Where in a program the mistake is, from 1, or \code{NULL} if it is in none.}
 }
 }

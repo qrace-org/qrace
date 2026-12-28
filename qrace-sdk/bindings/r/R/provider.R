@@ -1,0 +1,153 @@
+# This code is part of alqontrol.
+#
+# (C) Copyright Chalmers Next Labs 2026
+#
+# This code is licensed under the Apache License, Version 2.0. You may
+# obtain a copy of this license in the LICENSE file in the root directory
+# of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+#
+# Any modifications or derivative works of this code must retain this
+# copyright notice, and modified files need to carry a notice indicating
+# that they have been altered from the originals.
+
+# A job can take hours, and R heeds an interrupt only between two calls of the library.
+WAIT_SECONDS <- 1
+
+provider <- function(url, token = NULL) {
+  new_object("provider", alq_provider_new(url, token), list(), provider_methods)
+}
+
+is_final_status <- function(status) {
+  status %in% c("done", "cancelled", "failed")
+}
+
+print.alqontrol_backend <- function(x, ...) {
+  cat("<alqontrol backend ", x$name, ">\n", sep = "")
+  invisible(x)
+}
+
+print.alqontrol_job <- function(x, ...) {
+  cat("<alqontrol job ", x$job_id, ">\n", sep = "")
+  invisible(x)
+}
+
+# Makes a backend of what the library has for one, with what the server said of it.
+new_backend <- function(handle) {
+  info <- alq_backend_get_info(handle)
+  backend <- new_object("backend", handle, backend_fields, backend_methods)
+  backend[["info"]] <- info
+  backend
+}
+
+new_job <- function(handle) {
+  job <- new_object("job", handle, job_fields, job_methods)
+  job[["id"]] <- alq_job_get_id(handle)
+  job
+}
+
+# Copies what a job measured out of the library.
+read_job_result <- function(handle) {
+  counts <- read_each(alq_job_result_get_circuit_count(handle), function(index) {
+    read_counts(alq_job_result_get_counts(handle, index))
+  })
+  result <- new_object("job_result", NULL, job_result_fields, job_result_methods)
+  result[["shots"]] <- alq_job_result_get_shots(handle)
+  result[["counts"]] <- counts
+  alq_job_result_free(handle)
+  result
+}
+
+# Waits for a job in short turns, between which the user can interrupt.
+wait_for_job <- function(handle, timeout) {
+  deadline <- read_clock() + if (is.null(timeout)) Inf else timeout
+  repeat {
+    status <- alq_job_wait(handle, max(0, min(WAIT_SECONDS, deadline - read_clock())))
+    if (is_final_status(status) || read_clock() >= deadline) {
+      return(status)
+    }
+    .Call(C_check_interrupt)
+  }
+}
+
+# The seconds that have passed since R started.
+read_clock <- function() {
+  proc.time()[["elapsed"]]
+}
+
+provider_methods <- list(
+  backends = function(self) {
+    list <- alq_provider_get_backends(self[["handle"]])
+    backends <- read_each(alq_backends_get_count(list), function(index) {
+      new_backend(alq_backends_get_backend(list, index))
+    })
+    alq_backends_free(list)
+    backends
+  },
+  get_backend = function(self, name) {
+    new_backend(alq_provider_get_backend(self[["handle"]], name))
+  },
+  job = function(self, job_id) {
+    new_job(alq_provider_get_job(self[["handle"]], job_id))
+  }
+)
+
+backend_fields <- list(
+  name = function(self) self[["info"]]$name,
+  version = function(self) self[["info"]]$version,
+  description = function(self) self[["info"]]$description,
+  num_qubits = function(self) self[["info"]]$num_qubits,
+  is_online = function(self) self[["info"]]$is_online,
+  is_simulator = function(self) self[["info"]]$is_simulator
+)
+
+backend_methods <- list(
+  target = function(self) new_target(alq_backend_get_target(self[["handle"]])),
+  run = function(self, circuits, shots = 1024) {
+    if (inherits(circuits, "alqontrol_quantum_circuit")) {
+      circuits <- list(circuits)
+    }
+    options <- alq_run_options_new()
+    alq_run_options_set_shots(options, shots)
+    list <- alq_circuits_new()
+    for (circuit in circuits) {
+      alq_circuits_add(list, get_handle(circuit, "quantum_circuit", "circuits"))
+    }
+    job <- new_job(alq_backend_run(self[["handle"]], list, options))
+    alq_circuits_free(list)
+    job
+  }
+)
+
+job_fields <- list(
+  job_id = function(self) self[["id"]]
+)
+
+job_methods <- list(
+  status = function(self) alq_job_get_status(self[["handle"]]),
+  wait = function(self, timeout = NULL) {
+    is_time <- is_plain(timeout) && length(timeout) == 1 && !is.na(timeout) && timeout >= 0
+    if (!is.null(timeout) && !is_time) {
+      stop("`timeout` must be one number of seconds, 0 or more", call. = FALSE)
+    }
+    wait_for_job(self[["handle"]], timeout)
+  },
+  result = function(self) {
+    wait_for_job(self[["handle"]], NULL)
+    read_job_result(alq_job_get_result(self[["handle"]]))
+  },
+  cancel = function(self) invisible(alq_job_cancel(self[["handle"]]))
+)
+
+job_result_fields <- list(
+  shots = function(self) self[["shots"]]
+)
+
+job_result_methods <- list(
+  get_counts = function(self, circuit = 1) {
+    counts <- self[["counts"]]
+    if (!(is_plain(circuit) && length(circuit) == 1 && circuit %in% seq_along(counts))) {
+      stop("`circuit` must be a number from 1 to ", length(counts), call. = FALSE)
+    }
+    counts[[circuit]]
+  }
+)

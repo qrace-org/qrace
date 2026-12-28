@@ -207,6 +207,34 @@ print(get_counts_of_shots(circuit, measured))
 
 The circuit is the one that ran, that of `transpile`.
 
+## Running on a backend
+
+A [backend](provider.md) is a quantum computer that takes circuits as jobs, through a server at any address:
+
+```python,ignore
+from alqontrol import Provider, transpile
+
+backend = Provider("http://localhost:8002", "my-app-token").get_backend("sim_2q")
+job = backend.run(transpile(circuit, backend.target()).circuit, shots=1000)
+print(job.result().get_counts())
+```
+
+| | |
+|---|---|
+| `Provider(url, token=None)` | The server, and the app token of an account on it |
+| `provider.backends()`, `provider.get_backend(name)` | The backends it knows, or the one of a name |
+| `provider.job(job_id)` | A job that was sent before |
+| `backend.name`, `version`, `description`, `num_qubits`, `is_online`, `is_simulator` | What the server said of it |
+| `backend.target()` | Its gates and couplings, asked of the server |
+| `backend.run(circuits, shots=1024)` | Sends one circuit or a list of them, as one `Job` |
+| `job.job_id`, `job.status()` | Its id, and how far it is: a `JobStatus` |
+| `job.wait(timeout=None)` | The `JobStatus` once it has ended, or `timeout` seconds are over |
+| `job.result()` | Waits for its end, and gives a `JobResult` |
+| `job.cancel()` | Asks the backend to cancel it |
+| `result.shots`, `result.get_counts(circuit=0)` | How many times each circuit was run, and what one of them measured |
+
+Ctrl-C ends a wait within a second or so, and the job goes on.
+
 ## Errors
 
 What the library refuses is raised as an `AlqontrolError`:
@@ -221,7 +249,8 @@ except AlqontrolError as error:
 ```
 
 `line` and `column` are where in a program the mistake is, from 1, and None if it is in none. `kind` is
-`ErrorKind.INVALID_INPUT`, `UNSUPPORTED` or `INTERNAL_ERROR`, a fault of alqontrol's own.
+`ErrorKind.INVALID_INPUT`, `UNSUPPORTED` or `INTERNAL_ERROR`, a fault of alqontrol's own. A provider and what comes from
+it also have `CONNECTION_ERROR`, `TIMEOUT` and `BACKEND_ERROR`, for a [job that failed](provider.md#what-goes-wrong) too.
 
 A number the library has no room for, such as a qubit below 0, is an `OverflowError`, and what is no whole number is no
 qubit, but a `TypeError`. A name that is not known, such as that of a theme, is a `ValueError`.

@@ -20,6 +20,33 @@
 
 namespace alqontrol::generated {
 
+struct FreeBackend {
+    void operator()(::AlqBackend* pointer) const {
+        ::alq_backend_free(pointer);
+    }
+};
+
+/// A quantum computer that a server knows.
+using Backend = std::unique_ptr<::AlqBackend, FreeBackend>;
+
+struct FreeBackends {
+    void operator()(::AlqBackends* pointer) const {
+        ::alq_backends_free(pointer);
+    }
+};
+
+/// The quantum computers a server knew when it was asked.
+using Backends = std::unique_ptr<::AlqBackends, FreeBackends>;
+
+struct FreeCircuits {
+    void operator()(::AlqCircuits* pointer) const {
+        ::alq_circuits_free(pointer);
+    }
+};
+
+/// Circuits to be sent as one job.
+using Circuits = std::unique_ptr<::AlqCircuits, FreeCircuits>;
+
 struct FreeCounts {
     void operator()(::AlqCounts* pointer) const {
         ::alq_counts_free(pointer);
@@ -79,6 +106,24 @@ struct FreeInstructions {
 /// The instructions of a circuit, or of one side of an `if`, in the order they are done.
 using Instructions = std::unique_ptr<::AlqInstructions, FreeInstructions>;
 
+struct FreeJob {
+    void operator()(::AlqJob* pointer) const {
+        ::alq_job_free(pointer);
+    }
+};
+
+/// Circuits that were sent to a quantum computer.
+using Job = std::unique_ptr<::AlqJob, FreeJob>;
+
+struct FreeJobResult {
+    void operator()(::AlqJobResult* pointer) const {
+        ::alq_job_result_free(pointer);
+    }
+};
+
+/// What the circuits of a job measured.
+using JobResult = std::unique_ptr<::AlqJobResult, FreeJobResult>;
+
 struct FreeLatexOptions {
     void operator()(::AlqLatexOptions* pointer) const {
         ::alq_latex_options_free(pointer);
@@ -118,6 +163,15 @@ struct FreeNoiseModel {
 /// A chance is from 0 to 1. What is set is checked when a circuit is simulated with it.
 using NoiseModel = std::unique_ptr<::AlqNoiseModel, FreeNoiseModel>;
 
+struct FreeProvider {
+    void operator()(::AlqProvider* pointer) const {
+        ::alq_provider_free(pointer);
+    }
+};
+
+/// A server that knows some quantum computers, and the token of an account on it.
+using Provider = std::unique_ptr<::AlqProvider, FreeProvider>;
+
 struct FreeQuantumCircuit {
     void operator()(::AlqQuantumCircuit* pointer) const {
         ::alq_quantum_circuit_free(pointer);
@@ -129,6 +183,15 @@ struct FreeQuantumCircuit {
 /// A qubit is the number of its place among the qubits of the circuit, from 0, and a bit that
 /// of its place among the bits.
 using QuantumCircuit = std::unique_ptr<::AlqQuantumCircuit, FreeQuantumCircuit>;
+
+struct FreeRunOptions {
+    void operator()(::AlqRunOptions* pointer) const {
+        ::alq_run_options_free(pointer);
+    }
+};
+
+/// How the circuits of a job are run.
+using RunOptions = std::unique_ptr<::AlqRunOptions, FreeRunOptions>;
 
 struct FreeSimulationOptions {
     void operator()(::AlqSimulationOptions* pointer) const {

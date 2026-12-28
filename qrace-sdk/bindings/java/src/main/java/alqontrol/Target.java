@@ -56,7 +56,7 @@ public final class Target implements AutoCloseable {
             gates.toArray(String[]::new));
     }
 
-    private Target(AlqTarget handle) {
+    Target(AlqTarget handle) {
         this.handle = handle;
     }
 

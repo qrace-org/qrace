@@ -31,6 +31,12 @@ enum AlqStatus
 #endif // defined(__cplusplus) || __STDC_VERSION__ >= 202311L
  {
   ALQ_OK = 0,
+  // A server could not be reached, or the connection broke.
+  ALQ_CONNECTION_ERROR = 1,
+  // A server did not answer in time.
+  ALQ_TIMEOUT = 2,
+  // A server or a quantum computer reported a failure of its own, such as a job that failed.
+  ALQ_BACKEND_ERROR = 4,
   // What is asked is not supported: a statement that is not simulated yet, or a circuit of
   // more qubits than fit in memory.
   ALQ_UNSUPPORTED = 5,
@@ -60,6 +66,17 @@ typedef enum AlqEntanglement {
   ALQ_ENTANGLEMENT_FULL = 3,
 } AlqEntanglement;
 
+// How far a job is.
+typedef enum AlqJobStatus {
+  // It waits for its turn.
+  ALQ_JOB_QUEUED = 0,
+  ALQ_JOB_RUNNING = 1,
+  // It ran, and what it measured can be read.
+  ALQ_JOB_DONE = 2,
+  ALQ_JOB_CANCELLED = 3,
+  ALQ_JOB_FAILED = 4,
+} AlqJobStatus;
+
 // The page a drawing is made for.
 typedef enum AlqTheme {
   // Dark lines on white.
@@ -67,6 +84,15 @@ typedef enum AlqTheme {
   // Light lines on near black.
   ALQ_THEME_DARK = 1,
 } AlqTheme;
+
+// A quantum computer that a server knows.
+typedef struct AlqBackend AlqBackend;
+
+// The quantum computers a server knew when it was asked.
+typedef struct AlqBackends AlqBackends;
+
+// Circuits to be sent as one job.
+typedef struct AlqCircuits AlqCircuits;
 
 // A count for each key, in the order of the keys as text: how many shots measured each value
 // of the bits, or how many of each operation a circuit has.
@@ -91,6 +117,12 @@ typedef struct AlqHistogramOptions AlqHistogramOptions;
 // The instructions of a circuit, or of one side of an if, in the order they are done.
 typedef struct AlqInstructions AlqInstructions;
 
+// Circuits that were sent to a quantum computer.
+typedef struct AlqJob AlqJob;
+
+// What the circuits of a job measured.
+typedef struct AlqJobResult AlqJobResult;
+
 // How a circuit is drawn as LaTeX. Each option is set by a function of its own.
 typedef struct AlqLatexOptions AlqLatexOptions;
 
@@ -106,11 +138,17 @@ typedef struct AlqMeasuredState AlqMeasuredState;
 // A chance is from 0 to 1. What is set is checked when a circuit is simulated with it.
 typedef struct AlqNoiseModel AlqNoiseModel;
 
+// A server that knows some quantum computers, and the token of an account on it.
+typedef struct AlqProvider AlqProvider;
+
 // A quantum circuit: an OpenQASM 3 program, and what is added to it.
 //
 // A qubit is the number of its place among the qubits of the circuit, from 0, and a bit that
 // of its place among the bits.
 typedef struct AlqQuantumCircuit AlqQuantumCircuit;
+
+// How the circuits of a job are run.
+typedef struct AlqRunOptions AlqRunOptions;
 
 // What is asked of a simulation.
 //
@@ -144,6 +182,18 @@ typedef struct AlqComplex {
   double re;
   double im;
 } AlqComplex;
+
+// What a server says of a quantum computer.
+typedef struct AlqBackendInfo {
+  // Zero-terminated text the backend owns, valid until it is freed, as are the two below.
+  const char *name;
+  const char *version;
+  // What its owners say of it, or empty text.
+  const char *description;
+  size_t num_qubits;
+  bool is_online;
+  bool is_simulator;
+} AlqBackendInfo;
 
 // One key and its count: a value of the bits and how many shots measured it, or the name of
 // an operation and how many of it a circuit has.
@@ -336,6 +386,76 @@ AlqStatus alq_multiplier(size_t num_state_qubits, struct AlqQuantumCircuit **cir
 AlqStatus alq_prepare_state(const struct AlqComplex *amplitudes,
                             size_t amplitude_count,
                             struct AlqQuantumCircuit **circuit);
+
+// Writes to *info what the server said of the backend when it was asked for it.
+//
+// backend must be a handle of a backend, and info must point to memory an AlqBackendInfo can
+// be written to.
+AlqStatus alq_backend_get_info(const struct AlqBackend *backend, struct AlqBackendInfo *info);
+
+// Asks the server for the gates of the backend and the qubits it couples, as its latest
+// calibration has them: what to transpile a circuit to before it is run.
+//
+// On success *target is a handle to free with alq_target_free; on failure it is null.
+//
+// backend must be a handle of a backend, and target must point to memory a pointer can be
+// written to.
+AlqStatus alq_backend_get_target(const struct AlqBackend *backend, struct AlqTarget **target);
+
+// Makes a list of circuits, empty, to be sent as one job.
+//
+// On success *circuits is a handle to free with alq_circuits_free; on failure it is null.
+//
+// circuits must point to memory a pointer can be written to.
+AlqStatus alq_circuits_new(struct AlqCircuits **circuits);
+
+// Adds a copy of a circuit to the end of the list.
+//
+// circuits must be a handle of a list of circuits that nothing else uses meanwhile, and
+// circuit a handle of a circuit.
+AlqStatus alq_circuits_add(struct AlqCircuits *circuits, const struct AlqQuantumCircuit *circuit);
+
+// Makes the options of a job: 1024 shots.
+//
+// On success *options is a handle to free with alq_run_options_free; on failure it is null.
+//
+// options must point to memory a pointer can be written to.
+AlqStatus alq_run_options_new(struct AlqRunOptions **options);
+
+// Sets how many times each circuit is run.
+//
+// options must be a handle of options that nothing else uses meanwhile.
+AlqStatus alq_run_options_set_shots(struct AlqRunOptions *options, uint64_t shots);
+
+// Sends circuits to be run, as one job, without waiting for it. options may be null for the
+// default ones.
+//
+// Qubit 0 of a circuit is qubit 0 of the backend, which refuses a gate on two qubits that it does
+// not couple: a circuit of several qubits is best transpiled to alq_backend_get_target first.
+//
+// On success *job is a handle to free with alq_job_free; on failure it is null.
+//
+// backend must be a handle of a backend, circuits one of a list of circuits, options null or
+// a handle of options, and job must point to memory a pointer can be written to.
+AlqStatus alq_backend_run(const struct AlqBackend *backend,
+                          const struct AlqCircuits *circuits,
+                          const struct AlqRunOptions *options,
+                          struct AlqJob **job);
+
+// Frees a backend. Passing null does nothing.
+//
+// backend must be null or a handle of a backend that was not freed before.
+void alq_backend_free(struct AlqBackend *backend);
+
+// Frees a list of circuits, and not the circuits it was given. Passing null does nothing.
+//
+// circuits must be null or a handle of a list of circuits that was not freed before.
+void alq_circuits_free(struct AlqCircuits *circuits);
+
+// Frees the options of a job. Passing null does nothing.
+//
+// options must be null or a handle of options that was not freed before.
+void alq_run_options_free(struct AlqRunOptions *options);
 
 // Makes a circuit of num_qubits qubits in a register q and num_clbits bits in a register
 // c, with the gates of stdgates.inc.
@@ -783,6 +903,71 @@ AlqStatus alq_instructions_get_else_block(const struct AlqInstructions *instruct
 // instructions must be null or a handle of instructions that was not freed before.
 void alq_instructions_free(struct AlqInstructions *instructions);
 
+// Writes to *job_id the id that the server knows the job by, for alq_provider_get_job.
+//
+// It is zero-terminated text the job owns: do not free it. It is valid until the job is freed.
+//
+// job must be a handle of a job, and job_id must point to memory a pointer can be written to.
+AlqStatus alq_job_get_id(const struct AlqJob *job, const char **job_id);
+
+// Asks the server how far the job is, and writes it to *job_status.
+//
+// job must be a handle of a job, and job_status must point to memory an AlqJobStatus can be
+// written to.
+AlqStatus alq_job_get_status(const struct AlqJob *job, enum AlqJobStatus *job_status);
+
+// Waits until the job has ended, or for timeout seconds, and writes to *job_status how far it
+// is then. A job that has not ended is no failure: it may be waited for again.
+//
+// job must be a handle of a job, and job_status must point to memory an AlqJobStatus can be
+// written to.
+AlqStatus alq_job_wait(const struct AlqJob *job, double timeout, enum AlqJobStatus *job_status);
+
+// Waits until the job has ended, and gives what its circuits measured. A job that failed or was
+// cancelled is refused with the reason.
+//
+// On success *result is a handle to free with alq_job_result_free; on failure it is null.
+//
+// job must be a handle of a job, and result must point to memory a pointer can be written to.
+AlqStatus alq_job_get_result(const struct AlqJob *job, struct AlqJobResult **result);
+
+// Asks the backend to cancel the job. Only the program that sent a job can.
+//
+// job must be a handle of a job.
+AlqStatus alq_job_cancel(const struct AlqJob *job);
+
+// Writes to *count how many circuits the job had.
+//
+// result must be a handle of the result of a job, and count must point to memory a size_t
+// can be written to.
+AlqStatus alq_job_result_get_circuit_count(const struct AlqJobResult *result, size_t *count);
+
+// Gives how many shots gave each value of the bits of the circuit at index, from 0.
+//
+// On success *counts is a handle to free with alq_counts_free; on failure it is null.
+//
+// result must be a handle of the result of a job, and counts must point to memory a pointer
+// can be written to.
+AlqStatus alq_job_result_get_counts(const struct AlqJobResult *result,
+                                    size_t index,
+                                    struct AlqCounts **counts);
+
+// Writes to *shots how many times each circuit was run.
+//
+// result must be a handle of the result of a job, and shots must point to memory a uint64_t
+// can be written to.
+AlqStatus alq_job_result_get_shots(const struct AlqJobResult *result, uint64_t *shots);
+
+// Frees a job, which goes on running. Passing null does nothing.
+//
+// job must be null or a handle of a job that was not freed before.
+void alq_job_free(struct AlqJob *job);
+
+// Frees the result of a job. Passing null does nothing.
+//
+// result must be null or a handle of the result of a job that was not freed before.
+void alq_job_result_free(struct AlqJobResult *result);
+
 // Makes the options a LaTeX drawing has unless told otherwise: rows of at most 25 columns.
 //
 // On success *options is a handle to free with alq_latex_options_free; on failure it is
@@ -1067,6 +1252,72 @@ AlqStatus alq_quantum_circuit_assign_parameters(const struct AlqQuantumCircuit *
                                                 const double *values,
                                                 size_t value_count,
                                                 struct AlqQuantumCircuit **assigned);
+
+// Makes a provider of the server at url, such as https://api.example.com or
+// http://localhost:8002. token is the app token of an account on it, or null for a server
+// that asks for none. Nothing is sent yet.
+//
+// On success *provider is a handle to free with alq_provider_free; on failure it is null.
+//
+// url must be zero-terminated text, token null or zero-terminated text, and provider must
+// point to memory a pointer can be written to.
+AlqStatus alq_provider_new(const char *url, const char *token, struct AlqProvider **provider);
+
+// Asks the server for the quantum computers it knows, those that are offline too.
+//
+// On success *backends is a handle to free with alq_backends_free; on failure it is null.
+//
+// provider must be a handle of a provider, and backends must point to memory a pointer can be
+// written to.
+AlqStatus alq_provider_get_backends(const struct AlqProvider *provider,
+                                    struct AlqBackends **backends);
+
+// Asks the server for the quantum computer of a name.
+//
+// On success *backend is a handle to free with alq_backend_free; on failure it is null.
+//
+// provider must be a handle of a provider, name zero-terminated text, and backend must point
+// to memory a pointer can be written to.
+AlqStatus alq_provider_get_backend(const struct AlqProvider *provider,
+                                   const char *name,
+                                   struct AlqBackend **backend);
+
+// Asks the server for a job that was sent before, by its id, from this program or another. The
+// bits of its counts are in one register, unless the server has kept the circuits.
+//
+// On success *job is a handle to free with alq_job_free; on failure it is null.
+//
+// provider must be a handle of a provider, job_id zero-terminated text, and job must point
+// to memory a pointer can be written to.
+AlqStatus alq_provider_get_job(const struct AlqProvider *provider,
+                               const char *job_id,
+                               struct AlqJob **job);
+
+// Writes to *count how many backends there are.
+//
+// backends must be a handle of backends, and count must point to memory a size_t can be
+// written to.
+AlqStatus alq_backends_get_count(const struct AlqBackends *backends, size_t *count);
+
+// Gives the backend at index, from 0, as a handle of its own.
+//
+// On success *backend is a handle to free with alq_backend_free; on failure it is null.
+//
+// backends must be a handle of backends, and backend must point to memory a pointer can be
+// written to.
+AlqStatus alq_backends_get_backend(const struct AlqBackends *backends,
+                                   size_t index,
+                                   struct AlqBackend **backend);
+
+// Frees a provider. What it gave stays as it is. Passing null does nothing.
+//
+// provider must be null or a handle of a provider that was not freed before.
+void alq_provider_free(struct AlqProvider *provider);
+
+// Frees backends. Passing null does nothing.
+//
+// backends must be null or a handle of backends that was not freed before.
+void alq_backends_free(struct AlqBackends *backends);
 
 // Writes a program the one way the library writes OpenQASM 3: a statement a line, blocks
 // indented by four spaces. Comments are kept. An OpenQASM 2 program is written as

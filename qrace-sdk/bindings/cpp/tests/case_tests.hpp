@@ -549,6 +549,9 @@ inline Json::Object get_outcome(const Json& test_case, const std::filesystem::pa
 
 inline Json describe_error(const Error& error) {
     static const std::map<ErrorKind, std::string> kinds = {
+        {ErrorKind::connection_error, "connection error"},
+        {ErrorKind::timeout, "timeout"},
+        {ErrorKind::backend_error, "backend error"},
         {ErrorKind::invalid_input, "invalid input"},
         {ErrorKind::unsupported, "unsupported"},
         {ErrorKind::internal_error, "internal error"},

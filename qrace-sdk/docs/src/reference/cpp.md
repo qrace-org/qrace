@@ -339,6 +339,40 @@ int main() {
 
 The circuit is the one that ran, that of `transpile`.
 
+## Running on a backend
+
+A [backend](provider.md) is a quantum computer that takes circuits as jobs, through a server at any address:
+
+```cpp,ignore
+const alqontrol::Provider provider("http://localhost:8002", "my-app-token");
+const auto backend = provider.get_backend("sim_2q");
+alqontrol::RunOptions options;
+options.shots = 1000;
+const auto job = backend.run(alqontrol::transpile(circuit, backend.target()).circuit, options);
+for (const auto& [bits, count] : job.result().get_counts()) {
+    std::cout << bits << ": " << count << "\n";
+}
+```
+
+| | |
+|---|---|
+| `Provider(url, token = std::nullopt)` | The server, and the app token of an account on it |
+| `provider.backends()`, `provider.get_backend(name)` | The backends it knows, or the one of a name |
+| `provider.job(job_id)` | A job that was sent before |
+| `backend.name()`, `version()`, `description()`, `num_qubits()`, `is_online()`, `is_simulator()` | What the server said of it |
+| `backend.target()` | Its gates and couplings, asked of the server |
+| `backend.run(circuits, options)` | Sends one circuit or a `std::vector` of them as one `Job`, 1024 shots each unless the `RunOptions` say otherwise |
+| `job.job_id()`, `job.status()` | Its id, and how far it is: a `JobStatus` |
+| `is_final(status)` | Whether a job of the status has ended |
+| `job.wait()`, `job.wait(timeout)` | The `JobStatus` once it has ended, or the `std::chrono` duration is over |
+| `job.result()` | Waits for its end, and gives a `JobResult` |
+| `job.cancel()` | Asks the backend to cancel it |
+| `result.shots()`, `result.get_counts(circuit = 0)` | How many times each circuit was run, and what one of them measured |
+
+`wait()` blocks until the job has ended: give it a timeout, and call it again, where the program has other things to see
+to meanwhile.
+
+
 ## Errors
 
 What the library refuses is thrown as an `alqontrol::Error`:
@@ -358,7 +392,9 @@ int main() {
 ```
 
 `line()` and `column()` are where in a program the mistake is, from 1, and 0 if it is in none. `kind()` is
-`ErrorKind::invalid_input`, `ErrorKind::unsupported` or `ErrorKind::internal_error`, a fault of alqontrol's own.
+`ErrorKind::invalid_input`, `ErrorKind::unsupported`, `ErrorKind::connection_error`, of a connection that failed,
+`ErrorKind::timeout`, of a server that did not answer in time, `ErrorKind::backend_error`, a failure that the server or
+the backend reports, such as a failed job, or `ErrorKind::internal_error`, a fault of alqontrol's own.
 
 An argument that is a mistake in the program that calls is a `std::invalid_argument`, whose message names it: a qubit
 or a number of shots below 0, a number that does not fit, or a text with a zero character in it.

@@ -39,6 +39,18 @@ import java.lang.invoke.MethodHandle;
 public enum AlqStatus {
     OK(0),
     /**
+     * A server could not be reached, or the connection broke.
+     */
+    CONNECTION_ERROR(1),
+    /**
+     * A server did not answer in time.
+     */
+    TIMEOUT(2),
+    /**
+     * A server or a quantum computer reported a failure of its own, such as a job that failed.
+     */
+    BACKEND_ERROR(4),
+    /**
      * What is asked is not supported: a statement that is not simulated yet, or a circuit of
      * more qubits than fit in memory.
      */

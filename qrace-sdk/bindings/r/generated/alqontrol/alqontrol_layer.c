@@ -195,9 +195,29 @@ static inline const char *get_AlqEntanglement_name(AlqEntanglement variant) {
     Rf_error("the library gave %d, which is no AlqEntanglement: it is of another version", (int)variant);
 }
 
+static inline AlqJobStatus read_AlqJobStatus(SEXP value, R_xlen_t index, const char *name) {
+    static const char *const choices[] = {"queued", "running", "done", "cancelled", "failed"};
+    static const AlqJobStatus variants[] = {ALQ_JOB_QUEUED, ALQ_JOB_RUNNING, ALQ_JOB_DONE, ALQ_JOB_CANCELLED, ALQ_JOB_FAILED};
+    return variants[read_choice(value, index, name, choices, 5)];
+}
+
+static inline const char *get_AlqJobStatus_name(AlqJobStatus variant) {
+    switch (variant) {
+    case ALQ_JOB_QUEUED: return "queued";
+    case ALQ_JOB_RUNNING: return "running";
+    case ALQ_JOB_DONE: return "done";
+    case ALQ_JOB_CANCELLED: return "cancelled";
+    case ALQ_JOB_FAILED: return "failed";
+    }
+    Rf_error("the library gave %d, which is no AlqJobStatus: it is of another version", (int)variant);
+}
+
 static inline const char *get_AlqStatus_name(AlqStatus variant) {
     switch (variant) {
     case ALQ_OK: return "ok";
+    case ALQ_CONNECTION_ERROR: return "connection_error";
+    case ALQ_TIMEOUT: return "timeout";
+    case ALQ_BACKEND_ERROR: return "backend_error";
     case ALQ_UNSUPPORTED: return "unsupported";
     case ALQ_INVALID_INPUT: return "invalid_input";
     case ALQ_INTERNAL_ERROR: return "internal_error";
@@ -229,6 +249,7 @@ static inline SEXP make_size_array(const size_t *values, size_t count);
 static inline SEXP make_double_array(const double *values, size_t count);
 static inline SEXP make_uint64_array(const uint64_t *values, size_t count);
 static inline SEXP make_AlqComplex_array(const AlqComplex *values, size_t count);
+static inline SEXP make_AlqBackendInfo(const AlqBackendInfo *native);
 static inline AlqComplex read_AlqComplex(SEXP list, const char *name);
 static inline SEXP make_AlqComplex(const AlqComplex *native);
 static inline SEXP make_AlqCount(const AlqCount *native);
@@ -353,6 +374,19 @@ static inline SEXP make_AlqComplex_array(const AlqComplex *values, size_t count)
     return array;
 }
 
+static inline SEXP make_AlqBackendInfo(const AlqBackendInfo *native) {
+    const char *names[] = {"name", "version", "description", "num_qubits", "is_online", "is_simulator", ""};
+    SEXP list = PROTECT(Rf_mkNamed(VECSXP, names));
+    SET_VECTOR_ELT(list, 0, make_text(native->name));
+    SET_VECTOR_ELT(list, 1, make_text(native->version));
+    SET_VECTOR_ELT(list, 2, make_text(native->description));
+    SET_VECTOR_ELT(list, 3, Rf_ScalarReal(get_exact((double)native->num_qubits)));
+    SET_VECTOR_ELT(list, 4, Rf_ScalarLogical(native->is_online));
+    SET_VECTOR_ELT(list, 5, Rf_ScalarLogical(native->is_simulator));
+    UNPROTECT(1);
+    return list;
+}
+
 static inline AlqComplex read_AlqComplex(SEXP list, const char *name) {
     read_list(list, name);
     AlqComplex native;
@@ -454,6 +488,48 @@ static void free_text(SEXP owner) {
     alq_free_string(content);
 }
 
+static void free_AlqBackend(SEXP owner) {
+    AlqBackend *content = (AlqBackend *)R_ExternalPtrAddr(owner);
+    R_ClearExternalPtr(owner);
+    alq_backend_free(content);
+}
+
+static SEXP C_alq_backend_free(SEXP handle) {
+    if (TYPEOF(handle) != EXTPTRSXP || R_ExternalPtrTag(handle) != Rf_install("AlqBackend")) {
+        Rf_error("it must be a handle of the type AlqBackend");
+    }
+    free_AlqBackend(handle);
+    return R_NilValue;
+}
+
+static void free_AlqBackends(SEXP owner) {
+    AlqBackends *content = (AlqBackends *)R_ExternalPtrAddr(owner);
+    R_ClearExternalPtr(owner);
+    alq_backends_free(content);
+}
+
+static SEXP C_alq_backends_free(SEXP handle) {
+    if (TYPEOF(handle) != EXTPTRSXP || R_ExternalPtrTag(handle) != Rf_install("AlqBackends")) {
+        Rf_error("it must be a handle of the type AlqBackends");
+    }
+    free_AlqBackends(handle);
+    return R_NilValue;
+}
+
+static void free_AlqCircuits(SEXP owner) {
+    AlqCircuits *content = (AlqCircuits *)R_ExternalPtrAddr(owner);
+    R_ClearExternalPtr(owner);
+    alq_circuits_free(content);
+}
+
+static SEXP C_alq_circuits_free(SEXP handle) {
+    if (TYPEOF(handle) != EXTPTRSXP || R_ExternalPtrTag(handle) != Rf_install("AlqCircuits")) {
+        Rf_error("it must be a handle of the type AlqCircuits");
+    }
+    free_AlqCircuits(handle);
+    return R_NilValue;
+}
+
 static void free_AlqCounts(SEXP owner) {
     AlqCounts *content = (AlqCounts *)R_ExternalPtrAddr(owner);
     R_ClearExternalPtr(owner);
@@ -538,6 +614,34 @@ static SEXP C_alq_instructions_free(SEXP handle) {
     return R_NilValue;
 }
 
+static void free_AlqJob(SEXP owner) {
+    AlqJob *content = (AlqJob *)R_ExternalPtrAddr(owner);
+    R_ClearExternalPtr(owner);
+    alq_job_free(content);
+}
+
+static SEXP C_alq_job_free(SEXP handle) {
+    if (TYPEOF(handle) != EXTPTRSXP || R_ExternalPtrTag(handle) != Rf_install("AlqJob")) {
+        Rf_error("it must be a handle of the type AlqJob");
+    }
+    free_AlqJob(handle);
+    return R_NilValue;
+}
+
+static void free_AlqJobResult(SEXP owner) {
+    AlqJobResult *content = (AlqJobResult *)R_ExternalPtrAddr(owner);
+    R_ClearExternalPtr(owner);
+    alq_job_result_free(content);
+}
+
+static SEXP C_alq_job_result_free(SEXP handle) {
+    if (TYPEOF(handle) != EXTPTRSXP || R_ExternalPtrTag(handle) != Rf_install("AlqJobResult")) {
+        Rf_error("it must be a handle of the type AlqJobResult");
+    }
+    free_AlqJobResult(handle);
+    return R_NilValue;
+}
+
 static void free_AlqLatexOptions(SEXP owner) {
     AlqLatexOptions *content = (AlqLatexOptions *)R_ExternalPtrAddr(owner);
     R_ClearExternalPtr(owner);
@@ -594,6 +698,20 @@ static SEXP C_alq_noise_model_free(SEXP handle) {
     return R_NilValue;
 }
 
+static void free_AlqProvider(SEXP owner) {
+    AlqProvider *content = (AlqProvider *)R_ExternalPtrAddr(owner);
+    R_ClearExternalPtr(owner);
+    alq_provider_free(content);
+}
+
+static SEXP C_alq_provider_free(SEXP handle) {
+    if (TYPEOF(handle) != EXTPTRSXP || R_ExternalPtrTag(handle) != Rf_install("AlqProvider")) {
+        Rf_error("it must be a handle of the type AlqProvider");
+    }
+    free_AlqProvider(handle);
+    return R_NilValue;
+}
+
 static void free_AlqQuantumCircuit(SEXP owner) {
     AlqQuantumCircuit *content = (AlqQuantumCircuit *)R_ExternalPtrAddr(owner);
     R_ClearExternalPtr(owner);
@@ -605,6 +723,20 @@ static SEXP C_alq_quantum_circuit_free(SEXP handle) {
         Rf_error("it must be a handle of the type AlqQuantumCircuit");
     }
     free_AlqQuantumCircuit(handle);
+    return R_NilValue;
+}
+
+static void free_AlqRunOptions(SEXP owner) {
+    AlqRunOptions *content = (AlqRunOptions *)R_ExternalPtrAddr(owner);
+    R_ClearExternalPtr(owner);
+    alq_run_options_free(content);
+}
+
+static SEXP C_alq_run_options_free(SEXP handle) {
+    if (TYPEOF(handle) != EXTPTRSXP || R_ExternalPtrTag(handle) != Rf_install("AlqRunOptions")) {
+        Rf_error("it must be a handle of the type AlqRunOptions");
+    }
+    free_AlqRunOptions(handle);
     return R_NilValue;
 }
 
@@ -717,6 +849,103 @@ static SEXP C_alq_adder(SEXP num_state_qubits_value) {
         return make_failure(status);
     }
     SEXP result = PROTECT(circuit_owner);
+    UNPROTECT(2);
+    return result;
+}
+
+static SEXP C_alq_backend_get_info(SEXP backend_value) {
+    AlqBackend *backend_native = read_handle(backend_value, "backend", "AlqBackend");
+    AlqBackendInfo info_native;
+    memset(&info_native, 0, sizeof(info_native));
+    AlqStatus status = alq_backend_get_info(backend_native, &info_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(make_AlqBackendInfo(&info_native));
+    UNPROTECT(1);
+    return result;
+}
+
+static SEXP C_alq_backend_get_target(SEXP backend_value) {
+    AlqBackend *backend_native = read_handle(backend_value, "backend", "AlqBackend");
+    AlqTarget *target_native = NULL;
+    SEXP target_owner = PROTECT(make_owner("AlqTarget", free_AlqTarget));
+    AlqStatus status = alq_backend_get_target(backend_native, &target_native);
+    R_SetExternalPtrAddr(target_owner, target_native);
+    if (status != 0) {
+        UNPROTECT(1);
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(target_owner);
+    UNPROTECT(2);
+    return result;
+}
+
+static SEXP C_alq_backend_run(SEXP backend_value, SEXP circuits_value, SEXP options_value) {
+    AlqBackend *backend_native = read_handle(backend_value, "backend", "AlqBackend");
+    AlqCircuits *circuits_native = read_handle(circuits_value, "circuits", "AlqCircuits");
+    AlqRunOptions *options_native = read_handle(options_value, "options", "AlqRunOptions");
+    AlqJob *job_native = NULL;
+    SEXP job_owner = PROTECT(make_owner("AlqJob", free_AlqJob));
+    AlqStatus status = alq_backend_run(backend_native, circuits_native, options_native, &job_native);
+    R_SetExternalPtrAddr(job_owner, job_native);
+    if (status != 0) {
+        UNPROTECT(1);
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(job_owner);
+    UNPROTECT(2);
+    return result;
+}
+
+static SEXP C_alq_backends_get_backend(SEXP backends_value, SEXP index_value) {
+    AlqBackends *backends_native = read_handle(backends_value, "backends", "AlqBackends");
+    size_t index_native = (size_t)read_whole(get_only(index_value, "index"), 0, "index", 0, MAX_WHOLE);
+    AlqBackend *backend_native = NULL;
+    SEXP backend_owner = PROTECT(make_owner("AlqBackend", free_AlqBackend));
+    AlqStatus status = alq_backends_get_backend(backends_native, index_native, &backend_native);
+    R_SetExternalPtrAddr(backend_owner, backend_native);
+    if (status != 0) {
+        UNPROTECT(1);
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(backend_owner);
+    UNPROTECT(2);
+    return result;
+}
+
+static SEXP C_alq_backends_get_count(SEXP backends_value) {
+    AlqBackends *backends_native = read_handle(backends_value, "backends", "AlqBackends");
+    size_t count_native = 0;
+    AlqStatus status = alq_backends_get_count(backends_native, &count_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(Rf_ScalarReal(get_exact((double)count_native)));
+    UNPROTECT(1);
+    return result;
+}
+
+static SEXP C_alq_circuits_add(SEXP circuits_value, SEXP circuit_value) {
+    AlqCircuits *circuits_native = read_handle(circuits_value, "circuits", "AlqCircuits");
+    AlqQuantumCircuit *circuit_native = read_handle(circuit_value, "circuit", "AlqQuantumCircuit");
+    AlqStatus status = alq_circuits_add(circuits_native, circuit_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    return R_NilValue;
+}
+
+static SEXP C_alq_circuits_new(void) {
+    AlqCircuits *circuits_native = NULL;
+    SEXP circuits_owner = PROTECT(make_owner("AlqCircuits", free_AlqCircuits));
+    AlqStatus status = alq_circuits_new(&circuits_native);
+    R_SetExternalPtrAddr(circuits_owner, circuits_native);
+    if (status != 0) {
+        UNPROTECT(1);
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(circuits_owner);
     UNPROTECT(2);
     return result;
 }
@@ -1264,6 +1493,107 @@ static SEXP C_alq_instructions_get_qubits(SEXP instructions_value, SEXP index_va
     return result;
 }
 
+static SEXP C_alq_job_cancel(SEXP job_value) {
+    AlqJob *job_native = read_handle(job_value, "job", "AlqJob");
+    AlqStatus status = alq_job_cancel(job_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    return R_NilValue;
+}
+
+static SEXP C_alq_job_get_id(SEXP job_value) {
+    AlqJob *job_native = read_handle(job_value, "job", "AlqJob");
+    const char *job_id_native = NULL;
+    AlqStatus status = alq_job_get_id(job_native, &job_id_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(make_text(job_id_native));
+    UNPROTECT(1);
+    return result;
+}
+
+static SEXP C_alq_job_get_result(SEXP job_value) {
+    AlqJob *job_native = read_handle(job_value, "job", "AlqJob");
+    AlqJobResult *result_native = NULL;
+    SEXP result_owner = PROTECT(make_owner("AlqJobResult", free_AlqJobResult));
+    AlqStatus status = alq_job_get_result(job_native, &result_native);
+    R_SetExternalPtrAddr(result_owner, result_native);
+    if (status != 0) {
+        UNPROTECT(1);
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(result_owner);
+    UNPROTECT(2);
+    return result;
+}
+
+static SEXP C_alq_job_get_status(SEXP job_value) {
+    AlqJob *job_native = read_handle(job_value, "job", "AlqJob");
+    AlqJobStatus job_status_native = (AlqJobStatus)0;
+    AlqStatus status = alq_job_get_status(job_native, &job_status_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(make_text(get_AlqJobStatus_name(job_status_native)));
+    UNPROTECT(1);
+    return result;
+}
+
+static SEXP C_alq_job_result_get_circuit_count(SEXP result_value) {
+    AlqJobResult *result_native = read_handle(result_value, "result", "AlqJobResult");
+    size_t count_native = 0;
+    AlqStatus status = alq_job_result_get_circuit_count(result_native, &count_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(Rf_ScalarReal(get_exact((double)count_native)));
+    UNPROTECT(1);
+    return result;
+}
+
+static SEXP C_alq_job_result_get_counts(SEXP result_value, SEXP index_value) {
+    AlqJobResult *result_native = read_handle(result_value, "result", "AlqJobResult");
+    size_t index_native = (size_t)read_whole(get_only(index_value, "index"), 0, "index", 0, MAX_WHOLE);
+    AlqCounts *counts_native = NULL;
+    SEXP counts_owner = PROTECT(make_owner("AlqCounts", free_AlqCounts));
+    AlqStatus status = alq_job_result_get_counts(result_native, index_native, &counts_native);
+    R_SetExternalPtrAddr(counts_owner, counts_native);
+    if (status != 0) {
+        UNPROTECT(1);
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(counts_owner);
+    UNPROTECT(2);
+    return result;
+}
+
+static SEXP C_alq_job_result_get_shots(SEXP result_value) {
+    AlqJobResult *result_native = read_handle(result_value, "result", "AlqJobResult");
+    uint64_t shots_native = 0;
+    AlqStatus status = alq_job_result_get_shots(result_native, &shots_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(Rf_ScalarReal(get_exact((double)shots_native)));
+    UNPROTECT(1);
+    return result;
+}
+
+static SEXP C_alq_job_wait(SEXP job_value, SEXP timeout_value) {
+    AlqJob *job_native = read_handle(job_value, "job", "AlqJob");
+    double timeout_native = read_number(get_only(timeout_value, "timeout"), 0, "timeout");
+    AlqJobStatus job_status_native = (AlqJobStatus)0;
+    AlqStatus status = alq_job_wait(job_native, timeout_native, &job_status_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(make_text(get_AlqJobStatus_name(job_status_native)));
+    UNPROTECT(1);
+    return result;
+}
+
 static SEXP C_alq_latex_options_new(void) {
     AlqLatexOptions *options_native = NULL;
     SEXP options_owner = PROTECT(make_owner("AlqLatexOptions", free_AlqLatexOptions));
@@ -1513,6 +1843,69 @@ static SEXP C_alq_prepare_state(SEXP amplitudes_value) {
         return make_failure(status);
     }
     SEXP result = PROTECT(circuit_owner);
+    UNPROTECT(2);
+    return result;
+}
+
+static SEXP C_alq_provider_get_backend(SEXP provider_value, SEXP name_value) {
+    AlqProvider *provider_native = read_handle(provider_value, "provider", "AlqProvider");
+    const char *name_native = read_text_or_null(name_value, "name");
+    AlqBackend *backend_native = NULL;
+    SEXP backend_owner = PROTECT(make_owner("AlqBackend", free_AlqBackend));
+    AlqStatus status = alq_provider_get_backend(provider_native, name_native, &backend_native);
+    R_SetExternalPtrAddr(backend_owner, backend_native);
+    if (status != 0) {
+        UNPROTECT(1);
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(backend_owner);
+    UNPROTECT(2);
+    return result;
+}
+
+static SEXP C_alq_provider_get_backends(SEXP provider_value) {
+    AlqProvider *provider_native = read_handle(provider_value, "provider", "AlqProvider");
+    AlqBackends *backends_native = NULL;
+    SEXP backends_owner = PROTECT(make_owner("AlqBackends", free_AlqBackends));
+    AlqStatus status = alq_provider_get_backends(provider_native, &backends_native);
+    R_SetExternalPtrAddr(backends_owner, backends_native);
+    if (status != 0) {
+        UNPROTECT(1);
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(backends_owner);
+    UNPROTECT(2);
+    return result;
+}
+
+static SEXP C_alq_provider_get_job(SEXP provider_value, SEXP job_id_value) {
+    AlqProvider *provider_native = read_handle(provider_value, "provider", "AlqProvider");
+    const char *job_id_native = read_text_or_null(job_id_value, "job_id");
+    AlqJob *job_native = NULL;
+    SEXP job_owner = PROTECT(make_owner("AlqJob", free_AlqJob));
+    AlqStatus status = alq_provider_get_job(provider_native, job_id_native, &job_native);
+    R_SetExternalPtrAddr(job_owner, job_native);
+    if (status != 0) {
+        UNPROTECT(1);
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(job_owner);
+    UNPROTECT(2);
+    return result;
+}
+
+static SEXP C_alq_provider_new(SEXP url_value, SEXP token_value) {
+    const char *url_native = read_text_or_null(url_value, "url");
+    const char *token_native = read_text_or_null(token_value, "token");
+    AlqProvider *provider_native = NULL;
+    SEXP provider_owner = PROTECT(make_owner("AlqProvider", free_AlqProvider));
+    AlqStatus status = alq_provider_new(url_native, token_native, &provider_native);
+    R_SetExternalPtrAddr(provider_owner, provider_native);
+    if (status != 0) {
+        UNPROTECT(1);
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(provider_owner);
     UNPROTECT(2);
     return result;
 }
@@ -1995,6 +2388,30 @@ static SEXP C_alq_real_amplitudes(SEXP num_qubits_value, SEXP entanglement_value
     SEXP result = PROTECT(circuit_owner);
     UNPROTECT(2);
     return result;
+}
+
+static SEXP C_alq_run_options_new(void) {
+    AlqRunOptions *options_native = NULL;
+    SEXP options_owner = PROTECT(make_owner("AlqRunOptions", free_AlqRunOptions));
+    AlqStatus status = alq_run_options_new(&options_native);
+    R_SetExternalPtrAddr(options_owner, options_native);
+    if (status != 0) {
+        UNPROTECT(1);
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(options_owner);
+    UNPROTECT(2);
+    return result;
+}
+
+static SEXP C_alq_run_options_set_shots(SEXP options_value, SEXP shots_value) {
+    AlqRunOptions *options_native = read_handle(options_value, "options", "AlqRunOptions");
+    uint64_t shots_native = (uint64_t)read_whole(get_only(shots_value, "shots"), 0, "shots", 0, MAX_WHOLE);
+    AlqStatus status = alq_run_options_set_shots(options_native, shots_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    return R_NilValue;
 }
 
 static SEXP C_alq_simulate(SEXP circuit_value, SEXP options_value) {
@@ -2515,17 +2932,24 @@ static SEXP C_alq_transpile_options_set_should_reset_qubits(SEXP options_value, 
 }
 
 const R_CallMethodDef alqontrol_functions[] = {
+    {"C_alq_backend_free", (DL_FUNC)&C_alq_backend_free, 1},
+    {"C_alq_backends_free", (DL_FUNC)&C_alq_backends_free, 1},
+    {"C_alq_circuits_free", (DL_FUNC)&C_alq_circuits_free, 1},
     {"C_alq_counts_free", (DL_FUNC)&C_alq_counts_free, 1},
     {"C_alq_draw_options_free", (DL_FUNC)&C_alq_draw_options_free, 1},
     {"C_alq_fitted_circuit_free", (DL_FUNC)&C_alq_fitted_circuit_free, 1},
     {"C_alq_gradient_free", (DL_FUNC)&C_alq_gradient_free, 1},
     {"C_alq_histogram_options_free", (DL_FUNC)&C_alq_histogram_options_free, 1},
     {"C_alq_instructions_free", (DL_FUNC)&C_alq_instructions_free, 1},
+    {"C_alq_job_free", (DL_FUNC)&C_alq_job_free, 1},
+    {"C_alq_job_result_free", (DL_FUNC)&C_alq_job_result_free, 1},
     {"C_alq_latex_options_free", (DL_FUNC)&C_alq_latex_options_free, 1},
     {"C_alq_measured_bits_free", (DL_FUNC)&C_alq_measured_bits_free, 1},
     {"C_alq_measured_state_free", (DL_FUNC)&C_alq_measured_state_free, 1},
     {"C_alq_noise_model_free", (DL_FUNC)&C_alq_noise_model_free, 1},
+    {"C_alq_provider_free", (DL_FUNC)&C_alq_provider_free, 1},
     {"C_alq_quantum_circuit_free", (DL_FUNC)&C_alq_quantum_circuit_free, 1},
+    {"C_alq_run_options_free", (DL_FUNC)&C_alq_run_options_free, 1},
     {"C_alq_simulation_options_free", (DL_FUNC)&C_alq_simulation_options_free, 1},
     {"C_alq_simulation_result_free", (DL_FUNC)&C_alq_simulation_result_free, 1},
     {"C_alq_sparse_pauli_op_free", (DL_FUNC)&C_alq_sparse_pauli_op_free, 1},
@@ -2534,6 +2958,13 @@ const R_CallMethodDef alqontrol_functions[] = {
     {"C_alq_target_free", (DL_FUNC)&C_alq_target_free, 1},
     {"C_alq_transpile_options_free", (DL_FUNC)&C_alq_transpile_options_free, 1},
     {"C_alq_adder", (DL_FUNC)&C_alq_adder, 1},
+    {"C_alq_backend_get_info", (DL_FUNC)&C_alq_backend_get_info, 1},
+    {"C_alq_backend_get_target", (DL_FUNC)&C_alq_backend_get_target, 1},
+    {"C_alq_backend_run", (DL_FUNC)&C_alq_backend_run, 3},
+    {"C_alq_backends_get_backend", (DL_FUNC)&C_alq_backends_get_backend, 2},
+    {"C_alq_backends_get_count", (DL_FUNC)&C_alq_backends_get_count, 1},
+    {"C_alq_circuits_add", (DL_FUNC)&C_alq_circuits_add, 2},
+    {"C_alq_circuits_new", (DL_FUNC)&C_alq_circuits_new, 0},
     {"C_alq_convert_qasm2", (DL_FUNC)&C_alq_convert_qasm2, 1},
     {"C_alq_counts_from_list", (DL_FUNC)&C_alq_counts_from_list, 2},
     {"C_alq_counts_get", (DL_FUNC)&C_alq_counts_get, 2},
@@ -2571,6 +3002,14 @@ const R_CallMethodDef alqontrol_functions[] = {
     {"C_alq_instructions_get_name", (DL_FUNC)&C_alq_instructions_get_name, 2},
     {"C_alq_instructions_get_params", (DL_FUNC)&C_alq_instructions_get_params, 2},
     {"C_alq_instructions_get_qubits", (DL_FUNC)&C_alq_instructions_get_qubits, 2},
+    {"C_alq_job_cancel", (DL_FUNC)&C_alq_job_cancel, 1},
+    {"C_alq_job_get_id", (DL_FUNC)&C_alq_job_get_id, 1},
+    {"C_alq_job_get_result", (DL_FUNC)&C_alq_job_get_result, 1},
+    {"C_alq_job_get_status", (DL_FUNC)&C_alq_job_get_status, 1},
+    {"C_alq_job_result_get_circuit_count", (DL_FUNC)&C_alq_job_result_get_circuit_count, 1},
+    {"C_alq_job_result_get_counts", (DL_FUNC)&C_alq_job_result_get_counts, 2},
+    {"C_alq_job_result_get_shots", (DL_FUNC)&C_alq_job_result_get_shots, 1},
+    {"C_alq_job_wait", (DL_FUNC)&C_alq_job_wait, 2},
     {"C_alq_latex_options_new", (DL_FUNC)&C_alq_latex_options_new, 0},
     {"C_alq_latex_options_set_fold", (DL_FUNC)&C_alq_latex_options_set_fold, 2},
     {"C_alq_measured_bits_new", (DL_FUNC)&C_alq_measured_bits_new, 0},
@@ -2591,6 +3030,10 @@ const R_CallMethodDef alqontrol_functions[] = {
     {"C_alq_optimal_num_iterations", (DL_FUNC)&C_alq_optimal_num_iterations, 2},
     {"C_alq_phase_estimation", (DL_FUNC)&C_alq_phase_estimation, 2},
     {"C_alq_prepare_state", (DL_FUNC)&C_alq_prepare_state, 1},
+    {"C_alq_provider_get_backend", (DL_FUNC)&C_alq_provider_get_backend, 2},
+    {"C_alq_provider_get_backends", (DL_FUNC)&C_alq_provider_get_backends, 1},
+    {"C_alq_provider_get_job", (DL_FUNC)&C_alq_provider_get_job, 2},
+    {"C_alq_provider_new", (DL_FUNC)&C_alq_provider_new, 2},
     {"C_alq_qaoa_ansatz", (DL_FUNC)&C_alq_qaoa_ansatz, 2},
     {"C_alq_qft", (DL_FUNC)&C_alq_qft, 1},
     {"C_alq_quantum_circuit_add_classical_register", (DL_FUNC)&C_alq_quantum_circuit_add_classical_register, 3},
@@ -2625,6 +3068,8 @@ const R_CallMethodDef alqontrol_functions[] = {
     {"C_alq_quantum_circuit_size", (DL_FUNC)&C_alq_quantum_circuit_size, 1},
     {"C_alq_quantum_circuit_to_qasm", (DL_FUNC)&C_alq_quantum_circuit_to_qasm, 1},
     {"C_alq_real_amplitudes", (DL_FUNC)&C_alq_real_amplitudes, 3},
+    {"C_alq_run_options_new", (DL_FUNC)&C_alq_run_options_new, 0},
+    {"C_alq_run_options_set_shots", (DL_FUNC)&C_alq_run_options_set_shots, 2},
     {"C_alq_simulate", (DL_FUNC)&C_alq_simulate, 2},
     {"C_alq_simulation_options_new", (DL_FUNC)&C_alq_simulation_options_new, 0},
     {"C_alq_simulation_options_set_max_qubits", (DL_FUNC)&C_alq_simulation_options_set_max_qubits, 2},

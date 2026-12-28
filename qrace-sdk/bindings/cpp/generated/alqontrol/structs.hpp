@@ -29,6 +29,34 @@
 
 namespace alqontrol::generated {
 
+/// What a server says of a quantum computer.
+struct BackendInfo {
+    /// Zero-terminated text the backend owns, valid until it is freed, as are the two below.
+    std::optional<std::string> name{};
+    std::optional<std::string> version_{};
+    /// What its owners say of it, or empty text.
+    std::optional<std::string> description{};
+    std::size_t num_qubits{};
+    bool is_online{};
+    bool is_simulator{};
+};
+
+template <>
+struct Convert<BackendInfo> {
+    using Native = ::AlqBackendInfo;
+
+    static BackendInfo from_native(const Native& native) {
+        BackendInfo value;
+        value.name = generated::from_native<std::optional<std::string>>(native.name);
+        value.version_ = generated::from_native<std::optional<std::string>>(native.version);
+        value.description = generated::from_native<std::optional<std::string>>(native.description);
+        value.num_qubits = generated::from_native<std::size_t>(native.num_qubits);
+        value.is_online = generated::from_native<bool>(native.is_online);
+        value.is_simulator = generated::from_native<bool>(native.is_simulator);
+        return value;
+    }
+};
+
 /// A complex number: a real and an imaginary part.
 struct Complex {
     double re{};

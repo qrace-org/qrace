@@ -531,6 +531,56 @@ func main() {
 
 The circuit is the one that ran, that of `Transpile`.
 
+## Running on a backend
+
+A [backend](provider.md) is a quantum computer that takes circuits as jobs, through a server at any address:
+
+```go,ignore
+ctx := context.Background()
+provider, err := alqontrol.NewProvider("http://localhost:8002", "my-app-token")
+if err != nil {
+	log.Fatal(err)
+}
+backend, err := provider.GetBackend("sim_2q")
+if err != nil {
+	log.Fatal(err)
+}
+target, err := backend.Target()
+if err != nil {
+	log.Fatal(err)
+}
+fitted, err := alqontrol.Transpile(ctx, circuit, target, nil)
+if err != nil {
+	log.Fatal(err)
+}
+job, err := backend.Run([]*alqontrol.QuantumCircuit{fitted.Circuit}, &alqontrol.RunOptions{Shots: 1000})
+if err != nil {
+	log.Fatal(err)
+}
+result, err := job.Result(ctx)
+if err != nil {
+	log.Fatal(err)
+}
+fmt.Println(result.GetCounts())
+```
+
+| | |
+|---|---|
+| `NewProvider(url, token)` | The server, and the app token of an account on it, or `""` |
+| `provider.Backends()`, `provider.GetBackend(name)` | The backends it knows, or the one of a name |
+| `provider.Job(jobID)` | A job that was sent before |
+| `backend.Name`, `Version`, `Description`, `NumQubits`, `IsOnline`, `IsSimulator` | What the server said of it |
+| `backend.Target()` | Its gates and couplings, asked of the server |
+| `backend.Run(circuits, options)` | Sends circuits as one `Job`, 1024 shots each unless the `RunOptions` say otherwise |
+| `job.JobID()`, `job.Status()` | Its id, and how far it is: a `JobStatus`, which `IsFinal()` once it has ended |
+| `job.Wait(ctx, options)` | The `JobStatus` once it has ended, or the `Timeout` of the `WaitOptions` is over |
+| `job.Result(ctx)` | Waits for its end, and gives a `JobResult` |
+| `job.Cancel()` | Asks the backend to cancel it |
+| `result.Shots`, `result.GetCounts(circuit...)` | How many times each circuit was run, and what one of them measured: the first unless named |
+
+A context that is done ends `Wait` and `Result`, which return its error, and the job goes on.
+
+
 ## Errors
 
 What the library refuses is an `*Error`:
@@ -555,7 +605,9 @@ func main() {
 ```
 
 `Line` and `Column` are where in a program the mistake is, from 1, and 0 if it is in none. `Kind` is `InvalidInput`,
-`Unsupported` or `Internal`, a fault of alqontrol's own.
+`Unsupported`, `ConnectionError`, of a connection that failed, `Timeout`, of a server that did not answer in time,
+`BackendError`, a failure that the server or the backend reports, such as a failed job, or `Internal`, a fault of
+alqontrol's own.
 
 An argument that is a mistake in the program that calls, such as a number of shots below 0, is an `*Error` of the kind
 `InvalidInput` too, whose message names it. A call that is left because its context is done returns the error of the

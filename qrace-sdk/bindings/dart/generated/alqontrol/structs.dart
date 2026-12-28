@@ -17,6 +17,38 @@ import 'dart:ffi';
 import 'native.dart' as native;
 import 'runtime.dart';
 
+/// What a server says of a quantum computer.
+final class BackendInfo {
+  const BackendInfo({
+    this.name,
+    this.version_,
+    this.description,
+    this.numQubits = 0,
+    this.isOnline = false,
+    this.isSimulator = false,
+  });
+
+  /// Zero-terminated text the backend owns, valid until it is freed, as are the two below.
+  final String? name;
+  final String? version_;
+  /// What its owners say of it, or empty text.
+  final String? description;
+  final int numQubits;
+  final bool isOnline;
+  final bool isSimulator;
+
+  static BackendInfo read(native.BackendInfo source) {
+    return BackendInfo(
+      name: readText(source.name),
+      version_: readText(source.version_),
+      description: readText(source.description),
+      numQubits: source.numQubits,
+      isOnline: source.isOnline,
+      isSimulator: source.isSimulator,
+    );
+  }
+}
+
 /// A complex number: a real and an imaginary part.
 final class Complex {
   const Complex({

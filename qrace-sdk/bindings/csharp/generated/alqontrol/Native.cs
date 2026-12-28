@@ -28,6 +28,36 @@ internal static unsafe class Native
     internal static extern int alq_adder(nuint @num_state_qubits, nint* @circuit);
 
     [DllImport(Library, ExactSpelling = true)]
+    internal static extern void alq_backend_free(nint @backend);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_backend_get_info(nint @backend, AlqBackendInfoNative* @info);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_backend_get_target(nint @backend, nint* @target);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_backend_run(nint @backend, nint @circuits, nint @options, nint* @job);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern void alq_backends_free(nint @backends);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_backends_get_backend(nint @backends, nuint @index, nint* @backend);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_backends_get_count(nint @backends, nuint* @count);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_circuits_add(nint @circuits, nint @circuit);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern void alq_circuits_free(nint @circuits);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_circuits_new(nint* @circuits);
+
+    [DllImport(Library, ExactSpelling = true)]
     internal static extern int alq_convert_qasm2(byte* @qasm, byte** @converted);
 
     [DllImport(Library, ExactSpelling = true)]
@@ -160,6 +190,36 @@ internal static unsafe class Native
     internal static extern int alq_instructions_get_qubits(nint @instructions, nuint @index, nuint** @qubits, nuint* @qubit_count);
 
     [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_job_cancel(nint @job);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern void alq_job_free(nint @job);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_job_get_id(nint @job, byte** @job_id);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_job_get_result(nint @job, nint* @result);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_job_get_status(nint @job, int* @job_status);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern void alq_job_result_free(nint @result);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_job_result_get_circuit_count(nint @result, nuint* @count);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_job_result_get_counts(nint @result, nuint @index, nint* @counts);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_job_result_get_shots(nint @result, ulong* @shots);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_job_wait(nint @job, double @timeout, int* @job_status);
+
+    [DllImport(Library, ExactSpelling = true)]
     internal static extern uint alq_last_error_column();
 
     [DllImport(Library, ExactSpelling = true)]
@@ -239,6 +299,21 @@ internal static unsafe class Native
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern int alq_prepare_state(AlqComplexNative* @amplitudes, nuint @amplitude_count, nint* @circuit);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern void alq_provider_free(nint @provider);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_provider_get_backend(nint @provider, byte* @name, nint* @backend);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_provider_get_backends(nint @provider, nint* @backends);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_provider_get_job(nint @provider, byte* @job_id, nint* @job);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_provider_new(byte* @url, byte* @token, nint* @provider);
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern int alq_qaoa_ansatz(nint @cost_operator, nuint @reps, nint* @circuit);
@@ -344,6 +419,15 @@ internal static unsafe class Native
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern int alq_real_amplitudes(nuint @num_qubits, int @entanglement, nuint @reps, nint* @circuit);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern void alq_run_options_free(nint @options);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_run_options_new(nint* @options);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_run_options_set_shots(nint @options, ulong @shots);
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern int alq_simulate(nint @circuit, nint @options, nint* @result);
@@ -482,6 +566,17 @@ internal static unsafe class Native
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern int alq_transpile_options_set_should_reset_qubits(nint @options, byte @should_reset_qubits);
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct AlqBackendInfoNative
+{
+    public byte* name;
+    public byte* version;
+    public byte* description;
+    public nuint num_qubits;
+    public byte is_online;
+    public byte is_simulator;
 }
 
 [StructLayout(LayoutKind.Sequential)]

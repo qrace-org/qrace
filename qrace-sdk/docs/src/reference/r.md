@@ -212,6 +212,34 @@ get_counts_of_shots(circuit, measured)
 
 The circuit is the one that ran, that of `transpile`.
 
+## Running on a backend
+
+A [backend](provider.md) is a quantum computer that takes circuits as jobs, through a server at any address:
+
+```r,ignore
+backend <- provider("http://localhost:8002", "my-app-token")$get_backend("sim_2q")
+job <- backend$run(transpile(circuit, backend$target())$circuit, shots = 1000)
+job$result()$get_counts()
+```
+
+| | |
+|---|---|
+| `provider(url, token = NULL)` | The server, and the app token of an account on it |
+| `provider$backends()`, `provider$get_backend(name)` | The backends it knows, or the one of a name |
+| `provider$job(job_id)` | A job that was sent before |
+| `backend$name`, `version`, `description`, `num_qubits`, `is_online`, `is_simulator` | What the server said of it |
+| `backend$target()` | Its gates and couplings, asked of the server |
+| `backend$run(circuits, shots = 1024)` | Sends one circuit or a list of them, as one job |
+| `job$job_id`, `job$status()` | Its id, and how far it is: `"queued"`, `"running"`, `"done"`, `"cancelled"` or `"failed"` |
+| `is_final_status(status)` | Whether a job of the status has ended |
+| `job$wait(timeout = NULL)` | The status once it has ended, or `timeout` seconds are over |
+| `job$result()` | Waits for its end, and gives its result |
+| `job$cancel()` | Asks the backend to cancel it |
+| `result$shots`, `result$get_counts(circuit = 1)` | How many times each circuit was run, and what one of them measured |
+
+An interrupt, as of Ctrl-C, ends a wait within a second or so, and the job goes on.
+
+
 ## Errors
 
 What the library refuses stops with a condition of the class `alqontrol_error`:
@@ -226,7 +254,9 @@ tryCatch(
 ```
 
 `line` and `column` are where in a program the mistake is, from 1, and `NULL` if it is in none. `kind` is
-`"invalid_input"`, `"unsupported"` or `"internal_error"`, a fault of alqontrol's own.
+`"invalid_input"`, `"unsupported"`, `"connection_error"`, of a connection that failed, `"timeout"`, of a server that did
+not answer in time, `"backend_error"`, a failure that the server or the backend reports, such as a failed job, or
+`"internal_error"`, a fault of alqontrol's own.
 
 An argument that cannot be right, such as a qubit below 0 or a name that is not known, stops with a plain error that
 names it. So does a number with a class, such as a date, `I(x)`, `ts(x)` or a `table`, though a `table` of one

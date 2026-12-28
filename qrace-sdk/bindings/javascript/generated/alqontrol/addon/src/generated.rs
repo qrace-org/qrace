@@ -805,6 +805,16 @@ mod library {
 
     unsafe extern "C" {
         pub fn alq_adder(num_state_qubits: usize, circuit: *mut *mut c_void) -> i32;
+        pub fn alq_backend_free(backend: *mut c_void);
+        pub fn alq_backend_get_info(backend: *mut c_void, info: *mut AlqBackendInfoNative) -> i32;
+        pub fn alq_backend_get_target(backend: *mut c_void, target: *mut *mut c_void) -> i32;
+        pub fn alq_backend_run(backend: *mut c_void, circuits: *mut c_void, options: *mut c_void, job: *mut *mut c_void) -> i32;
+        pub fn alq_backends_free(backends: *mut c_void);
+        pub fn alq_backends_get_backend(backends: *mut c_void, index: usize, backend: *mut *mut c_void) -> i32;
+        pub fn alq_backends_get_count(backends: *mut c_void, count: *mut usize) -> i32;
+        pub fn alq_circuits_add(circuits: *mut c_void, circuit: *mut c_void) -> i32;
+        pub fn alq_circuits_free(circuits: *mut c_void);
+        pub fn alq_circuits_new(circuits: *mut *mut c_void) -> i32;
         pub fn alq_convert_qasm2(qasm: *const c_char, converted: *mut *mut c_char) -> i32;
         pub fn alq_counts_free(counts: *mut c_void);
         pub fn alq_counts_from_list(keys: *const *const c_char, key_count: usize, values: *const u64, value_count: usize, counts: *mut *mut c_void) -> i32;
@@ -849,6 +859,16 @@ mod library {
         pub fn alq_instructions_get_name(instructions: *mut c_void, index: usize, name: *mut *const c_char) -> i32;
         pub fn alq_instructions_get_params(instructions: *mut c_void, index: usize, params: *mut *const f64, param_count: *mut usize) -> i32;
         pub fn alq_instructions_get_qubits(instructions: *mut c_void, index: usize, qubits: *mut *const usize, qubit_count: *mut usize) -> i32;
+        pub fn alq_job_cancel(job: *mut c_void) -> i32;
+        pub fn alq_job_free(job: *mut c_void);
+        pub fn alq_job_get_id(job: *mut c_void, job_id: *mut *const c_char) -> i32;
+        pub fn alq_job_get_result(job: *mut c_void, result: *mut *mut c_void) -> i32;
+        pub fn alq_job_get_status(job: *mut c_void, job_status: *mut i32) -> i32;
+        pub fn alq_job_result_free(result: *mut c_void);
+        pub fn alq_job_result_get_circuit_count(result: *mut c_void, count: *mut usize) -> i32;
+        pub fn alq_job_result_get_counts(result: *mut c_void, index: usize, counts: *mut *mut c_void) -> i32;
+        pub fn alq_job_result_get_shots(result: *mut c_void, shots: *mut u64) -> i32;
+        pub fn alq_job_wait(job: *mut c_void, timeout: f64, job_status: *mut i32) -> i32;
         pub fn alq_last_error_column() -> u32;
         pub fn alq_last_error_line() -> u32;
         pub fn alq_last_error_message() -> *const c_char;
@@ -876,6 +896,11 @@ mod library {
         pub fn alq_optimal_num_iterations(num_solutions: u64, num_qubits: usize, num_iterations: *mut u32) -> i32;
         pub fn alq_phase_estimation(num_evaluation_qubits: usize, unitary: *mut c_void, circuit: *mut *mut c_void) -> i32;
         pub fn alq_prepare_state(amplitudes: *const AlqComplexNative, amplitude_count: usize, circuit: *mut *mut c_void) -> i32;
+        pub fn alq_provider_free(provider: *mut c_void);
+        pub fn alq_provider_get_backend(provider: *mut c_void, name: *const c_char, backend: *mut *mut c_void) -> i32;
+        pub fn alq_provider_get_backends(provider: *mut c_void, backends: *mut *mut c_void) -> i32;
+        pub fn alq_provider_get_job(provider: *mut c_void, job_id: *const c_char, job: *mut *mut c_void) -> i32;
+        pub fn alq_provider_new(url: *const c_char, token: *const c_char, provider: *mut *mut c_void) -> i32;
         pub fn alq_qaoa_ansatz(cost_operator: *mut c_void, reps: usize, circuit: *mut *mut c_void) -> i32;
         pub fn alq_qft(num_qubits: usize, circuit: *mut *mut c_void) -> i32;
         pub fn alq_quantum_circuit_add_classical_register(circuit: *mut c_void, size: usize, name: *const c_char) -> i32;
@@ -911,6 +936,9 @@ mod library {
         pub fn alq_quantum_circuit_size(circuit: *mut c_void, size: *mut usize) -> i32;
         pub fn alq_quantum_circuit_to_qasm(circuit: *mut c_void, qasm: *mut *mut c_char) -> i32;
         pub fn alq_real_amplitudes(num_qubits: usize, entanglement: i32, reps: usize, circuit: *mut *mut c_void) -> i32;
+        pub fn alq_run_options_free(options: *mut c_void);
+        pub fn alq_run_options_new(options: *mut *mut c_void) -> i32;
+        pub fn alq_run_options_set_shots(options: *mut c_void, shots: u64) -> i32;
         pub fn alq_simulate(circuit: *mut c_void, options: *mut c_void, result: *mut *mut c_void) -> i32;
         pub fn alq_simulation_options_free(options: *mut c_void);
         pub fn alq_simulation_options_new(options: *mut *mut c_void) -> i32;
@@ -962,9 +990,72 @@ mod library {
 
 const ALQ_ENTANGLEMENT_VALUES: [i32; 4] = [0, 1, 2, 3];
 
-const ALQ_STATUS_VALUES: [i32; 4] = [0, 5, 6, 7];
+const ALQ_JOB_STATUS_VALUES: [i32; 5] = [0, 1, 2, 3, 4];
+
+const ALQ_STATUS_VALUES: [i32; 7] = [0, 1, 2, 4, 5, 6, 7];
 
 const ALQ_THEME_VALUES: [i32; 2] = [0, 1];
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct AlqBackendInfoNative {
+    name: *const c_char,
+    version: *const c_char,
+    description: *const c_char,
+    num_qubits: usize,
+    is_online: bool,
+    is_simulator: bool,
+}
+
+impl AlqBackendInfoNative {
+    fn zeroed() -> Self {
+        // SAFETY: every field is a number, a bool or a pointer, and all zeros is one of each.
+        unsafe { std::mem::zeroed() }
+    }
+}
+
+#[napi(object)]
+pub struct AlqBackendInfo {
+    #[napi(js_name = "name")]
+    pub name: Option<String>,
+    #[napi(js_name = "version")]
+    pub version: Option<String>,
+    #[napi(js_name = "description")]
+    pub description: Option<String>,
+    #[napi(js_name = "numQubits")]
+    pub num_qubits: f64,
+    #[napi(js_name = "isOnline")]
+    pub is_online: bool,
+    #[napi(js_name = "isSimulator")]
+    pub is_simulator: bool,
+}
+
+impl AlqBackendInfo {
+    /// A copy of the struct C wrote, and of all it points to.
+    ///
+    /// # Safety
+    ///
+    /// The library wrote the struct, and what it points to is still there.
+    unsafe fn from_native(native: &AlqBackendInfoNative) -> Result<Self> {
+        // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
+        let name_read = unsafe { read_text(native.name) };
+        // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
+        let version_read = unsafe { read_text(native.version) };
+        // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
+        let description_read = unsafe { read_text(native.description) };
+        let num_qubits_read = from_usize(native.num_qubits);
+        let is_online_read = native.is_online;
+        let is_simulator_read = native.is_simulator;
+        Ok(Self {
+            name: name_read,
+            version: version_read,
+            description: description_read,
+            num_qubits: num_qubits_read,
+            is_online: is_online_read,
+            is_simulator: is_simulator_read,
+        })
+    }
+}
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -1228,6 +1319,130 @@ fn call_alq_adder(num_state_qubits: f64) -> Result<NativeHandle> {
     check(status)?;
     let circuit_read = make_handle(circuit_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit", false, None);
     Ok(circuit_read)
+}
+
+#[napi(js_name = "alqBackendGetInfo")]
+pub fn alq_backend_get_info(backend: Option<&NativeHandle>) -> Result<AlqBackendInfo> {
+    let backend = share(backend);
+    call_alq_backend_get_info(backend, false)
+}
+
+fn call_alq_backend_get_info(backend: Option<Arc<Handle>>, is_waiting: bool) -> Result<AlqBackendInfo> {
+    let holds = Holds::new(&[(&backend, "AlqBackend")], is_waiting)?;
+    let backend_native = holds.get_pointer(&backend);
+    let mut info_native: AlqBackendInfoNative = AlqBackendInfoNative::zeroed();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_backend_get_info(backend_native, &mut info_native) };
+    check(status)?;
+    // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
+    let info_read = unsafe { AlqBackendInfo::from_native(&info_native)? };
+    Ok(info_read)
+}
+
+#[napi(js_name = "alqBackendGetTarget")]
+pub fn alq_backend_get_target<'env>(env: &'env Env, backend: Option<&NativeHandle>) -> Result<Object<'env>> {
+    let backend = share(backend);
+    let handles = vec![backend.clone()];
+    LongCall::start(env, handles, move || call_alq_backend_get_target(backend, true))
+}
+
+fn call_alq_backend_get_target(backend: Option<Arc<Handle>>, is_waiting: bool) -> Result<NativeHandle> {
+    let holds = Holds::new(&[(&backend, "AlqBackend")], is_waiting)?;
+    let backend_native = holds.get_pointer(&backend);
+    let mut target_native: *mut c_void = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_backend_get_target(backend_native, &mut target_native) };
+    check(status)?;
+    let target_read = make_handle(target_native, library::alq_target_free, "AlqTarget", true, None);
+    Ok(target_read)
+}
+
+#[napi(js_name = "alqBackendRun")]
+pub fn alq_backend_run<'env>(env: &'env Env, backend: Option<&NativeHandle>, circuits: Option<&NativeHandle>, options: Option<&NativeHandle>) -> Result<Object<'env>> {
+    let backend = share(backend);
+    let circuits = share(circuits);
+    let options = share(options);
+    let handles = vec![backend.clone(), circuits.clone(), options.clone()];
+    LongCall::start(env, handles, move || call_alq_backend_run(backend, circuits, options, true))
+}
+
+fn call_alq_backend_run(backend: Option<Arc<Handle>>, circuits: Option<Arc<Handle>>, options: Option<Arc<Handle>>, is_waiting: bool) -> Result<NativeHandle> {
+    let holds = Holds::new(&[(&backend, "AlqBackend"), (&circuits, "AlqCircuits"), (&options, "AlqRunOptions")], is_waiting)?;
+    let backend_native = holds.get_pointer(&backend);
+    let circuits_native = holds.get_pointer(&circuits);
+    let options_native = holds.get_pointer(&options);
+    let mut job_native: *mut c_void = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_backend_run(backend_native, circuits_native, options_native, &mut job_native) };
+    check(status)?;
+    let job_read = make_handle(job_native, library::alq_job_free, "AlqJob", true, None);
+    Ok(job_read)
+}
+
+#[napi(js_name = "alqBackendsGetBackend")]
+pub fn alq_backends_get_backend(backends: Option<&NativeHandle>, index: f64) -> Result<NativeHandle> {
+    let backends = share(backends);
+    call_alq_backends_get_backend(backends, index, false)
+}
+
+fn call_alq_backends_get_backend(backends: Option<Arc<Handle>>, index: f64, is_waiting: bool) -> Result<NativeHandle> {
+    let holds = Holds::new(&[(&backends, "AlqBackends")], is_waiting)?;
+    let backends_native = holds.get_pointer(&backends);
+    let index_native = to_usize("index", index)?;
+    let mut backend_native: *mut c_void = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_backends_get_backend(backends_native, index_native, &mut backend_native) };
+    check(status)?;
+    let backend_read = make_handle(backend_native, library::alq_backend_free, "AlqBackend", true, None);
+    Ok(backend_read)
+}
+
+#[napi(js_name = "alqBackendsGetCount")]
+pub fn alq_backends_get_count(backends: Option<&NativeHandle>) -> Result<f64> {
+    let backends = share(backends);
+    call_alq_backends_get_count(backends, false)
+}
+
+fn call_alq_backends_get_count(backends: Option<Arc<Handle>>, is_waiting: bool) -> Result<f64> {
+    let holds = Holds::new(&[(&backends, "AlqBackends")], is_waiting)?;
+    let backends_native = holds.get_pointer(&backends);
+    let mut count_native: usize = 0;
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_backends_get_count(backends_native, &mut count_native) };
+    check(status)?;
+    let count_read = from_usize(count_native);
+    Ok(count_read)
+}
+
+#[napi(js_name = "alqCircuitsAdd")]
+pub fn alq_circuits_add(circuits: Option<&NativeHandle>, circuit: Option<&NativeHandle>) -> Result<()> {
+    let circuits = share(circuits);
+    let circuit = share(circuit);
+    call_alq_circuits_add(circuits, circuit, false)
+}
+
+fn call_alq_circuits_add(circuits: Option<Arc<Handle>>, circuit: Option<Arc<Handle>>, is_waiting: bool) -> Result<()> {
+    let holds = Holds::new(&[(&circuits, "AlqCircuits"), (&circuit, "AlqQuantumCircuit")], is_waiting)?;
+    let circuits_native = holds.get_pointer(&circuits);
+    let circuit_native = holds.get_pointer(&circuit);
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_circuits_add(circuits_native, circuit_native) };
+    check(status)?;
+    Ok(())
+}
+
+#[napi(js_name = "alqCircuitsNew")]
+pub fn alq_circuits_new() -> Result<NativeHandle> {
+    call_alq_circuits_new()
+}
+
+fn call_alq_circuits_new() -> Result<NativeHandle> {
+    let mut circuits_native: *mut c_void = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_circuits_new(&mut circuits_native) };
+    check(status)?;
+    let circuits_read = make_handle(circuits_native, library::alq_circuits_free, "AlqCircuits", false, None);
+    Ok(circuits_read)
 }
 
 #[napi(js_name = "alqConvertQasm2")]
@@ -1962,6 +2177,147 @@ fn call_alq_instructions_get_qubits(instructions: Option<Arc<Handle>>, index: f6
     Ok(qubits_read)
 }
 
+#[napi(js_name = "alqJobCancel")]
+pub fn alq_job_cancel<'env>(env: &'env Env, job: Option<&NativeHandle>) -> Result<Object<'env>> {
+    let job = share(job);
+    let handles = vec![job.clone()];
+    LongCall::start(env, handles, move || call_alq_job_cancel(job, true))
+}
+
+fn call_alq_job_cancel(job: Option<Arc<Handle>>, is_waiting: bool) -> Result<()> {
+    let holds = Holds::new(&[(&job, "AlqJob")], is_waiting)?;
+    let job_native = holds.get_pointer(&job);
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_job_cancel(job_native) };
+    check(status)?;
+    Ok(())
+}
+
+#[napi(js_name = "alqJobGetId")]
+pub fn alq_job_get_id(job: Option<&NativeHandle>) -> Result<Option<String>> {
+    let job = share(job);
+    call_alq_job_get_id(job, false)
+}
+
+fn call_alq_job_get_id(job: Option<Arc<Handle>>, is_waiting: bool) -> Result<Option<String>> {
+    let holds = Holds::new(&[(&job, "AlqJob")], is_waiting)?;
+    let job_native = holds.get_pointer(&job);
+    let mut job_id_native: *const c_char = ptr::null();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_job_get_id(job_native, &mut job_id_native) };
+    check(status)?;
+    // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
+    let job_id_read = unsafe { read_text(job_id_native) };
+    Ok(job_id_read)
+}
+
+#[napi(js_name = "alqJobGetResult")]
+pub fn alq_job_get_result<'env>(env: &'env Env, job: Option<&NativeHandle>) -> Result<Object<'env>> {
+    let job = share(job);
+    let handles = vec![job.clone()];
+    LongCall::start(env, handles, move || call_alq_job_get_result(job, true))
+}
+
+fn call_alq_job_get_result(job: Option<Arc<Handle>>, is_waiting: bool) -> Result<NativeHandle> {
+    let holds = Holds::new(&[(&job, "AlqJob")], is_waiting)?;
+    let job_native = holds.get_pointer(&job);
+    let mut result_native: *mut c_void = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_job_get_result(job_native, &mut result_native) };
+    check(status)?;
+    let result_read = make_handle(result_native, library::alq_job_result_free, "AlqJobResult", true, None);
+    Ok(result_read)
+}
+
+#[napi(js_name = "alqJobGetStatus")]
+pub fn alq_job_get_status<'env>(env: &'env Env, job: Option<&NativeHandle>) -> Result<Object<'env>> {
+    let job = share(job);
+    let handles = vec![job.clone()];
+    LongCall::start(env, handles, move || call_alq_job_get_status(job, true))
+}
+
+fn call_alq_job_get_status(job: Option<Arc<Handle>>, is_waiting: bool) -> Result<f64> {
+    let holds = Holds::new(&[(&job, "AlqJob")], is_waiting)?;
+    let job_native = holds.get_pointer(&job);
+    let mut job_status_native: i32 = 0;
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_job_get_status(job_native, &mut job_status_native) };
+    check(status)?;
+    let job_status_read = f64::from(job_status_native);
+    Ok(job_status_read)
+}
+
+#[napi(js_name = "alqJobResultGetCircuitCount")]
+pub fn alq_job_result_get_circuit_count(result: Option<&NativeHandle>) -> Result<f64> {
+    let result = share(result);
+    call_alq_job_result_get_circuit_count(result, false)
+}
+
+fn call_alq_job_result_get_circuit_count(result: Option<Arc<Handle>>, is_waiting: bool) -> Result<f64> {
+    let holds = Holds::new(&[(&result, "AlqJobResult")], is_waiting)?;
+    let result_native = holds.get_pointer(&result);
+    let mut count_native: usize = 0;
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_job_result_get_circuit_count(result_native, &mut count_native) };
+    check(status)?;
+    let count_read = from_usize(count_native);
+    Ok(count_read)
+}
+
+#[napi(js_name = "alqJobResultGetCounts")]
+pub fn alq_job_result_get_counts(result: Option<&NativeHandle>, index: f64) -> Result<NativeHandle> {
+    let result = share(result);
+    call_alq_job_result_get_counts(result, index, false)
+}
+
+fn call_alq_job_result_get_counts(result: Option<Arc<Handle>>, index: f64, is_waiting: bool) -> Result<NativeHandle> {
+    let holds = Holds::new(&[(&result, "AlqJobResult")], is_waiting)?;
+    let result_native = holds.get_pointer(&result);
+    let index_native = to_usize("index", index)?;
+    let mut counts_native: *mut c_void = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_job_result_get_counts(result_native, index_native, &mut counts_native) };
+    check(status)?;
+    let counts_read = make_handle(counts_native, library::alq_counts_free, "AlqCounts", true, None);
+    Ok(counts_read)
+}
+
+#[napi(js_name = "alqJobResultGetShots")]
+pub fn alq_job_result_get_shots(result: Option<&NativeHandle>) -> Result<BigInt> {
+    let result = share(result);
+    call_alq_job_result_get_shots(result, false)
+}
+
+fn call_alq_job_result_get_shots(result: Option<Arc<Handle>>, is_waiting: bool) -> Result<BigInt> {
+    let holds = Holds::new(&[(&result, "AlqJobResult")], is_waiting)?;
+    let result_native = holds.get_pointer(&result);
+    let mut shots_native: u64 = 0;
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_job_result_get_shots(result_native, &mut shots_native) };
+    check(status)?;
+    let shots_read = BigInt::from(shots_native);
+    Ok(shots_read)
+}
+
+#[napi(js_name = "alqJobWait")]
+pub fn alq_job_wait<'env>(env: &'env Env, job: Option<&NativeHandle>, timeout: f64) -> Result<Object<'env>> {
+    let job = share(job);
+    let handles = vec![job.clone()];
+    LongCall::start(env, handles, move || call_alq_job_wait(job, timeout, true))
+}
+
+fn call_alq_job_wait(job: Option<Arc<Handle>>, timeout: f64, is_waiting: bool) -> Result<f64> {
+    let holds = Holds::new(&[(&job, "AlqJob")], is_waiting)?;
+    let job_native = holds.get_pointer(&job);
+    let timeout_native = timeout;
+    let mut job_status_native: i32 = 0;
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_job_wait(job_native, timeout_native, &mut job_status_native) };
+    check(status)?;
+    let job_status_read = f64::from(job_status_native);
+    Ok(job_status_read)
+}
+
 #[napi(js_name = "alqLatexOptionsNew")]
 pub fn alq_latex_options_new() -> Result<NativeHandle> {
     call_alq_latex_options_new()
@@ -2301,6 +2657,81 @@ fn call_alq_prepare_state(amplitudes: Vec<AlqComplex>) -> Result<NativeHandle> {
     check(status)?;
     let circuit_read = make_handle(circuit_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit", false, None);
     Ok(circuit_read)
+}
+
+#[napi(js_name = "alqProviderGetBackend")]
+pub fn alq_provider_get_backend<'env>(env: &'env Env, provider: Option<&NativeHandle>, name: Option<String>) -> Result<Object<'env>> {
+    let provider = share(provider);
+    let handles = vec![provider.clone()];
+    LongCall::start(env, handles, move || call_alq_provider_get_backend(provider, name, true))
+}
+
+fn call_alq_provider_get_backend(provider: Option<Arc<Handle>>, name: Option<String>, is_waiting: bool) -> Result<NativeHandle> {
+    let arena = &mut Arena::default();
+    let holds = Holds::new(&[(&provider, "AlqProvider")], is_waiting)?;
+    let provider_native = holds.get_pointer(&provider);
+    let name_native = arena.text(&name)?;
+    let mut backend_native: *mut c_void = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_provider_get_backend(provider_native, name_native, &mut backend_native) };
+    check(status)?;
+    let backend_read = make_handle(backend_native, library::alq_backend_free, "AlqBackend", true, None);
+    Ok(backend_read)
+}
+
+#[napi(js_name = "alqProviderGetBackends")]
+pub fn alq_provider_get_backends<'env>(env: &'env Env, provider: Option<&NativeHandle>) -> Result<Object<'env>> {
+    let provider = share(provider);
+    let handles = vec![provider.clone()];
+    LongCall::start(env, handles, move || call_alq_provider_get_backends(provider, true))
+}
+
+fn call_alq_provider_get_backends(provider: Option<Arc<Handle>>, is_waiting: bool) -> Result<NativeHandle> {
+    let holds = Holds::new(&[(&provider, "AlqProvider")], is_waiting)?;
+    let provider_native = holds.get_pointer(&provider);
+    let mut backends_native: *mut c_void = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_provider_get_backends(provider_native, &mut backends_native) };
+    check(status)?;
+    let backends_read = make_handle(backends_native, library::alq_backends_free, "AlqBackends", true, None);
+    Ok(backends_read)
+}
+
+#[napi(js_name = "alqProviderGetJob")]
+pub fn alq_provider_get_job<'env>(env: &'env Env, provider: Option<&NativeHandle>, job_id: Option<String>) -> Result<Object<'env>> {
+    let provider = share(provider);
+    let handles = vec![provider.clone()];
+    LongCall::start(env, handles, move || call_alq_provider_get_job(provider, job_id, true))
+}
+
+fn call_alq_provider_get_job(provider: Option<Arc<Handle>>, job_id: Option<String>, is_waiting: bool) -> Result<NativeHandle> {
+    let arena = &mut Arena::default();
+    let holds = Holds::new(&[(&provider, "AlqProvider")], is_waiting)?;
+    let provider_native = holds.get_pointer(&provider);
+    let job_id_native = arena.text(&job_id)?;
+    let mut job_native: *mut c_void = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_provider_get_job(provider_native, job_id_native, &mut job_native) };
+    check(status)?;
+    let job_read = make_handle(job_native, library::alq_job_free, "AlqJob", true, None);
+    Ok(job_read)
+}
+
+#[napi(js_name = "alqProviderNew")]
+pub fn alq_provider_new(url: Option<String>, token: Option<String>) -> Result<NativeHandle> {
+    call_alq_provider_new(url, token)
+}
+
+fn call_alq_provider_new(url: Option<String>, token: Option<String>) -> Result<NativeHandle> {
+    let arena = &mut Arena::default();
+    let url_native = arena.text(&url)?;
+    let token_native = arena.text(&token)?;
+    let mut provider_native: *mut c_void = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_provider_new(url_native, token_native, &mut provider_native) };
+    check(status)?;
+    let provider_read = make_handle(provider_native, library::alq_provider_free, "AlqProvider", true, None);
+    Ok(provider_read)
 }
 
 #[napi(js_name = "alqQaoaAnsatz")]
@@ -2947,6 +3378,36 @@ fn call_alq_real_amplitudes(num_qubits: f64, entanglement: f64, reps: f64) -> Re
     check(status)?;
     let circuit_read = make_handle(circuit_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit", false, None);
     Ok(circuit_read)
+}
+
+#[napi(js_name = "alqRunOptionsNew")]
+pub fn alq_run_options_new() -> Result<NativeHandle> {
+    call_alq_run_options_new()
+}
+
+fn call_alq_run_options_new() -> Result<NativeHandle> {
+    let mut options_native: *mut c_void = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_run_options_new(&mut options_native) };
+    check(status)?;
+    let options_read = make_handle(options_native, library::alq_run_options_free, "AlqRunOptions", false, None);
+    Ok(options_read)
+}
+
+#[napi(js_name = "alqRunOptionsSetShots")]
+pub fn alq_run_options_set_shots(options: Option<&NativeHandle>, shots: BigInt) -> Result<()> {
+    let options = share(options);
+    call_alq_run_options_set_shots(options, shots, false)
+}
+
+fn call_alq_run_options_set_shots(options: Option<Arc<Handle>>, shots: BigInt, is_waiting: bool) -> Result<()> {
+    let holds = Holds::new(&[(&options, "AlqRunOptions")], is_waiting)?;
+    let options_native = holds.get_pointer(&options);
+    let shots_native = to_u64("shots", &shots)?;
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_run_options_set_shots(options_native, shots_native) };
+    check(status)?;
+    Ok(())
 }
 
 #[napi(js_name = "alqSimulate")]

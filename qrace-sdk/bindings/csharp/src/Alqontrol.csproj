@@ -15,7 +15,7 @@
     <PackageId>Placeholder.Alqontrol</PackageId>
     <Version>2026.12.0</Version>
     <Authors>Chalmers Next Labs</Authors>
-    <Description>Quantum circuits as OpenQASM 3 programs: built, drawn and simulated.</Description>
+    <Description>Quantum circuits as OpenQASM 3 programs: built, drawn, simulated and run on backends.</Description>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageOutputPath>../packages</PackageOutputPath>

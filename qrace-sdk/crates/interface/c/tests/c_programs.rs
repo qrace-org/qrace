@@ -14,6 +14,7 @@
 //! linked with the shared library, and run.
 
 use std::env;
+use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -60,7 +61,7 @@ fn a_circuit_is_made_added_to_read_and_written() {
 fn a_circuit_is_read_from_a_file_and_the_files_it_includes() {
     let programs_dir = Path::new(CRATE_DIR).join(PROGRAMS_DIR);
 
-    run_program_with("files", &programs_dir);
+    run_program_with("files", programs_dir.as_os_str());
 }
 
 #[test]
@@ -129,6 +130,13 @@ fn a_gradient_has_a_number_for_each_parameter() {
 }
 
 #[test]
+fn circuits_are_sent_to_a_backend_as_a_job() {
+    let url = alqontrol_stand_in::start().expect("a free port");
+
+    run_program_with("provider", OsStr::new(&url));
+}
+
+#[test]
 fn null_and_text_that_is_not_utf8_are_refused() {
     run_program("nulls");
 }
@@ -162,11 +170,11 @@ fn run_program(name: &str) -> Output {
     run(&source)
 }
 
-/// Compiles and runs a program of `tests/c` that is told a folder, as its one argument.
-fn run_program_with(name: &str, folder: &Path) -> Output {
+/// Compiles and runs a program of `tests/c` that is told one argument.
+fn run_program_with(name: &str, argument: &OsStr) -> Output {
     let source = Path::new(CRATE_DIR).join(format!("tests/c/{name}.c"));
     let mut command = Command::new(compile(&source));
-    command.arg(folder);
+    command.arg(argument);
     get_output(command, &source)
 }
 

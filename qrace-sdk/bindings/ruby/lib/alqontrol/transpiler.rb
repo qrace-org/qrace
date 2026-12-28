@@ -15,8 +15,10 @@ module Alqontrol
   class Target
     # Makes the device a device configuration of rfqontrol describes, from the text of its JSON or YAML file. Qubits and
     # couplings that are not calibrated are left out.
-    def self.from_device_config(text)
-      handle = AlqontrolLayer.target_from_device_config(text)
+    def self.from_device_config(text) = wrap(AlqontrolLayer.target_from_device_config(text))
+
+    # Makes a target of what the library has for one.
+    def self.wrap(handle) # :nodoc:
       allocate.tap { |target| target.instance_variable_set(:@handle, handle) }
     end
 

@@ -206,6 +206,35 @@ p Alqontrol.get_counts_of_shots(circuit, measured)
 
 The circuit is the one that ran, that of `transpile`.
 
+## Running on a backend
+
+A [backend](provider.md) is a quantum computer that takes circuits as jobs, through a server at any address:
+
+```ruby,ignore
+provider = Alqontrol::Provider.new('http://localhost:8002', token: 'my-app-token')
+backend = provider.get_backend('sim_2q')
+job = backend.run(Alqontrol.transpile(circuit, backend.target).circuit, shots: 1000)
+puts job.result.get_counts
+```
+
+| | |
+|---|---|
+| `Alqontrol::Provider.new(url, token: nil)` | The server, and the app token of an account on it |
+| `provider.backends`, `provider.get_backend(name)` | The backends it knows, or the one of a name |
+| `provider.job(job_id)` | A job that was sent before |
+| `backend.name`, `version`, `description`, `num_qubits`, `online?`, `simulator?` | What the server said of it |
+| `backend.target` | Its gates and couplings, asked of the server |
+| `backend.run(circuits, shots: 1024)` | Sends one circuit or an Array of them, as one job |
+| `job.job_id`, `job.status` | Its id, and how far it is: `:queued`, `:running`, `:done`, `:cancelled` or `:failed` |
+| `Alqontrol::JobStatus.final?(status)` | Whether a job of the status has ended |
+| `job.wait(timeout: nil)` | The status once it has ended, or `timeout` seconds are over |
+| `job.result` | Waits for its end, and gives a `JobResult` |
+| `job.cancel` | Asks the backend to cancel it |
+| `result.shots`, `result.get_counts(circuit = 0)` | How many times each circuit was run, and what one of them measured |
+
+Ctrl-C ends a wait within a second or so, as `Timeout.timeout` does, and the job goes on.
+
+
 ## Errors
 
 What the library refuses is raised as an `Alqontrol::Error`:
@@ -221,7 +250,9 @@ end
 ```
 
 `line` and `column` are where in a program the mistake is, from 1, and nil if it is in none. `kind` is `:invalid_input`,
-`:unsupported` or `:internal_error`, a fault of alqontrol's own.
+`:unsupported`, `:connection_error`, of a connection that failed, `:timeout`, of a server that did not answer in time,
+`:backend_error`, a failure that the server or the backend reports, such as a failed job, or `:internal_error`, a fault
+of alqontrol's own.
 
 A number the library has no room for, such as a qubit below 0, is a `RangeError`, and what is no whole number is no
 qubit, but a `TypeError`. An option or a name that is not known is an `ArgumentError`.

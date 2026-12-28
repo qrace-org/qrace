@@ -59,6 +59,103 @@ public final class AlqApi {
     }
 
     /**
+     * Writes to `*info` what the server said of the backend when it was asked for it.
+     */
+    public static AlqBackendInfo backendGetInfo(AlqBackend backend) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(backend)) {
+            MemorySegment backendNative = uses.getPointer(backend);
+            MemorySegment infoNative = arena.allocate(AlqBackendInfo.SIZE, AlqBackendInfo.ALIGNMENT);
+            check(Native.alq_backend_get_info(backendNative, infoNative));
+            return AlqBackendInfo.read(infoNative, 0);
+        }
+    }
+
+    /**
+     * Asks the server for the gates of the backend and the qubits it couples, as its latest
+     * calibration has them: what to transpile a circuit to before it is run.
+     *
+     * On success `*target` is a handle to free with `alq_target_free`; on failure it is null.
+     */
+    public static AlqTarget backendGetTarget(AlqBackend backend) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(backend)) {
+            MemorySegment backendNative = uses.getPointer(backend);
+            MemorySegment targetNative = arena.allocate(8L, 8L);
+            check(Native.alq_backend_get_target(backendNative, targetNative));
+            return new AlqTarget(targetNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Sends circuits to be run, as one job, without waiting for it. `options` may be null for the
+     * default ones.
+     *
+     * Qubit 0 of a circuit is qubit 0 of the backend, which refuses a gate on two qubits that it does
+     * not couple: a circuit of several qubits is best transpiled to `alq_backend_get_target` first.
+     *
+     * On success `*job` is a handle to free with `alq_job_free`; on failure it is null.
+     */
+    public static AlqJob backendRun(AlqBackend backend, AlqCircuits circuits, AlqRunOptions options) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(backend, circuits, options)) {
+            MemorySegment backendNative = uses.getPointer(backend);
+            MemorySegment circuitsNative = uses.getPointer(circuits);
+            MemorySegment optionsNative = uses.getPointer(options);
+            MemorySegment jobNative = arena.allocate(8L, 8L);
+            check(Native.alq_backend_run(backendNative, circuitsNative, optionsNative, jobNative));
+            return new AlqJob(jobNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Gives the backend at `index`, from 0, as a handle of its own.
+     *
+     * On success `*backend` is a handle to free with `alq_backend_free`; on failure it is null.
+     */
+    public static AlqBackend backendsGetBackend(AlqBackends backends, long index) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(backends)) {
+            MemorySegment backendsNative = uses.getPointer(backends);
+            MemorySegment backendNative = arena.allocate(8L, 8L);
+            check(Native.alq_backends_get_backend(backendsNative, index, backendNative));
+            return new AlqBackend(backendNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Writes to `*count` how many backends there are.
+     */
+    public static long backendsGetCount(AlqBackends backends) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(backends)) {
+            MemorySegment backendsNative = uses.getPointer(backends);
+            MemorySegment countNative = arena.allocate(8L, 8L);
+            check(Native.alq_backends_get_count(backendsNative, countNative));
+            return countNative.get(JAVA_LONG, 0);
+        }
+    }
+
+    /**
+     * Adds a copy of a circuit to the end of the list.
+     */
+    public static void circuitsAdd(AlqCircuits circuits, AlqQuantumCircuit circuit) {
+        try (Memory.Uses uses = new Memory.Uses(circuits, circuit)) {
+            MemorySegment circuitsNative = uses.getPointer(circuits);
+            MemorySegment circuitNative = uses.getPointer(circuit);
+            check(Native.alq_circuits_add(circuitsNative, circuitNative));
+        }
+    }
+
+    /**
+     * Makes a list of circuits, empty, to be sent as one job.
+     *
+     * On success `*circuits` is a handle to free with `alq_circuits_free`; on failure it is null.
+     */
+    public static AlqCircuits circuitsNew() {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment circuitsNative = arena.allocate(8L, 8L);
+            check(Native.alq_circuits_new(circuitsNative));
+            return new AlqCircuits(circuitsNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
      * Writes an OpenQASM 2 program as OpenQASM 3, each statement on the line it was on: the version
      * becomes 3.0, and `qelib1.inc` becomes `stdgates.inc` with definitions of the gates that file
      * lacks and the program uses.
@@ -703,6 +800,108 @@ public final class AlqApi {
     }
 
     /**
+     * Asks the backend to cancel the job. Only the program that sent a job can.
+     */
+    public static void jobCancel(AlqJob job) {
+        try (Memory.Uses uses = new Memory.Uses(job)) {
+            MemorySegment jobNative = uses.getPointer(job);
+            check(Native.alq_job_cancel(jobNative));
+        }
+    }
+
+    /**
+     * Writes to `*job_id` the id that the server knows the job by, for `alq_provider_get_job`.
+     *
+     * It is zero-terminated text the job owns: do not free it. It is valid until the job is freed.
+     */
+    public static String jobGetId(AlqJob job) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(job)) {
+            MemorySegment jobNative = uses.getPointer(job);
+            MemorySegment jobIdNative = arena.allocate(8L, 8L);
+            check(Native.alq_job_get_id(jobNative, jobIdNative));
+            return Memory.readText(jobIdNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Waits until the job has ended, and gives what its circuits measured. A job that failed or was
+     * cancelled is refused with the reason.
+     *
+     * On success `*result` is a handle to free with `alq_job_result_free`; on failure it is null.
+     */
+    public static AlqJobResult jobGetResult(AlqJob job) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(job)) {
+            MemorySegment jobNative = uses.getPointer(job);
+            MemorySegment resultNative = arena.allocate(8L, 8L);
+            check(Native.alq_job_get_result(jobNative, resultNative));
+            return new AlqJobResult(resultNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Asks the server how far the job is, and writes it to `*job_status`.
+     */
+    public static AlqJobStatus jobGetStatus(AlqJob job) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(job)) {
+            MemorySegment jobNative = uses.getPointer(job);
+            MemorySegment jobStatusNative = arena.allocate(4L, 4L);
+            check(Native.alq_job_get_status(jobNative, jobStatusNative));
+            return AlqJobStatus.of(jobStatusNative.get(JAVA_INT, 0));
+        }
+    }
+
+    /**
+     * Writes to `*count` how many circuits the job had.
+     */
+    public static long jobResultGetCircuitCount(AlqJobResult result) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(result)) {
+            MemorySegment resultNative = uses.getPointer(result);
+            MemorySegment countNative = arena.allocate(8L, 8L);
+            check(Native.alq_job_result_get_circuit_count(resultNative, countNative));
+            return countNative.get(JAVA_LONG, 0);
+        }
+    }
+
+    /**
+     * Gives how many shots gave each value of the bits of the circuit at `index`, from 0.
+     *
+     * On success `*counts` is a handle to free with `alq_counts_free`; on failure it is null.
+     */
+    public static AlqCounts jobResultGetCounts(AlqJobResult result, long index) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(result)) {
+            MemorySegment resultNative = uses.getPointer(result);
+            MemorySegment countsNative = arena.allocate(8L, 8L);
+            check(Native.alq_job_result_get_counts(resultNative, index, countsNative));
+            return new AlqCounts(countsNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Writes to `*shots` how many times each circuit was run.
+     */
+    public static long jobResultGetShots(AlqJobResult result) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(result)) {
+            MemorySegment resultNative = uses.getPointer(result);
+            MemorySegment shotsNative = arena.allocate(8L, 8L);
+            check(Native.alq_job_result_get_shots(resultNative, shotsNative));
+            return shotsNative.get(JAVA_LONG, 0);
+        }
+    }
+
+    /**
+     * Waits until the job has ended, or for `timeout` seconds, and writes to `*job_status` how far it
+     * is then. A job that has not ended is no failure: it may be waited for again.
+     */
+    public static AlqJobStatus jobWait(AlqJob job, double timeout) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(job)) {
+            MemorySegment jobNative = uses.getPointer(job);
+            MemorySegment jobStatusNative = arena.allocate(4L, 4L);
+            check(Native.alq_job_wait(jobNative, timeout, jobStatusNative));
+            return AlqJobStatus.of(jobStatusNative.get(JAVA_INT, 0));
+        }
+    }
+
+    /**
      * Makes the options a LaTeX drawing has unless told otherwise: rows of at most 25 columns.
      *
      * On success `*options` is a handle to free with `alq_latex_options_free`; on failure it is
@@ -983,6 +1182,64 @@ public final class AlqApi {
             MemorySegment circuitNative = arena.allocate(8L, 8L);
             check(Native.alq_prepare_state(amplitudesNative, amplitudeCountNative, circuitNative));
             return new AlqQuantumCircuit(circuitNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Asks the server for the quantum computer of a name.
+     *
+     * On success `*backend` is a handle to free with `alq_backend_free`; on failure it is null.
+     */
+    public static AlqBackend providerGetBackend(AlqProvider provider, String name) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(provider)) {
+            MemorySegment providerNative = uses.getPointer(provider);
+            MemorySegment backendNative = arena.allocate(8L, 8L);
+            check(Native.alq_provider_get_backend(providerNative, Memory.text(arena, name), backendNative));
+            return new AlqBackend(backendNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Asks the server for the quantum computers it knows, those that are offline too.
+     *
+     * On success `*backends` is a handle to free with `alq_backends_free`; on failure it is null.
+     */
+    public static AlqBackends providerGetBackends(AlqProvider provider) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(provider)) {
+            MemorySegment providerNative = uses.getPointer(provider);
+            MemorySegment backendsNative = arena.allocate(8L, 8L);
+            check(Native.alq_provider_get_backends(providerNative, backendsNative));
+            return new AlqBackends(backendsNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Asks the server for a job that was sent before, by its id, from this program or another. The
+     * bits of its counts are in one register, unless the server has kept the circuits.
+     *
+     * On success `*job` is a handle to free with `alq_job_free`; on failure it is null.
+     */
+    public static AlqJob providerGetJob(AlqProvider provider, String jobId) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(provider)) {
+            MemorySegment providerNative = uses.getPointer(provider);
+            MemorySegment jobNative = arena.allocate(8L, 8L);
+            check(Native.alq_provider_get_job(providerNative, Memory.text(arena, jobId), jobNative));
+            return new AlqJob(jobNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Makes a provider of the server at `url`, such as `https://api.example.com` or
+     * `http://localhost:8002`. `token` is the app token of an account on it, or null for a server
+     * that asks for none. Nothing is sent yet.
+     *
+     * On success `*provider` is a handle to free with `alq_provider_free`; on failure it is null.
+     */
+    public static AlqProvider providerNew(String url, String token) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment providerNative = arena.allocate(8L, 8L);
+            check(Native.alq_provider_new(Memory.text(arena, url), Memory.text(arena, token), providerNative));
+            return new AlqProvider(providerNative.get(ADDRESS, 0));
         }
     }
 
@@ -1517,6 +1774,29 @@ public final class AlqApi {
             MemorySegment circuitNative = arena.allocate(8L, 8L);
             check(Native.alq_real_amplitudes(numQubits, entanglement.value, reps, circuitNative));
             return new AlqQuantumCircuit(circuitNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Makes the options of a job: 1024 shots.
+     *
+     * On success `*options` is a handle to free with `alq_run_options_free`; on failure it is null.
+     */
+    public static AlqRunOptions runOptionsNew() {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment optionsNative = arena.allocate(8L, 8L);
+            check(Native.alq_run_options_new(optionsNative));
+            return new AlqRunOptions(optionsNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Sets how many times each circuit is run.
+     */
+    public static void runOptionsSetShots(AlqRunOptions options, long shots) {
+        try (Memory.Uses uses = new Memory.Uses(options)) {
+            MemorySegment optionsNative = uses.getPointer(options);
+            check(Native.alq_run_options_set_shots(optionsNative, shots));
         }
     }
 
