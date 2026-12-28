@@ -132,7 +132,10 @@ fn read_value<'a, T: Deserialize<'a>>(value: &'a RawValue, place: &str) -> Read<
     serde_json::from_str(value.get()).map_err(|error| {
         // The line and column count from the start of this value, not of the file.
         let message = error.to_string();
-        let fault = message.split(" at line ").next().unwrap_or(&message);
+        // A text of the file that the message quotes may have these words too: the last are serde's.
+        let fault = message
+            .rsplit_once(" at line ")
+            .map_or(&*message, |(fault, _)| fault);
         locate(place, fault)
     })
 }
@@ -261,6 +264,10 @@ mod tests {
             (
                 r#"{"program": "stop", "waveforms": {"b": {"data": "x"}}}"#,
                 "waveforms/b/data: invalid type: string",
+            ),
+            (
+                r#"{"program": "stop", "waveforms": {"b": {"data": "at line 2"}}}"#,
+                r#"invalid type: string "at line 2", expected a sequence"#,
             ),
             (
                 r#"{"program": "stop", "wavefroms": null}"#,
