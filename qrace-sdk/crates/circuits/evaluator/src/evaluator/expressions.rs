@@ -57,7 +57,7 @@ impl Evaluator<'_> {
             ExpressionKind::Cast {
                 classical_type,
                 argument,
-            } => return self.cast(classical_type, argument),
+            } => return Ok(self.cast(classical_type, argument)?.1),
             ExpressionKind::IndexExpression { .. } => return self.get_member_value(expression),
             ExpressionKind::SizeOf { target, index } => {
                 return self.get_size_of(target, index.as_deref());
@@ -206,16 +206,22 @@ impl Evaluator<'_> {
         }
     }
 
-    /// `int(argument)`, and the like.
-    fn cast(&mut self, classical_type: &ClassicalType, argument: &Expression) -> Result<Value> {
+    /// `int(argument)`, and the like: the type that was asked for, and the value as one of it.
+    pub(super) fn cast(
+        &mut self,
+        classical_type: &ClassicalType,
+        argument: &Expression,
+    ) -> Result<(ValueType, Value)> {
         let Some(value_type) = self.get_value_type(classical_type)? else {
             return refuse(classical_type.span, "a cast to this type");
         };
         let value = self.get_value(argument)?;
-        if matches!(value_type, ValueType::Angle { .. }) {
-            return self.fit(argument.span, value, value_type);
-        }
-        values::cast(value, value_type).map_err(|fault| get_invalid(argument.span, fault))
+        let cast = if matches!(value_type, ValueType::Angle { .. }) {
+            self.fit(argument.span, value, value_type)?
+        } else {
+            values::cast(value, value_type).map_err(|fault| get_invalid(argument.span, fault))?
+        };
+        Ok((value_type, cast))
     }
 
     /// A value given to a variable of a type: `float x = 1;`. `span` is where it is given.

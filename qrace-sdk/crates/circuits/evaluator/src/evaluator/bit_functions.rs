@@ -22,7 +22,7 @@ use crate::errors::get_invalid;
 use crate::evaluator::Evaluator;
 use crate::evaluator::arrays::get_name_and_indices;
 use crate::scopes::Binding;
-use crate::values::{Value, ValueType, pick_bits};
+use crate::values::{Value, pick_bits};
 
 /// The names of the functions of bits.
 const POPCOUNT: &str = "popcount";
@@ -71,11 +71,13 @@ impl Evaluator<'_> {
             ExpressionKind::BitstringLiteral { width, .. } => {
                 (self.get_whole_number(bits)?, Some(*width as usize))
             }
-            ExpressionKind::Cast { classical_type, .. } => {
-                let value_type = self.get_value_type(classical_type)?;
-                let size = value_type.and_then(ValueType::get_bit_count);
-                (self.get_whole_number(bits)?, size)
-            }
+            ExpressionKind::Cast {
+                classical_type,
+                argument,
+            } => match self.cast(classical_type, argument)? {
+                (value_type, Value::Integer(number, _)) => (number, value_type.get_bit_count()),
+                _ => (0, None),
+            },
             ExpressionKind::UnaryExpression {
                 op: UnaryOperator::BitNot,
                 expression,

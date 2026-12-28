@@ -1139,6 +1139,17 @@ fn an_alias_of_the_bits_of_a_block_reads_and_changes_them() {
 }
 
 #[test]
+fn the_size_of_a_cast_that_bits_are_counted_in_is_worked_out_once() {
+    let program = "
+        qubit q;
+        def get_size(qubit a) -> int { x a; return 4; }
+        int n = popcount(uint[get_size(q)](3));
+    ";
+
+    assert_eq!(run(program), ["x 0"]);
+}
+
+#[test]
 fn a_delay_lasts_what_its_duration_comes_to_in_seconds() {
     let program = "
         qubit[2] q; qubit a;
