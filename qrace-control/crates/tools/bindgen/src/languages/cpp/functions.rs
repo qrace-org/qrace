@@ -228,9 +228,7 @@ fn write_argument_setup(code: &mut Code, abi: &Abi, function: &Function, paramet
             format!("const auto* {native_local} = copy_optional({local}, arena);")
         }
         (Pass::Required, _) => {
-            format!(
-                "const auto* {native_local} = copy_optional(std::make_optional({local}), arena);"
-            )
+            format!("const auto* {native_local} = copy_value({local}, arena);")
         }
         (Pass::Array { .. }, _) => {
             format!("const auto* {native_local} = copy_array({local}, arena);")

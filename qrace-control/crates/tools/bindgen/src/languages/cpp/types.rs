@@ -19,12 +19,13 @@ use crate::languages::names::{get_prefix_words, split_words, to_pascal_case};
 /// The types the layer has of its own.
 const OWN_TYPES: [&str; 4] = ["Arena", "Convert", "Error", "Native"];
 /// The functions the layer has of its own, and the locals of a generated function.
-const OWN_NAMES: [&str; 14] = [
+const OWN_NAMES: [&str; 15] = [
     "arena",
     "check",
     "copy_array",
     "copy_in_place",
     "copy_optional",
+    "copy_value",
     "from_native",
     "get_length",
     "read_array",

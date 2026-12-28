@@ -93,15 +93,18 @@ T from_native(const Native<T>& native) {
     return Convert<T>::from_native(native);
 }
 
-/// A copy of the value for C to read, or a null pointer for none.
+/// A copy of the value for C to read. It points into the value, which must outlive it.
+template <typename T>
+const Native<T>* copy_value(const T& value, Arena& arena) {
+    auto* copy = arena.allocate<Native<T>>(1);
+    *copy = to_native(value, arena);
+    return copy;
+}
+
+/// As `copy_value`, or a null pointer for none.
 template <typename T>
 const Native<T>* copy_optional(const std::optional<T>& value, Arena& arena) {
-    if (!value) {
-        return nullptr;
-    }
-    auto* copy = arena.allocate<Native<T>>(1);
-    *copy = to_native(*value, arena);
-    return copy;
+    return value ? copy_value(*value, arena) : nullptr;
 }
 
 /// The value C points to, or none for a null pointer.

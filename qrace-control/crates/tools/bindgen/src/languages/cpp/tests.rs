@@ -145,5 +145,5 @@ fn a_pointer_that_must_be_given_is_the_value_itself() {
     let api = get_text(&abi, "api.hpp");
 
     assert!(api.contains("    const double& scale\n"));
-    assert!(api.contains("copy_optional(std::make_optional(scale), arena);"));
+    assert!(api.contains("copy_value(scale, arena);"));
 }

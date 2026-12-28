@@ -1412,7 +1412,7 @@ inline void qblox_set_acquisition_channel_map(
     auto* cluster_native = cluster.get();
     const auto slot_native = to_native(slot, arena);
     const auto sequencer_native = to_native(sequencer, arena);
-    const auto* map_native = copy_optional(std::make_optional(map), arena);
+    const auto* map_native = copy_value(map, arena);
     check(::rfq_qblox_set_acquisition_channel_map(cluster_native, slot_native, sequencer_native, map_native));
 }
 
@@ -1427,7 +1427,7 @@ inline void qblox_set_channel_map(
     auto* cluster_native = cluster.get();
     const auto slot_native = to_native(slot, arena);
     const auto sequencer_native = to_native(sequencer, arena);
-    const auto* map_native = copy_optional(std::make_optional(map), arena);
+    const auto* map_native = copy_value(map, arena);
     check(::rfq_qblox_set_channel_map(cluster_native, slot_native, sequencer_native, map_native));
 }
 
