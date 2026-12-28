@@ -96,8 +96,8 @@ With the Python removed, they, and `dev/perf/`, can only be run again from a che
 `tests/fixtures/reference`, the schedule snapshot in `tests/fixtures/schedule_snapshots` and the
 Rust tests, 423 against Python's 1172. What keeps speed and memory from slipping is the
 performance suite, `crates/bcc/tests/performance.rs`: it takes the measures above of the Rust
-backend alone and fails if one is more than a tenth worse than a baseline recorded on the same
-machine, as `dev/perf/` did.
+backend alone, with the 95th percentile of an endpoint's times in place of the 99th, and fails if
+one is more than a tenth worse than a baseline recorded on the same machine, as `dev/perf/` did.
 
 ### Knowing the code
 
