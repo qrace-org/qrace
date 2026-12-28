@@ -66,8 +66,6 @@ static FREES: Mutex<Frees> = Mutex::new(Frees {
     asked_count: 0,
     done_count: 0,
     is_started: false,
-    live_count: 0,
-    is_ending: false,
 });
 static FREES_CHANGED: Condvar = Condvar::new();
 
@@ -75,6 +73,9 @@ static FREES_CHANGED: Condvar = Condvar::new();
 thread_local! {
     /// Whether Node was told what to do when the JavaScript of this thread ends.
     static IS_ENDING_HOOKED: Cell<bool> = const { Cell::new(false) };
+    /// Whether the JavaScript of this thread is ending: what it lets go of is then freed where
+    /// it is let go of, as the thread that frees may not outlive the end.
+    static IS_ENDING: Cell<bool> = const { Cell::new(false) };
 }
 
 /// What frees the handle a pointer is to.
@@ -305,12 +306,6 @@ struct Frees {
     done_count: u64,
     /// Whether the thread that frees is running.
     is_started: bool,
-    /// How many threads have JavaScript that Node frees everything for at its end, and that
-    /// has not ended.
-    live_count: u32,
-    /// Whether the last of them ended: a pointer is then freed where it is let go of, as no
-    /// thread outlives the end.
-    is_ending: bool,
 }
 
 /// Locks what several threads change. A thread that broke off with the lock leaves what it
@@ -320,12 +315,11 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 fn free_off_the_event_loop(freeing: Freeing) {
-    let mut frees = lock(&FREES);
-    if frees.is_ending {
-        drop(frees);
+    if IS_ENDING.get() {
         freeing.free();
         return;
     }
+    let mut frees = lock(&FREES);
     frees.waiting.push_back(freeing);
     frees.asked_count += 1;
     if !frees.is_started {
@@ -363,27 +357,29 @@ fn wait_for_frees(count: u64) {
     }
 }
 
-/// Has Node free everything that waits before the JavaScript of this thread ends, and what
-/// is let go of after the last JavaScript ended where it is let go of.
+/// Has Node free everything that waits before the JavaScript of this thread ends. Node runs
+/// the hook on the thread of that JavaScript.
 fn free_all_at_the_end(env: &Env) {
     if IS_ENDING_HOOKED.replace(true) {
         return;
     }
     // If Node refuses the hook, what waits when JavaScript ends is not freed: the system
     // takes it back.
-    if env.add_env_cleanup_hook((), |()| free_all_now()).is_ok() {
-        let mut frees = lock(&FREES);
-        frees.live_count += 1;
-        frees.is_ending = false;
-    }
+    let _ = env.add_env_cleanup_hook((), |()| free_all_now());
+}
+
+/// Run when JavaScript loads the addon, on its thread. Other JavaScript may have ended on
+/// that thread, as each file of tests does in Deno: this one has not.
+#[napi(module_exports)]
+pub fn begin(_exports: Object) -> Result<()> {
+    IS_ENDING_HOOKED.set(false);
+    IS_ENDING.set(false);
+    Ok(())
 }
 
 fn free_all_now() {
-    let mut frees = lock(&FREES);
-    frees.live_count -= 1;
-    frees.is_ending = frees.live_count == 0;
-    let asked_count = frees.asked_count;
-    drop(frees);
+    IS_ENDING.set(true);
+    let asked_count = lock(&FREES).asked_count;
     wait_for_frees(asked_count);
 }
 
