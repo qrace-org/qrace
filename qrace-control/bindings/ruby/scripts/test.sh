@@ -12,12 +12,14 @@
 # that they have been altered from the originals.
 
 #
-# Builds the libraries, checks the code of the package for warnings and runs its tests.
+# Builds the libraries and the emulator, checks the code of the package for warnings and runs its tests.
 
 set -eu
 
 cd "$(dirname "$0")/.."
 scripts/build-libraries.sh
+# The tests of sequencers and SPI racks run it.
+cargo build --release --locked --package rfqontrol-emulator --manifest-path ../../Cargo.toml
 for file in lib/*.rb lib/*/*.rb generated/*/*.rb examples/*.rb test/*.rb test/*/*.rb; do
     warnings=$(ruby -wc "$file" 2>&1 | grep -v '^Syntax OK$' || true)
     [ -z "$warnings" ] || { echo "$warnings" >&2; exit 1; }

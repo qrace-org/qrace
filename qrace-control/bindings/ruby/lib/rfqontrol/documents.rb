@@ -72,6 +72,9 @@ module Rfqontrol
   end
 
   # The chip a twin plays: its transmons, resonators and couplers.
+  #
+  # It is read, or made of values: `Chip.new(transmons: { 'q0' => Transmon.new(...) }, resonators: { ... })`, with
+  # `couplers`, `static_zz`, `noise_seed` and `flux_phase_bins` as wanted.
   class Chip < Document
     # Reads the text of TOML.
     def self.from_toml(text) = new(read(text, :toml))
@@ -79,17 +82,28 @@ module Rfqontrol
     def self.read(text, format) = RfqontrolTwinLayer.chip_read(text, format)
     private_class_method :read
 
+    def initialize(handle = nil, **values) # :nodoc:
+      super(handle || RfqontrolTwinLayer.chip_new(TwinValues.make_chip(**values)))
+    end
+
     # Gives the chip as the text of JSON.
     def to_json(*) = RfqontrolTwinLayer.chip_to_json(handle)
   end
 
   # What each line of a chip is wired to.
+  #
+  # It is read, or made of values: `Wiring.new(drives: { 'q0' => Connector.new(...) }, feedlines: [...])`, with
+  # `fluxes` and `biases` by coupler, `crosstalk` and `synq` as wanted.
   class Wiring < Document
     # Reads the text of TOML.
     def self.from_toml(text) = new(read(text, :toml))
 
     def self.read(text, format) = RfqontrolTwinLayer.wiring_read(text, format)
     private_class_method :read
+
+    def initialize(handle = nil, **values) # :nodoc:
+      super(handle || RfqontrolTwinLayer.wiring_new(TwinValues.make_wiring(**values)))
+    end
 
     # Gives the wiring as the text of JSON.
     def to_json(*) = RfqontrolTwinLayer.wiring_to_json(handle)

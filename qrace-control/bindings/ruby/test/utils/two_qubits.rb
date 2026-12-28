@@ -12,6 +12,7 @@
 
 require 'minitest/autorun'
 require 'rfqontrol'
+require 'utils/emulator'
 
 # A chip of two transmons, with what goes with it.
 module TwoQubits

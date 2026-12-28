@@ -35,6 +35,14 @@ module Rfqontrol
     options&.close
   end
 
+  # Compiles a TimedSchedule for the clusters of a hardware configuration, as `compile` does a program.
+  def self.compile_timed_schedule(schedule, hardware:)
+    compiled = RfqontrolLayer.qblox_compile(schedule.handle, hardware.handle)
+    CompiledInstructions.new(clusters: read_clusters(compiled), generic: read_generic(compiled))
+  ensure
+    compiled&.close
+  end
+
   # Copies the options of a compilation into the library.
   def self.make_options(inputs, includes, time_step, max_operations)
     options = RfqontrolLayer.conversion_options_new

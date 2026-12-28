@@ -34,7 +34,7 @@ module Rfqontrol
   # For each window, the times of its triggers, in nanoseconds.
   TimeTraces = Data.define(:windows)
 
-  # Copies the results of a run out of the library.
+  # Copies the results of a run out of the library, and back into it.
   module Results # :nodoc:
     # Gives each AcquisitionResult by its label.
     def self.read_all(results)
@@ -50,6 +50,40 @@ module Rfqontrol
         repetitions: result.repetitions,
         values: read_values(result)
       )
+    end
+
+    # Makes what the library has for the AcquisitionResult of a label.
+    def self.write(label, result)
+      unless result.is_a?(AcquisitionResult)
+        raise TypeError, "the result of `#{label}` must be an AcquisitionResult, not #{result.class}"
+      end
+
+      RfqontrolLayer::AcquisitionResult.new(
+        label: label.to_s,
+        protocol: result.protocol,
+        bin_mode: result.bin_mode,
+        repetitions: result.repetitions,
+        **write_values(result.values)
+      )
+    end
+
+    # The fields that hold values of each kind.
+    def self.write_values(values)
+      case values
+      when Thresholded then { kind: :thresholded, values: values.bits }
+      when IqPoints then { kind: :iq, values: values.points.map(&:real), imaginary: values.points.map(&:imaginary) }
+      when TriggerCounts then { kind: :counts, values: values.counts }
+      when TriggerDistribution
+        { kind: :distribution, counts: values.occurrences.keys, occurrences: values.occurrences.values }
+      when TriggerTimes then { kind: :times, values: values.times }
+      when TimeTraces then write_traces(values.windows)
+      end
+    end
+
+    def self.write_traces(windows)
+      end_index = 0
+      trace_ends = windows.map { |window| end_index += window.length }
+      { kind: :time_traces, values: windows.flatten(1), trace_ends: trace_ends }
     end
 
     # Gives the values of a result as the class of their kind.
@@ -69,7 +103,7 @@ module Rfqontrol
       [0, *ends].each_cons(2).map { |start, stop| times[start...stop] }
     end
 
-    private_class_method :read_values, :cut_traces
+    private_class_method :read_values, :cut_traces, :write_values, :write_traces
   end
   private_constant :Results
 end
