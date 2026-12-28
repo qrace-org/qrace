@@ -83,7 +83,6 @@ libraries. A low layer is the C ABI in the language, not what a user of the lang
 - Build the libraries of the Dart package with a build hook, so that `dart build` puts them beside a program. A hook
   needs packages of pub.dev, and the package has none.
 - The Ruby package on macOS, whose scripts build it there and which no test has run on.
-- Feed the generator the C ABI of alqontrol and of `rfqontrol-tuner`, each from its own repository.
 
 ## Open questions
 
