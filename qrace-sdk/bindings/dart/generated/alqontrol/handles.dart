@@ -130,7 +130,7 @@ final class NoiseModel extends NativeHandle {
   static final _finalizer = NativeFinalizer(library.lookup('alq_noise_model_free'));
 }
 
-/// A server that knows some quantum computers, and the token of an account on it.
+/// A server that knows some quantum computers, and the token or the key it is asked with.
 final class Provider extends NativeHandle {
   Provider(int address) : super(address, _finalizer, native.providerFree, isShared: true);
 

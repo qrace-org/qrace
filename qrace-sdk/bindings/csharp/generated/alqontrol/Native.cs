@@ -310,10 +310,16 @@ internal static unsafe class Native
     internal static extern int alq_provider_get_backends(nint @provider, nint* @backends);
 
     [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_provider_get_for_user(nint @provider, byte* @user, nint* @user_provider);
+
+    [DllImport(Library, ExactSpelling = true)]
     internal static extern int alq_provider_get_job(nint @provider, byte* @job_id, nint* @job);
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern int alq_provider_new(byte* @url, byte* @token, nint* @provider);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_provider_new_with_key(byte* @url, byte* @client, byte* @key_file, nint* @provider);
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern int alq_qaoa_ansatz(nint @cost_operator, nuint @reps, nint* @circuit);

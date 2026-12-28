@@ -166,4 +166,30 @@ public sealed class ProviderTests(StandIn standIn) : IClassFixture<StandIn>, IDi
         Assert.Equal(kind, error.Kind);
         Assert.Contains(message, error.Message);
     }
+
+    [Fact]
+    public void A_client_with_a_key_sends_jobs_for_its_users()
+    {
+        using var backendItself = Provider.WithKey(standIn.Url, "lab", StandIn.ClientKey);
+        using var ofAda = backendItself.ForUser("ada");
+        using var ofBob = backendItself.ForUser("bob");
+        using var backend = ofAda.GetBackend("sim_3q");
+        using var circuit = Circuits.NewBellPair();
+
+        using var job = backend.Run(circuit, new RunOptions { Shots = 10 });
+
+        using var found = ofAda.Job(job.JobId);
+        Assert.Equal(TenShotsOfABellPair, found.Result(Cancellation).GetCounts());
+        Assert.Throws<AlqontrolException>(() => ofBob.Job(job.JobId));
+    }
+
+    [Fact]
+    public void A_key_that_cannot_be_read_is_refused()
+    {
+        var refused = Assert.Throws<AlqontrolException>(
+            () => Provider.WithKey(standIn.Url, "lab", "missing.key"));
+
+        Assert.Equal(ErrorKind.InvalidInput, refused.Kind);
+        Assert.Contains("missing.key", refused.Message);
+    }
 }

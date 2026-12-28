@@ -357,6 +357,8 @@ for (const auto& [bits, count] : job.result().get_counts()) {
 | | |
 |---|---|
 | `Provider(url, token = std::nullopt)` | The server, and the app token of an account on it |
+| `Provider::with_key(url, client, key_file)` | [A backend itself](provider.md#straight-to-a-backend), with a private key it knows the public one of |
+| `provider.for_user(user)` | The same backend for one of your own users |
 | `provider.backends()`, `provider.get_backend(name)` | The backends it knows, or the one of a name |
 | `provider.job(job_id)` | A job that was sent before |
 | `backend.name()`, `version()`, `description()`, `num_qubits()`, `is_online()`, `is_simulator()` | What the server said of it |

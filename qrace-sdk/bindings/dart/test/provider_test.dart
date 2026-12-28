@@ -18,6 +18,9 @@ import 'utils/stand_in.dart';
 
 const token = 'app-token';
 
+/// The private key of `lab`, a client that the stand-in knows.
+const clientKey = '../../crates/remote/stand-in/client_key.pem';
+
 Future<void> main() async {
   final standIn = await StandIn.start();
   try {
@@ -69,6 +72,25 @@ Future<void> runTests(String url) async {
     final found = await provider.job(sent.jobId);
 
     expectSame((await found.result()).getCounts(), {'00': 5, '11': 5});
+  });
+
+  await test('A client with a key sends jobs for its users', () async {
+    final backendItself = Provider.withKey(url, client: 'lab', keyFile: clientKey);
+    final ofAda = backendItself.forUser('ada');
+
+    final job = await (await ofAda.getBackend('sim_3q')).run(makeBellPair(), shots: 10);
+
+    final found = await ofAda.job(job.jobId);
+    expectSame((await found.result()).getCounts(), {'00': 5, '11': 5});
+    await getThrown<AlqontrolException>(() => backendItself.forUser('bob').job(job.jobId));
+  });
+
+  await test('A key that cannot be read is refused', () async {
+    final refused = await getThrown<AlqontrolException>(
+      () => Provider.withKey(url, client: 'lab', keyFile: 'missing.key'),
+    );
+
+    expectSame(refused.kind, ErrorKind.invalidInput);
   });
 
   await test('A job is cancelled', () async {

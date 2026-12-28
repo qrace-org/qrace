@@ -390,7 +390,7 @@
     },
     {
       "name": "AlqProvider",
-      "docs": "A server that knows some quantum computers, and the token of an account on it.",
+      "docs": "A server that knows some quantum computers, and the token or the key it is asked with.",
       "free": "alq_provider_free",
       "is_shared": true
     },
@@ -1788,7 +1788,7 @@
     },
     {
       "name": "alq_job_cancel",
-      "docs": "Asks the backend to cancel the job. Only the program that sent a job can.",
+      "docs": "Asks the backend to cancel the job. At a frontend, only the program that sent a job can.",
       "is_long": true,
       "returns": "status",
       "parameters": [
@@ -2594,6 +2594,33 @@
       ]
     },
     {
+      "name": "alq_provider_get_for_user",
+      "docs": "Gives the same backend as a provider for one of the client's own users: the jobs that it sends and\nfinds are that user's alone. It is for a program that sends jobs for others, as a frontend does.\n`provider` must have been made with a key.\n\nOn success `*user_provider` is a handle to free with `alq_provider_free`; on failure it is null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "provider",
+          "type": {
+            "handle": "AlqProvider"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "user",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "user_provider",
+          "type": {
+            "handle": "AlqProvider"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
       "name": "alq_provider_get_job",
       "docs": "Asks the server for a job that was sent before, by its id, from this program or another. The\nbits of its counts are in one register, unless the server has kept the circuits.\n\nOn success `*job` is a handle to free with `alq_job_free`; on failure it is null.",
       "is_long": true,
@@ -2633,6 +2660,36 @@
         },
         {
           "name": "token",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "provider",
+          "type": {
+            "handle": "AlqProvider"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_provider_new_with_key",
+      "docs": "Makes a provider of the backend at `url`, such as `http://192.168.1.20:8000`, with no frontend\nin between. The admin of the backend must have registered the public key of `client`; `key_file`\nis the path of the PEM file of its private key: RSA, of 3072 to 4096 bits, without a password,\nthat not every user of this computer can read. The key signs each request and is never sent.\nNothing is sent yet.\n\nOn success `*provider` is a handle to free with `alq_provider_free`; on failure it is null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "url",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "client",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "key_file",
           "type": "text",
           "pass": "value"
         },

@@ -302,6 +302,8 @@ print(try await job.result().getCounts())
 | | |
 |---|---|
 | `Provider(url:token:)` | The server, and the app token of an account on it |
+| `Provider(url:client:keyFile:)` | [A backend itself](provider.md#straight-to-a-backend), with a private key it knows the public one of |
+| `provider.forUser(user)` | The same backend for one of your own users |
 | `provider.backends()`, `provider.getBackend(name)` | The backends it knows, or the one of a name |
 | `provider.job(jobId)` | A job that was sent before |
 | `backend.name`, `version`, `description`, `numQubits`, `isOnline`, `isSimulator` | What the server said of it |

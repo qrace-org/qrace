@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import dataclasses
 import enum
+import os
 import time
 from collections.abc import Iterable
 
@@ -41,6 +42,21 @@ class Provider(Held[api.Provider]):
             token: the app token of an account on it. A server without accounts needs none.
         """
         self._handle = api.provider_new(url, token)
+
+    @classmethod
+    def with_key(cls, url: str, client: str, key_file: str | os.PathLike[str]) -> Provider:
+        """Makes a provider of a backend itself, with no frontend in between. Nothing is sent yet.
+
+        Args:
+            url: where the backend is.
+            client: the name that the backend's admin registered this program's public key under.
+            key_file: the PEM file of its private key, which signs each request and is never sent.
+        """
+        return cls._hold(api.provider_new_with_key(url, client, os.fspath(key_file)))
+
+    def for_user(self, user: str) -> Provider:
+        """Gives the same backend for one of the client's own users, whose jobs no other user sees."""
+        return Provider._hold(api.provider_get_for_user(self._handle, user))
 
     def backends(self) -> list[Backend]:
         """Asks the server for the quantum computers it knows, those that are offline too."""
@@ -183,7 +199,7 @@ class Job(Held[api.Job]):
             return JobResult(api.job_result_get_shots(result), counts)
 
     def cancel(self) -> None:
-        """Asks the backend to cancel the job. Only the program that sent a job can."""
+        """Asks the backend to cancel the job. At a frontend, only the program that sent a job can."""
         api.job_cancel(self._handle)
 
     def __repr__(self) -> str:

@@ -315,7 +315,7 @@ func newNoiseModel(pointer *C.AlqNoiseModel) *NoiseModel {
 	return (*NoiseModel)(newHandle("NoiseModel", false, unsafe.Pointer(pointer), free))
 }
 
-// A server that knows some quantum computers, and the token of an account on it.
+// A server that knows some quantum computers, and the token or the key it is asked with.
 type Provider handle
 
 // Close frees it, or has the last call that uses it free it. It is freed too once nothing refers to it.

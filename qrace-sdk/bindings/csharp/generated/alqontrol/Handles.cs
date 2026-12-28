@@ -269,7 +269,7 @@ internal sealed class AlqNoiseModel : AlqHandle
 }
 
 /// <summary>
-/// A server that knows some quantum computers, and the token of an account on it.
+/// A server that knows some quantum computers, and the token or the key it is asked with.
 /// </summary>
 internal sealed class AlqProvider : AlqHandle
 {

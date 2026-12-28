@@ -36,7 +36,19 @@ final class Provider {
   /// [token] is the app token of an account on it, and is left out for a server without accounts.
   Provider(String url, {String? token}) : _handle = layer.providerNew(url, token);
 
+  /// Makes a provider of the backend at [url] itself, with no frontend in between. Nothing is sent yet.
+  ///
+  /// The backend's admin registered this program's public key under the name [client]. [keyFile] is the path of
+  /// the PEM file of the private key, which signs each request and is never sent.
+  Provider.withKey(String url, {required String client, required String keyFile})
+    : _handle = layer.providerNewWithKey(url, client, keyFile);
+
+  Provider._(this._handle);
+
   final layer.Provider _handle;
+
+  /// Gives the same backend for one of the client's own users, whose jobs no other user sees.
+  Provider forUser(String user) => Provider._(layer.providerGetForUser(_handle, user));
 
   /// Asks the server for the quantum computers it knows, those that are offline too.
   Future<List<Backend>> backends() async {
@@ -147,7 +159,7 @@ final class Job {
     return JobResult._(await layer.jobGetResult(_handle));
   }
 
-  /// Asks the backend to cancel the job. Only the program that sent a job can.
+  /// Asks the backend to cancel the job. At a frontend, only the program that sent a job can.
   Future<void> cancel() => layer.jobCancel(_handle);
 
   /// Gives the memory of the job back now. The job itself goes on.

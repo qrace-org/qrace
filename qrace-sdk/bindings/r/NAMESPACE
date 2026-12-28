@@ -23,7 +23,7 @@ export(get_statevector, statevector_from_label, get_expectation_value, estimate_
 export(sparse_pauli_op)
 export(get_counts_of_shots, get_expectation_value_of_counts, draw_histogram_svg)
 export(target, target_from_device_config, transpile)
-export(provider, is_final_status)
+export(provider, provider_with_key, is_final_status)
 export(qft, phase_estimation, grover_oracle, grover_operator, optimal_num_iterations)
 export(real_amplitudes, efficient_su2, qaoa_ansatz, adder, multiplier, prepare_state)
 

@@ -800,7 +800,7 @@ public final class AlqApi {
     }
 
     /**
-     * Asks the backend to cancel the job. Only the program that sent a job can.
+     * Asks the backend to cancel the job. At a frontend, only the program that sent a job can.
      */
     public static void jobCancel(AlqJob job) {
         try (Memory.Uses uses = new Memory.Uses(job)) {
@@ -1214,6 +1214,22 @@ public final class AlqApi {
     }
 
     /**
+     * Gives the same backend as a provider for one of the client's own users: the jobs that it sends and
+     * finds are that user's alone. It is for a program that sends jobs for others, as a frontend does.
+     * `provider` must have been made with a key.
+     *
+     * On success `*user_provider` is a handle to free with `alq_provider_free`; on failure it is null.
+     */
+    public static AlqProvider providerGetForUser(AlqProvider provider, String user) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(provider)) {
+            MemorySegment providerNative = uses.getPointer(provider);
+            MemorySegment userProviderNative = arena.allocate(8L, 8L);
+            check(Native.alq_provider_get_for_user(providerNative, Memory.text(arena, user), userProviderNative));
+            return new AlqProvider(userProviderNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
      * Asks the server for a job that was sent before, by its id, from this program or another. The
      * bits of its counts are in one register, unless the server has kept the circuits.
      *
@@ -1239,6 +1255,23 @@ public final class AlqApi {
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment providerNative = arena.allocate(8L, 8L);
             check(Native.alq_provider_new(Memory.text(arena, url), Memory.text(arena, token), providerNative));
+            return new AlqProvider(providerNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Makes a provider of the backend at `url`, such as `http://192.168.1.20:8000`, with no frontend
+     * in between. The admin of the backend must have registered the public key of `client`; `key_file`
+     * is the path of the PEM file of its private key: RSA, of 3072 to 4096 bits, without a password,
+     * that not every user of this computer can read. The key signs each request and is never sent.
+     * Nothing is sent yet.
+     *
+     * On success `*provider` is a handle to free with `alq_provider_free`; on failure it is null.
+     */
+    public static AlqProvider providerNewWithKey(String url, String client, String keyFile) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment providerNative = arena.allocate(8L, 8L);
+            check(Native.alq_provider_new_with_key(Memory.text(arena, url), Memory.text(arena, client), Memory.text(arena, keyFile), providerNative));
             return new AlqProvider(providerNative.get(ADDRESS, 0));
         }
     }

@@ -141,7 +141,7 @@ pub unsafe extern "C" fn alq_job_get_result(
     }
 }
 
-/// Asks the backend to cancel the job. Only the program that sent a job can.
+/// Asks the backend to cancel the job. At a frontend, only the program that sent a job can.
 ///
 /// # Safety
 ///

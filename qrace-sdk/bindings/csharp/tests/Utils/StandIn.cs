@@ -23,6 +23,9 @@ public sealed class StandIn : IDisposable
     private static readonly string[] Arguments =
         ["run", "--quiet", "--release", "--locked", "--package", "alqontrol-stand-in"];
 
+    /// <summary>The private key of <c>lab</c>, a client that the stand-in knows.</summary>
+    public static readonly string ClientKey = Repository.GetPath("crates/remote/stand-in/client_key.pem");
+
     private readonly Process process;
 
     public StandIn()

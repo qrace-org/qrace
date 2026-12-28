@@ -32,6 +32,27 @@ public sealed class Provider : IDisposable
         handle = AlqApi.ProviderNew(checkedUrl, checkedToken);
     }
 
+    private Provider(AlqProvider handle)
+    {
+        this.handle = handle;
+    }
+
+    /// <summary>
+    /// Makes a provider of a backend itself, with no frontend in between. Nothing is sent yet.
+    /// </summary>
+    /// <param name="url">Where the backend is.</param>
+    /// <param name="client">The name that its admin registered this program's public key under.</param>
+    /// <param name="keyFile">
+    /// The PEM file of its private key, which signs each request and is never sent.
+    /// </param>
+    public static Provider WithKey(string url, string client, string keyFile)
+    {
+        var checkedUrl = Arguments.CheckText(url, nameof(url));
+        var checkedClient = Arguments.CheckText(client, nameof(client));
+        var checkedFile = Arguments.CheckText(keyFile, nameof(keyFile));
+        return new Provider(AlqApi.ProviderNewWithKey(checkedUrl, checkedClient, checkedFile));
+    }
+
     private AlqProvider Handle
     {
         get
@@ -39,6 +60,14 @@ public sealed class Provider : IDisposable
             ObjectDisposedException.ThrowIf(handle.IsClosed, this);
             return handle;
         }
+    }
+
+    /// <summary>
+    /// Gives the same backend for one of the client's own users, whose jobs no other user sees.
+    /// </summary>
+    public Provider ForUser(string user)
+    {
+        return new Provider(AlqApi.ProviderGetForUser(Handle, Arguments.CheckText(user, nameof(user))));
     }
 
     /// <summary>Asks the server for the quantum computers it knows, those that are offline too.</summary>

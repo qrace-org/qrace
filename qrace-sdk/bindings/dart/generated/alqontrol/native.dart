@@ -540,6 +540,11 @@ final providerGetBackends = library.lookupFunction<
   int Function(Pointer<Void>, Pointer<Pointer<Void>>)
 >('alq_provider_get_backends');
 
+final providerGetForUser = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Char>, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, Pointer<Char>, Pointer<Pointer<Void>>)
+>('alq_provider_get_for_user');
+
 final providerGetJob = library.lookupFunction<
   Int32 Function(Pointer<Void>, Pointer<Char>, Pointer<Pointer<Void>>),
   int Function(Pointer<Void>, Pointer<Char>, Pointer<Pointer<Void>>)
@@ -549,6 +554,11 @@ final providerNew = library.lookupFunction<
   Int32 Function(Pointer<Char>, Pointer<Char>, Pointer<Pointer<Void>>),
   int Function(Pointer<Char>, Pointer<Char>, Pointer<Pointer<Void>>)
 >('alq_provider_new');
+
+final providerNewWithKey = library.lookupFunction<
+  Int32 Function(Pointer<Char>, Pointer<Char>, Pointer<Char>, Pointer<Pointer<Void>>),
+  int Function(Pointer<Char>, Pointer<Char>, Pointer<Char>, Pointer<Pointer<Void>>)
+>('alq_provider_new_with_key');
 
 final qaoaAnsatz = library.lookupFunction<
   Int32 Function(Pointer<Void>, Size, Pointer<Pointer<Void>>),

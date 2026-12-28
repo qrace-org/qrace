@@ -63,6 +63,25 @@ public struct Provider: @unchecked Sendable {
         handle = try AlqontrolLayer.providerNew(url: url, token: token)
     }
 
+    /// Makes a provider of a backend itself, with no frontend in between. Nothing is sent yet.
+    ///
+    /// - Parameters:
+    ///   - url: Where the backend is.
+    ///   - client: The name that its admin registered this program's public key under.
+    ///   - keyFile: The path of the PEM file of its private key, which signs each request and is never sent.
+    public init(url: String, client: String, keyFile: String) throws {
+        handle = try AlqontrolLayer.providerNewWithKey(url: url, client: client, keyFile: keyFile)
+    }
+
+    private init(handle: AlqontrolLayer.Provider) {
+        self.handle = handle
+    }
+
+    /// Gives the same backend for one of the client's own users, whose jobs no other user sees.
+    public func forUser(_ user: String) throws -> Provider {
+        Provider(handle: try AlqontrolLayer.providerGetForUser(provider: handle, user: user))
+    }
+
     /// Asks the server for the quantum computers it knows, those that are offline too.
     public func backends() async throws -> [Backend] {
         try await Background.run(taking: serverTurns) {
@@ -217,7 +236,7 @@ public struct Job: @unchecked Sendable {
         }
     }
 
-    /// Asks the backend to cancel the job. Only the program that sent a job can.
+    /// Asks the backend to cancel the job. At a frontend, only the program that sent a job can.
     public func cancel() async throws {
         try await Background.run(taking: serverTurns) {
             try AlqontrolLayer.jobCancel(job: handle)

@@ -30,6 +30,7 @@ import alqontrol.Transpiler;
 import alqontrol.tests.utils.Circuits;
 import alqontrol.tests.utils.StandIn;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -200,5 +201,28 @@ class ProviderTests {
             return;
         }
         thread.interrupt();
+    }
+
+    @Test
+    void a_client_with_a_key_sends_jobs_for_its_users() throws InterruptedException {
+        try (Provider backendItself = Provider.withKey(standIn.url(), "lab", StandIn.CLIENT_KEY);
+                Provider ofAda = backendItself.forUser("ada");
+                Provider ofBob = backendItself.forUser("bob");
+                Backend backend = ofAda.getBackend("sim_3q");
+                QuantumCircuit circuit = Circuits.newBellPair();
+                Job job = backend.run(circuit, new RunOptions().withShots(10));
+                Job found = ofAda.job(job.jobId())) {
+            assertEquals(TEN_SHOTS_OF_A_BELL_PAIR, found.result().getCounts());
+            assertThrows(AlqontrolException.class, () -> ofBob.job(job.jobId()));
+        }
+    }
+
+    @Test
+    void a_key_that_cannot_be_read_is_refused() {
+        AlqontrolException refused = assertThrows(
+            AlqontrolException.class, () -> Provider.withKey(standIn.url(), "lab", Path.of("missing.key")));
+
+        assertEquals(ErrorKind.INVALID_INPUT, refused.getKind());
+        assertTrue(refused.getMessage().contains("missing.key"));
     }
 }

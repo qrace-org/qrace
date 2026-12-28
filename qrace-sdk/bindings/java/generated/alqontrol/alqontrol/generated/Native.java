@@ -1189,6 +1189,18 @@ final class Native {
         }
     }
 
+    private static final MethodHandle alq_provider_get_for_user_handle = find("alq_provider_get_for_user", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS));
+
+    static int alq_provider_get_for_user(MemorySegment provider, MemorySegment user, MemorySegment userProvider) {
+        try {
+            return (int) alq_provider_get_for_user_handle.invokeExact(provider, user, userProvider);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
     private static final MethodHandle alq_provider_get_job_handle = find("alq_provider_get_job", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS));
 
     static int alq_provider_get_job(MemorySegment provider, MemorySegment jobId, MemorySegment job) {
@@ -1206,6 +1218,18 @@ final class Native {
     static int alq_provider_new(MemorySegment url, MemorySegment token, MemorySegment provider) {
         try {
             return (int) alq_provider_new_handle.invokeExact(url, token, provider);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle alq_provider_new_with_key_handle = find("alq_provider_new_with_key", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS, ADDRESS));
+
+    static int alq_provider_new_with_key(MemorySegment url, MemorySegment client, MemorySegment keyFile, MemorySegment provider) {
+        try {
+            return (int) alq_provider_new_with_key_handle.invokeExact(url, client, keyFile, provider);
         } catch (RuntimeException | Error error) {
             throw error;
         } catch (Throwable error) {

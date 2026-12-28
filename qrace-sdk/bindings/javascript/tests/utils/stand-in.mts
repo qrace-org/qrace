@@ -18,6 +18,9 @@ import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
 const COMMAND = ['run', '--quiet', '--release', '--locked', '--package', 'alqontrol-stand-in'];
 
+/** The private key of `lab`, a client that the stand-in knows. */
+export const CLIENT_KEY = `${ROOT}crates/remote/stand-in/client_key.pem`;
+
 /** A stand-in for a server that knows quantum computers: `crates/remote/stand-in`. */
 export interface StandIn {
   url: string;

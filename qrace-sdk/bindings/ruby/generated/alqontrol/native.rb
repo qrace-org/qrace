@@ -589,6 +589,12 @@ module AlqontrolLayer
       Fiddle::TYPE_INT
     )
 
+    PROVIDER_GET_FOR_USER = Fiddle::Function.new(
+      LIBRARY['alq_provider_get_for_user'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
     PROVIDER_GET_JOB = Fiddle::Function.new(
       LIBRARY['alq_provider_get_job'],
       [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
@@ -598,6 +604,12 @@ module AlqontrolLayer
     PROVIDER_NEW = Fiddle::Function.new(
       LIBRARY['alq_provider_new'],
       [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    PROVIDER_NEW_WITH_KEY = Fiddle::Function.new(
+      LIBRARY['alq_provider_new_with_key'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
       Fiddle::TYPE_INT
     )
 

@@ -15,6 +15,7 @@ package alqontrol;
 import alqontrol.generated.AlqApi;
 import alqontrol.generated.AlqBackends;
 import alqontrol.generated.AlqProvider;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -42,6 +43,28 @@ public final class Provider implements AutoCloseable {
         String checkedUrl = Arguments.checkText(url, "url");
         String checkedToken = token == null ? null : Arguments.checkText(token, "token");
         handle = AlqApi.providerNew(checkedUrl, checkedToken);
+    }
+
+    private Provider(AlqProvider handle) {
+        this.handle = handle;
+    }
+
+    /**
+     * Makes a provider of a backend itself, with no frontend in between. Nothing is sent yet.
+     *
+     * @param url Where the backend is.
+     * @param client The name that its admin registered this program's public key under.
+     * @param keyFile The PEM file of its private key, which signs each request and is never sent.
+     */
+    public static Provider withKey(String url, String client, Path keyFile) {
+        String checkedUrl = Arguments.checkText(url, "url");
+        String checkedClient = Arguments.checkText(client, "client");
+        return new Provider(AlqApi.providerNewWithKey(checkedUrl, checkedClient, keyFile.toString()));
+    }
+
+    /** Gives the same backend for one of the client's own users, whose jobs no other user sees. */
+    public Provider forUser(String user) {
+        return new Provider(AlqApi.providerGetForUser(getHandle(), Arguments.checkText(user, "user")));
     }
 
     /** Asks the server for the quantum computers it knows, those that are offline too. */

@@ -535,7 +535,7 @@ alq_instructions_get_qubits <- function(instructions, index) {
   alq_check(.Call(C_alq_instructions_get_qubits, instructions, index))
 }
 
-# Asks the backend to cancel the job. Only the program that sent a job can.
+# Asks the backend to cancel the job. At a frontend, only the program that sent a job can.
 alq_job_cancel <- function(job) {
   alq_check(.Call(C_alq_job_cancel, job))
 }
@@ -753,6 +753,15 @@ alq_provider_get_backends <- function(provider) {
   alq_check(.Call(C_alq_provider_get_backends, provider))
 }
 
+# Gives the same backend as a provider for one of the client's own users: the jobs that it sends and
+# finds are that user's alone. It is for a program that sends jobs for others, as a frontend does.
+# `provider` must have been made with a key.
+#
+# On success `*user_provider` is a handle to free with `alq_provider_free`; on failure it is null.
+alq_provider_get_for_user <- function(provider, user) {
+  alq_check(.Call(C_alq_provider_get_for_user, provider, user))
+}
+
 # Asks the server for a job that was sent before, by its id, from this program or another. The
 # bits of its counts are in one register, unless the server has kept the circuits.
 #
@@ -768,6 +777,17 @@ alq_provider_get_job <- function(provider, job_id) {
 # On success `*provider` is a handle to free with `alq_provider_free`; on failure it is null.
 alq_provider_new <- function(url, token) {
   alq_check(.Call(C_alq_provider_new, url, token))
+}
+
+# Makes a provider of the backend at `url`, such as `http://192.168.1.20:8000`, with no frontend
+# in between. The admin of the backend must have registered the public key of `client`; `key_file`
+# is the path of the PEM file of its private key: RSA, of 3072 to 4096 bits, without a password,
+# that not every user of this computer can read. The key signs each request and is never sent.
+# Nothing is sent yet.
+#
+# On success `*provider` is a handle to free with `alq_provider_free`; on failure it is null.
+alq_provider_new_with_key <- function(url, client, key_file) {
+  alq_check(.Call(C_alq_provider_new_with_key, url, client, key_file))
 }
 
 # Makes the ansatz of QAOA for a cost to make the least: every value alike, and then `reps`

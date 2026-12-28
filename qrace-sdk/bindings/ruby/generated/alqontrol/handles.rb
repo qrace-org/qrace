@@ -129,7 +129,7 @@ module AlqontrolLayer
     IS_SHARED = false
   end
 
-  # A server that knows some quantum computers, and the token of an account on it.
+  # A server that knows some quantum computers, and the token or the key it is asked with.
   class Provider < NativeHandle
     FREE = Native::PROVIDER_FREE
     # Whether several threads may read one at the same time.

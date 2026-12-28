@@ -65,6 +65,24 @@ struct ProviderTests {
         #expect(throws: AlqontrolError.self) { try result.getCounts(circuit: 2) }
     }
 
+    @Test("A client with a key sends jobs for its users")
+    func sendsJobsForUsers() async throws {
+        let keyFile = Repository.getPath("crates/remote/stand-in/client_key.pem")
+        let backendItself = try Provider(url: url, client: "lab", keyFile: keyFile)
+        let ofAda = try backendItself.forUser("ada")
+        let backend = try await ofAda.getBackend("sim_3q")
+
+        let job = try await backend.run(try Circuits.makeBellPair(), options: RunOptions(shots: 10))
+
+        #expect(try await ofAda.job(job.jobId).result().getCounts() == ["00": 5, "11": 5])
+        await #expect(throws: AlqontrolError.self) { try await backendItself.forUser("bob").job(job.jobId) }
+    }
+
+    @Test("A key that cannot be read is refused")
+    func refusesMissingKey() throws {
+        #expect(throws: AlqontrolError.self) { try Provider(url: url, client: "lab", keyFile: "missing.key") }
+    }
+
     @Test("A job is found by its id")
     func findsJob() async throws {
         let backend = try await provider.getBackend("sim_3q")

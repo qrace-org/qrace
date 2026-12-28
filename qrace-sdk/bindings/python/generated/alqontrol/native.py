@@ -448,6 +448,10 @@ alq_provider_get_backends = LIBRARY.alq_provider_get_backends
 alq_provider_get_backends.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
 alq_provider_get_backends.restype = ctypes.c_int32
 
+alq_provider_get_for_user = LIBRARY.alq_provider_get_for_user
+alq_provider_get_for_user.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.POINTER(ctypes.c_void_p)]
+alq_provider_get_for_user.restype = ctypes.c_int32
+
 alq_provider_get_job = LIBRARY.alq_provider_get_job
 alq_provider_get_job.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.POINTER(ctypes.c_void_p)]
 alq_provider_get_job.restype = ctypes.c_int32
@@ -455,6 +459,10 @@ alq_provider_get_job.restype = ctypes.c_int32
 alq_provider_new = LIBRARY.alq_provider_new
 alq_provider_new.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.POINTER(ctypes.c_void_p)]
 alq_provider_new.restype = ctypes.c_int32
+
+alq_provider_new_with_key = LIBRARY.alq_provider_new_with_key
+alq_provider_new_with_key.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p, ctypes.POINTER(ctypes.c_void_p)]
+alq_provider_new_with_key.restype = ctypes.c_int32
 
 alq_qaoa_ansatz = LIBRARY.alq_qaoa_ansatz
 alq_qaoa_ansatz.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(ctypes.c_void_p)]

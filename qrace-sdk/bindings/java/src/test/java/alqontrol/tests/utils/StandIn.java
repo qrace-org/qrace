@@ -16,12 +16,16 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 
 /**
  * A stand-in for a server that knows quantum computers, {@code crates/remote/stand-in}, which runs until it is
  * closed.
  */
 public final class StandIn implements AutoCloseable {
+    /** The private key of {@code lab}, a client that the stand-in knows. */
+    public static final Path CLIENT_KEY = Repository.getPath("crates/remote/stand-in/client_key.pem");
+
     private final Process process;
     private final String url;
 

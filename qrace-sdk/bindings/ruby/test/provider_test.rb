@@ -43,6 +43,24 @@ class ProviderTest < Minitest::Test
     assert_equal({ '00' => 50, '11' => 50 }, result.get_counts)
   end
 
+  def test_a_client_with_a_key_sends_jobs_for_its_users
+    backend_itself = Alqontrol::Provider.with_key(StandIn.url, client: 'lab', key_file: StandIn::CLIENT_KEY)
+    of_ada = backend_itself.for_user('ada')
+
+    job = of_ada.get_backend('sim_3q').run(Circuits.make_bell_pair, shots: 10)
+
+    assert_equal({ '00' => 5, '11' => 5 }, of_ada.job(job.job_id).result.get_counts)
+    assert_raises(Alqontrol::Error) { backend_itself.for_user('bob').job(job.job_id) }
+  end
+
+  def test_a_key_that_cannot_be_read_is_refused
+    refused = assert_raises(Alqontrol::Error) do
+      Alqontrol::Provider.with_key(StandIn.url, client: 'lab', key_file: 'missing.key')
+    end
+
+    assert_includes refused.message, 'missing.key'
+  end
+
   def test_the_circuits_of_a_job_have_counts_of_their_own
     bell = Circuits.make_bell_pair
 

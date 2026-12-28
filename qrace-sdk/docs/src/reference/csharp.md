@@ -298,6 +298,8 @@ foreach (var (bits, count) in job.Result().GetCounts())
 | | |
 |---|---|
 | `new Provider(url, token)` | The server, and the app token of an account on it |
+| `Provider.WithKey(url, client, keyFile)` | [A backend itself](provider.md#straight-to-a-backend), with a private key it knows the public one of |
+| `provider.ForUser(user)` | The same backend for one of your own users |
 | `provider.Backends()`, `provider.GetBackend(name)` | The backends it knows, or the one of a name |
 | `provider.Job(jobId)` | A job that was sent before |
 | `backend.Name`, `Version`, `Description`, `NumQubits`, `IsOnline`, `IsSimulator` | What the server said of it |
@@ -309,7 +311,8 @@ foreach (var (bits, count) in job.Result().GetCounts())
 | `job.Cancel()` | Asks the backend to cancel it |
 | `result.Shots`, `result.GetCounts(circuit)` | How many times each circuit was run, and what one of them measured |
 
-A `CancellationToken` ends a wait within a second or so, and the job goes on.
+A `CancellationToken` ends a wait within a second or so, and the job goes on. A server that is slow to answer is waited
+for first.
 
 ## Errors
 

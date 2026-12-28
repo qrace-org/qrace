@@ -681,7 +681,7 @@ module AlqontrolLayer
     end
   end
 
-  # Asks the backend to cancel the job. Only the program that sent a job can.
+  # Asks the backend to cancel the job. At a frontend, only the program that sent a job can.
   def self.job_cancel(job)
     call([check_handle(job, Job)]) do
       job_native = (job&.address || 0)
@@ -1058,6 +1058,21 @@ module AlqontrolLayer
     end
   end
 
+  # Gives the same backend as a provider for one of the client's own users: the jobs that it sends and
+  # finds are that user's alone. It is for a program that sends jobs for others, as a frontend does.
+  # `provider` must have been made with a key.
+  #
+  # On success `*user_provider` is a handle to free with `alq_provider_free`; on failure it is null.
+  def self.provider_get_for_user(provider, user)
+    call([check_handle(provider, Provider)]) do |arena|
+      provider_native = (provider&.address || 0)
+      user_native = arena.copy_text(user)
+      user_provider_native = arena.allocate(8)
+      check(Native::PROVIDER_GET_FOR_USER.call(provider_native, user_native, user_provider_native))
+      Provider.new(read_numbers(user_provider_native, 1, 8, 'J').first)
+    end
+  end
+
   # Asks the server for a job that was sent before, by its id, from this program or another. The
   # bits of its counts are in one register, unless the server has kept the circuits.
   #
@@ -1083,6 +1098,24 @@ module AlqontrolLayer
       token_native = arena.copy_text(token)
       provider_native = arena.allocate(8)
       check(Native::PROVIDER_NEW.call(url_native, token_native, provider_native))
+      Provider.new(read_numbers(provider_native, 1, 8, 'J').first)
+    end
+  end
+
+  # Makes a provider of the backend at `url`, such as `http://192.168.1.20:8000`, with no frontend
+  # in between. The admin of the backend must have registered the public key of `client`; `key_file`
+  # is the path of the PEM file of its private key: RSA, of 3072 to 4096 bits, without a password,
+  # that not every user of this computer can read. The key signs each request and is never sent.
+  # Nothing is sent yet.
+  #
+  # On success `*provider` is a handle to free with `alq_provider_free`; on failure it is null.
+  def self.provider_new_with_key(url, client, key_file)
+    call([]) do |arena|
+      url_native = arena.copy_text(url)
+      client_native = arena.copy_text(client)
+      key_file_native = arena.copy_text(key_file)
+      provider_native = arena.allocate(8)
+      check(Native::PROVIDER_NEW_WITH_KEY.call(url_native, client_native, key_file_native, provider_native))
       Provider.new(read_numbers(provider_native, 1, 8, 'J').first)
     end
   end

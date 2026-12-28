@@ -633,7 +633,7 @@ inline std::vector<std::size_t> instructions_get_qubits(const Instructions& inst
     return read_array<std::size_t>(qubits_native, qubit_count_native);
 }
 
-/// Asks the backend to cancel the job. Only the program that sent a job can.
+/// Asks the backend to cancel the job. At a frontend, only the program that sent a job can.
 inline void job_cancel(const Job& job) {
     auto* job_native = job.get();
     check(::alq_job_cancel(job_native));
@@ -965,6 +965,20 @@ inline Backends provider_get_backends(const Provider& provider) {
     return Backends(backends_native);
 }
 
+/// Gives the same backend as a provider for one of the client's own users: the jobs that it sends and
+/// finds are that user's alone. It is for a program that sends jobs for others, as a frontend does.
+/// `provider` must have been made with a key.
+///
+/// On success `*user_provider` is a handle to free with `alq_provider_free`; on failure it is null.
+inline Provider provider_get_for_user(const Provider& provider, const std::optional<std::string>& user) {
+    Arena arena;
+    auto* provider_native = provider.get();
+    const auto user_native = to_native(user, arena);
+    ::AlqProvider* user_provider_native = nullptr;
+    check(::alq_provider_get_for_user(provider_native, user_native, &user_provider_native));
+    return Provider(user_provider_native);
+}
+
 /// Asks the server for a job that was sent before, by its id, from this program or another. The
 /// bits of its counts are in one register, unless the server has kept the circuits.
 ///
@@ -989,6 +1003,27 @@ inline Provider provider_new(const std::optional<std::string>& url, const std::o
     const auto token_native = to_native(token, arena);
     ::AlqProvider* provider_native = nullptr;
     check(::alq_provider_new(url_native, token_native, &provider_native));
+    return Provider(provider_native);
+}
+
+/// Makes a provider of the backend at `url`, such as `http://192.168.1.20:8000`, with no frontend
+/// in between. The admin of the backend must have registered the public key of `client`; `key_file`
+/// is the path of the PEM file of its private key: RSA, of 3072 to 4096 bits, without a password,
+/// that not every user of this computer can read. The key signs each request and is never sent.
+/// Nothing is sent yet.
+///
+/// On success `*provider` is a handle to free with `alq_provider_free`; on failure it is null.
+inline Provider provider_new_with_key(
+    const std::optional<std::string>& url,
+    const std::optional<std::string>& client,
+    const std::optional<std::string>& key_file
+) {
+    Arena arena;
+    const auto url_native = to_native(url, arena);
+    const auto client_native = to_native(client, arena);
+    const auto key_file_native = to_native(key_file, arena);
+    ::AlqProvider* provider_native = nullptr;
+    check(::alq_provider_new_with_key(url_native, client_native, key_file_native, &provider_native));
     return Provider(provider_native);
 }
 

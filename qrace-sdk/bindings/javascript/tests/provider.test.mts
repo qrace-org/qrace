@@ -25,7 +25,7 @@ import {
 } from '@placeholder/alqontrol';
 
 import { newBellPair } from './utils/circuits.mts';
-import { startStandIn, type StandIn } from './utils/stand-in.mts';
+import { CLIENT_KEY, startStandIn, type StandIn } from './utils/stand-in.mts';
 
 const TOKEN = 'app-token';
 
@@ -183,3 +183,18 @@ function isRefusal(kind: ErrorKind, message: RegExp): (error: unknown) => boolea
   return (error) =>
     error instanceof AlqontrolError && error.kind === kind && message.test(error.message);
 }
+
+test('a client with a key sends jobs for its users', async () => {
+  const backendItself = Provider.withKey(standIn.url, 'lab', CLIENT_KEY);
+  const ofAda = backendItself.forUser('ada');
+
+  const job = await (await ofAda.getBackend('sim_3q')).run(newBellPair(), { shots: 10 });
+
+  const found = await ofAda.job(job.jobId);
+  assert.deepEqual((await found.result()).getCounts(), newCounts(5));
+  await assert.rejects(backendItself.forUser('bob').job(job.jobId), AlqontrolError);
+});
+
+test('a key that cannot be read is refused', () => {
+  assert.throws(() => Provider.withKey(standIn.url, 'lab', 'missing.key'), /missing\.key/);
+});

@@ -44,6 +44,17 @@ test("The backends are listed with what they are", {
   stopifnot(identical(capture.output(print(simulator)), "<alqontrol backend sim_3q>"))
 })
 
+test("A client with a key sends jobs for its users", {
+  backend_itself <- provider_with_key(stand_in$url, "lab", "../../../crates/remote/stand-in/client_key.pem")
+  of_ada <- backend_itself$for_user("ada")
+
+  job <- of_ada$get_backend("sim_3q")$run(make_bell_pair(), shots = 10)
+
+  stopifnot(identical(of_ada$job(job$job_id)$result()$get_counts(), c("00" = 5, "11" = 5)))
+  get_error(backend_itself$for_user("bob")$job(job$job_id), job$job_id)
+  get_error(provider_with_key(stand_in$url, "lab", "missing.key"), "missing.key")
+})
+
 test("A circuit fitted to a backend is run on it", {
   fitted <- transpile(make_bell_pair(), backend$target())
 

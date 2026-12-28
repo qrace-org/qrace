@@ -12,6 +12,7 @@
 
 \name{provider}
 \alias{provider}
+\alias{provider_with_key}
 \alias{is_final_status}
 \title{Running on a backend}
 \description{
@@ -20,20 +21,26 @@ which is waited for and gives what it measured.
 }
 \usage{
 provider(url, token = NULL)
+provider_with_key(url, client, key_file)
 is_final_status(status)
 }
 \arguments{
   \item{url}{Where the server is, such as \code{"http://localhost:8002"}.}
   \item{token}{The app token of an account on the server, or \code{NULL} for a server that asks for none.}
+  \item{client}{The name that the admin of a backend registered this program's public key under.}
+  \item{key_file}{The PEM file of the private key, which signs each request and is never sent.}
   \item{status}{How far a job is: \code{"queued"}, \code{"running"}, \code{"done"}, \code{"cancelled"} or
     \code{"failed"}.}
 }
 \value{
-\code{provider} gives a provider, whose methods are
+\code{provider} gives a provider. \code{provider_with_key} gives one of the backend at \code{url} itself, with no
+frontend in between. The methods of both are
 \describe{
   \item{\code{backends()}}{A list of the backends the server knows.}
   \item{\code{get_backend(name)}}{The backend of a name.}
   \item{\code{job(job_id)}}{A job that was sent before.}
+  \item{\code{for_user(user)}}{The same backend for one of the client's own users, whose jobs no other user sees. The
+    provider must have a key.}
 }
 A backend has its \code{name}, \code{version}, \code{description}, \code{num_qubits}, \code{is_online} and
 \code{is_simulator}, as the server said when it was asked for it, and the methods

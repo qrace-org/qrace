@@ -80,7 +80,7 @@ public sealed class Job : IDisposable
         return new JobResult(result);
     }
 
-    /// <summary>Asks the backend to cancel the job. Only the program that sent a job can.</summary>
+    /// <summary>Asks the backend to cancel the job. At a frontend, only the program that sent a job can.</summary>
     public void Cancel()
     {
         AlqApi.JobCancel(Handle);

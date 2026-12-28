@@ -138,7 +138,7 @@ typedef struct AlqMeasuredState AlqMeasuredState;
 // A chance is from 0 to 1. What is set is checked when a circuit is simulated with it.
 typedef struct AlqNoiseModel AlqNoiseModel;
 
-// A server that knows some quantum computers, and the token of an account on it.
+// A server that knows some quantum computers, and the token or the key it is asked with.
 typedef struct AlqProvider AlqProvider;
 
 // A quantum circuit: an OpenQASM 3 program, and what is added to it.
@@ -931,7 +931,7 @@ AlqStatus alq_job_wait(const struct AlqJob *job, double timeout, enum AlqJobStat
 // job must be a handle of a job, and result must point to memory a pointer can be written to.
 AlqStatus alq_job_get_result(const struct AlqJob *job, struct AlqJobResult **result);
 
-// Asks the backend to cancel the job. Only the program that sent a job can.
+// Asks the backend to cancel the job. At a frontend, only the program that sent a job can.
 //
 // job must be a handle of a job.
 AlqStatus alq_job_cancel(const struct AlqJob *job);
@@ -1262,6 +1262,33 @@ AlqStatus alq_quantum_circuit_assign_parameters(const struct AlqQuantumCircuit *
 // url must be zero-terminated text, token null or zero-terminated text, and provider must
 // point to memory a pointer can be written to.
 AlqStatus alq_provider_new(const char *url, const char *token, struct AlqProvider **provider);
+
+// Makes a provider of the backend at url, such as http://192.168.1.20:8000, with no frontend
+// in between. The admin of the backend must have registered the public key of client; key_file
+// is the path of the PEM file of its private key: RSA, of 3072 to 4096 bits, without a password,
+// that not every user of this computer can read. The key signs each request and is never sent.
+// Nothing is sent yet.
+//
+// On success *provider is a handle to free with alq_provider_free; on failure it is null.
+//
+// url, client and key_file must be zero-terminated text, and provider must point to memory
+// a pointer can be written to.
+AlqStatus alq_provider_new_with_key(const char *url,
+                                    const char *client,
+                                    const char *key_file,
+                                    struct AlqProvider **provider);
+
+// Gives the same backend as a provider for one of the client's own users: the jobs that it sends and
+// finds are that user's alone. It is for a program that sends jobs for others, as a frontend does.
+// provider must have been made with a key.
+//
+// On success *user_provider is a handle to free with alq_provider_free; on failure it is null.
+//
+// provider must be a handle of a provider, user zero-terminated text, and user_provider must
+// point to memory a pointer can be written to.
+AlqStatus alq_provider_get_for_user(const struct AlqProvider *provider,
+                                    const char *user,
+                                    struct AlqProvider **user_provider);
 
 // Asks the server for the quantum computers it knows, those that are offline too.
 //

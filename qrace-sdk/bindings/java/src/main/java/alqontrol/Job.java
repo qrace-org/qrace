@@ -44,7 +44,7 @@ public final class Job implements AutoCloseable {
     /**
      * Waits until the job has ended, and gives how far it is then.
      *
-     * @throws InterruptedException within about a second of an interrupt. The job goes on.
+     * @throws InterruptedException about a second after an interrupt, or once a slow server has answered. The job goes on.
      */
     public JobStatus waitFor() throws InterruptedException {
         JobStatus status = waitForSlice(SLICE);
@@ -58,7 +58,7 @@ public final class Job implements AutoCloseable {
      * Waits until the job has ended, or for a time, and gives how far it is then.
      *
      * @param timeout The most time to wait, 0 or more.
-     * @throws InterruptedException within about a second of an interrupt. The job goes on.
+     * @throws InterruptedException about a second after an interrupt, or once a slow server has answered. The job goes on.
      */
     public JobStatus waitFor(Duration timeout) throws InterruptedException {
         Objects.requireNonNull(timeout, "timeout");
@@ -79,7 +79,7 @@ public final class Job implements AutoCloseable {
      * Waits until the job has ended, and gives what its circuits measured. A job that failed or was cancelled
      * throws an {@link AlqontrolException} that says why.
      *
-     * @throws InterruptedException within about a second of an interrupt. The job goes on.
+     * @throws InterruptedException about a second after an interrupt, or once a slow server has answered. The job goes on.
      */
     public JobResult result() throws InterruptedException {
         waitFor();
@@ -88,7 +88,7 @@ public final class Job implements AutoCloseable {
         }
     }
 
-    /** Asks the backend to cancel the job. Only the program that sent a job can. */
+    /** Asks the backend to cancel the job. At a frontend, only the program that sent a job can. */
     public void cancel() {
         AlqApi.jobCancel(getHandle());
     }

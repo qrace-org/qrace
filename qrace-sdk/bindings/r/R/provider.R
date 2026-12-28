@@ -17,6 +17,11 @@ provider <- function(url, token = NULL) {
   new_object("provider", alq_provider_new(url, token), list(), provider_methods)
 }
 
+provider_with_key <- function(url, client, key_file) {
+  handle <- alq_provider_new_with_key(url, client, path.expand(key_file))
+  new_object("provider", handle, list(), provider_methods)
+}
+
 is_final_status <- function(status) {
   status %in% c("done", "cancelled", "failed")
 }
@@ -88,6 +93,9 @@ provider_methods <- list(
   },
   job = function(self, job_id) {
     new_job(alq_provider_get_job(self[["handle"]], job_id))
+  },
+  for_user = function(self, user) {
+    new_object("provider", alq_provider_get_for_user(self[["handle"]], user), list(), provider_methods)
   }
 )
 

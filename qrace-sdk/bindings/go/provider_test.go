@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -53,6 +54,28 @@ func TestACircuitFittedToABackendIsRunOnIt(t *testing.T) {
 	result := Must(job.Result(t.Context()))
 	RequireEqual(t, result.Shots, 100)
 	requireCounts(t, result.GetCounts(), map[string]int{"00": 50, "11": 50})
+}
+
+func TestAClientWithAKeySendsJobsForItsUsers(t *testing.T) {
+	backendItself := Must(alqontrol.NewProviderWithKey(Must(standIn()).URL, "lab", StandInClientKey))
+	ofAda := Must(backendItself.ForUser("ada"))
+	circuits := []*alqontrol.QuantumCircuit{MakeBellPair()}
+
+	job := Must(Must(ofAda.GetBackend("sim_3q")).Run(circuits, &alqontrol.RunOptions{Shots: 10}))
+
+	found := Must(Must(ofAda.Job(job.JobID())).Result(t.Context()))
+	requireCounts(t, found.GetCounts(), map[string]int{"00": 5, "11": 5})
+	if _, err := Must(backendItself.ForUser("bob")).Job(job.JobID()); err == nil {
+		t.Error("a user got the job of another")
+	}
+}
+
+func TestAKeyThatCannotBeReadIsRefused(t *testing.T) {
+	_, err := alqontrol.NewProviderWithKey(Must(standIn()).URL, "lab", "missing.key")
+
+	if err == nil || !strings.Contains(err.Error(), "missing.key") {
+		t.Errorf("the error is %v", err)
+	}
 }
 
 func TestTheCircuitsOfAJobHaveCountsOfTheirOwn(t *testing.T) {

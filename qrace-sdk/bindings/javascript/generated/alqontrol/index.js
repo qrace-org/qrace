@@ -771,6 +771,14 @@ async function providerGetBackends(provider) {
   }
 }
 
+function providerGetForUser(provider, user) {
+  try {
+    return new AlqProvider(addon.alqProviderGetForUser(unwrap(provider, AlqProvider, 'provider'), user));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
 async function providerGetJob(provider, jobId) {
   try {
     return new AlqJob(await addon.alqProviderGetJob(unwrap(provider, AlqProvider, 'provider'), jobId));
@@ -782,6 +790,14 @@ async function providerGetJob(provider, jobId) {
 function providerNew(url, token) {
   try {
     return new AlqProvider(addon.alqProviderNew(url, token));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function providerNewWithKey(url, client, keyFile) {
+  try {
+    return new AlqProvider(addon.alqProviderNewWithKey(url, client, keyFile));
   } catch (error) {
     throw convert(error);
   }
@@ -1494,8 +1510,10 @@ module.exports = {
   prepareState,
   providerGetBackend,
   providerGetBackends,
+  providerGetForUser,
   providerGetJob,
   providerNew,
+  providerNewWithKey,
   qaoaAnsatz,
   qft,
   quantumCircuitAddClassicalRegister,

@@ -19,6 +19,8 @@
 
 #include "check.h"
 
+#define CLIENT_KEY "../../remote/stand-in/client_key.pem"
+
 static AlqProvider *new_provider(const char *url) {
     AlqProvider *provider = NULL;
     CHECK(alq_provider_new(url, "app-token", &provider) == ALQ_OK);
@@ -191,8 +193,36 @@ static void what_goes_wrong_has_a_status_of_its_own(const char *url) {
     alq_provider_free(provider);
 }
 
+/* The key file is found from the folder that the program is run in: that of the C ABI's crate. */
+static void a_client_with_a_key_sends_jobs_for_its_users(const char *url) {
+    AlqProvider *backend_itself = NULL;
+    AlqProvider *of_ada = NULL;
+    AlqBackend *backend = NULL;
+    AlqCircuits *circuits = new_circuits(1);
+    AlqJob *job = NULL;
+    AlqJob *found = NULL;
+    const char *job_id = NULL;
+
+    CHECK(alq_provider_new_with_key(url, "lab", "missing.key", &backend_itself) == ALQ_INVALID_INPUT);
+    CHECK(alq_provider_new_with_key(url, "lab", CLIENT_KEY, &backend_itself) == ALQ_OK);
+    CHECK(alq_provider_get_for_user(backend_itself, "ada", &of_ada) == ALQ_OK);
+    CHECK(alq_provider_get_backend(of_ada, "sim_3q", &backend) == ALQ_OK);
+    CHECK(alq_backend_run(backend, circuits, NULL, &job) == ALQ_OK);
+    CHECK(alq_job_get_id(job, &job_id) == ALQ_OK);
+    CHECK(alq_provider_get_job(backend_itself, job_id, &found) == ALQ_INVALID_INPUT);
+    CHECK(alq_provider_get_job(of_ada, job_id, &found) == ALQ_OK);
+    CHECK(alq_job_cancel(found) == ALQ_OK);
+    alq_job_free(found);
+    alq_job_free(job);
+    alq_circuits_free(circuits);
+    alq_backend_free(backend);
+    alq_provider_free(of_ada);
+    alq_provider_free(backend_itself);
+}
+
 int main(int argc, char **argv) {
     CHECK(argc == 2);
+    a_client_with_a_key_sends_jobs_for_its_users(argv[1]);
     the_backends_of_a_server_are_listed(argv[1]);
     a_backend_gives_the_target_of_its_circuits(argv[1]);
     the_circuits_of_a_job_are_run_and_counted(argv[1]);

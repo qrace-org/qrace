@@ -567,6 +567,8 @@ fmt.Println(result.GetCounts())
 | | |
 |---|---|
 | `NewProvider(url, token)` | The server, and the app token of an account on it, or `""` |
+| `NewProviderWithKey(url, client, keyFile)` | [A backend itself](provider.md#straight-to-a-backend), with a private key it knows the public one of |
+| `provider.ForUser(user)` | The same backend for one of your own users |
 | `provider.Backends()`, `provider.GetBackend(name)` | The backends it knows, or the one of a name |
 | `provider.Job(jobID)` | A job that was sent before |
 | `backend.Name`, `Version`, `Description`, `NumQubits`, `IsOnline`, `IsSimulator` | What the server said of it |

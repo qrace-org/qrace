@@ -234,7 +234,7 @@ export declare class AlqNoiseModel extends AlqHandle {
 }
 
 /**
- * A server that knows some quantum computers, and the token of an account on it.
+ * A server that knows some quantum computers, and the token or the key it is asked with.
  */
 export declare class AlqProvider extends AlqHandle {
   private readonly type: 'AlqProvider';
@@ -765,7 +765,7 @@ export declare function instructionsGetParams(instructions: AlqInstructions | nu
 export declare function instructionsGetQubits(instructions: AlqInstructions | null, index: number): number[];
 
 /**
- * Asks the backend to cancel the job. Only the program that sent a job can.
+ * Asks the backend to cancel the job. At a frontend, only the program that sent a job can.
  */
 export declare function jobCancel(job: AlqJob | null): Promise<void>;
 
@@ -983,6 +983,15 @@ export declare function providerGetBackend(provider: AlqProvider | null, name: s
 export declare function providerGetBackends(provider: AlqProvider | null): Promise<AlqBackends>;
 
 /**
+ * Gives the same backend as a provider for one of the client's own users: the jobs that it sends and
+ * finds are that user's alone. It is for a program that sends jobs for others, as a frontend does.
+ * `provider` must have been made with a key.
+ *
+ * On success `*user_provider` is a handle to free with `alq_provider_free`; on failure it is null.
+ */
+export declare function providerGetForUser(provider: AlqProvider | null, user: string | null): AlqProvider;
+
+/**
  * Asks the server for a job that was sent before, by its id, from this program or another. The
  * bits of its counts are in one register, unless the server has kept the circuits.
  *
@@ -998,6 +1007,17 @@ export declare function providerGetJob(provider: AlqProvider | null, jobId: stri
  * On success `*provider` is a handle to free with `alq_provider_free`; on failure it is null.
  */
 export declare function providerNew(url: string | null, token: string | null): AlqProvider;
+
+/**
+ * Makes a provider of the backend at `url`, such as `http://192.168.1.20:8000`, with no frontend
+ * in between. The admin of the backend must have registered the public key of `client`; `key_file`
+ * is the path of the PEM file of its private key: RSA, of 3072 to 4096 bits, without a password,
+ * that not every user of this computer can read. The key signs each request and is never sent.
+ * Nothing is sent yet.
+ *
+ * On success `*provider` is a handle to free with `alq_provider_free`; on failure it is null.
+ */
+export declare function providerNewWithKey(url: string | null, client: string | null, keyFile: string | null): AlqProvider;
 
 /**
  * Makes the ansatz of QAOA for a cost to make the least: every value alike, and then `reps`

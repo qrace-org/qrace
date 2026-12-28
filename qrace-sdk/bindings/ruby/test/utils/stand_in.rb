@@ -15,6 +15,8 @@ require_relative 'files'
 # The server that stands in for one with quantum computers, which crates/remote/stand-in describes.
 module StandIn
   TOKEN = 'app-token'
+  # The private key of `lab`, a client that the stand-in knows.
+  CLIENT_KEY = File.join(Files::ROOT, 'crates/remote/stand-in/client_key.pem')
   COMMAND = %w[cargo run --quiet --release --locked --package alqontrol-stand-in].freeze
 
   # Gives the URL of the server, which is started the first time and stops once the tests are done.

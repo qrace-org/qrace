@@ -136,7 +136,7 @@ class NoiseModel(NativeHandle):
 
 
 class Provider(NativeHandle):
-    """A server that knows some quantum computers, and the token of an account on it."""
+    """A server that knows some quantum computers, and the token or the key it is asked with."""
 
     FREE = native.alq_provider_free
     IS_SHARED = True

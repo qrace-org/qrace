@@ -82,6 +82,26 @@ func NewProvider(url, token string) (*Provider, error) {
 	return &Provider{handle}, nil
 }
 
+// NewProviderWithKey reaches the backend at url itself, with no frontend in between. Its admin registered this
+// program's public key under the name client. keyFile is the path of the PEM file of the private key, which signs each
+// request and is never sent. Nothing is sent yet.
+func NewProviderWithKey(url, client, keyFile string) (*Provider, error) {
+	handle, err := layer.ProviderNewWithKey(&url, &client, &keyFile)
+	if err != nil {
+		return nil, err
+	}
+	return &Provider{handle}, nil
+}
+
+// ForUser gives the same backend for one of the client's own users, whose jobs no other user sees.
+func (p *Provider) ForUser(user string) (*Provider, error) {
+	handle, err := layer.ProviderGetForUser(p.handle, &user)
+	if err != nil {
+		return nil, err
+	}
+	return &Provider{handle}, nil
+}
+
 // Backends lists the quantum computers of the server.
 func (p *Provider) Backends() ([]*Backend, error) {
 	list, err := layer.ProviderGetBackends(p.handle)
@@ -215,7 +235,10 @@ func (j *Job) Result(ctx context.Context) (*JobResult, error) {
 	if _, err := j.Wait(ctx, nil); err != nil {
 		return nil, err
 	}
-	handle, err := layer.JobGetResult(j.handle)
+	job := j.handle
+	handle, err := callUntilDone(ctx, func() (*layer.JobResult, error) {
+		return layer.JobGetResult(job)
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -223,7 +246,7 @@ func (j *Job) Result(ctx context.Context) (*JobResult, error) {
 	return readJobResult(handle)
 }
 
-// Cancel asks the backend to cancel the job. Only the program that sent a job can.
+// Cancel asks the backend to cancel the job. At a frontend, only the program that sent a job can.
 func (j *Job) Cancel() error {
 	return layer.JobCancel(j.handle)
 }
@@ -235,24 +258,34 @@ func (j *Job) String() string {
 
 // waitSlice makes one wait of the library, and returns once ctx is done, even if the server has yet to answer.
 func (j *Job) waitSlice(ctx context.Context, duration time.Duration) (JobStatus, error) {
-	if ctx.Err() != nil {
-		return 0, ctx.Err()
-	}
+	job := j.handle
+	status, err := callUntilDone(ctx, func() (layer.JobStatus, error) {
+		return layer.JobWait(job, duration.Seconds())
+	})
+	return JobStatus(status), err
+}
+
+// callUntilDone gives what a call of the library gives, or the error of ctx once it is done. The call goes on then, and
+// what it gives is dropped.
+func callUntilDone[T any](ctx context.Context, call func() (T, error)) (T, error) {
 	type outcome struct {
-		status layer.JobStatus
-		err    error
+		value T
+		err   error
+	}
+	var none T
+	if ctx.Err() != nil {
+		return none, ctx.Err()
 	}
 	done := make(chan outcome, 1)
-	handle := j.handle
 	go func() {
-		status, err := layer.JobWait(handle, duration.Seconds())
-		done <- outcome{status, err}
+		value, err := call()
+		done <- outcome{value, err}
 	}()
 	select {
 	case ended := <-done:
-		return JobStatus(ended.status), ended.err
+		return ended.value, ended.err
 	case <-ctx.Done():
-		return 0, ctx.Err()
+		return none, ctx.Err()
 	}
 }
 

@@ -657,7 +657,7 @@ def instructions_get_qubits(instructions: Instructions | None, index: int) -> li
 
 
 def job_cancel(job: Job | None) -> None:
-    """Asks the backend to cancel the job. Only the program that sent a job can."""
+    """Asks the backend to cancel the job. At a frontend, only the program that sent a job can."""
     with runtime.use_handles((job, Job)) as (job_native,):
         check(native.alq_job_cancel(job_native))
 
@@ -981,6 +981,20 @@ def provider_get_backends(provider: Provider | None) -> Backends:
         return Backends(backends_native.value)
 
 
+def provider_get_for_user(provider: Provider | None, user: str | None) -> Provider:
+    """Gives the same backend as a provider for one of the client's own users: the jobs that it sends and
+    finds are that user's alone. It is for a program that sends jobs for others, as a frontend does.
+    `provider` must have been made with a key.
+
+    On success `*user_provider` is a handle to free with `alq_provider_free`; on failure it is null.
+    """
+    with runtime.use_handles((provider, Provider)) as (provider_native,):
+        user_native = runtime.encode_text(user, "user")
+        user_provider_native = ctypes.c_void_p()
+        check(native.alq_provider_get_for_user(provider_native, user_native, ctypes.byref(user_provider_native)))
+        return Provider(user_provider_native.value)
+
+
 def provider_get_job(provider: Provider | None, job_id: str | None) -> Job:
     """Asks the server for a job that was sent before, by its id, from this program or another. The
     bits of its counts are in one register, unless the server has kept the circuits.
@@ -1005,6 +1019,23 @@ def provider_new(url: str | None, token: str | None) -> Provider:
     token_native = runtime.encode_text(token, "token")
     provider_native = ctypes.c_void_p()
     check(native.alq_provider_new(url_native, token_native, ctypes.byref(provider_native)))
+    return Provider(provider_native.value)
+
+
+def provider_new_with_key(url: str | None, client: str | None, key_file: str | None) -> Provider:
+    """Makes a provider of the backend at `url`, such as `http://192.168.1.20:8000`, with no frontend
+    in between. The admin of the backend must have registered the public key of `client`; `key_file`
+    is the path of the PEM file of its private key: RSA, of 3072 to 4096 bits, without a password,
+    that not every user of this computer can read. The key signs each request and is never sent.
+    Nothing is sent yet.
+
+    On success `*provider` is a handle to free with `alq_provider_free`; on failure it is null.
+    """
+    url_native = runtime.encode_text(url, "url")
+    client_native = runtime.encode_text(client, "client")
+    key_file_native = runtime.encode_text(key_file, "key_file")
+    provider_native = ctypes.c_void_p()
+    check(native.alq_provider_new_with_key(url_native, client_native, key_file_native, ctypes.byref(provider_native)))
     return Provider(provider_native.value)
 
 

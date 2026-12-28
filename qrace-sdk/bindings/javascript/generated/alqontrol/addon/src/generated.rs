@@ -899,8 +899,10 @@ mod library {
         pub fn alq_provider_free(provider: *mut c_void);
         pub fn alq_provider_get_backend(provider: *mut c_void, name: *const c_char, backend: *mut *mut c_void) -> i32;
         pub fn alq_provider_get_backends(provider: *mut c_void, backends: *mut *mut c_void) -> i32;
+        pub fn alq_provider_get_for_user(provider: *mut c_void, user: *const c_char, user_provider: *mut *mut c_void) -> i32;
         pub fn alq_provider_get_job(provider: *mut c_void, job_id: *const c_char, job: *mut *mut c_void) -> i32;
         pub fn alq_provider_new(url: *const c_char, token: *const c_char, provider: *mut *mut c_void) -> i32;
+        pub fn alq_provider_new_with_key(url: *const c_char, client: *const c_char, key_file: *const c_char, provider: *mut *mut c_void) -> i32;
         pub fn alq_qaoa_ansatz(cost_operator: *mut c_void, reps: usize, circuit: *mut *mut c_void) -> i32;
         pub fn alq_qft(num_qubits: usize, circuit: *mut *mut c_void) -> i32;
         pub fn alq_quantum_circuit_add_classical_register(circuit: *mut c_void, size: usize, name: *const c_char) -> i32;
@@ -2697,6 +2699,25 @@ fn call_alq_provider_get_backends(provider: Option<Arc<Handle>>, is_waiting: boo
     Ok(backends_read)
 }
 
+#[napi(js_name = "alqProviderGetForUser")]
+pub fn alq_provider_get_for_user(provider: Option<&NativeHandle>, user: Option<String>) -> Result<NativeHandle> {
+    let provider = share(provider);
+    call_alq_provider_get_for_user(provider, user, false)
+}
+
+fn call_alq_provider_get_for_user(provider: Option<Arc<Handle>>, user: Option<String>, is_waiting: bool) -> Result<NativeHandle> {
+    let arena = &mut Arena::default();
+    let holds = Holds::new(&[(&provider, "AlqProvider")], is_waiting)?;
+    let provider_native = holds.get_pointer(&provider);
+    let user_native = arena.text(&user)?;
+    let mut user_provider_native: *mut c_void = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_provider_get_for_user(provider_native, user_native, &mut user_provider_native) };
+    check(status)?;
+    let user_provider_read = make_handle(user_provider_native, library::alq_provider_free, "AlqProvider", true, None);
+    Ok(user_provider_read)
+}
+
 #[napi(js_name = "alqProviderGetJob")]
 pub fn alq_provider_get_job<'env>(env: &'env Env, provider: Option<&NativeHandle>, job_id: Option<String>) -> Result<Object<'env>> {
     let provider = share(provider);
@@ -2729,6 +2750,24 @@ fn call_alq_provider_new(url: Option<String>, token: Option<String>) -> Result<N
     let mut provider_native: *mut c_void = ptr::null_mut();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_provider_new(url_native, token_native, &mut provider_native) };
+    check(status)?;
+    let provider_read = make_handle(provider_native, library::alq_provider_free, "AlqProvider", true, None);
+    Ok(provider_read)
+}
+
+#[napi(js_name = "alqProviderNewWithKey")]
+pub fn alq_provider_new_with_key(url: Option<String>, client: Option<String>, key_file: Option<String>) -> Result<NativeHandle> {
+    call_alq_provider_new_with_key(url, client, key_file)
+}
+
+fn call_alq_provider_new_with_key(url: Option<String>, client: Option<String>, key_file: Option<String>) -> Result<NativeHandle> {
+    let arena = &mut Arena::default();
+    let url_native = arena.text(&url)?;
+    let client_native = arena.text(&client)?;
+    let key_file_native = arena.text(&key_file)?;
+    let mut provider_native: *mut c_void = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_provider_new_with_key(url_native, client_native, key_file_native, &mut provider_native) };
     check(status)?;
     let provider_read = make_handle(provider_native, library::alq_provider_free, "AlqProvider", true, None);
     Ok(provider_read)

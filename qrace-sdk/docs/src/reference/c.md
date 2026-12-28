@@ -234,6 +234,8 @@ reads both libraries.
 | `alq_measured_bits_set(measured, name, values, value_count)` | What a bit was measured as, by its name, `c[0]`: a 0 or a 1 for every shot. |
 | `alq_get_counts_of_shots(circuit, measured, &counts)` | The [counts](../running-on-hardware.md) of what a device measured, as an `AlqCounts`. `circuit` is the one that ran. |
 | `alq_provider_new(url, token, &provider)`, `alq_provider_free(provider)` | The [server](./provider.md#the-server) at a URL. `token` may be null. Nothing is sent yet. |
+| `alq_provider_new_with_key(url, client, key_file, &provider)` | A [backend itself](./provider.md#straight-to-a-backend), with the file of a private key it knows the public one of. |
+| `alq_provider_get_for_user(provider, user, &user_provider)` | The same backend for one of the client's own users. |
 | `alq_provider_get_backends(provider, &backends)` | The [backends](./provider.md#backends) the server knows, as an `AlqBackends`. |
 | `alq_backends_get_count(backends, &count)`, `alq_backends_get_backend(backends, index, &backend)`, `alq_backends_free(backends)` | How many they are, and each of them. |
 | `alq_provider_get_backend(provider, name, &backend)` | The backend of a name. |

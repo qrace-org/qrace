@@ -169,7 +169,7 @@ struct FreeProvider {
     }
 };
 
-/// A server that knows some quantum computers, and the token of an account on it.
+/// A server that knows some quantum computers, and the token or the key it is asked with.
 using Provider = std::unique_ptr<::AlqProvider, FreeProvider>;
 
 struct FreeQuantumCircuit {

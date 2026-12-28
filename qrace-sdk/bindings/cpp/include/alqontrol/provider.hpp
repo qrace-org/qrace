@@ -16,6 +16,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <limits>
 #include <optional>
 #include <stdexcept>
@@ -121,7 +122,7 @@ public:
         return JobResult(generated::job_get_result(handle_));
     }
 
-    /// Asks the backend to cancel the job. Only the program that sent a job can.
+    /// Asks the backend to cancel the job. At a frontend, only the program that sent a job can.
     void cancel() const {
         generated::job_cancel(handle_);
     }
@@ -208,6 +209,19 @@ public:
     explicit Provider(const std::string& url, const std::optional<std::string>& token = std::nullopt)
         : handle_(generated::provider_new(url, token)) {}
 
+    /// Reaches the backend at `url` itself, with no frontend in between. Its admin registered this program's public
+    /// key under the name `client`. `key_file` is the PEM file of the private key, which signs each request and is
+    /// never sent. Nothing is sent yet.
+    static Provider with_key(
+        const std::string& url, const std::string& client, const std::filesystem::path& key_file) {
+        return Provider(generated::provider_new_with_key(url, client, key_file.string()));
+    }
+
+    /// Gives the same backend for one of the client's own users, whose jobs no other user sees.
+    Provider for_user(const std::string& user) const {
+        return Provider(generated::provider_get_for_user(handle_, user));
+    }
+
     /// Lists the quantum computers of the server.
     std::vector<Backend> backends() const {
         const generated::Backends list = generated::provider_get_backends(handle_);
@@ -230,6 +244,8 @@ public:
     }
 
 private:
+    explicit Provider(generated::Provider handle) : handle_(std::move(handle)) {}
+
     generated::Provider handle_;
 };
 

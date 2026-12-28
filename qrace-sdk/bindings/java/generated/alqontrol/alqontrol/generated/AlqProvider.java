@@ -31,7 +31,7 @@ import java.lang.foreign.SymbolLookup;
 import java.lang.invoke.MethodHandle;
 
 /**
- * A server that knows some quantum computers, and the token of an account on it.
+ * A server that knows some quantum computers, and the token or the key it is asked with.
  */
 public final class AlqProvider extends AlqHandle {
     AlqProvider(MemorySegment pointer) {

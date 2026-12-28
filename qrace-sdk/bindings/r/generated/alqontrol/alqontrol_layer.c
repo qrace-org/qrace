@@ -1878,6 +1878,22 @@ static SEXP C_alq_provider_get_backends(SEXP provider_value) {
     return result;
 }
 
+static SEXP C_alq_provider_get_for_user(SEXP provider_value, SEXP user_value) {
+    AlqProvider *provider_native = read_handle(provider_value, "provider", "AlqProvider");
+    const char *user_native = read_text_or_null(user_value, "user");
+    AlqProvider *user_provider_native = NULL;
+    SEXP user_provider_owner = PROTECT(make_owner("AlqProvider", free_AlqProvider));
+    AlqStatus status = alq_provider_get_for_user(provider_native, user_native, &user_provider_native);
+    R_SetExternalPtrAddr(user_provider_owner, user_provider_native);
+    if (status != 0) {
+        UNPROTECT(1);
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(user_provider_owner);
+    UNPROTECT(2);
+    return result;
+}
+
 static SEXP C_alq_provider_get_job(SEXP provider_value, SEXP job_id_value) {
     AlqProvider *provider_native = read_handle(provider_value, "provider", "AlqProvider");
     const char *job_id_native = read_text_or_null(job_id_value, "job_id");
@@ -1900,6 +1916,23 @@ static SEXP C_alq_provider_new(SEXP url_value, SEXP token_value) {
     AlqProvider *provider_native = NULL;
     SEXP provider_owner = PROTECT(make_owner("AlqProvider", free_AlqProvider));
     AlqStatus status = alq_provider_new(url_native, token_native, &provider_native);
+    R_SetExternalPtrAddr(provider_owner, provider_native);
+    if (status != 0) {
+        UNPROTECT(1);
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(provider_owner);
+    UNPROTECT(2);
+    return result;
+}
+
+static SEXP C_alq_provider_new_with_key(SEXP url_value, SEXP client_value, SEXP key_file_value) {
+    const char *url_native = read_text_or_null(url_value, "url");
+    const char *client_native = read_text_or_null(client_value, "client");
+    const char *key_file_native = read_text_or_null(key_file_value, "key_file");
+    AlqProvider *provider_native = NULL;
+    SEXP provider_owner = PROTECT(make_owner("AlqProvider", free_AlqProvider));
+    AlqStatus status = alq_provider_new_with_key(url_native, client_native, key_file_native, &provider_native);
     R_SetExternalPtrAddr(provider_owner, provider_native);
     if (status != 0) {
         UNPROTECT(1);
@@ -3032,8 +3065,10 @@ const R_CallMethodDef alqontrol_functions[] = {
     {"C_alq_prepare_state", (DL_FUNC)&C_alq_prepare_state, 1},
     {"C_alq_provider_get_backend", (DL_FUNC)&C_alq_provider_get_backend, 2},
     {"C_alq_provider_get_backends", (DL_FUNC)&C_alq_provider_get_backends, 1},
+    {"C_alq_provider_get_for_user", (DL_FUNC)&C_alq_provider_get_for_user, 2},
     {"C_alq_provider_get_job", (DL_FUNC)&C_alq_provider_get_job, 2},
     {"C_alq_provider_new", (DL_FUNC)&C_alq_provider_new, 2},
+    {"C_alq_provider_new_with_key", (DL_FUNC)&C_alq_provider_new_with_key, 3},
     {"C_alq_qaoa_ansatz", (DL_FUNC)&C_alq_qaoa_ansatz, 2},
     {"C_alq_qft", (DL_FUNC)&C_alq_qft, 1},
     {"C_alq_quantum_circuit_add_classical_register", (DL_FUNC)&C_alq_quantum_circuit_add_classical_register, 3},

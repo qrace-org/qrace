@@ -218,7 +218,7 @@ extension AlqontrolLayer {
         }
     }
 
-    /// A server that knows some quantum computers, and the token of an account on it.
+    /// A server that knows some quantum computers, and the token or the key it is asked with.
     final class Provider {
         let pointer: OpaquePointer?
 

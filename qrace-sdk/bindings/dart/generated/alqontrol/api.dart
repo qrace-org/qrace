@@ -1037,7 +1037,7 @@ List<int> _instructionsGetQubits(int instructionsAddress, int index_) {
   }
 }
 
-/// Asks the backend to cancel the job. Only the program that sent a job can.
+/// Asks the backend to cancel the job. At a frontend, only the program that sent a job can.
 Future<void> jobCancel(Job? job) async {
   final jobAddress = getAddress(job);
   return await runApart([job], () => _jobCancel(jobAddress));
@@ -1587,6 +1587,29 @@ int _providerGetBackends(int providerAddress) {
   }
 }
 
+/// Gives the same backend as a provider for one of the client's own users: the jobs that it sends and
+/// finds are that user's alone. It is for a program that sends jobs for others, as a frontend does.
+/// `provider` must have been made with a key.
+///
+/// On success `*user_provider` is a handle to free with `alq_provider_free`; on failure it is null.
+Provider providerGetForUser(Provider? provider, String? user) {
+  final providerAddress = getAddress(provider);
+  return Provider(runNow([provider], () => _providerGetForUser(providerAddress, user)));
+}
+
+int _providerGetForUser(int providerAddress, String? user) {
+  final arena = Arena();
+  try {
+    final providerNative = Pointer<Void>.fromAddress(providerAddress);
+    final userNative = arena.copyText(user);
+    final userProviderNative = arena<Pointer<Void>>();
+    check(native.providerGetForUser(providerNative, userNative, userProviderNative));
+    return userProviderNative.value.address;
+  } finally {
+    arena.freeAll();
+  }
+}
+
 /// Asks the server for a job that was sent before, by its id, from this program or another. The
 /// bits of its counts are in one register, unless the server has kept the circuits.
 ///
@@ -1625,6 +1648,31 @@ int _providerNew(String? url, String? token) {
     final tokenNative = arena.copyText(token);
     final providerNative = arena<Pointer<Void>>();
     check(native.providerNew(urlNative, tokenNative, providerNative));
+    return providerNative.value.address;
+  } finally {
+    arena.freeAll();
+  }
+}
+
+/// Makes a provider of the backend at `url`, such as `http://192.168.1.20:8000`, with no frontend
+/// in between. The admin of the backend must have registered the public key of `client`; `key_file`
+/// is the path of the PEM file of its private key: RSA, of 3072 to 4096 bits, without a password,
+/// that not every user of this computer can read. The key signs each request and is never sent.
+/// Nothing is sent yet.
+///
+/// On success `*provider` is a handle to free with `alq_provider_free`; on failure it is null.
+Provider providerNewWithKey(String? url, String? client, String? keyFile) {
+  return Provider(runNow([], () => _providerNewWithKey(url, client, keyFile)));
+}
+
+int _providerNewWithKey(String? url, String? client, String? keyFile) {
+  final arena = Arena();
+  try {
+    final urlNative = arena.copyText(url);
+    final clientNative = arena.copyText(client);
+    final keyFileNative = arena.copyText(keyFile);
+    final providerNative = arena<Pointer<Void>>();
+    check(native.providerNewWithKey(urlNative, clientNative, keyFileNative, providerNative));
     return providerNative.value.address;
   } finally {
     arena.freeAll();

@@ -16,6 +16,7 @@ import time
 
 import pytest
 from utils.circuits import make_bell_pair
+from utils.files import get_path
 from utils.stand_in import start_stand_in
 
 import alqontrol
@@ -127,3 +128,20 @@ def test_what_goes_wrong_has_a_kind_of_its_own(url, provider):
         # Nothing listens on port 1.
         Provider("http://127.0.0.1:1").backends()
     assert unreachable.value.kind == ErrorKind.CONNECTION_ERROR
+
+
+def test_a_client_with_a_key_sends_jobs_for_its_users(url):
+    backend_itself = Provider.with_key(url, "lab", get_path("crates/remote/stand-in/client_key.pem"))
+    of_ada = backend_itself.for_user("ada")
+
+    job = of_ada.get_backend("sim_3q").run(make_bell_pair(), shots=10)
+
+    assert of_ada.job(job.job_id).result().get_counts() == {"00": 5, "11": 5}
+    with pytest.raises(AlqontrolError):
+        backend_itself.for_user("bob").job(job.job_id)
+
+
+def test_a_key_that_cannot_be_read_is_refused(url, tmp_path):
+    with pytest.raises(AlqontrolError, match="missing.key") as missing:
+        Provider.with_key(url, "lab", tmp_path / "missing.key")
+    assert missing.value.kind == ErrorKind.INVALID_INPUT

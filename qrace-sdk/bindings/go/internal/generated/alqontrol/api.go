@@ -887,7 +887,7 @@ func InstructionsGetQubits(instructions *Instructions, index_ int) (qubits []int
 	return readAll(qubitsNative, qubitCountNative, func(item C.size_t) int { return int(item) }), nil
 }
 
-// Asks the backend to cancel the job. Only the program that sent a job can.
+// Asks the backend to cancel the job. At a frontend, only the program that sent a job can.
 func JobCancel(job *Job) (err error) {
 	call := newCall((*handle)(job))
 	defer call.end()
@@ -1378,6 +1378,26 @@ func ProviderGetBackends(provider *Provider) (backends *Backends, err error) {
 	return newBackends(backendsNative), nil
 }
 
+// Gives the same backend as a provider for one of the client's own users: the jobs that it sends and
+// finds are that user's alone. It is for a program that sends jobs for others, as a frontend does.
+// `provider` must have been made with a key.
+//
+// On success `*user_provider` is a handle to free with `alq_provider_free`; on failure it is null.
+func ProviderGetForUser(provider *Provider, user *string) (userProvider *Provider, err error) {
+	call := newCall((*handle)(provider))
+	defer call.end()
+	providerNative := provider.native()
+	userNative := call.text("user", user)
+	var userProviderNative *C.AlqProvider
+	err = call.run(func() int32 {
+		return int32(C.alq_provider_get_for_user(providerNative, userNative, &userProviderNative))
+	})
+	if err != nil {
+		return
+	}
+	return newProvider(userProviderNative), nil
+}
+
 // Asks the server for a job that was sent before, by its id, from this program or another. The
 // bits of its counts are in one register, unless the server has kept the circuits.
 //
@@ -1410,6 +1430,29 @@ func ProviderNew(url *string, token *string) (provider *Provider, err error) {
 	var providerNative *C.AlqProvider
 	err = call.run(func() int32 {
 		return int32(C.alq_provider_new(urlNative, tokenNative, &providerNative))
+	})
+	if err != nil {
+		return
+	}
+	return newProvider(providerNative), nil
+}
+
+// Makes a provider of the backend at `url`, such as `http://192.168.1.20:8000`, with no frontend
+// in between. The admin of the backend must have registered the public key of `client`; `key_file`
+// is the path of the PEM file of its private key: RSA, of 3072 to 4096 bits, without a password,
+// that not every user of this computer can read. The key signs each request and is never sent.
+// Nothing is sent yet.
+//
+// On success `*provider` is a handle to free with `alq_provider_free`; on failure it is null.
+func ProviderNewWithKey(url *string, client *string, keyFile *string) (provider *Provider, err error) {
+	call := newCall()
+	defer call.end()
+	urlNative := call.text("url", url)
+	clientNative := call.text("client", client)
+	keyFileNative := call.text("key_file", keyFile)
+	var providerNative *C.AlqProvider
+	err = call.run(func() int32 {
+		return int32(C.alq_provider_new_with_key(urlNative, clientNative, keyFileNative, &providerNative))
 	})
 	if err != nil {
 		return

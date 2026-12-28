@@ -39,6 +39,7 @@ inline std::vector<Test> provider_tests(const std::filesystem::path& repository)
     using alqontrol::ErrorKind;
     using alqontrol::JobStatus;
     const auto stand_in = std::make_shared<StandIn>(repository);
+    const auto client_key = repository / "crates/remote/stand-in/client_key.pem";
     const auto make_provider = [stand_in] { return alqontrol::Provider(stand_in->url(), "app-token"); };
     const auto get_simulator = [make_provider] { return make_provider().get_backend("sim_3q"); };
 
@@ -121,6 +122,26 @@ inline std::vector<Test> provider_tests(const std::filesystem::path& repository)
 
              require_throws<std::invalid_argument>([&] { job.wait(std::chrono::seconds(-1)); });
              require_throws<std::invalid_argument>([&] { job.wait(no_number); });
+         }},
+        {"a client with a key sends jobs for its users",
+         [stand_in, client_key] {
+             const auto backend_itself = alqontrol::Provider::with_key(stand_in->url(), "lab", client_key);
+             const auto of_ada = backend_itself.for_user("ada");
+             alqontrol::RunOptions options;
+             options.shots = 10;
+
+             const auto job = of_ada.get_backend("sim_3q").run(make_bell_pair(), options);
+
+             const auto counts = of_ada.job(job.job_id()).result().get_counts();
+             require(counts == Counts{{"00", 5}, {"11", 5}}, "the counts are others");
+             require_refused(
+                 [&] { backend_itself.for_user("bob").job(job.job_id()); }, ErrorKind::invalid_input, job.job_id());
+         }},
+        {"a key that cannot be read is refused",
+         [stand_in] {
+             require_refused(
+                 [&] { alqontrol::Provider::with_key(stand_in->url(), "lab", "missing.key"); },
+                 ErrorKind::invalid_input, "missing.key");
          }},
         {"what the server refuses is an error of its kind",
          [stand_in, make_provider, get_simulator] {

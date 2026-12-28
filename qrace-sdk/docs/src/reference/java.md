@@ -294,6 +294,8 @@ try (Provider provider = new Provider("http://localhost:8002", "my-app-token");
 | | |
 |---|---|
 | `new Provider(url, token)` | The server, and the app token of an account on it |
+| `Provider.withKey(url, client, keyFile)` | [A backend itself](provider.md#straight-to-a-backend), with a private key it knows the public one of |
+| `provider.forUser(user)` | The same backend for one of your own users |
 | `provider.backends()`, `provider.getBackend(name)` | The backends it knows, or the one of a name |
 | `provider.job(jobId)` | A job that was sent before |
 | `backend.name()`, `version()`, `description()`, `numQubits()`, `isOnline()`, `isSimulator()` | What the server said of it |
@@ -305,7 +307,8 @@ try (Provider provider = new Provider("http://localhost:8002", "my-app-token");
 | `job.cancel()` | Asks the backend to cancel it |
 | `result.shots()`, `result.getCounts(circuit)` | How many times each circuit was run, and what one of them measured |
 
-An interrupt ends a wait with an `InterruptedException` within a second or so, and the job goes on.
+An interrupt ends a wait with an `InterruptedException` within a second or so, and the job goes on. A server that is
+slow to answer is waited for first.
 
 ## Errors
 

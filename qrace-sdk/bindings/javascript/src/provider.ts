@@ -90,11 +90,38 @@ export class Provider {
    * The server at `url`, on the internet, on a network or on this computer. `token` is the app
    * token of an account on it; a server without accounts needs none. Nothing is sent yet.
    */
-  constructor(url: string, token?: string) {
+  constructor(url: string, token?: string);
+  /** @internal */
+  constructor(handle: AlqProvider);
+  constructor(urlOrHandle: string | AlqProvider, token?: string) {
+    if (urlOrHandle instanceof native.AlqProvider) {
+      this.#handle = urlOrHandle;
+      return;
+    }
     this.#handle = native.providerNew(
-      checkText(url, 'url'),
+      checkText(urlOrHandle, 'url'),
       token === undefined ? null : checkText(token, 'token'),
     );
+  }
+
+  /**
+   * The backend at `url` itself, with no frontend in between. Its admin registered this program's
+   * public key under the name `client`. `keyFile` is the PEM file of the private key, which signs
+   * each request and is never sent. Nothing is sent yet.
+   */
+  static withKey(url: string, client: string, keyFile: string): Provider {
+    return new Provider(
+      native.providerNewWithKey(
+        checkText(url, 'url'),
+        checkText(client, 'client'),
+        checkText(keyFile, 'keyFile'),
+      ),
+    );
+  }
+
+  /** The same backend for one of the client's own users, whose jobs no other user sees. */
+  forUser(user: string): Provider {
+    return new Provider(native.providerGetForUser(this.#openHandle, checkText(user, 'user')));
   }
 
   /** Asks the server for the quantum computers it knows, those that are offline too. */
@@ -270,8 +297,7 @@ export class Job {
     const end = performance.now() + checkTimeout(timeout) * 1000;
     let pause = FIRST_PAUSE_MS;
     while (true) {
-      signal?.throwIfAborted();
-      const status = await this.status();
+      const status = await untilAborted(() => this.status(), signal);
       const left = end - performance.now();
       if (isFinalStatus(status) || left <= 0) {
         return status;
@@ -288,11 +314,11 @@ export class Job {
   async result(options: ResultOptions = {}): Promise<JobResult> {
     checkOptions(options, 'options', ['signal']);
     await this.wait(options);
-    using result = await native.jobGetResult(this.#openHandle);
+    using result = await untilAborted(() => native.jobGetResult(this.#openHandle), options.signal);
     return JobResult.fromHandle(result);
   }
 
-  /** Asks the backend to cancel the job. Only the program that sent a job can. */
+  /** Asks the backend to cancel the job. At a frontend, only the program that sent a job can. */
   async cancel(): Promise<void> {
     await native.jobCancel(this.#openHandle);
   }
@@ -342,6 +368,25 @@ function checkTimeout(timeout: number | undefined): number {
     throw refuse(`timeout must be 0 seconds or more, not ${describe(timeout)}`);
   }
   return timeout;
+}
+
+/**
+ * Gives what a call gives, or rejects with the signal's reason once it is aborted. The call goes
+ * on then, and what it gives is dropped.
+ */
+async function untilAborted<T>(call: () => Promise<T>, signal: AbortSignal | undefined): Promise<T> {
+  if (signal === undefined) {
+    return call();
+  }
+  signal.throwIfAborted();
+  const called = call();
+  return new Promise((resolve, reject) => {
+    const onAbort = (): void => reject(signal.reason);
+    signal.addEventListener('abort', onAbort);
+    called
+      .then(resolve, reject)
+      .finally(() => signal.removeEventListener('abort', onAbort));
+  });
 }
 
 /** Sleeps, or rejects with the signal's reason once it is aborted. */

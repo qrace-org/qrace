@@ -649,7 +649,7 @@ extension AlqontrolLayer {
         return readArray(qubitsNative, qubitCountNative)
     }
 
-    /// Asks the backend to cancel the job. Only the program that sent a job can.
+    /// Asks the backend to cancel the job. At a frontend, only the program that sent a job can.
     static func jobCancel(job: Job?) throws {
         defer { withExtendedLifetime(job) {} }
         let jobNative = job?.pointer
@@ -987,6 +987,22 @@ extension AlqontrolLayer {
         return Backends(backendsNative)
     }
 
+    /// Gives the same backend as a provider for one of the client's own users: the jobs that it sends and
+    /// finds are that user's alone. It is for a program that sends jobs for others, as a frontend does.
+    /// `provider` must have been made with a key.
+    ///
+    /// On success `*user_provider` is a handle to free with `alq_provider_free`; on failure it is null.
+    static func providerGetForUser(provider: Provider?, user: String?) throws -> Provider {
+        let arena = Arena()
+        defer { arena.free() }
+        defer { withExtendedLifetime(provider) {} }
+        let providerNative = provider?.pointer
+        let userNative = try arena.copyText(user)
+        var userProviderNative: OpaquePointer?
+        try check(alq_provider_get_for_user(providerNative, userNative, &userProviderNative))
+        return Provider(userProviderNative)
+    }
+
     /// Asks the server for a job that was sent before, by its id, from this program or another. The
     /// bits of its counts are in one register, unless the server has kept the circuits.
     ///
@@ -1014,6 +1030,24 @@ extension AlqontrolLayer {
         let tokenNative = try arena.copyText(token)
         var providerNative: OpaquePointer?
         try check(alq_provider_new(urlNative, tokenNative, &providerNative))
+        return Provider(providerNative)
+    }
+
+    /// Makes a provider of the backend at `url`, such as `http://192.168.1.20:8000`, with no frontend
+    /// in between. The admin of the backend must have registered the public key of `client`; `key_file`
+    /// is the path of the PEM file of its private key: RSA, of 3072 to 4096 bits, without a password,
+    /// that not every user of this computer can read. The key signs each request and is never sent.
+    /// Nothing is sent yet.
+    ///
+    /// On success `*provider` is a handle to free with `alq_provider_free`; on failure it is null.
+    static func providerNewWithKey(url: String?, client: String?, keyFile: String?) throws -> Provider {
+        let arena = Arena()
+        defer { arena.free() }
+        let urlNative = try arena.copyText(url)
+        let clientNative = try arena.copyText(client)
+        let keyFileNative = try arena.copyText(keyFile)
+        var providerNative: OpaquePointer?
+        try check(alq_provider_new_with_key(urlNative, clientNative, keyFileNative, &providerNative))
         return Provider(providerNative)
     }
 

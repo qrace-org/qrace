@@ -25,6 +25,9 @@ import (
 // StandInToken is the token that the stand-in asks for.
 const StandInToken = "app-token"
 
+// StandInClientKey is the private key of lab, a client that the stand-in knows, for a test in bindings/go.
+const StandInClientKey = "../../crates/remote/stand-in/client_key.pem"
+
 // StandIn is a running server that stands in for one with quantum computers, which crates/remote/stand-in describes.
 type StandIn struct {
 	URL   string

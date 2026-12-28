@@ -27,6 +27,20 @@ module Alqontrol
       @handle = AlqontrolLayer.provider_new(url, token)
     end
 
+    # Reaches the backend at `url` itself, with no frontend in between. Its admin registered this program's public key
+    # under the name `client`. `key_file` is the PEM file of the private key, which signs each request and is never sent.
+    def self.with_key(url, client:, key_file:)
+      wrap(AlqontrolLayer.provider_new_with_key(url, client, key_file.to_s))
+    end
+
+    # Makes a provider of what the library has for one.
+    def self.wrap(handle) # :nodoc:
+      allocate.tap { |provider| provider.instance_variable_set(:@handle, handle) }
+    end
+
+    # Gives the same backend for one of the client's own users, whose jobs no other user sees.
+    def for_user(user) = Provider.wrap(AlqontrolLayer.provider_get_for_user(@handle, user))
+
     # Lists the quantum computers of the server.
     def backends
       list = AlqontrolLayer.provider_get_backends(@handle)
@@ -128,7 +142,7 @@ module Alqontrol
       JobResult.new(AlqontrolLayer.job_get_result(@handle))
     end
 
-    # Asks the backend to cancel the job. Only the program that sent a job can.
+    # Asks the backend to cancel the job. At a frontend, only the program that sent a job can.
     def cancel = AlqontrolLayer.job_cancel(@handle)
 
     # Gives the memory of the job back now, and not once nothing holds it. The job itself goes on.

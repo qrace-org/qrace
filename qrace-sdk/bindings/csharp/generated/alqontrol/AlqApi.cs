@@ -727,7 +727,7 @@ internal static unsafe class AlqApi
     }
 
     /// <summary>
-    /// Asks the backend to cancel the job. Only the program that sent a job can.
+    /// Asks the backend to cancel the job. At a frontend, only the program that sent a job can.
     /// </summary>
     public static void JobCancel(AlqJob? job)
     {
@@ -1135,6 +1135,22 @@ internal static unsafe class AlqApi
     }
 
     /// <summary>
+    /// Gives the same backend as a provider for one of the client's own users: the jobs that it sends and
+    /// finds are that user's alone. It is for a program that sends jobs for others, as a frontend does.
+    /// `provider` must have been made with a key.
+    ///
+    /// On success `*user_provider` is a handle to free with `alq_provider_free`; on failure it is null.
+    /// </summary>
+    public static AlqProvider ProviderGetForUser(AlqProvider? provider, string? user)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(provider);
+        nint userProviderNative = default;
+        Check(Native.alq_provider_get_for_user(uses.GetPointer(provider), arena.Text(user), &userProviderNative));
+        return new AlqProvider(userProviderNative);
+    }
+
+    /// <summary>
     /// Asks the server for a job that was sent before, by its id, from this program or another. The
     /// bits of its counts are in one register, unless the server has kept the circuits.
     ///
@@ -1161,6 +1177,23 @@ internal static unsafe class AlqApi
         using var arena = new Arena();
         nint providerNative = default;
         Check(Native.alq_provider_new(arena.Text(url), arena.Text(token), &providerNative));
+        return new AlqProvider(providerNative);
+    }
+
+    /// <summary>
+    /// Makes a provider of the backend at `url`, such as `http://192.168.1.20:8000`, with no frontend
+    /// in between. The admin of the backend must have registered the public key of `client`; `key_file`
+    /// is the path of the PEM file of its private key: RSA, of 3072 to 4096 bits, without a password,
+    /// that not every user of this computer can read. The key signs each request and is never sent.
+    /// Nothing is sent yet.
+    ///
+    /// On success `*provider` is a handle to free with `alq_provider_free`; on failure it is null.
+    /// </summary>
+    public static AlqProvider ProviderNewWithKey(string? url, string? client, string? keyFile)
+    {
+        using var arena = new Arena();
+        nint providerNative = default;
+        Check(Native.alq_provider_new_with_key(arena.Text(url), arena.Text(client), arena.Text(keyFile), &providerNative));
         return new AlqProvider(providerNative);
     }
 
