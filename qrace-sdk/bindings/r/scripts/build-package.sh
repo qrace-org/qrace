@@ -18,7 +18,8 @@ set -eu
 
 r_dir=$(cd "$(dirname "$0")/.." && pwd)
 repository_dir=$(cd "$r_dir/../.." && pwd)
-version=$(sed -n 's/^version = "\(.*\)"/\1/p' "$repository_dir/Cargo.toml" | head -1)
+# R takes numbers only: a candidate has the version it is a candidate for.
+version=$(sed -n 's/^version = "\([0-9.]*\).*"/\1/p' "$repository_dir/Cargo.toml" | head -1)
 archive="$r_dir/packages/qrace_$version.tar.gz"
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT

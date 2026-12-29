@@ -1,12 +1,12 @@
 # What moving to Rust gained and cost
 
-The backend was rewritten from Python into Rust in 2027.02.0-rc.0. This page records what that
+The backend was rewritten from Python into Rust. This page records what that
 gained, in numbers where they were measured, and what it cost. The behaviour of the two was
 compared before the Python was removed; that record is [python_parity.md](./python_parity.md).
 
 All figures are from an Apple M1 Pro (8 cores, 16 GB) with macOS 27.3. Speed and memory were
 compared at commit 5b8b69d, the last to hold both backends; size, build and test times compare
-2027.01.0-rc.3 with 2027.02.0-rc.0.
+the last release in Python with the first in Rust.
 
 ## In short
 

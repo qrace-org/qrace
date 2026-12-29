@@ -16,7 +16,7 @@ plugins {
 }
 
 group = "io.github.qrace-org"
-version = "2026.12.0"
+version = "2027.1.0"
 
 /** The first Java with the Foreign Function & Memory API. */
 val javaVersion = 22

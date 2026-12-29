@@ -450,7 +450,7 @@ pub unsafe extern "C" fn qrace_twin_free_string(text: *mut c_char) {
     drop(unsafe { CString::from_raw(text) });
 }
 
-/// Writes the version of the library that is loaded to `*version`, as `2026.12.0`. It may be
+/// Writes the version of the library that is loaded to `*version`, as `2027.1.0`. It may be
 /// another than the one a program was compiled with. Free it with `qrace_twin_free_string`.
 ///
 /// # Safety

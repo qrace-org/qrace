@@ -227,7 +227,7 @@ fn get_devices() -> Value {
 fn get_simulator() -> Value {
     json!({
         "name": "sim_3q",
-        "version": "2026.12.0",
+        "version": "2027.1.0",
         "description": "Three qubits in a row",
         "number_of_qubits": 3,
         "is_online": true,
@@ -241,7 +241,7 @@ fn get_simulator() -> Value {
 fn get_offline_device() -> Value {
     json!({
         "name": "offline",
-        "version": "2026.12.0",
+        "version": "2027.1.0",
         "number_of_qubits": 1,
         "is_online": false,
         "is_simulator": false,

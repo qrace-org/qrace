@@ -34,6 +34,19 @@ names a path into another's folder. These are the dependencies there may be:
 
 The backend and the SDK meet over HTTP only. `uv run --project tools tools/check_boundaries.py` checks all this.
 
+## Versions
+
+All components have one version, `{year}.{month}.{patch}` without leading zeros. A script checks that every manifest and
+page states it, and gives them all the next one:
+
+```shell
+uv run --project tools tools/version.py
+uv run --project tools tools/version.py <new version>
+```
+
+After that, `cargo check` in each component updates its `Cargo.lock`, and the tests of the generated layers say how to
+write those again.
+
 ## Tests
 
 One command finds what a change can break and runs only that:

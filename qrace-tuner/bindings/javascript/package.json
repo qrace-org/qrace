@@ -1,6 +1,6 @@
 {
   "name": "@qrace/tuner",
-  "version": "2026.12.0",
+  "version": "2027.1.0",
   "private": true,
   "description": "Superconducting qubits tuned up through qrace-control.",
   "license": "Apache-2.0",

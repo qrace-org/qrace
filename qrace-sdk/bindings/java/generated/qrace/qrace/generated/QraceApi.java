@@ -30,10 +30,10 @@ import java.lang.foreign.MemorySegment;
 import java.lang.foreign.SymbolLookup;
 import java.lang.invoke.MethodHandle;
 
-/** The functions of qrace_ffi, version 2026.12.0. */
+/** The functions of qrace_ffi, version 2027.1.0. */
 public final class QraceApi {
     /** The version of the library this was generated from. */
-    public static final String VERSION = "2026.12.0";
+    public static final String VERSION = "2027.1.0";
 
     private QraceApi() {
     }
@@ -523,7 +523,7 @@ public final class QraceApi {
     }
 
     /**
-     * The version of the library that is loaded, as `2026.12.0`. It may be another than the one a
+     * The version of the library that is loaded, as `2027.1.0`. It may be another than the one a
      * program was compiled with.
      *
      * On success `*version` is text to free with `qrace_free_string`; on failure it is null.

@@ -14,7 +14,7 @@
 # Publishes the built book to the gh-pages branch under <version>/, keeping every earlier version.
 #
 # Usage: docs/publish.sh <version>
-#   <version> is "dev" or a release such as 2026.12.0
+#   <version> is "dev" or a release such as 2027.1.0
 
 set -euo pipefail
 

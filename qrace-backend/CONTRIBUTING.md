@@ -256,9 +256,8 @@ it.
 
 ### Releases
 
-Versions are `{year}.{month}.{patch}`, e.g. `2026.06.0`. A release bumps the version in
-the workspace's `Cargo.toml` (without the month's leading zero, as `2026.6.0`), updates
-`Cargo.lock` and the `info.version` of `crates/backend/openapi/openapi.json`, and dates the `[Unreleased]`
+Versions are `{year}.{month}.{patch}`, without leading zeros. A release bumps the version of every
+component, as [qrace's page](../CONTRIBUTING.md#versions) says, updates `Cargo.lock` and the `info.version` of `crates/backend/openapi/openapi.json`, and dates the `[Unreleased]`
 section of the changelog.
 
 ## References

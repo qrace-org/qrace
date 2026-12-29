@@ -13,7 +13,7 @@
 # Generated from the abi.json of qrace by qrace-control-bindgen. Do not edit.
 
 # The version of the library this was generated from.
-QRACE_VERSION <- "2026.12.0"
+QRACE_VERSION <- "2027.1.0"
 
 # Gives back what a call gave, or stops if it failed.
 qrace_check <- function(result) {
@@ -405,7 +405,7 @@ qrace_get_statevector <- function(circuit) {
   qrace_check(.Call(C_qrace_get_statevector, circuit))
 }
 
-# The version of the library that is loaded, as `2026.12.0`. It may be another than the one a
+# The version of the library that is loaded, as `2027.1.0`. It may be another than the one a
 # program was compiled with.
 #
 # On success `*version` is text to free with `qrace_free_string`; on failure it is null.
