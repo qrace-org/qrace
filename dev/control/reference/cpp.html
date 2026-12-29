@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-04e36512.js";
+            window.path_to_searchindex_js = "../../searchindex-8d24630d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-3f7a1497.js"></script>
@@ -212,7 +212,8 @@ connect to the address of the cluster: <code>qrace::control::Cluster cluster("19
 <p><code>qrace_control.hpp</code> has everything but the twin, which is in <code>qrace_control/twin.hpp</code>. All names below are in the namespace
 <code>qrace::control</code>. What is in <code>qrace::control::detail</code> and <code>qrace_control::generated</code> is not for a program to use, and may change.</p>
 <h2 id="install"><a class="header" href="#install">Install</a></h2>
-<p>Nothing is published yet. Build the package from a checkout, with a Rust toolchain:</p>
+<p>Every release has the package: <a href="../../installing.html">Installing</a> says how to get it.
+To build the package from a checkout, use a Rust toolchain:</p>
 <pre><code class="language-sh">bindings/cpp/scripts/build-package.sh
 </code></pre>
 <p>It says which archive it made. In it is a folder with the headers in <code>include</code>, the two libraries in <code>lib</code>, and the

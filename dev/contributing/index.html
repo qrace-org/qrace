@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-04e36512.js";
+            window.path_to_searchindex_js = "../searchindex-8d24630d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-3f7a1497.js"></script>
@@ -260,7 +260,9 @@ Then the Python packages go to TestPyPI if the repository’s variable <code>SHO
 <li>If a job fails, choose “Re-run failed jobs”. “Re-run all jobs” would build other files under the same version, which PyPI
 refuses once it has the first.</li>
 </ol>
-<p>The tag <code>v&lt;version&gt;-rc.&lt;number&gt;</code> makes a candidate: it goes to TestPyPI at most, and the documentation leaves it out.</p>
+<p>The tag <code>v&lt;version&gt;-rc.&lt;number&gt;</code> makes a candidate, in the same way: the packages have its version too, and go where a
+release’s go. (R knows no candidates: its packages have the version without <code>-rc</code>.) It is a pre-release on GitHub and
+PyPI, its section in the changelog needs no date, and the documentation leaves it out.</p>
 <p>The scripts in <code>tools/release</code> do the work, so that it can be tried without GitHub:</p>
 <pre><code class="language-bash">tools/release/build-linux.sh dist
 tools/release/check-deb.sh dist/packages/*.deb

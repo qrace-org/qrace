@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-04e36512.js";
+            window.path_to_searchindex_js = "../../searchindex-8d24630d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-3f7a1497.js"></script>
@@ -184,7 +184,7 @@
 <p>The package builds, draws and simulates circuits on the JVM, and fits them to a device. Its names are Qiskit’s in Java’s
 casing: <code>measure_all</code> is <code>measureAll</code>.</p>
 <blockquote>
-<p>Nothing is published yet.</p>
+<p>Every release has this package: <a href="../../installing.html">Installing</a> says how to get it.</p>
 </blockquote>
 <pre><code class="language-java">import qrace.QuantumCircuit;
 import qrace.SimulationOptions;
@@ -209,7 +209,7 @@ public class Bell {
 </code></pre>
 <p>It needs Java 22 or later, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9 has, or on macOS
 (arm64).</p>
-<p>Until it is published, a package is made from the repository, for the system it is made on, with Rust and a JDK:</p>
+<p>A package can be made from the repository too, for the system it is made on, with Rust and a JDK:</p>
 <pre><code class="language-bash">bindings/java/scripts/build-library.sh
 </code></pre>
 <pre><code class="language-bash">bindings/java/gradlew --project-dir bindings/java publish
@@ -220,7 +220,7 @@ public class Bell {
 }
 
 dependencies {
-    implementation("io.github.qrace-org:qrace:2027.1.0")
+    implementation("io.github.qrace-org:qrace:2027.1.0-rc.1")
 }
 </code></pre>
 <p>Java asks that a program allows its packages to call a library of C, and warns of it from version 24 on, unless it is

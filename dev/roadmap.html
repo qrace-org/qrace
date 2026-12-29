@@ -38,7 +38,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-04e36512.js";
+            window.path_to_searchindex_js = "searchindex-8d24630d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-3f7a1497.js"></script>
@@ -206,19 +206,17 @@ it. How the parts work today is in the design of each: <a href="sdk/design.html"
 <tr><th>Packages</th><th>Made and tested</th><th>Not yet</th></tr>
 </thead>
 <tbody>
-<tr><td>Every language</td><td>Linux on x86_64</td><td>Published anywhere</td></tr>
+<tr><td>Every language</td><td>Linux on x86_64</td><td>On its language’s registry, but for Python</td></tr>
 <tr><td>Python, JavaScript, Java, C#, C++, Go</td><td>macOS on Apple silicon, by hand</td><td>Tested there by CI</td></tr>
 <tr><td>Swift, Ruby, Dart</td><td>Scripts that build them on macOS</td><td>Tested there</td></tr>
 <tr><td>R</td><td>Linux</td><td>macOS</td></tr>
 </tbody>
 </table>
 </div>
-<h2 id="1-the-first-release"><a class="header" href="#1-the-first-release">1. The first release</a></h2>
+<h2 id="1-after-the-first-release"><a class="header" href="#1-after-the-first-release">1. After the first release</a></h2>
 <ul>
-<li>Version 2027.1.0: PyPI first, then each language’s registry as its account exists.</li>
-<li>A trial of <code>.github/workflows/release.yml</code> on GitHub’s machines, which has only been rehearsed on arm64 so far.</li>
+<li>The packages of each language on its registry, as its account exists. Python’s are on PyPI.</li>
 <li>A certificate of Apple’s, without which macOS refuses the backend’s installer until its user allows it.</li>
-<li>The documentation online, with a menu of versions.</li>
 </ul>
 <h2 id="2-real-hardware"><a class="header" href="#2-real-hardware">2. Real hardware</a></h2>
 <p>Everything so far has run against emulators. This is what a real cluster, SPI rack and chip have to confirm.</p>

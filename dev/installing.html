@@ -38,7 +38,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-04e36512.js";
+            window.path_to_searchindex_js = "searchindex-8d24630d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-3f7a1497.js"></script>
@@ -181,15 +181,12 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="installing"><a class="header" href="#installing">Installing</a></h1>
-<blockquote>
-<p><strong>There is no release yet.</strong> Until there is one, build what you need from a copy of the repository: each language’s
-reference says how.</p>
-</blockquote>
 <p>All parts of a release have the same version. They run on Linux (x86_64 and arm64) with glibc 2.34 or later, as Ubuntu 22.04,
 Debian 12 and RHEL 9 have, and on macOS 13 or later on Apple silicon (Swift: macOS 14).</p>
 <h2 id="python"><a class="header" href="#python">Python</a></h2>
 <pre><code class="language-text">pip install "qrace[all]"
 </code></pre>
+<p>It needs Python 3.10 or later, and on most systems a virtual environment.</p>
 <p><code>qrace</code> alone has the circuits and the command <code>qrace</code>. <code>qrace[control]</code>, <code>qrace[tuner]</code> and <code>qrace[backend]</code> add a part.</p>
 <h2 id="the-backend-as-a-service"><a class="header" href="#the-backend-as-a-service">The backend as a service</a></h2>
 <p>The <a href="https://github.com/qrace-org/qrace/releases">releases on GitHub</a> have an installer for each system:</p>
@@ -216,15 +213,15 @@ until you allow it, in System Settings under Privacy &amp; Security.</p>
 </thead>
 <tbody>
 <tr><td>JavaScript and TypeScript</td><td><code>qrace-&lt;version&gt;.tgz</code>, <code>qrace-control-….tgz</code>, <code>qrace-tuner-….tgz</code></td><td><code>npm install ./&lt;file&gt;</code></td></tr>
-<tr><td>Java</td><td><code>qrace-java-&lt;version&gt;.tar.gz</code>, a Maven repository with all three</td><td><code>maven { url = uri("&lt;its folder&gt;") }</code> in Gradle</td></tr>
-<tr><td>C#</td><td><code>Qrace.&lt;version&gt;.nupkg</code>, <code>Qrace.Control.…</code>, <code>Qrace.Tuner.…</code></td><td><code>dotnet add package Qrace --source &lt;the files' folder&gt;</code></td></tr>
-<tr><td>C++</td><td><code>qrace-&lt;version&gt;-&lt;system&gt;.tar.gz</code>, <code>qrace-control-…</code>, <code>qrace-tuner-…</code></td><td><code>CMAKE_PREFIX_PATH</code> or <code>PKG_CONFIG_PATH</code>, set to its folder</td></tr>
+<tr><td>Java</td><td><code>qrace-java-&lt;version&gt;.tar.gz</code>, a Maven repository with all three</td><td><code>maven { url = uri("&lt;its folder&gt;") }</code> in Gradle, and <code>io.github.qrace-org:qrace:&lt;version&gt;</code>, <code>…:qrace-control:…</code> or <code>…:qrace-tuner:…</code></td></tr>
+<tr><td>C#</td><td><code>Qrace.&lt;version&gt;.nupkg</code>, <code>Qrace.Control.…</code>, <code>Qrace.Tuner.…</code></td><td><code>dotnet add package Qrace --version &lt;version&gt; --source &lt;the files' folder&gt;</code></td></tr>
+<tr><td>C++</td><td><code>qrace-&lt;version&gt;-&lt;system&gt;.tar.gz</code>, <code>qrace-control-…</code>, <code>qrace-tuner-…</code></td><td><code>PKG_CONFIG_PATH</code>, set to its <code>lib/pkgconfig</code>; or <code>CMAKE_PREFIX_PATH</code>, set to its folder (not for <code>tuner</code>)</td></tr>
 <tr><td>R (Linux only)</td><td><code>qrace_&lt;version&gt;.tar.gz</code>, <code>qrace.control_…</code>, <code>qrace.tuner_…</code></td><td><code>install.packages("&lt;file&gt;", repos = NULL)</code></td></tr>
 <tr><td>Swift</td><td><code>qrace-swift-&lt;version&gt;.tar.gz</code>, <code>qrace-control-swift-…</code>, <code>qrace-tuner-swift-…</code></td><td><code>.package(path: "&lt;its folder&gt;")</code></td></tr>
 <tr><td>Dart</td><td><code>qrace-dart-&lt;version&gt;.tar.gz</code>, <code>qrace-control-dart-…</code>, <code>qrace-tuner-dart-…</code></td><td><code>path: &lt;its folder&gt;</code> in <code>pubspec.yaml</code></td></tr>
 <tr><td>Ruby</td><td><code>qrace-&lt;version&gt;-&lt;system&gt;.gem</code>, <code>qrace-control-…</code>, <code>qrace-tuner-…</code></td><td><code>gem install --local &lt;file&gt;</code></td></tr>
 <tr><td>Go</td><td><code>qrace-go-&lt;version&gt;.tar.gz</code>; the other two are <a href="control/reference/go.html">built from the repository</a></td><td>a <code>replace</code> directive to its folder</td></tr>
-<tr><td>Rust</td><td><a href="https://github.com/qrace-org/qrace">the repository</a></td><td><code>cargo add --git https://github.com/qrace-org/qrace qrace</code></td></tr>
+<tr><td>Rust</td><td><a href="https://github.com/qrace-org/qrace">the repository</a></td><td><code>cargo add --git https://github.com/qrace-org/qrace --tag v2027.1.0-rc.1 qrace</code></td></tr>
 </tbody>
 </table>
 </div>

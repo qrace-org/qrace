@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-04e36512.js";
+            window.path_to_searchindex_js = "../../searchindex-8d24630d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-3f7a1497.js"></script>
@@ -184,7 +184,7 @@
 <p>The package builds, draws and simulates circuits in Swift, and fits them to a device. Its names are Qiskit’s in Swift’s
 casing: <code>measure_all</code> is <code>measureAll</code>.</p>
 <blockquote>
-<p>The package has no address to be fetched from yet. Nothing is published.</p>
+<p>Every release has this package: <a href="../../installing.html">Installing</a> says how to get it.</p>
 </blockquote>
 <pre><code class="language-swift">import Qrace
 
@@ -203,7 +203,7 @@ print(circuit.toQASM())
 </code></pre>
 <p>It needs Swift 6 or later, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9 has, or on macOS 14 or
 later (arm64).</p>
-<p>Until it is published, a package is made from the repository, for the system it is made on, with Rust:</p>
+<p>A package can be made from the repository too, for the system it is made on, with Rust:</p>
 <pre><code class="language-bash">bindings/swift/scripts/build-library.sh
 </code></pre>
 <pre><code class="language-bash">bindings/swift/scripts/build-package.sh

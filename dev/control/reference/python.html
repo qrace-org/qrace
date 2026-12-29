@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-04e36512.js";
+            window.path_to_searchindex_js = "../../searchindex-8d24630d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-3f7a1497.js"></script>
@@ -202,7 +202,9 @@ except ControlError as error:
     print(error.kind, error)  # an ErrorKind, such as ErrorKind.TIMEOUT
 </code></pre>
 <h2 id="install"><a class="header" href="#install">Install</a></h2>
-<p>Until wheels are published, build it from a checkout. It needs a Rust toolchain and
+<pre><code class="language-sh">pip install "qrace[control]"
+</code></pre>
+<p>To build it from a checkout takes a Rust toolchain and
 <a href="https://docs.astral.sh/uv/">uv</a>:</p>
 <pre><code class="language-sh">cd bindings/python
 uv sync            # builds the extension module into .venv

@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-04e36512.js";
+            window.path_to_searchindex_js = "../../searchindex-8d24630d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-3f7a1497.js"></script>
@@ -214,8 +214,8 @@ Console.WriteLine(session.GetDeviceFile()); // the calibrated gates, for qrace-c
 written in full, as both packages have a <code>DeviceConfig</code>. With real instruments, leave it out and give the session the
 address of each cluster: <code>["cluster0"] = "192.168.0.2"</code>.</p>
 <h2 id="install"><a class="header" href="#install">Install</a></h2>
-<p>Nothing is published yet.
-Build it from a checkout, with a Rust toolchain:</p>
+<p>Every release has the package: <a href="../../installing.html">Installing</a> says how to get it.
+To build it from a checkout, use a Rust toolchain:</p>
 <pre><code class="language-sh">cd bindings/csharp
 scripts/build-library.sh   # for the system this runs on
 dotnet pack src            # into packages/, a source for `dotnet add package`

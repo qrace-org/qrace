@@ -39,7 +39,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-04e36512.js";
+            window.path_to_searchindex_js = "searchindex-8d24630d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-3f7a1497.js"></script>
@@ -293,21 +293,18 @@ and C. The functions have the same names in each. <a href="#what-each-language-c
 <p><code>qrace</code> is also a command: <code>qrace run bell.qasm</code> runs a circuit, <code>qrace backend start</code> a backend, and <code>qrace help</code> lists
 the rest.</p>
 <h2 id="where-it-stands"><a class="header" href="#where-it-stands">Where it stands</a></h2>
-<p>All of it works on simulated instruments and a simulated chip. <strong>It has not run on a real chip yet, and no package is
-published.</strong> <a href="#roadmap">The roadmap</a> has what comes next.</p>
+<p>All of it works on simulated instruments and a simulated chip. <strong>It has not run on a real chip yet.</strong>
+<a href="#roadmap">The roadmap</a> has what comes next.</p>
 <p>qrace is made by Chalmers Next Labs AB, with <a href="#credits">the work of many others</a> in it, under the Apache License 2.0.
 Write to contact@quantum.chalmersnextlabs.se.</p>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="installing"><a class="header" href="#installing">Installing</a></h1>
-<blockquote>
-<p><strong>There is no release yet.</strong> Until there is one, build what you need from a copy of the repository: each language’s
-reference says how.</p>
-</blockquote>
 <p>All parts of a release have the same version. They run on Linux (x86_64 and arm64) with glibc 2.34 or later, as Ubuntu 22.04,
 Debian 12 and RHEL 9 have, and on macOS 13 or later on Apple silicon (Swift: macOS 14).</p>
 <h2 id="python"><a class="header" href="#python">Python</a></h2>
 <pre><code class="language-text">pip install "qrace[all]"
 </code></pre>
+<p>It needs Python 3.10 or later, and on most systems a virtual environment.</p>
 <p><code>qrace</code> alone has the circuits and the command <code>qrace</code>. <code>qrace[control]</code>, <code>qrace[tuner]</code> and <code>qrace[backend]</code> add a part.</p>
 <h2 id="the-backend-as-a-service"><a class="header" href="#the-backend-as-a-service">The backend as a service</a></h2>
 <p>The <a href="https://github.com/qrace-org/qrace/releases">releases on GitHub</a> have an installer for each system:</p>
@@ -334,15 +331,15 @@ until you allow it, in System Settings under Privacy &amp; Security.</p>
 </thead>
 <tbody>
 <tr><td>JavaScript and TypeScript</td><td><code>qrace-&lt;version&gt;.tgz</code>, <code>qrace-control-….tgz</code>, <code>qrace-tuner-….tgz</code></td><td><code>npm install ./&lt;file&gt;</code></td></tr>
-<tr><td>Java</td><td><code>qrace-java-&lt;version&gt;.tar.gz</code>, a Maven repository with all three</td><td><code>maven { url = uri("&lt;its folder&gt;") }</code> in Gradle</td></tr>
-<tr><td>C#</td><td><code>Qrace.&lt;version&gt;.nupkg</code>, <code>Qrace.Control.…</code>, <code>Qrace.Tuner.…</code></td><td><code>dotnet add package Qrace --source &lt;the files' folder&gt;</code></td></tr>
-<tr><td>C++</td><td><code>qrace-&lt;version&gt;-&lt;system&gt;.tar.gz</code>, <code>qrace-control-…</code>, <code>qrace-tuner-…</code></td><td><code>CMAKE_PREFIX_PATH</code> or <code>PKG_CONFIG_PATH</code>, set to its folder</td></tr>
+<tr><td>Java</td><td><code>qrace-java-&lt;version&gt;.tar.gz</code>, a Maven repository with all three</td><td><code>maven { url = uri("&lt;its folder&gt;") }</code> in Gradle, and <code>io.github.qrace-org:qrace:&lt;version&gt;</code>, <code>…:qrace-control:…</code> or <code>…:qrace-tuner:…</code></td></tr>
+<tr><td>C#</td><td><code>Qrace.&lt;version&gt;.nupkg</code>, <code>Qrace.Control.…</code>, <code>Qrace.Tuner.…</code></td><td><code>dotnet add package Qrace --version &lt;version&gt; --source &lt;the files' folder&gt;</code></td></tr>
+<tr><td>C++</td><td><code>qrace-&lt;version&gt;-&lt;system&gt;.tar.gz</code>, <code>qrace-control-…</code>, <code>qrace-tuner-…</code></td><td><code>PKG_CONFIG_PATH</code>, set to its <code>lib/pkgconfig</code>; or <code>CMAKE_PREFIX_PATH</code>, set to its folder (not for <code>tuner</code>)</td></tr>
 <tr><td>R (Linux only)</td><td><code>qrace_&lt;version&gt;.tar.gz</code>, <code>qrace.control_…</code>, <code>qrace.tuner_…</code></td><td><code>install.packages("&lt;file&gt;", repos = NULL)</code></td></tr>
 <tr><td>Swift</td><td><code>qrace-swift-&lt;version&gt;.tar.gz</code>, <code>qrace-control-swift-…</code>, <code>qrace-tuner-swift-…</code></td><td><code>.package(path: "&lt;its folder&gt;")</code></td></tr>
 <tr><td>Dart</td><td><code>qrace-dart-&lt;version&gt;.tar.gz</code>, <code>qrace-control-dart-…</code>, <code>qrace-tuner-dart-…</code></td><td><code>path: &lt;its folder&gt;</code> in <code>pubspec.yaml</code></td></tr>
 <tr><td>Ruby</td><td><code>qrace-&lt;version&gt;-&lt;system&gt;.gem</code>, <code>qrace-control-…</code>, <code>qrace-tuner-…</code></td><td><code>gem install --local &lt;file&gt;</code></td></tr>
 <tr><td>Go</td><td><code>qrace-go-&lt;version&gt;.tar.gz</code>; the other two are <a href="#go-1">built from the repository</a></td><td>a <code>replace</code> directive to its folder</td></tr>
-<tr><td>Rust</td><td><a href="https://github.com/qrace-org/qrace">the repository</a></td><td><code>cargo add --git https://github.com/qrace-org/qrace qrace</code></td></tr>
+<tr><td>Rust</td><td><a href="https://github.com/qrace-org/qrace">the repository</a></td><td><code>cargo add --git https://github.com/qrace-org/qrace --tag v2027.1.0-rc.1 qrace</code></td></tr>
 </tbody>
 </table>
 </div>
@@ -807,12 +804,6 @@ is recent, has not been sent before and comes from an allowed network.</p>
 job, and calibrate a chip yourself. It takes no knowledge of physics, but <code>git</code>, Python 3.12 or later, and either a Mac with Apple
 silicon or Linux with glibc 2.34 or later, as Ubuntu 22.04 and Debian 12 have.</p>
 <h2 id="1-install"><a class="header" href="#1-install">1. Install</a></h2>
-<p><strong>The packages are not published yet.</strong> Until they are, build them from a copy of the repository, which takes
-<a href="https://rustup.rs">Rust</a>, <a href="https://cmake.org">CMake</a>, a C compiler and <a href="https://docs.astral.sh/uv/">uv</a>, and add
-<code>--find-links wheels</code> to the last line of the next block:</p>
-<pre><code class="language-text">tools/installed/build-wheels.sh wheels
-</code></pre>
-<p>Then:</p>
 <pre><code class="language-shell">python3 -m venv qrace-tutorial
 . qrace-tutorial/bin/activate
 pip install "qrace[all]"
@@ -1507,7 +1498,7 @@ console.log(circuit.draw());
 const result = await simulate(circuit, { shots: 1000 });
 console.log(result.getCounts());
 </code></pre>
-<p><a href="#javascript-and-typescript">JavaScript and TypeScript</a> says how to make the package, which is not published yet, and
+<p><a href="#javascript-and-typescript">JavaScript and TypeScript</a> says how to get the package and
 what else it has.</p>
 <h2 id="from-c"><a class="header" href="#from-c">From C#</a></h2>
 <pre><code class="language-csharp">using Qrace;
@@ -1524,7 +1515,7 @@ foreach (var (bits, count) in result.GetCounts())
     Console.WriteLine($"{bits}: {count}");
 }
 </code></pre>
-<p><a href="#c">C#</a> says how to make the package, which is not published yet either, and what else it has.</p>
+<p><a href="#c">C#</a> says how to get the package and what else it has.</p>
 <h2 id="from-java"><a class="header" href="#from-java">From Java</a></h2>
 <pre><code class="language-java">import qrace.QuantumCircuit;
 import qrace.SimulationOptions;
@@ -1545,7 +1536,7 @@ public class Bell {
     }
 }
 </code></pre>
-<p><a href="#java">Java</a> says how to make the package, which is not published yet either, and what else it has.</p>
+<p><a href="#java">Java</a> says how to get the package and what else it has.</p>
 <h2 id="from-c-1"><a class="header" href="#from-c-1">From C++</a></h2>
 <pre><code class="language-cpp">#include &lt;iostream&gt;
 
@@ -1565,7 +1556,7 @@ int main() {
     }
 }
 </code></pre>
-<p><a href="#c-1">C++</a> says how to make the package, which is not published yet either, and what else it has.</p>
+<p><a href="#c-1">C++</a> says how to get the package and what else it has.</p>
 <h2 id="from-swift"><a class="header" href="#from-swift">From Swift</a></h2>
 <pre><code class="language-swift">import Qrace
 
@@ -1580,7 +1571,7 @@ for (bits, count) in result.getCounts().sorted(by: &lt;) {
     print("\(bits): \(count)")
 }
 </code></pre>
-<p><a href="#swift">Swift</a> says how to make the package, which is not published yet either, and what else it has.</p>
+<p><a href="#swift">Swift</a> says how to get the package and what else it has.</p>
 <h2 id="from-python"><a class="header" href="#from-python">From Python</a></h2>
 <pre><code class="language-python">from qrace import QuantumCircuit, simulate
 
@@ -1593,7 +1584,7 @@ print(circuit.draw())
 for bits, count in simulate(circuit, shots=1000).get_counts().items():
     print(f"{bits}: {count}")
 </code></pre>
-<p><a href="#python-1">Python</a> says how to make the wheel, which is not published yet either, and what else it has.</p>
+<p><a href="#python-1">Python</a> says how to get the wheel and what else it has.</p>
 <h2 id="from-ruby"><a class="header" href="#from-ruby">From Ruby</a></h2>
 <pre><code class="language-ruby">require 'qrace'
 
@@ -1605,7 +1596,7 @@ puts circuit.draw
 
 Qrace.simulate(circuit, shots: 1000).get_counts.each { |bits, count| puts "#{bits}: #{count}" }
 </code></pre>
-<p><a href="#ruby">Ruby</a> says how to make the gem, which is not published yet either, and what else it has.</p>
+<p><a href="#ruby">Ruby</a> says how to get the gem and what else it has.</p>
 <h2 id="from-dart"><a class="header" href="#from-dart">From Dart</a></h2>
 <pre><code class="language-dart">import 'package:qrace/qrace.dart';
 
@@ -1620,7 +1611,7 @@ Future&lt;void&gt; main() async {
   result.getCounts().forEach((bits, count) =&gt; print('$bits: $count'));
 }
 </code></pre>
-<p><a href="#dart">Dart</a> says how to make the package, which is not published yet either, and what else it has.</p>
+<p><a href="#dart">Dart</a> says how to get the package and what else it has.</p>
 <h2 id="from-r"><a class="header" href="#from-r">From R</a></h2>
 <pre><code class="language-r">library(qrace)
 
@@ -1632,7 +1623,7 @@ print(circuit)
 
 simulate(circuit, shots = 1000)$counts
 </code></pre>
-<p><a href="#r">R</a> says how to make the package, which is not published yet either, and what else it has.</p>
+<p><a href="#r">R</a> says how to get the package and what else it has.</p>
 <h2 id="from-go"><a class="header" href="#from-go">From Go</a></h2>
 <pre><code class="language-go">package main
 
@@ -1666,7 +1657,7 @@ func main() {
 	fmt.Println(result.GetCounts())
 }
 </code></pre>
-<p><a href="#go">Go</a> says how to make the package, which is not published yet either, and what else it has.</p>
+<p><a href="#go">Go</a> says how to get the package and what else it has.</p>
 <h2 id="next"><a class="header" href="#next">Next</a></h2>
 <ul>
 <li><a href="#tutorial">Tutorial</a>: what qubits are good for, in five small programs. It needs no physics.</li>
@@ -5719,7 +5710,7 @@ may then be half changed: free it, and use it for nothing else.</li>
 <tr><td><code>qrace_job_result_get_shots(result, &amp;shots)</code>, <code>qrace_job_result_get_circuit_count(result, &amp;count)</code></td><td>How many times each circuit was run, and how many circuits there were.</td></tr>
 <tr><td><code>qrace_job_result_get_counts(result, index, &amp;counts)</code></td><td>What a circuit measured, as a <code>QraceCounts</code>.</td></tr>
 <tr><td><code>qrace_job_result_free(result)</code></td><td>Frees the result of a job.</td></tr>
-<tr><td><code>qrace_get_version(&amp;version)</code></td><td>The version of the library that is loaded, as <code>2027.1.0</code>.</td></tr>
+<tr><td><code>qrace_get_version(&amp;version)</code></td><td>The version of the library that is loaded, as <code>2027.1.0-rc.1</code>.</td></tr>
 <tr><td><code>qrace_format_qasm(qasm, &amp;formatted)</code></td><td>A program written the one way the library writes OpenQASM 3, with its comments.</td></tr>
 <tr><td><code>qrace_convert_qasm2(qasm, &amp;converted)</code></td><td>An OpenQASM 2 program <a href="#openqasm-2">as OpenQASM 3</a>, each statement on the line it was on.</td></tr>
 <tr><td><code>qrace_last_error_message()</code></td><td>The message of the calling thread’s last failure, or an empty text. Never null.</td></tr>
@@ -5752,7 +5743,7 @@ binary, with <code>num_qubits</code> digits, and it leaves out the values of pro
 <p>The package builds, draws and simulates circuits in Node, and fits them to a device, from JavaScript or TypeScript.
 Its names are Qiskit’s in JavaScript’s casing: <code>measure_all</code> is <code>measureAll</code>.</p>
 <blockquote>
-<p>Nothing is published yet.</p>
+<p>Every release has this package: <a href="#installing">Installing</a> says how to get it.</p>
 </blockquote>
 <pre><code class="language-js">import { QuantumCircuit, simulate } from 'qrace';
 
@@ -5771,7 +5762,7 @@ console.log(circuit.toQasm());
 </code></pre>
 <p>It needs Node 22 or later, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9 has, or on macOS
 (arm64). <code>require</code> works as <code>import</code> does.</p>
-<p>Until it is published, a package is made from the repository, for the system it is made on, with Rust and Node 24:</p>
+<p>A package can be made from the repository too, for the system it is made on, with Rust and Node 24:</p>
 <pre><code class="language-bash">cd bindings/javascript
 npm ci
 npm run build
@@ -6052,7 +6043,7 @@ console.log(gateCount);
 <p>The package builds, draws and simulates circuits in .NET, and fits them to a device. Its names are Qiskit’s in C#’s
 casing: <code>measure_all</code> is <code>MeasureAll</code>.</p>
 <blockquote>
-<p>Nothing is published yet.</p>
+<p>Every release has this package: <a href="#installing">Installing</a> says how to get it.</p>
 </blockquote>
 <pre><code class="language-csharp">using Qrace;
 
@@ -6072,14 +6063,14 @@ Console.WriteLine(circuit.ToQasm());
 </code></pre>
 <p>It needs .NET 8 or later, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9 has, or on macOS
 (arm64).</p>
-<p>Until it is published, a package is made from the repository, for the system it is made on, with Rust and the .NET 8
+<p>A package can be made from the repository too, for the system it is made on, with Rust and the .NET 8
 SDK:</p>
 <pre><code class="language-bash">bindings/csharp/scripts/build-library.sh
 </code></pre>
 <pre><code class="language-bash">dotnet pack bindings/csharp/src
 </code></pre>
 <p>That puts a <code>.nupkg</code> file in <code>bindings/csharp/packages</code>. A project of yours takes it from there:</p>
-<pre><code class="language-bash">dotnet add package Qrace --source &lt;path of the repository&gt;/qrace-sdk/bindings/csharp/packages
+<pre><code class="language-bash">dotnet add package Qrace --prerelease --source &lt;path of the repository&gt;/qrace-sdk/bindings/csharp/packages
 </code></pre>
 <p>The program above is <code>bindings/csharp/examples/Bell.cs</code>.</p>
 <h2 id="circuits-2"><a class="header" href="#circuits-2">Circuits</a></h2>
@@ -6381,7 +6372,7 @@ it, but runs when it chooses to.</li>
 <p>The package builds, draws and simulates circuits on the JVM, and fits them to a device. Its names are Qiskit’s in Java’s
 casing: <code>measure_all</code> is <code>measureAll</code>.</p>
 <blockquote>
-<p>Nothing is published yet.</p>
+<p>Every release has this package: <a href="#installing">Installing</a> says how to get it.</p>
 </blockquote>
 <pre><code class="language-java">import qrace.QuantumCircuit;
 import qrace.SimulationOptions;
@@ -6406,7 +6397,7 @@ public class Bell {
 </code></pre>
 <p>It needs Java 22 or later, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9 has, or on macOS
 (arm64).</p>
-<p>Until it is published, a package is made from the repository, for the system it is made on, with Rust and a JDK:</p>
+<p>A package can be made from the repository too, for the system it is made on, with Rust and a JDK:</p>
 <pre><code class="language-bash">bindings/java/scripts/build-library.sh
 </code></pre>
 <pre><code class="language-bash">bindings/java/gradlew --project-dir bindings/java publish
@@ -6417,7 +6408,7 @@ public class Bell {
 }
 
 dependencies {
-    implementation("io.github.qrace-org:qrace:2027.1.0")
+    implementation("io.github.qrace-org:qrace:2027.1.0-rc.1")
 }
 </code></pre>
 <p>Java asks that a program allows its packages to call a library of C, and warns of it from version 24 on, unless it is
@@ -6699,7 +6690,7 @@ can hold more than a gigabyte before Java collects any of it.</li>
 <p>The package builds, draws and simulates circuits in C++17, and fits them to a device. Its names are
 Qiskit’s, spelled as they are in Python: <code>measure_all</code>, <code>QuantumCircuit</code>.</p>
 <blockquote>
-<p>Nothing is published yet: build the package here.</p>
+<p>Every release has this package: <a href="#installing">Installing</a> says how to get it.</p>
 </blockquote>
 <pre><code class="language-cpp">#include &lt;iostream&gt;
 
@@ -6723,7 +6714,7 @@ int main() {
 </code></pre>
 <p>It needs a compiler for C++17, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9 has, or on macOS
 (arm64).</p>
-<p>Until it is published, a package is made from the repository, for the system it is made on, with Rust:</p>
+<p>A package can be made from the repository too, for the system it is made on, with Rust:</p>
 <pre><code class="language-bash">bindings/cpp/scripts/build-package.sh
 </code></pre>
 <p>That puts an archive in <code>bindings/cpp/packages</code>, and says its name. In it is one folder, with the headers, the shared
@@ -7081,7 +7072,7 @@ from is not to be used but to be given another value: the library refuses it wit
 <p>The package builds, draws and simulates circuits in Swift, and fits them to a device. Its names are Qiskit’s in Swift’s
 casing: <code>measure_all</code> is <code>measureAll</code>.</p>
 <blockquote>
-<p>The package has no address to be fetched from yet. Nothing is published.</p>
+<p>Every release has this package: <a href="#installing">Installing</a> says how to get it.</p>
 </blockquote>
 <pre><code class="language-swift">import Qrace
 
@@ -7100,7 +7091,7 @@ print(circuit.toQASM())
 </code></pre>
 <p>It needs Swift 6 or later, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9 has, or on macOS 14 or
 later (arm64).</p>
-<p>Until it is published, a package is made from the repository, for the system it is made on, with Rust:</p>
+<p>A package can be made from the repository too, for the system it is made on, with Rust:</p>
 <pre><code class="language-bash">bindings/swift/scripts/build-library.sh
 </code></pre>
 <pre><code class="language-bash">bindings/swift/scripts/build-package.sh
@@ -7395,7 +7386,7 @@ do {
 <p>The package builds, draws and simulates circuits in Python, and fits them to a device. Its names are Qiskit’s, and it
 needs neither Qiskit nor any other package.</p>
 <blockquote>
-<p>Nothing is published yet: build the package here.</p>
+<p>Install it with <code>pip install qrace</code>.</p>
 </blockquote>
 <pre><code class="language-python">from qrace import QuantumCircuit, simulate
 
@@ -7413,7 +7404,7 @@ print(circuit.to_qasm())
 </code></pre>
 <p>It needs Python 3.10 or later, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9 has, or on macOS
 (arm64). It has type hints for editors and for mypy.</p>
-<p>Until it is published, a wheel is made from the repository, for the system it is made on, with Rust and
+<p>A wheel can be made from the repository too, for the system it is made on, with Rust and
 <a href="https://docs.astral.sh/uv/">uv</a>:</p>
 <pre><code class="language-bash">pip install "$(bindings/python/scripts/build-package.sh)"
 </code></pre>
@@ -7666,7 +7657,7 @@ for num_qubits in range(1, 21):
 <p>The package builds, draws and simulates circuits in Ruby, and fits them to a device. Its names are Qiskit’s, as they are
 in Python.</p>
 <blockquote>
-<p>Nothing is published yet: build the package here.</p>
+<p>Every release has this package: <a href="#installing">Installing</a> says how to get it.</p>
 </blockquote>
 <pre><code class="language-ruby">require 'qrace'
 
@@ -7683,7 +7674,7 @@ puts circuit.to_qasm
 </code></pre>
 <p>It needs Ruby 3.2 or later, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9 has, or on macOS
 (arm64).</p>
-<p>Until it is published, a gem is made from the repository, for the system it is made on, with Rust:</p>
+<p>A gem can be made from the repository too, for the system it is made on, with Rust:</p>
 <pre><code class="language-bash">gem install --local "$(bindings/ruby/scripts/build-package.sh)"
 </code></pre>
 <p>The program above is <code>bindings/ruby/examples/bell.rb</code>.</p>
@@ -7928,7 +7919,7 @@ end
 <p>The package builds, draws and simulates circuits in Dart, and fits them to a device. Its names are Qiskit’s, in Dart’s
 own casing.</p>
 <blockquote>
-<p>The package has no name on pub.dev yet. Nothing is published.</p>
+<p>Every release has this package: <a href="#installing">Installing</a> says how to get it.</p>
 </blockquote>
 <pre><code class="language-dart">import 'package:qrace/qrace.dart';
 
@@ -7947,7 +7938,7 @@ Future&lt;void&gt; main() async {
 </code></pre>
 <p>It needs Dart 3.8 or later, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9 has, or on macOS
 (arm64). It has no library for Android, iOS or the web.</p>
-<p>Until it is published, a package is made from the repository, for the system it is made on, with Rust:</p>
+<p>A package can be made from the repository too, for the system it is made on, with Rust:</p>
 <pre><code class="language-bash">tar -xzf "$(bindings/dart/scripts/build-package.sh)" -C ..
 </code></pre>
 <p>That unpacks the folder <code>qrace</code> beside the repository’s own, and a program names it in its <code>pubspec.yaml</code>:</p>
@@ -8227,7 +8218,7 @@ Future&lt;void&gt; main() async {
 <p>The package builds, draws and simulates circuits in R, and fits them to a device. Its names are Qiskit’s, as they are in
 Python.</p>
 <blockquote>
-<p>Nothing is published yet: build the package here.</p>
+<p>Every release has this package: <a href="#installing">Installing</a> says how to get it.</p>
 </blockquote>
 <pre><code class="language-r">library(qrace)
 
@@ -8244,7 +8235,7 @@ cat(circuit$to_qasm())
 </code></pre>
 <p>It needs R 4.3 or later and a C compiler, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9 has. R
 writes the lines of a drawing as codes, such as <code>&lt;U+2500&gt;</code>, where the locale is not one of UTF-8: <code>LC_ALL=C.UTF-8</code> is.</p>
-<p>Until it is published, a package is made from the repository, for the system it is made on, with Rust:</p>
+<p>A package can be made from the repository too, for the system it is made on, with Rust:</p>
 <pre><code class="language-bash">R CMD INSTALL "$(bindings/r/scripts/build-package.sh)"
 </code></pre>
 <p>The program above is <code>bindings/r/examples/bell.R</code>. <code>help(package = "qrace")</code> lists the pages of the manual.</p>
@@ -8489,7 +8480,7 @@ for (num_qubits in 1:20) {
 <p>The package builds, draws and simulates circuits in Go, and fits them to a device. Its names are Qiskit’s in Go’s
 casing: <code>measure_all</code> is <code>MeasureAll</code>.</p>
 <blockquote>
-<p>Nothing is published yet, and <code>go get</code> does not find it.</p>
+<p><code>go get</code> does not find it yet. Every release has this package: <a href="#installing">Installing</a> says how to get it.</p>
 </blockquote>
 <pre><code class="language-go">package main
 
@@ -8525,7 +8516,7 @@ func main() {
 </code></pre>
 <p>It needs Go 1.24 or later with cgo and a C compiler, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9
 has, or on macOS (arm64).</p>
-<p>Until it is published, a package is made from the repository, for the system it is made on, with Rust:</p>
+<p>A package can be made from the repository too, for the system it is made on, with Rust:</p>
 <pre><code class="language-shell">bindings/go/scripts/build-library.sh
 bindings/go/scripts/build-package.sh
 </code></pre>
@@ -13212,7 +13203,9 @@ except ControlError as error:
     print(error.kind, error)  # an ErrorKind, such as ErrorKind.TIMEOUT
 </code></pre>
 <h2 id="install"><a class="header" href="#install">Install</a></h2>
-<p>Until wheels are published, build it from a checkout. It needs a Rust toolchain and
+<pre><code class="language-sh">pip install "qrace[control]"
+</code></pre>
+<p>To build it from a checkout takes a Rust toolchain and
 <a href="https://docs.astral.sh/uv/">uv</a>:</p>
 <pre><code class="language-sh">cd bindings/python
 uv sync            # builds the extension module into .venv
@@ -13932,8 +13925,8 @@ twin.stop();
 <p>The files are in <code>crates/twin/twin/examples/data</code>. For a cluster in the laboratory, leave out the twin and
 connect to the address of the cluster: <code>Cluster.connect('192.168.0.2')</code>.</p>
 <h2 id="install-1"><a class="header" href="#install-1">Install</a></h2>
-<p>Nothing is published yet.
-Until it is, build it from a checkout, with a Rust toolchain and Node 22 or later:</p>
+<p>Every release has the package: <a href="#installing">Installing</a> says how to get it.
+To build it from a checkout, use a Rust toolchain and Node 22 or later:</p>
 <pre><code class="language-sh">cd bindings/javascript
 npm ci
 npm run build   # the addons of this system, and the package
@@ -14193,7 +14186,8 @@ connect to the address of the cluster: <code>qrace::control::Cluster cluster("19
 <p><code>qrace_control.hpp</code> has everything but the twin, which is in <code>qrace_control/twin.hpp</code>. All names below are in the namespace
 <code>qrace::control</code>. What is in <code>qrace::control::detail</code> and <code>qrace_control::generated</code> is not for a program to use, and may change.</p>
 <h2 id="install-2"><a class="header" href="#install-2">Install</a></h2>
-<p>Nothing is published yet. Build the package from a checkout, with a Rust toolchain:</p>
+<p>Every release has the package: <a href="#installing">Installing</a> says how to get it.
+To build the package from a checkout, use a Rust toolchain:</p>
 <pre><code class="language-sh">bindings/cpp/scripts/build-package.sh
 </code></pre>
 <p>It says which archive it made. In it is a folder with the headers in <code>include</code>, the two libraries in <code>lib</code>, and the
@@ -14456,8 +14450,8 @@ if (results["c[0]"] is ThresholdedResult bits)
 <p>The files are in <code>crates/twin/twin/examples/data</code>. For a cluster in the laboratory, leave out the twin and
 connect to the address of the cluster: <code>Cluster.Connect("192.168.0.2")</code>.</p>
 <h2 id="install-3"><a class="header" href="#install-3">Install</a></h2>
-<p>Nothing is published yet.
-Until it is, build it from a checkout, with a Rust toolchain and the .NET 8 SDK:</p>
+<p>Every release has the package: <a href="#installing">Installing</a> says how to get it.
+To build it from a checkout, use a Rust toolchain and the .NET 8 SDK:</p>
 <pre><code class="language-sh">cd bindings/csharp
 scripts/build-libraries.sh   # the library and its twin, for this system
 dotnet pack src              # a package in packages/, for `dotnet add package --source`
@@ -14713,8 +14707,8 @@ public class Bell {
 <p>The files are in <code>crates/twin/twin/examples/data</code>. For a cluster in the laboratory, leave out the twin and
 connect to the address of the cluster: <code>Cluster.connect("192.168.0.2")</code>.</p>
 <h2 id="install-4"><a class="header" href="#install-4">Install</a></h2>
-<p>Nothing is published yet.
-Until it is, build it from a checkout, for the system it is built on, with a Rust toolchain and a JDK:</p>
+<p>Every release has the package: <a href="#installing">Installing</a> says how to get it.
+To build it from a checkout, for the system it is built on, use a Rust toolchain and a JDK:</p>
 <pre><code class="language-sh">cd bindings/java
 scripts/build-libraries.sh   # the library and its twin
 ./gradlew publish            # a Maven repository, in packages/
@@ -14725,7 +14719,7 @@ scripts/build-libraries.sh   # the library and its twin
 }
 
 dependencies {
-    implementation("io.github.qrace-org:qrace-control:2027.1.0")
+    implementation("io.github.qrace-org:qrace-control:2027.1.0-rc.1")
 }
 </code></pre>
 <p>It runs on Linux with glibc 2.34 or later (x86_64 or arm64) and on macOS (arm64). Java asks that a program allows its
@@ -14974,7 +14968,8 @@ if case .thresholded(let bits) = results["c[0]"]!.values {
 <p>The files are in <code>crates/twin/twin/examples/data</code>. For a cluster in the laboratory, leave out the twin and
 connect to the address of the cluster: <code>Cluster.connect(to: "192.168.0.2")</code>.</p>
 <h2 id="install-5"><a class="header" href="#install-5">Install</a></h2>
-<p>Nothing is published yet. Build the package from a checkout, with a Rust toolchain:</p>
+<p>Every release has the package: <a href="#installing">Installing</a> says how to get it.
+To build the package from a checkout, use a Rust toolchain:</p>
 <pre><code class="language-sh">cd bindings/swift
 scripts/build-package.sh   # an archive in packages/, with the libraries for this system
 </code></pre>
@@ -15225,12 +15220,13 @@ close(twin)
 <p>The files are in <code>crates/twin/twin/examples/data</code>. For a cluster in the laboratory, leave out the twin and connect to
 the address of the cluster: <code>cluster_connect("192.168.0.2")</code>.</p>
 <h2 id="install-6"><a class="header" href="#install-6">Install</a></h2>
-<p>Nothing is published yet. Build the package from a checkout, with a Rust toolchain:</p>
+<p>Every release has the package: <a href="#installing">Installing</a> says how to get it.
+To build the package from a checkout, use a Rust toolchain:</p>
 <pre><code class="language-sh">cd bindings/r
 scripts/build-package.sh   # an archive in packages/, with the libraries for this system
 </code></pre>
 <p>Then install the archive, which needs a C compiler, as any package of R with C in it does:</p>
-<pre><code class="language-text">install.packages("qrace.control_2027.1.0.tar.gz", repos = NULL)
+<pre><code class="language-text">install.packages("qrace.control_&lt;version&gt;.tar.gz", repos = NULL)
 </code></pre>
 <p>It runs on Linux with glibc 2.34 or later (x86_64 or arm64). <code>?compile_program</code>, <code>?cluster</code>, <code>?schedules</code>, <code>?operations</code>,
 <code>?sequencers</code>, <code>?spi_racks</code>, <code>?outputs</code>, <code>?twin_start</code> and <code>?twin_values</code> are its manual.</p>
@@ -15477,14 +15473,15 @@ Future&lt;void&gt; main() async {
 <p>The files are in <code>crates/twin/twin/examples/data</code>. For a cluster in the laboratory, leave out the twin and connect to
 the address of the cluster: <code>Cluster.connect('192.168.0.2')</code>.</p>
 <h2 id="install-7"><a class="header" href="#install-7">Install</a></h2>
-<p>Nothing is published yet. Build the package from a checkout, with a Rust toolchain:</p>
+<p>Every release has the package: <a href="#installing">Installing</a> says how to get it.
+To build the package from a checkout, use a Rust toolchain:</p>
 <pre><code class="language-sh">cd bindings/dart
 scripts/build-package.sh   # an archive in packages/, with the libraries for this system
 </code></pre>
 <p>Unpack the archive, and name the folder in the <code>pubspec.yaml</code> of your program:</p>
 <pre><code class="language-yaml">dependencies:
-  qrace-control:
-    path: ../qrace-control
+  qrace_control:
+    path: ../qrace_control
 </code></pre>
 <p>A program that <code>dart compile exe</code> makes does not know where its packages were: copy the two libraries from
 <code>lib/src/native/&lt;system&gt;</code> to beside it.</p>
@@ -15726,7 +15723,8 @@ end
 <p>The files are in <code>crates/twin/twin/examples/data</code>. For a cluster in the laboratory, leave out the twin and connect to
 the address of the cluster: <code>Qrace::Control::Cluster.connect('192.168.0.2')</code>.</p>
 <h2 id="install-8"><a class="header" href="#install-8">Install</a></h2>
-<p>Nothing is published yet. Build the gem from a checkout, with a Rust toolchain:</p>
+<p>Every release has the package: <a href="#installing">Installing</a> says how to get it.
+To build the gem from a checkout, use a Rust toolchain:</p>
 <pre><code class="language-sh">cd bindings/ruby
 gem install --local "$(scripts/build-package.sh)"   # with the libraries for this system
 </code></pre>
@@ -16106,7 +16104,7 @@ cluster, and a chip and a wiring of the twin. Free it once none of them uses it.
 <tr><td><code>qrace_control_last_error_line()</code>, <code>qrace_control_last_error_column()</code></td><td>Where in a program that failure is, or 0.</td></tr>
 <tr><td><code>qrace_control_last_error_detail()</code></td><td>What that failure <a href="#what-a-program-is-refused-for">refuses a program for</a>, JSON, or null. The library owns it.</td></tr>
 <tr><td><code>qrace_control_free_string(text)</code></td><td>Frees a string the library returned.</td></tr>
-<tr><td><code>qrace_control_get_version(&amp;version)</code></td><td>The version of the library that is loaded, as <code>2027.1.0</code>, which may be another than the one a program was built with.</td></tr>
+<tr><td><code>qrace_control_get_version(&amp;version)</code></td><td>The version of the library that is loaded, as <code>2027.1.0-rc.1</code>, which may be another than the one a program was built with.</td></tr>
 </tbody>
 </table>
 </div>
@@ -16152,7 +16150,7 @@ with its count. A number that may be left out is a pointer, null if it is.</p>
 <tr><td><code>qrace_twin_start(chip, wiring, options, &amp;twin)</code></td><td>Starts a twin of a chip and a wiring, which must fit each other. <code>options</code> is null or a <code>QraceTwinOptions</code>: <code>cluster</code> (null for <code>"cluster"</code>), <code>port</code> (0 for a free one), <code>seed</code> (null for the chip’s), <code>modules</code> and <code>module_count</code> (an array of <code>QraceTwinModule</code>, a <code>slot</code> and a <code>QraceTwinModuleType</code>), <code>idn</code> (null for the default), and <code>other_clusters</code> and <code>other_cluster_count</code> (an array of <code>QraceTwinCluster</code>, a <code>name</code>, a <code>port</code> and <code>modules</code> as above, for <a href="#several-clusters">a twin of several</a>).</td></tr>
 <tr><td><code>qrace_twin_get_addresses(twin, &amp;addresses)</code></td><td>Where it listens, as a <code>QraceTwinAddresses</code>: <code>cluster</code>, <code>HOST:PORT</code>, and <code>rack_count</code> of <code>racks</code>, each a <code>QraceTwinRack</code> of a <code>name</code> and an <code>address</code>, <code>socket://HOST:PORT</code>, and <code>other_cluster_count</code> of <code>other_clusters</code>, each a <code>name</code> and an <code>address</code>. Valid until the twin is stopped.</td></tr>
 <tr><td><code>qrace_twin_stop(twin)</code></td><td>Stops its instruments and frees the handle. Accepts null.</td></tr>
-<tr><td><code>qrace_twin_get_version(&amp;version)</code></td><td>The version of the twin’s library that is loaded, as <code>2027.1.0</code>.</td></tr>
+<tr><td><code>qrace_twin_get_version(&amp;version)</code></td><td>The version of the twin’s library that is loaded, as <code>2027.1.0-rc.1</code>.</td></tr>
 </tbody>
 </table>
 </div>
@@ -18054,7 +18052,8 @@ instruments, leave it out and give the session the address of each cluster: <cod
 <p><code>qrace_tuner.hpp</code> has everything. All names below are in the namespace <code>qrace::tuner</code>. What is in its <code>detail</code>
 and <code>generated</code> is not for a program to use, and may change.</p>
 <h2 id="install-9"><a class="header" href="#install-9">Install</a></h2>
-<p>Nothing is published yet. Build the package from a checkout, with a Rust toolchain:</p>
+<p>Every release has the package: <a href="#installing">Installing</a> says how to get it.
+To build the package from a checkout, use a Rust toolchain:</p>
 <pre><code class="language-sh">bindings/cpp/scripts/build-package.sh
 </code></pre>
 <p>It says which archive it made: a folder with the headers in <code>include</code>, the library in <code>lib</code>, and the file of pkg-config
@@ -18163,8 +18162,8 @@ Console.WriteLine(session.GetDeviceFile()); // the calibrated gates, for qrace-c
 written in full, as both packages have a <code>DeviceConfig</code>. With real instruments, leave it out and give the session the
 address of each cluster: <code>["cluster0"] = "192.168.0.2"</code>.</p>
 <h2 id="install-10"><a class="header" href="#install-10">Install</a></h2>
-<p>Nothing is published yet.
-Build it from a checkout, with a Rust toolchain:</p>
+<p>Every release has the package: <a href="#installing">Installing</a> says how to get it.
+To build it from a checkout, use a Rust toolchain:</p>
 <pre><code class="language-sh">cd bindings/csharp
 scripts/build-library.sh   # for the system this runs on
 dotnet pack src            # into packages/, a source for `dotnet add package`
@@ -18279,7 +18278,8 @@ Future&lt;void&gt; main() async {
 <code>show</code>, as both packages have a <code>DeviceConfig</code> and a <code>HardwareConfig</code>. With real instruments, leave the twin out and give
 the session the address of each cluster: <code>{'cluster0': '192.168.0.2'}</code>.</p>
 <h2 id="install-11"><a class="header" href="#install-11">Install</a></h2>
-<p>Nothing is published yet. Build the package from a checkout, with a Rust toolchain:</p>
+<p>Every release has the package: <a href="#installing">Installing</a> says how to get it.
+To build the package from a checkout, use a Rust toolchain:</p>
 <pre><code class="language-sh">cd bindings/dart
 scripts/build-package.sh   # an archive in packages/, with the library for this system
 </code></pre>
@@ -18396,8 +18396,8 @@ public class TuneQubit {
 <p>The files are in <code>crates/tuner/tests/chips/two_transmons</code>. The twin is that of qrace-control’s package. With real
 instruments, leave it out and give the session the address of each cluster: <code>Map.of("cluster0", "192.168.0.2")</code>.</p>
 <h2 id="install-12"><a class="header" href="#install-12">Install</a></h2>
-<p>Nothing is published yet.
-Build it from a checkout, with a Rust toolchain and a JDK:</p>
+<p>Every release has the package: <a href="#installing">Installing</a> says how to get it.
+To build it from a checkout, use a Rust toolchain and a JDK:</p>
 <pre><code class="language-sh">cd bindings/java
 scripts/build-library.sh   # for the system this runs on
 ./gradlew publish          # a Maven repository, in packages/
@@ -18408,7 +18408,7 @@ scripts/build-library.sh   # for the system this runs on
 }
 
 dependencies {
-    implementation("io.github.qrace-org:qrace-tuner:2027.1.0")
+    implementation("io.github.qrace-org:qrace-tuner:2027.1.0-rc.1")
 }
 </code></pre>
 <p>Run a program with <code>--enable-native-access=ALL-UNNAMED</code>, or with <code>qrace.tuner</code> in its place where the package is a
@@ -18517,8 +18517,8 @@ twin.stop();
 <p>The files are in <code>crates/tuner/tests/chips/two_transmons</code>. The twin is that of qrace-control’s package. With real
 instruments, leave it out and give the session the address of each cluster: <code>{ cluster0: '192.168.0.2' }</code>.</p>
 <h2 id="install-13"><a class="header" href="#install-13">Install</a></h2>
-<p>Nothing is published yet.
-Build it from a checkout, with a Rust toolchain:</p>
+<p>Every release has the package: <a href="#installing">Installing</a> says how to get it.
+To build it from a checkout, use a Rust toolchain:</p>
 <pre><code class="language-sh">cd bindings/javascript
 scripts/build-package.sh   # with the addon for this system; says where the package is, for `npm install`
 </code></pre>
@@ -18629,7 +18629,8 @@ close(twin)
 <code>qrace.control::</code>, as both packages have a <code>read_device_config</code>, a <code>read_hardware_config</code> and a <code>to_json</code>. With real
 instruments, leave the twin out and give the session the address of each cluster: <code>c(cluster0 = "192.168.0.2")</code>.</p>
 <h2 id="install-14"><a class="header" href="#install-14">Install</a></h2>
-<p>Nothing is published yet. Build the package from a checkout, with a Rust toolchain and a C compiler:</p>
+<p>Every release has the package: <a href="#installing">Installing</a> says how to get it.
+To build the package from a checkout, use a Rust toolchain and a C compiler:</p>
 <pre><code class="language-sh">cd bindings/r
 scripts/build-package.sh   # an archive in packages/, with the library for this system
 </code></pre>
@@ -18726,7 +18727,8 @@ leave it out and give the session the address of each cluster: <code>{ 'cluster0
 <p>All names below are in the module <code>Qrace::Tuner</code>. What is in <code>QraceTunerLayer</code> is not for a program to use, and
 may change.</p>
 <h2 id="install-15"><a class="header" href="#install-15">Install</a></h2>
-<p>Nothing is published yet. Build the gem from a checkout, with a Rust toolchain:</p>
+<p>Every release has the package: <a href="#installing">Installing</a> says how to get it.
+To build the gem from a checkout, use a Rust toolchain:</p>
 <pre><code class="language-sh">cd bindings/ruby
 gem install --local "$(scripts/build-package.sh)"   # with the library for this system
 </code></pre>
@@ -18828,7 +18830,8 @@ print(try await session.getDeviceFile())  // the calibrated gates, for qrace-con
 imported one by one, as both packages have a <code>DeviceConfig</code> and a <code>HardwareConfig</code>. With real instruments, leave the twin
 out and give the session the address of each cluster: <code>["cluster0": "192.168.0.2"]</code>.</p>
 <h2 id="install-16"><a class="header" href="#install-16">Install</a></h2>
-<p>Nothing is published yet. Build the package from a checkout, with a Rust toolchain:</p>
+<p>Every release has the package: <a href="#installing">Installing</a> says how to get it.
+To build the package from a checkout, use a Rust toolchain:</p>
 <pre><code class="language-sh">cd bindings/swift
 scripts/build-package.sh   # an archive in packages/, with the library for this system
 </code></pre>
@@ -23230,19 +23233,17 @@ it. How the parts work today is in the design of each: <a href="#design">SDK</a>
 <tr><th>Packages</th><th>Made and tested</th><th>Not yet</th></tr>
 </thead>
 <tbody>
-<tr><td>Every language</td><td>Linux on x86_64</td><td>Published anywhere</td></tr>
+<tr><td>Every language</td><td>Linux on x86_64</td><td>On its language’s registry, but for Python</td></tr>
 <tr><td>Python, JavaScript, Java, C#, C++, Go</td><td>macOS on Apple silicon, by hand</td><td>Tested there by CI</td></tr>
 <tr><td>Swift, Ruby, Dart</td><td>Scripts that build them on macOS</td><td>Tested there</td></tr>
 <tr><td>R</td><td>Linux</td><td>macOS</td></tr>
 </tbody>
 </table>
 </div>
-<h2 id="1-the-first-release"><a class="header" href="#1-the-first-release">1. The first release</a></h2>
+<h2 id="1-after-the-first-release"><a class="header" href="#1-after-the-first-release">1. After the first release</a></h2>
 <ul>
-<li>Version 2027.1.0: PyPI first, then each language’s registry as its account exists.</li>
-<li>A trial of <code>.github/workflows/release.yml</code> on GitHub’s machines, which has only been rehearsed on arm64 so far.</li>
+<li>The packages of each language on its registry, as its account exists. Python’s are on PyPI.</li>
 <li>A certificate of Apple’s, without which macOS refuses the backend’s installer until its user allows it.</li>
-<li>The documentation online, with a menu of versions.</li>
 </ul>
 <h2 id="2-real-hardware"><a class="header" href="#2-real-hardware">2. Real hardware</a></h2>
 <p>Everything so far has run against emulators. This is what a real cluster, SPI rack and chip have to confirm.</p>
@@ -23460,7 +23461,9 @@ Then the Python packages go to TestPyPI if the repository’s variable <code>SHO
 <li>If a job fails, choose “Re-run failed jobs”. “Re-run all jobs” would build other files under the same version, which PyPI
 refuses once it has the first.</li>
 </ol>
-<p>The tag <code>v&lt;version&gt;-rc.&lt;number&gt;</code> makes a candidate: it goes to TestPyPI at most, and the documentation leaves it out.</p>
+<p>The tag <code>v&lt;version&gt;-rc.&lt;number&gt;</code> makes a candidate, in the same way: the packages have its version too, and go where a
+release’s go. (R knows no candidates: its packages have the version without <code>-rc</code>.) It is a pre-release on GitHub and
+PyPI, its section in the changelog needs no date, and the documentation leaves it out.</p>
 <p>The scripts in <code>tools/release</code> do the work, so that it can be tried without GitHub:</p>
 <pre><code class="language-bash">tools/release/build-linux.sh dist
 tools/release/check-deb.sh dist/packages/*.deb

@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-04e36512.js";
+            window.path_to_searchindex_js = "../../searchindex-8d24630d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-3f7a1497.js"></script>
@@ -221,8 +221,8 @@ public class Bell {
 <p>The files are in <code>crates/twin/twin/examples/data</code>. For a cluster in the laboratory, leave out the twin and
 connect to the address of the cluster: <code>Cluster.connect("192.168.0.2")</code>.</p>
 <h2 id="install"><a class="header" href="#install">Install</a></h2>
-<p>Nothing is published yet.
-Until it is, build it from a checkout, for the system it is built on, with a Rust toolchain and a JDK:</p>
+<p>Every release has the package: <a href="../../installing.html">Installing</a> says how to get it.
+To build it from a checkout, for the system it is built on, use a Rust toolchain and a JDK:</p>
 <pre><code class="language-sh">cd bindings/java
 scripts/build-libraries.sh   # the library and its twin
 ./gradlew publish            # a Maven repository, in packages/
@@ -233,7 +233,7 @@ scripts/build-libraries.sh   # the library and its twin
 }
 
 dependencies {
-    implementation("io.github.qrace-org:qrace-control:2027.1.0")
+    implementation("io.github.qrace-org:qrace-control:2027.1.0-rc.1")
 }
 </code></pre>
 <p>It runs on Linux with glibc 2.34 or later (x86_64 or arm64) and on macOS (arm64). Java asks that a program allows its

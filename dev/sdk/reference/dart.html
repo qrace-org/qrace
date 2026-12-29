@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-04e36512.js";
+            window.path_to_searchindex_js = "../../searchindex-8d24630d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-3f7a1497.js"></script>
@@ -184,7 +184,7 @@
 <p>The package builds, draws and simulates circuits in Dart, and fits them to a device. Its names are Qiskit’s, in Dart’s
 own casing.</p>
 <blockquote>
-<p>The package has no name on pub.dev yet. Nothing is published.</p>
+<p>Every release has this package: <a href="../../installing.html">Installing</a> says how to get it.</p>
 </blockquote>
 <pre><code class="language-dart">import 'package:qrace/qrace.dart';
 
@@ -203,7 +203,7 @@ Future&lt;void&gt; main() async {
 </code></pre>
 <p>It needs Dart 3.8 or later, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9 has, or on macOS
 (arm64). It has no library for Android, iOS or the web.</p>
-<p>Until it is published, a package is made from the repository, for the system it is made on, with Rust:</p>
+<p>A package can be made from the repository too, for the system it is made on, with Rust:</p>
 <pre><code class="language-bash">tar -xzf "$(bindings/dart/scripts/build-package.sh)" -C ..
 </code></pre>
 <p>That unpacks the folder <code>qrace</code> beside the repository’s own, and a program names it in its <code>pubspec.yaml</code>:</p>

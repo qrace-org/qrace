@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-04e36512.js";
+            window.path_to_searchindex_js = "../../searchindex-8d24630d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-3f7a1497.js"></script>
@@ -184,7 +184,7 @@
 <p>The package builds, draws and simulates circuits in .NET, and fits them to a device. Its names are Qiskit’s in C#’s
 casing: <code>measure_all</code> is <code>MeasureAll</code>.</p>
 <blockquote>
-<p>Nothing is published yet.</p>
+<p>Every release has this package: <a href="../../installing.html">Installing</a> says how to get it.</p>
 </blockquote>
 <pre><code class="language-csharp">using Qrace;
 
@@ -204,14 +204,14 @@ Console.WriteLine(circuit.ToQasm());
 </code></pre>
 <p>It needs .NET 8 or later, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9 has, or on macOS
 (arm64).</p>
-<p>Until it is published, a package is made from the repository, for the system it is made on, with Rust and the .NET 8
+<p>A package can be made from the repository too, for the system it is made on, with Rust and the .NET 8
 SDK:</p>
 <pre><code class="language-bash">bindings/csharp/scripts/build-library.sh
 </code></pre>
 <pre><code class="language-bash">dotnet pack bindings/csharp/src
 </code></pre>
 <p>That puts a <code>.nupkg</code> file in <code>bindings/csharp/packages</code>. A project of yours takes it from there:</p>
-<pre><code class="language-bash">dotnet add package Qrace --source &lt;path of the repository&gt;/qrace-sdk/bindings/csharp/packages
+<pre><code class="language-bash">dotnet add package Qrace --prerelease --source &lt;path of the repository&gt;/qrace-sdk/bindings/csharp/packages
 </code></pre>
 <p>The program above is <code>bindings/csharp/examples/Bell.cs</code>.</p>
 <h2 id="circuits"><a class="header" href="#circuits">Circuits</a></h2>

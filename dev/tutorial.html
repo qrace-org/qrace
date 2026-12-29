@@ -38,7 +38,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-04e36512.js";
+            window.path_to_searchindex_js = "searchindex-8d24630d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-3f7a1497.js"></script>
@@ -185,12 +185,6 @@
 job, and calibrate a chip yourself. It takes no knowledge of physics, but <code>git</code>, Python 3.12 or later, and either a Mac with Apple
 silicon or Linux with glibc 2.34 or later, as Ubuntu 22.04 and Debian 12 have.</p>
 <h2 id="1-install"><a class="header" href="#1-install">1. Install</a></h2>
-<p><strong>The packages are not published yet.</strong> Until they are, build them from a copy of the repository, which takes
-<a href="https://rustup.rs">Rust</a>, <a href="https://cmake.org">CMake</a>, a C compiler and <a href="https://docs.astral.sh/uv/">uv</a>, and add
-<code>--find-links wheels</code> to the last line of the next block:</p>
-<pre><code class="language-text">tools/installed/build-wheels.sh wheels
-</code></pre>
-<p>Then:</p>
 <pre><code class="language-shell">python3 -m venv qrace-tutorial
 . qrace-tutorial/bin/activate
 pip install "qrace[all]"

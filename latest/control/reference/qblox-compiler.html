@@ -1,0 +1,988 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Qblox compiler - qrace</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="../../favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="../../favicon-8114d1fc.png">
+        <link rel="stylesheet" href="../../css/variables-8adf115d.css">
+        <link rel="stylesheet" href="../../css/general-e96d0476.css">
+        <link rel="stylesheet" href="../../css/chrome-d279d366.css">
+        <link rel="stylesheet" href="../../css/print-9e4910d8.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../../fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="../../highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="../../tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../../ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../../theme/languages-31ff9bf1.css">
+        <link rel="stylesheet" href="../../theme/drawings-745568bb.css">
+        <link rel="stylesheet" href="../../theme/versions-c23dcf9e.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../../";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../../searchindex-8d24630d.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../../toc-3f7a1497.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../../toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">qrace</h1>
+
+                    <div class="right-buttons">
+                        <a href="../../print.html" title="Print this book" aria-label="Print this book">
+                            <span class=fa-svg id="print-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64H354.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zM384 352v32 64H128V384 368 352H384zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32H64v64c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V384zm-16-88c-13.3 0-24-10.7-24-24s10.7-24 24-24s24 10.7 24 24s-10.7 24-24 24z"/></svg></span>
+                        </a>
+                        <a href="https://github.com/qrace-org/qrace" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h1 id="qblox-compiler"><a class="header" href="#qblox-compiler">Qblox compiler</a></h1>
+<p><code>qrace_control::qblox::compile</code> turns a <a href="timed-schedule.html">timed schedule</a> and a hardware
+configuration into what each cluster needs to run it: per sequencer a Q1ASM program, waveforms,
+weights and acquisitions, and the settings of the sequencers and modules.</p>
+<p>For the schedules it supports, the instructions are the ones <code>qblox-scheduler</code> 1.1.1 compiles.</p>
+<h2 id="compile-and-run"><a class="header" href="#compile-and-run">Compile and run</a></h2>
+<pre class="playground"><code class="language-rust">use std::time::Duration;
+
+use qrace_control::qblox::{Cluster, HardwareConfig, compile};
+use qrace_control::schedule::TimedSchedule;
+
+fn main() -&gt; qrace_control::Result&lt;()&gt; {
+    let timeout = Duration::from_secs(10);
+    let schedule = TimedSchedule::from_json(&amp;std::fs::read_to_string("schedule.json").unwrap())?;
+    let config = HardwareConfig::from_json_or_yaml(&amp;std::fs::read_to_string("hardware.yaml").unwrap())?;
+
+    let compiled = compile(&amp;schedule, &amp;config)?;
+    let instructions = &amp;compiled.clusters["cluster0"];
+
+    let mut cluster = Cluster::connect("192.168.0.2", timeout)?;
+    cluster.prepare(instructions)?; // settings, programs, waveforms
+    cluster.start(instructions)?; // all sequencers together
+    cluster.wait_done(instructions, timeout)?;
+    for (label, result) in cluster.get_results(instructions)? {
+        println!("{label}: {:?}", result.values);
+    }
+    Ok(())
+}</code></pre>
+<p><code>examples/run_schedule.rs</code> in the <code>qrace-control</code> crate does this from two files, against the
+emulator or a cluster:</p>
+<pre><code class="language-sh">cargo run -p qrace-control-emulator -- qblox --module 2=qcm-rf --module 4=qrm-rf
+cargo run --example run_schedule -- 127.0.0.1:5025 \
+    crates/interface/rust/examples/data/schedule.json crates/interface/rust/examples/data/hardware_config.json
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Call</th><th>What it does</th></tr>
+</thead>
+<tbody>
+<tr><td><code>compile(&amp;schedule, &amp;config)</code></td><td>Returns <code>CompiledInstructions</code>: <code>clusters</code>, by cluster name. Touches no instrument.</td></tr>
+<tr><td><code>cluster.prepare(&amp;instructions)</code></td><td>Sets the reference source, the module and sequencer settings, the channel maps and the scope, uploads each sequence, then has the modules <a href="#automatic-mixer-calibration">calibrate the mixers</a> that call for it. Fails with <code>InvalidInput</code> if the cluster lacks a module that was compiled for.</td></tr>
+<tr><td><code>cluster.start(&amp;instructions)</code></td><td>Stops everything on the cluster, clears what the sequencers acquired, arms them and starts them together.</td></tr>
+<tr><td><code>cluster.wait_done(&amp;instructions, timeout)</code></td><td>Waits for every sequencer. Fails with <code>Timeout</code>, or with <code>Instrument</code> if one stopped on an error. Stores a recorded trace with its acquisition.</td></tr>
+<tr><td><code>cluster.get_results(&amp;instructions)</code></td><td>Returns what was measured, by acquisition label: see <a href="#results">Results</a>.</td></tr>
+</tbody>
+</table>
+</div>
+<p>To run again, call <code>start</code> and <code>wait_done</code> again; <code>prepare</code> is needed once per set of instructions.</p>
+<p>On a cluster each repetition starts with 4 ns in which the clock phases are reset, so it lasts
+4 ns longer than the schedule.</p>
+<h2 id="hardware-configuration"><a class="header" href="#hardware-configuration">Hardware configuration</a></h2>
+<p>The file <code>qblox-scheduler</code> reads, as JSON or YAML: <code>HardwareConfig::from_json</code>, <code>from_yaml</code> or
+<code>from_json_or_yaml</code>.</p>
+<pre><code class="language-json">{
+  "hardware_description": {
+    "cluster0": {
+      "instrument_type": "Cluster",
+      "ref": "internal",
+      "modules": {"2": {"instrument_type": "QCM_RF"}, "4": {"instrument_type": "QRM_RF"}}
+    }
+  },
+  "hardware_options": {
+    "modulation_frequencies": {
+      "q0:mw-q0.01": {"interm_freq": 80e6},
+      "q0:res-q0.ro": {"lo_freq": 7.1e9}
+    },
+    "output_att": {"q0:mw-q0.01": 10, "q0:res-q0.ro": 20},
+    "input_att": {"q0:res-q0.ro": 4}
+  },
+  "connectivity": {
+    "graph": [
+      ["cluster0.module2.complex_output_0", "q0:mw"],
+      ["cluster0.module4.complex_output_0", "q0:res"],
+      ["cluster0.module4.complex_input_0", "q0:res"]
+    ]
+  }
+}
+</code></pre>
+<ul>
+<li><code>hardware_description</code> lists each cluster, its reference source (<code>internal</code> or <code>external</code>) and
+the module in each slot.</li>
+<li><code>connectivity.graph</code> wires a module channel to a port. A port that is acquired from is wired to
+an output and an input of the same module, or to an input alone. A channel is
+<code>complex_output_&lt;n&gt;</code> or <code>complex_input_&lt;n&gt;</code>, or on a baseband module <code>real_output_&lt;n&gt;</code> or
+<code>real_input_&lt;n&gt;</code>, one output or input on its own: outputs 0 to 3 on a QCM, and outputs and
+inputs 0 and 1 on a QRM. A flux line is wired to a real output and played with the clock
+<code>cl0.baseband</code>.</li>
+<li><code>digital_output_&lt;n&gt;</code> is a marker of the module, which a <a href="#marker-pulses"><code>MarkerPulse</code></a> holds
+high: 0 to 3 on a QCM and a QRM, 0 and 1 on a QCM_RF and a QRM_RF. Its port is wired to nothing
+else.</li>
+<li>Real input 0 is acquired on path I and real input 1 on path Q, as <code>qblox-scheduler</code> connects
+them.</li>
+<li><code>hardware_options</code> are by <code>"&lt;port&gt;-&lt;clock&gt;"</code>:</li>
+</ul>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Option</th><th>Fields</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>modulation_frequencies</code></td><td><code>interm_freq</code>, <code>lo_freq</code></td><td>On an RF module, the clock frequency is <code>lo_freq + interm_freq</code>; give one and the other follows. Every port and clock on an RF module needs one of them, <code>cl0.baseband</code> included: a pulse with no clock on <code>q0:mw</code> needs an entry for <code>q0:mw-cl0.baseband</code>. On a baseband module the sequencer is modulated at the clock frequency, unless its port is wired through an <a href="#external-local-oscillators">IQ mixer</a> outside the cluster.</td></tr>
+<tr><td><code>mixer_corrections</code></td><td><code>dc_offset_i</code>, <code>dc_offset_q</code>, <code>amp_ratio</code>, <code>phase_error</code>, <code>auto_lo_cal</code>, <code>auto_sideband_cal</code></td><td>Offsets in volts, on an RF module too, where they are set in millivolts. An RF module finds them itself with <a href="#automatic-mixer-calibration"><code>auto_lo_cal</code> and <code>auto_sideband_cal</code></a>.</td></tr>
+<tr><td><code>latency_corrections</code></td><td>seconds</td><td>Delays one port and clock against the others. Rounded to a whole nanosecond.</td></tr>
+<tr><td><code>input_gain</code></td><td><code>gain_I</code>, <code>gain_Q</code>, or one number</td><td>Decibels, baseband readout modules: the two of a complex input, or the one of a real input.</td></tr>
+<tr><td><code>output_att</code>, <code>input_att</code></td><td>decibels</td><td>RF modules.</td></tr>
+<tr><td><code>sequencer_options</code></td><td><code>init_offset_awg_path_I</code>, <code>init_offset_awg_path_Q</code>, <code>init_gain_awg_path_I</code>, <code>init_gain_awg_path_Q</code>, <code>ttl_acq_threshold</code></td><td>The sequencer’s offsets and gains before the program changes them. On a QRM, what a real input rises above to be a trigger that is <a href="#counting-triggers">counted</a>, between -1 and 1 of its full scale.</td></tr>
+<tr><td><code>nco_prop_delay_comp</code></td><td>nanoseconds</td><td>Compensates the delay between output and input.</td></tr>
+<tr><td><a href="#crosstalk"><code>crosstalk</code></a></td><td>by port and clock, then by the one it reaches</td><td>Compensated in the pulses.</td></tr>
+<tr><td><a href="#distortion-corrections"><code>distortion_corrections</code></a></td><td>a filter</td><td>Run on the waveforms when compiling.</td></tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li>A module and its channels take options of their own in <code>hardware_description</code>:
+<a href="#switching-rf-outputs"><code>rf_output_on</code></a> of an RF module, and
+<a href="#mix_lo-and-downconverter_freq"><code>mix_lo</code> and <code>downconverter_freq</code></a> of a channel.</li>
+</ul>
+<h3 id="switching-rf-outputs"><a class="header" href="#switching-rf-outputs">Switching RF outputs</a></h3>
+<p><code>rf_output_on</code> of a QCM_RF or a QRM_RF is <code>true</code>, the default, <code>false</code> or <code>"auto"</code>. With
+<code>"auto"</code> the marker that switches an output on is set for its pulses, as <code>qblox-scheduler</code> does:</p>
+<pre><code class="language-json">"modules": {"2": {"instrument_type": "QCM_RF", "rf_output_on": "auto"}}
+</code></pre>
+<ul>
+<li>The output is on from 15 ns before a pulse to its end. Pulses of one port that are 35 ns or
+less apart share one span, from 15 ns before the first to the end of the last.</li>
+<li>A pulse starts 15 ns or later into the schedule, or into the body of the loop or conditional it
+is in, and is not the last operation listed there: add an <code>IdlePulse</code> after it.</li>
+<li>The pulses of a port that share a span are listed in the order of their times. Otherwise
+<code>qblox-scheduler</code> leaves the earlier one without its output on, which is <code>InvalidInput</code> here.</li>
+<li>An <code>rf_output_on</code> of <code>"auto"</code> on a module that is not an RF one is <code>InvalidInput</code>.</li>
+<li>With <code>false</code> or <code>"auto"</code>, a <a href="#marker-pulses"><code>MarkerPulse</code></a> on a port of an RF output switches
+the output on.</li>
+<li><code>compiler_options.retime_allowed</code>, with which <code>qblox-scheduler</code> moves operations to make room,
+is <code>Unsupported</code>.</li>
+</ul>
+<h3 id="mix_lo-and-downconverter_freq"><a class="header" href="#mix_lo-and-downconverter_freq"><code>mix_lo</code> and <code>downconverter_freq</code></a></h3>
+<pre><code class="language-json">"modules": {"2": {"instrument_type": "QCM", "complex_output_0": {"mix_lo": false, "downconverter_freq": 9e9}}}
+</code></pre>
+<ul>
+<li><code>downconverter_freq</code> is that of a downconverter after a complex output. The frequencies are
+compiled for <code>downconverter_freq</code> less the clock’s frequency, which is not below 0.</li>
+<li>With <code>mix_lo: false</code> the <a href="#external-local-oscillators">local oscillator</a> of a baseband module is
+at the clock’s frequency, whatever <code>lo_freq</code> says, and the sequencer at the <code>interm_freq</code>,
+which is needed.</li>
+<li>An RF module mixes whatever <code>mix_lo</code> says. A baseband module with no local oscillator reads
+neither option.</li>
+<li>A <code>SetClockFrequency</code> shifts the modulation by its frequency less the clock’s own, not by what a
+downconverter makes of it, as in <code>qblox-scheduler</code>.</li>
+</ul>
+<h3 id="crosstalk"><a class="header" href="#crosstalk">Crosstalk</a></h3>
+<p><code>crosstalk</code> says how much of what is played on one port and clock reaches another:</p>
+<pre><code class="language-json">"crosstalk": {
+  "q0:fl-cl0.baseband": {"q1:fl-cl0.baseband": 0.1},
+  "q1:fl-cl0.baseband": {"q0:fl-cl0.baseband": -0.08}
+}
+</code></pre>
+<ul>
+<li>A value is a number, or a complex one such as <code>"0.1-0.02j"</code>. The matrix of them, with 1 from
+each port and clock to itself, is inverted. A pulse asked for on one port and clock is played
+on each with its amplitude times the entry of the inverse.</li>
+<li>Every port and clock that a pulse is on is named. One that only compensates takes a sequencer,
+and its clock has a frequency.</li>
+<li>Offsets held by the program are compensated with their pulse; markers are not.</li>
+<li>A pulse in a <code>LoopOperation</code> or a <code>ConditionalOperation</code> is <code>Unsupported</code>:
+<code>qblox-scheduler</code> plays it uncompensated.</li>
+<li>Unlike <code>qblox-scheduler</code>, each pulse is scaled once: it scales pulses that are equal again for
+each time they are played. It also drops path Q of complex numerical samples, which is kept
+here.</li>
+</ul>
+<h3 id="distortion-corrections"><a class="header" href="#distortion-corrections">Distortion corrections</a></h3>
+<p>A software correction names a filter that each waveform of a port and clock goes through:</p>
+<pre><code class="language-json">"distortion_corrections": {
+  "q0:fl-cl0.baseband": {
+    "filter_func": "scipy.signal.lfilter",
+    "input_var_name": "x",
+    "kwargs": {"b": [1.05, -0.98], "a": [1, -0.93]},
+    "clipping_values": [-0.55, 0.55],
+    "sampling_rate": 1e9
+  }
+}
+</code></pre>
+<ul>
+<li><code>filter_func</code> is <code>scipy.signal.lfilter</code>, with <code>b</code> and <code>a</code>, or <code>scipy.signal.sosfilt</code>, with
+<code>sos</code>. The filter starts at rest for each pulse. Another function is <code>Unsupported</code>.</li>
+<li>A pulse is sampled at <code>sampling_rate</code> (1 GHz by default), filtered, clipped to
+<code>clipping_values</code> if given, and played as a <code>NumericalPulse</code> of what came out.</li>
+<li>Pulses that overlap are added before the filter. Of a square pulse of 100 ns or more, held by
+an offset, only the short pulse that ends it is filtered, as in <code>qblox-scheduler</code>.</li>
+<li>A ramp longer than 2 µs is <code>Unsupported</code>.</li>
+<li>Unlike <code>qblox-scheduler</code>, a corrected pulse keeps its <code>phase</code>.</li>
+<li>Corrections by the filters of the module’s outputs (<code>exp0_coeffs</code> to <code>exp3_coeffs</code>,
+<code>fir_coeffs</code>, <code>ihp_coeffs</code>, one set or two) are <code>Unsupported</code>, as is
+<code>distortion_correction_latency_compensation</code>.</li>
+</ul>
+<h3 id="automatic-mixer-calibration"><a class="header" href="#automatic-mixer-calibration">Automatic mixer calibration</a></h3>
+<p>An RF module measures the leakage of a local oscillator and the unwanted sideband of a sequencer
+through its mixer, and sets the corrections itself.</p>
+<pre><code class="language-json">"mixer_corrections": {
+  "q0:mw-q0.01": {"auto_lo_cal": "on_lo_interm_freq_change", "auto_sideband_cal": "on_interm_freq_change"}
+}
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Option</th><th>Values</th><th>The module calibrates</th></tr>
+</thead>
+<tbody>
+<tr><td><code>auto_lo_cal</code></td><td><code>off</code>, <code>on_lo_freq_change</code>, <code>on_lo_interm_freq_change</code></td><td>The leakage of the local oscillator of the port’s output, when its frequency changes, or also when the intermediate frequency of a sequencer on that output does. It sets the offsets of the output.</td></tr>
+<tr><td><code>auto_sideband_cal</code></td><td><code>off</code>, <code>on_interm_freq_change</code></td><td>The sideband of the port and clock’s sequencer, when its intermediate frequency changes. It sets the sequencer’s gain ratio and phase offset.</td></tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li><code>prepare</code> calibrates after it has set the frequencies and uploaded the sequences: the local
+oscillators first, then the sidebands.</li>
+<li>A frequency has changed if this connection did not set it to the same value before, so the first
+<code>prepare</code> after connecting calibrates every mixer that is asked for.</li>
+<li>The settings are <code>out0_lo_freq_cal_type_default</code> and <code>out1_lo_freq_cal_type_default</code> of a module,
+and <code>auto_sideband_cal</code> of a sequencer.</li>
+<li><code>auto_lo_cal</code> with a <code>dc_offset_i</code> or <code>dc_offset_q</code>, <code>auto_sideband_cal</code> with an <code>amp_ratio</code> or
+<code>phase_error</code>, either of them on a baseband module, and two values of <code>auto_lo_cal</code> other than
+<code>off</code> on one output are <code>InvalidInput</code>. <code>off</code>, and no value, beside another value on the same
+output leave that value, as in <code>qblox-scheduler</code>.</li>
+<li>In Rust, <code>cluster.calibrate_lo(slot, index)</code> and <code>cluster.calibrate_sidebands(slot, sequencer)</code> calibrate
+at once. The index is that of the output on a QCM_RF, and 1 on a QRM_RF.</li>
+</ul>
+<h3 id="external-local-oscillators"><a class="header" href="#external-local-oscillators">External local oscillators</a></h3>
+<p>A baseband module reaches a microwave frequency through an IQ mixer and a local oscillator outside
+the cluster. Both are listed in <code>hardware_description</code>, and the connectivity wires a channel to
+the <code>if</code> of the mixer, the <code>output</code> of the oscillator to its <code>lo</code>, and its <code>rf</code> to the ports.</p>
+<pre><code class="language-json">{
+  "hardware_description": {
+    "cluster0": {"instrument_type": "Cluster", "ref": "internal", "modules": {"2": {"instrument_type": "QCM"}}},
+    "lo0": {"instrument_type": "LocalOscillator", "power": 20},
+    "iq0": {"instrument_type": "IQMixer"}
+  },
+  "hardware_options": {"modulation_frequencies": {"q0:mw-q0.01": {"interm_freq": 50e6}}},
+  "connectivity": {
+    "graph": [
+      ["cluster0.module2.complex_output_0", "iq0.if"],
+      ["lo0.output", "iq0.lo"],
+      ["iq0.rf", "q0:mw"]
+    ]
+  }
+}
+</code></pre>
+<ul>
+<li>The clock frequency is <code>lo_freq + interm_freq</code>, as on an RF module: give one and the other
+follows.</li>
+<li>The ports and clocks on one oscillator share its frequency. One of them gives it, and the
+sequencers of the others are modulated at what is left of their clocks.</li>
+<li>qrace-control does not drive the oscillator. What to set it to is compiled under <code>generic</code>, beside
+the clusters: <code>{"lo0.frequency": 5.05e9, "lo0.power": 20}</code>. Set it with the driver of the
+instrument before the cluster is started.</li>
+<li><code>frequency_param</code> and <code>power_param</code> of the oscillator name what is set, in place of <code>frequency</code>
+and <code>power</code>. A <code>power</code> that is not given is not compiled.</li>
+<li><code>mixer_corrections</code> are those of the module’s output and sequencer.</li>
+<li>A mixer on an RF module, on no channel or no oscillator, a port on two oscillators, and
+frequencies that do not reach the clock or that two ports give differently are <code>InvalidInput</code>.</li>
+</ul>
+<h2 id="compiled-instructions"><a class="header" href="#compiled-instructions">Compiled instructions</a></h2>
+<pre><code class="language-text">CompiledInstructions
+├─ generic: the settings of the local oscillators outside the clusters, if there are any
+└─ clusters[name]: ClusterInstructions
+   ├─ repetitions
+   ├─ settings: reference_source
+   └─ modules[slot]: ModuleInstructions
+      ├─ instrument_type: QCM, QRM, QCM_RF, QRM_RF or QTM
+      ├─ settings: offsets, input gains, attenuations, local oscillator frequencies
+      └─ sequencers[index]: SequencerInstructions
+         ├─ settings: port, clock, channel, modulation frequency, mixer corrections, integration length, ...
+         ├─ sequence: program, waveforms, weights, acquisitions
+         └─ acq_hardware_mapping: where each acquisition label's results are
+</code></pre>
+<p>Settings carry <code>qblox-scheduler</code>’s names. A setting that is <code>null</code> is left as it is on the
+instrument. The instructions are serde types: write them as JSON to keep them, or to pass them to
+another language. As JSON, the clusters are by name at the top, with <code>generic</code> beside them, as in
+<code>qblox-scheduler</code>; a cluster is not called <code>generic</code> when there are such settings.</p>
+<p><code>acq_hardware_mapping</code> leads from a schedule’s <code>acq_label</code> to the sequencer’s raw results;
+<code>get_results</code> follows it for you:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Field</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>acq_label</code></td><td>The label in the schedule.</td></tr>
+<tr><td><code>protocol</code></td><td><code>SSBIntegrationComplex</code>, <code>NumericalSeparatedWeightedIntegration</code>, <code>ThresholdedIQIntegration</code>, <code>Trace</code>, <code>TriggerCount</code>, <code>ThresholdedTriggerCount</code>, <code>Timetag</code> or <code>TimetagTrace</code>.</td></tr>
+<tr><td><code>qblox_acq_index</code></td><td>The acquisition on the sequencer. As text, it is the key in what <code>get_acquisitions</code> returns.</td></tr>
+<tr><td><code>bin_mode</code></td><td><code>average</code>: one bin per acquisition, averaged over the repetitions. <code>append</code>: one bin per acquisition per repetition. <code>distribution</code>, of a <code>TriggerCountDistribution</code>: one bin per count of triggers.</td></tr>
+<tr><td><code>qblox_acq_bin</code></td><td>The bin of the first repetition.</td></tr>
+<tr><td><code>bins_per_repetition</code></td><td>With <code>append</code>, how far apart the bins of successive repetitions are.</td></tr>
+<tr><td><code>count_threshold</code></td><td>Of a <code>ThresholdedTriggerCount</code> only: its <code>threshold</code>, and the <code>condition</code> a count is 1 on, <code>greater_than_equal_to</code> or <code>less_than</code>.</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="the-program"><a class="header" href="#the-program">The program</a></h2>
+<p>The program is the one <code>qblox-scheduler</code> writes, so some of it is not what the schedule says
+line by line:</p>
+<ul>
+<li>A square pulse of 100 ns or more is played as an offset that is set, held and cleared, with
+a 4 ns waveform at its end, so it takes no waveform memory.</li>
+<li>A ramp longer than 2 µs is played in parts of 2 µs by a loop: each part is a ramp from zero on
+an offset that a register steps up, and what is left after the last whole part is a ramp of its
+own, of 4 ns or more: a ramp that leaves 1 to 3 ns is <code>InvalidInput</code>. So it takes the waveform memory of two parts at most, and a register for the rest of the
+program.</li>
+<li>A pulse’s amplitude is a gain on a waveform scaled to full scale; equal shapes share one.</li>
+<li>A sequencer on a real output is in real mode, <code>real_mode_enabled</code>, if something it plays is on
+path Q as <code>qblox-scheduler</code> tells it: a <code>GaussPulse</code> or a <code>DRAGPulse</code> with an amplitude that is
+not zero, a <code>SquarePulse</code> or a <code>NumericalPulse</code> with an <code>amplitude</code> that has an imaginary part,
+or a <code>VoltageOffset</code> on path Q. Samples of a <code>NumericalPulse</code> that have one do not count.</li>
+<li>Waits longer than 65535 ns are split, and many of them become a loop.</li>
+<li>A bin counter is stepped around each acquisition.</li>
+<li>Pulses that overlap on one port and clock are added to one another, and what they add up to is
+within full scale, as one pulse is: the time they take is cut
+where one of them starts or ends, and each piece is one pulse. A piece in which every pulse is
+square is a square pulse; any other is a waveform of its own, a <code>SimpleNumericalPulse</code> in the
+comments. Every pulse of that port and clock is then cut out so, also one that overlaps nothing.</li>
+</ul>
+<h3 id="loops"><a class="header" href="#loops">Loops</a></h3>
+<p>A <a href="timed-schedule.html#loops"><code>LoopOperation</code></a> is a loop in the program of every sequencer that
+does something in it: <code>move 100,R2</code>, a label, the first pass, and <code>loop R2,@label</code>. A sequencer
+that does nothing in it waits for as long.</p>
+<ul>
+<li>Each pass of an acquisition has a bin of its own, so the
+<a href="#results">results</a> are those of the loop written out: a loop of 100 passes with one acquisition
+is 100 values under its label, for each repetition if they are not averaged.</li>
+<li>While a loop runs, what its port and clock do is in the loop: an operation outside it that is
+during it is <code>InvalidInput</code>. Other ports and clocks do what they do meanwhile, in loops of their
+own or not.</li>
+<li>A parameter that is set as a pass ends, such as a phase shift after the last pulse, needs 4 ns
+after it in the pass, or it is <code>InvalidInput</code>.</li>
+<li>Acquisitions are 300 ns apart or more, also from the last of a pass to the first of the next.</li>
+<li>A <code>Trace</code> in a loop is <code>InvalidInput</code>: a module records one trace.</li>
+<li>A <a href="#conditional-playback"><code>ConditionalOperation</code></a> in a loop plays on a result acquired before
+it in the same pass of that loop, as active reset in every pass does. One on a result acquired
+outside its loop, or in a loop it is not in, is <code>Unsupported</code>.</li>
+</ul>
+<h4 id="parameters-in-registers"><a class="header" href="#parameters-in-registers">Parameters in registers</a></h4>
+<p>A <a href="timed-schedule.html#parameters-that-step">parameter that steps</a> is kept in registers, set before
+the loop and changed at the end of each pass:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>What steps</th><th>In each pass</th></tr>
+</thead>
+<tbody>
+<tr><td>The amplitude of a pulse</td><td><code>asr R,16,Rx</code> for each path, <code>set_awg_gain Rx,Ry</code>, <code>play</code>, and <code>add</code></td></tr>
+<tr><td>The amplitude of a long square pulse</td><td>the same with <code>set_awg_offs</code></td></tr>
+<tr><td>A frequency</td><td><code>set_freq R</code>, in quarters of a hertz, and <code>add</code></td></tr>
+<tr><td>A phase shift</td><td><code>set_ph_delta R</code>, of a billion steps in a turn, and <code>add</code>, wrapped at a turn</td></tr>
+<tr><td>A delay</td><td><code>wait R</code>; a wait that becomes longer than 65535 ns is several <code>wait</code>s in a loop</td></tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li>A gain is kept as 32 bits of which the upper 16 are the gain, so that each pass has the gain it
+has written out, or one step of 1/32768 from it.</li>
+<li>A frequency step is a whole number of quarters of a hertz, or <code>InvalidInput</code>.</li>
+<li>A delay that steps waits 4 ns or more in every pass, after what else takes its time.</li>
+<li>An amplitude or a phase steps over at most 65536 passes.</li>
+<li>A pulse with a stepped amplitude overlaps no other on its port and clock, and is not filtered by
+a <a href="#distortion-corrections">distortion correction</a>. A <code>RampPulse</code> longer than 2 µs has no stepped
+amplitude. These are <code>Unsupported</code>.</li>
+<li>The <a href="#the-qtm">QTM</a> has no stepped phase or frequency.</li>
+</ul>
+<h3 id="marker-pulses"><a class="header" href="#marker-pulses">Marker pulses</a></h3>
+<p>A <code>MarkerPulse</code> on a port that is wired to a digital output sets the marker for as long as it
+lasts, 4 ns or more:</p>
+<pre><code class="language-text">set_mrk 4 # set markers to 4 (marker pulse)
+upd_param 1000
+set_mrk 0 # set markers to 0 (default, marker pulse)
+</code></pre>
+<ul>
+<li>The port and clock have a sequencer that sets markers and plays nothing: no output of the
+module is connected to it, and it is not modulated, whatever its clock. A pulse, an offset or
+an acquisition on such a port is <code>InvalidInput</code>, and so is a <code>MarkerPulse</code> on any other but an
+RF output that it switches.</li>
+<li>On an RF module the markers that switch its outputs on stay as they are. On one whose
+<a href="#switching-rf-outputs"><code>rf_output_on</code></a> is not <code>true</code>, a <code>MarkerPulse</code> on a port of an output
+switches that output on.</li>
+<li>The marker pulses of a port are one after the other: one that starts while another lasts is
+<code>InvalidInput</code>. One may follow another at once, or 4 ns or more later.</li>
+<li>A marker that goes low as the schedule ends does so as the next repetition starts, and stays
+high after the last.</li>
+</ul>
+<h3 id="counting-triggers"><a class="header" href="#counting-triggers">Counting triggers</a></h3>
+<p>A QRM counts the triggers on a real input: the times the input rises above <code>ttl_acq_threshold</code>.
+<code>TriggerCount</code>, <code>TriggerCountDistribution</code> and <code>ThresholdedTriggerCount</code> compile for a port that
+is wired to one real input, on a clock of the schedule or on <code>digital</code>, which is not modulated:</p>
+<pre><code class="language-text">acquire_ttl 0,R0,1,996 # Enable TTL acquisition of acq_label:c0, store in bin:R0
+acquire_ttl 0,R0,0,4 # Disable TTL acquisition of acq_label:c0, store in bin:R0
+add R0,1,R0
+</code></pre>
+<ul>
+<li>The window is open for the count’s duration, which is 8 ns or more: its last 4 ns close it.</li>
+<li>The sequencer’s settings say which input is counted, <code>ttl_acq_input_select</code>, above what,
+<code>ttl_acq_threshold</code>, and whether as a distribution, <code>ttl_acq_auto_bin_incr_en</code>.</li>
+<li>A <code>TriggerCount</code> and a <code>ThresholdedTriggerCount</code> have a bin as an integration has, among those
+of the integrations of their port and clock. A count has a window of its own length, and does
+not set the integration length.</li>
+<li>A <code>TriggerCountDistribution</code> has an acquisition of 4096 bins for each label, and the sequencer
+steps the bin of every count that is reached. A port and clock counts as a distribution or not:
+both is <code>InvalidInput</code>.</li>
+<li>A <code>ThresholdedTriggerCount</code> is compared with its threshold when the <a href="#results">results</a> are
+read. One with a <code>feedback_trigger_label</code> is also <a href="#conditional-playback">played on</a>.</li>
+<li>A count on a port that is not wired to one real input is <code>InvalidInput</code>.</li>
+</ul>
+<h2 id="the-qtm"><a class="header" href="#the-qtm">The QTM</a></h2>
+<p>A QTM sets digital outputs and times the triggers on digital inputs. It has eight channels, each
+an output or an input, and no waveforms:</p>
+<pre><code class="language-json">{
+  "hardware_description": {
+    "cluster0": {"instrument_type": "Cluster", "ref": "internal",
+                 "modules": {"5": {"instrument_type": "QTM"}}}
+  },
+  "hardware_options": {
+    "digitization_thresholds": {"qe0:in-digital": {"analog_threshold": 0.5}}
+  },
+  "connectivity": {
+    "graph": [
+      ["cluster0.module5.digital_output_0", "qe0:switch"],
+      ["cluster0.module5.digital_input_4", "qe0:in"]
+    ]
+  }
+}
+</code></pre>
+<ul>
+<li>A channel is <code>digital_output_&lt;n&gt;</code> or <code>digital_input_&lt;n&gt;</code>, 0 to 7, and is one of the two. A
+port is wired to one channel, and a channel has one port and clock.</li>
+<li>The sequencer of a port has the number of its channel. It is not modulated, whatever its clock.</li>
+<li><code>digitization_thresholds</code> gives the volts an input rises above to be a trigger,
+<code>analog_threshold</code>. A port on a QTM takes it and <code>latency_corrections</code>, and no other hardware
+option.</li>
+</ul>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Operation</th><th>On</th><th>Compiles to</th></tr>
+</thead>
+<tbody>
+<tr><td><code>MarkerPulse</code></td><td>an output</td><td><code>set_digital 1,1,&lt;fine&gt;</code> and, when it ends, <code>set_digital 0,1,&lt;fine&gt;</code>.</td></tr>
+<tr><td><code>Timestamp</code></td><td>an input</td><td><code>set_time_ref</code>: the moment the time tags with <code>time_ref: timestamp</code> are counted from.</td></tr>
+<tr><td><code>Timetag</code></td><td>an input</td><td>A window, and the time of one of its triggers.</td></tr>
+<tr><td><code>TimetagTrace</code></td><td>an input</td><td>A window, and the times of all its triggers.</td></tr>
+<tr><td><code>TriggerCount</code>, <code>ThresholdedTriggerCount</code></td><td>an input</td><td>A window, and how many triggers it had.</td></tr>
+<tr><td><code>Trace</code></td><td>an input</td><td>The level of the input each nanosecond.</td></tr>
+</tbody>
+</table>
+</div>
+<pre><code class="language-text">set_time_ref
+upd_param 100
+move 128,R3
+nop
+acquire_timetags 0,R0,1,R3,996 # Enable timetag acquisition of acq_label:t, store in bin:R0
+acquire_timetags 0,R0,0,R3,4 # Disable timetag acquisition of acq_label:t, store in bin:R0
+add R0,1,R0
+</code></pre>
+<ul>
+<li>A <code>fine_start_delay</code> and a <code>fine_end_delay</code> move an edge of a marker pulse or of a window by 0
+to 15.99 ns, in steps of 1/128 ns: the <code>&lt;fine&gt;</code> of <code>set_digital</code>, and the registers of
+<code>acquire_timetags</code>.</li>
+<li>A window lasts 8 ns or more: its last 4 ns close it.</li>
+<li><code>time_source</code> is which trigger of the window is the time tag: <code>first</code>, <code>second</code> or <code>last</code>.
+<code>time_ref</code> is what its time is counted from: the <code>start</code> or the <code>end</code> of the window, its
+<code>first</code> trigger, the last <code>Timestamp</code>, or with <code>port</code> the first trigger on <code>time_ref_port</code>.</li>
+<li>The settings of the channel are under <code>timetag</code> in the sequencer’s settings: <code>analog_threshold</code>,
+<code>time_source</code>, <code>time_ref</code>, <code>time_ref_channel</code>, <code>scope_trace_type</code>, <code>trace_acq_duration</code>, and
+the addresses and thresholds a count is <a href="#conditional-playback">played on</a> with.</li>
+<li>A <code>ThresholdedTriggerCount</code> with a <code>feedback_trigger_label</code> sends one trigger when the count is
+on the side of its threshold that its condition names. The sequencers that play on it wait for
+one trigger, where they count those of a QRM.</li>
+</ul>
+<p>These are <code>InvalidInput</code>:</p>
+<ul>
+<li>A pulse, an offset, a frequency or a phase on a QTM, a <code>MarkerPulse</code> on an input, and a
+<code>Timestamp</code> or an acquisition on an output.</li>
+<li>A <code>Timetag</code>, a <code>TimetagTrace</code>, a <code>Timestamp</code>, a digital input, a fine delay or
+<code>digitization_thresholds</code> on another module.</li>
+<li>An integration and a <code>TriggerCountDistribution</code> on a QTM.</li>
+<li>Two edges of marker pulses, or of windows, less than 7 ns apart, unless they are a whole number
+of nanoseconds apart.</li>
+<li>Time tags of one port with two of <code>time_source</code>, <code>time_ref</code> or <code>time_ref_port</code>; a <code>time_ref</code> of
+<code>timestamp</code> on a port with no <code>Timestamp</code>; and a <code>time_ref_port</code> that the schedule acquires
+nothing on, or that is on another module.</li>
+<li>A <code>TimetagTrace</code> with another acquisition on its port, or under two labels; a <code>Trace</code> with
+another acquisition on its port, a second <code>Trace</code> included, since a channel has one scope; a
+<code>TriggerCount</code> and a <code>ThresholdedTriggerCount</code> on one port; and counts of one port with two
+thresholds or conditions.</li>
+</ul>
+<p><code>prepare</code> sets up each channel in use: its <code>out_mode</code> (<code>sequencer</code> for an output, <code>disabled</code> for
+an input), its threshold, what its time tags are and are counted from, what its scope records, and
+whether it sends a trigger. A value the instructions do not give, such as the threshold of an
+input with no <code>digitization_thresholds</code>, stays as it is on the instrument. <code>get_io_channel_config(slot, channel)</code> reads the configuration of a
+channel, <code>update_io_channel_config(slot, channel, changes)</code> sets some of its values by name, such
+as <code>{"out_mode": "high"}</code>, and <code>get_io_channel_scope_data(slot, channel)</code> reads what its scope
+recorded.</p>
+<h2 id="conditional-playback"><a class="header" href="#conditional-playback">Conditional playback</a></h2>
+<p>An acquisition with a <code>feedback_trigger_label</code> sends its result to an address of the cluster’s
+trigger network, and a <a href="timed-schedule.html#operations"><code>ConditionalOperation</code></a> with that label is
+played by sequencers that count the triggers at that address:</p>
+<pre><code class="language-text"> set_latch_en 1,4                             count triggers
+ ...
+ latch_rst 4       # reset trigger count      4 ns after the acquisition starts; with the wait after it
+ ...
+ set_cond 1,1,0,4  # start conditional playback
+ play 0,1,20                                  played if a trigger was counted, else 4 ns
+ set_cond 1,1,1,4  # else wait
+ upd_param 20                                 so that it lasts as long if none was
+ set_cond 0,0,0,0  # stop conditional playback
+</code></pre>
+<ul>
+<li><code>set_cond</code> has what to play on: the addresses, as a mask with bit <em>n</em> − 1 for address <em>n</em>, and
+the operator, 0 to 5 for <code>or</code>, <code>nor</code>, <code>and</code>, <code>nand</code>, <code>xor</code> and <code>xnor</code>. The <code>set_cond</code> before the
+wait has the operator that holds when the first does not. A conditional on <code>q0</code> and <code>q1</code> with
+<code>and</code> is <code>set_cond 1,3,2,4</code>, and <code>set_cond 1,3,3,4</code> for its wait.</li>
+<li>Each label has an address, 1 to 15, in the order the schedule has them. The sequencer that
+acquires has <code>thresholded_acq_trigger_write_en</code> and <code>thresholded_acq_trigger_write_address</code>;
+each that plays has <code>thresholded_acq_trigger_read_settings</code> for the address.</li>
+<li>A conditional is played by the sequencer of every port and clock it has a pulse on, and of every
+port of a clock whose phase or frequency it changes.</li>
+<li>A conditional needs an acquisition with its label before it, and plays on the last one. Each
+sequencer that plays it forgets its count when an acquisition it plays on starts, so a conditional
+on an earlier result than the last one its sequencers play on is <code>InvalidInput</code>. Several
+conditionals may play on one result.</li>
+<li>A result is counted 364 ns after its acquisition ends, so one that is not to be played on may be
+counted after the next acquisition has started: that of an earlier acquisition on the port, or of
+the last one of the repetition or the pass before. A sequencer then sets its count back later, once
+such results have been counted and before the one it plays on is. The program’s timing stays as it
+is. It is <code>InvalidInput</code> if there is no such time, when the sequencer is free for 4 ns and the
+conditional has not started, or if a result would be counted while the conditional is played. A
+result of the last repetition of an earlier run is not reckoned with.</li>
+<li>A conditional on several labels needs each of them so. Its results are acquired at once: a
+sequencer has forgotten the first of two that are acquired one after the other.</li>
+<li>A sequencer that sends results sends that of every acquisition it does: its acquisitions have one
+label, and another acquisition on its port and clock between a result and a conditional on it is
+<code>InvalidInput</code>.</li>
+<li>While a conditional lasts, nothing else is on its ports and clocks.</li>
+<li>A conditional lasts at most 65535 ns.</li>
+<li>What a conditional sets last, such as a phase at its very end, takes effect right after it, or at
+the start of the next repetition if it ends the schedule.</li>
+<li>An acquisition in a conditional is acquired on the condition. Its bin is there either way: a
+value that was not acquired is NaN, and an average is over the repetitions that acquired it.
+One with a <code>feedback_trigger_label</code> is <code>Unsupported</code>. What a conditional acquires on a port and
+clock that sends results is sent too, so no later conditional plays on the result it played on.</li>
+<li>A <code>ThresholdedTriggerCount</code> with a <code>feedback_trigger_label</code> sends each trigger it counts, and a
+conditional on it plays if they are as many as its <code>threshold</code>, or fewer with the condition
+<code>less_than</code>. The acquisitions that send under one label have one threshold and condition, or
+are all integrations.</li>
+</ul>
+<h2 id="results"><a class="header" href="#results">Results</a></h2>
+<p><code>get_results</code> returns an <code>AcquisitionResult</code> per acquisition label:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Field</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>protocol</code></td><td>As in <code>acq_hardware_mapping</code>.</td></tr>
+<tr><td><code>bin_mode</code></td><td><code>average</code>, <code>append</code> or, of a <code>TriggerCountDistribution</code>, <code>distribution</code>.</td></tr>
+<tr><td><code>repetitions</code></td><td>How many repetitions <code>values</code> holds: 1 with <code>average</code>.</td></tr>
+<tr><td><code>values</code></td><td>Repetition by repetition; within one, the label’s acquisitions in the order they come in the schedule.</td></tr>
+</tbody>
+</table>
+</div>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Protocol</th><th>A value is</th></tr>
+</thead>
+<tbody>
+<tr><td><code>SSBIntegrationComplex</code></td><td>A point in the IQ plane: the integrated input divided by the integration length in nanoseconds. A constant full-scale input gives 1.</td></tr>
+<tr><td><code>NumericalSeparatedWeightedIntegration</code></td><td>A point in the IQ plane: the input integrated against the weights, not divided.</td></tr>
+<tr><td><code>ThresholdedIQIntegration</code></td><td>0 or 1. With <code>average</code>, the fraction of repetitions that were 1.</td></tr>
+<tr><td><code>Trace</code></td><td>A point per nanosecond: the raw input, averaged over the repetitions.</td></tr>
+<tr><td><code>TriggerCount</code></td><td>The triggers that were counted. With <code>average</code>, those of all repetitions together. With <code>distribution</code>, see below.</td></tr>
+<tr><td><code>ThresholdedTriggerCount</code></td><td>0 or 1: whether the count is on the side of its threshold that its condition names. With <code>average</code>, of the count of all repetitions together.</td></tr>
+<tr><td><code>Timetag</code></td><td>Nanoseconds: the time of the window’s time tag, counted from its <code>time_ref</code>. With <code>average</code>, the mean of the repetitions.</td></tr>
+<tr><td><code>TimetagTrace</code></td><td>A list of nanoseconds for each window: the times of all its triggers. The first is counted from the window’s <code>time_ref</code>, and the others are as long after it as they came. A window with no trigger has an empty list.</td></tr>
+</tbody>
+</table>
+</div>
+<p>On a <a href="#the-qtm">QTM</a> a <code>Trace</code> is the level of the input each nanosecond, 0 or 1, as the real part
+of a point. It is what the scope of the channel holds when the results are read, and is not
+averaged.</p>
+<p>In Rust, <code>values</code> is <code>AcquisitionValues::Iq(Vec&lt;Complex64&gt;)</code>, <code>::Thresholded(Vec&lt;f64&gt;)</code>,
+<code>::Counts(Vec&lt;f64&gt;)</code>, <code>::Distribution { counts, occurrences }</code>, <code>::Times(Vec&lt;f64&gt;)</code> or
+<code>::TimeTraces(Vec&lt;Vec&lt;f64&gt;&gt;)</code>; in JSON, a point is <code>[I, Q]</code>. A value nothing was acquired for is
+NaN, <code>null</code> in JSON. <code>qblox-scheduler</code> returns -1 for a thresholded value, a count or a time of a
+QTM that is missing; qrace-control returns NaN there too. A count that a QRM did not acquire is 0, as
+the cluster has it.</p>
+<p>The values of a distribution are how many repetitions counted each number of triggers:
+<code>{"counts": [1, 3], "occurrences": [6, 2]}</code> is 6 repetitions that counted one trigger and 2 that
+counted three. A count that no repetition had is left out, and so are the repetitions that
+counted none.</p>
+<p>The <code>output</code> variables of an OpenQASM program are worked out from these, repetition by repetition,
+by <code>compute_outputs</code>: see <a href="openqasm.html#outputs">Outputs</a>.</p>
+<h3 id="the-bits-of-a-register"><a class="header" href="#the-bits-of-a-register">The bits of a register</a></h3>
+<p><code>join_bits(&amp;results, "c")</code> joins the bits of a register of an
+<a href="openqasm.html#bits">OpenQASM program</a> into one number for each repetition: bit <code>k</code> of the number
+is what <code>c[k]</code> was measured as, so <code>c[0]</code> is the lowest bit.</p>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>let results = cluster.get_results(instructions)?;
+// bit[2] c; c[0] = measure q[0]; c[1] = measure q[1];
+for number in join_bits(&amp;results, "c")? {
+    println!("{number:02b}"); // 00, 01, 10 or 11: c[1] then c[0]
+}
+<span class="boring">}</span></code></pre>
+<ul>
+<li>A bit that is not measured into is 0. One that is measured into several times in a repetition
+has what it was last measured as.</li>
+<li>A bit that is declared alone, <code>bit c;</code>, is a register of one bit.</li>
+<li>A register has at most 64 bits that are joined.</li>
+<li>It is <code>InvalidInput</code> if the results have no bit of the register, if a bit is not 0 or 1 in
+every repetition (the emulator measures nothing, so its bits are NaN), or if a result of that
+name is not a bit: it is averaged, or measured with another protocol.</li>
+</ul>
+<p>It is <code>qrace_control_qblox_join_bits(results, count, register, &amp;numbers)</code> in C, <code>qrace.control.qblox.join_bits</code> in
+Python and <code>qblox.JoinBits</code> in Go. All take what <code>get_results</code> returned.</p>
+<h2 id="limits"><a class="header" href="#limits">Limits</a></h2>
+<p>The compiler refuses what a cluster cannot do, with <code>InvalidInput</code>:</p>
+<ul>
+<li>Times and durations are whole nanoseconds, and operations on one sequencer are at least 4 ns
+apart.</li>
+<li>Acquisitions on one sequencer are at least 300 ns apart, and share one integration length.</li>
+<li>A trace is at most 16384 ns, and a module records one trace. On a QTM each channel records
+one, and its length is not checked.</li>
+<li>A module holds 3,000,000 bins: one for each acquisition of each pass of the loops it is in. The
+compiled instructions name each bin, so a loop of many passes that acquires is as many entries.</li>
+<li>A sequencer’s waveforms hold at most 16384 samples together.</li>
+<li>A sequencer’s program is at most 16384 instructions on a QCM and a QTM, and 12288 on a QRM.</li>
+<li>A module has six sequencers: at most six port and clock pairs. A QTM has eight, one for each
+channel.</li>
+<li>A modulation frequency is at most 500 MHz either way.</li>
+</ul>
+<h2 id="not-supported-yet"><a class="header" href="#not-supported-yet">Not supported yet</a></h2>
+<p>These fail with <code>Unsupported</code>:</p>
+<ul>
+<li>A ramp longer than 2 µs in a <code>ConditionalOperation</code>, or with anything else on its port and
+clock while it plays. One that overlaps another pulse is added to it, sample by sample, and
+is not played in parts.</li>
+<li>Optical modulators, QRC and QSM modules, and their hardware options: there is no
+documentation of them to follow.</li>
+<li><a href="#distortion-corrections">Distortion corrections</a> by hardware filters or by another function,
+<code>distortion_correction_latency_compensation</code>, and <code>compiler_options.retime_allowed</code>.</li>
+<li>A pulse in a loop or a conditional with <a href="#crosstalk"><code>crosstalk</code></a>.</li>
+<li>An acquisition with a <code>feedback_trigger_label</code> in a <code>ConditionalOperation</code>.</li>
+<li>A <code>ConditionalOperation</code> on a result acquired in another <code>LoopOperation</code> than it is in, or in
+none: it plays on a result of its own loop, or of a loop that is written out.</li>
+</ul>
+<p>Some rules are stricter than <code>qblox-scheduler</code>’s:</p>
+<ul>
+<li>An acquisition label is used on one port and clock.</li>
+<li>The acquisitions of one port and clock send their results under one <code>feedback_trigger_label</code>, and
+none comes between a result and a conditional on it. <code>qblox-scheduler</code> compiles both, and the
+cluster then counts results it was not meant to.</li>
+<li>Integration weights are between -1 and 1.</li>
+<li><code>output_att</code> is for a port on an output of an RF module, <code>mixer_corrections</code> for one on a
+complex output, and <code>ttl_acq_threshold</code> for one on a QRM. On another port they are refused, not
+left unused.</li>
+<li><code>auto_lo_cal</code> with offsets, and <code>auto_sideband_cal</code> with an <code>amp_ratio</code> or <code>phase_error</code>, are
+refused. <code>qblox-scheduler</code> warns and leaves the corrections out. It also takes both options on a
+baseband module, where they do nothing.</li>
+<li>A <code>fine_start_delay</code> or <code>fine_end_delay</code> of a count of triggers or of a <code>MarkerPulse</code> is
+refused on a QCM and a QRM, which cannot do it. <code>qblox-scheduler</code> leaves it out without saying
+so.</li>
+<li>A hardware option of a port on a <a href="#the-qtm">QTM</a> other than <code>digitization_thresholds</code> and
+<code>latency_corrections</code> is refused. <code>qblox-scheduler</code> leaves it unused.</li>
+<li>A <code>Trace</code> on a port of a QTM is the one acquisition of that port. <code>qblox-scheduler</code> fails on a
+second one, or on a <code>Timetag</code> beside it, without saying why.</li>
+<li>A count of a QTM is compared with its threshold when the results are read, as a QRM’s is.
+<code>qblox-scheduler</code> returns what the module kept of the comparison.</li>
+<li>A digital output takes marker pulses only, and they do not overlap. <code>qblox-scheduler</code> plays a
+pulse on one as on a real output, and sets the marker low when the first of two marker pulses
+that overlap ends.</li>
+</ul>
+<p>Some are looser, or differ:</p>
+<ul>
+<li>
+<p>The windows of a <code>TimetagTrace</code> are matched to their bins by the loop they are in.
+<code>qblox-scheduler</code> 1.1.1 takes them in the order of the bins of the acquisition, which is another
+order when a port has several in a repetition.</p>
+</li>
+<li>
+<p>An <code>input_gain</code> of one number is that of the real input its port is wired to. <code>qblox-scheduler</code>
+1.1.1 gives it to the input with the number of the port’s output, if it has one.</p>
+</li>
+<li>
+<p>A <code>ConditionalOperation</code> plays on several results and on what an operator makes of them.
+<code>qblox-scheduler</code> plays on one result that is 1.</p>
+</li>
+<li>
+<p>A <code>ConditionalOperation</code> needs its result on the sequencers that play it only. <code>qblox-scheduler</code>
+refuses an acquisition with a label while a result with another label was not played on, so two
+qubits cannot be read out and reset at once there.</p>
+</li>
+<li>
+<p>A conditional that only shifts a phase is conditional. <code>qblox-scheduler</code> 1.1.1 shifts the phase
+whatever was measured.</p>
+</li>
+<li>
+<p>Several conditionals play on one result, a conditional ends with a phase shift, and a qubit is
+measured and played on twice under one <code>acq_label</code>, so also in a loop that is written out.
+<code>qblox-scheduler</code> 1.1.1 refuses each of the three.</p>
+</li>
+<li>
+<p>A conditional that plays nothing, such as one with only an <code>IdlePulse</code>, is a wait.</p>
+</li>
+<li>
+<p>Every pass of an acquisition in a <code>LoopOperation</code> has a bin of its own. <code>qblox-scheduler</code> 1.1.1
+averages the passes into one bin. The programs are the same but for that: a loop with no
+acquisition is the program <code>qblox-scheduler</code> writes, line by line.</p>
+</li>
+<li>
+<p>A pulse keeps its <code>phase</code> when it is added to one that overlaps it. <code>qblox-scheduler</code> 1.1.1 adds
+it as if it had none.</p>
+</li>
+<li>
+<p>A ramp longer than 2 µs has its <code>phase</code>. <code>qblox-scheduler</code> 1.1.1 fails on one that has a phase.</p>
+</li>
+<li>
+<p>A sequencer that plays on an address is set to count one trigger as a result of 1.
+<code>qblox-scheduler</code> leaves that to what the cluster starts with, which is the same.</p>
+</li>
+<li>
+<p>An external local oscillator’s <code>frequency_param</code> and <code>power_param</code> name what is compiled.
+<code>qblox-scheduler</code> 1.1.1 reads them and writes <code>frequency</code> and <code>power</code> whatever they are. A
+<code>power</code> that is not given is left out; <code>qblox-scheduler</code> writes it as <code>null</code>.</p>
+</li>
+<li>
+<p>A port through a mixer whose oscillator no port and clock gives a frequency for is
+<code>InvalidInput</code>. <code>qblox-scheduler</code> 1.1.1 fails on it with a <code>KeyError</code>.</p>
+</li>
+</ul>
+<p>A <code>lo_freq</code> for a port of a baseband module that is not wired through an IQ mixer is not used:
+such a module has no local oscillator.</p>
+<p>Mixers are calibrated in another order: <code>qblox-scheduler</code> 1.1.1 calibrates the sidebands before it
+sets the frequency of the local oscillator, and qrace-control after it, as a module that calibrates on
+its own does.</p>
+<h2 id="how-it-is-checked"><a class="header" href="#how-it-is-checked">How it is checked</a></h2>
+<p><code>crates/instruments/qblox/tests/fixtures</code> holds schedules with what <code>qblox-scheduler</code> compiled them
+to, or the fact that it refused them. The tests compare programs line by line, waveforms and
+weights sample by sample, and the settings. <code>tests/reference/qblox_compile_fixtures.py</code>
+regenerates the fixtures; see <a href="../../contributing/control.html">Contributing</a>.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../../control/reference/timed-schedule.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="../../control/reference/qblox-cluster.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../../control/reference/timed-schedule.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="../../control/reference/qblox-cluster.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../../elasticlunr-ef4e11c1.min.js"></script>
+        <script src="../../mark-09e88c2c.min.js"></script>
+        <script src="../../searcher-09f2665d.js"></script>
+
+        <script src="../../clipboard-1626706a.min.js"></script>
+        <script src="../../highlight-abc7f01d.js"></script>
+        <script src="../../book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../../theme/languages-442920c5.js"></script>
+        <script src="../../theme/versions-82848103.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

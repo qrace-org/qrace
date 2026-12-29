@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-04e36512.js";
+            window.path_to_searchindex_js = "../../searchindex-8d24630d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-3f7a1497.js"></script>
@@ -184,7 +184,7 @@
 <p>The package builds, draws and simulates circuits in Node, and fits them to a device, from JavaScript or TypeScript.
 Its names are Qiskit’s in JavaScript’s casing: <code>measure_all</code> is <code>measureAll</code>.</p>
 <blockquote>
-<p>Nothing is published yet.</p>
+<p>Every release has this package: <a href="../../installing.html">Installing</a> says how to get it.</p>
 </blockquote>
 <pre><code class="language-js">import { QuantumCircuit, simulate } from 'qrace';
 
@@ -203,7 +203,7 @@ console.log(circuit.toQasm());
 </code></pre>
 <p>It needs Node 22 or later, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9 has, or on macOS
 (arm64). <code>require</code> works as <code>import</code> does.</p>
-<p>Until it is published, a package is made from the repository, for the system it is made on, with Rust and Node 24:</p>
+<p>A package can be made from the repository too, for the system it is made on, with Rust and Node 24:</p>
 <pre><code class="language-bash">cd bindings/javascript
 npm ci
 npm run build
