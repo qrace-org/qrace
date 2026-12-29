@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-80582bcf.js";
+            window.path_to_searchindex_js = "../searchindex-68b699cf.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-3f7a1497.js"></script>
@@ -229,6 +229,13 @@ does and the test that shows it, by the same name in every language; add to it w
 language lacks the test:</p>
 <pre><code class="language-shell">uv run --project tools tools/check_capabilities.py
 </code></pre>
+<h2 id="notices"><a class="header" href="#notices">Notices</a></h2>
+<p>Every package has the licence and <a href="https://github.com/qrace-org/qrace/blob/main/NOTICE">NOTICE</a>, which holds the notices of the code that qrace is derived from and of
+the libraries it is built with. Write it again when a <code>Cargo.lock</code> changes, or its CI fails:</p>
+<pre><code class="language-shell">uv run --project tools tools/notices/write_notice.py
+</code></pre>
+<p>The notices of code that you port go in <code>tools/notices/own.txt</code>. <code>tools/release/check_notices.py</code> looks into the packages of
+a release.</p>
 <h2 id="versions"><a class="header" href="#versions">Versions</a></h2>
 <p>All components have one version, <code>{year}.{month}.{patch}</code> without leading zeros. A script checks that every manifest and
 page states it, and gives them all the next one:</p>

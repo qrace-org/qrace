@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-80582bcf.js";
+            window.path_to_searchindex_js = "../searchindex-68b699cf.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-3f7a1497.js"></script>
@@ -216,6 +216,9 @@ source does not say is in <code>crates/interface/c/bindings.toml</code>, as whic
 scripts build. Each language has one script for all its tests, which also checks its
 <a href="https://github.com/qrace-org/qrace/blob/main/qrace-tuner/examples/minimal-backend/README.md">minimal backend</a>:</p>
 <pre><code class="language-shell">../tools/toolchains/image.sh run java bindings/java/scripts/check.sh
+</code></pre>
+<p>Python’s needs no image. <code>uv run</code> builds the package and qrace-control’s from their folders:</p>
+<pre><code class="language-shell">(cd bindings/python &amp;&amp; uv run pytest &amp;&amp; uv run examples/tune_qubit.py)
 </code></pre>
 <p>What the nodes calibrate is guarded by snapshots: the tests that tune each test chip to a pi pulse, and a
 coupler to a benchmarked CZ, on the twin, check the device state they leave against
