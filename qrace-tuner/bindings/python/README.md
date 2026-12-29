@@ -7,6 +7,8 @@ as Python values. [The documentation](https://qrace-org.github.io/qrace/) has th
 A session takes the configurations as types of their own, read and checked in Rust as they are made, and
 qrace-control's own hardware configuration; the twin is qrace-control's.
 
+The files of a chip to try it with are in the repository: `git clone https://github.com/qrace-org/qrace.git`.
+
 ```python
 from pathlib import Path
 
@@ -14,7 +16,7 @@ from qrace.control.qblox import HardwareConfig
 from qrace.twin import Chip, Twin, Wiring
 from qrace.tuner import DeviceConfig, NodeConfig, Session
 
-chip = Path("crates/tuner/tests/chips/two_transmons")
+chip = Path("qrace/qrace-tuner/crates/tuner/tests/chips/two_transmons")
 
 with Twin.start(
     Chip.from_file(chip / "chip.toml"), Wiring.from_file(chip / "wiring.toml"), cluster="cluster0"
@@ -33,12 +35,4 @@ with Twin.start(
         print(session.device_file)
 ```
 
-## Develop
-
-```shell
-uv run pytest
-uv run examples/tune_qubit.py
-```
-
-`uv run` builds the extension module with maturin, and qrace-control's Python package from the folder
-beside this component. The tests start qrace-control's twin themselves.
+How to build and test it is in [the repository](https://github.com/qrace-org/qrace).

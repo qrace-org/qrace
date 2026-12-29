@@ -28,11 +28,4 @@ with Cluster.connect("192.168.0.2", timeout=10.0) as cluster:
 Every type is qrace-control's own Rust one, checked where it is made or read: see
 [the documentation](https://qrace-org.github.io/qrace/).
 
-## Develop
-
-```shell
-cargo build --release -p qrace-control-emulator
-uv run pytest
-```
-
-`uv run` builds the extension module with maturin. The tests start the emulator themselves.
+How to build and test it is in [the repository](https://github.com/qrace-org/qrace).

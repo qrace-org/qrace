@@ -13,19 +13,7 @@ print(circuit.draw())
 print(simulate(circuit, shots=1000).get_counts())
 ```
 
-It runs on Linux with glibc 2.34 or later (x86_64 or arm64), and on macOS (arm64). The reference,
-`docs/src/reference/python.md`, has the rest.
+It runs on Linux with glibc 2.34 or later (x86_64 or arm64), and on macOS (arm64).
+[The documentation](https://qrace-org.github.io/qrace/) has the rest.
 
-| Folder | What it is |
-| --- | --- |
-| `src/`, `examples/` | The package, written by hand over the low layer |
-| `generated/` | The low layer, from qrace-control's wrapper generator. Do not edit it: change the C ABI, or the generator |
-| `src/qrace/_native/` | The library, built by `scripts/build-library.sh` |
-
-Build and test it here, with Rust and [uv](https://docs.astral.sh/uv/):
-
-```sh
-scripts/test.sh
-scripts/test-package.sh
-scripts/test-on-twin.sh
-```
+How to build and test it is in [the repository](https://github.com/qrace-org/qrace).
