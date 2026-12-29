@@ -12,7 +12,7 @@ package = false
 
 [tool.ruff]
 line-length = 120
-src = ["affected", "book", "drawings", "installed", "."]
+src = ["affected", "book", "drawings", "installed", "release", "."]
 
 [tool.pytest.ini_options]
-pythonpath = ["affected", "book", "drawings", "installed", "."]
+pythonpath = ["affected", "book", "drawings", "installed", "release", "."]

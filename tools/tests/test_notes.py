@@ -1,0 +1,61 @@
+# This code is part of qrace.
+#
+# (C) Copyright Chalmers Next Labs AB 2026
+#
+# This code is licensed under the Apache License, Version 2.0. You may
+# obtain a copy of this license in the LICENSE file in the root directory
+# of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+#
+# Any modifications or derivative works of this code must retain this
+# copyright notice, and modified files need to carry a notice indicating
+# that they have been altered from the originals.
+
+"""Tests of what a release's page says."""
+
+import pytest
+
+from notes import find_notes, link_to_repository
+
+CHANGELOG = """# Changelog
+
+## [Unreleased]
+
+- What comes next.
+
+## [2027.2.0] - 2027-02-01
+
+### Added
+
+- What is new.
+
+## [2027.1.0] - 2027-01-10
+
+- The first release.
+"""
+
+
+@pytest.mark.parametrize(
+    ("version", "notes"),
+    [
+        ("2027.2.0", "### Added\n\n- What is new."),
+        ("2027.1.0", "- The first release."),
+        ("2027.1.0-rc.1", "- The first release."),
+        ("2027.3.0-rc.1", "- What comes next."),
+        ("2027.3.0", ""),
+    ],
+)
+def test_a_release_has_the_notes_of_its_version(version, notes):
+    assert find_notes(CHANGELOG, version) == notes
+
+
+def test_a_release_without_a_date_has_no_notes():
+    changelog = CHANGELOG.replace("2027-01-10", "RELEASE-DATE")
+    assert find_notes(changelog, "2027.1.0") == ""
+    assert find_notes(changelog, "2027.1.0-rc.1") == "- The first release."
+
+
+def test_the_links_of_a_release_lead_to_its_files():
+    notes = "[A page](./docs/page.md) and [a site](https://example.com)."
+    assert link_to_repository(notes, "v2027.1.0") == (
+        "[A page](https://github.com/qrace-org/qrace/blob/v2027.1.0/docs/page.md) and [a site](https://example.com)."
+    )

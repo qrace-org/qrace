@@ -1,0 +1,193 @@
+# Builds and tries the packages of a release, and publishes them when a tag v<version> is pushed and all tests have passed.
+#
+# "Run workflow" builds and tries them too, and leaves them as the run's artifacts: it publishes nothing, not even on a tag.
+#
+# Python's packages go to TestPyPI if the variable SHOULD_PUBLISH_TO_STAGING is "true", and to PyPI if
+# SHOULD_PUBLISH_TO_PROD is. A candidate, v<version>-rc.<number>, never goes to PyPI. The other packages and the installers are
+# attached to the release on GitHub.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      images: ${{ steps.images.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - name: Check that the tag, the packages and the changelog have the same version
+        if: github.ref_type == 'tag'
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          uv run --project tools tools/version.py
+          uv run --project tools tools/release/notes.py "$TAG"
+      - name: Check that a release goes to PyPI, where its documentation says it is
+        if: github.event_name == 'push' && !contains(github.ref_name, '-rc.') && vars.SHOULD_PUBLISH_TO_PROD != 'true'
+        run: |
+          echo "SHOULD_PUBLISH_TO_PROD is not true. To try a release, push the tag of a candidate." >&2
+          exit 1
+      - id: images
+        run: |
+          image=$(tools/toolchains/image.sh name base)
+          echo "version=${image##*-}" >> "$GITHUB_OUTPUT"
+
+  tests:
+    if: github.ref_type == 'tag'
+    needs: version
+    uses: ./.github/workflows/tests.yml
+
+  build:
+    name: Build on ${{ matrix.system }}
+    needs: version
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: linux-x86_64, runner: ubuntu-24.04 }
+          - { system: linux-arm64, runner: ubuntu-24.04-arm }
+          - { system: macos-arm64, runner: macos-15 }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      # On Linux the build's image has its own, and only the tests need this one.
+      - name: Install Rust
+        run: |
+          command -v rustup || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          export PATH="$HOME/.cargo/bin:$PATH"
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          version=$(sed -n 's/^ARG RUST_VERSION=//p' tools/toolchains/Dockerfile)
+          rustup toolchain install "$version" --profile minimal
+          rustup default "$version"
+      - name: Build
+        run: |
+          case "$RUNNER_OS" in
+            Linux) tools/release/build-linux.sh dist ;;
+            macOS) tools/release/build-macos.sh dist ;;
+          esac
+      - name: Try the Python packages and the tutorial
+        run: tools/installed/check.sh dist/packages
+      - name: Try the C++ packages
+        run: |
+          command -v pkg-config || sudo apt-get install -y pkg-config
+          tools/release/check-cpp.sh dist/packages
+      - name: Try the backend's installer
+        run: |
+          case "$RUNNER_OS" in
+            Linux) tools/release/check-deb.sh dist/packages/*.deb ;;
+            macOS) tools/release/check-pkg.sh dist/packages/*.pkg ;;
+          esac
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+      - name: Pack and try the Ruby packages
+        run: tools/release/pack.sh ruby dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages-${{ matrix.system }}
+          path: dist/packages
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: libraries-${{ matrix.system }}
+          path: dist/libraries-*.tar.gz
+          if-no-files-found: error
+
+  pack:
+    name: Pack for ${{ matrix.language }}
+    needs: [version, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    container: tergite/qrace-toolchains:${{ matrix.language }}-${{ needs.version.outputs.images }}
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [csharp, dart, go, java, javascript, r, swift]
+    steps:
+      - uses: actions/checkout@v7
+      # The folder belongs to another user than the container's.
+      - run: git config --system --add safe.directory '*'
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: libraries-*
+          path: dist
+          merge-multiple: true
+      - name: Pack and try the packages
+        env:
+          # GitHub gives a container another home than the image's, which has the tools' downloads.
+          HOME: /home/toolchains
+        run: tools/release/pack.sh ${{ matrix.language }} dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages-${{ matrix.language }}
+          path: dist/packages
+          if-no-files-found: error
+
+  # The jobs that publish on GitHub wait for this one, and are left out with it.
+  python:
+    name: Publish to PyPI
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: [tests, build, pack]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: astral-sh/setup-uv@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: packages-*
+          path: dist
+          merge-multiple: true
+      - name: Publish to TestPyPI
+        if: vars.SHOULD_PUBLISH_TO_STAGING == 'true'
+        env:
+          UV_PUBLISH_TOKEN: ${{ secrets.TEST_PYPI_API_TOKEN }}
+        run: uv publish --publish-url https://test.pypi.org/legacy/ --check-url https://test.pypi.org/simple/ dist/*.whl
+      - name: Publish to PyPI
+        if: vars.SHOULD_PUBLISH_TO_PROD == 'true' && !contains(github.ref_name, '-rc.')
+        env:
+          UV_PUBLISH_TOKEN: ${{ secrets.PYPI_API_TOKEN }}
+        run: uv publish --check-url https://pypi.org/simple/ dist/*.whl
+
+  github:
+    name: Publish on GitHub
+    needs: python
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: packages-*
+          path: dist
+          merge-multiple: true
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          uv run --project tools tools/release/notes.py "$TAG" > notes.md
+          case "$TAG" in *-rc.*) prerelease=true ;; *) prerelease=false ;; esac
+          # Given the files, gh uploads them to a draft and then publishes it.
+          gh release create "$TAG" dist/* --verify-tag --title "qrace ${TAG#v}" --notes-file notes.md \
+            --prerelease="$prerelease"
+
+  documentation:
+    if: ${{ !contains(github.ref_name, '-rc.') }}
+    needs: github
+    permissions:
+      contents: write
+    uses: ./.github/workflows/docs.yml

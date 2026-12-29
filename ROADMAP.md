@@ -25,8 +25,8 @@ it. How the parts work today is in the design of each: [SDK](./qrace-sdk/docs/sr
 ## 1. The first release
 
 - Version 2027.1.0: PyPI first, then each language's registry as its account exists.
-- Packages of every language for Linux on x86_64 and arm64 and for macOS on Apple silicon, built by GitHub's machines. The
-  Python wheel of the backend needs glibc 2.39, and should need an older one.
+- A trial of `.github/workflows/release.yml` on GitHub's machines, which has only been rehearsed on arm64 so far.
+- A certificate of Apple's, without which macOS refuses the backend's installer until its user allows it.
 - The documentation online, with a menu of versions.
 
 ## 2. Real hardware

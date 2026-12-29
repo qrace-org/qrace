@@ -60,6 +60,30 @@ uv run --project tools tools/version.py <new version>
 After that, `cargo check` in each component updates its `Cargo.lock`, and the tests of the generated layers say how to
 write those again.
 
+## Releases
+
+`.github/workflows/release.yml` makes a release on GitHub, for the tag `v<version>`:
+
+1. Give all components the version with `tools/version.py`, and its changes a section in the changelog. Merge that to `main`.
+2. On GitHub, "Run workflow" builds the packages, and publishes nothing. It tries those for one system on that system, and
+   those for several on Linux x86_64.
+3. Push the tag. After all tests, the Python packages go to TestPyPI if the repository's variable
+   `SHOULD_PUBLISH_TO_STAGING` is `true`, and to PyPI if `SHOULD_PUBLISH_TO_PROD` is, which a release needs. Their tokens
+   are the secrets `TEST_PYPI_API_TOKEN` and `PYPI_API_TOKEN`. The other packages and the installers are attached to the
+   release.
+4. If a job fails, choose "Re-run failed jobs". "Re-run all jobs" would build other files under the same version, which PyPI
+   refuses once it has the first.
+
+The tag `v<version>-rc.<number>` makes a candidate: it goes to TestPyPI at most, and the documentation leaves it out.
+
+The scripts in `tools/release` do the work, so that it can be tried without GitHub:
+
+```bash
+tools/release/build-linux.sh dist
+tools/release/check-deb.sh dist/packages/*.deb
+tools/toolchains/image.sh run java tools/release/pack.sh java dist
+```
+
 ## Commits, changelog and roadmap
 
 - One logical change per commit, with its tests, its documentation and its entry in the changelog.
