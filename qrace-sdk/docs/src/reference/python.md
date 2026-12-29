@@ -33,6 +33,19 @@ pip install "$(bindings/python/scripts/build-package.sh)"
 
 The program above is `bindings/python/examples/bell.py`.
 
+The wheel puts [the `qrace` command](cli.md) in the environment too, with its manual and completions. Its extras install
+the other components, all of the same version:
+
+| Extra | Adds |
+|---|---|
+| `qrace[control]` | `qrace.control`, which compiles programs for a cluster and runs them, and `qrace.twin`, a simulated chip |
+| `qrace[tuner]` | `qrace.tuner`, which calibrates a chip, and what it needs of `qrace[control]` |
+| `qrace[backend]` | `qrace backend`, the server that runs jobs on a chip |
+| `qrace[all]` | All of them |
+
+`qrace[backend]`, and `qrace[all]` with it, needs a later Linux than the rest: glibc 2.39, as Ubuntu 24.04 and Debian 13
+have.
+
 ## Circuits
 
 [Circuits](circuit.md) says what each method does. In Python they are:

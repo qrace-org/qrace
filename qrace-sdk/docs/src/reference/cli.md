@@ -3,6 +3,8 @@
 `qrace` draws, runs, fits to a device and formats an OpenQASM 3 program from a terminal. It also starts the other
 [components](#components).
 
+The [Python wheel](python.md) installs it, and so does Rust:
+
 ```bash
 cargo install --path crates/interface/cli
 ```

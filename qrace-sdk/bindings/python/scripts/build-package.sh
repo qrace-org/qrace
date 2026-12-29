@@ -25,6 +25,7 @@ Darwin) system=macosx_11_0_arm64 ;;
 esac
 
 "$python_dir/scripts/build-library.sh" >&2
+"$python_dir/../scripts/build-command.sh" "$work_dir/command" >&2
 cd "$python_dir"
 # The low layer is a link in `src`, and a folder like any other in the wheel.
 cp -RL README.md pyproject.toml src ../../LICENSE "$work_dir"
