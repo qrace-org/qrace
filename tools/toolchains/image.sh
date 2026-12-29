@@ -74,7 +74,10 @@ run_in_image() {
         fi
         mv "$passwd_file.$$" "$passwd_file"
     fi
+    # Docker on a Mac ignores locks on files of the host, and Cargo's builds then damage each other's files: uv is to
+    # build one package after another.
     docker run --rm \
+        --env UV_CONCURRENT_BUILDS=1 \
         --user "$(id -u):$(id -g)" \
         --volume "$repository_dir:/work" \
         --volume "$passwd_file:/etc/passwd:ro" \

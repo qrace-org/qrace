@@ -87,7 +87,8 @@ tools/toolchains/image.sh build ruby
 tools/toolchains/image.sh run ruby qrace-sdk/bindings/ruby/scripts/check.sh
 ```
 
-`image.sh run` runs a command in the folder it is called from.
+`image.sh run` runs a command in the folder it is called from. On a Mac, run one at a time in a checkout: Docker ignores
+there the locks that keep Cargo's builds apart.
 
 GitLab's jobs start in the same images, so that they download no tools. After a change to `tools/toolchains/Dockerfile`,
 write the new name of the shared image, which `image.sh name base` prints, in `.gitlab-ci.yml` and `.gitlab/checks.yml`,
