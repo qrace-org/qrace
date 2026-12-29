@@ -16,7 +16,7 @@
 # Beside the versions it writes versions.json, from which docs/theme/versions.js makes the menu of versions.
 #
 # Usage: docs/publish.sh <version>
-#   <version> is "dev" or a release such as 2027.1.0
+#   <version> is "dev" or a release, {year}.{month}.{patch}
 
 set -euo pipefail
 
@@ -35,7 +35,7 @@ main() {
   fi
   local version="$1"
   if ! [[ "$version" =~ ^(dev|[0-9]{4}\.[0-9]{1,2}\.[0-9]+)$ ]]; then
-    echo "'$version' is neither dev nor a release such as 2027.1.0" >&2
+    echo "'$version' is neither dev nor a release, {year}.{month}.{patch}" >&2
     exit 2
   fi
   local site_dir
@@ -66,11 +66,10 @@ copy_book() {
   # .nojekyll stops GitHub Pages from dropping mdBook's files that start with an underscore.
   touch "$site_dir/.nojekyll"
 
+  # The packages link to the latest documentation. Before the first release, which may have candidates, that is dev's.
   local newest_release
   newest_release="$(list_releases "$site_dir" | sed -n 1p)"
-  if [ -n "$newest_release" ]; then
-    replace_dir "$site_dir/$newest_release" "$site_dir/$LATEST_ALIAS"
-  fi
+  replace_dir "$site_dir/${newest_release:-$DEV_VERSION}" "$site_dir/$LATEST_ALIAS"
 }
 
 write_index() {
