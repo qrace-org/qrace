@@ -36,7 +36,7 @@ cd "$work_dir/bell"
 dotnet new console --framework net8.0 --no-restore
 cp "$csharp_dir/examples/Bell.cs" Program.cs
 cp "$csharp_dir"/../../crates/twin/twin/examples/data/* .
-dotnet add package Qrace.Control --source "$package_dir"
+dotnet add package Qrace.Control --prerelease --source "$package_dir"
 dotnet build
 dotnet run --no-build > output.txt
 diff "$csharp_dir/examples/Bell.txt" output.txt
