@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -11,49 +11,49 @@
 // that they have been altered from the originals.
 //
 
-package alqontrol_test
+package qrace_test
 
 import (
 	"strings"
 	"testing"
 
-	alqontrol "github.com/chalmersnextlabs/alqontrol/bindings/go"
-	. "github.com/chalmersnextlabs/alqontrol/bindings/go/internal/testutils"
+	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	. "github.com/qrace-org/qrace/qrace-sdk/bindings/go/internal/testutils"
 )
 
 func TestACircuitHasAsManyQubitsAndBitsAsItIsGiven(t *testing.T) {
-	circuit := Must(alqontrol.NewQuantumCircuit(3, 2))
+	circuit := Must(qrace.NewQuantumCircuit(3, 2))
 	circuit.AddQuantumRegister(1, "ancilla")
 
-	RequireEqual(t, circuit.QRegs(), []alqontrol.Register{{Name: "q", Size: 3}, {Name: "ancilla", Size: 1}})
-	RequireEqual(t, circuit.CRegs(), []alqontrol.Register{{Name: "c", Size: 2}})
+	RequireEqual(t, circuit.QRegs(), []qrace.Register{{Name: "q", Size: 3}, {Name: "ancilla", Size: 1}})
+	RequireEqual(t, circuit.CRegs(), []qrace.Register{{Name: "c", Size: 2}})
 	RequireEqual(t, circuit.NumQubits(), 4)
 	RequireEqual(t, circuit.NumClbits(), 2)
 }
 
 func TestACircuitIsReadFromAFile(t *testing.T) {
-	circuit := Must(alqontrol.QuantumCircuitFromQASMFile("../../examples/bell.qasm"))
+	circuit := Must(qrace.QuantumCircuitFromQASMFile("../../examples/bell.qasm"))
 
 	RequireEqual(t, Must(circuit.CountOps()), Must(MakeBellPair().CountOps()))
 }
 
 func TestAFileThatIsNoneOrAFolderIsRefused(t *testing.T) {
 	for _, file := range []string{"../../examples/none.qasm", "../../examples"} {
-		_, err := alqontrol.QuantumCircuitFromQASMFile(file)
-		RequireRefused(t, err, alqontrol.InvalidInput, file)
+		_, err := qrace.QuantumCircuitFromQASMFile(file)
+		RequireRefused(t, err, qrace.InvalidInput, file)
 	}
 }
 
 func TestAMistakeInAProgramIsAnErrorWithWhereItIs(t *testing.T) {
-	_, err := alqontrol.QuantumCircuitFromQASM("qubit q;\n\n  ¤")
+	_, err := qrace.QuantumCircuitFromQASM("qubit q;\n\n  ¤")
 
-	refused := RequireRefused(t, err, alqontrol.InvalidInput, "unexpected character '¤'")
+	refused := RequireRefused(t, err, qrace.InvalidInput, "unexpected character '¤'")
 	RequireEqual(t, []int{refused.Line, refused.Column}, []int{3, 3})
 	RequireEqual(t, err.Error(), refused.Message)
 }
 
 func TestNoQubitsAreEveryQubitToABarrierAndToADelay(t *testing.T) {
-	circuit := Must(alqontrol.NewQuantumCircuit(2, 0))
+	circuit := Must(qrace.NewQuantumCircuit(2, 0))
 	circuit.Barrier()
 	circuit.Barrier(0, 1)
 	circuit.Delay(1, nil, "ns")
@@ -63,14 +63,14 @@ func TestNoQubitsAreEveryQubitToABarrierAndToADelay(t *testing.T) {
 }
 
 func TestOnceAMethodHasFailedTheCircuitIsNotUsed(t *testing.T) {
-	failed := Must(alqontrol.NewQuantumCircuit(2, 2))
+	failed := Must(qrace.NewQuantumCircuit(2, 2))
 	failed.H(2)
 	failed.Measure([]int{0, 1}, []int{0})
-	good := Must(alqontrol.NewQuantumCircuit(2, 0))
-	observable := Must(alqontrol.NewSparsePauliOp([]string{"ZZ"}, []float64{1}))
-	target := Must(alqontrol.NewTarget(2, [][2]int{{0, 1}}, []string{"cz"}))
+	good := Must(qrace.NewQuantumCircuit(2, 0))
+	observable := Must(qrace.NewSparsePauliOp([]string{"ZZ"}, []float64{1}))
+	target := Must(qrace.NewTarget(2, [][2]int{{0, 1}}, []string{"cz"}))
 
-	RequireRefused(t, failed.Err(), alqontrol.InvalidInput, "there is no qubit 2")
+	RequireRefused(t, failed.Err(), qrace.InvalidInput, "there is no qubit 2")
 	for name, err := range map[string]error{
 		"Copy":                failed.Copy().Err(),
 		"AssignParameters":    getError(failed.AssignParameters(nil)),
@@ -87,22 +87,22 @@ func TestOnceAMethodHasFailedTheCircuitIsNotUsed(t *testing.T) {
 		"Draw":                getError(failed.Draw(nil)),
 		"DrawSVG":             getError(failed.DrawSVG(nil)),
 		"DrawLaTeX":           getError(failed.DrawLaTeX(nil)),
-		"PhaseEstimation":     getError(alqontrol.PhaseEstimation(1, failed)),
-		"GroverOperator":      getError(alqontrol.GroverOperator(failed, nil)),
-		"GroverOperator from": getError(alqontrol.GroverOperator(good, failed)),
-		"GetCountsOfShots":    getError(alqontrol.GetCountsOfShots(failed, nil)),
-		"Simulate":            getError(alqontrol.Simulate(t.Context(), failed, nil)),
-		"GetStatevector":      getError(alqontrol.GetStatevector(t.Context(), failed)),
-		"GetExpectationValue": getError(alqontrol.GetExpectationValue(t.Context(), failed, observable)),
-		"GetGradient":         getError(alqontrol.GetGradient(t.Context(), failed, nil, observable)),
-		"Transpile":           getError(alqontrol.Transpile(t.Context(), failed, target, nil)),
+		"PhaseEstimation":     getError(qrace.PhaseEstimation(1, failed)),
+		"GroverOperator":      getError(qrace.GroverOperator(failed, nil)),
+		"GroverOperator from": getError(qrace.GroverOperator(good, failed)),
+		"GetCountsOfShots":    getError(qrace.GetCountsOfShots(failed, nil)),
+		"Simulate":            getError(qrace.Simulate(t.Context(), failed, nil)),
+		"GetStatevector":      getError(qrace.GetStatevector(t.Context(), failed)),
+		"GetExpectationValue": getError(qrace.GetExpectationValue(t.Context(), failed, observable)),
+		"GetGradient":         getError(qrace.GetGradient(t.Context(), failed, nil, observable)),
+		"Transpile":           getError(qrace.Transpile(t.Context(), failed, target, nil)),
 	} {
 		t.Run(name, func(t *testing.T) { RequireEqual(t, err, failed.Err()) })
 	}
 }
 
 func TestACircuitListsWhatItDoes(t *testing.T) {
-	circuit := Must(alqontrol.QuantumCircuitFromQASM(`include "stdgates.inc"; qubit[2] q; bit[2] c; bit d; negctrl @ rx(0.5) q[1], q[0];` +
+	circuit := Must(qrace.QuantumCircuitFromQASM(`include "stdgates.inc"; qubit[2] q; bit[2] c; bit d; negctrl @ rx(0.5) q[1], q[0];` +
 		` c = measure q; d = measure q[0];` +
 		` if (c == 2) { x q[1]; if (d) { delay[2s] q[0]; } } else { h q[0]; }`))
 
@@ -116,16 +116,16 @@ func TestACircuitListsWhatItDoes(t *testing.T) {
 	RequireEqual(t, crx.Condition == nil, true)
 	RequireEqual(t, measurement.Name, "measure")
 	RequireEqual(t, measurement.Clbits, []int{1})
-	RequireEqual(t, *branch.Condition, alqontrol.Condition{Clbits: []int{0, 1}, Values: []uint64{2}})
+	RequireEqual(t, *branch.Condition, qrace.Condition{Clbits: []int{0, 1}, Values: []uint64{2}})
 	RequireEqual(t, branch.IfBlock[0].Name, "x")
 	RequireEqual(t, branch.ElseBlock[0].Name, "h")
 	inner := branch.IfBlock[1]
-	RequireEqual(t, *inner.Condition, alqontrol.Condition{Clbits: []int{2}, Values: []uint64{1}})
+	RequireEqual(t, *inner.Condition, qrace.Condition{Clbits: []int{2}, Values: []uint64{1}})
 	RequireEqual(t, inner.IfBlock[0].Params, []float64{2})
 }
 
 func TestANameInAnAngleIsANewParameterOfTheCircuit(t *testing.T) {
-	circuit := Must(alqontrol.NewQuantumCircuit(1, 0))
+	circuit := Must(qrace.NewQuantumCircuit(1, 0))
 
 	circuit.AppendExpressions("rx", []string{"2 * theta"}, []int{0})
 	circuit.AppendExpressions("rz", []string{"theta + phi"}, []int{0})
@@ -133,19 +133,19 @@ func TestANameInAnAngleIsANewParameterOfTheCircuit(t *testing.T) {
 	RequireEqual(t, circuit.Err(), nil)
 	RequireEqual(t, circuit.Parameters(), []string{"theta", "phi"})
 	circuit.AppendExpressions("rx", []string{"2 *"}, []int{0})
-	RequireRefused(t, circuit.Err(), alqontrol.InvalidInput, "cannot be read")
+	RequireRefused(t, circuit.Err(), qrace.InvalidInput, "cannot be read")
 }
 
 func TestAParameterIsGivenAValueInANewCircuit(t *testing.T) {
 	program := "input float theta; input float phi; qubit q; rx(theta) q; rz(phi) q;"
-	circuit := Must(alqontrol.QuantumCircuitFromQASM(program))
+	circuit := Must(qrace.QuantumCircuitFromQASM(program))
 
 	assigned := Must(circuit.AssignParameters(map[string]float64{"phi": 0.5}))
 
 	RequireEqual(t, assigned.Parameters(), []string{"theta"})
 	RequireEqual(t, circuit.Parameters(), []string{"theta", "phi"})
 	_, err := circuit.AssignParameters(map[string]float64{"lam": 1})
-	RequireRefused(t, err, alqontrol.InvalidInput, "no input named 'lam'")
+	RequireRefused(t, err, qrace.InvalidInput, "no input named 'lam'")
 }
 
 func TestACopyIsApartFromItsCircuit(t *testing.T) {
@@ -162,9 +162,9 @@ func TestACopyIsApartFromItsCircuit(t *testing.T) {
 }
 
 func TestACircuitMadeOfOthersLeavesThemAsTheyAre(t *testing.T) {
-	circuit := Must(alqontrol.NewQuantumCircuit(3, 0))
+	circuit := Must(qrace.NewQuantumCircuit(3, 0))
 	circuit.H(0)
-	flip := Must(alqontrol.NewQuantumCircuit(1, 0))
+	flip := Must(qrace.NewQuantumCircuit(1, 0))
 	flip.X(0)
 
 	composed := Must(circuit.Compose(Must(flip.Control(1)), []int{2, 0}, nil))
@@ -177,11 +177,11 @@ func TestACircuitMadeOfOthersLeavesThemAsTheyAre(t *testing.T) {
 func TestAProgramIsFormattedAndOneOfOpenQASM2Converted(t *testing.T) {
 	program := "OPENQASM 2.0;\ninclude \"qelib1.inc\";"
 
-	RequireEqual(t, Must(alqontrol.FormatQASM("qubit   q;h    q;")), "qubit q;\nh q;\n")
-	RequireEqual(t, Must(alqontrol.ConvertQASM2(program)), "OPENQASM 3.0;\ninclude \"stdgates.inc\";")
+	RequireEqual(t, Must(qrace.FormatQASM("qubit   q;h    q;")), "qubit q;\nh q;\n")
+	RequireEqual(t, Must(qrace.ConvertQASM2(program)), "OPENQASM 3.0;\ninclude \"stdgates.inc\";")
 }
 
-func requireEnd(t *testing.T, circuit *alqontrol.QuantumCircuit, end string) {
+func requireEnd(t *testing.T, circuit *qrace.QuantumCircuit, end string) {
 	t.Helper()
 	if program := Must(circuit.ToQASM()); !strings.HasSuffix(program, end) {
 		t.Fatalf("%s does not end with %s", program, end)

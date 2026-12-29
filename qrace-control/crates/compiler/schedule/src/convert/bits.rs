@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -13,8 +13,8 @@
 //! Bits that are given a value, which is known when the program is converted: a bit that a
 //! qubit is measured into is not, until the program is run.
 
-use rfqontrol_error::{ErrorKind, Result};
-use rfqontrol_qasm::ast::{
+use qrace_control_error::{ErrorKind, Result};
+use qrace_control_qasm::ast::{
     AssignmentOperator, Expression, ExpressionKind, Identifier, IndexedIdentifier, Operand, Span,
 };
 

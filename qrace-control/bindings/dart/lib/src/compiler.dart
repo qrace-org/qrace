@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -11,8 +11,8 @@
 // that they have been altered from the originals.
 
 import 'configuration.dart';
-import 'generated/rfqontrol/api.dart' as layer;
-import 'generated/rfqontrol/enums.dart';
+import 'generated/qrace_control/api.dart' as layer;
+import 'generated/qrace_control/enums.dart';
 import 'input.dart';
 import 'schedule.dart';
 

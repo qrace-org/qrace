@@ -1,4 +1,4 @@
-# rfqontrol for Swift
+# qrace-control for Swift
 
 OpenQASM 3 programs compiled for Qblox clusters and run on them, in Swift 6, with no Python. A twin of a chip stands
 in where there is no hardware.
@@ -7,7 +7,7 @@ in where there is no hardware.
 
 ```swift
 import Foundation
-import Rfqontrol
+import QraceControl
 
 let device = try DeviceConfig(contentsOfFile: "device.json")
 let hardware = try HardwareConfig(contentsOfFile: "hardware.json")
@@ -26,14 +26,14 @@ if case .thresholded(let bits) = results["c[0]"]!.values {
 }
 ```
 
-The files are in rfqontrol's `crates/twin/twin/examples/data`. It runs on Linux with glibc 2.35 or later
+The files are in qrace-control's `crates/twin/twin/examples/data`. It runs on Linux with glibc 2.35 or later
 (x86_64 or arm64) and on macOS 14 or later (arm64). The reference, `docs/src/reference/swift.md`, has the rest.
 
 | Folder | What it is |
 | --- | --- |
-| `Sources/Rfqontrol/` | The package, written by hand over the low layers |
+| `Sources/QraceControl/` | The package, written by hand over the low layers |
 | `generated/` | The low layers of the library and of its twin, from the wrapper generator. Do not edit them: change the generator |
-| `Sources/CRfqontrol/`, `Sources/CRfqontrolTwin/` | The C headers of the two, as modules |
+| `Sources/CQraceControl/`, `Sources/CQraceTwin/` | The C headers of the two, as modules |
 | `lib/` | The libraries built for each system, by `scripts/build-libraries.sh` |
 
 Build and test it here, with Swift 6, or at the root of the repository in the toolchain image:

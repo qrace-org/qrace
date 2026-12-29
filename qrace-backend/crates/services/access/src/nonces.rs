@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -14,8 +14,8 @@
 
 use std::time::Duration;
 
-use bcc_db::{Db, DbError};
 use chrono::Utc;
+use qrace_backend_db::{Db, DbError};
 
 /// Claims a request's nonce for `ttl`, so that the request cannot be replayed; false if
 /// another request claimed it first

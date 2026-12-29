@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -15,13 +15,13 @@ package schedule
 import (
 	"fmt"
 
-	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/ffi"
+	control "github.com/qrace-org/qrace/qrace-control/bindings/go"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/internal/ffi"
 )
 
 // The documents of this package are held by the library, and checked where they are made, so
 // that none that is wrong exists to be compiled: an attribute that a document does not have, one
-// of the wrong type and one out of its range are rfqontrol.InvalidInput. They cannot change. The
+// of the wrong type and one out of its range are control.InvalidInput. They cannot change. The
 // zero value of each holds none, and is refused where one is wanted.
 //
 // They are the formats of qblox-scheduler, which have hundreds of attributes, so none is a struct
@@ -38,8 +38,8 @@ type (
 // DeviceConfig is a qblox-scheduler device configuration.
 type DeviceConfig struct{ deviceDocument }
 
-// ParseDeviceConfig reads the text of a device configuration, rfqontrol.JSON or rfqontrol.YAML.
-func ParseDeviceConfig(text string, format rfqontrol.Format) (DeviceConfig, error) {
+// ParseDeviceConfig reads the text of a device configuration, control.JSON or control.YAML.
+func ParseDeviceConfig(text string, format control.Format) (DeviceConfig, error) {
 	document, err := ffi.Parse[ffi.DeviceConfig](text, format)
 	return DeviceConfig{document}, err
 }
@@ -61,7 +61,7 @@ const (
 
 // NewDeviceConfig makes the configuration of a device of no qubits: one that compiles
 // schedules of pulses and of the gates their own calibrations play, as a converted program's
-// are. A strategy that is neither ASAP nor ALAP is rfqontrol.InvalidInput.
+// are. A strategy that is neither ASAP nor ALAP is control.InvalidInput.
 func NewDeviceConfig(name string, strategy SchedulingStrategy) (DeviceConfig, error) {
 	names := map[SchedulingStrategy]string{ASAP: "asap", ALAP: "alap"}
 	strategyName, ok := names[strategy]
@@ -81,7 +81,7 @@ type Schedule struct{ scheduleDocument }
 
 // WithRepetitions is a copy of the schedule that is run repetitions times.
 //
-// It fails with rfqontrol.InvalidInput if repetitions is 0, or the schedule is the zero value.
+// It fails with control.InvalidInput if repetitions is 0, or the schedule is the zero value.
 func (s Schedule) WithRepetitions(repetitions uint32) (Schedule, error) {
 	repeated, err := ffi.ScheduleWithRepetitions(s.Document(), repetitions)
 	if err != nil {
@@ -90,14 +90,14 @@ func (s Schedule) WithRepetitions(repetitions uint32) (Schedule, error) {
 	return FromDocument(repeated), nil
 }
 
-// FromDocument is the schedule of a document the library holds, for the packages of rfqontrol
+// FromDocument is the schedule of a document the library holds, for the packages of qrace-control
 // that make one; only they can name its type.
 func FromDocument(document ffi.Document[ffi.Schedule]) Schedule {
 	return Schedule{document}
 }
 
-// ParseSchedule reads the text of a schedule, rfqontrol.JSON.
-func ParseSchedule(text string, format rfqontrol.Format) (Schedule, error) {
+// ParseSchedule reads the text of a schedule, control.JSON.
+func ParseSchedule(text string, format control.Format) (Schedule, error) {
 	document, err := ffi.Parse[ffi.Schedule](text, format)
 	return Schedule{document}, err
 }
@@ -112,8 +112,8 @@ func ReadSchedule(path string) (Schedule, error) {
 // configuration is compiled for.
 type TimedSchedule struct{ timedDocument }
 
-// ParseTimedSchedule reads the text of a timed schedule, rfqontrol.JSON.
-func ParseTimedSchedule(text string, format rfqontrol.Format) (TimedSchedule, error) {
+// ParseTimedSchedule reads the text of a timed schedule, control.JSON.
+func ParseTimedSchedule(text string, format control.Format) (TimedSchedule, error) {
 	document, err := ffi.Parse[ffi.TimedSchedule](text, format)
 	return TimedSchedule{document}, err
 }

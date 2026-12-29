@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,7 +12,7 @@
 
 //! A circuit is drawn through the public API alone.
 
-use alqontrol::{
+use qrace_sdk::{
     DrawOptions, HistogramOptions, QuantumCircuit, SimulationOptions, SvgOptions, Theme, draw,
     draw_histogram_svg, draw_svg, simulate,
 };

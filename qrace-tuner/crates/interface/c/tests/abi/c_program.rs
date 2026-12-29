@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -33,7 +33,7 @@ fn a_c_program_tunes_a_qubit_on_the_twin() {
         .arg(crate_dir.join("include"))
         .arg("-L")
         .arg(libraries)
-        .arg("-lrfqontrol_tuner_ffi")
+        .arg("-lqrace_tuner_ffi")
         .arg(format!("-Wl,-rpath,{}", libraries.display()))
         .arg("-o")
         .arg(&program)
@@ -71,11 +71,11 @@ fn a_c_program_tunes_a_qubit_on_the_twin() {
 }
 
 /// The shared library cargo built for this test: the newest of those it put in a folder the test's
-/// executable is in, or in that folder's `build/rfqontrol-tuner-ffi/*/out`, where cargo builds a
+/// executable is in, or in that folder's `build/qrace-tuner-ffi/*/out`, where cargo builds a
 /// package's libraries without copying them out.
 fn get_library() -> PathBuf {
     let name = format!(
-        "{}rfqontrol_tuner_ffi{}",
+        "{}qrace_tuner_ffi{}",
         std::env::consts::DLL_PREFIX,
         std::env::consts::DLL_SUFFIX
     );
@@ -83,7 +83,7 @@ fn get_library() -> PathBuf {
     let mut candidates = Vec::new();
     for folder in executable.ancestors().skip(1) {
         candidates.push(folder.join(&name));
-        if let Ok(builds) = fs::read_dir(folder.join("build/rfqontrol-tuner-ffi")) {
+        if let Ok(builds) = fs::read_dir(folder.join("build/qrace-tuner-ffi")) {
             candidates.extend(
                 builds
                     .flatten()

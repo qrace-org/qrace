@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -19,9 +19,9 @@
 //! ```no_run
 //! use std::time::Duration;
 //!
-//! use rfqontrol_spirack::{ModuleType, SpiRack};
+//! use qrace_control_spirack::{ModuleType, SpiRack};
 //!
-//! # fn main() -> rfqontrol_error::Result<()> {
+//! # fn main() -> qrace_control_error::Result<()> {
 //! let mut rack = SpiRack::connect("/dev/ttyACM0", Duration::from_secs(1))?;
 //! rack.add_spi_module(2, ModuleType::S4g)?;
 //! rack.set_current(2, 0, 1.5e-3)?; // module 2, dac 0, in amperes

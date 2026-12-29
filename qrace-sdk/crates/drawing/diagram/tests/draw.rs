@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,7 +12,7 @@
 
 //! Circuits are drawn as the text a terminal shows.
 
-use alqontrol_diagram::{DrawOptions, draw};
+use qrace_sdk_diagram::{DrawOptions, draw};
 
 /// The drawing of a program, on lines as long as the circuit.
 fn draw_whole(text: &str) -> String {
@@ -20,8 +20,8 @@ fn draw_whole(text: &str) -> String {
 }
 
 fn draw_folded(text: &str, fold: Option<usize>) -> String {
-    let program = rfqontrol_qasm::parse(text).expect("a program that parses");
-    let evaluation = alqontrol_evaluator::evaluate(&program).expect("a program that evaluates");
+    let program = qrace_control_qasm::parse(text).expect("a program that parses");
+    let evaluation = qrace_sdk_evaluator::evaluate(&program).expect("a program that evaluates");
     draw(&evaluation, &DrawOptions { fold })
 }
 

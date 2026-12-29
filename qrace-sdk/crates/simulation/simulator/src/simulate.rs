@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,12 +12,12 @@
 
 //! Running a circuit, and what is asked of a run and what it gives.
 
-use alqontrol_evaluator::{
+use qrace_control_error::{Error, ErrorKind, Result};
+use qrace_control_qasm::ast::Program;
+use qrace_sdk_evaluator::{
     Evaluation, Instruction, Register, evaluate, evaluate_static, evaluate_within, get_registers,
     get_size,
 };
-use rfqontrol_error::{Error, ErrorKind, Result};
-use rfqontrol_qasm::ast::Program;
 
 use crate::counts::Counts;
 use crate::device::SimulatedDevice;
@@ -50,7 +50,7 @@ const MAX_STABILIZER_QUBITS: usize = 10_000;
 /// What is asked of a simulation.
 ///
 /// ```
-/// use alqontrol_simulator::SimulationOptions;
+/// use qrace_sdk_simulator::SimulationOptions;
 ///
 /// let options = SimulationOptions { shots: 100, ..SimulationOptions::default() };
 /// ```

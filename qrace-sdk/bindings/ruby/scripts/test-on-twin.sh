@@ -1,7 +1,7 @@
 #!/bin/sh
-# This code is part of alqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -11,7 +11,7 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-# Runs circuits on rfqontrol's twin of a chip, with this gem and that of rfqontrol. The gem is the one given,
+# Runs circuits on qrace-control's twin of a chip, with this gem and that of qrace-control. The gem is the one given,
 # or else one made now.
 #
 #   scripts/test-on-twin.sh [gem]
@@ -20,12 +20,12 @@ set -eu
 
 ruby_dir=$(cd "$(dirname "$0")/.." && pwd)
 gem=$(realpath "${1:-$("$ruby_dir/scripts/build-package.sh")}")
-rfqontrol_dir=$("$ruby_dir/../scripts/find-rfqontrol.sh")
-rfqontrol_gem=$("$rfqontrol_dir/bindings/ruby/scripts/build-package.sh")
+control_dir=$("$ruby_dir/../scripts/find-control.sh")
+control_gem=$("$control_dir/bindings/ruby/scripts/build-package.sh")
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
 export GEM_HOME="$work_dir/gems"
-gem install --local --no-document "$gem" "$rfqontrol_gem"
+gem install --local --no-document "$gem" "$control_gem"
 
 ruby -w "$ruby_dir/test-on-twin/twin_test.rb" --verbose
 

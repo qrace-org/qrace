@@ -1,6 +1,6 @@
-# This code is part of rfqontrol-tuner.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -27,10 +27,10 @@ from queue import Queue
 from threading import Lock, Thread
 from urllib.parse import parse_qs, urlsplit
 
-import rfqontrol
-from rfqontrol.qblox import Cluster, HardwareConfig
-from rfqontrol.twin import Chip, Twin, Wiring
-from rfqontrol_tuner import DeviceConfig, NodeConfig, Session
+from qrace import control
+from qrace.control.qblox import Cluster, HardwareConfig
+from qrace.twin import Chip, Twin, Wiring
+from qrace.tuner import DeviceConfig, NodeConfig, Session
 
 QUBITS = ["q06", "q07"]
 CLUSTER = "cluster0"
@@ -80,9 +80,9 @@ class Device:
 
     def run(self, program: str, shots: int) -> list:
         """Runs a program, and gives what it measured into each bit of its register `c`."""
-        compiled = rfqontrol.compile(
+        compiled = control.compile(
             program,
-            rfqontrol.DeviceConfig(name="chip"),
+            control.DeviceConfig(name="chip"),
             self.hardware_config,
             repetitions=shots,
             includes={"device.inc": self.calibrations},

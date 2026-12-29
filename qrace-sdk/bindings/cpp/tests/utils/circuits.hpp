@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,11 +12,11 @@
 
 #pragma once
 
-#include <alqontrol.hpp>
+#include <qrace.hpp>
 
 /// Makes two qubits that are always measured alike.
-inline alqontrol::QuantumCircuit make_bell_pair() {
-    alqontrol::QuantumCircuit circuit(2, 2);
+inline qrace::QuantumCircuit make_bell_pair() {
+    qrace::QuantumCircuit circuit(2, 2);
     circuit.h(0);
     circuit.cx(0, 1);
     circuit.measure({0, 1}, {0, 1});

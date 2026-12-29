@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -16,7 +16,7 @@ use std::fmt;
 use std::io;
 use std::path::Path;
 
-use rfqontrol_tuner_fit as fit;
+use qrace_tuner_fit as fit;
 
 /// What went wrong, so a caller can act on it without reading the message.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,7 +36,7 @@ pub enum ErrorKind {
     Protocol,
     /// An instrument reported an error.
     Instrument,
-    /// rfqontrol does not support what was asked.
+    /// qrace-control does not support what was asked.
     Unsupported,
     /// The run was stopped.
     Stopped,
@@ -87,16 +87,16 @@ impl From<fit::Error> for Error {
     }
 }
 
-impl From<rfqontrol::Error> for Error {
-    /// rfqontrol's error as the tuner's, keeping its kind.
-    fn from(error: rfqontrol::Error) -> Self {
+impl From<qrace_control::Error> for Error {
+    /// qrace-control's error as the tuner's, keeping its kind.
+    fn from(error: qrace_control::Error) -> Self {
         let kind = match error.kind {
-            rfqontrol::ErrorKind::Connection => ErrorKind::Connection,
-            rfqontrol::ErrorKind::Timeout => ErrorKind::Timeout,
-            rfqontrol::ErrorKind::Protocol => ErrorKind::Protocol,
-            rfqontrol::ErrorKind::Instrument => ErrorKind::Instrument,
-            rfqontrol::ErrorKind::Unsupported => ErrorKind::Unsupported,
-            rfqontrol::ErrorKind::Stopped => ErrorKind::Stopped,
+            qrace_control::ErrorKind::Connection => ErrorKind::Connection,
+            qrace_control::ErrorKind::Timeout => ErrorKind::Timeout,
+            qrace_control::ErrorKind::Protocol => ErrorKind::Protocol,
+            qrace_control::ErrorKind::Instrument => ErrorKind::Instrument,
+            qrace_control::ErrorKind::Unsupported => ErrorKind::Unsupported,
+            qrace_control::ErrorKind::Stopped => ErrorKind::Stopped,
             _ => ErrorKind::InvalidInput,
         };
         Self::new(kind, error.to_string())

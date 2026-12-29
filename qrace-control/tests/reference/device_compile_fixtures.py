@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -15,7 +15,7 @@
     uv run --python 3.12 --with qblox-scheduler==1.1.1 \
         tests/reference/device_compile_fixtures.py
 
-A scenario in `tests/reference/gate_scenarios/` is a schedule, as rfqontrol reads it, and the name
+A scenario in `tests/reference/gate_scenarios/` is a schedule, as qrace-control reads it, and the name
 of a device in `tests/reference/devices/`, with the values to change in it and its scheduling
 strategy if that is not `asap`. The same schedule is
 built with qblox-scheduler and taken through its device passes; the result goes to
@@ -295,7 +295,7 @@ def get_operation(name: str, fields: dict):
 
 
 def get_timed_schedule(compiled) -> dict:
-    """The schedule as rfqontrol's timed schedule: its operations in order of time."""
+    """The schedule as qrace-control's timed schedule: its operations in order of time."""
     schedule, repetitions = get_one_repetition(compiled)
     leaves = get_leaves(schedule, 0.0)
     # A sort keeps the order of operations at the same nanosecond.
@@ -408,7 +408,7 @@ def get_acquisition_fields(info: dict) -> dict:
 
 def get_trigger_fields(info: dict) -> dict:
     """The fields of an acquisition that counts triggers or records their times: those that
-    are not what rfqontrol leaves out."""
+    are not what qrace-control leaves out."""
     fields = {}
     if "average_segment_repetitions" in info:
         fields["average_segment_repetitions"] = bool(info["average_segment_repetitions"])

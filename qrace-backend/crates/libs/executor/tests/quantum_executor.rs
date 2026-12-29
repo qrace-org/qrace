@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -17,16 +17,16 @@ mod common;
 use std::path::Path;
 use std::time::Duration;
 
-use bcc_calibrator::CalibrationFiles;
-use bcc_circuits::{CircuitJobParams, QasmCircuit};
-use bcc_config::Calibrator;
-use bcc_config::device_parameters::{BackendConfig, DeviceCalibration};
-use bcc_executor::{
-    Cancellation, ExecutorError, ExecutorOptions, RfqontrolExecutor, Timeouts, UNEXPECTED_ERROR,
+use common::{device, fixture, get_qasm, logger, on_large_stack};
+use qrace_backend_calibrator::CalibrationFiles;
+use qrace_backend_circuits::{CircuitJobParams, QasmCircuit};
+use qrace_backend_config::Calibrator;
+use qrace_backend_config::device_parameters::{BackendConfig, DeviceCalibration};
+use qrace_backend_executor::{
+    Cancellation, ExecutorError, ExecutorOptions, QraceControlExecutor, Timeouts, UNEXPECTED_ERROR,
     get_expt_metadata_file, preprocess_circuits, run_job,
 };
-use bcc_results::{MeasLevel, get_job_result, read_job_from_hdf5};
-use common::{device, fixture, get_qasm, logger, on_large_stack};
+use qrace_backend_results::{MeasLevel, get_job_result, read_job_from_hdf5};
 
 /// The backend config of the fixtures, with its seed calibration
 fn backend_config() -> BackendConfig {
@@ -58,7 +58,7 @@ fn options(folder: &Path) -> ExecutorOptions {
 
 /// Why no executor is made of the options
 fn refusal(options: ExecutorOptions) -> String {
-    match RfqontrolExecutor::new(options) {
+    match QraceControlExecutor::new(options) {
         Ok(_) => panic!("the executor was made"),
         Err(error) => error.to_string(),
     }
@@ -86,11 +86,12 @@ fn attempts_to_connect_to_real_hardware() {
         // a device with real clusters has no chip
         options.backend_config.simulator = None;
         assert!(options.backend_config.simulator.is_none());
-        let executor = RfqontrolExecutor::new(options).unwrap();
+        let executor = QraceControlExecutor::new(options).unwrap();
         assert_eq!(executor.cluster_addresses()["clusterA"], "127.0.0.1:1");
 
         let native_config =
-            bcc_results::NativeConfig::from_measurement_settings(1, "single", 1, 3).unwrap();
+            qrace_backend_results::NativeConfig::from_measurement_settings(1, "single", 1, 3)
+                .unwrap();
         let circuit = QasmCircuit::new("m", get_qasm("c[0] = measure $0;", 1), Some(1));
         let experiments = executor
             .to_circuit_experiments(&[circuit], &native_config)
@@ -99,7 +100,7 @@ fn attempts_to_connect_to_real_hardware() {
             .run_native(&experiments[0], &native_config, &logger(&executor))
             .unwrap_err();
 
-        assert!(matches!(error, ExecutorError::Rfqontrol(_)), "{error}");
+        assert!(matches!(error, ExecutorError::QraceControl(_)), "{error}");
         assert_eq!(error.failure_reason(), UNEXPECTED_ERROR);
     });
 }
@@ -136,9 +137,9 @@ fn executors_of_two_instruments_files_are_built_one_after_another() {
     let folder = tempfile::tempdir().unwrap();
     let other = folder.path().join("instruments.yml");
     std::fs::copy(fixture("dummy-instruments.yml"), &other).unwrap();
-    let first = RfqontrolExecutor::new(options(folder.path())).unwrap();
+    let first = QraceControlExecutor::new(options(folder.path())).unwrap();
 
-    let second = RfqontrolExecutor::new(ExecutorOptions {
+    let second = QraceControlExecutor::new(ExecutorOptions {
         instruments_file: other,
         ..options(folder.path())
     })
@@ -151,19 +152,19 @@ fn executors_of_two_instruments_files_are_built_one_after_another() {
 fn executor_refuses_a_missing_calibrator_config() {
     let folder = tempfile::tempdir().unwrap();
     let mut options = options(folder.path());
-    options.calibrator = Calibrator::RfqontrolTuner;
+    options.calibrator = Calibrator::QraceTuner;
     options.calibration.device_config = folder.path().join("x.toml");
 
     let error = refusal(options);
 
-    assert!(error.starts_with("rfqontrol-tuner's config "), "{error}");
+    assert!(error.starts_with("qrace-tuner's config "), "{error}");
     assert!(error.ends_with("x.toml not found"), "{error}");
 }
 
 #[test]
 fn an_executor_without_a_calibrator_never_recalibrates() {
     let folder = tempfile::tempdir().unwrap();
-    let mut executor = RfqontrolExecutor::new(options(folder.path())).unwrap();
+    let mut executor = QraceControlExecutor::new(options(folder.path())).unwrap();
 
     assert!(
         executor
@@ -187,7 +188,7 @@ fn executor_adds_frames_and_defcals_only_where_the_device_has_pulse_limits() {
         if !is_pulse_limited {
             options.backend_config.pulse_limits = None;
         }
-        let executor = RfqontrolExecutor::new(options).unwrap();
+        let executor = QraceControlExecutor::new(options).unwrap();
         let calibration = DeviceCalibration::from_config(executor.backend_config()).unwrap();
 
         let got = executor.add_pulse_calibration(calibration).unwrap();
@@ -263,7 +264,7 @@ fn a_job_with_a_circuit_that_measures_nothing_is_refused_and_logged() {
         let executor = common::chip_executor(folder.path());
 
         let (tuid, experiment) =
-            bcc_executor::create_experiment_folder(executor.data_dir()).unwrap();
+            qrace_backend_executor::create_experiment_folder(executor.data_dir()).unwrap();
         let error = preprocess_circuits(
             &executor,
             &params("x $0;"),

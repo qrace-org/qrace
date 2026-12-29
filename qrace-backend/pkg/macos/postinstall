@@ -1,14 +1,14 @@
 #!/bin/sh
-# Gives the _bcc account its directories, and restarts this binary's instances after an upgrade
+# Gives the _qrace_backend account its directories, and restarts this binary's instances after an upgrade
 
 set -e
 
-# each instance's folder in /usr/local/etc/bcc holds its secrets: root's, readable by _bcc alone
-mkdir -p /usr/local/etc/bcc /usr/local/var/bcc /usr/local/var/log/bcc
-chown root:_bcc /usr/local/etc/bcc
-chmod 0750 /usr/local/etc/bcc
-chown _bcc:_bcc /usr/local/var/bcc /usr/local/var/log/bcc
-chmod 0750 /usr/local/var/bcc /usr/local/var/log/bcc
+# each instance's folder in /usr/local/etc/qrace-backend holds its secrets: root's, readable by _qrace_backend alone
+mkdir -p /usr/local/etc/qrace-backend /usr/local/var/qrace-backend /usr/local/var/log/qrace-backend
+chown root:_qrace_backend /usr/local/etc/qrace-backend
+chmod 0750 /usr/local/etc/qrace-backend
+chown _qrace_backend:_qrace_backend /usr/local/var/qrace-backend /usr/local/var/log/qrace-backend
+chmod 0750 /usr/local/var/qrace-backend /usr/local/var/log/qrace-backend
 
 for plist in /Library/LaunchDaemons/se.chalmersnextlabs.@BINARY@.*.plist; do
 	[ -e "$plist" ] || continue

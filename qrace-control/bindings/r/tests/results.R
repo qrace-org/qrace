@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -12,10 +12,10 @@
 
 # What the package makes of the values of the library, for those that no program here measures.
 
-library(rfqontrol)
+library(qrace.control)
 source("utils/checks.R")
 
-read_result <- rfqontrol:::read_result
+read_result <- qrace.control:::read_result
 
 test("Times of all windows are cut where each window ends", {
   result <- read_result(list(kind = "time_traces", values = c(1, 2, 3), trace_ends = c(2, 2, 3)))

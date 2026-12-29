@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -16,16 +16,16 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use bcc_calibrator::Cancellation;
-use bcc_circuits::CircuitJobParams;
-use bcc_config::device_parameters::{BackendConfig, DeviceCalibration};
+use qrace_backend_calibrator::Cancellation;
+use qrace_backend_circuits::CircuitJobParams;
+use qrace_backend_config::device_parameters::{BackendConfig, DeviceCalibration};
 
 use crate::{
-    ExecutorError, RfqontrolExecutor, create_experiment_folder, preprocess_circuits, run_job,
+    ExecutorError, QraceControlExecutor, create_experiment_folder, preprocess_circuits, run_job,
 };
 
 /// A device's quantum executor. Its calls block, and those that compile circuits need the
-/// stack of a [`CircuitPool`](bcc_circuits::CircuitPool) thread.
+/// stack of a [`CircuitPool`](qrace_backend_circuits::CircuitPool) thread.
 pub trait Executor: Send {
     /// The device's backend config, with its calibration
     fn backend_config(&self) -> Arc<BackendConfig>;
@@ -68,9 +68,9 @@ pub trait Executor: Send {
     fn close(&mut self) {}
 }
 
-impl Executor for RfqontrolExecutor {
+impl Executor for QraceControlExecutor {
     fn backend_config(&self) -> Arc<BackendConfig> {
-        RfqontrolExecutor::backend_config(self).clone()
+        QraceControlExecutor::backend_config(self).clone()
     }
 
     fn create_experiment_folder(&self) -> Result<(String, PathBuf), ExecutorError> {
@@ -97,22 +97,22 @@ impl Executor for RfqontrolExecutor {
         recipe_nodes: Option<&[String]>,
         cancellation: &Cancellation,
     ) -> Result<Option<DeviceCalibration>, ExecutorError> {
-        RfqontrolExecutor::recalibrate(self, recipe_nodes, cancellation)
+        QraceControlExecutor::recalibrate(self, recipe_nodes, cancellation)
     }
 
     fn keep_calibration(&mut self, calibration: &DeviceCalibration) -> Result<(), ExecutorError> {
-        RfqontrolExecutor::keep_calibration(self, calibration)
+        QraceControlExecutor::keep_calibration(self, calibration)
     }
 
     fn add_pulse_calibration(
         &self,
         calibration: DeviceCalibration,
     ) -> Result<DeviceCalibration, ExecutorError> {
-        RfqontrolExecutor::add_pulse_calibration(self, calibration)
+        QraceControlExecutor::add_pulse_calibration(self, calibration)
     }
 
     fn close(&mut self) {
-        RfqontrolExecutor::close(self);
+        QraceControlExecutor::close(self);
     }
 }
 

@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -13,7 +13,7 @@
 /// A chip of two transmons, with what goes with it.
 library;
 
-import 'package:rfqontrol/rfqontrol.dart';
+import 'package:qrace_control/qrace_control.dart';
 
 /// Puts a qubit in 1 and reads it.
 const one = '''

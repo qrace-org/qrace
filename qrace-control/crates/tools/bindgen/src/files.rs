@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -19,7 +19,7 @@ use crate::error::{Error, Result};
 
 /// What a line of the comment at the top of every file the generator writes ends with. A file
 /// without it there is somebody else's, and is never removed.
-pub const GENERATED_MARK: &str = "by rfqontrol-bindgen. Do not edit.";
+pub const GENERATED_MARK: &str = "by qrace-control-bindgen. Do not edit.";
 
 /// A file to write: its path below the folder it goes into, and its text.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -153,7 +153,8 @@ mod tests {
 
     /// An empty folder of this test's own, under the system's folder for temporary files.
     fn make_folder(name: &str) -> PathBuf {
-        let folder = env::temp_dir().join(format!("rfqontrol-bindgen-{}-{name}", process::id()));
+        let folder =
+            env::temp_dir().join(format!("qrace-control-bindgen-{}-{name}", process::id()));
         let _ = fs::remove_dir_all(&folder);
         fs::create_dir_all(folder.join("inner")).unwrap();
         folder

@@ -1,7 +1,7 @@
 #!/bin/sh
-# This code is part of alqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -20,5 +20,5 @@ javascript_dir=$(cd "$(dirname "$0")/.." && pwd)
 system=$(node --print '`${process.platform}-${process.arch}`')
 native_dir="$javascript_dir/native/$system"
 
-"$javascript_dir/../scripts/build-library.sh" alqontrol-node "$native_dir/alqontrol.node"
-cp "$javascript_dir/generated/alqontrol/index.js" "$native_dir/index.js"
+"$javascript_dir/../scripts/build-library.sh" qrace-node "$native_dir/qrace.node"
+cp "$javascript_dir/generated/qrace/index.js" "$native_dir/index.js"

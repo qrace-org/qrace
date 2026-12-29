@@ -1,4 +1,4 @@
-# rfqontrol
+# qrace-control
 
 A native library that turns an OpenQASM 3 program into the instructions a radio frequency (RF) controller runs,
 sends them, and returns the results.

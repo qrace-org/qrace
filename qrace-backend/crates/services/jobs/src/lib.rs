@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -25,12 +25,12 @@ pub mod tasks;
 pub mod updates;
 pub mod upkeep;
 
-use bcc_devices::DeviceResources;
 pub use file::JobFile;
 pub use job::{
     Job, JobResult, JobResultCircuit, JobStatus, Memory, Stage, TimestampPair, Timestamps,
 };
 pub use joblog::JobLog;
+use qrace_backend_devices::DeviceResources;
 pub use queue::{ClaimedJob, ExecutionClaim};
 pub use store::{JobError, JobsStore};
 

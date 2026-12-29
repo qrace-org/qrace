@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -15,9 +15,9 @@
 use std::f64::consts::PI;
 
 use num_complex::Complex64;
-use rfqontrol_error::{Error, ErrorKind};
-use rfqontrol_qasm::parse;
-use rfqontrol_schedule::{
+use qrace_control_error::{Error, ErrorKind};
+use qrace_control_qasm::parse;
+use qrace_control_schedule::{
     GateOperation, Operation, PulseOperation, ReferencePoint, Schedule, convert_to_schedule,
 };
 use serde_json::{Value, json};
@@ -1007,11 +1007,11 @@ fn a_long_program_converts() {
 /// The start of each operation of a program, in nanoseconds, on a device whose `q0` takes
 /// 40 ns for a rotation and whose `q1` takes 20 ns, with a CZ of 40 ns between them.
 fn get_starts(program: &str) -> Vec<(i64, String)> {
-    let device = rfqontrol_schedule::QuantumDevice::from_json(include_str!(
+    let device = qrace_control_schedule::QuantumDevice::from_json(include_str!(
         "../../../../tests/reference/devices/two_qubits.json"
     ))
     .unwrap();
-    let timed = rfqontrol_schedule::compile_to_device(&convert(program), &device)
+    let timed = qrace_control_schedule::compile_to_device(&convert(program), &device)
         .unwrap_or_else(|error| panic!("{program}: {error}"));
     timed
         .operations

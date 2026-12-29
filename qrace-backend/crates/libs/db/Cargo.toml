@@ -1,5 +1,5 @@
 [package]
-name = "bcc-db"
+name = "qrace-backend-db"
 description = "The SQL database of the Backend Control Computer"
 version.workspace = true
 edition.workspace = true

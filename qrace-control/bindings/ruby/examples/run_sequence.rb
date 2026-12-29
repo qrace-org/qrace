@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -17,15 +17,15 @@
 #
 # The sequence is such a file as crates/interface/rust/examples/data/sequence.json.
 
-require 'rfqontrol'
+require 'qrace/control'
 
 abort 'usage: run_sequence.rb ADDRESS SLOT SEQUENCER SEQUENCE' unless ARGV.length == 4
 address, slot, sequencer, path = ARGV
 slot = Integer(slot)
 sequencer = Integer(sequencer)
-sequence = Rfqontrol::Sequence.from_file(path)
+sequence = Qrace::Control::Sequence.from_file(path)
 
-Rfqontrol::Cluster.connect(address) do |cluster|
+Qrace::Control::Cluster.connect(address) do |cluster|
   identity = cluster.identity
   puts "Connected to #{identity.manufacturer} #{identity.model} (firmware #{identity.firmware_version})"
   modules = cluster.modules

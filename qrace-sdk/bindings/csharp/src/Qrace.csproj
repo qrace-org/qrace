@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Qrace</RootNamespace>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- The generated layer copies to and from the library's memory. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- The library counts in 64 bits: a count that is no int is an error, not another number. -->
+    <CheckForOverflowUnderflow>true</CheckForOverflowUnderflow>
+    <!-- The package does not say in which folder it was built. -->
+    <PathMap>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..'))=/qrace</PathMap>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <PackageId>Qrace</PackageId>
+    <Version>2026.12.0</Version>
+    <Authors>Chalmers Next Labs AB</Authors>
+    <Description>Quantum circuits as OpenQASM 3 programs: built, drawn, simulated and run on backends.</Description>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageOutputPath>../packages</PackageOutputPath>
+    <!-- Without this, a package made in a git checkout names a repository that has no address. -->
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Qrace.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="../generated/**/*.cs" LinkBase="Generated" />
+  </ItemGroup>
+
+  <!-- The library of each system: .NET loads the one of its own from there in an installed package. -->
+  <ItemGroup>
+    <None Include="../README.md" Pack="true" PackagePath="/" />
+    <None Include="../runtimes/**" Pack="true" PackagePath="runtimes" LinkBase="runtimes" />
+  </ItemGroup>
+
+  <!-- A project that refers to this one, as the tests do, finds the library beside its program. -->
+  <ItemGroup>
+    <None
+      Include="../runtimes/$(NETCoreSdkRuntimeIdentifier)/native/*"
+      Pack="false"
+      LinkBase="."
+      CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

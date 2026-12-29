@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -22,7 +22,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 #[serde(tag = "instrument_type")]
 pub enum InstrumentDescription {
     Cluster(ClusterDescription),
-    /// An oscillator outside the cluster, which rfqontrol does not drive: a schedule is
+    /// An oscillator outside the cluster, which qrace-control does not drive: a schedule is
     /// compiled to the frequency and the power to set it to.
     LocalOscillator(LocalOscillatorDescription),
     /// A mixer outside the cluster: a channel on its `if`, a local oscillator on its `lo`, and a
@@ -37,7 +37,7 @@ pub enum InstrumentDescription {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LocalOscillatorDescription {
-    /// The name of the instrument in what drives it; rfqontrol leaves that to the caller.
+    /// The name of the instrument in what drives it; qrace-control leaves that to the caller.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub instrument_name: Option<String>,
     /// `generic`, if given: the settings of the oscillator are compiled under that name.
@@ -70,7 +70,7 @@ pub struct ClusterDescription {
     /// The module in each occupied slot.
     #[serde(default, deserialize_with = "deserialize_modules")]
     pub modules: BTreeMap<u32, ModuleDescription>,
-    /// The cluster's address; rfqontrol leaves connecting to the caller.
+    /// The cluster's address; qrace-control leaves connecting to the caller.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ip: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -158,7 +158,7 @@ pub enum ModuleType {
     QcmRf,
     #[serde(rename = "QRM_RF")]
     QrmRf,
-    /// Modules rfqontrol does not compile for.
+    /// Modules qrace-control does not compile for.
     #[serde(rename = "QRC")]
     Qrc,
     #[serde(rename = "QTM")]

@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -18,9 +18,9 @@ from pathlib import Path
 
 import pytest
 
-from rfqontrol import (
+from qrace.control import (
     DeviceConfig,
-    RfqontrolError,
+    ControlError,
     SchedulingStrategy,
     compile_to_device,
     convert_to_schedule,
@@ -76,9 +76,9 @@ def _get_played(timed):
 def test_a_circuit_as_written_plays_what_the_program_of_it_plays(case):
     try:
         reference = _get_reference(case)
-    except RfqontrolError:
+    except ControlError:
         # as of a frequency shifted on the frame of a coupler that is not calibrated
-        with pytest.raises(RfqontrolError):
+        with pytest.raises(ControlError):
             _get_as_written(case)
         return
     schedule, timed = _get_as_written(case)
@@ -92,7 +92,7 @@ def _get_instructions(timed):
     """The instructions of a timed schedule, or why the clusters cannot play it"""
     try:
         return _round(qblox.compile(timed, _HARDWARE).to_dict())
-    except RfqontrolError as error:
+    except ControlError as error:
         return str(error)
 
 
@@ -100,7 +100,7 @@ def _get_instructions(timed):
 def test_it_compiles_to_the_same_instructions_or_is_refused_alike(case):
     try:
         reference = _get_instructions(_get_reference(case))
-    except RfqontrolError:
+    except ControlError:
         pytest.skip("the program is not converted, which the test above covers")
     compiled = _get_instructions(_get_as_written(case)[1])
 

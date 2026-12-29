@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -69,12 +69,12 @@ test('the example that uses a rack and a cluster runs on the emulator', async ()
 
 /** A folder as a user has it: the files of a chip, and the package among its modules. */
 function newProject(): string {
-  const project = mkdtempSync(join(tmpdir(), 'rfqontrol-'));
+  const project = mkdtempSync(join(tmpdir(), 'qrace-control-'));
   cpSync(DATA, project, { recursive: true });
   writeFileSync(join(project, 'package.json'), '{ "private": true }\n');
-  const scope = join(project, 'node_modules', '@placeholder');
+  const scope = join(project, 'node_modules', '@qrace');
   mkdirSync(scope, { recursive: true });
-  symlinkSync(fileURLToPath(PACKAGE), join(scope, 'rfqontrol'));
+  symlinkSync(fileURLToPath(PACKAGE), join(scope, 'control'));
   return project;
 }
 

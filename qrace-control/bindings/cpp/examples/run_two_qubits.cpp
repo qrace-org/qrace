@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -26,19 +26,19 @@
 #include <variant>
 #include <vector>
 
-#include <rfqontrol.hpp>
+#include <qrace_control.hpp>
 
 namespace {
 
 constexpr int shots = 1024;
 // A flux bias goes to its value at 10 mA a second, in steps of 0.1 mA.
-constexpr rfqontrol::Ramp ramp{10e-3, 0.1e-3};
+constexpr qrace::control::Ramp ramp{10e-3, 0.1e-3};
 
 /// Ramps each DAC of an S4g to its current. If one cannot be set, those before it are ramped back to what they
 /// were.
 void set_biases(const std::string& port, int module, const std::vector<double>& currents) {
-    rfqontrol::SpiRack rack(port);
-    rack.add_spi_module(module, rfqontrol::SpiModuleType::s4g);
+    qrace::control::SpiRack rack(port);
+    rack.add_spi_module(module, qrace::control::SpiModuleType::s4g);
     std::vector<double> previous;
     try {
         for (std::size_t i = 0; i < currents.size(); i++) {
@@ -47,7 +47,7 @@ void set_biases(const std::string& port, int module, const std::vector<double>& 
             previous.push_back(rack.get_current(module, dac));
             rack.set_current(module, dac, currents[i]);
         }
-    } catch (const rfqontrol::Error&) {
+    } catch (const qrace::control::Error&) {
         for (std::size_t i = 0; i < previous.size(); i++) {
             rack.set_current(module, static_cast<int>(i), previous[i]);
         }
@@ -58,9 +58,9 @@ void set_biases(const std::string& port, int module, const std::vector<double>& 
     }
 }
 
-void print_bit_counts(const std::map<std::string, rfqontrol::AcquisitionResult>& results) {
+void print_bit_counts(const std::map<std::string, qrace::control::AcquisitionResult>& results) {
     for (const auto& [label, result] : results) {
-        const auto* bits = std::get_if<rfqontrol::ThresholdedResult>(&result);
+        const auto* bits = std::get_if<qrace::control::ThresholdedResult>(&result);
         if (bits == nullptr) {
             std::cout << label << ": not a bit\n";
             continue;
@@ -82,12 +82,12 @@ void run(const std::vector<std::string>& arguments) {
     }
 
     // Compile first: a program that cannot run changes no bias.
-    rfqontrol::CompileOptions options;
+    qrace::control::CompileOptions options;
     options.repetitions = shots;
-    const auto compiled = rfqontrol::compile_file(
+    const auto compiled = qrace::control::compile_file(
         arguments[3],
-        rfqontrol::DeviceConfig::from_file(arguments[4]),
-        rfqontrol::HardwareConfig::from_file(arguments[5]),
+        qrace::control::DeviceConfig::from_file(arguments[4]),
+        qrace::control::HardwareConfig::from_file(arguments[5]),
         options);
     if (compiled.clusters.size() != 1) {
         throw std::invalid_argument("this example runs a program that uses exactly one cluster");
@@ -95,7 +95,7 @@ void run(const std::vector<std::string>& arguments) {
     const auto& [name, instructions] = *compiled.clusters.begin();
 
     // Reach the cluster next: one that is not there changes no bias either.
-    rfqontrol::Cluster cluster(arguments[0]);
+    qrace::control::Cluster cluster(arguments[0]);
     set_biases(arguments[1], std::stoi(arguments[2]), currents);
     std::cout << shots << " shots on " << name << "\n";
     print_bit_counts(cluster.run(instructions));

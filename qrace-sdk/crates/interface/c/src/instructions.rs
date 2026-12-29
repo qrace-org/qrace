@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -15,17 +15,17 @@
 
 use std::ffi::{CString, c_char};
 
-use alqontrol::Result;
-use alqontrol::evaluator::Instruction;
+use qrace_sdk::Result;
+use qrace_sdk::evaluator::Instruction;
 
 use crate::arrays::set_array;
-use crate::circuit::AlqQuantumCircuit;
-use crate::error::{AlqStatus, get_invalid, run};
+use crate::circuit::QraceQuantumCircuit;
+use crate::error::{QraceStatus, get_invalid, run};
 use crate::handles::{free, get, put, set};
 use crate::text::get_c_string;
 
 /// The instructions of a circuit, or of one side of an `if`, in the order they are done.
-pub struct AlqInstructions {
+pub struct QraceInstructions {
     entries: Vec<Entry>,
 }
 
@@ -45,24 +45,24 @@ struct Entry {
 /// Gives the instructions a circuit comes to: its loops are run, its definitions are opened down to
 /// the gates of `stdgates.inc`, and its angles are worked out.
 ///
-/// On success `*instructions` is a handle to free with `alq_instructions_free`; on failure it is
-/// null. A circuit with parameters that have no value is `ALQ_INVALID_INPUT`, and one that decides
-/// anything but an `if` or a `switch` by what it measures is `ALQ_UNSUPPORTED`.
+/// On success `*instructions` is a handle to free with `qrace_instructions_free`; on failure it is
+/// null. A circuit with parameters that have no value is `QRACE_INVALID_INPUT`, and one that decides
+/// anything but an `if` or a `switch` by what it measures is `QRACE_UNSUPPORTED`.
 ///
 /// # Safety
 ///
 /// `circuit` must be a handle of a circuit, and `instructions` must point to memory a pointer can be
 /// written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_quantum_circuit_get_instructions(
-    circuit: *const AlqQuantumCircuit,
-    instructions: *mut *mut AlqInstructions,
-) -> AlqStatus {
+pub unsafe extern "C" fn qrace_quantum_circuit_get_instructions(
+    circuit: *const QraceQuantumCircuit,
+    instructions: *mut *mut QraceInstructions,
+) -> QraceStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put(instructions, "instructions", || {
             let handle = get(circuit, "circuit")?;
-            AlqInstructions::new(&handle.circuit.evaluate()?.instructions)
+            QraceInstructions::new(&handle.circuit.evaluate()?.instructions)
         })
     }
 }
@@ -74,10 +74,10 @@ pub unsafe extern "C" fn alq_quantum_circuit_get_instructions(
 /// `instructions` must be a handle of instructions, and `count` must point to memory a `size_t` can
 /// be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_instructions_get_count(
-    instructions: *const AlqInstructions,
+pub unsafe extern "C" fn qrace_instructions_get_count(
+    instructions: *const QraceInstructions,
     count: *mut usize,
-) -> AlqStatus {
+) -> QraceStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         let instructions = unsafe { get(instructions, "instructions") }?;
@@ -96,11 +96,11 @@ pub unsafe extern "C" fn alq_instructions_get_count(
 /// `instructions` must be a handle of instructions, and `name` must point to memory a pointer can be
 /// written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_instructions_get_name(
-    instructions: *const AlqInstructions,
+pub unsafe extern "C" fn qrace_instructions_get_name(
+    instructions: *const QraceInstructions,
     index: usize,
     name: *mut *const c_char,
-) -> AlqStatus {
+) -> QraceStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         let entry = unsafe { get_entry(instructions, index) }?;
@@ -120,12 +120,12 @@ pub unsafe extern "C" fn alq_instructions_get_name(
 /// `instructions` must be a handle of instructions, `params` must point to memory a pointer can be
 /// written to, and `param_count` to memory a `size_t` can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_instructions_get_params(
-    instructions: *const AlqInstructions,
+pub unsafe extern "C" fn qrace_instructions_get_params(
+    instructions: *const QraceInstructions,
     index: usize,
     params: *mut *const f64,
     param_count: *mut usize,
-) -> AlqStatus {
+) -> QraceStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         let found = unsafe { &get_entry(instructions, index)?.params };
@@ -145,12 +145,12 @@ pub unsafe extern "C" fn alq_instructions_get_params(
 /// `instructions` must be a handle of instructions, `qubits` must point to memory a pointer can be
 /// written to, and `qubit_count` to memory a `size_t` can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_instructions_get_qubits(
-    instructions: *const AlqInstructions,
+pub unsafe extern "C" fn qrace_instructions_get_qubits(
+    instructions: *const QraceInstructions,
     index: usize,
     qubits: *mut *const usize,
     qubit_count: *mut usize,
-) -> AlqStatus {
+) -> QraceStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         let found = unsafe { &get_entry(instructions, index)?.qubits };
@@ -170,12 +170,12 @@ pub unsafe extern "C" fn alq_instructions_get_qubits(
 /// `instructions` must be a handle of instructions, `clbits` must point to memory a pointer can be
 /// written to, and `clbit_count` to memory a `size_t` can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_instructions_get_clbits(
-    instructions: *const AlqInstructions,
+pub unsafe extern "C" fn qrace_instructions_get_clbits(
+    instructions: *const QraceInstructions,
     index: usize,
     clbits: *mut *const usize,
     clbit_count: *mut usize,
-) -> AlqStatus {
+) -> QraceStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         let found = unsafe { &get_entry(instructions, index)?.clbits };
@@ -195,12 +195,12 @@ pub unsafe extern "C" fn alq_instructions_get_clbits(
 /// `instructions` must be a handle of instructions, `clbits` must point to memory a pointer can be
 /// written to, and `clbit_count` to memory a `size_t` can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_instructions_get_condition_clbits(
-    instructions: *const AlqInstructions,
+pub unsafe extern "C" fn qrace_instructions_get_condition_clbits(
+    instructions: *const QraceInstructions,
     index: usize,
     clbits: *mut *const usize,
     clbit_count: *mut usize,
-) -> AlqStatus {
+) -> QraceStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         let found = unsafe { &get_entry(instructions, index)?.condition_clbits };
@@ -221,12 +221,12 @@ pub unsafe extern "C" fn alq_instructions_get_condition_clbits(
 /// `instructions` must be a handle of instructions, `values` must point to memory a pointer can be
 /// written to, and `value_count` to memory a `size_t` can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_instructions_get_condition_values(
-    instructions: *const AlqInstructions,
+pub unsafe extern "C" fn qrace_instructions_get_condition_values(
+    instructions: *const QraceInstructions,
     index: usize,
     values: *mut *const u64,
     value_count: *mut usize,
-) -> AlqStatus {
+) -> QraceStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         let found = unsafe { &get_entry(instructions, index)?.condition_values };
@@ -239,7 +239,7 @@ pub unsafe extern "C" fn alq_instructions_get_condition_values(
 /// Gives what the `if_else` at `index` does if its condition holds: no instructions for one that is
 /// no `if_else`.
 ///
-/// On success `*block` is a handle of its own, to free with `alq_instructions_free`; on failure it
+/// On success `*block` is a handle of its own, to free with `qrace_instructions_free`; on failure it
 /// is null.
 ///
 /// # Safety
@@ -247,15 +247,15 @@ pub unsafe extern "C" fn alq_instructions_get_condition_values(
 /// `instructions` must be a handle of instructions, and `block` must point to memory a pointer can be
 /// written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_instructions_get_if_block(
-    instructions: *const AlqInstructions,
+pub unsafe extern "C" fn qrace_instructions_get_if_block(
+    instructions: *const QraceInstructions,
     index: usize,
-    block: *mut *mut AlqInstructions,
-) -> AlqStatus {
+    block: *mut *mut QraceInstructions,
+) -> QraceStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put(block, "block", || {
-            AlqInstructions::new(&get_entry(instructions, index)?.if_block)
+            QraceInstructions::new(&get_entry(instructions, index)?.if_block)
         })
     }
 }
@@ -263,7 +263,7 @@ pub unsafe extern "C" fn alq_instructions_get_if_block(
 /// Gives what the `if_else` at `index` does if its condition does not hold: no instructions for one
 /// without an `else`, or for one that is no `if_else`.
 ///
-/// On success `*block` is a handle of its own, to free with `alq_instructions_free`; on failure it
+/// On success `*block` is a handle of its own, to free with `qrace_instructions_free`; on failure it
 /// is null.
 ///
 /// # Safety
@@ -271,15 +271,15 @@ pub unsafe extern "C" fn alq_instructions_get_if_block(
 /// `instructions` must be a handle of instructions, and `block` must point to memory a pointer can be
 /// written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_instructions_get_else_block(
-    instructions: *const AlqInstructions,
+pub unsafe extern "C" fn qrace_instructions_get_else_block(
+    instructions: *const QraceInstructions,
     index: usize,
-    block: *mut *mut AlqInstructions,
-) -> AlqStatus {
+    block: *mut *mut QraceInstructions,
+) -> QraceStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put(block, "block", || {
-            AlqInstructions::new(&get_entry(instructions, index)?.else_block)
+            QraceInstructions::new(&get_entry(instructions, index)?.else_block)
         })
     }
 }
@@ -290,7 +290,7 @@ pub unsafe extern "C" fn alq_instructions_get_else_block(
 ///
 /// `instructions` must be null or a handle of instructions that was not freed before.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_instructions_free(instructions: *mut AlqInstructions) {
+pub unsafe extern "C" fn qrace_instructions_free(instructions: *mut QraceInstructions) {
     // SAFETY: as the caller guarantees.
     unsafe { free(instructions) }
 }
@@ -300,7 +300,7 @@ pub unsafe extern "C" fn alq_instructions_free(instructions: *mut AlqInstruction
 /// # Safety
 ///
 /// `instructions` must be null or a handle of instructions that lives as long as the entry is used.
-unsafe fn get_entry<'a>(instructions: *const AlqInstructions, index: usize) -> Result<&'a Entry> {
+unsafe fn get_entry<'a>(instructions: *const QraceInstructions, index: usize) -> Result<&'a Entry> {
     // SAFETY: as the caller guarantees.
     let entries = unsafe { &get(instructions, "instructions")?.entries };
     entries.get(index).ok_or_else(|| {
@@ -311,7 +311,7 @@ unsafe fn get_entry<'a>(instructions: *const AlqInstructions, index: usize) -> R
     })
 }
 
-impl AlqInstructions {
+impl QraceInstructions {
     fn new(instructions: &[Instruction]) -> Result<Self> {
         let mut entries = Vec::with_capacity(instructions.len());
         for instruction in instructions {

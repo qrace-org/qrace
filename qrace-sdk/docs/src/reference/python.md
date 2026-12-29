@@ -6,7 +6,7 @@ needs neither Qiskit nor any other package.
 > The package has no name in any registry yet. Nothing is published.
 
 ```python
-from alqontrol import QuantumCircuit, simulate
+from qrace import QuantumCircuit, simulate
 
 circuit = QuantumCircuit(2, 2)
 circuit.h(0)
@@ -62,7 +62,7 @@ What adds to a circuit gives the circuit back, so that calls can follow one anot
 another collection with an order, such as a range. A set or a dict is refused:
 
 ```python
-from alqontrol import QuantumCircuit
+from qrace import QuantumCircuit
 
 print(QuantumCircuit(3, 3).h(0).cx(0, 1).cx(1, 2).measure(range(3), range(3)))
 ```
@@ -72,7 +72,7 @@ print(QuantumCircuit(3, 3).h(0).cx(0, 1).cx(1, 2).measure(range(3), range(3)))
 ## Simulating
 
 ```python
-from alqontrol import NoiseModel, QuantumCircuit, Relaxation, simulate
+from qrace import NoiseModel, QuantumCircuit, Relaxation, simulate
 
 circuit = QuantumCircuit(2).h(0).cx(0, 1).measure_all()
 
@@ -100,7 +100,7 @@ done. In a program of `asyncio`, `await asyncio.to_thread(simulate, circuit)` le
 ## States and observables
 
 ```python
-from alqontrol import QuantumCircuit, SparsePauliOp, get_statevector
+from qrace import QuantumCircuit, SparsePauliOp, get_statevector
 
 circuit = QuantumCircuit(2).h(0).cx(0, 1)
 
@@ -127,7 +127,7 @@ print(state.expectation_value(observable))
 `get_gradient` gives how fast the value of an observable grows with each parameter, for an optimizer that goes downhill:
 
 ```python
-from alqontrol import SparsePauliOp, get_expectation_value, get_gradient, real_amplitudes
+from qrace import SparsePauliOp, get_expectation_value, get_gradient, real_amplitudes
 
 energy = SparsePauliOp.from_list([("ZZ", 1), ("XI", 0.5), ("IX", 0.5)])
 ansatz = real_amplitudes(2, "linear", 1)
@@ -147,7 +147,7 @@ It is a list with a number a parameter, in the order of `circuit.parameters`. Ev
 [Ready-made circuits](algorithms.md) says what each is for. In Python each is a function that gives a `QuantumCircuit`:
 
 ```python
-from alqontrol import QuantumCircuit, get_statevector, grover_operator, grover_oracle, optimal_num_iterations
+from qrace import QuantumCircuit, get_statevector, grover_operator, grover_oracle, optimal_num_iterations
 
 step = grover_operator(grover_oracle(["10110"]))
 num_steps = optimal_num_iterations(1, 5)  # 1 value marked, of the 32 of 5 qubits
@@ -172,7 +172,7 @@ print(state.probabilities_dict()["10110"])
 ## Fitting a circuit to a device
 
 ```python
-from alqontrol import QuantumCircuit, Target, transpile
+from qrace import QuantumCircuit, Target, transpile
 
 circuit = QuantumCircuit(3).h(0).cx(0, 1).cx(0, 2).measure_all()
 
@@ -187,18 +187,18 @@ print(fitted.initial_layout, fitted.final_layout)
 | | |
 |---|---|
 | `Target(num_qubits, coupling_map, basis_gates)` | A device of qubits numbered from 0 |
-| `Target.from_device_config(text)` | The one a device configuration of rfqontrol describes, in JSON or YAML |
+| `Target.from_device_config(text)` | The one a device configuration of qrace-control describes, in JSON or YAML |
 | `target.qubits`, `target.coupling_map` | The numbers of its qubits, and the pairs of them a gate can be on |
 | `transpile(circuit, target, **options)` | The `circuit`, on hardware qubits, its `initial_layout` and its `final_layout` |
 
 The options are `optimization_level`, from 0 to 3 and 2 if left out, `initial_layout`, a list of the target's qubits,
 and `should_reset_qubits`, which is `True` if left out.
 
-rfqontrol [runs the fitted circuit](../running-on-hardware.md) and gives, for each bit, a 0 or a 1 for every
+qrace-control [runs the fitted circuit](../running-on-hardware.md) and gives, for each bit, a 0 or a 1 for every
 measurement into it, shot by shot. `get_counts_of_shots` counts them under the keys a simulation has:
 
 ```python
-from alqontrol import QuantumCircuit, get_counts_of_shots
+from qrace import QuantumCircuit, get_counts_of_shots
 
 circuit = QuantumCircuit.from_qasm("bit[2] c; c[0] = measure $0; c[1] = measure $1;")
 measured = {"c[0]": [0, 1, 1], "c[1]": [0, 0, 1]}
@@ -212,7 +212,7 @@ The circuit is the one that ran, that of `transpile`.
 A [backend](provider.md) is a quantum computer that takes circuits as jobs, through a server at any address:
 
 ```python,ignore
-from alqontrol import Provider, transpile
+from qrace import Provider, transpile
 
 backend = Provider("http://localhost:8002", "my-app-token").get_backend("sim_2q")
 job = backend.run(transpile(circuit, backend.target()).circuit, shots=1000)
@@ -239,19 +239,19 @@ Ctrl-C ends a wait within a second or so, and the job goes on. A server that is 
 
 ## Errors
 
-What the library refuses is raised as an `AlqontrolError`:
+What the library refuses is raised as an `QraceError`:
 
 ```python
-from alqontrol import AlqontrolError, QuantumCircuit
+from qrace import QraceError, QuantumCircuit
 
 try:
     QuantumCircuit.from_qasm("qubit q;\nh q")
-except AlqontrolError as error:
+except QraceError as error:
     print(f"{error.line}:{error.column}: {error}")
 ```
 
 `line` and `column` are where in a program the mistake is, from 1, and None if it is in none. `kind` is
-`ErrorKind.INVALID_INPUT`, `UNSUPPORTED` or `INTERNAL_ERROR`, a fault of alqontrol's own. A provider and what comes from
+`ErrorKind.INVALID_INPUT`, `UNSUPPORTED` or `INTERNAL_ERROR`, a fault of qrace's own. A provider and what comes from
 it also have `CONNECTION_ERROR`, `TIMEOUT` and `BACKEND_ERROR`, for a [job that failed](provider.md#what-goes-wrong) too.
 
 A number the library has no room for, such as a qubit below 0, is an `OverflowError`, and what is no whole number is no
@@ -264,7 +264,7 @@ it, so a program need not close any. `close()`, or a `with`, frees one before th
 is still named: a state of 20 qubits takes 16 MiB, and one of 28 takes 4 GiB.
 
 ```python
-from alqontrol import QuantumCircuit, get_statevector
+from qrace import QuantumCircuit, get_statevector
 
 for num_qubits in range(1, 21):
     with get_statevector(QuantumCircuit(num_qubits).h(0)) as state:

@@ -7,7 +7,7 @@ runs them on a cluster, sets an SPI rack and starts a [twin](./twin.md). The exa
 
 ```swift
 import Foundation
-import Rfqontrol
+import QraceControl
 
 let device = try DeviceConfig(contentsOfFile: "device.json")
 let hardware = try HardwareConfig(contentsOfFile: "hardware.json")
@@ -48,9 +48,9 @@ import PackageDescription
 let package = Package(
     name: "program",
     platforms: [.macOS(.v14)],
-    dependencies: [.package(path: "../rfqontrol")],
+    dependencies: [.package(path: "../qrace-control")],
     targets: [
-        .executableTarget(name: "program", dependencies: [.product(name: "Rfqontrol", package: "rfqontrol")])
+        .executableTarget(name: "program", dependencies: [.product(name: "QraceControl", package: "qrace-control")])
     ]
 )
 ```
@@ -82,7 +82,7 @@ An array of several dimensions is an `Input` of its values, row by row, and its 
 `Input([7.0, 1.0, 2.0, 7.0], dimensions: [2, 2])`.
 
 ```swift
-import Rfqontrol
+import QraceControl
 
 let program = """
     include "stdgates.inc";
@@ -148,7 +148,7 @@ A schedule is built of [operations](./schedule.md), or read from a file, placed 
 and compiled for the clusters:
 
 ```swift
-import Rfqontrol
+import QraceControl
 
 let builder = try ScheduleBuilder(name: "excite", repetitions: 100)
 try builder.add(.reset(qubits: ["q0"]))
@@ -188,7 +188,7 @@ The settings are read and set with `setReferenceSource`, `setModuleParameter` an
 ## SPI racks
 
 ```swift
-import Rfqontrol
+import QraceControl
 
 let chip = try Chip(contentsOfFile: "chip.toml")
 let wiring = try Wiring(contentsOfFile: "wiring.toml")
@@ -229,22 +229,22 @@ stop a twin as soon as the program does not mention it any more, while a cluster
 
 ## Errors
 
-What the library refuses, and what fails on an instrument, is an `RfqontrolError`. Its `kind` is `.connection`,
+What the library refuses, and what fails on an instrument, is a `ControlError`. Its `kind` is `.connection`,
 `.timeout`, `.protocolViolation`, `.instrument`, `.unsupported`, `.invalidInput`, `.stopped` or `.internalError`. A
 mistake in a program has the `line` and the `column` it is at, from 1, and for many refusals a
 [`detail`](./errors.md), the text of JSON that says what it is about.
 
 ```swift
-import Rfqontrol
+import QraceControl
 
 let device = try DeviceConfig(contentsOfFile: "device.json")
 let hardware = try HardwareConfig(contentsOfFile: "hardware.json")
 do {
     _ = try compile("qubit q;\nflip q;", device: device, hardware: hardware)
-} catch let error as RfqontrolError {
+} catch let error as ControlError {
     print("\(error.kind) at line \(error.line): \(error.message)")
 }
 ```
 
-An argument that is no value of its parameter, such as a negative number of repetitions, is an `RfqontrolError` of the
+An argument that is no value of its parameter, such as a negative number of repetitions, is a `ControlError` of the
 kind `.invalidInput`. A file that cannot be read is the error Foundation has for that.

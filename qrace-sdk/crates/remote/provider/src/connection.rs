@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -15,7 +15,7 @@
 use std::fmt;
 use std::time::Duration;
 
-use rfqontrol_error::{Error, ErrorKind, Result};
+use qrace_control_error::{Error, ErrorKind, Result};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use ureq::http::{Request, Response, StatusCode};
@@ -266,7 +266,7 @@ impl Content {
     fn form(file: &JobFile) -> Result<Self> {
         let content = get_json(file)?;
         // JSON on one line cannot hold the line that ends a part, whatever the circuits have.
-        let boundary = format!("alqontrol-{}", file.job_id);
+        let boundary = format!("qrace-{}", file.job_id);
         let body = format!(
             "--{boundary}\r\n\
              Content-Disposition: form-data; name=\"upload_file\"; filename=\"{}.json\"\r\n\
@@ -298,7 +298,7 @@ fn get_agent() -> Agent {
         // A refusal is an answer to read, since the server says in it what is wrong.
         .http_status_as_error(false)
         .tls_config(tls)
-        .user_agent(concat!("alqontrol/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("qrace/", env!("CARGO_PKG_VERSION")))
         .build();
     Agent::new_with_config(config)
 }

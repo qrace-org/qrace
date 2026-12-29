@@ -1,6 +1,6 @@
-# The alq command
+# The qrace command
 
-`alq` draws, runs, fits to a device and formats an OpenQASM 3 program from a terminal.
+`qrace` draws, runs, fits to a device and formats an OpenQASM 3 program from a terminal.
 
 ```bash
 cargo install --path crates/interface/cli
@@ -9,21 +9,21 @@ cargo install --path crates/interface/cli
 Each command takes the file of a program, or `-` to read what is piped in:
 
 ```bash
-cat examples/bell.qasm | alq draw -
+cat examples/bell.qasm | qrace draw -
 ```
 
-An OpenQASM 2 program is read as [the OpenQASM 3 it is converted to](circuit.md#openqasm-2), so `alq fmt`
+An OpenQASM 2 program is read as [the OpenQASM 3 it is converted to](circuit.md#openqasm-2), so `qrace fmt`
 writes it as OpenQASM 3.
 
 A file the program includes is read from beside it. A program that is piped in has no folder, and may
 include `stdgates.inc` only.
 
-## alq draw
+## qrace draw
 
 Draws the circuit of a program, as [`draw`](drawing.md) does.
 
 ```bash
-alq draw examples/bell.qasm
+qrace draw examples/bell.qasm
 ```
 
 ```text
@@ -40,17 +40,17 @@ c: 2/═══════════╩══╩═
 |---|---|---|
 | `--fold <WIDTH>` | 80, or 25 with `--svg` or `--latex` | The most a line has before the drawing goes on below: characters of text, or columns of an SVG or of LaTeX |
 | `--no-fold` | | Lines as long as the circuit |
-| `--svg` | | An [SVG](drawing.md) for a page, in place of text: `alq draw bell.qasm --svg > bell.svg` |
-| `--latex` | | [LaTeX](drawing.md#as-latex) for a paper, in place of text: `alq draw bell.qasm --latex > bell.tex` |
+| `--svg` | | An [SVG](drawing.md) for a page, in place of text: `qrace draw bell.qasm --svg > bell.svg` |
+| `--latex` | | [LaTeX](drawing.md#as-latex) for a paper, in place of text: `qrace draw bell.qasm --latex > bell.tex` |
 | `--input <NAME=VALUE>` | | A value for an input of the program: `--input theta=0.5`. Once for each input |
 
-## alq run
+## qrace run
 
 Simulates a program with exact gates, as [`simulate`](simulator.md) does, and prints what it counted: the
 shots and the seed, then a line for each value of the bits with its count and a bar.
 
 ```bash
-alq run examples/bell.qasm --shots 1000 --seed 7
+qrace run examples/bell.qasm --shots 1000 --seed 7
 ```
 
 ```text
@@ -82,16 +82,16 @@ Gates are exact unless [noise](simulator.md#noise) is asked for. A chance is fro
 | `--gate-seconds <SECONDS>` | How long a gate lasts, for a qubit to relax in. With `--t1` and `--t2` |
 
 ```bash
-alq run examples/bell.qasm --depolarizing-two-qubit 0.02 --readout-error 0.01
+qrace run examples/bell.qasm --depolarizing-two-qubit 0.02 --readout-error 0.01
 ```
 
-## alq transpile
+## qrace transpile
 
 Fits a program to the gates and the couplings of a device, as [`transpile`](transpiler.md) does, and prints the
 program it becomes.
 
 ```bash
-alq transpile examples/bell.qasm --device examples/device.json
+qrace transpile examples/bell.qasm --device examples/device.json
 ```
 
 ```text
@@ -114,18 +114,18 @@ c[1] = measure $1;
 
 | Option | Default | |
 |---|---|---|
-| `--device <FILE>` | | The [device configuration](transpiler.md#the-target) of rfqontrol, in JSON or YAML. Needed |
+| `--device <FILE>` | | The [device configuration](transpiler.md#the-target) of qrace-control, in JSON or YAML. Needed |
 | `--optimization-level <LEVEL>` | 2 | [How much](transpiler.md#options) is done to make the program short, from 0 to 3 |
 | `--no-reset` | | Leaves out the resets at the start. With them, a qubit needs `reset.duration` in the device configuration |
 | `--input <NAME=VALUE>` | | A value for an input of the program: `--input theta=0.5`. Once for each input |
 
-## alq fmt
+## qrace fmt
 
 Prints a program a statement a line, with blocks indented by four spaces. Its comments are kept, and one blank line
 where it has any between two statements.
 
 ```bash
-alq fmt examples/bell.qasm
+qrace fmt examples/bell.qasm
 ```
 
 | Option | |

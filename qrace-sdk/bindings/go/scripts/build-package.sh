@@ -1,7 +1,7 @@
 #!/bin/sh
-# This code is part of alqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -19,10 +19,10 @@ set -eu
 go_dir=$(cd "$(dirname "$0")/.." && pwd)
 repository_dir=$(cd "$go_dir/../.." && pwd)
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' "$repository_dir/Cargo.toml" | head -1)
-archive="$go_dir/packages/alqontrol-go-$version.tar.gz"
+archive="$go_dir/packages/qrace-go-$version.tar.gz"
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
-package_dir="$work_dir/alqontrol"
+package_dir="$work_dir/qrace"
 
 mkdir -p "$go_dir/packages" "$package_dir/internal"
 cd "$go_dir"

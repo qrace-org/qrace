@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -124,22 +124,43 @@ mod tests {
 
     #[test]
     fn a_pattern_without_a_star_is_the_name_itself() {
-        assert!(matches_pattern("rfq_compile", "rfq_compile"));
-        assert!(!matches_pattern("rfq_compile", "rfq_compile_to_device"));
+        assert!(matches_pattern(
+            "qrace_control_compile",
+            "qrace_control_compile"
+        ));
+        assert!(!matches_pattern(
+            "qrace_control_compile",
+            "qrace_control_compile_to_device"
+        ));
     }
 
     #[test]
     fn a_star_stands_for_any_run_of_characters() {
-        assert!(matches_pattern("rfq_qblox_*", "rfq_qblox_connect"));
-        assert!(matches_pattern("rfq_*_read", "rfq_schedule_read"));
-        assert!(matches_pattern("*", "anything"));
-        assert!(!matches_pattern("rfq_*_read", "rfq_schedule_read_all"));
         assert!(matches_pattern(
-            "rfq_*_get_*_count",
-            "rfq_results_get_name_count"
+            "qrace_control_qblox_*",
+            "qrace_control_qblox_connect"
         ));
-        assert!(!matches_pattern("rfq_qblox_*", "rfq_spi_rack_connect"));
-        assert!(!matches_pattern("rfq_*_read", "rfq_read"));
+        assert!(matches_pattern(
+            "qrace_control_*_read",
+            "qrace_control_schedule_read"
+        ));
+        assert!(matches_pattern("*", "anything"));
+        assert!(!matches_pattern(
+            "qrace_control_*_read",
+            "qrace_control_schedule_read_all"
+        ));
+        assert!(matches_pattern(
+            "qrace_control_*_get_*_count",
+            "qrace_control_results_get_name_count"
+        ));
+        assert!(!matches_pattern(
+            "qrace_control_qblox_*",
+            "qrace_control_spi_rack_connect"
+        ));
+        assert!(!matches_pattern(
+            "qrace_control_*_read",
+            "qrace_control_read"
+        ));
     }
 
     #[test]

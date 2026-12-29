@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -39,7 +39,7 @@ pub struct BasicTransmonElement {
     pub ports: Ports,
     #[serde(default)]
     pub clock_freqs: ClocksFrequencies,
-    /// How a rotation about z is done. An extension of rfqontrol.
+    /// How a rotation about z is done. An extension of qrace-control.
     #[serde(default, skip_serializing_if = "RzPhase::is_default")]
     pub rz: RzPhase,
 }
@@ -99,7 +99,7 @@ pub struct RxyDrag {
     pub duration: Option<f64>,
     /// The waveform of a rotation by 180 degrees, a sample for each nanosecond, played
     /// instead of the DRAG pulse: a rotation by `theta` about the axis at `phi` is these
-    /// times `theta/180`, turned by `phi`. An extension of rfqontrol.
+    /// times `theta/180`, turned by `phi`. An extension of qrace-control.
     #[serde(default, with = "complex::list", skip_serializing_if = "Vec::is_empty")]
     pub samples: Vec<Complex64>,
 }

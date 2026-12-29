@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -11,9 +11,9 @@
 // that they have been altered from the originals.
 
 using System.Numerics;
-using Alqontrol.Generated;
+using Qrace.Generated;
 
-namespace Alqontrol;
+namespace Qrace;
 
 /// <summary>Ready-made circuits: the parts that quantum algorithms are put together from.</summary>
 public static class Algorithms
@@ -24,7 +24,7 @@ public static class Algorithms
     /// <summary>Makes the quantum Fourier transform. Its <c>Inverse()</c> undoes it.</summary>
     public static QuantumCircuit Qft(int numQubits)
     {
-        return new QuantumCircuit(AlqApi.Qft(Arguments.CheckCount(numQubits, nameof(numQubits))));
+        return new QuantumCircuit(QraceApi.Qft(Arguments.CheckCount(numQubits, nameof(numQubits))));
     }
 
     /// <summary>
@@ -36,7 +36,7 @@ public static class Algorithms
     {
         var count = Arguments.CheckCount(numEvaluationQubits, nameof(numEvaluationQubits));
         ArgumentNullException.ThrowIfNull(unitary);
-        return new QuantumCircuit(AlqApi.PhaseEstimation(count, unitary.Handle));
+        return new QuantumCircuit(QraceApi.PhaseEstimation(count, unitary.Handle));
     }
 
     /// <summary>
@@ -51,7 +51,7 @@ public static class Algorithms
         {
             states.Add(Arguments.CheckText(state, nameof(markedStates)));
         }
-        return new QuantumCircuit(AlqApi.GroverOracle([.. states]));
+        return new QuantumCircuit(QraceApi.GroverOracle([.. states]));
     }
 
     /// <summary>
@@ -61,7 +61,7 @@ public static class Algorithms
     public static QuantumCircuit GroverOperator(QuantumCircuit oracle, QuantumCircuit? statePreparation = null)
     {
         ArgumentNullException.ThrowIfNull(oracle);
-        return new QuantumCircuit(AlqApi.GroverOperator(oracle.Handle, statePreparation?.Handle));
+        return new QuantumCircuit(QraceApi.GroverOperator(oracle.Handle, statePreparation?.Handle));
     }
 
     /// <summary>
@@ -73,7 +73,7 @@ public static class Algorithms
     {
         ArgumentOutOfRangeException.ThrowIfNegative(numSolutions);
         var count = Arguments.CheckCount(numQubits, nameof(numQubits));
-        return (int)AlqApi.OptimalNumIterations((ulong)numSolutions, count);
+        return (int)QraceApi.OptimalNumIterations((ulong)numSolutions, count);
     }
 
     /// <summary>
@@ -87,7 +87,7 @@ public static class Algorithms
     {
         var count = Arguments.CheckCount(numQubits, nameof(numQubits));
         var layers = Arguments.CheckCount(reps, nameof(reps));
-        return new QuantumCircuit(AlqApi.RealAmplitudes(count, entanglement.ToNative(), layers));
+        return new QuantumCircuit(QraceApi.RealAmplitudes(count, entanglement.ToNative(), layers));
     }
 
     /// <summary>
@@ -101,7 +101,7 @@ public static class Algorithms
     {
         var count = Arguments.CheckCount(numQubits, nameof(numQubits));
         var layers = Arguments.CheckCount(reps, nameof(reps));
-        return new QuantumCircuit(AlqApi.EfficientSu2(count, entanglement.ToNative(), layers));
+        return new QuantumCircuit(QraceApi.EfficientSu2(count, entanglement.ToNative(), layers));
     }
 
     /// <summary>
@@ -112,7 +112,7 @@ public static class Algorithms
     {
         ArgumentNullException.ThrowIfNull(costOperator);
         var layers = Arguments.CheckCount(reps, nameof(reps));
-        return new QuantumCircuit(AlqApi.QaoaAnsatz(costOperator.Handle, layers));
+        return new QuantumCircuit(QraceApi.QaoaAnsatz(costOperator.Handle, layers));
     }
 
     /// <summary>
@@ -121,7 +121,7 @@ public static class Algorithms
     /// </summary>
     public static QuantumCircuit Adder(int numStateQubits)
     {
-        return new QuantumCircuit(AlqApi.Adder(Arguments.CheckCount(numStateQubits, nameof(numStateQubits))));
+        return new QuantumCircuit(QraceApi.Adder(Arguments.CheckCount(numStateQubits, nameof(numStateQubits))));
     }
 
     /// <summary>
@@ -131,7 +131,7 @@ public static class Algorithms
     /// </summary>
     public static QuantumCircuit Multiplier(int numStateQubits)
     {
-        return new QuantumCircuit(AlqApi.Multiplier(Arguments.CheckCount(numStateQubits, nameof(numStateQubits))));
+        return new QuantumCircuit(QraceApi.Multiplier(Arguments.CheckCount(numStateQubits, nameof(numStateQubits))));
     }
 
     /// <summary>
@@ -141,11 +141,11 @@ public static class Algorithms
     public static QuantumCircuit PrepareState(IEnumerable<Complex> amplitudes)
     {
         ArgumentNullException.ThrowIfNull(amplitudes);
-        var state = new List<AlqComplex>();
+        var state = new List<QraceComplex>();
         foreach (var amplitude in amplitudes)
         {
-            state.Add(new AlqComplex { Re = amplitude.Real, Im = amplitude.Imaginary });
+            state.Add(new QraceComplex { Re = amplitude.Real, Im = amplitude.Imaginary });
         }
-        return new QuantumCircuit(AlqApi.PrepareState([.. state]));
+        return new QuantumCircuit(QraceApi.PrepareState([.. state]));
     }
 }

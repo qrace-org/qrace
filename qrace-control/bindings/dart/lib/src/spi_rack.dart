@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,10 +10,10 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-import 'generated/rfqontrol/api.dart' as layer;
-import 'generated/rfqontrol/enums.dart' as layer_enums;
-import 'generated/rfqontrol/enums.dart' show SpiModuleType;
-import 'generated/rfqontrol/handles.dart' as handles;
+import 'generated/qrace_control/api.dart' as layer;
+import 'generated/qrace_control/enums.dart' as layer_enums;
+import 'generated/qrace_control/enums.dart' show SpiModuleType;
+import 'generated/qrace_control/handles.dart' as handles;
 
 /// How a DAC goes to a new value: in steps of at most [maxStep], at [rate] a second, in amperes or volts.
 typedef Ramp = ({double rate, double maxStep});

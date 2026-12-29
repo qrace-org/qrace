@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -14,7 +14,7 @@
 //! port that the worker names in a file of the device's folder, as `<kind>-<pid>.port`
 //!
 //! UDP, not a Unix socket in the device's folder, whose path can pass the 104 bytes macOS
-//! allows. `bcc_config::folders::wake_workers` sends them.
+//! allows. `qrace_backend_config::folders::wake_workers` sends them.
 
 use std::net::{Ipv4Addr, SocketAddr, UdpSocket};
 use std::path::{Path, PathBuf};

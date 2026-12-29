@@ -36,7 +36,7 @@ with a mock MSS, medians of five runs ([python_parity.md](./python_parity.md#per
 | `sim_1q` upload to result, p50 | 111.8 ms | 87.0 ms | 22 % less |
 | `sim_1q` queued jobs a second | 12.4 | 16.0 | 29 % more |
 
-The API alone, `python -m main serve` against `bcc serve` with a mock MSS and no workers,
+The API alone, `python -m main serve` against `qrace-backend serve` with a mock MSS and no workers,
 measured with `dev/perf/rust_api.py`. Start is the median of five; the rest are from one
 process, latency with one connection, throughput with 16. Where two runs differed by more than
 a tenth, both are given.
@@ -58,8 +58,8 @@ a tenth, both are given.
 `dev/perf/` went with the Python, as it runs both backends. To measure again, from a checkout
 of commit 5b8b69d, the last to hold both:
 
-    cargo build --release -p bcc
-    uv run --frozen python -m dev.perf.rust_api target/release/bcc
+    cargo build --release -p qrace-backend
+    uv run --frozen python -m dev.perf.rust_api target/release/qrace-backend
 
 Checking an upload takes 1.4 to 2.8 times less time a circuit, and preprocessing it 1.4 to 2.7
 times less: least on circuits of 200 layers, most on pulse-level ones.
@@ -95,7 +95,7 @@ With the Python removed, they, and `dev/perf/`, can only be run again from a che
 5b8b69d. What keeps the behaviour fixed from now on are the references recorded from Python in
 `tests/fixtures/reference`, the schedule snapshot in `tests/fixtures/schedule_snapshots` and the
 Rust tests, 423 against Python's 1172. What keeps speed and memory from slipping is the
-performance suite, `crates/bcc/tests/performance.rs`: it takes the measures above of the Rust
+performance suite, `crates/backend/tests/performance.rs`: it takes the measures above of the Rust
 backend alone, with the 95th percentile of an endpoint's times in place of the 99th, and fails if
 one is more than a tenth worse than a baseline recorded on the same machine, as `dev/perf/` did.
 
@@ -115,7 +115,7 @@ instruments, which it makes again as it starts.
 
 ### Third-party code
 
-The binary is built from 377 crates, 10 of them rfqontrol's and rfqontrol-tuner's, against the
+The binary is built from 377 crates, 10 of them qrace-control's and qrace-tuner's, against the
 101 packages Python locked, 78 of them used at run time. Each is code to keep up to date and to
 watch for advisories. One has an advisory with no fix: `rsa` 0.9 does not take constant time
 over its private key (RUSTSEC-2023-0071). The known attack needs the key to decrypt what an
@@ -131,5 +131,5 @@ fixed or replaced. Python signed with `cryptography`, which uses OpenSSL.
 | build cache | the 176 MB virtualenv | 5.5 GB target folder |
 
 From cold, building and testing take 4.2 minutes against Python's 2.5, though Python too
-compiled rfqontrol and rfqontrol-tuner from Rust. Memory was the harder limit: linking the tests
+compiled qrace-control and qrace-tuner from Rust. Memory was the harder limit: linking the tests
 ran out of it on an 8 GB machine until dependencies kept only line tables of debug info.

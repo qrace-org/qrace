@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -11,9 +11,9 @@
 // that they have been altered from the originals.
 
 using System.Numerics;
-using Alqontrol.Tests.Utils;
+using Qrace.Tests.Utils;
 
-namespace Alqontrol.Tests;
+namespace Qrace.Tests;
 
 public class SimulationTests
 {
@@ -101,7 +101,7 @@ public class SimulationTests
         Assert.Equal(Complex.One, state.Amplitude(1));
         Assert.Equal([0, 1, 0, 0], state.Probabilities());
         Assert.Equal(new Dictionary<string, double> { ["01"] = 1 }, state.ProbabilitiesDict());
-        var refusal = Assert.Throws<AlqontrolException>(() => state.Amplitude(4));
+        var refusal = Assert.Throws<QraceException>(() => state.Amplitude(4));
         Assert.Contains("there is no amplitude 4: the state has 4", refusal.Message);
     }
 
@@ -127,7 +127,7 @@ public class SimulationTests
             Assert.Equal(value + value, both);
         }
         Assert.Equal(2, bell.ProbabilitiesDict().Count);
-        var refusal = Assert.Throws<AlqontrolException>(() => Statevector.FromLabel("0x"));
+        var refusal = Assert.Throws<QraceException>(() => Statevector.FromLabel("0x"));
         Assert.Contains("'0x' has 'x'", refusal.Message);
     }
 
@@ -145,7 +145,7 @@ public class SimulationTests
         Assert.Equal(Complex.One, state.Amplitude(1 << 20));
         foreach (var refused in new Func<object>[] { state.Amplitudes, state.ProbabilitiesDict })
         {
-            var refusal = Assert.Throws<AlqontrolException>(refused);
+            var refusal = Assert.Throws<QraceException>(refused);
             Assert.Equal(ErrorKind.Unsupported, refusal.Kind);
             Assert.Contains("for 20 qubits at most, and the state has 21: use Probabilities()", refusal.Message);
         }
@@ -213,7 +213,7 @@ public class SimulationTests
 
         // A state of 500 qubits fits in no memory, and a T needs one.
         circuit.T(0);
-        var refusal = Assert.Throws<AlqontrolException>(() => Simulator.GetExpectationValue(circuit, parity));
+        var refusal = Assert.Throws<QraceException>(() => Simulator.GetExpectationValue(circuit, parity));
         Assert.Equal(ErrorKind.Unsupported, refusal.Kind);
     }
 
@@ -268,7 +268,7 @@ public class SimulationTests
         using var circuit = Circuits.NewBellPair();
         // A circuit of Clifford gates alone may have any number of qubits.
         circuit.T(0);
-        var refusal = Assert.Throws<AlqontrolException>(() => Simulator.Simulate(circuit, options));
+        var refusal = Assert.Throws<QraceException>(() => Simulator.Simulate(circuit, options));
         Assert.Equal(kind, refusal.Kind);
         Assert.Contains(message, refusal.Message);
     }

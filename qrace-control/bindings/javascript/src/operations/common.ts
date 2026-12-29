@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,7 +12,7 @@
 
 /** What the functions of the operations share. */
 
-import type { RfqOperation } from '../../generated/rfqontrol/index.js';
+import type { QraceControlOperation } from '../../generated/qrace_control/index.js';
 import { callLayer, checkOptions, checkPlainObject, findNumber } from '../arguments.js';
 import type { Complex } from '../results.js';
 import { Operation } from '../schedule.js';
@@ -26,7 +26,7 @@ export function make<T>(
   options: T,
   name: string,
   names: readonly string[],
-  call: (options: T) => RfqOperation,
+  call: (options: T) => QraceControlOperation,
 ): Operation {
   checkOptions(options, `the options of ${name}`, names);
   return new Operation(callLayer(() => call(options)));

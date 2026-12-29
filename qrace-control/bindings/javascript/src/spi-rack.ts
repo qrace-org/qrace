@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -15,11 +15,11 @@
 /** Qblox SPI racks: currents on S4g modules and voltages on D5a modules. */
 
 import type {
-  RfqRampControl,
-  RfqSpan,
-  RfqSpiModuleType,
-  RfqSpiRack,
-} from '../generated/rfqontrol/index.js';
+  QraceControlRampControl,
+  QraceControlSpan,
+  QraceControlSpiModuleType,
+  QraceControlSpiRack,
+} from '../generated/qrace_control/index.js';
 import {
   checkHandle,
   checkOptions,
@@ -29,7 +29,7 @@ import {
   toRefusal,
 } from './arguments.js';
 import { toMilliseconds } from './cluster.js';
-import { RfqontrolError } from './errors.js';
+import { ControlError } from './errors.js';
 import { native } from './native.js';
 
 const CLOSED = 'the rack is closed';
@@ -71,13 +71,13 @@ export interface Ramp {
  * are made. It is closed by `close`, or at the end of the block it is declared in with `using`.
  */
 export class SpiRack implements Disposable {
-  readonly #handle: RfqSpiRack;
-  readonly #rampControl: RfqRampControl;
+  readonly #handle: QraceControlSpiRack;
+  readonly #rampControl: QraceControlRampControl;
   /** How many calls have not ended yet. */
   #callCount = 0;
 
-  private constructor(handle: RfqSpiRack, rampControl: RfqRampControl) {
-    this.#handle = checkHandle(handle, native.RfqSpiRack, 'SpiRack', 'SpiRack.connect');
+  private constructor(handle: QraceControlSpiRack, rampControl: QraceControlRampControl) {
+    this.#handle = checkHandle(handle, native.QraceControlSpiRack, 'SpiRack', 'SpiRack.connect');
     this.#rampControl = rampControl;
   }
 
@@ -114,7 +114,7 @@ export class SpiRack implements Disposable {
    * tell an S4g from a D5a: check the type against the module.
    */
   async addSpiModule(address: number, moduleType: SpiModuleType): Promise<void> {
-    const type = findNumber<RfqSpiModuleType>(MODULE_TYPES, moduleType, 'the type of a module');
+    const type = findNumber<QraceControlSpiModuleType>(MODULE_TYPES, moduleType, 'the type of a module');
     return this.#call((rack) => native.spiRackAddSpiModule(rack, address, type));
   }
 
@@ -127,7 +127,7 @@ export class SpiRack implements Disposable {
   /**
    * Sets the current of a DAC of an S4g, in amperes, within its span. It is done when the DAC has
    * read it back, after its ramp if it has one. A ramp that `stopRamp` stops is an
-   * `RfqontrolError` of the kind `'stopped'`, and the DAC stays at the step it is on.
+   * `ControlError` of the kind `'stopped'`, and the DAC stays at the step it is on.
    */
   setCurrent(module: number, dac: number, current: number): Promise<void> {
     return this.#call((rack) => native.spiRackSetCurrent(rack, module, dac, current));
@@ -150,7 +150,7 @@ export class SpiRack implements Disposable {
 
   /** Changes the span of a DAC, keeping what it outputs. */
   async setSpan(module: number, dac: number, span: Span): Promise<void> {
-    const number = findNumber<RfqSpan>(SPANS, span, 'a span');
+    const number = findNumber<QraceControlSpan>(SPANS, span, 'a span');
     return this.#call((rack) => native.spiRackSetSpan(rack, module, dac, number));
   }
 
@@ -213,7 +213,7 @@ export class SpiRack implements Disposable {
   }
 
   /** Makes a call on the rack, which is refused once the rack is closed. */
-  async #call<T>(call: (rack: RfqSpiRack) => Promise<T>): Promise<T> {
+  async #call<T>(call: (rack: QraceControlSpiRack) => Promise<T>): Promise<T> {
     if (this.#handle.isClosed) {
       throw refuse(CLOSED);
     }
@@ -222,7 +222,7 @@ export class SpiRack implements Disposable {
       return await call(this.#handle);
     } catch (error) {
       // The layer refuses a call that waited for another while the rack was closed.
-      const isRefusedByLayer = !(error instanceof RfqontrolError);
+      const isRefusedByLayer = !(error instanceof ControlError);
       throw this.#handle.isClosed && isRefusedByLayer ? refuse(CLOSED) : toRefusal(error);
     } finally {
       this.#callCount -= 1;

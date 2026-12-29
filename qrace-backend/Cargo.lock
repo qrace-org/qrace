@@ -191,25 +191,25 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2af50177e190e07a26ab74f8b1efbfe2ef87da2116221318cb1c2e82baf7de06"
 
 [[package]]
-name = "bcc"
+name = "qrace-backend"
 version = "2027.2.0-rc.0"
 dependencies = [
  "axum",
  "base64",
- "bcc-access",
- "bcc-bookings",
- "bcc-circuits",
- "bcc-config",
- "bcc-db",
- "bcc-devices",
- "bcc-executor",
- "bcc-jobs",
- "bcc-mss",
- "bcc-recalibration",
- "bcc-results",
- "bcc-scheduler",
- "bcc-supervisor",
- "bcc-validation",
+ "qrace-backend-access",
+ "qrace-backend-bookings",
+ "qrace-backend-circuits",
+ "qrace-backend-config",
+ "qrace-backend-db",
+ "qrace-backend-devices",
+ "qrace-backend-executor",
+ "qrace-backend-jobs",
+ "qrace-backend-mss",
+ "qrace-backend-recalibration",
+ "qrace-backend-results",
+ "qrace-backend-scheduler",
+ "qrace-backend-supervisor",
+ "qrace-backend-validation",
  "chrono",
  "clap",
  "futures-util",
@@ -235,12 +235,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "bcc-access"
+name = "qrace-backend-access"
 version = "2027.2.0-rc.0"
 dependencies = [
  "base64",
- "bcc-db",
- "bcc-mss",
+ "qrace-backend-db",
+ "qrace-backend-mss",
  "chrono",
  "hmac 0.12.1",
  "ipnet",
@@ -255,12 +255,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "bcc-bookings"
+name = "qrace-backend-bookings"
 version = "2027.2.0-rc.0"
 dependencies = [
- "bcc-config",
- "bcc-db",
- "bcc-validation",
+ "qrace-backend-config",
+ "qrace-backend-db",
+ "qrace-backend-validation",
  "chrono",
  "serde",
  "thiserror",
@@ -268,13 +268,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "bcc-calibrator"
+name = "qrace-backend-calibrator"
 version = "2027.2.0-rc.0"
 dependencies = [
- "bcc-circuits",
- "bcc-config",
- "rfqontrol",
- "rfqontrol-tuner",
+ "qrace-backend-circuits",
+ "qrace-backend-config",
+ "qrace-control",
+ "qrace-tuner",
  "serde_json",
  "tempfile",
  "thiserror",
@@ -283,13 +283,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "bcc-circuits"
+name = "qrace-backend-circuits"
 version = "2027.2.0-rc.0"
 dependencies = [
- "bcc-config",
+ "qrace-backend-config",
  "indexmap",
  "regex",
- "rfqontrol",
+ "qrace-control",
  "serde",
  "serde_json",
  "tempfile",
@@ -299,7 +299,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "bcc-config"
+name = "qrace-backend-config"
 version = "2027.2.0-rc.0"
 dependencies = [
  "chrono",
@@ -313,7 +313,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "bcc-db"
+name = "qrace-backend-db"
 version = "2027.2.0-rc.0"
 dependencies = [
  "chrono",
@@ -327,15 +327,15 @@ dependencies = [
 ]
 
 [[package]]
-name = "bcc-devices"
+name = "qrace-backend-devices"
 version = "2027.2.0-rc.0"
 dependencies = [
- "bcc-circuits",
- "bcc-config",
- "bcc-db",
- "bcc-executor",
- "bcc-mss",
- "bcc-results",
+ "qrace-backend-circuits",
+ "qrace-backend-config",
+ "qrace-backend-db",
+ "qrace-backend-executor",
+ "qrace-backend-mss",
+ "qrace-backend-results",
  "serde_json",
  "thiserror",
  "tokio",
@@ -343,19 +343,19 @@ dependencies = [
 ]
 
 [[package]]
-name = "bcc-executor"
+name = "qrace-backend-executor"
 version = "2027.2.0-rc.0"
 dependencies = [
- "bcc-calibrator",
- "bcc-circuits",
- "bcc-config",
- "bcc-results",
+ "qrace-backend-calibrator",
+ "qrace-backend-circuits",
+ "qrace-backend-config",
+ "qrace-backend-results",
  "chrono",
  "indexmap",
  "num-complex",
  "regex",
- "rfqontrol",
- "rfqontrol-twin",
+ "qrace-control",
+ "qrace-twin",
  "serde",
  "serde_json",
  "tempfile",
@@ -366,20 +366,20 @@ dependencies = [
 ]
 
 [[package]]
-name = "bcc-jobs"
+name = "qrace-backend-jobs"
 version = "2027.2.0-rc.0"
 dependencies = [
- "bcc-access",
- "bcc-bookings",
- "bcc-circuits",
- "bcc-config",
- "bcc-db",
- "bcc-devices",
- "bcc-executor",
- "bcc-mss",
- "bcc-results",
- "bcc-scheduler",
- "bcc-validation",
+ "qrace-backend-access",
+ "qrace-backend-bookings",
+ "qrace-backend-circuits",
+ "qrace-backend-config",
+ "qrace-backend-db",
+ "qrace-backend-devices",
+ "qrace-backend-executor",
+ "qrace-backend-mss",
+ "qrace-backend-results",
+ "qrace-backend-scheduler",
+ "qrace-backend-validation",
  "chrono",
  "indexmap",
  "serde",
@@ -393,13 +393,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "bcc-mss"
+name = "qrace-backend-mss"
 version = "2027.2.0-rc.0"
 dependencies = [
  "aes",
  "base64",
- "bcc-config",
- "bcc-db",
+ "qrace-backend-config",
+ "qrace-backend-db",
  "cbc",
  "chrono",
  "des",
@@ -422,15 +422,15 @@ dependencies = [
 ]
 
 [[package]]
-name = "bcc-recalibration"
+name = "qrace-backend-recalibration"
 version = "2027.2.0-rc.0"
 dependencies = [
- "bcc-circuits",
- "bcc-config",
- "bcc-db",
- "bcc-devices",
- "bcc-executor",
- "bcc-scheduler",
+ "qrace-backend-circuits",
+ "qrace-backend-config",
+ "qrace-backend-db",
+ "qrace-backend-devices",
+ "qrace-backend-executor",
+ "qrace-backend-scheduler",
  "chrono",
  "thiserror",
  "tokio",
@@ -439,11 +439,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "bcc-results"
+name = "qrace-backend-results"
 version = "2027.2.0-rc.0"
 dependencies = [
- "bcc-circuits",
- "bcc-config",
+ "qrace-backend-circuits",
+ "qrace-backend-config",
  "hdf5-metno",
  "indexmap",
  "ndarray",
@@ -455,7 +455,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "bcc-scheduler"
+name = "qrace-backend-scheduler"
 version = "2027.2.0-rc.0"
 dependencies = [
  "rustix",
@@ -465,17 +465,17 @@ dependencies = [
 ]
 
 [[package]]
-name = "bcc-supervisor"
+name = "qrace-backend-supervisor"
 version = "2027.2.0-rc.0"
 dependencies = [
- "bcc-scheduler",
+ "qrace-backend-scheduler",
  "rustix",
  "tempfile",
  "tracing",
 ]
 
 [[package]]
-name = "bcc-validation"
+name = "qrace-backend-validation"
 version = "2027.2.0-rc.0"
 dependencies = [
  "chrono",
@@ -2278,19 +2278,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
-name = "rfqontrol"
+name = "qrace-control"
 version = "2026.12.0"
 dependencies = [
- "rfqontrol-error",
- "rfqontrol-gates",
- "rfqontrol-qasm",
- "rfqontrol-qblox",
- "rfqontrol-schedule",
- "rfqontrol-spirack",
+ "qrace-control-error",
+ "qrace-control-gates",
+ "qrace-control-qasm",
+ "qrace-control-qblox",
+ "qrace-control-schedule",
+ "qrace-control-spirack",
 ]
 
 [[package]]
-name = "rfqontrol-emulator"
+name = "qrace-control-emulator"
 version = "2026.12.0"
 dependencies = [
  "clap",
@@ -2300,83 +2300,83 @@ dependencies = [
 ]
 
 [[package]]
-name = "rfqontrol-error"
+name = "qrace-control-error"
 version = "2026.12.0"
 dependencies = [
  "serde",
 ]
 
 [[package]]
-name = "rfqontrol-gates"
+name = "qrace-control-gates"
 version = "2026.12.0"
 dependencies = [
  "num-complex",
 ]
 
 [[package]]
-name = "rfqontrol-qasm"
+name = "qrace-control-qasm"
 version = "2026.12.0"
 dependencies = [
- "rfqontrol-error",
+ "qrace-control-error",
  "serde",
 ]
 
 [[package]]
-name = "rfqontrol-qblox"
+name = "qrace-control-qblox"
 version = "2026.12.0"
 dependencies = [
- "rfqontrol-error",
- "rfqontrol-schedule",
- "rfqontrol-timeouts",
+ "qrace-control-error",
+ "qrace-control-schedule",
+ "qrace-control-timeouts",
  "serde",
  "serde_json",
  "yaml_serde",
 ]
 
 [[package]]
-name = "rfqontrol-schedule"
+name = "qrace-control-schedule"
 version = "2026.12.0"
 dependencies = [
  "num-complex",
- "rfqontrol-error",
- "rfqontrol-gates",
- "rfqontrol-qasm",
+ "qrace-control-error",
+ "qrace-control-gates",
+ "qrace-control-qasm",
  "serde",
  "serde_json",
  "yaml_serde",
 ]
 
 [[package]]
-name = "rfqontrol-spirack"
+name = "qrace-control-spirack"
 version = "2026.12.0"
 dependencies = [
- "rfqontrol-error",
- "rfqontrol-timeouts",
+ "qrace-control-error",
+ "qrace-control-timeouts",
  "rustix",
  "serial2",
 ]
 
 [[package]]
-name = "rfqontrol-timeouts"
+name = "qrace-control-timeouts"
 version = "2026.12.0"
 dependencies = [
  "rustix",
 ]
 
 [[package]]
-name = "rfqontrol-tuner"
+name = "qrace-tuner"
 version = "2026.12.0"
 dependencies = [
  "num-complex",
- "rfqontrol",
- "rfqontrol-tuner-fit",
+ "qrace-control",
+ "qrace-tuner-fit",
  "serde",
  "serde_json",
  "toml 1.2.3+spec-1.1.0",
 ]
 
 [[package]]
-name = "rfqontrol-tuner-fit"
+name = "qrace-tuner-fit"
 version = "2026.12.0"
 dependencies = [
  "levenberg-marquardt",
@@ -2388,14 +2388,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "rfqontrol-twin"
+name = "qrace-twin"
 version = "2026.12.0"
 dependencies = [
  "clap",
  "nalgebra",
  "num-complex",
  "rand 0.9.5",
- "rfqontrol-emulator",
+ "qrace-control-emulator",
  "serde",
  "serde_json",
  "toml 0.9.12+spec-1.1.0",

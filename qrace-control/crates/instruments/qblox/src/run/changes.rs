@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -13,7 +13,7 @@
 //! Compiled settings as what a cluster is sent: parameters, channel maps, and changes to the
 //! configuration of a sequencer, a scope or a channel.
 
-use rfqontrol_schedule::TimeRef;
+use qrace_control_schedule::TimeRef;
 use serde_json::{Value, json};
 
 use super::{SYNC_ENABLED, find_trace, is_readout, is_rf};
@@ -609,7 +609,7 @@ mod tests {
         settings.thresholded_acq_trigger_write_en = true;
         let timetag = TimetagSettings {
             analog_threshold: Some(0.25),
-            time_source: Some(rfqontrol_schedule::TimeSource::Second),
+            time_source: Some(qrace_control_schedule::TimeSource::Second),
             time_ref: Some(TimeRef::Port),
             time_ref_channel: Some(6),
             scope_trace_type: Some(ScopeTraceType::Timetag),

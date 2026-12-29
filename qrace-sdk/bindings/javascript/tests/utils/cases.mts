@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,7 +14,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import type { Entanglement, HistogramOptions, SvgOptions } from '@placeholder/alqontrol';
+import type { Entanglement, HistogramOptions, SvgOptions } from 'qrace';
 
 const CASES_FOLDER = new URL('../../../cases/', import.meta.url);
 

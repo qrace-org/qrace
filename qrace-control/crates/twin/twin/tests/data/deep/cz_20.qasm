@@ -10,11 +10,11 @@ cal {
     frame q12_q13_cz = newframe(q12_q13_fl, 3910557894.736842, 0.0);
     port q12_res;
     frame q12_ro = newframe(q12_res, 7259722222.222222, 0.0);
-    @rfqontrol.clock q12.ro
+    @qrace.clock q12.ro
     frame q12_acq = newframe(q12_res, 7259722222.222222, 0.0);
     port q13_res;
     frame q13_ro = newframe(q13_res, 7199922222.222222, 0.0);
-    @rfqontrol.clock q13.ro
+    @qrace.clock q13.ro
     frame q13_acq = newframe(q13_res, 7199922222.222222, 0.0);
 }
 

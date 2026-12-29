@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -15,8 +15,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
-use rfqontrol_error::{Detail, ErrorKind, Result};
-use rfqontrol_qasm::ast::{
+use qrace_control_error::{Detail, ErrorKind, Result};
+use qrace_control_qasm::ast::{
     self, Expression, ExpressionKind, Identifier, IndexElement, IndexItem, IndexedIdentifier,
     Operand, RangeDefinition, Span, Statement, StatementKind,
 };
@@ -216,7 +216,7 @@ impl Registers {
 
     /// The error for qubits or bits of the program that are named in a subroutine, and for
     /// bits of a `cal` that are named outside a calibration.
-    fn get_unseen(&self, identifier: &Identifier) -> Option<rfqontrol_error::Error> {
+    fn get_unseen(&self, identifier: &Identifier) -> Option<qrace_control_error::Error> {
         let name = &identifier.name;
         if self.bits_of_calibration.contains(name) && !self.allows_hardware {
             let message =
@@ -609,7 +609,7 @@ impl Registers {
     }
 
     /// The error for a name that no qubits were declared under.
-    fn get_undeclared_qubit(&self, identifier: &Identifier) -> rfqontrol_error::Error {
+    fn get_undeclared_qubit(&self, identifier: &Identifier) -> qrace_control_error::Error {
         let name = &identifier.name;
         if self.has_bits(name) {
             let message = format!("'{name}' is a bit, not a qubit");
@@ -688,7 +688,7 @@ impl Registers {
     }
 
     /// The error for a name that no bits were declared under.
-    fn get_undeclared_bit(&self, identifier: &Identifier) -> rfqontrol_error::Error {
+    fn get_undeclared_bit(&self, identifier: &Identifier) -> qrace_control_error::Error {
         let name = &identifier.name;
         if self.has(name) {
             let message = format!("'{name}' is a qubit, not a bit");
@@ -771,7 +771,7 @@ fn get_named_operands(statement: &Statement) -> &[Operand] {
 }
 
 /// The same error, of an index into bits or of a bit.
-fn mark_as_of_bits(mut error: rfqontrol_error::Error) -> rfqontrol_error::Error {
+fn mark_as_of_bits(mut error: qrace_control_error::Error) -> qrace_control_error::Error {
     if let Some(
         Detail::IndexOutOfRange { is_of_bits, .. } | Detail::NotARegister { is_of_bits, .. },
     ) = error.detail.as_deref_mut()
@@ -782,7 +782,7 @@ fn mark_as_of_bits(mut error: rfqontrol_error::Error) -> rfqontrol_error::Error 
 }
 
 /// The error of a program that mixes declared and hardware qubits.
-fn get_mixed_error(span: Span) -> rfqontrol_error::Error {
+fn get_mixed_error(span: Span) -> qrace_control_error::Error {
     let message = "a program has declared qubits or hardware qubits, not both";
     get_error(ErrorKind::InvalidInput, span, message)
 }

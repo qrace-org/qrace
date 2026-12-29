@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -34,13 +34,13 @@ cal {{
     port q0_res;
     port q1_res;
     frame q0_01 = newframe(q0_mw, 4.8e9, 0.0);
-    @rfqontrol.clock q0.ro
+    @qrace.clock q0.ro
     frame ro0 = newframe(q0_res, {first:e}, 0.0);
-    @rfqontrol.clock q0.ro
+    @qrace.clock q0.ro
     frame acquire0 = newframe(q0_res, {first:e}, 0.0);
-    @rfqontrol.clock q1.ro
+    @qrace.clock q1.ro
     frame ro1 = newframe(q1_res, {second:e}, 0.0);
-    @rfqontrol.clock q1.ro
+    @qrace.clock q1.ro
     frame acquire1 = newframe(q1_res, {second:e}, 0.0);
 }}
 cal {{

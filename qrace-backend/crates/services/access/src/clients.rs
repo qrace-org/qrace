@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -23,9 +23,9 @@ use std::net::IpAddr;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
-use bcc_mss::{KeyError, PublicKey};
 use chrono::{DateTime, Utc};
 use ipnet::IpNet;
+use qrace_backend_mss::{KeyError, PublicKey};
 use serde::{Deserialize, Deserializer};
 
 /// The start of the ids of the clients' users, which no user of MSS's has

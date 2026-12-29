@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -19,7 +19,7 @@
 //! sends it to one.
 //!
 //! ```
-//! use alqontrol::{QuantumCircuit, SimulationOptions, simulate};
+//! use qrace_sdk::{QuantumCircuit, SimulationOptions, simulate};
 //!
 //! let mut circuit = QuantumCircuit::new(2, 0)?;
 //! circuit.h(0)?;
@@ -29,27 +29,27 @@
 //! let result = simulate(&circuit, &SimulationOptions::default())?;
 //!
 //! assert_eq!(result.counts.values().sum::<u64>(), 1024);
-//! # Ok::<(), alqontrol::Error>(())
+//! # Ok::<(), qrace_sdk::Error>(())
 //! ```
 
 use std::collections::BTreeMap;
 
-pub use alqontrol_algorithms::{
+pub use qrace_control_error::{Error, ErrorKind, Position, Result};
+pub use qrace_sdk_algorithms::{
     Entanglement, adder, efficient_su2, grover_operator, grover_oracle, multiplier,
     optimal_num_iterations, phase_estimation, prepare_state, qft, real_amplitudes,
 };
-pub use alqontrol_circuit::{QuantumCircuit, Register, convert_qasm2, format_qasm};
-pub use alqontrol_diagram::{
+pub use qrace_sdk_circuit::{QuantumCircuit, Register, convert_qasm2, format_qasm};
+pub use qrace_sdk_diagram::{
     DrawOptions, HistogramOptions, LatexOptions, SvgOptions, Theme, draw_histogram_svg,
 };
-pub use alqontrol_observables::{SparsePauliOp, get_expectation_value_of_counts};
-pub use alqontrol_provider::{Backend, Job, JobResult, JobStatus, Provider, RunOptions};
-pub use alqontrol_simulator::{
+pub use qrace_sdk_observables::{SparsePauliOp, get_expectation_value_of_counts};
+pub use qrace_sdk_provider::{Backend, Job, JobResult, JobStatus, Provider, RunOptions};
+pub use qrace_sdk_simulator::{
     Complex64, Counts, LocalNoise, NoiseModel, Relaxation, SimulationOptions, SimulationResult,
     Statevector,
 };
-pub use alqontrol_transpiler::{FittedCircuit, MAX_TARGET_QUBITS, Target, TranspileOptions};
-pub use rfqontrol_error::{Error, ErrorKind, Position, Result};
+pub use qrace_sdk_transpiler::{FittedCircuit, MAX_TARGET_QUBITS, Target, TranspileOptions};
 
 /// The programs in Rust of these pages, which run as tests do.
 #[cfg(doctest)]
@@ -62,7 +62,7 @@ mod pages {
 
 /// What a program comes to: its gates and measurements, on numbered qubits and bits.
 pub mod evaluator {
-    pub use alqontrol_evaluator::*;
+    pub use qrace_sdk_evaluator::*;
 }
 
 /// A circuit as text for a terminal, drawn as Qiskit draws one: a line a qubit, a double line a
@@ -72,21 +72,21 @@ pub mod evaluator {
 /// what is measured with both its sides, one after the other.
 pub fn draw(circuit: &QuantumCircuit, options: &DrawOptions) -> Result<String> {
     let evaluation = circuit.evaluate()?;
-    Ok(alqontrol_diagram::draw(&evaluation, options))
+    Ok(qrace_sdk_diagram::draw(&evaluation, options))
 }
 
 /// A circuit as the text of an SVG file, for a page: one `<svg>` element that needs no other
 /// file, with in each column what [`draw`] has in it.
 pub fn draw_svg(circuit: &QuantumCircuit, options: &SvgOptions) -> Result<String> {
     let evaluation = circuit.evaluate()?;
-    Ok(alqontrol_diagram::draw_svg(&evaluation, options))
+    Ok(qrace_sdk_diagram::draw_svg(&evaluation, options))
 }
 
 /// A circuit as the text of a LaTeX file, for a paper, with in each column what [`draw`] has in
 /// it. It uses the package quantikz, of version 1 or later.
 pub fn draw_latex(circuit: &QuantumCircuit, options: &LatexOptions) -> Result<String> {
     let evaluation = circuit.evaluate()?;
-    Ok(alqontrol_diagram::draw_latex(&evaluation, options))
+    Ok(qrace_sdk_diagram::draw_latex(&evaluation, options))
 }
 
 /// Runs a circuit `shots` times, with the noise of the options if they have any, and counts
@@ -96,12 +96,12 @@ pub fn draw_latex(circuit: &QuantumCircuit, options: &LatexOptions) -> Result<St
 /// A key of the counts has a character a bit, the first bit last: a circuit that flips qubit 0
 /// of two and measures both counts `01`.
 pub fn simulate(circuit: &QuantumCircuit, options: &SimulationOptions) -> Result<SimulationResult> {
-    alqontrol_simulator::simulate(circuit.get_program(), options)
+    qrace_sdk_simulator::simulate(circuit.get_program(), options)
         .map_err(|error| circuit.place_error(error))
 }
 
 /// Counts what the bits of a circuit were at the end of each shot, where it ran somewhere else
-/// than in [`simulate`], as on hardware through rfqontrol.
+/// than in [`simulate`], as on hardware through qrace-control.
 ///
 /// `measured` has under the name of a bit, `c[0]`, a 0 or a 1 for every measurement into it,
 /// shot by shot. The keys of the counts are those of [`simulate`].
@@ -110,7 +110,7 @@ pub fn get_counts_of_shots(
     measured: &BTreeMap<String, Vec<f64>>,
 ) -> Result<Counts> {
     let evaluation = circuit.evaluate()?;
-    alqontrol_simulator::get_counts_of_shots(&evaluation, measured)
+    qrace_sdk_simulator::get_counts_of_shots(&evaluation, measured)
 }
 
 /// The ansatz of QAOA for a cost to make the least: every value alike, and then `reps` times the
@@ -119,7 +119,7 @@ pub fn get_counts_of_shots(
 /// Its parameters are `beta_0`, `beta_1` and on, and then `gamma_0` and on. The strings of a
 /// cost that do not commute are done one after the other.
 pub fn qaoa_ansatz(cost_operator: &SparsePauliOp, reps: usize) -> Result<QuantumCircuit> {
-    alqontrol_algorithms::qaoa_ansatz(&cost_operator.to_list(), reps)
+    qrace_sdk_algorithms::qaoa_ansatz(&cost_operator.to_list(), reps)
 }
 
 /// The state a circuit leaves, with exact gates: its amplitudes, how likely each value of the
@@ -127,7 +127,7 @@ pub fn qaoa_ansatz(cost_operator: &SparsePauliOp, reps: usize) -> Result<Quantum
 ///
 /// It is for a circuit that neither measures nor resets a qubit it has used.
 pub fn get_statevector(circuit: &QuantumCircuit) -> Result<Statevector> {
-    alqontrol_simulator::get_statevector(circuit.get_program())
+    qrace_sdk_simulator::get_statevector(circuit.get_program())
         .map_err(|error| circuit.place_error(error))
 }
 
@@ -145,7 +145,7 @@ pub fn evolve_statevector(state: &Statevector, circuit: &QuantumCircuit) -> Resu
 /// The circuit is one that [`get_statevector`] takes, or one of Clifford gates alone, as `h`, `s`
 /// and `cx` are, on up to 10,000 qubits.
 pub fn get_expectation_value(circuit: &QuantumCircuit, operator: &SparsePauliOp) -> Result<f64> {
-    alqontrol_simulator::get_expectation_value(circuit.get_program(), operator)
+    qrace_sdk_simulator::get_expectation_value(circuit.get_program(), operator)
         .map_err(|error| circuit.place_error(error))
 }
 
@@ -159,7 +159,7 @@ pub fn estimate_expectation_value(
     operator: &SparsePauliOp,
     options: &SimulationOptions,
 ) -> Result<f64> {
-    alqontrol_simulator::estimate_expectation_value(circuit.get_program(), operator, options)
+    qrace_sdk_simulator::estimate_expectation_value(circuit.get_program(), operator, options)
         .map_err(|error| circuit.place_error(error))
 }
 
@@ -174,7 +174,7 @@ pub fn get_gradient(
     values: &[(&str, f64)],
     operator: &SparsePauliOp,
 ) -> Result<Vec<f64>> {
-    alqontrol_simulator::get_gradient(circuit.get_program(), values, operator)
+    qrace_sdk_simulator::get_gradient(circuit.get_program(), values, operator)
         .map_err(|error| circuit.place_error(error))
 }
 
@@ -188,5 +188,5 @@ pub fn transpile(
     target: &Target,
     options: &TranspileOptions,
 ) -> Result<FittedCircuit> {
-    alqontrol_transpiler::transpile(circuit, target, options)
+    qrace_sdk_transpiler::transpile(circuit, target, options)
 }

@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,53 +10,54 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! rfqontrol's twin, for a caller to tune a chip that is not there: a chip behind an emulated cluster and
-//! SPI racks, as `rfqontrol-twin-ffi` starts it, with the same chip, wiring and options. Built with the
+//! qrace-control's twin, for a caller to tune a chip that is not there: a chip behind an emulated cluster and
+//! SPI racks, as `qrace-twin-ffi` starts it, with the same chip, wiring and options. Built with the
 //! `twin` feature.
 
 use std::collections::BTreeMap;
 use std::ffi::{CString, c_char};
 
-use rfqontrol_tuner::{Error, ErrorKind};
-use rfqontrol_twin::{Chip, Emulators, Format, Options, Twin, Wiring};
+use qrace_tuner::{Error, ErrorKind};
+use qrace_twin::{Chip, Emulators, Format, Options, Twin, Wiring};
 
 use crate::documents::to_json;
 use crate::text::get_c_string;
 use crate::{
-    RfqFormat, RfqTunerStatus, free, get, get_optional_text, get_slice, get_text, put, run, write,
+    QraceControlFormat, QraceTunerStatus, free, get, get_optional_text, get_slice, get_text, put,
+    run, write,
 };
 
 /// A chip of the twin, checked: each value in its range, and its names matching.
-pub struct RfqTunerTwinChip(Chip);
+pub struct QraceTunerTwinChip(Chip);
 
 /// How the twin's instruments are wired to a chip, checked as far as it can be without the chip and the
 /// cluster, which starting a twin checks.
-pub struct RfqTunerTwinWiring(Wiring);
+pub struct QraceTunerTwinWiring(Wiring);
 
 /// The type of a module of a twin's cluster.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[allow(non_camel_case_types, clippy::upper_case_acronyms)]
-pub enum RfqTunerModuleType {
-    RFQ_TUNER_QCM = 0,
-    RFQ_TUNER_QCM_RF = 1,
-    RFQ_TUNER_QRM = 2,
-    RFQ_TUNER_QRM_RF = 3,
-    RFQ_TUNER_QTM = 4,
+pub enum QraceTunerModuleType {
+    QRACE_TUNER_QCM = 0,
+    QRACE_TUNER_QCM_RF = 1,
+    QRACE_TUNER_QRM = 2,
+    QRACE_TUNER_QRM_RF = 3,
+    QRACE_TUNER_QTM = 4,
 }
 
 /// A module of a twin's cluster, in a slot.
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
-pub struct RfqTunerModule {
+pub struct QraceTunerModule {
     pub slot: u32,
-    pub module_type: RfqTunerModuleType,
+    pub module_type: QraceTunerModuleType,
 }
 
 /// How a twin is started. Zeros and nulls are the defaults.
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
-pub struct RfqTunerTwinOptions {
+pub struct QraceTunerTwinOptions {
     /// The name the wiring gives the cluster; `cluster` if null.
     pub cluster: *const c_char,
     /// The cluster's local port; 0 picks a free one.
@@ -65,7 +66,7 @@ pub struct RfqTunerTwinOptions {
     pub seed: *const u64,
     /// `module_count` modules, each in a slot the wiring would give another module. Each other slot the
     /// wiring names gets the module it needs.
-    pub modules: *const RfqTunerModule,
+    pub modules: *const QraceTunerModule,
     pub module_count: usize,
     /// The answer to `*IDN?`; that of a cluster if null.
     pub idn: *const c_char,
@@ -74,50 +75,50 @@ pub struct RfqTunerTwinOptions {
 /// An SPI rack of a twin, by the name the wiring gives it, and its port, `socket://HOST:PORT`.
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
-pub struct RfqTunerRack {
+pub struct QraceTunerRack {
     pub name: *const c_char,
     pub port: *const c_char,
 }
 
 /// A running twin.
-pub struct RfqTunerTwin {
+pub struct QraceTunerTwin {
     // Kept only so that the twin runs for as long as this handle: dropping it stops it.
     _emulators: Emulators,
     cluster: CString,
     racks: Vec<(CString, CString)>,
 }
 
-/// Reads a chip of the twin from JSON, YAML or TOML text, and checks it, as rfqontrol's `rfq_twin_chip_read`
-/// does. Free it with `rfq_tuner_twin_chip_free`.
+/// Reads a chip of the twin from JSON, YAML or TOML text, and checks it, as qrace-control's `qrace_twin_chip_read`
+/// does. Free it with `qrace_tuner_twin_chip_free`.
 ///
 /// # Safety
 ///
-/// `text` is a zero-terminated string, `format` one of `RfqFormat`, and `chip` can be written to.
+/// `text` is a zero-terminated string, `format` one of `QraceControlFormat`, and `chip` can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_tuner_twin_chip_read(
+pub unsafe extern "C" fn qrace_tuner_twin_chip_read(
     text: *const c_char,
-    format: RfqFormat,
-    chip: *mut *mut RfqTunerTwinChip,
-) -> RfqTunerStatus {
+    format: QraceControlFormat,
+    chip: *mut *mut QraceTunerTwinChip,
+) -> QraceTunerStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put(chip, "chip", || {
             let chip = Chip::parse(get_text(text, "text")?, get_format(format)).map_err(invalid)?;
-            Ok(RfqTunerTwinChip(chip))
+            Ok(QraceTunerTwinChip(chip))
         })
     }
 }
 
-/// Writes a chip to `*json`, every attribute of it set. Free it with `rfq_tuner_free_string`.
+/// Writes a chip to `*json`, every attribute of it set. Free it with `qrace_tuner_free_string`.
 ///
 /// # Safety
 ///
 /// `chip` is a handle of a chip, and `json` can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_tuner_twin_chip_to_json(
-    chip: *const RfqTunerTwinChip,
+pub unsafe extern "C" fn qrace_tuner_twin_chip_to_json(
+    chip: *const QraceTunerTwinChip,
     json: *mut *mut c_char,
-) -> RfqTunerStatus {
+) -> QraceTunerStatus {
     // SAFETY: as the caller guarantees.
     unsafe { to_json(chip, "chip", json, |chip| &chip.0) }
 }
@@ -128,45 +129,45 @@ pub unsafe extern "C" fn rfq_tuner_twin_chip_to_json(
 ///
 /// `chip` is null or a handle that was not freed before.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_tuner_twin_chip_free(chip: *mut RfqTunerTwinChip) {
+pub unsafe extern "C" fn qrace_tuner_twin_chip_free(chip: *mut QraceTunerTwinChip) {
     // SAFETY: as the caller guarantees.
     unsafe { free(chip) }
 }
 
-/// Reads a wiring from JSON, YAML or TOML text, as `rfq_tuner_twin_chip_read` reads a chip. Its values are
+/// Reads a wiring from JSON, YAML or TOML text, as `qrace_tuner_twin_chip_read` reads a chip. Its values are
 /// checked as far as they can be without the chip and the cluster, which starting a twin checks. Free it
-/// with `rfq_tuner_twin_wiring_free`.
+/// with `qrace_tuner_twin_wiring_free`.
 ///
 /// # Safety
 ///
-/// As for `rfq_tuner_twin_chip_read`.
+/// As for `qrace_tuner_twin_chip_read`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_tuner_twin_wiring_read(
+pub unsafe extern "C" fn qrace_tuner_twin_wiring_read(
     text: *const c_char,
-    format: RfqFormat,
-    wiring: *mut *mut RfqTunerTwinWiring,
-) -> RfqTunerStatus {
+    format: QraceControlFormat,
+    wiring: *mut *mut QraceTunerTwinWiring,
+) -> QraceTunerStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put(wiring, "wiring", || {
             let wiring =
                 Wiring::parse(get_text(text, "text")?, get_format(format)).map_err(invalid)?;
             wiring.check_values().map_err(invalid)?;
-            Ok(RfqTunerTwinWiring(wiring))
+            Ok(QraceTunerTwinWiring(wiring))
         })
     }
 }
 
-/// Writes a wiring to `*json`. Free it with `rfq_tuner_free_string`.
+/// Writes a wiring to `*json`. Free it with `qrace_tuner_free_string`.
 ///
 /// # Safety
 ///
 /// `wiring` is a handle of a wiring, and `json` can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_tuner_twin_wiring_to_json(
-    wiring: *const RfqTunerTwinWiring,
+pub unsafe extern "C" fn qrace_tuner_twin_wiring_to_json(
+    wiring: *const QraceTunerTwinWiring,
     json: *mut *mut c_char,
-) -> RfqTunerStatus {
+) -> QraceTunerStatus {
     // SAFETY: as the caller guarantees.
     unsafe { to_json(wiring, "wiring", json, |wiring| &wiring.0) }
 }
@@ -177,7 +178,7 @@ pub unsafe extern "C" fn rfq_tuner_twin_wiring_to_json(
 ///
 /// `wiring` is null or a handle that was not freed before.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_tuner_twin_wiring_free(wiring: *mut RfqTunerTwinWiring) {
+pub unsafe extern "C" fn qrace_tuner_twin_wiring_free(wiring: *mut QraceTunerTwinWiring) {
     // SAFETY: as the caller guarantees.
     unsafe { free(wiring) }
 }
@@ -185,21 +186,21 @@ pub unsafe extern "C" fn rfq_tuner_twin_wiring_free(wiring: *mut RfqTunerTwinWir
 /// Starts a twin of a chip and the wiring of the instruments to it, on free local ports. The chip and the
 /// wiring are copied: they may be freed once it returns. `options` is null for the defaults. A chip and a
 /// wiring that do not fit each other, or a module that does not fit the wiring, are
-/// `RFQ_TUNER_INVALID_INPUT`. The twin is the caller's, to stop with `rfq_tuner_twin_stop`.
+/// `QRACE_TUNER_INVALID_INPUT`. The twin is the caller's, to stop with `qrace_tuner_twin_stop`.
 ///
 /// # Safety
 ///
 /// `chip` and `wiring` are handles of their types. `options` is null or points to options whose strings are
 /// null or zero-terminated, whose `seed` is null or points to a number, whose `modules` points to
-/// `module_count` modules, and whose module types are each one of `RfqTunerModuleType`. `twin` can be
+/// `module_count` modules, and whose module types are each one of `QraceTunerModuleType`. `twin` can be
 /// written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_tuner_twin_start(
-    chip: *const RfqTunerTwinChip,
-    wiring: *const RfqTunerTwinWiring,
-    options: *const RfqTunerTwinOptions,
-    twin: *mut *mut RfqTunerTwin,
-) -> RfqTunerStatus {
+pub unsafe extern "C" fn qrace_tuner_twin_start(
+    chip: *const QraceTunerTwinChip,
+    wiring: *const QraceTunerTwinWiring,
+    options: *const QraceTunerTwinOptions,
+    twin: *mut *mut QraceTunerTwin,
+) -> QraceTunerStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put(twin, "twin", || {
@@ -221,10 +222,10 @@ pub unsafe extern "C" fn rfq_tuner_twin_start(
 ///
 /// `twin` is a running twin, and `address` can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_tuner_twin_get_cluster_address(
-    twin: *const RfqTunerTwin,
+pub unsafe extern "C" fn qrace_tuner_twin_get_cluster_address(
+    twin: *const QraceTunerTwin,
     address: *mut *const c_char,
-) -> RfqTunerStatus {
+) -> QraceTunerStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         unsafe { write(address, "address", get(twin, "twin")?.cluster.as_ptr()) }
@@ -237,10 +238,10 @@ pub unsafe extern "C" fn rfq_tuner_twin_get_cluster_address(
 ///
 /// `twin` is a running twin, and `count` can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_tuner_twin_get_rack_count(
-    twin: *const RfqTunerTwin,
+pub unsafe extern "C" fn qrace_tuner_twin_get_rack_count(
+    twin: *const QraceTunerTwin,
     count: *mut usize,
-) -> RfqTunerStatus {
+) -> QraceTunerStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         unsafe { write(count, "count", get(twin, "twin")?.racks.len()) }
@@ -254,11 +255,11 @@ pub unsafe extern "C" fn rfq_tuner_twin_get_rack_count(
 ///
 /// `twin` is a running twin, and `rack` can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_tuner_twin_get_rack(
-    twin: *const RfqTunerTwin,
+pub unsafe extern "C" fn qrace_tuner_twin_get_rack(
+    twin: *const QraceTunerTwin,
     index: usize,
-    rack: *mut RfqTunerRack,
-) -> RfqTunerStatus {
+    rack: *mut QraceTunerRack,
+) -> QraceTunerStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         let twin = unsafe { get(twin, "twin") }?;
@@ -268,7 +269,7 @@ pub unsafe extern "C" fn rfq_tuner_twin_get_rack(
                 twin.racks.len()
             ))
         })?;
-        let written = RfqTunerRack {
+        let written = QraceTunerRack {
             name: name.as_ptr(),
             port: port.as_ptr(),
         };
@@ -283,15 +284,15 @@ pub unsafe extern "C" fn rfq_tuner_twin_get_rack(
 ///
 /// `twin` is null, or a running twin that is not used again.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_tuner_twin_stop(twin: *mut RfqTunerTwin) {
+pub unsafe extern "C" fn qrace_tuner_twin_stop(twin: *mut QraceTunerTwin) {
     // SAFETY: as the caller guarantees.
     unsafe { free(twin) }
 }
 
 /// Starts the twin crate's emulators; a port that cannot be listened on is a connection error.
 fn start_emulators(
-    chip: &RfqTunerTwinChip,
-    wiring: &RfqTunerTwinWiring,
+    chip: &QraceTunerTwinChip,
+    wiring: &QraceTunerTwinWiring,
     options: &Options,
 ) -> Result<Emulators, Error> {
     Twin::start_with_options(chip.0.clone(), wiring.0.clone(), options).map_err(|error| {
@@ -305,12 +306,12 @@ fn start_emulators(
 }
 
 /// The handle of running emulators, with their addresses as C strings.
-fn get_twin(emulators: Emulators) -> Result<RfqTunerTwin, Error> {
+fn get_twin(emulators: Emulators) -> Result<QraceTunerTwin, Error> {
     let (cluster, racks) = emulators.get_addresses();
     let racks = (racks.into_iter())
         .map(|(name, port)| Ok((get_c_string(&name)?, get_c_string(&port)?)))
         .collect::<Result<_, Error>>()?;
-    Ok(RfqTunerTwin {
+    Ok(QraceTunerTwin {
         cluster: get_c_string(&cluster)?,
         racks,
         _emulators: emulators,
@@ -321,8 +322,8 @@ fn get_twin(emulators: Emulators) -> Result<RfqTunerTwin, Error> {
 ///
 /// # Safety
 ///
-/// As `rfq_tuner_twin_start` requires of `options`.
-unsafe fn get_options(options: &RfqTunerTwinOptions) -> Result<Options, Error> {
+/// As `qrace_tuner_twin_start` requires of `options`.
+unsafe fn get_options(options: &QraceTunerTwinOptions) -> Result<Options, Error> {
     // SAFETY: as the caller guarantees.
     let modules = unsafe { get_modules(options) }?;
     // SAFETY: the caller guarantees each string is null or zero-terminated, and `seed` null or a number.
@@ -352,18 +353,18 @@ unsafe fn get_options(options: &RfqTunerTwinOptions) -> Result<Options, Error> {
 ///
 /// # Safety
 ///
-/// As `rfq_tuner_twin_start` requires of `options`.
-unsafe fn get_modules(options: &RfqTunerTwinOptions) -> Result<BTreeMap<u32, String>, Error> {
+/// As `qrace_tuner_twin_start` requires of `options`.
+unsafe fn get_modules(options: &QraceTunerTwinOptions) -> Result<BTreeMap<u32, String>, Error> {
     // SAFETY: the caller guarantees `modules` points to `module_count` modules.
     let modules = unsafe { get_slice(options.modules, options.module_count, "modules") }?;
     let mut given = BTreeMap::new();
     for module in modules {
         let name = match module.module_type {
-            RfqTunerModuleType::RFQ_TUNER_QCM => "qcm",
-            RfqTunerModuleType::RFQ_TUNER_QCM_RF => "qcm-rf",
-            RfqTunerModuleType::RFQ_TUNER_QRM => "qrm",
-            RfqTunerModuleType::RFQ_TUNER_QRM_RF => "qrm-rf",
-            RfqTunerModuleType::RFQ_TUNER_QTM => "qtm",
+            QraceTunerModuleType::QRACE_TUNER_QCM => "qcm",
+            QraceTunerModuleType::QRACE_TUNER_QCM_RF => "qcm-rf",
+            QraceTunerModuleType::QRACE_TUNER_QRM => "qrm",
+            QraceTunerModuleType::QRACE_TUNER_QRM_RF => "qrm-rf",
+            QraceTunerModuleType::QRACE_TUNER_QTM => "qtm",
         };
         if given.insert(module.slot, name.to_owned()).is_some() {
             return Err(Error::invalid_input(format!(
@@ -376,15 +377,15 @@ unsafe fn get_modules(options: &RfqTunerTwinOptions) -> Result<BTreeMap<u32, Str
 }
 
 /// The twin crate's format, which reads all three.
-fn get_format(format: RfqFormat) -> Format {
+fn get_format(format: QraceControlFormat) -> Format {
     match format {
-        RfqFormat::RFQ_FORMAT_JSON => Format::Json,
-        RfqFormat::RFQ_FORMAT_YAML => Format::Yaml,
-        RfqFormat::RFQ_FORMAT_TOML => Format::Toml,
+        QraceControlFormat::QRACE_CONTROL_FORMAT_JSON => Format::Json,
+        QraceControlFormat::QRACE_CONTROL_FORMAT_YAML => Format::Yaml,
+        QraceControlFormat::QRACE_CONTROL_FORMAT_TOML => Format::Toml,
     }
 }
 
 /// An error of the twin crate's about what the caller gave.
-fn invalid(error: rfqontrol_twin::Error) -> Error {
+fn invalid(error: qrace_twin::Error) -> Error {
     Error::invalid_input(error.to_string())
 }

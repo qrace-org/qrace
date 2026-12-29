@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,9 +10,9 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-using Alqontrol.Generated;
+using Qrace.Generated;
 
-namespace Alqontrol;
+namespace Qrace;
 
 /// <summary>Which qubits a layer of an ansatz ties together.</summary>
 public enum Entanglement
@@ -33,14 +33,14 @@ public enum Entanglement
 /// <summary>An entanglement as the library has it.</summary>
 internal static class Entanglements
 {
-    internal static AlqEntanglement ToNative(this Entanglement entanglement)
+    internal static QraceEntanglement ToNative(this Entanglement entanglement)
     {
         return entanglement switch
         {
-            Entanglement.ReverseLinear => AlqEntanglement.ReverseLinear,
-            Entanglement.Linear => AlqEntanglement.Linear,
-            Entanglement.Circular => AlqEntanglement.Circular,
-            Entanglement.Full => AlqEntanglement.Full,
+            Entanglement.ReverseLinear => QraceEntanglement.ReverseLinear,
+            Entanglement.Linear => QraceEntanglement.Linear,
+            Entanglement.Circular => QraceEntanglement.Circular,
+            Entanglement.Full => QraceEntanglement.Full,
             _ => throw new ArgumentOutOfRangeException(
                 nameof(entanglement),
                 entanglement,

@@ -1,7 +1,7 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
 // (C) Copyright 2020, The Quantify consortium.
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // Modified from tergite_tuner/lib/utils/fitting_models.py of tergite-tuner, which copied it from
 // quantify_core.analysis.fitting_models (quantify-core 0.8.1, https://gitlab.com/quantify-os/quantify-core),

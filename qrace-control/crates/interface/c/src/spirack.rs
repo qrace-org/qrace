@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -17,25 +17,25 @@ use std::ffi::c_char;
 use std::panic::AssertUnwindSafe;
 use std::time::Duration;
 
-use rfqontrol::Result;
-use rfqontrol::spirack::{ModuleType, Ramp, RampControl, Span, SpiRack};
+use qrace_control::Result;
+use qrace_control::spirack::{ModuleType, Ramp, RampControl, Span, SpiRack};
 
 use crate::documents::{free, get, put};
-use crate::error::{RfqStatus, run};
+use crate::error::{QraceControlStatus, run};
 use crate::text::{get_null_error, get_text, set_text};
 
 /// The most modules an SPI rack holds: they are at the addresses 1 to 15.
-pub const RFQ_SPI_MAX_MODULES: usize = 15;
+pub const QRACE_CONTROL_SPI_MAX_MODULES: usize = 15;
 
 /// The type of a module of an SPI rack.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[allow(non_camel_case_types, clippy::upper_case_acronyms)]
-pub enum RfqSpiModuleType {
+pub enum QraceControlSpiModuleType {
     /// Four current sources.
-    RFQ_SPI_S4G = 0,
+    QRACE_CONTROL_SPI_S4G = 0,
     /// Sixteen voltage sources.
-    RFQ_SPI_D5A = 1,
+    QRACE_CONTROL_SPI_D5A = 1,
 }
 
 /// The range of a DAC. Its 18 bits are spread over the span, so a narrower span has finer
@@ -43,50 +43,50 @@ pub enum RfqSpiModuleType {
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[allow(non_camel_case_types, clippy::upper_case_acronyms)]
-pub enum RfqSpan {
+pub enum QraceControlSpan {
     /// 0 to 50 mA, on an S4g.
-    RFQ_SPAN_MAX_UNI = 0,
+    QRACE_CONTROL_SPAN_MAX_UNI = 0,
     /// -50 to 50 mA, on an S4g.
-    RFQ_SPAN_MAX_BI = 1,
+    QRACE_CONTROL_SPAN_MAX_BI = 1,
     /// -25 to 25 mA, on an S4g.
-    RFQ_SPAN_MIN_BI = 2,
+    QRACE_CONTROL_SPAN_MIN_BI = 2,
     /// 0 to 4 V, on a D5a.
-    RFQ_SPAN_4V_UNI = 3,
+    QRACE_CONTROL_SPAN_4V_UNI = 3,
     /// -4 to 4 V, on a D5a.
-    RFQ_SPAN_4V_BI = 4,
+    QRACE_CONTROL_SPAN_4V_BI = 4,
     /// 0 to 8 V, on a D5a.
-    RFQ_SPAN_8V_UNI = 5,
+    QRACE_CONTROL_SPAN_8V_UNI = 5,
     /// -8 to 8 V, on a D5a.
-    RFQ_SPAN_8V_BI = 6,
+    QRACE_CONTROL_SPAN_8V_BI = 6,
     /// -2 to 2 V, on a D5a.
-    RFQ_SPAN_2V_BI = 7,
+    QRACE_CONTROL_SPAN_2V_BI = 7,
 }
 
 /// A module that was added to an SPI rack, at its address.
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
-pub struct RfqSpiModule {
+pub struct QraceControlSpiModule {
     pub address: u8,
-    pub module_type: RfqSpiModuleType,
+    pub module_type: QraceControlSpiModuleType,
 }
 
 /// The modules that were added to an SPI rack: the first `count` of `modules`, in the order of
 /// their addresses.
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
-pub struct RfqSpiModules {
+pub struct QraceControlSpiModules {
     pub count: usize,
-    pub modules: [RfqSpiModule; RFQ_SPI_MAX_MODULES],
+    pub modules: [QraceControlSpiModule; QRACE_CONTROL_SPI_MAX_MODULES],
 }
 
 /// An open connection to an SPI rack. It is used by one thread at a time.
-pub struct RfqSpiRack {
+pub struct QraceControlSpiRack {
     rack: SpiRack,
 }
 
 /// What stops the ramps of an SPI rack, and tells whether one is under way. It may be used
 /// from any thread, also while another uses the rack, and after the rack is closed.
-pub struct RfqRampControl {
+pub struct QraceControlRampControl {
     control: RampControl,
 }
 
@@ -95,18 +95,18 @@ pub struct RfqRampControl {
 /// the TCP socket of an emulated rack.
 ///
 /// `timeout_ms` is how long the rack has to answer anything asked of it. On success `*rack` is a
-/// handle to close with `rfq_spi_rack_close`; on failure it is null.
+/// handle to close with `qrace_control_spi_rack_close`; on failure it is null.
 ///
 /// # Safety
 ///
 /// `port` must be a zero-terminated string. `rack` must point to memory a pointer can be written
 /// to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_spi_rack_connect(
+pub unsafe extern "C" fn qrace_control_spi_rack_connect(
     port: *const c_char,
     timeout_ms: u32,
-    rack: *mut *mut RfqSpiRack,
-) -> RfqStatus {
+    rack: *mut *mut QraceControlSpiRack,
+) -> QraceControlStatus {
     // SAFETY: the caller guarantees `rack` can be written to, and `port` is a zero-terminated
     // string.
     unsafe {
@@ -114,7 +114,7 @@ pub unsafe extern "C" fn rfq_spi_rack_connect(
             let port = get_text(port, "port")?;
             let timeout = Duration::from_millis(u64::from(timeout_ms));
             let rack = SpiRack::connect(port, timeout)?;
-            Ok(RfqSpiRack { rack })
+            Ok(QraceControlSpiRack { rack })
         })
     }
 }
@@ -124,24 +124,24 @@ pub unsafe extern "C" fn rfq_spi_rack_connect(
 ///
 /// # Safety
 ///
-/// `rack` must be null or a handle from `rfq_spi_rack_connect` that was not closed before.
+/// `rack` must be null or a handle from `qrace_control_spi_rack_connect` that was not closed before.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_spi_rack_close(rack: *mut RfqSpiRack) {
-    // SAFETY: the caller guarantees `rack` is null or came from `rfq_spi_rack_connect`.
+pub unsafe extern "C" fn qrace_control_spi_rack_close(rack: *mut QraceControlSpiRack) {
+    // SAFETY: the caller guarantees `rack` is null or came from `qrace_control_spi_rack_connect`.
     unsafe { free(rack) }
 }
 
 /// Writes the firmware version of the controller to `*text`, as plain text. Free it with
-/// `rfq_free_string`.
+/// `qrace_control_free_string`.
 ///
 /// # Safety
 ///
 /// `rack` must be an open handle. `text` must point to memory a pointer can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_spi_rack_get_firmware_version(
-    rack: *mut RfqSpiRack,
+pub unsafe extern "C" fn qrace_control_spi_rack_get_firmware_version(
+    rack: *mut QraceControlSpiRack,
     text: *mut *mut c_char,
-) -> RfqStatus {
+) -> QraceControlStatus {
     run(AssertUnwindSafe(|| {
         if text.is_null() {
             return Err(get_null_error("text"));
@@ -159,10 +159,10 @@ pub unsafe extern "C" fn rfq_spi_rack_get_firmware_version(
 ///
 /// `rack` must be an open handle. `temperature` must point to memory a double can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_spi_rack_get_temperature(
-    rack: *mut RfqSpiRack,
+pub unsafe extern "C" fn qrace_control_spi_rack_get_temperature(
+    rack: *mut QraceControlSpiRack,
     temperature: *mut f64,
-) -> RfqStatus {
+) -> QraceControlStatus {
     run(AssertUnwindSafe(|| {
         check_is_not_null(temperature, "temperature")?;
         // SAFETY: the caller guarantees `rack` is an open handle.
@@ -181,11 +181,11 @@ pub unsafe extern "C" fn rfq_spi_rack_get_temperature(
 /// `rack` must be an open handle. `positive` and `negative` must each point to memory a double
 /// can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_spi_rack_get_battery_voltages(
-    rack: *mut RfqSpiRack,
+pub unsafe extern "C" fn qrace_control_spi_rack_get_battery_voltages(
+    rack: *mut QraceControlSpiRack,
     positive: *mut f64,
     negative: *mut f64,
-) -> RfqStatus {
+) -> QraceControlStatus {
     run(AssertUnwindSafe(|| {
         check_is_not_null(positive, "positive")?;
         check_is_not_null(negative, "negative")?;
@@ -205,13 +205,13 @@ pub unsafe extern "C" fn rfq_spi_rack_get_battery_voltages(
 ///
 /// # Safety
 ///
-/// `rack` must be an open handle. `module_type` must be one of `RfqSpiModuleType`.
+/// `rack` must be an open handle. `module_type` must be one of `QraceControlSpiModuleType`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_spi_rack_add_spi_module(
-    rack: *mut RfqSpiRack,
+pub unsafe extern "C" fn qrace_control_spi_rack_add_spi_module(
+    rack: *mut QraceControlSpiRack,
     address: u8,
-    module_type: RfqSpiModuleType,
-) -> RfqStatus {
+    module_type: QraceControlSpiModuleType,
+) -> QraceControlStatus {
     run(AssertUnwindSafe(|| {
         let module_type = get_module_type(module_type);
         // SAFETY: the caller guarantees `rack` is an open handle.
@@ -223,13 +223,13 @@ pub unsafe extern "C" fn rfq_spi_rack_add_spi_module(
 ///
 /// # Safety
 ///
-/// `rack` must be an open handle. `modules` must point to memory an `RfqSpiModules` can be
+/// `rack` must be an open handle. `modules` must point to memory an `QraceControlSpiModules` can be
 /// written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_spi_rack_get_modules(
-    rack: *mut RfqSpiRack,
-    modules: *mut RfqSpiModules,
-) -> RfqStatus {
+pub unsafe extern "C" fn qrace_control_spi_rack_get_modules(
+    rack: *mut QraceControlSpiRack,
+    modules: *mut QraceControlSpiModules,
+) -> QraceControlStatus {
     run(AssertUnwindSafe(|| {
         if modules.is_null() {
             return Err(get_null_error("modules"));
@@ -250,12 +250,12 @@ pub unsafe extern "C" fn rfq_spi_rack_get_modules(
 ///
 /// `rack` must be an open handle.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_spi_rack_set_current(
-    rack: *mut RfqSpiRack,
+pub unsafe extern "C" fn qrace_control_spi_rack_set_current(
+    rack: *mut QraceControlSpiRack,
     module: u8,
     dac: u8,
     current: f64,
-) -> RfqStatus {
+) -> QraceControlStatus {
     run(AssertUnwindSafe(|| {
         // SAFETY: the caller guarantees `rack` is an open handle.
         unsafe { get_rack(rack) }?.set_current(module, dac, current)
@@ -268,12 +268,12 @@ pub unsafe extern "C" fn rfq_spi_rack_set_current(
 ///
 /// `rack` must be an open handle. `current` must point to memory a double can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_spi_rack_get_current(
-    rack: *mut RfqSpiRack,
+pub unsafe extern "C" fn qrace_control_spi_rack_get_current(
+    rack: *mut QraceControlSpiRack,
     module: u8,
     dac: u8,
     current: *mut f64,
-) -> RfqStatus {
+) -> QraceControlStatus {
     run(AssertUnwindSafe(|| {
         check_is_not_null(current, "current")?;
         // SAFETY: the caller guarantees `rack` is an open handle.
@@ -291,12 +291,12 @@ pub unsafe extern "C" fn rfq_spi_rack_get_current(
 ///
 /// `rack` must be an open handle.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_spi_rack_set_voltage(
-    rack: *mut RfqSpiRack,
+pub unsafe extern "C" fn qrace_control_spi_rack_set_voltage(
+    rack: *mut QraceControlSpiRack,
     module: u8,
     dac: u8,
     voltage: f64,
-) -> RfqStatus {
+) -> QraceControlStatus {
     run(AssertUnwindSafe(|| {
         // SAFETY: the caller guarantees `rack` is an open handle.
         unsafe { get_rack(rack) }?.set_voltage(module, dac, voltage)
@@ -309,12 +309,12 @@ pub unsafe extern "C" fn rfq_spi_rack_set_voltage(
 ///
 /// `rack` must be an open handle. `voltage` must point to memory a double can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_spi_rack_get_voltage(
-    rack: *mut RfqSpiRack,
+pub unsafe extern "C" fn qrace_control_spi_rack_get_voltage(
+    rack: *mut QraceControlSpiRack,
     module: u8,
     dac: u8,
     voltage: *mut f64,
-) -> RfqStatus {
+) -> QraceControlStatus {
     run(AssertUnwindSafe(|| {
         check_is_not_null(voltage, "voltage")?;
         // SAFETY: the caller guarantees `rack` is an open handle.
@@ -330,14 +330,14 @@ pub unsafe extern "C" fn rfq_spi_rack_get_voltage(
 ///
 /// # Safety
 ///
-/// `rack` must be an open handle. `span` must be one of `RfqSpan`.
+/// `rack` must be an open handle. `span` must be one of `QraceControlSpan`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_spi_rack_set_span(
-    rack: *mut RfqSpiRack,
+pub unsafe extern "C" fn qrace_control_spi_rack_set_span(
+    rack: *mut QraceControlSpiRack,
     module: u8,
     dac: u8,
-    span: RfqSpan,
-) -> RfqStatus {
+    span: QraceControlSpan,
+) -> QraceControlStatus {
     run(AssertUnwindSafe(|| {
         // SAFETY: the caller guarantees `rack` is an open handle.
         unsafe { get_rack(rack) }?.set_span(module, dac, get_span(span))
@@ -348,14 +348,14 @@ pub unsafe extern "C" fn rfq_spi_rack_set_span(
 ///
 /// # Safety
 ///
-/// `rack` must be an open handle. `span` must point to memory an `RfqSpan` can be written to.
+/// `rack` must be an open handle. `span` must point to memory an `QraceControlSpan` can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_spi_rack_get_span(
-    rack: *mut RfqSpiRack,
+pub unsafe extern "C" fn qrace_control_spi_rack_get_span(
+    rack: *mut QraceControlSpiRack,
     module: u8,
     dac: u8,
-    span: *mut RfqSpan,
-) -> RfqStatus {
+    span: *mut QraceControlSpan,
+) -> QraceControlStatus {
     run(AssertUnwindSafe(|| {
         if span.is_null() {
             return Err(get_null_error("span"));
@@ -374,12 +374,12 @@ pub unsafe extern "C" fn rfq_spi_rack_get_span(
 ///
 /// `rack` must be an open handle. `stepsize` must point to memory a double can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_spi_rack_get_stepsize(
-    rack: *mut RfqSpiRack,
+pub unsafe extern "C" fn qrace_control_spi_rack_get_stepsize(
+    rack: *mut QraceControlSpiRack,
     module: u8,
     dac: u8,
     stepsize: *mut f64,
-) -> RfqStatus {
+) -> QraceControlStatus {
     run(AssertUnwindSafe(|| {
         check_is_not_null(stepsize, "stepsize")?;
         // SAFETY: the caller guarantees `rack` is an open handle.
@@ -398,13 +398,13 @@ pub unsafe extern "C" fn rfq_spi_rack_get_stepsize(
 ///
 /// `rack` must be an open handle.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_spi_rack_set_ramp(
-    rack: *mut RfqSpiRack,
+pub unsafe extern "C" fn qrace_control_spi_rack_set_ramp(
+    rack: *mut QraceControlSpiRack,
     module: u8,
     dac: u8,
     rate: f64,
     max_step: f64,
-) -> RfqStatus {
+) -> QraceControlStatus {
     run(AssertUnwindSafe(|| {
         // SAFETY: the caller guarantees `rack` is an open handle.
         unsafe { get_rack(rack) }?.set_ramp(module, dac, Some(Ramp { rate, max_step }))
@@ -417,11 +417,11 @@ pub unsafe extern "C" fn rfq_spi_rack_set_ramp(
 ///
 /// `rack` must be an open handle.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_spi_rack_clear_ramp(
-    rack: *mut RfqSpiRack,
+pub unsafe extern "C" fn qrace_control_spi_rack_clear_ramp(
+    rack: *mut QraceControlSpiRack,
     module: u8,
     dac: u8,
-) -> RfqStatus {
+) -> QraceControlStatus {
     run(AssertUnwindSafe(|| {
         // SAFETY: the caller guarantees `rack` is an open handle.
         unsafe { get_rack(rack) }?.set_ramp(module, dac, None)
@@ -435,13 +435,13 @@ pub unsafe extern "C" fn rfq_spi_rack_clear_ramp(
 /// `rack` must be an open handle. `rate` and `max_step` must each point to memory a double can
 /// be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_spi_rack_get_ramp(
-    rack: *mut RfqSpiRack,
+pub unsafe extern "C" fn qrace_control_spi_rack_get_ramp(
+    rack: *mut QraceControlSpiRack,
     module: u8,
     dac: u8,
     rate: *mut f64,
     max_step: *mut f64,
-) -> RfqStatus {
+) -> QraceControlStatus {
     run(AssertUnwindSafe(|| {
         check_is_not_null(rate, "rate")?;
         check_is_not_null(max_step, "max_step")?;
@@ -466,7 +466,9 @@ pub unsafe extern "C" fn rfq_spi_rack_get_ramp(
 ///
 /// `rack` must be an open handle.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_spi_rack_set_dacs_zero(rack: *mut RfqSpiRack) -> RfqStatus {
+pub unsafe extern "C" fn qrace_control_spi_rack_set_dacs_zero(
+    rack: *mut QraceControlSpiRack,
+) -> QraceControlStatus {
     run(AssertUnwindSafe(|| {
         // SAFETY: the caller guarantees `rack` is an open handle.
         unsafe { get_rack(rack) }?.set_dacs_zero()
@@ -474,7 +476,7 @@ pub unsafe extern "C" fn rfq_spi_rack_set_dacs_zero(rack: *mut RfqSpiRack) -> Rf
 }
 
 /// Writes a handle to what stops the ramps of a rack to `*control`. Free it with
-/// `rfq_ramp_control_free`; on failure it is null.
+/// `qrace_control_ramp_control_free`; on failure it is null.
 ///
 /// Ask for it before a ramp starts: the rack is used by one thread at a time, and a ramp
 /// holds it until it is done. The control is then used from another thread.
@@ -483,28 +485,30 @@ pub unsafe extern "C" fn rfq_spi_rack_set_dacs_zero(rack: *mut RfqSpiRack) -> Rf
 ///
 /// `rack` must be an open handle. `control` must point to memory a pointer can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_spi_rack_get_ramp_control(
-    rack: *mut RfqSpiRack,
-    control: *mut *mut RfqRampControl,
-) -> RfqStatus {
+pub unsafe extern "C" fn qrace_control_spi_rack_get_ramp_control(
+    rack: *mut QraceControlSpiRack,
+    control: *mut *mut QraceControlRampControl,
+) -> QraceControlStatus {
     // SAFETY: the caller guarantees `control` can be written to, and `rack` is an open handle.
     unsafe {
         put(control, "control", || {
             let control = get_rack(rack)?.get_ramp_control();
-            Ok(RfqRampControl { control })
+            Ok(QraceControlRampControl { control })
         })
     }
 }
 
 /// Stops the ramp that is under way on the rack, if one is: its DAC stays at the step it is
-/// on, and the call that ramps returns `RFQ_STOPPED`. `rfq_spi_rack_set_dacs_zero` is stopped
+/// on, and the call that ramps returns `QRACE_CONTROL_STOPPED`. `qrace_control_spi_rack_set_dacs_zero` is stopped
 /// as a whole. Does nothing if no ramp is under way.
 ///
 /// # Safety
 ///
-/// `control` must be a handle from `rfq_spi_rack_get_ramp_control` that was not freed.
+/// `control` must be a handle from `qrace_control_spi_rack_get_ramp_control` that was not freed.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_ramp_control_stop(control: *const RfqRampControl) -> RfqStatus {
+pub unsafe extern "C" fn qrace_control_ramp_control_stop(
+    control: *const QraceControlRampControl,
+) -> QraceControlStatus {
     run(AssertUnwindSafe(|| {
         // SAFETY: the caller guarantees a pointer that is not null is a handle that is not freed.
         let handle = unsafe { get(control, "control") }?;
@@ -514,17 +518,17 @@ pub unsafe extern "C" fn rfq_ramp_control_stop(control: *const RfqRampControl) -
 }
 
 /// Writes to `*is_ramping` whether a call that ramps is under way on the rack: a set of a DAC
-/// that has a ramp, or `rfq_spi_rack_set_dacs_zero`.
+/// that has a ramp, or `qrace_control_spi_rack_set_dacs_zero`.
 ///
 /// # Safety
 ///
-/// `control` must be a handle from `rfq_spi_rack_get_ramp_control` that was not freed.
+/// `control` must be a handle from `qrace_control_spi_rack_get_ramp_control` that was not freed.
 /// `is_ramping` must point to memory a bool can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_ramp_control_is_ramping(
-    control: *const RfqRampControl,
+pub unsafe extern "C" fn qrace_control_ramp_control_is_ramping(
+    control: *const QraceControlRampControl,
     is_ramping: *mut bool,
-) -> RfqStatus {
+) -> QraceControlStatus {
     run(AssertUnwindSafe(|| {
         if is_ramping.is_null() {
             return Err(get_null_error("is_ramping"));
@@ -537,14 +541,14 @@ pub unsafe extern "C" fn rfq_ramp_control_is_ramping(
     }))
 }
 
-/// Frees a handle from `rfq_spi_rack_get_ramp_control`. Passing null does nothing.
+/// Frees a handle from `qrace_control_spi_rack_get_ramp_control`. Passing null does nothing.
 ///
 /// # Safety
 ///
-/// `control` must be null or a handle from `rfq_spi_rack_get_ramp_control` that was not freed
+/// `control` must be null or a handle from `qrace_control_spi_rack_get_ramp_control` that was not freed
 /// before, and that no other thread is using.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_ramp_control_free(control: *mut RfqRampControl) {
+pub unsafe extern "C" fn qrace_control_ramp_control_free(control: *mut QraceControlRampControl) {
     // SAFETY: the caller guarantees `control` is null or a handle that is not freed or in use.
     unsafe { free(control) }
 }
@@ -556,7 +560,7 @@ pub unsafe extern "C" fn rfq_ramp_control_free(control: *mut RfqRampControl) {
 /// `rack` must be null or an open handle that outlives `'a` and that nothing else is using.
 // The lifetime `'a` is how long the borrow lasts. The compiler cannot see it behind a raw
 // pointer, so the caller of this function answers for it.
-unsafe fn get_rack<'a>(rack: *mut RfqSpiRack) -> Result<&'a mut SpiRack> {
+unsafe fn get_rack<'a>(rack: *mut QraceControlSpiRack) -> Result<&'a mut SpiRack> {
     // SAFETY: the caller guarantees a pointer that is not null is an open handle in sole use.
     let Some(handle) = (unsafe { rack.as_mut() }) else {
         return Err(get_null_error("rack"));
@@ -565,30 +569,30 @@ unsafe fn get_rack<'a>(rack: *mut RfqSpiRack) -> Result<&'a mut SpiRack> {
 }
 
 /// The type of module that C names.
-fn get_module_type(module_type: RfqSpiModuleType) -> ModuleType {
+fn get_module_type(module_type: QraceControlSpiModuleType) -> ModuleType {
     match module_type {
-        RfqSpiModuleType::RFQ_SPI_S4G => ModuleType::S4g,
-        RfqSpiModuleType::RFQ_SPI_D5A => ModuleType::D5a,
+        QraceControlSpiModuleType::QRACE_CONTROL_SPI_S4G => ModuleType::S4g,
+        QraceControlSpiModuleType::QRACE_CONTROL_SPI_D5A => ModuleType::D5a,
     }
 }
 
 /// The modules by address as C reads them.
-fn get_module_list(added: BTreeMap<u8, ModuleType>) -> RfqSpiModules {
-    let unused = RfqSpiModule {
+fn get_module_list(added: BTreeMap<u8, ModuleType>) -> QraceControlSpiModules {
+    let unused = QraceControlSpiModule {
         address: 0,
-        module_type: RfqSpiModuleType::RFQ_SPI_S4G,
+        module_type: QraceControlSpiModuleType::QRACE_CONTROL_SPI_S4G,
     };
-    let mut list = RfqSpiModules {
+    let mut list = QraceControlSpiModules {
         count: added.len(),
-        modules: [unused; RFQ_SPI_MAX_MODULES],
+        modules: [unused; QRACE_CONTROL_SPI_MAX_MODULES],
     };
     // A rack takes modules at 15 addresses only, so each has its place.
     for (module, (address, module_type)) in list.modules.iter_mut().zip(added) {
         let module_type = match module_type {
-            ModuleType::S4g => RfqSpiModuleType::RFQ_SPI_S4G,
-            ModuleType::D5a => RfqSpiModuleType::RFQ_SPI_D5A,
+            ModuleType::S4g => QraceControlSpiModuleType::QRACE_CONTROL_SPI_S4G,
+            ModuleType::D5a => QraceControlSpiModuleType::QRACE_CONTROL_SPI_D5A,
         };
-        *module = RfqSpiModule {
+        *module = QraceControlSpiModule {
             address,
             module_type,
         };
@@ -597,30 +601,30 @@ fn get_module_list(added: BTreeMap<u8, ModuleType>) -> RfqSpiModules {
 }
 
 /// The span that C names.
-fn get_span(span: RfqSpan) -> Span {
+fn get_span(span: QraceControlSpan) -> Span {
     match span {
-        RfqSpan::RFQ_SPAN_MAX_UNI => Span::RangeMaxUni,
-        RfqSpan::RFQ_SPAN_MAX_BI => Span::RangeMaxBi,
-        RfqSpan::RFQ_SPAN_MIN_BI => Span::RangeMinBi,
-        RfqSpan::RFQ_SPAN_4V_UNI => Span::Range4VUni,
-        RfqSpan::RFQ_SPAN_4V_BI => Span::Range4VBi,
-        RfqSpan::RFQ_SPAN_8V_UNI => Span::Range8VUni,
-        RfqSpan::RFQ_SPAN_8V_BI => Span::Range8VBi,
-        RfqSpan::RFQ_SPAN_2V_BI => Span::Range2VBi,
+        QraceControlSpan::QRACE_CONTROL_SPAN_MAX_UNI => Span::RangeMaxUni,
+        QraceControlSpan::QRACE_CONTROL_SPAN_MAX_BI => Span::RangeMaxBi,
+        QraceControlSpan::QRACE_CONTROL_SPAN_MIN_BI => Span::RangeMinBi,
+        QraceControlSpan::QRACE_CONTROL_SPAN_4V_UNI => Span::Range4VUni,
+        QraceControlSpan::QRACE_CONTROL_SPAN_4V_BI => Span::Range4VBi,
+        QraceControlSpan::QRACE_CONTROL_SPAN_8V_UNI => Span::Range8VUni,
+        QraceControlSpan::QRACE_CONTROL_SPAN_8V_BI => Span::Range8VBi,
+        QraceControlSpan::QRACE_CONTROL_SPAN_2V_BI => Span::Range2VBi,
     }
 }
 
 /// The span as the C ABI numbers it.
-fn get_span_code(span: Span) -> RfqSpan {
+fn get_span_code(span: Span) -> QraceControlSpan {
     match span {
-        Span::RangeMaxUni => RfqSpan::RFQ_SPAN_MAX_UNI,
-        Span::RangeMaxBi => RfqSpan::RFQ_SPAN_MAX_BI,
-        Span::RangeMinBi => RfqSpan::RFQ_SPAN_MIN_BI,
-        Span::Range4VUni => RfqSpan::RFQ_SPAN_4V_UNI,
-        Span::Range4VBi => RfqSpan::RFQ_SPAN_4V_BI,
-        Span::Range8VUni => RfqSpan::RFQ_SPAN_8V_UNI,
-        Span::Range8VBi => RfqSpan::RFQ_SPAN_8V_BI,
-        Span::Range2VBi => RfqSpan::RFQ_SPAN_2V_BI,
+        Span::RangeMaxUni => QraceControlSpan::QRACE_CONTROL_SPAN_MAX_UNI,
+        Span::RangeMaxBi => QraceControlSpan::QRACE_CONTROL_SPAN_MAX_BI,
+        Span::RangeMinBi => QraceControlSpan::QRACE_CONTROL_SPAN_MIN_BI,
+        Span::Range4VUni => QraceControlSpan::QRACE_CONTROL_SPAN_4V_UNI,
+        Span::Range4VBi => QraceControlSpan::QRACE_CONTROL_SPAN_4V_BI,
+        Span::Range8VUni => QraceControlSpan::QRACE_CONTROL_SPAN_8V_UNI,
+        Span::Range8VBi => QraceControlSpan::QRACE_CONTROL_SPAN_8V_BI,
+        Span::Range2VBi => QraceControlSpan::QRACE_CONTROL_SPAN_2V_BI,
     }
 }
 

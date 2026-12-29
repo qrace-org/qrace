@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -11,7 +11,7 @@
 // that they have been altered from the originals.
 //
 
-package alqontrol_test
+package qrace_test
 
 import (
 	"regexp"
@@ -19,42 +19,42 @@ import (
 	"strings"
 	"testing"
 
-	alqontrol "github.com/chalmersnextlabs/alqontrol/bindings/go"
-	. "github.com/chalmersnextlabs/alqontrol/bindings/go/internal/testutils"
+	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	. "github.com/qrace-org/qrace/qrace-sdk/bindings/go/internal/testutils"
 )
 
 func TestALongCircuitIsFoldedOrNot(t *testing.T) {
-	circuit := Must(alqontrol.NewQuantumCircuit(1, 0))
+	circuit := Must(qrace.NewQuantumCircuit(1, 0))
 	for range 40 {
 		circuit.H(0)
 	}
 
-	folded := Must(circuit.Draw(&alqontrol.DrawOptions{Fold: 40}))
-	whole := Must(circuit.Draw(&alqontrol.DrawOptions{Fold: -1}))
+	folded := Must(circuit.Draw(&qrace.DrawOptions{Fold: 40}))
+	whole := Must(circuit.Draw(&qrace.DrawOptions{Fold: -1}))
 
 	RequireEqual(t, strings.Contains(folded, "»"), true)
 	RequireEqual(t, strings.Contains(whole, "»"), false)
-	RequireEqual(t, Must(circuit.Draw(&alqontrol.DrawOptions{})), Must(circuit.Draw(nil)))
+	RequireEqual(t, Must(circuit.Draw(&qrace.DrawOptions{})), Must(circuit.Draw(nil)))
 }
 
 func TestACircuitIsDrawnAsSVGInASizeAndForAPage(t *testing.T) {
 	circuit := MakeBellPair()
 
 	svg := Must(circuit.DrawSVG(nil))
-	large := Must(circuit.DrawSVG(&alqontrol.SVGOptions{Scale: 2}))
-	dark := Must(circuit.DrawSVG(&alqontrol.SVGOptions{Theme: alqontrol.ThemeDark}))
+	large := Must(circuit.DrawSVG(&qrace.SVGOptions{Scale: 2}))
+	dark := Must(circuit.DrawSVG(&qrace.SVGOptions{Theme: qrace.ThemeDark}))
 
 	RequireEqual(t, getWidth(t, large), 2*getWidth(t, svg))
 	RequireEqual(t, getWidth(t, dark), getWidth(t, svg))
 	RequireEqual(t, dark == svg, false)
-	RequireEqual(t, Must(circuit.DrawSVG(&alqontrol.SVGOptions{})), svg)
+	RequireEqual(t, Must(circuit.DrawSVG(&qrace.SVGOptions{})), svg)
 }
 
 func TestACircuitIsDrawnAsLaTeXInRowsOfAsManyColumnsAsAskedFor(t *testing.T) {
 	circuit := MakeBellPair()
 
-	whole := Must(circuit.DrawLaTeX(&alqontrol.LaTeXOptions{Fold: -1}))
-	folded := Must(circuit.DrawLaTeX(&alqontrol.LaTeXOptions{Fold: 2}))
+	whole := Must(circuit.DrawLaTeX(&qrace.LaTeXOptions{Fold: -1}))
+	folded := Must(circuit.DrawLaTeX(&qrace.LaTeXOptions{Fold: 2}))
 
 	RequireEqual(t, strings.Count(whole, `\begin{quantikz}`), 1)
 	RequireEqual(t, strings.Count(folded, `\begin{quantikz}`), 2)
@@ -64,9 +64,9 @@ func TestACircuitIsDrawnAsLaTeXInRowsOfAsManyColumnsAsAskedFor(t *testing.T) {
 func TestCountsAreDrawnAsSVG(t *testing.T) {
 	counts := map[string]int{"00": 60, "11": 40}
 
-	svg := Must(alqontrol.DrawHistogramSVG(counts, nil))
-	large := Must(alqontrol.DrawHistogramSVG(counts, &alqontrol.HistogramOptions{Scale: 2}))
-	dark := Must(alqontrol.DrawHistogramSVG(counts, &alqontrol.HistogramOptions{Theme: alqontrol.ThemeDark}))
+	svg := Must(qrace.DrawHistogramSVG(counts, nil))
+	large := Must(qrace.DrawHistogramSVG(counts, &qrace.HistogramOptions{Scale: 2}))
+	dark := Must(qrace.DrawHistogramSVG(counts, &qrace.HistogramOptions{Theme: qrace.ThemeDark}))
 
 	RequireEqual(t, getWidth(t, large), 2*getWidth(t, svg))
 	RequireEqual(t, dark == svg, false)

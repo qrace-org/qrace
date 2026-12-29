@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -10,14 +10,14 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The example configs, which bcc-provision installs, describe one device
+//! The example configs, which qrace-backend-provision installs, describe one device
 
 mod common;
 
 use std::collections::BTreeSet;
 
-use bcc_config::device_parameters::{BackendConfig, Device, DeviceCalibration};
 use common::root;
+use qrace_backend_config::device_parameters::{BackendConfig, Device, DeviceCalibration};
 
 #[test]
 fn example_backend_config_and_seed_are_one_device() {

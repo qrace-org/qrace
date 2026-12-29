@@ -1,6 +1,6 @@
-# This code is part of alqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -12,7 +12,7 @@
 
 # An argument that cannot be right is refused by its name, and changes nothing.
 
-library(alqontrol)
+library(qrace)
 source("utils/checks.R")
 source("utils/circuits.R")
 
@@ -147,7 +147,7 @@ test("A number the library has no room for is refused, and not cut", {
   get_error(circuit$power(-2^31 - 1), "`exponent`")
   get_error(simulate(circuit, seed = 2^54), "`seed`")
   get_error(transpile(circuit, make_row(), optimization_level = 256), "`level`")
-  stopifnot(is_alqontrol_error(get_error(transpile(circuit, make_row(), optimization_level = 4)), "invalid_input"))
+  stopifnot(is_qrace_error(get_error(transpile(circuit, make_row(), optimization_level = 4)), "invalid_input"))
 })
 
 test("A name that is not known is refused", {
@@ -169,7 +169,7 @@ test("An object of another type is refused", {
   circuit <- quantum_circuit(1)
   observable <- sparse_pauli_op(c(Z = 1))
 
-  get_error(circuit$compose(observable), "`other` must be a quantum circuit of alqontrol, not alqontrol_sparse")
+  get_error(circuit$compose(observable), "`other` must be a quantum circuit of qrace, not qrace_sparse")
   get_error(get_statevector("circuit"), "`circuit` must be a quantum circuit")
   get_error(get_expectation_value(circuit, circuit), "`observable` must be a sparse pauli op")
   get_error(simulate(circuit, noise = list(bit_flip = 1)), "`noise` must be a noise model")

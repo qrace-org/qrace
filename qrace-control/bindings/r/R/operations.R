@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -78,11 +78,11 @@ operation_cnot <- function(control, target, device_overrides = list()) {
 }
 
 operation_rxy <- function(theta, phi, qubit, device_overrides = list()) {
-  new_operation(rfq_operation_rxy(theta, phi, qubit, make_overrides(device_overrides)))
+  new_operation(qrace_control_operation_rxy(theta, phi, qubit, make_overrides(device_overrides)))
 }
 
 operation_rz <- function(theta, qubit, device_overrides = list()) {
-  new_operation(rfq_operation_rz(theta, qubit, make_overrides(device_overrides)))
+  new_operation(qrace_control_operation_rz(theta, qubit, make_overrides(device_overrides)))
 }
 
 operation_measure <- function(
@@ -93,7 +93,7 @@ operation_measure <- function(
   feedback_trigger_label = NULL,
   device_overrides = list()
 ) {
-  new_operation(rfq_operation_measure(
+  new_operation(qrace_control_operation_measure(
     qubits,
     acq_label,
     acq_protocol,
@@ -104,31 +104,31 @@ operation_measure <- function(
 }
 
 operation_conditional_reset <- function(qubit, acq_label = NULL, average_segment_repetitions = TRUE) {
-  new_operation(rfq_operation_conditional_reset(qubit, acq_label, average_segment_repetitions))
+  new_operation(qrace_control_operation_conditional_reset(qubit, acq_label, average_segment_repetitions))
 }
 
 operation_idle_pulse <- function(duration) {
-  new_operation(rfq_operation_idle_pulse(duration))
+  new_operation(qrace_control_operation_idle_pulse(duration))
 }
 
 operation_square_pulse <- function(amplitude, duration, port, clock = NULL, phase = 0) {
-  new_operation(rfq_operation_square_pulse(make_complex(amplitude), duration, port, clock, phase))
+  new_operation(qrace_control_operation_square_pulse(make_complex(amplitude), duration, port, clock, phase))
 }
 
 operation_drag_pulse <- function(amplitude, beta, duration, port, clock, sigma = NULL, phase = 0) {
-  new_operation(rfq_operation_drag_pulse(amplitude, beta, duration, port, clock, sigma, phase))
+  new_operation(qrace_control_operation_drag_pulse(amplitude, beta, duration, port, clock, sigma, phase))
 }
 
 operation_gauss_pulse <- function(amplitude, duration, port, clock = NULL, sigma = NULL, phase = 0) {
-  new_operation(rfq_operation_gauss_pulse(amplitude, duration, port, clock, sigma, phase))
+  new_operation(qrace_control_operation_gauss_pulse(amplitude, duration, port, clock, sigma, phase))
 }
 
 operation_ramp_pulse <- function(amplitude, duration, port, clock = NULL, phase = 0) {
-  new_operation(rfq_operation_ramp_pulse(amplitude, duration, port, clock, phase))
+  new_operation(qrace_control_operation_ramp_pulse(amplitude, duration, port, clock, phase))
 }
 
 operation_soft_square_pulse <- function(amplitude, duration, port, clock = NULL, phase = 0) {
-  new_operation(rfq_operation_soft_square_pulse(amplitude, duration, port, clock, phase))
+  new_operation(qrace_control_operation_soft_square_pulse(amplitude, duration, port, clock, phase))
 }
 
 operation_numerical_pulse <- function(
@@ -140,7 +140,7 @@ operation_numerical_pulse <- function(
   interpolation = "linear",
   phase = 0
 ) {
-  new_operation(rfq_operation_numerical_pulse(
+  new_operation(qrace_control_operation_numerical_pulse(
     lapply(samples, make_complex),
     t_samples,
     port,
@@ -152,31 +152,31 @@ operation_numerical_pulse <- function(
 }
 
 operation_voltage_offset <- function(offset_path_i, offset_path_q, port, clock = NULL) {
-  new_operation(rfq_operation_voltage_offset(offset_path_i, offset_path_q, port, clock))
+  new_operation(qrace_control_operation_voltage_offset(offset_path_i, offset_path_q, port, clock))
 }
 
 operation_shift_clock_phase <- function(phase_shift, clock) {
-  new_operation(rfq_operation_shift_clock_phase(phase_shift, clock))
+  new_operation(qrace_control_operation_shift_clock_phase(phase_shift, clock))
 }
 
 operation_set_clock_phase <- function(phase, clock) {
-  new_operation(rfq_operation_set_clock_phase(phase, clock))
+  new_operation(qrace_control_operation_set_clock_phase(phase, clock))
 }
 
 operation_reset_clock_phase <- function(clock) {
-  new_operation(rfq_operation_reset_clock_phase(clock))
+  new_operation(qrace_control_operation_reset_clock_phase(clock))
 }
 
 operation_set_clock_frequency <- function(clock, frequency = NULL) {
-  new_operation(rfq_operation_set_clock_frequency(clock, frequency))
+  new_operation(qrace_control_operation_set_clock_frequency(clock, frequency))
 }
 
 operation_read_clock_phase <- function(clock, reading) {
-  new_operation(rfq_operation_read_clock_phase(clock, reading))
+  new_operation(qrace_control_operation_read_clock_phase(clock, reading))
 }
 
 operation_shift_clock_phase_by_readings <- function(clock, phase_shift, readings) {
-  new_operation(rfq_operation_shift_clock_phase_by_readings(
+  new_operation(qrace_control_operation_shift_clock_phase_by_readings(
     phase_shift,
     clock,
     names(readings),
@@ -185,7 +185,7 @@ operation_shift_clock_phase_by_readings <- function(clock, phase_shift, readings
 }
 
 operation_set_clock_phase_by_readings <- function(clock, phase, readings) {
-  new_operation(rfq_operation_set_clock_phase_by_readings(
+  new_operation(qrace_control_operation_set_clock_phase_by_readings(
     phase,
     clock,
     names(readings),
@@ -194,11 +194,11 @@ operation_set_clock_phase_by_readings <- function(clock, phase, readings) {
 }
 
 operation_stretch_delay <- function(duration, stretches) {
-  new_operation(rfq_operation_stretch_delay(duration, names(stretches), as.numeric(stretches)))
+  new_operation(qrace_control_operation_stretch_delay(duration, names(stretches), as.numeric(stretches)))
 }
 
 operation_synchronize <- function() {
-  new_operation(rfq_operation_synchronize())
+  new_operation(qrace_control_operation_synchronize())
 }
 
 operation_iq_integration <- function(
@@ -210,7 +210,7 @@ operation_iq_integration <- function(
   weights_b = numeric(),
   average_segment_repetitions = TRUE
 ) {
-  new_operation(rfq_operation_iq_integration(
+  new_operation(qrace_control_operation_iq_integration(
     port,
     clock,
     duration,
@@ -231,7 +231,7 @@ operation_thresholded_iq_integration <- function(
   average_segment_repetitions = TRUE,
   feedback_trigger_label = NULL
 ) {
-  new_operation(rfq_operation_thresholded_iq_integration(
+  new_operation(qrace_control_operation_thresholded_iq_integration(
     port,
     clock,
     duration,
@@ -244,7 +244,7 @@ operation_thresholded_iq_integration <- function(
 }
 
 operation_trace <- function(port, clock, duration, acq_label) {
-  new_operation(rfq_operation_trace(duration, port, clock, acq_label))
+  new_operation(qrace_control_operation_trace(duration, port, clock, acq_label))
 }
 
 operation_trigger_count <- function(
@@ -256,7 +256,7 @@ operation_trigger_count <- function(
   fine_start_delay = 0,
   fine_end_delay = 0
 ) {
-  new_operation(rfq_operation_trigger_count(
+  new_operation(qrace_control_operation_trigger_count(
     port,
     clock,
     duration,
@@ -275,7 +275,7 @@ operation_trigger_count_distribution <- function(
   fine_start_delay = 0,
   fine_end_delay = 0
 ) {
-  new_operation(rfq_operation_trigger_count_distribution(
+  new_operation(qrace_control_operation_trigger_count_distribution(
     port,
     clock,
     duration,
@@ -295,7 +295,7 @@ operation_thresholded_trigger_count <- function(
   average_segment_repetitions = TRUE,
   feedback_trigger_label = NULL
 ) {
-  new_operation(rfq_operation_thresholded_trigger_count(
+  new_operation(qrace_control_operation_thresholded_trigger_count(
     port,
     clock,
     duration,
@@ -319,7 +319,7 @@ operation_timetag <- function(
   fine_start_delay = 0,
   fine_end_delay = 0
 ) {
-  new_operation(rfq_operation_timetag(
+  new_operation(qrace_control_operation_timetag(
     duration,
     port,
     clock,
@@ -343,7 +343,7 @@ operation_timetag_trace <- function(
   fine_start_delay = 0,
   fine_end_delay = 0
 ) {
-  new_operation(rfq_operation_timetag_trace(
+  new_operation(qrace_control_operation_timetag_trace(
     duration,
     port,
     clock,
@@ -356,15 +356,15 @@ operation_timetag_trace <- function(
 }
 
 operation_marker_pulse <- function(duration, port, clock = NULL, fine_start_delay = 0, fine_end_delay = 0) {
-  new_operation(rfq_operation_marker_pulse(duration, port, clock, fine_start_delay, fine_end_delay))
+  new_operation(qrace_control_operation_marker_pulse(duration, port, clock, fine_start_delay, fine_end_delay))
 }
 
 operation_timestamp <- function(port, clock = NULL) {
-  new_operation(rfq_operation_timestamp(port, clock))
+  new_operation(qrace_control_operation_timestamp(port, clock))
 }
 
 operation_loop <- function(body, repetitions, strategy = NULL) {
-  new_operation(rfq_operation_loop(
+  new_operation(qrace_control_operation_loop(
     get_operation_handle(body),
     repetitions,
     if (is.null(strategy)) 0 else get_number(LOOP_STRATEGIES, strategy, "strategy")
@@ -372,7 +372,7 @@ operation_loop <- function(body, repetitions, strategy = NULL) {
 }
 
 operation_stepped <- function(operation, step) {
-  new_operation(rfq_operation_stepped(get_operation_handle(operation), step))
+  new_operation(qrace_control_operation_stepped(get_operation_handle(operation), step))
 }
 
 operation_conditional <- function(
@@ -381,7 +381,7 @@ operation_conditional <- function(
   other_feedback_trigger_labels = character(),
   feedback_trigger_operator = "or"
 ) {
-  new_operation(rfq_operation_conditional(
+  new_operation(qrace_control_operation_conditional(
     get_operation_handle(body),
     c(feedback_trigger_label, other_feedback_trigger_labels),
     get_number(TRIGGER_OPERATORS, feedback_trigger_operator, "feedback_trigger_operator")
@@ -394,14 +394,14 @@ new_operation <- function(handle) {
 
 # A schedule is done as one operation.
 get_operation_handle <- function(operation) {
-  if (inherits(operation, "rfqontrol_schedule")) {
-    return(rfq_operation_schedule(operation$handle))
+  if (inherits(operation, "qrace_control_schedule")) {
+    return(qrace_control_operation_schedule(operation$handle))
   }
   check_object(operation, "operation")$handle
 }
 
 make_gate <- function(gate, qubits, device_overrides) {
-  new_operation(rfq_operation_gate(gate, qubits, make_overrides(device_overrides)))
+  new_operation(qrace_control_operation_gate(gate, qubits, make_overrides(device_overrides)))
 }
 
 # The number C has for a choice of an enum that the layer takes as a number.
@@ -419,14 +419,14 @@ make_complex <- function(number) {
     stop("an amplitude or a sample must be a number, not ", class(number)[[1]], call. = FALSE)
   }
   number <- as.complex(number)
-  RfqComplex(re = Re(number), im = Im(number))
+  QraceControlComplex(re = Re(number), im = Im(number))
 }
 
 make_overrides <- function(device_overrides) {
   lapply(get_names(device_overrides, "device_overrides"), function(name) {
     value <- device_overrides[[name]]
     kind <- if (is.logical(value)) "flag" else if (is.character(value)) "text" else "number"
-    RfqDeviceOverride(
+    QraceControlDeviceOverride(
       name = name,
       kind = get_number(OVERRIDE_KINDS, kind, "kind"),
       number = if (kind == "number") value else 0,

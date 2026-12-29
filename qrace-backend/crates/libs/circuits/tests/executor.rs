@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -18,14 +18,14 @@ mod played;
 
 use std::sync::{Arc, LazyLock};
 
-use bcc_circuits::defcals::{add_pulse_calibration, get_pulse_calibration};
-use bcc_circuits::{
-    CircuitExperiment, CompiledProgram, Compiler, QasmCircuit, RELAXATION_DURATION,
-};
-use bcc_config::device_parameters::{BackendConfig, DeviceCalibration, PhaseDirection};
 use common::{compiler, config_of, fixture, get_qasm, load_toml};
 use played::{name, played, timed};
-use rfqontrol::schedule::{self, PulseOperation};
+use qrace_backend_circuits::defcals::{add_pulse_calibration, get_pulse_calibration};
+use qrace_backend_circuits::{
+    CircuitExperiment, CompiledProgram, Compiler, QasmCircuit, RELAXATION_DURATION,
+};
+use qrace_backend_config::device_parameters::{BackendConfig, DeviceCalibration, PhaseDirection};
+use qrace_control::schedule::{self, PulseOperation};
 use serde_json::{Value, json};
 
 const SHOTS: u64 = 200;
@@ -97,9 +97,9 @@ fn a_circuit_on_a_frame_the_device_lacks_is_refused() {
     assert!(error.contains("frame q15_drive is not one of"), "{error}");
 }
 
-/// rfqontrol plays one sample a nanosecond, so they would play at the wrong rate
+/// qrace-control plays one sample a nanosecond, so they would play at the wrong rate
 #[test]
-fn waveforms_of_another_sample_time_than_rfqontrols_are_refused() {
+fn waveforms_of_another_sample_time_than_controls_are_refused() {
     let mut config = chip_config("sim_2q.seed.toml", None);
     config.general_config.dt = 2e-9;
     let executor = compiler(config);
@@ -110,7 +110,7 @@ fn waveforms_of_another_sample_time_than_rfqontrols_are_refused() {
 
     assert_eq!(
         error,
-        "a block's samples are 2e-09 s apart, but rfqontrol plays one a nanosecond"
+        "a block's samples are 2e-09 s apart, but qrace-control plays one a nanosecond"
     );
 }
 
@@ -121,7 +121,7 @@ fn a_circuit_on_a_qubit_the_device_lacks_is_refused() {
 
 /// A config may hold the graph as networkx's node-link data
 #[test]
-fn the_hardware_configs_graph_is_read_as_the_pairs_rfqontrol_takes() {
+fn the_hardware_configs_graph_is_read_as_the_pairs_control_takes() {
     let text = std::fs::read_to_string(fixture("dummy-hardware-config.json")).unwrap();
     let document: Value = serde_json::from_str(&text).unwrap();
     let links: Vec<Value> = document["connectivity"]["graph"]["links"]
@@ -295,7 +295,7 @@ fn each_shot_starts_after_the_qubits_relax() {
 }
 
 #[test]
-fn a_barrier_lines_its_qubits_up_on_rfqontrol() {
+fn a_barrier_lines_its_qubits_up_on_control() {
     let played = get_played("x $0;\nbarrier $0, $1;\nx $1;\nx $1;");
 
     let times: Vec<i64> = played.iter().map(|op| op.2).collect();
@@ -303,7 +303,7 @@ fn a_barrier_lines_its_qubits_up_on_rfqontrol() {
 }
 
 #[test]
-fn measurements_of_one_qubit_follow_each_other_on_rfqontrol() {
+fn measurements_of_one_qubit_follow_each_other_on_control() {
     let played = get_played("c[0] = measure $0;\nc[1] = measure $0;");
 
     let ends: Vec<i64> = played
@@ -365,7 +365,7 @@ fn waits_are_on_the_4ns_grid_and_follow_each_other() {
 /// Each gate runs as late as the next on its qubits lets it, so q12's rotation waits out q13's
 /// reset instead of holding its state through it
 #[test]
-fn a_reset_of_one_qubit_leaves_no_other_idle_on_rfqontrol() {
+fn a_reset_of_one_qubit_leaves_no_other_idle_on_control() {
     let played: Vec<_> = get_played("x $0;\nreset $1;\nc[0] = measure $0;\nc[1] = measure $1;")
         .into_iter()
         .filter(|op| op.0 != "IQIntegration")
@@ -382,7 +382,7 @@ fn a_reset_of_one_qubit_leaves_no_other_idle_on_rfqontrol() {
 }
 
 #[test]
-fn each_qubits_last_gate_ends_with_the_circuit_on_rfqontrol() {
+fn each_qubits_last_gate_ends_with_the_circuit_on_control() {
     let played = get_played("x $0;\ndelay[1us] $1;");
 
     let [pulse] = &played[..] else {
@@ -394,7 +394,7 @@ fn each_qubits_last_gate_ends_with_the_circuit_on_rfqontrol() {
 
 /// A CZ, its waits and phase corrections included, runs between the gates around it
 #[test]
-fn a_gate_ends_where_the_next_on_its_qubits_starts_on_rfqontrol() {
+fn a_gate_ends_where_the_next_on_its_qubits_starts_on_control() {
     let played = get_played("x $0;\ncz $0, $1;\nx $1;");
 
     let is_drive = |port: &str| ["q12:mw", "q13:mw"].contains(&port);

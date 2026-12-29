@@ -1,7 +1,7 @@
 /*
- * This code is part of alqontrol.
+ * This code is part of qrace.
  *
- * (C) Copyright Chalmers Next Labs 2026
+ * (C) Copyright Chalmers Next Labs AB 2026
  *
  * This code is licensed under the Apache License, Version 2.0. You may
  * obtain a copy of this license in the LICENSE file in the root directory
@@ -20,14 +20,14 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#include "alqontrol.h"
+#include "qrace.h"
 
 /* Ends the program unless a condition holds, saying where and what the library last refused. */
 #define CHECK(condition)                                                                       \
     do {                                                                                       \
         if (!(condition)) {                                                                    \
             fprintf(stderr, "%s:%d: not true: %s\n", __FILE__, __LINE__, #condition);          \
-            fprintf(stderr, "the last error: %s\n", alq_last_error_message());                 \
+            fprintf(stderr, "the last error: %s\n", qrace_last_error_message());                 \
             exit(1);                                                                           \
         }                                                                                      \
     } while (0)

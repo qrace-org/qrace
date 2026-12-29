@@ -1,6 +1,6 @@
 # Qblox compiler
 
-`rfqontrol::qblox::compile` turns a [timed schedule](./timed-schedule.md) and a hardware
+`qrace_control::qblox::compile` turns a [timed schedule](./timed-schedule.md) and a hardware
 configuration into what each cluster needs to run it: per sequencer a Q1ASM program, waveforms,
 weights and acquisitions, and the settings of the sequencers and modules.
 
@@ -11,10 +11,10 @@ For the schedules it supports, the instructions are the ones `qblox-scheduler` 1
 ```rust
 use std::time::Duration;
 
-use rfqontrol::qblox::{Cluster, HardwareConfig, compile};
-use rfqontrol::schedule::TimedSchedule;
+use qrace_control::qblox::{Cluster, HardwareConfig, compile};
+use qrace_control::schedule::TimedSchedule;
 
-fn main() -> rfqontrol::Result<()> {
+fn main() -> qrace_control::Result<()> {
     let timeout = Duration::from_secs(10);
     let schedule = TimedSchedule::from_json(&std::fs::read_to_string("schedule.json").unwrap())?;
     let config = HardwareConfig::from_json_or_yaml(&std::fs::read_to_string("hardware.yaml").unwrap())?;
@@ -33,11 +33,11 @@ fn main() -> rfqontrol::Result<()> {
 }
 ```
 
-`examples/run_schedule.rs` in the `rfqontrol` crate does this from two files, against the
+`examples/run_schedule.rs` in the `qrace-control` crate does this from two files, against the
 emulator or a cluster:
 
 ```sh
-cargo run -p rfqontrol-emulator -- qblox --module 2=qcm-rf --module 4=qrm-rf
+cargo run -p qrace-control-emulator -- qblox --module 2=qcm-rf --module 4=qrm-rf
 cargo run --example run_schedule -- 127.0.0.1:5025 \
     crates/interface/rust/examples/data/schedule.json crates/interface/rust/examples/data/hardware_config.json
 ```
@@ -263,7 +263,7 @@ the `if` of the mixer, the `output` of the oscillator to its `lo`, and its `rf` 
   follows.
 - The ports and clocks on one oscillator share its frequency. One of them gives it, and the
   sequencers of the others are modulated at what is left of their clocks.
-- rfqontrol does not drive the oscillator. What to set it to is compiled under `generic`, beside
+- qrace-control does not drive the oscillator. What to set it to is compiled under `generic`, beside
   the clusters: `{"lo0.frequency": 5.05e9, "lo0.power": 20}`. Set it with the driver of the
   instrument before the cluster is started.
 - `frequency_param` and `power_param` of the oscillator name what is set, in place of `frequency`
@@ -596,7 +596,7 @@ In Rust, `values` is `AcquisitionValues::Iq(Vec<Complex64>)`, `::Thresholded(Vec
 `::Counts(Vec<f64>)`, `::Distribution { counts, occurrences }`, `::Times(Vec<f64>)` or
 `::TimeTraces(Vec<Vec<f64>>)`; in JSON, a point is `[I, Q]`. A value nothing was acquired for is
 NaN, `null` in JSON. `qblox-scheduler` returns -1 for a thresholded value, a count or a time of a
-QTM that is missing; rfqontrol returns NaN there too. A count that a QRM did not acquire is 0, as
+QTM that is missing; qrace-control returns NaN there too. A count that a QRM did not acquire is 0, as
 the cluster has it.
 
 The values of a distribution are how many repetitions counted each number of triggers:
@@ -629,7 +629,7 @@ for number in join_bits(&results, "c")? {
   every repetition (the emulator measures nothing, so its bits are NaN), or if a result of that
   name is not a bit: it is averaged, or measured with another protocol.
 
-It is `rfq_qblox_join_bits(results, count, register, &numbers)` in C, `rfqontrol.qblox.join_bits` in
+It is `qrace_control_qblox_join_bits(results, count, register, &numbers)` in C, `qrace.control.qblox.join_bits` in
 Python and `qblox.JoinBits` in Go. All take what `get_results` returned.
 
 ## Limits
@@ -728,7 +728,7 @@ A `lo_freq` for a port of a baseband module that is not wired through an IQ mixe
 such a module has no local oscillator.
 
 Mixers are calibrated in another order: `qblox-scheduler` 1.1.1 calibrates the sidebands before it
-sets the frequency of the local oscillator, and rfqontrol after it, as a module that calibrates on
+sets the frequency of the local oscillator, and qrace-control after it, as a module that calibrates on
 its own does.
 
 ## How it is checked

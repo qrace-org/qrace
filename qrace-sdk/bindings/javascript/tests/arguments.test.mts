@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -25,7 +25,7 @@ import {
   getExpectationValueOfCounts,
   getStatevector,
   simulate,
-} from '@placeholder/alqontrol';
+} from 'qrace';
 
 import { newBellPair } from './utils/circuits.mts';
 
@@ -99,7 +99,7 @@ test('what is no circuit, observable or text is refused by the name of the argum
   using state = await getStatevector(new QuantumCircuit(1));
 
   await assert.rejects(simulate(nothing), {
-    name: 'AlqontrolError',
+    name: 'QraceError',
     kind: 'invalid input',
     message: 'invalid input: circuit must be a QuantumCircuit, not null',
   });
@@ -162,9 +162,9 @@ test('a state and an observable that are closed are refused', async () => {
 
 async function assertOptionsRefused(options: unknown, message: RegExp): Promise<void> {
   const running = simulate(newBellPair(), options as SimulationOptions);
-  await assert.rejects(running, { name: 'AlqontrolError', kind: 'invalid input', message });
+  await assert.rejects(running, { name: 'QraceError', kind: 'invalid input', message });
 }
 
 function assertRefused(action: () => unknown, message: RegExp): void {
-  assert.throws(action, { name: 'AlqontrolError', kind: 'invalid input', message });
+  assert.throws(action, { name: 'QraceError', kind: 'invalid input', message });
 }

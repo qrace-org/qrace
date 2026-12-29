@@ -1,6 +1,6 @@
 [package]
-name = "rfqontrol-ffi"
-description = "The C ABI of rfqontrol"
+name = "qrace-control-ffi"
+description = "The C ABI of qrace-control"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,13 +9,13 @@ license.workspace = true
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [dependencies]
-rfqontrol.workspace = true
+qrace-control.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
 cbindgen.workspace = true
-rfqontrol-emulator.workspace = true
+qrace-control-emulator.workspace = true
 
 # The one crate where unsafe code is allowed: pointers cross the boundary here.
 [lints.clippy]

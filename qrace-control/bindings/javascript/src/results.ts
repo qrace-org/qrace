@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-import type { RfqAcquisitionResult, RfqResults } from '../generated/rfqontrol/index.js';
+import type { QraceControlAcquisitionResult, QraceControlResults } from '../generated/qrace_control/index.js';
 import { callLayerAsync, checkInstance, checkText, findNumber } from './arguments.js';
 import { native } from './native.js';
 
@@ -93,7 +93,7 @@ export async function joinBits(
  */
 export function writeResults(
   results: ReadonlyMap<string, AcquisitionResult>,
-): RfqAcquisitionResult[] {
+): QraceControlAcquisitionResult[] {
   checkInstance(results, Map, 'results');
   return [...results].map(([label, result]) => ({ ...writeResult(result), label }));
 }
@@ -103,7 +103,7 @@ export function writeResults(
  *
  * @internal
  */
-export function readResults(handle: RfqResults): Results {
+export function readResults(handle: QraceControlResults): Results {
   const results: Results = new Map();
   const count = native.resultsGetCount(handle);
   for (let index = 0; index < count; index++) {
@@ -113,13 +113,13 @@ export function readResults(handle: RfqResults): Results {
   return results;
 }
 
-function readResult(result: RfqAcquisitionResult): AcquisitionResult {
+function readResult(result: QraceControlAcquisitionResult): AcquisitionResult {
   const measured = {
     protocol: PROTOCOLS[result.protocol],
     binMode: BIN_MODES[result.binMode],
     repetitions: result.repetitions,
   };
-  const kinds = native.RfqValuesKind;
+  const kinds = native.QraceControlValuesKind;
   switch (result.kind) {
     case kinds.IQ:
       return { ...measured, kind: 'iq', values: readPoints(result) };
@@ -137,11 +137,11 @@ function readResult(result: RfqAcquisitionResult): AcquisitionResult {
   }
 }
 
-function writeResult(result: AcquisitionResult): RfqAcquisitionResult {
-  const kinds = native.RfqValuesKind;
+function writeResult(result: AcquisitionResult): QraceControlAcquisitionResult {
+  const kinds = native.QraceControlValuesKind;
   const measured = {
-    protocol: findNumber<RfqAcquisitionResult['protocol']>(PROTOCOLS, result.protocol, 'a protocol'),
-    binMode: findNumber<RfqAcquisitionResult['binMode']>(BIN_MODES, result.binMode, 'a bin mode'),
+    protocol: findNumber<QraceControlAcquisitionResult['protocol']>(PROTOCOLS, result.protocol, 'a protocol'),
+    binMode: findNumber<QraceControlAcquisitionResult['binMode']>(BIN_MODES, result.binMode, 'a bin mode'),
     repetitions: result.repetitions,
     values: [],
     imaginary: [],
@@ -169,7 +169,7 @@ function writeResult(result: AcquisitionResult): RfqAcquisitionResult {
   }
 }
 
-function readPoints(result: RfqAcquisitionResult): Complex[] {
+function readPoints(result: QraceControlAcquisitionResult): Complex[] {
   return result.values.map((re, index) => ({ re, im: result.imaginary[index]! }));
 }
 
@@ -180,7 +180,7 @@ function findTraceEnds(traces: readonly (readonly number[])[]): number[] {
 }
 
 /** Cuts the times of all windows, which are one after the other, where each window ends. */
-function readTraces(result: RfqAcquisitionResult): number[][] {
+function readTraces(result: QraceControlAcquisitionResult): number[][] {
   const traces = [];
   let start = 0;
   for (const end of result.traceEnds) {

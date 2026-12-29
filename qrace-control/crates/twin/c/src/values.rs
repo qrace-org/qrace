@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -18,31 +18,31 @@ use std::ffi::{CString, c_char};
 use std::panic::AssertUnwindSafe;
 use std::ptr;
 
-use rfqontrol_twin::{
+use qrace_twin::{
     BiasLine, Chip, Connector, Coupler, Crosstalk, Feedline, FluxLine, PhaseDirection, Resonator,
     Transmon, Wiring,
 };
 
 use crate::{
-    Failure, RfqTwinChip, RfqTwinStatus, RfqTwinWiring, get, get_array, get_null_failure, get_text,
-    invalid, put, run,
+    Failure, QraceTwinChip, QraceTwinStatus, QraceTwinWiring, get, get_array, get_null_failure,
+    get_text, invalid, put, run,
 };
 
 /// Where a drive's carrier goes by a positive phase shift.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[allow(non_camel_case_types, clippy::upper_case_acronyms)]
-pub enum RfqTwinPhaseDirection {
+pub enum QraceTwinPhaseDirection {
     /// Behind, as the `Rz` of `qblox-scheduler` needs. It is the default.
-    RFQ_TWIN_PHASE_BEHIND = 0,
+    QRACE_TWIN_PHASE_BEHIND = 0,
     /// Ahead, as Qblox documents.
-    RFQ_TWIN_PHASE_AHEAD = 1,
+    QRACE_TWIN_PHASE_AHEAD = 1,
 }
 
 /// A fixed-frequency transmon of a chip, by its name.
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
-pub struct RfqTwinTransmon {
+pub struct QraceTwinTransmon {
     pub name: *const c_char,
     /// Of the transition from |0> to |1>, in Hz.
     pub frequency: f64,
@@ -54,7 +54,7 @@ pub struct RfqTwinTransmon {
     pub t1: f64,
     /// The dephasing time, in seconds: at most twice `t1`.
     pub t2: f64,
-    pub phase_direction: RfqTwinPhaseDirection,
+    pub phase_direction: QraceTwinPhaseDirection,
     /// The population of |1> that it relaxes to, as its bath excites it, from 0 up to 0.5.
     pub residual_population: f64,
     /// How far its frequency wanders, in Hz over the square root of a second the chip plays.
@@ -64,7 +64,7 @@ pub struct RfqTwinTransmon {
 /// A transmon's readout resonator, by the name of its transmon.
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
-pub struct RfqTwinResonator {
+pub struct QraceTwinResonator {
     pub name: *const c_char,
     /// Of its dip with its transmon in |0>, at a weak readout, in Hz.
     pub frequency: f64,
@@ -81,7 +81,7 @@ pub struct RfqTwinResonator {
 /// A flux-tunable coupler, by its name. A number that may be left out is null if it is.
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
-pub struct RfqTwinCoupler {
+pub struct QraceTwinCoupler {
     pub name: *const c_char,
     /// The names of the transmons it couples.
     pub transmons: [*const c_char; 2],
@@ -111,12 +111,12 @@ pub struct RfqTwinCoupler {
 /// left out is null if it is.
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
-pub struct RfqTwinChipValues {
-    pub transmons: *const RfqTwinTransmon,
+pub struct QraceTwinChipValues {
+    pub transmons: *const QraceTwinTransmon,
     pub transmon_count: usize,
-    pub resonators: *const RfqTwinResonator,
+    pub resonators: *const QraceTwinResonator,
     pub resonator_count: usize,
-    pub couplers: *const RfqTwinCoupler,
+    pub couplers: *const QraceTwinCoupler,
     pub coupler_count: usize,
     /// Whether two driven transmons pick up the static ZZ of the parked coupler between them;
     /// true if null.
@@ -130,7 +130,7 @@ pub struct RfqTwinChipValues {
 /// An RF output or input of a module of a cluster, and the gain of the cable on it.
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
-pub struct RfqTwinConnector {
+pub struct QraceTwinConnector {
     /// The name of the cluster.
     pub component: *const c_char,
     /// The module's slot, from 1.
@@ -143,22 +143,22 @@ pub struct RfqTwinConnector {
 /// The drive line of a transmon.
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
-pub struct RfqTwinDrive {
+pub struct QraceTwinDrive {
     pub transmon: *const c_char,
-    pub connector: RfqTwinConnector,
+    pub connector: QraceTwinConnector,
 }
 
 /// A readout feedline: the resonators hanging on it, and where it meets the cluster.
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
-pub struct RfqTwinFeedline {
+pub struct QraceTwinFeedline {
     /// The names of the `transmon_count` transmons whose resonators hang on it.
     pub transmons: *const *const c_char,
     pub transmon_count: usize,
     /// The output that drives it.
-    pub source: RfqTwinConnector,
+    pub source: QraceTwinConnector,
     /// The input it reaches.
-    pub sink: RfqTwinConnector,
+    pub sink: QraceTwinConnector,
     /// The standard deviation of the I, and of the Q, averaged over a microsecond, in full-scale
     /// units.
     pub noise: f64,
@@ -169,9 +169,9 @@ pub struct RfqTwinFeedline {
 /// A coupler's flux line.
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
-pub struct RfqTwinFluxLine {
+pub struct QraceTwinFluxLine {
     pub coupler: *const c_char,
-    pub port: RfqTwinConnector,
+    pub port: QraceTwinConnector,
     /// The frequency of the local oscillator that mixes an RF output down, in Hz; null for a
     /// baseband output.
     pub mixer_frequency: *const f64,
@@ -180,7 +180,7 @@ pub struct RfqTwinFluxLine {
 /// A coupler's DC bias: an output of a module of an SPI rack.
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
-pub struct RfqTwinBiasLine {
+pub struct QraceTwinBiasLine {
     pub coupler: *const c_char,
     /// The name of the rack.
     pub component: *const c_char,
@@ -195,7 +195,7 @@ pub struct RfqTwinBiasLine {
 /// What a transmon's drive line plays that also reaches another transmon.
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
-pub struct RfqTwinCrosstalk {
+pub struct QraceTwinCrosstalk {
     /// The transmon whose drive line it is.
     pub line: *const c_char,
     /// The transmon it also reaches.
@@ -209,44 +209,44 @@ pub struct RfqTwinCrosstalk {
 /// A wiring: each array holds its count of values, and is null if that is 0.
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
-pub struct RfqTwinWiringValues {
-    pub drives: *const RfqTwinDrive,
+pub struct QraceTwinWiringValues {
+    pub drives: *const QraceTwinDrive,
     pub drive_count: usize,
-    pub feedlines: *const RfqTwinFeedline,
+    pub feedlines: *const QraceTwinFeedline,
     pub feedline_count: usize,
-    pub fluxes: *const RfqTwinFluxLine,
+    pub fluxes: *const QraceTwinFluxLine,
     pub flux_count: usize,
-    pub biases: *const RfqTwinBiasLine,
+    pub biases: *const QraceTwinBiasLine,
     pub bias_count: usize,
-    pub crosstalk: *const RfqTwinCrosstalk,
+    pub crosstalk: *const QraceTwinCrosstalk,
     pub crosstalk_count: usize,
     /// The names of the clusters that SYNQ joins, which share their reference.
     pub synq: *const *const c_char,
     pub synq_count: usize,
 }
 
-/// Makes a chip of values, and checks it as `rfq_twin_chip_read` checks one it reads. A name given
+/// Makes a chip of values, and checks it as `qrace_twin_chip_read` checks one it reads. A name given
 /// twice is refused. The values are copied: they may be freed once it returns.
 ///
-/// On success `*chip` is a handle to free with `rfq_twin_chip_free`; on failure it is null.
+/// On success `*chip` is a handle to free with `qrace_twin_chip_free`; on failure it is null.
 ///
 /// # Safety
 ///
 /// `values` must be null or point to values whose arrays hold their counts, whose strings are
 /// zero-terminated, whose numbers that may be left out are null or point to one, and whose phase
-/// directions are each one of `RfqTwinPhaseDirection`. `chip` must point to memory a pointer can
+/// directions are each one of `QraceTwinPhaseDirection`. `chip` must point to memory a pointer can
 /// be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_twin_chip_new(
-    values: *const RfqTwinChipValues,
-    chip: *mut *mut RfqTwinChip,
-) -> RfqTwinStatus {
+pub unsafe extern "C" fn qrace_twin_chip_new(
+    values: *const QraceTwinChipValues,
+    chip: *mut *mut QraceTwinChip,
+) -> QraceTwinStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put(chip, "chip", || {
             let chip = read_chip(get(values, "values")?)?;
             chip.check().map_err(invalid)?;
-            RfqTwinChip::new(chip)
+            QraceTwinChip::new(chip)
         })
     }
 }
@@ -256,13 +256,13 @@ pub unsafe extern "C" fn rfq_twin_chip_new(
 ///
 /// # Safety
 ///
-/// `chip` must be a handle of a chip, and `values` must point to memory an `RfqTwinChipValues` can
+/// `chip` must be a handle of a chip, and `values` must point to memory an `QraceTwinChipValues` can
 /// be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_twin_chip_get_values(
-    chip: *const RfqTwinChip,
-    values: *mut RfqTwinChipValues,
-) -> RfqTwinStatus {
+pub unsafe extern "C" fn qrace_twin_chip_get_values(
+    chip: *const QraceTwinChip,
+    values: *mut QraceTwinChipValues,
+) -> QraceTwinStatus {
     run(AssertUnwindSafe(|| {
         // SAFETY: as the caller guarantees.
         let handle = unsafe { get(chip, "chip") }?;
@@ -270,7 +270,7 @@ pub unsafe extern "C" fn rfq_twin_chip_get_values(
             return Err(get_null_failure("values"));
         }
         let (chip, view) = (&handle.chip, &handle.view);
-        let written = RfqTwinChipValues {
+        let written = QraceTwinChipValues {
             transmons: get_start(&view.transmons),
             transmon_count: view.transmons.len(),
             resonators: get_start(&view.resonators),
@@ -287,8 +287,8 @@ pub unsafe extern "C" fn rfq_twin_chip_get_values(
     }))
 }
 
-/// Makes a wiring of values, and checks it as `rfq_twin_wiring_read` checks one it reads, as
-/// `rfq_twin_chip_new` makes a chip. Free it with `rfq_twin_wiring_free`.
+/// Makes a wiring of values, and checks it as `qrace_twin_wiring_read` checks one it reads, as
+/// `qrace_twin_chip_new` makes a chip. Free it with `qrace_twin_wiring_free`.
 ///
 /// # Safety
 ///
@@ -296,16 +296,16 @@ pub unsafe extern "C" fn rfq_twin_chip_get_values(
 /// zero-terminated, and whose numbers that may be left out are null or point to one. `wiring` must
 /// point to memory a pointer can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_twin_wiring_new(
-    values: *const RfqTwinWiringValues,
-    wiring: *mut *mut RfqTwinWiring,
-) -> RfqTwinStatus {
+pub unsafe extern "C" fn qrace_twin_wiring_new(
+    values: *const QraceTwinWiringValues,
+    wiring: *mut *mut QraceTwinWiring,
+) -> QraceTwinStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put(wiring, "wiring", || {
             let wiring = read_wiring(get(values, "values")?)?;
             wiring.check_values().map_err(invalid)?;
-            RfqTwinWiring::new(wiring)
+            QraceTwinWiring::new(wiring)
         })
     }
 }
@@ -315,19 +315,19 @@ pub unsafe extern "C" fn rfq_twin_wiring_new(
 /// # Safety
 ///
 /// `wiring` must be a handle of a wiring, and `values` must point to memory an
-/// `RfqTwinWiringValues` can be written to.
+/// `QraceTwinWiringValues` can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_twin_wiring_get_values(
-    wiring: *const RfqTwinWiring,
-    values: *mut RfqTwinWiringValues,
-) -> RfqTwinStatus {
+pub unsafe extern "C" fn qrace_twin_wiring_get_values(
+    wiring: *const QraceTwinWiring,
+    values: *mut QraceTwinWiringValues,
+) -> QraceTwinStatus {
     run(AssertUnwindSafe(|| {
         // SAFETY: as the caller guarantees.
         let view = &unsafe { get(wiring, "wiring") }?.view;
         if values.is_null() {
             return Err(get_null_failure("values"));
         }
-        let written = RfqTwinWiringValues {
+        let written = QraceTwinWiringValues {
             drives: get_start(&view.drives),
             drive_count: view.drives.len(),
             feedlines: get_start(&view.feedlines),
@@ -371,9 +371,9 @@ impl Names {
 /// of, which is not changed: a map's values stay where they are when the map is moved.
 pub(crate) struct ChipView {
     _names: Names,
-    transmons: Vec<RfqTwinTransmon>,
-    resonators: Vec<RfqTwinResonator>,
-    couplers: Vec<RfqTwinCoupler>,
+    transmons: Vec<QraceTwinTransmon>,
+    resonators: Vec<QraceTwinResonator>,
+    couplers: Vec<QraceTwinCoupler>,
 }
 
 impl ChipView {
@@ -396,11 +396,11 @@ pub(crate) struct WiringView {
     _names: Names,
     /// The names of the transmons of each feedline, which its value points to.
     _hung: Vec<Vec<*const c_char>>,
-    drives: Vec<RfqTwinDrive>,
-    feedlines: Vec<RfqTwinFeedline>,
-    fluxes: Vec<RfqTwinFluxLine>,
-    biases: Vec<RfqTwinBiasLine>,
-    crosstalk: Vec<RfqTwinCrosstalk>,
+    drives: Vec<QraceTwinDrive>,
+    feedlines: Vec<QraceTwinFeedline>,
+    fluxes: Vec<QraceTwinFluxLine>,
+    biases: Vec<QraceTwinBiasLine>,
+    crosstalk: Vec<QraceTwinCrosstalk>,
     synq: Vec<*const c_char>,
 }
 
@@ -427,7 +427,7 @@ impl WiringView {
 }
 
 /// The C structs of a chip's transmons, their names kept in `names`.
-fn get_transmon_values(chip: &Chip, names: &mut Names) -> Result<Vec<RfqTwinTransmon>, Failure> {
+fn get_transmon_values(chip: &Chip, names: &mut Names) -> Result<Vec<QraceTwinTransmon>, Failure> {
     let mut transmons = Vec::new();
     for (name, transmon) in &chip.transmons {
         // Every attribute is named, so that one the library gains is not left behind.
@@ -441,7 +441,7 @@ fn get_transmon_values(chip: &Chip, names: &mut Names) -> Result<Vec<RfqTwinTran
             residual_population,
             frequency_drift,
         } = transmon;
-        transmons.push(RfqTwinTransmon {
+        transmons.push(QraceTwinTransmon {
             name: names.add(name)?,
             frequency,
             anharmonicity,
@@ -449,8 +449,8 @@ fn get_transmon_values(chip: &Chip, names: &mut Names) -> Result<Vec<RfqTwinTran
             t1,
             t2,
             phase_direction: match phase_direction {
-                PhaseDirection::Ahead => RfqTwinPhaseDirection::RFQ_TWIN_PHASE_AHEAD,
-                PhaseDirection::Behind => RfqTwinPhaseDirection::RFQ_TWIN_PHASE_BEHIND,
+                PhaseDirection::Ahead => QraceTwinPhaseDirection::QRACE_TWIN_PHASE_AHEAD,
+                PhaseDirection::Behind => QraceTwinPhaseDirection::QRACE_TWIN_PHASE_BEHIND,
             },
             residual_population,
             frequency_drift,
@@ -460,7 +460,10 @@ fn get_transmon_values(chip: &Chip, names: &mut Names) -> Result<Vec<RfqTwinTran
 }
 
 /// The C structs of a chip's resonators, their names kept in `names`.
-fn get_resonator_values(chip: &Chip, names: &mut Names) -> Result<Vec<RfqTwinResonator>, Failure> {
+fn get_resonator_values(
+    chip: &Chip,
+    names: &mut Names,
+) -> Result<Vec<QraceTwinResonator>, Failure> {
     let mut resonators = Vec::new();
     for (name, resonator) in &chip.resonators {
         let &Resonator {
@@ -471,7 +474,7 @@ fn get_resonator_values(chip: &Chip, names: &mut Names) -> Result<Vec<RfqTwinRes
             internal_quality,
             coupling_quality,
         } = resonator;
-        resonators.push(RfqTwinResonator {
+        resonators.push(QraceTwinResonator {
             name: names.add(name)?,
             frequency,
             dispersive_shift,
@@ -485,7 +488,7 @@ fn get_resonator_values(chip: &Chip, names: &mut Names) -> Result<Vec<RfqTwinRes
 }
 
 /// The C structs of a chip's couplers, their names kept in `names`.
-fn get_coupler_values(chip: &Chip, names: &mut Names) -> Result<Vec<RfqTwinCoupler>, Failure> {
+fn get_coupler_values(chip: &Chip, names: &mut Names) -> Result<Vec<QraceTwinCoupler>, Failure> {
     let mut couplers = Vec::new();
     for (name, coupler) in &chip.couplers {
         let Coupler {
@@ -501,7 +504,7 @@ fn get_coupler_values(chip: &Chip, names: &mut Names) -> Result<Vec<RfqTwinCoupl
             flux_per_current,
             flux_per_amplitude,
         } = coupler;
-        couplers.push(RfqTwinCoupler {
+        couplers.push(QraceTwinCoupler {
             name: names.add(name)?,
             transmons: [names.add(&transmons[0])?, names.add(&transmons[1])?],
             max_frequency: *max_frequency,
@@ -520,10 +523,10 @@ fn get_coupler_values(chip: &Chip, names: &mut Names) -> Result<Vec<RfqTwinCoupl
 }
 
 /// The C structs of a wiring's drive lines, their names kept in `names`.
-fn get_drive_values(wiring: &Wiring, names: &mut Names) -> Result<Vec<RfqTwinDrive>, Failure> {
+fn get_drive_values(wiring: &Wiring, names: &mut Names) -> Result<Vec<QraceTwinDrive>, Failure> {
     let mut drives = Vec::new();
     for (transmon, connector) in &wiring.drives {
-        drives.push(RfqTwinDrive {
+        drives.push(QraceTwinDrive {
             transmon: names.add(transmon)?,
             connector: get_connector(connector, names)?,
         });
@@ -532,7 +535,7 @@ fn get_drive_values(wiring: &Wiring, names: &mut Names) -> Result<Vec<RfqTwinDri
 }
 
 /// The names of the transmons of each feedline, and the feedlines that point to them.
-type FeedlineValues = (Vec<Vec<*const c_char>>, Vec<RfqTwinFeedline>);
+type FeedlineValues = (Vec<Vec<*const c_char>>, Vec<QraceTwinFeedline>);
 
 /// The C structs of a wiring's feedlines, their names kept in `names`, and the arrays of
 /// transmon names they point into.
@@ -547,7 +550,7 @@ fn get_feedline_values(wiring: &Wiring, names: &mut Names) -> Result<FeedlineVal
             delay,
         } = line;
         let transmons = names.add_all(transmons)?;
-        feedlines.push(RfqTwinFeedline {
+        feedlines.push(QraceTwinFeedline {
             transmons: get_start(&transmons),
             transmon_count: transmons.len(),
             source: get_connector(source, names)?,
@@ -565,14 +568,14 @@ fn get_feedline_values(wiring: &Wiring, names: &mut Names) -> Result<FeedlineVal
 fn get_flux_line_values(
     wiring: &Wiring,
     names: &mut Names,
-) -> Result<Vec<RfqTwinFluxLine>, Failure> {
+) -> Result<Vec<QraceTwinFluxLine>, Failure> {
     let mut fluxes = Vec::new();
     for (coupler, line) in &wiring.fluxes {
         let FluxLine {
             port,
             mixer_frequency,
         } = line;
-        fluxes.push(RfqTwinFluxLine {
+        fluxes.push(QraceTwinFluxLine {
             coupler: names.add(coupler)?,
             port: get_connector(port, names)?,
             mixer_frequency: get_pointer(mixer_frequency),
@@ -585,7 +588,7 @@ fn get_flux_line_values(
 fn get_bias_line_values(
     wiring: &Wiring,
     names: &mut Names,
-) -> Result<Vec<RfqTwinBiasLine>, Failure> {
+) -> Result<Vec<QraceTwinBiasLine>, Failure> {
     let mut biases = Vec::new();
     for (coupler, line) in &wiring.biases {
         let BiasLine {
@@ -594,7 +597,7 @@ fn get_bias_line_values(
             dac,
             resistance,
         } = line;
-        biases.push(RfqTwinBiasLine {
+        biases.push(QraceTwinBiasLine {
             coupler: names.add(coupler)?,
             component: names.add(component)?,
             module: *module,
@@ -609,7 +612,7 @@ fn get_bias_line_values(
 fn get_crosstalk_values(
     wiring: &Wiring,
     names: &mut Names,
-) -> Result<Vec<RfqTwinCrosstalk>, Failure> {
+) -> Result<Vec<QraceTwinCrosstalk>, Failure> {
     let mut crosstalk = Vec::new();
     for value in &wiring.crosstalk {
         let Crosstalk {
@@ -618,7 +621,7 @@ fn get_crosstalk_values(
             gain,
             phase,
         } = value;
-        crosstalk.push(RfqTwinCrosstalk {
+        crosstalk.push(QraceTwinCrosstalk {
             line: names.add(line)?,
             transmon: names.add(transmon)?,
             gain: *gain,
@@ -628,14 +631,14 @@ fn get_crosstalk_values(
     Ok(crosstalk)
 }
 
-fn get_connector(connector: &Connector, names: &mut Names) -> Result<RfqTwinConnector, Failure> {
+fn get_connector(connector: &Connector, names: &mut Names) -> Result<QraceTwinConnector, Failure> {
     let Connector {
         component,
         slot,
         index,
         gain,
     } = connector;
-    Ok(RfqTwinConnector {
+    Ok(QraceTwinConnector {
         component: names.add(component)?,
         slot: *slot,
         index: *index,
@@ -665,8 +668,8 @@ pub(crate) fn get_start<T>(values: &[T]) -> *const T {
 ///
 /// # Safety
 ///
-/// As `rfq_twin_chip_new` requires of `values`.
-unsafe fn read_chip(values: &RfqTwinChipValues) -> Result<Chip, Failure> {
+/// As `qrace_twin_chip_new` requires of `values`.
+unsafe fn read_chip(values: &QraceTwinChipValues) -> Result<Chip, Failure> {
     // SAFETY: the caller guarantees each array holds its count.
     let (transmons, resonators, couplers) = unsafe {
         (
@@ -701,7 +704,7 @@ unsafe fn read_chip(values: &RfqTwinChipValues) -> Result<Chip, Failure> {
 /// # Safety
 ///
 /// Each `name` must be a zero-terminated string.
-unsafe fn add_transmons(chip: &mut Chip, transmons: &[RfqTwinTransmon]) -> Result<(), Failure> {
+unsafe fn add_transmons(chip: &mut Chip, transmons: &[QraceTwinTransmon]) -> Result<(), Failure> {
     for transmon in transmons {
         // SAFETY: the caller guarantees the string is zero-terminated.
         let name = unsafe { get_text(transmon.name, "name") }?;
@@ -712,8 +715,8 @@ unsafe fn add_transmons(chip: &mut Chip, transmons: &[RfqTwinTransmon]) -> Resul
             t1: transmon.t1,
             t2: transmon.t2,
             phase_direction: match transmon.phase_direction {
-                RfqTwinPhaseDirection::RFQ_TWIN_PHASE_AHEAD => PhaseDirection::Ahead,
-                RfqTwinPhaseDirection::RFQ_TWIN_PHASE_BEHIND => PhaseDirection::Behind,
+                QraceTwinPhaseDirection::QRACE_TWIN_PHASE_AHEAD => PhaseDirection::Ahead,
+                QraceTwinPhaseDirection::QRACE_TWIN_PHASE_BEHIND => PhaseDirection::Behind,
             },
             residual_population: transmon.residual_population,
             frequency_drift: transmon.frequency_drift,
@@ -726,7 +729,10 @@ unsafe fn add_transmons(chip: &mut Chip, transmons: &[RfqTwinTransmon]) -> Resul
 /// # Safety
 ///
 /// Each `name` must be a zero-terminated string.
-unsafe fn add_resonators(chip: &mut Chip, resonators: &[RfqTwinResonator]) -> Result<(), Failure> {
+unsafe fn add_resonators(
+    chip: &mut Chip,
+    resonators: &[QraceTwinResonator],
+) -> Result<(), Failure> {
     for resonator in resonators {
         // SAFETY: the caller guarantees the string is zero-terminated.
         let name = unsafe { get_text(resonator.name, "name") }?;
@@ -746,7 +752,7 @@ unsafe fn add_resonators(chip: &mut Chip, resonators: &[RfqTwinResonator]) -> Re
 /// # Safety
 ///
 /// Each string must be zero-terminated, and each `t1` and `t2` null or a number.
-unsafe fn add_couplers(chip: &mut Chip, couplers: &[RfqTwinCoupler]) -> Result<(), Failure> {
+unsafe fn add_couplers(chip: &mut Chip, couplers: &[QraceTwinCoupler]) -> Result<(), Failure> {
     for coupler in couplers {
         // SAFETY: the caller guarantees each string is zero-terminated, and `t1` and `t2` null or
         // a number.
@@ -781,8 +787,8 @@ unsafe fn add_couplers(chip: &mut Chip, couplers: &[RfqTwinCoupler]) -> Result<(
 ///
 /// # Safety
 ///
-/// As `rfq_twin_wiring_new` requires of `values`.
-unsafe fn read_wiring(values: &RfqTwinWiringValues) -> Result<Wiring, Failure> {
+/// As `qrace_twin_wiring_new` requires of `values`.
+unsafe fn read_wiring(values: &QraceTwinWiringValues) -> Result<Wiring, Failure> {
     // SAFETY: the caller guarantees each array holds its count.
     let (drives, feedlines, fluxes, biases, crosstalk) = unsafe {
         (
@@ -837,7 +843,7 @@ unsafe fn read_names(
 /// # Safety
 ///
 /// Each string must be zero-terminated.
-unsafe fn add_drives(wiring: &mut Wiring, drives: &[RfqTwinDrive]) -> Result<(), Failure> {
+unsafe fn add_drives(wiring: &mut Wiring, drives: &[QraceTwinDrive]) -> Result<(), Failure> {
     for drive in drives {
         // SAFETY: the caller guarantees each string is zero-terminated.
         let (transmon, connector) = unsafe {
@@ -854,7 +860,10 @@ unsafe fn add_drives(wiring: &mut Wiring, drives: &[RfqTwinDrive]) -> Result<(),
 /// # Safety
 ///
 /// Each array must hold its count, and each string be zero-terminated.
-unsafe fn add_feedlines(wiring: &mut Wiring, feedlines: &[RfqTwinFeedline]) -> Result<(), Failure> {
+unsafe fn add_feedlines(
+    wiring: &mut Wiring,
+    feedlines: &[QraceTwinFeedline],
+) -> Result<(), Failure> {
     for line in feedlines {
         // SAFETY: the caller guarantees the array holds its count, and each string is
         // zero-terminated.
@@ -875,7 +884,7 @@ unsafe fn add_feedlines(wiring: &mut Wiring, feedlines: &[RfqTwinFeedline]) -> R
 /// # Safety
 ///
 /// Each string must be zero-terminated, and each `mixer_frequency` null or a number.
-unsafe fn add_flux_lines(wiring: &mut Wiring, fluxes: &[RfqTwinFluxLine]) -> Result<(), Failure> {
+unsafe fn add_flux_lines(wiring: &mut Wiring, fluxes: &[QraceTwinFluxLine]) -> Result<(), Failure> {
     for line in fluxes {
         // SAFETY: the caller guarantees each string is zero-terminated, and `mixer_frequency`
         // null or a number.
@@ -896,7 +905,7 @@ unsafe fn add_flux_lines(wiring: &mut Wiring, fluxes: &[RfqTwinFluxLine]) -> Res
 /// # Safety
 ///
 /// Each string must be zero-terminated, and each `resistance` null or a number.
-unsafe fn add_bias_lines(wiring: &mut Wiring, biases: &[RfqTwinBiasLine]) -> Result<(), Failure> {
+unsafe fn add_bias_lines(wiring: &mut Wiring, biases: &[QraceTwinBiasLine]) -> Result<(), Failure> {
     for line in biases {
         // SAFETY: the caller guarantees each string is zero-terminated, and `resistance` null or a
         // number.
@@ -923,7 +932,7 @@ unsafe fn add_bias_lines(wiring: &mut Wiring, biases: &[RfqTwinBiasLine]) -> Res
 /// Each string must be zero-terminated.
 unsafe fn add_crosstalk(
     wiring: &mut Wiring,
-    crosstalk: &[RfqTwinCrosstalk],
+    crosstalk: &[QraceTwinCrosstalk],
 ) -> Result<(), Failure> {
     for value in crosstalk {
         // SAFETY: the caller guarantees each string is zero-terminated.
@@ -946,7 +955,7 @@ unsafe fn add_crosstalk(
 /// # Safety
 ///
 /// The connector's `component` must be null or a zero-terminated string.
-unsafe fn read_connector(connector: &RfqTwinConnector) -> Result<Connector, Failure> {
+unsafe fn read_connector(connector: &QraceTwinConnector) -> Result<Connector, Failure> {
     // SAFETY: as the caller guarantees.
     let component = unsafe { get_text(connector.component, "component") }?;
     Ok(Connector {

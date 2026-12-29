@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -19,9 +19,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use rfqontrol::qblox::HardwareConfig;
-use rfqontrol_tuner::{DeviceConfig, NodeConfig, SessionConfig, SpiConfig};
-use rfqontrol_twin::{Emulators, Options, Twin};
+use qrace_control::qblox::HardwareConfig;
+use qrace_tuner::{DeviceConfig, NodeConfig, SessionConfig, SpiConfig};
+use qrace_twin::{Emulators, Options, Twin};
 
 mod snapshot;
 #[allow(unused_imports)] // not every test checks a snapshot

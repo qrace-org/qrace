@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -13,9 +13,9 @@
 
 import pytest
 
-from rfqontrol import (
+from qrace.control import (
     DeviceConfig,
-    RfqontrolError,
+    ControlError,
     compile_to_device,
     convert_to_schedule,
     errors,
@@ -61,12 +61,12 @@ def test_an_input_is_a_value_of_the_conversion():
 
 
 def test_a_qubit_that_the_device_does_not_have_is_refused():
-    with pytest.raises(RfqontrolError, match="uses qubit 7"):
+    with pytest.raises(ControlError, match="uses qubit 7"):
         _get_played("x $7;")
 
 
 def test_a_branch_on_a_numbered_acquisition_is_refused():
-    with pytest.raises(RfqontrolError, match="needs the measurement to be thresholded"):
+    with pytest.raises(ControlError, match="needs the measurement to be thresholded"):
         _get_played("bit c; c = measure $0; if (c) { x $1; }")
 
 
@@ -93,7 +93,7 @@ x $0;
 def test_a_program_that_writes_out_too_much_is_refused():
     program = _HEADER + "bit c;\nfor int i in [1:1000000] { x $0; c = measure $0; }"
 
-    with pytest.raises(RfqontrolError, match="more than 1000 operations"):
+    with pytest.raises(ControlError, match="more than 1000 operations"):
         convert_to_schedule(program, device=_DEVICES[0], max_operations=1000)
 
 
@@ -142,7 +142,7 @@ def test_a_scalar_is_indexed_as_a_register_of_one(indexed, plain):
     ],
 )
 def test_no_other_index_of_a_scalar_is_taken(body):
-    with pytest.raises(RfqontrolError) as raised:
+    with pytest.raises(ControlError) as raised:
         convert_to_schedule('OPENQASM 3.0;\ninclude "stdgates.inc";\n' + body,
                             device=_get_scalar_device())
 

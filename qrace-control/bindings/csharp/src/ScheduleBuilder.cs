@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,14 +10,14 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-using Rfqontrol.Generated;
+using QraceControl.Generated;
 
-namespace Rfqontrol;
+namespace Qrace.Control;
 
 /// <summary>Builds a schedule, operation by operation.</summary>
 public sealed class ScheduleBuilder : IDisposable
 {
-    private readonly RfqScheduleBuilder handle;
+    private readonly QraceControlScheduleBuilder handle;
 
     /// <summary>Starts an empty schedule.</summary>
     /// <param name="name">Its name.</param>
@@ -31,14 +31,14 @@ public sealed class ScheduleBuilder : IDisposable
         double? duration = null)
     {
         var count = Arguments.CheckCount(repetitions, nameof(repetitions));
-        handle = RfqApi.ScheduleBuilderNew(Arguments.CheckText(name, nameof(name)), count);
+        handle = QraceControlApi.ScheduleBuilderNew(Arguments.CheckText(name, nameof(name)), count);
         foreach (var (clock, frequency) in clocks ?? new Dictionary<string, double>())
         {
-            RfqApi.ScheduleBuilderSetClock(handle, Arguments.CheckText(clock, nameof(clocks)), frequency);
+            QraceControlApi.ScheduleBuilderSetClock(handle, Arguments.CheckText(clock, nameof(clocks)), frequency);
         }
         if (duration is double seconds)
         {
-            RfqApi.ScheduleBuilderSetDuration(handle, seconds);
+            QraceControlApi.ScheduleBuilderSetDuration(handle, seconds);
         }
     }
 
@@ -47,14 +47,14 @@ public sealed class ScheduleBuilder : IDisposable
     {
         ArgumentNullException.ThrowIfNull(operation);
         var constraints = placement?.TimingConstraints.Select(Write) ?? [];
-        RfqApi.ScheduleBuilderAdd(handle, operation.Handle, Write(placement ?? new Placement()), [.. constraints]);
+        QraceControlApi.ScheduleBuilderAdd(handle, operation.Handle, Write(placement ?? new Placement()), [.. constraints]);
         return this;
     }
 
     /// <summary>Gives the schedule of what was added. It fails if a label it refers to is not there.</summary>
     public Schedule Build()
     {
-        return new Schedule(RfqApi.ScheduleBuilderBuild(handle));
+        return new Schedule(QraceControlApi.ScheduleBuilderBuild(handle));
     }
 
     /// <summary>Gives the memory of the builder back now.</summary>
@@ -63,9 +63,9 @@ public sealed class ScheduleBuilder : IDisposable
         handle.Dispose();
     }
 
-    private static RfqPlacement Write(Placement placement)
+    private static QraceControlPlacement Write(Placement placement)
     {
-        return new RfqPlacement
+        return new QraceControlPlacement
         {
             Label = CheckName(placement.Label),
             RelTime = placement.RelTime,
@@ -75,9 +75,9 @@ public sealed class ScheduleBuilder : IDisposable
         };
     }
 
-    private static RfqTimingConstraint Write(TimingConstraint constraint)
+    private static QraceControlTimingConstraint Write(TimingConstraint constraint)
     {
-        return new RfqTimingConstraint
+        return new QraceControlTimingConstraint
         {
             RelTime = constraint.RelTime,
             RefSchedulable = CheckName(constraint.RefSchedulable),

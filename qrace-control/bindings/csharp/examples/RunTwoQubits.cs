@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -20,7 +20,7 @@
 // each DAC of the module from 0 up: the bias of the flux line of each qubit.
 
 using System.Globalization;
-using Rfqontrol;
+using Qrace.Control;
 
 const int Shots = 1024;
 // A flux bias goes to its value at 10 mA a second, in steps of 0.1 mA.
@@ -70,7 +70,7 @@ void SetBiases(string port, int module, double[] values)
             rack.SetCurrent(module, dac, values[dac]);
         }
     }
-    catch (RfqontrolException)
+    catch (ControlException)
     {
         for (var dac = 0; dac < previous.Count; dac++)
         {

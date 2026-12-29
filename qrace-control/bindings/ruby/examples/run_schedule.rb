@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -19,22 +19,22 @@
 # of crates/interface/rust/examples/data are such: schedule.json or gates.json, hardware_config.json and
 # device_config.yaml.
 
-require 'rfqontrol'
+require 'qrace/control'
 
 abort 'usage: run_schedule.rb ADDRESS SCHEDULE HARDWARE [DEVICE]' unless [3, 4].include?(ARGV.length)
 address, schedule_path, hardware_path, device_path = ARGV
 
 timed = if device_path
-          schedule = Rfqontrol::Schedule.from_file(schedule_path)
-          Rfqontrol.compile_to_device(schedule, Rfqontrol::DeviceConfig.from_file(device_path))
+          schedule = Qrace::Control::Schedule.from_file(schedule_path)
+          Qrace::Control.compile_to_device(schedule, Qrace::Control::DeviceConfig.from_file(device_path))
         else
-          Rfqontrol::TimedSchedule.from_file(schedule_path)
+          Qrace::Control::TimedSchedule.from_file(schedule_path)
         end
-hardware = Rfqontrol::HardwareConfig.from_file(hardware_path)
-compiled = Rfqontrol.compile_timed_schedule(timed, hardware: hardware)
+hardware = Qrace::Control::HardwareConfig.from_file(hardware_path)
+compiled = Qrace::Control.compile_timed_schedule(timed, hardware: hardware)
 abort 'this example runs a schedule that uses exactly one cluster' unless compiled.clusters.length == 1
 
-Rfqontrol::Cluster.connect(address) do |cluster|
+Qrace::Control::Cluster.connect(address) do |cluster|
   cluster.run(compiled.clusters.values.first).each do |label, result|
     puts "#{label}: #{result.values.to_h.values.first}"
   end

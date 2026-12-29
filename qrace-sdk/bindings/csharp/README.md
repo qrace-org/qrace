@@ -1,11 +1,11 @@
-# alqontrol for C#
+# qrace for C#
 
 Quantum circuits as OpenQASM 3 programs: built with Qiskit's names, drawn, and simulated in .NET, with no Python.
 
-> `Placeholder.Alqontrol` stands for the name of the package, which is not chosen yet. Nothing is published.
+> Nothing is published yet.
 
 ```csharp
-using Alqontrol;
+using Qrace;
 
 using var circuit = new QuantumCircuit(2, 2);
 circuit.H(0);

@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -19,10 +19,10 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
 use num_complex::Complex64;
-use rfqontrol::compile;
-use rfqontrol::qblox::{AcquisitionValues, Cluster, HardwareConfig};
-use rfqontrol::schedule::QuantumDevice;
-use rfqontrol_emulator::qblox::{ClusterConfig, Link, ModuleType, Outputs, Port, Tone};
+use qrace_control::compile;
+use qrace_control::qblox::{AcquisitionValues, Cluster, HardwareConfig};
+use qrace_control::schedule::QuantumDevice;
+use qrace_control_emulator::qblox::{ClusterConfig, Link, ModuleType, Outputs, Port, Tone};
 use utils::{TIMEOUT, start_emulator};
 
 const DEVICE: &str = include_str!("../examples/data/two_qubits_device_config.json");

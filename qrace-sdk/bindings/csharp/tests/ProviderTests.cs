@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -11,9 +11,9 @@
 // that they have been altered from the originals.
 
 using System.Diagnostics;
-using Alqontrol.Tests.Utils;
+using Qrace.Tests.Utils;
 
-namespace Alqontrol.Tests;
+namespace Qrace.Tests;
 
 public sealed class ProviderTests(StandIn standIn) : IClassFixture<StandIn>, IDisposable
 {
@@ -97,7 +97,7 @@ public sealed class ProviderTests(StandIn standIn) : IClassFixture<StandIn>, IDi
 
         Assert.Equal(JobStatus.Cancelled, job.Status());
         Assert.True(JobStatus.Cancelled.IsFinal());
-        var error = Assert.Throws<AlqontrolException>(() => job.Result(Cancellation));
+        var error = Assert.Throws<QraceException>(() => job.Result(Cancellation));
         Assert.Equal(ErrorKind.BackendError, error.Kind);
         Assert.Contains("was cancelled", error.Message);
     }
@@ -162,7 +162,7 @@ public sealed class ProviderTests(StandIn standIn) : IClassFixture<StandIn>, IDi
 
     private static void AssertRefused(ErrorKind kind, string message, Func<object> call)
     {
-        var error = Assert.Throws<AlqontrolException>(call);
+        var error = Assert.Throws<QraceException>(call);
         Assert.Equal(kind, error.Kind);
         Assert.Contains(message, error.Message);
     }
@@ -180,13 +180,13 @@ public sealed class ProviderTests(StandIn standIn) : IClassFixture<StandIn>, IDi
 
         using var found = ofAda.Job(job.JobId);
         Assert.Equal(TenShotsOfABellPair, found.Result(Cancellation).GetCounts());
-        Assert.Throws<AlqontrolException>(() => ofBob.Job(job.JobId));
+        Assert.Throws<QraceException>(() => ofBob.Job(job.JobId));
     }
 
     [Fact]
     public void A_key_that_cannot_be_read_is_refused()
     {
-        var refused = Assert.Throws<AlqontrolException>(
+        var refused = Assert.Throws<QraceException>(
             () => Provider.WithKey(standIn.Url, "lab", "missing.key"));
 
         Assert.Equal(ErrorKind.InvalidInput, refused.Kind);

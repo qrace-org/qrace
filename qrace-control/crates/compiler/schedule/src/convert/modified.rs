@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -19,8 +19,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use rfqontrol_error::{Detail, Error, ErrorKind, Result};
-use rfqontrol_qasm::ast::{
+use qrace_control_error::{Detail, Error, ErrorKind, Result};
+use qrace_control_qasm::ast::{
     Expression, ExpressionKind, GateModifierName, Identifier, Operand, QuantumGateModifier, Span,
     Statement, StatementKind,
 };

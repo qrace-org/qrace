@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -15,8 +15,7 @@ plugins {
     `maven-publish`
 }
 
-// A placeholder: the name of the package is not chosen yet.
-group = "placeholder"
+group = "io.github.qrace-org"
 version = "2026.12.0"
 
 val jacksonVersion = "2.18.6"
@@ -40,7 +39,7 @@ java {
 }
 
 sourceSets.main {
-    java.srcDir("generated/alqontrol")
+    java.srcDir("generated/qrace")
 }
 
 tasks.withType<JavaCompile>().configureEach {
@@ -51,7 +50,7 @@ tasks.withType<JavaCompile>().configureEach {
 // The libraries that scripts/build-library.sh built: native/<system>/<file>.
 tasks.processResources {
     from("native") {
-        into("alqontrol/native")
+        into("qrace/native")
     }
 }
 
@@ -64,7 +63,7 @@ tasks.withType<Jar>().configureEach {
 
 // The generated layer is no part of what a user calls: the docs see its classes, and do not show them.
 tasks.javadoc {
-    exclude("module-info.java", "alqontrol/generated/**")
+    exclude("module-info.java", "qrace/generated/**")
     classpath += sourceSets.main.get().output
     modularity.inferModulePath = false
     (options as StandardJavadocDocletOptions).addBooleanOption("Xdoclint:all,-missing", true)
@@ -73,7 +72,7 @@ tasks.javadoc {
 tasks.test {
     useJUnitPlatform()
     jvmArgs("--enable-native-access=ALL-UNNAMED")
-    systemProperty("alqontrol.version", version)
+    systemProperty("qrace.version", version)
     // What the tests read, besides the classes: a change to it runs them again.
     inputs.dir("../cases")
     inputs.files("README.md", "../../docs/src/getting-started.md", "../../docs/src/reference/java.md")

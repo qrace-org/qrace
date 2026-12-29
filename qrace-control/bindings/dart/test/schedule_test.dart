@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,7 +12,7 @@
 
 import 'dart:convert';
 
-import 'package:rfqontrol/rfqontrol.dart';
+import 'package:qrace_control/qrace_control.dart';
 
 import 'utils/checks.dart';
 import 'utils/emulator.dart';
@@ -99,7 +99,7 @@ Future<void> main() async {
     ];
 
     for (final call in refused) {
-      final error = await getThrown<RfqontrolException>(call);
+      final error = await getThrown<ControlException>(call);
       expect(error.kind == ErrorKind.invalidInput, error);
     }
   });

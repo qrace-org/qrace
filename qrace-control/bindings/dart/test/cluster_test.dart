@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -13,7 +13,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:rfqontrol/rfqontrol.dart';
+import 'package:qrace_control/qrace_control.dart';
 
 import 'utils/checks.dart';
 import 'utils/two_qubits.dart';
@@ -26,7 +26,7 @@ const readPoint = '''
   cal {
     port q0_res;
     frame q0_ro = newframe(q0_res, 6.4995e9, 0.0);
-    @rfqontrol.clock q0.ro
+    @qrace.clock q0.ro
     frame q0_acquire = newframe(q0_res, 6.4995e9, 0.0);
     play(q0_ro, constant(0.05, 1200ns));
     delay[100ns] q0_acquire;
@@ -131,7 +131,7 @@ Future<void> main() async {
   await test('A chip and its wiring are read and written', () async {
     expect(Chip.fromFile(getPath('chip.toml')).toJson().contains('"transmons"'));
     expect(Wiring.fromFile(getPath('wiring.toml')).toJson().contains('"drives"'));
-    final error = await getThrown<RfqontrolException>(() => Chip.fromToml('transmons = 3'));
+    final error = await getThrown<ControlException>(() => Chip.fromToml('transmons = 3'));
     expect(error.kind == ErrorKind.invalidInput);
   });
 
@@ -144,7 +144,7 @@ Future<void> main() async {
 
     await twin.stop();
     await twin.stop();
-    final error = await getThrown<RfqontrolException>(
+    final error = await getThrown<ControlException>(
       () => Cluster.connect(twin.clusterAddress, timeout: const Duration(seconds: 1)),
     );
     expect(error.kind == ErrorKind.connection);
@@ -158,7 +158,7 @@ Future<void> main() async {
 
     runZonedGuarded(() => unawaited(cluster.getResults(instructions)), (error, _) => failure.complete(error));
 
-    expect(await failure.future is RfqontrolException);
+    expect(await failure.future is ControlException);
     expect((await cluster.getIdentity()).manufacturer == 'Qblox');
     await cluster.close();
     await twin.stop();
@@ -173,7 +173,7 @@ Future<void> main() async {
       await getThrown<ArgumentError>(() => cluster.run(instructions, timeout: timeout));
     }
 
-    final error = await getThrown<RfqontrolException>(() => cluster.getResults(instructions));
+    final error = await getThrown<ControlException>(() => cluster.getResults(instructions));
     expect(error.message.contains('were the instructions prepared?'), error);
     await cluster.close();
     await twin.stop();

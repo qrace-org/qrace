@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -24,13 +24,13 @@
 #include <utility>
 #include <vector>
 
-#include <alqontrol.hpp>
+#include <qrace.hpp>
 
 #include "utils/circuits.hpp"
 #include "utils/testing.hpp"
 
 inline std::vector<Test> simulation_tests() {
-    using namespace alqontrol;
+    using namespace qrace;
     // Its state is expected to measure cos(a) * cos(b) of ZZ.
     static const std::string two_angles = "input float a; input float b; qubit[2] q; rx(a) q[0]; ry(b) q[1];";
     return {

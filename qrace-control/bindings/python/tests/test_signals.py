@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -21,9 +21,9 @@ import pytest
 
 INTERRUPTED_CONNECT = textwrap.dedent("""
     import signal, sys
-    from rfqontrol import RfqontrolError
-    from rfqontrol.qblox import Cluster
-    from rfqontrol.spirack import SpiRack
+    from qrace.control import ControlError
+    from qrace.control.qblox import Cluster
+    from qrace.control.spirack import SpiRack
 
     does_system_restart = sys.argv[2] == "restarted"
     signal.signal(signal.SIGALRM, lambda *_: None)
@@ -32,7 +32,7 @@ INTERRUPTED_CONNECT = textwrap.dedent("""
     try:
         instrument = SpiRack if sys.argv[1].startswith("socket://") else Cluster
         instrument.connect(sys.argv[1], timeout=0.2)
-    except RfqontrolError as error:
+    except ControlError as error:
         print(error.kind)
 """)
 

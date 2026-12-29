@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -14,12 +14,12 @@
 
 use std::collections::BTreeMap;
 
-use bcc_config::DeviceSettings;
-use bcc_config::device_parameters::Recipe;
-use bcc_config::folders::wake_workers;
-use bcc_db::sql::{Row, Value};
-use bcc_db::{Db, DbError, ImmediateTransaction};
 use chrono::{DateTime, TimeDelta, Utc};
+use qrace_backend_config::DeviceSettings;
+use qrace_backend_config::device_parameters::Recipe;
+use qrace_backend_config::folders::wake_workers;
+use qrace_backend_db::sql::{Row, Value};
+use qrace_backend_db::{Db, DbError, ImmediateTransaction};
 
 use crate::store::insert_scheduled;
 

@@ -1,6 +1,6 @@
-% This code is part of alqontrol.
+% This code is part of qrace.
 %
-% (C) Copyright Chalmers Next Labs 2026
+% (C) Copyright Chalmers Next Labs AB 2026
 %
 % This code is licensed under the Apache License, Version 2.0. You may
 % obtain a copy of this license in the LICENSE file in the root directory
@@ -11,7 +11,7 @@
 % that they have been altered from the originals.
 
 \name{close}
-\alias{close.alqontrol_object}
+\alias{close.qrace_object}
 \title{Free what an object holds}
 \description{
 Frees the memory of a circuit, a state, an observable, a target, a noise model, a provider, a backend or a job at
@@ -19,7 +19,7 @@ once. A job that is freed goes on at the server. R does so some time after
 nothing uses it, but does not see how much it is: a state of 20 qubits takes 16 MiB, and one of 28 takes 4 GiB.
 }
 \usage{
-\method{close}{alqontrol_object}(con, ...)
+\method{close}{qrace_object}(con, ...)
 }
 \arguments{
   \item{con}{What to free. It cannot be used after that.}

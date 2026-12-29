@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -15,12 +15,12 @@
 use pyo3::create_exception;
 use pyo3::exceptions::{PyException, PyTypeError};
 use pyo3::prelude::*;
-use rfqontrol_tuner::Error;
+use qrace_tuner::Error;
 
 use crate::enums::get_error_kind;
 
 create_exception!(
-    rfqontrol_tuner,
+    qrace.tuner,
     TunerError,
     PyException,
     "Raised by every failing call, and why an element is not calibrated. `kind` is an `ErrorKind`."

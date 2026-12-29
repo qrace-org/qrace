@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,9 +10,9 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-using RfqontrolTuner.Generated;
+using QraceTuner.Generated;
 
-namespace RfqontrolTuner;
+namespace Qrace.Tuner;
 
 /// <summary>A node of a tune that starts, or that has run.</summary>
 /// <param name="Node">The name of the node.</param>
@@ -21,15 +21,15 @@ namespace RfqontrolTuner;
 public sealed record Progress(string Node, IReadOnlyList<string> Elements, NodeRun? Run)
 {
     /// <summary>Copies the event a tune is at out of the library.</summary>
-    internal static Progress Copy(RfqTunerTune tune)
+    internal static Progress Copy(QraceTunerTune tune)
     {
-        var progress = RfqTunerApi.TuneGetEvent(tune);
+        var progress = QraceTunerApi.TuneGetEvent(tune);
         string[] elements = [.. progress.Elements.Select(element => element!)];
-        if (progress.Kind == RfqTunerEventKind.Started)
+        if (progress.Kind == QraceTunerEventKind.Started)
         {
             return new Progress(progress.Node!, elements, null);
         }
-        using var run = RfqTunerApi.TuneGetRun(tune);
+        using var run = QraceTunerApi.TuneGetRun(tune);
         return new Progress(progress.Node!, elements, NodeRun.Copy(run));
     }
 }

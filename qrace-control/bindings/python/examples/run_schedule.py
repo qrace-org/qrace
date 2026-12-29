@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -27,8 +27,8 @@ schedule of gates:
 
 import sys
 
-from rfqontrol import DeviceConfig, RfqontrolError, Schedule, compile_to_device
-from rfqontrol.qblox import (
+from qrace.control import DeviceConfig, ControlError, Schedule, compile_to_device
+from qrace.control.qblox import (
     Cluster,
     ClusterInstructions,
     HardwareConfig,
@@ -46,7 +46,7 @@ USAGE = (
 def main(arguments: list[str]) -> int:
     try:
         run(arguments)
-    except (RfqontrolError, ValueError, OSError) as error:
+    except (ControlError, ValueError, OSError) as error:
         print(error, file=sys.stderr)
         return 1
     return 0

@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -11,23 +11,23 @@
 // that they have been altered from the originals.
 
 //! The executor on the twin, the parts that run or wire the chip. Its parts that compile alone
-//! are bcc-circuits's
+//! are qrace-backend-circuits's
 
 mod common;
 
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use bcc_config::Calibrator;
-use bcc_config::device_parameters::SimulatorConfig;
-use bcc_config::hardware::load_hardware_config;
-use bcc_executor::RfqontrolExecutor;
-use bcc_executor::twin::{get_biases, get_chip, get_wiring};
 use common::{
     BELL_STATE, check_shares, chip_executor, chip_options, fixture, load_toml, on_large_stack, run,
     save_toml,
 };
-use rfqontrol::spirack::{ModuleType, SpiRack};
+use qrace_backend_config::Calibrator;
+use qrace_backend_config::device_parameters::SimulatorConfig;
+use qrace_backend_config::hardware::load_hardware_config;
+use qrace_backend_executor::QraceControlExecutor;
+use qrace_backend_executor::twin::{get_biases, get_chip, get_wiring};
+use qrace_control::spirack::{ModuleType, SpiRack};
 use serde_json::json;
 
 #[test]
@@ -98,7 +98,7 @@ fn the_acquisitions_are_one_per_channel() {
 }
 
 /// The simulated chip of the two qubit fixtures
-fn chip_config() -> bcc_config::device_parameters::ChipConfig {
+fn chip_config() -> qrace_backend_config::device_parameters::ChipConfig {
     let folder = tempfile::tempdir().unwrap();
     let seed_file = fixture("sim_2q.seed.toml");
     let options = chip_options(folder.path(), &seed_file, None, Calibrator::None);
@@ -193,7 +193,7 @@ fn the_twins_couplers_start_at_their_calibrated_parking_currents() {
         seed["calibration_config"]["coupler"][0]["cz_pulse_dc_bias"] = json!(-2e-4);
         let seed_file = folder.path().join("seed.toml");
         save_toml(&seed_file, &seed);
-        let executor = RfqontrolExecutor::new(chip_options(
+        let executor = QraceControlExecutor::new(chip_options(
             folder.path(),
             &seed_file,
             None,

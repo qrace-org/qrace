@@ -44,7 +44,7 @@ All of the above runs on a real cluster and SPI rack. This is the first release 
 ## Wrappers in other languages
 
 The [wrapper generator](reference/bindgen.md) writes the low layer of C++, C#, Dart, Java, Ruby, Swift, R, and
-JavaScript with TypeScript from the C ABI of rfqontrol and of the twin, and those of Go and Python for other
+JavaScript with TypeScript from the C ABI of qrace-control and of the twin, and those of Go and Python for other
 libraries. A low layer is the C ABI in the language, not what a user of the language is meant to call.
 [JavaScript](reference/javascript.md), [C++](reference/cpp.md), [C#](reference/csharp.md),
 [Java](reference/java.md), [Swift](reference/swift.md), [R](reference/r.md), [Dart](reference/dart.md) and
@@ -56,7 +56,7 @@ libraries. A low layer is the C ABI in the language, not what a user of the lang
   libraries.
 - Run the tests of the wrappers on macOS and on Linux on arm64 in CI too: its jobs are for Linux on x86_64.
 - Declare a parameter that takes an enum's value or 0 for a default as that enum in the C ABI, where it is a
-  `uint32_t` today, as the strategy of `rfq_operation_loop` is: the layers then take the enum and not a number.
+  `uint32_t` today, as the strategy of `qrace_control_operation_loop` is: the layers then take the enum and not a number.
   The enum needs a value for 0, or the parameter a pointer that may be null, which is another header for C.
 - The Swift package by its address and version, with the libraries inside it: an XCFramework for macOS, and an
   artifact bundle for Linux. Swift takes a package that states where its libraries are by its folder only.
@@ -73,7 +73,7 @@ libraries. A low layer is the C ABI in the language, not what a user of the lang
 
 Answers these prototypes wait on. None is a prototype.
 
-- Whether `qblox-applications`, which is not published, reads the transmon element as rfqontrol does. Its
+- Whether `qblox-applications`, which is not published, reads the transmon element as qrace-control does. Its
   fields here are those of `qblox-scheduler`'s shipped example, and its gates those of `quantify-scheduler`'s
   transmon. Needed by prototype 20.
 - Whether SPI rack settings need a configuration file; `qblox-scheduler` has none to follow. For now a program
@@ -104,7 +104,7 @@ Answers these prototypes wait on. None is a prototype.
   not published. With them, the twin's mixers could leak their local oscillator and play an image, which the
   corrections then cancel.
 - Presto, only if IMP publishes its wire protocol: it is reached only through IMP's own Python package,
-  which is not public, and rfqontrol does not depend on Python or on that package.
+  which is not public, and qrace-control does not depend on Python or on that package.
 - Other controllers, reached over a published protocol with no Python or private package on the host. QICK
   fits, through a server of its own on the board; Tabor Proteus does not: a task table of stored segments,
   with no phase or frequency set per pulse and no sweep on the instrument, and a manual that is not to be

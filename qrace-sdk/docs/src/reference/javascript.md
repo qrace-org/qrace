@@ -3,10 +3,10 @@
 The package builds, draws and simulates circuits in Node, and fits them to a device, from JavaScript or TypeScript.
 Its names are Qiskit's in JavaScript's casing: `measure_all` is `measureAll`.
 
-> `@placeholder/alqontrol` stands for the name of the package, which is not chosen yet. Nothing is published.
+> Nothing is published yet.
 
 ```js
-import { QuantumCircuit, simulate } from '@placeholder/alqontrol';
+import { QuantumCircuit, simulate } from 'qrace';
 
 const circuit = new QuantumCircuit(2, 2);
 circuit.h(0);
@@ -78,7 +78,7 @@ promise is kept. An observable and a target may be closed too.
 ## Simulating
 
 ```js
-import { QuantumCircuit, simulate } from '@placeholder/alqontrol';
+import { QuantumCircuit, simulate } from 'qrace';
 
 const circuit = new QuantumCircuit(2);
 circuit.h(0);
@@ -107,7 +107,7 @@ the same shape.
 ## States and observables
 
 ```js
-import { getStatevector, QuantumCircuit, SparsePauliOp } from '@placeholder/alqontrol';
+import { getStatevector, QuantumCircuit, SparsePauliOp } from 'qrace';
 
 const circuit = new QuantumCircuit(2);
 circuit.h(0);
@@ -135,7 +135,7 @@ console.log(state.expectationValue(observable));
 `getGradient` gives how fast the value of an observable grows with each parameter, for an optimizer that goes downhill:
 
 ```js
-import { getGradient, realAmplitudes, SparsePauliOp } from '@placeholder/alqontrol';
+import { getGradient, realAmplitudes, SparsePauliOp } from 'qrace';
 
 const energy = SparsePauliOp.fromList([['ZZ', 1], ['XI', 0.5], ['IX', 0.5]]);
 const ansatz = realAmplitudes(2, 'linear', 1);
@@ -168,7 +168,7 @@ import {
   groverOracle,
   optimalNumIterations,
   QuantumCircuit,
-} from '@placeholder/alqontrol';
+} from 'qrace';
 
 const step = groverOperator(groverOracle(['10110']));
 const numSteps = optimalNumIterations(1, 5); // 1 value marked, of the 32 of 5 qubits
@@ -198,7 +198,7 @@ takes seconds. A large one may take gigabytes of memory too: a `qft` of 1,024 qu
 ## Fitting a circuit to a device
 
 ```js
-import { QuantumCircuit, Target, transpile } from '@placeholder/alqontrol';
+import { QuantumCircuit, Target, transpile } from 'qrace';
 
 const circuit = new QuantumCircuit(3);
 circuit.h(0);
@@ -217,18 +217,18 @@ console.log(fitted.initialLayout, fitted.finalLayout);
 | | |
 |---|---|
 | `new Target(numQubits, couplingMap, basisGates)` | A device of qubits numbered from 0 |
-| `Target.fromDeviceConfig(text)` | The one a device configuration of rfqontrol describes, in JSON or YAML |
+| `Target.fromDeviceConfig(text)` | The one a device configuration of qrace-control describes, in JSON or YAML |
 | `target.qubits`, `target.couplingMap` | The numbers of its qubits, and the pairs of them a gate can be on |
 | `transpile(circuit, target, options)` | An object of the `circuit`, on hardware qubits, its `initialLayout` and its `finalLayout` |
 
 The options are `optimizationLevel`, from 0 to 3 and 2 if left out, `initialLayout`, a list of the target's qubits,
 and `shouldResetQubits`, which is `true` if left out.
 
-rfqontrol [runs the fitted circuit](../running-on-hardware.md) and gives, for each bit, a 0 or a 1 for every
+qrace-control [runs the fitted circuit](../running-on-hardware.md) and gives, for each bit, a 0 or a 1 for every
 measurement into it, shot by shot. `getCountsOfShots` counts them under the keys a simulation has:
 
 ```js
-import { getCountsOfShots, QuantumCircuit } from '@placeholder/alqontrol';
+import { getCountsOfShots, QuantumCircuit } from 'qrace';
 
 const circuit = QuantumCircuit.fromQasm('bit[2] c; c[0] = measure $0; c[1] = measure $1;');
 const measured = { 'c[0]': [0, 1, 1], 'c[1]': [0, 0, 1] };
@@ -242,7 +242,7 @@ The circuit is the one that ran, that of `transpile`. The values of a bit are an
 A [backend](provider.md) is a quantum computer that takes circuits as jobs, through a server at any address:
 
 ```js,ignore
-import { Provider, transpile } from '@placeholder/alqontrol';
+import { Provider, transpile } from 'qrace';
 
 const backend = await new Provider('http://localhost:8002', 'my-app-token').getBackend('sim_2q');
 const fitted = await transpile(circuit, await backend.target());
@@ -270,15 +270,15 @@ An `AbortSignal` as `signal` ends a wait, and the job goes on. All that asks the
 
 ## Errors
 
-What the library refuses is thrown as an `AlqontrolError`:
+What the library refuses is thrown as an `QraceError`:
 
 ```js
-import { AlqontrolError, QuantumCircuit } from '@placeholder/alqontrol';
+import { QraceError, QuantumCircuit } from 'qrace';
 
 try {
   QuantumCircuit.fromQasm('qubit q;\nh q');
 } catch (error) {
-  if (!(error instanceof AlqontrolError)) {
+  if (!(error instanceof QraceError)) {
     throw error;
   }
   console.log(`${error.line}:${error.column}: ${error.message}`);
@@ -286,7 +286,7 @@ try {
 ```
 
 `line` and `column` are where in a program the mistake is, from 1, and 0 if it is in none. `kind` is `'invalid
-input'`, `'unsupported'` or `'internal error'`, a fault of alqontrol's own. A provider and what comes from it also
+input'`, `'unsupported'` or `'internal error'`, a fault of qrace's own. A provider and what comes from it also
 have `'connection error'`, `'timeout'` and `'backend error'`, for a [job that failed](provider.md#what-goes-wrong)
 too.
 
@@ -306,7 +306,7 @@ which needs TypeScript or Node 24:
   it, but runs when it chooses to.
 
 ```js
-import { QuantumCircuit } from '@placeholder/alqontrol';
+import { QuantumCircuit } from 'qrace';
 
 let gateCount = 0;
 for (let numQubits = 1; numQubits <= 1000; numQubits++) {

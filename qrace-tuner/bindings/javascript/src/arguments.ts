@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,14 +12,14 @@
 
 /**
  * What an argument must be, checked before it reaches the library. Each check gives the value back, or throws an
- * `RfqontrolTunerError` that names the argument.
+ * `TunerError` that names the argument.
  */
 
-import { RfqontrolTunerError } from './errors.js';
+import { TunerError } from './errors.js';
 
 /** The error of a value that cannot be used. */
-export function refuse(message: string): RfqontrolTunerError {
-  return new RfqontrolTunerError(`invalid input: ${message}`, 'invalid input');
+export function refuse(message: string): TunerError {
+  return new TunerError(`invalid input: ${message}`, 'invalid input');
 }
 
 /** A text without a zero byte, at which the library would stop reading. */

@@ -1,6 +1,6 @@
-% This code is part of rfqontrol-tuner.
+% This code is part of qrace.
 %
-% (C) Copyright Chalmers Next Labs 2026
+% (C) Copyright Chalmers Next Labs AB 2026
 %
 % This code is licensed under the Apache License, Version 2.0. You may
 % obtain a copy of this license in the LICENSE file in the root directory
@@ -77,6 +77,6 @@ session_device_file(session)
   a list of the runs of the nodes that ran, in order and by the name of the node.
 
   \code{session_device_state} gives what was found so far, for \code{\link{to_json}} or the \code{start} of a later
-  session. \code{session_device_file} gives the calibrated gates as OpenPulse, for a program of \code{rfqontrol} to
+  session. \code{session_device_file} gives the calibrated gates as OpenPulse, for a program of \code{qrace.control} to
   include as \code{device.inc}.
 }

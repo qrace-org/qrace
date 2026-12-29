@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,8 +14,8 @@
 
 use std::mem;
 
-use rfqontrol_error::Result;
-use rfqontrol_qasm::ast::{Expression, Span};
+use qrace_control_error::Result;
+use qrace_control_qasm::ast::{Expression, Span};
 
 use crate::errors::get_unsupported;
 use crate::evaluation::{Branch, Condition, Instruction};

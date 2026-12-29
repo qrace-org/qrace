@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -11,9 +11,9 @@
 // that they have been altered from the originals.
 
 using System.Diagnostics.CodeAnalysis;
-using Rfqontrol.Generated;
+using QraceControl.Generated;
 
-namespace Rfqontrol;
+namespace Qrace.Control;
 
 /// <summary>The type an <c>output</c> variable is declared with.</summary>
 [SuppressMessage("Naming", "CA1720", Justification = "They are the types of OpenQASM.")]
@@ -41,7 +41,7 @@ public enum OutputType
 /// <summary>An <c>output</c> variable of a program.</summary>
 public sealed record Output
 {
-    private Output(RfqOutput output)
+    private Output(QraceControlOutput output)
     {
         Type = (OutputType)output.OutputType;
         Width = output.Width == 0 ? null : (int)output.Width;
@@ -70,13 +70,13 @@ public sealed record Output
     public Array Values { get; }
 
     /// <summary>Copies the outputs out of the library, by name.</summary>
-    internal static Dictionary<string, Output> ReadAll(RfqOutputs handle)
+    internal static Dictionary<string, Output> ReadAll(QraceControlOutputs handle)
     {
         var outputs = new Dictionary<string, Output>();
-        var count = RfqApi.OutputsGetCount(handle);
+        var count = QraceControlApi.OutputsGetCount(handle);
         for (nuint index = 0; index < count; index++)
         {
-            var output = RfqApi.OutputsGet(handle, index);
+            var output = QraceControlApi.OutputsGet(handle, index);
             outputs.Add(output.Name!, new Output(output));
         }
         return outputs;

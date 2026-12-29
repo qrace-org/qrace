@@ -1,7 +1,7 @@
 // swift-tools-version: 6.0
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -26,21 +26,21 @@ import PackageDescription
 let libraryFolder = "\(Context.packageDirectory)/lib/\(system)"
 
 let package = Package(
-    name: "rfqontrol",
+    name: "qrace-control",
     platforms: [.macOS(.v14)],
     products: [
-        .library(name: "Rfqontrol", targets: ["Rfqontrol"])
+        .library(name: "QraceControl", targets: ["QraceControl"])
     ],
     targets: [
-        .systemLibrary(name: "CRfqontrol"),
-        .systemLibrary(name: "CRfqontrolTwin"),
+        .systemLibrary(name: "CQraceControl"),
+        .systemLibrary(name: "CQraceTwin"),
         .target(
-            name: "Rfqontrol",
-            dependencies: ["CRfqontrol", "CRfqontrolTwin"],
+            name: "QraceControl",
+            dependencies: ["CQraceControl", "CQraceTwin"],
             linkerSettings: [
                 .unsafeFlags(["-L\(libraryFolder)", "-Xlinker", "-rpath", "-Xlinker", libraryFolder])
             ]
         ),
-        .testTarget(name: "RfqontrolTests", dependencies: ["Rfqontrol"]),
+        .testTarget(name: "QraceControlTests", dependencies: ["QraceControl"]),
     ]
 )

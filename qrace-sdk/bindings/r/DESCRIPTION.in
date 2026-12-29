@@ -1,7 +1,7 @@
-Package: alqontrol
+Package: qrace
 Title: Build, Draw and Simulate Quantum Circuits
 Version: @version@
-Authors@R: person("Chalmers Next Labs", role = c("aut", "cre", "cph"), email = "maintainer@example.org")
+Authors@R: person("Chalmers Next Labs AB", role = c("aut", "cre", "cph"), email = "contact@quantum.chalmersnextlabs.se")
 Description: Quantum circuits as OpenQASM 3 programs, built with the names of Qiskit, drawn, simulated and fitted to
     a device, with no Python.
 License: Apache License (== 2.0)

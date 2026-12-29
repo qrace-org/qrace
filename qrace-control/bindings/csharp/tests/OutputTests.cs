@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,10 +10,10 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-using Rfqontrol.Generated;
-using Rfqontrol.Tests.Utils;
+using QraceControl.Generated;
+using Qrace.Control.Tests.Utils;
 
-namespace Rfqontrol.Tests;
+namespace Qrace.Control.Tests;
 
 public class OutputTests
 {
@@ -49,7 +49,7 @@ public class OutputTests
         Assert.Equal([2], outputs["pair"].Shape);
         Assert.Equal(bits.SelectMany(bit => new[] { (long)bit, 2 }), (long[])outputs["pair"].Values);
         Assert.Equal(bits.Select(bit => bit == 1), (bool[])outputs["copy"].Values);
-        Assert.Throws<RfqontrolException>(
+        Assert.Throws<ControlException>(
             () => Compiler.ComputeOutputs(Program, new Dictionary<string, AcquisitionResult>(), 5));
     }
 
@@ -63,15 +63,15 @@ public class OutputTests
         };
 
         Assert.Equal([1UL, 0, 3], Compiler.JoinBits(results, "c"));
-        Assert.Throws<RfqontrolException>(() => Compiler.JoinBits(results, "d"));
+        Assert.Throws<ControlException>(() => Compiler.JoinBits(results, "d"));
     }
 
     private static ThresholdedResult MakeBits(params double[] bits)
     {
-        return new ThresholdedResult(new RfqAcquisitionResult
+        return new ThresholdedResult(new QraceControlAcquisitionResult
         {
-            Protocol = RfqAcquisitionProtocol.ThresholdedIqIntegration,
-            BinMode = RfqBinMode.Append,
+            Protocol = QraceControlAcquisitionProtocol.ThresholdedIqIntegration,
+            BinMode = QraceControlBinMode.Append,
             Repetitions = (uint)bits.Length,
             Values = bits,
         });

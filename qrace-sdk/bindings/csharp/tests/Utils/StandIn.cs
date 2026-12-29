@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,7 +12,7 @@
 
 using System.Diagnostics;
 
-namespace Alqontrol.Tests.Utils;
+namespace Qrace.Tests.Utils;
 
 /// <summary>
 /// A stand-in for a server that knows quantum computers, <c>crates/remote/stand-in</c>, which runs until it
@@ -21,7 +21,7 @@ namespace Alqontrol.Tests.Utils;
 public sealed class StandIn : IDisposable
 {
     private static readonly string[] Arguments =
-        ["run", "--quiet", "--release", "--locked", "--package", "alqontrol-stand-in"];
+        ["run", "--quiet", "--release", "--locked", "--package", "qrace-sdk-stand-in"];
 
     /// <summary>The private key of <c>lab</c>, a client that the stand-in knows.</summary>
     public static readonly string ClientKey = Repository.GetPath("crates/remote/stand-in/client_key.pem");

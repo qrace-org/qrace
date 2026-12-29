@@ -25,15 +25,15 @@ auth=(--header "JOB-TOKEN: $CI_JOB_TOKEN")
 links='[]'
 for file in $(cat published/*); do
 	case $file in
-	tergite-backend_*.deb) name="Backend for Debian 13 and Ubuntu 24.04 onwards (amd64)" ;;
-	tergite-backend-*.pkg) name="Backend for macOS (Apple silicon)" ;;
+	qrace-backend_*.deb) name="Backend for Debian 13 and Ubuntu 24.04 onwards (amd64)" ;;
+	qrace-backend-*.pkg) name="Backend for macOS (Apple silicon)" ;;
 	*) name=$file ;;
 	esac
-	links=$(jq --arg name "$name" --arg url "$api/packages/generic/tergite-backend/$version/${file//+/%2B}" \
+	links=$(jq --arg name "$name" --arg url "$api/packages/generic/qrace-backend/$version/${file//+/%2B}" \
 		'. + [{name: $name, url: $url, link_type: "package"}]' <<<"$links")
 done
 
-body=$(jq -n --arg tag "$CI_COMMIT_TAG" --arg name "Tergite backend $version" --argjson links "$links" \
+body=$(jq -n --arg tag "$CI_COMMIT_TAG" --arg name "qrace-backend $version" --argjson links "$links" \
 	'{tag_name: $tag, name: $name, description: "See CHANGELOG.md.", assets: {links: $links}}')
 status=$(curl --silent --show-error --output /tmp/release.json --write-out '%{http_code}' \
 	"${auth[@]}" --header "Content-Type: application/json" --data "$body" "$api/releases")

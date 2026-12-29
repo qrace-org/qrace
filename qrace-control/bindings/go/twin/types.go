@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,7 +14,7 @@ package twin
 
 /*
 #include <stdlib.h>
-#include "rfqontrol_twin.h"
+#include "qrace_twin.h"
 */
 import "C"
 
@@ -22,8 +22,8 @@ import (
 	"encoding/json"
 	"unsafe"
 
-	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/input"
+	control "github.com/qrace-org/qrace/qrace-control/bindings/go"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/internal/input"
 )
 
 // PhaseDirection is where a drive's carrier goes by a positive phase shift.
@@ -248,7 +248,7 @@ func getMap[V any](values map[string]V) map[string]V {
 func (c Chip) Validate() error {
 	chip, err := newChip(c)
 	if err == nil {
-		C.rfq_twin_chip_free(chip)
+		C.qrace_twin_chip_free(chip)
 	}
 	return err
 }
@@ -258,29 +258,29 @@ func (c Chip) Validate() error {
 func (w Wiring) Validate() error {
 	wiring, err := newWiring(w)
 	if err == nil {
-		C.rfq_twin_wiring_free(wiring)
+		C.qrace_twin_wiring_free(wiring)
 	}
 	return err
 }
 
 // ParseChip reads a chip from text of a format. The text may hold no attribute that a Chip does
 // not, and every value must be in its range.
-func ParseChip(text string, format rfqontrol.Format) (Chip, error) {
+func ParseChip(text string, format control.Format) (Chip, error) {
 	chip, err := readChip(text, format)
 	if err != nil {
 		return Chip{}, err
 	}
-	defer C.rfq_twin_chip_free(chip)
+	defer C.qrace_twin_chip_free(chip)
 	return getChip(chip)
 }
 
 // ParseWiring reads a wiring from text of a format, as ParseChip does a chip.
-func ParseWiring(text string, format rfqontrol.Format) (Wiring, error) {
+func ParseWiring(text string, format control.Format) (Wiring, error) {
 	wiring, err := readWiring(text, format)
 	if err != nil {
 		return Wiring{}, err
 	}
-	defer C.rfq_twin_wiring_free(wiring)
+	defer C.qrace_twin_wiring_free(wiring)
 	return getWiring(wiring)
 }
 
@@ -302,39 +302,39 @@ func ReadWiring(path string) (Wiring, error) {
 	return ParseWiring(text, format)
 }
 
-func readChip(text string, format rfqontrol.Format) (*C.RfqTwinChip, error) {
-	var chip *C.RfqTwinChip
-	err := withText(text, format, func(text *C.char, format C.RfqFormat) C.RfqTwinStatus {
-		return C.rfq_twin_chip_read(text, format, &chip)
+func readChip(text string, format control.Format) (*C.QraceTwinChip, error) {
+	var chip *C.QraceTwinChip
+	err := withText(text, format, func(text *C.char, format C.QraceControlFormat) C.QraceTwinStatus {
+		return C.qrace_twin_chip_read(text, format, &chip)
 	})
 	return chip, err
 }
 
-func readWiring(text string, format rfqontrol.Format) (*C.RfqTwinWiring, error) {
-	var wiring *C.RfqTwinWiring
-	err := withText(text, format, func(text *C.char, format C.RfqFormat) C.RfqTwinStatus {
-		return C.rfq_twin_wiring_read(text, format, &wiring)
+func readWiring(text string, format control.Format) (*C.QraceTwinWiring, error) {
+	var wiring *C.QraceTwinWiring
+	err := withText(text, format, func(text *C.char, format C.QraceControlFormat) C.QraceTwinStatus {
+		return C.qrace_twin_wiring_read(text, format, &wiring)
 	})
 	return wiring, err
 }
 
 // withText runs a call that reads text of a format.
-func withText(text string, format rfqontrol.Format, action func(*C.char, C.RfqFormat) C.RfqTwinStatus) error {
-	var cFormat C.RfqFormat
+func withText(text string, format control.Format, action func(*C.char, C.QraceControlFormat) C.QraceTwinStatus) error {
+	var cFormat C.QraceControlFormat
 	switch format {
-	case rfqontrol.JSON:
-		cFormat = C.RFQ_FORMAT_JSON
-	case rfqontrol.YAML:
-		cFormat = C.RFQ_FORMAT_YAML
-	case rfqontrol.TOML:
-		cFormat = C.RFQ_FORMAT_TOML
+	case control.JSON:
+		cFormat = C.QRACE_CONTROL_FORMAT_JSON
+	case control.YAML:
+		cFormat = C.QRACE_CONTROL_FORMAT_YAML
+	case control.TOML:
+		cFormat = C.QRACE_CONTROL_FORMAT_TOML
 	default:
-		return input.Invalid("the format is %d, and must be rfqontrol.JSON, YAML or TOML", int(format))
+		return input.Invalid("the format is %d, and must be control.JSON, YAML or TOML", int(format))
 	}
 	cText, err := newText("text", text)
 	if err != nil {
 		return err
 	}
 	defer C.free(unsafe.Pointer(cText))
-	return call(func() C.RfqTwinStatus { return action(cText, cFormat) })
+	return call(func() C.QraceTwinStatus { return action(cText, cFormat) })
 }

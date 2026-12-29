@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -10,13 +10,13 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-"""Writes what tergite-twin's own cluster acquires from the programs of rfqontrol-twin's tests.
+"""Writes what tergite-twin's own cluster acquires from the programs of qrace-twin's tests.
 
-rfqontrol compiles each program and runs it, as it runs one on any cluster, on a `TwinCluster`
-behind a TCP socket, with the chip and wiring of rfqontrol-twin's tests. A test runs the same
-programs on rfqontrol-twin and compares what the two acquire.
+qrace-control compiles each program and runs it, as it runs one on any cluster, on a `TwinCluster`
+behind a TCP socket, with the chip and wiring of qrace-twin's tests. A test runs the same
+programs on qrace-twin and compares what the two acquire.
 
-Run with the path of a checkout of tergite-twin, and rfqontrol's Python package installed:
+Run with the path of a checkout of tergite-twin, and qrace-control's Python package installed:
 
     python twin_cluster.py ../../../tergite-twin
 """
@@ -30,8 +30,8 @@ from pathlib import Path
 
 from qblox_dummy_server import ClientHandler
 
-import rfqontrol
-from rfqontrol.qblox import Cluster, CompiledInstructions, HardwareConfig
+from qrace import control
+from qrace.control.qblox import Cluster, CompiledInstructions, HardwareConfig
 
 DATA = Path(__file__).parents[2] / "crates/twin/twin/tests/data"
 FIXTURE = DATA.parent / "fixtures/twin_cluster.json"
@@ -50,12 +50,12 @@ def main(checkout: str) -> None:
 
     cluster = TwinCluster(chip=TwinChip(**read_toml("chip.toml")), modules=MODULES)
     twin = TergiteTwin(components={"cluster": cluster}, wiring=Wiring(**read_toml("wiring.toml")))
-    device = rfqontrol.DeviceConfig.from_file(DATA / "device_config.yaml")
+    device = control.DeviceConfig.from_file(DATA / "device_config.yaml")
     hardware = HardwareConfig.from_file(DATA / "hardware_config.json")
 
     with twin, serve(cluster._transport) as server, Cluster.connect(get_address(server), TIMEOUT) as client:
         readings = {
-            name: run(client, rfqontrol.compile((DATA / f"cluster/{name}.qasm").read_text(), device, hardware, SHOTS))
+            name: run(client, control.compile((DATA / f"cluster/{name}.qasm").read_text(), device, hardware, SHOTS))
             for name in PROGRAMS
         }
         server.shutdown()

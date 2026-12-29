@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,9 +12,9 @@
 
 using System.Numerics;
 using System.Text.Json;
-using RfqontrolTuner.Generated;
+using QraceTuner.Generated;
 
-namespace RfqontrolTuner;
+namespace Qrace.Tuner;
 
 /// <summary>
 /// What was measured over some axes: a <see cref="ComplexVariable"/> for I and Q, or else a
@@ -41,7 +41,7 @@ public abstract record Variable
 
     /// <summary>Copies what the library gives, which has imaginary parts only if it is complex.</summary>
     internal static Variable Copy(
-        RfqTunerVariable variable, int[] shape, IReadOnlyDictionary<string, JsonElement> attributes)
+        QraceTunerVariable variable, int[] shape, IReadOnlyDictionary<string, JsonElement> attributes)
     {
         string[] axes = [.. variable.Axes.Select(axis => axis!)];
         if (variable.Imaginary.Length == 0)

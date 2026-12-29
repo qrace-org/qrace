@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,8 +10,8 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-import { compile, type CompileOptions, DeviceConfig, HardwareConfig } from '@placeholder/rfqontrol';
-import type { ClusterInstructions } from '@placeholder/rfqontrol';
+import { compile, type CompileOptions, DeviceConfig, HardwareConfig } from '@qrace/control';
+import type { ClusterInstructions } from '@qrace/control';
 import { DEVICE_PATH, HARDWARE_PATH } from './files.mts';
 
 /** Puts a qubit in 1 and reads it. */

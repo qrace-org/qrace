@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -15,14 +15,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { Cluster, RfqontrolError } from '@placeholder/rfqontrol';
+import { Cluster, ControlError } from '@qrace/control';
 import {
   Chip,
   type ChipValues,
   Twin,
   Wiring,
   type WiringValues,
-} from '@placeholder/rfqontrol/twin';
+} from '@qrace/control/twin';
 import { CHIP_PATH, WIRING_PATH } from './utils/files.mts';
 
 const TRANSMON = {
@@ -157,7 +157,7 @@ test('a chip or a wiring with a wrong value, type or name is never made', () => 
 
   for (const [make, message] of refused) {
     assert.throws(make, (error) => {
-      assert.ok(error instanceof RfqontrolError, String(error));
+      assert.ok(error instanceof ControlError, String(error));
       assert.equal(error.kind, 'invalid input');
       assert.match(error.message, message);
       return true;

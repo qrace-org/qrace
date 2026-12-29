@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -20,9 +20,9 @@ import (
 	"testing"
 	"time"
 
-	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/testutils"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/qblox"
+	control "github.com/qrace-org/qrace/qrace-control/bindings/go"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/internal/testutils"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/qblox"
 )
 
 const (
@@ -72,16 +72,16 @@ func acquiringSequence() qblox.Sequence {
 	return sequence
 }
 
-func requireKind(t *testing.T, err error, kind rfqontrol.ErrorKind) *rfqontrol.Error {
+func requireKind(t *testing.T, err error, kind control.ErrorKind) *control.Error {
 	t.Helper()
-	var rfqError *rfqontrol.Error
-	if !errors.As(err, &rfqError) {
-		t.Fatalf("expected an *rfqontrol.Error, got %v", err)
+	var controlError *control.Error
+	if !errors.As(err, &controlError) {
+		t.Fatalf("expected a *control.Error, got %v", err)
 	}
-	if rfqError.Kind != kind {
-		t.Fatalf("expected kind %d, got %d: %v", kind, rfqError.Kind, err)
+	if controlError.Kind != kind {
+		t.Fatalf("expected kind %d, got %d: %v", kind, controlError.Kind, err)
 	}
-	return rfqError
+	return controlError
 }
 
 func TestConnectIdentifiesTheClusterAndItsModules(t *testing.T) {
@@ -220,7 +220,7 @@ func TestEverySequencerIsStartedAndStoppedAndAScopeKept(t *testing.T) {
 func TestANameWithAZeroByteOrAControlCharacterIsInvalidInput(t *testing.T) {
 	cluster := connect(t)
 	for _, name := range []string{"a\x00b", "a\nb"} {
-		requireKind(t, cluster.StoreScopeAcquisition(qrmSlot, sequencer, name), rfqontrol.InvalidInput)
+		requireKind(t, cluster.StoreScopeAcquisition(qrmSlot, sequencer, name), control.InvalidInput)
 	}
 	if err := cluster.CheckErrorQueue(); err != nil {
 		t.Errorf("CheckErrorQueue: %v", err)
@@ -236,11 +236,11 @@ func TestAProgramThatDoesNotAssembleIsAnInstrumentError(t *testing.T) {
 	}
 	err = cluster.UploadSequence(qcmSlot, sequencer, sequence)
 
-	rfqError := requireKind(t, err, rfqontrol.Instrument)
-	if !strings.Contains(rfqError.Message, "fly") {
-		t.Errorf("the message should name the instruction: %q", rfqError.Message)
+	controlError := requireKind(t, err, control.Instrument)
+	if !strings.Contains(controlError.Message, "fly") {
+		t.Errorf("the message should name the instruction: %q", controlError.Message)
 	}
-	if !errors.Is(err, &rfqontrol.Error{Kind: rfqontrol.Instrument}) {
+	if !errors.Is(err, &control.Error{Kind: control.Instrument}) {
 		t.Errorf("errors.Is should match by kind")
 	}
 	if err := cluster.CheckErrorQueue(); err != nil {
@@ -251,10 +251,10 @@ func TestAProgramThatDoesNotAssembleIsAnInstrumentError(t *testing.T) {
 func TestInvalidInputIsReported(t *testing.T) {
 	cluster := connect(t)
 
-	requireKind(t, cluster.ArmSequencer(emptySlot, sequencer), rfqontrol.InvalidInput)
-	requireKind(t, cluster.UploadSequence(qcmSlot, sequencer, acquiringSequence()), rfqontrol.InvalidInput)
+	requireKind(t, cluster.ArmSequencer(emptySlot, sequencer), control.InvalidInput)
+	requireKind(t, cluster.UploadSequence(qcmSlot, sequencer, acquiringSequence()), control.InvalidInput)
 	_, err := cluster.GetAcquisitions(qcmSlot, sequencer)
-	requireKind(t, err, rfqontrol.InvalidInput)
+	requireKind(t, err, control.InvalidInput)
 }
 
 func TestASequenceIsCheckedAsItIsMade(t *testing.T) {
@@ -273,14 +273,14 @@ func TestASequenceIsCheckedAsItIsMade(t *testing.T) {
 		"zero byte": func() (qblox.Sequence, error) { return qblox.NewSequence("stop\x00", nil, nil, nil) },
 	} {
 		_, err := make()
-		if rfqError := requireKind(t, err, rfqontrol.InvalidInput); !strings.Contains(rfqError.Message, message) {
+		if controlError := requireKind(t, err, control.InvalidInput); !strings.Contains(controlError.Message, message) {
 			t.Errorf("%q: %v", message, err)
 		}
 	}
 
 	cluster := connect(t)
 	err := cluster.UploadSequence(qcmSlot, sequencer, qblox.Sequence{})
-	if rfqError := requireKind(t, err, rfqontrol.InvalidInput); !strings.Contains(rfqError.Message, "NewSequence") {
+	if controlError := requireKind(t, err, control.InvalidInput); !strings.Contains(controlError.Message, "NewSequence") {
 		t.Errorf("the zero Sequence: %v", err)
 	}
 }
@@ -295,9 +295,9 @@ func TestASequenceFileIsRead(t *testing.T) {
 func TestASequenceFileWithANameGivenTwiceIsRefused(t *testing.T) {
 	text := `{"program": "stop", "weights": {"w": {"data": []}, "w": {"data": []}}}`
 
-	_, err := qblox.ParseSequence(text, rfqontrol.JSON)
+	_, err := qblox.ParseSequence(text, control.JSON)
 
-	refused := requireKind(t, err, rfqontrol.InvalidInput)
+	refused := requireKind(t, err, control.InvalidInput)
 	if !strings.Contains(refused.Message, "'w' is given twice") {
 		t.Fatalf("got %v", refused)
 	}
@@ -305,13 +305,13 @@ func TestASequenceFileWithANameGivenTwiceIsRefused(t *testing.T) {
 
 func TestConnectFailures(t *testing.T) {
 	_, err := qblox.Connect("127.0.0.1:1", timeout)
-	requireKind(t, err, rfqontrol.Connection)
+	requireKind(t, err, control.Connection)
 
 	address := testutils.StartQbloxEmulator(t, "--idn", "Acme,Cluster MM,1,swVersion=1.0.0")
 	_, err = qblox.Connect(address, timeout)
-	rfqError := requireKind(t, err, rfqontrol.Unsupported)
-	if !strings.Contains(rfqError.Message, "Acme") {
-		t.Errorf("the message should name the manufacturer: %q", rfqError.Message)
+	controlError := requireKind(t, err, control.Unsupported)
+	if !strings.Contains(controlError.Message, "Acme") {
+		t.Errorf("the message should name the manufacturer: %q", controlError.Message)
 	}
 }
 
@@ -321,9 +321,9 @@ func TestAClosedClusterRefusesCalls(t *testing.T) {
 	cluster.Close()
 	cluster.Close()
 
-	requireKind(t, cluster.CheckErrorQueue(), rfqontrol.InvalidInput)
+	requireKind(t, cluster.CheckErrorQueue(), control.InvalidInput)
 	_, err := cluster.GetIdentity()
-	requireKind(t, err, rfqontrol.InvalidInput)
+	requireKind(t, err, control.InvalidInput)
 }
 
 func TestGoroutinesMayShareACluster(t *testing.T) {
@@ -337,8 +337,8 @@ func TestGoroutinesMayShareACluster(t *testing.T) {
 			for round := 0; round < 20; round++ {
 				// A failure on one goroutine must report its own message, not another's.
 				err := cluster.ArmSequencer(emptySlot, sequencer)
-				var rfqError *rfqontrol.Error
-				if !errors.As(err, &rfqError) || !strings.Contains(rfqError.Message, "slot 7") {
+				var controlError *control.Error
+				if !errors.As(err, &controlError) || !strings.Contains(controlError.Message, "slot 7") {
 					t.Errorf("unexpected error: %v", err)
 				}
 				if _, err := cluster.GetSequencerStatus(qcmSlot, sequencer); err != nil {

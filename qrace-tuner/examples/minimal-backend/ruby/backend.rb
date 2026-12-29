@@ -1,6 +1,6 @@
-# This code is part of rfqontrol-tuner.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -20,8 +20,8 @@ require 'json'
 require 'socket'
 require 'uri'
 
-require 'rfqontrol'
-require 'rfqontrol_tuner'
+require 'qrace/control'
+require 'qrace/tuner'
 
 QUBITS = %w[q06 q07].freeze
 CLUSTER = 'cluster0'
@@ -41,17 +41,17 @@ class Device
   # Reads what is known of the chip before it is calibrated.
   def initialize(folder, address)
     @address = address
-    @device_config = RfqontrolTuner::DeviceConfig.from_file("#{folder}/device_config.toml")
-    @node_config = RfqontrolTuner::NodeConfig.from_file("#{folder}/node_config.toml")
-    @tuner_hardware = RfqontrolTuner::HardwareConfig.from_file("#{folder}/hardware.json")
-    @hardware = Rfqontrol::HardwareConfig.from_file("#{folder}/hardware.json")
+    @device_config = Qrace::Tuner::DeviceConfig.from_file("#{folder}/device_config.toml")
+    @node_config = Qrace::Tuner::NodeConfig.from_file("#{folder}/node_config.toml")
+    @tuner_hardware = Qrace::Tuner::HardwareConfig.from_file("#{folder}/hardware.json")
+    @hardware = Qrace::Control::HardwareConfig.from_file("#{folder}/hardware.json")
     @properties = '{}'
     @calibrations = ''
   end
 
   # Tunes the qubits, then the readout that tells a 0 from a 1.
   def calibrate
-    RfqontrolTuner::Session.open(
+    Qrace::Tuner::Session.open(
       qubits: QUBITS,
       device_config: @device_config,
       node_config: @node_config,
@@ -80,14 +80,14 @@ class Device
 
   # Runs a program, and gives what it measured into each bit of its register `c`.
   def run(program, shots)
-    compiled = Rfqontrol.compile(
+    compiled = Qrace::Control.compile(
       program,
-      device: Rfqontrol::DeviceConfig.from_json(EMPTY_DEVICE),
+      device: Qrace::Control::DeviceConfig.from_json(EMPTY_DEVICE),
       hardware: @hardware,
       repetitions: shots,
       includes: { 'device.inc' => @calibrations }
     )
-    results = Rfqontrol::Cluster.connect(@address) { |cluster| cluster.run(compiled.clusters[CLUSTER]) }
+    results = Qrace::Control::Cluster.connect(@address) { |cluster| cluster.run(compiled.clusters[CLUSTER]) }
     bits = Array.new(results.size) { |index| results["c[#{index}]"] }
     raise ArgumentError, UNMEASURED if bits.empty? || bits.include?(nil)
 
@@ -140,9 +140,9 @@ def main
   port = Integer(port || 8000)
   return serve(Device.new(folder, address), port) if address
 
-  chip = Rfqontrol::Chip.from_file("#{folder}/chip.toml")
-  wiring = Rfqontrol::Wiring.from_file("#{folder}/wiring.toml")
-  Rfqontrol::Twin.start(chip, wiring, cluster: CLUSTER) do |twin|
+  chip = Qrace::Control::Chip.from_file("#{folder}/chip.toml")
+  wiring = Qrace::Control::Wiring.from_file("#{folder}/wiring.toml")
+  Qrace::Control::Twin.start(chip, wiring, cluster: CLUSTER) do |twin|
     serve(Device.new(folder, twin.cluster_address), port)
   end
 end

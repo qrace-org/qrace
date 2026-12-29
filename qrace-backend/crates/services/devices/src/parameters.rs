@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -13,10 +13,10 @@
 //! What a device publishes of itself: its properties and its calibration, which the API
 //! serves and MSS is sent
 
-use bcc_config::device_parameters::{BackendConfig, Device, DeviceCalibration};
-use bcc_config::pyjson::to_model_json;
-use bcc_db::{Db, DbError};
-use bcc_mss::{DeviceEvent, EventData, MssClient, send_mss_event};
+use qrace_backend_config::device_parameters::{BackendConfig, Device, DeviceCalibration};
+use qrace_backend_config::pyjson::to_model_json;
+use qrace_backend_db::{Db, DbError};
+use qrace_backend_mss::{DeviceEvent, EventData, MssClient, send_mss_event};
 
 use crate::DevicesError;
 

@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -16,11 +16,11 @@
 
 use std::collections::BTreeSet;
 
-use alqontrol_evaluator::{
+use qrace_control_error::Result;
+use qrace_control_qasm::ast::Program;
+use qrace_sdk_evaluator::{
     Condition, Device, Evaluation, Gate, Instruction, Registers, Runner, get_size,
 };
-use rfqontrol_error::Result;
-use rfqontrol_qasm::ast::Program;
 
 use crate::counts::{Counts, add_shot, get_key};
 use crate::device::SimulatedDevice;
@@ -272,8 +272,8 @@ mod tests {
     const SHOTS: u64 = 4000;
 
     fn evaluate(text: &str) -> Evaluation {
-        let program = rfqontrol_qasm::parse(text).expect("a program that parses");
-        alqontrol_evaluator::evaluate(&program).expect("a program that evaluates")
+        let program = qrace_control_qasm::parse(text).expect("a program that parses");
+        qrace_sdk_evaluator::evaluate(&program).expect("a program that evaluates")
     }
 
     #[test]

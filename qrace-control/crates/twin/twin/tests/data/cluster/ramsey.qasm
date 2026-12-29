@@ -6,7 +6,7 @@ cal {
     port q0_res;
     frame q0_01 = newframe(q0_mw, 4.801e9, 0.0);
     frame q0_ro = newframe(q0_res, 6.4995e9, 0.0);
-    @rfqontrol.clock q0.ro
+    @qrace.clock q0.ro
     frame q0_acquire = newframe(q0_res, 6.4995e9, 0.0);
 }
 cal {

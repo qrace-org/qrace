@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,14 +14,14 @@
 use std::collections::BTreeMap;
 
 use num_complex::Complex64;
+use qrace_tuner::fit::{Axis, Dataset, Values, Variable};
+use qrace_tuner::nodes::coupler_spectroscopy::{
+    analyse_qubits, analyse_resonators, get_crossing_currents, get_sides_crossed, get_unsettled,
+};
+use qrace_tuner::{ErrorKind, SpiConfig};
 use rand::SeedableRng;
 use rand::rngs::StdRng;
 use rand_distr::{Distribution, Normal};
-use rfqontrol_tuner::fit::{Axis, Dataset, Values, Variable};
-use rfqontrol_tuner::nodes::coupler_spectroscopy::{
-    analyse_qubits, analyse_resonators, get_crossing_currents, get_sides_crossed, get_unsettled,
-};
-use rfqontrol_tuner::{ErrorKind, SpiConfig};
 use serde_json::Value;
 
 const QUBIT: f64 = 4.0e9;
@@ -133,7 +133,7 @@ fn insert_sweep(
     dataset.variables.insert(format!("y{element}"), variable);
 }
 
-fn get_list(fits: &rfqontrol_tuner::Fits, name: &str) -> Vec<f64> {
+fn get_list(fits: &qrace_tuner::Fits, name: &str) -> Vec<f64> {
     let count = fits[&format!("{name}[]")].value as usize;
     (0..count)
         .map(|index| fits[&format!("{name}[{index}]")].value)

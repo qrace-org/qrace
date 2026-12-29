@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -12,7 +12,7 @@
 
 """Writes what tergite-twin's chip does with two transmons and the coupler between them.
 
-rfqontrol-twin's chip is ported from it, and a test compares the two: the coupler's frequency
+qrace-twin's chip is ported from it, and a test compares the two: the coupler's frequency
 at a flux, the energies of the pair it parks, the transmons and resonators its bias current
 moves, and the populations the pair is read with after drives and flux pulses.
 

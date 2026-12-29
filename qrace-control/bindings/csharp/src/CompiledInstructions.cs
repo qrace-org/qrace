@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,14 +10,14 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-using Rfqontrol.Generated;
+using QraceControl.Generated;
 
-namespace Rfqontrol;
+namespace Qrace.Control;
 
 /// <summary>A program as instructions, for every cluster it runs on.</summary>
 public sealed class CompiledInstructions : IDisposable
 {
-    internal CompiledInstructions(RfqCompiledInstructions compiled)
+    internal CompiledInstructions(QraceControlCompiledInstructions compiled)
     {
         Clusters = ReadClusters(compiled);
         Generic = ReadGeneric(compiled);
@@ -41,25 +41,25 @@ public sealed class CompiledInstructions : IDisposable
         }
     }
 
-    private static Dictionary<string, ClusterInstructions> ReadClusters(RfqCompiledInstructions compiled)
+    private static Dictionary<string, ClusterInstructions> ReadClusters(QraceControlCompiledInstructions compiled)
     {
         var clusters = new Dictionary<string, ClusterInstructions>();
-        var count = RfqApi.CompiledInstructionsGetNameCount(compiled);
+        var count = QraceControlApi.CompiledInstructionsGetNameCount(compiled);
         for (nuint index = 0; index < count; index++)
         {
-            var name = RfqApi.CompiledInstructionsGetName(compiled, index)!;
-            clusters.Add(name, new ClusterInstructions(RfqApi.CompiledInstructionsGetCluster(compiled, name)));
+            var name = QraceControlApi.CompiledInstructionsGetName(compiled, index)!;
+            clusters.Add(name, new ClusterInstructions(QraceControlApi.CompiledInstructionsGetCluster(compiled, name)));
         }
         return clusters;
     }
 
-    private static Dictionary<string, double> ReadGeneric(RfqCompiledInstructions compiled)
+    private static Dictionary<string, double> ReadGeneric(QraceControlCompiledInstructions compiled)
     {
         var settings = new Dictionary<string, double>();
-        var count = RfqApi.CompiledInstructionsGetGenericCount(compiled);
+        var count = QraceControlApi.CompiledInstructionsGetGenericCount(compiled);
         for (nuint index = 0; index < count; index++)
         {
-            var setting = RfqApi.CompiledInstructionsGetGeneric(compiled, index);
+            var setting = QraceControlApi.CompiledInstructionsGetGeneric(compiled, index);
             settings.Add(setting.Name!, setting.Value);
         }
         return settings;

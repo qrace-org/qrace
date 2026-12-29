@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-import type { RfqTunerDataset, RfqTunerVariable } from '../generated/rfqontrol_tuner/index.js';
+import type { QraceTunerDataset, QraceTunerVariable } from '../generated/qrace_tuner/index.js';
 import { checkText } from './arguments.js';
 import { native } from './native.js';
 
@@ -60,7 +60,7 @@ export async function readDataset(folder: string): Promise<Dataset> {
  *
  * @internal
  */
-export function copyDataset(handle: RfqTunerDataset): Dataset {
+export function copyDataset(handle: QraceTunerDataset): Dataset {
   const axes = copyAxes(handle);
   return {
     axes,
@@ -69,7 +69,7 @@ export function copyDataset(handle: RfqTunerDataset): Dataset {
   };
 }
 
-function copyAxes(handle: RfqTunerDataset): Map<string, Axis> {
+function copyAxes(handle: QraceTunerDataset): Map<string, Axis> {
   const axes = new Map<string, Axis>();
   const count = native.datasetGetAxisCount(handle);
   for (let index = 0; index < count; index++) {
@@ -79,7 +79,7 @@ function copyAxes(handle: RfqTunerDataset): Map<string, Axis> {
   return axes;
 }
 
-function copyVariables(handle: RfqTunerDataset, axes: Map<string, Axis>): Map<string, Variable> {
+function copyVariables(handle: QraceTunerDataset, axes: Map<string, Axis>): Map<string, Variable> {
   const variables = new Map<string, Variable>();
   const count = native.datasetGetVariableCount(handle);
   for (let index = 0; index < count; index++) {
@@ -89,7 +89,7 @@ function copyVariables(handle: RfqTunerDataset, axes: Map<string, Axis>): Map<st
   return variables;
 }
 
-function copyVariable(variable: RfqTunerVariable, axes: Map<string, Axis>): Variable {
+function copyVariable(variable: QraceTunerVariable, axes: Map<string, Axis>): Variable {
   const names = variable.axes.map((name) => name!);
   const measured = {
     axes: names,

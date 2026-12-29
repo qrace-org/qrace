@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,21 +10,21 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-using Alqontrol.Generated;
+using Qrace.Generated;
 
-namespace Alqontrol;
+namespace Qrace;
 
 /// <summary>
 /// A quantum computer, or a simulator of one, as the server said it was when it was asked for it.
 /// </summary>
 public sealed class Backend : IDisposable
 {
-    private readonly AlqBackend handle;
+    private readonly QraceBackend handle;
 
-    internal Backend(AlqBackend handle)
+    internal Backend(QraceBackend handle)
     {
         this.handle = handle;
-        var info = AlqApi.BackendGetInfo(handle);
+        var info = QraceApi.BackendGetInfo(handle);
         Name = info.Name ?? "";
         Version = info.Version ?? "";
         Description = info.Description ?? "";
@@ -51,7 +51,7 @@ public sealed class Backend : IDisposable
     /// <summary>Whether it simulates a quantum computer.</summary>
     public bool IsSimulator { get; }
 
-    private AlqBackend Handle
+    private QraceBackend Handle
     {
         get
         {
@@ -66,7 +66,7 @@ public sealed class Backend : IDisposable
     /// </summary>
     public Target Target()
     {
-        return new Target(AlqApi.BackendGetTarget(Handle));
+        return new Target(QraceApi.BackendGetTarget(Handle));
     }
 
     /// <summary>Sends a circuit to be run, and gives the job without waiting for it.</summary>
@@ -88,7 +88,7 @@ public sealed class Backend : IDisposable
     {
         using var copies = CopyCircuits(circuits);
         using var handleOfOptions = WriteOptions(options ?? new RunOptions());
-        return new Job(AlqApi.BackendRun(Handle, copies, handleOfOptions));
+        return new Job(QraceApi.BackendRun(Handle, copies, handleOfOptions));
     }
 
     /// <summary>Gives the memory of the backend back now.</summary>
@@ -98,26 +98,26 @@ public sealed class Backend : IDisposable
     }
 
     /// <summary>Copies circuits into the library, for the caller to dispose of.</summary>
-    private static AlqCircuits CopyCircuits(IEnumerable<QuantumCircuit> circuits)
+    private static QraceCircuits CopyCircuits(IEnumerable<QuantumCircuit> circuits)
     {
         ArgumentNullException.ThrowIfNull(circuits);
-        var copies = AlqApi.CircuitsNew();
+        var copies = QraceApi.CircuitsNew();
         foreach (var circuit in circuits)
         {
             ArgumentNullException.ThrowIfNull(circuit, nameof(circuits));
-            AlqApi.CircuitsAdd(copies, circuit.Handle);
+            QraceApi.CircuitsAdd(copies, circuit.Handle);
         }
         return copies;
     }
 
     /// <summary>Copies options into the library, for the caller to dispose of.</summary>
-    private static AlqRunOptions WriteOptions(RunOptions options)
+    private static QraceRunOptions WriteOptions(RunOptions options)
     {
-        var handle = AlqApi.RunOptionsNew();
+        var handle = QraceApi.RunOptionsNew();
         if (options.Shots is long shots)
         {
             ArgumentOutOfRangeException.ThrowIfNegative(shots, nameof(options.Shots));
-            AlqApi.RunOptionsSetShots(handle, (ulong)shots);
+            QraceApi.RunOptionsSetShots(handle, (ulong)shots);
         }
         return handle;
     }

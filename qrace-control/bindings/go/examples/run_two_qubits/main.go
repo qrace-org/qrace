@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -32,9 +32,9 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/qblox"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/schedule"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/spirack"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/qblox"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/schedule"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/spirack"
 )
 
 const (

@@ -1,7 +1,7 @@
 #!/bin/sh
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -38,8 +38,8 @@ echo "ok"
 
 echo "The other examples, on the emulator:"
 repository_dir=$(cd "$r_dir/../.." && pwd)
-cargo build --release --locked --package rfqontrol-emulator --manifest-path "$repository_dir/Cargo.toml"
-emulator="${CARGO_TARGET_DIR:-$repository_dir/target}/release/rfqontrol-emulator"
+cargo build --release --locked --package qrace-control-emulator --manifest-path "$repository_dir/Cargo.toml"
+emulator="${CARGO_TARGET_DIR:-$repository_dir/target}/release/qrace-control-emulator"
 data="$repository_dir/crates/interface/rust/examples/data"
 emulators=""
 trap 'kill $emulators 2>/dev/null || true; rm -rf "$work_dir"' EXIT
@@ -79,7 +79,7 @@ start_emulator spirack --module 2=s4g
 run_example "flux bias 1: " run_two_qubits "$cluster" "$address" 2 "$data/two_qubits.qasm" \
     "$data/two_qubits_device_config.json" "$data/two_qubits_hardware_config.json" 0.001 0.002
 
-if ! tar -xzOf "$archive" rfqontrol/DESCRIPTION | grep -q "^Packaged: [^;]*; rfqontrol$"; then
+if ! tar -xzOf "$archive" qrace.control/DESCRIPTION | grep -q "^Packaged: [^;]*; qrace.control$"; then
     echo "The package names who built it" >&2
     exit 1
 fi
@@ -94,7 +94,7 @@ fi
 grep "^Status" check.txt
 # It says nothing of the smaller faults of a page, such as a word in braces with no macro before them.
 tar -xzf "$archive" -C "$work_dir"
-Rscript -e 'for (page in commandArgs(TRUE)) print(tools::checkRd(page))' "$work_dir"/rfqontrol/man/*.Rd > pages.txt
+Rscript -e 'for (page in commandArgs(TRUE)) print(tools::checkRd(page))' "$work_dir"/qrace.control/man/*.Rd > pages.txt
 if [ -s pages.txt ]; then
     cat pages.txt >&2
     exit 1

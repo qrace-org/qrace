@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -20,7 +20,7 @@ acquisition_spec <- function(num_bins, index = NULL) {
 
 q1_sequence <- function(program, waveforms = list(), weights = list(), acquisitions = list()) {
   sequence <- list(program = program, waveforms = waveforms, weights = weights, acquisitions = acquisitions)
-  structure(sequence, class = "rfqontrol_sequence")
+  structure(sequence, class = "qrace_control_sequence")
 }
 
 read_sequence <- function(file) {
@@ -30,165 +30,165 @@ read_sequence <- function(file) {
 
 # The library reads it, as it does for every language: a misspelled key or a name given twice is an error.
 parse_sequence <- function(text, format = "json") {
-  new_object("sequence", rfq_sequence_read(text, format))
+  new_object("sequence", qrace_control_sequence_read(text, format))
 }
 
 cluster_check_error_queue <- function(cluster) {
-  rfq_qblox_check_error_queue(get_cluster_handle(cluster))
+  qrace_control_qblox_check_error_queue(get_cluster_handle(cluster))
   invisible(cluster)
 }
 
 cluster_upload_sequence <- function(cluster, slot, sequencer, sequence) {
   # A sequence that was read has a handle of its own; one built in R is made into one for this call.
-  if (inherits(sequence, "rfqontrol_sequence") && !is.null(sequence$handle)) {
+  if (inherits(sequence, "qrace_control_sequence") && !is.null(sequence$handle)) {
     handle <- sequence$handle
   } else {
     handle <- make_sequence_handle(sequence)
-    on.exit(rfq_sequence_free(handle))
+    on.exit(qrace_control_sequence_free(handle))
   }
-  rfq_qblox_upload_sequence(get_cluster_handle(cluster), slot, sequencer, handle)
+  qrace_control_qblox_upload_sequence(get_cluster_handle(cluster), slot, sequencer, handle)
   invisible(cluster)
 }
 
 cluster_arm_sequencer <- function(cluster, slot, sequencer) {
-  rfq_qblox_arm_sequencer(get_cluster_handle(cluster), slot, sequencer)
+  qrace_control_qblox_arm_sequencer(get_cluster_handle(cluster), slot, sequencer)
   invisible(cluster)
 }
 
 cluster_start_sequencer <- function(cluster, slot, sequencer) {
-  rfq_qblox_start_sequencer(get_cluster_handle(cluster), slot, sequencer)
+  qrace_control_qblox_start_sequencer(get_cluster_handle(cluster), slot, sequencer)
   invisible(cluster)
 }
 
 cluster_stop_sequencer <- function(cluster, slot, sequencer) {
-  rfq_qblox_stop_sequencer(get_cluster_handle(cluster), slot, sequencer)
+  qrace_control_qblox_stop_sequencer(get_cluster_handle(cluster), slot, sequencer)
   invisible(cluster)
 }
 
 cluster_start_all_sequencers <- function(cluster) {
-  rfq_qblox_start_all_sequencers(get_cluster_handle(cluster))
+  qrace_control_qblox_start_all_sequencers(get_cluster_handle(cluster))
   invisible(cluster)
 }
 
 cluster_stop_all_sequencers <- function(cluster) {
-  rfq_qblox_stop_all_sequencers(get_cluster_handle(cluster))
+  qrace_control_qblox_stop_all_sequencers(get_cluster_handle(cluster))
   invisible(cluster)
 }
 
 cluster_arm <- function(cluster, instructions) {
-  rfq_qblox_arm(get_cluster_handle(cluster), get_instructions_handle(instructions))
+  qrace_control_qblox_arm(get_cluster_handle(cluster), get_instructions_handle(instructions))
   invisible(cluster)
 }
 
 cluster_sequencer_status <- function(cluster, slot, sequencer) {
-  read_status(rfq_qblox_get_sequencer_status(get_cluster_handle(cluster), slot, sequencer))
+  read_status(qrace_control_qblox_get_sequencer_status(get_cluster_handle(cluster), slot, sequencer))
 }
 
 cluster_wait_for_sequencer <- function(cluster, slot, sequencer, timeout = 10) {
   milliseconds <- get_milliseconds(timeout)
-  read_status(rfq_qblox_wait_for_sequencer(get_cluster_handle(cluster), slot, sequencer, milliseconds))
+  read_status(qrace_control_qblox_wait_for_sequencer(get_cluster_handle(cluster), slot, sequencer, milliseconds))
 }
 
 cluster_acquisitions <- function(cluster, slot, sequencer) {
-  found <- rfq_qblox_get_acquisitions(get_cluster_handle(cluster), slot, sequencer)
-  on.exit(rfq_acquisitions_free(found))
+  found <- qrace_control_qblox_get_acquisitions(get_cluster_handle(cluster), slot, sequencer)
+  on.exit(qrace_control_acquisitions_free(found))
   acquisitions <- list()
-  for (index in seq_len(rfq_acquisitions_get_count(found))) {
-    item <- rfq_acquisitions_get(found, index - 1)
+  for (index in seq_len(qrace_control_acquisitions_get_count(found))) {
+    item <- qrace_control_acquisitions_get(found, index - 1)
     acquisitions[[item$name]] <- read_acquisition(item)
   }
   acquisitions
 }
 
 cluster_delete_acquisition_data <- function(cluster, slot, sequencer) {
-  rfq_qblox_delete_acquisition_data(get_cluster_handle(cluster), slot, sequencer)
+  qrace_control_qblox_delete_acquisition_data(get_cluster_handle(cluster), slot, sequencer)
   invisible(cluster)
 }
 
 cluster_store_scope_acquisition <- function(cluster, slot, sequencer, name) {
-  rfq_qblox_store_scope_acquisition(get_cluster_handle(cluster), slot, sequencer, name)
+  qrace_control_qblox_store_scope_acquisition(get_cluster_handle(cluster), slot, sequencer, name)
   invisible(cluster)
 }
 
 cluster_set_reference_source <- function(cluster, is_internal) {
-  rfq_qblox_set_reference_source(get_cluster_handle(cluster), is_internal)
+  qrace_control_qblox_set_reference_source(get_cluster_handle(cluster), is_internal)
   invisible(cluster)
 }
 
 cluster_set_module_parameter <- function(cluster, slot, parameter, index, value) {
-  rfq_qblox_set_module_parameter(get_cluster_handle(cluster), slot, parameter, index, value)
+  qrace_control_qblox_set_module_parameter(get_cluster_handle(cluster), slot, parameter, index, value)
   invisible(cluster)
 }
 
 cluster_module_parameter <- function(cluster, slot, parameter, index) {
-  rfq_qblox_get_module_parameter(get_cluster_handle(cluster), slot, parameter, index)
+  qrace_control_qblox_get_module_parameter(get_cluster_handle(cluster), slot, parameter, index)
 }
 
 cluster_sequencer_config <- function(cluster, slot, sequencer) {
-  rfq_qblox_get_sequencer_config(get_cluster_handle(cluster), slot, sequencer)
+  qrace_control_qblox_get_sequencer_config(get_cluster_handle(cluster), slot, sequencer)
 }
 
 cluster_update_sequencer_config <- function(cluster, slot, sequencer, changes) {
-  rfq_qblox_update_sequencer_config(get_cluster_handle(cluster), slot, sequencer, write_changes(changes))
+  qrace_control_qblox_update_sequencer_config(get_cluster_handle(cluster), slot, sequencer, write_changes(changes))
   invisible(cluster)
 }
 
 cluster_scope_config <- function(cluster, slot) {
-  rfq_qblox_get_scope_config(get_cluster_handle(cluster), slot)
+  qrace_control_qblox_get_scope_config(get_cluster_handle(cluster), slot)
 }
 
 cluster_update_scope_config <- function(cluster, slot, changes) {
-  rfq_qblox_update_scope_config(get_cluster_handle(cluster), slot, write_changes(changes))
+  qrace_control_qblox_update_scope_config(get_cluster_handle(cluster), slot, write_changes(changes))
   invisible(cluster)
 }
 
 cluster_io_channel_config <- function(cluster, slot, channel) {
-  rfq_qblox_get_io_channel_config(get_cluster_handle(cluster), slot, channel)
+  qrace_control_qblox_get_io_channel_config(get_cluster_handle(cluster), slot, channel)
 }
 
 cluster_update_io_channel_config <- function(cluster, slot, channel, changes) {
-  rfq_qblox_update_io_channel_config(get_cluster_handle(cluster), slot, channel, write_changes(changes))
+  qrace_control_qblox_update_io_channel_config(get_cluster_handle(cluster), slot, channel, write_changes(changes))
   invisible(cluster)
 }
 
 cluster_io_channel_scope_data <- function(cluster, slot, channel) {
-  rfq_qblox_get_io_channel_scope_data(get_cluster_handle(cluster), slot, channel)
+  qrace_control_qblox_get_io_channel_scope_data(get_cluster_handle(cluster), slot, channel)
 }
 
 cluster_channel_map <- function(cluster, slot, sequencer) {
-  read_channel_map(rfq_qblox_get_channel_map(get_cluster_handle(cluster), slot, sequencer))
+  read_channel_map(qrace_control_qblox_get_channel_map(get_cluster_handle(cluster), slot, sequencer))
 }
 
 cluster_set_channel_map <- function(cluster, slot, sequencer, path0, path1) {
-  map <- RfqChannelMap(path0 = path0, path1 = path1)
-  rfq_qblox_set_channel_map(get_cluster_handle(cluster), slot, sequencer, map)
+  map <- QraceControlChannelMap(path0 = path0, path1 = path1)
+  qrace_control_qblox_set_channel_map(get_cluster_handle(cluster), slot, sequencer, map)
   invisible(cluster)
 }
 
 cluster_acquisition_channel_map <- function(cluster, slot, sequencer) {
-  read_channel_map(rfq_qblox_get_acquisition_channel_map(get_cluster_handle(cluster), slot, sequencer))
+  read_channel_map(qrace_control_qblox_get_acquisition_channel_map(get_cluster_handle(cluster), slot, sequencer))
 }
 
 cluster_set_acquisition_channel_map <- function(cluster, slot, sequencer, path0, path1) {
-  map <- RfqChannelMap(path0 = path0, path1 = path1)
-  rfq_qblox_set_acquisition_channel_map(get_cluster_handle(cluster), slot, sequencer, map)
+  map <- QraceControlChannelMap(path0 = path0, path1 = path1)
+  qrace_control_qblox_set_acquisition_channel_map(get_cluster_handle(cluster), slot, sequencer, map)
   invisible(cluster)
 }
 
 make_sequence_handle <- function(sequence) {
-  if (!inherits(sequence, "rfqontrol_sequence")) {
-    stop("it must be a sequence of rfqontrol, not ", class(sequence)[[1]], call. = FALSE)
+  if (!inherits(sequence, "qrace_control_sequence")) {
+    stop("it must be a sequence of qrace-control, not ", class(sequence)[[1]], call. = FALSE)
   }
   make_waveforms <- function(waveforms) {
     lapply(get_names(waveforms, "waveforms"), function(name) {
-      RfqWaveform(name = name, data = waveforms[[name]]$data, index = waveforms[[name]]$index)
+      QraceControlWaveform(name = name, data = waveforms[[name]]$data, index = waveforms[[name]]$index)
     })
   }
   acquisitions <- lapply(get_names(sequence$acquisitions, "acquisitions"), function(name) {
     spec <- sequence$acquisitions[[name]]
-    RfqAcquisitionSpec(name = name, num_bins = spec$num_bins, index = spec$index)
+    QraceControlAcquisitionSpec(name = name, num_bins = spec$num_bins, index = spec$index)
   })
-  rfq_sequence_new(
+  qrace_control_sequence_new(
     sequence$program,
     make_waveforms(sequence$waveforms),
     make_waveforms(sequence$weights),
@@ -197,8 +197,8 @@ make_sequence_handle <- function(sequence) {
 }
 
 read_status <- function(report) {
-  on.exit(rfq_sequencer_report_free(report))
-  rfq_sequencer_report_get(report)
+  on.exit(qrace_control_sequencer_report_free(report))
+  qrace_control_sequencer_report_get(report)
 }
 
 read_acquisition <- function(item) {
@@ -215,8 +215,8 @@ read_acquisition <- function(item) {
 }
 
 read_channel_map <- function(channels) {
-  on.exit(rfq_channels_free(channels))
-  rfq_channels_get(channels)
+  on.exit(qrace_control_channels_free(channels))
+  qrace_control_channels_get(channels)
 }
 
 # Writes the changes of a configuration as the JSON object that the library takes.

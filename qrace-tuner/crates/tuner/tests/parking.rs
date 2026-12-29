@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -13,7 +13,7 @@
 
 mod utils;
 
-use rfqontrol_tuner::{Session, Status};
+use qrace_tuner::{Session, Status};
 use serde_json::{Value, json};
 use utils::{start_chip, start_chip_with, start_chip_with_zz};
 
@@ -53,7 +53,7 @@ fn coupler_dc_spectroscopy_fits_the_coupler_s_curve() {
 /// chip's top, current at it and period, in Hz and A; its errors no larger than the node allows.
 fn check_curve(
     chip: &str,
-    state: &rfqontrol_tuner::state::DeviceState,
+    state: &qrace_tuner::state::DeviceState,
     [top, current, period]: [f64; 3],
 ) {
     assert_eq!(
@@ -313,7 +313,7 @@ fn get_sweep(chip: &str) -> Option<[f64; 3]> {
     (chip == "two_transmons").then_some([-2.8e-3, 2.8e-3, 57.0])
 }
 
-fn set_sweep(config: &mut rfqontrol_tuner::SessionConfig, sweep: Option<[f64; 3]>) {
+fn set_sweep(config: &mut qrace_tuner::SessionConfig, sweep: Option<[f64; 3]>) {
     let Some([start, stop, points]) = sweep else {
         return;
     };

@@ -1,5 +1,5 @@
 [package]
-name = "rfqontrol-gates"
+name = "qrace-control-gates"
 description = "The matrices of gates on one and two qubits, and the gates a matrix is taken apart into"
 version.workspace = true
 edition.workspace = true

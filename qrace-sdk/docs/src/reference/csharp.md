@@ -3,10 +3,10 @@
 The package builds, draws and simulates circuits in .NET, and fits them to a device. Its names are Qiskit's in C#'s
 casing: `measure_all` is `MeasureAll`.
 
-> `Placeholder.Alqontrol` stands for the name of the package, which is not chosen yet. Nothing is published.
+> Nothing is published yet.
 
 ```csharp
-using Alqontrol;
+using Qrace;
 
 using var circuit = new QuantumCircuit(2, 2);
 circuit.H(0);
@@ -40,7 +40,7 @@ dotnet pack bindings/csharp/src
 That puts a `.nupkg` file in `bindings/csharp/packages`. A project of yours takes it from there:
 
 ```bash
-dotnet add package Placeholder.Alqontrol --source <path of the repository>/bindings/csharp/packages
+dotnet add package Qrace --source <path of the repository>/bindings/csharp/packages
 ```
 
 The program above is `bindings/csharp/examples/Bell.cs`.
@@ -76,7 +76,7 @@ A list of qubits is any `IEnumerable<int>`: `[0, 1]`, an array or `Enumerable.Ra
 `Qasm.Format(text)` formats a program, and `Qasm.ConvertQasm2(text)` writes an OpenQASM 2 program as OpenQASM 3.
 
 ```csharp
-using Alqontrol;
+using Qrace;
 
 using var circuit = QuantumCircuit.FromQasm("input float theta; qubit q; rx(theta) q;");
 var values = new Dictionary<string, double> { ["theta"] = Math.PI / 2 };
@@ -87,7 +87,7 @@ Console.WriteLine(assigned.Draw());
 ## Simulating
 
 ```csharp
-using Alqontrol;
+using Qrace;
 
 using var circuit = new QuantumCircuit(2);
 circuit.H(0);
@@ -126,7 +126,7 @@ The methods of `Simulator`, and `Transpiler.Transpile`, may take long, and work 
 a window or a server goes on answering:
 
 ```csharp
-using Alqontrol;
+using Qrace;
 
 using var circuit = new QuantumCircuit(1);
 circuit.H(0);
@@ -142,7 +142,7 @@ copy, so nothing waits for them to end. A simulation cannot be stopped once it r
 ## States and observables
 
 ```csharp
-using Alqontrol;
+using Qrace;
 
 using var circuit = new QuantumCircuit(2);
 circuit.H(0);
@@ -174,7 +174,7 @@ Console.WriteLine(state.ExpectationValue(observable));
 downhill:
 
 ```csharp
-using Alqontrol;
+using Qrace;
 
 using var energy = SparsePauliOp.FromList([("ZZ", 1), ("XI", 0.5), ("IX", 0.5)]);
 using var ansatz = Algorithms.RealAmplitudes(2, Entanglement.Linear, 1);
@@ -201,7 +201,7 @@ It is a `double[]` with a number a parameter, in the order of `circuit.Parameter
 a `QuantumCircuit`:
 
 ```csharp
-using Alqontrol;
+using Qrace;
 
 using var oracle = Algorithms.GroverOracle(["10110"]);
 using var step = Algorithms.GroverOperator(oracle);
@@ -231,7 +231,7 @@ Console.WriteLine(state.ProbabilitiesDict()["10110"]);
 ## Fitting a circuit to a device
 
 ```csharp
-using Alqontrol;
+using Qrace;
 
 using var circuit = new QuantumCircuit(3);
 circuit.H(0);
@@ -250,18 +250,18 @@ Console.WriteLine(string.Join(", ", fitted.FinalLayout));
 | | |
 |---|---|
 | `new Target(numQubits, couplingMap, basisGates)` | A device of qubits numbered from 0 |
-| `Target.FromDeviceConfig(text)` | The one a device configuration of rfqontrol describes, in JSON or YAML |
+| `Target.FromDeviceConfig(text)` | The one a device configuration of qrace-control describes, in JSON or YAML |
 | `target.Qubits`, `target.CouplingMap` | The numbers of its qubits, and the pairs of them a gate can be on |
 | `Transpiler.Transpile(circuit, target, options)` | The `Circuit`, on hardware qubits, its `InitialLayout` and its `FinalLayout` |
 
 The options are `OptimizationLevel`, from 0 to 3 and 2 if left out, `InitialLayout`, a list of the target's qubits,
 and `ShouldResetQubits`, which is `true` if left out.
 
-rfqontrol [runs the fitted circuit](../running-on-hardware.md) and gives, for each bit, a 0 or a 1 for every
+qrace-control [runs the fitted circuit](../running-on-hardware.md) and gives, for each bit, a 0 or a 1 for every
 measurement into it, shot by shot. `Counts.FromShots` counts them under the keys a simulation has:
 
 ```csharp
-using Alqontrol;
+using Qrace;
 
 using var circuit = QuantumCircuit.FromQasm("bit[2] c; c[0] = measure $0; c[1] = measure $1;");
 var measured = new Dictionary<string, double[]>
@@ -282,7 +282,7 @@ The circuit is the one that ran, that of `Transpiler.Transpile`.
 A [backend](provider.md) is a quantum computer that takes circuits as jobs, through a server at any address:
 
 ```csharp,ignore
-using Alqontrol;
+using Qrace;
 
 using var provider = new Provider("http://localhost:8002", "my-app-token");
 using var backend = provider.GetBackend("sim_2q");
@@ -316,23 +316,23 @@ for first.
 
 ## Errors
 
-What the library refuses is thrown as an `AlqontrolException`:
+What the library refuses is thrown as an `QraceException`:
 
 ```csharp
-using Alqontrol;
+using Qrace;
 
 try
 {
     using var circuit = QuantumCircuit.FromQasm("qubit q;\nh q");
 }
-catch (AlqontrolException error)
+catch (QraceException error)
 {
     Console.WriteLine($"{error.Kind} at {error.Line}:{error.Column}: {error.Message}");
 }
 ```
 
 `Line` and `Column` are where in a program the mistake is, from 1, and 0 if it is in none. `Kind` is
-`ErrorKind.InvalidInput`, `ErrorKind.Unsupported` or `ErrorKind.InternalError`, a fault of alqontrol's own. A provider
+`ErrorKind.InvalidInput`, `ErrorKind.Unsupported` or `ErrorKind.InternalError`, a fault of qrace's own. A provider
 and what comes from it also have `ErrorKind.ConnectionError`, `ErrorKind.Timeout` and `ErrorKind.BackendError`, for a
 [job that failed](provider.md#what-goes-wrong) too.
 

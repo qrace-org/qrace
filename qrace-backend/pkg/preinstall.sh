@@ -11,16 +11,16 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-# Creates the bcc account the instances run as, before the files land, so
-# /etc/bcc can be its group's. It joins dialout, the SPI rack's serial device's group.
+# Creates the qrace-backend account the instances run as, before the files land, so
+# /etc/qrace-backend can be its group's. It joins dialout, the SPI rack's serial device's group.
 
 set -e
 
-if ! id bcc >/dev/null 2>&1; then
-	useradd --system --home-dir /var/lib/bcc --no-create-home \
-		--shell "$(command -v nologin || echo /sbin/nologin)" bcc
+if ! id qrace-backend >/dev/null 2>&1; then
+	useradd --system --home-dir /var/lib/qrace-backend --no-create-home \
+		--shell "$(command -v nologin || echo /sbin/nologin)" qrace-backend
 fi
 
 if getent group dialout >/dev/null 2>&1; then
-	usermod -a -G dialout bcc
+	usermod -a -G dialout qrace-backend
 fi

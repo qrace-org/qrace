@@ -3,10 +3,10 @@
 This page is for contributors who change how jobs are scheduled. The booking rules as users
 see them are in [booking_and_queuing.md](booking_and_queuing.md). A worker's loop is the
 scheduler lib, `crates/libs/scheduler`; what it runs for each device, and in what order, is
-`crates/bcc/src/cli/worker/dispatcher.rs`; the steps themselves and the queries that claim
+`crates/backend/src/cli/worker/dispatcher.rs`; the steps themselves and the queries that claim
 jobs are in the jobs service, `crates/services/jobs/src/steps.rs` and `queue.rs`.
 
-BCC has no queue. Each job is a row in the SQL `job` table. When a worker is free, it queries
+the backend has no queue. Each job is a row in the SQL `job` table. When a worker is free, it queries
 that table to decide what to run next, with the booking rules written into the query. A
 first-in-first-out queue cannot express a rule like "the booker's oldest job that fits in what
 is left of their booking".
@@ -113,7 +113,7 @@ flowchart TD
     q([a heavy worker looks for a job to execute]) --> active{is a booking active now?}
     active -- yes --> fits{does the booker have a job<br/>not marked force_normal_queue,<br/>with duration ≤ time left in the booking?}
     fits -- yes --> booker[run the booker's oldest such job]
-    fits -- no --> idle{has the booker been idle for<br/>BCC_MAX_IDLE_TIME?}
+    fits -- no --> idle{has the booker been idle for<br/>QRACE_BACKEND_MAX_IDLE_TIME?}
     idle -- no --> none[run nothing]
     idle -- yes --> next
     active -- no --> next{is a booking coming?}
@@ -129,7 +129,7 @@ flowchart TD
   running when the booker submits again runs to completion.
 - **Outside bookings**, a job longer than the time to the next booking waits, and shorter,
   newer jobs overtake it. Nothing ages a waiting job, so it can wait until
-  `BCC_MAX_EXECUTION_QUEUE_TIME` fails it.
+  `QRACE_BACKEND_MAX_EXECUTION_QUEUE_TIME` fails it.
 - **`force_normal_queue=true`** on `POST /jobs` sets `is_booking_excluded`: the booker's job
   is treated like anyone else's.
 - **Too long for the booking.** When preprocessing ends, a job of the
@@ -179,12 +179,12 @@ Cancelling a job wakes no one, because it adds no work.
 ### The wait's timeout
 
 Nothing sends a datagram when time passes, so each worker computes its own timeout
-(`crates/bcc/src/cli/worker/dispatcher.rs`):
+(`crates/backend/src/cli/worker/dispatcher.rs`):
 
-- A **light worker** waits at most `BCC_MAX_WORKER_WAIT_TIME` (5 s by default).
+- A **light worker** waits at most `QRACE_BACKEND_MAX_WORKER_WAIT_TIME` (5 s by default).
 - A **heavy worker** with a job in `EXEC_Q` wakes at the next moment the booking rule could
   pick a different job: the active booking's end, the booker turning idle, or the next
-  booking's start. It still waits at most `BCC_MAX_WORKER_WAIT_TIME`.
+  booking's start. It still waits at most `QRACE_BACKEND_MAX_WORKER_WAIT_TIME`.
 
 That cap also bounds everything nothing announces: a due recalibration, a dead worker's job
 reaching its timeout, and a lost datagram.
@@ -197,36 +197,36 @@ its timeout.
 
 | Problem | What catches it |
 | --- | --- |
-| A stage runs too long | The limit, `BCC_MAX_PREPROCESSING_TIME`, `BCC_MAX_EXECUTION_TIME` or `BCC_MAX_POSTPROCESSING_TIME`, fails the job. 0 means no limit. A stage that cannot be interrupted, as a long compilation or a wait on a cluster, ends its worker, which `bcc start` restarts at once, after the job is failed. |
-| A worker is stuck in a call that never returns | `bcc start` kills the worker when it passes its deadline, and restarts it alone. |
-| A worker stops | `bcc start` restarts it alone, after 10 s, doubling up to 5 minutes while it keeps stopping. |
-| The API hangs | `bcc start` kills the API after 3 missed `/health` checks in a row, and stops the workers for systemd to restart the backend. |
-| `bcc start` itself hangs | systemd's watchdog (`WatchdogSec=60s` in `bcc@.service`) restarts it. |
+| A stage runs too long | The limit, `QRACE_BACKEND_MAX_PREPROCESSING_TIME`, `QRACE_BACKEND_MAX_EXECUTION_TIME` or `QRACE_BACKEND_MAX_POSTPROCESSING_TIME`, fails the job. 0 means no limit. A stage that cannot be interrupted, as a long compilation or a wait on a cluster, ends its worker, which `qrace-backend start` restarts at once, after the job is failed. |
+| A worker is stuck in a call that never returns | `qrace-backend start` kills the worker when it passes its deadline, and restarts it alone. |
+| A worker stops | `qrace-backend start` restarts it alone, after 10 s, doubling up to 5 minutes while it keeps stopping. |
+| The API hangs | `qrace-backend start` kills the API after 3 missed `/health` checks in a row, and stops the workers for systemd to restart the backend. |
+| `qrace-backend start` itself hangs | systemd's watchdog (`WatchdogSec=60s` in `qrace-backend@.service`) restarts it. |
 | A worker died mid-stage | The next pass of any worker fails the job once its working stage is older than that stage's limit. |
-| A job waits in `EXEC_Q` too long | Each pass fails jobs older than `BCC_MAX_EXECUTION_QUEUE_TIME` (a day by default). |
+| A job waits in `EXEC_Q` too long | Each pass fails jobs older than `QRACE_BACKEND_MAX_EXECUTION_QUEUE_TIME` (a day by default). |
 
 ### Worker deadlines
 
-Each worker sends `bcc start` its deadline over its standard input, a socket
-(`crates/libs/scheduler/src/deadline.rs`), and `bcc start` checks it every 5 s. The worker moves its deadline as it
+Each worker sends `qrace-backend start` its deadline over its standard input, a socket
+(`crates/libs/scheduler/src/deadline.rs`), and `qrace-backend start` checks it every 5 s. The worker moves its deadline as it
 goes:
 
-- before a stage: the stage's time limit, plus `BCC_MSS_RESPONSE_TIMEOUT` to tell MSS, plus a
+- before a stage: the stage's time limit, plus `QRACE_BACKEND_MSS_RESPONSE_TIMEOUT` to tell MSS, plus a
   minute; no deadline for a stage without a limit;
-- at the start of a pass: `BCC_MSS_RESPONSE_TIMEOUT` plus a minute;
+- at the start of a pass: `QRACE_BACKEND_MSS_RESPONSE_TIMEOUT` plus a minute;
 - before a wait: the wait plus a minute;
-- before its first pass, while it connects to the clusters: `BCC_MAX_WORKER_START_TIME`
+- before its first pass, while it connects to the clusters: `QRACE_BACKEND_MAX_WORKER_START_TIME`
   (10 minutes by default).
 
 A worker past its deadline is killed with `SIGKILL`, since its `SIGTERM` handler could not
-run. `bcc start` then restarts it alone, as it does a worker that stopped, after its back-off:
+run. `qrace-backend start` then restarts it alone, as it does a worker that stopped, after its back-off:
 10 s, doubled for each stop in a row up to 5 minutes, and 10 s again after a run of 5
 minutes. The
 killed worker's job is later failed as overdue.
 
-`bcc start` notifies systemd's watchdog (`WATCHDOG=1`, in `crates/libs/supervisor/src/systemd.rs`) on every check
+`qrace-backend start` notifies systemd's watchdog (`WATCHDOG=1`, in `crates/libs/supervisor/src/systemd.rs`) on every check
 that finds the API running, a worker waiting to restart or not, so the watchdog restarts the
-backend only when `bcc start` itself hangs. A worker run alone as a unit's main process
+backend only when `qrace-backend start` itself hangs. A worker run alone as a unit's main process
 notifies the watchdog itself, from a thread, while its deadline holds.
 
 ### While a device's heavy worker is down
@@ -252,7 +252,7 @@ notifies the watchdog itself, from a thread, while its deadline holds.
 - **Deleting** and **expiry** delete the job's files too: its upload, its preprocessed
   experiments, its results, and its experiments' folder in the executor's data, which
   preprocessing records on the row (`experiment_folder`) before it compiles.
-- **Expiry**: an ended job's row is deleted `BCC_JOBS_STORE_TTL` seconds after it was last
+- **Expiry**: an ended job's row is deleted `QRACE_BACKEND_JOBS_STORE_TTL` seconds after it was last
   written, by the next worker pass. A job that has not ended is kept,
   as it may wait unwritten at a stage whose time limit is 0.
 
@@ -265,8 +265,8 @@ recalibration. Each of them has a schedule of its own.
 
 - **Scheduling** the full recalibration replaces its scheduled rows and stops the running one
   from repeating; recipes' rows are left alone. The new row is due now unless given a time, and
-  repeats every `BCC_DEFAULT_RECALIBRATION_INTERVAL` unless given an interval. The API
-  schedules one at every start, due now or, without `BCC_SHOULD_RECALIBRATE_AT_START`, an
+  repeats every `QRACE_BACKEND_DEFAULT_RECALIBRATION_INTERVAL` unless given an interval. The API
+  schedules one at every start, due now or, without `QRACE_BACKEND_SHOULD_RECALIBRATE_AT_START`, an
   interval later, unless the one already scheduled is due sooner; stopping leaves it scheduled.
 - **Recipes' schedules follow the config** at every start of the API. Each scheduled recipe
   gets one repeating row, due an interval later; one that is there already is kept, or, where
@@ -278,7 +278,7 @@ recalibration. Each of them has a schedule of its own.
   does not repeat, at most one of a recipe queued or under way.
 - **Running**: a heavy worker starts the earliest due row, of any recipe, and inserts the next
   one of its recipe an interval later, in one transaction. It runs under the executor lock and
-  `BCC_MAX_RECALIBRATION_QUEUE_TIME`, one at a time for a device. A row of a recipe that the
+  `QRACE_BACKEND_MAX_RECALIBRATION_QUEUE_TIME`, one at a time for a device. A row of a recipe that the
   worker's config does not have ends `failed`, and schedules no next.
 - **Cancelling** (`POST /recalibration/runs/{run_id}/cancel`) ends a scheduled row `cancelled`. For
   a started one it sets `is_cancel_requested`, which the worker reads every second while the
@@ -291,7 +291,7 @@ recalibration. Each of them has a schedule of its own.
 - **Abandoned rows**: a starting heavy worker fails rows left `started` by a worker that
   stopped, unless another heavy worker holds the executor
   lock.
-- **Expiry**: an ended row is deleted `BCC_RECALIBRATIONS_TTL` seconds after it ended, by the
+- **Expiry**: an ended row is deleted `QRACE_BACKEND_RECALIBRATIONS_TTL` seconds after it ended, by the
   next worker pass; the last ended row of each recipe, and of the full recalibration, is kept,
   as `/recalibration/info` shows the latter.
 

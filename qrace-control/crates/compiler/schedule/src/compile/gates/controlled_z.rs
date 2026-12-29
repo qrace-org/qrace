@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -13,7 +13,7 @@
 //! Controlled-Z gates: on the edge between two qubits, one pair at a time.
 
 use num_complex::Complex64;
-use rfqontrol_error::{Detail, Error, Result};
+use qrace_control_error::{Detail, Error, Result};
 
 use super::{Target, get_block_of, get_error, get_list, get_sequence, get_target};
 use crate::compile::{Item, Node};

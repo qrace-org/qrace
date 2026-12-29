@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -15,8 +15,8 @@
 use std::ffi::c_char;
 
 use crate::arrays::{get_array, pair};
-use crate::circuit::AlqQuantumCircuit;
-use crate::error::{AlqStatus, get_invalid, run};
+use crate::circuit::QraceQuantumCircuit;
+use crate::error::{QraceStatus, get_invalid, run};
 use crate::handles::{get, put, set};
 use crate::text::get_texts;
 
@@ -28,10 +28,10 @@ use crate::text::get_texts;
 /// `circuit` must be a handle of a circuit, and `count` must point to memory a `size_t` can be
 /// written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_quantum_circuit_get_parameter_count(
-    circuit: *const AlqQuantumCircuit,
+pub unsafe extern "C" fn qrace_quantum_circuit_get_parameter_count(
+    circuit: *const QraceQuantumCircuit,
     count: *mut usize,
-) -> AlqStatus {
+) -> QraceStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         let handle = unsafe { get(circuit, "circuit") }?;
@@ -51,11 +51,11 @@ pub unsafe extern "C" fn alq_quantum_circuit_get_parameter_count(
 /// `circuit` must be a handle of a circuit, and `name` must point to memory a pointer can be
 /// written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_quantum_circuit_get_parameter(
-    circuit: *const AlqQuantumCircuit,
+pub unsafe extern "C" fn qrace_quantum_circuit_get_parameter(
+    circuit: *const QraceQuantumCircuit,
     index: usize,
     name: *mut *const c_char,
-) -> AlqStatus {
+) -> QraceStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         let handle = unsafe { get(circuit, "circuit") }?;
@@ -73,8 +73,8 @@ pub unsafe extern "C" fn alq_quantum_circuit_get_parameter(
 /// `names[i]`. The parameters it is not given stay parameters, and `circuit` is not changed.
 ///
 /// An integer is given as a whole number, and a `bool` or a `bit` as 0 or 1. On success
-/// `*assigned` is a handle to free with `alq_quantum_circuit_free`; on failure it is null. A
-/// name that is no parameter of the circuit is `ALQ_INVALID_INPUT`, and so are names and values
+/// `*assigned` is a handle to free with `qrace_quantum_circuit_free`; on failure it is null. A
+/// name that is no parameter of the circuit is `QRACE_INVALID_INPUT`, and so are names and values
 /// that are not as many.
 ///
 /// # Safety
@@ -83,14 +83,14 @@ pub unsafe extern "C" fn alq_quantum_circuit_get_parameter(
 /// zero-terminated text, `values` to `value_count` doubles, and `assigned` to memory a pointer
 /// can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_quantum_circuit_assign_parameters(
-    circuit: *const AlqQuantumCircuit,
+pub unsafe extern "C" fn qrace_quantum_circuit_assign_parameters(
+    circuit: *const QraceQuantumCircuit,
     names: *const *const c_char,
     name_count: usize,
     values: *const f64,
     value_count: usize,
-    assigned: *mut *mut AlqQuantumCircuit,
-) -> AlqStatus {
+    assigned: *mut *mut QraceQuantumCircuit,
+) -> QraceStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put(assigned, "assigned", || {
@@ -98,7 +98,7 @@ pub unsafe extern "C" fn alq_quantum_circuit_assign_parameters(
             let names = get_texts(names, name_count, "names")?;
             let values = get_array(values, value_count, "values")?;
             let named_values = pair(&names, values, ["names", "values"])?;
-            AlqQuantumCircuit::new(handle.circuit.assign_parameters(&named_values)?)
+            QraceQuantumCircuit::new(handle.circuit.assign_parameters(&named_values)?)
         })
     }
 }

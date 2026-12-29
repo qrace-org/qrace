@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -17,15 +17,15 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import rfqontrol.AcquisitionResult;
-import rfqontrol.Cluster;
-import rfqontrol.ClusterInstructions;
-import rfqontrol.CompileOptions;
-import rfqontrol.Compiler;
-import rfqontrol.DeviceConfig;
-import rfqontrol.HardwareConfig;
-import rfqontrol.SpiModuleType;
-import rfqontrol.SpiRack;
+import qrace.control.AcquisitionResult;
+import qrace.control.Cluster;
+import qrace.control.ClusterInstructions;
+import qrace.control.CompileOptions;
+import qrace.control.Compiler;
+import qrace.control.DeviceConfig;
+import qrace.control.HardwareConfig;
+import qrace.control.SpiModuleType;
+import qrace.control.SpiRack;
 
 /**
  * Sets the flux bias of each qubit on an SPI rack, then runs an OpenQASM 3 program on a cluster and counts

@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -13,9 +13,9 @@
 //! The check of the recalibration recipes against the calibrator's nodes, which the config
 //! crate does not know
 
-use bcc_config::device_parameters::BackendConfig;
-use bcc_config::{Calibrator, ConfigError, ErrorDetail, Loc, ValidationError};
-use rfqontrol_tuner::nodes::Graph;
+use qrace_backend_config::device_parameters::BackendConfig;
+use qrace_backend_config::{Calibrator, ConfigError, ErrorDetail, Loc, ValidationError};
+use qrace_tuner::nodes::Graph;
 
 /// Refuses a recipe of a node the calibrator does not have, and any recipe where there is no
 /// calibrator
@@ -25,7 +25,7 @@ pub fn check_recipes(config: &BackendConfig, calibrator: Calibrator) -> Result<(
     for (name, recipe) in &config.recipes {
         let recipe_loc: Vec<Loc> = vec!["recalibration".into(), "recipes".into(), name[..].into()];
         if calibrator == Calibrator::None {
-            let message = "BCC_CALIBRATOR is none, which recalibrates nothing";
+            let message = "QRACE_BACKEND_CALIBRATOR is none, which recalibrates nothing";
             errors.push(get_value_error(recipe_loc, message.to_owned()));
             continue;
         }
@@ -34,7 +34,7 @@ pub fn check_recipes(config: &BackendConfig, calibrator: Calibrator) -> Result<(
                 let mut loc = recipe_loc.clone();
                 loc.push("nodes".into());
                 loc.push(index.into());
-                let message = format!("'{node}' is not a node of rfqontrol-tuner");
+                let message = format!("'{node}' is not a node of qrace-tuner");
                 errors.push(get_value_error(loc, message));
             }
         }

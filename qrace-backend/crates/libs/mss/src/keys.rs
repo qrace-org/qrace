@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -44,11 +44,11 @@ pub enum KeyError {
     Rsa(#[from] rsa::Error),
 }
 
-/// This BCC's private key
+/// This the backend's private key
 #[derive(Debug, Clone)]
 pub struct PrivateKey(RsaPrivateKey);
 
-/// The public key of MSS, or of this BCC
+/// The public key of MSS, or of this the backend
 #[derive(Debug, Clone)]
 pub struct PublicKey(RsaPublicKey);
 

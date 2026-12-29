@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,9 +10,9 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-using Rfqontrol.Generated;
+using QraceControl.Generated;
 
-namespace Rfqontrol;
+namespace Qrace.Control;
 
 /// <summary>
 /// The sequencers of a cluster one by one. Slots count from 1 and sequencers from 0, and a setting that has parts is
@@ -27,7 +27,7 @@ public sealed partial class Cluster
         var (module, number) = CheckSequencer(slot, sequencer);
         lock (turn)
         {
-            RfqApi.QbloxUploadSequence(handle, module, number, sequence.Handle);
+            QraceControlApi.QbloxUploadSequence(handle, module, number, sequence.Handle);
         }
     }
 
@@ -37,7 +37,7 @@ public sealed partial class Cluster
         var (module, number) = CheckSequencer(slot, sequencer);
         lock (turn)
         {
-            RfqApi.QbloxArmSequencer(handle, module, number);
+            QraceControlApi.QbloxArmSequencer(handle, module, number);
         }
     }
 
@@ -47,7 +47,7 @@ public sealed partial class Cluster
         var (module, number) = CheckSequencer(slot, sequencer);
         lock (turn)
         {
-            RfqApi.QbloxStartSequencer(handle, module, number);
+            QraceControlApi.QbloxStartSequencer(handle, module, number);
         }
     }
 
@@ -57,7 +57,7 @@ public sealed partial class Cluster
         var (module, number) = CheckSequencer(slot, sequencer);
         lock (turn)
         {
-            RfqApi.QbloxStopSequencer(handle, module, number);
+            QraceControlApi.QbloxStopSequencer(handle, module, number);
         }
     }
 
@@ -67,7 +67,7 @@ public sealed partial class Cluster
         var (module, number) = CheckSequencer(slot, sequencer);
         lock (turn)
         {
-            RfqApi.QbloxDeleteAcquisitionData(handle, module, number);
+            QraceControlApi.QbloxDeleteAcquisitionData(handle, module, number);
         }
     }
 
@@ -76,7 +76,7 @@ public sealed partial class Cluster
     {
         lock (turn)
         {
-            RfqApi.QbloxStartAllSequencers(handle);
+            QraceControlApi.QbloxStartAllSequencers(handle);
         }
     }
 
@@ -85,7 +85,7 @@ public sealed partial class Cluster
     {
         lock (turn)
         {
-            RfqApi.QbloxStopAllSequencers(handle);
+            QraceControlApi.QbloxStopAllSequencers(handle);
         }
     }
 
@@ -94,7 +94,7 @@ public sealed partial class Cluster
     {
         lock (turn)
         {
-            RfqApi.QbloxCheckErrorQueue(handle);
+            QraceControlApi.QbloxCheckErrorQueue(handle);
         }
     }
 
@@ -104,7 +104,7 @@ public sealed partial class Cluster
         ArgumentNullException.ThrowIfNull(instructions);
         lock (turn)
         {
-            RfqApi.QbloxArm(handle, instructions.Handle);
+            QraceControlApi.QbloxArm(handle, instructions.Handle);
         }
     }
 
@@ -114,8 +114,8 @@ public sealed partial class Cluster
         var (module, number) = CheckSequencer(slot, sequencer);
         lock (turn)
         {
-            using var report = RfqApi.QbloxGetSequencerStatus(handle, module, number);
-            return new SequencerStatus(RfqApi.SequencerReportGet(report));
+            using var report = QraceControlApi.QbloxGetSequencerStatus(handle, module, number);
+            return new SequencerStatus(QraceControlApi.SequencerReportGet(report));
         }
     }
 
@@ -126,8 +126,8 @@ public sealed partial class Cluster
         var milliseconds = Arguments.CheckTimeout(timeout, nameof(timeout));
         lock (turn)
         {
-            using var report = RfqApi.QbloxWaitForSequencer(handle, module, number, milliseconds);
-            return new SequencerStatus(RfqApi.SequencerReportGet(report));
+            using var report = QraceControlApi.QbloxWaitForSequencer(handle, module, number, milliseconds);
+            return new SequencerStatus(QraceControlApi.SequencerReportGet(report));
         }
     }
 
@@ -137,7 +137,7 @@ public sealed partial class Cluster
         var (module, number) = CheckSequencer(slot, sequencer);
         lock (turn)
         {
-            using var acquisitions = RfqApi.QbloxGetAcquisitions(handle, module, number);
+            using var acquisitions = QraceControlApi.QbloxGetAcquisitions(handle, module, number);
             return ReadAll(acquisitions);
         }
     }
@@ -149,7 +149,7 @@ public sealed partial class Cluster
         Arguments.CheckText(name, nameof(name));
         lock (turn)
         {
-            RfqApi.QbloxStoreScopeAcquisition(handle, module, number, name);
+            QraceControlApi.QbloxStoreScopeAcquisition(handle, module, number, name);
         }
     }
 
@@ -158,7 +158,7 @@ public sealed partial class Cluster
     {
         lock (turn)
         {
-            RfqApi.QbloxSetReferenceSource(handle, isInternal);
+            QraceControlApi.QbloxSetReferenceSource(handle, isInternal);
         }
     }
 
@@ -169,7 +169,7 @@ public sealed partial class Cluster
         var number = Arguments.CheckCount(index, nameof(index));
         lock (turn)
         {
-            RfqApi.QbloxSetModuleParameter(handle, module, (RfqModuleParameter)parameter, number, value);
+            QraceControlApi.QbloxSetModuleParameter(handle, module, (QraceControlModuleParameter)parameter, number, value);
         }
     }
 
@@ -180,7 +180,7 @@ public sealed partial class Cluster
         var number = Arguments.CheckCount(index, nameof(index));
         lock (turn)
         {
-            return RfqApi.QbloxGetModuleParameter(handle, module, (RfqModuleParameter)parameter, number);
+            return QraceControlApi.QbloxGetModuleParameter(handle, module, (QraceControlModuleParameter)parameter, number);
         }
     }
 
@@ -190,7 +190,7 @@ public sealed partial class Cluster
         var (module, number) = CheckSequencer(slot, sequencer);
         lock (turn)
         {
-            return RfqApi.QbloxGetSequencerConfig(handle, module, number)!;
+            return QraceControlApi.QbloxGetSequencerConfig(handle, module, number)!;
         }
     }
 
@@ -201,7 +201,7 @@ public sealed partial class Cluster
         Arguments.CheckText(changesJson, nameof(changesJson));
         lock (turn)
         {
-            RfqApi.QbloxUpdateSequencerConfig(handle, module, number, changesJson);
+            QraceControlApi.QbloxUpdateSequencerConfig(handle, module, number, changesJson);
         }
     }
 
@@ -211,7 +211,7 @@ public sealed partial class Cluster
         var module = Arguments.CheckCount(slot, nameof(slot));
         lock (turn)
         {
-            return RfqApi.QbloxGetScopeConfig(handle, module)!;
+            return QraceControlApi.QbloxGetScopeConfig(handle, module)!;
         }
     }
 
@@ -222,7 +222,7 @@ public sealed partial class Cluster
         Arguments.CheckText(changesJson, nameof(changesJson));
         lock (turn)
         {
-            RfqApi.QbloxUpdateScopeConfig(handle, module, changesJson);
+            QraceControlApi.QbloxUpdateScopeConfig(handle, module, changesJson);
         }
     }
 
@@ -233,7 +233,7 @@ public sealed partial class Cluster
         var number = Arguments.CheckCount(channel, nameof(channel));
         lock (turn)
         {
-            return RfqApi.QbloxGetIoChannelConfig(handle, module, number)!;
+            return QraceControlApi.QbloxGetIoChannelConfig(handle, module, number)!;
         }
     }
 
@@ -245,7 +245,7 @@ public sealed partial class Cluster
         Arguments.CheckText(changesJson, nameof(changesJson));
         lock (turn)
         {
-            RfqApi.QbloxUpdateIoChannelConfig(handle, module, number, changesJson);
+            QraceControlApi.QbloxUpdateIoChannelConfig(handle, module, number, changesJson);
         }
     }
 
@@ -256,7 +256,7 @@ public sealed partial class Cluster
         var number = Arguments.CheckCount(channel, nameof(channel));
         lock (turn)
         {
-            return RfqApi.QbloxGetIoChannelScopeData(handle, module, number)!;
+            return QraceControlApi.QbloxGetIoChannelScopeData(handle, module, number)!;
         }
     }
 
@@ -266,7 +266,7 @@ public sealed partial class Cluster
         var (module, number) = CheckSequencer(slot, sequencer);
         lock (turn)
         {
-            using var channels = RfqApi.QbloxGetChannelMap(handle, module, number);
+            using var channels = QraceControlApi.QbloxGetChannelMap(handle, module, number);
             return Read(channels);
         }
     }
@@ -278,7 +278,7 @@ public sealed partial class Cluster
         var written = Write(map);
         lock (turn)
         {
-            RfqApi.QbloxSetChannelMap(handle, module, number, written);
+            QraceControlApi.QbloxSetChannelMap(handle, module, number, written);
         }
     }
 
@@ -288,7 +288,7 @@ public sealed partial class Cluster
         var (module, number) = CheckSequencer(slot, sequencer);
         lock (turn)
         {
-            using var channels = RfqApi.QbloxGetAcquisitionChannelMap(handle, module, number);
+            using var channels = QraceControlApi.QbloxGetAcquisitionChannelMap(handle, module, number);
             return Read(channels);
         }
     }
@@ -300,7 +300,7 @@ public sealed partial class Cluster
         var written = Write(map);
         lock (turn)
         {
-            RfqApi.QbloxSetAcquisitionChannelMap(handle, module, number, written);
+            QraceControlApi.QbloxSetAcquisitionChannelMap(handle, module, number, written);
         }
     }
 
@@ -309,19 +309,19 @@ public sealed partial class Cluster
         return (Arguments.CheckCount(slot, nameof(slot)), Arguments.CheckCount(sequencer, nameof(sequencer)));
     }
 
-    private static Dictionary<string, SequencerAcquisition> ReadAll(RfqAcquisitions acquisitions)
+    private static Dictionary<string, SequencerAcquisition> ReadAll(QraceControlAcquisitions acquisitions)
     {
         var read = new Dictionary<string, SequencerAcquisition>();
-        var count = RfqApi.AcquisitionsGetCount(acquisitions);
+        var count = QraceControlApi.AcquisitionsGetCount(acquisitions);
         for (nuint index = 0; index < count; index++)
         {
-            var acquisition = RfqApi.AcquisitionsGet(acquisitions, index);
+            var acquisition = QraceControlApi.AcquisitionsGet(acquisitions, index);
             read.Add(acquisition.Name!, Read(acquisition));
         }
         return read;
     }
 
-    private static SequencerAcquisition Read(RfqAcquisition acquisition)
+    private static SequencerAcquisition Read(QraceControlAcquisition acquisition)
     {
         var bins = new IntegratedBins(
             acquisition.IntegrationPath0,
@@ -332,22 +332,22 @@ public sealed partial class Cluster
             (int)acquisition.Index, Read(acquisition.ScopePath0), Read(acquisition.ScopePath1), bins);
     }
 
-    private static ScopePath Read(RfqScopePath path)
+    private static ScopePath Read(QraceControlScopePath path)
     {
         return new ScopePath(path.Data, path.IsOutOfRange, (int)path.AvgCnt);
     }
 
-    private static ChannelMap Read(RfqChannels channels)
+    private static ChannelMap Read(QraceControlChannels channels)
     {
-        var map = RfqApi.ChannelsGet(channels);
+        var map = QraceControlApi.ChannelsGet(channels);
         return new ChannelMap(
             [.. map.Path0.Select(channel => (int)channel)], [.. map.Path1.Select(channel => (int)channel)]);
     }
 
-    private static RfqChannelMap Write(ChannelMap map)
+    private static QraceControlChannelMap Write(ChannelMap map)
     {
         ArgumentNullException.ThrowIfNull(map);
-        return new RfqChannelMap
+        return new QraceControlChannelMap
         {
             Path0 = [.. map.Path0.Select(channel => Arguments.CheckCount(channel, nameof(map)))],
             Path1 = [.. map.Path1.Select(channel => Arguments.CheckCount(channel, nameof(map)))],

@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -11,12 +11,12 @@
 // that they have been altered from the originals.
 //
 
-package alqontrol
+package qrace
 
 import (
 	"context"
 
-	layer "github.com/chalmersnextlabs/alqontrol/bindings/go/internal/generated/alqontrol"
+	layer "github.com/qrace-org/qrace/qrace-sdk/bindings/go/internal/generated/qrace"
 )
 
 // NumTurns is how many calls that may take long run at once.

@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-use alqontrol_transpiler::Target;
+use qrace_sdk_transpiler::Target;
 
 const DRIVE: &str = r#""rxy": {"amp180": 0.1, "beta": 0.0, "duration": 2e-8},
     "clock_freqs": {"f01": 5e9}"#;
@@ -112,7 +112,7 @@ fn a_qubit_needs_all_that_a_rotation_is_played_with() {
 }
 
 #[test]
-fn a_coupling_is_one_whose_edge_rfqontrol_plays_both_ways_round() {
+fn a_coupling_is_one_whose_edge_control_plays_both_ways_round() {
     let elements = ["q0", "q1", "q2", "q3"].map(|name| get_element(name, DRIVE));
     let rename = |edge: String, name: &str| edge.replacen("q2_q3", name, 1);
     let edges = [

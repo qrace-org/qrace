@@ -4,8 +4,8 @@ The Python wrapper is in `bindings/python`. It binds the Rust API with PyO3 and 
 `qblox-instruments`.
 
 ```python
-from rfqontrol import RfqontrolError
-from rfqontrol.qblox import Cluster, Sequence, Waveform
+from qrace.control import ControlError
+from qrace.control.qblox import Cluster, Sequence, Waveform
 
 sequence = Sequence(
     program="play 0, 0, 100\nstop",
@@ -19,7 +19,7 @@ try:
         cluster.start_sequencer(2, 0)
         status = cluster.wait_for_sequencer(2, 0, timeout=10.0)
         print(status.state)  # a SequencerState, such as SequencerState.STOPPED
-except RfqontrolError as error:
+except ControlError as error:
     print(error.kind, error)  # an ErrorKind, such as ErrorKind.TIMEOUT
 ```
 
@@ -57,7 +57,7 @@ Timeouts are seconds, as floats, and default to 10.
 | `get_acquisitions(slot, sequencer)` | A mapping by acquisition name to an `Acquisition`: `index`, and `acquisition.scope` and `acquisition.bins` (`integration.path0`, `integration.path1`, `threshold`, `avg_cnt`), as `qblox-instruments` returns them. Empty bins are NaN. |
 | `check_error_queue()` | Nothing; raises if the queue held anything. |
 | `set_reference_source(is_internal)` | Nothing. |
-| `set_module_parameter(slot, parameter, index, value)`, `get_module_parameter(slot, parameter, index)` | Nothing, and a `float`. `parameter` is a `rfqontrol.qblox.ModuleParameter`: `OUTPUT_ATTENUATION`, `INPUT_ATTENUATION`, `INPUT_GAIN`, `DAC_OFFSET`, `OUTPUT_AMPLIFIER_OFFSET`, `INPUT_OFFSET`, `LO_FREQUENCY` or `LO_ENABLED`. |
+| `set_module_parameter(slot, parameter, index, value)`, `get_module_parameter(slot, parameter, index)` | Nothing, and a `float`. `parameter` is a `qrace.control.qblox.ModuleParameter`: `OUTPUT_ATTENUATION`, `INPUT_ATTENUATION`, `INPUT_GAIN`, `DAC_OFFSET`, `OUTPUT_AMPLIFIER_OFFSET`, `INPUT_OFFSET`, `LO_FREQUENCY` or `LO_ENABLED`. |
 | `get_sequencer_config(slot, sequencer)`, `get_scope_config(slot)` | A dict, as the cluster keeps it: the instrument's own JSON, and the one place a dict stays, as its settings are open-ended. |
 | `update_sequencer_config(slot, sequencer, changes)`, `update_scope_config(slot, changes)` | Nothing. `changes` is a dict from JSON pointer to value: `{"/awg/0/nco/freq_hz": 50e6}`. |
 | `get_io_channel_config(slot, channel)`, `update_io_channel_config(slot, channel, changes)` | The configuration of a channel of a [QTM](./qblox-compiler.md#the-qtm), a dict; `changes` is a dict from the name of a value to what to set it to: `{"out_mode": "high"}`. |
@@ -70,16 +70,16 @@ Timeouts are seconds, as floats, and default to 10.
 
 ## Types
 
-What a cluster answers and is given, a chip and its wiring, and a ramp are rfqontrol's own Rust
+What a cluster answers and is given, a chip and its wiring, and a ramp are qrace-control's own Rust
 types, as frozen classes made by keyword, `Waveform(data=[0.5] * 4, index=0)`, with an attribute for
 each field. Each is checked by Rust where it is made, so none that is wrong exists:
 
 - A value of the wrong Python type, or a keyword the class does not have, raises `TypeError`.
 - A value Rust refuses, such as a sample outside -1 to 1, a negative index or a NaN gain, raises
-  `RfqontrolError` of the kind `ErrorKind.INVALID_INPUT`.
+  `ControlError` of the kind `ErrorKind.INVALID_INPUT`.
 
 `to_dict()` gives the plain values of one, with an enum as its value, and `from_dict(data)` reads
-them back; anything wrong in what it reads, a type included, is an `RfqontrolError` of the kind
+them back; anything wrong in what it reads, a type included, is a `ControlError` of the kind
 `ErrorKind.INVALID_INPUT`. `replace(**changes)` is a copy with some fields changed, checked again.
 Two are equal if their fields are, NaN equal to NaN, and hash alike if they are equal; they pickle
 and copy.
@@ -87,19 +87,19 @@ and copy.
 The enums, such as `SequencerState`, `ModuleParameter` and `Span`, are `enum.Enum` classes made from
 the Rust ones. A field or an argument takes a member, not its name; `from_dict` takes its value.
 
-A failing call raises `RfqontrolError`, with a `kind`, the `line` and `column` of a program it is
+A failing call raises `ControlError`, with a `kind`, the `line` and `column` of a program it is
 at, the `reason` without either, and, for many refusals of a program, a
 [`detail`](./errors.md) that says what it is about.
 
 ## Configurations, schedules and instructions
 
 A hardware configuration, a device configuration, a schedule and instructions are types of their own,
-not dicts or text: `rfqontrol.qblox.HardwareConfig`, `rfqontrol.DeviceConfig`, `rfqontrol.Schedule`,
-`rfqontrol.qblox.TimedSchedule`, `rfqontrol.qblox.ClusterInstructions` and
-`rfqontrol.qblox.CompiledInstructions`. Each is made by `from_dict(data)`, `from_json(text)` or
+not dicts or text: `qrace.control.qblox.HardwareConfig`, `control.DeviceConfig`, `control.Schedule`,
+`qrace.control.qblox.TimedSchedule`, `qrace.control.qblox.ClusterInstructions` and
+`qrace.control.qblox.CompiledInstructions`. Each is made by `from_dict(data)`, `from_json(text)` or
 `from_file(path)` (and `from_yaml(text)` for the two configurations; a file is read by its
 extension, `.json`, `.yaml` or `.yml`), and is read once, there: an attribute it does not have, one
-of the wrong type or one out of its range raises `RfqontrolError` of the kind
+of the wrong type or one out of its range raises `ControlError` of the kind
 `ErrorKind.INVALID_INPUT`, so none that is wrong exists to be compiled. It cannot change; `to_dict()`
 gives its plain values and `to_json()` its JSON, for what a caller wants to inspect or to edit and
 read again. A function that takes one has nothing left to check, and a string or a dict where one is
@@ -113,14 +113,14 @@ What a caller needs of them are attributes:
 | --- | --- |
 | `DeviceConfig` | `name`, `scheduling_strategy` (a `SchedulingStrategy`), `elements` (the names of its qubits). `DeviceConfig(name="chip")` is one of no qubits, for a schedule of pulses alone. |
 | `Schedule` | `name`, `repetitions`, `acquisitions` (label to bit or `None`, for a device that numbers them), and `with_repetitions(n)`: a copy run `n` times. |
-| `TimedSchedule` | `name`, `repetitions`, `clocks`, `duration` (seconds until its last operation ends), `operations` (each a `TimedOperation` with `time`, `duration` and `operation`, the typed operation of `rfqontrol.operations`), `leaf_operations` (those inside inner schedules and loops too, a loop's first pass only) and `with_repetitions(n)`. |
+| `TimedSchedule` | `name`, `repetitions`, `clocks`, `duration` (seconds until its last operation ends), `operations` (each a `TimedOperation` with `time`, `duration` and `operation`, the typed operation of `qrace.control.operations`), `leaf_operations` (those inside inner schedules and loops too, a loop's first pass only) and `with_repetitions(n)`. |
 | `CompiledInstructions` | `clusters`, each cluster's `ClusterInstructions` by name, the same objects on each access, and `generic`. |
 | `ClusterInstructions` | `repetitions`. |
 
 ## Build a schedule
 
-A schedule is built in code with `rfqontrol.ScheduleBuilder` and the operation classes of
-`rfqontrol.operations`, which are qblox-scheduler's: the gates (`X`, `Rxy`, `CZ`, `Measure`,
+A schedule is built in code with `control.ScheduleBuilder` and the operation classes of
+`qrace.control.operations`, which are qblox-scheduler's: the gates (`X`, `Rxy`, `CZ`, `Measure`,
 `Reset`, ...), the pulse-level operations (`SquarePulse`, `DRAGPulse`, `NumericalPulse`,
 `SetClockFrequency`, `ThresholdedIQIntegration`, `Timetag`, ...), `LoopOperation` and
 `ConditionalOperation`. Each is a frozen class made by keyword, as the records are, and Rust checks
@@ -130,8 +130,8 @@ their units are qblox-scheduler's: seconds, degrees, hertz, and amplitudes as fr
 a clock that can be left out is `cl0.baseband`, or `digital` on a digital port.
 
 ```python
-from rfqontrol import ReferencePoint, ScheduleBuilder, TimingConstraint
-from rfqontrol.operations import H, LoopOperation, Measure, Reset, SquarePulse, X
+from qrace.control import ReferencePoint, ScheduleBuilder, TimingConstraint
+from qrace.control.operations import H, LoopOperation, Measure, Reset, SquarePulse, X
 
 builder = ScheduleBuilder(name="ramsey", repetitions=1024, clocks={"q0.01": 5.1e9})
 builder.add(Reset(qubits=("q0",)))
@@ -141,7 +141,7 @@ builder.add(SquarePulse(amplitude=0.25, duration=20e-9, port="q0:mw"),
 builder.add(LoopOperation(body=X(qubit="q0"), repetitions=4))
 builder.add(Measure(qubits=("q0",), acq_label="m0"),
             timing_constraints=(TimingConstraint(rel_time=1e-6),))
-schedule = builder.build()  # an rfqontrol.Schedule
+schedule = builder.build()  # a control.Schedule
 ```
 
 `add(operation, *, label, rel_time, ref_op, ref_pt, ref_pt_new, timing_constraints)` places an
@@ -154,18 +154,18 @@ these classes are.
 
 ## Run a program
 
-`rfqontrol.compile(program, device_config, hardware_config, repetitions=1)` compiles an
+`control.compile(program, device_config, hardware_config, repetitions=1)` compiles an
 [OpenQASM 3](./openqasm.md) program (text, as it is written) for the clusters of a hardware
 configuration, with a `DeviceConfig` and a `HardwareConfig`.
 
 ```python
 from pathlib import Path
 
-import rfqontrol
-from rfqontrol import DeviceConfig
-from rfqontrol.qblox import Cluster, HardwareConfig
+from qrace import control
+from qrace.control import DeviceConfig
+from qrace.control.qblox import Cluster, HardwareConfig
 
-compiled = rfqontrol.compile(
+compiled = control.compile(
     Path("program.qasm").read_text(),
     DeviceConfig.from_file("device.yaml"),
     HardwareConfig.from_file("hardware.yaml"),
@@ -182,10 +182,10 @@ bits = results["c"].values  # 0.0 or 1.0 for every repetition
 ```
 
 For a register, `bit[2] c;`, the results are `c[0]` and `c[1]`, and
-`rfqontrol.qblox.join_bits(results, "c")` is a list of one `int` for each repetition, with `c[0]` as
+`qrace.control.qblox.join_bits(results, "c")` is a list of one `int` for each repetition, with `c[0]` as
 its lowest bit: see [the bits of a register](./qblox-compiler.md#the-bits-of-a-register).
 
-`rfqontrol.compute_outputs(program, results, 1024)` is a dict by name of an `OutputResult` for each
+`control.compute_outputs(program, results, 1024)` is a dict by name of an `OutputResult` for each
 [`output`](./openqasm.md#outputs) of the program: `kind` (an `OutputType`), `width`, `shape` and
 `values`, a tuple of `bool`, `int` or `float`, repetition by repetition. It takes `inputs`,
 `includes` and `time_step` as `compile` does.
@@ -195,7 +195,7 @@ The values of the program's [inputs](./openqasm.md#inputs) and the text of the
 `convert_to_schedule`:
 
 ```python
-compiled = rfqontrol.compile(
+compiled = control.compile(
     program, device, hardware, 1024,
     inputs={"theta": 0.5, "count": 3},
     includes={"mygates.inc": Path("mygates.inc").read_text()},
@@ -205,38 +205,38 @@ compiled = rfqontrol.compile(
 An input that is an array is given a list, with a list in it for each dimension after the first:
 `inputs={"places": [3, 1, 2]}`.
 
-`rfqontrol.inspect_program(program, includes=...)` reads what a program declares, without
+`control.inspect_program(program, includes=...)` reads what a program declares, without
 converting it: `qubit_registers` and `bit_registers` (each a `name`, a `size` and whether it
 `is_global`, in the order declared), the `highest_hardware_qubit` `$i` named anywhere, the
 `calibrations` (the `name`, `qubits`, `argument_count` and `has_result` of each `defcal`) and the
 `externs` (`name`, `argument_count`), those of included files among them, and the `frames`
 that `cal`s and `defcal`s name, whether or not anything has them. It only parses, so a
 register of any size is reported, and it is cheap enough to check every program that is
-uploaded. In Rust it is `rfqontrol::schedule::inspect_program`, in Go
-`qasm.Inspect` and in C `rfq_qasm_inspect`.
+uploaded. In Rust it is `qrace_control::schedule::inspect_program`, in Go
+`qasm.Inspect` and in C `qrace_control_qasm_inspect`.
 
 `max_operations`, another keyword argument of both, is the most operations the schedule may
 have, those inside loops counted once: a program that needs more is `UNSUPPORTED` while it is
 converted. Without it there is no limit, and a loop that is written out, as every loop is under
 numbered acquisitions, can ask for millions of operations. Go has it as `Options.MaxOperations`,
-and C as `rfq_conversion_options_set_max_operations`.
+and C as `qrace_control_conversion_options_set_max_operations`.
 
 `time_step`, another keyword argument of both, is how long [`1dt`](./openqasm.md#the-unit-dt) is, in
-seconds: `rfqontrol.compile(program, device, hardware, time_step=1e-9)`. It is a number: `True` is a
+seconds: `control.compile(program, device, hardware, time_step=1e-9)`. It is a number: `True` is a
 `TypeError`.
 
-`rfqontrol.convert_to_schedule(program, repetitions=1024)` returns the [`Schedule`](./schedule.md)
+`control.convert_to_schedule(program, repetitions=1024)` returns the [`Schedule`](./schedule.md)
 the program is, run once if `repetitions` is not given; `schedule.with_repetitions(n)` is a copy run
 `n` times. `examples/run_program.py` runs a program file and counts what each bit measured, and
 `examples/run_two_qubits.py` first sets the flux biases on an SPI rack.
 
 ## Set an SPI rack
 
-`rfqontrol.spirack.SpiRack` sets and reads the currents and voltages of a
+`qrace.control.spirack.SpiRack` sets and reads the currents and voltages of a
 [Qblox SPI rack](./spi-rack.md).
 
 ```python
-from rfqontrol.spirack import Ramp, SpiModuleType, SpiRack
+from qrace.control.spirack import Ramp, SpiModuleType, SpiRack
 
 with SpiRack.connect("/dev/ttyACM0", timeout=1.0) as rack:
     rack.add_spi_module(2, SpiModuleType.S4G)          # the module at address 2 is an S4g
@@ -276,12 +276,12 @@ except KeyboardInterrupt:
 
 ## Start a twin
 
-`rfqontrol.twin.Twin` starts the [twin](./twin.md), a chip behind an emulated cluster and SPI
+`qrace.twin.Twin` starts the [twin](./twin.md), a chip behind an emulated cluster and SPI
 racks, for tests:
 
 ```python
-from rfqontrol.qblox import Cluster
-from rfqontrol.twin import Chip, Twin, Wiring
+from qrace.control.qblox import Cluster
+from qrace.twin import Chip, Twin, Wiring
 
 chip = Chip.from_file("chip.toml")
 wiring = Wiring.from_file("wiring.toml")
@@ -297,7 +297,7 @@ A chip and a wiring are [types](#types) of the twin's Rust ones: `Chip`, `Transm
 with a misspelled name or a t2 above twice its t1 exists to be started:
 
 ```python
-from rfqontrol.twin import Chip, Resonator, Transmon
+from qrace.twin import Chip, Resonator, Transmon
 
 transmon = Transmon(frequency=4.8e9, anharmonicity=-230e6, rabi_frequency=25e6, t1=60e-6, t2=50e-6)
 resonator = Resonator(frequency=6.5e9, dispersive_shift=-1e6, bare_frequency=6.502e9,
@@ -309,7 +309,7 @@ chip = Chip(transmons={"q0": transmon}, resonators={"q0": resonator}, flux_phase
 `.yaml` or `.yml`), and `Wiring`'s, check as they read. `PhaseDirection` and `ModuleType` are enums.
 
 `Twin.start` takes the keywords `cluster`, `port`, `seed`, `modules` (a `ModuleType` by slot) and
-`idn`. A chip and a wiring that do not fit, or an option that is refused, raise `RfqontrolError` of
+`idn`. A chip and a wiring that do not fit, or an option that is refused, raise `ControlError` of
 the kind `ErrorKind.INVALID_INPUT`, and an instrument that cannot listen, as on a port in use, of the kind
 `ErrorKind.CONNECTION`. The twin stops at the end of the `with`, at `stop()`, or once nothing refers to it.
 `other_clusters` names the further clusters of [a twin of several](./twin.md#several-clusters), each an
@@ -317,7 +317,7 @@ the kind `ErrorKind.INVALID_INPUT`, and an instrument that cannot listen, as on 
 
 ## Compile a schedule
 
-`rfqontrol.qblox.compile(schedule, hardware_config)` compiles a
+`qrace.control.qblox.compile(schedule, hardware_config)` compiles a
 [timed schedule](./timed-schedule.md) for the clusters of a
 [hardware configuration](./qblox-compiler.md#hardware-configuration), a `TimedSchedule` and a
 `HardwareConfig`. The result is a `CompiledInstructions`: `clusters`, each cluster's
@@ -327,7 +327,7 @@ the kind `ErrorKind.INVALID_INPUT`, and an instrument that cannot listen, as on 
 ```python
 from pathlib import Path
 
-from rfqontrol.qblox import Cluster, HardwareConfig, TimedSchedule, compile
+from qrace.control.qblox import Cluster, HardwareConfig, TimedSchedule, compile
 
 compiled = compile(TimedSchedule.from_file("schedule.json"), HardwareConfig.from_file("hardware.yaml"))
 instructions = compiled.clusters["cluster0"]  # by cluster name
@@ -345,13 +345,13 @@ with Cluster.connect("192.168.0.2") as cluster:
 survive `json.dumps` and `json.loads`; `ClusterInstructions.from_json` and `from_dict` read them
 again, and refuse what is not instructions.
 
-`rfqontrol.compile_to_device(schedule, device_config)` compiles a [schedule](./schedule.md) of gates
+`control.compile_to_device(schedule, device_config)` compiles a [schedule](./schedule.md) of gates
 to a `TimedSchedule` with a [device configuration](./device-configuration.md): a `Schedule` and a
 `DeviceConfig`. A device configuration read with `json.load` and made with `DeviceConfig.from_dict`
 may have `nan` where a value is not set.
 
 ```python
-from rfqontrol import DeviceConfig, Schedule, compile_to_device
+from qrace.control import DeviceConfig, Schedule, compile_to_device
 
 timed = compile_to_device(Schedule.from_file("gates.json"), DeviceConfig.from_file("device.yaml"))
 compiled = compile(timed, HardwareConfig.from_file("hardware.yaml"))
@@ -374,14 +374,14 @@ bins.integration.path0  # ten floats
 bins.avg_cnt            # ten ints
 ```
 
-Every failing call raises `rfqontrol.RfqontrolError`. Its `kind` is an `rfqontrol.ErrorKind`: `CONNECTION`,
+Every failing call raises `control.ControlError`. Its `kind` is a `control.ErrorKind`: `CONNECTION`,
 `TIMEOUT`, `PROTOCOL`, `INSTRUMENT`, `UNSUPPORTED`, `INVALID_INPUT`, `STOPPED` or `INTERNAL`.
 Its `line` and `column` are where in the text of a program the failure is, from 1, or `None`.
 An argument of the wrong type raises `TypeError`, as in any Python call: so does a dict or text
 where a `Schedule`, a configuration or instructions are wanted, and the name of a member where an
-enum is. An argument out of its range, such as `repetitions=0`, raises `RfqontrolError` of the kind
+enum is. An argument out of its range, such as `repetitions=0`, raises `ControlError` of the kind
 `INVALID_INPUT`. `Cluster()` raises `TypeError`: a cluster is made with `Cluster.connect`. An
-`RfqontrolError` pickles with its kind and place.
+`ControlError` pickles with its kind and place.
 
 Calls release the interpreter lock while they wait for the cluster. Several threads may share a
 `Cluster`; their calls run one at a time.

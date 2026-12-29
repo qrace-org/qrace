@@ -1,6 +1,6 @@
-# This code is part of rfqontrol-tuner.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -10,7 +10,7 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-"""Tunes a qubit of a chip on rfqontrol's twin, and prints what each node found.
+"""Tunes a qubit of a chip on qrace-control's twin, and prints what each node found.
 
     uv run examples/tune_qubit.py [CHIP_FOLDER] [QUBIT] [TARGET]
 
@@ -22,9 +22,9 @@ test chip to ramsey_correction.
 import sys
 from pathlib import Path
 
-from rfqontrol.qblox import HardwareConfig
-from rfqontrol.twin import Chip, Twin, Wiring
-from rfqontrol_tuner import DeviceConfig, Event, NodeConfig, Progress, Session
+from qrace.control.qblox import HardwareConfig
+from qrace.tuner import DeviceConfig, Event, NodeConfig, Progress, Session
+from qrace.twin import Chip, Twin, Wiring
 
 CHIP = Path(__file__).resolve().parents[3] / "crates/tuner/tests/chips/two_transmons"
 QUBIT = "q06"

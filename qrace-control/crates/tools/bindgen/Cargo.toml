@@ -1,5 +1,5 @@
 [package]
-name = "rfqontrol-bindgen"
+name = "qrace-control-bindgen"
 description = "Writes the low layer of a wrapper in another language from the Rust source of a C ABI"
 version.workspace = true
 edition.workspace = true

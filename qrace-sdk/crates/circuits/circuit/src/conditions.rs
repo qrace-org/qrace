@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -13,11 +13,11 @@
 //! Conditions on bits as a program writes them.
 //!
 //! A cluster plays on six conditions only: any of some bits is 1, or all are, or not, or two
-//! bits differ, or not. One that is any of them is written so that rfqontrol sees which.
+//! bits differ, or not. One that is any of them is written so that qrace-control sees which.
 
-use alqontrol_evaluator::{Condition, Register};
-use rfqontrol_error::{Error, ErrorKind, Result};
-use rfqontrol_qasm::ast::{BinaryOperator, Expression, ExpressionKind};
+use qrace_control_error::{Error, ErrorKind, Result};
+use qrace_control_qasm::ast::{BinaryOperator, Expression, ExpressionKind};
+use qrace_sdk_evaluator::{Condition, Register};
 
 use crate::syntax::{get_binary, get_bool, get_member_value, get_not};
 

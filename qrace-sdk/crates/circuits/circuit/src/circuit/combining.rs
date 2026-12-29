@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,9 +12,9 @@
 
 //! Circuits made of others: one after another, undone, controlled and repeated.
 
-use alqontrol_evaluator::{Evaluation, Register, evaluate_after_another, get_standard_gate};
-use rfqontrol_error::{Error, ErrorKind, Result};
-use rfqontrol_qasm::ast::StatementKind;
+use qrace_control_error::{Error, ErrorKind, Result};
+use qrace_control_qasm::ast::StatementKind;
+use qrace_sdk_evaluator::{Evaluation, Register, evaluate_after_another, get_standard_gate};
 
 use super::{QuantumCircuit, check_fits, get_invalid, get_operand, get_register};
 use crate::rewriting::{add_controls, get_inverse, place};

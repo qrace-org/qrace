@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -16,20 +16,20 @@ use std::ffi::{CStr, CString, c_char};
 use std::ptr;
 use std::time::Duration;
 
-use rfqontrol::qblox::Cluster;
-use rfqontrol::spirack::SpiRack;
-use rfqontrol_twin_ffi::*;
+use qrace_control::qblox::Cluster;
+use qrace_control::spirack::SpiRack;
+use qrace_twin_ffi::*;
 use serde_json::Value;
 
 const CHIP: &str = include_str!("../../twin/tests/data/pair_chip.toml");
 const WIRING: &str = include_str!("../../twin/tests/data/pair_wiring.toml");
 const TIMEOUT: Duration = Duration::from_secs(5);
-const TOML: RfqFormat = RfqFormat::RFQ_FORMAT_TOML;
-const JSON: RfqFormat = RfqFormat::RFQ_FORMAT_JSON;
+const TOML: QraceControlFormat = QraceControlFormat::QRACE_CONTROL_FORMAT_TOML;
+const JSON: QraceControlFormat = QraceControlFormat::QRACE_CONTROL_FORMAT_JSON;
 
 fn get_last_error() -> String {
     // SAFETY: the library returns a zero-terminated string it owns, never null.
-    unsafe { CStr::from_ptr(rfq_twin_last_error_message()) }
+    unsafe { CStr::from_ptr(qrace_twin_last_error_message()) }
         .to_string_lossy()
         .into_owned()
 }
@@ -40,18 +40,18 @@ fn take_json(json: *mut c_char) -> Value {
     // SAFETY: the library returned a zero-terminated string, freed once below.
     let text = unsafe { CStr::from_ptr(json) }.to_str().unwrap().to_owned();
     // SAFETY: as above.
-    unsafe { rfq_twin_free_string(json) };
+    unsafe { qrace_twin_free_string(json) };
     serde_json::from_str(&text).unwrap()
 }
 
 /// A chip read by the library, freed when dropped.
 #[derive(Debug)]
-struct Chip(*mut RfqTwinChip);
+struct Chip(*mut QraceTwinChip);
 
 impl Drop for Chip {
     fn drop(&mut self) {
         // SAFETY: the handle came from the library and is freed once.
-        unsafe { rfq_twin_chip_free(self.0) };
+        unsafe { qrace_twin_chip_free(self.0) };
     }
 }
 
@@ -59,20 +59,25 @@ impl Chip {
     fn to_json(&self) -> Value {
         let mut json = ptr::null_mut();
         // SAFETY: the handle is live, and `json` can be written to.
-        let status = unsafe { rfq_twin_chip_to_json(self.0, &mut json) };
-        assert_eq!(status, RfqTwinStatus::RFQ_TWIN_OK, "{}", get_last_error());
+        let status = unsafe { qrace_twin_chip_to_json(self.0, &mut json) };
+        assert_eq!(
+            status,
+            QraceTwinStatus::QRACE_TWIN_OK,
+            "{}",
+            get_last_error()
+        );
         take_json(json)
     }
 }
 
 /// A wiring read by the library, freed when dropped.
 #[derive(Debug)]
-struct Wiring(*mut RfqTwinWiring);
+struct Wiring(*mut QraceTwinWiring);
 
 impl Drop for Wiring {
     fn drop(&mut self) {
         // SAFETY: the handle came from the library and is freed once.
-        unsafe { rfq_twin_wiring_free(self.0) };
+        unsafe { qrace_twin_wiring_free(self.0) };
     }
 }
 
@@ -80,54 +85,60 @@ impl Wiring {
     fn to_json(&self) -> Value {
         let mut json = ptr::null_mut();
         // SAFETY: the handle is live, and `json` can be written to.
-        let status = unsafe { rfq_twin_wiring_to_json(self.0, &mut json) };
-        assert_eq!(status, RfqTwinStatus::RFQ_TWIN_OK, "{}", get_last_error());
+        let status = unsafe { qrace_twin_wiring_to_json(self.0, &mut json) };
+        assert_eq!(
+            status,
+            QraceTwinStatus::QRACE_TWIN_OK,
+            "{}",
+            get_last_error()
+        );
         take_json(json)
     }
 }
 
-type Reader<H> = unsafe extern "C" fn(*const c_char, RfqFormat, *mut *mut H) -> RfqTwinStatus;
+type Reader<H> =
+    unsafe extern "C" fn(*const c_char, QraceControlFormat, *mut *mut H) -> QraceTwinStatus;
 
 /// Reads text with a reader of the library: its handle, or the message of its failure, which
 /// leaves none.
-fn read<H>(reader: Reader<H>, text: &str, format: RfqFormat) -> Result<*mut H, String> {
+fn read<H>(reader: Reader<H>, text: &str, format: QraceControlFormat) -> Result<*mut H, String> {
     let text = CString::new(text).unwrap();
     let mut handle = ptr::dangling_mut();
     // SAFETY: `text` is a C string, and `handle` a local the callee may write to.
     let status = unsafe { reader(text.as_ptr(), format, &mut handle) };
-    if status == RfqTwinStatus::RFQ_TWIN_OK {
+    if status == QraceTwinStatus::QRACE_TWIN_OK {
         assert!(!handle.is_null());
         Ok(handle)
     } else {
-        assert_eq!(status, RfqTwinStatus::RFQ_TWIN_INVALID_INPUT);
+        assert_eq!(status, QraceTwinStatus::QRACE_TWIN_INVALID_INPUT);
         assert!(handle.is_null());
         Err(get_last_error())
     }
 }
 
-fn read_chip(text: &str, format: RfqFormat) -> Result<Chip, String> {
-    read(rfq_twin_chip_read, text, format).map(Chip)
+fn read_chip(text: &str, format: QraceControlFormat) -> Result<Chip, String> {
+    read(qrace_twin_chip_read, text, format).map(Chip)
 }
 
-fn read_wiring(text: &str, format: RfqFormat) -> Result<Wiring, String> {
-    read(rfq_twin_wiring_read, text, format).map(Wiring)
+fn read_wiring(text: &str, format: QraceControlFormat) -> Result<Wiring, String> {
+    read(qrace_twin_wiring_read, text, format).map(Wiring)
 }
 
 fn start(
     chip: &Chip,
     wiring: &Wiring,
-    options: Option<&RfqTwinOptions>,
-) -> (RfqTwinStatus, *mut RfqTwin) {
+    options: Option<&QraceTwinOptions>,
+) -> (QraceTwinStatus, *mut QraceControlTwin) {
     let options = options.map_or(ptr::null(), ptr::from_ref);
     let mut twin = ptr::dangling_mut();
     // SAFETY: the handles are live, `options` null or valid, and `twin` a local the callee may
     // write to.
-    let status = unsafe { rfq_twin_start(chip.0, wiring.0, options, &mut twin) };
+    let status = unsafe { qrace_twin_start(chip.0, wiring.0, options, &mut twin) };
     (status, twin)
 }
 
-fn get_options() -> RfqTwinOptions {
-    RfqTwinOptions {
+fn get_options() -> QraceTwinOptions {
+    QraceTwinOptions {
         cluster: ptr::null(),
         port: 0,
         seed: ptr::null(),
@@ -145,8 +156,8 @@ fn get_string(text: *const c_char) -> String {
 }
 
 /// The addresses of a running twin: the cluster's, and each rack's by name.
-fn get_addresses(twin: *const RfqTwin) -> (String, Vec<(String, String)>) {
-    let mut addresses = RfqTwinAddresses {
+fn get_addresses(twin: *const QraceControlTwin) -> (String, Vec<(String, String)>) {
+    let mut addresses = QraceTwinAddresses {
         cluster: ptr::null(),
         racks: ptr::null(),
         rack_count: 0,
@@ -154,8 +165,13 @@ fn get_addresses(twin: *const RfqTwin) -> (String, Vec<(String, String)>) {
         other_cluster_count: 0,
     };
     // SAFETY: `twin` is running, and `addresses` a local the callee may write to.
-    let status = unsafe { rfq_twin_get_addresses(twin, &mut addresses) };
-    assert_eq!(status, RfqTwinStatus::RFQ_TWIN_OK, "{}", get_last_error());
+    let status = unsafe { qrace_twin_get_addresses(twin, &mut addresses) };
+    assert_eq!(
+        status,
+        QraceTwinStatus::QRACE_TWIN_OK,
+        "{}",
+        get_last_error()
+    );
     // SAFETY: the library gives `rack_count` racks, which last until the twin is stopped.
     let racks = unsafe { std::slice::from_raw_parts(addresses.racks, addresses.rack_count) };
     let racks = racks
@@ -172,18 +188,23 @@ fn a_twin_is_started_read_and_stopped() {
         read_wiring(WIRING, TOML).unwrap(),
     );
     let seed = 7;
-    let qcm = [RfqTwinModule {
+    let qcm = [QraceTwinModule {
         slot: 6,
-        module_type: RfqTwinModuleType::RFQ_TWIN_QCM,
+        module_type: QraceTwinModuleType::QRACE_TWIN_QCM,
     }];
-    let options = RfqTwinOptions {
+    let options = QraceTwinOptions {
         seed: &seed,
         modules: qcm.as_ptr(),
         module_count: qcm.len(),
         ..get_options()
     };
     let (status, twin) = start(&chip, &wiring, Some(&options));
-    assert_eq!(status, RfqTwinStatus::RFQ_TWIN_OK, "{}", get_last_error());
+    assert_eq!(
+        status,
+        QraceTwinStatus::QRACE_TWIN_OK,
+        "{}",
+        get_last_error()
+    );
     // The twin keeps copies: what it was started from may be freed.
     drop((chip, wiring));
 
@@ -199,7 +220,7 @@ fn a_twin_is_started_read_and_stopped() {
     drop(cluster);
 
     // SAFETY: `twin` is running and not used again.
-    unsafe { rfq_twin_stop(twin) };
+    unsafe { qrace_twin_stop(twin) };
     assert!(Cluster::connect(&address, TIMEOUT).is_err());
 }
 
@@ -219,13 +240,13 @@ fn a_twin_of_two_clusters_listens_on_each() {
         serde_json::json!(["cluster", "readout"])
     );
     let name = CString::new("readout").unwrap();
-    let others = [RfqTwinCluster {
+    let others = [QraceTwinCluster {
         name: name.as_ptr(),
         port: 0,
         modules: ptr::null(),
         module_count: 0,
     }];
-    let options = RfqTwinOptions {
+    let options = QraceTwinOptions {
         other_clusters: others.as_ptr(),
         other_cluster_count: others.len(),
         ..get_options()
@@ -233,8 +254,13 @@ fn a_twin_of_two_clusters_listens_on_each() {
 
     let (status, twin) = start(&chip, &wiring, Some(&options));
 
-    assert_eq!(status, RfqTwinStatus::RFQ_TWIN_OK, "{}", get_last_error());
-    let mut addresses = RfqTwinAddresses {
+    assert_eq!(
+        status,
+        QraceTwinStatus::QRACE_TWIN_OK,
+        "{}",
+        get_last_error()
+    );
+    let mut addresses = QraceTwinAddresses {
         cluster: ptr::null(),
         racks: ptr::null(),
         rack_count: 0,
@@ -242,8 +268,13 @@ fn a_twin_of_two_clusters_listens_on_each() {
         other_cluster_count: 0,
     };
     // SAFETY: `twin` is running, and `addresses` a local the callee may write to.
-    let status = unsafe { rfq_twin_get_addresses(twin, &mut addresses) };
-    assert_eq!(status, RfqTwinStatus::RFQ_TWIN_OK, "{}", get_last_error());
+    let status = unsafe { qrace_twin_get_addresses(twin, &mut addresses) };
+    assert_eq!(
+        status,
+        QraceTwinStatus::QRACE_TWIN_OK,
+        "{}",
+        get_last_error()
+    );
     assert_eq!(addresses.other_cluster_count, 1);
     // SAFETY: the library gives that many clusters, which last until the twin is stopped.
     let readout = unsafe { &*addresses.other_clusters };
@@ -254,7 +285,7 @@ fn a_twin_of_two_clusters_listens_on_each() {
     assert!(second.get_modules()[&4].is_rf);
     drop((first, second));
     // SAFETY: `twin` is running and not used again.
-    unsafe { rfq_twin_stop(twin) };
+    unsafe { qrace_twin_stop(twin) };
 }
 
 #[test]
@@ -263,22 +294,22 @@ fn a_twin_that_is_refused_gives_a_status_a_message_and_no_handle() {
         read_chip(CHIP, TOML).unwrap(),
         read_wiring(WIRING, TOML).unwrap(),
     );
-    let qcm = [RfqTwinModule {
+    let qcm = [QraceTwinModule {
         slot: 4,
-        module_type: RfqTwinModuleType::RFQ_TWIN_QCM,
+        module_type: QraceTwinModuleType::QRACE_TWIN_QCM,
     }];
     let twice = [
         qcm[0],
-        RfqTwinModule {
+        QraceTwinModule {
             slot: 4,
-            module_type: RfqTwinModuleType::RFQ_TWIN_QRM,
+            module_type: QraceTwinModuleType::QRACE_TWIN_QRM,
         },
     ];
     let cluster = CString::new("other").unwrap();
     let idn = CString::new("a\nb").unwrap();
     let cases = [
         (
-            RfqTwinOptions {
+            QraceTwinOptions {
                 modules: qcm.as_ptr(),
                 module_count: 1,
                 ..get_options()
@@ -286,7 +317,7 @@ fn a_twin_that_is_refused_gives_a_status_a_message_and_no_handle() {
             "slot 4",
         ),
         (
-            RfqTwinOptions {
+            QraceTwinOptions {
                 modules: twice.as_ptr(),
                 module_count: 2,
                 ..get_options()
@@ -294,21 +325,21 @@ fn a_twin_that_is_refused_gives_a_status_a_message_and_no_handle() {
             "slot 4 is given two modules",
         ),
         (
-            RfqTwinOptions {
+            QraceTwinOptions {
                 module_count: 1,
                 ..get_options()
             },
             "'modules' is null",
         ),
         (
-            RfqTwinOptions {
+            QraceTwinOptions {
                 cluster: cluster.as_ptr(),
                 ..get_options()
             },
             "other",
         ),
         (
-            RfqTwinOptions {
+            QraceTwinOptions {
                 idn: idn.as_ptr(),
                 ..get_options()
             },
@@ -318,7 +349,11 @@ fn a_twin_that_is_refused_gives_a_status_a_message_and_no_handle() {
     for (options, expected) in cases {
         let (status, twin) = start(&chip, &wiring, Some(&options));
 
-        assert_eq!(status, RfqTwinStatus::RFQ_TWIN_INVALID_INPUT, "{expected}");
+        assert_eq!(
+            status,
+            QraceTwinStatus::QRACE_TWIN_INVALID_INPUT,
+            "{expected}"
+        );
         assert!(twin.is_null());
         let message = get_last_error();
         assert!(message.starts_with("invalid input: "), "{message:?}");
@@ -331,7 +366,7 @@ fn a_twin_that_is_refused_gives_a_status_a_message_and_no_handle() {
     lonely["couplers"] = Value::Object(Default::default());
     let lonely = read_chip(&lonely.to_string(), JSON).unwrap();
     let (status, twin) = start(&lonely, &wiring, None);
-    assert_eq!(status, RfqTwinStatus::RFQ_TWIN_INVALID_INPUT);
+    assert_eq!(status, QraceTwinStatus::QRACE_TWIN_INVALID_INPUT);
     assert!(twin.is_null());
     assert!(
         get_last_error().contains("which the chip lacks"),
@@ -347,27 +382,27 @@ fn null_pointers_are_invalid_input_not_a_crash() {
     let mut json = ptr::null_mut();
     // SAFETY: every pointer is null or valid for its call.
     unsafe {
-        let status = rfq_twin_start(chip.0, ptr::null(), ptr::null(), &mut twin);
-        assert_eq!(status, RfqTwinStatus::RFQ_TWIN_INVALID_INPUT);
+        let status = qrace_twin_start(chip.0, ptr::null(), ptr::null(), &mut twin);
+        assert_eq!(status, QraceTwinStatus::QRACE_TWIN_INVALID_INPUT);
         assert!(twin.is_null());
         assert!(get_last_error().contains("'wiring' is null"));
-        let status = rfq_twin_start(chip.0, ptr::null(), ptr::null(), ptr::null_mut());
-        assert_eq!(status, RfqTwinStatus::RFQ_TWIN_INVALID_INPUT);
-        let status = rfq_twin_get_addresses(ptr::null(), ptr::null_mut());
-        assert_eq!(status, RfqTwinStatus::RFQ_TWIN_INVALID_INPUT);
-        let status = rfq_twin_chip_to_json(ptr::null(), &mut json);
-        assert_eq!(status, RfqTwinStatus::RFQ_TWIN_INVALID_INPUT);
-        let status = rfq_twin_chip_read(ptr::null(), TOML, &mut ptr::null_mut());
-        assert_eq!(status, RfqTwinStatus::RFQ_TWIN_INVALID_INPUT);
-        let status = rfq_twin_chip_new(ptr::null(), &mut ptr::null_mut());
-        assert_eq!(status, RfqTwinStatus::RFQ_TWIN_INVALID_INPUT);
+        let status = qrace_twin_start(chip.0, ptr::null(), ptr::null(), ptr::null_mut());
+        assert_eq!(status, QraceTwinStatus::QRACE_TWIN_INVALID_INPUT);
+        let status = qrace_twin_get_addresses(ptr::null(), ptr::null_mut());
+        assert_eq!(status, QraceTwinStatus::QRACE_TWIN_INVALID_INPUT);
+        let status = qrace_twin_chip_to_json(ptr::null(), &mut json);
+        assert_eq!(status, QraceTwinStatus::QRACE_TWIN_INVALID_INPUT);
+        let status = qrace_twin_chip_read(ptr::null(), TOML, &mut ptr::null_mut());
+        assert_eq!(status, QraceTwinStatus::QRACE_TWIN_INVALID_INPUT);
+        let status = qrace_twin_chip_new(ptr::null(), &mut ptr::null_mut());
+        assert_eq!(status, QraceTwinStatus::QRACE_TWIN_INVALID_INPUT);
         assert!(get_last_error().contains("'values' is null"));
-        let status = rfq_twin_wiring_get_values(ptr::null(), ptr::null_mut());
-        assert_eq!(status, RfqTwinStatus::RFQ_TWIN_INVALID_INPUT);
-        rfq_twin_stop(ptr::null_mut());
-        rfq_twin_chip_free(ptr::null_mut());
-        rfq_twin_wiring_free(ptr::null_mut());
-        rfq_twin_free_string(ptr::null_mut());
+        let status = qrace_twin_wiring_get_values(ptr::null(), ptr::null_mut());
+        assert_eq!(status, QraceTwinStatus::QRACE_TWIN_INVALID_INPUT);
+        qrace_twin_stop(ptr::null_mut());
+        qrace_twin_chip_free(ptr::null_mut());
+        qrace_twin_wiring_free(ptr::null_mut());
+        qrace_twin_free_string(ptr::null_mut());
     }
 }
 
@@ -432,15 +467,15 @@ fn a_chip_or_a_wiring_that_is_wrong_is_never_read() {
         .unwrap_err()
         .contains("slot 0")
     );
-    assert!(read_chip("{", RfqFormat::RFQ_FORMAT_YAML).is_err());
+    assert!(read_chip("{", QraceControlFormat::QRACE_CONTROL_FORMAT_YAML).is_err());
 }
 
 /// The values of a chip with a transmon and its resonator, each right.
 fn get_chip_values(
-    transmons: &[RfqTwinTransmon],
-    resonators: &[RfqTwinResonator],
-) -> RfqTwinChipValues {
-    RfqTwinChipValues {
+    transmons: &[QraceTwinTransmon],
+    resonators: &[QraceTwinResonator],
+) -> QraceTwinChipValues {
+    QraceTwinChipValues {
         transmons: transmons.as_ptr(),
         transmon_count: transmons.len(),
         resonators: resonators.as_ptr(),
@@ -453,12 +488,12 @@ fn get_chip_values(
     }
 }
 
-fn new_chip(values: &RfqTwinChipValues) -> Result<Chip, String> {
+fn new_chip(values: &QraceTwinChipValues) -> Result<Chip, String> {
     let mut handle = ptr::dangling_mut();
     // SAFETY: the arrays and strings of `values` live through the call, and `handle` is a local
     // the callee may write to.
-    let status = unsafe { rfq_twin_chip_new(values, &mut handle) };
-    if status == RfqTwinStatus::RFQ_TWIN_OK {
+    let status = unsafe { qrace_twin_chip_new(values, &mut handle) };
+    if status == QraceTwinStatus::QRACE_TWIN_OK {
         Ok(Chip(handle))
     } else {
         assert!(handle.is_null());
@@ -469,18 +504,18 @@ fn new_chip(values: &RfqTwinChipValues) -> Result<Chip, String> {
 #[test]
 fn a_chip_is_made_of_values_checked_and_read_back() {
     let name = CString::new("q0").unwrap();
-    let transmon = RfqTwinTransmon {
+    let transmon = QraceTwinTransmon {
         name: name.as_ptr(),
         frequency: 4.8e9,
         anharmonicity: -230e6,
         rabi_frequency: 25e6,
         t1: 60e-6,
         t2: 50e-6,
-        phase_direction: RfqTwinPhaseDirection::RFQ_TWIN_PHASE_AHEAD,
+        phase_direction: QraceTwinPhaseDirection::QRACE_TWIN_PHASE_AHEAD,
         residual_population: 0.02,
         frequency_drift: 1e3,
     };
-    let resonator = RfqTwinResonator {
+    let resonator = QraceTwinResonator {
         name: name.as_ptr(),
         frequency: 6.5e9,
         dispersive_shift: -1e6,
@@ -493,8 +528,13 @@ fn a_chip_is_made_of_values_checked_and_read_back() {
 
     let mut values = get_chip_values(&[], &[]);
     // SAFETY: the chip is live, and `values` can be written to.
-    let status = unsafe { rfq_twin_chip_get_values(chip.0, &mut values) };
-    assert_eq!(status, RfqTwinStatus::RFQ_TWIN_OK, "{}", get_last_error());
+    let status = unsafe { qrace_twin_chip_get_values(chip.0, &mut values) };
+    assert_eq!(
+        status,
+        QraceTwinStatus::QRACE_TWIN_OK,
+        "{}",
+        get_last_error()
+    );
     assert_eq!(values.transmon_count, 1);
     // SAFETY: the values point into the chip, which is live.
     unsafe {
@@ -503,14 +543,14 @@ fn a_chip_is_made_of_values_checked_and_read_back() {
         assert_eq!((read.frequency, read.t2), (4.8e9, 50e-6));
         assert_eq!(
             read.phase_direction,
-            RfqTwinPhaseDirection::RFQ_TWIN_PHASE_AHEAD
+            QraceTwinPhaseDirection::QRACE_TWIN_PHASE_AHEAD
         );
         assert!(*values.static_zz);
     }
     assert!(values.couplers.is_null());
     assert!(values.noise_seed.is_null());
 
-    let slow = RfqTwinTransmon {
+    let slow = QraceTwinTransmon {
         t2: 1.0,
         ..transmon
     };
@@ -539,15 +579,15 @@ fn the_version_is_that_of_the_crate() {
     // SAFETY: `version` can be written to, and what it is given is read and freed once.
     unsafe {
         assert_eq!(
-            rfq_twin_get_version(&mut version),
-            RfqTwinStatus::RFQ_TWIN_OK
+            qrace_twin_get_version(&mut version),
+            QraceTwinStatus::QRACE_TWIN_OK
         );
         let text = CStr::from_ptr(version).to_str().unwrap().to_owned();
-        rfq_twin_free_string(version);
+        qrace_twin_free_string(version);
         assert_eq!(text, env!("CARGO_PKG_VERSION"));
 
-        let status = rfq_twin_get_version(ptr::null_mut());
-        assert_eq!(status, RfqTwinStatus::RFQ_TWIN_INVALID_INPUT);
+        let status = qrace_twin_get_version(ptr::null_mut());
+        assert_eq!(status, QraceTwinStatus::QRACE_TWIN_INVALID_INPUT);
         assert!(get_last_error().contains("'version' is null"));
     }
 }

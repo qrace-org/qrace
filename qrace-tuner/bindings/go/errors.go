@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,11 +10,11 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-// Package tuner tunes superconducting qubits through rfqontrol, on real instruments or on
-// rfqontrol's twin, which the twin package starts. It wraps rfqontrol-tuner through its C ABI,
+// Package tuner tunes superconducting qubits through qrace-control, on real instruments or on
+// qrace-control's twin, which the twin package starts. It wraps qrace-tuner through its C ABI,
 // and links its shared library; build it first:
 //
-//	cargo build --release -p rfqontrol-tuner-ffi --features twin
+//	cargo build --release -p qrace-tuner-ffi --features twin
 package tuner
 
 import "fmt"
@@ -35,7 +35,7 @@ const (
 	Unsupported
 	// InvalidInput: the caller passed a value that cannot be used.
 	InvalidInput
-	// Internal: a fault in rfqontrol-tuner itself.
+	// Internal: a fault in qrace-tuner itself.
 	Internal
 	// Stopped: the caller stopped what was being done before it was done.
 	Stopped

@@ -1,8 +1,0 @@
-prefix=${pcfiledir}/../..
-libdir=${prefix}/lib
-
-Name: rfqontrol
-Description: OpenQASM 3 programs compiled for Qblox clusters, and run on them
-Version: @version@
-Cflags: -I${prefix}/include
-Libs: -L${libdir} -Wl,-rpath,${libdir} -lrfqontrol_ffi

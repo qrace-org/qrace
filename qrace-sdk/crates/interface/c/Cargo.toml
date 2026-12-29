@@ -1,6 +1,6 @@
 [package]
-name = "alqontrol-ffi"
-description = "The C ABI of alqontrol"
+name = "qrace-ffi"
+description = "The C ABI of qrace-sdk"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -11,12 +11,12 @@ license.workspace = true
 crate-type = ["cdylib", "staticlib", "rlib"]
 
 [dependencies]
-alqontrol.workspace = true
+qrace-sdk.workspace = true
 
 [dev-dependencies]
-alqontrol-stand-in.workspace = true
+qrace-sdk-stand-in.workspace = true
 cbindgen.workspace = true
-rfqontrol-bindgen.workspace = true
+qrace-control-bindgen.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 

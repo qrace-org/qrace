@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,15 +14,15 @@
 //!
 //! The gates are worked out as one matrix. Its power is the matrix with the same eigenvectors
 //! and each eigenvalue to the power. A matrix on two qubits is kept as it is, for
-//! [`two_qubits`](rfqontrol_gates::two_qubits) to take apart once it is known whether it has
+//! [`two_qubits`](qrace_control_gates::two_qubits) to take apart once it is known whether it has
 //! controls; a larger one is done as gates on one qubit, each with every other qubit as a
 //! control: one for each pair of states that it mixes.
 
 use num_complex::Complex64;
 
-use rfqontrol_gates::diagonal::make_diagonal;
-use rfqontrol_gates::one_qubit::Matrix;
-use rfqontrol_gates::two_qubits::TwoQubitMatrix;
+use qrace_control_gates::diagonal::make_diagonal;
+use qrace_control_gates::one_qubit::Matrix;
+use qrace_control_gates::two_qubits::TwoQubitMatrix;
 
 use crate::convert::expand::{Applied, Basic};
 

@@ -1,5 +1,5 @@
 [package]
-name = "alqontrol-evaluator"
+name = "qrace-sdk-evaluator"
 description = "What an OpenQASM 3 program comes to: its gates and measurements on numbered qubits"
 version.workspace = true
 edition.workspace = true
@@ -7,9 +7,9 @@ license.workspace = true
 
 [dependencies]
 num-complex.workspace = true
-rfqontrol-error.workspace = true
-rfqontrol-gates.workspace = true
-rfqontrol-qasm.workspace = true
+qrace-control-error.workspace = true
+qrace-control-gates.workspace = true
+qrace-control-qasm.workspace = true
 
 [lints]
 workspace = true

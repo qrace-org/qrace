@@ -1,9 +1,9 @@
-# alqontrol for Go
+# qrace for Go
 
 Quantum circuits as OpenQASM 3 programs: built with Qiskit's names, drawn, simulated and fitted to a device in Go,
 with no Python.
 
-> The address of the module is a placeholder. Nothing is published, and `go get` does not find it.
+> Nothing is published yet, and `go get` does not find it.
 
 ```go
 package main
@@ -13,11 +13,11 @@ import (
 	"fmt"
 	"log"
 
-	alqontrol "github.com/chalmersnextlabs/alqontrol/bindings/go"
+	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
 )
 
 func main() {
-	circuit, err := alqontrol.NewQuantumCircuit(2, 2)
+	circuit, err := qrace.NewQuantumCircuit(2, 2)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -30,8 +30,8 @@ func main() {
 	}
 	fmt.Println(drawing)
 
-	options := &alqontrol.SimulationOptions{Shots: 1000}
-	result, err := alqontrol.Simulate(context.Background(), circuit, options)
+	options := &qrace.SimulationOptions{Shots: 1000}
+	result, err := qrace.Simulate(context.Background(), circuit, options)
 	if err != nil {
 		log.Fatal(err)
 	}

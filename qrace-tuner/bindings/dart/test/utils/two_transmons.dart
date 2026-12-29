@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,8 +10,8 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-import 'package:rfqontrol/rfqontrol.dart' show Chip, Twin, Wiring;
-import 'package:rfqontrol_tuner/rfqontrol_tuner.dart';
+import 'package:qrace_control/qrace_control.dart' show Chip, Twin, Wiring;
+import 'package:qrace_tuner/qrace_tuner.dart';
 
 /// Starts a twin of the test chip, whose folder the tests run in.
 Future<Twin> startTwin() {

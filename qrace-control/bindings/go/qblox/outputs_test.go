@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -17,9 +17,9 @@ import (
 	"reflect"
 	"testing"
 
-	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/qasm"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/qblox"
+	control "github.com/qrace-org/qrace/qrace-control/bindings/go"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/qasm"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/qblox"
 )
 
 func TestOutputsAreWorkedOutFromTheBitsOfEachRepetition(t *testing.T) {
@@ -47,8 +47,8 @@ func TestOutputsAreWorkedOutFromTheBitsOfEachRepetition(t *testing.T) {
 	}
 
 	_, err = qblox.ComputeOutputs(program, nil, 2, options)
-	var refused *rfqontrol.Error
-	if !errors.As(err, &refused) || refused.Kind != rfqontrol.InvalidInput {
+	var refused *control.Error
+	if !errors.As(err, &refused) || refused.Kind != control.InvalidInput {
 		t.Errorf("without results: %v", err)
 	}
 }

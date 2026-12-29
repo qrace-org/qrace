@@ -1,6 +1,6 @@
-# This code is part of alqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -14,11 +14,11 @@
 WAIT_SECONDS <- 1
 
 provider <- function(url, token = NULL) {
-  new_object("provider", alq_provider_new(url, token), list(), provider_methods)
+  new_object("provider", qrace_provider_new(url, token), list(), provider_methods)
 }
 
 provider_with_key <- function(url, client, key_file) {
-  handle <- alq_provider_new_with_key(url, client, path.expand(key_file))
+  handle <- qrace_provider_new_with_key(url, client, path.expand(key_file))
   new_object("provider", handle, list(), provider_methods)
 }
 
@@ -26,19 +26,19 @@ is_final_status <- function(status) {
   status %in% c("done", "cancelled", "failed")
 }
 
-print.alqontrol_backend <- function(x, ...) {
-  cat("<alqontrol backend ", x$name, ">\n", sep = "")
+print.qrace_backend <- function(x, ...) {
+  cat("<qrace backend ", x$name, ">\n", sep = "")
   invisible(x)
 }
 
-print.alqontrol_job <- function(x, ...) {
-  cat("<alqontrol job ", x$job_id, ">\n", sep = "")
+print.qrace_job <- function(x, ...) {
+  cat("<qrace job ", x$job_id, ">\n", sep = "")
   invisible(x)
 }
 
 # Makes a backend of what the library has for one, with what the server said of it.
 new_backend <- function(handle) {
-  info <- alq_backend_get_info(handle)
+  info <- qrace_backend_get_info(handle)
   backend <- new_object("backend", handle, backend_fields, backend_methods)
   backend[["info"]] <- info
   backend
@@ -46,19 +46,19 @@ new_backend <- function(handle) {
 
 new_job <- function(handle) {
   job <- new_object("job", handle, job_fields, job_methods)
-  job[["id"]] <- alq_job_get_id(handle)
+  job[["id"]] <- qrace_job_get_id(handle)
   job
 }
 
 # Copies what a job measured out of the library.
 read_job_result <- function(handle) {
-  counts <- read_each(alq_job_result_get_circuit_count(handle), function(index) {
-    read_counts(alq_job_result_get_counts(handle, index))
+  counts <- read_each(qrace_job_result_get_circuit_count(handle), function(index) {
+    read_counts(qrace_job_result_get_counts(handle, index))
   })
   result <- new_object("job_result", NULL, job_result_fields, job_result_methods)
-  result[["shots"]] <- alq_job_result_get_shots(handle)
+  result[["shots"]] <- qrace_job_result_get_shots(handle)
   result[["counts"]] <- counts
-  alq_job_result_free(handle)
+  qrace_job_result_free(handle)
   result
 }
 
@@ -66,7 +66,7 @@ read_job_result <- function(handle) {
 wait_for_job <- function(handle, timeout) {
   deadline <- read_clock() + if (is.null(timeout)) Inf else timeout
   repeat {
-    status <- alq_job_wait(handle, max(0, min(WAIT_SECONDS, deadline - read_clock())))
+    status <- qrace_job_wait(handle, max(0, min(WAIT_SECONDS, deadline - read_clock())))
     if (is_final_status(status) || read_clock() >= deadline) {
       return(status)
     }
@@ -81,21 +81,21 @@ read_clock <- function() {
 
 provider_methods <- list(
   backends = function(self) {
-    list <- alq_provider_get_backends(self[["handle"]])
-    backends <- read_each(alq_backends_get_count(list), function(index) {
-      new_backend(alq_backends_get_backend(list, index))
+    list <- qrace_provider_get_backends(self[["handle"]])
+    backends <- read_each(qrace_backends_get_count(list), function(index) {
+      new_backend(qrace_backends_get_backend(list, index))
     })
-    alq_backends_free(list)
+    qrace_backends_free(list)
     backends
   },
   get_backend = function(self, name) {
-    new_backend(alq_provider_get_backend(self[["handle"]], name))
+    new_backend(qrace_provider_get_backend(self[["handle"]], name))
   },
   job = function(self, job_id) {
-    new_job(alq_provider_get_job(self[["handle"]], job_id))
+    new_job(qrace_provider_get_job(self[["handle"]], job_id))
   },
   for_user = function(self, user) {
-    new_object("provider", alq_provider_get_for_user(self[["handle"]], user), list(), provider_methods)
+    new_object("provider", qrace_provider_get_for_user(self[["handle"]], user), list(), provider_methods)
   }
 )
 
@@ -109,19 +109,19 @@ backend_fields <- list(
 )
 
 backend_methods <- list(
-  target = function(self) new_target(alq_backend_get_target(self[["handle"]])),
+  target = function(self) new_target(qrace_backend_get_target(self[["handle"]])),
   run = function(self, circuits, shots = 1024) {
-    if (inherits(circuits, "alqontrol_quantum_circuit")) {
+    if (inherits(circuits, "qrace_quantum_circuit")) {
       circuits <- list(circuits)
     }
-    options <- alq_run_options_new()
-    alq_run_options_set_shots(options, shots)
-    list <- alq_circuits_new()
+    options <- qrace_run_options_new()
+    qrace_run_options_set_shots(options, shots)
+    list <- qrace_circuits_new()
     for (circuit in circuits) {
-      alq_circuits_add(list, get_handle(circuit, "quantum_circuit", "circuits"))
+      qrace_circuits_add(list, get_handle(circuit, "quantum_circuit", "circuits"))
     }
-    job <- new_job(alq_backend_run(self[["handle"]], list, options))
-    alq_circuits_free(list)
+    job <- new_job(qrace_backend_run(self[["handle"]], list, options))
+    qrace_circuits_free(list)
     job
   }
 )
@@ -131,7 +131,7 @@ job_fields <- list(
 )
 
 job_methods <- list(
-  status = function(self) alq_job_get_status(self[["handle"]]),
+  status = function(self) qrace_job_get_status(self[["handle"]]),
   wait = function(self, timeout = NULL) {
     is_time <- is_plain(timeout) && length(timeout) == 1 && !is.na(timeout) && timeout >= 0
     if (!is.null(timeout) && !is_time) {
@@ -141,9 +141,9 @@ job_methods <- list(
   },
   result = function(self) {
     wait_for_job(self[["handle"]], NULL)
-    read_job_result(alq_job_get_result(self[["handle"]]))
+    read_job_result(qrace_job_get_result(self[["handle"]]))
   },
-  cancel = function(self) invisible(alq_job_cancel(self[["handle"]]))
+  cancel = function(self) invisible(qrace_job_cancel(self[["handle"]]))
 )
 
 job_result_fields <- list(

@@ -3,21 +3,21 @@
 The package is in `bindings/java`, for Java 22 or later. It is written by hand over the
 [generated low layer](./bindgen.md#java) of the [C ABI](./c-abi.md). It compiles a program, runs it on a cluster and
 starts a [twin](./twin.md); what it does not have yet is on the [roadmap](../roadmap.md#wrappers-in-other-languages).
-The layer is two classes that are not `public`, `RfqontrolLayer` and `RfqontrolTwinLayer`: a program sees the classes of
-`rfqontrol` and none of it, whether it is a module or not.
+The layer is two classes that are not `public`, `QraceControlLayer` and `QraceTwinLayer`: a program sees the classes of
+`qrace-control` and none of it, whether it is a module or not.
 
 ```java
 import java.nio.file.Files;
 import java.nio.file.Path;
-import rfqontrol.AcquisitionResult;
-import rfqontrol.Chip;
-import rfqontrol.Cluster;
-import rfqontrol.CompileOptions;
-import rfqontrol.Compiler;
-import rfqontrol.DeviceConfig;
-import rfqontrol.HardwareConfig;
-import rfqontrol.Twin;
-import rfqontrol.Wiring;
+import qrace.control.AcquisitionResult;
+import qrace.control.Chip;
+import qrace.control.Cluster;
+import qrace.control.CompileOptions;
+import qrace.control.Compiler;
+import qrace.control.DeviceConfig;
+import qrace.control.HardwareConfig;
+import qrace.control.Twin;
+import qrace.control.Wiring;
 
 public class Bell {
     public static void main(String[] args) throws Exception {
@@ -45,7 +45,7 @@ connect to the address of the cluster: `Cluster.connect("192.168.0.2")`.
 
 ## Install
 
-`placeholder:rfqontrol` stands for the name of the package, which is not chosen yet, and nothing is published.
+Nothing is published yet.
 Until it is, build it from a checkout, for the system it is built on, with a Rust toolchain and a JDK:
 
 ```sh
@@ -62,23 +62,23 @@ repositories {
 }
 
 dependencies {
-    implementation("placeholder:rfqontrol:2026.12.0")
+    implementation("io.github.qrace-org:qrace-control:2026.12.0")
 }
 ```
 
 It runs on Linux with glibc 2.35 or later (x86_64 or arm64) and on macOS (arm64). Java asks that a program allows its
 packages to call a library of C, and warns of it from version 24 on, unless it is run with
-`--enable-native-access=ALL-UNNAMED`. A program that is a module writes `requires rfqontrol;` and is run with
-`--enable-native-access=rfqontrol`.
+`--enable-native-access=ALL-UNNAMED`. A program that is a module writes `requires qrace.control;` and is run with
+`--enable-native-access=qrace-control`.
 
 The package copies its libraries to a temporary file to open them. Where programs may not run from the folder of those,
-give it the files themselves: `-Drfqontrol.library=` and `-Drfqontrol.twin.library=`, each with a path.
+give it the files themselves: `-Dqrace-control.library=` and `-Dqrace-control.twin.library=`, each with a path.
 
 What holds memory of the library is `AutoCloseable`: a `try` closes it as above, and Java does if nothing holds it any
 more. The other examples of this page are the body of a `main`, and start with these lines:
 
 ```text
-import rfqontrol.*;
+import qrace.control.*;
 import java.nio.file.*;
 import java.time.*;
 import java.util.*;
@@ -253,7 +253,7 @@ long as clusters connect to it.
 
 ## Errors
 
-What the library refuses, and what fails on an instrument, is an `RfqontrolException`. Its `getKind()` is an
+What the library refuses, and what fails on an instrument, is a `ControlException`. Its `getKind()` is an
 `ErrorKind`: `CONNECTION`, `TIMEOUT`, `PROTOCOL`, `INSTRUMENT`, `UNSUPPORTED`, `INVALID_INPUT`, `STOPPED` or
 `INTERNAL_ERROR`. A mistake in a program has the `getLine()` and the `getColumn()` it is at, from 1, and for many
 refusals a [`getDetail()`](./errors.md), the text of JSON that says what it is about.
@@ -262,7 +262,7 @@ refusals a [`getDetail()`](./errors.md), the text of JSON that says what it is a
 try (var device = DeviceConfig.fromFile(Path.of("device.json"));
         var hardware = HardwareConfig.fromFile(Path.of("hardware.json"))) {
     Compiler.compile("qubit q;\nflip q;", device, hardware);
-} catch (RfqontrolException error) {
+} catch (ControlException error) {
     System.out.println(error.getKind() + " at line " + error.getLine() + ": " + error.getMessage());
 }
 ```

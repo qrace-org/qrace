@@ -1,9 +1,9 @@
 # Fitting
 
-`rfqontrol-tuner-fit` is the part of lmfit the nodes use, and knows nothing of nodes or instruments.
+`qrace-tuner-fit` is the part of lmfit the nodes use, and knows nothing of nodes or instruments.
 
 ```rust
-use rfqontrol_tuner::fit::least_squares::{self, Parameter};
+use qrace_tuner::fit::least_squares::{self, Parameter};
 
 let parameters = [
     Parameter::new("amplitude", 0.5),
@@ -60,7 +60,7 @@ which tergite-tuner's readout nodes use: one covariance pooled over both states,
 the shots.
 
 ```rust
-use rfqontrol_tuner::fit::discriminant;
+use qrace_tuner::fit::discriminant;
 
 let found = discriminant::fit(&shots, &states)?; // shots in the IQ plane, each state 0 or 1
 let state = found.get_state(shot); // 1 where coefficients · (I, Q) + intercept is above 0

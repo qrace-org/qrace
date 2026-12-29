@@ -1,8 +1,8 @@
-Package: rfqontrol.tuner
+Package: qrace.tuner
 Title: Tune Superconducting Qubits on Qblox Clusters
 Version: @version@
-Authors@R: person("Chalmers Next Labs", role = c("aut", "cre", "cph"), email = "maintainer@example.org")
-Description: Calibrates the qubits and couplers of a chip through 'rfqontrol', with no Python, and gives the
+Authors@R: person("Chalmers Next Labs AB", role = c("aut", "cre", "cph"), email = "contact@quantum.chalmersnextlabs.se")
+Description: Calibrates the qubits and couplers of a chip through 'qrace-control', with no Python, and gives the
     calibrated gates as a file of OpenPulse.
 License: Apache License (== 2.0)
 Encoding: UTF-8

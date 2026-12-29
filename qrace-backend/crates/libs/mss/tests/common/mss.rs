@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The MSS end of the websockets the BCC opens: it records the events sent on each, and can
+//! The MSS end of the websockets the backend opens: it records the events sent on each, and can
 //! refuse an event, stay silent, drop a connection before its reply, or refuse to connect,
 //! as MSS may
 
@@ -19,8 +19,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use bcc_mss::{MssClient, MssClientOptions, PrivateKey, Proxies, PublicKey};
 use futures_util::{SinkExt, StreamExt};
+use qrace_backend_mss::{MssClient, MssClientOptions, PrivateKey, Proxies, PublicKey};
 use serde_json::{Value, json};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::watch;
@@ -160,7 +160,7 @@ async fn serve(
     state: Arc<Mutex<State>>,
     mut unreachable: watch::Receiver<bool>,
 ) {
-    let public_key = PublicKey::load(&fixture("public-bcc-key.pem")).expect("a test key");
+    let public_key = PublicKey::load(&fixture("public-backend-key.pem")).expect("a test key");
     let mut connection = Connection {
         is_open: true,
         ..Connection::default()

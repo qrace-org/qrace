@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,14 +14,14 @@
 
 import { join } from 'node:path';
 
-import type * as generated from '../generated/rfqontrol_tuner/index.js';
+import type * as generated from '../generated/qrace_tuner/index.js';
 
 /** The systems the package holds addons for, by Node's names of them. */
 const SYSTEMS = ['darwin-arm64', 'linux-arm64', 'linux-x64'];
 
 /**
  * Each function of the C ABI, as the generated `index.d.ts` declares it. What the library refuses is thrown as an
- * `RfqontrolTunerError`.
+ * `TunerError`.
  *
  * @internal
  */
@@ -33,7 +33,7 @@ export const version: string = native.version;
 function loadLayer() {
   const system = `${process.platform}-${process.arch}`;
   if (!SYSTEMS.includes(system)) {
-    throw new Error(`rfqontrol-tuner is not built for ${system}, only for ${SYSTEMS.join(', ')}`);
+    throw new Error(`qrace-tuner is not built for ${system}, only for ${SYSTEMS.join(', ')}`);
   }
   return require(join(__dirname, '..', 'native', system, 'index.js'));
 }

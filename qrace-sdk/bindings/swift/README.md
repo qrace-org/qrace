@@ -1,4 +1,4 @@
-# alqontrol for Swift
+# qrace for Swift
 
 Quantum circuits as OpenQASM 3 programs: built with Qiskit's names, drawn, simulated and fitted to a device in Swift,
 with no Python.
@@ -6,7 +6,7 @@ with no Python.
 > The package has no address to be fetched from yet. Nothing is published.
 
 ```swift
-import Alqontrol
+import Qrace
 
 var circuit = try QuantumCircuit(2, 2)
 try circuit.h(0)

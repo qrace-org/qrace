@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -15,10 +15,10 @@
 //! draws it. What a run counted is drawn as a chart of bars, as SVG.
 //!
 //! ```
-//! use alqontrol_diagram::{DrawOptions, SvgOptions, draw, draw_svg};
+//! use qrace_sdk_diagram::{DrawOptions, SvgOptions, draw, draw_svg};
 //!
 //! let bell = "qubit[2] q; h q[0]; cx q[0], q[1];";
-//! let evaluation = alqontrol_evaluator::evaluate(&rfqontrol_qasm::parse(bell).unwrap()).unwrap();
+//! let evaluation = qrace_sdk_evaluator::evaluate(&qrace_control_qasm::parse(bell).unwrap()).unwrap();
 //!
 //! let drawing = draw(&evaluation, &DrawOptions::default());
 //! let svg = draw_svg(&evaluation, &SvgOptions::default());
@@ -47,7 +47,7 @@ mod wires;
 
 use std::collections::BTreeMap;
 
-use alqontrol_evaluator::Evaluation;
+use qrace_sdk_evaluator::Evaluation;
 
 pub use crate::svg::palette::Theme;
 use crate::wires::Wires;

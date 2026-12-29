@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -13,9 +13,9 @@
 //! Tests of bits that are given a value, which is known while a program is converted, of bits
 //! that a block declares, and of the bits of a whole number.
 
-use rfqontrol_error::ErrorKind;
-use rfqontrol_qasm::parse;
-use rfqontrol_schedule::convert_to_schedule;
+use qrace_control_error::ErrorKind;
+use qrace_control_qasm::parse;
+use qrace_control_schedule::convert_to_schedule;
 use serde_json::Value;
 
 /// Each operation of a program as its name and the label it acquires under, if any.

@@ -1,7 +1,7 @@
 #!/bin/sh
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -31,8 +31,8 @@ name: program
 environment:
   sdk: ^3.8.0
 dependencies:
-  rfqontrol:
-    path: ../rfqontrol
+  qrace_control:
+    path: ../qrace_control
 END
 dart pub get --offline
 
@@ -45,8 +45,8 @@ echo "ok"
 echo "The example, compiled:"
 mkdir compiled
 dart compile exe bin/bell.dart -o compiled/bell
-cp "$work_dir"/rfqontrol/lib/src/native/*/* compiled
-rm -rf "$work_dir/rfqontrol/lib"
+cp "$work_dir"/qrace_control/lib/src/native/*/* compiled
+rm -rf "$work_dir/qrace_control/lib"
 compiled/bell > output.txt
 diff "$dart_dir/example/bell.txt" output.txt
 echo "ok"

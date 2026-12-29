@@ -1,7 +1,7 @@
 #!/bin/sh
-# This code is part of alqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -11,7 +11,7 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-# Runs circuits on rfqontrol's twin of a chip, with this package and that of rfqontrol. This package is the
+# Runs circuits on qrace-control's twin of a chip, with this package and that of qrace-control. This package is the
 # archive given, or else one made now of the library that scripts/build-library.sh built.
 #
 #   scripts/test-on-twin.sh [archive]
@@ -21,11 +21,11 @@ set -eu
 go_dir=$(cd "$(dirname "$0")/.." && pwd)
 repository_dir=$(cd "$go_dir/../.." && pwd)
 archive=${1:-$("$go_dir/scripts/build-package.sh")}
-rfqontrol_dir=$("$go_dir/../scripts/find-rfqontrol.sh")
-# rfqontrol's package for Go finds its libraries where its own checkout builds them.
+control_dir=$("$go_dir/../scripts/find-control.sh")
+# qrace-control's package for Go finds its libraries where its own checkout builds them.
 (
     unset CARGO_TARGET_DIR
-    cargo build --release --locked --manifest-path "$rfqontrol_dir/Cargo.toml" -p rfqontrol-ffi -p rfqontrol-twin-ffi
+    cargo build --release --locked --manifest-path "$control_dir/Cargo.toml" -p qrace-control-ffi -p qrace-twin-ffi
 )
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
@@ -37,8 +37,8 @@ awk '/^```go$/ { is_code = 1; next } /^```$/ { is_code = 0 } is_code' \
     "$repository_dir/docs/src/running-on-hardware.md" > "$work_dir/program/example/main.go"
 cd "$work_dir/program"
 export GOPROXY=off
-go mod edit -replace "github.com/chalmersnextlabs/alqontrol/bindings/go=$work_dir/alqontrol"
-go mod edit -replace "github.com/chalmersnextlabs/rfqontrol/bindings/go=$rfqontrol_dir/bindings/go"
+go mod edit -replace "github.com/qrace-org/qrace/qrace-sdk/bindings/go=$work_dir/qrace"
+go mod edit -replace "github.com/qrace-org/qrace/qrace-control/bindings/go=$control_dir/bindings/go"
 go mod tidy
 go vet ./...
 go build -o "$work_dir/example" ./example

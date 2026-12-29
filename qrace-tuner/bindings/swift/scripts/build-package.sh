@@ -1,7 +1,7 @@
 #!/bin/sh
-# This code is part of rfqontrol-tuner.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -19,10 +19,10 @@ set -eu
 swift_dir=$(cd "$(dirname "$0")/.." && pwd)
 repository_dir=$(cd "$swift_dir/../.." && pwd)
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' "$repository_dir/Cargo.toml" | head -1)
-archive="$swift_dir/packages/rfqontrol-tuner-swift-$version.tar.gz"
+archive="$swift_dir/packages/qrace-tuner-swift-$version.tar.gz"
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
-package_dir="$work_dir/rfqontrol-tuner"
+package_dir="$work_dir/qrace-tuner"
 
 "$swift_dir/scripts/build-library.sh" >&2
 mkdir -p "$swift_dir/packages" "$package_dir"

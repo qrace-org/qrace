@@ -6,7 +6,7 @@ Python.
 > The package has no name in any registry yet. Nothing is published.
 
 ```r
-library(alqontrol)
+library(qrace)
 
 circuit <- quantum_circuit(2, 2)
 circuit$h(0)
@@ -29,7 +29,7 @@ Until it is published, a package is made from the repository, for the system it 
 R CMD INSTALL "$(bindings/r/scripts/build-package.sh)"
 ```
 
-The program above is `bindings/r/examples/bell.R`. `help(package = "alqontrol")` lists the pages of the manual.
+The program above is `bindings/r/examples/bell.R`. `help(package = "qrace")` lists the pages of the manual.
 
 ## Circuits
 
@@ -61,7 +61,7 @@ What adds to a circuit gives the circuit back, so that calls can follow one anot
 under each name it has, where most of R makes a copy. `copy()` makes one that is apart:
 
 ```r
-library(alqontrol)
+library(qrace)
 
 pair <- quantum_circuit(2)$h(0)$cx(0, 1)
 measured <- pair$copy()$measure_all()
@@ -77,7 +77,7 @@ program, `circuit$to_qasm()`, instead.
 ## Simulating
 
 ```r
-library(alqontrol)
+library(qrace)
 
 circuit <- quantum_circuit(2)$h(0)$cx(0, 1)$measure_all()
 
@@ -104,7 +104,7 @@ R waits while a call runs, and Ctrl-C stops it only once it is done. `parallel::
 ## States and observables
 
 ```r
-library(alqontrol)
+library(qrace)
 
 circuit <- quantum_circuit(2)$h(0)$cx(0, 1)
 
@@ -130,7 +130,7 @@ state$expectation_value(observable)
 `get_gradient` gives how fast the value of an observable grows with each parameter, for an optimizer that goes downhill:
 
 ```r
-library(alqontrol)
+library(qrace)
 
 energy <- sparse_pauli_op(c(ZZ = 1, XI = 0.5, IX = 0.5))
 ansatz <- real_amplitudes(2, "linear", 1)
@@ -150,7 +150,7 @@ value. [Gradients](observables.md#gradients) says which circuits have one.
 [Ready-made circuits](algorithms.md) says what each is for. In R each is a function that gives a circuit:
 
 ```r
-library(alqontrol)
+library(qrace)
 
 step <- grover_operator(grover_oracle("10110"))
 num_steps <- optimal_num_iterations(1, 5)  # 1 value marked, of the 32 of 5 qubits
@@ -176,7 +176,7 @@ state$probabilities_dict()[["10110"]]
 ## Fitting a circuit to a device
 
 ```r
-library(alqontrol)
+library(qrace)
 
 circuit <- quantum_circuit(3)$h(0)$cx(0, 1)$cx(0, 2)$measure_all()
 
@@ -192,18 +192,18 @@ fitted$final_layout
 | | |
 |---|---|
 | `target(num_qubits, coupling_map, basis_gates)` | A device of qubits numbered from 0 |
-| `target_from_device_config(text)` | The one a device configuration of rfqontrol describes, in JSON or YAML |
+| `target_from_device_config(text)` | The one a device configuration of qrace-control describes, in JSON or YAML |
 | `device$qubits`, `device$coupling_map` | The numbers of its qubits, and a list of the pairs of them a gate can be on |
 | `transpile(circuit, target, ...)` | A list of the `circuit`, on hardware qubits, its `initial_layout` and its `final_layout` |
 
 The options are `optimization_level`, from 0 to 3 and 2 if left out, `initial_layout`, a vector of the target's qubits,
 and `should_reset_qubits`, which is `TRUE` if left out.
 
-rfqontrol [runs the fitted circuit](../running-on-hardware.md) and gives, for each bit, a 0 or a 1 for every
+qrace-control [runs the fitted circuit](../running-on-hardware.md) and gives, for each bit, a 0 or a 1 for every
 measurement into it, shot by shot. `get_counts_of_shots` counts them under the names a simulation gives:
 
 ```r
-library(alqontrol)
+library(qrace)
 
 circuit <- quantum_circuit_from_qasm("bit[2] c; c[0] = measure $0; c[1] = measure $1;")
 measured <- list("c[0]" = c(0, 1, 1), "c[1]" = c(0, 0, 1))
@@ -245,21 +245,21 @@ waited for first.
 
 ## Errors
 
-What the library refuses stops with a condition of the class `alqontrol_error`:
+What the library refuses stops with a condition of the class `qrace_error`:
 
 ```r
-library(alqontrol)
+library(qrace)
 
 tryCatch(
   quantum_circuit_from_qasm("qubit q;\nh q"),
-  alqontrol_error = function(error) cat(error$line, ":", error$column, ": ", conditionMessage(error), "\n", sep = "")
+  qrace_error = function(error) cat(error$line, ":", error$column, ": ", conditionMessage(error), "\n", sep = "")
 )
 ```
 
 `line` and `column` are where in a program the mistake is, from 1, and `NULL` if it is in none. `kind` is
 `"invalid_input"`, `"unsupported"`, `"connection_error"`, of a connection that failed, `"timeout"`, of a server that did
 not answer in time, `"backend_error"`, a failure that the server or the backend reports, such as a failed job, or
-`"internal_error"`, a fault of alqontrol's own.
+`"internal_error"`, a fault of qrace's own.
 
 An argument that cannot be right, such as a qubit below 0 or a name that is not known, stops with a plain error that
 names it. So does a number with a class, such as a date, `I(x)`, `ts(x)` or a `table`, though a `table` of one
@@ -272,7 +272,7 @@ nothing uses it. R does not see how much memory they hold, though, and may be in
 16 MiB, and one of 28 takes 4 GiB. `close` frees one at once, which is worth it where a loop makes large ones:
 
 ```r
-library(alqontrol)
+library(qrace)
 
 for (num_qubits in 1:20) {
   state <- get_statevector(quantum_circuit(num_qubits)$h(0))

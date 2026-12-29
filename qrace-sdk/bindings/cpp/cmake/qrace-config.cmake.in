@@ -1,0 +1,11 @@
+# What find_package(qrace) reads: the target qrace::qrace, which has the headers and the library.
+
+if(NOT TARGET qrace::qrace)
+  get_filename_component(qrace_dir "${CMAKE_CURRENT_LIST_DIR}/../../.." ABSOLUTE)
+  add_library(qrace::qrace SHARED IMPORTED)
+  set_target_properties(qrace::qrace PROPERTIES
+    IMPORTED_LOCATION "${qrace_dir}/lib/libqrace_ffi@extension@"
+    INTERFACE_INCLUDE_DIRECTORIES "${qrace_dir}/include"
+    INTERFACE_COMPILE_FEATURES cxx_std_17)
+  unset(qrace_dir)
+endif()

@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -61,7 +61,7 @@ class Assembly:
 
 def assemble(program: str) -> Assembly:
     """Assembles a program, with the dump of what it was assembled to."""
-    with tempfile.TemporaryDirectory(prefix="rfqontrol-q1asm-") as directory:
+    with tempfile.TemporaryDirectory(prefix="qrace-control-q1asm-") as directory:
         (Path(directory) / SOURCE).write_bytes(program.encode())
         process = subprocess.run(
             [str(get_assembler_path()), "-l", LOG_LEVEL, "-d", "-o", "program", SOURCE],

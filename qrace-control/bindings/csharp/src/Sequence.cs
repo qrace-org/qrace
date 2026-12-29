@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,9 +10,9 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-using Rfqontrol.Generated;
+using QraceControl.Generated;
 
-namespace Rfqontrol;
+namespace Qrace.Control;
 
 /// <summary>A waveform or a weight of a sequence: its samples and the index the program plays it by.</summary>
 public sealed record Waveform(IReadOnlyList<double> Data, int? Index = null);
@@ -23,7 +23,7 @@ public sealed record AcquisitionSpec(int NumBins, int? Index = null);
 /// <summary>A Q1ASM program for one sequencer, with the waveforms, weights and acquisitions it uses.</summary>
 public sealed class Sequence : IDisposable
 {
-    private Sequence(RfqSequence handle)
+    private Sequence(QraceControlSequence handle)
     {
         Handle = handle;
     }
@@ -35,23 +35,23 @@ public sealed class Sequence : IDisposable
         IReadOnlyDictionary<string, Waveform>? weights = null,
         IReadOnlyDictionary<string, AcquisitionSpec>? acquisitions = null)
     {
-        Handle = RfqApi.SequenceNew(
+        Handle = QraceControlApi.SequenceNew(
             Arguments.CheckText(program, nameof(program)), Write(waveforms), Write(weights), Write(acquisitions));
     }
 
-    internal RfqSequence Handle { get; }
+    internal QraceControlSequence Handle { get; }
 
     /// <summary>Reads one of the sequence files of qblox-instruments.</summary>
     public static Sequence FromFile(string path)
     {
         var (text, format) = Document.ReadFile(path);
-        return new Sequence(RfqApi.SequenceRead(text, format));
+        return new Sequence(QraceControlApi.SequenceRead(text, format));
     }
 
     /// <summary>Reads the text of a sequence file in JSON.</summary>
     public static Sequence FromJson(string text)
     {
-        return new Sequence(RfqApi.SequenceRead(Arguments.CheckText(text, nameof(text)), RfqFormat.Json));
+        return new Sequence(QraceControlApi.SequenceRead(Arguments.CheckText(text, nameof(text)), QraceControlFormat.Json));
     }
 
     /// <summary>Gives the memory of the sequence back now.</summary>
@@ -60,9 +60,9 @@ public sealed class Sequence : IDisposable
         Handle.Dispose();
     }
 
-    private static RfqWaveform[] Write(IReadOnlyDictionary<string, Waveform>? waveforms)
+    private static QraceControlWaveform[] Write(IReadOnlyDictionary<string, Waveform>? waveforms)
     {
-        return [.. (waveforms ?? new Dictionary<string, Waveform>()).Select(named => new RfqWaveform
+        return [.. (waveforms ?? new Dictionary<string, Waveform>()).Select(named => new QraceControlWaveform
         {
             Name = Arguments.CheckText(named.Key, nameof(waveforms)),
             Data = [.. named.Value.Data],
@@ -70,9 +70,9 @@ public sealed class Sequence : IDisposable
         })];
     }
 
-    private static RfqAcquisitionSpec[] Write(IReadOnlyDictionary<string, AcquisitionSpec>? acquisitions)
+    private static QraceControlAcquisitionSpec[] Write(IReadOnlyDictionary<string, AcquisitionSpec>? acquisitions)
     {
-        return [.. (acquisitions ?? new Dictionary<string, AcquisitionSpec>()).Select(named => new RfqAcquisitionSpec
+        return [.. (acquisitions ?? new Dictionary<string, AcquisitionSpec>()).Select(named => new QraceControlAcquisitionSpec
         {
             Name = Arguments.CheckText(named.Key, nameof(acquisitions)),
             NumBins = Arguments.CheckCount(named.Value.NumBins, nameof(acquisitions)),

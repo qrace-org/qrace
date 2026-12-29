@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -13,9 +13,9 @@
 package twin
 
 /*
-#cgo CFLAGS: -I${SRCDIR}/../../../crates/interface/c/include -DRFQ_TUNER_TWIN
+#cgo CFLAGS: -I${SRCDIR}/../../../crates/interface/c/include -DQRACE_TUNER_TWIN
 #include <stdlib.h>
-#include "rfqontrol_tuner.h"
+#include "qrace_tuner.h"
 */
 import "C"
 
@@ -31,8 +31,8 @@ type cMemory struct {
 }
 
 // newOptions is the options as the library takes them.
-func (m *cMemory) newOptions(options Options) (*C.RfqTunerTwinOptions, error) {
-	cOptions := (*C.RfqTunerTwinOptions)(m.alloc(unsafe.Sizeof(C.RfqTunerTwinOptions{})))
+func (m *cMemory) newOptions(options Options) (*C.QraceTunerTwinOptions, error) {
+	cOptions := (*C.QraceTunerTwinOptions)(m.alloc(unsafe.Sizeof(C.QraceTunerTwinOptions{})))
 	var err error
 	if cOptions.cluster, err = m.copyOptionalText(options.Cluster, "cluster"); err != nil {
 		return nil, err
@@ -53,19 +53,19 @@ func (m *cMemory) newOptions(options Options) (*C.RfqTunerTwinOptions, error) {
 }
 
 // copyModules is an array of each slot's module type, or null if there are none.
-func (m *cMemory) copyModules(types map[uint32]ModuleType) (*C.RfqTunerModule, C.size_t, error) {
+func (m *cMemory) copyModules(types map[uint32]ModuleType) (*C.QraceTunerModule, C.size_t, error) {
 	if len(types) == 0 {
 		return nil, 0, nil
 	}
-	size := uintptr(len(types)) * unsafe.Sizeof(C.RfqTunerModule{})
-	modules := unsafe.Slice((*C.RfqTunerModule)(m.alloc(size)), len(types))
+	size := uintptr(len(types)) * unsafe.Sizeof(C.QraceTunerModule{})
+	modules := unsafe.Slice((*C.QraceTunerModule)(m.alloc(size)), len(types))
 	i := 0
 	for slot, moduleType := range types {
 		cType, ok := moduleTypes[moduleType]
 		if !ok {
 			return nil, 0, invalid("the module of slot %d is %q, none of qcm, qcm-rf, qrm, qrm-rf and qtm", slot, string(moduleType))
 		}
-		modules[i] = C.RfqTunerModule{slot: C.uint32_t(slot), module_type: uint32(cType)}
+		modules[i] = C.QraceTunerModule{slot: C.uint32_t(slot), module_type: uint32(cType)}
 		i++
 	}
 	return &modules[0], C.size_t(len(modules)), nil

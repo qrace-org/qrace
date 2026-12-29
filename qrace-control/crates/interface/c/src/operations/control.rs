@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -15,14 +15,14 @@
 
 use std::ffi::c_char;
 
-use rfqontrol::schedule::{
+use qrace_control::schedule::{
     ConditionalOperation, LoopOperation, LoopStrategy, Operation, PulseOperation, TriggerOperator,
 };
-use rfqontrol::{Error, ErrorKind};
+use qrace_control::{Error, ErrorKind};
 
-use super::{RfqOperation, get_invalid, get_strings, get_variant, make};
-use crate::documents::{RfqSchedule, get};
-use crate::error::RfqStatus;
+use super::{QraceControlOperation, get_invalid, get_strings, get_variant, make};
+use crate::documents::{QraceControlSchedule, get};
+use crate::error::QraceControlStatus;
 
 /// Makes a schedule an operation of another, done as one. It is copied.
 ///
@@ -31,10 +31,10 @@ use crate::error::RfqStatus;
 /// `schedule` must be a handle of a schedule, and `operation` point to memory a pointer can be
 /// written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_operation_schedule(
-    schedule: *const RfqSchedule,
-    operation: *mut *mut RfqOperation,
-) -> RfqStatus {
+pub unsafe extern "C" fn qrace_control_operation_schedule(
+    schedule: *const QraceControlSchedule,
+    operation: *mut *mut QraceControlOperation,
+) -> QraceControlStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         make(operation, || {
@@ -54,11 +54,11 @@ pub unsafe extern "C" fn rfq_operation_schedule(
 /// `operation` must be a handle of an operation, and `stepped` point to memory a pointer can be
 /// written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_operation_stepped(
-    operation: *const RfqOperation,
+pub unsafe extern "C" fn qrace_control_operation_stepped(
+    operation: *const QraceControlOperation,
     step: f64,
-    stepped: *mut *mut RfqOperation,
-) -> RfqStatus {
+    stepped: *mut *mut QraceControlOperation,
+) -> QraceControlStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         make(stepped, || {
@@ -78,19 +78,19 @@ pub unsafe extern "C" fn rfq_operation_stepped(
 }
 
 /// Makes an operation that does `body` `repetitions` times, one after the other, as `strategy`,
-/// an `RfqLoopStrategy`, says. The body is copied.
+/// an `QraceControlLoopStrategy`, says. The body is copied.
 ///
 /// # Safety
 ///
 /// `body` must be a handle of an operation, and `operation` point to memory a pointer can be
 /// written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_operation_loop(
-    body: *const RfqOperation,
+pub unsafe extern "C" fn qrace_control_operation_loop(
+    body: *const QraceControlOperation,
     repetitions: u32,
     strategy: u32,
-    operation: *mut *mut RfqOperation,
-) -> RfqStatus {
+    operation: *mut *mut QraceControlOperation,
+) -> QraceControlStatus {
     let strategies = [LoopStrategy::Realtime, LoopStrategy::Unrolled];
     // SAFETY: as the caller guarantees.
     unsafe {
@@ -107,7 +107,7 @@ pub unsafe extern "C" fn rfq_operation_loop(
 }
 
 /// Makes an operation that does `body` only if the measurements with the `labels`, one at least,
-/// came to 1 as `operator`, an `RfqTriggerOperator`, says: with one label, if its last
+/// came to 1 as `operator`, an `QraceControlTriggerOperator`, says: with one label, if its last
 /// measurement came to 1. The body is copied.
 ///
 /// # Safety
@@ -115,13 +115,13 @@ pub unsafe extern "C" fn rfq_operation_loop(
 /// `body` must be a handle of an operation, `labels` point to `label_count` zero-terminated
 /// strings, and `operation` point to memory a pointer can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_operation_conditional(
-    body: *const RfqOperation,
+pub unsafe extern "C" fn qrace_control_operation_conditional(
+    body: *const QraceControlOperation,
     labels: *const *const c_char,
     label_count: usize,
     operator: u32,
-    operation: *mut *mut RfqOperation,
-) -> RfqStatus {
+    operation: *mut *mut QraceControlOperation,
+) -> QraceControlStatus {
     use TriggerOperator::*;
     // SAFETY: as the caller guarantees.
     unsafe {

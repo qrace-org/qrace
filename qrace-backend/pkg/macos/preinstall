@@ -1,9 +1,9 @@
 #!/bin/sh
-# Creates the hidden _bcc account the instances run as
+# Creates the hidden _qrace_backend account the instances run as
 
 set -e
 
-if ! dscl . -read /Users/_bcc >/dev/null 2>&1; then
+if ! dscl . -read /Users/_qrace_backend >/dev/null 2>&1; then
 	# the first id below 500, macOS's range for system accounts, that no user or group has
 	for id in $(seq 400 499); do
 		if [ -z "$(dscl . -search /Users UniqueID "$id")" ] &&
@@ -11,13 +11,13 @@ if ! dscl . -read /Users/_bcc >/dev/null 2>&1; then
 			break
 		fi
 	done
-	dscl . -create /Groups/_bcc PrimaryGroupID "$id"
-	dscl . -create /Groups/_bcc Password '*'
-	dscl . -create /Users/_bcc UniqueID "$id"
-	dscl . -create /Users/_bcc PrimaryGroupID "$id"
-	dscl . -create /Users/_bcc UserShell /usr/bin/false
-	dscl . -create /Users/_bcc NFSHomeDirectory /var/empty
-	dscl . -create /Users/_bcc RealName "Tergite BCC"
-	dscl . -create /Users/_bcc Password '*'
-	dscl . -create /Users/_bcc IsHidden 1
+	dscl . -create /Groups/_qrace_backend PrimaryGroupID "$id"
+	dscl . -create /Groups/_qrace_backend Password '*'
+	dscl . -create /Users/_qrace_backend UniqueID "$id"
+	dscl . -create /Users/_qrace_backend PrimaryGroupID "$id"
+	dscl . -create /Users/_qrace_backend UserShell /usr/bin/false
+	dscl . -create /Users/_qrace_backend NFSHomeDirectory /var/empty
+	dscl . -create /Users/_qrace_backend RealName "qrace backend"
+	dscl . -create /Users/_qrace_backend Password '*'
+	dscl . -create /Users/_qrace_backend IsHidden 1
 fi

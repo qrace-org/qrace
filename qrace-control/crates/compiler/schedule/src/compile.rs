@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -20,7 +20,7 @@ mod timing;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use rfqontrol_error::{Error, ErrorKind, Result};
+use qrace_control_error::{Error, ErrorKind, Result};
 
 use crate::deferred::DeferredOperation;
 use crate::device::QuantumDevice;

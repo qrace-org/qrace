@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The Python wrapper of rfqontrol: `rfqontrol._native`, re-exported by the Python package.
+//! The Python wrapper of qrace-control: `qrace.control._native`, re-exported by the Python package.
 //!
 //! Every type a Python caller builds or receives is a Rust one: a frozen class that holds the
 //! Rust value (see `record`), a document read whole (see `documents`), or an `enum.Enum` made
@@ -38,8 +38,8 @@ use pyo3::prelude::*;
 
 #[pymodule]
 fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
-    let error = module.py().get_type::<error::RfqontrolError>();
-    module.add("RfqontrolError", error)?;
+    let error = module.py().get_type::<error::ControlError>();
+    module.add("ControlError", error)?;
     enums::add_enums(module)?;
     add_documents(module)?;
     operations::add_classes(module)?;

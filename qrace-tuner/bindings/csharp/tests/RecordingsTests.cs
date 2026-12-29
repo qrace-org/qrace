@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,9 +10,9 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-using RfqontrolTuner.Tests.Utils;
+using Qrace.Tuner.Tests.Utils;
 
-namespace RfqontrolTuner.Tests;
+namespace Qrace.Tuner.Tests;
 
 public class RecordingsTests
 {
@@ -32,7 +32,7 @@ public class RecordingsTests
     [Fact]
     public void A_dataset_that_is_not_there_is_refused()
     {
-        var error = Assert.Throws<RfqontrolTunerException>(() => Recordings.ReadDataset("missing"));
+        var error = Assert.Throws<TunerException>(() => Recordings.ReadDataset("missing"));
 
         Assert.Equal(ErrorKind.Io, error.Kind);
     }

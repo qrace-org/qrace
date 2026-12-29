@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -9,15 +9,15 @@
 // Any modifications or derivative works of this code must retain this
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
-//! Keeps `include/rfqontrol_tuner.h` in step with the Rust source.
+//! Keeps `include/qrace_tuner.h` in step with the Rust source.
 
 use std::env;
 use std::fs;
 use std::path::Path;
 
 /// Set to any value to rewrite the header instead of checking it.
-const UPDATE_VARIABLE: &str = "RFQONTROL_TUNER_UPDATE_HEADER";
-const HEADER_PATH: &str = "include/rfqontrol_tuner.h";
+const UPDATE_VARIABLE: &str = "QRACE_TUNER_UPDATE_HEADER";
+const HEADER_PATH: &str = "include/qrace_tuner.h";
 
 #[test]
 fn the_header_matches_the_source() {
@@ -41,6 +41,6 @@ fn the_header_matches_the_source() {
     let header = fs::read_to_string(&header_path).unwrap_or_default();
     assert!(
         header == generated,
-        "{HEADER_PATH} is out of date; run `{UPDATE_VARIABLE}=1 cargo test -p rfqontrol-tuner-ffi --test header`"
+        "{HEADER_PATH} is out of date; run `{UPDATE_VARIABLE}=1 cargo test -p qrace-tuner-ffi --test header`"
     );
 }

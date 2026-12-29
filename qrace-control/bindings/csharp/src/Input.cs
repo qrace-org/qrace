@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,9 +10,9 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-using Rfqontrol.Generated;
+using QraceControl.Generated;
 
-namespace Rfqontrol;
+namespace Qrace.Control;
 
 /// <summary>
 /// The value of an <c>input</c> of a program: a <c>bool</c>, an <c>int</c>, a <c>long</c>, a <c>double</c>, or
@@ -61,26 +61,26 @@ public sealed class Input
     }
 
     /// <summary>Gives the input to the library, under the name the program has for it.</summary>
-    internal void AddTo(RfqConversionOptions options, string name)
+    internal void AddTo(QraceControlConversionOptions options, string name)
     {
         // An array of several dimensions is read row by row, which is how the library takes it.
         var type = values.GetType().GetElementType();
         if (type == typeof(bool))
         {
-            RfqApi.ConversionOptionsAddBools(options, name, [.. values.Cast<bool>()], dimensions);
+            QraceControlApi.ConversionOptionsAddBools(options, name, [.. values.Cast<bool>()], dimensions);
         }
         else if (type == typeof(int))
         {
             var integers = values.Cast<int>().Select(value => (long)value);
-            RfqApi.ConversionOptionsAddIntegers(options, name, [.. integers], dimensions);
+            QraceControlApi.ConversionOptionsAddIntegers(options, name, [.. integers], dimensions);
         }
         else if (type == typeof(long))
         {
-            RfqApi.ConversionOptionsAddIntegers(options, name, [.. values.Cast<long>()], dimensions);
+            QraceControlApi.ConversionOptionsAddIntegers(options, name, [.. values.Cast<long>()], dimensions);
         }
         else if (type == typeof(double))
         {
-            RfqApi.ConversionOptionsAddFloats(options, name, [.. values.Cast<double>()], dimensions);
+            QraceControlApi.ConversionOptionsAddFloats(options, name, [.. values.Cast<double>()], dimensions);
         }
         else
         {

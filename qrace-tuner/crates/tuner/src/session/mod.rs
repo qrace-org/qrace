@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -37,8 +37,8 @@ mod tune;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
-use rfqontrol::qblox::Cluster;
-use rfqontrol::spirack::SpiRack;
+use qrace_control::qblox::Cluster;
+use qrace_control::spirack::SpiRack;
 
 use crate::config::SessionConfig;
 use crate::device_file::{self, Readout, get_device_file_with};

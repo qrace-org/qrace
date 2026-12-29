@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,9 +10,9 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-using Alqontrol.Generated;
+using Qrace.Generated;
 
-namespace Alqontrol;
+namespace Qrace;
 
 /// <summary>
 /// Fits circuits to devices. A call may take long and cannot be stopped: a program that has other work to
@@ -34,33 +34,33 @@ public static class Transpiler
         using var handleOfOptions = WriteOptions(options ?? new TranspileOptions());
         // Each is used by one call at a time: copies leave these to other threads.
         using var copy = circuit.Copy();
-        using var device = AlqApi.TargetCopy(target.Handle);
-        using var fitted = AlqApi.Transpile(copy.Handle, device, handleOfOptions);
+        using var device = QraceApi.TargetCopy(target.Handle);
+        using var fitted = QraceApi.Transpile(copy.Handle, device, handleOfOptions);
         return new FittedCircuit(
-            new QuantumCircuit(AlqApi.FittedCircuitGetCircuit(fitted)),
-            Array.ConvertAll(AlqApi.FittedCircuitGetInitialLayout(fitted), qubit => (int)qubit),
-            Array.ConvertAll(AlqApi.FittedCircuitGetFinalLayout(fitted), qubit => (int)qubit));
+            new QuantumCircuit(QraceApi.FittedCircuitGetCircuit(fitted)),
+            Array.ConvertAll(QraceApi.FittedCircuitGetInitialLayout(fitted), qubit => (int)qubit),
+            Array.ConvertAll(QraceApi.FittedCircuitGetFinalLayout(fitted), qubit => (int)qubit));
     }
 
     /// <summary>Copies options into the library, for the caller to dispose of.</summary>
-    private static AlqTranspileOptions WriteOptions(TranspileOptions options)
+    private static QraceTranspileOptions WriteOptions(TranspileOptions options)
     {
-        var handle = AlqApi.TranspileOptionsNew();
+        var handle = QraceApi.TranspileOptionsNew();
         if (options.OptimizationLevel is int level)
         {
             const string Name = nameof(options.OptimizationLevel);
             ArgumentOutOfRangeException.ThrowIfNegative(level, Name);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(level, MaxOptimizationLevel, Name);
-            AlqApi.TranspileOptionsSetOptimizationLevel(handle, (byte)level);
+            QraceApi.TranspileOptionsSetOptimizationLevel(handle, (byte)level);
         }
         if (options.InitialLayout is IReadOnlyList<int> layout)
         {
             var qubits = Arguments.CheckCounts(layout, nameof(options.InitialLayout), "A qubit of the layout");
-            AlqApi.TranspileOptionsSetInitialLayout(handle, qubits);
+            QraceApi.TranspileOptionsSetInitialLayout(handle, qubits);
         }
         if (options.ShouldResetQubits is bool shouldResetQubits)
         {
-            AlqApi.TranspileOptionsSetShouldResetQubits(handle, shouldResetQubits);
+            QraceApi.TranspileOptionsSetShouldResetQubits(handle, shouldResetQubits);
         }
         return handle;
     }

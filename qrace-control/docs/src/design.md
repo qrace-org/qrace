@@ -1,6 +1,6 @@
 # Design
 
-rfqontrol turns an OpenQASM 3 program into the instructions a radio frequency (RF) controller runs, sends them,
+qrace-control turns an OpenQASM 3 program into the instructions a radio frequency (RF) controller runs, sends them,
 and returns the results. It is a Rust library with a C ABI, so any language that can call C can use it, and no
 Python runs at any point.
 
@@ -9,14 +9,14 @@ qblox-scheduler's names and configuration files, so what is written for one work
 
 This opens quantum control to languages other than Python. Libraries that work at the level of quantum
 abstractions (Qiskit and the like) reach it through the OpenQASM 3 they already export, so none needs its own
-adapter. Applications such as tergite-backend sit a level above and call it; rfqontrol knows nothing of them.
+adapter. Applications such as tergite-backend sit a level above and call it; qrace-control knows nothing of them.
 
 Two things are built on it:
 
 - **A digital twin**, in this repository: a chip behind emulated instruments, for tests. See
   [The twin](#the-twin).
-- **`rfqontrol-tuner`**, a component of its own: a calibration toolkit, a level above. See
-  [rfqontrol-tuner](#rfqontrol-tuner).
+- **`qrace-tuner`**, a component of its own: a calibration toolkit, a level above. See
+  [qrace-tuner](#qrace-tuner).
 
 What is left to build, and in what order, is in [the roadmap](./roadmap.md).
 
@@ -33,8 +33,8 @@ version covers:
 It leaves out:
 
 - **A loop on a measurement.** A cluster plays an `if` on a result within a shot; it does not loop on one.
-- **Calibration itself.** rfqontrol reads a device configuration; producing one is the caller's work, which
-  `rfqontrol-tuner` does.
+- **Calibration itself.** qrace-control reads a device configuration; producing one is the caller's work, which
+  `qrace-tuner` does.
 - **Presto.** Its licence and wire protocol are not published, and it has no sequencer assembly, so it is a
   different model.
 
@@ -100,12 +100,12 @@ conversion.
   `hardware_options` (per port and clock: modulation frequencies, mixer corrections, gains, attenuations,
   latency corrections) and `connectivity` (which module output or input is which port).
 
-Both are plain data handed to the function that needs them. rfqontrol never fetches them, and never reads a file
+Both are plain data handed to the function that needs them. qrace-control never fetches them, and never reads a file
 the caller did not name.
 
 ## Instruments
 
-- **Qblox cluster.** SCPI text over TCP port 5025. The instrument assembles Q1ASM itself, so rfqontrol sends the
+- **Qblox cluster.** SCPI text over TCP port 5025. The instrument assembles Q1ASM itself, so qrace-control sends the
   program as text. Its limits (time grid, longest wait, waveform memory, sequencers per module) are constants
   named once in the Qblox crate.
 - **Qblox SPI rack.** Serial bytes to the controller module. It holds static settings, the bias currents (S4g) and
@@ -114,7 +114,7 @@ the caller did not name.
   remembered, and a ramp blocks until it is done. The serial port is opened with `serial2`.
 
 **A range of cluster firmware is supported**, the one `qblox-instruments` states for its releases from 1.1.0
-up: 0.13.0 up to, not including, 3.0.0. rfqontrol sends only commands the lowest version has, and refuses an
+up: 0.13.0 up to, not including, 3.0.0. qrace-control sends only commands the lowest version has, and refuses an
 instrument outside the range.
 
 ## Crates
@@ -124,19 +124,19 @@ listed above it:
 
 | Folder | Crate | Does | Knows nothing of |
 |---|---|---|---|
-| `libs/error` | `rfqontrol-error` | The error type every crate returns | Everything else |
-| `libs/gates` | `rfqontrol-gates` | The matrices of gates on one and two qubits, and the gates a matrix is taken apart into | Everything else |
-| `libs/timeouts` | `rfqontrol-timeouts` | The timeouts of a connection, which hold though signals interrupt a wait | Everything else |
-| `compiler/qasm` | `rfqontrol-qasm` | Lexer, hand-written parser, syntax tree | Schedules, instruments |
-| `compiler/schedule` | `rfqontrol-schedule` | Schedule, timed schedule, conversion from a syntax tree, compilation to device | Instruments |
-| `instruments/qblox` | `rfqontrol-qblox` | Compilation to Qblox instructions; the SCPI transport | Other instruments |
-| `instruments/spirack` | `rfqontrol-spirack` | The SPI rack's serial protocol | Schedules, other instruments |
-| `interface/rust` | `rfqontrol` | The public Rust API: the pipeline's functions | The C ABI |
-| `interface/c` | `rfqontrol-ffi` | The C ABI and its generated header | |
-| `twin/emulator` | `rfqontrol-emulator` | Emulated instruments for tests; not part of the library | Schedules, every crate above |
-| `twin/twin` | `rfqontrol-twin` | A chip and its wiring behind the emulated instruments | Schedules, every crate above the emulator |
-| `twin/c` | `rfqontrol-twin-ffi` | The twin's C ABI and its generated header | |
-| `tools/bindgen` | `rfqontrol-bindgen` | Reads the Rust source of a C ABI and writes `abi.json`, and from it the low layer of each wrapper in another language; not part of the library | Every crate above: it reads source, and links none |
+| `libs/error` | `qrace-control-error` | The error type every crate returns | Everything else |
+| `libs/gates` | `qrace-control-gates` | The matrices of gates on one and two qubits, and the gates a matrix is taken apart into | Everything else |
+| `libs/timeouts` | `qrace-control-timeouts` | The timeouts of a connection, which hold though signals interrupt a wait | Everything else |
+| `compiler/qasm` | `qrace-control-qasm` | Lexer, hand-written parser, syntax tree | Schedules, instruments |
+| `compiler/schedule` | `qrace-control-schedule` | Schedule, timed schedule, conversion from a syntax tree, compilation to device | Instruments |
+| `instruments/qblox` | `qrace-control-qblox` | Compilation to Qblox instructions; the SCPI transport | Other instruments |
+| `instruments/spirack` | `qrace-control-spirack` | The SPI rack's serial protocol | Schedules, other instruments |
+| `interface/rust` | `qrace-control` | The public Rust API: the pipeline's functions | The C ABI |
+| `interface/c` | `qrace-control-ffi` | The C ABI and its generated header | |
+| `twin/emulator` | `qrace-control-emulator` | Emulated instruments for tests; not part of the library | Schedules, every crate above |
+| `twin/twin` | `qrace-twin` | A chip and its wiring behind the emulated instruments | Schedules, every crate above the emulator |
+| `twin/c` | `qrace-twin-ffi` | The twin's C ABI and its generated header | |
+| `tools/bindgen` | `qrace-control-bindgen` | Reads the Rust source of a C ABI and writes `abi.json`, and from it the low layer of each wrapper in another language; not part of the library | Every crate above: it reads source, and links none |
 
 - **`interface/`** is how a caller reaches the library: the Rust API and the C ABI. The wrappers in
   `bindings/` are the same for Python and Go.
@@ -151,10 +151,10 @@ The emulator and the twin know an instrument by its wire protocol only, as a rea
 code with the library they check, so a mistake in one is not repeated in the other. The library's crates use
 them in tests only.
 
-Inside `rfqontrol-qblox`, compilation and transport are separate modules: compilation does no input or output,
+Inside `qrace-control-qblox`, compilation and transport are separate modules: compilation does no input or output,
 and the transport knows nothing of schedules.
 
-`rfqontrol-qasm` is usable alone, by any project that only wants to parse OpenQASM 3.
+`qrace-control-qasm` is usable alone, by any project that only wants to parse OpenQASM 3.
 
 ## C ABI
 
@@ -165,34 +165,34 @@ and the transport knows nothing of schedules.
 - **Stateful things are opaque handles**: a connection to an instrument is created, used and closed through
   functions.
 - **Documents are opaque handles too**: a configuration, a schedule or instructions is read from text once,
-  with its format given as an `RfqFormat`, and checked fully there; what compiles or runs takes the handles.
+  with its format given as an `QraceControlFormat`, and checked fully there; what compiles or runs takes the handles.
 - **Every function returns a status code.** The message for the last error on the calling thread is read with a
   separate function.
-- **rfqontrol frees what rfqontrol allocates.** Every buffer it returns has a matching free function.
+- **qrace-control frees what qrace-control allocates.** Every buffer it returns has a matching free function.
 - **No panic crosses the boundary.** A panic is caught and returned as an error.
-- **`unsafe` is written in `rfqontrol-ffi` only**, and generated into the addons for JavaScript, which call
+- **`unsafe` is written in `qrace-control-ffi` only**, and generated into the addons for JavaScript, which call
   it. The Python wrapper has none of its own; PyO3 generates it.
 
 The shape:
 
 ```c
-RfqStatus rfq_qblox_connect(const char *address, uint32_t timeout_ms, RfqQbloxCluster **cluster);
-RfqStatus rfq_qblox_upload_sequence(RfqQbloxCluster *cluster, uint32_t slot, uint32_t sequencer,
+QraceControlStatus qrace_control_qblox_connect(const char *address, uint32_t timeout_ms, QraceControlQbloxCluster **cluster);
+QraceControlStatus qrace_control_qblox_upload_sequence(QraceControlQbloxCluster *cluster, uint32_t slot, uint32_t sequencer,
                                     const char *sequence_json);
-RfqStatus rfq_hardware_config_read(const char *text, RfqFormat format, RfqHardwareConfig **config);
-RfqStatus rfq_compile_to_device(const RfqSchedule *schedule, const RfqDeviceConfig *device,
-                                RfqTimedSchedule **timed);
-RfqStatus rfq_qblox_compile(const RfqTimedSchedule *timed, const RfqHardwareConfig *hardware,
-                            RfqCompiledInstructions **compiled);
-RfqStatus rfq_compiled_instructions_get_cluster(const RfqCompiledInstructions *compiled,
-                                                const char *name, RfqClusterInstructions **instructions);
-RfqStatus rfq_qblox_prepare(RfqQbloxCluster *cluster, const RfqClusterInstructions *instructions);
-RfqStatus rfq_compile(const char *qasm, const RfqDeviceConfig *device, const RfqHardwareConfig *hardware,
-                      uint32_t repetitions, const RfqConversionOptions *options,
-                      RfqCompiledInstructions **compiled);
-const char *rfq_last_error_message(void);
-void rfq_free_string(char *text);
-void rfq_qblox_close(RfqQbloxCluster *cluster);
+QraceControlStatus qrace_control_hardware_config_read(const char *text, QraceControlFormat format, QraceControlHardwareConfig **config);
+QraceControlStatus qrace_control_compile_to_device(const QraceControlSchedule *schedule, const QraceControlDeviceConfig *device,
+                                QraceControlTimedSchedule **timed);
+QraceControlStatus qrace_control_qblox_compile(const QraceControlTimedSchedule *timed, const QraceControlHardwareConfig *hardware,
+                            QraceControlCompiledInstructions **compiled);
+QraceControlStatus qrace_control_compiled_instructions_get_cluster(const QraceControlCompiledInstructions *compiled,
+                                                const char *name, QraceControlClusterInstructions **instructions);
+QraceControlStatus qrace_control_qblox_prepare(QraceControlQbloxCluster *cluster, const QraceControlClusterInstructions *instructions);
+QraceControlStatus qrace_control_compile(const char *qasm, const QraceControlDeviceConfig *device, const QraceControlHardwareConfig *hardware,
+                      uint32_t repetitions, const QraceControlConversionOptions *options,
+                      QraceControlCompiledInstructions **compiled);
+const char *qrace_control_last_error_message(void);
+void qrace_control_free_string(char *text);
+void qrace_control_qblox_close(QraceControlQbloxCluster *cluster);
 ```
 
 ## Wrappers
@@ -207,7 +207,7 @@ void rfq_qblox_close(RfqQbloxCluster *cluster);
   `bindings/csharp`, Dart, in `bindings/dart`, Java, in `bindings/java`, Ruby, in `bindings/ruby`, Swift, in
   `bindings/swift`, R, in `bindings/r`, and JavaScript with TypeScript, in `bindings/javascript`, whose layer
   is an addon in Rust that links the C ABI. It writes those of Go and Python too, for other libraries. It serves any
-  library whose C ABI keeps to the same conventions, which those of alqontrol and `rfqontrol-tuner` are to be given
+  library whose C ABI keeps to the same conventions, which those of qrace and `qrace-tuner` are to be given
   to it for.
 
 A wrapper adds its language's idioms (exceptions or error values, native arrays) and no behaviour.
@@ -219,7 +219,7 @@ A wrapper adds its language's idioms (exceptions or error values, native arrays)
   threads.
 - **Errors are one type**, carrying a kind and a message. An error in a program also carries its line and
   column, which it shows before the message.
-- **rfqontrol never takes over its host**: it does not exit the process, print, install signal handlers, or keep
+- **qrace-control never takes over its host**: it does not exit the process, print, install signal handlers, or keep
   global state.
 
 ## Testing
@@ -228,7 +228,7 @@ A wrapper adds its language's idioms (exceptions or error values, native arrays)
   a pseudo-terminal and so needs Unix. The vendors' own dummies run inside Python, so a native library cannot
   connect to them.
 - **The SPI rack emulator is driven by the vendor's driver too**: `spirack` under `qblox-instruments` sets and
-  reads it, and the bytes they sent are a fixture that rfqontrol's own are compared with.
+  reads it, and the bytes they sent are a fixture that qrace-control's own are compared with.
 - **The transport is checked against the vendor's dummy too**: `tests/reference/` puts the dummy cluster of
   `qblox-instruments` behind a socket, and the same cluster tests run against it.
 - **Each stage is compared with its Python reference** on the same input: syntax trees with `openqasm3` and
@@ -240,13 +240,13 @@ A wrapper adds its language's idioms (exceptions or error values, native arrays)
 
 The emulated cluster plays what it is given, on what it measures, and an input hears what a cable brings
 back to it. The twin puts a
-chip behind it, so that what a program measures is what the physics gives. It is for tests, of rfqontrol and of
+chip behind it, so that what a program measures is what the physics gives. It is for tests, of qrace-control and of
 what is built on it, and is not part of the library. Its transmons, resonators and couplers are in;
 the rest is in [the roadmap](./roadmap.md). How to use it is in [the reference](reference/twin.md).
 
 It is two layers.
 
-**The emulated cluster plays programs**, in `rfqontrol-emulator`. This is what the instrument does, whatever
+**The emulated cluster plays programs**, in `qrace-control-emulator`. This is what the instrument does, whatever
 is wired to it:
 
 - It assembles an uploaded Q1 program as a cluster does, and refuses what a cluster refuses.
@@ -257,7 +257,7 @@ is wired to it:
 - It acquires what arrives at each input: delayed, demodulated, integrated or weighted, thresholded and
   binned, or recorded by the scope. A result goes to the sequencers that play on it.
 
-**The chip and its wiring**, in `rfqontrol-twin`: the true parameters of the transmons, resonators and
+**The chip and its wiring**, in `qrace-twin`: the true parameters of the transmons, resonators and
 couplers, and which output drives which line. It takes what the outputs play and the currents of the emulated
 SPI rack, and gives what comes back to each input.
 
@@ -316,17 +316,17 @@ then the pulse at a bin is played as one superoperator of the cell, its loss app
 it, which is kept for every shot whose phase falls in the bin. That costs about 1e-3 in populations
 over a CZ benchmark, of which the bin's width is most; a drive's phase is never rounded, as 20 rounds of
 a drive's phase at 64 bins are off by 2e-2.
-`cargo bench -p rfqontrol-twin` measures a recalibration of a coupled pair.
+`cargo bench -p qrace-twin` measures a recalibration of a coupled pair.
 
 It is started four ways, each giving the addresses of its clusters and racks, which a program then connects
 to as to real ones:
 
-- in Rust, by a function of `rfqontrol-twin`;
-- from a shell, by the `rfqontrol-twin` binary;
-- from Python, by `rfqontrol.twin`, which calls the Rust crate as the rest of the wrapper does;
-- from any other language, by the C ABI of `rfqontrol-twin-ffi`, which follows [the rules](#c-abi) of
-  `rfqontrol-ffi`. It is a library of its own, so `rfqontrol-ffi` carries no physics, and a shared one
-  with names of its own, so that a program links it beside the static `rfqontrol-ffi`.
+- in Rust, by a function of `qrace-twin`;
+- from a shell, by the `qrace-twin` binary;
+- from Python, by `qrace.twin`, which calls the Rust crate as the rest of the wrapper does;
+- from any other language, by the C ABI of `qrace-twin-ffi`, which follows [the rules](#c-abi) of
+  `qrace-control-ffi`. It is a library of its own, so `qrace-control-ffi` carries no physics, and a shared one
+  with names of its own, so that a program links it beside the static `qrace-control-ffi`.
 
 It is checked three ways:
 
@@ -336,24 +336,24 @@ It is checked three ways:
 - **The chip** against tergite-twin, on the same chip and the same programs, and by measuring back the
   parameters it was given.
 
-None of these is real hardware: the twin is written from the same sources as rfqontrol, so the two can share
+None of these is real hardware: the twin is written from the same sources as qrace-control, so the two can share
 a misreading.
 
-## rfqontrol-tuner
+## qrace-tuner
 
 A component of its own: a Rust library with a C ABI that tunes up a chip. Its calibration nodes are OpenQASM 3
-programs with OpenPulse calibrations, run through rfqontrol, and its analysis is in Rust. Its design and its
+programs with OpenPulse calibrations, run through qrace-control, and its analysis is in Rust. Its design and its
 roadmap are in its folder.
 
-- **It depends on rfqontrol, never the reverse.** Nothing here names it in code.
-- **It uses the public API only**: what any caller of the `rfqontrol` crate has. A thing it needs is added
+- **It depends on qrace-control, never the reverse.** Nothing here names it in code.
+- **It uses the public API only**: what any caller of the `qrace-control` crate has. A thing it needs is added
   here as a feature for every caller, with its tests and documentation, and never as a back door.
 - **It is tested on the twin**, which it depends on for tests only.
 - **Its tests run with each change here** that can break it.
 
 ## What it is built from
 
-rfqontrol is Apache-2.0.
+qrace-control is Apache-2.0.
 
 - **`openqasm3` and `openpulse`** (Apache-2.0): the reference parser, ported to Rust by hand. ANTLR, which
   generates the reference, has no official Rust target. Qiskit's Rust `openqasm3_parser` is not used: one
@@ -362,7 +362,7 @@ rfqontrol is Apache-2.0.
   becomes Q1ASM. It takes no OpenQASM 3; an OpenQASM 2 adapter is in its unreleased changes. quantify-scheduler is
   deprecated and is not a reference.
 - **`qblox-applications`**: the transmon element, which says how a transmon's gates become pulses. It moved out
-  of qblox-scheduler at 1.0.0 and is not published, so no code is derived from it: rfqontrol reads the element's
+  of qblox-scheduler at 1.0.0 and is not published, so no code is derived from it: qrace-control reads the element's
   fields from qblox-scheduler's shipped example and makes its gates as quantify-scheduler's transmon did, with
   qblox-scheduler's pulse and measurement factories.
 - **`qblox-instruments`** (BSD 4-Clause) and **`spirack`** (MIT): the commands and bytes each operation sends.
@@ -377,9 +377,9 @@ transport is written from the protocol the driver speaks, not translated from th
 
 - **Size**: the compiler is most of the work. The Qblox part of the deprecated quantify-scheduler alone was about
   11,000 lines of Python.
-- **Firmware tracking**: a Qblox firmware release may change commands or Q1ASM, and rfqontrol must follow.
+- **Firmware tracking**: a Qblox firmware release may change commands or Q1ASM, and qrace-control must follow.
 - **Drift from `qblox-scheduler`**: Qblox keeps improving its compiler, and its documentation calls it a public
-  beta, so names and file formats may still move. The comparison tests show where rfqontrol falls behind.
+  beta, so names and file formats may still move. The comparison tests show where qrace-control falls behind.
 - **A twin that agrees with a wrong library**: the twin and the library are written from the same reading of
   Qblox's documentation and source. Comparing with tergite-twin and with the vendor's assembler narrows this;
   only hardware closes it.

@@ -1,5 +1,5 @@
 [package]
-name = "bcc-access"
+name = "qrace-backend-access"
 description = "Access to the Backend Control Computer: users, signatures, job tokens and registered clients"
 version.workspace = true
 edition.workspace = true
@@ -9,8 +9,8 @@ publish.workspace = true
 
 [dependencies]
 base64 = "0.22"
-bcc-db.workspace = true
-bcc-mss.workspace = true
+qrace-backend-db.workspace = true
+qrace-backend-mss.workspace = true
 chrono.workspace = true
 hmac = "0.12"
 ipnet = { version = "2", features = ["serde"] }

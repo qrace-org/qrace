@@ -14,25 +14,25 @@
 # Creates a backend instance: `sudo @BINARY@-provision <name> [--device D] [--port P]
 # [--mss-url URL]`, D being cluster, a device on Qblox clusters, or sim_1q or sim_2q, a
 # simulated one with one transmon, or two and their coupler.
-# <name> is its DEFAULT_PREFIX, which names /etc/bcc/<name>, /var/lib/bcc/<name> and the
-# @BINARY@@<name> service, or on macOS /usr/local/etc/bcc/<name>, /usr/local/var/bcc/<name>
+# <name> is its DEFAULT_PREFIX, which names /etc/qrace-backend/<name>, /var/lib/qrace-backend/<name> and the
+# @BINARY@@<name> service, or on macOS /usr/local/etc/qrace-backend/<name>, /usr/local/var/qrace-backend/<name>
 # and a LaunchDaemon. Writes backend.env, a key pair and the example configs, and leaves an
 # existing instance alone.
 
 set -e
 
 if [ "$(uname -s)" = Darwin ]; then
-	etc_dir=/usr/local/etc/bcc
-	var_dir=/usr/local/var/bcc
+	etc_dir=/usr/local/etc/qrace-backend
+	var_dir=/usr/local/var/qrace-backend
 	share_dir=/usr/local/share/@PACKAGE@
 	mss_dir=/usr/local/etc/tergite-mss
-	group=_bcc
+	group=_qrace_backend
 else
-	etc_dir=/etc/bcc
-	var_dir=/var/lib/bcc
+	etc_dir=/etc/qrace-backend
+	var_dir=/var/lib/qrace-backend
 	share_dir=/usr/share/@PACKAGE@
 	mss_dir=/etc/tergite-mss
-	group=bcc
+	group=qrace-backend
 fi
 examples=$share_dir/examples
 
@@ -84,11 +84,11 @@ main() {
 	key_password=$(get_secret)
 	# its progress dots kept quiet, as macOS's LibreSSL has no -quiet
 	errors=$(openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 -aes-256-cbc \
-		-pass "pass:$key_password" -out "$dir/private-bcc-key.pem" 2>&1 >/dev/null) || fail "$errors"
+		-pass "pass:$key_password" -out "$dir/private-backend-key.pem" 2>&1 >/dev/null) || fail "$errors"
 	openssl rsa -pubout -passin "pass:$key_password" \
-		-in "$dir/private-bcc-key.pem" -out "$dir/public-bcc-key.pem" 2>/dev/null
+		-in "$dir/private-backend-key.pem" -out "$dir/public-backend-key.pem" 2>/dev/null
 	# genpkey writes 0600 whatever the umask, which the service, in the group, could not read
-	chmod 0640 "$dir/private-bcc-key.pem"
+	chmod 0640 "$dir/private-backend-key.pem"
 	# an MSS on this machine, as the tergite-mss package installs it
 	if [ -f "$mss_dir/public-mss-key.pem" ]; then
 		cp "$mss_dir/public-mss-key.pem" "$dir/public-mss-key.pem"
@@ -98,27 +98,27 @@ main() {
 	cat >"$dir/backend.env.new" <<-EOF
 		# Written by @BINARY@-provision. Every other setting, and what it does, is in
 		# $share_dir/env.example.
-		BCC_DEFAULT_PREFIX=$name
-		BCC_APP_SETTINGS=production
-		BCC_PORT=$port
-		BCC_MACHINE_ROOT_URL=http://$host:$port
-		BCC_MSS_MACHINE_ROOT_URL=$mss_url
+		QRACE_BACKEND_DEFAULT_PREFIX=$name
+		QRACE_BACKEND_APP_SETTINGS=production
+		QRACE_BACKEND_PORT=$port
+		QRACE_BACKEND_MACHINE_ROOT_URL=http://$host:$port
+		QRACE_BACKEND_MSS_MACHINE_ROOT_URL=$mss_url
 
-		BCC_STORAGE_ROOT=$data/storage
-		BCC_BOOKING_DB_URL=sqlite:///$data/booking.db
-		BCC_JWT_SECRET=$(get_secret)
+		QRACE_BACKEND_STORAGE_ROOT=$data/storage
+		QRACE_BACKEND_BOOKING_DB_URL=sqlite:///$data/booking.db
+		QRACE_BACKEND_JWT_SECRET=$(get_secret)
 
-		BCC_PRIVATE_KEY_FILE=$dir/private-bcc-key.pem
-		BCC_PRIVATE_KEY_PASSWORD=$key_password
-		BCC_MSS_PUBLIC_KEY_PATH=$dir/public-mss-key.pem
+		QRACE_BACKEND_PRIVATE_KEY_FILE=$dir/private-backend-key.pem
+		QRACE_BACKEND_PRIVATE_KEY_PASSWORD=$key_password
+		QRACE_BACKEND_MSS_PUBLIC_KEY_PATH=$dir/public-mss-key.pem
 
-		BCC_BACKEND_SETTINGS=$dir/backend_config.toml
-		BCC_CALIBRATION_SEED=$data/calibration.seed.toml
-		BCC_HARDWARE_CONFIG_FILE=$dir/hardware-config.json
-		BCC_INSTRUMENTS_FILE=$dir/instruments.yml
-		BCC_CALIBRATION_DEVICE_CONFIG_FILE=$dir/device_config.calib.toml
-		BCC_CALIBRATION_NODE_CONFIG_FILE=$dir/node_config.calib.toml
-		BCC_CALIBRATION_SPI_CONFIG_FILE=$dir/spi_config.calib.toml
+		QRACE_BACKEND_CONFIG=$dir/backend_config.toml
+		QRACE_BACKEND_CALIBRATION_SEED=$data/calibration.seed.toml
+		QRACE_BACKEND_HARDWARE_CONFIG_FILE=$dir/hardware-config.json
+		QRACE_BACKEND_INSTRUMENTS_FILE=$dir/instruments.yml
+		QRACE_BACKEND_CALIBRATION_DEVICE_CONFIG_FILE=$dir/device_config.calib.toml
+		QRACE_BACKEND_CALIBRATION_NODE_CONFIG_FILE=$dir/node_config.calib.toml
+		QRACE_BACKEND_CALIBRATION_SPI_CONFIG_FILE=$dir/spi_config.calib.toml
 	EOF
 	chgrp -R "$group" "$dir"
 	mv "$dir/backend.env.new" "$dir/backend.env"
@@ -134,11 +134,11 @@ main() {
 
 	cat <<-EOF
 		@BINARY@: provisioned '$name' in $dir.
-		- Give MSS this backend: copy $dir/public-bcc-key.pem to the MSS machine and add
+		- Give MSS this backend: copy $dir/public-backend-key.pem to the MSS machine and add
 		  [[backends]]
 		  name = "$name"
 		  url = "http://$host:$port"
-		  public_key_path = "<where you copied public-bcc-key.pem>"
+		  public_key_path = "<where you copied public-backend-key.pem>"
 		- Copy MSS's public-mss-key.pem to $dir/public-mss-key.pem, unless it is there already.
 		- Edit the configs in $dir for the device, and its starting calibration in
 		  $data/calibration.seed.toml, which recalibrations rewrite; then start it: $start
@@ -171,7 +171,7 @@ copy_examples() {
 }
 
 # a simulated device's dummy clusters, whose chip its backend config holds, and the configs
-# rfqontrol-tuner recalibrates it with
+# qrace-tuner recalibrates it with
 copy_simulator_examples() {
 	install -m 0640 "$examples/dummy-hardware-config.json" "$dir/hardware-config.json"
 	install -m 0640 "$examples/dummy-instruments.yml" "$dir/instruments.yml"

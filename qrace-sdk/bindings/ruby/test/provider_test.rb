@@ -1,6 +1,6 @@
-# This code is part of alqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -17,7 +17,7 @@ require_relative 'utils/stand_in'
 
 class ProviderTest < Minitest::Test
   def setup
-    @provider = Alqontrol::Provider.new(StandIn.url, token: StandIn::TOKEN)
+    @provider = Qrace::Provider.new(StandIn.url, token: StandIn::TOKEN)
     @backend = @provider.get_backend('sim_3q')
   end
 
@@ -29,11 +29,11 @@ class ProviderTest < Minitest::Test
     simulator = backends.first
     assert_equal [3, true], [simulator.num_qubits, simulator.simulator?]
     assert_equal ['2026.12.0', 'Three qubits in a row'], [simulator.version, simulator.description]
-    assert_equal '#<Alqontrol::Backend sim_3q>', simulator.inspect
+    assert_equal '#<Qrace::Backend sim_3q>', simulator.inspect
   end
 
   def test_a_circuit_fitted_to_a_backend_is_run_on_it
-    fitted = Alqontrol.transpile(Circuits.make_bell_pair, @backend.target)
+    fitted = Qrace.transpile(Circuits.make_bell_pair, @backend.target)
 
     job = @backend.run(fitted.circuit, shots: 100)
 
@@ -44,18 +44,18 @@ class ProviderTest < Minitest::Test
   end
 
   def test_a_client_with_a_key_sends_jobs_for_its_users
-    backend_itself = Alqontrol::Provider.with_key(StandIn.url, client: 'lab', key_file: StandIn::CLIENT_KEY)
+    backend_itself = Qrace::Provider.with_key(StandIn.url, client: 'lab', key_file: StandIn::CLIENT_KEY)
     of_ada = backend_itself.for_user('ada')
 
     job = of_ada.get_backend('sim_3q').run(Circuits.make_bell_pair, shots: 10)
 
     assert_equal({ '00' => 5, '11' => 5 }, of_ada.job(job.job_id).result.get_counts)
-    assert_raises(Alqontrol::Error) { backend_itself.for_user('bob').job(job.job_id) }
+    assert_raises(Qrace::Error) { backend_itself.for_user('bob').job(job.job_id) }
   end
 
   def test_a_key_that_cannot_be_read_is_refused
-    refused = assert_raises(Alqontrol::Error) do
-      Alqontrol::Provider.with_key(StandIn.url, client: 'lab', key_file: 'missing.key')
+    refused = assert_raises(Qrace::Error) do
+      Qrace::Provider.with_key(StandIn.url, client: 'lab', key_file: 'missing.key')
     end
 
     assert_includes refused.message, 'missing.key'
@@ -85,14 +85,14 @@ class ProviderTest < Minitest::Test
     job.cancel
 
     assert_equal :cancelled, job.status
-    error = assert_raises(Alqontrol::Error) { job.result }
+    error = assert_raises(Qrace::Error) { job.result }
     assert_includes error.message, 'was cancelled'
     assert_equal :backend_error, error.kind
   end
 
   def test_a_status_is_final_once_the_job_has_ended
     assert_equal [false, false, true, true, true],
-                 %i[queued running done cancelled failed].map { |status| Alqontrol::JobStatus.final?(status) }
+                 %i[queued running done cancelled failed].map { |status| Qrace::JobStatus.final?(status) }
   end
 
   def test_waiting_ends_at_its_timeout
@@ -125,8 +125,8 @@ class ProviderTest < Minitest::Test
 
   def test_what_the_server_refuses_is_raised_with_its_kind
     bell = Circuits.make_bell_pair
-    stranger = Alqontrol::Provider.new(StandIn.url, token: 'another')
-    nobody = Alqontrol::Provider.new('http://127.0.0.1:1')
+    stranger = Qrace::Provider.new(StandIn.url, token: 'another')
+    nobody = Qrace::Provider.new('http://127.0.0.1:1')
 
     assert_refused(:backend_error, 'qubit 0 is not calibrated') { @provider.job('failed-job').result }
     assert_refused(:invalid_input, 'at most 1000000 shots') { @backend.run(bell, shots: 1_000_001) }
@@ -137,7 +137,7 @@ class ProviderTest < Minitest::Test
   private
 
   def assert_refused(kind, words, &)
-    error = assert_raises(Alqontrol::Error, &)
+    error = assert_raises(Qrace::Error, &)
     assert_equal kind, error.kind
     assert_includes error.message, words
   end

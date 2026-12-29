@@ -5,7 +5,7 @@ layer](./bindgen.md#r) of the [C ABI](./c-abi.md). It compiles programs and sche
 racks and starts a [twin](./twin.md).
 
 ```r
-library(rfqontrol)
+library(qrace.control)
 
 device <- read_device_config("device.json")
 hardware <- read_hardware_config("hardware.json")
@@ -35,7 +35,7 @@ scripts/build-package.sh   # an archive in packages/, with the libraries for thi
 Then install the archive, which needs a C compiler, as any package of R with C in it does:
 
 ```text
-install.packages("rfqontrol_2026.12.0.tar.gz", repos = NULL)
+install.packages("qrace_control_2026.12.0.tar.gz", repos = NULL)
 ```
 
 It runs on Linux with glibc 2.35 or later (x86_64 or arm64). `?compile_program`, `?cluster`, `?schedules`, `?operations`,
@@ -65,7 +65,7 @@ The other arguments of `compile_program` may each be left out:
 `value[0, 1]` of an array in the program is `value[1, 2]` of the one in R, which counts from 1.
 
 ```r
-library(rfqontrol)
+library(qrace.control)
 
 program <- '
   include "stdgates.inc";
@@ -107,7 +107,7 @@ and so on.
 | `compile_timed_schedule(schedule, hardware)` | The `clusters` and `generic` settings, as of `compile_program`. |
 
 ```r
-library(rfqontrol)
+library(qrace.control)
 
 builder <- schedule_builder("flip", repetitions = 100)
 schedule_add(builder, operation_reset("q0"))
@@ -168,7 +168,7 @@ The [S4g and D5a modules](./spi-rack.md) of a rack are set over its serial port.
 R waits while a ramp goes, which cannot be stopped from R.
 
 ```r
-library(rfqontrol)
+library(qrace.control)
 
 twin <- twin_start(read_chip("chip.toml"), read_wiring("wiring.toml"))
 rack <- spi_rack_connect(twin$rack_addresses[["spi"]])
@@ -211,19 +211,19 @@ A twin that nothing holds any more is stopped too, so keep it for as long as a c
 
 ## Errors
 
-What the library refuses, and what fails on an instrument, is an error of the class `rfqontrol_error`. Its `kind` is
+What the library refuses, and what fails on an instrument, is an error of the class `control_error`. Its `kind` is
 `"connection"`, `"timeout"`, `"protocol"`, `"instrument"`, `"unsupported"`, `"invalid_input"`, `"stopped"` or
 `"internal"`. A mistake in a program has the `line` and the `column` it is at, from 1, and for many refusals a
 [`detail`](./errors.md), the text of JSON that says what it is about.
 
 ```r
-library(rfqontrol)
+library(qrace.control)
 
 device <- read_device_config("device.json")
 hardware <- read_hardware_config("hardware.json")
 tryCatch(
   compile_program("qubit q;\nflip q;", device, hardware),
-  rfqontrol_error = function(error) {
+  control_error = function(error) {
     cat(error$kind, "at line", error$line, ":", conditionMessage(error), "\n")
   }
 )

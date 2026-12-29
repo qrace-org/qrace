@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -17,11 +17,11 @@ mod common;
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use bcc_config::device_parameters::{
+use common::{fixture, load_toml, save_toml};
+use qrace_backend_config::device_parameters::{
     BackendConfig, ChipConfig, Device, DeviceCalibration, GeneralConfig, PhaseDirection,
     SimulatorConfig,
 };
-use common::{fixture, load_toml, save_toml};
 use serde_json::{Value, json};
 
 /// The backend config of a fixture, with its seed
@@ -129,7 +129,7 @@ fn qubits_out_of_the_order_of_their_numbers_are_refused() {
 fn get_config_with(
     folder: &Path,
     device_config: &Value,
-) -> Result<BackendConfig, bcc_config::ConfigError> {
+) -> Result<BackendConfig, qrace_backend_config::ConfigError> {
     let mut settings = load_toml(&fixture("backend_config.simq2.toml"));
     for (key, value) in device_config.as_object().unwrap() {
         settings["device_config"][key] = value.clone();
@@ -374,7 +374,7 @@ fn the_qutip_simulators_readout_points_are_refused() {
 }
 
 /// The test device's backend config with the TOML added to it
-fn load_with(added: &str) -> Result<BackendConfig, bcc_config::ConfigError> {
+fn load_with(added: &str) -> Result<BackendConfig, qrace_backend_config::ConfigError> {
     let folder = tempfile::tempdir().unwrap();
     let file = folder.path().join("backend_config.toml");
     let config = std::fs::read_to_string(fixture("backend_config.toml")).unwrap();

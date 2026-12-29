@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -19,7 +19,7 @@ use std::cmp::Ordering;
 use std::f64::consts::{E, PI, TAU};
 
 use num_complex::Complex64;
-use rfqontrol_qasm::ast::{BinaryOperator, UnaryOperator};
+use qrace_control_qasm::ast::{BinaryOperator, UnaryOperator};
 
 /// The most bits an integer, or the bits of a block, have.
 pub(crate) const MAX_BITS: u32 = 64;

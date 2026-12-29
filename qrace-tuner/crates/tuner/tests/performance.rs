@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -16,13 +16,13 @@
 //! Run by hand before a merge, with a release build, as the numbers are the machine's:
 //!
 //! ```sh
-//! cargo test --release -p rfqontrol-tuner --test performance -- --ignored --nocapture
+//! cargo test --release -p qrace-tuner --test performance -- --ignored --nocapture
 //! ```
 //!
 //! It fails if a measure is more than a tenth worse than the baseline,
 //! `crates/tuner/tests/data/performance/baseline.csv` (an Apple M1 Pro's), or the file
-//! `RFQONTROL_TUNER_PERF_BASELINE` names. `RFQONTROL_TUNER_PERF_RECORD=1` records the baseline
-//! instead. Each measure is the median of `RFQONTROL_TUNER_PERF_RUNS` runs, 3 unless set.
+//! `QRACE_TUNER_PERF_BASELINE` names. `QRACE_TUNER_PERF_RECORD=1` records the baseline
+//! instead. Each measure is the median of `QRACE_TUNER_PERF_RUNS` runs, 3 unless set.
 
 #[path = "performance/baseline.rs"]
 mod baseline;
@@ -33,7 +33,7 @@ use std::process::Command;
 use std::time::Instant;
 
 use baseline::Measures;
-use rfqontrol_tuner::Session;
+use qrace_tuner::Session;
 use utils::start_chip;
 
 const BASELINE: &str = "tests/data/performance/baseline.csv";
@@ -47,7 +47,7 @@ fn performance_is_no_worse_than_the_baseline() {
     let measures: Vec<Measures> = (0..get_run_count()).map(|_| tune()).collect();
     let run = baseline::get_medians(&measures);
     let file = get_baseline_file();
-    if std::env::var_os("RFQONTROL_TUNER_PERF_RECORD").is_some() {
+    if std::env::var_os("QRACE_TUNER_PERF_RECORD").is_some() {
         baseline::write(&file, &run);
         println!("recorded {}", file.display());
         return;
@@ -62,17 +62,17 @@ fn performance_is_no_worse_than_the_baseline() {
     );
 }
 
-/// How many times to tune, from `RFQONTROL_TUNER_PERF_RUNS`
+/// How many times to tune, from `QRACE_TUNER_PERF_RUNS`
 fn get_run_count() -> usize {
-    std::env::var("RFQONTROL_TUNER_PERF_RUNS")
+    std::env::var("QRACE_TUNER_PERF_RUNS")
         .unwrap_or_else(|_| RUNS.to_owned())
         .parse()
         .expect("a number of runs")
 }
 
-/// The baseline's file: `RFQONTROL_TUNER_PERF_BASELINE`'s, or the one in the repository
+/// The baseline's file: `QRACE_TUNER_PERF_BASELINE`'s, or the one in the repository
 fn get_baseline_file() -> PathBuf {
-    match std::env::var_os("RFQONTROL_TUNER_PERF_BASELINE") {
+    match std::env::var_os("QRACE_TUNER_PERF_BASELINE") {
         Some(file) => PathBuf::from(file),
         None => Path::new(env!("CARGO_MANIFEST_DIR")).join(BASELINE),
     }

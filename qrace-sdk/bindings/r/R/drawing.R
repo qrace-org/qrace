@@ -1,6 +1,6 @@
-# This code is part of alqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -11,10 +11,10 @@
 # that they have been altered from the originals.
 
 draw_histogram_svg <- function(counts, scale = 1, theme = "light") {
-  options <- alq_histogram_options_new()
-  alq_histogram_options_set_scale(options, scale)
-  alq_histogram_options_set_theme(options, theme)
-  alq_draw_histogram_svg(write_counts(counts), options)
+  options <- qrace_histogram_options_new()
+  qrace_histogram_options_set_scale(options, scale)
+  qrace_histogram_options_set_theme(options, theme)
+  qrace_draw_histogram_svg(write_counts(counts), options)
 }
 
 # Draws a circuit as the text of a terminal, of an SVG file or of a LaTeX file.
@@ -34,31 +34,31 @@ draw_circuit <- function(circuit, output, fold, scale, theme) {
 }
 
 draw_text <- function(circuit, fold) {
-  options <- alq_draw_options_new()
+  options <- qrace_draw_options_new()
   if (!is.null(fold)) {
-    alq_draw_options_set_fold(options, fold)
+    qrace_draw_options_set_fold(options, fold)
   }
-  alq_draw(circuit, options)
+  qrace_draw(circuit, options)
 }
 
 draw_svg <- function(circuit, fold, scale, theme) {
-  options <- alq_svg_options_new()
+  options <- qrace_svg_options_new()
   if (!is.null(fold)) {
-    alq_svg_options_set_fold(options, fold)
+    qrace_svg_options_set_fold(options, fold)
   }
   if (!is.null(scale)) {
-    alq_svg_options_set_scale(options, scale)
+    qrace_svg_options_set_scale(options, scale)
   }
   if (!is.null(theme)) {
-    alq_svg_options_set_theme(options, theme)
+    qrace_svg_options_set_theme(options, theme)
   }
-  alq_draw_svg(circuit, options)
+  qrace_draw_svg(circuit, options)
 }
 
 draw_latex <- function(circuit, fold) {
-  options <- alq_latex_options_new()
+  options <- qrace_latex_options_new()
   if (!is.null(fold)) {
-    alq_latex_options_set_fold(options, fold)
+    qrace_latex_options_set_fold(options, fold)
   }
-  alq_draw_latex(circuit, options)
+  qrace_draw_latex(circuit, options)
 }

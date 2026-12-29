@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -22,8 +22,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use rfqontrol_emulator::qblox::{ModuleType, Port};
-use rfqontrol_emulator::spirack::ModuleType as RackModuleType;
+use qrace_control_emulator::qblox::{ModuleType, Port};
+use qrace_control_emulator::spirack::ModuleType as RackModuleType;
 use serde::{Deserialize, Serialize};
 
 use crate::config::{Chip, Format, parse_text, read_file};
@@ -174,7 +174,7 @@ pub struct Wiring {
     /// The clusters that SYNQ cables join, and that are given one 10 MHz reference, by name;
     /// none if left out. Those play from one start: see [`ClusterEmulator::start_together`].
     ///
-    /// [`ClusterEmulator::start_together`]: rfqontrol_emulator::qblox::ClusterEmulator::start_together
+    /// [`ClusterEmulator::start_together`]: qrace_control_emulator::qblox::ClusterEmulator::start_together
     #[serde(default)]
     pub synq: Vec<String>,
 }

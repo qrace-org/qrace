@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -15,7 +15,7 @@
 //! A class is made by keyword, as `Transmon(frequency=4.8e9, ...)`, by `replace`, or read by
 //! `from_dict`, and each way runs Rust's own check before it exists. A value of the wrong Python
 //! type, or a keyword the class does not have, is a `TypeError`; a value Rust refuses is an
-//! `RfqontrolError` of the kind `INVALID_INPUT`. What `from_dict` reads is a document, so anything
+//! `ControlError` of the kind `INVALID_INPUT`. What `from_dict` reads is a document, so anything
 //! wrong in it is the latter.
 //!
 //! Two classes are equal if their fields are, where NaN equals NaN and -0.0 equals 0.0, and equal
@@ -30,7 +30,7 @@ use pyo3::prelude::*;
 use pyo3::types::{
     PyBool, PyBytes, PyComplex, PyDict, PyInt, PyList, PyMapping, PyString, PyTuple,
 };
-use rfqontrol::schedule::Complex64;
+use qrace_control::schedule::Complex64;
 use serde_json::{Number, Value};
 
 use crate::error::get_invalid_input_err;

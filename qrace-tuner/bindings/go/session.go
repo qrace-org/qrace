@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,10 +14,10 @@ package tuner
 
 /*
 #cgo CFLAGS: -I${SRCDIR}/../../crates/interface/c/include
-#cgo LDFLAGS: -L${SRCDIR}/../../target/release -lrfqontrol_tuner_ffi -Wl,-rpath,${SRCDIR}/../../target/release
+#cgo LDFLAGS: -L${SRCDIR}/../../target/release -lqrace_tuner_ffi -Wl,-rpath,${SRCDIR}/../../target/release
 #include <pthread.h>
 #include <stdlib.h>
-#include "rfqontrol_tuner.h"
+#include "qrace_tuner.h"
 */
 import "C"
 
@@ -48,7 +48,7 @@ type Session struct {
 	serial sync.Mutex
 	// mutex guards the fields below. It is not held while the library runs.
 	mutex  sync.Mutex
-	handle *C.RfqTunerSession
+	handle *C.QraceTunerSession
 	// holder is the thread of the call in hand, if isHeld: a call from it is its progress
 	// callback's, which cannot wait for the call that called it back.
 	holder C.pthread_t
@@ -63,9 +63,9 @@ func Open(config Config) (*Session, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer C.rfq_tuner_session_config_free(cConfig)
-	var handle *C.RfqTunerSession
-	if err := call(func() C.RfqTunerStatus { return C.rfq_tuner_open(cConfig, &handle) }); err != nil {
+	defer C.qrace_tuner_session_config_free(cConfig)
+	var handle *C.QraceTunerSession
+	if err := call(func() C.QraceTunerStatus { return C.qrace_tuner_open(cConfig, &handle) }); err != nil {
 		return nil, err
 	}
 	session := &Session{handle: handle}
@@ -84,11 +84,11 @@ func (s *Session) RunNode(node string) (*Run, error) {
 		return nil, err
 	}
 	defer C.free(unsafe.Pointer(name))
-	var run *C.RfqTunerRun
-	if err := call(func() C.RfqTunerStatus { return C.rfq_tuner_run_node(s.handle, name, &run) }); err != nil {
+	var run *C.QraceTunerRun
+	if err := call(func() C.QraceTunerStatus { return C.qrace_tuner_run_node(s.handle, name, &run) }); err != nil {
 		return nil, err
 	}
-	defer C.rfq_tuner_run_free(run)
+	defer C.qrace_tuner_run_free(run)
 	return toRun(node, run)
 }
 
@@ -102,8 +102,8 @@ func (s *Session) Tune(target string, onProgress func(Progress)) ([]*Run, error)
 		return nil, err
 	}
 	defer C.free(unsafe.Pointer(name))
-	return s.runTune(onProgress, func(tune **C.RfqTunerTune) C.RfqTunerStatus {
-		return C.rfq_tuner_start_tune(s.handle, name, tune)
+	return s.runTune(onProgress, func(tune **C.QraceTunerTune) C.QraceTunerStatus {
+		return C.qrace_tuner_start_tune(s.handle, name, tune)
 	})
 }
 
@@ -118,8 +118,8 @@ func (s *Session) RunNodes(nodes []string, onProgress func(Progress)) ([]*Run, e
 	if err != nil {
 		return nil, err
 	}
-	return s.runTune(onProgress, func(tune **C.RfqTunerTune) C.RfqTunerStatus {
-		return C.rfq_tuner_start_nodes(s.handle, names, count, tune)
+	return s.runTune(onProgress, func(tune **C.QraceTunerTune) C.QraceTunerStatus {
+		return C.qrace_tuner_start_nodes(s.handle, names, count, tune)
 	})
 }
 
@@ -133,7 +133,7 @@ func (s *Session) Stop() {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 	if s.handle != nil {
-		C.rfq_tuner_stop(s.handle)
+		C.qrace_tuner_stop(s.handle)
 	}
 }
 
@@ -143,22 +143,22 @@ func (s *Session) DeviceState() (DeviceState, error) {
 		return DeviceState{}, err
 	}
 	defer s.end()
-	var state *C.RfqTunerDeviceState
-	if err := call(func() C.RfqTunerStatus { return C.rfq_tuner_get_device_state(s.handle, &state) }); err != nil {
+	var state *C.QraceTunerDeviceState
+	if err := call(func() C.QraceTunerStatus { return C.qrace_tuner_get_device_state(s.handle, &state) }); err != nil {
 		return DeviceState{}, err
 	}
 	return newState(hold(deviceStateKind, unsafe.Pointer(state)), nil)
 }
 
 // DeviceFile returns the device file of the device as calibrated: OpenPulse that a program
-// includes as device.inc to run the calibrated gates through rfqontrol.
+// includes as device.inc to run the calibrated gates through qrace-control.
 func (s *Session) DeviceFile() (string, error) {
 	if err := s.begin(); err != nil {
 		return "", err
 	}
 	defer s.end()
 	var text *C.char
-	if err := call(func() C.RfqTunerStatus { return C.rfq_tuner_get_device_file(s.handle, &text) }); err != nil {
+	if err := call(func() C.QraceTunerStatus { return C.qrace_tuner_get_device_file(s.handle, &text) }); err != nil {
 		return "", err
 	}
 	return takeString(text), nil
@@ -186,17 +186,17 @@ func (s *Session) Close() {
 
 // runTune starts a tune and goes through it to its end. If onProgress panics, the tune is stopped first,
 // and the node in hand has run.
-func (s *Session) runTune(onProgress func(Progress), start func(**C.RfqTunerTune) C.RfqTunerStatus) ([]*Run, error) {
+func (s *Session) runTune(onProgress func(Progress), start func(**C.QraceTunerTune) C.QraceTunerStatus) ([]*Run, error) {
 	if err := s.begin(); err != nil {
 		return nil, err
 	}
 	defer s.end()
-	var tune *C.RfqTunerTune
-	if err := call(func() C.RfqTunerStatus { return start(&tune) }); err != nil {
+	var tune *C.QraceTunerTune
+	if err := call(func() C.QraceTunerStatus { return start(&tune) }); err != nil {
 		return nil, err
 	}
-	defer C.rfq_tuner_tune_free(tune)
-	defer C.rfq_tuner_tune_end(tune)
+	defer C.qrace_tuner_tune_free(tune)
+	defer C.qrace_tuner_tune_end(tune)
 	return runTune(tune, onProgress)
 }
 
@@ -277,7 +277,7 @@ func (s *Session) isHolder() bool {
 // free closes the handle. s.mutex is held.
 func (s *Session) free() {
 	if s.handle != nil {
-		C.rfq_tuner_close(s.handle)
+		C.qrace_tuner_close(s.handle)
 		s.handle = nil
 	}
 }

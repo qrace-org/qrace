@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-import type { AlqStatevector } from '../generated/alqontrol/index.js';
+import type { QraceStatevector } from '../generated/qrace/index.js';
 import {
   checkBigCount,
   checkCount,
@@ -23,7 +23,7 @@ import {
 } from './arguments.js';
 import { QuantumCircuit } from './circuit.js';
 import { type Counts, readCounts } from './counts.js';
-import { AlqontrolError } from './errors.js';
+import { QraceError } from './errors.js';
 import { native } from './native.js';
 import { SparsePauliOp } from './observables.js';
 
@@ -50,19 +50,19 @@ export async function getStatevector(circuit: QuantumCircuit): Promise<Statevect
  * nothing uses it any more.
  */
 export class Statevector {
-  readonly #handle: AlqStatevector;
+  readonly #handle: QraceStatevector;
 
-  private constructor(handle: AlqStatevector) {
-    this.#handle = checkHandle(handle, native.AlqStatevector, 'Statevector', 'getStatevector');
+  private constructor(handle: QraceStatevector) {
+    this.#handle = checkHandle(handle, native.QraceStatevector, 'Statevector', 'getStatevector');
   }
 
   /** @internal */
-  get handle(): AlqStatevector {
+  get handle(): QraceStatevector {
     return checkOpen(this.#handle, 'state');
   }
 
   /** @internal */
-  static fromHandle(handle: AlqStatevector): Statevector {
+  static fromHandle(handle: QraceStatevector): Statevector {
     return new Statevector(handle);
   }
 
@@ -166,7 +166,7 @@ export class Statevector {
       const message =
         `unsupported: ${method}() is for ${MAX_LISTED_QUBITS} qubits at most, and the state has ` +
         `${numQubits}: use probabilities(), or amplitude(index) for one`;
-      throw new AlqontrolError(message, 'unsupported');
+      throw new QraceError(message, 'unsupported');
     }
   }
 

@@ -1,6 +1,6 @@
 # Python and Go
 
-The wrappers follow rfqontrol's: the Python one binds the Rust crate with PyO3, the Go one the
+The wrappers follow qrace-control's: the Python one binds the Rust crate with PyO3, the Go one the
 [C ABI](c-abi.md) with cgo. Each has a session, its runs and recorded datasets, and adds its language's
 idioms and no behaviour. What a session takes is typed and checked once, in Rust: a configuration or a
 device state is a type of its own, read from its text, a dict or a file and refused there if anything in it
@@ -9,8 +9,8 @@ and slices in Go; what it found is a value and its standard error.
 
 ## Python
 
-`bindings/python` is the package `rfqontrol_tuner`, which needs Python 3.10, numpy and rfqontrol's own
-Python package, `rfqontrol`, of the same version. uv builds both with maturin:
+`bindings/python` is the package `qrace_tuner`, which needs Python 3.10, numpy and qrace-control's own
+Python package, `qrace-control`, of the same version. uv builds both with maturin:
 
 ```shell
 cd bindings/python
@@ -18,15 +18,15 @@ uv run pytest
 uv run examples/tune_qubit.py
 ```
 
-A session takes rfqontrol's own hardware configuration, `rfqontrol.qblox.HardwareConfig`, and the twin is
-rfqontrol's, `rfqontrol.twin.Twin`, started with its own `Chip` and `Wiring`:
+A session takes qrace-control's own hardware configuration, `qrace.control.qblox.HardwareConfig`, and the twin is
+qrace-control's, `qrace.twin.Twin`, started with its own `Chip` and `Wiring`:
 
 ```python
 from pathlib import Path
 
-from rfqontrol.qblox import HardwareConfig
-from rfqontrol.twin import Chip, Twin, Wiring
-from rfqontrol_tuner import DeviceConfig, Event, NodeConfig, Progress, Session, Status
+from qrace.control.qblox import HardwareConfig
+from qrace.twin import Chip, Twin, Wiring
+from qrace.tuner import DeviceConfig, Event, NodeConfig, Progress, Session, Status
 
 chip = Path("crates/tuner/tests/chips/two_transmons")
 
@@ -80,7 +80,7 @@ says.
 | --- | --- |
 | `DeviceConfig`, `NodeConfig`, `SpiConfig`, `DeviceState` | tergite-tuner's `device_config.toml`, `node_config.toml`, `spi_config.toml` and `results.json`, frozen. Each is read with `from_toml(text)`, `from_json(text)`, `from_dict(mapping)` or `from_file(path)`, by its extension, and written with `to_dict()` and `to_json()`; two are equal if what they hold is, and they pickle. |
 | `DeviceState.transmons`, `.couplers`, `.statuses` | Each qubit's and coupler's values, and each element's `Status` by node. |
-| `Session.open(*, qubits, device_config, hardware_config, clusters, ...)` | Opens a session. The arguments are the fields of [the session's configuration](c-abi.md#the-sessions-configuration): the documents above, rfqontrol's `HardwareConfig`, names, a `start` `DeviceState`, an `output` path; `timeout` is in seconds. |
+| `Session.open(*, qubits, device_config, hardware_config, clusters, ...)` | Opens a session. The arguments are the fields of [the session's configuration](c-abi.md#the-sessions-configuration): the documents above, qrace-control's `HardwareConfig`, names, a `start` `DeviceState`, an `output` path; `timeout` is in seconds. |
 | `Session.tune(target, on_progress=None)` | Runs `target` and the nodes before it: each node's `NodeRun`, by name, in the order they ran. |
 | `Session.run_node(node)` | Runs one node for every element: its `NodeRun`. |
 | `Session.run_nodes(nodes, on_progress=None)` | Runs `nodes` in that order, for every element, whatever they depend on; one that fails a node is not run for the nodes after it: each node's `NodeRun`, in a list, as a node may be named twice. |
@@ -103,24 +103,24 @@ exception `tune` raises has `runs`, the `NodeRun` of each node that ended before
 session from `on_progress` raises a `TunerError` of kind `INVALID_INPUT`. Datasets cross as the bytes of
 their arrays, so NaN and the infinities are kept.
 
-### Why rfqontrol's package
+### Why qrace-control's package
 
-The tuner's Python package depends on rfqontrol's, of the same version. A session
-takes `rfqontrol.qblox.HardwareConfig`, which a caller already has from rfqontrol, rather than a hardware
-configuration of its own; the twin is rfqontrol's, already typed, rather than a second one. The two are
+The tuner's Python package depends on qrace-control's, of the same version. A session
+takes `qrace.control.qblox.HardwareConfig`, which a caller already has from qrace-control, rather than a hardware
+configuration of its own; the twin is qrace-control's, already typed, rather than a second one. The two are
 separate extension modules, so one cannot reach into the other's Rust value: the session checks that the
-hardware configuration is an `rfqontrol.qblox.HardwareConfig`, has it write its JSON, and reads that again as
-rfqontrol reads it. The JSON is the value rfqontrol checked, crossing between two Rust libraries; no caller
+hardware configuration is an `qrace.control.qblox.HardwareConfig`, has it write its JSON, and reads that again as
+qrace-control reads it. The JSON is the value qrace-control checked, crossing between two Rust libraries; no caller
 writes it.
 
 ## Go
 
-`bindings/go` is the module `github.com/chalmersnextlabs/rfqontrol-tuner/bindings/go`: the package `tuner`,
+`bindings/go` is the module `github.com/qrace-org/qrace/qrace-tuner/bindings/go`: the package `tuner`,
 and `twin` beside it. Both link the shared library in `target/release`, which `twin` needs built with its
 feature:
 
 ```shell
-cargo build --release -p rfqontrol-tuner-ffi --features twin
+cargo build --release -p qrace-tuner-ffi --features twin
 cd bindings/go
 go test ./...
 go run ./examples/tune_qubit
@@ -168,7 +168,7 @@ A coupler takes `Config.Couplers`, `SPIConfig` and `SPIPort`, the twin's being `
 
 | Name | Is |
 | --- | --- |
-| `DeviceConfig`, `NodeConfig`, `SPIConfig`, `HardwareConfig`, `DeviceState` | The documents, held by the library, which checked them as they were made: `ParseX(text, format)` and `ReadX(path)` by its extension; `NewHardwareConfig` takes rfqontrol's own `qblox.HardwareConfig`. They cannot change; `JSON()` and `MarshalJSON` write them. A zero value is none, which `Open` refuses where one is needed. |
+| `DeviceConfig`, `NodeConfig`, `SPIConfig`, `HardwareConfig`, `DeviceState` | The documents, held by the library, which checked them as they were made: `ParseX(text, format)` and `ReadX(path)` by its extension; `NewHardwareConfig` takes qrace-control's own `qblox.HardwareConfig`. They cannot change; `JSON()` and `MarshalJSON` write them. A zero value is none, which `Open` refuses where one is needed. |
 | `(DeviceState).Transmons()`, `Couplers()`, `Statuses()` | Each qubit's and coupler's values, and each element's `Status` by node, `Calibrated` or `NotCalibrated`. |
 | `Open(Config)` | Opens a session. `Config`'s fields are those of [the session's configuration](c-abi.md#the-sessions-configuration); `Timeout` is a `time.Duration`. |
 | `(*Session).Tune(target, onProgress)` | Runs `target` and the nodes before it: each node's `*Run`, in the order they ran. On failure, those that ended before it. |
@@ -181,8 +181,8 @@ A coupler takes `Config.Couplers`, `SPIConfig` and `SPIPort`, the twin's being `
 | `Progress` | `Event`, `Started` or `Finished`, `Node`, `Elements`, and the `Run`, with its dataset, once finished. |
 | `Dataset` | `Axes` and `Variables` by name, and `Attributes`. A `Variable` has its `Axes`, their `Shape`, and its values in C order: `Real`, or `Complex` for I and Q. |
 | `ReadDataset(path)`, `Analyse(node, path, element)` | A recorded dataset, and one element's fits of it. |
-| `twin.ReadChip`, `twin.ReadWiring` (and `Parse`, `New`) | rfqontrol's chip and wiring of a twin, checked by the library. |
-| `twin.Start(chip, wiring, twin.Options)` | Starts rfqontrol's twin: `Addresses()`, `Stop()`. `Options.Modules` is a `twin.ModuleType` by slot. |
+| `twin.ReadChip`, `twin.ReadWiring` (and `Parse`, `New`) | qrace-control's chip and wiring of a twin, checked by the library. |
+| `twin.Start(chip, wiring, twin.Options)` | Starts qrace-control's twin: `Addresses()`, `Stop()`. `Options.Modules` is a `twin.ModuleType` by slot. |
 | `*Error` | Returned by every failing call; `errors.Is(err, &tuner.Error{Kind: tuner.Stopped})` tests its kind. |
 
 A session's calls run one at a time; `onProgress` runs on the goroutine that called `Tune`. A panic in it
@@ -191,19 +191,19 @@ stops the tune after the node in hand, and goes on once `Tune` has stopped. A ca
 returns. A nil `*Session` is closed. Datasets and fits are copied out of the library's arrays as they are,
 NaN and the infinities included.
 
-### Why not rfqontrol's Go module
+### Why not qrace-control's Go module
 
-rfqontrol's Go module has `qblox.HardwareConfig`, `twin.Chip` and `twin.Wiring` of its own, but the tuner's
-module does not import it. Its packages link rfqontrol's libraries by their paths in rfqontrol's checkout,
+qrace-control's Go module has `qblox.HardwareConfig`, `twin.Chip` and `twin.Wiring` of its own, but the tuner's
+module does not import it. Its packages link qrace-control's libraries by their paths in qrace-control's checkout,
 which a copy in the module cache does not have, and the module is not published at its path; the tuner's
-would only build with a `replace` to a checkout of rfqontrol at a commit nothing pins. So the tuner's library
-reads the hardware configuration, the chip and the wiring itself, as rfqontrol does, and its Go packages
-hold them as handles. `NewHardwareConfig`, `twin.NewChip` and `twin.NewWiring` take rfqontrol's Go values, as
+would only build with a `replace` to a checkout of qrace-control at a commit nothing pins. So the tuner's library
+reads the hardware configuration, the chip and the wiring itself, as qrace-control does, and its Go packages
+hold them as handles. `NewHardwareConfig`, `twin.NewChip` and `twin.NewWiring` take qrace-control's Go values, as
 the `json.Marshaler`s they are, so a program that has them passes them on, and the library checks them again.
 
 ### The shared library
 
-The packages link `librfqontrol_tuner_ffi` in `target/release`, with that folder as the program's run path,
+The packages link `libqrace_tuner_ffi` in `target/release`, with that folder as the program's run path,
 so a program built in the repository finds it there. Rebuild it after changing the Rust code: `go build`
 does not. A program run elsewhere needs the library beside it and a run path to it, given when building:
 

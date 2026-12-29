@@ -1,6 +1,6 @@
-# This code is part of alqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -10,7 +10,7 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-library(alqontrol)
+library(qrace)
 source("utils/checks.R")
 source("utils/circuits.R")
 
@@ -49,9 +49,9 @@ test("A target gives its qubits and couplings", {
 })
 
 test("What the library refuses of a device is an error", {
-  stopifnot(is_alqontrol_error(get_error(target_from_device_config("{")), "invalid_input"))
+  stopifnot(is_qrace_error(get_error(target_from_device_config("{")), "invalid_input"))
   error <- get_error(transpile(make_bell_pair(), make_row(), initial_layout = c(0, 0)))
-  stopifnot(is_alqontrol_error(error, "invalid_input"))
+  stopifnot(is_qrace_error(error, "invalid_input"))
 })
 
 test("Shots are counted under the keys of a simulation", {

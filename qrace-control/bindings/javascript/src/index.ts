@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -80,5 +80,5 @@ export {
   type Waveform,
 } from './sequence.js';
 export { type Ramp, type Span, type SpiModuleType, SpiRack } from './spi-rack.js';
-export { RfqontrolError, type ErrorKind } from './errors.js';
+export { ControlError, type ErrorKind } from './errors.js';
 export { version } from './native.js';

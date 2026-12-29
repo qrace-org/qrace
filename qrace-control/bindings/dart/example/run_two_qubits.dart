@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -22,7 +22,7 @@ library;
 
 import 'dart:io';
 
-import 'package:rfqontrol/rfqontrol.dart';
+import 'package:qrace_control/qrace_control.dart';
 
 const shots = 1024;
 
@@ -76,7 +76,7 @@ Future<void> _setBiases(String port, int address, List<double> currents) async {
       previous.add(await rack.getCurrent(address, dac));
       await rack.setCurrent(address, dac, current);
     }
-  } on RfqontrolException {
+  } on ControlException {
     for (final (dac, current) in previous.indexed) {
       await rack.setCurrent(address, dac, current);
     }

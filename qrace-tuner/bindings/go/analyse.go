@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,7 +14,7 @@ package tuner
 
 /*
 #include <stdlib.h>
-#include "rfqontrol_tuner.h"
+#include "qrace_tuner.h"
 */
 import "C"
 
@@ -27,7 +27,7 @@ func Analyse(node, datasetPath, element string) (Fits, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer C.rfq_tuner_dataset_free(dataset)
+	defer C.qrace_tuner_dataset_free(dataset)
 	memory := &cMemory{}
 	defer memory.free()
 	cNode, err := memory.copyText(node, "the node")
@@ -38,11 +38,11 @@ func Analyse(node, datasetPath, element string) (Fits, error) {
 	if err != nil {
 		return nil, err
 	}
-	var fits *C.RfqTunerFits
-	if err := call(func() C.RfqTunerStatus { return C.rfq_tuner_analyse(cNode, dataset, cElement, &fits) }); err != nil {
+	var fits *C.QraceTunerFits
+	if err := call(func() C.QraceTunerStatus { return C.qrace_tuner_analyse(cNode, dataset, cElement, &fits) }); err != nil {
 		return nil, err
 	}
-	defer C.rfq_tuner_fits_free(fits)
+	defer C.qrace_tuner_fits_free(fits)
 	return toFits(fits)
 }
 
@@ -53,19 +53,19 @@ func ReadDataset(path string) (*Dataset, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer C.rfq_tuner_dataset_free(dataset)
+	defer C.qrace_tuner_dataset_free(dataset)
 	return toDataset(dataset)
 }
 
 // readDataset has the library read a dataset, which the caller frees.
-func readDataset(path string) (*C.RfqTunerDataset, error) {
+func readDataset(path string) (*C.QraceTunerDataset, error) {
 	folder, err := toCString(path, "the path")
 	if err != nil {
 		return nil, err
 	}
 	defer C.free(unsafe.Pointer(folder))
-	var dataset *C.RfqTunerDataset
-	if err := call(func() C.RfqTunerStatus { return C.rfq_tuner_dataset_read(folder, &dataset) }); err != nil {
+	var dataset *C.QraceTunerDataset
+	if err := call(func() C.QraceTunerStatus { return C.qrace_tuner_dataset_read(folder, &dataset) }); err != nil {
 		return nil, err
 	}
 	return dataset, nil

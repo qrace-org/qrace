@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -15,14 +15,14 @@
 
 import { join } from 'node:path';
 
-import type * as generated from '../generated/alqontrol/index.js';
+import type * as generated from '../generated/qrace/index.js';
 
 /** The systems the package holds an addon for, by Node's names of them. */
 const SYSTEMS = ['darwin-arm64', 'linux-arm64', 'linux-x64'];
 
 /**
  * Each function of the C ABI, as the generated `index.d.ts` declares it. What the library
- * refuses is thrown as an `AlqontrolError`.
+ * refuses is thrown as an `QraceError`.
  *
  * @internal
  */
@@ -34,7 +34,7 @@ export const version: string = native.version;
 function loadLayer(): typeof generated {
   const system = `${process.platform}-${process.arch}`;
   if (!SYSTEMS.includes(system)) {
-    throw new Error(`alqontrol is not built for ${system}, only for ${SYSTEMS.join(', ')}`);
+    throw new Error(`qrace is not built for ${system}, only for ${SYSTEMS.join(', ')}`);
   }
   return require(join(__dirname, '..', 'native', system, 'index.js'));
 }

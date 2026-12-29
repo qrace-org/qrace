@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,7 +12,7 @@
 
 //! What a schedule leaves for compiling it for a device to work out: how long a delay with a
 //! stretch in it is, and a phase that depends on what gates of the device shift a clock by.
-//! These are extensions of rfqontrol; qblox-scheduler has none of them, and a timed schedule
+//! These are extensions of qrace_control; qblox-scheduler has none of them, and a timed schedule
 //! has none left.
 
 use std::collections::BTreeMap;

@@ -12,7 +12,7 @@
 # that they have been altered from the originals.
 
 # Stops and disables every instance of this binary before it goes. Their config and data in
-# /etc/bcc and /var/lib/bcc stay, as does the bcc account.
+# /etc/qrace-backend and /var/lib/qrace-backend stay, as does the qrace-backend account.
 
 set -e
 

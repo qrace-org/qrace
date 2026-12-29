@@ -1,6 +1,6 @@
 # Deployment
 
-How to install and run BCC on a machine that serves a device. To run it from a checkout
+How to install and run the backend on a machine that serves a device. To run it from a checkout
 while developing, follow the [README's quick start](../README.md#quick-start) instead.
 
 ## Install as a service
@@ -12,7 +12,7 @@ Qblox clusters and simulated devices.
    `DEFAULT_PREFIX`), its device, port and MSS URL.
 
    ```shell
-   sudo apt install ./tergite-backend_<version>_amd64.deb
+   sudo apt install ./qrace-backend_<version>_amd64.deb
    ```
 
 2. Create any other instance (or the first one on macOS, whose installer asks nothing).
@@ -20,44 +20,44 @@ Qblox clusters and simulated devices.
    and their coupler). `--port` and `--mss-url` override the defaults.
 
    ```shell
-   sudo bcc-provision lab1
-   sudo bcc-provision sim1 --device sim_2q --port 8001
+   sudo qrace-backend-provision lab1
+   sudo qrace-backend-provision sim1 --device sim_2q --port 8001
    ```
 
    On macOS, `/usr/local/sbin` is not on the `PATH`, so give the full path:
 
    ```shell
-   sudo /usr/local/sbin/bcc-provision sim1 --device sim_2q --port 8001
+   sudo /usr/local/sbin/qrace-backend-provision sim1 --device sim_2q --port 8001
    ```
 
 3. Configure the instance:
-   - edit its configs in `/etc/bcc/<name>/`. Provisioning set `name` in its
+   - edit its configs in `/etc/qrace-backend/<name>/`. Provisioning set `name` in its
      `backend_config.toml` to the instance's name; keep it so, as MSS refuses the events of a
      device whose name is not its backend's;
-   - edit its starting calibration in `/var/lib/bcc/<name>/calibration.seed.toml`, which
+   - edit its starting calibration in `/var/lib/qrace-backend/<name>/calibration.seed.toml`, which
      recalibrations rewrite;
-   - copy MSS's `public-mss-key.pem` into `/etc/bcc/<name>/`, unless MSS runs on the same
+   - copy MSS's `public-mss-key.pem` into `/etc/qrace-backend/<name>/`, unless MSS runs on the same
      machine;
-   - give MSS the `[[backends]]` entry and `public-bcc-key.pem` that provisioning printed.
+   - give MSS the `[[backends]]` entry and `public-backend-key.pem` that provisioning printed.
 
 4. Start it, now and on every boot, and follow its log:
 
    ```shell
-   sudo systemctl enable --now bcc@lab1
-   journalctl -u bcc@lab1 -f
+   sudo systemctl enable --now qrace-backend@lab1
+   journalctl -u qrace-backend@lab1 -f
    ```
 
    On macOS:
 
    ```shell
-   sudo launchctl bootstrap system /Library/LaunchDaemons/se.chalmersnextlabs.bcc.lab1.plist
-   sudo tail -f /usr/local/var/log/bcc/lab1.log
+   sudo launchctl bootstrap system /Library/LaunchDaemons/se.chalmersnextlabs.qrace-backend.lab1.plist
+   sudo tail -f /usr/local/var/log/qrace-backend/lab1.log
    ```
 
 | Path (Linux) | Holds |
 | --- | --- |
-| `/etc/bcc/<name>/` | `backend.env`, the key pair, the device configs; read-only to the service |
-| `/var/lib/bcc/<name>/` | the calibration seed, the database, jobs and results |
+| `/etc/qrace-backend/<name>/` | `backend.env`, the key pair, the device configs; read-only to the service |
+| `/var/lib/qrace-backend/<name>/` | the calibration seed, the database, jobs and results |
 
 On macOS the same folders are under `/usr/local/`, and a LaunchDaemon runs each instance.
 
@@ -65,40 +65,40 @@ The deb needs glibc 2.39 or newer (Ubuntu 24.04, Debian 13).
 
 ## Build from source
 
-Without the packages, build the `bcc` binary with [Rust](https://rustup.rs) (the version
+Without the packages, build the `qrace-backend` binary with [Rust](https://rustup.rs) (the version
 `Cargo.toml` names, or newer), a C compiler and [cmake](https://cmake.org), which builds HDF5.
-This runs BCC in the foreground, not as a service.
+This runs the backend in the foreground, not as a service.
 
 ```shell
 CARGO_NET_GIT_FETCH_WITH_CLI=true cargo install --locked \
-  --git https://github.com/tergite/tergite-backend --tag v<version> bcc
-bcc start --env-file backend.env
+  --git https://github.com/qrace-org/qrace --tag v<version> qrace-backend
+qrace-backend start --env-file backend.env
 ```
 
-`cargo uninstall bcc` removes it. In a checkout, `cargo build --release -p bcc` builds
-`target/release/bcc`.
+`cargo uninstall qrace-backend` removes it. In a checkout, `cargo build --release -p qrace-backend` builds
+`target/release/qrace-backend`.
 
 Installed outside a checkout, the default paths of the other files do not exist, so the env
-file must give each of them as an absolute path, as `bcc-provision` writes them:
-`BCC_STORAGE_ROOT`, `BCC_BOOKING_DB_URL`, `BCC_PRIVATE_KEY_FILE`, `BCC_MSS_PUBLIC_KEY_PATH`,
-`BCC_BACKEND_SETTINGS`, `BCC_CALIBRATION_SEED`, `BCC_HARDWARE_CONFIG_FILE`,
-`BCC_INSTRUMENTS_FILE` and the three `BCC_CALIBRATION_*_CONFIG_FILE`s.
+file must give each of them as an absolute path, as `qrace-backend-provision` writes them:
+`QRACE_BACKEND_STORAGE_ROOT`, `QRACE_BACKEND_BOOKING_DB_URL`, `QRACE_BACKEND_PRIVATE_KEY_FILE`, `QRACE_BACKEND_MSS_PUBLIC_KEY_PATH`,
+`QRACE_BACKEND_CONFIG`, `QRACE_BACKEND_CALIBRATION_SEED`, `QRACE_BACKEND_HARDWARE_CONFIG_FILE`,
+`QRACE_BACKEND_INSTRUMENTS_FILE` and the three `QRACE_BACKEND_CALIBRATION_*_CONFIG_FILE`s.
 
-## The `bcc` command
+## The `qrace-backend` command
 
 | Command | Runs |
 | --- | --- |
-| `bcc start` (the default) | the API, a heavy worker per device and `--light-workers` light workers (default 1); restarts a worker that stops alone, and stops them all if the API stops |
-| `bcc serve` | the API alone |
-| `bcc worker --kind heavy` / `--kind light` | one worker alone |
-| `bcc check-gate-level <env files>` | a check of devices' configs for gate-level jobs, without their instruments |
+| `qrace-backend start` (the default) | the API, a heavy worker per device and `--light-workers` light workers (default 1); restarts a worker that stops alone, and stops them all if the API stops |
+| `qrace-backend serve` | the API alone |
+| `qrace-backend worker --kind heavy` / `--kind light` | one worker alone |
+| `qrace-backend check-gate-level <env files>` | a check of devices' configs for gate-level jobs, without their instruments |
 
 `start` and `serve` take `--port`, `--host` and `--forwarded-allow-ips`. The API is one process
 that serves requests on every processor: `--workers`, and `serve`'s `--reload`, are still
-accepted, but have no effect, and `bcc` says so as it starts. Restart it to read a changed
+accepted, but have no effect, and `qrace-backend` says so as it starts. Restart it to read a changed
 config.
 
-`bcc` reads the env file named by `--env-file` or `BCC_ENV_FILE`, or else the `.env` in the
+`qrace-backend` reads the env file named by `--env-file` or `QRACE_BACKEND_ENV_FILE`, or else the `.env` in the
 folder it starts in.
 
 ## Serve several devices from one process
@@ -106,32 +106,32 @@ folder it starts in.
 Give each device's env file:
 
 ```shell
-bcc start --env-file loke.env --env-file thor.env
+qrace-backend start --env-file loke.env --env-file thor.env
 ```
 
-or name them in `BCC_ENV_FILE`:
+or name them in `QRACE_BACKEND_ENV_FILE`:
 
 ```shell
-BCC_ENV_FILE="$PWD/loke.env:$PWD/thor.env" bcc start
+QRACE_BACKEND_ENV_FILE="$PWD/loke.env:$PWD/thor.env" qrace-backend start
 ```
 
-- Each device's API is under its `DEFAULT_PREFIX`: `http://localhost:8000/loke/bookings`. A
+- Each device's API is under its `DEFAULT_PREFIX`: `http://localhost:8010/loke/bookings`. A
   path naming no device reaches the first one.
 - Each device gets its own heavy worker; the light workers serve every device.
-- In the environment, `BCC_<NAME>` (say `BCC_MAX_IDLE_TIME`) overrides every device's env
-  file, and `BCC_<PREFIX>_<NAME>` (say `BCC_LOKE_MAX_IDLE_TIME`) overrides one device's.
+- In the environment, `QRACE_BACKEND_<NAME>` (say `QRACE_BACKEND_MAX_IDLE_TIME`) overrides every device's env
+  file, and `QRACE_BACKEND_<PREFIX>_<NAME>` (say `QRACE_BACKEND_LOKE_MAX_IDLE_TIME`) overrides one device's.
 
 ## Build the packages
 
-The deb and the macOS installer install the `bcc` binary, which `pkg/build.sh` builds into
-`build/bcc` for the machine's own OS and architecture, in a few minutes. It needs what
+The deb and the macOS installer install the `qrace-backend` binary, which `pkg/build.sh` builds into
+`build/qrace-backend` for the machine's own OS and architecture, in a few minutes. It needs what
 [building from source](#build-from-source) needs; `pkg/build-linux.sh` installs that in a
 container. `pkg/package.sh deb` makes the deb from it, with nfpm in docker, and
 `VERSION=<version> pkg/macos/build.sh` the macOS installer.
 
 ```shell
 pkg/build.sh
-BCC_ENV_FILE="$PWD/.env" build/bcc/bcc start
+QRACE_BACKEND_ENV_FILE="$PWD/.env" build/qrace-backend/qrace-backend start
 ```
 
 Then install the package, and try it with `pkg/smoke-test.sh`.

@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -19,7 +19,7 @@
 #include <thread>
 #include <vector>
 
-#include <rfqontrol.hpp>
+#include <qrace_control.hpp>
 
 #include "utils/emulator.hpp"
 #include "utils/testing.hpp"
@@ -28,16 +28,16 @@ inline constexpr int s4g = 2;
 inline constexpr int d5a = 4;
 
 /// Calls `call` with a rack of an S4g and a D5a, on the serial port that the emulator makes.
-inline void with_rack(const std::function<void(rfqontrol::SpiRack&)>& call) {
+inline void with_rack(const std::function<void(qrace::control::SpiRack&)>& call) {
     const Emulator emulator("spirack");
-    rfqontrol::SpiRack rack(emulator.address(), std::chrono::seconds(5));
-    rack.add_spi_module(s4g, rfqontrol::SpiModuleType::s4g);
-    rack.add_spi_module(d5a, rfqontrol::SpiModuleType::d5a);
+    qrace::control::SpiRack rack(emulator.address(), std::chrono::seconds(5));
+    rack.add_spi_module(s4g, qrace::control::SpiModuleType::s4g);
+    rack.add_spi_module(d5a, qrace::control::SpiModuleType::d5a);
     call(rack);
 }
 
 inline std::vector<Test> spi_rack_tests() {
-    using namespace rfqontrol;
+    using namespace qrace::control;
     return {
         {"a current and a voltage are set and read back", [] {
             with_rack([](SpiRack& rack) {

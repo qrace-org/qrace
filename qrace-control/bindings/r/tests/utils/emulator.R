@@ -13,10 +13,10 @@
 # The emulators of the repository, which the tests of sequencers and SPI racks talk to. The scripts that run the
 # tests build it first.
 
-# Starts `rfqontrol-emulator` and gives where it listens, and a function that stops it.
+# Starts `qrace-control-emulator` and gives where it listens, and a function that stops it.
 start_emulator <- function(...) {
   target <- Sys.getenv("CARGO_TARGET_DIR", "../../../target")
-  emulator <- file.path(target, "release", "rfqontrol-emulator")
+  emulator <- file.path(target, "release", "qrace-control-emulator")
   output <- tempfile()
   # The shell says which process becomes the emulator, so that it can be stopped.
   command <- paste("echo $$; exec", shQuote(emulator), paste(shQuote(c(...)), collapse = " "))

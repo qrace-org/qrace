@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -14,10 +14,10 @@
 
 use std::time::Duration;
 
-use bcc_config::DeviceSettings;
-use bcc_config::folders::wake_workers;
-use bcc_db::{Db, DbError};
 use chrono::{DateTime, Utc};
+use qrace_backend_config::DeviceSettings;
+use qrace_backend_config::folders::wake_workers;
+use qrace_backend_db::{Db, DbError};
 
 /// The first recalibration is now or, where the settings say not to recalibrate at
 /// start, an interval from now, unless one scheduled before is due sooner

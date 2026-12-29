@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -10,11 +10,11 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! rfqontrol-tuner's recalibration of the simulated chip on the executor's twin, gate-level
+//! qrace-tuner's recalibration of the simulated chip on the executor's twin, gate-level
 //! jobs on what it finds, and a recipe and its cancellation after it. The full recalibration takes long, more so unoptimised:
 //!
 //! ```sh
-//! cargo test --release -p bcc-executor --test recalibration -- --ignored
+//! cargo test --release -p qrace-backend-executor --test recalibration -- --ignored
 //! ```
 
 mod common;
@@ -22,22 +22,22 @@ mod common;
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::Duration;
 
-use bcc_config::Calibrator;
-use bcc_executor::{Cancellation, RfqontrolExecutor};
 use common::{BELL_STATE, check_shares, chip_options, fixture, on_large_stack};
+use qrace_backend_config::Calibrator;
+use qrace_backend_executor::{Cancellation, QraceControlExecutor};
 
 #[test]
 #[ignore = "a full recalibration, which takes long: run it with --ignored"]
-fn rfqontrol_tuner_calibrates_the_chip_from_rough_guesses() {
+fn qrace_tuner_calibrates_the_chip_from_rough_guesses() {
     on_large_stack(|| {
         // from the device config's guesses, each frequency 0.5 to 1.3 MHz off, through
         // every qubit's node and the CZ's, parking the coupler
         let folder = tempfile::tempdir().unwrap();
         let seed_file = folder.path().join("sim_2q.rough.seed.toml");
         std::fs::copy(fixture("sim_2q.rough.seed.toml"), &seed_file).unwrap();
-        let options = chip_options(folder.path(), &seed_file, None, Calibrator::RfqontrolTuner);
+        let options = chip_options(folder.path(), &seed_file, None, Calibrator::QraceTuner);
         let chip = options.backend_config.simulator.clone().unwrap().chip;
-        let mut executor = RfqontrolExecutor::new(options).unwrap();
+        let mut executor = QraceControlExecutor::new(options).unwrap();
 
         let calibration = executor
             .recalibrate(None, &Cancellation::default())
@@ -77,7 +77,7 @@ fn rfqontrol_tuner_calibrates_the_chip_from_rough_guesses() {
         assert!(
             folder
                 .path()
-                .join("sim_2q.rough.seed.rfqontrol-tuner.json")
+                .join("sim_2q.rough.seed.qrace-tuner.json")
                 .exists()
         );
         check_a_recipe_and_a_cancellation(&mut executor, folder.path());
@@ -91,8 +91,8 @@ fn a_recipe_is_refused_before_a_full_recalibration() {
         let seed_file = folder.path().join("sim_2q.rough.seed.toml");
         std::fs::copy(fixture("sim_2q.rough.seed.toml"), &seed_file).unwrap();
         let seed = std::fs::read_to_string(&seed_file).unwrap();
-        let options = chip_options(folder.path(), &seed_file, None, Calibrator::RfqontrolTuner);
-        let mut executor = RfqontrolExecutor::new(options).unwrap();
+        let options = chip_options(folder.path(), &seed_file, None, Calibrator::QraceTuner);
+        let mut executor = QraceControlExecutor::new(options).unwrap();
         let node = "resonator_spectroscopy".to_owned();
 
         let error = executor
@@ -111,9 +111,12 @@ fn a_recipe_is_refused_before_a_full_recalibration() {
 
 /// After a full recalibration: a recipe runs its node alone, and a cancellation stops the
 /// tuner and keeps nothing
-fn check_a_recipe_and_a_cancellation(executor: &mut RfqontrolExecutor, folder: &std::path::Path) {
+fn check_a_recipe_and_a_cancellation(
+    executor: &mut QraceControlExecutor,
+    folder: &std::path::Path,
+) {
     let seed_file = folder.join("sim_2q.rough.seed.toml");
-    let results = folder.join("sim_2q.rough.seed.rfqontrol-tuner.json");
+    let results = folder.join("sim_2q.rough.seed.qrace-tuner.json");
     let (seed, kept) = (
         std::fs::read_to_string(&seed_file).unwrap(),
         std::fs::read_to_string(&results).unwrap(),

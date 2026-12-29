@@ -1,7 +1,7 @@
 /*
- * This code is part of alqontrol.
+ * This code is part of qrace.
  *
- * (C) Copyright Chalmers Next Labs 2026
+ * (C) Copyright Chalmers Next Labs AB 2026
  *
  * This code is licensed under the Apache License, Version 2.0. You may
  * obtain a copy of this license in the LICENSE file in the root directory
@@ -21,22 +21,22 @@
 /* What each row of a drawing starts with. */
 static const char *ROW_START = "\\begin{quantikz}";
 
-static AlqQuantumCircuit *read_circuit(const char *qasm) {
-    AlqQuantumCircuit *circuit = NULL;
-    CHECK(alq_quantum_circuit_from_qasm(qasm, &circuit) == ALQ_OK);
+static QraceQuantumCircuit *read_circuit(const char *qasm) {
+    QraceQuantumCircuit *circuit = NULL;
+    CHECK(qrace_quantum_circuit_from_qasm(qasm, &circuit) == QRACE_OK);
     return circuit;
 }
 
-static AlqLatexOptions *new_options(void) {
-    AlqLatexOptions *options = NULL;
-    CHECK(alq_latex_options_new(&options) == ALQ_OK);
+static QraceLatexOptions *new_options(void) {
+    QraceLatexOptions *options = NULL;
+    CHECK(qrace_latex_options_new(&options) == QRACE_OK);
     CHECK(options != NULL);
     return options;
 }
 
-static char *draw(const AlqQuantumCircuit *circuit, const AlqLatexOptions *options) {
+static char *draw(const QraceQuantumCircuit *circuit, const QraceLatexOptions *options) {
     char *latex = NULL;
-    CHECK(alq_draw_latex(circuit, options, &latex) == ALQ_OK);
+    CHECK(qrace_draw_latex(circuit, options, &latex) == QRACE_OK);
     CHECK(strstr(latex, "\\documentclass") != NULL);
     return latex;
 }
@@ -50,44 +50,44 @@ static size_t count_rows(const char *latex) {
 }
 
 static void no_options_are_the_ones_new_gives(void) {
-    AlqQuantumCircuit *circuit = read_circuit("qubit q; h q;");
-    AlqLatexOptions *options = new_options();
+    QraceQuantumCircuit *circuit = read_circuit("qubit q; h q;");
+    QraceLatexOptions *options = new_options();
 
     char *latex = draw(circuit, NULL);
     char *same_latex = draw(circuit, options);
 
     CHECK(strcmp(latex, same_latex) == 0);
-    alq_free_string(same_latex);
-    alq_free_string(latex);
-    alq_latex_options_free(options);
-    alq_quantum_circuit_free(circuit);
+    qrace_free_string(same_latex);
+    qrace_free_string(latex);
+    qrace_latex_options_free(options);
+    qrace_quantum_circuit_free(circuit);
 }
 
 static void a_circuit_is_folded_at_the_columns_it_is_given(void) {
-    AlqQuantumCircuit *circuit = read_circuit("qubit q; for int i in [0:29] { h q; }");
-    AlqLatexOptions *options = new_options();
+    QraceQuantumCircuit *circuit = read_circuit("qubit q; for int i in [0:29] { h q; }");
+    QraceLatexOptions *options = new_options();
 
     char *folded = draw(circuit, options);
-    CHECK(alq_latex_options_set_fold(options, -1) == ALQ_OK);
+    CHECK(qrace_latex_options_set_fold(options, -1) == QRACE_OK);
     char *unfolded = draw(circuit, options);
 
     CHECK(count_rows(folded) == 2);
     CHECK(count_rows(unfolded) == 1);
-    CHECK(alq_latex_options_set_fold(options, -2) == ALQ_INVALID_INPUT);
-    alq_free_string(unfolded);
-    alq_free_string(folded);
-    alq_latex_options_free(options);
-    alq_quantum_circuit_free(circuit);
+    CHECK(qrace_latex_options_set_fold(options, -2) == QRACE_INVALID_INPUT);
+    qrace_free_string(unfolded);
+    qrace_free_string(folded);
+    qrace_latex_options_free(options);
+    qrace_quantum_circuit_free(circuit);
 }
 
 static void a_circuit_that_cannot_be_evaluated_is_not_drawn(void) {
-    AlqQuantumCircuit *circuit = read_circuit("input float theta; qubit q; rx(theta) q;");
+    QraceQuantumCircuit *circuit = read_circuit("input float theta; qubit q; rx(theta) q;");
     char *latex = "not written to yet";
 
-    CHECK(alq_draw_latex(circuit, NULL, &latex) == ALQ_INVALID_INPUT);
+    CHECK(qrace_draw_latex(circuit, NULL, &latex) == QRACE_INVALID_INPUT);
 
     CHECK(latex == NULL);
-    alq_quantum_circuit_free(circuit);
+    qrace_quantum_circuit_free(circuit);
 }
 
 int main(void) {

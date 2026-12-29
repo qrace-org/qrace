@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -14,9 +14,9 @@
 
 use std::time::Duration;
 
-use bcc_db::sql::{Row, Value};
-use bcc_db::{Db, DbError, ImmediateTransaction};
 use chrono::{DateTime, Utc};
+use qrace_backend_db::sql::{Row, Value};
+use qrace_backend_db::{Db, DbError, ImmediateTransaction};
 
 /// An event kept for MSS
 #[derive(Debug, Clone, PartialEq)]

@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,9 +12,9 @@
 
 //! What a circuit has to be for a ready-made one to be made of it: gates on qubits.
 
-use alqontrol_circuit::QuantumCircuit;
-use alqontrol_evaluator::{Instruction, evaluate_after_another};
-use rfqontrol_error::{Error, ErrorKind, Result};
+use qrace_control_error::{Error, ErrorKind, Result};
+use qrace_sdk_circuit::QuantumCircuit;
+use qrace_sdk_evaluator::{Instruction, evaluate_after_another};
 
 /// The gates of a circuit that was given, without the bits it declares. `role` is what the
 /// circuit is for, as an error says it: `the oracle`.

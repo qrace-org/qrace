@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -11,7 +11,7 @@
 // that they have been altered from the originals.
 
 import 'circuit.dart';
-import 'generated/alqontrol/api.dart' as layer;
+import 'generated/qrace/api.dart' as layer;
 
 /// A device, as a circuit is fitted to it: its qubits, its gates and which qubits are coupled.
 final class Target {
@@ -24,7 +24,7 @@ final class Target {
         for (final (qubit1, qubit2) in couplingMap) layer.Coupling(qubit1: qubit1, qubit2: qubit2),
       ], basisGates);
 
-  /// Makes the device a device configuration of rfqontrol describes, from the text of its JSON or YAML file.
+  /// Makes the device a device configuration of qrace-control describes, from the text of its JSON or YAML file.
   /// Qubits and couplings that are not calibrated are left out.
   Target.fromDeviceConfig(String text) : _handle = layer.targetFromDeviceConfig(text);
 

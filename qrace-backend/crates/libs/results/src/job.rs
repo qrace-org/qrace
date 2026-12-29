@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -12,9 +12,9 @@
 
 //! A gate-level job and the acquisitions of its experiments
 
-use bcc_circuits::CircuitReadout;
 use indexmap::IndexMap;
 use num_complex::Complex64;
+use qrace_backend_circuits::CircuitReadout;
 
 use crate::{MeasLevel, MeasReturn};
 

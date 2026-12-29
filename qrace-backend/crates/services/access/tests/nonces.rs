@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -14,14 +14,17 @@
 
 use std::time::Duration;
 
-use bcc_access::nonces;
-use bcc_db::{Db, migrate};
+use qrace_backend_access::nonces;
+use qrace_backend_db::{Db, migrate};
 
 /// A migrated database in the folder
 async fn database(folder: &tempfile::TempDir) -> Db {
-    let db = Db::connect(&format!("sqlite:///{}/bcc.db", folder.path().display()))
-        .await
-        .unwrap();
+    let db = Db::connect(&format!(
+        "sqlite:///{}/qrace-backend.db",
+        folder.path().display()
+    ))
+    .await
+    .unwrap();
     migrate(&db, None).await.unwrap();
     db
 }

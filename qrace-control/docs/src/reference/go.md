@@ -10,7 +10,7 @@ import (
 	"log"
 	"time"
 
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/qblox"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/qblox"
 )
 
 func main() {
@@ -54,19 +54,19 @@ toolchain, Go 1.24 or later and a C compiler. Package `twin` links the shared li
 which a program then finds in `target/release`:
 
 ```sh
-cargo build --release -p rfqontrol-ffi -p rfqontrol-twin-ffi
+cargo build --release -p qrace-control-ffi -p qrace-twin-ffi
 cd bindings/go
 go run ./examples/run_sequence <address> <slot> <sequencer> <sequence file>
 ```
 
-The module path, `github.com/chalmersnextlabs/rfqontrol/bindings/go`, is provisional. Until the
+The module path, `github.com/qrace-org/qrace/qrace-control/bindings/go`, is provisional. Until the
 module is published, use it from another module with a `replace` directive that points at the
 checkout:
 
 ```
-require github.com/chalmersnextlabs/rfqontrol/bindings/go v0.0.0
+require github.com/qrace-org/qrace/qrace-control/bindings/go v0.0.0
 
-replace github.com/chalmersnextlabs/rfqontrol/bindings/go => /path/to/rfqontrol/bindings/go
+replace github.com/qrace-org/qrace/qrace-control/bindings/go => /path/to/qrace-control/bindings/go
 ```
 
 ## The API
@@ -94,7 +94,7 @@ err = cluster.SetChannelMap(2, 0, qblox.ChannelMap{{0}, {1}})
 | --- | --- |
 | `Identity` | `Manufacturer`, `Model`, `Serial`, `FirmwareVersion`, `ScpiVersion` (`Major`, `Minor`) |
 | `Module` | `Slot`, `Model`, `IsRF`; `GetModules` returns them by slot |
-| `Sequence` | Made by `NewSequence(program, waveforms, weights, acquisitions)`, which checks it; the zero value is refused. `ReadSequence(path)` and `ParseSequence(text, rfqontrol.JSON)` read a sequence file of `qblox-instruments` as the library does: a misspelled key and a name given twice are refused |
+| `Sequence` | Made by `NewSequence(program, waveforms, weights, acquisitions)`, which checks it; the zero value is refused. `ReadSequence(path)` and `ParseSequence(text, control.JSON)` read a sequence file of `qblox-instruments` as the library does: a misspelled key and a name given twice are refused |
 | `SequenceView` | `Program`, `Waveforms`, `Weights`, `Acquisitions`: what compiled instructions hold, and the layout of a sequence file |
 | `Waveform` | `Data`, `Index` |
 | `AcquisitionSpec` | `NumBins`, `Index` |
@@ -161,7 +161,7 @@ and an array with `qasm.Bools`, `qasm.Ints` or `qasm.Floats`, given its values w
 dimension varying fastest, and its dimensions if it has more than one:
 `"places": qasm.Ints([]int64{0, 1, 3, 2}, 2, 2)`. The zero `qasm.Input` holds none, and is refused.
 
-In the package `github.com/chalmersnextlabs/rfqontrol/bindings/go/qasm`, `qasm.Parse(program)`
+In the package `github.com/qrace-org/qrace/qrace-control/bindings/go/qasm`, `qasm.Parse(program)`
 returns the [syntax tree](./openqasm.md#the-syntax-tree), as JSON text, and
 `qasm.ConvertToSchedule(program)` the [`schedule.Schedule`](./schedule.md) the program is, to be run
 once: `Repetitions` of the options, or `schedule.WithRepetitions(n)`, says how many times it is
@@ -171,7 +171,7 @@ run otherwise.
 
 ## Set an SPI rack
 
-The package `github.com/chalmersnextlabs/rfqontrol/bindings/go/spirack` sets and reads the currents
+The package `github.com/qrace-org/qrace/qrace-control/bindings/go/spirack` sets and reads the currents
 and voltages of a [Qblox SPI rack](./spi-rack.md).
 
 ```go
@@ -196,7 +196,7 @@ among them. `Connect` takes the serial port of the rack, or the `socket://host:p
 [emulated one](./spi-rack.md#the-emulator).
 `rack.StopRamp()` [stops the ramp](./spi-rack.md#stopping-a-ramp) that is under way, and
 `rack.IsRamping()` says whether one is; neither waits. The call that ramps then fails with
-`rfqontrol.Stopped`, and the DAC stays at the step it is on:
+`control.Stopped`, and the DAC stays at the step it is on:
 
 ```go
 interrupt := make(chan os.Signal, 1)
@@ -206,7 +206,7 @@ go func() {
 	rack.StopRamp()
 }()
 err := rack.SetCurrent(2, 0, 10e-3)
-if errors.Is(err, &rfqontrol.Error{Kind: rfqontrol.Stopped}) {
+if errors.Is(err, &control.Error{Kind: control.Stopped}) {
 	// Stopped part of the way: read where with rack.GetCurrent(2, 0).
 }
 ```
@@ -217,11 +217,11 @@ if errors.Is(err, &rfqontrol.Error{Kind: rfqontrol.Stopped}) {
 A hardware configuration, a device configuration, a schedule and a timed schedule are types of their
 own, not strings: `qblox.HardwareConfig`, `schedule.DeviceConfig`, `schedule.Schedule` and
 `schedule.TimedSchedule`. Each is read by `Parse...(text, format)`, with `format` one of
-`rfqontrol.JSON`, `rfqontrol.YAML` and `rfqontrol.TOML` (JSON, or JSON and YAML for the two
+`control.JSON`, `control.YAML` and `control.TOML` (JSON, or JSON and YAML for the two
 configurations) or `Read...(path)` (by the file's extension: `.json`, and `.yaml` or `.yml` for the
 configurations). `schedule.NewDeviceConfig(name, schedule.ALAP)` makes a device configuration of no
 qubits, as a converted program's needs, and a `schedule.Builder` builds a schedule in code. The library reads and checks it once, there, and holds it: an attribute it does not have,
-one of the wrong type or one out of its range is an `rfqontrol.InvalidInput`, so none that is wrong
+one of the wrong type or one out of its range is a `control.InvalidInput`, so none that is wrong
 exists to be compiled, and compiling does not read it again. It cannot change, `JSON()` gives its
 JSON, and it is written and read with `encoding/json`, read being checked too. The library's copy is
 freed once nothing refers to it. Its zero value is not a document, and is refused where one is
@@ -239,7 +239,7 @@ pulse-level operations (`SquarePulse`, `DRAGPulse`, `NumericalPulse`, `SetClockF
 `ThresholdedIQIntegration`, `Timetag`, ...), `LoopOperation` and `ConditionalOperation`. The library
 checks each when it is added, or when `schedule.NewOperation` makes an `Operation` of it to add to
 several schedules, and the schedule when it is built: a value an operation cannot have is an
-`rfqontrol.InvalidInput`. Text that is optional is none when it is empty, a pointer that is nil is
+`control.InvalidInput`. Text that is optional is none when it is empty, a pointer that is nil is
 qblox-scheduler's default, and an enum that is 0 is its default; text that is required, such as a
 port, is refused when it is empty, so that a field left out is never taken for a value.
 
@@ -313,7 +313,7 @@ to the library as it is: nothing is written or read on the way. `View()` shows w
 the types below, read from the library once, the first time it is asked for, and shared by every
 copy: to change instructions, change a view and make new ones of it with
 `qblox.NewClusterInstructions(view)`, which the library checks. `ParseClusterInstructions(text,
-rfqontrol.JSON)` and `ReadClusterInstructions(path)` read them back. Results come from the library
+control.JSON)` and `ReadClusterInstructions(path)` read them back. Results come from the library
 as arrays, not as JSON.
 
 | Type | Fields |
@@ -338,7 +338,7 @@ protocols are the constants `qblox.SSBIntegrationComplex`,
 A setting that is a nil pointer is left as it is on the instrument. The types are written and
 read as JSON with `encoding/json`, in the layout the other languages use; reading refuses an
 attribute they do not have. A field that takes one of a few names is a type with a constant for
-each, named as in rfqontrol: `ReferenceSource` (`ReferenceInternal`, `ReferenceExternal`),
+each, named as in qrace-control: `ReferenceSource` (`ReferenceInternal`, `ReferenceExternal`),
 `ModuleType` (`ModuleQCM`, `ModuleQRM`, `ModuleQCMRF`, `ModuleQRMRF`, `ModuleQRC`, `ModuleQTM`,
 `ModuleQSM`), `LoCalibration`, `SidebandCalibration`, `AcquisitionProtocol`, `BinMode`
 (`BinModeAverage`, `BinModeAppend`, `BinModeDistribution`), `TriggerCondition`, `TimeSource`,
@@ -346,7 +346,7 @@ each, named as in rfqontrol: `ReferenceSource` (`ReferenceInternal`, `ReferenceE
 none of the constants.
 
 `schedule.CompileToDevice(schedule, deviceConfig)`, in the package
-`github.com/chalmersnextlabs/rfqontrol/bindings/go/schedule`, compiles a [`Schedule`](./schedule.md) of
+`github.com/qrace-org/qrace/qrace-control/bindings/go/schedule`, compiles a [`Schedule`](./schedule.md) of
 gates to a `TimedSchedule` with a [`DeviceConfig`](./device-configuration.md), which `qblox.Compile`
 takes.
 
@@ -375,9 +375,9 @@ Package `twin` starts the [twin](./twin.md), a chip behind an emulated cluster a
 tests:
 
 ```go
-import "github.com/chalmersnextlabs/rfqontrol/bindings/go/twin"
+import "github.com/qrace-org/qrace/qrace-control/bindings/go/twin"
 
-chip, err := twin.ReadChip("chip.toml") // or ParseChip(text, rfqontrol.TOML), or a twin.Chip of its own
+chip, err := twin.ReadChip("chip.toml") // or ParseChip(text, control.TOML), or a twin.Chip of its own
 if err != nil {
 	return err
 }
@@ -408,18 +408,18 @@ in `target/release`: build it again after moving the checkout.
 
 ## Errors
 
-Every failure is an `*rfqontrol.Error` with a `Kind` and a `Message`, and with the `Line` and
-the `Column` of a program it is at, from 1, or 0. Package `rfqontrol` is the module's root:
+Every failure is a `*control.Error` with a `Kind` and a `Message`, and with the `Line` and
+the `Column` of a program it is at, from 1, or 0. Package `qrace-control` is the module's root:
 
 ```go
-import rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
+import control "github.com/qrace-org/qrace/qrace-control/bindings/go"
 
-var rfqError *rfqontrol.Error
-if errors.As(err, &rfqError) && rfqError.Kind == rfqontrol.Timeout {
+var controlError *control.Error
+if errors.As(err, &controlError) && controlError.Kind == control.Timeout {
 	// ...
 }
 // Or, to match on the kind alone:
-if errors.Is(err, &rfqontrol.Error{Kind: rfqontrol.Timeout}) {
+if errors.Is(err, &control.Error{Kind: control.Timeout}) {
 	// ...
 }
 ```

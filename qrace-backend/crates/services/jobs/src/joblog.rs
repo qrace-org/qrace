@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -17,8 +17,8 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-use bcc_db::FileLock;
 use chrono::Utc;
+use qrace_backend_db::FileLock;
 
 /// A job supervisor log
 #[derive(Debug, Clone)]

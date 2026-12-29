@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -11,9 +11,9 @@
 // that they have been altered from the originals.
 
 using System.Diagnostics;
-using Rfqontrol.Tests.Utils;
+using Qrace.Control.Tests.Utils;
 
-namespace Rfqontrol.Tests;
+namespace Qrace.Control.Tests;
 
 public class SpiRackTests
 {
@@ -64,7 +64,7 @@ public class SpiRackTests
 
         rack.StopRamp();
 
-        var error = await Assert.ThrowsAsync<RfqontrolException>(() => ramping);
+        var error = await Assert.ThrowsAsync<ControlException>(() => ramping);
         Assert.Equal(ErrorKind.Stopped, error.Kind);
         Assert.False(rack.IsRamping);
         rack.ClearRamp(D5a, 1);
@@ -83,7 +83,7 @@ public class SpiRackTests
 
         Assert.True(rack.IsRamping);
         rack.StopRamp();
-        var error = await Assert.ThrowsAsync<RfqontrolException>(() => ramping);
+        var error = await Assert.ThrowsAsync<ControlException>(() => ramping);
         Assert.Equal(ErrorKind.Stopped, error.Kind);
         Assert.False(rack.IsRamping);
         Assert.Throws<ObjectDisposedException>(() => rack.GetTemperature());
@@ -95,7 +95,7 @@ public class SpiRackTests
         using var emulator = new Emulator("spirack");
         using var rack = Connect(emulator);
 
-        Assert.Throws<RfqontrolException>(() => rack.SetVoltage(S4g, 0, 0));
+        Assert.Throws<ControlException>(() => rack.SetVoltage(S4g, 0, 0));
         Assert.Throws<ArgumentOutOfRangeException>(() => rack.SetCurrent(-1, 0, 0));
     }
 

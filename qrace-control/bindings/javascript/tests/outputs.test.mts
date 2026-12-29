@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -22,9 +22,9 @@ import {
   DeviceConfig,
   joinBits,
   type Results,
-  RfqontrolError,
-} from '@placeholder/rfqontrol';
-import { Chip, Twin, Wiring } from '@placeholder/rfqontrol/twin';
+  ControlError,
+} from '@qrace/control';
+import { Chip, Twin, Wiring } from '@qrace/control/twin';
 import { CHIP_PATH, DEVICE_PATH, WIRING_PATH } from './utils/files.mts';
 import { compileForCluster } from './utils/programs.mts';
 
@@ -45,7 +45,7 @@ function getBit(values: number[], repetitions: number): AcquisitionResult {
 /** Checks that a call is refused, as invalid input if not said, with a message that has a text in it. */
 async function assertRefused(call: Promise<unknown>, text: string, kind = 'invalid input') {
   await assert.rejects(call, (error) => {
-    assert.ok(error instanceof RfqontrolError && error.kind === kind, String(error));
+    assert.ok(error instanceof ControlError && error.kind === kind, String(error));
     assert.ok(error.message.includes(text), error.message);
     return true;
   });

@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -12,7 +12,7 @@
 
 # The outputs of a program and the bits of a register, as the tests of the Python package.
 
-library(rfqontrol)
+library(qrace.control)
 source("utils/checks.R")
 source("utils/two_qubits.R")
 
@@ -43,13 +43,13 @@ test("the outputs are worked out from the bits of each shot", {
   stopifnot(all(outputs$sign$values == 1 - 2 * bits), all(outputs$half$values == 0.5 * bits))
   stopifnot(outputs$pair$shape == 2, all(outputs$pair$values == as.vector(rbind(bits, 2))))
   stopifnot(identical(outputs$copy$values, bits == 1))
-  stopifnot(is_rfqontrol_error(get_error(compute_outputs(program, list(), 5)), "invalid_input"))
+  stopifnot(is_control_error(get_error(compute_outputs(program, list(), 5)), "invalid_input"))
 })
 
 test("the bits of a register are joined into a number a shot", {
   results <- list("c[0]" = make_bits(c(1, 0, 1)), "c[1]" = make_bits(c(0, 0, 1)))
 
   stopifnot(all(join_bits(results, "c") == c(1, 0, 3)))
-  stopifnot(inherits(get_error(join_bits(results, "d")), "rfqontrol_error"))
+  stopifnot(inherits(get_error(join_bits(results, "d")), "control_error"))
   get_error(join_bits(list(c = list()), "c"))
 })

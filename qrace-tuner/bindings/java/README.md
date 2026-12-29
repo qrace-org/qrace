@@ -1,24 +1,24 @@
-# rfqontrol-tuner for Java
+# qrace-tuner for Java
 
-Superconducting qubits tuned up through rfqontrol, in Java 22 or later, with no Python: on real instruments, or on the
-twin of rfqontrol's own package.
+Superconducting qubits tuned up through qrace-control, in Java 22 or later, with no Python: on real instruments, or on the
+twin of qrace-control's own package.
 
-> `placeholder:rfqontrol-tuner` stands for the name of the package, which is not chosen yet. Nothing is published:
+> `io.github.qrace-org:qrace-tuner` stands for the name of the package, which is not chosen yet. Nothing is published:
 > build the package here.
 
 ```java
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
-import rfqontrol.Chip;
-import rfqontrol.Twin;
-import rfqontrol.TwinOptions;
-import rfqontrol.Wiring;
-import rfqontrol.tuner.DeviceConfig;
-import rfqontrol.tuner.HardwareConfig;
-import rfqontrol.tuner.NodeConfig;
-import rfqontrol.tuner.Session;
-import rfqontrol.tuner.SessionOptions;
+import qrace.control.Chip;
+import qrace.control.Twin;
+import qrace.control.TwinOptions;
+import qrace.control.Wiring;
+import qrace.tuner.DeviceConfig;
+import qrace.tuner.HardwareConfig;
+import qrace.tuner.NodeConfig;
+import qrace.tuner.Session;
+import qrace.tuner.SessionOptions;
 
 public class TuneQubit {
     public static void main(String[] args) throws Exception {
@@ -36,25 +36,25 @@ public class TuneQubit {
                     run.fits().get("q06").forEach(
                         (name, fit) -> System.out.println(run.node() + ": " + name + " = " + fit.value()));
                 }
-                System.out.println(session.getDeviceFile()); // the calibrated gates, for rfqontrol
+                System.out.println(session.getDeviceFile()); // the calibrated gates, for qrace-control
             }
         }
     }
 }
 ```
 
-The files are in `crates/tuner/tests/chips/two_transmons` of rfqontrol-tuner's repository. Run a program with
+The files are in `crates/tuner/tests/chips/two_transmons` of qrace-tuner's repository. Run a program with
 `--enable-native-access=ALL-UNNAMED`, as Java warns of a package that calls a library of C. The reference,
 `docs/src/reference/java.md`, has the rest.
 
 | Folder | What it is |
 | --- | --- |
 | `src/`, `examples/` | The package, written by hand over the low layer |
-| `generated/` | The low layer, from rfqontrol's wrapper generator. Do not edit it: `CONTRIBUTING.md` says how it is made |
+| `generated/` | The low layer, from qrace-control's wrapper generator. Do not edit it: `CONTRIBUTING.md` says how it is made |
 | `native/` | The library built for each system, by `scripts/build-library.sh` |
 | `tests/` | A project of its own, which takes the package as a user does |
 
-Build and test it with a Rust toolchain and a JDK. The tests build rfqontrol's package too, for its twin:
+Build and test it with a Rust toolchain and a JDK. The tests build qrace-control's package too, for its twin:
 
 ```sh
 scripts/test.sh

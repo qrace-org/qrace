@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,7 +12,7 @@
 
 //! Counts as text: a line for each value, with a bar as long as its count.
 
-use alqontrol::Counts;
+use qrace_sdk::Counts;
 
 /// How long the bar of the largest count is.
 const BAR_LENGTH: u64 = 40;

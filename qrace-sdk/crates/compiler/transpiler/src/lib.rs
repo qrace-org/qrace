@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -23,8 +23,8 @@
 //! 6. the qubits it uses are reset first (`resetting`).
 //!
 //! ```
-//! use alqontrol_circuit::QuantumCircuit;
-//! use alqontrol_transpiler::{Target, TranspileOptions, transpile};
+//! use qrace_sdk_circuit::QuantumCircuit;
+//! use qrace_sdk_transpiler::{Target, TranspileOptions, transpile};
 //!
 //! let mut circuit = QuantumCircuit::new(3, 0)?;
 //! circuit.h(0)?;
@@ -36,7 +36,7 @@
 //!
 //! assert_eq!(fitted.circuit.count_ops()?["cz"], 2);
 //! assert_eq!(fitted.initial_layout[0], 1);
-//! # Ok::<(), rfqontrol_error::Error>(())
+//! # Ok::<(), qrace_control_error::Error>(())
 //! ```
 
 mod basis;

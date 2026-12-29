@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,9 +12,9 @@
 
 //! From the bits a backend sends of each shot to counts.
 
-use alqontrol_circuit::Register;
-use alqontrol_simulator::{Counts, get_key};
-use rfqontrol_error::{Error, ErrorKind, Result};
+use qrace_control_error::{Error, ErrorKind, Result};
+use qrace_sdk_circuit::Register;
+use qrace_sdk_simulator::{Counts, get_key};
 
 const HEX_PREFIX: &str = "0x";
 const BITS_PER_DIGIT: usize = 4;

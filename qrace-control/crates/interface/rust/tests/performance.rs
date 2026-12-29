@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,19 +10,19 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! rfqontrol's speed and memory against the baseline recorded on the same machine, so that a
+//! qrace-control's speed and memory against the baseline recorded on the same machine, so that a
 //! change neither slows it nor grows it
 //!
 //! Run by hand before a merge, with a release build, as the numbers are the machine's:
 //!
 //! ```sh
-//! cargo test --release -p rfqontrol --test performance -- --ignored --nocapture
+//! cargo test --release -p qrace-control --test performance -- --ignored --nocapture
 //! ```
 //!
 //! It fails if a measure is more than a tenth worse than the baseline,
 //! `crates/interface/rust/tests/fixtures/performance/baseline.csv` (an Apple M1 Pro's), or the
-//! file `RFQONTROL_PERF_BASELINE` names. `RFQONTROL_PERF_RECORD=1` records the baseline instead.
-//! Each measure is the median of `RFQONTROL_PERF_RUNS` runs, 3 unless set.
+//! file `QRACE_CONTROL_PERF_BASELINE` names. `QRACE_CONTROL_PERF_RECORD=1` records the baseline instead.
+//! Each measure is the median of `QRACE_CONTROL_PERF_RUNS` runs, 3 unless set.
 
 #[path = "performance/baseline.rs"]
 mod baseline;
@@ -33,10 +33,10 @@ use std::process::Command;
 use std::time::{Duration, Instant};
 
 use baseline::Measures;
-use rfqontrol::qblox::{self, Cluster, HardwareConfig};
-use rfqontrol::schedule::{self, QuantumDevice};
-use rfqontrol::{compile, qasm};
-use rfqontrol_twin::{Options, Twin};
+use qrace_control::qblox::{self, Cluster, HardwareConfig};
+use qrace_control::schedule::{self, QuantumDevice};
+use qrace_control::{compile, qasm};
+use qrace_twin::{Options, Twin};
 
 const BASELINE: &str = "crates/interface/rust/tests/fixtures/performance/baseline.csv";
 /// The twin's two transmons and their coupler, which a CZ program recalibrates
@@ -47,7 +47,7 @@ const TIMEOUT: Duration = Duration::from_secs(3600);
 #[test]
 #[ignore = "run by hand with --release: the baseline is a machine's"]
 fn performance_is_no_worse_than_the_baseline() {
-    let runs: usize = std::env::var("RFQONTROL_PERF_RUNS")
+    let runs: usize = std::env::var("QRACE_CONTROL_PERF_RUNS")
         .unwrap_or_else(|_| "3".to_owned())
         .parse()
         .expect("a number of runs");
@@ -59,9 +59,9 @@ fn performance_is_no_worse_than_the_baseline() {
         })
         .collect();
     let run = baseline::medians(&measures);
-    let file = std::env::var_os("RFQONTROL_PERF_BASELINE")
+    let file = std::env::var_os("QRACE_CONTROL_PERF_BASELINE")
         .map_or_else(|| corpus::get_path(BASELINE), PathBuf::from);
-    if std::env::var_os("RFQONTROL_PERF_RECORD").is_some() {
+    if std::env::var_os("QRACE_CONTROL_PERF_RECORD").is_some() {
         baseline::write(&file, &run);
         println!("recorded {}", file.display());
         return;

@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -26,8 +26,8 @@ use std::rc::Rc;
 use super::calibrations::get_argument_count;
 use super::calibrations::in_function;
 use num_complex::Complex64;
-use rfqontrol_error::{Detail, Error, ErrorKind, Result};
-use rfqontrol_qasm::ast::{
+use qrace_control_error::{Detail, Error, ErrorKind, Result};
+use qrace_control_qasm::ast::{
     BinaryOperator, ClassicalType, Expression, ExpressionKind, Span, Statement, UnaryOperator,
 };
 

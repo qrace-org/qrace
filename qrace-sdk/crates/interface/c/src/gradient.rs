@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -15,24 +15,24 @@
 use std::ffi::c_char;
 
 use crate::arrays::{get_array, pair, set_array};
-use crate::circuit::AlqQuantumCircuit;
-use crate::error::{AlqStatus, run};
+use crate::circuit::QraceQuantumCircuit;
+use crate::error::{QraceStatus, run};
 use crate::handles::{free, get, put};
-use crate::observables::AlqSparsePauliOp;
+use crate::observables::QraceSparsePauliOp;
 use crate::text::get_texts;
 
 /// How fast the value of an observable grows with each parameter of a circuit: a number a
 /// parameter.
-pub struct AlqGradient(Vec<f64>);
+pub struct QraceGradient(Vec<f64>);
 
 /// Works out how fast the value of an observable that a circuit is expected to measure grows with
 /// each of its parameters, where the parameter `names[i]` has the value `values[i]`. Every
 /// parameter is given one.
 ///
-/// The circuit is one that `alq_get_statevector` takes, whose gates change smoothly with its
-/// parameters: any other is `ALQ_INVALID_INPUT`. It is run once forward and once back, whatever
+/// The circuit is one that `qrace_get_statevector` takes, whose gates change smoothly with its
+/// parameters: any other is `QRACE_INVALID_INPUT`. It is run once forward and once back, whatever
 /// the number of its parameters. On success `*gradient` is a handle to free with
-/// `alq_gradient_free`; on failure it is null.
+/// `qrace_gradient_free`; on failure it is null.
 ///
 /// # Safety
 ///
@@ -40,15 +40,15 @@ pub struct AlqGradient(Vec<f64>);
 /// zero-terminated text, `values` to `value_count` doubles, `observable` must be a handle of an
 /// observable, and `gradient` must point to memory a pointer can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_get_gradient(
-    circuit: *const AlqQuantumCircuit,
+pub unsafe extern "C" fn qrace_get_gradient(
+    circuit: *const QraceQuantumCircuit,
     names: *const *const c_char,
     name_count: usize,
     values: *const f64,
     value_count: usize,
-    observable: *const AlqSparsePauliOp,
-    gradient: *mut *mut AlqGradient,
-) -> AlqStatus {
+    observable: *const QraceSparsePauliOp,
+    gradient: *mut *mut QraceGradient,
+) -> QraceStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put(gradient, "gradient", || {
@@ -57,8 +57,8 @@ pub unsafe extern "C" fn alq_get_gradient(
             let values = get_array(values, value_count, "values")?;
             let named_values = pair(&names, values, ["names", "values"])?;
             let operator = &get(observable, "observable")?.operator;
-            let slopes = alqontrol::get_gradient(&handle.circuit, &named_values, operator)?;
-            Ok(AlqGradient(slopes))
+            let slopes = qrace_sdk::get_gradient(&handle.circuit, &named_values, operator)?;
+            Ok(QraceGradient(slopes))
         })
     }
 }
@@ -72,11 +72,11 @@ pub unsafe extern "C" fn alq_get_gradient(
 /// `gradient` must be a handle of a gradient, `values` must point to memory a pointer can be
 /// written to, and `value_count` to memory a `size_t` can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_gradient_get_values(
-    gradient: *const AlqGradient,
+pub unsafe extern "C" fn qrace_gradient_get_values(
+    gradient: *const QraceGradient,
     values: *mut *const f64,
     value_count: *mut usize,
-) -> AlqStatus {
+) -> QraceStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         let slopes = &unsafe { get(gradient, "gradient") }?.0;
@@ -92,7 +92,7 @@ pub unsafe extern "C" fn alq_gradient_get_values(
 ///
 /// `gradient` must be null or a handle of a gradient that was not freed before.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_gradient_free(gradient: *mut AlqGradient) {
+pub unsafe extern "C" fn qrace_gradient_free(gradient: *mut QraceGradient) {
     // SAFETY: as the caller guarantees.
     unsafe { free(gradient) }
 }

@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,7 +12,7 @@
 
 /** The `output` variables of a program, worked out from what a run of it measured. */
 
-import type { RfqOutput } from '../generated/rfqontrol/index.js';
+import type { QraceControlOutput } from '../generated/qrace_control/index.js';
 import { callLayerAsync, checkCount, checkOptions, checkText } from './arguments.js';
 import { type CompileOptions, OPTION_NAMES, writeDevice, writeOptions } from './compile.js';
 import type { DeviceConfig } from './documents.js';
@@ -78,7 +78,7 @@ function readOutputs(outputs: Parameters<typeof native.outputsGet>[0]): Map<stri
   return read;
 }
 
-function readOutput(output: RfqOutput): OutputResult {
+function readOutput(output: QraceControlOutput): OutputResult {
   const kind = OUTPUT_TYPES[output.outputType];
   const { width, shape, bools, integers, floats } = output;
   const values = { bool: bools, bit: bools, int: integers, uint: integers, float: floats, angle: floats };

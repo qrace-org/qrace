@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -12,10 +12,10 @@
 
 //! The settings of each device, from its env file and the env variables
 //!
-//! Every key is `BCC_<NAME>`, for the setting `<name>`. In the environment,
-//! `BCC_<PREFIX>_<NAME>`, `<PREFIX>` being default_prefix in upper case with `_` for any
-//! character but letters and digits, sets this device's `<name>`, over `BCC_<NAME>`, which
-//! sets every device's, over the env file's `BCC_<NAME>`. A bare `<NAME>` is not read, and in
+//! Every key is `QRACE_BACKEND_<NAME>`, for the setting `<name>`. In the environment,
+//! `QRACE_BACKEND_<PREFIX>_<NAME>`, `<PREFIX>` being default_prefix in upper case with `_` for any
+//! character but letters and digits, sets this device's `<name>`, over `QRACE_BACKEND_<NAME>`, which
+//! sets every device's, over the env file's `QRACE_BACKEND_<NAME>`. A bare `<NAME>` is not read, and in
 //! the env file is an error. An empty value counts as unset.
 
 use std::collections::BTreeMap;
@@ -34,8 +34,14 @@ const SQLITE_URL_PREFIX: &str = "sqlite:///";
 const TITLE: &str = "DeviceSettings";
 /// the settings renamed with the quantify executor's removal, by their old keys
 const RENAMED_KEYS: [(&str, &str); 2] = [
-    ("BCC_QUANTIFY_CONFIG_FILE", "BCC_HARDWARE_CONFIG_FILE"),
-    ("BCC_QUANTIFY_METADATA_FILE", "BCC_INSTRUMENTS_FILE"),
+    (
+        "QRACE_BACKEND_QUANTIFY_CONFIG_FILE",
+        "QRACE_BACKEND_HARDWARE_CONFIG_FILE",
+    ),
+    (
+        "QRACE_BACKEND_QUANTIFY_METADATA_FILE",
+        "QRACE_BACKEND_INSTRUMENTS_FILE",
+    ),
 ];
 
 /// Where settings are read from
@@ -56,8 +62,8 @@ pub struct Secret(String);
 /// What recalibrates a device
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub enum Calibrator {
-    #[serde(rename = "rfqontrol-tuner")]
-    RfqontrolTuner,
+    #[serde(rename = "qrace-tuner")]
+    QraceTuner,
     #[serde(rename = "none")]
     None,
 }
@@ -72,12 +78,12 @@ pub struct DeviceSettings {
     pub logfile_download_pool_dirname: String,
     pub job_upload_pool_dirname: String,
     pub job_pre_proc_pool_dirname: String,
-    /// set by `BCC_JOB_SUPERVISOR_LOG`
+    /// set by `QRACE_BACKEND_JOB_SUPERVISOR_LOG`
     pub job_supervisor_log_name: String,
     pub job_supervisor_log_max_bytes: i64,
     pub job_supervisor_log_backup_count: i64,
     pub executor_data_dirname: String,
-    pub backend_settings: PathBuf,
+    pub config: PathBuf,
     pub calibration_seed: PathBuf,
     pub calibrator: Calibrator,
     pub calibration_node_config_file: PathBuf,
@@ -172,7 +178,7 @@ impl fmt::Debug for Secret {
 }
 
 impl DeviceSettings {
-    /// The time now in UTC, or `BCC_CURRENT_DATE` where set
+    /// The time now in UTC, or `QRACE_BACKEND_CURRENT_DATE` where set
     pub fn utc_now(&self) -> DateTime<Utc> {
         match self.current_date {
             Some(date) => date.with_timezone(&Utc),
@@ -250,10 +256,10 @@ impl Devices {
         Ok(Self(devices))
     }
 
-    /// Reads the devices of the env files `BCC_ENV_FILE` names, separated as in `PATH`, or
+    /// Reads the devices of the env files `QRACE_BACKEND_ENV_FILE` names, separated as in `PATH`, or
     /// of `.env`
     pub fn load_from_environment(context: &SettingsContext) -> Result<Self, ConfigError> {
-        let listed = match context.environment.get("BCC_ENV_FILE") {
+        let listed = match context.environment.get("QRACE_BACKEND_ENV_FILE") {
             Some(listed) => listed,
             None => ".env",
         };
@@ -291,10 +297,10 @@ impl Devices {
     }
 }
 
-/// Reads a device's settings: its own `BCC_<PREFIX>_<NAME>` env variables over `BCC_<NAME>`,
-/// over the env file's `BCC_<NAME>`
+/// Reads a device's settings: its own `QRACE_BACKEND_<PREFIX>_<NAME>` env variables over `QRACE_BACKEND_<NAME>`,
+/// over the env file's `QRACE_BACKEND_<NAME>`
 ///
-/// Refuses a file with a key without the `BCC_` prefix, which would be ignored, and the keys
+/// Refuses a file with a key without the `QRACE_BACKEND_` prefix, which would be ignored, and the keys
 /// of settings that were renamed or removed.
 pub fn read_device_settings(
     env_file: &Path,
@@ -392,7 +398,7 @@ fn read_env_file(
     Ok(dotenv::parse(&text, environment))
 }
 
-/// Refuses an env file with a key without the `BCC_` prefix
+/// Refuses an env file with a key without the `QRACE_BACKEND_` prefix
 fn check_keys_are_prefixed(
     env_file: &Path,
     file_values: &[(String, Option<String>)],
@@ -400,14 +406,14 @@ fn check_keys_are_prefixed(
     let mut bare: Vec<&str> = file_values
         .iter()
         .map(|(key, _)| key.as_str())
-        .filter(|key| !key.starts_with("BCC_"))
+        .filter(|key| !key.starts_with("QRACE_BACKEND_"))
         .collect();
     if bare.is_empty() {
         return Ok(());
     }
     bare.sort_unstable();
     Err(ConfigError::Refused(format!(
-        "{}: {} must be written BCC_<NAME>, as only BCC_ prefixed keys are read",
+        "{}: {} must be written QRACE_BACKEND_<NAME>, as only QRACE_BACKEND_ prefixed keys are read",
         env_file.display(),
         bare.join(", ")
     )))
@@ -419,12 +425,12 @@ fn find_default_prefix<'v>(
     environment: &'v Environment,
 ) -> Option<&'v str> {
     // `'v`: the name found is borrowed from one of the two, not copied
-    if let Some(prefix) = get_non_empty(environment.get("BCC_DEFAULT_PREFIX")) {
+    if let Some(prefix) = get_non_empty(environment.get("QRACE_BACKEND_DEFAULT_PREFIX")) {
         return Some(prefix);
     }
     let (_, value) = file_values
         .iter()
-        .find(|(key, _)| key == "BCC_DEFAULT_PREFIX")?;
+        .find(|(key, _)| key == "QRACE_BACKEND_DEFAULT_PREFIX")?;
     get_non_empty(value.as_ref())
 }
 
@@ -433,7 +439,7 @@ fn get_non_empty(value: Option<&String>) -> Option<&str> {
     value.map(String::as_str).filter(|value| !value.is_empty())
 }
 
-/// `BCC_<PREFIX>_`, `<PREFIX>` being the default prefix in upper case with `_` for any
+/// `QRACE_BACKEND_<PREFIX>_`, `<PREFIX>` being the default prefix in upper case with `_` for any
 /// character but letters and digits
 fn get_device_env_prefix(default_prefix: &str) -> String {
     let prefix: String = default_prefix
@@ -441,7 +447,7 @@ fn get_device_env_prefix(default_prefix: &str) -> String {
         .chars()
         .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
         .collect();
-    format!("BCC_{prefix}_")
+    format!("QRACE_BACKEND_{prefix}_")
 }
 
 /// Refuses the keys of settings that were renamed or removed
@@ -458,11 +464,11 @@ fn check_no_removed_keys(
             problems.push(format!("{key} is now {replacement}"));
         }
     }
-    if let Some(executor) = values.get("BCC_EXECUTOR_TYPE")
-        && *executor != "rfqontrol"
+    if let Some(executor) = values.get("QRACE_BACKEND_EXECUTOR_TYPE")
+        && *executor != "qrace-control"
     {
         problems.push(format!(
-            "BCC_EXECUTOR_TYPE={executor} is gone: rfqontrol is the one executor"
+            "QRACE_BACKEND_EXECUTOR_TYPE={executor} is gone: qrace-control is the one executor"
         ));
     }
     if problems.is_empty() {
@@ -475,7 +481,7 @@ fn check_no_removed_keys(
     )))
 }
 
-/// Every setting that is set, by its `BCC_<NAME>` key, from the env file and the environment
+/// Every setting that is set, by its `QRACE_BACKEND_<NAME>` key, from the env file and the environment
 fn collect_set_values<'v>(
     file_values: &'v [(String, Option<String>)],
     environment: &'v Environment,
@@ -499,7 +505,7 @@ fn collect_set_values<'v>(
             if let Some(name) = key.strip_prefix(prefix)
                 && !value.is_empty()
             {
-                values.insert(format!("BCC_{name}"), value.as_str());
+                values.insert(format!("QRACE_BACKEND_{name}"), value.as_str());
             }
         }
     }
@@ -568,11 +574,7 @@ impl<'a> Source<'a> {
                 .read_count("job_supervisor_log_max_bytes", 10 * 1024 * 1024),
             job_supervisor_log_backup_count: self.read_count("job_supervisor_log_backup_count", 5),
             executor_data_dirname: self.read_string("executor_data_dirname", "executor_data"),
-            backend_settings: self.read_path(
-                "backend_settings",
-                root.join("backend_config.toml"),
-                context,
-            ),
+            config: self.read_path("config", root.join("backend_config.toml"), context),
             calibration_seed: self.read_path(
                 "calibration_seed",
                 root.join("calibration.seed.toml"),
@@ -603,8 +605,8 @@ impl<'a> Source<'a> {
             mss_connection_max_attempts: self.read_int("mss_connection_max_attempts", 5),
             mss_response_timeout: self.read_float("mss_response_timeout", 120.0),
             mss_max_reconnection_delay: self.read_float("mss_max_reconnection_delay", 60.0),
-            machine_root_url: self.read_string("machine_root_url", "http://localhost:8000"),
-            port: self.read_int("port", 8000),
+            machine_root_url: self.read_string("machine_root_url", "http://localhost:8010"),
+            port: self.read_int("port", 8010),
             mss_public_key_path: self.read_key_file(
                 "mss_public_key_path",
                 root.join("public-mss-key.pem"),
@@ -618,7 +620,7 @@ impl<'a> Source<'a> {
             jobs_store_ttl: self.read_float("jobs_store_ttl", 14.0 * 86_400.0),
             private_key_file: self.read_key_file(
                 "private_key_file",
-                root.join("private-bcc-key.pem"),
+                root.join("private-backend-key.pem"),
                 context,
                 |path| format!("private key file '{}' does not exist", path.display()),
             ),
@@ -662,7 +664,7 @@ impl<'a> Source<'a> {
 
     /// The setting's value as written, from where it takes precedence; none if unset
     fn get_raw(&self, name: &str) -> Option<String> {
-        let key = format!("bcc_{}", name.to_lowercase());
+        let key = format!("qrace_backend_{}", name.to_lowercase());
         if let Some(value) = self.get_device_value(name) {
             return Some(value);
         }
@@ -792,14 +794,14 @@ impl<'a> Source<'a> {
     /// What recalibrates the device
     fn read_calibrator(&mut self) -> Calibrator {
         self.parse_setting("calibrator", "CALIBRATOR", |raw| match raw {
-            "rfqontrol-tuner" => Ok(Calibrator::RfqontrolTuner),
+            "qrace-tuner" => Ok(Calibrator::QraceTuner),
             "none" => Ok(Calibrator::None),
             _ => Err((
                 "literal_error",
-                "Input should be 'rfqontrol-tuner' or 'none'".to_owned(),
+                "Input should be 'qrace-tuner' or 'none'".to_owned(),
             )),
         })
-        .unwrap_or(Calibrator::RfqontrolTuner)
+        .unwrap_or(Calibrator::QraceTuner)
     }
 
     /// The seconds a worker waits at most, which must be above 0
@@ -993,13 +995,13 @@ mod app_root_tests {
         std::fs::create_dir_all(target.join("release")).expect("folders");
         std::fs::write(target.join("CACHEDIR.TAG"), "").expect("a tag");
 
-        let built = get_app_root(&target.join("release/bcc"));
-        let installed = get_app_root(Path::new("/usr/lib/tergite-backend/bcc"));
+        let built = get_app_root(&target.join("release/qrace-backend"));
+        let installed = get_app_root(Path::new("/usr/lib/qrace-backend/qrace-backend"));
 
         assert_eq!(built.as_deref(), Some(folder.path()));
         assert_eq!(
             installed.as_deref(),
-            Some(Path::new("/usr/lib/tergite-backend"))
+            Some(Path::new("/usr/lib/qrace-backend"))
         );
     }
 }

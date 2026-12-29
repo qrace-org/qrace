@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,10 +12,10 @@
 
 //! The qubits of a simulation, in either of the two ways that their state is kept.
 
-use alqontrol_evaluator::{Gate, Matrix};
-use alqontrol_observables::{SparsePauliOp, get_expectation_value_of_amplitudes};
-use rfqontrol_error::Result;
-use rfqontrol_gates::one_qubit::X;
+use qrace_control_error::Result;
+use qrace_control_gates::one_qubit::X;
+use qrace_sdk_evaluator::{Gate, Matrix};
+use qrace_sdk_observables::{SparsePauliOp, get_expectation_value_of_amplitudes};
 
 use crate::expectation::get_value_of_stabilizers;
 use crate::random::Random;

@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -34,8 +34,8 @@ mod waveforms;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use rfqontrol_error::{Error, ErrorKind, Result};
-use rfqontrol_schedule::{
+use qrace_control_error::{Error, ErrorKind, Result};
+use qrace_control_schedule::{
     BASEBAND_CLOCK, DIGITAL_CLOCK, PulseOperation, TimedSchedule, check_timed_schedule,
     get_acq_label, get_clock, get_port,
 };
@@ -71,7 +71,7 @@ const MAX_LATENCY_CORRECTION: f64 = 1.0;
 /// hardware configuration wires its ports to.
 ///
 /// Fails with `InvalidInput` if the schedule cannot be played on that hardware, and with
-/// `Unsupported` if playing it takes something rfqontrol does not implement.
+/// `Unsupported` if playing it takes something qrace-control does not implement.
 pub fn compile(schedule: &TimedSchedule, config: &HardwareConfig) -> Result<CompiledInstructions> {
     check_timed_schedule(schedule)?;
     config.check()?;

@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -23,9 +23,9 @@ import (
 	"testing"
 )
 
-// EmulatorVariable names a path to the rfqontrol-emulator binary, overriding the default of
+// EmulatorVariable names a path to the qrace-control-emulator binary, overriding the default of
 // target/release in this repository.
-const EmulatorVariable = "RFQONTROL_EMULATOR"
+const EmulatorVariable = "QRACE_CONTROL_EMULATOR"
 
 const listeningPrefix = "Emulated Qblox cluster listening on "
 
@@ -34,7 +34,7 @@ const serialPortPrefix = "Emulated SPI rack on serial port "
 const socketPrefix = "Emulated SPI rack on "
 
 // StartQbloxEmulator runs an emulated cluster until the test ends, and returns its address.
-// Extra arguments go to "rfqontrol-emulator qblox".
+// Extra arguments go to "qrace-control-emulator qblox".
 func StartQbloxEmulator(t *testing.T, arguments ...string) string {
 	t.Helper()
 	arguments = append([]string{"qblox", "--port", "0"}, arguments...)
@@ -43,7 +43,7 @@ func StartQbloxEmulator(t *testing.T, arguments ...string) string {
 
 // StartSpiRackEmulator runs an emulated SPI rack until the test ends, and returns its port:
 // a serial port that is a pseudo-terminal, or on Windows, which has none, a socket. Extra
-// arguments go to "rfqontrol-emulator spirack".
+// arguments go to "qrace-control-emulator spirack".
 func StartSpiRackEmulator(t *testing.T, arguments ...string) string {
 	t.Helper()
 	if runtime.GOOS == "windows" {
@@ -70,7 +70,7 @@ func startEmulator(t *testing.T, prefix string, arguments []string) string {
 		t.Fatalf("could not read the emulator's output: %v", err)
 	}
 	if err := command.Start(); err != nil {
-		t.Fatalf("could not start the emulator (build it with `cargo build --release -p rfqontrol-emulator`): %v", err)
+		t.Fatalf("could not start the emulator (build it with `cargo build --release -p qrace-control-emulator`): %v", err)
 	}
 	t.Cleanup(func() {
 		_ = command.Process.Kill()
@@ -90,5 +90,5 @@ func emulatorPath() string {
 	}
 	_, thisFile, _, _ := runtime.Caller(0)
 	repository := filepath.Join(filepath.Dir(thisFile), "..", "..", "..", "..")
-	return filepath.Join(repository, "target", "release", "rfqontrol-emulator")
+	return filepath.Join(repository, "target", "release", "qrace-control-emulator")
 }

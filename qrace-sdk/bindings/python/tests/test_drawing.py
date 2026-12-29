@@ -1,6 +1,6 @@
-# This code is part of alqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -14,8 +14,8 @@ import re
 
 from utils.circuits import make_bell_pair
 
-import alqontrol
-from alqontrol import QuantumCircuit
+import qrace
+from qrace import QuantumCircuit
 
 COUNTS = {"00": 60, "11": 40}
 
@@ -57,8 +57,8 @@ def test_a_circuit_is_drawn_as_latex_in_rows_of_as_many_columns_as_asked_for():
 
 
 def test_counts_are_drawn_as_svg():
-    svg = alqontrol.draw_histogram_svg(COUNTS)
-    dark = alqontrol.draw_histogram_svg(COUNTS, scale=2, theme="dark")
+    svg = qrace.draw_histogram_svg(COUNTS)
+    dark = qrace.draw_histogram_svg(COUNTS, scale=2, theme="dark")
 
     assert svg.startswith("<svg ")
     assert get_width(dark) == 2 * get_width(svg)

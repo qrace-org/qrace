@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -37,18 +37,18 @@ const INDENT: &str = "    ";
 /// long the ABI is there, which is longer than this.
 pub struct Context<'a> {
     pub abi: &'a Abi,
-    /// The package of the layer: `rfqontrol.generated`, or that of the wrapper if only it may use
+    /// The package of the layer: `qrace.control.generated`, or that of the wrapper if only it may use
     /// the layer.
     pub package: String,
-    /// The class every other is nested in, if only the wrapper may use the layer: `RfqontrolLayer`.
+    /// The class every other is nested in, if only the wrapper may use the layer: `QraceControlLayer`.
     pub layer_class: Option<String>,
-    /// What the layer's own types start with: `Rfq`.
+    /// What the layer's own types start with: `QraceControl`.
     pub prefix: String,
-    /// The class of the functions: `RfqApi`.
+    /// The class of the functions: `QraceControlApi`.
     pub class_name: String,
-    /// The system property that names the library's file: `rfqontrol.library`.
+    /// The system property that names the library's file: `qrace.control.library`.
     pub library_property: String,
-    /// What a failure is thrown as: `RfqException`, or the class of the wrapper.
+    /// What a failure is thrown as: `QraceControlException`, or the class of the wrapper.
     pub exception: String,
 }
 

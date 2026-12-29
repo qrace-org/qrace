@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,8 +14,8 @@
 
 mod utils;
 
-use alqontrol_simulator::{Statevector, get_statevector};
-use rfqontrol_error::ErrorKind;
+use qrace_control_error::ErrorKind;
+use qrace_sdk_simulator::{Statevector, get_statevector};
 use utils::{assert_is_close, list, parse};
 
 const INCLUDE: &str = "include \"stdgates.inc\"; qubit[2] q;";

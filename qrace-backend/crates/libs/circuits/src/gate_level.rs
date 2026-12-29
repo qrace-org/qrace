@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -22,15 +22,15 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use bcc_config::device_parameters::{
+use indexmap::IndexMap;
+use qrace_backend_config::device_parameters::{
     BackendConfig, CalibrationValue, CouplerCalibration, DeviceCalibration, QubitCalibration,
 };
-use bcc_config::hardware::load_hardware_config;
-use bcc_config::{ConfigError, DeviceSettings};
-use indexmap::IndexMap;
-use rfqontrol::qasm;
-use rfqontrol::qblox::{self, HardwareConfig};
-use rfqontrol::schedule::{self, ConversionOptions, QuantumDevice};
+use qrace_backend_config::hardware::load_hardware_config;
+use qrace_backend_config::{ConfigError, DeviceSettings};
+use qrace_control::qasm;
+use qrace_control::qblox::{self, HardwareConfig};
+use qrace_control::schedule::{self, ConversionOptions, QuantumDevice};
 use serde_json::Value;
 
 use crate::compile::SetupError;
@@ -71,14 +71,13 @@ struct GateCompiler {
 
 /// Checks the configs a device's settings name for gate-level jobs
 pub fn check_device(settings: &DeviceSettings) -> Result<Vec<Finding>, SetupError> {
-    let backend_config =
-        BackendConfig::from_toml(&settings.backend_settings, &settings.calibration_seed)
-            .map_err(to_setup_error)?;
+    let backend_config = BackendConfig::from_toml(&settings.config, &settings.calibration_seed)
+        .map_err(to_setup_error)?;
     let hardware = load_hardware_config(&settings.hardware_config_file).map_err(to_setup_error)?;
     check_configs(&backend_config, &hardware)
 }
 
-/// What `bcc check-gate-level` prints of the device of each env file, and whether it found an
+/// What `qrace-backend check-gate-level` prints of the device of each env file, and whether it found an
 /// error
 pub fn report(env_file: &Path, findings: &[Finding]) -> (String, bool) {
     let errors = findings.iter().filter(|finding| finding.is_error).count();
@@ -396,7 +395,7 @@ fn read_lo_frequencies(hardware_config: &Value) -> IndexMap<String, f64> {
 impl GateCompiler {
     /// A compiler of the device's configs
     fn new(config: &BackendConfig, hardware_config: &Value) -> Result<Self, SetupError> {
-        let text = bcc_config::pyjson::to_dumps(hardware_config)
+        let text = qrace_backend_config::pyjson::to_dumps(hardware_config)
             .map_err(|error| SetupError::Config(error.to_string()))?;
         Ok(Self {
             dt: config.general_config.dt,
@@ -407,7 +406,7 @@ impl GateCompiler {
     }
 
     /// Compiles a circuit of the statement, its qubit $i being the device's i-th qubit
-    fn compile(&self, statement: &str) -> Result<(), rfqontrol::Error> {
+    fn compile(&self, statement: &str) -> Result<(), qrace_control::Error> {
         let program = format!("OPENQASM 3.0;\ninclude \"stdgates.inc\";\nbit[1] c;\n{statement}\n");
         let mut options = ConversionOptions::default();
         options.time_step = Some(self.dt);

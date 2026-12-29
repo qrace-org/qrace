@@ -1,18 +1,18 @@
 [package]
-name = "alqontrol-transpiler"
+name = "qrace-sdk-transpiler"
 description = "Fits a quantum circuit to a device: its gates, and which of its qubits are coupled"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
-alqontrol-circuit.workspace = true
-alqontrol-evaluator.workspace = true
+qrace-sdk-circuit.workspace = true
+qrace-sdk-evaluator.workspace = true
 num-complex.workspace = true
-rfqontrol-error.workspace = true
-rfqontrol-gates.workspace = true
-rfqontrol-qasm.workspace = true
-rfqontrol-schedule.workspace = true
+qrace-control-error.workspace = true
+qrace-control-gates.workspace = true
+qrace-control-qasm.workspace = true
+qrace-control-schedule.workspace = true
 
 [lints]
 workspace = true

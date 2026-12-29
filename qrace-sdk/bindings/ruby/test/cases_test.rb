@@ -1,6 +1,6 @@
-# This code is part of alqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -52,7 +52,7 @@ class CasesTest < Minitest::Test
 
   def get_outcome_or_error(test_case)
     get_outcome(test_case)
-  rescue Alqontrol::Error => e
+  rescue Qrace::Error => e
     kind = e.kind.to_s.tr('_', ' ')
     { 'error' => { 'kind' => kind, 'line' => e.line || 0, 'column' => e.column || 0, 'message' => e.message } }
   end
@@ -75,10 +75,10 @@ class CasesTest < Minitest::Test
     outcome.merge!(run_circuit(circuit, test_case)) if test_case['run']
     outcome.merge!(describe_state(circuit, test_case)) if test_case['has_state']
     if test_case['has_expectation_value']
-      outcome['expectation_value'] = Alqontrol.get_expectation_value(circuit, make_observable(test_case))
+      outcome['expectation_value'] = Qrace.get_expectation_value(circuit, make_observable(test_case))
     end
     if test_case['measured']
-      outcome['counts_of_shots'] = Alqontrol.get_counts_of_shots(circuit, test_case['measured']).to_a
+      outcome['counts_of_shots'] = Qrace.get_counts_of_shots(circuit, test_case['measured']).to_a
     end
     outcome['fitted'] = fit_circuit(circuit, test_case) if test_case['fit']
     outcome
@@ -87,13 +87,13 @@ class CasesTest < Minitest::Test
   # Writes the program of the case, formatted and as OpenQASM 3, if it is asked for so.
   def write_programs(test_case)
     outcome = {}
-    outcome['formatted'] = Alqontrol.format_qasm(test_case['qasm']) if test_case['is_formatted']
-    outcome['converted'] = Alqontrol.convert_qasm2(test_case['qasm']) if test_case['is_converted']
+    outcome['formatted'] = Qrace.format_qasm(test_case['qasm']) if test_case['is_formatted']
+    outcome['converted'] = Qrace.convert_qasm2(test_case['qasm']) if test_case['is_converted']
     outcome
   end
 
   def describe_search(search)
-    steps = Alqontrol.optimal_num_iterations(search['num_solutions'], search['num_qubits'])
+    steps = Qrace.optimal_num_iterations(search['num_solutions'], search['num_qubits'])
     { 'optimal_num_iterations' => steps }
   end
 
@@ -101,41 +101,41 @@ class CasesTest < Minitest::Test
 
   def start_circuit(test_case)
     if test_case['qasm']
-      Alqontrol::QuantumCircuit.from_qasm(test_case['qasm'])
+      Qrace::QuantumCircuit.from_qasm(test_case['qasm'])
     elsif test_case['qasm_file']
-      Alqontrol::QuantumCircuit.from_qasm_file(Files.get_path("#{FOLDER}/#{test_case['qasm_file']}"))
+      Qrace::QuantumCircuit.from_qasm_file(Files.get_path("#{FOLDER}/#{test_case['qasm_file']}"))
     elsif test_case['algorithm']
       make_algorithm(test_case['algorithm'])
     else
       size = test_case.fetch('circuit')
-      Alqontrol::QuantumCircuit.new(size.fetch('qubits', 0), size.fetch('clbits', 0))
+      Qrace::QuantumCircuit.new(size.fetch('qubits', 0), size.fetch('clbits', 0))
     end
   end
 
   def make_algorithm(algorithm)
     name = algorithm.fetch('name').to_sym
     case name
-    when :qft then Alqontrol.qft(algorithm['num_qubits'])
-    when :adder, :multiplier then Alqontrol.public_send(name, algorithm['num_qubits'])
+    when :qft then Qrace.qft(algorithm['num_qubits'])
+    when :adder, :multiplier then Qrace.public_send(name, algorithm['num_qubits'])
     when :phase_estimation
-      Alqontrol.phase_estimation(algorithm['num_qubits'], read_circuit(algorithm['unitary']))
-    when :grover_oracle then Alqontrol.grover_oracle(algorithm['marked_states'])
+      Qrace.phase_estimation(algorithm['num_qubits'], read_circuit(algorithm['unitary']))
+    when :grover_oracle then Qrace.grover_oracle(algorithm['marked_states'])
     when :grover_operator
       start = algorithm['state_preparation']
-      Alqontrol.grover_operator(read_circuit(algorithm['oracle']), start && read_circuit(start))
+      Qrace.grover_operator(read_circuit(algorithm['oracle']), start && read_circuit(start))
     when :real_amplitudes, :efficient_su2
       layers = [algorithm['entanglement']&.to_sym, algorithm['reps']].compact
-      Alqontrol.public_send(name, algorithm['num_qubits'], *layers)
+      Qrace.public_send(name, algorithm['num_qubits'], *layers)
     when :qaoa_ansatz
-      cost = Alqontrol::SparsePauliOp.from_list(algorithm['cost_operator'])
-      Alqontrol.qaoa_ansatz(cost, *algorithm['reps'])
+      cost = Qrace::SparsePauliOp.from_list(algorithm['cost_operator'])
+      Qrace.qaoa_ansatz(cost, *algorithm['reps'])
     when :prepare_state
-      Alqontrol.prepare_state(algorithm['amplitudes'].map { |real, imaginary| Complex(real, imaginary) })
+      Qrace.prepare_state(algorithm['amplitudes'].map { |real, imaginary| Complex(real, imaginary) })
     else flunk "there is no ready-made circuit '#{name}'"
     end
   end
 
-  def read_circuit(qasm) = Alqontrol::QuantumCircuit.from_qasm(qasm)
+  def read_circuit(qasm) = Qrace::QuantumCircuit.from_qasm(qasm)
 
   def make_calls(circuit, calls)
     calls.each { |call| make_call(circuit, call) }
@@ -180,10 +180,10 @@ class CasesTest < Minitest::Test
   end
 
   def get_gradient(circuit, test_case)
-    Alqontrol.get_gradient(circuit, test_case['values'], make_observable(test_case))
+    Qrace.get_gradient(circuit, test_case['values'], make_observable(test_case))
   end
 
-  def make_observable(test_case) = Alqontrol::SparsePauliOp.from_list(test_case['observable'])
+  def make_observable(test_case) = Qrace::SparsePauliOp.from_list(test_case['observable'])
 
   def draw_circuit(circuit, test_case)
     {
@@ -209,17 +209,17 @@ class CasesTest < Minitest::Test
 
   def run_circuit(circuit, test_case)
     options = JSON.parse(test_case['run'].to_json, symbolize_names: true)
-    result = Alqontrol.simulate(circuit, **options)
+    result = Qrace.simulate(circuit, **options)
     { 'shots' => result.shots, 'seed' => result.seed, **describe_counts(result.get_counts, test_case) }
   end
 
   def describe_counts(counts, test_case)
-    histogram = Alqontrol.draw_histogram_svg(counts, **get_options(test_case.fetch('histogram', {})))
+    histogram = Qrace.draw_histogram_svg(counts, **get_options(test_case.fetch('histogram', {})))
     outcome = { 'counts' => counts.to_a, 'histogram' => histogram }
     if test_case['observable']
       observable = make_observable(test_case)
       outcome.merge!(describe_observable(observable))
-      outcome['expectation_value_of_counts'] = Alqontrol.get_expectation_value_of_counts(counts, observable)
+      outcome['expectation_value_of_counts'] = Qrace.get_expectation_value_of_counts(counts, observable)
     end
     outcome
   end
@@ -229,7 +229,7 @@ class CasesTest < Minitest::Test
   end
 
   def describe_state(circuit, test_case)
-    state = Alqontrol.get_statevector(circuit)
+    state = Qrace.get_statevector(circuit)
     outcome = {
       'amplitudes' => state.amplitudes.map(&:rectangular),
       'probabilities' => state.probabilities,
@@ -249,7 +249,7 @@ class CasesTest < Minitest::Test
     fit = test_case['fit']
     target = make_target(fit)
     options = fit.slice('optimization_level', 'initial_layout', 'should_reset_qubits').transform_keys(&:to_sym)
-    fitted = Alqontrol.transpile(circuit, target, **options)
+    fitted = Qrace.transpile(circuit, target, **options)
     outcome = {
       'qubits' => target.qubits,
       'coupling_map' => target.coupling_map,
@@ -262,8 +262,8 @@ class CasesTest < Minitest::Test
   end
 
   def make_target(fit)
-    return Alqontrol::Target.from_device_config(Files.read("#{FOLDER}/#{fit['device_config']}")) if fit['device_config']
+    return Qrace::Target.from_device_config(Files.read("#{FOLDER}/#{fit['device_config']}")) if fit['device_config']
 
-    Alqontrol::Target.new(fit['num_qubits'], fit['coupling_map'], fit['basis_gates'])
+    Qrace::Target.new(fit['num_qubits'], fit['coupling_map'], fit['basis_gates'])
   end
 end

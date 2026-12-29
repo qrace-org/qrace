@@ -3,7 +3,7 @@
 # and u1, between q13 and q14, on the Qblox cluster cluster0; the other example configs,
 # calibration.seed.example.toml, hardware-config.example.json, instruments.example.yml
 # and the calibrator's calib_device_config.example.toml, node_config.example.toml and
-# spi_config.example.toml, describe the same device. bcc-provision names it after the instance.
+# spi_config.example.toml, describe the same device. qrace-backend-provision names it after the instance.
 [general_config]
 name = "loke"
 is_active = true
@@ -111,7 +111,7 @@ parameters = [ ]
 # trigger = "scheduled"
 # interval = 3600
 
-# Makes this a simulated device, a chip of these true parameters behind rfqontrol-twin's digital twin of its
+# Makes this a simulated device, a chip of these true parameters behind qrace-twin's digital twin of its
 # dummy cluster, which the calibration does not see; tests/fixtures/backend_config.simq2.toml
 # has a whole one.
 # See docs/configuration.md.

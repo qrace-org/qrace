@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -19,7 +19,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 
-import { analyse, readDataset, type Session, SpiConfig } from '@placeholder/rfqontrol-tuner';
+import { analyse, readDataset, type Session, SpiConfig } from '@qrace/tuner';
 import { openSession, useSession, useTwin } from './utils/two-transmons.mts';
 
 const RESONATOR = 'resonator_spectroscopy';
@@ -338,7 +338,7 @@ test('a node of couplers that runs alone is stopped at once', async () => {
 
 /** Gives a function a folder for what a session records, until the promise it returns is settled. */
 async function useOutput(use: (output: string) => Promise<void>): Promise<void> {
-  const output = mkdtempSync(join(tmpdir(), 'rfqontrol-tuner-'));
+  const output = mkdtempSync(join(tmpdir(), 'qrace-tuner-'));
   try {
     await use(output);
   } finally {

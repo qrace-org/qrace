@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,9 +14,9 @@
 //! leaves.
 
 use num_complex::Complex64;
+use qrace_control_emulator::qblox::{Outputs, Tone};
 use rand::Rng;
 use rand::rngs::SmallRng;
-use rfqontrol_emulator::qblox::{Outputs, Tone};
 
 use super::{Dressed, Group, LEAST_COHERENCE, LEAST_CONTRAST, Twin};
 use crate::Result;

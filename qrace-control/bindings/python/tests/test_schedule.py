@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -15,10 +15,10 @@ import math
 from pathlib import Path
 
 import pytest
-import rfqontrol
+from qrace import control
 from helpers import as_device, as_hardware, as_schedule, as_timed
-from rfqontrol import DeviceConfig, ErrorKind, RfqontrolError, Schedule, compile_to_device
-from rfqontrol.qblox import Cluster, compile
+from qrace.control import DeviceConfig, ErrorKind, ControlError, Schedule, compile_to_device
+from qrace.control.qblox import Cluster, compile
 
 TIMEOUT = 5.0
 DATA = Path(__file__).resolve().parents[3] / "crates/interface/rust/examples/data"
@@ -103,7 +103,7 @@ def test_the_schedule_and_the_device_are_read_from_dicts_text_and_files(tmp_path
         "SquarePulse",
         "IQIntegration",
     ]
-    assert rfqontrol.compile_to_device is compile_to_device
+    assert control.compile_to_device is compile_to_device
 
 
 def test_gates_run_on_a_cluster(start_emulator):
@@ -247,7 +247,7 @@ def test_a_loop_the_cluster_runs_acquires_what_one_written_out_does(start_emulat
     ],
 )
 def test_what_cannot_be_compiled_says_why(schedule, device, kind, text):
-    with pytest.raises(RfqontrolError) as raised:
+    with pytest.raises(ControlError) as raised:
         compile_to_device(as_schedule(schedule), as_device(device))
 
     assert raised.value.kind == kind
@@ -275,10 +275,10 @@ def test_a_schedule_and_a_device_are_read_from_a_dict_only_by_from_dict(argument
 def test_a_file_that_is_not_json_or_yaml_by_its_name_is_refused(tmp_path):
     path = tmp_path / "device.ini"
     path.write_text("[a]")
-    with pytest.raises(RfqontrolError, match="must end in .json, .yaml or .yml") as raised:
+    with pytest.raises(ControlError, match="must end in .json, .yaml or .yml") as raised:
         DeviceConfig.from_file(path)
     assert raised.value.kind == ErrorKind.INVALID_INPUT
-    with pytest.raises(RfqontrolError, match="No such file") as raised:
+    with pytest.raises(ControlError, match="No such file") as raised:
         DeviceConfig.from_file(tmp_path / "missing.yaml")
     assert raised.value.kind == ErrorKind.INVALID_INPUT
 
@@ -296,5 +296,5 @@ def test_a_device_read_as_json_may_have_null_weights():
 def test_a_number_too_large_to_play_is_refused():
     gate = {"name": "X", "qubit": "q0", "device_overrides": {"amp180": 1.7e308}}
 
-    with pytest.raises(RfqontrolError, match="'amplitude' of operation 0 is not a finite number"):
+    with pytest.raises(ControlError, match="'amplitude' of operation 0 is not a finite number"):
         compile_to_device(as_schedule({"operations": [gate]}), as_device(DEVICE_YAML))

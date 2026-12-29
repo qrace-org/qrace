@@ -1,13 +1,13 @@
-# alqontrol for Java
+# qrace for Java
 
 Quantum circuits as OpenQASM 3 programs: built with Qiskit's names, drawn, and simulated on the JVM, with no Python.
 
-> `placeholder:alqontrol` stands for the name of the package, which is not chosen yet. Nothing is published.
+> Nothing is published yet.
 
 ```java
-import alqontrol.QuantumCircuit;
-import alqontrol.SimulationOptions;
-import alqontrol.Simulator;
+import qrace.QuantumCircuit;
+import qrace.SimulationOptions;
+import qrace.Simulator;
 import java.util.List;
 
 public class Bell {

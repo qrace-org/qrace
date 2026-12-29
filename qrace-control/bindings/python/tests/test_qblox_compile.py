@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -17,8 +17,8 @@ import math
 import pytest
 
 from helpers import as_hardware, as_timed
-from rfqontrol import ErrorKind, RfqontrolError
-from rfqontrol.qblox import (
+from qrace.control import ErrorKind, ControlError
+from qrace.control.qblox import (
     AcquisitionProtocol,
     AcquisitionResult,
     BinMode,
@@ -335,9 +335,9 @@ def test_counts_come_back_as_numbers_and_a_distribution_as_counts_and_occurrence
     assert results["spread"].bin_mode == BinMode.DISTRIBUTION
     assert results["spread"].values == Distribution(counts=(), occurrences=())
     # Only bits are joined, but results of every kind are read.
-    with pytest.raises(RfqontrolError, match="'all' is not a bit"):
+    with pytest.raises(ControlError, match="'all' is not a bit"):
         join_bits(results, "all")
-    with pytest.raises(RfqontrolError, match="'spread' is not a bit"):
+    with pytest.raises(ControlError, match="'spread' is not a bit"):
         join_bits(results, "spread")
 
 
@@ -377,7 +377,7 @@ def test_a_marker_pulse_sets_the_marker_of_its_digital_output(address):
         assert cluster.get_channel_map(QCM_SLOT, SEQUENCER) == ((), ())
 
     config["connectivity"]["graph"] = [["cluster0.module2.complex_output_0", "q0:switch"]]
-    with pytest.raises(RfqontrolError, match="a MarkerPulse is for a port on a digital output") as raised:
+    with pytest.raises(ControlError, match="a MarkerPulse is for a port on a digital output") as raised:
         build(schedule, config)
     assert raised.value.kind == ErrorKind.INVALID_INPUT
 
@@ -422,7 +422,7 @@ def test_the_bits_of_a_register_are_one_number_for_each_repetition():
             "'e[0]', 'e[1]' and so on",
         ),
     ]:
-        with pytest.raises(RfqontrolError) as raised:
+        with pytest.raises(ControlError) as raised:
             join_bits(results, register)
         assert raised.value.kind == ErrorKind.INVALID_INPUT
         assert str(raised.value).lower() == message.lower()
@@ -502,7 +502,7 @@ def test_a_schedule_that_cannot_be_compiled_raises_with_its_kind(change, kind, t
     schedule = copy.deepcopy(SCHEDULE)
     change(schedule)
 
-    with pytest.raises(RfqontrolError) as raised:
+    with pytest.raises(ControlError) as raised:
         build(schedule, HARDWARE_CONFIG)
 
     assert raised.value.kind == kind
@@ -514,7 +514,7 @@ def test_messages_name_things_as_the_files_do():
     schedule["operations"][2]["port"] = "q0:mw"
     schedule["operations"][2]["clock"] = "q0.01"
 
-    with pytest.raises(RfqontrolError) as raised:
+    with pytest.raises(ControlError) as raised:
         build(schedule, HARDWARE_CONFIG)
 
     assert "a QCM has no inputs" in str(raised.value)
@@ -534,7 +534,7 @@ def test_instructions_for_a_slot_without_a_module_are_invalid_input(address):
     instructions = ClusterInstructions.from_dict(data)
 
     with Cluster.connect(address, timeout=TIMEOUT) as cluster:
-        with pytest.raises(RfqontrolError) as raised:
+        with pytest.raises(ControlError) as raised:
             cluster.prepare(instructions)
 
     assert raised.value.kind == ErrorKind.INVALID_INPUT
@@ -542,7 +542,7 @@ def test_instructions_for_a_slot_without_a_module_are_invalid_input(address):
 
 
 def test_what_are_not_instructions_are_never_made_and_never_run(address):
-    with pytest.raises(RfqontrolError, match="not a cluster's instructions") as raised:
+    with pytest.raises(ControlError, match="not a cluster's instructions") as raised:
         ClusterInstructions.from_dict({"modules": 3})
     assert raised.value.kind == ErrorKind.INVALID_INPUT
     with Cluster.connect(address, timeout=TIMEOUT) as cluster:

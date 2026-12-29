@@ -6,7 +6,7 @@ instrument: the [Qblox compiler](./qblox-compiler.md) turns it into instructions
 Write one by hand, or compile it from a [schedule](./schedule.md) of gates and a
 [device configuration](./device-configuration.md).
 
-It is the JSON below, and `rfqontrol::schedule::TimedSchedule` in Rust. Operations carry the names
+It is the JSON below, and `qrace_control::schedule::TimedSchedule` in Rust. Operations carry the names
 and fields of `qblox-scheduler`'s operations.
 
 ```json

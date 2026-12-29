@@ -1,26 +1,26 @@
 [package]
-name = "alqontrol"
+name = "qrace-sdk"
 description = "Quantum circuits as OpenQASM 3 programs: built, drawn, simulated and fitted to a device"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
-alqontrol-algorithms.workspace = true
-alqontrol-circuit.workspace = true
-alqontrol-diagram.workspace = true
-alqontrol-evaluator.workspace = true
-alqontrol-observables.workspace = true
-alqontrol-provider.workspace = true
-alqontrol-simulator.workspace = true
-alqontrol-transpiler.workspace = true
-rfqontrol-error.workspace = true
-rfqontrol-qasm.workspace = true
+qrace-sdk-algorithms.workspace = true
+qrace-sdk-circuit.workspace = true
+qrace-sdk-diagram.workspace = true
+qrace-sdk-evaluator.workspace = true
+qrace-sdk-observables.workspace = true
+qrace-sdk-provider.workspace = true
+qrace-sdk-simulator.workspace = true
+qrace-sdk-transpiler.workspace = true
+qrace-control-error.workspace = true
+qrace-control-qasm.workspace = true
 
 [dev-dependencies]
-rfqontrol.workspace = true
-rfqontrol-emulator.workspace = true
-rfqontrol-twin.workspace = true
+qrace-control.workspace = true
+qrace-control-emulator.workspace = true
+qrace-twin.workspace = true
 
 [lints]
 workspace = true

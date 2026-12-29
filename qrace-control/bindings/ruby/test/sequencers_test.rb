@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -30,13 +30,13 @@ class SequencersTest < Minitest::Test
           loop    R1, @shot
           stop
   Q1ASM
-  ACQUIRING = Rfqontrol::Sequence.new(
+  ACQUIRING = Qrace::Control::Sequence.new(
     program: PROGRAM,
-    waveforms: { 'block' => Rfqontrol::Waveform.new(data: [0.5] * 4, index: 0) },
-    weights: { 'flat' => Rfqontrol::Waveform.new(data: [1.0] * 4, index: 0) },
+    waveforms: { 'block' => Qrace::Control::Waveform.new(data: [0.5] * 4, index: 0) },
+    weights: { 'flat' => Qrace::Control::Waveform.new(data: [1.0] * 4, index: 0) },
     acquisitions: {
-      'averaged' => Rfqontrol::AcquisitionSpec.new(num_bins: BIN_COUNT, index: 0),
-      'single' => Rfqontrol::AcquisitionSpec.new(num_bins: 1, index: 1),
+      'averaged' => Qrace::Control::AcquisitionSpec.new(num_bins: BIN_COUNT, index: 0),
+      'single' => Qrace::Control::AcquisitionSpec.new(num_bins: 1, index: 1),
     }
   )
 
@@ -83,10 +83,10 @@ class SequencersTest < Minitest::Test
 
   def test_a_sequence_needs_only_a_program_which_has_to_assemble
     connect do |cluster|
-      cluster.upload_sequence(QCM_SLOT, 0, Rfqontrol::Sequence.new(program: "wait 100\nstop"))
+      cluster.upload_sequence(QCM_SLOT, 0, Qrace::Control::Sequence.new(program: "wait 100\nstop"))
 
-      error = assert_raises(Rfqontrol::Error) do
-        cluster.upload_sequence(QCM_SLOT, 0, Rfqontrol::Sequence.new(program: "fly R0\nstop"))
+      error = assert_raises(Qrace::Control::Error) do
+        cluster.upload_sequence(QCM_SLOT, 0, Qrace::Control::Sequence.new(program: "fly R0\nstop"))
       end
       assert_equal :instrument, error.kind
     end
@@ -98,22 +98,22 @@ class SequencersTest < Minitest::Test
                  ' "weights": {}, "acquisitions": {"m": {"num_bins": 2, "index": 0}}}')
       file.close
 
-      expected = Rfqontrol::Sequence.new(
+      expected = Qrace::Control::Sequence.new(
         program: 'stop',
-        waveforms: { 'a' => Rfqontrol::Waveform.new(data: [0.5, -0.5], index: 0) },
-        acquisitions: { 'm' => Rfqontrol::AcquisitionSpec.new(num_bins: 2, index: 0) }
+        waveforms: { 'a' => Qrace::Control::Waveform.new(data: [0.5, -0.5], index: 0) },
+        acquisitions: { 'm' => Qrace::Control::AcquisitionSpec.new(num_bins: 2, index: 0) }
       )
-      assert_equal expected, Rfqontrol::Sequence.from_file(file.path)
+      assert_equal expected, Qrace::Control::Sequence.from_file(file.path)
     end
   end
 
   # The numbers are those of the Python wrapper: a waveform, a weight or a path in the place of another changes them.
   def test_each_path_plays_its_waveform_and_is_weighed_by_its_weight
-    sequence = Rfqontrol::Sequence.new(
+    sequence = Qrace::Control::Sequence.new(
       program: "set_mrk 15\nplay 0, 1, 4\nacquire_weighed 0, 0, 0, 1, 1000\nstop",
       waveforms: { 'i' => make_constant(0.5, 1200, 0), 'q' => make_constant(0.25, 1200, 1) },
       weights: { 'first' => make_constant(1.0, 600, 0), 'second' => make_constant(0.5, 600, 1) },
-      acquisitions: { 'm' => Rfqontrol::AcquisitionSpec.new(num_bins: 1, index: 0) }
+      acquisitions: { 'm' => Qrace::Control::AcquisitionSpec.new(num_bins: 1, index: 0) }
     )
 
     TwoQubits.connect(seed: 7) do |cluster|
@@ -130,7 +130,7 @@ class SequencersTest < Minitest::Test
 
   def test_a_misspelled_key_of_a_sequence_file_is_refused
     text = '{"program": "stop", "weigths": {}}'
-    error = assert_raises(Rfqontrol::Error) { Rfqontrol::Sequence.from_json(text) }
+    error = assert_raises(Qrace::Control::Error) { Qrace::Control::Sequence.from_json(text) }
 
     assert_equal :invalid_input, error.kind
     assert_includes error.message, 'weigths'
@@ -145,7 +145,7 @@ class SequencersTest < Minitest::Test
       after = cluster.get_sequencer_config(QCM_SLOT, 0)
       assert_equal [true, 50e6], [after['seq_proc']['sync_en'], after['awg'][0]['nco']['freq_hz']]
       assert_equal before['awg'][0]['gain_path'], after['awg'][0]['gain_path']
-      assert_raises(Rfqontrol::Error) { cluster.update_sequencer_config(QCM_SLOT, 0, { '/awg/0/nco/x' => 1 }) }
+      assert_raises(Qrace::Control::Error) { cluster.update_sequencer_config(QCM_SLOT, 0, { '/awg/0/nco/x' => 1 }) }
       assert_raises(TypeError) { cluster.update_sequencer_config(QCM_SLOT, 0, [1, 2]) }
     end
   end
@@ -184,9 +184,9 @@ class SequencersTest < Minitest::Test
 
   private
 
-  def make_constant(value, length, index) = Rfqontrol::Waveform.new(data: [value] * length, index: index)
+  def make_constant(value, length, index) = Qrace::Control::Waveform.new(data: [value] * length, index: index)
 
   def connect(*arguments, &)
-    Emulator.start('qblox', '--port', '0', *arguments) { |address| Rfqontrol::Cluster.connect(address, &) }
+    Emulator.start('qblox', '--port', '0', *arguments) { |address| Qrace::Control::Cluster.connect(address, &) }
   end
 end

@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -18,8 +18,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/ffi"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/input"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/internal/ffi"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/internal/input"
 )
 
 // Cluster is an open connection to a cluster. It is safe for use by several goroutines; calls
@@ -32,7 +32,7 @@ type Cluster struct {
 // Connect connects to the cluster at address: a host, or a host:port (the port defaults to
 // 5025). The timeout bounds the connection attempt and every later exchange with the cluster.
 //
-// It fails with rfqontrol.Unsupported if the instrument is not a Qblox cluster rfqontrol can
+// It fails with control.Unsupported if the instrument is not a Qblox cluster qrace-control can
 // drive. Close the cluster when done.
 func Connect(address string, timeout time.Duration) (*Cluster, error) {
 	handle, err := ffi.QbloxConnect(address, toMilliseconds(timeout))
@@ -80,14 +80,14 @@ func (c *Cluster) GetModules() (map[uint32]Module, error) {
 	return modules, nil
 }
 
-// CheckErrorQueue empties the cluster's error queue, failing with rfqontrol.Instrument if it
+// CheckErrorQueue empties the cluster's error queue, failing with control.Instrument if it
 // held anything.
 func (c *Cluster) CheckErrorQueue() error {
 	return c.run(func(handle *ffi.QbloxCluster) error { return handle.CheckErrorQueue() })
 }
 
 // UploadSequence replaces the sequence of a sequencer: its program, waveforms, weights and
-// acquisitions. It fails with rfqontrol.InvalidInput for the zero Sequence.
+// acquisitions. It fails with control.InvalidInput for the zero Sequence.
 func (c *Cluster) UploadSequence(slot, sequencer uint32, sequence Sequence) error {
 	return c.run(func(handle *ffi.QbloxCluster) error {
 		return handle.UploadSequence(slot, sequencer, sequence.handle)
@@ -142,7 +142,7 @@ func (c *Cluster) GetSequencerStatus(slot, sequencer uint32) (SequencerStatus, e
 }
 
 // WaitForSequencer waits until a sequencer is no longer running, and returns its status then.
-// It fails with rfqontrol.Timeout if the sequencer is still running after timeout.
+// It fails with control.Timeout if the sequencer is still running after timeout.
 func (c *Cluster) WaitForSequencer(slot, sequencer uint32, timeout time.Duration) (SequencerStatus, error) {
 	status, err := get(c, func(handle *ffi.QbloxCluster) (ffi.SequencerStatus, error) {
 		return handle.WaitForSequencer(slot, sequencer, toMilliseconds(timeout))
@@ -199,7 +199,7 @@ func newScopePath(path ffi.ScopePath) ScopePath {
 }
 
 // Prepare sets the cluster up to run instructions: its settings, and each sequencer's program,
-// waveforms, weights and acquisitions. It fails with rfqontrol.InvalidInput if the cluster does
+// waveforms, weights and acquisitions. It fails with control.InvalidInput if the cluster does
 // not have the modules the instructions were compiled for.
 func (c *Cluster) Prepare(instructions ClusterInstructions) error {
 	return c.runInstructions(instructions, func(handle *ffi.QbloxCluster, document ffi.Document[ffi.ClusterInstructions]) error {
@@ -225,7 +225,7 @@ func (c *Cluster) Arm(instructions ClusterInstructions) error {
 }
 
 // WaitDone waits until every sequencer of the instructions has stopped. It fails with
-// rfqontrol.Timeout if one is still running after timeout, and with rfqontrol.Instrument if one
+// control.Timeout if one is still running after timeout, and with control.Instrument if one
 // stopped on an error.
 func (c *Cluster) WaitDone(instructions ClusterInstructions, timeout time.Duration) error {
 	return c.runInstructions(instructions, func(handle *ffi.QbloxCluster, document ffi.Document[ffi.ClusterInstructions]) error {

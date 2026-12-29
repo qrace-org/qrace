@@ -1,6 +1,6 @@
 # Qblox cluster
 
-rfqontrol talks to a cluster over its SCPI port. A `Cluster` runs what the
+qrace-control talks to a cluster over its SCPI port. A `Cluster` runs what the
 [compiler](./qblox-compiler.md) made of a schedule, and sequences written by hand: a Q1ASM
 program with its waveforms, weights and acquisitions.
 
@@ -9,9 +9,9 @@ program with its waveforms, weights and acquisitions.
 ```rust
 use std::time::Duration;
 
-use rfqontrol::qblox::{Cluster, Sequence};
+use qrace_control::qblox::{Cluster, Sequence};
 
-fn main() -> rfqontrol::Result<()> {
+fn main() -> qrace_control::Result<()> {
     let timeout = Duration::from_secs(10);
     let sequence: Sequence = serde_json::from_str(r#"{"program": "wait 100\nstop"}"#).unwrap();
 
@@ -25,7 +25,7 @@ fn main() -> rfqontrol::Result<()> {
 }
 ```
 
-`examples/run_sequence.rs` in the `rfqontrol` crate does the same from a sequence file and
+`examples/run_sequence.rs` in the `qrace-control` crate does the same from a sequence file and
 prints what was acquired:
 
 ```sh
@@ -34,7 +34,7 @@ cargo run --example run_sequence -- <address> <slot> <sequencer> <sequence file>
 
 ## The API
 
-Everything is in `rfqontrol::qblox`. Slots, sequencers and indices are `u32`; timeouts are
+Everything is in `qrace_control::qblox`. Slots, sequencers and indices are `u32`; timeouts are
 `std::time::Duration`.
 
 | Call | Returns | What it does |
@@ -71,9 +71,9 @@ Settings:
 `has_acquisitions(&module)` and `is_timetag(&module)` say what a module can do. Of a QTM, the bins
 `get_acquisitions` returns hold counts on path 0 and times, in 1/2048 ns, on path 1, both averaged
 and neither scaled. The types are plain structs with public
-fields, and `cargo doc --open -p rfqontrol` lists them all.
+fields, and `cargo doc --open -p qrace-control` lists them all.
 
-Every call returns `rfqontrol::Result`. An `Error` has a `kind` and a `message`:
+Every call returns `qrace_control::Result`. An `Error` has a `kind` and a `message`:
 
 | Kind | Meaning |
 | --- | --- |
@@ -124,13 +124,13 @@ A program that does not assemble fails with the assembler's log, which runs over
 
 ## The emulator
 
-`rfqontrol-emulator` answers SCPI on a local port as a cluster does. It assembles a program as a
+`qrace-control-emulator` answers SCPI on a local port as a cluster does. It assembles a program as a
 cluster does, and refuses what one refuses with the same log: see the [Q1 assembler](./q1asm.md).
 It keeps what is uploaded and set, plays what is started, and measures what comes back. Its error
 queue answers as the dummy cluster of qblox-instruments does: `0,<message>`.
 
 ```sh
-cargo run -p rfqontrol-emulator -- qblox --port 5025 --module 2=qcm --module 4=qrm --cable 4.0=4.0 --cable 4.1=4.1
+cargo run -p qrace-control-emulator -- qblox --port 5025 --module 2=qcm --module 4=qrm --cable 4.0=4.0 --cable 4.1=4.1
 ```
 
 A cable, `SLOT.OUTPUT=SLOT.INPUT[:GAIN[:DELAY]]`, takes what an output plays to an input, times the
@@ -217,7 +217,7 @@ forgotten after that start.
 A module is `qcm`, `qcm-rf`, `qrm`, `qrm-rf` or `qtm`. An emulated QTM has eight sequencers, eight
 channels and two quads, and keeps the configuration of each channel and quad.
 
-In Rust tests, `rfqontrol_emulator::qblox::ClusterEmulator::start` runs one on a free port.
+In Rust tests, `qrace_control_emulator::qblox::ClusterEmulator::start` runs one on a free port.
 
 ### The driver of qblox-instruments
 
@@ -226,7 +226,7 @@ plus its slot at the address of the cluster. `--module-ports` listens on those p
 `ClusterEmulator::open_module_ports` in Rust:
 
 ```sh
-cargo run -p rfqontrol-emulator -- qblox --port 5025 --module-ports --module 2=qcm --module 4=qrm
+cargo run -p qrace-control-emulator -- qblox --port 5025 --module-ports --module 2=qcm --module 4=qrm
 ```
 
 ```python

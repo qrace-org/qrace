@@ -110,7 +110,7 @@ max_samples_per_waveform = 16384
 max_capture_duration = 16e-6
 
 # the chip behind the dummy cluster of dummy-hardware-config.json, within reach of its LOs,
-# on rfqontrol's twin. The tests that read its acquisitions give the transmons their states
+# on qrace-control's twin. The tests that read its acquisitions give the transmons their states
 # themselves, as the test seed's calibration is not this chip's. See docs/configuration.md
 [simulator.chip]
 readout_noise = 0.0067

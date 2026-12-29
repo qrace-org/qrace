@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -20,15 +20,15 @@ use std::net::IpAddr;
 use std::path::Path;
 use std::time::Duration;
 
-use bcc_db::{Db, DbError};
 use chrono::Utc;
+use qrace_backend_db::{Db, DbError};
 use sha2::{Digest, Sha256};
 
 use crate::clients::{self, Client, ClientsError};
 use crate::nonces;
 
 /// The first line of what is signed, so that no signature made for something else fits
-const SCHEME: &str = "tergite-client-v1";
+const SCHEME: &str = "qrace-client-v1";
 /// how far ahead of this machine's clock, in seconds, a client's may be
 const MAX_CLOCK_LEAD: f64 = 30.0;
 /// for how long, in seconds, a request may be taken at most, whatever the device's settings say

@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -16,7 +16,7 @@
 //! `OPENQASM`, the text after `include`, the rest of the line of a pragma or an annotation,
 //! the header of a `defcal`, and the body of a calibration, which it keeps as written.
 
-use rfqontrol_error::{Error, ErrorKind, Result};
+use qrace_control_error::{Error, ErrorKind, Result};
 
 /// What a token is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -910,8 +910,8 @@ pub(crate) fn get_error_at(position: Position, message: &str) -> Error {
 }
 
 /// A position as an error has it: its column counts from 1.
-pub(crate) fn get_shown_position(position: Position) -> rfqontrol_error::Position {
-    rfqontrol_error::Position {
+pub(crate) fn get_shown_position(position: Position) -> qrace_control_error::Position {
+    qrace_control_error::Position {
         line: position.line,
         column: position.column + 1,
     }

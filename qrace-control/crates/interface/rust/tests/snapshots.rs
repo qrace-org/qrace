@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -11,14 +11,14 @@
 // that they have been altered from the originals.
 
 //! Each circuit of tergite-backend's corpus compiles to the instructions it compiled to when the
-//! snapshot was taken, or is refused with the same error: what rfqontrol sends to an instrument
+//! snapshot was taken, or is refused with the same error: what qrace-control sends to an instrument
 //! changes only on purpose.
 //!
 //! After a change that is meant to change what is sent, write the snapshot again and say what
 //! changed in the changelog:
 //!
 //! ```sh
-//! RFQONTROL_UPDATE_SNAPSHOTS=1 cargo test -p rfqontrol --test snapshots
+//! QRACE_CONTROL_UPDATE_SNAPSHOTS=1 cargo test -p qrace-control --test snapshots
 //! ```
 
 mod corpus;
@@ -42,7 +42,7 @@ fn the_corpus_compiles_to_what_it_compiled_to_before() {
         .map(|case| {
             let device = &corpus.devices[case.device];
             let options = corpus::get_options(device);
-            let instructions = rfqontrol::compile_with(
+            let instructions = qrace_control::compile_with(
                 &case.circuit,
                 corpus::REPETITIONS,
                 device,
@@ -57,7 +57,7 @@ fn the_corpus_compiles_to_what_it_compiled_to_before() {
         })
         .collect();
     let file = corpus::get_path(SNAPSHOT);
-    if std::env::var_os("RFQONTROL_UPDATE_SNAPSHOTS").is_some() {
+    if std::env::var_os("QRACE_CONTROL_UPDATE_SNAPSHOTS").is_some() {
         write(&file, &Value::Object(compiled));
         return;
     }
@@ -130,7 +130,7 @@ fn read(file: &std::path::Path) -> Value {
         .expect("xz, to decompress the snapshot");
     assert!(
         output.status.success(),
-        "{}: {}; write it with RFQONTROL_UPDATE_SNAPSHOTS=1",
+        "{}: {}; write it with QRACE_CONTROL_UPDATE_SNAPSHOTS=1",
         file.display(),
         String::from_utf8_lossy(&output.stderr)
     );

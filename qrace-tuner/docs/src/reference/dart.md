@@ -1,11 +1,11 @@
 # Dart
 
-The package is in `bindings/dart`, for Dart 3.8 or later. It is written by hand over a low layer that rfqontrol's
+The package is in `bindings/dart`, for Dart 3.8 or later. It is written by hand over a low layer that qrace-control's
 generator makes from the [C ABI](c-abi.md), and does what [the session](session.md) does in Rust.
 
 ```dart
-import 'package:rfqontrol/rfqontrol.dart' show Chip, Twin, Wiring;
-import 'package:rfqontrol_tuner/rfqontrol_tuner.dart';
+import 'package:qrace_control/qrace_control.dart' show Chip, Twin, Wiring;
+import 'package:qrace_tuner/qrace_tuner.dart';
 
 Future<void> main() async {
   final chip = Chip.fromFile('chip.toml');
@@ -22,14 +22,14 @@ Future<void> main() async {
   for (final run in await session.tune('rabi_oscillations')) {
     run.fits['q06']?.forEach((name, fit) => print('${run.node}: $name = ${fit.value}'));
   }
-  print(await session.getDeviceFile()); // the calibrated gates, for rfqontrol
+  print(await session.getDeviceFile()); // the calibrated gates, for qrace-control
 
   await session.close();
   await twin.stop();
 }
 ```
 
-The files are in `crates/tuner/tests/chips/two_transmons`. The twin is that of rfqontrol's package. It is imported with
+The files are in `crates/tuner/tests/chips/two_transmons`. The twin is that of qrace-control's package. It is imported with
 `show`, as both packages have a `DeviceConfig` and a `HardwareConfig`. With real instruments, leave the twin out and give
 the session the address of each cluster: `{'cluster0': '192.168.0.2'}`.
 
@@ -46,8 +46,8 @@ Unpack the archive, and name the folder in the `pubspec.yaml` of your program:
 
 ```yaml
 dependencies:
-  rfqontrol_tuner:
-    path: ../rfqontrol_tuner
+  qrace_tuner:
+    path: ../qrace_tuner
 ```
 
 A program that `dart compile exe` makes does not know where its packages were: copy the library from
@@ -86,7 +86,7 @@ What waits for an instrument gives a `Future`, and the event loop goes on meanwh
 | `runNode(node)` | Runs one node, calibrated or not, and gives its `NodeRun`. |
 | `stop()` | Asks a tune to stop before its next node. The tune then throws a `TunerException` of the kind `stopped`. |
 | `getDeviceState()` | Gives what was found so far, to save with `toJson()` or start a later session from. |
-| `getDeviceFile()` | Gives the calibrated gates as OpenPulse, for a program of rfqontrol to include as `device.inc`. |
+| `getDeviceFile()` | Gives the calibrated gates as OpenPulse, for a program of qrace-control to include as `device.inc`. |
 
 `onProgress` is a function told as each node starts and as it ends. Its `Progress` is a record of the `node`, its
 `elements` and its `run`, which is null as it starts. The tune waits for a `Future` it gives. What it throws stops the
@@ -104,7 +104,7 @@ axis varying fastest; `shape` is the length of each axis.
 finds in it what the node would:
 
 ```dart
-import 'package:rfqontrol_tuner/rfqontrol_tuner.dart';
+import 'package:qrace_tuner/qrace_tuner.dart';
 
 const folder = '../../data/resonator_spectroscopy/20240904-151511-375';
 

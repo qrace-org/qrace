@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -63,7 +63,7 @@ pub const FIELDS: [&str; 19] = [
     BIT_THRESHOLD,
 ];
 
-/// A DRAG pulse is eight of its sigmas long, as qblox-scheduler's and rfqontrol's: `duration / (2 *
+/// A DRAG pulse is eight of its sigmas long, as qblox-scheduler's and qrace-control's: `duration / (2 *
 /// nr_sigma)`, with `nr_sigma` 4.
 const SIGMAS_PER_DRAG: f64 = 8.0;
 /// The transitions from 0 to 1 and from 1 to 2, on qblox-scheduler's clocks `<qubit>.01` and `<qubit>.12`.
@@ -178,9 +178,9 @@ fn write_readout_frames(
     // Writing into a `String` cannot fail, so the result of `write!` is dropped.
     let _ = write!(
         text,
-        "    @rfqontrol.port {qubit}:res\n    port q{index}_res;\n    \
-         @rfqontrol.clock {qubit}.ro\n    frame q{index}_ro = newframe(q{index}_res, {frequency:?}, 0.0);\n    \
-         @rfqontrol.clock {qubit}.ro\n    frame q{index}_acquire = newframe(q{index}_res, {frequency:?}, 0.0);\n"
+        "    @qrace.port {qubit}:res\n    port q{index}_res;\n    \
+         @qrace.clock {qubit}.ro\n    frame q{index}_ro = newframe(q{index}_res, {frequency:?}, 0.0);\n    \
+         @qrace.clock {qubit}.ro\n    frame q{index}_acquire = newframe(q{index}_res, {frequency:?}, 0.0);\n"
     );
     Ok(())
 }
@@ -198,10 +198,7 @@ fn write_drive_frames(
     {
         return Ok(());
     }
-    let _ = write!(
-        text,
-        "    @rfqontrol.port {qubit}:mw\n    port q{index}_mw;\n"
-    );
+    let _ = write!(text, "    @qrace.port {qubit}:mw\n    port q{index}_mw;\n");
     for transition in &TRANSITIONS {
         if !is_driven(record, transition) {
             continue;
@@ -210,7 +207,7 @@ fn write_drive_frames(
         let frame = transition.frame;
         let _ = write!(
             text,
-            "    @rfqontrol.clock {qubit}.{frame}\n    \
+            "    @qrace.clock {qubit}.{frame}\n    \
              frame q{index}_{frame} = newframe(q{index}_mw, {frequency:?}, 0.0);\n"
         );
     }

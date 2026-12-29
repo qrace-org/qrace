@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,7 +14,7 @@
 
 use std::path::Path;
 
-use rfqontrol_error::{Error, ErrorKind, Result};
+use qrace_control_error::{Error, ErrorKind, Result};
 
 use crate::backend::Backend;
 use crate::connection::{Account, Connection};
@@ -45,7 +45,7 @@ impl Provider {
         Ok(Self { connection })
     }
 
-    /// The backend at a URL, such as `http://192.168.1.20:8000`, with no frontend in between.
+    /// The backend at a URL, such as `http://192.168.1.20:8010`, with no frontend in between.
     ///
     /// The backend's admin must have registered the public key of `client`, and `key_file` is the
     /// PEM file of its private key: RSA, of 3072 to 4096 bits, without a password, that not every

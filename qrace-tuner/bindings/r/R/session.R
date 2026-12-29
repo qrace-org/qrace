@@ -1,6 +1,6 @@
-# This code is part of rfqontrol-tuner.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -17,61 +17,61 @@ session_open <- function(
   if (is.null(spi_config) != is.null(spi_port)) {
     stop("`spi_config` needs the `spi_port` of its rack, and `spi_port` its `spi_config`", call. = FALSE)
   }
-  config <- rfq_tuner_session_config_new(
+  config <- qrace_tuner_session_config_new(
     qubits,
     get_handle(device_config, "device_config"),
     get_handle(hardware_config, "hardware_config")
   )
   for (name in get_names(clusters, "clusters")) {
-    rfq_tuner_session_config_add_cluster(config, name, clusters[[name]])
+    qrace_tuner_session_config_add_cluster(config, name, clusters[[name]])
   }
-  rfq_tuner_session_config_set_couplers(config, couplers)
-  rfq_tuner_session_config_set_timeout(config, get_milliseconds(timeout))
+  qrace_tuner_session_config_set_couplers(config, couplers)
+  qrace_tuner_session_config_set_timeout(config, get_milliseconds(timeout))
   if (!is.null(node_config)) {
-    rfq_tuner_session_config_set_node_config(config, get_handle(node_config, "node_config"))
+    qrace_tuner_session_config_set_node_config(config, get_handle(node_config, "node_config"))
   }
   if (!is.null(spi_config)) {
-    rfq_tuner_session_config_set_spi(config, get_handle(spi_config, "spi_config"), spi_port)
+    qrace_tuner_session_config_set_spi(config, get_handle(spi_config, "spi_config"), spi_port)
   }
   if (!is.null(start)) {
-    rfq_tuner_session_config_set_start(config, get_handle(start, "device_state"))
+    qrace_tuner_session_config_set_start(config, get_handle(start, "device_state"))
   }
   if (!is.null(output)) {
-    rfq_tuner_session_config_set_output(config, output)
+    qrace_tuner_session_config_set_output(config, output)
   }
   for (node in get_names(depends_on, "depends_on")) {
-    rfq_tuner_session_config_add_dependency(config, node, depends_on[[node]])
+    qrace_tuner_session_config_add_dependency(config, node, depends_on[[node]])
   }
-  new_object("session", rfq_tuner_open(config))
+  new_object("session", qrace_tuner_open(config))
 }
 
 session_tune <- function(session, target, on_progress = NULL) {
-  go_through(rfq_tuner_start_tune(get_handle(session, "session"), target), on_progress)
+  go_through(qrace_tuner_start_tune(get_handle(session, "session"), target), on_progress)
 }
 
 session_run_nodes <- function(session, nodes, on_progress = NULL) {
-  go_through(rfq_tuner_start_nodes(get_handle(session, "session"), nodes), on_progress)
+  go_through(qrace_tuner_start_nodes(get_handle(session, "session"), nodes), on_progress)
 }
 
 session_run_node <- function(session, node) {
-  copy_run(rfq_tuner_run_node(get_handle(session, "session"), node))
+  copy_run(qrace_tuner_run_node(get_handle(session, "session"), node))
 }
 
 session_stop <- function(session) {
-  rfq_tuner_stop(get_handle(session, "session"))
+  qrace_tuner_stop(get_handle(session, "session"))
   invisible(session)
 }
 
 session_device_state <- function(session) {
-  new_object("device_state", rfq_tuner_get_device_state(get_handle(session, "session")))
+  new_object("device_state", qrace_tuner_get_device_state(get_handle(session, "session")))
 }
 
 session_device_file <- function(session) {
-  rfq_tuner_get_device_file(get_handle(session, "session"))
+  qrace_tuner_get_device_file(get_handle(session, "session"))
 }
 
 close.tuner_session <- function(con, ...) {
-  rfq_tuner_close(con$handle)
+  qrace_tuner_close(con$handle)
 }
 
 # Goes through a tune to its end, and gives the run of each node by its name.
@@ -80,15 +80,15 @@ go_through <- function(tune, on_progress) {
   force(tune)
   # An error in `on_progress` goes on once the node in hand has run.
   on.exit({
-    rfq_tuner_tune_end(tune)
-    rfq_tuner_tune_free(tune)
+    qrace_tuner_tune_end(tune)
+    qrace_tuner_tune_free(tune)
   })
   runs <- list()
-  while (rfq_tuner_tune_advance(tune)) {
-    event <- rfq_tuner_tune_get_event(tune)
+  while (qrace_tuner_tune_advance(tune)) {
+    event <- qrace_tuner_tune_get_event(tune)
     run <- NULL
     if (event$kind == "finished") {
-      run <- copy_run(rfq_tuner_tune_get_run(tune))
+      run <- copy_run(qrace_tuner_tune_get_run(tune))
       runs <- c(runs, structure(list(run), names = event$node))
     }
     if (!is.null(on_progress)) {

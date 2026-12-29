@@ -78,7 +78,7 @@ wheels = [
 ]
 
 [[package]]
-name = "rfqontrol"
+name = "qrace-control"
 source = { editable = "." }
 
 [package.dev-dependencies]

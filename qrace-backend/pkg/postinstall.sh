@@ -11,7 +11,7 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-# Gives the bcc account its directories, provisions the instance debconf asked for, and
+# Gives the qrace-backend account its directories, provisions the instance debconf asked for, and
 # restarts the running instances after an upgrade. Never calls a package manager: dpkg holds
 # its lock while this runs.
 
@@ -23,12 +23,12 @@ case "$1:$2" in
 	*) is_fresh=no ;;
 esac
 
-# each instance's folder in /etc/bcc holds its secrets: root's, readable by bcc alone
-mkdir -p /etc/bcc /var/lib/bcc
-chown root:bcc /etc/bcc
-chmod 0750 /etc/bcc
-chown bcc:bcc /var/lib/bcc
-chmod 0750 /var/lib/bcc
+# each instance's folder in /etc/qrace-backend holds its secrets: root's, readable by qrace-backend alone
+mkdir -p /etc/qrace-backend /var/lib/qrace-backend
+chown root:qrace-backend /etc/qrace-backend
+chmod 0750 /etc/qrace-backend
+chown qrace-backend:qrace-backend /var/lib/qrace-backend
+chmod 0750 /var/lib/qrace-backend
 
 if [ "$1" = configure ] && [ -e /usr/share/debconf/confmodule ] &&
 	{ [ "$is_fresh" = yes ] || [ "$DEBCONF_RECONFIGURE" = 1 ]; }; then

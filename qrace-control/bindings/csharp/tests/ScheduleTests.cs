@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,9 +10,9 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-using Rfqontrol.Tests.Utils;
+using Qrace.Control.Tests.Utils;
 
-namespace Rfqontrol.Tests;
+namespace Qrace.Control.Tests;
 
 public class ScheduleTests
 {
@@ -56,13 +56,13 @@ public class ScheduleTests
     [Fact]
     public void What_the_library_refuses_is_an_error()
     {
-        Assert.Throws<RfqontrolException>(() => Operation.IdlePulse(-1e-9));
-        Assert.Throws<RfqontrolException>(() => Operation.Cz("q0", "q0"));
-        Assert.Throws<RfqontrolException>(() => Operation.Measure([]));
+        Assert.Throws<ControlException>(() => Operation.IdlePulse(-1e-9));
+        Assert.Throws<ControlException>(() => Operation.Cz("q0", "q0"));
+        Assert.Throws<ControlException>(() => Operation.Measure([]));
         Assert.Throws<ArgumentOutOfRangeException>(() => Operation.Loop(Operation.X("q0"), -1));
         using var builder = new ScheduleBuilder();
         builder.Add(Operation.X("q0"), new Placement { RefOp = "later" });
-        Assert.Throws<RfqontrolException>(builder.Build);
+        Assert.Throws<ControlException>(builder.Build);
     }
     [Fact]
     public void A_program_is_converted_to_a_schedule_that_runs_as_often_as_said()
@@ -77,7 +77,7 @@ public class ScheduleTests
         Assert.Contains("\"repetitions\":7", converted.ToJson());
         Assert.NotEqual(converted.ToJson(), unrolled.ToJson());
         Assert.Contains("\"repetitions\":3", copied.ToJson());
-        Assert.Throws<RfqontrolException>(() => converted.WithRepetitions(0));
+        Assert.Throws<ControlException>(() => converted.WithRepetitions(0));
     }
 
     [Fact]

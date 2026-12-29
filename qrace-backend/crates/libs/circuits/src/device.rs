@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -10,16 +10,16 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The pulses of a device's gates on the rfqontrol executor, from its calibration
+//! The pulses of a device's gates on the qrace-control executor, from its calibration
 
 use std::collections::BTreeSet;
 
-use bcc_config::ConfigError;
-use bcc_config::device_parameters::{
+use indexmap::IndexMap;
+use qrace_backend_config::ConfigError;
+use qrace_backend_config::device_parameters::{
     BackendConfig, CalibrationValue, CouplerCalibration, DeviceCalibration, PhaseDirection,
     QubitCalibration, ResonatorCalibration, Scalar,
 };
-use indexmap::IndexMap;
 use serde_json::Value;
 
 use crate::limits::get_calibrated_frame_frequencies;

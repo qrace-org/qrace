@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -21,7 +21,7 @@ import (
 	"strings"
 	"testing"
 
-	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
+	control "github.com/qrace-org/qrace/qrace-control/bindings/go"
 )
 
 const dataFolder = "../../../crates/interface/rust/examples/data/"
@@ -140,8 +140,8 @@ func TestALoopTheInstrumentRunsIsOneOperationAndALoopOfTheProgram(t *testing.T) 
 
 	unknown := strings.Replace(looped, "realtime", "sometimes", 1)
 	_, err = compileToDeviceTexts(unknown, readFile(t, "device_config.yaml"))
-	var failure *rfqontrol.Error
-	if !errors.As(err, &failure) || failure.Kind != rfqontrol.InvalidInput ||
+	var failure *control.Error
+	if !errors.As(err, &failure) || failure.Kind != control.InvalidInput ||
 		!strings.Contains(failure.Message, "sometimes") {
 		t.Errorf("an unknown strategy gave %v", err)
 	}
@@ -168,22 +168,22 @@ func TestWhatCannotBeCompiledSaysWhy(t *testing.T) {
 	gates, device := readFile(t, "gates.json"), readFile(t, "device_config.yaml")
 	cases := []struct {
 		name, schedule, device string
-		kind                   rfqontrol.ErrorKind
+		kind                   control.ErrorKind
 		text                   string
 	}{
-		{"unknown qubit", strings.ReplaceAll(gates, `"qubit": "q0"`, `"qubit": "q9"`), device, rfqontrol.InvalidInput, "'q9'"},
-		{"unknown operation", strings.ReplaceAll(gates, "X90", "X91"), device, rfqontrol.InvalidInput, "X91"},
-		{"value not set", gates, strings.ReplaceAll(device, "amp180: 0.25", "amp180: .nan"), rfqontrol.InvalidInput, "rxy.amp180"},
-		{"protocol not done", strings.ReplaceAll(gates, `"acq_label"`, `"acq_protocol": "LongTimeTrace", "acq_label"`), device, rfqontrol.Unsupported, "LongTimeTrace"},
-		{"not a device", gates, "elements: [", rfqontrol.InvalidInput, "device configuration"},
-		{"zero byte in the schedule", gates + "\x00", device, rfqontrol.InvalidInput, "'schedule.Schedule' holds a zero byte"},
-		{"zero byte in the device", gates, device + "\x00", rfqontrol.InvalidInput, "'schedule.DeviceConfig' holds a zero byte"},
+		{"unknown qubit", strings.ReplaceAll(gates, `"qubit": "q0"`, `"qubit": "q9"`), device, control.InvalidInput, "'q9'"},
+		{"unknown operation", strings.ReplaceAll(gates, "X90", "X91"), device, control.InvalidInput, "X91"},
+		{"value not set", gates, strings.ReplaceAll(device, "amp180: 0.25", "amp180: .nan"), control.InvalidInput, "rxy.amp180"},
+		{"protocol not done", strings.ReplaceAll(gates, `"acq_label"`, `"acq_protocol": "LongTimeTrace", "acq_label"`), device, control.Unsupported, "LongTimeTrace"},
+		{"not a device", gates, "elements: [", control.InvalidInput, "device configuration"},
+		{"zero byte in the schedule", gates + "\x00", device, control.InvalidInput, "'schedule.Schedule' holds a zero byte"},
+		{"zero byte in the device", gates, device + "\x00", control.InvalidInput, "'schedule.DeviceConfig' holds a zero byte"},
 	}
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {
 			text, err := compileToDeviceTexts(test.schedule, test.device)
 
-			var failure *rfqontrol.Error
+			var failure *control.Error
 			if !errors.As(err, &failure) {
 				t.Fatalf("got %q and the error %v", text, err)
 			}

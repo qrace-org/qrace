@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -10,16 +10,16 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The example configs, which bcc-provision installs for a device on clusters, start an
+//! The example configs, which qrace-backend-provision installs for a device on clusters, start an
 //! executor as they are
 
 mod common;
 
-use bcc_calibrator::CalibrationFiles;
-use bcc_config::Calibrator;
-use bcc_config::device_parameters::BackendConfig;
-use bcc_executor::{ExecutorOptions, RfqontrolExecutor, Timeouts};
 use common::on_large_stack;
+use qrace_backend_calibrator::CalibrationFiles;
+use qrace_backend_config::Calibrator;
+use qrace_backend_config::device_parameters::BackendConfig;
+use qrace_backend_executor::{ExecutorOptions, QraceControlExecutor, Timeouts};
 
 #[test]
 fn an_executor_starts_on_the_examples_as_they_are() {
@@ -33,7 +33,7 @@ fn an_executor_starts_on_the_examples_as_they_are() {
         let seed_file = folder.path().join("seed.toml");
         std::fs::copy(root("examples/calibration.seed.example.toml"), &seed_file).unwrap();
         // the clusters of the example are not reached until a job runs
-        let executor = RfqontrolExecutor::new(ExecutorOptions {
+        let executor = QraceControlExecutor::new(ExecutorOptions {
             hardware_config_file: root("examples/hardware-config.example.json"),
             instruments_file: root("examples/instruments.example.yml"),
             backend_config: BackendConfig::from_toml(
@@ -48,7 +48,7 @@ fn an_executor_starts_on_the_examples_as_they_are() {
                 spi_config: root("examples/spi_config.example.toml"),
                 node_config: root("examples/node_config.example.toml"),
             },
-            calibrator: Calibrator::RfqontrolTuner,
+            calibrator: Calibrator::QraceTuner,
             timeouts: Timeouts::default(),
         })
         .unwrap();

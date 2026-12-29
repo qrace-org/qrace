@@ -1,5 +1,5 @@
 [package]
-name = "rfqontrol-tuner-fit"
+name = "qrace-tuner-fit"
 description = "Datasets, models and least squares for calibrating a quantum chip"
 version.workspace = true
 edition.workspace = true

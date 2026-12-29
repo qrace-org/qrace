@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -17,9 +17,9 @@ use std::collections::BTreeMap;
 use std::f64::consts::TAU;
 
 use num_complex::Complex64;
+use qrace_control_emulator::qblox::link::get_turns;
+use qrace_control_emulator::qblox::{Outputs, Tone};
 use rand::rngs::SmallRng;
-use rfqontrol_emulator::qblox::link::get_turns;
-use rfqontrol_emulator::qblox::{Outputs, Tone};
 
 use super::readout::{draw, get_group_state, get_populations, keep_coherent};
 use super::{

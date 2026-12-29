@@ -1,6 +1,6 @@
-% This code is part of alqontrol.
+% This code is part of qrace.
 %
-% (C) Copyright Chalmers Next Labs 2026
+% (C) Copyright Chalmers Next Labs AB 2026
 %
 % This code is licensed under the Apache License, Version 2.0. You may
 % obtain a copy of this license in the LICENSE file in the root directory
@@ -11,18 +11,18 @@
 % that they have been altered from the originals.
 
 \name{simulate}
-\alias{simulate.alqontrol_quantum_circuit}
-\alias{print.alqontrol_simulation_result}
+\alias{simulate.qrace_quantum_circuit}
+\alias{print.qrace_simulation_result}
 \title{Simulate a circuit}
 \description{
 Runs a circuit a number of times, and counts what its bits were measured as. It is a method of
 \code{\link[stats]{simulate}}.
 }
 \usage{
-\method{simulate}{alqontrol_quantum_circuit}(object, nsim = 1024, seed = NULL, ..., shots = nsim, max_qubits = NULL,
+\method{simulate}{qrace_quantum_circuit}(object, nsim = 1024, seed = NULL, ..., shots = nsim, max_qubits = NULL,
   noise = NULL)
 
-\method{print}{alqontrol_simulation_result}(x, ...)
+\method{print}{qrace_simulation_result}(x, ...)
 }
 \arguments{
   \item{object}{A circuit, as \code{\link{quantum_circuit}} makes.}

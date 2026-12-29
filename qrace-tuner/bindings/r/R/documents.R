@@ -1,6 +1,6 @@
-# This code is part of rfqontrol-tuner.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -16,7 +16,7 @@ read_device_config <- function(file) {
 }
 
 parse_device_config <- function(text, format = "json") {
-  new_object("device_config", rfq_tuner_device_config_read(text, format))
+  new_object("device_config", qrace_tuner_device_config_read(text, format))
 }
 
 read_node_config <- function(file) {
@@ -25,7 +25,7 @@ read_node_config <- function(file) {
 }
 
 parse_node_config <- function(text, format = "json") {
-  new_object("node_config", rfq_tuner_node_config_read(text, format))
+  new_object("node_config", qrace_tuner_node_config_read(text, format))
 }
 
 read_hardware_config <- function(file) {
@@ -34,7 +34,7 @@ read_hardware_config <- function(file) {
 }
 
 parse_hardware_config <- function(text, format = "json") {
-  new_object("hardware_config", rfq_tuner_hardware_config_read(text, format))
+  new_object("hardware_config", qrace_tuner_hardware_config_read(text, format))
 }
 
 read_spi_config <- function(file) {
@@ -43,7 +43,7 @@ read_spi_config <- function(file) {
 }
 
 parse_spi_config <- function(text, format = "json") {
-  new_object("spi_config", rfq_tuner_spi_config_read(text, format))
+  new_object("spi_config", qrace_tuner_spi_config_read(text, format))
 }
 
 read_device_state <- function(file) {
@@ -52,7 +52,7 @@ read_device_state <- function(file) {
 }
 
 parse_device_state <- function(text, format = "json") {
-  new_object("device_state", rfq_tuner_device_state_read(text, format))
+  new_object("device_state", qrace_tuner_device_state_read(text, format))
 }
 
 to_json <- function(x) {
@@ -60,28 +60,28 @@ to_json <- function(x) {
 }
 
 to_json.tuner_device_config <- function(x) {
-  rfq_tuner_device_config_to_json(x$handle)
+  qrace_tuner_device_config_to_json(x$handle)
 }
 
 to_json.tuner_node_config <- function(x) {
-  rfq_tuner_node_config_to_json(x$handle)
+  qrace_tuner_node_config_to_json(x$handle)
 }
 
 to_json.tuner_hardware_config <- function(x) {
-  rfq_tuner_hardware_config_to_json(x$handle)
+  qrace_tuner_hardware_config_to_json(x$handle)
 }
 
 to_json.tuner_spi_config <- function(x) {
-  rfq_tuner_spi_config_to_json(x$handle)
+  qrace_tuner_spi_config_to_json(x$handle)
 }
 
 to_json.tuner_device_state <- function(x) {
-  rfq_tuner_device_state_to_json(x$handle)
+  qrace_tuner_device_state_to_json(x$handle)
 }
 
 print.tuner_object <- function(x, ...) {
   name <- sub("tuner_", "", class(x)[[1]], fixed = TRUE)
-  cat("<rfqontrol.tuner ", gsub("_", " ", name, fixed = TRUE), ">\n", sep = "")
+  cat("<qrace.tuner ", gsub("_", " ", name, fixed = TRUE), ">\n", sep = "")
   invisible(x)
 }
 
@@ -94,7 +94,7 @@ new_object <- function(name, handle) {
 get_handle <- function(x, name) {
   if (!inherits(x, paste0("tuner_", name))) {
     stop(
-      "it must be a ", gsub("_", " ", name, fixed = TRUE), " of rfqontrol.tuner, not ", class(x)[[1]],
+      "it must be a ", gsub("_", " ", name, fixed = TRUE), " of qrace.tuner, not ", class(x)[[1]],
       call. = FALSE
     )
   }

@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -12,7 +12,7 @@
 
 """The driver of `qblox-instruments` against the emulator.
 
-Skipped where `qblox-instruments` is not installed: it is no dependency of rfqontrol. The
+Skipped where `qblox-instruments` is not installed: it is no dependency of qrace-control. The
 emulator takes the ports 25002, 25004 and 25006 of the local machine, which have to be free.
 """
 

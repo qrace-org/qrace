@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -18,9 +18,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 use std::sync::LazyLock;
 
-use rfqontrol_error::Result;
-use rfqontrol_qasm::ast::{ExpressionKind, Identifier, Operand, Program, Statement, StatementKind};
-use rfqontrol_qasm::parse;
+use qrace_control_error::Result;
+use qrace_control_qasm::ast::{
+    ExpressionKind, Identifier, Operand, Program, Statement, StatementKind,
+};
+use qrace_control_qasm::parse;
 
 use super::calibrations::add_all_statements;
 use super::pulses::{Frame, Waveform};

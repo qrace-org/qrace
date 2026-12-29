@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -15,11 +15,11 @@
 use std::collections::BTreeMap;
 use std::f64::consts::FRAC_1_SQRT_2;
 
-use alqontrol_observables::{
+use qrace_control_error::ErrorKind;
+use qrace_sdk_observables::{
     Complex64, SparsePauliOp, apply_operator, get_expectation_value_of_amplitudes,
     get_expectation_value_of_counts,
 };
-use rfqontrol_error::ErrorKind;
 
 const CLOSE: f64 = 1e-12;
 const ZERO: Complex64 = Complex64::ZERO;

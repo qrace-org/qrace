@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -19,11 +19,11 @@ use std::path::Path;
 use std::time::Duration;
 
 use num_complex::Complex64;
-use rfqontrol::qblox::{AcquisitionValues, Cluster, HardwareConfig};
-use rfqontrol::schedule::QuantumDevice;
-use rfqontrol::spirack::{ModuleType as RackModuleType, SpiRack};
-use rfqontrol_emulator::qblox::{ClusterConfig, DEFAULT_IDN, ModuleType};
-use rfqontrol_twin::{Chip, Emulators, Twin, Wiring};
+use qrace_control::qblox::{AcquisitionValues, Cluster, HardwareConfig};
+use qrace_control::schedule::QuantumDevice;
+use qrace_control::spirack::{ModuleType as RackModuleType, SpiRack};
+use qrace_control_emulator::qblox::{ClusterConfig, DEFAULT_IDN, ModuleType};
+use qrace_twin::{Chip, Emulators, Twin, Wiring};
 
 pub const DATA: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data");
 pub const TIMEOUT: Duration = Duration::from_secs(60);
@@ -69,7 +69,7 @@ pub fn run(emulators: &Emulators, program: &str, shots: u32) -> Vec<Complex64> {
     let read = |name: &str| std::fs::read_to_string(Path::new(DATA).join(name)).unwrap();
     let device = QuantumDevice::from_json_or_yaml(&read("device_config.yaml")).unwrap();
     let hardware = HardwareConfig::from_json_or_yaml(&read("pair_hardware_config.json")).unwrap();
-    let compiled = rfqontrol::compile(program, shots, &device, &hardware).unwrap();
+    let compiled = qrace_control::compile(program, shots, &device, &hardware).unwrap();
     let instructions = &compiled.clusters["cluster"];
     let mut cluster = Cluster::connect(&emulators.cluster.get_address(), RUN_TIMEOUT).unwrap();
     cluster.prepare(instructions).unwrap();
@@ -106,9 +106,9 @@ cal {{
     frame q0_01 = newframe(q0_mw, 4.8e9, 0.0);
     frame q1_01 = newframe(q1_mw, 4.5e9, 0.0);
     frame c01_flux = newframe(c01_fl, 0.0, 0.0);
-    @rfqontrol.clock {transmon}.ro
+    @qrace.clock {transmon}.ro
     frame ro = newframe({transmon}_res, {readout:e}, 0.0);
-    @rfqontrol.clock {transmon}.ro
+    @qrace.clock {transmon}.ro
     frame acquire = newframe({transmon}_res, {readout:e}, 0.0);
 }}
 cal {{

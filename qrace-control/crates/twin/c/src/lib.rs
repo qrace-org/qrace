@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,15 +10,15 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The C ABI of the twin of rfqontrol: a chip behind an emulated cluster and SPI racks, started
+//! The C ABI of the twin of qrace-control: a chip behind an emulated cluster and SPI racks, started
 //! from another language for its tests.
 //!
-//! It follows the rules of `rfqontrol-ffi`: a chip and a wiring cross the boundary as opaque
+//! It follows the rules of `qrace-control-ffi`: a chip and a wiring cross the boundary as opaque
 //! handles, each made of values or read from text and checked as it is, and their values and the
 //! options of a twin as structs.
-//! Every function returns an [`RfqTwinStatus`]; when it is not `RFQ_TWIN_OK`,
-//! [`rfq_twin_last_error_message`] says why. No panic leaves the library. It is a library of its
-//! own, with names of its own, so that a program can link it beside `rfqontrol-ffi`.
+//! Every function returns an [`QraceTwinStatus`]; when it is not `QRACE_TWIN_OK`,
+//! [`qrace_twin_last_error_message`] says why. No panic leaves the library. It is a library of its
+//! own, with names of its own, so that a program can link it beside `qrace-control-ffi`.
 
 mod values;
 
@@ -28,7 +28,7 @@ use std::ffi::{CStr, CString, c_char};
 use std::panic::{AssertUnwindSafe, UnwindSafe, catch_unwind};
 use std::{ptr, slice};
 
-use rfqontrol_twin::{Chip, ClusterOptions, Emulators, Format, Options, Twin, Wiring};
+use qrace_twin::{Chip, ClusterOptions, Emulators, Format, Options, Twin, Wiring};
 use serde::Serialize;
 
 pub use crate::values::*;
@@ -39,29 +39,29 @@ thread_local! {
     static LAST_ERROR_MESSAGE: RefCell<CString> = RefCell::new(CString::default());
 }
 
-/// What a call came to. Anything but `RFQ_TWIN_OK` is a failure.
+/// What a call came to. Anything but `QRACE_TWIN_OK` is a failure.
 #[repr(i32)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[allow(non_camel_case_types, clippy::upper_case_acronyms)]
-pub enum RfqTwinStatus {
-    RFQ_TWIN_OK = 0,
+pub enum QraceTwinStatus {
+    QRACE_TWIN_OK = 0,
     /// The caller passed a value that cannot be used: a chip, a wiring or an option the twin
     /// refuses, or a null pointer.
-    RFQ_TWIN_INVALID_INPUT = 1,
+    QRACE_TWIN_INVALID_INPUT = 1,
     /// An instrument of the twin could not listen on a port.
-    RFQ_TWIN_LISTEN_ERROR = 2,
+    QRACE_TWIN_LISTEN_ERROR = 2,
     /// A fault in the twin itself.
-    RFQ_TWIN_INTERNAL_ERROR = 3,
+    QRACE_TWIN_INTERNAL_ERROR = 3,
 }
 
-/// How the text of a chip or a wiring is written. Defined alike in `rfqontrol.h`.
+/// How the text of a chip or a wiring is written. Defined alike in `qrace_control.h`.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[allow(non_camel_case_types, clippy::upper_case_acronyms)]
-pub enum RfqFormat {
-    RFQ_FORMAT_JSON = 0,
-    RFQ_FORMAT_YAML = 1,
-    RFQ_FORMAT_TOML = 2,
+pub enum QraceControlFormat {
+    QRACE_CONTROL_FORMAT_JSON = 0,
+    QRACE_CONTROL_FORMAT_YAML = 1,
+    QRACE_CONTROL_FORMAT_TOML = 2,
 }
 
 /// Several threads may read one chip or one wiring at the same time, as the reference of the C ABI
@@ -73,12 +73,12 @@ const _: () = {
 };
 
 /// A chip, checked: each value in its range, and its names matching.
-pub struct RfqTwinChip {
+pub struct QraceTwinChip {
     chip: Chip,
     view: ChipView,
 }
 
-impl RfqTwinChip {
+impl QraceTwinChip {
     fn new(chip: Chip) -> Result<Self, Failure> {
         let view = ChipView::new(&chip)?;
         Ok(Self { chip, view })
@@ -87,12 +87,12 @@ impl RfqTwinChip {
 
 /// How the instruments are wired to a chip, checked as far as it can be without the chip and the
 /// cluster, which starting a twin checks.
-pub struct RfqTwinWiring {
+pub struct QraceTwinWiring {
     wiring: Wiring,
     view: WiringView,
 }
 
-impl RfqTwinWiring {
+impl QraceTwinWiring {
     fn new(wiring: Wiring) -> Result<Self, Failure> {
         let view = WiringView::new(&wiring)?;
         Ok(Self { wiring, view })
@@ -103,39 +103,39 @@ impl RfqTwinWiring {
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[allow(non_camel_case_types, clippy::upper_case_acronyms)]
-pub enum RfqTwinModuleType {
-    RFQ_TWIN_QCM = 0,
-    RFQ_TWIN_QCM_RF = 1,
-    RFQ_TWIN_QRM = 2,
-    RFQ_TWIN_QRM_RF = 3,
-    RFQ_TWIN_QTM = 4,
+pub enum QraceTwinModuleType {
+    QRACE_TWIN_QCM = 0,
+    QRACE_TWIN_QCM_RF = 1,
+    QRACE_TWIN_QRM = 2,
+    QRACE_TWIN_QRM_RF = 3,
+    QRACE_TWIN_QTM = 4,
 }
 
 /// A module of a twin's cluster, in a slot.
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
-pub struct RfqTwinModule {
+pub struct QraceTwinModule {
     pub slot: u32,
-    pub module_type: RfqTwinModuleType,
+    pub module_type: QraceTwinModuleType,
 }
 
 /// A further cluster of a twin of several. Zeros and nulls but for `name` are the defaults.
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
-pub struct RfqTwinCluster {
+pub struct QraceTwinCluster {
     /// The name the wiring gives it.
     pub name: *const c_char,
     /// Its local port; 0 picks a free one.
     pub port: u16,
-    /// `module_count` modules, as those of `RfqTwinOptions`.
-    pub modules: *const RfqTwinModule,
+    /// `module_count` modules, as those of `QraceTwinOptions`.
+    pub modules: *const QraceTwinModule,
     pub module_count: usize,
 }
 
 /// How a twin is started. Zeros and nulls are the defaults.
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
-pub struct RfqTwinOptions {
+pub struct QraceTwinOptions {
     /// The name the wiring gives the cluster; `cluster` if null.
     pub cluster: *const c_char,
     /// The cluster's local port; 0 picks a free one.
@@ -144,19 +144,19 @@ pub struct RfqTwinOptions {
     pub seed: *const u64,
     /// `module_count` modules, each in a slot the wiring would give another module. Each other
     /// slot the wiring names gets the module it needs.
-    pub modules: *const RfqTwinModule,
+    pub modules: *const QraceTwinModule,
     pub module_count: usize,
     /// The answer to `*IDN?`; that of a cluster if null.
     pub idn: *const c_char,
     /// `other_cluster_count` further clusters, besides `cluster`; none if 0.
-    pub other_clusters: *const RfqTwinCluster,
+    pub other_clusters: *const QraceTwinCluster,
     pub other_cluster_count: usize,
 }
 
 /// Where an SPI rack of a twin listens.
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
-pub struct RfqTwinRack {
+pub struct QraceTwinRack {
     pub name: *const c_char,
     /// `socket://HOST:PORT`.
     pub address: *const c_char,
@@ -165,7 +165,7 @@ pub struct RfqTwinRack {
 /// Where a further cluster of a twin of several listens.
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
-pub struct RfqTwinClusterAddress {
+pub struct QraceTwinClusterAddress {
     pub name: *const c_char,
     /// `HOST:PORT`.
     pub address: *const c_char,
@@ -174,28 +174,28 @@ pub struct RfqTwinClusterAddress {
 /// Where a twin's instruments listen, which a program connects to as to real instruments.
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
-pub struct RfqTwinAddresses {
+pub struct QraceTwinAddresses {
     /// The cluster's, as `HOST:PORT`.
     pub cluster: *const c_char,
     /// `rack_count` racks, in the order of their names.
-    pub racks: *const RfqTwinRack,
+    pub racks: *const QraceTwinRack,
     pub rack_count: usize,
     /// `other_cluster_count` further clusters, in the order of their names.
-    pub other_clusters: *const RfqTwinClusterAddress,
+    pub other_clusters: *const QraceTwinClusterAddress,
     pub other_cluster_count: usize,
 }
 
-/// A running twin: its cluster and SPI racks, until `rfq_twin_stop`.
-pub struct RfqTwin {
+/// A running twin: its cluster and SPI racks, until `qrace_twin_stop`.
+pub struct QraceControlTwin {
     _emulators: Emulators,
     /// What `cluster`, `racks` and `other_clusters` point to.
     _names: Names,
     cluster: *const c_char,
-    racks: Vec<RfqTwinRack>,
-    other_clusters: Vec<RfqTwinClusterAddress>,
+    racks: Vec<QraceTwinRack>,
+    other_clusters: Vec<QraceTwinClusterAddress>,
 }
 
-impl RfqTwin {
+impl QraceControlTwin {
     fn new(emulators: Emulators) -> Result<Self, Failure> {
         let (cluster, racks) = emulators.get_addresses();
         let others = emulators.get_other_addresses();
@@ -217,10 +217,10 @@ impl RfqTwin {
 fn add_racks(
     names: &mut Names,
     racks: &BTreeMap<String, String>,
-) -> Result<Vec<RfqTwinRack>, Failure> {
+) -> Result<Vec<QraceTwinRack>, Failure> {
     let mut added = Vec::new();
     for (name, address) in racks {
-        added.push(RfqTwinRack {
+        added.push(QraceTwinRack {
             name: names.add(name)?,
             address: names.add(address)?,
         });
@@ -232,10 +232,10 @@ fn add_racks(
 fn add_cluster_addresses(
     names: &mut Names,
     others: &BTreeMap<String, String>,
-) -> Result<Vec<RfqTwinClusterAddress>, Failure> {
+) -> Result<Vec<QraceTwinClusterAddress>, Failure> {
     let mut added = Vec::new();
     for (name, address) in others {
-        added.push(RfqTwinClusterAddress {
+        added.push(QraceTwinClusterAddress {
             name: names.add(name)?,
             address: names.add(address)?,
         });
@@ -244,43 +244,43 @@ fn add_cluster_addresses(
 }
 
 /// Why a call failed: its status and message. `Err(Failure)` is returned as that status.
-type Failure = (RfqTwinStatus, String);
+type Failure = (QraceTwinStatus, String);
 
 /// Reads a chip from text of a format, and checks it: that it has the attributes of a chip and no
 /// others, each of its type and in its range, and that its names match.
 ///
-/// On success `*chip` is a handle to free with `rfq_twin_chip_free`; on failure it is null.
+/// On success `*chip` is a handle to free with `qrace_twin_chip_free`; on failure it is null.
 ///
 /// # Safety
 ///
-/// `text` must be a zero-terminated string, `format` one of `RfqFormat`, and `chip` must point to
+/// `text` must be a zero-terminated string, `format` one of `QraceControlFormat`, and `chip` must point to
 /// memory a pointer can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_twin_chip_read(
+pub unsafe extern "C" fn qrace_twin_chip_read(
     text: *const c_char,
-    format: RfqFormat,
-    chip: *mut *mut RfqTwinChip,
-) -> RfqTwinStatus {
+    format: QraceControlFormat,
+    chip: *mut *mut QraceTwinChip,
+) -> QraceTwinStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put(chip, "chip", || {
             let text = get_text(text, "text")?;
             let chip = Chip::parse(text, get_format(format)).map_err(invalid)?;
-            RfqTwinChip::new(chip)
+            QraceTwinChip::new(chip)
         })
     }
 }
 
-/// Writes a chip to `*json`, every attribute of it set. Free it with `rfq_twin_free_string`.
+/// Writes a chip to `*json`, every attribute of it set. Free it with `qrace_twin_free_string`.
 ///
 /// # Safety
 ///
 /// `chip` must be a handle of a chip, and `json` must point to memory a pointer can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_twin_chip_to_json(
-    chip: *const RfqTwinChip,
+pub unsafe extern "C" fn qrace_twin_chip_to_json(
+    chip: *const QraceTwinChip,
     json: *mut *mut c_char,
-) -> RfqTwinStatus {
+) -> QraceTwinStatus {
     run(AssertUnwindSafe(|| {
         // SAFETY: as the caller guarantees.
         unsafe { put_json(json, &get(chip, "chip")?.chip) }
@@ -293,46 +293,46 @@ pub unsafe extern "C" fn rfq_twin_chip_to_json(
 ///
 /// `chip` must be null or a handle that was not freed before.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_twin_chip_free(chip: *mut RfqTwinChip) {
+pub unsafe extern "C" fn qrace_twin_chip_free(chip: *mut QraceTwinChip) {
     // SAFETY: as the caller guarantees.
     unsafe { free(chip) }
 }
 
-/// Reads a wiring from text of a format, as `rfq_twin_chip_read` reads a chip. Its values are
+/// Reads a wiring from text of a format, as `qrace_twin_chip_read` reads a chip. Its values are
 /// checked as far as they can be without the chip and the cluster, which starting a twin checks.
-/// Free it with `rfq_twin_wiring_free`.
+/// Free it with `qrace_twin_wiring_free`.
 ///
 /// # Safety
 ///
-/// As for `rfq_twin_chip_read`.
+/// As for `qrace_twin_chip_read`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_twin_wiring_read(
+pub unsafe extern "C" fn qrace_twin_wiring_read(
     text: *const c_char,
-    format: RfqFormat,
-    wiring: *mut *mut RfqTwinWiring,
-) -> RfqTwinStatus {
+    format: QraceControlFormat,
+    wiring: *mut *mut QraceTwinWiring,
+) -> QraceTwinStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put(wiring, "wiring", || {
             let text = get_text(text, "text")?;
             let wiring = Wiring::parse(text, get_format(format)).map_err(invalid)?;
             wiring.check_values().map_err(invalid)?;
-            RfqTwinWiring::new(wiring)
+            QraceTwinWiring::new(wiring)
         })
     }
 }
 
-/// Writes a wiring to `*json`. Free it with `rfq_twin_free_string`.
+/// Writes a wiring to `*json`. Free it with `qrace_twin_free_string`.
 ///
 /// # Safety
 ///
 /// `wiring` must be a handle of a wiring, and `json` must point to memory a pointer can be written
 /// to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_twin_wiring_to_json(
-    wiring: *const RfqTwinWiring,
+pub unsafe extern "C" fn qrace_twin_wiring_to_json(
+    wiring: *const QraceTwinWiring,
     json: *mut *mut c_char,
-) -> RfqTwinStatus {
+) -> QraceTwinStatus {
     run(AssertUnwindSafe(|| {
         // SAFETY: as the caller guarantees.
         unsafe { put_json(json, &get(wiring, "wiring")?.wiring) }
@@ -345,7 +345,7 @@ pub unsafe extern "C" fn rfq_twin_wiring_to_json(
 ///
 /// `wiring` must be null or a handle that was not freed before.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_twin_wiring_free(wiring: *mut RfqTwinWiring) {
+pub unsafe extern "C" fn qrace_twin_wiring_free(wiring: *mut QraceTwinWiring) {
     // SAFETY: as the caller guarantees.
     unsafe { free(wiring) }
 }
@@ -355,21 +355,21 @@ pub unsafe extern "C" fn rfq_twin_wiring_free(wiring: *mut RfqTwinWiring) {
 /// be freed once it returns.
 ///
 /// `options` is null for the defaults. A chip and a wiring that do not fit each other, or a module
-/// that does not fit the wiring, are `RFQ_TWIN_INVALID_INPUT`.
+/// that does not fit the wiring, are `QRACE_TWIN_INVALID_INPUT`.
 ///
 /// # Safety
 ///
 /// `chip` and `wiring` must be handles of their types. `options` must be null or point to options
 /// whose strings are null or zero-terminated, whose `seed` is null or points to a number, whose
 /// `modules` points to `module_count` modules, and whose module types are each one of
-/// `RfqTwinModuleType`. `twin` must point to memory a pointer can be written to.
+/// `QraceTwinModuleType`. `twin` must point to memory a pointer can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_twin_start(
-    chip: *const RfqTwinChip,
-    wiring: *const RfqTwinWiring,
-    options: *const RfqTwinOptions,
-    twin: *mut *mut RfqTwin,
-) -> RfqTwinStatus {
+pub unsafe extern "C" fn qrace_twin_start(
+    chip: *const QraceTwinChip,
+    wiring: *const QraceTwinWiring,
+    options: *const QraceTwinOptions,
+    twin: *mut *mut QraceControlTwin,
+) -> QraceTwinStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put(twin, "twin", || {
@@ -384,19 +384,19 @@ pub unsafe extern "C" fn rfq_twin_start(
 /// # Safety
 ///
 /// `twin` must be a handle of a running twin. `addresses` must point to memory an
-/// `RfqTwinAddresses` can be written to.
+/// `QraceTwinAddresses` can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_twin_get_addresses(
-    twin: *const RfqTwin,
-    addresses: *mut RfqTwinAddresses,
-) -> RfqTwinStatus {
+pub unsafe extern "C" fn qrace_twin_get_addresses(
+    twin: *const QraceControlTwin,
+    addresses: *mut QraceTwinAddresses,
+) -> QraceTwinStatus {
     run(AssertUnwindSafe(|| {
         // SAFETY: the caller guarantees `twin` is null or a handle of a running twin.
         let twin = unsafe { get(twin, "twin") }?;
         if addresses.is_null() {
             return Err(get_null_failure("addresses"));
         }
-        let written = RfqTwinAddresses {
+        let written = QraceTwinAddresses {
             cluster: twin.cluster,
             racks: get_start(&twin.racks),
             rack_count: twin.racks.len(),
@@ -416,12 +416,12 @@ pub unsafe extern "C" fn rfq_twin_get_addresses(
 ///
 /// `twin` must be null or a handle of a running twin, not used again.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_twin_stop(twin: *mut RfqTwin) {
+pub unsafe extern "C" fn qrace_twin_stop(twin: *mut QraceControlTwin) {
     if twin.is_null() {
         return;
     }
     let _ = catch_unwind(AssertUnwindSafe(|| {
-        // SAFETY: the caller guarantees `twin` came from `rfq_twin_start` and is not used again.
+        // SAFETY: the caller guarantees `twin` came from `qrace_twin_start` and is not used again.
         drop(unsafe { Box::from_raw(twin) });
     }));
 }
@@ -431,7 +431,7 @@ pub unsafe extern "C" fn rfq_twin_stop(twin: *mut RfqTwin) {
 /// The library owns the string: do not free it. It is valid until the calling thread next calls a
 /// function of this library. Never null.
 #[unsafe(no_mangle)]
-pub extern "C" fn rfq_twin_last_error_message() -> *const c_char {
+pub extern "C" fn qrace_twin_last_error_message() -> *const c_char {
     LAST_ERROR_MESSAGE.with(|message| message.borrow().as_ptr())
 }
 
@@ -442,7 +442,7 @@ pub extern "C" fn rfq_twin_last_error_message() -> *const c_char {
 /// `text` must be null or a string a function of this library returned through an output
 /// parameter, not freed before.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_twin_free_string(text: *mut c_char) {
+pub unsafe extern "C" fn qrace_twin_free_string(text: *mut c_char) {
     if text.is_null() {
         return;
     }
@@ -451,13 +451,13 @@ pub unsafe extern "C" fn rfq_twin_free_string(text: *mut c_char) {
 }
 
 /// Writes the version of the library that is loaded to `*version`, as `2026.12.0`. It may be
-/// another than the one a program was compiled with. Free it with `rfq_twin_free_string`.
+/// another than the one a program was compiled with. Free it with `qrace_twin_free_string`.
 ///
 /// # Safety
 ///
 /// `version` must point to memory a pointer can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_twin_get_version(version: *mut *mut c_char) -> RfqTwinStatus {
+pub unsafe extern "C" fn qrace_twin_get_version(version: *mut *mut c_char) -> QraceTwinStatus {
     run(|| {
         // SAFETY: the caller guarantees `version` can be written to.
         unsafe { put_text(version, "version", env!("CARGO_PKG_VERSION")) }
@@ -468,12 +468,12 @@ pub unsafe extern "C" fn rfq_twin_get_version(version: *mut *mut c_char) -> RfqT
 ///
 /// # Safety
 ///
-/// As `rfq_twin_start` requires of `options`.
+/// As `qrace_twin_start` requires of `options`.
 unsafe fn start_twin(
-    chip: &RfqTwinChip,
-    wiring: &RfqTwinWiring,
-    options: Option<&RfqTwinOptions>,
-) -> Result<RfqTwin, Failure> {
+    chip: &QraceTwinChip,
+    wiring: &QraceTwinWiring,
+    options: Option<&QraceTwinOptions>,
+) -> Result<QraceControlTwin, Failure> {
     let options = match options {
         // SAFETY: as the caller guarantees.
         Some(options) => unsafe { get_options(options) }?,
@@ -487,13 +487,13 @@ unsafe fn start_twin(
             invalid(error)
         }
     })?;
-    RfqTwin::new(emulators)
+    QraceControlTwin::new(emulators)
 }
 
 /// Runs `action`, turning its failure or panic into a status and a last error message.
-fn run(action: impl FnOnce() -> Result<(), Failure> + UnwindSafe) -> RfqTwinStatus {
+fn run(action: impl FnOnce() -> Result<(), Failure> + UnwindSafe) -> QraceTwinStatus {
     let (status, message) = match catch_unwind(action) {
-        Ok(Ok(())) => (RfqTwinStatus::RFQ_TWIN_OK, String::new()),
+        Ok(Ok(())) => (QraceTwinStatus::QRACE_TWIN_OK, String::new()),
         Ok(Err(failure)) => failure,
         Err(_) => internal("the twin panicked; please report this"),
     };
@@ -513,7 +513,7 @@ unsafe fn put<T>(
     output: *mut *mut T,
     name: &str,
     make: impl FnOnce() -> Result<T, Failure>,
-) -> RfqTwinStatus {
+) -> QraceTwinStatus {
     run(AssertUnwindSafe(|| {
         if output.is_null() {
             return Err(get_null_failure(name));
@@ -602,8 +602,8 @@ unsafe fn get_array<'a, T>(values: *const T, count: usize, name: &str) -> Result
 ///
 /// # Safety
 ///
-/// As `rfq_twin_start` requires of `options`.
-unsafe fn get_options(options: &RfqTwinOptions) -> Result<Options, Failure> {
+/// As `qrace_twin_start` requires of `options`.
+unsafe fn get_options(options: &QraceTwinOptions) -> Result<Options, Failure> {
     // SAFETY: the caller guarantees `modules` points to `module_count` modules.
     let given = unsafe { get_modules(options.modules, options.module_count) }?;
     // SAFETY: the caller guarantees what `get_options` requires of `options`.
@@ -637,9 +637,9 @@ unsafe fn get_options(options: &RfqTwinOptions) -> Result<Options, Failure> {
 ///
 /// # Safety
 ///
-/// As `rfq_twin_start` requires of `options`.
+/// As `qrace_twin_start` requires of `options`.
 unsafe fn get_other_clusters(
-    options: &RfqTwinOptions,
+    options: &QraceTwinOptions,
 ) -> Result<BTreeMap<String, ClusterOptions>, Failure> {
     // SAFETY: the caller guarantees the array holds its count.
     let others = unsafe {
@@ -676,7 +676,7 @@ unsafe fn get_other_clusters(
 ///
 /// `modules` must be null or point to `count` modules.
 unsafe fn get_modules(
-    modules: *const RfqTwinModule,
+    modules: *const QraceTwinModule,
     count: usize,
 ) -> Result<BTreeMap<u32, String>, Failure> {
     // SAFETY: as the caller guarantees.
@@ -695,21 +695,21 @@ unsafe fn get_modules(
 }
 
 /// The name the options of the twin crate give a module type.
-fn get_module_type_name(module_type: RfqTwinModuleType) -> &'static str {
+fn get_module_type_name(module_type: QraceTwinModuleType) -> &'static str {
     match module_type {
-        RfqTwinModuleType::RFQ_TWIN_QCM => "qcm",
-        RfqTwinModuleType::RFQ_TWIN_QCM_RF => "qcm-rf",
-        RfqTwinModuleType::RFQ_TWIN_QRM => "qrm",
-        RfqTwinModuleType::RFQ_TWIN_QRM_RF => "qrm-rf",
-        RfqTwinModuleType::RFQ_TWIN_QTM => "qtm",
+        QraceTwinModuleType::QRACE_TWIN_QCM => "qcm",
+        QraceTwinModuleType::QRACE_TWIN_QCM_RF => "qcm-rf",
+        QraceTwinModuleType::QRACE_TWIN_QRM => "qrm",
+        QraceTwinModuleType::QRACE_TWIN_QRM_RF => "qrm-rf",
+        QraceTwinModuleType::QRACE_TWIN_QTM => "qtm",
     }
 }
 
-fn get_format(format: RfqFormat) -> Format {
+fn get_format(format: QraceControlFormat) -> Format {
     match format {
-        RfqFormat::RFQ_FORMAT_JSON => Format::Json,
-        RfqFormat::RFQ_FORMAT_YAML => Format::Yaml,
-        RfqFormat::RFQ_FORMAT_TOML => Format::Toml,
+        QraceControlFormat::QRACE_CONTROL_FORMAT_JSON => Format::Json,
+        QraceControlFormat::QRACE_CONTROL_FORMAT_YAML => Format::Yaml,
+        QraceControlFormat::QRACE_CONTROL_FORMAT_TOML => Format::Toml,
     }
 }
 
@@ -746,18 +746,18 @@ fn get_null_failure(name: &str) -> Failure {
     invalid(format!("'{name}' is null"))
 }
 
-/// The messages of failures start with their kind, as those of `rfqontrol-ffi` do.
+/// The messages of failures start with their kind, as those of `qrace-control-ffi` do.
 fn invalid(message: impl ToString) -> Failure {
     let message = format!("invalid input: {}", message.to_string());
-    (RfqTwinStatus::RFQ_TWIN_INVALID_INPUT, message)
+    (QraceTwinStatus::QRACE_TWIN_INVALID_INPUT, message)
 }
 
 fn listening(message: impl ToString) -> Failure {
     let message = format!("connection error: {}", message.to_string());
-    (RfqTwinStatus::RFQ_TWIN_LISTEN_ERROR, message)
+    (QraceTwinStatus::QRACE_TWIN_LISTEN_ERROR, message)
 }
 
 fn internal(message: &str) -> Failure {
     let message = format!("internal error: {message}");
-    (RfqTwinStatus::RFQ_TWIN_INTERNAL_ERROR, message)
+    (QraceTwinStatus::QRACE_TWIN_INTERNAL_ERROR, message)
 }

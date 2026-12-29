@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -22,8 +22,8 @@ import {
   DeviceConfig,
   HardwareConfig,
   type Input,
-  RfqontrolError,
-} from '@placeholder/rfqontrol';
+  ControlError,
+} from '@qrace/control';
 import { DEVICE_PATH, HARDWARE_PATH } from './utils/files.mts';
 import { compileForCluster, ONE } from './utils/programs.mts';
 
@@ -106,7 +106,7 @@ test('dt is as long as it is told to be', async () => {
 test('a mistake in a program is an error with where it is', async () => {
   const error = await compile('qubit q;\n\n  ¤', device, hardware).catch((thrown) => thrown);
 
-  assert.ok(error instanceof RfqontrolError);
+  assert.ok(error instanceof ControlError);
   assert.equal(error.kind, 'invalid input');
   assert.deepEqual([error.line, error.column], [3, 3]);
 });
@@ -115,7 +115,7 @@ test('a program of too many operations is refused, and says so', async () => {
   const refused = compile(ONE, device, hardware, { maxOperations: 1 });
 
   await assert.rejects(refused, (error) => {
-    return error instanceof RfqontrolError && error.kind === 'unsupported';
+    return error instanceof ControlError && error.kind === 'unsupported';
   });
 });
 
@@ -137,18 +137,18 @@ test('what cannot be used is refused before the library has it', async () => {
   for (const [given, message] of refusals) {
     const refused = (compile as (...values: unknown[]) => Promise<unknown>)(...given);
 
-    await assert.rejects(refused, { name: 'RfqontrolError', kind: 'invalid input', message });
+    await assert.rejects(refused, { name: 'ControlError', kind: 'invalid input', message });
   }
   assert.throws(() => DeviceConfig.fromFile('device.txt'), /must end in one of/);
   assert.throws(() => Reflect.construct(DeviceConfig, []), /DeviceConfig.fromFile gives one/);
 });
 
 test('a file with a zero byte is refused by its name, and not read up to it', () => {
-  const folder = mkdtempSync(join(tmpdir(), 'rfqontrol-'));
+  const folder = mkdtempSync(join(tmpdir(), 'qrace-control-'));
   const path = join(folder, 'device.json');
   writeFileSync(path, `${readFileSync(DEVICE_PATH, 'utf8')}\0`);
   try {
-    const error = { name: 'RfqontrolError', message: /device.json' has a zero byte/ };
+    const error = { name: 'ControlError', message: /device.json' has a zero byte/ };
     assert.throws(() => DeviceConfig.fromFile(path), error);
   } finally {
     rmSync(folder, { recursive: true });

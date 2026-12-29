@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,8 +14,8 @@
 
 #include <string>
 
-#include <rfqontrol.hpp>
-#include <rfqontrol/twin.hpp>
+#include <qrace_control.hpp>
+#include <qrace_control/twin.hpp>
 
 /// A chip of two transmons, with what goes with it.
 namespace two_qubits {
@@ -37,19 +37,19 @@ inline std::string get_path(const std::string& file) {
     return folder + "/../../../../crates/twin/twin/examples/data/" + file;
 }
 
-inline rfqontrol::CompiledInstructions compile(
+inline qrace::control::CompiledInstructions compile(
     const std::string& program,
-    const rfqontrol::CompileOptions& options = {}
+    const qrace::control::CompileOptions& options = {}
 ) {
-    const auto device = rfqontrol::DeviceConfig::from_file(get_path("device.json"));
-    const auto hardware = rfqontrol::HardwareConfig::from_file(get_path("hardware.json"));
-    return rfqontrol::compile(program, device, hardware, options);
+    const auto device = qrace::control::DeviceConfig::from_file(get_path("device.json"));
+    const auto hardware = qrace::control::HardwareConfig::from_file(get_path("hardware.json"));
+    return qrace::control::compile(program, device, hardware, options);
 }
 
-inline rfqontrol::Twin start_twin(const rfqontrol::TwinOptions& options = {}) {
-    const auto chip = rfqontrol::Chip::from_file(get_path("chip.toml"));
-    const auto wiring = rfqontrol::Wiring::from_file(get_path("wiring.toml"));
-    return rfqontrol::Twin(chip, wiring, options);
+inline qrace::control::Twin start_twin(const qrace::control::TwinOptions& options = {}) {
+    const auto chip = qrace::control::Chip::from_file(get_path("chip.toml"));
+    const auto wiring = qrace::control::Wiring::from_file(get_path("wiring.toml"));
+    return qrace::control::Twin(chip, wiring, options);
 }
 
 }  // namespace two_qubits

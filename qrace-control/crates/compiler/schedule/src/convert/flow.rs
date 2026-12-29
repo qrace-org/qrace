@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -13,8 +13,8 @@
 //! Converts `for`, `while`, `if` and `switch`: a loop is unrolled and a branch is taken while
 //! the program is converted, so what they run over and depend on is known by then.
 
-use rfqontrol_error::{ErrorKind, Result};
-use rfqontrol_qasm::ast::{
+use qrace_control_error::{ErrorKind, Result};
+use qrace_control_qasm::ast::{
     ClassicalType, CompoundStatement, Expression, ExpressionKind, Identifier, IndexElement,
     IndexItem, RangeDefinition, SetDeclaration, Span, Statement,
 };

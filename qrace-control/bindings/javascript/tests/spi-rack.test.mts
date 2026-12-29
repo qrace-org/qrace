@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -15,7 +15,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { RfqontrolError, SpiRack } from '@placeholder/rfqontrol';
+import { ControlError, SpiRack } from '@qrace/control';
 import { startEmulator } from './utils/emulator.mts';
 
 /** The address of the S4g of the emulated rack, and of its D5a. */
@@ -54,7 +54,7 @@ async function connectAgain(port: string): Promise<SpiRack> {
 /** Checks that a call is refused, with an error of a kind whose message has a text in it. */
 async function assertRefused(call: Promise<unknown>, kind: string, text: string | RegExp) {
   await assert.rejects(call, (error) => {
-    assert.ok(error instanceof RfqontrolError, String(error));
+    assert.ok(error instanceof ControlError, String(error));
     assert.equal(error.kind, kind);
     const isThere = typeof text === 'string' ? error.message.includes(text) : text.test(error.message);
     assert.ok(isThere, `${error.message} has no ${text}`);
@@ -232,7 +232,7 @@ test('what cannot be done is invalid input', async () => {
 });
 
 test('a port that is not there is a connection error', async () => {
-  await assertRefused(SpiRack.connect('/dev/rfqontrol-no-such-port'), 'connection', 'rfqontrol-no-such-port');
+  await assertRefused(SpiRack.connect('/dev/qrace-control-no-such-port'), 'connection', 'qrace-control-no-such-port');
   await assertRefused(SpiRack.connect('socket://127.0.0.1'), 'connection', "cannot connect to 'socket://127.0.0.1'");
 });
 

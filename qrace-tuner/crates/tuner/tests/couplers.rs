@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -16,8 +16,8 @@ mod utils;
 use std::f64::consts::PI;
 use std::time::Duration;
 
-use rfqontrol::spirack::{ModuleType, SpiRack};
-use rfqontrol_tuner::{DeviceState, ErrorKind, Session, SessionConfig, Status};
+use qrace_control::spirack::{ModuleType, SpiRack};
+use qrace_tuner::{DeviceState, ErrorKind, Session, SessionConfig, Status};
 use serde_json::Value;
 use utils::{TestChip, start_chip};
 
@@ -214,7 +214,7 @@ fn coupler_anticrossing_keeps_the_peaks_of_a_qubit_the_coupling_pushes_out_of_it
         .or_default();
     section.insert(
         "q06_q07".into(),
-        toml::from_str::<rfqontrol_tuner::state::Record>(
+        toml::from_str::<qrace_tuner::state::Record>(
             "current_start = 0.07e-3\ncurrent_stop = 1.02e-3\ncurrent_points = 11",
         )
         .unwrap(),

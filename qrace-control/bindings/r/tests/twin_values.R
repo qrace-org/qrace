@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -12,7 +12,7 @@
 
 # A chip and a wiring made of values, and a twin of several clusters, as tests/test_twin.py of the Python package.
 
-library(rfqontrol)
+library(qrace.control)
 source("utils/checks.R")
 source("utils/two_qubits.R")
 
@@ -52,7 +52,7 @@ test("a chip and a wiring are made of values", {
   stopifnot(grepl('"q1"', made_chip), grepl('"c01"', made_chip), grepl('"component": *"spi"', made_wiring))
   stopifnot(identical(to_json(parse_wiring(made_wiring, "json")), made_wiring))
   error <- get_error(wiring(drives = list(), feedlines = list(), synq = "a"))
-  stopifnot(is_rfqontrol_error(error, "invalid_input"))
+  stopifnot(is_control_error(error, "invalid_input"))
   get_error(chip(transmons = list()))
 })
 

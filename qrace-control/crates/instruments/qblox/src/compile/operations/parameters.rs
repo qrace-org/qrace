@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -13,7 +13,7 @@
 //! qblox-scheduler's last passes: phase shifts around pulses that have a phase, and the
 //! instructions that make a changed parameter take effect.
 
-use rfqontrol_error::{Error, ErrorKind, Result};
+use qrace_control_error::{Error, ErrorKind, Result};
 
 use super::super::program::MIN_TIME_BETWEEN_OPERATIONS;
 use super::{Operation, OperationKind, SCHEDULE_START, is_parameter, is_real_time};

@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-import type { AlqQuantumCircuit } from '../generated/alqontrol/index.js';
+import type { QraceQuantumCircuit } from '../generated/qrace/index.js';
 import {
   checkCount,
   checkCounts,
@@ -54,14 +54,14 @@ export interface Register {
  * nothing uses it any more.
  */
 export class QuantumCircuit {
-  readonly #handle: AlqQuantumCircuit;
+  readonly #handle: QraceQuantumCircuit;
 
   /** A circuit of qubits in a register `q` and bits in a register `c`. */
   constructor(numQubits?: number, numClbits?: number);
   /** @internal */
-  constructor(handle: AlqQuantumCircuit);
-  constructor(numQubitsOrHandle: number | AlqQuantumCircuit = 0, numClbits = 0) {
-    if (numQubitsOrHandle instanceof native.AlqQuantumCircuit) {
+  constructor(handle: QraceQuantumCircuit);
+  constructor(numQubitsOrHandle: number | QraceQuantumCircuit = 0, numClbits = 0) {
+    if (numQubitsOrHandle instanceof native.QraceQuantumCircuit) {
       this.#handle = numQubitsOrHandle;
       return;
     }
@@ -83,7 +83,7 @@ export class QuantumCircuit {
   }
 
   /** @internal */
-  get handle(): AlqQuantumCircuit {
+  get handle(): QraceQuantumCircuit {
     return checkOpen(this.#handle, 'circuit');
   }
 

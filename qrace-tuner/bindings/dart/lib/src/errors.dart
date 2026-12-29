@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-import 'generated/rfqontrol_tuner/enums.dart' as layer;
+import 'generated/qrace_tuner/enums.dart' as layer;
 
 /// What went wrong, as a program may want to tell it apart.
 enum ErrorKind {
@@ -41,7 +41,7 @@ enum ErrorKind {
   /// An analysis did not find what it looks for.
   analysisFailed,
 
-  /// A fault of rfqontrol-tuner's own.
+  /// A fault of qrace-tuner's own.
   internal,
 }
 

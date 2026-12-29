@@ -11,7 +11,7 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-# Builds build/bcc for Linux in a Debian or Ubuntu container, installing curl, git, a C and C++
+# Builds build/qrace-backend for Linux in a Debian or Ubuntu container, installing curl, git, a C and C++
 # compiler, cmake and Rust where missing: from the repo root, on Linux,
 # `docker run --rm -v "$PWD":/src -w /src ubuntu:24.04 pkg/build-linux.sh`. The binary needs
 # the glibc of the image it is built in, or a later one.

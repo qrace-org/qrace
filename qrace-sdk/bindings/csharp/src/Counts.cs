@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -11,9 +11,9 @@
 // that they have been altered from the originals.
 
 using System.Collections.Immutable;
-using Alqontrol.Generated;
+using Qrace.Generated;
 
-namespace Alqontrol;
+namespace Qrace;
 
 /// <summary>
 /// What is done with counts: how many shots measured each value of the bits. A key has a character a bit,
@@ -28,7 +28,7 @@ public static class Counts
     /// <param name="circuit">The circuit the device ran.</param>
     /// <param name="measured">
     /// What each bit was measured as, by its name, <c>c[0]</c>: a 0 or a 1 for every measurement into it, shot
-    /// by shot, as rfqontrol gives it.
+    /// by shot, as qrace-control gives it.
     /// </param>
     public static IReadOnlyDictionary<string, long> FromShots(
         QuantumCircuit circuit,
@@ -36,16 +36,16 @@ public static class Counts
     {
         ArgumentNullException.ThrowIfNull(circuit);
         ArgumentNullException.ThrowIfNull(measured);
-        using var bits = AlqApi.MeasuredBitsNew();
+        using var bits = QraceApi.MeasuredBitsNew();
         foreach (var (name, values) in measured)
         {
             if (values is null)
             {
                 throw new ArgumentException($"The bit '{name}' has null in place of its values.", nameof(measured));
             }
-            AlqApi.MeasuredBitsSet(bits, Arguments.CheckText(name, nameof(measured)), values);
+            QraceApi.MeasuredBitsSet(bits, Arguments.CheckText(name, nameof(measured)), values);
         }
-        using var counts = AlqApi.GetCountsOfShots(circuit.Handle, bits);
+        using var counts = QraceApi.GetCountsOfShots(circuit.Handle, bits);
         return Read(counts);
     }
 
@@ -57,7 +57,7 @@ public static class Counts
     {
         ArgumentNullException.ThrowIfNull(observable);
         using var handle = Write(counts);
-        return AlqApi.GetExpectationValueOfCounts(handle, observable.Handle);
+        return QraceApi.GetExpectationValueOfCounts(handle, observable.Handle);
     }
 
     /// <summary>
@@ -66,33 +66,33 @@ public static class Counts
     public static string DrawHistogramSvg(IReadOnlyDictionary<string, long> counts, HistogramOptions? options = null)
     {
         using var handle = Write(counts);
-        using var handleOfOptions = AlqApi.HistogramOptionsNew();
+        using var handleOfOptions = QraceApi.HistogramOptionsNew();
         if (options?.Scale is double scale)
         {
-            AlqApi.HistogramOptionsSetScale(handleOfOptions, scale);
+            QraceApi.HistogramOptionsSetScale(handleOfOptions, scale);
         }
         if (options?.Theme is Theme theme)
         {
-            AlqApi.HistogramOptionsSetTheme(handleOfOptions, theme.ToNative());
+            QraceApi.HistogramOptionsSetTheme(handleOfOptions, theme.ToNative());
         }
-        return AlqApi.DrawHistogramSvg(handle, handleOfOptions)!;
+        return QraceApi.DrawHistogramSvg(handle, handleOfOptions)!;
     }
 
     /// <summary>Copies counts out of the library, in the order of their keys.</summary>
-    internal static ImmutableSortedDictionary<string, long> Read(AlqCounts handle)
+    internal static ImmutableSortedDictionary<string, long> Read(QraceCounts handle)
     {
         var counts = ImmutableSortedDictionary.CreateBuilder<string, long>(StringComparer.Ordinal);
-        var keyCount = AlqApi.CountsGetCount(handle);
+        var keyCount = QraceApi.CountsGetCount(handle);
         for (nuint index = 0; index < keyCount; index++)
         {
-            var entry = AlqApi.CountsGet(handle, index);
+            var entry = QraceApi.CountsGet(handle, index);
             counts.Add(entry.Key!, (long)entry.Count);
         }
         return counts.ToImmutable();
     }
 
     /// <summary>Copies counts into the library, for the caller to dispose of.</summary>
-    private static AlqCounts Write(IReadOnlyDictionary<string, long> counts)
+    private static QraceCounts Write(IReadOnlyDictionary<string, long> counts)
     {
         ArgumentNullException.ThrowIfNull(counts);
         var keys = new List<string>();
@@ -107,6 +107,6 @@ public static class Counts
             keys.Add(Arguments.CheckText(key, nameof(counts)));
             values.Add((ulong)count);
         }
-        return AlqApi.CountsFromList([.. keys], [.. values]);
+        return QraceApi.CountsFromList([.. keys], [.. values]);
     }
 }

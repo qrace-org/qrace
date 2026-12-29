@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -18,9 +18,9 @@ use std::path::Path;
 use std::time::Duration;
 
 use num_complex::Complex64;
-use rfqontrol::qblox::{AcquisitionValues, Cluster, HardwareConfig};
-use rfqontrol::schedule::QuantumDevice;
-use rfqontrol_twin::{Emulators, Options, Twin};
+use qrace_control::qblox::{AcquisitionValues, Cluster, HardwareConfig};
+use qrace_control::schedule::QuantumDevice;
+use qrace_twin::{Emulators, Options, Twin};
 
 const DATA: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/deep");
 const TIMEOUT: Duration = Duration::from_secs(1800);
@@ -76,7 +76,7 @@ fn run((emulators, hardware): &(Emulators, HardwareConfig), gates: &str) -> Vec<
     let calibrations = &calibrations[..calibrations.find("qubit[2] q;").unwrap()];
     let program = format!("{calibrations}qubit[2] q;\nbit[2] m;\ndelay[500000ns];\n{gates}\n");
     let device = QuantumDevice::from_json_or_yaml(r#"{"elements": {}, "edges": {}}"#).unwrap();
-    let compiled = rfqontrol::compile(&program, SHOTS, &device, hardware).unwrap();
+    let compiled = qrace_control::compile(&program, SHOTS, &device, hardware).unwrap();
     let instructions = &compiled.clusters["clusterA"];
     let mut cluster = Cluster::connect(&emulators.cluster.get_address(), TIMEOUT).unwrap();
     cluster.prepare(instructions).unwrap();

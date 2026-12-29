@@ -1,4 +1,4 @@
-# alqontrol for Dart
+# qrace for Dart
 
 Quantum circuits on OpenQASM 3: built with Qiskit's names, drawn, simulated and fitted to a device, in Dart 3.8 or
 later.
@@ -6,7 +6,7 @@ later.
 > Nothing is published yet: build the package here.
 
 ```dart
-import 'package:alqontrol/alqontrol.dart';
+import 'package:qrace/qrace.dart';
 
 Future<void> main() async {
   final circuit = QuantumCircuit(2)
@@ -26,7 +26,7 @@ It runs on Linux with glibc 2.34 or later (x86_64 or arm64), and on macOS (arm64
 | Folder | What it is |
 | --- | --- |
 | `lib/`, `example/` | The package, written by hand over the low layer |
-| `generated/` | The low layer, from rfqontrol's wrapper generator. Do not edit it: change the C ABI, or the generator. `lib/src/generated` is a link to it |
+| `generated/` | The low layer, from qrace-control's wrapper generator. Do not edit it: change the C ABI, or the generator. `lib/src/generated` is a link to it |
 | `lib/src/native/` | The library built for each system, by `scripts/build-library.sh` |
 
 Build and test it here, with Rust and Dart:

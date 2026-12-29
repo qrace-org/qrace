@@ -1,6 +1,6 @@
-# This code is part of rfqontrol-tuner.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -11,27 +11,27 @@
 # that they have been altered from the originals.
 
 read_dataset <- function(folder) {
-  copy_dataset(rfq_tuner_dataset_read(folder))
+  copy_dataset(qrace_tuner_dataset_read(folder))
 }
 
 print.tuner_dataset <- function(x, ...) {
-  cat("<rfqontrol.tuner dataset of ", paste(names(x$variables), collapse = ", "), ">\n", sep = "")
+  cat("<qrace.tuner dataset of ", paste(names(x$variables), collapse = ", "), ">\n", sep = "")
   invisible(x)
 }
 
 # Copies a dataset out of the library.
 copy_dataset <- function(handle) {
-  axes <- copy_all(rfq_tuner_dataset_get_axis_count(handle), function(index) {
-    rfq_tuner_dataset_get_axis(handle, index)
+  axes <- copy_all(qrace_tuner_dataset_get_axis_count(handle), function(index) {
+    qrace_tuner_dataset_get_axis(handle, index)
   })
   axes <- lapply(axes, function(axis) list(values = axis$values, attributes = axis$attributes))
-  variables <- copy_all(rfq_tuner_dataset_get_variable_count(handle), function(index) {
-    rfq_tuner_dataset_get_variable(handle, index)
+  variables <- copy_all(qrace_tuner_dataset_get_variable_count(handle), function(index) {
+    qrace_tuner_dataset_get_variable(handle, index)
   })
   dataset <- list(
     axes = axes,
     variables = lapply(variables, copy_variable, axes = axes),
-    attributes = rfq_tuner_dataset_get_attributes(handle)
+    attributes = qrace_tuner_dataset_get_attributes(handle)
   )
   structure(dataset, class = "tuner_dataset")
 }

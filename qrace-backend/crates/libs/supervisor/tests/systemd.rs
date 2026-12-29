@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -11,14 +11,16 @@
 // that they have been altered from the originals.
 
 //! Notifying systemd; NOTIFY_SOCKET and WATCHDOG_USEC are read from the environment, which a
-//! test cannot set, so bcc's tests run `bcc worker` with them
+//! test cannot set, so qrace-backend's tests run `qrace-backend worker` with them
 
 use std::os::unix::net::UnixDatagram;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use bcc_scheduler::WorkerDeadline;
-use bcc_supervisor::systemd::{keep_watchdog_fed_while_on_time, notify_socket, watchdog_of};
+use qrace_backend_scheduler::WorkerDeadline;
+use qrace_backend_supervisor::systemd::{
+    keep_watchdog_fed_while_on_time, notify_socket, watchdog_of,
+};
 
 /// A socket such as systemd's, its folder and its address
 fn socket() -> (tempfile::TempDir, String, UnixDatagram) {

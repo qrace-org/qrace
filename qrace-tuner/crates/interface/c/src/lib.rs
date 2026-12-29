@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The C ABI of rfqontrol-tuner. Its rules are rfqontrol's: a configuration is a handle, read from text and
+//! The C ABI of qrace-tuner. Its rules are qrace-control's: a configuration is a handle, read from text and
 //! checked once; what a session is opened with is a handle with a function for each thing to say; what a node found
 //! and measured is a handle read in place; every function returns a status, and the last error's message
 //! is read apart; the library frees what it allocates, and calls no function of the caller's; no panic crosses.
@@ -41,7 +41,7 @@ use std::ffi::{CStr, CString, c_char};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::{ptr, slice};
 
-use rfqontrol_tuner::{Error, ErrorKind};
+use qrace_tuner::{Error, ErrorKind};
 
 use crate::text::get_c_string;
 
@@ -51,38 +51,38 @@ thread_local! {
     static LAST_ERROR_MESSAGE: RefCell<CString> = RefCell::new(CString::default());
 }
 
-/// What a function did: `RFQ_TUNER_OK`, or why it failed, which `rfq_tuner_last_error_message` says.
+/// What a function did: `QRACE_TUNER_OK`, or why it failed, which `qrace_tuner_last_error_message` says.
 #[repr(i32)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[allow(non_camel_case_types, clippy::upper_case_acronyms)]
-pub enum RfqTunerStatus {
-    RFQ_TUNER_OK = 0,
+pub enum QraceTunerStatus {
+    QRACE_TUNER_OK = 0,
     /// An instrument could not be reached, or the connection broke.
-    RFQ_TUNER_CONNECTION_ERROR = 1,
+    QRACE_TUNER_CONNECTION_ERROR = 1,
     /// An instrument did not answer in time.
-    RFQ_TUNER_TIMEOUT = 2,
+    QRACE_TUNER_TIMEOUT = 2,
     /// An instrument answered with something its protocol does not allow.
-    RFQ_TUNER_PROTOCOL_ERROR = 3,
+    QRACE_TUNER_PROTOCOL_ERROR = 3,
     /// An instrument reported an error of its own.
-    RFQ_TUNER_INSTRUMENT_ERROR = 4,
+    QRACE_TUNER_INSTRUMENT_ERROR = 4,
     /// An instrument, or something asked of it, is not supported.
-    RFQ_TUNER_UNSUPPORTED = 5,
+    QRACE_TUNER_UNSUPPORTED = 5,
     /// The caller passed a value that cannot be used.
-    RFQ_TUNER_INVALID_INPUT = 6,
-    /// A fault in rfqontrol-tuner itself.
-    RFQ_TUNER_INTERNAL_ERROR = 7,
+    QRACE_TUNER_INVALID_INPUT = 6,
+    /// A fault in qrace-tuner itself.
+    QRACE_TUNER_INTERNAL_ERROR = 7,
     /// The caller stopped what was being done before it was done.
-    RFQ_TUNER_STOPPED = 8,
+    QRACE_TUNER_STOPPED = 8,
     /// A file could not be read or written.
-    RFQ_TUNER_IO_ERROR = 9,
+    QRACE_TUNER_IO_ERROR = 9,
     /// An analysis could not find what it looks for.
-    RFQ_TUNER_ANALYSIS_FAILED = 10,
+    QRACE_TUNER_ANALYSIS_FAILED = 10,
 }
 
 /// The reason the calling thread's last call failed. It is never null, and the library owns it: do not free
 /// it. It is valid until the thread next calls the library, and a call that succeeds leaves it as it was.
 #[unsafe(no_mangle)]
-pub extern "C" fn rfq_tuner_last_error_message() -> *const c_char {
+pub extern "C" fn qrace_tuner_last_error_message() -> *const c_char {
     LAST_ERROR_MESSAGE.with(|message| message.borrow().as_ptr())
 }
 
@@ -92,7 +92,7 @@ pub extern "C" fn rfq_tuner_last_error_message() -> *const c_char {
 ///
 /// `text` is null, or a string an output of this library returned that is not yet freed.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_tuner_free_string(text: *mut c_char) {
+pub unsafe extern "C" fn qrace_tuner_free_string(text: *mut c_char) {
     if text.is_null() {
         return;
     }
@@ -111,7 +111,7 @@ pub(crate) unsafe fn put<T>(
     output: *mut *mut T,
     name: &str,
     make: impl FnOnce() -> Result<T, Error>,
-) -> RfqTunerStatus {
+) -> QraceTunerStatus {
     run(|| {
         // SAFETY: the caller guarantees `output` is null or can be written to.
         unsafe { clear_output(output, name) }?;
@@ -125,37 +125,37 @@ pub(crate) unsafe fn put<T>(
 /// Runs `action`, and turns what came of it into a status.
 // `impl FnOnce` is any closure that is run once. A Rust panic may not unwind into C, so it is caught here;
 // `AssertUnwindSafe` says that what it may have left part-way is safe to use after.
-pub(crate) fn run(action: impl FnOnce() -> Result<(), Error>) -> RfqTunerStatus {
+pub(crate) fn run(action: impl FnOnce() -> Result<(), Error>) -> QraceTunerStatus {
     match catch_unwind(AssertUnwindSafe(action)) {
-        Ok(Ok(())) => RfqTunerStatus::RFQ_TUNER_OK,
+        Ok(Ok(())) => QraceTunerStatus::QRACE_TUNER_OK,
         Ok(Err(error)) => {
             set_last_error_message(&error.to_string());
             get_status(error.kind)
         }
         Err(_) => {
-            set_last_error_message("internal error: rfqontrol-tuner panicked; please report this");
-            RfqTunerStatus::RFQ_TUNER_INTERNAL_ERROR
+            set_last_error_message("internal error: qrace-tuner panicked; please report this");
+            QraceTunerStatus::QRACE_TUNER_INTERNAL_ERROR
         }
     }
 }
 
 /// The status that stands for an error of `kind`.
-pub(crate) fn get_status(kind: ErrorKind) -> RfqTunerStatus {
+pub(crate) fn get_status(kind: ErrorKind) -> QraceTunerStatus {
     match kind {
-        ErrorKind::Connection => RfqTunerStatus::RFQ_TUNER_CONNECTION_ERROR,
-        ErrorKind::Timeout => RfqTunerStatus::RFQ_TUNER_TIMEOUT,
-        ErrorKind::Protocol => RfqTunerStatus::RFQ_TUNER_PROTOCOL_ERROR,
-        ErrorKind::Instrument => RfqTunerStatus::RFQ_TUNER_INSTRUMENT_ERROR,
-        ErrorKind::Unsupported => RfqTunerStatus::RFQ_TUNER_UNSUPPORTED,
-        ErrorKind::InvalidInput => RfqTunerStatus::RFQ_TUNER_INVALID_INPUT,
-        ErrorKind::Stopped => RfqTunerStatus::RFQ_TUNER_STOPPED,
-        ErrorKind::Io => RfqTunerStatus::RFQ_TUNER_IO_ERROR,
-        ErrorKind::AnalysisFailed => RfqTunerStatus::RFQ_TUNER_ANALYSIS_FAILED,
-        _ => RfqTunerStatus::RFQ_TUNER_INTERNAL_ERROR,
+        ErrorKind::Connection => QraceTunerStatus::QRACE_TUNER_CONNECTION_ERROR,
+        ErrorKind::Timeout => QraceTunerStatus::QRACE_TUNER_TIMEOUT,
+        ErrorKind::Protocol => QraceTunerStatus::QRACE_TUNER_PROTOCOL_ERROR,
+        ErrorKind::Instrument => QraceTunerStatus::QRACE_TUNER_INSTRUMENT_ERROR,
+        ErrorKind::Unsupported => QraceTunerStatus::QRACE_TUNER_UNSUPPORTED,
+        ErrorKind::InvalidInput => QraceTunerStatus::QRACE_TUNER_INVALID_INPUT,
+        ErrorKind::Stopped => QraceTunerStatus::QRACE_TUNER_STOPPED,
+        ErrorKind::Io => QraceTunerStatus::QRACE_TUNER_IO_ERROR,
+        ErrorKind::AnalysisFailed => QraceTunerStatus::QRACE_TUNER_ANALYSIS_FAILED,
+        _ => QraceTunerStatus::QRACE_TUNER_INTERNAL_ERROR,
     }
 }
 
-/// Keeps `message` for `rfq_tuner_last_error_message` on this thread.
+/// Keeps `message` for `qrace_tuner_last_error_message` on this thread.
 fn set_last_error_message(message: &str) {
     // C strings end at the first zero byte, so a message cannot hold one.
     let message = CString::new(message.replace('\0', " ")).unwrap_or_default();

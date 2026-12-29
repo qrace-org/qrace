@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -20,9 +20,9 @@ import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { text } from 'node:stream/consumers';
 
-import * as rfqontrol from '@placeholder/rfqontrol';
-import { Chip, Twin, Wiring } from '@placeholder/rfqontrol/twin';
-import { DeviceConfig, HardwareConfig, NodeConfig, Session } from '@placeholder/rfqontrol-tuner';
+import * as control from '@qrace/control';
+import { Chip, Twin, Wiring } from '@qrace/control/twin';
+import { DeviceConfig, HardwareConfig, NodeConfig, Session } from '@qrace/tuner';
 
 const QUBITS = ['q06', 'q07'];
 const CLUSTER = 'cluster0';
@@ -45,7 +45,7 @@ class Device {
     this.deviceConfig = DeviceConfig.fromFile(join(folder, 'device_config.toml'));
     this.nodeConfig = NodeConfig.fromFile(join(folder, 'node_config.toml'));
     this.tunerHardware = HardwareConfig.fromFile(join(folder, 'hardware.json'));
-    this.hardware = rfqontrol.HardwareConfig.fromFile(join(folder, 'hardware.json'));
+    this.hardware = control.HardwareConfig.fromFile(join(folder, 'hardware.json'));
   }
 
   /** Tunes the qubits, then the readout that tells a 0 from a 1. */
@@ -83,10 +83,10 @@ class Device {
 
   /** Runs a program, and gives what it measured into each bit of its register `c`. */
   async run(program, shots) {
-    const device = rfqontrol.DeviceConfig.fromJson(EMPTY_DEVICE);
+    const device = control.DeviceConfig.fromJson(EMPTY_DEVICE);
     const options = { repetitions: shots, includes: { 'device.inc': this.calibrations } };
-    const compiled = await rfqontrol.compile(program, device, this.hardware, options);
-    const cluster = await rfqontrol.Cluster.connect(this.address);
+    const compiled = await control.compile(program, device, this.hardware, options);
+    const cluster = await control.Cluster.connect(this.address);
     try {
       const results = await cluster.run(compiled.clusters.get(CLUSTER));
       const bits = Array.from({ length: results.size }, (_, index) => results.get(`c[${index}]`));

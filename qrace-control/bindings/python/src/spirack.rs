@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! Qblox SPI racks, as the class `rfqontrol.spirack.SpiRack`.
+//! Qblox SPI racks, as the class `qrace.control.spirack.SpiRack`.
 
 use std::collections::BTreeMap;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
@@ -19,8 +19,10 @@ use std::thread;
 use std::time::Duration;
 
 use pyo3::prelude::*;
-use rfqontrol::Result;
-use rfqontrol::spirack::{ModuleType, Ramp as RustRamp, RampControl, Span, SpiRack as RustSpiRack};
+use qrace_control::Result;
+use qrace_control::spirack::{
+    ModuleType, Ramp as RustRamp, RampControl, Span, SpiRack as RustSpiRack,
+};
 
 use crate::error::{get_invalid_input_err, to_py_err};
 use crate::record::{Field, get_argument, record};
@@ -34,7 +36,7 @@ const LOCK_INTERVAL: Duration = Duration::from_millis(1);
 /// Why a call on the rack did not come to a value.
 enum Failure {
     Closed,
-    Rack(rfqontrol::Error),
+    Rack(qrace_control::Error),
     /// Python was interrupted while the call waited, as by Ctrl-C.
     Interrupt(PyErr),
 }
@@ -51,12 +53,12 @@ impl From<Failure> for PyErr {
 
 record! {
     /// How a DAC ramps: in steps of at most `max_step` amperes or volts, `rate` of them a second.
-    Ramp(RustRamp) in "rfqontrol.spirack" { rate, max_step }
+    Ramp(RustRamp) in "qrace.control.spirack" { rate, max_step }
     check |ramp| ramp.check().map_err(|error| to_py_err(&error));
 }
 
 /// An open connection to an SPI rack.
-#[pyclass(module = "rfqontrol.spirack")]
+#[pyclass(module = "qrace.control.spirack")]
 pub(crate) struct SpiRack {
     // Python shares the object between threads, so the connection is behind a `Mutex`, a lock
     // that owns what it guards. None once it is closed.

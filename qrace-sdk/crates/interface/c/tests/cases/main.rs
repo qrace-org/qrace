@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -19,7 +19,7 @@ use std::env;
 use std::fs;
 use std::iter::zip;
 
-use alqontrol::{
+use qrace_sdk::{
     Complex64, Counts, DrawOptions, Entanglement, Error, ErrorKind, HistogramOptions, LatexOptions,
     NoiseModel, QuantumCircuit, Register, Relaxation, Result, SimulationOptions, SparsePauliOp,
     SvgOptions, Target, Theme, TranspileOptions, adder, convert_qasm2, draw, draw_histogram_svg,
@@ -35,8 +35,8 @@ use case::{
 };
 
 /// Set to any value to write what is expected instead of checking it.
-const UPDATE_VARIABLE: &str = "ALQONTROL_UPDATE_CASES";
-const UPDATE_COMMAND: &str = "ALQONTROL_UPDATE_CASES=1 cargo test -p alqontrol-ffi --test cases";
+const UPDATE_VARIABLE: &str = "QRACE_UPDATE_CASES";
+const UPDATE_COMMAND: &str = "QRACE_UPDATE_CASES=1 cargo test -p qrace-ffi --test cases";
 /// How far apart two numbers may be that are the same, as their last digits differ between
 /// processors. Every wrapper compares with it too.
 const TOLERANCE: f64 = 1e-9;

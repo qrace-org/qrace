@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-// Needs this package and rfqontrol's as they are installed: scripts/test.sh makes them, and runs these tests.
+// Needs this package and qrace-control's as they are installed: scripts/test.sh makes them, and runs these tests.
 plugins {
     java
 }
@@ -25,13 +25,13 @@ repositories {
         url = uri(providers.gradleProperty("packages").get())
     }
     maven {
-        url = uri(providers.gradleProperty("rfqontrolPackages").get())
+        url = uri(providers.gradleProperty("controlPackages").get())
     }
 }
 
 dependencies {
-    testImplementation("placeholder:rfqontrol-tuner:2026.12.0")
-    testImplementation("placeholder:rfqontrol:2026.12.0")
+    testImplementation("io.github.qrace-org:qrace-tuner:2026.12.0")
+    testImplementation("io.github.qrace-org:qrace-control:2026.12.0")
     testImplementation("org.junit.jupiter:junit-jupiter:$junitVersion")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:$junitVersion")
 }
@@ -45,7 +45,7 @@ tasks.test {
     useJUnitPlatform()
     jvmArgs("--enable-native-access=ALL-UNNAMED")
     // Only compiled code lets go of a session before its method ends, which one of the tests is about.
-    jvmArgs("-Xcomp", "-XX:CompileCommand=quiet", "-XX:CompileCommand=compileonly,rfqontrol.tuner.*::*")
+    jvmArgs("-Xcomp", "-XX:CompileCommand=quiet", "-XX:CompileCommand=compileonly,qrace.tuner.*::*")
     workingDir = file("../../../crates/tuner/tests/chips/two_transmons")
     testLogging {
         events("passed", "skipped", "failed")

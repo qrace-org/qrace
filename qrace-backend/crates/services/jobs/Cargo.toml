@@ -1,5 +1,5 @@
 [package]
-name = "bcc-jobs"
+name = "qrace-backend-jobs"
 description = "The jobs of the Backend Control Computer: their upload, queue, stages and results"
 version.workspace = true
 edition.workspace = true
@@ -8,17 +8,17 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
-bcc-access.workspace = true
-bcc-bookings.workspace = true
-bcc-circuits.workspace = true
-bcc-config.workspace = true
-bcc-db.workspace = true
-bcc-devices.workspace = true
-bcc-executor.workspace = true
-bcc-mss.workspace = true
-bcc-results.workspace = true
-bcc-scheduler.workspace = true
-bcc-validation.workspace = true
+qrace-backend-access.workspace = true
+qrace-backend-bookings.workspace = true
+qrace-backend-circuits.workspace = true
+qrace-backend-config.workspace = true
+qrace-backend-db.workspace = true
+qrace-backend-devices.workspace = true
+qrace-backend-executor.workspace = true
+qrace-backend-mss.workspace = true
+qrace-backend-results.workspace = true
+qrace-backend-scheduler.workspace = true
+qrace-backend-validation.workspace = true
 chrono.workspace = true
 indexmap.workspace = true
 serde.workspace = true

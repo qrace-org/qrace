@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -22,7 +22,7 @@
 
 import { readFileSync } from 'node:fs';
 
-import { Cluster, compile, DeviceConfig, HardwareConfig, SpiRack } from '@placeholder/rfqontrol';
+import { Cluster, compile, DeviceConfig, HardwareConfig, SpiRack } from '@qrace/control';
 
 const SHOTS = 1024;
 // A flux bias goes to its value at 10 mA a second, in steps of 0.1 mA.

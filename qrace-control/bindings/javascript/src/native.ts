@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,19 +14,19 @@
 
 import { join } from 'node:path';
 
-import type * as generated from '../generated/rfqontrol/index.js';
-import type * as generatedTwin from '../generated/rfqontrol_twin/index.js';
+import type * as generated from '../generated/qrace_control/index.js';
+import type * as generatedTwin from '../generated/qrace_twin/index.js';
 
 /** The systems the package holds addons for, by Node's names of them. */
 const SYSTEMS = ['darwin-arm64', 'linux-arm64', 'linux-x64'];
 
 /**
  * Each function of the C ABI, as the generated `index.d.ts` declares it. What the library
- * refuses is thrown as an `RfqontrolError`.
+ * refuses is thrown as a `ControlError`.
  *
  * @internal
  */
-export const native: typeof generated = loadLayer('rfqontrol.js');
+export const native: typeof generated = loadLayer('qrace_control.js');
 
 /** The version of the library. */
 export const version: string = native.version;
@@ -38,13 +38,13 @@ export const version: string = native.version;
  * @internal
  */
 export function loadTwin(): typeof generatedTwin {
-  return loadLayer('rfqontrol_twin.js');
+  return loadLayer('qrace_twin.js');
 }
 
 function loadLayer(file: string) {
   const system = `${process.platform}-${process.arch}`;
   if (!SYSTEMS.includes(system)) {
-    throw new Error(`rfqontrol is not built for ${system}, only for ${SYSTEMS.join(', ')}`);
+    throw new Error(`qrace-control is not built for ${system}, only for ${SYSTEMS.join(', ')}`);
   }
   return require(join(__dirname, '..', 'native', system, file));
 }

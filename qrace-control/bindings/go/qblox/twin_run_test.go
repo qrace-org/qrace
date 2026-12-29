@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -19,10 +19,10 @@ import (
 	"testing"
 	"time"
 
-	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/qblox"
-	sched "github.com/chalmersnextlabs/rfqontrol/bindings/go/schedule"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/twin"
+	control "github.com/qrace-org/qrace/qrace-control/bindings/go"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/qblox"
+	sched "github.com/qrace-org/qrace/qrace-control/bindings/go/schedule"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/twin"
 )
 
 const twinData = "../../../crates/twin/twin/tests/data/"
@@ -110,7 +110,7 @@ func TestTheCostOfAHeavyRunOnTheTwin(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		timed, err = sched.ParseTimedSchedule(string(text), rfqontrol.JSON)
+		timed, err = sched.ParseTimedSchedule(string(text), control.JSON)
 		return err
 	})
 	var compiled qblox.CompiledInstructions

@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -18,12 +18,12 @@ import (
 	"strings"
 	"testing"
 
-	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/schedule"
+	control "github.com/qrace-org/qrace/qrace-control/bindings/go"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/schedule"
 )
 
 func TestSchedulesAndDeviceConfigsAreReadFromTextFilesAndValues(t *testing.T) {
-	fromText, err := schedule.ParseSchedule(readFile(t, "gates.json"), rfqontrol.JSON)
+	fromText, err := schedule.ParseSchedule(readFile(t, "gates.json"), control.JSON)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,12 +40,12 @@ func TestSchedulesAndDeviceConfigsAreReadFromTextFilesAndValues(t *testing.T) {
 		}
 	}
 	_, err = schedule.NewDeviceConfig("device", 7)
-	requireKind(t, err, rfqontrol.InvalidInput)
+	requireKind(t, err, control.InvalidInput)
 	device, err := schedule.ReadDeviceConfig(dataFolder + "device_config.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
-	again, err := schedule.ParseDeviceConfig(jsonOf(t, device), rfqontrol.JSON)
+	again, err := schedule.ParseDeviceConfig(jsonOf(t, device), control.JSON)
 	if err != nil || jsonOf(t, again) != jsonOf(t, device) {
 		t.Errorf("a device configuration is read again as %v, error %v", jsonOf(t, again), err)
 	}
@@ -53,7 +53,7 @@ func TestSchedulesAndDeviceConfigsAreReadFromTextFilesAndValues(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	reread, err := schedule.ParseTimedSchedule(jsonOf(t, timed), rfqontrol.JSON)
+	reread, err := schedule.ParseTimedSchedule(jsonOf(t, timed), control.JSON)
 	if err != nil || jsonOf(t, reread) != jsonOf(t, timed) {
 		t.Errorf("a timed schedule is read again as %v, error %v", jsonOf(t, reread), err)
 	}
@@ -63,32 +63,32 @@ func TestADocumentThatIsWrongIsNeverMade(t *testing.T) {
 	gates := readFile(t, "gates.json")
 	for name, read := range map[string]func() error{
 		"misspelt": func() error {
-			_, err := schedule.ParseSchedule(strings.Replace(gates, `"repetitions"`, `"repetitons"`, 1), rfqontrol.JSON)
+			_, err := schedule.ParseSchedule(strings.Replace(gates, `"repetitions"`, `"repetitons"`, 1), control.JSON)
 			return err
 		},
 		// A timed schedule has what a schedule does not: the time of each operation.
 		"timed": func() error {
-			_, err := schedule.ParseSchedule(readFile(t, "schedule.json"), rfqontrol.JSON)
+			_, err := schedule.ParseSchedule(readFile(t, "schedule.json"), control.JSON)
 			return err
 		},
 		"run never": func() error {
-			_, err := schedule.ParseSchedule(strings.Replace(gates, `"repetitions": 1024`, `"repetitions": 0`, 1), rfqontrol.JSON)
+			_, err := schedule.ParseSchedule(strings.Replace(gates, `"repetitions": 1024`, `"repetitions": 0`, 1), control.JSON)
 			return err
 		},
 		"not a device": func() error {
-			_, err := schedule.ParseDeviceConfig("elements: 3", rfqontrol.YAML)
+			_, err := schedule.ParseDeviceConfig("elements: 3", control.YAML)
 			return err
 		},
 		"YAML schedule": func() error {
-			_, err := schedule.ParseSchedule(gates, rfqontrol.YAML)
+			_, err := schedule.ParseSchedule(gates, control.YAML)
 			return err
 		},
 		"no format": func() error {
-			_, err := schedule.ParseSchedule(gates, rfqontrol.Format(7))
+			_, err := schedule.ParseSchedule(gates, control.Format(7))
 			return err
 		},
 		"zero byte": func() error {
-			_, err := schedule.ParseSchedule(gates+"\x00", rfqontrol.JSON)
+			_, err := schedule.ParseSchedule(gates+"\x00", control.JSON)
 			return err
 		},
 		"no file": func() error {
@@ -103,7 +103,7 @@ func TestADocumentThatIsWrongIsNeverMade(t *testing.T) {
 		if err := read(); err == nil {
 			t.Errorf("%s: read", name)
 		} else {
-			requireKind(t, err, rfqontrol.InvalidInput)
+			requireKind(t, err, control.InvalidInput)
 		}
 	}
 }
@@ -119,9 +119,9 @@ func TestTheZeroValueOfADocumentIsRefused(t *testing.T) {
 	}
 
 	_, err = schedule.CompileToDevice(schedule.Schedule{}, device)
-	requireKind(t, err, rfqontrol.InvalidInput)
+	requireKind(t, err, control.InvalidInput)
 	_, err = schedule.CompileToDevice(gates, schedule.DeviceConfig{})
-	requireKind(t, err, rfqontrol.InvalidInput)
+	requireKind(t, err, control.InvalidInput)
 	_, err = json.Marshal(schedule.TimedSchedule{})
 	if err == nil || !strings.Contains(err.Error(), "the zero schedule.TimedSchedule holds none") {
 		t.Errorf("the zero timed schedule was written, or %v", err)

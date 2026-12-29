@@ -1,15 +1,15 @@
-# rfqontrol for JavaScript and TypeScript
+# qrace-control for JavaScript and TypeScript
 
 OpenQASM 3 programs and schedules compiled for Qblox clusters and run on them, in Node, with no Python. A twin
 of a chip stands in where there is no hardware.
 
-> `@placeholder/rfqontrol` stands for the name of the package, which is not chosen yet. Nothing is published.
+> Nothing is published yet.
 
 ```js
 import { readFileSync } from 'node:fs';
 
-import { Cluster, compile, DeviceConfig, HardwareConfig } from '@placeholder/rfqontrol';
-import { Chip, Twin, Wiring } from '@placeholder/rfqontrol/twin';
+import { Cluster, compile, DeviceConfig, HardwareConfig } from '@qrace/control';
+import { Chip, Twin, Wiring } from '@qrace/control/twin';
 
 const device = DeviceConfig.fromFile('device.json');
 const hardware = HardwareConfig.fromFile('hardware.json');
@@ -54,7 +54,7 @@ emulator where the toolchain image built it:
 
 ```sh
 repository=$(git rev-parse --show-toplevel)
-emulator=/work/target/toolchains/release/rfqontrol-emulator
-docker run --rm -v "$repository:/work:ro" -w /work/qrace-control/bindings/javascript -e RFQONTROL_EMULATOR=$emulator oven/bun bun run test:bun
-docker run --rm -v "$repository:/work:ro" -w /work/qrace-control/bindings/javascript -e RFQONTROL_EMULATOR=$emulator denoland/deno task test:deno
+emulator=/work/target/toolchains/release/qrace-control-emulator
+docker run --rm -v "$repository:/work:ro" -w /work/qrace-control/bindings/javascript -e QRACE_CONTROL_EMULATOR=$emulator oven/bun bun run test:bun
+docker run --rm -v "$repository:/work:ro" -w /work/qrace-control/bindings/javascript -e QRACE_CONTROL_EMULATOR=$emulator denoland/deno task test:deno
 ```

@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -13,7 +13,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:rfqontrol/rfqontrol.dart';
+import 'package:qrace_control/qrace_control.dart';
 
 import 'utils/checks.dart';
 import 'utils/two_qubits.dart';
@@ -110,14 +110,14 @@ Future<void> main() async {
   });
 
   await test('A mistake in a program is an error with where it is', () async {
-    final error = await getThrown<RfqontrolException>(() => compileTwoQubits('qubit q;\n\n  ¤'));
+    final error = await getThrown<ControlException>(() => compileTwoQubits('qubit q;\n\n  ¤'));
 
     expect(error.kind == ErrorKind.invalidInput);
     expect(error.line == 3 && error.column == 3, '${error.line}:${error.column}');
   });
 
   await test('What cannot be used is refused', () async {
-    final error = await getThrown<RfqontrolException>(
+    final error = await getThrown<ControlException>(
       () => compile(one, device: device, hardware: hardware, maxOperations: 1),
     );
     expect(error.kind == ErrorKind.unsupported);

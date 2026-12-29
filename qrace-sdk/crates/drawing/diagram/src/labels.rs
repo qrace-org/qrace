@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,7 +14,7 @@
 
 use std::f64::consts::PI;
 
-use alqontrol_evaluator::{Gate, Instruction};
+use qrace_sdk_evaluator::{Gate, Instruction};
 
 /// The parts of a turn an angle is written as a fraction of π for.
 const DENOMINATORS: [i64; 9] = [1, 2, 3, 4, 5, 6, 8, 12, 16];

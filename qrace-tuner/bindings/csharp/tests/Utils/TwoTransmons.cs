@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,22 +10,22 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-namespace RfqontrolTuner.Tests.Utils;
+namespace Qrace.Tuner.Tests.Utils;
 
-/// <summary>A test chip on rfqontrol's twin, and sessions that tune it.</summary>
+/// <summary>A test chip on qrace-control's twin, and sessions that tune it.</summary>
 internal sealed class TwoTransmons : IDisposable
 {
     /// <summary>A dataset that was recorded on a real chip.</summary>
     internal static readonly string Recorded =
         Repository.GetPath("crates/tuner/tests/data/resonator_spectroscopy/20240904-151511-375");
 
-    private readonly Rfqontrol.Twin twin;
+    private readonly Qrace.Control.Twin twin;
 
     internal TwoTransmons()
     {
-        using var chip = Rfqontrol.Chip.FromFile(GetPath("chip.toml"));
-        using var wiring = Rfqontrol.Wiring.FromFile(GetPath("wiring.toml"));
-        twin = Rfqontrol.Twin.Start(chip, wiring, new Rfqontrol.TwinOptions { Cluster = "cluster0" });
+        using var chip = Qrace.Control.Chip.FromFile(GetPath("chip.toml"));
+        using var wiring = Qrace.Control.Wiring.FromFile(GetPath("wiring.toml"));
+        twin = Qrace.Control.Twin.Start(chip, wiring, new Qrace.Control.TwinOptions { Cluster = "cluster0" });
         Options = GetOptions(twin.ClusterAddress);
     }
 

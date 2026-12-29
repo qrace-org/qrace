@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -23,8 +23,8 @@ using System.Numerics;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using Rfqontrol;
-using Tuner = RfqontrolTuner;
+using Qrace.Control;
+using Tuner = Qrace.Tuner;
 
 var folder = args[0];
 var port = args.Length > 1 ? int.Parse(args[1]) : 8000;

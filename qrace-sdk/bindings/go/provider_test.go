@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -11,7 +11,7 @@
 // that they have been altered from the originals.
 //
 
-package alqontrol_test
+package qrace_test
 
 import (
 	"context"
@@ -24,8 +24,8 @@ import (
 	"testing"
 	"time"
 
-	alqontrol "github.com/chalmersnextlabs/alqontrol/bindings/go"
-	. "github.com/chalmersnextlabs/alqontrol/bindings/go/internal/testutils"
+	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	. "github.com/qrace-org/qrace/qrace-sdk/bindings/go/internal/testutils"
 )
 
 // Kept, the server runs until this process ends: a pipe that nothing refers to is closed, and would stop it.
@@ -46,22 +46,22 @@ func TestTheBackendsAreListedWithWhatTheyAre(t *testing.T) {
 
 func TestACircuitFittedToABackendIsRunOnIt(t *testing.T) {
 	backend := getSimulator()
-	fitted := Must(alqontrol.Transpile(t.Context(), MakeBellPair(), Must(backend.Target()), nil))
+	fitted := Must(qrace.Transpile(t.Context(), MakeBellPair(), Must(backend.Target()), nil))
 
-	job := Must(backend.Run([]*alqontrol.QuantumCircuit{fitted.Circuit}, &alqontrol.RunOptions{Shots: 100}))
+	job := Must(backend.Run([]*qrace.QuantumCircuit{fitted.Circuit}, &qrace.RunOptions{Shots: 100}))
 
-	RequireEqual(t, Must(job.Wait(t.Context(), nil)), alqontrol.JobStatusDone)
+	RequireEqual(t, Must(job.Wait(t.Context(), nil)), qrace.JobStatusDone)
 	result := Must(job.Result(t.Context()))
 	RequireEqual(t, result.Shots, 100)
 	requireCounts(t, result.GetCounts(), map[string]int{"00": 50, "11": 50})
 }
 
 func TestAClientWithAKeySendsJobsForItsUsers(t *testing.T) {
-	backendItself := Must(alqontrol.NewProviderWithKey(Must(standIn()).URL, "lab", StandInClientKey))
+	backendItself := Must(qrace.NewProviderWithKey(Must(standIn()).URL, "lab", StandInClientKey))
 	ofAda := Must(backendItself.ForUser("ada"))
-	circuits := []*alqontrol.QuantumCircuit{MakeBellPair()}
+	circuits := []*qrace.QuantumCircuit{MakeBellPair()}
 
-	job := Must(Must(ofAda.GetBackend("sim_3q")).Run(circuits, &alqontrol.RunOptions{Shots: 10}))
+	job := Must(Must(ofAda.GetBackend("sim_3q")).Run(circuits, &qrace.RunOptions{Shots: 10}))
 
 	found := Must(Must(ofAda.Job(job.JobID())).Result(t.Context()))
 	requireCounts(t, found.GetCounts(), map[string]int{"00": 5, "11": 5})
@@ -71,7 +71,7 @@ func TestAClientWithAKeySendsJobsForItsUsers(t *testing.T) {
 }
 
 func TestAKeyThatCannotBeReadIsRefused(t *testing.T) {
-	_, err := alqontrol.NewProviderWithKey(Must(standIn()).URL, "lab", "missing.key")
+	_, err := qrace.NewProviderWithKey(Must(standIn()).URL, "lab", "missing.key")
 
 	if err == nil || !strings.Contains(err.Error(), "missing.key") {
 		t.Errorf("the error is %v", err)
@@ -82,7 +82,7 @@ func TestTheCircuitsOfAJobHaveCountsOfTheirOwn(t *testing.T) {
 	both := MakeBellPair().Copy()
 	both.MeasureAll()
 
-	job := Must(getSimulator().Run([]*alqontrol.QuantumCircuit{MakeBellPair(), both}, nil))
+	job := Must(getSimulator().Run([]*qrace.QuantumCircuit{MakeBellPair(), both}, nil))
 	result := Must(job.Result(t.Context()))
 
 	RequireEqual(t, result.Shots, 1024)
@@ -96,7 +96,7 @@ func TestTheCircuitsOfAJobHaveCountsOfTheirOwn(t *testing.T) {
 }
 
 func TestAJobIsFoundByItsID(t *testing.T) {
-	sent := Must(getSimulator().Run(makeBellPairs(), &alqontrol.RunOptions{Shots: 10}))
+	sent := Must(getSimulator().Run(makeBellPairs(), &qrace.RunOptions{Shots: 10}))
 
 	found := Must(makeProvider(StandInToken).Job(sent.JobID()))
 
@@ -110,15 +110,15 @@ func TestACancelledJobHasNoResult(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	RequireEqual(t, Must(job.Status()), alqontrol.JobStatusCancelled)
+	RequireEqual(t, Must(job.Status()), qrace.JobStatusCancelled)
 	_, err := job.Result(t.Context())
-	RequireRefused(t, err, alqontrol.BackendError, "was cancelled")
+	RequireRefused(t, err, qrace.BackendError, "was cancelled")
 }
 
 func TestAStatusIsFinalOnceTheJobHasEnded(t *testing.T) {
-	statuses := []alqontrol.JobStatus{
-		alqontrol.JobStatusQueued, alqontrol.JobStatusRunning, alqontrol.JobStatusDone,
-		alqontrol.JobStatusCancelled, alqontrol.JobStatusFailed,
+	statuses := []qrace.JobStatus{
+		qrace.JobStatusQueued, qrace.JobStatusRunning, qrace.JobStatusDone,
+		qrace.JobStatusCancelled, qrace.JobStatusFailed,
 	}
 
 	isFinal := []bool{}
@@ -134,9 +134,9 @@ func TestWaitingEndsAtItsTimeout(t *testing.T) {
 	job := Must(makeProvider(StandInToken).Job("queued-job"))
 
 	for _, timeout := range []time.Duration{0, 10 * time.Millisecond} {
-		status := Must(job.Wait(t.Context(), &alqontrol.WaitOptions{Timeout: &timeout}))
+		status := Must(job.Wait(t.Context(), &qrace.WaitOptions{Timeout: &timeout}))
 
-		RequireEqual(t, status, alqontrol.JobStatusQueued)
+		RequireEqual(t, status, qrace.JobStatusQueued)
 	}
 }
 
@@ -156,35 +156,35 @@ func TestATimeoutBelow0IsRefused(t *testing.T) {
 	job := Must(makeProvider(StandInToken).Job("queued-job"))
 	timeout := -time.Second
 
-	_, err := job.Wait(t.Context(), &alqontrol.WaitOptions{Timeout: &timeout})
+	_, err := job.Wait(t.Context(), &qrace.WaitOptions{Timeout: &timeout})
 
-	RequireRefused(t, err, alqontrol.InvalidInput, "'Timeout' is -1s")
+	RequireRefused(t, err, qrace.InvalidInput, "'Timeout' is -1s")
 }
 
 func TestWhatTheServerRefusesIsAnErrorOfItsKind(t *testing.T) {
 	_, failed := Must(makeProvider(StandInToken).Job("failed-job")).Result(t.Context())
-	RequireRefused(t, failed, alqontrol.BackendError, "qubit 0 is not calibrated")
+	RequireRefused(t, failed, qrace.BackendError, "qubit 0 is not calibrated")
 
-	_, tooMany := getSimulator().Run(makeBellPairs(), &alqontrol.RunOptions{Shots: 1_000_001})
-	RequireRefused(t, tooMany, alqontrol.InvalidInput, "at most 1000000 shots")
+	_, tooMany := getSimulator().Run(makeBellPairs(), &qrace.RunOptions{Shots: 1_000_001})
+	RequireRefused(t, tooMany, qrace.InvalidInput, "at most 1000000 shots")
 
 	_, stranger := makeProvider("another").Backends()
-	RequireRefused(t, stranger, alqontrol.InvalidInput, "the token is not valid")
+	RequireRefused(t, stranger, qrace.InvalidInput, "the token is not valid")
 
-	_, nobody := Must(alqontrol.NewProvider("http://127.0.0.1:1", "")).Backends()
-	RequireRefused(t, nobody, alqontrol.ConnectionError, "")
+	_, nobody := Must(qrace.NewProvider("http://127.0.0.1:1", "")).Backends()
+	RequireRefused(t, nobody, qrace.ConnectionError, "")
 }
 
-func makeProvider(token string) *alqontrol.Provider {
-	return Must(alqontrol.NewProvider(Must(standIn()).URL, token))
+func makeProvider(token string) *qrace.Provider {
+	return Must(qrace.NewProvider(Must(standIn()).URL, token))
 }
 
-func getSimulator() *alqontrol.Backend {
+func getSimulator() *qrace.Backend {
 	return Must(makeProvider(StandInToken).GetBackend("sim_3q"))
 }
 
-func makeBellPairs() []*alqontrol.QuantumCircuit {
-	return []*alqontrol.QuantumCircuit{MakeBellPair()}
+func makeBellPairs() []*qrace.QuantumCircuit {
+	return []*qrace.QuantumCircuit{MakeBellPair()}
 }
 
 func requireCounts(t *testing.T, counts, expected map[string]int) {

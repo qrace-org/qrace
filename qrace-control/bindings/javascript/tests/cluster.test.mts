@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -15,8 +15,8 @@ import { readFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { test } from 'node:test';
 
-import { Cluster, RfqontrolError } from '@placeholder/rfqontrol';
-import { Chip, Twin, type TwinOptions, Wiring } from '@placeholder/rfqontrol/twin';
+import { Cluster, ControlError } from '@qrace/control';
+import { Chip, Twin, type TwinOptions, Wiring } from '@qrace/control/twin';
 import { CHIP_PATH, PROGRAM_PATH, WIRING_PATH } from './utils/files.mts';
 import { compileForCluster, ONE } from './utils/programs.mts';
 
@@ -30,7 +30,7 @@ bit point;
 cal {
   port q0_res;
   frame q0_ro = newframe(q0_res, 6.4995e9, 0.0);
-  @rfqontrol.clock q0.ro
+  @qrace.clock q0.ro
   frame q0_acquire = newframe(q0_res, 6.4995e9, 0.0);
   play(q0_ro, constant(0.05, 1200ns));
   delay[100ns] q0_acquire;
@@ -105,7 +105,7 @@ test('a call that fails does not keep the next one from being made', async () =>
   const failed = cluster.getResults(instructions);
   const identity = cluster.getIdentity();
 
-  await assert.rejects(failed, { name: 'RfqontrolError', kind: 'protocol' });
+  await assert.rejects(failed, { name: 'ControlError', kind: 'protocol' });
   assert.equal((await identity).manufacturer, 'Qblox');
 });
 
@@ -119,7 +119,7 @@ test('a run whose cluster is closed meanwhile is refused', async () => {
 
   for (const run of await runs) {
     assert.ok(run.status === 'rejected');
-    assert.match(String(run.reason), /RfqontrolError: invalid input: the cluster is closed/);
+    assert.match(String(run.reason), /ControlError: invalid input: the cluster is closed/);
   }
 });
 
@@ -135,7 +135,7 @@ test('a call is refused alike if the cluster is closed before the library begins
   const identity = cluster.getIdentity();
   setImmediate(() => cluster.close());
 
-  await assert.rejects(identity, { name: 'RfqontrolError', message: /the cluster is closed/ });
+  await assert.rejects(identity, { name: 'ControlError', message: /the cluster is closed/ });
   await Promise.all(busy);
 });
 
@@ -175,19 +175,19 @@ test('a cluster that is closed, or not there, is an error', async () => {
   cluster.close();
   cluster.close();
 
-  const closed = { name: 'RfqontrolError', message: /the cluster is closed/ };
+  const closed = { name: 'ControlError', message: /the cluster is closed/ };
   await assert.rejects(cluster.getIdentity(), closed);
 
   twin.stop();
   twin.stop();
   await assert.rejects(
     Cluster.connect(twin.clusterAddress, { timeout: 1 }),
-    (error) => error instanceof RfqontrolError && error.kind === 'connection',
+    (error) => error instanceof ControlError && error.kind === 'connection',
   );
 });
 
 test('what cannot be used is refused before a cluster or a twin has it', async () => {
-  const invalid = { name: 'RfqontrolError', kind: 'invalid input' };
+  const invalid = { name: 'ControlError', kind: 'invalid input' };
 
   for (const timeout of [0, -1, Number.NaN, Number.POSITIVE_INFINITY, 1e9]) {
     await assert.rejects(Cluster.connect('localhost:1', { timeout }), invalid, String(timeout));

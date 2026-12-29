@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -79,12 +79,12 @@ pub fn get_c_type(abi: &Abi, name: &str) -> String {
     format!("C{}.{name}", get_module_name(abi))
 }
 
-/// `RfqontrolTwin`, which the module of the C header has with a `C` before it.
+/// `QraceTwin`, which the module of the C header has with a `C` before it.
 fn get_module_name(abi: &Abi) -> String {
     to_pascal_case(&split_words(&abi.name))
 }
 
-/// `RfqontrolTwinLayer`.
+/// `QraceTwinLayer`.
 fn get_layer_name(abi: &Abi) -> String {
     format!("{}Layer", get_module_name(abi))
 }

@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -21,8 +21,8 @@ use std::time::Duration;
 use pyo3::prelude::*;
 use pyo3::types::PyMapping;
 use pythonize::{depythonize, pythonize};
-use rfqontrol::Result;
-use rfqontrol::qblox::{
+use qrace_control::Result;
+use qrace_control::qblox::{
     Acquisition as RustAcquisition, AcquisitionData as RustAcquisitionData,
     AcquisitionResult as RustAcquisitionResult, AcquisitionSpec as RustAcquisitionSpec,
     AcquisitionValues, Bins as RustBins, ChannelMap, Cluster as RustCluster,
@@ -31,7 +31,7 @@ use rfqontrol::qblox::{
     Sequence as RustSequence, SequencerStatus as RustSequencerStatus, Waveform as RustWaveform,
     compile as compile_schedule, join_bits as join_register_bits,
 };
-use rfqontrol::schedule::Complex64;
+use qrace_control::schedule::Complex64;
 use serde_json::{Map, Value};
 
 use crate::documents::{ClusterInstructions, CompiledInstructions, HardwareConfig, TimedSchedule};
@@ -43,7 +43,7 @@ const DEFAULT_TIMEOUT: f64 = 10.0;
 
 record! {
     /// Samples a program plays, or integrates an input against.
-    Waveform(RustWaveform) in "rfqontrol.qblox" {
+    Waveform(RustWaveform) in "qrace.control.qblox" {
         data,
         index = None,
     }
@@ -52,7 +52,7 @@ record! {
 
 record! {
     /// Room for what a program acquires.
-    AcquisitionSpec(RustAcquisitionSpec) in "rfqontrol.qblox" {
+    AcquisitionSpec(RustAcquisitionSpec) in "qrace.control.qblox" {
         num_bins,
         index = None,
     }
@@ -60,7 +60,7 @@ record! {
 
 record! {
     /// What one sequencer runs, as in the sequence files of qblox-instruments.
-    Sequence(RustSequence) in "rfqontrol.qblox" {
+    Sequence(RustSequence) in "qrace.control.qblox" {
         program,
         waveforms = Default::default(),
         weights = Default::default(),
@@ -91,12 +91,12 @@ fn read_sequence_file(py: Python<'_>, path: &Path) -> PyResult<RustSequence> {
 
 record! {
     /// The version of the SCPI command set a cluster's firmware speaks.
-    ScpiVersion(RustScpiVersion) in "rfqontrol.qblox" { major, minor }
+    ScpiVersion(RustScpiVersion) in "qrace.control.qblox" { major, minor }
 }
 
 record! {
     /// A cluster's answer to `*IDN?`.
-    Identity(RustIdentity) in "rfqontrol.qblox" {
+    Identity(RustIdentity) in "qrace.control.qblox" {
         manufacturer,
         model,
         serial,
@@ -107,12 +107,12 @@ record! {
 
 record! {
     /// A module in one of a cluster's slots.
-    Module(RustModule) in "rfqontrol.qblox" { slot, model, is_rf }
+    Module(RustModule) in "qrace.control.qblox" { slot, model, is_rf }
 }
 
 record! {
     /// A sequencer's status.
-    SequencerStatus(RustSequencerStatus) in "rfqontrol.qblox" {
+    SequencerStatus(RustSequencerStatus) in "qrace.control.qblox" {
         status,
         state,
         exit_code,
@@ -125,32 +125,32 @@ record! {
 
 record! {
     /// The raw input of one path.
-    ScopePath(RustScopePath) in "rfqontrol.qblox" { data, is_out_of_range, avg_cnt }
+    ScopePath(RustScopePath) in "qrace.control.qblox" { data, is_out_of_range, avg_cnt }
 }
 
 record! {
     /// The raw input traces.
-    Scope(RustScope) in "rfqontrol.qblox" { path0, path1 }
+    Scope(RustScope) in "qrace.control.qblox" { path0, path1 }
 }
 
 record! {
     /// The integrated input of each path, averaged over the bin's acquisitions.
-    Integration(RustIntegration) in "rfqontrol.qblox" { path0, path1 }
+    Integration(RustIntegration) in "qrace.control.qblox" { path0, path1 }
 }
 
 record! {
     /// One entry per bin. A bin nothing was acquired into is NaN, with an `avg_cnt` of 0.
-    Bins(RustBins) in "rfqontrol.qblox" { integration, threshold, avg_cnt }
+    Bins(RustBins) in "qrace.control.qblox" { integration, threshold, avg_cnt }
 }
 
 record! {
     /// What one acquisition of a sequencer holds: its scope traces and its bins.
-    AcquisitionData(RustAcquisitionData) in "rfqontrol.qblox" { scope, bins }
+    AcquisitionData(RustAcquisitionData) in "qrace.control.qblox" { scope, bins }
 }
 
 record! {
     /// One named acquisition of a sequencer.
-    Acquisition(RustAcquisition) in "rfqontrol.qblox" { index, acquisition }
+    Acquisition(RustAcquisition) in "qrace.control.qblox" { index, acquisition }
 }
 
 /// How many repetitions counted each number of triggers.
@@ -162,7 +162,7 @@ pub(crate) struct Counts {
 
 record! {
     /// How many repetitions counted each number of triggers; a count that none had is left out.
-    Distribution(Counts) in "rfqontrol.qblox" { counts, occurrences }
+    Distribution(Counts) in "qrace.control.qblox" { counts, occurrences }
     check |distribution| check_distribution(distribution);
 }
 
@@ -295,7 +295,7 @@ fn read_values(result: &mut RustAcquisitionResult) -> PyResult<()> {
 
 record! {
     /// What the acquisitions of one label measured. A value nothing was acquired for is NaN.
-    AcquisitionResult(RustAcquisitionResult) in "rfqontrol.qblox" {
+    AcquisitionResult(RustAcquisitionResult) in "qrace.control.qblox" {
         protocol,
         bin_mode,
         repetitions,
@@ -308,7 +308,7 @@ record! {
 ///
 /// Calls from several threads run one at a time. Close it when done, or use it in a `with`
 /// statement.
-#[pyclass(module = "rfqontrol.qblox")]
+#[pyclass(module = "qrace.control.qblox")]
 pub(crate) struct Cluster {
     // Python shares the object between threads, so the connection is behind a `Mutex`, a lock
     // that owns what it guards. None once it is closed.
@@ -715,7 +715,7 @@ impl Cluster {
 fn get_module_parameter(
     parameter: &Bound<'_, PyAny>,
     index: i64,
-) -> PyResult<rfqontrol::qblox::ModuleParameter> {
+) -> PyResult<qrace_control::qblox::ModuleParameter> {
     let parameter: ModuleParameter = get_argument(parameter, "parameter")?;
     let index = get_index("number of an output, an input or an oscillator", index)?;
     Ok(parameter.at(index))

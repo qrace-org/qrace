@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,9 +10,9 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-using RfqontrolTuner.Generated;
+using QraceTuner.Generated;
 
-namespace RfqontrolTuner;
+namespace Qrace.Tuner;
 
 /// <summary>What a node measured, and what it found in that.</summary>
 /// <param name="Node">The name of the node.</param>
@@ -23,20 +23,20 @@ public sealed record NodeRun(
     string Node,
     Dataset Dataset,
     IReadOnlyDictionary<string, IReadOnlyDictionary<string, Fit>> Fits,
-    IReadOnlyDictionary<string, RfqontrolTunerException> Failures)
+    IReadOnlyDictionary<string, TunerException> Failures)
 {
     /// <summary>Copies a run out of the library.</summary>
-    internal static NodeRun Copy(RfqTunerRun handle)
+    internal static NodeRun Copy(QraceTunerRun handle)
     {
         var fits = new Dictionary<string, IReadOnlyDictionary<string, Fit>>();
-        var failures = new Dictionary<string, RfqontrolTunerException>();
-        var count = RfqTunerApi.RunGetCount(handle);
+        var failures = new Dictionary<string, TunerException>();
+        var count = QraceTunerApi.RunGetCount(handle);
         for (nuint index = 0; index < count; index++)
         {
-            var outcome = RfqTunerApi.RunGet(handle, index);
-            if (outcome.Status == RfqTunerStatus.Ok)
+            var outcome = QraceTunerApi.RunGet(handle, index);
+            if (outcome.Status == QraceTunerStatus.Ok)
             {
-                using var found = RfqTunerApi.RunGetFits(handle, index);
+                using var found = QraceTunerApi.RunGetFits(handle, index);
                 fits.Add(outcome.Element!, Fit.CopyAll(found));
             }
             else
@@ -44,12 +44,12 @@ public sealed record NodeRun(
                 failures.Add(outcome.Element!, GetFailure(outcome));
             }
         }
-        using var dataset = RfqTunerApi.RunGetDataset(handle);
-        return new NodeRun(RfqTunerApi.RunGetNode(handle)!, Dataset.Copy(dataset), fits, failures);
+        using var dataset = QraceTunerApi.RunGetDataset(handle);
+        return new NodeRun(QraceTunerApi.RunGetNode(handle)!, Dataset.Copy(dataset), fits, failures);
     }
 
-    private static RfqontrolTunerException GetFailure(RfqTunerOutcome outcome)
+    private static TunerException GetFailure(QraceTunerOutcome outcome)
     {
-        return new RfqontrolTunerException(outcome.Message!, RfqontrolTunerException.GetKind(outcome.Status));
+        return new TunerException(outcome.Message!, TunerException.GetKind(outcome.Status));
     }
 }

@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,7 +12,7 @@
 
 //! Moves qubits next to one another, by swaps, for each `cx` between them.
 
-use alqontrol_evaluator::Instruction;
+use qrace_sdk_evaluator::Instruction;
 
 use crate::controls::add_cx;
 use crate::couplings::Couplings;

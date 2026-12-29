@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,9 +10,9 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-use alqontrol_evaluator::{get_input_names, get_standard_gate, is_constant};
-use rfqontrol_error::Result;
-use rfqontrol_qasm::ast::{Expression, ExpressionKind, StatementKind};
+use qrace_control_error::Result;
+use qrace_control_qasm::ast::{Expression, ExpressionKind, StatementKind};
+use qrace_sdk_evaluator::{get_input_names, get_standard_gate, is_constant};
 
 use super::{
     QuantumCircuit, check_are_distinct, check_counts, check_is_name, get_invalid, get_operands,
@@ -98,7 +98,7 @@ impl QuantumCircuit {
 /// The angle a text says.
 fn read_angle(text: &str) -> Result<Expression> {
     let refuse = |why: &str| get_invalid(format!("the angle '{text}' {why}"));
-    let mut program = rfqontrol_qasm::parse(&format!("{text};"))
+    let mut program = qrace_control_qasm::parse(&format!("{text};"))
         .map_err(|error| refuse(&format!("cannot be read: {}", error.message)))?;
     let statement = program.statements.pop();
     // `Some(..)` with a pattern inside: a statement there is, which is an expression.

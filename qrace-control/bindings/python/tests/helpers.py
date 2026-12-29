@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -15,8 +15,8 @@
 import json
 from typing import Any
 
-from rfqontrol import DeviceConfig, Schedule
-from rfqontrol.qblox import HardwareConfig, TimedSchedule
+from qrace.control import DeviceConfig, Schedule
+from qrace.control.qblox import HardwareConfig, TimedSchedule
 
 
 def as_device(value: Any) -> DeviceConfig:

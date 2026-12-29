@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -16,7 +16,7 @@
 //! say how a gate moves, the program is evaluated again from the steps its angles were at: one that
 //! would be given 0.01 more is then 0.01 past its step.
 
-use rfqontrol_error::{Error, ErrorKind, Result};
+use qrace_control_error::{Error, ErrorKind, Result};
 
 /// Every angle that a program rounded to a step of its size, in order.
 #[derive(Debug, Clone, PartialEq, Default)]

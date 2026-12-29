@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,13 +14,13 @@ mod utils;
 
 use std::collections::BTreeMap;
 
-use alqontrol_simulator::{Counts, get_counts_of_shots};
-use rfqontrol_error::Result;
+use qrace_control_error::Result;
+use qrace_sdk_simulator::{Counts, get_counts_of_shots};
 use utils::{list, parse};
 
 /// Counts the shots of a program from the values each of its bits was measured as.
 fn count_shots(program: &str, measured: &[(&str, &[f64])]) -> Result<Counts> {
-    let evaluation = alqontrol_evaluator::evaluate(&parse(program)).unwrap();
+    let evaluation = qrace_sdk_evaluator::evaluate(&parse(program)).unwrap();
     let mut values = BTreeMap::new();
     for (name, bits) in measured {
         values.insert((*name).to_owned(), bits.to_vec());

@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -16,16 +16,16 @@
 
 mod utils;
 
-use rfqontrol_error::ErrorKind;
-use rfqontrol_qasm::parse;
+use qrace_control_error::ErrorKind;
+use qrace_control_qasm::parse;
 use serde_json::Value;
 
 use utils::get_cases;
 
 /// Fixtures whose programs the reference fails on with a fault of its own, not a refusal:
-/// an empty program, and a `creg` argument with a size. rfqontrol parses them.
+/// an empty program, and a `creg` argument with a size. qrace-control parses them.
 const REFERENCE_FAULTS: &str = "reference_faults";
-/// Fixtures whose programs the reference parses and rfqontrol refuses: numbers that do not
+/// Fixtures whose programs the reference parses and qrace-control refuses: numbers that do not
 /// fit in 64 bits.
 const STRICTER: &str = "stricter";
 const CUT_SHORT: &str = "cut_short";
@@ -37,7 +37,7 @@ fn is_as_the_reference(file: &str) -> bool {
 }
 
 /// Lists where two trees differ. Of a span only the start is compared: the reference ends a
-/// node at the first character of its last token, rfqontrol at the last character. The
+/// node at the first character of its last token, qrace-control at the last character. The
 /// reference gives some nodes no span at all.
 fn compare(ours: &Value, reference: &Value, path: &str, differences: &mut Vec<String>) {
     match (ours, reference) {

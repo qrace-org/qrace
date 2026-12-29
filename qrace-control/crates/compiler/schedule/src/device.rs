@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -21,7 +21,7 @@ use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 use num_complex::Complex64;
-use rfqontrol_error::{Error, ErrorKind, Result};
+use qrace_control_error::{Error, ErrorKind, Result};
 use serde::{Deserialize, Serialize};
 
 use crate::complex;
@@ -59,7 +59,7 @@ pub struct QuantumDevice {
     pub hardware_config: Option<serde_json::Value>,
     #[serde(default)]
     pub scheduling_strategy: SchedulingStrategy,
-    /// How a program is converted for this device. An extension of rfqontrol.
+    /// How a program is converted for this device. An extension of qrace-control.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub program_rules: Option<ProgramRules>,
 }
@@ -104,7 +104,7 @@ pub struct ControlledZ {
     #[serde(default, with = "number")]
     pub child_phase_correction: Option<f64>,
     /// A flux pulse of any shape, played instead of the square one. An extension of
-    /// rfqontrol.
+    /// qrace-control.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub flux_pulse: Option<FluxPulse>,
 }

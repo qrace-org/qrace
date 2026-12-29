@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -34,12 +34,12 @@ pub use pulses::*;
 use std::collections::BTreeMap;
 use std::ffi::c_char;
 
-use rfqontrol::schedule::{Complex64, DeviceOverrides, Operation, ReferencePoint, TimeRef};
-use rfqontrol::{Error, ErrorKind, Result};
+use qrace_control::schedule::{Complex64, DeviceOverrides, Operation, ReferencePoint, TimeRef};
+use qrace_control::{Error, ErrorKind, Result};
 use serde_json::{Number, Value};
 
 use crate::documents::{free, put};
-use crate::error::RfqStatus;
+use crate::error::QraceControlStatus;
 use crate::text::{get_array, get_text};
 
 pub(super) const REFERENCE_POINTS: [ReferencePoint; 3] = [
@@ -56,12 +56,12 @@ const TIME_REFS: [TimeRef; 5] = [
 ];
 
 /// An operation of a schedule, checked.
-pub struct RfqOperation(pub(crate) Operation);
+pub struct QraceControlOperation(pub(crate) Operation);
 
 /// A complex number.
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
-pub struct RfqComplex {
+pub struct QraceControlComplex {
     pub re: f64,
     pub im: f64,
 }
@@ -70,132 +70,132 @@ pub struct RfqComplex {
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[allow(non_camel_case_types)]
-pub enum RfqReferencePoint {
-    RFQ_REFERENCE_POINT_START = 1,
-    RFQ_REFERENCE_POINT_CENTER = 2,
-    RFQ_REFERENCE_POINT_END = 3,
+pub enum QraceControlReferencePoint {
+    QRACE_CONTROL_REFERENCE_POINT_START = 1,
+    QRACE_CONTROL_REFERENCE_POINT_CENTER = 2,
+    QRACE_CONTROL_REFERENCE_POINT_END = 3,
 }
 
 /// How a loop is run. 0 is the default, which writes it out unless it is told otherwise.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[allow(non_camel_case_types)]
-pub enum RfqLoopStrategy {
+pub enum QraceControlLoopStrategy {
     /// The instrument runs the loop: its program has the body once.
-    RFQ_LOOP_STRATEGY_REALTIME = 1,
+    QRACE_CONTROL_LOOP_STRATEGY_REALTIME = 1,
     /// The body is written out in the timed schedule, pass after pass.
-    RFQ_LOOP_STRATEGY_UNROLLED = 2,
+    QRACE_CONTROL_LOOP_STRATEGY_UNROLLED = 2,
 }
 
 /// Which of the measurements a conditional operation is on came to 1 for it to be done. 0 is
-/// `RFQ_TRIGGER_OPERATOR_OR`.
+/// `QRACE_CONTROL_TRIGGER_OPERATOR_OR`.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[allow(non_camel_case_types)]
-pub enum RfqTriggerOperator {
-    RFQ_TRIGGER_OPERATOR_OR = 1,
-    RFQ_TRIGGER_OPERATOR_NOR = 2,
-    RFQ_TRIGGER_OPERATOR_AND = 3,
-    RFQ_TRIGGER_OPERATOR_NAND = 4,
-    RFQ_TRIGGER_OPERATOR_XOR = 5,
-    RFQ_TRIGGER_OPERATOR_XNOR = 6,
+pub enum QraceControlTriggerOperator {
+    QRACE_CONTROL_TRIGGER_OPERATOR_OR = 1,
+    QRACE_CONTROL_TRIGGER_OPERATOR_NOR = 2,
+    QRACE_CONTROL_TRIGGER_OPERATOR_AND = 3,
+    QRACE_CONTROL_TRIGGER_OPERATOR_NAND = 4,
+    QRACE_CONTROL_TRIGGER_OPERATOR_XOR = 5,
+    QRACE_CONTROL_TRIGGER_OPERATOR_XNOR = 6,
 }
 
 /// The counts of triggers a thresholded count is 1 for. 0 is
-/// `RFQ_TRIGGER_CONDITION_GREATER_THAN_EQUAL_TO`.
+/// `QRACE_CONTROL_TRIGGER_CONDITION_GREATER_THAN_EQUAL_TO`.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[allow(non_camel_case_types)]
-pub enum RfqTriggerCondition {
-    RFQ_TRIGGER_CONDITION_LESS_THAN = 1,
-    RFQ_TRIGGER_CONDITION_GREATER_THAN_EQUAL_TO = 2,
+pub enum QraceControlTriggerCondition {
+    QRACE_CONTROL_TRIGGER_CONDITION_LESS_THAN = 1,
+    QRACE_CONTROL_TRIGGER_CONDITION_GREATER_THAN_EQUAL_TO = 2,
 }
 
-/// The trigger of a window whose time a time tag is. 0 is `RFQ_TIME_SOURCE_FIRST`.
+/// The trigger of a window whose time a time tag is. 0 is `QRACE_CONTROL_TIME_SOURCE_FIRST`.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[allow(non_camel_case_types)]
-pub enum RfqTimeSource {
-    RFQ_TIME_SOURCE_FIRST = 1,
-    RFQ_TIME_SOURCE_SECOND = 2,
-    RFQ_TIME_SOURCE_LAST = 3,
+pub enum QraceControlTimeSource {
+    QRACE_CONTROL_TIME_SOURCE_FIRST = 1,
+    QRACE_CONTROL_TIME_SOURCE_SECOND = 2,
+    QRACE_CONTROL_TIME_SOURCE_LAST = 3,
 }
 
-/// What the time of a time tag is counted from. 0 is `RFQ_TIME_REF_START`.
+/// What the time of a time tag is counted from. 0 is `QRACE_CONTROL_TIME_REF_START`.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[allow(non_camel_case_types)]
-pub enum RfqTimeRef {
-    RFQ_TIME_REF_START = 1,
-    RFQ_TIME_REF_END = 2,
-    RFQ_TIME_REF_FIRST = 3,
-    RFQ_TIME_REF_TIMESTAMP = 4,
+pub enum QraceControlTimeRef {
+    QRACE_CONTROL_TIME_REF_START = 1,
+    QRACE_CONTROL_TIME_REF_END = 2,
+    QRACE_CONTROL_TIME_REF_FIRST = 3,
+    QRACE_CONTROL_TIME_REF_TIMESTAMP = 4,
     /// The first trigger on `time_ref_port`.
-    RFQ_TIME_REF_PORT = 5,
+    QRACE_CONTROL_TIME_REF_PORT = 5,
 }
 
 /// How a numerical pulse's samples become samples on the instrument's time grid. 0 is
-/// `RFQ_INTERPOLATION_LINEAR`.
+/// `QRACE_CONTROL_INTERPOLATION_LINEAR`.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[allow(non_camel_case_types)]
-pub enum RfqInterpolation {
-    RFQ_INTERPOLATION_LINEAR = 1,
-    RFQ_INTERPOLATION_NEAREST = 2,
-    RFQ_INTERPOLATION_ZERO = 3,
-    RFQ_INTERPOLATION_SLINEAR = 4,
-    RFQ_INTERPOLATION_QUADRATIC = 5,
-    RFQ_INTERPOLATION_CUBIC = 6,
+pub enum QraceControlInterpolation {
+    QRACE_CONTROL_INTERPOLATION_LINEAR = 1,
+    QRACE_CONTROL_INTERPOLATION_NEAREST = 2,
+    QRACE_CONTROL_INTERPOLATION_ZERO = 3,
+    QRACE_CONTROL_INTERPOLATION_SLINEAR = 4,
+    QRACE_CONTROL_INTERPOLATION_QUADRATIC = 5,
+    QRACE_CONTROL_INTERPOLATION_CUBIC = 6,
 }
 
-/// A gate that is no more than its qubits, for `rfq_operation_gate`.
+/// A gate that is no more than its qubits, for `qrace_control_operation_gate`.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[allow(non_camel_case_types)]
-pub enum RfqGate {
-    /// On one qubit, as each up to `RFQ_GATE_T_DAGGER`.
-    RFQ_GATE_X = 1,
-    RFQ_GATE_Y = 2,
-    RFQ_GATE_X90 = 3,
-    RFQ_GATE_Y90 = 4,
-    RFQ_GATE_Z = 5,
-    RFQ_GATE_Z90 = 6,
-    RFQ_GATE_S = 7,
-    RFQ_GATE_S_DAGGER = 8,
-    RFQ_GATE_T = 9,
-    RFQ_GATE_T_DAGGER = 10,
-    /// On one qubit or more, as `RFQ_GATE_RESET`.
-    RFQ_GATE_H = 11,
+pub enum QraceControlGate {
+    /// On one qubit, as each up to `QRACE_CONTROL_GATE_T_DAGGER`.
+    QRACE_CONTROL_GATE_X = 1,
+    QRACE_CONTROL_GATE_Y = 2,
+    QRACE_CONTROL_GATE_X90 = 3,
+    QRACE_CONTROL_GATE_Y90 = 4,
+    QRACE_CONTROL_GATE_Z = 5,
+    QRACE_CONTROL_GATE_Z90 = 6,
+    QRACE_CONTROL_GATE_S = 7,
+    QRACE_CONTROL_GATE_S_DAGGER = 8,
+    QRACE_CONTROL_GATE_T = 9,
+    QRACE_CONTROL_GATE_T_DAGGER = 10,
+    /// On one qubit or more, as `QRACE_CONTROL_GATE_RESET`.
+    QRACE_CONTROL_GATE_H = 11,
     /// Waits for the qubits to relax.
-    RFQ_GATE_RESET = 12,
-    /// On a control and a target qubit, in that order, as `RFQ_GATE_CNOT`.
-    RFQ_GATE_CZ = 13,
-    RFQ_GATE_CNOT = 14,
+    QRACE_CONTROL_GATE_RESET = 12,
+    /// On a control and a target qubit, in that order, as `QRACE_CONTROL_GATE_CNOT`.
+    QRACE_CONTROL_GATE_CZ = 13,
+    QRACE_CONTROL_GATE_CNOT = 14,
 }
 
 /// What a device override is.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[allow(non_camel_case_types)]
-pub enum RfqOverrideKind {
+pub enum QraceControlOverrideKind {
     /// `number`.
-    RFQ_OVERRIDE_NUMBER = 1,
+    QRACE_CONTROL_OVERRIDE_NUMBER = 1,
     /// `text`.
-    RFQ_OVERRIDE_TEXT = 2,
+    QRACE_CONTROL_OVERRIDE_TEXT = 2,
     /// `flag`.
-    RFQ_OVERRIDE_FLAG = 3,
+    QRACE_CONTROL_OVERRIDE_FLAG = 3,
 }
 
 /// A value that replaces the device configuration's for one gate, by qblox-scheduler's name,
-/// such as `amp180`. `kind`, an `RfqOverrideKind`, says which of the values it is.
+/// such as `amp180`. `kind`, an `QraceControlOverrideKind`, says which of the values it is.
 #[repr(C)]
 #[derive(Debug)]
-pub struct RfqDeviceOverride {
+pub struct QraceControlDeviceOverride {
     /// Zero-terminated.
     pub name: *const c_char,
     pub kind: u32,
     pub number: f64,
-    /// Zero-terminated, or null if `kind` is not `RFQ_OVERRIDE_TEXT`.
+    /// Zero-terminated, or null if `kind` is not `QRACE_CONTROL_OVERRIDE_TEXT`.
     pub text: *const c_char,
     pub flag: bool,
 }
@@ -205,24 +205,24 @@ pub struct RfqDeviceOverride {
 /// before it ends, or at the start of the schedule for the first.
 #[repr(C)]
 #[derive(Debug)]
-pub struct RfqPlacement {
+pub struct QraceControlPlacement {
     /// The name others refer to it by, or null.
     pub label: *const c_char,
     pub rel_time: f64,
     /// The label of the operation it is placed against, or null for the one before it.
     pub ref_op: *const c_char,
-    /// An `RfqReferencePoint`, or 0 for the end.
+    /// An `QraceControlReferencePoint`, or 0 for the end.
     pub ref_pt: u32,
-    /// An `RfqReferencePoint`, or 0 for the start.
+    /// An `QraceControlReferencePoint`, or 0 for the start.
     pub ref_pt_new: u32,
 }
 
-/// One more place an operation may go: as `RfqPlacement`, from the operation labelled
+/// One more place an operation may go: as `QraceControlPlacement`, from the operation labelled
 /// `ref_schedulable`, or from the start of the schedule if it is null. The operation starts at
 /// the latest of its places.
 #[repr(C)]
 #[derive(Debug)]
-pub struct RfqTimingConstraint {
+pub struct QraceControlTimingConstraint {
     pub rel_time: f64,
     pub ref_schedulable: *const c_char,
     pub ref_pt: u32,
@@ -235,7 +235,7 @@ pub struct RfqTimingConstraint {
 ///
 /// `operation` must be null or a handle that was not freed before.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_operation_free(operation: *mut RfqOperation) {
+pub unsafe extern "C" fn qrace_control_operation_free(operation: *mut QraceControlOperation) {
     // SAFETY: as the caller guarantees.
     unsafe { free(operation) }
 }
@@ -355,7 +355,7 @@ unsafe fn get_terms(
 ///
 /// `overrides` must be null or point to `count` overrides, whose strings are as they say.
 unsafe fn get_overrides(
-    overrides: *const RfqDeviceOverride,
+    overrides: *const QraceControlDeviceOverride,
     count: usize,
 ) -> Result<DeviceOverrides> {
     // SAFETY: as the caller guarantees.
@@ -380,14 +380,14 @@ unsafe fn get_overrides(
 /// # Safety
 ///
 /// The text of `given` must be null or a zero-terminated string.
-unsafe fn get_override_value(name: &str, given: &RfqDeviceOverride) -> Result<Value> {
+unsafe fn get_override_value(name: &str, given: &QraceControlDeviceOverride) -> Result<Value> {
     let kinds = [
-        RfqOverrideKind::RFQ_OVERRIDE_NUMBER,
-        RfqOverrideKind::RFQ_OVERRIDE_TEXT,
-        RfqOverrideKind::RFQ_OVERRIDE_FLAG,
+        QraceControlOverrideKind::QRACE_CONTROL_OVERRIDE_NUMBER,
+        QraceControlOverrideKind::QRACE_CONTROL_OVERRIDE_TEXT,
+        QraceControlOverrideKind::QRACE_CONTROL_OVERRIDE_FLAG,
     ];
     match get_variant(given.kind, "kind", &kinds)? {
-        Some(RfqOverrideKind::RFQ_OVERRIDE_NUMBER) => {
+        Some(QraceControlOverrideKind::QRACE_CONTROL_OVERRIDE_NUMBER) => {
             // JSON has no NaN or infinity, and there is no `Number` for them.
             let Some(number) = Number::from_f64(given.number) else {
                 return Err(get_invalid(format!(
@@ -397,12 +397,12 @@ unsafe fn get_override_value(name: &str, given: &RfqDeviceOverride) -> Result<Va
             };
             Ok(Value::Number(number))
         }
-        Some(RfqOverrideKind::RFQ_OVERRIDE_TEXT) => {
+        Some(QraceControlOverrideKind::QRACE_CONTROL_OVERRIDE_TEXT) => {
             // SAFETY: as the caller guarantees.
             let text = unsafe { get_string(given.text, "text") }?;
             Ok(Value::String(text))
         }
-        Some(RfqOverrideKind::RFQ_OVERRIDE_FLAG) => Ok(Value::Bool(given.flag)),
+        Some(QraceControlOverrideKind::QRACE_CONTROL_OVERRIDE_FLAG) => Ok(Value::Bool(given.flag)),
         None => Err(get_invalid(format!("the override '{name}' has no kind"))),
     }
 }
@@ -413,9 +413,9 @@ unsafe fn get_override_value(name: &str, given: &RfqDeviceOverride) -> Result<Va
 ///
 /// `output` must be null or point to memory a pointer can be written to.
 unsafe fn make(
-    output: *mut *mut RfqOperation,
+    output: *mut *mut QraceControlOperation,
     operation: impl FnOnce() -> Result<Operation>,
-) -> RfqStatus {
+) -> QraceControlStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put(output, "operation", || {
@@ -423,17 +423,17 @@ unsafe fn make(
             operation
                 .check()
                 .map_err(|fault| get_invalid(format!("the operation {fault}")))?;
-            Ok(RfqOperation(operation))
+            Ok(QraceControlOperation(operation))
         })
     }
 }
 
 /// The complex number as the schedule keeps it.
-fn get_complex(value: RfqComplex) -> Complex64 {
+fn get_complex(value: QraceControlComplex) -> Complex64 {
     Complex64::new(value.re, value.im)
 }
 
-/// What an `RfqTimeRef` names; 0 is the default.
+/// What an `QraceControlTimeRef` names; 0 is the default.
 fn get_time_ref(time_ref: u32) -> Result<TimeRef> {
     Ok(get_variant(time_ref, "time_ref", &TIME_REFS)?.unwrap_or_default())
 }

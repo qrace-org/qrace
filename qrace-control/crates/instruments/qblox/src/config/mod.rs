@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -19,7 +19,7 @@ mod options;
 
 use std::collections::BTreeMap;
 
-use rfqontrol_error::{Error, ErrorKind, Result};
+use qrace_control_error::{Error, ErrorKind, Result};
 use serde::{Deserialize, Serialize};
 
 pub use connectivity::{Channel, ChannelKind, Connectivity, get_channel};
@@ -55,7 +55,7 @@ pub struct HardwareConfig {
     pub connectivity: Connectivity,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub compiler_options: Option<CompilerOptions>,
-    /// Read so that a file that has it is not refused; rfqontrol has no such options.
+    /// Read so that a file that has it is not refused; qrace-control has no such options.
     #[serde(default, skip_serializing)]
     compilation_passes: Option<serde_json::Value>,
 }
@@ -86,7 +86,7 @@ impl HardwareConfig {
     }
 
     /// Checks what the configuration holds, whatever is compiled with it: that it is one
-    /// rfqontrol reads, that each module is in a slot of its cluster, and that each frequency,
+    /// qrace-control reads, that each module is in a slot of its cluster, and that each frequency,
     /// attenuation and latency is one its instrument takes.
     ///
     /// # Errors

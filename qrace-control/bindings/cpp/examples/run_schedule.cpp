@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -23,20 +23,20 @@
 #include <variant>
 #include <vector>
 
-#include <rfqontrol.hpp>
+#include <qrace_control.hpp>
 
 namespace {
 
-void print_values(const std::string& label, const rfqontrol::AcquisitionResult& result) {
+void print_values(const std::string& label, const qrace::control::AcquisitionResult& result) {
     std::cout << label << ":";
     std::visit(
         [](const auto& measured) {
             using Result = std::decay_t<decltype(measured)>;
-            if constexpr (std::is_same_v<Result, rfqontrol::DistributionResult>) {
+            if constexpr (std::is_same_v<Result, qrace::control::DistributionResult>) {
                 for (const auto count : measured.counts) {
                     std::cout << " " << count;
                 }
-            } else if constexpr (std::is_same_v<Result, rfqontrol::TimeTracesResult>) {
+            } else if constexpr (std::is_same_v<Result, qrace::control::TimeTracesResult>) {
                 std::cout << " " << measured.values.size() << " windows";
             } else {
                 for (const auto& value : measured.values) {
@@ -53,16 +53,16 @@ void run(const std::vector<std::string>& arguments) {
         throw std::invalid_argument("usage: run_schedule ADDRESS SCHEDULE HARDWARE [DEVICE]");
     }
     const auto timed = arguments.size() == 4
-        ? rfqontrol::compile_to_device(
-              rfqontrol::Schedule::from_file(arguments[1]), rfqontrol::DeviceConfig::from_file(arguments[3]))
-        : rfqontrol::TimedSchedule::from_file(arguments[1]);
-    const auto hardware = rfqontrol::HardwareConfig::from_file(arguments[2]);
-    const auto compiled = rfqontrol::compile_timed_schedule(timed, hardware);
+        ? qrace::control::compile_to_device(
+              qrace::control::Schedule::from_file(arguments[1]), qrace::control::DeviceConfig::from_file(arguments[3]))
+        : qrace::control::TimedSchedule::from_file(arguments[1]);
+    const auto hardware = qrace::control::HardwareConfig::from_file(arguments[2]);
+    const auto compiled = qrace::control::compile_timed_schedule(timed, hardware);
     if (compiled.clusters.size() != 1) {
         throw std::invalid_argument("this example runs a schedule that uses exactly one cluster");
     }
 
-    rfqontrol::Cluster cluster(arguments[0]);
+    qrace::control::Cluster cluster(arguments[0]);
     for (const auto& [label, result] : cluster.run(compiled.clusters.begin()->second)) {
         print_values(label, result);
     }

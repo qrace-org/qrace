@@ -1,6 +1,6 @@
-# This code is part of rfqontrol-tuner.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -17,7 +17,7 @@
 # Without the address of a cluster, it starts a twin of the chip. R does one thing at a time, so a job is done before
 # the request for it is answered. Its server can be reached from the network, as R cannot listen on this computer alone.
 
-library(rfqontrol.tuner)
+library(qrace.tuner)
 
 QUBITS <- c("q06", "q07")
 CLUSTER <- "cluster0"
@@ -39,7 +39,7 @@ new_device <- function(folder, address) {
     device_config = read_device_config(file.path(folder, "device_config.toml")),
     node_config = read_node_config(file.path(folder, "node_config.toml")),
     tuner_hardware = read_hardware_config(file.path(folder, "hardware.json")),
-    hardware = rfqontrol::read_hardware_config(file.path(folder, "hardware.json")),
+    hardware = qrace.control::read_hardware_config(file.path(folder, "hardware.json")),
     properties = "{}",
     calibrations = ""
   )
@@ -85,16 +85,16 @@ calibrate_readout <- function(device) {
 
 # Runs a program, and gives what it measured into each bit of its register `c`.
 run_program <- function(device, program, shots) {
-  compiled <- rfqontrol::compile_program(
+  compiled <- qrace.control::compile_program(
     program,
-    rfqontrol::parse_device_config(EMPTY_DEVICE),
+    qrace.control::parse_device_config(EMPTY_DEVICE),
     device$hardware,
     repetitions = shots,
     includes = list(device.inc = device$calibrations)
   )
-  cluster <- rfqontrol::cluster_connect(device$address)
+  cluster <- qrace.control::cluster_connect(device$address)
   on.exit(close(cluster))
-  results <- rfqontrol::cluster_run(cluster, compiled$clusters[[CLUSTER]])
+  results <- qrace.control::cluster_run(cluster, compiled$clusters[[CLUSTER]])
   labels <- sprintf("c[%d]", seq_along(results) - 1)
   if (length(results) == 0 || !all(labels %in% names(results))) {
     stop(UNMEASURED)
@@ -105,9 +105,9 @@ run_program <- function(device, program, shots) {
 # Serves the chip that the command line names.
 main <- function(folder, port = "8000", address = NULL) {
   if (is.null(address)) {
-    chip <- rfqontrol::read_chip(file.path(folder, "chip.toml"))
-    wiring <- rfqontrol::read_wiring(file.path(folder, "wiring.toml"))
-    twin <- rfqontrol::twin_start(chip, wiring, cluster = CLUSTER)
+    chip <- qrace.control::read_chip(file.path(folder, "chip.toml"))
+    wiring <- qrace.control::read_wiring(file.path(folder, "wiring.toml"))
+    twin <- qrace.control::twin_start(chip, wiring, cluster = CLUSTER)
     on.exit(close(twin))
     address <- twin$cluster_address
   }

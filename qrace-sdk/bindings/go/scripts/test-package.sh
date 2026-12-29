@@ -1,7 +1,7 @@
 #!/bin/sh
-# This code is part of alqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -67,8 +67,8 @@ Darwin) go build -ldflags '-extldflags=-Wl,-rpath,@executable_path' -o "$work_di
 *) go build -o "$work_dir/elsewhere/bell" . ;;
 esac
 go mod vendor
-mv ../alqontrol "$work_dir/moved"
-cp "$work_dir/moved/internal/native/libalqontrol_ffi_$(go env GOOS)_$(go env GOARCH)".* "$work_dir/elsewhere"
+mv ../qrace "$work_dir/moved"
+cp "$work_dir/moved/internal/native/libqrace_ffi_$(go env GOOS)_$(go env GOARCH)".* "$work_dir/elsewhere"
 "$work_dir/elsewhere/bell" > "$work_dir/output.txt"
 diff "$go_dir/examples/bell/bell.txt" "$work_dir/output.txt"
 echo "ok"

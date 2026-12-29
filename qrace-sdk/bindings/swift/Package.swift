@@ -1,7 +1,7 @@
 // swift-tools-version: 6.0
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -25,20 +25,20 @@ import PackageDescription
 let libraryFolder = "\(Context.packageDirectory)/lib/\(system)"
 
 let package = Package(
-    name: "alqontrol",
+    name: "qrace",
     platforms: [.macOS(.v14)],
     products: [
-        .library(name: "Alqontrol", targets: ["Alqontrol"])
+        .library(name: "Qrace", targets: ["Qrace"])
     ],
     targets: [
-        .systemLibrary(name: "CAlqontrol"),
+        .systemLibrary(name: "CQrace"),
         .target(
-            name: "Alqontrol",
-            dependencies: ["CAlqontrol"],
+            name: "Qrace",
+            dependencies: ["CQrace"],
             linkerSettings: [
                 .unsafeFlags(["-L\(libraryFolder)", "-Xlinker", "-rpath", "-Xlinker", libraryFolder])
             ]
         ),
-        .testTarget(name: "AlqontrolTests", dependencies: ["Alqontrol"]),
+        .testTarget(name: "QraceTests", dependencies: ["Qrace"]),
     ]
 )

@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -19,11 +19,11 @@ use std::process::ExitCode;
 use std::thread;
 
 use clap::{Parser, Subcommand};
-use rfqontrol_emulator::qblox::{
+use qrace_control_emulator::qblox::{
     Cable, Cables, ClusterConfig, ClusterEmulator, DEFAULT_IDN, ModuleType, Port, get_input_count,
     get_max_instruction_count, get_output_count, q1asm,
 };
-use rfqontrol_emulator::spirack::{self, DEFAULT_FIRMWARE_VERSION, RackConfig};
+use qrace_control_emulator::spirack::{self, DEFAULT_FIRMWARE_VERSION, RackConfig};
 
 const DEFAULT_QBLOX_PORT: u16 = 5025;
 const DEFAULT_MODULES: [&str; 2] = ["2=qcm", "4=qrm"];

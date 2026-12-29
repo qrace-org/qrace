@@ -4,7 +4,7 @@ Here you write five small quantum programs, in the language you like. You need n
 than adding and squaring numbers. The last programs find a prize behind one of four doors with a single look, first on
 a perfect computer and then on one that errs, as real ones do.
 
-Install alqontrol first: [Getting started](getting-started.md) leads to the page of your language. Then run each program
+Install qrace first: [Getting started](getting-started.md) leads to the page of your language. Then run each program
 as you read. Pick your language once, and the page shows every program in it.
 
 ## 1. A coin
@@ -16,7 +16,7 @@ A program for qubits is a **circuit**: a list of steps, called **gates**, and me
 which starts as 0. The gate `h` makes it a fair coin. Then it is measured, and the whole is run 1000 times:
 
 ```python
-from alqontrol import QuantumCircuit, simulate
+from qrace import QuantumCircuit, simulate
 
 circuit = QuantumCircuit(1)
 circuit.h(0)
@@ -27,7 +27,7 @@ for bits, count in simulate(circuit, shots=1000).get_counts().items():
 ```
 
 ```js
-import { QuantumCircuit, simulate } from '@placeholder/alqontrol';
+import { QuantumCircuit, simulate } from 'qrace';
 
 const circuit = new QuantumCircuit(1);
 circuit.h(0);
@@ -40,9 +40,9 @@ for (const [bits, count] of result.getCounts()) {
 ```
 
 ```java
-import alqontrol.QuantumCircuit;
-import alqontrol.SimulationOptions;
-import alqontrol.Simulator;
+import qrace.QuantumCircuit;
+import qrace.SimulationOptions;
+import qrace.Simulator;
 
 public class Tutorial {
     public static void main(String[] args) {
@@ -59,7 +59,7 @@ public class Tutorial {
 ```
 
 ```csharp
-using Alqontrol;
+using Qrace;
 
 using var circuit = new QuantumCircuit(1);
 circuit.H(0);
@@ -75,16 +75,16 @@ foreach (var (bits, count) in Simulator.Simulate(circuit, options).GetCounts())
 ```cpp
 #include <iostream>
 
-#include <alqontrol.hpp>
+#include <qrace.hpp>
 
 int main() {
-    alqontrol::QuantumCircuit circuit(1);
+    qrace::QuantumCircuit circuit(1);
     circuit.h(0);
     circuit.measure_all();
 
-    alqontrol::SimulationOptions options;
+    qrace::SimulationOptions options;
     options.shots = 1000;
-    for (const auto& [bits, count] : alqontrol::simulate(circuit, options).get_counts()) {
+    for (const auto& [bits, count] : qrace::simulate(circuit, options).get_counts()) {
         std::cout << bits << ": " << count << "\n";
     }
 }
@@ -98,19 +98,19 @@ import (
 	"fmt"
 	"log"
 
-	alqontrol "github.com/chalmersnextlabs/alqontrol/bindings/go"
+	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
 )
 
 func main() {
-	circuit, err := alqontrol.NewQuantumCircuit(1, 0)
+	circuit, err := qrace.NewQuantumCircuit(1, 0)
 	if err != nil {
 		log.Fatal(err)
 	}
 	circuit.H(0)
 	circuit.MeasureAll()
 
-	options := &alqontrol.SimulationOptions{Shots: 1000}
-	result, err := alqontrol.Simulate(context.Background(), circuit, options)
+	options := &qrace.SimulationOptions{Shots: 1000}
+	result, err := qrace.Simulate(context.Background(), circuit, options)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -119,9 +119,9 @@ func main() {
 ```
 
 ```rust
-use alqontrol::{QuantumCircuit, SimulationOptions, simulate};
+use qrace_sdk::{QuantumCircuit, SimulationOptions, simulate};
 
-fn main() -> alqontrol::Result<()> {
+fn main() -> qrace_sdk::Result<()> {
     let mut circuit = QuantumCircuit::new(1, 0)?;
     circuit.h(0)?;
     circuit.measure_all()?;
@@ -135,7 +135,7 @@ fn main() -> alqontrol::Result<()> {
 ```
 
 ```swift
-import Alqontrol
+import Qrace
 
 var circuit = try QuantumCircuit(1)
 try circuit.h(0)
@@ -148,7 +148,7 @@ for (bits, count) in try await simulate(circuit, options: options).getCounts().s
 ```
 
 ```dart
-import 'package:alqontrol/alqontrol.dart';
+import 'package:qrace/qrace.dart';
 
 Future<void> main() async {
   final circuit = QuantumCircuit(1)
@@ -161,18 +161,18 @@ Future<void> main() async {
 ```
 
 ```ruby
-require 'alqontrol'
+require 'qrace'
 
-circuit = Alqontrol::QuantumCircuit.new(1)
+circuit = Qrace::QuantumCircuit.new(1)
 circuit.h(0)
 circuit.measure_all
 
-counts = Alqontrol.simulate(circuit, shots: 1000).get_counts
+counts = Qrace.simulate(circuit, shots: 1000).get_counts
 counts.each { |bits, count| puts "#{bits}: #{count}" }
 ```
 
 ```r
-library(alqontrol)
+library(qrace)
 
 circuit <- quantum_circuit(1)
 circuit$h(0)
@@ -216,7 +216,7 @@ The gate `z` changes the sign of the amplitude of 1. Measured right away, nobody
 put it between the two `h`, and now the ways that lead to 0 cancel:
 
 ```python
-from alqontrol import QuantumCircuit, simulate
+from qrace import QuantumCircuit, simulate
 
 circuit = QuantumCircuit(1)
 circuit.h(0)
@@ -229,7 +229,7 @@ for bits, count in simulate(circuit, shots=1000).get_counts().items():
 ```
 
 ```js
-import { QuantumCircuit, simulate } from '@placeholder/alqontrol';
+import { QuantumCircuit, simulate } from 'qrace';
 
 const circuit = new QuantumCircuit(1);
 circuit.h(0);
@@ -244,9 +244,9 @@ for (const [bits, count] of result.getCounts()) {
 ```
 
 ```java
-import alqontrol.QuantumCircuit;
-import alqontrol.SimulationOptions;
-import alqontrol.Simulator;
+import qrace.QuantumCircuit;
+import qrace.SimulationOptions;
+import qrace.Simulator;
 
 public class Tutorial {
     public static void main(String[] args) {
@@ -265,7 +265,7 @@ public class Tutorial {
 ```
 
 ```csharp
-using Alqontrol;
+using Qrace;
 
 using var circuit = new QuantumCircuit(1);
 circuit.H(0);
@@ -283,18 +283,18 @@ foreach (var (bits, count) in Simulator.Simulate(circuit, options).GetCounts())
 ```cpp
 #include <iostream>
 
-#include <alqontrol.hpp>
+#include <qrace.hpp>
 
 int main() {
-    alqontrol::QuantumCircuit circuit(1);
+    qrace::QuantumCircuit circuit(1);
     circuit.h(0);
     circuit.z(0);
     circuit.h(0);
     circuit.measure_all();
 
-    alqontrol::SimulationOptions options;
+    qrace::SimulationOptions options;
     options.shots = 1000;
-    for (const auto& [bits, count] : alqontrol::simulate(circuit, options).get_counts()) {
+    for (const auto& [bits, count] : qrace::simulate(circuit, options).get_counts()) {
         std::cout << bits << ": " << count << "\n";
     }
 }
@@ -308,11 +308,11 @@ import (
 	"fmt"
 	"log"
 
-	alqontrol "github.com/chalmersnextlabs/alqontrol/bindings/go"
+	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
 )
 
 func main() {
-	circuit, err := alqontrol.NewQuantumCircuit(1, 0)
+	circuit, err := qrace.NewQuantumCircuit(1, 0)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -321,8 +321,8 @@ func main() {
 	circuit.H(0)
 	circuit.MeasureAll()
 
-	options := &alqontrol.SimulationOptions{Shots: 1000}
-	result, err := alqontrol.Simulate(context.Background(), circuit, options)
+	options := &qrace.SimulationOptions{Shots: 1000}
+	result, err := qrace.Simulate(context.Background(), circuit, options)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -331,9 +331,9 @@ func main() {
 ```
 
 ```rust
-use alqontrol::{QuantumCircuit, SimulationOptions, simulate};
+use qrace_sdk::{QuantumCircuit, SimulationOptions, simulate};
 
-fn main() -> alqontrol::Result<()> {
+fn main() -> qrace_sdk::Result<()> {
     let mut circuit = QuantumCircuit::new(1, 0)?;
     circuit.h(0)?;
     circuit.z(0)?;
@@ -349,7 +349,7 @@ fn main() -> alqontrol::Result<()> {
 ```
 
 ```swift
-import Alqontrol
+import Qrace
 
 var circuit = try QuantumCircuit(1)
 try circuit.h(0)
@@ -364,7 +364,7 @@ for (bits, count) in try await simulate(circuit, options: options).getCounts().s
 ```
 
 ```dart
-import 'package:alqontrol/alqontrol.dart';
+import 'package:qrace/qrace.dart';
 
 Future<void> main() async {
   final circuit = QuantumCircuit(1)
@@ -379,20 +379,20 @@ Future<void> main() async {
 ```
 
 ```ruby
-require 'alqontrol'
+require 'qrace'
 
-circuit = Alqontrol::QuantumCircuit.new(1)
+circuit = Qrace::QuantumCircuit.new(1)
 circuit.h(0)
 circuit.z(0)
 circuit.h(0)
 circuit.measure_all
 
-counts = Alqontrol.simulate(circuit, shots: 1000).get_counts
+counts = Qrace.simulate(circuit, shots: 1000).get_counts
 counts.each { |bits, count| puts "#{bits}: #{count}" }
 ```
 
 ```r
-library(alqontrol)
+library(qrace)
 
 circuit <- quantum_circuit(1)
 circuit$h(0)
@@ -418,7 +418,7 @@ The gate `cx` takes two qubits, and flips the second if the first is 1. Toss the
 onto the other:
 
 ```python
-from alqontrol import QuantumCircuit, simulate
+from qrace import QuantumCircuit, simulate
 
 circuit = QuantumCircuit(2)
 circuit.h(0)
@@ -430,7 +430,7 @@ for bits, count in simulate(circuit, shots=1000).get_counts().items():
 ```
 
 ```js
-import { QuantumCircuit, simulate } from '@placeholder/alqontrol';
+import { QuantumCircuit, simulate } from 'qrace';
 
 const circuit = new QuantumCircuit(2);
 circuit.h(0);
@@ -444,9 +444,9 @@ for (const [bits, count] of result.getCounts()) {
 ```
 
 ```java
-import alqontrol.QuantumCircuit;
-import alqontrol.SimulationOptions;
-import alqontrol.Simulator;
+import qrace.QuantumCircuit;
+import qrace.SimulationOptions;
+import qrace.Simulator;
 
 public class Tutorial {
     public static void main(String[] args) {
@@ -464,7 +464,7 @@ public class Tutorial {
 ```
 
 ```csharp
-using Alqontrol;
+using Qrace;
 
 using var circuit = new QuantumCircuit(2);
 circuit.H(0);
@@ -481,17 +481,17 @@ foreach (var (bits, count) in Simulator.Simulate(circuit, options).GetCounts())
 ```cpp
 #include <iostream>
 
-#include <alqontrol.hpp>
+#include <qrace.hpp>
 
 int main() {
-    alqontrol::QuantumCircuit circuit(2);
+    qrace::QuantumCircuit circuit(2);
     circuit.h(0);
     circuit.cx(0, 1);
     circuit.measure_all();
 
-    alqontrol::SimulationOptions options;
+    qrace::SimulationOptions options;
     options.shots = 1000;
-    for (const auto& [bits, count] : alqontrol::simulate(circuit, options).get_counts()) {
+    for (const auto& [bits, count] : qrace::simulate(circuit, options).get_counts()) {
         std::cout << bits << ": " << count << "\n";
     }
 }
@@ -505,11 +505,11 @@ import (
 	"fmt"
 	"log"
 
-	alqontrol "github.com/chalmersnextlabs/alqontrol/bindings/go"
+	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
 )
 
 func main() {
-	circuit, err := alqontrol.NewQuantumCircuit(2, 0)
+	circuit, err := qrace.NewQuantumCircuit(2, 0)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -517,8 +517,8 @@ func main() {
 	circuit.CX(0, 1)
 	circuit.MeasureAll()
 
-	options := &alqontrol.SimulationOptions{Shots: 1000}
-	result, err := alqontrol.Simulate(context.Background(), circuit, options)
+	options := &qrace.SimulationOptions{Shots: 1000}
+	result, err := qrace.Simulate(context.Background(), circuit, options)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -527,9 +527,9 @@ func main() {
 ```
 
 ```rust
-use alqontrol::{QuantumCircuit, SimulationOptions, simulate};
+use qrace_sdk::{QuantumCircuit, SimulationOptions, simulate};
 
-fn main() -> alqontrol::Result<()> {
+fn main() -> qrace_sdk::Result<()> {
     let mut circuit = QuantumCircuit::new(2, 0)?;
     circuit.h(0)?;
     circuit.cx(0, 1)?;
@@ -544,7 +544,7 @@ fn main() -> alqontrol::Result<()> {
 ```
 
 ```swift
-import Alqontrol
+import Qrace
 
 var circuit = try QuantumCircuit(2)
 try circuit.h(0)
@@ -558,7 +558,7 @@ for (bits, count) in try await simulate(circuit, options: options).getCounts().s
 ```
 
 ```dart
-import 'package:alqontrol/alqontrol.dart';
+import 'package:qrace/qrace.dart';
 
 Future<void> main() async {
   final circuit = QuantumCircuit(2)
@@ -572,19 +572,19 @@ Future<void> main() async {
 ```
 
 ```ruby
-require 'alqontrol'
+require 'qrace'
 
-circuit = Alqontrol::QuantumCircuit.new(2)
+circuit = Qrace::QuantumCircuit.new(2)
 circuit.h(0)
 circuit.cx(0, 1)
 circuit.measure_all
 
-counts = Alqontrol.simulate(circuit, shots: 1000).get_counts
+counts = Qrace.simulate(circuit, shots: 1000).get_counts
 counts.each { |bits, count| puts "#{bits}: #{count}" }
 ```
 
 ```r
-library(alqontrol)
+library(qrace)
 
 circuit <- quantum_circuit(2)
 circuit$h(0)
@@ -615,7 +615,7 @@ is. A quantum computer needs to look once.
    above it, and lands 0.25 below, at 0. The −0.5 lies 0.75 below it, and lands 0.75 above, at 1.
 
 ```python
-from alqontrol import QuantumCircuit, simulate
+from qrace import QuantumCircuit, simulate
 
 circuit = QuantumCircuit(2)
 circuit.h(0)
@@ -635,7 +635,7 @@ for bits, count in simulate(circuit, shots=1000).get_counts().items():
 ```
 
 ```js
-import { QuantumCircuit, simulate } from '@placeholder/alqontrol';
+import { QuantumCircuit, simulate } from 'qrace';
 
 const circuit = new QuantumCircuit(2);
 circuit.h(0);
@@ -657,9 +657,9 @@ for (const [bits, count] of result.getCounts()) {
 ```
 
 ```java
-import alqontrol.QuantumCircuit;
-import alqontrol.SimulationOptions;
-import alqontrol.Simulator;
+import qrace.QuantumCircuit;
+import qrace.SimulationOptions;
+import qrace.Simulator;
 
 public class Tutorial {
     public static void main(String[] args) {
@@ -685,7 +685,7 @@ public class Tutorial {
 ```
 
 ```csharp
-using Alqontrol;
+using Qrace;
 
 using var circuit = new QuantumCircuit(2);
 circuit.H(0);
@@ -710,10 +710,10 @@ foreach (var (bits, count) in Simulator.Simulate(circuit, options).GetCounts())
 ```cpp
 #include <iostream>
 
-#include <alqontrol.hpp>
+#include <qrace.hpp>
 
 int main() {
-    alqontrol::QuantumCircuit circuit(2);
+    qrace::QuantumCircuit circuit(2);
     circuit.h(0);
     circuit.h(1);
     circuit.cz(0, 1);
@@ -726,9 +726,9 @@ int main() {
     circuit.h(1);
     circuit.measure_all();
 
-    alqontrol::SimulationOptions options;
+    qrace::SimulationOptions options;
     options.shots = 1000;
-    for (const auto& [bits, count] : alqontrol::simulate(circuit, options).get_counts()) {
+    for (const auto& [bits, count] : qrace::simulate(circuit, options).get_counts()) {
         std::cout << bits << ": " << count << "\n";
     }
 }
@@ -742,11 +742,11 @@ import (
 	"fmt"
 	"log"
 
-	alqontrol "github.com/chalmersnextlabs/alqontrol/bindings/go"
+	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
 )
 
 func main() {
-	circuit, err := alqontrol.NewQuantumCircuit(2, 0)
+	circuit, err := qrace.NewQuantumCircuit(2, 0)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -762,8 +762,8 @@ func main() {
 	circuit.H(1)
 	circuit.MeasureAll()
 
-	options := &alqontrol.SimulationOptions{Shots: 1000}
-	result, err := alqontrol.Simulate(context.Background(), circuit, options)
+	options := &qrace.SimulationOptions{Shots: 1000}
+	result, err := qrace.Simulate(context.Background(), circuit, options)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -772,9 +772,9 @@ func main() {
 ```
 
 ```rust
-use alqontrol::{QuantumCircuit, SimulationOptions, simulate};
+use qrace_sdk::{QuantumCircuit, SimulationOptions, simulate};
 
-fn main() -> alqontrol::Result<()> {
+fn main() -> qrace_sdk::Result<()> {
     let mut circuit = QuantumCircuit::new(2, 0)?;
     circuit.h(0)?;
     circuit.h(1)?;
@@ -797,7 +797,7 @@ fn main() -> alqontrol::Result<()> {
 ```
 
 ```swift
-import Alqontrol
+import Qrace
 
 var circuit = try QuantumCircuit(2)
 try circuit.h(0)
@@ -819,7 +819,7 @@ for (bits, count) in try await simulate(circuit, options: options).getCounts().s
 ```
 
 ```dart
-import 'package:alqontrol/alqontrol.dart';
+import 'package:qrace/qrace.dart';
 
 Future<void> main() async {
   final circuit = QuantumCircuit(2)
@@ -841,9 +841,9 @@ Future<void> main() async {
 ```
 
 ```ruby
-require 'alqontrol'
+require 'qrace'
 
-circuit = Alqontrol::QuantumCircuit.new(2)
+circuit = Qrace::QuantumCircuit.new(2)
 circuit.h(0)
 circuit.h(1)
 circuit.cz(0, 1)
@@ -856,12 +856,12 @@ circuit.h(0)
 circuit.h(1)
 circuit.measure_all
 
-counts = Alqontrol.simulate(circuit, shots: 1000).get_counts
+counts = Qrace.simulate(circuit, shots: 1000).get_counts
 counts.each { |bits, count| puts "#{bits}: #{count}" }
 ```
 
 ```r
-library(alqontrol)
+library(qrace)
 
 circuit <- quantum_circuit(2)
 circuit$h(0)
@@ -897,7 +897,7 @@ So far the computer was perfect. In a real one, each gate goes wrong now and the
 gate in a hundred on a single qubit is followed by an error, and `cz` errs twice as often on each of its qubits.
 
 ```python
-from alqontrol import NoiseModel, QuantumCircuit, simulate
+from qrace import NoiseModel, QuantumCircuit, simulate
 
 circuit = QuantumCircuit(2)
 circuit.h(0)
@@ -918,7 +918,7 @@ for bits, count in simulate(circuit, shots=1000, noise=noise).get_counts().items
 ```
 
 ```js
-import { QuantumCircuit, simulate } from '@placeholder/alqontrol';
+import { QuantumCircuit, simulate } from 'qrace';
 
 const circuit = new QuantumCircuit(2);
 circuit.h(0);
@@ -941,10 +941,10 @@ for (const [bits, count] of result.getCounts()) {
 ```
 
 ```java
-import alqontrol.NoiseModel;
-import alqontrol.QuantumCircuit;
-import alqontrol.SimulationOptions;
-import alqontrol.Simulator;
+import qrace.NoiseModel;
+import qrace.QuantumCircuit;
+import qrace.SimulationOptions;
+import qrace.Simulator;
 
 public class Tutorial {
     public static void main(String[] args) {
@@ -971,7 +971,7 @@ public class Tutorial {
 ```
 
 ```csharp
-using Alqontrol;
+using Qrace;
 
 using var circuit = new QuantumCircuit(2);
 circuit.H(0);
@@ -997,10 +997,10 @@ foreach (var (bits, count) in Simulator.Simulate(circuit, options).GetCounts())
 ```cpp
 #include <iostream>
 
-#include <alqontrol.hpp>
+#include <qrace.hpp>
 
 int main() {
-    alqontrol::QuantumCircuit circuit(2);
+    qrace::QuantumCircuit circuit(2);
     circuit.h(0);
     circuit.h(1);
     circuit.cz(0, 1);
@@ -1013,13 +1013,13 @@ int main() {
     circuit.h(1);
     circuit.measure_all();
 
-    alqontrol::NoiseModel noise;
+    qrace::NoiseModel noise;
     noise.depolarizing = 0.01;
     noise.depolarizing_two_qubit = 0.02;
-    alqontrol::SimulationOptions options;
+    qrace::SimulationOptions options;
     options.shots = 1000;
     options.noise = noise;
-    for (const auto& [bits, count] : alqontrol::simulate(circuit, options).get_counts()) {
+    for (const auto& [bits, count] : qrace::simulate(circuit, options).get_counts()) {
         std::cout << bits << ": " << count << "\n";
     }
 }
@@ -1033,11 +1033,11 @@ import (
 	"fmt"
 	"log"
 
-	alqontrol "github.com/chalmersnextlabs/alqontrol/bindings/go"
+	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
 )
 
 func main() {
-	circuit, err := alqontrol.NewQuantumCircuit(2, 0)
+	circuit, err := qrace.NewQuantumCircuit(2, 0)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -1053,11 +1053,11 @@ func main() {
 	circuit.H(1)
 	circuit.MeasureAll()
 
-	options := &alqontrol.SimulationOptions{
+	options := &qrace.SimulationOptions{
 		Shots: 1000,
-		Noise: &alqontrol.NoiseModel{Depolarizing: 0.01, DepolarizingTwoQubit: 0.02},
+		Noise: &qrace.NoiseModel{Depolarizing: 0.01, DepolarizingTwoQubit: 0.02},
 	}
-	result, err := alqontrol.Simulate(context.Background(), circuit, options)
+	result, err := qrace.Simulate(context.Background(), circuit, options)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -1066,9 +1066,9 @@ func main() {
 ```
 
 ```rust
-use alqontrol::{NoiseModel, QuantumCircuit, SimulationOptions, simulate};
+use qrace_sdk::{NoiseModel, QuantumCircuit, SimulationOptions, simulate};
 
-fn main() -> alqontrol::Result<()> {
+fn main() -> qrace_sdk::Result<()> {
     let mut circuit = QuantumCircuit::new(2, 0)?;
     circuit.h(0)?;
     circuit.h(1)?;
@@ -1096,7 +1096,7 @@ fn main() -> alqontrol::Result<()> {
 ```
 
 ```swift
-import Alqontrol
+import Qrace
 
 var circuit = try QuantumCircuit(2)
 try circuit.h(0)
@@ -1119,7 +1119,7 @@ for (bits, count) in try await simulate(circuit, options: options).getCounts().s
 ```
 
 ```dart
-import 'package:alqontrol/alqontrol.dart';
+import 'package:qrace/qrace.dart';
 
 Future<void> main() async {
   final circuit = QuantumCircuit(2)
@@ -1142,9 +1142,9 @@ Future<void> main() async {
 ```
 
 ```ruby
-require 'alqontrol'
+require 'qrace'
 
-circuit = Alqontrol::QuantumCircuit.new(2)
+circuit = Qrace::QuantumCircuit.new(2)
 circuit.h(0)
 circuit.h(1)
 circuit.cz(0, 1)
@@ -1158,12 +1158,12 @@ circuit.h(1)
 circuit.measure_all
 
 noise = { depolarizing: 0.01, depolarizing_two_qubit: 0.02 }
-counts = Alqontrol.simulate(circuit, shots: 1000, noise: noise).get_counts
+counts = Qrace.simulate(circuit, shots: 1000, noise: noise).get_counts
 counts.each { |bits, count| puts "#{bits}: #{count}" }
 ```
 
 ```r
-library(alqontrol)
+library(qrace)
 
 circuit <- quantum_circuit(2)
 circuit$h(0)

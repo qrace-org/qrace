@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,7 +14,7 @@
 //! them in a schedule.
 //!
 //! An operation is checked by Rust when it is made ([`Operation::check`]), and a schedule when it
-//! is built ([`RustSchedule::check`]): a value Rust refuses is an `RfqontrolError` of the kind
+//! is built ([`RustSchedule::check`]): a value Rust refuses is an `ControlError` of the kind
 //! `INVALID_INPUT`, and a value of the wrong Python type, or a keyword an operation does not have,
 //! a `TypeError`.
 
@@ -24,7 +24,7 @@ use std::hash::{DefaultHasher, Hash};
 use pyo3::prelude::*;
 use pyo3::types::PyMapping;
 use pythonize::{depythonize, pythonize};
-use rfqontrol::schedule::{
+use qrace_control::schedule::{
     BASEBAND_CLOCK, Complex64, ConditionalOperation as RustConditional, DIGITAL_CLOCK,
     DeferredOperation, DeviceOverrides, GateOperation, Interpolation, LoopOperation as RustLoop,
     LoopStrategy, Operation, PulseOperation, QubitGate, QubitsGate, ReferencePoint, Schedulable,
@@ -108,7 +108,7 @@ macro_rules! operation {
 
         record! {
             $(#[$attribute])*
-            $class($fields) in "rfqontrol.operations" {
+            $class($fields) in "qrace.control.operations" {
                 $($field $(= $default)?),*
             }
             check |value| check_operation(&value.to_operation());
@@ -241,7 +241,7 @@ operation! {
 
 operation! {
     /// A wait of `duration` seconds and of each stretch, by its name, times its factor,
-    /// which compiling for a device solves. An extension of rfqontrol.
+    /// which compiling for a device solves. An extension of qrace-control.
     StretchDelay(StretchDelayFields) = Deferred(DeferredOperation::StretchDelay {
         duration: f64,
         stretches: BTreeMap<String, f64>,
@@ -250,12 +250,12 @@ operation! {
 
 operation! {
     /// A point where lines meet, which the lines with a stretch end at. An extension of
-    /// rfqontrol.
+    /// qrace-control.
     Synchronize(SynchronizeFields) = Deferred(DeferredOperation::Synchronize {})
 }
 
 operation! {
-    /// Keeps the phase a clock has by then under a name. An extension of rfqontrol.
+    /// Keeps the phase a clock has by then under a name. An extension of qrace-control.
     ReadClockPhase(ReadClockPhaseFields) = Deferred(DeferredOperation::ReadClockPhase {
         clock: String,
         reading: String,
@@ -264,7 +264,7 @@ operation! {
 
 operation! {
     /// Shifts the phase of a clock by `phase_shift` degrees and by each reading times its
-    /// factor. An extension of rfqontrol.
+    /// factor. An extension of qrace-control.
     ShiftClockPhaseByReadings(ShiftByReadingsFields) =
         Deferred(DeferredOperation::ShiftClockPhaseByReadings {
             clock: String,
@@ -275,7 +275,7 @@ operation! {
 
 operation! {
     /// Sets the phase of a clock to `phase` degrees and each reading times its factor. An
-    /// extension of rfqontrol.
+    /// extension of qrace-control.
     SetClockPhaseByReadings(SetByReadingsFields) =
         Deferred(DeferredOperation::SetClockPhaseByReadings {
             clock: String,
@@ -570,7 +570,7 @@ record! {
     /// One more place an operation may go: `rel_time` seconds from the point `ref_pt` of the
     /// operation labelled `ref_schedulable`, the start of the schedule if there is none, to its
     /// own point `ref_pt_new`. The operation starts at the latest of its places.
-    TimingConstraint(RustTimingConstraint) in "rfqontrol" {
+    TimingConstraint(RustTimingConstraint) in "qrace.control" {
         rel_time = 0.0,
         ref_schedulable = None,
         ref_pt = None,
@@ -752,7 +752,7 @@ impl Field for PulseOperation {
 
 /// Builds a schedule: operations are added one by one, each where it goes, and the schedule is
 /// checked when it is built. A builder can be added to and built again.
-#[pyclass(module = "rfqontrol")]
+#[pyclass(module = "qrace.control")]
 pub(crate) struct ScheduleBuilder {
     inner: RustSchedule,
 }

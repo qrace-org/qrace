@@ -1,6 +1,6 @@
-# This code is part of alqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -17,7 +17,7 @@ module StandIn
   TOKEN = 'app-token'
   # The private key of `lab`, a client that the stand-in knows.
   CLIENT_KEY = File.join(Files::ROOT, 'crates/remote/stand-in/client_key.pem')
-  COMMAND = %w[cargo run --quiet --release --locked --package alqontrol-stand-in].freeze
+  COMMAND = %w[cargo run --quiet --release --locked --package qrace-sdk-stand-in].freeze
 
   # Gives the URL of the server, which is started the first time and stops once the tests are done.
   def self.url

@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -11,18 +11,18 @@
 // that they have been altered from the originals.
 //
 
-// Package alqontrol builds, draws and simulates quantum circuits, and fits them to a device, with the names of Qiskit.
-package alqontrol
+// Package qrace builds, draws and simulates quantum circuits, and fits them to a device, with the names of Qiskit.
+package qrace
 
 import (
 	"fmt"
 
-	"github.com/chalmersnextlabs/alqontrol/bindings/go/internal/failure"
-	layer "github.com/chalmersnextlabs/alqontrol/bindings/go/internal/generated/alqontrol"
-	_ "github.com/chalmersnextlabs/alqontrol/bindings/go/internal/native"
+	"github.com/qrace-org/qrace/qrace-sdk/bindings/go/internal/failure"
+	layer "github.com/qrace-org/qrace/qrace-sdk/bindings/go/internal/generated/qrace"
+	_ "github.com/qrace-org/qrace/qrace-sdk/bindings/go/internal/native"
 )
 
-// Version is the version of alqontrol that this package is of.
+// Version is the version of qrace that this package is of.
 const Version = layer.Version
 
 // ErrorKind is the broad cause of an Error, for callers that react differently to each. Its String names it, as in
@@ -40,7 +40,7 @@ const (
 	Unsupported = failure.Unsupported
 	// InvalidInput: a value cannot be used, or a program has a mistake in it.
 	InvalidInput = failure.InvalidInput
-	// Internal: a fault of alqontrol's own.
+	// Internal: a fault of qrace's own.
 	Internal = failure.Internal
 )
 

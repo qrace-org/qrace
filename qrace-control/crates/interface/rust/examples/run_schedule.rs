@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -13,7 +13,7 @@
 //! Compiles a schedule for a cluster, runs it and prints what each acquisition measured.
 //!
 //! ```text
-//! cargo run -p rfqontrol-emulator -- qblox --module 2=qcm-rf --module 4=qrm-rf
+//! cargo run -p qrace-control-emulator -- qblox --module 2=qcm-rf --module 4=qrm-rf
 //! cargo run --example run_schedule -- 127.0.0.1:5025 \
 //!     crates/interface/rust/examples/data/schedule.json crates/interface/rust/examples/data/hardware_config.json
 //! ```
@@ -33,11 +33,11 @@ use std::fs;
 use std::process::ExitCode;
 use std::time::Duration;
 
-use rfqontrol::qblox::{
+use qrace_control::qblox::{
     AcquisitionResult, AcquisitionValues, Cluster, ClusterInstructions, HardwareConfig, compile,
 };
-use rfqontrol::schedule::{QuantumDevice, Schedule, TimedSchedule, compile_to_device};
-use rfqontrol::{Error, ErrorKind, Result};
+use qrace_control::schedule::{QuantumDevice, Schedule, TimedSchedule, compile_to_device};
+use qrace_control::{Error, ErrorKind, Result};
 
 const TIMEOUT: Duration = Duration::from_secs(10);
 const USAGE: &str = "usage: run_schedule <address> <schedule file> <hardware configuration file> \

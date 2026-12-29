@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -10,10 +10,10 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The documents rfqontrol's configurations are made of, written as the Python backend's
-//! `json.dumps` writes them, so that rfqontrol reads the same text
+//! The documents qrace-control's configurations are made of, written as the Python backend's
+//! `json.dumps` writes them, so that qrace-control reads the same text
 
-use bcc_config::pyjson;
+use qrace_backend_config::pyjson;
 use serde::ser::{Serialize, SerializeMap, Serializer};
 
 /// A value of a document, its object's keys in the order they are given
@@ -28,7 +28,7 @@ pub(crate) enum Doc {
 }
 
 impl Doc {
-    /// The document as the text rfqontrol reads
+    /// The document as the text qrace-control reads
     pub(crate) fn to_json_text(&self) -> String {
         pyjson::to_dumps(self).expect("a document is written")
     }

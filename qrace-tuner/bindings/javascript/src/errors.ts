@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-import type { RfqTunerStatus } from '../generated/rfqontrol_tuner/index.js';
+import type { QraceTunerStatus } from '../generated/qrace_tuner/index.js';
 
 /** What went wrong, as a program may want to tell them apart. */
 export type ErrorKind =
@@ -26,7 +26,7 @@ export type ErrorKind =
   | 'analysis failed';
 
 /** The kind of each status of the C ABI. A call that is refused has another than `OK`. */
-const KINDS: Record<RfqTunerStatus, ErrorKind> = {
+const KINDS: Record<QraceTunerStatus, ErrorKind> = {
   0: 'internal error',
   1: 'connection',
   2: 'timeout',
@@ -41,12 +41,12 @@ const KINDS: Record<RfqTunerStatus, ErrorKind> = {
 };
 
 /** The library refused what it was asked, an instrument failed, or a node did not calibrate an element. */
-export class RfqontrolTunerError extends Error {
+export class TunerError extends Error {
   readonly kind: ErrorKind;
 
   constructor(message: string, kind: ErrorKind) {
     super(message);
-    this.name = 'RfqontrolTunerError';
+    this.name = 'TunerError';
     this.kind = kind;
   }
 }
@@ -57,6 +57,6 @@ export class RfqontrolTunerError extends Error {
  *
  * @internal
  */
-export function LibraryError(status: RfqTunerStatus, message: string): RfqontrolTunerError {
-  return new RfqontrolTunerError(message, KINDS[status]);
+export function LibraryError(status: QraceTunerStatus, message: string): TunerError {
+  return new TunerError(message, KINDS[status]);
 }

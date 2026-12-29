@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -11,9 +11,9 @@
 // that they have been altered from the originals.
 
 using System.Collections.Immutable;
-using Alqontrol.Generated;
+using Qrace.Generated;
 
-namespace Alqontrol;
+namespace Qrace;
 
 /// <summary>
 /// A quantum circuit, built with Qiskit's methods. It is an OpenQASM 3 program underneath.
@@ -25,17 +25,17 @@ namespace Alqontrol;
 /// </remarks>
 public sealed class QuantumCircuit : IDisposable
 {
-    private readonly AlqQuantumCircuit handle;
+    private readonly QraceQuantumCircuit handle;
 
     /// <summary>Makes a circuit of qubits in a register <c>q</c> and bits in a register <c>c</c>.</summary>
     public QuantumCircuit(int numQubits = 0, int numClbits = 0)
     {
-        handle = AlqApi.QuantumCircuitNew(
+        handle = QraceApi.QuantumCircuitNew(
             Arguments.CheckCount(numQubits, nameof(numQubits)),
             Arguments.CheckCount(numClbits, nameof(numClbits)));
     }
 
-    internal QuantumCircuit(AlqQuantumCircuit handle)
+    internal QuantumCircuit(QraceQuantumCircuit handle)
     {
         this.handle = handle;
     }
@@ -43,20 +43,20 @@ public sealed class QuantumCircuit : IDisposable
     /// <summary>Reads an OpenQASM 3 program, or an OpenQASM 2 one. All of it is kept.</summary>
     public static QuantumCircuit FromQasm(string qasm)
     {
-        return new QuantumCircuit(AlqApi.QuantumCircuitFromQasm(Arguments.CheckText(qasm, nameof(qasm))));
+        return new QuantumCircuit(QraceApi.QuantumCircuitFromQasm(Arguments.CheckText(qasm, nameof(qasm))));
     }
 
     /// <summary>Reads the program in a file, with the files it includes, which are read from beside it.</summary>
     public static QuantumCircuit FromQasmFile(string path)
     {
-        return new QuantumCircuit(AlqApi.QuantumCircuitFromQasmFile(Arguments.CheckText(path, nameof(path))));
+        return new QuantumCircuit(QraceApi.QuantumCircuitFromQasmFile(Arguments.CheckText(path, nameof(path))));
     }
 
     /// <summary>How many qubits the circuit has.</summary>
-    public int NumQubits => (int)AlqApi.QuantumCircuitNumQubits(Handle);
+    public int NumQubits => (int)QraceApi.QuantumCircuitNumQubits(Handle);
 
     /// <summary>How many bits the circuit has.</summary>
-    public int NumClbits => (int)AlqApi.QuantumCircuitNumClbits(Handle);
+    public int NumClbits => (int)QraceApi.QuantumCircuitNumClbits(Handle);
 
     /// <summary>The registers of qubits, in the order of their qubits.</summary>
     public IReadOnlyList<Register> Qregs
@@ -64,10 +64,10 @@ public sealed class QuantumCircuit : IDisposable
         get
         {
             var qregs = new List<Register>();
-            var count = AlqApi.QuantumCircuitGetQregCount(Handle);
+            var count = QraceApi.QuantumCircuitGetQregCount(Handle);
             for (nuint index = 0; index < count; index++)
             {
-                var qreg = AlqApi.QuantumCircuitGetQreg(Handle, index);
+                var qreg = QraceApi.QuantumCircuitGetQreg(Handle, index);
                 qregs.Add(new Register(qreg.Name!, (int)qreg.Size));
             }
             return qregs;
@@ -80,10 +80,10 @@ public sealed class QuantumCircuit : IDisposable
         get
         {
             var cregs = new List<Register>();
-            var count = AlqApi.QuantumCircuitGetCregCount(Handle);
+            var count = QraceApi.QuantumCircuitGetCregCount(Handle);
             for (nuint index = 0; index < count; index++)
             {
-                var creg = AlqApi.QuantumCircuitGetCreg(Handle, index);
+                var creg = QraceApi.QuantumCircuitGetCreg(Handle, index);
                 cregs.Add(new Register(creg.Name!, (int)creg.Size));
             }
             return cregs;
@@ -96,16 +96,16 @@ public sealed class QuantumCircuit : IDisposable
         get
         {
             var names = new List<string>();
-            var count = AlqApi.QuantumCircuitGetParameterCount(Handle);
+            var count = QraceApi.QuantumCircuitGetParameterCount(Handle);
             for (nuint index = 0; index < count; index++)
             {
-                names.Add(AlqApi.QuantumCircuitGetParameter(Handle, index)!);
+                names.Add(QraceApi.QuantumCircuitGetParameter(Handle, index)!);
             }
             return names;
         }
     }
 
-    internal AlqQuantumCircuit Handle
+    internal QraceQuantumCircuit Handle
     {
         get
         {
@@ -117,21 +117,21 @@ public sealed class QuantumCircuit : IDisposable
     /// <summary>Makes a circuit that is the same: a change to one is no change to the other.</summary>
     public QuantumCircuit Copy()
     {
-        return new QuantumCircuit(AlqApi.QuantumCircuitCopy(Handle));
+        return new QuantumCircuit(QraceApi.QuantumCircuitCopy(Handle));
     }
 
     /// <summary>Adds qubits under a name, numbered after the ones there are.</summary>
     public void AddQuantumRegister(int size, string name)
     {
         var count = Arguments.CheckCount(size, nameof(size));
-        AlqApi.QuantumCircuitAddQuantumRegister(Handle, count, Arguments.CheckText(name, nameof(name)));
+        QraceApi.QuantumCircuitAddQuantumRegister(Handle, count, Arguments.CheckText(name, nameof(name)));
     }
 
     /// <summary>Adds bits under a name, numbered after the ones there are.</summary>
     public void AddClassicalRegister(int size, string name)
     {
         var count = Arguments.CheckCount(size, nameof(size));
-        AlqApi.QuantumCircuitAddClassicalRegister(Handle, count, Arguments.CheckText(name, nameof(name)));
+        QraceApi.QuantumCircuitAddClassicalRegister(Handle, count, Arguments.CheckText(name, nameof(name)));
     }
 
     /// <summary>Applies the Hadamard gate.</summary>
@@ -371,7 +371,7 @@ public sealed class QuantumCircuit : IDisposable
         var gate = Arguments.CheckText(name, nameof(name));
         ArgumentNullException.ThrowIfNull(angles);
         var places = Arguments.CheckCounts(qubits, nameof(qubits), $"A qubit of '{gate}'");
-        AlqApi.QuantumCircuitAppend(Handle, gate, [.. angles], places);
+        QraceApi.QuantumCircuitAppend(Handle, gate, [.. angles], places);
     }
 
     /// <summary>
@@ -383,13 +383,13 @@ public sealed class QuantumCircuit : IDisposable
         var gate = Arguments.CheckText(name, nameof(name));
         ArgumentNullException.ThrowIfNull(angles);
         var places = Arguments.CheckCounts(qubits, nameof(qubits), $"A qubit of '{gate}'");
-        AlqApi.QuantumCircuitAppendExpressions(Handle, gate, [.. angles], places);
+        QraceApi.QuantumCircuitAppendExpressions(Handle, gate, [.. angles], places);
     }
 
     /// <summary>Measures a qubit into a bit.</summary>
     public void Measure(int qubit, int clbit)
     {
-        AlqApi.QuantumCircuitMeasure(
+        QraceApi.QuantumCircuitMeasure(
             Handle,
             Arguments.CheckCount(qubit, nameof(qubit)),
             Arguments.CheckCount(clbit, nameof(clbit)));
@@ -407,30 +407,30 @@ public sealed class QuantumCircuit : IDisposable
         if (places.Length != bits.Length)
         {
             var message = $"invalid input: {places.Length} qubits cannot be measured into {bits.Length} bits";
-            throw new AlqontrolException(message, ErrorKind.InvalidInput);
+            throw new QraceException(message, ErrorKind.InvalidInput);
         }
         foreach (var (qubit, clbit) in places.Zip(bits))
         {
-            AlqApi.QuantumCircuitMeasure(circuit, qubit, clbit);
+            QraceApi.QuantumCircuitMeasure(circuit, qubit, clbit);
         }
     }
 
     /// <summary>Measures every qubit into a new register of bits, <c>meas</c>, after a barrier.</summary>
     public void MeasureAll()
     {
-        AlqApi.QuantumCircuitMeasureAll(Handle);
+        QraceApi.QuantumCircuitMeasureAll(Handle);
     }
 
     /// <summary>Puts a qubit back to 0.</summary>
     public void Reset(int qubit)
     {
-        AlqApi.QuantumCircuitReset(Handle, Arguments.CheckCount(qubit, nameof(qubit)));
+        QraceApi.QuantumCircuitReset(Handle, Arguments.CheckCount(qubit, nameof(qubit)));
     }
 
     /// <summary>Puts a barrier on these qubits, or on all of them if none is given.</summary>
     public void Barrier(params int[] qubits)
     {
-        AlqApi.QuantumCircuitBarrier(Handle, Arguments.CheckCounts(qubits, nameof(qubits), "A qubit of a barrier"));
+        QraceApi.QuantumCircuitBarrier(Handle, Arguments.CheckCounts(qubits, nameof(qubits), "A qubit of a barrier"));
     }
 
     /// <summary>Makes a qubit wait. A unit is <c>ns</c>, <c>us</c>, <c>ms</c> or <c>s</c>.</summary>
@@ -446,7 +446,7 @@ public sealed class QuantumCircuit : IDisposable
     public void Delay(double duration, IEnumerable<int> qubits, string unit)
     {
         var places = Arguments.CheckCounts(qubits, nameof(qubits), "A qubit of a delay");
-        AlqApi.QuantumCircuitDelay(Handle, duration, places, Arguments.CheckText(unit, nameof(unit)));
+        QraceApi.QuantumCircuitDelay(Handle, duration, places, Arguments.CheckText(unit, nameof(unit)));
     }
 
     /// <summary>
@@ -456,7 +456,7 @@ public sealed class QuantumCircuit : IDisposable
     public QuantumCircuit AssignParameters(IReadOnlyDictionary<string, double> values)
     {
         var (names, numbers) = Arguments.CheckNamedNumbers(values, nameof(values));
-        return new QuantumCircuit(AlqApi.QuantumCircuitAssignParameters(Handle, names, numbers));
+        return new QuantumCircuit(QraceApi.QuantumCircuitAssignParameters(Handle, names, numbers));
     }
 
     /// <summary>
@@ -472,13 +472,13 @@ public sealed class QuantumCircuit : IDisposable
         ArgumentNullException.ThrowIfNull(other);
         var places = Arguments.CheckCounts(qubits ?? [], nameof(qubits), "A qubit to compose on");
         var bits = Arguments.CheckCounts(clbits ?? [], nameof(clbits), "A bit to compose on");
-        return new QuantumCircuit(AlqApi.QuantumCircuitCompose(Handle, other.Handle, places, bits));
+        return new QuantumCircuit(QraceApi.QuantumCircuitCompose(Handle, other.Handle, places, bits));
     }
 
     /// <summary>Makes the circuit that undoes this one: the inverse of each gate, the last first.</summary>
     public QuantumCircuit Inverse()
     {
-        return new QuantumCircuit(AlqApi.QuantumCircuitInverse(Handle));
+        return new QuantumCircuit(QraceApi.QuantumCircuitInverse(Handle));
     }
 
     /// <summary>
@@ -488,7 +488,7 @@ public sealed class QuantumCircuit : IDisposable
     public QuantumCircuit Control(int numCtrlQubits = 1)
     {
         var count = Arguments.CheckCount(numCtrlQubits, nameof(numCtrlQubits));
-        return new QuantumCircuit(AlqApi.QuantumCircuitControl(Handle, count));
+        return new QuantumCircuit(QraceApi.QuantumCircuitControl(Handle, count));
     }
 
     /// <summary>
@@ -497,25 +497,25 @@ public sealed class QuantumCircuit : IDisposable
     /// </summary>
     public QuantumCircuit Power(int exponent)
     {
-        return new QuantumCircuit(AlqApi.QuantumCircuitPower(Handle, exponent));
+        return new QuantumCircuit(QraceApi.QuantumCircuitPower(Handle, exponent));
     }
 
     /// <summary>Counts the steps the circuit takes if operations on different qubits are done at once.</summary>
     public int Depth()
     {
-        return (int)AlqApi.QuantumCircuitDepth(Handle);
+        return (int)QraceApi.QuantumCircuitDepth(Handle);
     }
 
     /// <summary>Counts the gates, measurements, resets and delays of the circuit.</summary>
     public int Size()
     {
-        return (int)AlqApi.QuantumCircuitSize(Handle);
+        return (int)QraceApi.QuantumCircuitSize(Handle);
     }
 
     /// <summary>Counts each operation of the circuit, by name.</summary>
     public IReadOnlyDictionary<string, int> CountOps()
     {
-        using var counts = AlqApi.QuantumCircuitCountOps(Handle);
+        using var counts = QraceApi.QuantumCircuitCountOps(Handle);
         return Counts.Read(counts).ToImmutableSortedDictionary(
             entry => entry.Key,
             entry => (int)entry.Value,
@@ -527,43 +527,43 @@ public sealed class QuantumCircuit : IDisposable
     /// </summary>
     public IReadOnlyList<Instruction> Instructions()
     {
-        return Instruction.ReadAll(AlqApi.QuantumCircuitGetInstructions(Handle));
+        return Instruction.ReadAll(QraceApi.QuantumCircuitGetInstructions(Handle));
     }
 
     /// <summary>Writes the circuit as the text of an OpenQASM 3 program.</summary>
     public string ToQasm()
     {
-        return AlqApi.QuantumCircuitToQasm(Handle)!;
+        return QraceApi.QuantumCircuitToQasm(Handle)!;
     }
 
     /// <summary>Draws the circuit as text, for a terminal.</summary>
     public string Draw(DrawOptions? options = null)
     {
-        using var handleOfOptions = AlqApi.DrawOptionsNew();
+        using var handleOfOptions = QraceApi.DrawOptionsNew();
         if (options?.Fold is int fold)
         {
-            AlqApi.DrawOptionsSetFold(handleOfOptions, fold);
+            QraceApi.DrawOptionsSetFold(handleOfOptions, fold);
         }
-        return AlqApi.Draw(Handle, handleOfOptions)!;
+        return QraceApi.Draw(Handle, handleOfOptions)!;
     }
 
     /// <summary>Draws the circuit as the text of an SVG file, for a page.</summary>
     public string DrawSvg(SvgOptions? options = null)
     {
-        using var handleOfOptions = AlqApi.SvgOptionsNew();
+        using var handleOfOptions = QraceApi.SvgOptionsNew();
         if (options?.Fold is int fold)
         {
-            AlqApi.SvgOptionsSetFold(handleOfOptions, fold);
+            QraceApi.SvgOptionsSetFold(handleOfOptions, fold);
         }
         if (options?.Scale is double scale)
         {
-            AlqApi.SvgOptionsSetScale(handleOfOptions, scale);
+            QraceApi.SvgOptionsSetScale(handleOfOptions, scale);
         }
         if (options?.Theme is Theme theme)
         {
-            AlqApi.SvgOptionsSetTheme(handleOfOptions, theme.ToNative());
+            QraceApi.SvgOptionsSetTheme(handleOfOptions, theme.ToNative());
         }
-        return AlqApi.DrawSvg(Handle, handleOfOptions)!;
+        return QraceApi.DrawSvg(Handle, handleOfOptions)!;
     }
 
     /// <summary>
@@ -571,12 +571,12 @@ public sealed class QuantumCircuit : IDisposable
     /// </summary>
     public string DrawLatex(LatexOptions? options = null)
     {
-        using var handleOfOptions = AlqApi.LatexOptionsNew();
+        using var handleOfOptions = QraceApi.LatexOptionsNew();
         if (options?.Fold is int fold)
         {
-            AlqApi.LatexOptionsSetFold(handleOfOptions, fold);
+            QraceApi.LatexOptionsSetFold(handleOfOptions, fold);
         }
-        return AlqApi.DrawLatex(Handle, handleOfOptions)!;
+        return QraceApi.DrawLatex(Handle, handleOfOptions)!;
     }
 
     /// <summary>Gives the memory of the circuit back now.</summary>

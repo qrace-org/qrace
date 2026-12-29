@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,9 +12,9 @@
 
 using System.Collections.Immutable;
 using System.Numerics;
-using Alqontrol.Generated;
+using Qrace.Generated;
 
-namespace Alqontrol;
+namespace Qrace;
 
 /// <summary>
 /// The state of some qubits, which <see cref="Simulator.GetStatevector"/> gives. Its memory is given back
@@ -27,15 +27,15 @@ public sealed class Statevector : IDisposable
 
     private const long BytesOfAmplitude = 16;
 
-    private readonly AlqStatevector handle;
+    private readonly QraceStatevector handle;
 
     /// <summary>What the garbage collector was told that the state takes, and 0 once it is given back.</summary>
     private long memoryPressure;
 
-    internal Statevector(AlqStatevector handle)
+    internal Statevector(QraceStatevector handle)
     {
         this.handle = handle;
-        NumQubits = (int)AlqApi.StatevectorNumQubits(handle);
+        NumQubits = (int)QraceApi.StatevectorNumQubits(handle);
         // The garbage collector does not see the memory of the library, and would be in no hurry.
         memoryPressure = BytesOfAmplitude << NumQubits;
         GC.AddMemoryPressure(memoryPressure);
@@ -50,7 +50,7 @@ public sealed class Statevector : IDisposable
     /// <summary>How many qubits the state is of.</summary>
     public int NumQubits { get; }
 
-    internal AlqStatevector Handle
+    internal QraceStatevector Handle
     {
         get
         {
@@ -66,7 +66,7 @@ public sealed class Statevector : IDisposable
     public Complex[] Amplitudes()
     {
         CheckIsListed(nameof(Amplitudes));
-        return Array.ConvertAll(AlqApi.StatevectorGetAmplitudes(Handle), ToComplex);
+        return Array.ConvertAll(QraceApi.StatevectorGetAmplitudes(Handle), ToComplex);
     }
 
     /// <summary>
@@ -75,7 +75,7 @@ public sealed class Statevector : IDisposable
     /// </summary>
     public Complex Amplitude(int index)
     {
-        return ToComplex(AlqApi.StatevectorGetAmplitude(Handle, Arguments.CheckCount(index, nameof(index))));
+        return ToComplex(QraceApi.StatevectorGetAmplitude(Handle, Arguments.CheckCount(index, nameof(index))));
     }
 
     /// <summary>
@@ -83,7 +83,7 @@ public sealed class Statevector : IDisposable
     /// </summary>
     public double[] Probabilities()
     {
-        return AlqApi.StatevectorGetProbabilities(Handle);
+        return QraceApi.StatevectorGetProbabilities(Handle);
     }
 
     /// <summary>
@@ -112,7 +112,7 @@ public sealed class Statevector : IDisposable
     public double ExpectationValue(SparsePauliOp observable)
     {
         ArgumentNullException.ThrowIfNull(observable);
-        return AlqApi.StatevectorExpectationValue(Handle, observable.Handle);
+        return QraceApi.StatevectorExpectationValue(Handle, observable.Handle);
     }
 
     /// <summary>
@@ -121,7 +121,7 @@ public sealed class Statevector : IDisposable
     /// </summary>
     public static Statevector FromLabel(string label)
     {
-        return new Statevector(AlqApi.StatevectorFromLabel(Arguments.CheckText(label, nameof(label))));
+        return new Statevector(QraceApi.StatevectorFromLabel(Arguments.CheckText(label, nameof(label))));
     }
 
     /// <summary>
@@ -132,7 +132,7 @@ public sealed class Statevector : IDisposable
     {
         ArgumentNullException.ThrowIfNull(circuit);
         using var copy = circuit.Copy();
-        return new Statevector(AlqApi.StatevectorEvolve(Handle, copy.Handle));
+        return new Statevector(QraceApi.StatevectorEvolve(Handle, copy.Handle));
     }
 
     /// <summary>
@@ -142,7 +142,7 @@ public sealed class Statevector : IDisposable
     public IReadOnlyDictionary<string, long> SampleCounts(long shots, ulong? seed = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(shots);
-        using var counts = AlqApi.StatevectorSampleCounts(Handle, (ulong)shots, seed);
+        using var counts = QraceApi.StatevectorSampleCounts(Handle, (ulong)shots, seed);
         return Counts.Read(counts);
     }
 
@@ -156,9 +156,9 @@ public sealed class Statevector : IDisposable
     public (string Value, Statevector State) Measure(IEnumerable<int>? qubits = null, ulong? seed = null)
     {
         var places = Arguments.CheckCounts(qubits ?? [], nameof(qubits), "A qubit to measure");
-        using var measured = AlqApi.StatevectorMeasure(Handle, places, seed);
-        var value = AlqApi.MeasuredStateGetValue(measured)!;
-        return (value, new Statevector(AlqApi.MeasuredStateGetStatevector(measured)));
+        using var measured = QraceApi.StatevectorMeasure(Handle, places, seed);
+        var value = QraceApi.MeasuredStateGetValue(measured)!;
+        return (value, new Statevector(QraceApi.MeasuredStateGetStatevector(measured)));
     }
 
     /// <summary>Gives the memory of the state back now.</summary>
@@ -169,7 +169,7 @@ public sealed class Statevector : IDisposable
         GC.SuppressFinalize(this);
     }
 
-    private static Complex ToComplex(AlqComplex amplitude)
+    private static Complex ToComplex(QraceComplex amplitude)
     {
         return new Complex(amplitude.Re, amplitude.Im);
     }
@@ -191,7 +191,7 @@ public sealed class Statevector : IDisposable
         {
             var message = $"unsupported: {method}() is for {MaxListedQubits} qubits at most, and the state has "
                 + $"{NumQubits}: use Probabilities(), or Amplitude(index) for one";
-            throw new AlqontrolException(message, ErrorKind.Unsupported);
+            throw new QraceException(message, ErrorKind.Unsupported);
         }
     }
 }

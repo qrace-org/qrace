@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -13,7 +13,7 @@
 //! Times the executor on the twin:
 //!
 //! ```sh
-//! cargo build --release -p bcc-executor --example twin_perf
+//! cargo build --release -p qrace-backend-executor --example twin_perf
 //! /usr/bin/time -l target/release/examples/twin_perf
 //! ```
 
@@ -22,9 +22,9 @@ mod common;
 
 use std::time::Instant;
 
-use bcc_config::Calibrator;
-use bcc_executor::RfqontrolExecutor;
 use common::{BELL_STATE, chip_options, fixture, on_large_stack, run};
+use qrace_backend_config::Calibrator;
+use qrace_backend_executor::QraceControlExecutor;
 
 /// The runs whose median is reported, after the first
 const RUNS: usize = 7;
@@ -37,7 +37,7 @@ fn main() {
         std::fs::copy(fixture("sim_2q.seed.toml"), &seed_file).expect("a seed");
         let start = Instant::now();
         let options = chip_options(folder.path(), &seed_file, None, Calibrator::None);
-        let executor = RfqontrolExecutor::new(options).expect("an executor");
+        let executor = QraceControlExecutor::new(options).expect("an executor");
         println!("start: {:.1} ms", start.elapsed().as_secs_f64() * 1e3);
 
         let measured = "c[0] = measure $0;\nc[1] = measure $1;";

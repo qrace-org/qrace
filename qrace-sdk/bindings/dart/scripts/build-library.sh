@@ -1,7 +1,7 @@
 #!/bin/sh
-# This code is part of alqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -27,4 +27,4 @@ case "$(uname -s) $(uname -m)" in
     ;;
 esac
 
-"$dart_dir/../scripts/build-library.sh" alqontrol-ffi "$dart_dir/lib/src/native/$system/libalqontrol_ffi.$extension"
+"$dart_dir/../scripts/build-library.sh" qrace-ffi "$dart_dir/lib/src/native/$system/libqrace_ffi.$extension"

@@ -22,7 +22,7 @@ tergite-tuner stores them:
 
 A shot is read as the state of the sector it falls in. These are the true boundaries; tergite-tuner's,
 where each state's score is 0, are the same for as many shots of each state, as here. The device file
-does not measure three states: rfqontrol thresholds one line.
+does not measure three states: qrace-control thresholds one line.
 
 ## How it fails
 

@@ -1,6 +1,6 @@
-# This code is part of alqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -10,7 +10,7 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-useDynLib(alqontrol, .registration = TRUE)
+useDynLib(qrace, .registration = TRUE)
 
 importFrom(stats, runif, simulate)
 importFrom(utils, .DollarNames)
@@ -27,14 +27,14 @@ export(provider, provider_with_key, is_final_status)
 export(qft, phase_estimation, grover_oracle, grover_operator, optimal_num_iterations)
 export(real_amplitudes, efficient_su2, qaoa_ansatz, adder, multiplier, prepare_state)
 
-S3method("$", alqontrol_object)
-S3method("$<-", alqontrol_object)
-S3method(.DollarNames, alqontrol_object)
-S3method(close, alqontrol_object)
-S3method(names, alqontrol_object)
-S3method(print, alqontrol_backend)
-S3method(print, alqontrol_job)
-S3method(print, alqontrol_object)
-S3method(print, alqontrol_quantum_circuit)
-S3method(print, alqontrol_simulation_result)
-S3method(simulate, alqontrol_quantum_circuit)
+S3method("$", qrace_object)
+S3method("$<-", qrace_object)
+S3method(.DollarNames, qrace_object)
+S3method(close, qrace_object)
+S3method(names, qrace_object)
+S3method(print, qrace_backend)
+S3method(print, qrace_job)
+S3method(print, qrace_object)
+S3method(print, qrace_quantum_circuit)
+S3method(print, qrace_simulation_result)
+S3method(simulate, qrace_quantum_circuit)

@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! Reads a job's circuit with rfqontrol before it is compiled: whether the device takes it, where
+//! Reads a job's circuit with qrace-control before it is compiled: whether the device takes it, where
 //! its acquisitions go and what its cal blocks and defcals do on the device's frames
 //!
 //! The circuit is converted and timed as it was written, on a device configuration of the
@@ -20,13 +20,13 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use bcc_config::device_parameters::BackendConfig;
 use indexmap::{IndexMap, IndexSet};
-use rfqontrol::schedule::{
+use qrace_backend_config::device_parameters::BackendConfig;
+use qrace_control::schedule::{
     self, Complex64, ConversionOptions, LoopStrategy, ProgramSummary, PulseOperation as Op,
     QuantumDevice, Schedule,
 };
-use rfqontrol::{Detail, qasm};
+use qrace_control::{Detail, qasm};
 use serde::{Deserialize, Serialize};
 
 use crate::circuit::{CircuitReadout, Measurement, QasmCircuit};
@@ -90,7 +90,7 @@ pub struct ReadingContext {
     dt: f64,
 }
 
-/// What rfqontrol converted a circuit to, the device configuration it converted it for, and the
+/// What qrace-control converted a circuit to, the device configuration it converted it for, and the
 /// device's frame that is not calibrated, if it uses one
 type Converted = (Schedule, Arc<QuantumDevice>, Option<String>);
 
@@ -193,13 +193,13 @@ impl ReadingContext {
 
     /// Converts the circuit for the device's calibrated frames; if it uses a frame of the
     /// device's that is not calibrated, converts it again with a stand-in for each, for the
-    /// device's limits to refuse. The inner error is rfqontrol's.
-    // two layers of `Result`: the outer is an error of this backend's, the inner rfqontrol's
+    /// device's limits to refuse. The inner error is qrace-control's.
+    // two layers of `Result`: the outer is an error of this backend's, the inner qrace-control's
     fn convert(
         &self,
         circuit: &QasmCircuit,
         summary: &ProgramSummary,
-    ) -> Result<Result<Converted, rfqontrol::Error>, CircuitError> {
+    ) -> Result<Result<Converted, qrace_control::Error>, CircuitError> {
         let calibrated = self
             .calibrated
             .as_ref()
@@ -224,18 +224,18 @@ impl ReadingContext {
         &self,
         circuit: &QasmCircuit,
         frames: &[(String, String, f64)],
-    ) -> Result<(Schedule, Arc<QuantumDevice>), rfqontrol::Error> {
+    ) -> Result<(Schedule, Arc<QuantumDevice>), qrace_control::Error> {
         let device = get_reading_config(&self.qubit_ids, &self.couplings, frames)?;
         let schedule = self.convert_program(circuit, &device)?;
         Ok((schedule, device))
     }
 
-    /// rfqontrol's schedule of the circuit, its loops written out
+    /// qrace-control's schedule of the circuit, its loops written out
     fn convert_program(
         &self,
         circuit: &QasmCircuit,
         device: &QuantumDevice,
-    ) -> Result<Schedule, rfqontrol::Error> {
+    ) -> Result<Schedule, qrace_control::Error> {
         let program = qasm::parse(&circuit.qasm)?;
         let mut options = ConversionOptions::default();
         options.time_step = Some(self.dt);
@@ -418,13 +418,13 @@ fn get_summary(circuit: &QasmCircuit) -> Result<ProgramSummary, CircuitError> {
 }
 
 /// The circuit's text is not OpenQASM 3, at the place given where it is known
-fn refuse_invalid_qasm(circuit: &QasmCircuit, error: &rfqontrol::Error) -> CircuitError {
+fn refuse_invalid_qasm(circuit: &QasmCircuit, error: &qrace_control::Error) -> CircuitError {
     let prefix = format!("circuit {} is not valid OpenQASM 3", circuit.name);
     let reason = &error.message;
     let Some(position) = error.position else {
         return CircuitError::unsupported(format!("{prefix}: {reason}"));
     };
-    // rfqontrol counts columns from 1, the job's errors from 0
+    // qrace-control counts columns from 1, the job's errors from 0
     let column = position.column.saturating_sub(1);
     CircuitError::Unsupported(Refusal {
         message: format!(
@@ -487,9 +487,9 @@ fn list_calibrated_frames(calibrated: &IndexMap<String, f64>) -> Vec<(String, St
         .collect()
 }
 
-/// The name rfqontrol takes for no frame of the device, if that is why it refuses the circuit: a
+/// The name qrace-control takes for no frame of the device, if that is why it refuses the circuit: a
 /// delay or barrier of such a name it takes for one of a qubit
-fn find_unknown_frame(error: &rfqontrol::Error, summary: &ProgramSummary) -> Option<String> {
+fn find_unknown_frame(error: &qrace_control::Error, summary: &ProgramSummary) -> Option<String> {
     match error.detail.as_deref()? {
         Detail::UnknownFrame { name } => Some(name.clone()),
         Detail::UndeclaredQubit { name } if summary.frames.contains(name) => Some(name.clone()),
@@ -510,12 +510,12 @@ fn list_placeholder_frames(
         .collect()
 }
 
-/// What to make of a circuit that rfqontrol does not convert: a refusal, unless it moves a
+/// What to make of a circuit that qrace-control does not convert: a refusal, unless it moves a
 /// frame below 0 Hz, which the device's limits are to refuse
 fn read_unconverted(
     circuit: &QasmCircuit,
     num_clbits: u64,
-    error: &rfqontrol::Error,
+    error: &qrace_control::Error,
     summary: &ProgramSummary,
 ) -> Result<ReadCircuit, CircuitError> {
     if let Some(Detail::NegativeFrequency { frame, hertz }) = error.detail.as_deref() {
@@ -542,7 +542,7 @@ fn check_num_clbits(circuit: &QasmCircuit, num_clbits: u64) -> Result<(), Circui
     }
 }
 
-/// A circuit that moves a frame below 0 Hz, which rfqontrol does not convert, as the setting of
+/// A circuit that moves a frame below 0 Hz, which qrace-control does not convert, as the setting of
 /// the frame's frequency alone: the device's limits are on how far a frame moves, and say that it
 /// is too far
 fn get_refused_setting(
@@ -568,13 +568,13 @@ fn get_refused_setting(
         }),
         needs: Vec::new(),
         frames: vec![frame.to_owned()],
-        refusal: Some(format!("rfqontrol refuses the circuit: {reason}")),
+        refusal: Some(format!("qrace-control refuses the circuit: {reason}")),
     }
 }
 
-/// A circuit that rfqontrol refuses, in the backend's words where the device's users have been
+/// A circuit that qrace-control refuses, in the backend's words where the device's users have been
 /// told the reason in them
-fn to_circuit_error(error: &rfqontrol::Error, summary: &ProgramSummary) -> CircuitError {
+fn to_circuit_error(error: &qrace_control::Error, summary: &ProgramSummary) -> CircuitError {
     let message = match find_unknown_frame(error, summary) {
         Some(name) => get_refusal(&Detail::UnknownFrame { name }),
         None => match error.detail.as_deref() {
@@ -585,7 +585,7 @@ fn to_circuit_error(error: &rfqontrol::Error, summary: &ProgramSummary) -> Circu
     CircuitError::unsupported(message.unwrap_or_else(|| get_generic_refusal(error)))
 }
 
-/// The index of each classical bit of the program's global registers, by the names rfqontrol
+/// The index of each classical bit of the program's global registers, by the names qrace-control
 /// gives it, as c or c[1]; a name a local register shares is left out
 fn index_bits(summary: &ProgramSummary) -> BTreeMap<String, u64> {
     let local: BTreeSet<&str> = summary
@@ -632,7 +632,7 @@ fn find_acquired_bits<'s>(
 }
 
 /// Refuses an assignment to a classical bit of other than what is measured into it, which
-/// rfqontrol leaves out of the results
+/// qrace-control leaves out of the results
 fn check_assignments(assigned: &[String], summary: &ProgramSummary) -> Result<(), CircuitError> {
     let names: BTreeSet<&str> = summary
         .bit_registers
@@ -810,7 +810,7 @@ fn check_capture(name: &str, capture: &Op) -> Result<i64, CircuitError> {
     }
     let frame = Frame::from_name(name)
         .ok_or_else(|| CircuitError::Internal(format!("{name} is not a frame's name")))?;
-    if frame.kind != bcc_config::device_parameters::FrameKind::Readout {
+    if frame.kind != qrace_backend_config::device_parameters::FrameKind::Readout {
         return Err(CircuitError::unsupported(
             "capture_v1 takes a readout frame and a duration, as capture_v1(q12_readout, 2us)",
         ));

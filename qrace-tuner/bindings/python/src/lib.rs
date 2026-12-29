@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,10 +10,10 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The native module of rfqontrol-tuner's Python wrapper, re-exported by the package.
+//! The native module of qrace-tuner's Python wrapper, re-exported by the package.
 //!
 //! What a caller gives is checked here, once: a configuration or a device state is a class that holds the
-//! Rust value it was read into (see `documents`), a session is opened with those and with rfqontrol's own
+//! Rust value it was read into (see `documents`), a session is opened with those and with qrace-control's own
 //! hardware configuration, and its other arguments are checked as they are read (see `session`). A value of
 //! the wrong Python type, or a keyword the call does not take, is a `TypeError`; a value Rust refuses is a
 //! `TunerError` of the kind `INVALID_INPUT`. What a run gives crosses as Python tuples, dictionaries and
@@ -28,8 +28,8 @@ mod session;
 use std::path::PathBuf;
 
 use pyo3::prelude::*;
-use rfqontrol_tuner::fit::dataset;
-use rfqontrol_tuner::{Error, nodes};
+use qrace_tuner::fit::dataset;
+use qrace_tuner::{Error, nodes};
 
 use crate::error::to_py_err;
 use crate::runs::{to_py_dataset, to_py_fits};

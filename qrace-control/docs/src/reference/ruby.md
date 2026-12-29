@@ -5,16 +5,16 @@ layer](./bindgen.md#ruby) of the [C ABI](./c-abi.md). It compiles programs and s
 runs them on a cluster, sets an SPI rack and starts a [twin](./twin.md). The examples are in `bindings/ruby/examples`.
 
 ```ruby
-require 'rfqontrol'
+require 'qrace/control'
 
-device = Rfqontrol::DeviceConfig.from_file('device.json')
-hardware = Rfqontrol::HardwareConfig.from_file('hardware.json')
-compiled = Rfqontrol.compile(File.read('bell.qasm'), device: device, hardware: hardware, repetitions: 100)
+device = Qrace::Control::DeviceConfig.from_file('device.json')
+hardware = Qrace::Control::HardwareConfig.from_file('hardware.json')
+compiled = Qrace::Control.compile(File.read('bell.qasm'), device: device, hardware: hardware, repetitions: 100)
 
-chip = Rfqontrol::Chip.from_file('chip.toml')
-wiring = Rfqontrol::Wiring.from_file('wiring.toml')
-Rfqontrol::Twin.start(chip, wiring) do |twin|
-  Rfqontrol::Cluster.connect(twin.cluster_address) do |cluster|
+chip = Qrace::Control::Chip.from_file('chip.toml')
+wiring = Qrace::Control::Wiring.from_file('wiring.toml')
+Qrace::Control::Twin.start(chip, wiring) do |twin|
+  Qrace::Control::Cluster.connect(twin.cluster_address) do |cluster|
     results = cluster.run(compiled.clusters['cluster'])
     p results['c[0]'].values.bits # a 0 or a 1 for each repetition
   end
@@ -22,7 +22,7 @@ end
 ```
 
 The files are in `crates/twin/twin/examples/data`. For a cluster in the laboratory, leave out the twin and connect to
-the address of the cluster: `Rfqontrol::Cluster.connect('192.168.0.2')`.
+the address of the cluster: `Qrace::Control::Cluster.connect('192.168.0.2')`.
 
 ## Install
 
@@ -37,7 +37,7 @@ It runs on Linux with glibc 2.35 or later (x86_64 or arm64).
 
 ## Compile a program
 
-All of these are in the module `Rfqontrol`.
+All of these are in the module `Qrace::Control`.
 
 | Ruby | Gives |
 | --- | --- |
@@ -59,7 +59,7 @@ The other arguments of `compile` may each be left out:
 | `loop_strategy` | `:unrolled` writes every `for` out, pass after pass; left out, one the instrument can loop over is a loop. |
 
 ```ruby
-require 'rfqontrol'
+require 'qrace/control'
 
 PROGRAM = <<~QASM
   include "stdgates.inc";
@@ -69,10 +69,10 @@ PROGRAM = <<~QASM
   bit c = measure q;
 QASM
 
-device = Rfqontrol::DeviceConfig.from_file('device.json')
-hardware = Rfqontrol::HardwareConfig.from_file('hardware.json')
+device = Qrace::Control::DeviceConfig.from_file('device.json')
+hardware = Qrace::Control::HardwareConfig.from_file('hardware.json')
 
-compiled = Rfqontrol.compile(PROGRAM, device: device, hardware: hardware, inputs: { theta: Math::PI / 2 })
+compiled = Qrace::Control.compile(PROGRAM, device: device, hardware: hardware, inputs: { theta: Math::PI / 2 })
 p compiled.clusters.keys
 ```
 
@@ -116,8 +116,8 @@ A value that nothing was acquired for is NaN. See [Results](./qblox-compiler.md#
 
 | Ruby | Gives |
 | --- | --- |
-| `Rfqontrol.compute_outputs(program, results, repetitions, ...)` | The `output` variables of a program from the results of a run of it, each an `OutputResult` by its name: `kind`, `width`, `shape` and `values`. It takes `inputs:`, `includes:`, `time_step:`, `loop_strategy:` and `device:`, as the program was compiled with. |
-| `Rfqontrol.join_bits(results, register)` | One number for each repetition, whose bit `k` is what `register[k]` was measured as. |
+| `Qrace::Control.compute_outputs(program, results, repetitions, ...)` | The `output` variables of a program from the results of a run of it, each an `OutputResult` by its name: `kind`, `width`, `shape` and `values`. It takes `inputs:`, `includes:`, `time_step:`, `loop_strategy:` and `device:`, as the program was compiled with. |
+| `Qrace::Control.join_bits(results, register)` | One number for each repetition, whose bit `k` is what `register[k]` was measured as. |
 
 ## Schedules
 
@@ -125,17 +125,17 @@ A schedule is built of the operations of [`Operations`](./schedule.md), or read 
 device configuration and compiled for the clusters:
 
 ```ruby
-require 'rfqontrol'
+require 'qrace/control'
 
-include Rfqontrol
+include Qrace::Control
 
 builder = ScheduleBuilder.new(name: 'excite', repetitions: 100)
 builder.add(Operations.reset(qubits: ['q0']))
 builder.add(Operations.x(qubit: 'q0'))
 builder.add(Operations.measure(qubits: ['q0']))
 
-timed = Rfqontrol.compile_to_device(builder.build, DeviceConfig.from_file('device.json'))
-compiled = Rfqontrol.compile_timed_schedule(timed, hardware: HardwareConfig.from_file('hardware.json'))
+timed = Qrace::Control.compile_to_device(builder.build, DeviceConfig.from_file('device.json'))
+compiled = Qrace::Control.compile_timed_schedule(timed, hardware: HardwareConfig.from_file('hardware.json'))
 puts compiled.clusters.keys
 ```
 
@@ -145,8 +145,8 @@ puts compiled.clusters.keys
 | `ScheduleBuilder.new(name:, repetitions:, clocks:, duration:)` | `add(operation, label:, rel_time:, ref_op:, ref_pt:, ref_pt_new:, timing_constraints:)` places one, and gives the builder back; `build` gives the `Schedule`. |
 | `TimingConstraint.new(...)` | When an operation starts relative to another; `ref_pt` and `ref_pt_new` are `:start`, `:center` or `:end`. |
 | `Schedule`, `TimedSchedule` | Read with `from_file(path)` or `from_json(text)`, and written with `to_json`. `schedule.with_repetitions(n)` is a copy run `n` times. |
-| `Rfqontrol.compile_to_device(schedule, device)` | The `TimedSchedule` of a schedule. |
-| `Rfqontrol.compile_timed_schedule(timed, hardware:)` | `CompiledInstructions`, as `compile` gives them. |
+| `Qrace::Control.compile_to_device(schedule, device)` | The `TimedSchedule` of a schedule. |
+| `Qrace::Control.compile_timed_schedule(timed, hardware:)` | `CompiledInstructions`, as `compile` gives them. |
 
 ## Sequencers
 
@@ -165,15 +165,15 @@ The settings are read and set with `set_reference_source`, `set_module_parameter
 ## SPI racks
 
 ```ruby
-require 'rfqontrol'
+require 'qrace/control'
 
-chip = Rfqontrol::Chip.from_file('chip.toml')
-wiring = Rfqontrol::Wiring.from_file('wiring.toml')
-Rfqontrol::Twin.start(chip, wiring) do |twin|
+chip = Qrace::Control::Chip.from_file('chip.toml')
+wiring = Qrace::Control::Wiring.from_file('wiring.toml')
+Qrace::Control::Twin.start(chip, wiring) do |twin|
   # In the laboratory this is a serial port, such as `/dev/ttyACM0`.
-  Rfqontrol::SpiRack.connect(twin.rack_addresses['spi']) do |rack|
+  Qrace::Control::SpiRack.connect(twin.rack_addresses['spi']) do |rack|
     rack.add_spi_module(4, :s4g)
-    rack.set_ramp(4, 1, Rfqontrol::Ramp.new(rate: 10e-3, max_step: 0.1e-3))
+    rack.set_ramp(4, 1, Qrace::Control::Ramp.new(rate: 10e-3, max_step: 0.1e-3))
     rack.set_current(4, 1, 1.5e-3)
     puts rack.get_current(4, 1)
   end
@@ -206,19 +206,19 @@ block.
 
 ## Errors
 
-What the library refuses, and what fails on an instrument, is an `Rfqontrol::Error`. Its `kind` is `:connection`,
+What the library refuses, and what fails on an instrument, is a `Qrace::Control::Error`. Its `kind` is `:connection`,
 `:timeout`, `:protocol`, `:instrument`, `:unsupported`, `:invalid_input`, `:stopped` or `:internal`. A mistake in a
 program has the `line` and the `column` it is at, from 1, and for many refusals a [`detail`](./errors.md), the text of
 JSON that says what it is about.
 
 ```ruby
-require 'rfqontrol'
+require 'qrace/control'
 
-device = Rfqontrol::DeviceConfig.from_file('device.json')
-hardware = Rfqontrol::HardwareConfig.from_file('hardware.json')
+device = Qrace::Control::DeviceConfig.from_file('device.json')
+hardware = Qrace::Control::HardwareConfig.from_file('hardware.json')
 begin
-  Rfqontrol.compile("qubit q;\nflip q;", device: device, hardware: hardware)
-rescue Rfqontrol::Error => e
+  Qrace::Control.compile("qubit q;\nflip q;", device: device, hardware: hardware)
+rescue Qrace::Control::Error => e
   puts "#{e.kind} at line #{e.line}: #{e.message}"
 end
 ```

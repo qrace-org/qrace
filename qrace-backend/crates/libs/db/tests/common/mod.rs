@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -16,7 +16,7 @@
 
 use std::path::Path;
 
-use bcc_db::Db;
+use qrace_backend_db::Db;
 use sqlx::sqlite::SqlitePool;
 
 /// A file of tests/fixtures/reference/db, recorded from the Python backend

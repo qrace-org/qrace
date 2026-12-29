@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -15,11 +15,11 @@
 
 fn main() {
     match std::env::var("CARGO_CFG_TARGET_OS").as_deref() {
-        Ok("macos") => println!(
-            "cargo:rustc-cdylib-link-arg=-Wl,-install_name,@rpath/librfqontrol_twin_ffi.dylib"
-        ),
+        Ok("macos") => {
+            println!("cargo:rustc-cdylib-link-arg=-Wl,-install_name,@rpath/libqrace_twin_ffi.dylib")
+        }
         Ok("linux") => {
-            println!("cargo:rustc-cdylib-link-arg=-Wl,-soname,librfqontrol_twin_ffi.so");
+            println!("cargo:rustc-cdylib-link-arg=-Wl,-soname,libqrace_twin_ffi.so");
         }
         _ => {}
     }

@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -15,15 +15,15 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 
 import type {
-  AlqBackend,
-  AlqBackendInfo,
-  AlqCircuits,
-  AlqJob,
-  AlqJobResult,
-  AlqJobStatus,
-  AlqProvider,
-  AlqRunOptions,
-} from '../generated/alqontrol/index.js';
+  QraceBackend,
+  QraceBackendInfo,
+  QraceCircuits,
+  QraceJob,
+  QraceJobResult,
+  QraceJobStatus,
+  QraceProvider,
+  QraceRunOptions,
+} from '../generated/qrace/index.js';
 import {
   checkBigCount,
   checkCount,
@@ -46,7 +46,7 @@ import { Target } from './transpile.js';
 const FIRST_PAUSE_MS = 100;
 const LONGEST_PAUSE_MS = 2000;
 /** The status of each number the C ABI has for one. */
-const JOB_STATUSES: Record<AlqJobStatus, JobStatus> = {
+const JOB_STATUSES: Record<QraceJobStatus, JobStatus> = {
   0: 'queued',
   1: 'running',
   2: 'done',
@@ -84,7 +84,7 @@ export interface WaitOptions extends ResultOptions {
 
 /** A server that knows some quantum computers. */
 export class Provider {
-  readonly #handle: AlqProvider;
+  readonly #handle: QraceProvider;
 
   /**
    * The server at `url`, on the internet, on a network or on this computer. `token` is the app
@@ -92,9 +92,9 @@ export class Provider {
    */
   constructor(url: string, token?: string);
   /** @internal */
-  constructor(handle: AlqProvider);
-  constructor(urlOrHandle: string | AlqProvider, token?: string) {
-    if (urlOrHandle instanceof native.AlqProvider) {
+  constructor(handle: QraceProvider);
+  constructor(urlOrHandle: string | QraceProvider, token?: string) {
+    if (urlOrHandle instanceof native.QraceProvider) {
       this.#handle = urlOrHandle;
       return;
     }
@@ -156,7 +156,7 @@ export class Provider {
     this.close();
   }
 
-  get #openHandle(): AlqProvider {
+  get #openHandle(): QraceProvider {
     return checkOpen(this.#handle, 'provider');
   }
 }
@@ -174,11 +174,11 @@ export class Backend {
   readonly isOnline: boolean;
   /** Whether it simulates a quantum computer. */
   readonly isSimulator: boolean;
-  readonly #handle: AlqBackend;
+  readonly #handle: QraceBackend;
 
-  private constructor(handle: AlqBackend) {
-    this.#handle = checkHandle(handle, native.AlqBackend, 'Backend', 'Provider.getBackend');
-    const info: AlqBackendInfo = native.backendGetInfo(handle);
+  private constructor(handle: QraceBackend) {
+    this.#handle = checkHandle(handle, native.QraceBackend, 'Backend', 'Provider.getBackend');
+    const info: QraceBackendInfo = native.backendGetInfo(handle);
     this.name = info.name ?? '';
     this.version = info.version ?? '';
     this.description = info.description ?? '';
@@ -188,7 +188,7 @@ export class Backend {
   }
 
   /** @internal */
-  static fromHandle(handle: AlqBackend): Backend {
+  static fromHandle(handle: QraceBackend): Backend {
     return new Backend(handle);
   }
 
@@ -224,7 +224,7 @@ export class Backend {
     this.close();
   }
 
-  get #openHandle(): AlqBackend {
+  get #openHandle(): QraceBackend {
     return checkOpen(this.#handle, 'backend');
   }
 }
@@ -235,8 +235,8 @@ export class JobResult {
   readonly shots: number;
   readonly #counts: readonly Counts[];
 
-  private constructor(handle: AlqJobResult) {
-    checkHandle(handle, native.AlqJobResult, 'JobResult', 'Job.result');
+  private constructor(handle: QraceJobResult) {
+    checkHandle(handle, native.QraceJobResult, 'JobResult', 'Job.result');
     this.shots = Number(native.jobResultGetShots(handle));
     const counts: Counts[] = [];
     const circuitCount = native.jobResultGetCircuitCount(handle);
@@ -248,7 +248,7 @@ export class JobResult {
   }
 
   /** @internal */
-  static fromHandle(handle: AlqJobResult): JobResult {
+  static fromHandle(handle: QraceJobResult): JobResult {
     return new JobResult(handle);
   }
 
@@ -270,15 +270,15 @@ export class JobResult {
 export class Job {
   /** The id that the server knows the job by, to find it again with `Provider.job`. */
   readonly jobId: string;
-  readonly #handle: AlqJob;
+  readonly #handle: QraceJob;
 
-  private constructor(handle: AlqJob) {
-    this.#handle = checkHandle(handle, native.AlqJob, 'Job', 'Backend.run');
+  private constructor(handle: QraceJob) {
+    this.#handle = checkHandle(handle, native.QraceJob, 'Job', 'Backend.run');
     this.jobId = native.jobGetId(handle) ?? '';
   }
 
   /** @internal */
-  static fromHandle(handle: AlqJob): Job {
+  static fromHandle(handle: QraceJob): Job {
     return new Job(handle);
   }
 
@@ -309,7 +309,7 @@ export class Job {
 
   /**
    * Waits until the job has ended, and gives what its circuits measured. A job that failed or
-   * was cancelled is rejected with an `AlqontrolError` that says why.
+   * was cancelled is rejected with an `QraceError` that says why.
    */
   async result(options: ResultOptions = {}): Promise<JobResult> {
     checkOptions(options, 'options', ['signal']);
@@ -332,13 +332,13 @@ export class Job {
     this.close();
   }
 
-  get #openHandle(): AlqJob {
+  get #openHandle(): QraceJob {
     return checkOpen(this.#handle, 'job');
   }
 }
 
 /** Copies circuits into the library, for the caller to close. */
-function copyCircuits(circuits: QuantumCircuit | readonly QuantumCircuit[]): AlqCircuits {
+function copyCircuits(circuits: QuantumCircuit | readonly QuantumCircuit[]): QraceCircuits {
   const listed =
     circuits instanceof QuantumCircuit ? [circuits] : checkList(circuits, 'circuits');
   const copies = native.circuitsNew();
@@ -350,7 +350,7 @@ function copyCircuits(circuits: QuantumCircuit | readonly QuantumCircuit[]): Alq
 }
 
 /** Copies options into the library, for the caller to close. */
-function writeRunOptions(options: RunOptions): AlqRunOptions {
+function writeRunOptions(options: RunOptions): QraceRunOptions {
   checkOptions(options, 'options', ['shots']);
   const handle = native.runOptionsNew();
   if (options.shots !== undefined) {

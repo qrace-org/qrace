@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -16,12 +16,12 @@
 // Each test file is its own crate and uses only some of this.
 #![allow(dead_code)]
 
-use alqontrol_evaluator::{Branch, Evaluation, Gate, Instruction, evaluate};
-use rfqontrol_error::Error;
+use qrace_control_error::Error;
+use qrace_sdk_evaluator::{Branch, Evaluation, Gate, Instruction, evaluate};
 
 /// What a program comes to. Panics if it is refused.
 pub fn evaluate_text(text: &str) -> Evaluation {
-    let program = rfqontrol_qasm::parse(text).expect("a program that parses");
+    let program = qrace_control_qasm::parse(text).expect("a program that parses");
     match evaluate(&program) {
         Ok(evaluation) => evaluation,
         Err(error) => panic!("{error}\n{text}"),
@@ -30,7 +30,7 @@ pub fn evaluate_text(text: &str) -> Evaluation {
 
 /// The error a program is refused with. Panics if it is evaluated.
 pub fn get_refusal(text: &str) -> Error {
-    let program = rfqontrol_qasm::parse(text).expect("a program that parses");
+    let program = qrace_control_qasm::parse(text).expect("a program that parses");
     match evaluate(&program) {
         Ok(evaluation) => panic!("evaluated to {:?}\n{text}", list(&evaluation)),
         Err(error) => error,

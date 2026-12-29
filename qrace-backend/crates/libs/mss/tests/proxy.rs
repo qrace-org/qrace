@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -16,8 +16,10 @@ mod common;
 
 use std::sync::{Arc, Mutex};
 
-use bcc_mss::{DeviceEvent, EventData, MssClient, MssClientOptions, MssError, Proxies, SwitchData};
 use common::mss::{MockMss, private_key};
+use qrace_backend_mss::{
+    DeviceEvent, EventData, MssClient, MssClientOptions, MssError, Proxies, SwitchData,
+};
 use tokio::io::{AsyncReadExt, AsyncWriteExt, copy_bidirectional};
 use tokio::net::{TcpListener, TcpStream};
 
@@ -66,7 +68,7 @@ fn client(mss: &MockMss, variables: &[(&str, &str)]) -> MssClient {
     MssClient::new(
         format!("{}/devices/ws/loke", mss.url),
         "loke",
-        private_key("private-bcc-key.pem"),
+        private_key("private-backend-key.pem"),
         MssClientOptions {
             response_timeout: 1.0,
             max_reconnections: Some(1),

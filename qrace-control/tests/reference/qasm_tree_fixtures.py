@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -10,7 +10,7 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-"""Writes the syntax tree openpulse gives each test program, for rfqontrol's tests to compare with.
+"""Writes the syntax tree openpulse gives each test program, for qrace-control's tests to compare with.
 
     uv run --python 3.12 --with 'openpulse==1.0.1' --with 'openqasm3[parser]==1.0.2' \
         tests/reference/qasm_tree_fixtures.py

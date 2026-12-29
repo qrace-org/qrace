@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -19,9 +19,9 @@ use std::io::{self, Read, Write};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use rfqontrol_emulator::spirack::{DacState, POWER_UP_CODE, RackConfig};
-use rfqontrol_error::ErrorKind;
-use rfqontrol_spirack::{ModuleType, Ramp, RampControl, Span, SpiRack};
+use qrace_control_emulator::spirack::{DacState, POWER_UP_CODE, RackConfig};
+use qrace_control_error::ErrorKind;
+use qrace_control_spirack::{ModuleType, Ramp, RampControl, Span, SpiRack};
 use utils::{D5A, EMPTY, MemoryRack, S4G, assert_close};
 
 const MAX_CODE: u32 = (1 << 18) - 1;

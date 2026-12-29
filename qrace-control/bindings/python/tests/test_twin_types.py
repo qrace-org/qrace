@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -17,8 +17,8 @@ from pathlib import Path
 
 import pytest
 
-from rfqontrol import ErrorKind, RfqontrolError
-from rfqontrol.twin import (
+from qrace.control import ErrorKind, ControlError
+from qrace.twin import (
     BiasLine,
     Crosstalk,
     Chip,
@@ -182,7 +182,7 @@ def test_a_class_with_the_wrong_type_or_name_is_never_made(make, expected):
     ],
 )
 def test_a_class_with_a_value_out_of_its_range_is_never_made(make, expected):
-    with pytest.raises(RfqontrolError, match=expected) as raised:
+    with pytest.raises(ControlError, match=expected) as raised:
         make()
     assert raised.value.kind == ErrorKind.INVALID_INPUT
 
@@ -212,7 +212,7 @@ def test_a_file_that_is_wrong_is_never_made_into_a_class(tmp_path):
         ("tone = 1\n", "unknown field"),
         ((DATA / "pair_chip.toml").read_text().replace("[", "flux_phase_bins = 1\n[", 1), "flux_phase_bins of the chip is 1"),
     ):
-        with pytest.raises(RfqontrolError, match=expected) as raised:
+        with pytest.raises(ControlError, match=expected) as raised:
             Chip.from_toml(text)
         assert raised.value.kind == ErrorKind.INVALID_INPUT
     for text, expected in (
@@ -220,12 +220,12 @@ def test_a_file_that_is_wrong_is_never_made_into_a_class(tmp_path):
         ("drives = {}\nfeedlines = [{transmons = [], source = {component = 'c', slot = 1, index = 0}, sink = {component = 'c', slot = 1, index = 0}}]\n", "at least one transmon"),
         ("drives = {q0 = {component = 'c', slot = 1, index = 0, gain = nan}}\nfeedlines = []\n", "gain of the drive line of q0"),
     ):
-        with pytest.raises(RfqontrolError, match=expected) as raised:
+        with pytest.raises(ControlError, match=expected) as raised:
             Wiring.from_toml(text)
         assert raised.value.kind == ErrorKind.INVALID_INPUT
     unknown = tmp_path / "chip.ini"
     unknown.write_text("")
-    with pytest.raises(RfqontrolError, match="is none of json, yaml, yml and toml"):
+    with pytest.raises(ControlError, match="is none of json, yaml, yml and toml"):
         Chip.from_file(unknown)
     with pytest.raises(TypeError):
         Chip.from_toml(b"")  # type: ignore[arg-type]
@@ -242,7 +242,7 @@ def test_from_dict_refuses_anything_wrong_as_invalid_input():
         ({**chip, "noise_seed": -1}, "Chip.noise_seed is -1"),
         ({**chip, "flux_phase_bins": 3}, "flux_phase_bins of the chip is 3"),
     ):
-        with pytest.raises(RfqontrolError, match=expected) as raised:
+        with pytest.raises(ControlError, match=expected) as raised:
             Chip.from_dict(data)
         assert raised.value.kind == ErrorKind.INVALID_INPUT
     with pytest.raises(TypeError, match="Chip.from_dict takes a mapping, not list"):

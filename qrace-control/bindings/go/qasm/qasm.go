@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -18,9 +18,9 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/ffi"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/input"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/schedule"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/internal/ffi"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/internal/input"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/schedule"
 )
 
 // Options is what a program is given when it is converted.
@@ -31,18 +31,18 @@ type Options struct {
 	// as. The gate libraries stdgates.inc and qelib1.inc are known without being given.
 	Includes map[string]string
 	// TimeStep is how long 1dt is, in seconds: the time step of the hardware the program
-	// is for. At 0, a program that uses dt is rfqontrol.Unsupported.
+	// is for. At 0, a program that uses dt is control.Unsupported.
 	TimeStep float64
 	// LoopStrategy says how a for over a range is converted whose passes differ only in what
 	// a loop of the instrument can step. It is such a schedule.LoopOperation unless this is
 	// schedule.Unrolled, which writes every loop out, pass after pass.
 	LoopStrategy schedule.LoopStrategy
 	// Device is the device the program is for, which says how long its gates take: a
-	// durationof or a stretch of them is rfqontrol.Unsupported without it. Compiling a
+	// durationof or a stretch of them is control.Unsupported without it. Compiling a
 	// program uses the device it compiles for instead.
 	Device schedule.DeviceConfig
 	// MaxOperations is the most operations the schedule may have, those inside loops
-	// counted once. A program that needs more is rfqontrol.Unsupported. At 0 there is no
+	// counted once. A program that needs more is control.Unsupported. At 0 there is no
 	// limit.
 	MaxOperations uint64
 	// Repetitions is how many times the schedule a program is converted to is run. At 0 it
@@ -107,7 +107,7 @@ func getDimensions(length int, dimensions []int) []int {
 // Build gives the library the options, which checks them. Options that are the zero value are
 // none, and nil.
 //
-// It fails with rfqontrol.InvalidInput if an input is not a value an input takes.
+// It fails with control.InvalidInput if an input is not a value an input takes.
 func (options Options) Build() (*ffi.ConversionOptions, error) {
 	hasDevice := options.Device != (schedule.DeviceConfig{})
 	if options.Inputs == nil && options.Includes == nil && options.TimeStep == 0 && options.LoopStrategy == 0 &&
@@ -228,7 +228,7 @@ type ExternSummary struct {
 // Inspect reads what a program, and the files it includes, declare, without converting it.
 // Of the options only Includes is used.
 //
-// It fails with rfqontrol.InvalidInput if a text does not parse, a file was not given, or the
+// It fails with control.InvalidInput if a text does not parse, a file was not given, or the
 // size of a register is not a whole number known from constants.
 func Inspect(program string, options Options) (ProgramSummary, error) {
 	var summary ProgramSummary
@@ -248,7 +248,7 @@ func Inspect(program string, options Options) (ProgramSummary, error) {
 // of the Python package openqasm3: each node an object with its type under "node". It is text,
 // not Go types, as the tree is open-ended and has dozens of types of node.
 //
-// It fails with rfqontrol.InvalidInput, naming the line and the column, if the text is not a
+// It fails with control.InvalidInput, naming the line and the column, if the text is not a
 // program.
 func Parse(program string) (string, error) {
 	return ffi.QasmParse(program)
@@ -257,8 +257,8 @@ func Parse(program string) (string, error) {
 // ConvertToSchedule converts an OpenQASM 3 program to a schedule of gates that is run once,
 // which schedule.CompileToDevice takes.
 //
-// It fails with rfqontrol.InvalidInput if the program does not make sense, and with
-// rfqontrol.Unsupported if it has what is not converted yet. Either names the line and the
+// It fails with control.InvalidInput if the program does not make sense, and with
+// control.Unsupported if it has what is not converted yet. Either names the line and the
 // column.
 func ConvertToSchedule(program string) (schedule.Schedule, error) {
 	return ConvertToScheduleWith(program, Options{})
@@ -267,7 +267,7 @@ func ConvertToSchedule(program string) (schedule.Schedule, error) {
 // ConvertToScheduleWith converts an OpenQASM 3 program as ConvertToSchedule does, with the
 // values of its inputs and the files it includes.
 //
-// It fails with rfqontrol.InvalidInput too if an input of the program is given no value, a
+// It fails with control.InvalidInput too if an input of the program is given no value, a
 // value is given for an input it does not have, or it includes a file that is not given.
 func ConvertToScheduleWith(program string, options Options) (schedule.Schedule, error) {
 	given, err := options.Build()

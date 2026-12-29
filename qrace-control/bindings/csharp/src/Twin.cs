@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,9 +10,9 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-using RfqontrolTwin.Generated;
+using QraceTwin.Generated;
 
-namespace Rfqontrol;
+namespace Qrace.Control;
 
 /// <summary>
 /// A chip behind an emulated cluster and SPI racks, to run programs on without hardware. Its instruments are
@@ -21,12 +21,12 @@ namespace Rfqontrol;
 /// </summary>
 public sealed class Twin : IDisposable
 {
-    private readonly RfqTwin handle;
+    private readonly QraceControlTwin handle;
 
-    private Twin(RfqTwin handle)
+    private Twin(QraceControlTwin handle)
     {
         this.handle = handle;
-        var addresses = RfqTwinApi.GetAddresses(handle);
+        var addresses = QraceTwinApi.GetAddresses(handle);
         ClusterAddress = addresses.Cluster!;
         RackAddresses = addresses.Racks.ToDictionary(rack => rack.Name!, rack => rack.Address!);
         OtherClusterAddresses = addresses.OtherClusters.ToDictionary(
@@ -47,7 +47,7 @@ public sealed class Twin : IDisposable
     {
         ArgumentNullException.ThrowIfNull(chip);
         ArgumentNullException.ThrowIfNull(wiring);
-        return new Twin(RfqTwinApi.Start(chip.Handle, wiring.Handle, WriteOptions(options ?? new TwinOptions())));
+        return new Twin(QraceTwinApi.Start(chip.Handle, wiring.Handle, WriteOptions(options ?? new TwinOptions())));
     }
 
     /// <summary>Stops the twin: its instruments take no more connections.</summary>
@@ -56,18 +56,18 @@ public sealed class Twin : IDisposable
         handle.Dispose();
     }
 
-    private static RfqTwinOptions WriteOptions(TwinOptions options)
+    private static QraceTwinOptions WriteOptions(TwinOptions options)
     {
         var cluster = options.Cluster is null ? null : Arguments.CheckText(options.Cluster, nameof(options.Cluster));
         var others = options.OtherClusters ?? new Dictionary<string, OtherCluster>();
-        return new RfqTwinOptions
+        return new QraceTwinOptions
         {
             Cluster = cluster,
             Port = CheckPort(options.Port),
             Seed = options.Seed,
             Modules = WriteModules(options.Modules),
             Idn = options.Idn is null ? null : Arguments.CheckText(options.Idn, nameof(options.Idn)),
-            OtherClusters = [.. others.Select(other => new RfqTwinCluster
+            OtherClusters = [.. others.Select(other => new QraceTwinCluster
             {
                 Name = Arguments.CheckText(other.Key, nameof(options.OtherClusters)),
                 Port = CheckPort(other.Value.Port),
@@ -85,12 +85,12 @@ public sealed class Twin : IDisposable
         return (ushort)(port ?? 0);
     }
 
-    private static RfqTwinModule[] WriteModules(IReadOnlyDictionary<int, ModuleType>? modules)
+    private static QraceTwinModule[] WriteModules(IReadOnlyDictionary<int, ModuleType>? modules)
     {
-        return [.. (modules ?? new Dictionary<int, ModuleType>()).Select(module => new RfqTwinModule
+        return [.. (modules ?? new Dictionary<int, ModuleType>()).Select(module => new QraceTwinModule
         {
             Slot = Arguments.CheckCount(module.Key, nameof(TwinOptions.Modules)),
-            ModuleType = (RfqTwinModuleType)module.Value,
+            ModuleType = (QraceTwinModuleType)module.Value,
         })];
     }
 }

@@ -1,15 +1,15 @@
 [package]
-name = "alqontrol-circuit"
+name = "qrace-sdk-circuit"
 description = "A quantum circuit as an OpenQASM 3 program, and the methods that build it"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
-alqontrol-evaluator.workspace = true
-rfqontrol-error.workspace = true
-rfqontrol-gates.workspace = true
-rfqontrol-qasm.workspace = true
+qrace-sdk-evaluator.workspace = true
+qrace-control-error.workspace = true
+qrace-control-gates.workspace = true
+qrace-control-qasm.workspace = true
 
 [lints]
 workspace = true

@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,45 +10,45 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-using RfqontrolTuner.Generated;
+using QraceTuner.Generated;
 
-namespace RfqontrolTuner;
+namespace Qrace.Tuner;
 
 /// <summary>
 /// The modules of each cluster, and what they are wired to: a hardware configuration of qblox-scheduler.
 /// </summary>
 public sealed class HardwareConfig : IDisposable
 {
-    private HardwareConfig(RfqTunerHardwareConfig handle)
+    private HardwareConfig(QraceTunerHardwareConfig handle)
     {
         Handle = handle;
     }
 
-    internal RfqTunerHardwareConfig Handle { get; }
+    internal QraceTunerHardwareConfig Handle { get; }
 
     /// <summary>Reads a file by the end of its name: <c>.json</c>, <c>.yaml</c> or <c>.yml</c>.</summary>
     public static HardwareConfig FromFile(string path)
     {
         var (text, format) = Document.ReadFile(path);
-        return new HardwareConfig(RfqTunerApi.HardwareConfigRead(text, format));
+        return new HardwareConfig(QraceTunerApi.HardwareConfigRead(text, format));
     }
 
     /// <summary>Reads the text of a JSON file.</summary>
     public static HardwareConfig FromJson(string text)
     {
-        return Read(text, RfqFormat.Json);
+        return Read(text, QraceControlFormat.Json);
     }
 
     /// <summary>Reads the text of a YAML file.</summary>
     public static HardwareConfig FromYaml(string text)
     {
-        return Read(text, RfqFormat.Yaml);
+        return Read(text, QraceControlFormat.Yaml);
     }
 
     /// <summary>Gives what was read as the text of JSON.</summary>
     public string ToJson()
     {
-        return RfqTunerApi.HardwareConfigToJson(Handle)!;
+        return QraceTunerApi.HardwareConfigToJson(Handle)!;
     }
 
     /// <summary>Gives the memory of the configuration back now.</summary>
@@ -57,8 +57,8 @@ public sealed class HardwareConfig : IDisposable
         Handle.Dispose();
     }
 
-    private static HardwareConfig Read(string text, RfqFormat format)
+    private static HardwareConfig Read(string text, QraceControlFormat format)
     {
-        return new HardwareConfig(RfqTunerApi.HardwareConfigRead(Arguments.CheckText(text, nameof(text)), format));
+        return new HardwareConfig(QraceTunerApi.HardwareConfigRead(Arguments.CheckText(text, nameof(text)), format));
     }
 }

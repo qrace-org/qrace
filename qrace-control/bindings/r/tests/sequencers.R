@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -12,7 +12,7 @@
 
 # Sequencers run one by one, as tests/test_qblox_cluster.py of the Python package.
 
-library(rfqontrol)
+library(qrace.control)
 source("utils/checks.R")
 source("utils/emulator.R")
 source("utils/two_qubits.R")
@@ -96,17 +96,17 @@ test("a sequence file is read and run", with_cluster(function(cluster) {
 
 test("a misspelled key of a sequence file is refused", {
   error <- get_error(parse_sequence('{"program": "stop", "weigths": {}}'))
-  stopifnot(is_rfqontrol_error(error, "invalid_input"), grepl("weigths", conditionMessage(error)))
+  stopifnot(is_control_error(error, "invalid_input"), grepl("weigths", conditionMessage(error)))
 })
 
 test("a value of a configuration is written as JSON has it", {
   old <- options(OutDec = ",")
-  written <- rfqontrol:::write_json(list(0.5, NULL, TRUE))
+  written <- qrace.control:::write_json(list(0.5, NULL, TRUE))
   options(old)
 
   stopifnot(identical(written, "[0.5,null,true]"))
-  get_error(rfqontrol:::write_json(NA))
-  get_error(rfqontrol:::write_json(Inf))
+  get_error(qrace.control:::write_json(NA))
+  get_error(qrace.control:::write_json(Inf))
 })
 
 test("every sequencer is started and stopped and a scope kept", with_cluster(function(cluster) {
@@ -129,7 +129,7 @@ test("every sequencer is started and stopped and a scope kept", with_cluster(fun
 test("a sequence needs only a program, which has to assemble", with_cluster(function(cluster) {
   cluster_upload_sequence(cluster, QCM_SLOT, 0, q1_sequence("wait 100\nstop"))
   error <- get_error(cluster_upload_sequence(cluster, QCM_SLOT, 0, q1_sequence("fly R0\nstop")))
-  stopifnot(is_rfqontrol_error(error, "instrument"))
+  stopifnot(is_control_error(error, "instrument"))
 }))
 
 test("a sequencer configuration is updated in part", with_cluster(function(cluster) {
@@ -141,7 +141,7 @@ test("a sequencer configuration is updated in part", with_cluster(function(clust
 
   stopifnot(grepl('"sync_en": *true', after), grepl('"freq_hz": *50000000', after))
   error <- get_error(cluster_update_sequencer_config(cluster, QCM_SLOT, 0, list("/awg/0/nco/x" = 1)))
-  stopifnot(inherits(error, "rfqontrol_error"))
+  stopifnot(inherits(error, "control_error"))
   get_error(cluster_update_sequencer_config(cluster, QCM_SLOT, 0, list(1, 2)))
 }))
 

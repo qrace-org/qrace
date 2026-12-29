@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -19,8 +19,8 @@ import (
 	"strings"
 	"testing"
 
-	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/qblox"
+	control "github.com/qrace-org/qrace/qrace-control/bindings/go"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/qblox"
 )
 
 const (
@@ -106,7 +106,7 @@ func TestAMarkerPulseSetsTheMarkerOfItsDigitalOutput(t *testing.T) {
 		t.Errorf("program:\n%s", sequencer.Sequence.Program)
 	}
 	_, err = compileTexts(markers, strings.Replace(config, "CHANNEL", "complex_output_0", 1))
-	requireKind(t, err, rfqontrol.InvalidInput)
+	requireKind(t, err, control.InvalidInput)
 	if !strings.Contains(err.Error(), "a MarkerPulse is for a port on a digital output") {
 		t.Errorf("error %v", err)
 	}
@@ -213,9 +213,9 @@ func TestInstructionsAreWrittenAsTheOtherLanguagesWriteThem(t *testing.T) {
 func TestTextWithAZeroByteIsInvalidInput(t *testing.T) {
 	_, err := compileTexts(schedule+"\x00", hardwareConfig)
 
-	rfqError := requireKind(t, err, rfqontrol.InvalidInput)
-	if rfqError.Message != "invalid input: 'schedule.TimedSchedule' holds a zero byte" {
-		t.Errorf("%v: %s", rfqError.Kind, rfqError.Message)
+	controlError := requireKind(t, err, control.InvalidInput)
+	if controlError.Message != "invalid input: 'schedule.TimedSchedule' holds a zero byte" {
+		t.Errorf("%v: %s", controlError.Kind, controlError.Message)
 	}
 }
 
@@ -274,21 +274,21 @@ func TestAScheduleThatCannotBeCompiledFailsWithItsKind(t *testing.T) {
 	cases := []struct {
 		name     string
 		schedule string
-		kind     rfqontrol.ErrorKind
+		kind     control.ErrorKind
 		text     string
 	}{
-		{"not JSON", "not json", rfqontrol.InvalidInput, "timed schedule"},
-		{"no repetitions", strings.Replace(schedule, `"repetitions": 4`, `"repetitions": 0`, 1), rfqontrol.InvalidInput, "repetitions"},
-		{"unknown port", strings.Replace(schedule, `"port": "q0:mw"`, `"port": "q9:mw"`, 1), rfqontrol.InvalidInput, "q9:mw"},
-		{"cubic interpolation of 3 samples", strings.Replace(schedule, `{"time": 2e-8, "name": "SquarePulse"`, `{"time": 1e-5, "name": "NumericalPulse", "samples": [0, 0.5, 0], "t_samples": [0, 1e-8, 2e-8], "interpolation": "cubic", "port": "q0:res", "clock": "q0.ro"}, {"time": 2e-8, "name": "SquarePulse"`, 1), rfqontrol.InvalidInput, "4 samples or more"},
+		{"not JSON", "not json", control.InvalidInput, "timed schedule"},
+		{"no repetitions", strings.Replace(schedule, `"repetitions": 4`, `"repetitions": 0`, 1), control.InvalidInput, "repetitions"},
+		{"unknown port", strings.Replace(schedule, `"port": "q0:mw"`, `"port": "q9:mw"`, 1), control.InvalidInput, "q9:mw"},
+		{"cubic interpolation of 3 samples", strings.Replace(schedule, `{"time": 2e-8, "name": "SquarePulse"`, `{"time": 1e-5, "name": "NumericalPulse", "samples": [0, 0.5, 0], "t_samples": [0, 1e-8, 2e-8], "interpolation": "cubic", "port": "q0:res", "clock": "q0.ro"}, {"time": 2e-8, "name": "SquarePulse"`, 1), control.InvalidInput, "4 samples or more"},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
 			compiled, err := compileTexts(testCase.schedule, hardwareConfig)
 
-			rfqError := requireKind(t, err, testCase.kind)
-			if !strings.Contains(rfqError.Message, testCase.text) {
-				t.Errorf("the message does not name %q: %s", testCase.text, rfqError.Message)
+			controlError := requireKind(t, err, testCase.kind)
+			if !strings.Contains(controlError.Message, testCase.text) {
+				t.Errorf("the message does not name %q: %s", testCase.text, controlError.Message)
 			}
 			if len(compiled.Clusters) != 0 || len(compiled.Generic) != 0 {
 				t.Errorf("instructions were returned with the error")
@@ -378,9 +378,9 @@ func TestInstructionsForASlotWithoutAModuleAreInvalidInput(t *testing.T) {
 
 	err = cluster.Prepare(instructions)
 
-	rfqError := requireKind(t, err, rfqontrol.InvalidInput)
-	if !strings.Contains(rfqError.Message, "slot 7") {
-		t.Errorf("the message does not name the slot: %s", rfqError.Message)
+	controlError := requireKind(t, err, control.InvalidInput)
+	if !strings.Contains(controlError.Message, "slot 7") {
+		t.Errorf("the message does not name the slot: %s", controlError.Message)
 	}
 }
 
@@ -394,9 +394,9 @@ func TestInstructionsAfterCloseAreInvalidInput(t *testing.T) {
 		"Start":    cluster.Start(instructions),
 		"WaitDone": cluster.WaitDone(instructions, timeout),
 	} {
-		rfqError := requireKind(t, err, rfqontrol.InvalidInput)
-		if !strings.Contains(rfqError.Message, "closed") {
-			t.Errorf("%s: %s", name, rfqError.Message)
+		controlError := requireKind(t, err, control.InvalidInput)
+		if !strings.Contains(controlError.Message, "closed") {
+			t.Errorf("%s: %s", name, controlError.Message)
 		}
 	}
 }

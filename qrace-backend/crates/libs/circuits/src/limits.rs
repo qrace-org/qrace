@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -13,9 +13,11 @@
 //! Checks that a job's pulse-level blocks keep to the limits the device's operators set, as the
 //! device is open to whoever MSS lets send to it
 
-use bcc_config::ConfigError;
-use bcc_config::device_parameters::{BackendConfig, DeviceCalibration, FrameKind, PulseLimits};
 use indexmap::IndexMap;
+use qrace_backend_config::ConfigError;
+use qrace_backend_config::device_parameters::{
+    BackendConfig, DeviceCalibration, FrameKind, PulseLimits,
+};
 
 use crate::device::{get_element_name, parse_qubit_name};
 use crate::frame::{Frame, get_kind_name};

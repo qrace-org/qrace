@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,12 +12,12 @@
 
 //! What a program comes to, written as a program again: one statement or two an instruction.
 
-use alqontrol_evaluator::{
+use qrace_control_error::Result;
+use qrace_control_gates::one_qubit::{get_rotations, is_close};
+use qrace_control_qasm::ast::{Operand, Statement, TimeUnit};
+use qrace_sdk_evaluator::{
     Evaluation, Gate, Instruction, Matrix, Operation, Register, get_operation, get_standard_gate,
 };
-use rfqontrol_error::Result;
-use rfqontrol_gates::one_qubit::{get_rotations, is_close};
-use rfqontrol_qasm::ast::{Operand, Statement, TimeUnit};
 
 use crate::circuit::{get_operand, get_operands};
 use crate::conditions::write_condition;

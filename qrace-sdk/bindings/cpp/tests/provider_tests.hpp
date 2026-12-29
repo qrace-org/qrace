@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -20,7 +20,7 @@
 #include <string>
 #include <vector>
 
-#include <alqontrol.hpp>
+#include <qrace.hpp>
 
 #include "utils/circuits.hpp"
 #include "utils/stand_in.hpp"
@@ -28,19 +28,19 @@
 
 /// Checks that a call is refused by the library, for a reason of a kind.
 template <typename Call>
-void require_refused(const Call& call, alqontrol::ErrorKind kind, const std::string& words) {
-    const auto error = require_throws<alqontrol::Error>(call);
+void require_refused(const Call& call, qrace::ErrorKind kind, const std::string& words) {
+    const auto error = require_throws<qrace::Error>(call);
     require(error.kind() == kind, "it is of another kind: " + std::string(error.what()));
     require_contains(error.what(), words);
 }
 
 inline std::vector<Test> provider_tests(const std::filesystem::path& repository) {
-    using alqontrol::Counts;
-    using alqontrol::ErrorKind;
-    using alqontrol::JobStatus;
+    using qrace::Counts;
+    using qrace::ErrorKind;
+    using qrace::JobStatus;
     const auto stand_in = std::make_shared<StandIn>(repository);
     const auto client_key = repository / "crates/remote/stand-in/client_key.pem";
-    const auto make_provider = [stand_in] { return alqontrol::Provider(stand_in->url(), "app-token"); };
+    const auto make_provider = [stand_in] { return qrace::Provider(stand_in->url(), "app-token"); };
     const auto get_simulator = [make_provider] { return make_provider().get_backend("sim_3q"); };
 
     return {
@@ -60,8 +60,8 @@ inline std::vector<Test> provider_tests(const std::filesystem::path& repository)
         {"a circuit fitted to a backend is run on it",
          [get_simulator] {
              const auto backend = get_simulator();
-             const auto fitted = alqontrol::transpile(make_bell_pair(), backend.target());
-             alqontrol::RunOptions options;
+             const auto fitted = qrace::transpile(make_bell_pair(), backend.target());
+             qrace::RunOptions options;
              options.shots = 100;
 
              const auto job = backend.run(fitted.circuit, options);
@@ -85,7 +85,7 @@ inline std::vector<Test> provider_tests(const std::filesystem::path& repository)
          }},
         {"a job is found by its id",
          [get_simulator, make_provider] {
-             alqontrol::RunOptions options;
+             qrace::RunOptions options;
              options.shots = 10;
              const auto sent = get_simulator().run(make_bell_pair(), options);
 
@@ -104,9 +104,9 @@ inline std::vector<Test> provider_tests(const std::filesystem::path& repository)
          }},
         {"a status is final once the job has ended",
          [] {
-             require(!alqontrol::is_final(JobStatus::queued) && !alqontrol::is_final(JobStatus::running), "not ended");
-             require(alqontrol::is_final(JobStatus::done) && alqontrol::is_final(JobStatus::cancelled)
-                     && alqontrol::is_final(JobStatus::failed), "ended");
+             require(!qrace::is_final(JobStatus::queued) && !qrace::is_final(JobStatus::running), "not ended");
+             require(qrace::is_final(JobStatus::done) && qrace::is_final(JobStatus::cancelled)
+                     && qrace::is_final(JobStatus::failed), "ended");
          }},
         {"waiting ends at its timeout",
          [make_provider] {
@@ -125,9 +125,9 @@ inline std::vector<Test> provider_tests(const std::filesystem::path& repository)
          }},
         {"a client with a key sends jobs for its users",
          [stand_in, client_key] {
-             const auto backend_itself = alqontrol::Provider::with_key(stand_in->url(), "lab", client_key);
+             const auto backend_itself = qrace::Provider::with_key(stand_in->url(), "lab", client_key);
              const auto of_ada = backend_itself.for_user("ada");
-             alqontrol::RunOptions options;
+             qrace::RunOptions options;
              options.shots = 10;
 
              const auto job = of_ada.get_backend("sim_3q").run(make_bell_pair(), options);
@@ -140,12 +140,12 @@ inline std::vector<Test> provider_tests(const std::filesystem::path& repository)
         {"a key that cannot be read is refused",
          [stand_in] {
              require_refused(
-                 [&] { alqontrol::Provider::with_key(stand_in->url(), "lab", "missing.key"); },
+                 [&] { qrace::Provider::with_key(stand_in->url(), "lab", "missing.key"); },
                  ErrorKind::invalid_input, "missing.key");
          }},
         {"what the server refuses is an error of its kind",
          [stand_in, make_provider, get_simulator] {
-             alqontrol::RunOptions too_many;
+             qrace::RunOptions too_many;
              too_many.shots = 1000001;
 
              require_refused(
@@ -155,10 +155,10 @@ inline std::vector<Test> provider_tests(const std::filesystem::path& repository)
                  [&] { get_simulator().run(make_bell_pair(), too_many); },
                  ErrorKind::invalid_input, "at most 1000000 shots");
              require_refused(
-                 [&] { alqontrol::Provider(stand_in->url(), "another").backends(); },
+                 [&] { qrace::Provider(stand_in->url(), "another").backends(); },
                  ErrorKind::invalid_input, "the token is not valid");
              require_refused(
-                 [] { alqontrol::Provider("http://127.0.0.1:1").backends(); }, ErrorKind::connection_error, "");
+                 [] { qrace::Provider("http://127.0.0.1:1").backends(); }, ErrorKind::connection_error, "");
          }},
     };
 }

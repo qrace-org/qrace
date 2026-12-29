@@ -1,6 +1,6 @@
 # Configuration
 
-Documentation about configuring BCC
+Documentation about configuring the backend
 
 ## General Configuration
 
@@ -12,15 +12,15 @@ Just copy the [`examples/env.example`](../examples/env.example) to `.env` and up
 cp examples/env.example .env
 ```
 
-Without `BCC_ENV_FILE`, `bcc` reads the `.env` of the folder it is started in. A file a setting
-does not name is looked for by its default name in the folder holding the `bcc` binary, or, for a
+Without `QRACE_BACKEND_ENV_FILE`, `qrace-backend` reads the `.env` of the folder it is started in. A file a setting
+does not name is looked for by its default name in the folder holding the `qrace-backend` binary, or, for a
 binary that cargo built, in the checkout.
 
 ## QBLOX Instruments Configuration
 
 We use two templates for how to configure this application to control the
 [QBLOX instruments](https://qblox-qblox-instruments.readthedocs-hosted.com/en/main/index.html) that control the quantum computer:
-[`hardware-config.example.json`](../examples/hardware-config.example.json), a Qblox hardware compilation config, which rfqontrol reads,
+[`hardware-config.example.json`](../examples/hardware-config.example.json), a Qblox hardware compilation config, which qrace-control reads,
 and [`instruments.example.yml`](../examples/instruments.example.yml), the clusters' addresses and modules.
 
 Its `config_type` is `"QbloxHardwareCompilationConfig"`; quantify-scheduler's
@@ -52,8 +52,8 @@ _NOTE: You can find out more about the configuration properties in the hardware 
 visiting the [Qblox docs](https://docs.qblox.com)._  
 
 _NOTE: You could choose to use different names for these files e.g. `foobar.json`.
-You however need to explicitly set these names in the `.env` file, e.g. `BCC_HARDWARE_CONFIG_FILE=foobar.json`
-and `BCC_INSTRUMENTS_FILE=foobar.yml`_  
+You however need to explicitly set these names in the `.env` file, e.g. `QRACE_BACKEND_HARDWARE_CONFIG_FILE=foobar.json`
+and `QRACE_BACKEND_INSTRUMENTS_FILE=foobar.yml`_  
 
 ### General Backend Configuration
 
@@ -72,29 +72,29 @@ start script as these are automatically loaded for you._
 
 ### Calibrators
 
-A device recalibrates with the calibrator `BCC_CALIBRATOR` names:
+A device recalibrates with the calibrator `QRACE_BACKEND_CALIBRATOR` names:
 
-| `BCC_CALIBRATOR` | Recalibrates with |
+| `QRACE_BACKEND_CALIBRATOR` | Recalibrates with |
 | --- | --- |
-| `rfqontrol-tuner` (default) | rfqontrol-tuner, from `BCC_CALIBRATION_DEVICE_CONFIG_FILE`, `BCC_CALIBRATION_SPI_CONFIG_FILE` and `BCC_CALIBRATION_NODE_CONFIG_FILE` |
+| `qrace-tuner` (default) | qrace-tuner, from `QRACE_BACKEND_CALIBRATION_DEVICE_CONFIG_FILE`, `QRACE_BACKEND_CALIBRATION_SPI_CONFIG_FILE` and `QRACE_BACKEND_CALIBRATION_NODE_CONFIG_FILE` |
 | `none` | nothing: the device keeps its seed's calibration |
 
-The backend installs rfqontrol-tuner. A device whose calibration configs are missing refuses to
-start, naming the file; set `BCC_CALIBRATOR=none` for one that is never recalibrated.
+The backend installs qrace-tuner. A device whose calibration configs are missing refuses to
+start, naming the file; set `QRACE_BACKEND_CALIBRATOR=none` for one that is never recalibrated.
 
-rfqontrol-tuner reads device and SPI configs in tergite-tuner's formats. Its node config names
-only rfqontrol-tuner's nodes, as it refuses any other, and gives each sweep's range:
+qrace-tuner reads device and SPI configs in tergite-tuner's formats. Its node config names
+only qrace-tuner's nodes, as it refuses any other, and gives each sweep's range:
 `tests/fixtures/chip_node_config.toml` is the simulated chip's. It runs the nodes of a
 recalibration from the device config's guesses the first time and from the last
 recalibration's results after, which it keeps beside the seed as
-`<seed>.rfqontrol-tuner.json`. A coupler whose CZ plays through a mixer has its frequency in
+`<seed>.qrace-tuner.json`. A coupler whose CZ plays through a mixer has its frequency in
 the device config, `cz_mixer_frequency = 4.4e9`. The benchmarking runs last, so that a qubit
 whose fit fails it still has its couplers calibrated. It recalibrates the couplers where an SPI
 rack sets their currents: a simulated chip's twin emulates the rack the instruments file lists,
 its DACs those of the SPI config. Without one, the couplers keep their calibration. A
-calibrator is `RfqontrolTunerCalibrator`, in `crates/libs/calibrator`.
+calibrator is `QraceTunerCalibrator`, in `crates/libs/calibrator`.
 
-rfqontrol and rfqontrol-tuner are built into the `bcc` binary. Building it needs access to Next
+qrace-control and qrace-tuner are built into the `qrace-backend` binary. Building it needs access to Next
 Labs' copies of them ([deployment.md](deployment.md#build-from-source)).
 
 #### Recalibration Recipes
@@ -120,7 +120,7 @@ interval = 3600
 | --- | --- |
 | the table's name | the recipe's name, lowercase letters, digits and `_`, as it goes into URLs |
 | `label` | what the dashboard shows |
-| `nodes` | rfqontrol-tuner's node names, run in this order, each at most once |
+| `nodes` | qrace-tuner's node names, run in this order, each at most once |
 | `trigger` | `manual`, run by hand only, or `scheduled`, also run every `interval` seconds |
 | `interval` | whole seconds above 0: required when scheduled, refused when manual |
 
@@ -135,7 +135,7 @@ to start from but the guesses of the calibrator's device config, which the recip
 for all it does not measure. A recipe's run before then fails, saying so.
 
 A wrong recipe, one naming a node the calibrator does not have, or any recipe with
-`BCC_CALIBRATOR=none` stops the start, naming the recipe and the field. The schedules follow
+`QRACE_BACKEND_CALIBRATOR=none` stops the start, naming the recipe and the field. The schedules follow
 the config at every start: see [the dispatcher](./dispatcher.md#recalibration).
 
 #### Phase Directions
@@ -193,13 +193,13 @@ before they write a job.
 
 The commented section in [`backend_config.example.toml`](../examples/backend_config.example.toml)
 shows the shape; its values are placeholders, to be replaced with limits chosen for the chip,
-its fridge and its amplifiers. `bcc check-gate-level <device>.env` warns of a
+its fridge and its amplifiers. `qrace-backend check-gate-level <device>.env` warns of a
 device that sets none.
 
 #### Simulated Devices
 
 A `[simulator.chip]` section in its `backend_config.toml` puts a simulated chip behind the
-device's dummy cluster: its jobs compile for the cluster, as on hardware, and rfqontrol's
+device's dummy cluster: its jobs compile for the cluster, as on hardware, and qrace-control's
 twin of the cluster plays the compiled programs on the chip's true parameters, which its
 calibration does not see, so the calibration may be off as a real chip's is. Its instruments
 file lists dummy instruments only, and one cluster; the hardware config's connectivity
@@ -236,7 +236,7 @@ refused. A device with a dummy cluster must have the section: without it, it ref
   64 if left out, so that the shots whose phases run on share what they play: a population
   is then off by about 1e-3, well under a thousand shots' noise. `flux_phase_bins = 0` plays
   each exactly, at some 100 ms a shot of 20 CZs.
-- It recalibrates with rfqontrol-tuner as a chip on clusters does, from its calibration configs:
+- It recalibrates with qrace-tuner as a chip on clusters does, from its calibration configs:
   the device config's VNA frequencies are the rough guesses the tuner sweeps around, so the
   chip's true frequencies must lie within its sweeps of them.
 
@@ -285,7 +285,7 @@ The test fixtures hold two simulated devices, `sim_1q`, a transmon, and
 the calibrator's configs to recalibrate them. Their seeds are what tergite-tuner found from the
 rough guesses of `chip_calib_device_config.toml`; each recalibrates, in a minute or three, as a
 device on clusters does: an interval after it starts, or as it starts where
-`BCC_SHOULD_RECALIBRATE_AT_START=true` (`crates/libs/executor/tests/recalibration.rs`
+`QRACE_BACKEND_SHOULD_RECALIBRATE_AT_START=true` (`crates/libs/executor/tests/recalibration.rs`
 calibrates the two-qubit one from `sim_2q.rough.seed.toml`). To run `sim_2q`, from the root
 of the project, with the `.env` and keys of the
 [README's Quick Start](../README.md#quick-start):
@@ -298,5 +298,5 @@ cp tests/fixtures/dummy-instruments.yml instruments.yml
 cp tests/fixtures/chip_calib_device_config.toml device_config.calib.toml
 cp tests/fixtures/chip_node_config.toml node_config.calib.toml
 cp tests/fixtures/dummy_spi_config.calib.toml spi_config.calib.toml
-./dev/start_bcc.sh
+./dev/start_backend.sh
 ```

@@ -1,10 +1,10 @@
-# What the generator of wrappers, rfqontrol-bindgen, cannot read from the source of alqontrol-ffi.
+# What the generator of wrappers, qrace-control-bindgen, cannot read from the source of qrace-ffi.
 
 # What every generated file starts with.
 header = """
-This code is part of alqontrol.
+This code is part of qrace.
 
-(C) Copyright Chalmers Next Labs 2026
+(C) Copyright Chalmers Next Labs AB 2026
 
 This code is licensed under the Apache License, Version 2.0. You may
 obtain a copy of this license in the LICENSE file in the root directory
@@ -21,58 +21,58 @@ internal = ["csharp"]
 # The functions that may take long, as they work on the state of every qubit or look for the
 # shortest of many circuits, or ask a server: a wrapper for a language with an event loop runs them off it.
 long = [
-  "alq_backend_get_target",
-  "alq_backend_run",
-  "alq_estimate_expectation_value",
-  "alq_get_expectation_value",
-  "alq_get_gradient",
-  "alq_get_statevector",
-  "alq_job_cancel",
-  "alq_job_get_result",
-  "alq_job_get_status",
-  "alq_job_wait",
-  "alq_provider_get_backend",
-  "alq_provider_get_backends",
-  "alq_provider_get_job",
-  "alq_simulate",
-  "alq_statevector_evolve",
-  "alq_statevector_measure",
-  "alq_statevector_sample_counts",
-  "alq_transpile",
+  "qrace_backend_get_target",
+  "qrace_backend_run",
+  "qrace_estimate_expectation_value",
+  "qrace_get_expectation_value",
+  "qrace_get_gradient",
+  "qrace_get_statevector",
+  "qrace_job_cancel",
+  "qrace_job_get_result",
+  "qrace_job_get_status",
+  "qrace_job_wait",
+  "qrace_provider_get_backend",
+  "qrace_provider_get_backends",
+  "qrace_provider_get_job",
+  "qrace_simulate",
+  "qrace_statevector_evolve",
+  "qrace_statevector_measure",
+  "qrace_statevector_sample_counts",
+  "qrace_transpile",
 ]
 
 # What several threads may read at the same time. A circuit is not here, as a method may change it.
 shared = [
-  "AlqBackend",
-  "AlqBackends",
-  "AlqCounts",
-  "AlqFittedCircuit",
-  "AlqGradient",
-  "AlqJob",
-  "AlqJobResult",
-  "AlqMeasuredState",
-  "AlqProvider",
-  "AlqSimulationResult",
-  "AlqSparsePauliOp",
-  "AlqStatevector",
-  "AlqTarget",
+  "QraceBackend",
+  "QraceBackends",
+  "QraceCounts",
+  "QraceFittedCircuit",
+  "QraceGradient",
+  "QraceJob",
+  "QraceJobResult",
+  "QraceMeasuredState",
+  "QraceProvider",
+  "QraceSimulationResult",
+  "QraceSparsePauliOp",
+  "QraceStatevector",
+  "QraceTarget",
 ]
 
 # How many bytes a handle holds, for a collector that cannot see them.
 [memory]
-AlqStatevector = "alq_statevector_get_memory_size"
+QraceStatevector = "qrace_statevector_get_memory_size"
 
 # The class a wrapper throws what the library refuses as, by the language. For JavaScript it is in
 # a module, seen from where the package keeps index.js: native/<system>. For C++ it is in a header, for
 # R and Swift it makes the error, and for Go it is a package that does.
 [errors]
-cpp = "alqontrol/error.hpp#alqontrol::detail::LibraryError"
-csharp = "Alqontrol.AlqontrolException"
+cpp = "qrace/error.hpp#qrace::detail::LibraryError"
+csharp = "Qrace.QraceException"
 dart = "../../errors.dart#makeLibraryError"
-go = "github.com/chalmersnextlabs/alqontrol/bindings/go/internal/failure"
-java = "alqontrol.AlqontrolException"
+go = "github.com/qrace-org/qrace/qrace-sdk/bindings/go/internal/failure"
+java = "qrace.QraceException"
 javascript = "../../dist/errors.js#LibraryError"
 python = "..errors#make_library_error"
 r = "library_failure"
-ruby = "Alqontrol::Error"
+ruby = "Qrace::Error"
 swift = "LibraryFailure"

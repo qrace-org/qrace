@@ -1,7 +1,7 @@
 /*
- * This code is part of alqontrol.
+ * This code is part of qrace.
  *
- * (C) Copyright Chalmers Next Labs 2026
+ * (C) Copyright Chalmers Next Labs AB 2026
  *
  * This code is licensed under the Apache License, Version 2.0. You may
  * obtain a copy of this license in the LICENSE file in the root directory
@@ -20,51 +20,51 @@
 #include "check.h"
 
 static void a_thread_that_has_not_failed_has_no_error(void) {
-    CHECK(strcmp(alq_last_error_message(), "") == 0);
-    CHECK(alq_last_error_line() == 0);
-    CHECK(alq_last_error_column() == 0);
+    CHECK(strcmp(qrace_last_error_message(), "") == 0);
+    CHECK(qrace_last_error_line() == 0);
+    CHECK(qrace_last_error_column() == 0);
 }
 
 static void a_syntax_error_gives_its_line_and_column(void) {
     char *formatted = NULL;
 
-    AlqStatus status = alq_format_qasm("qubit q;\nh q", &formatted);
+    QraceStatus status = qrace_format_qasm("qubit q;\nh q", &formatted);
 
-    CHECK(status == ALQ_INVALID_INPUT);
-    CHECK(alq_last_error_line() == 2);
-    CHECK(alq_last_error_column() == 4);
+    CHECK(status == QRACE_INVALID_INPUT);
+    CHECK(qrace_last_error_line() == 2);
+    CHECK(qrace_last_error_column() == 4);
     const char *expected =
         "invalid input: line 2, column 4: expected ';' after a gate, found the end of the program";
-    CHECK(strcmp(alq_last_error_message(), expected) == 0);
+    CHECK(strcmp(qrace_last_error_message(), expected) == 0);
 }
 
 static void a_null_pointer_is_refused_by_its_name(void) {
     char *formatted = NULL;
 
-    CHECK(alq_format_qasm(NULL, &formatted) == ALQ_INVALID_INPUT);
-    CHECK(strcmp(alq_last_error_message(), "invalid input: 'qasm' is null") == 0);
-    CHECK(alq_format_qasm("qubit q;", NULL) == ALQ_INVALID_INPUT);
-    CHECK(strcmp(alq_last_error_message(), "invalid input: 'formatted' is null") == 0);
-    alq_free_string(NULL);
+    CHECK(qrace_format_qasm(NULL, &formatted) == QRACE_INVALID_INPUT);
+    CHECK(strcmp(qrace_last_error_message(), "invalid input: 'qasm' is null") == 0);
+    CHECK(qrace_format_qasm("qubit q;", NULL) == QRACE_INVALID_INPUT);
+    CHECK(strcmp(qrace_last_error_message(), "invalid input: 'formatted' is null") == 0);
+    qrace_free_string(NULL);
 }
 
 static void a_failure_that_is_at_no_place_has_no_line(void) {
     char *formatted = NULL;
-    CHECK(alq_format_qasm("qubit q;\nh q", &formatted) == ALQ_INVALID_INPUT);
+    CHECK(qrace_format_qasm("qubit q;\nh q", &formatted) == QRACE_INVALID_INPUT);
 
-    CHECK(alq_format_qasm(NULL, &formatted) == ALQ_INVALID_INPUT);
+    CHECK(qrace_format_qasm(NULL, &formatted) == QRACE_INVALID_INPUT);
 
-    CHECK(alq_last_error_line() == 0);
-    CHECK(alq_last_error_column() == 0);
+    CHECK(qrace_last_error_line() == 0);
+    CHECK(qrace_last_error_column() == 0);
 }
 
 static void text_that_is_not_utf8_is_refused(void) {
     char *formatted = NULL;
 
-    AlqStatus status = alq_format_qasm("qubit \xff;", &formatted);
+    QraceStatus status = qrace_format_qasm("qubit \xff;", &formatted);
 
-    CHECK(status == ALQ_INVALID_INPUT);
-    CHECK(strcmp(alq_last_error_message(), "invalid input: 'qasm' is not UTF-8 text") == 0);
+    CHECK(status == QRACE_INVALID_INPUT);
+    CHECK(strcmp(qrace_last_error_message(), "invalid input: 'qasm' is not UTF-8 text") == 0);
     CHECK(formatted == NULL);
 }
 
@@ -72,21 +72,21 @@ static void *fail_on_another_thread(void *unused) {
     (void)unused;
     a_thread_that_has_not_failed_has_no_error();
     char *formatted = NULL;
-    CHECK(alq_format_qasm("qubit q;\nh q", &formatted) == ALQ_INVALID_INPUT);
-    CHECK(alq_last_error_line() == 2);
+    CHECK(qrace_format_qasm("qubit q;\nh q", &formatted) == QRACE_INVALID_INPUT);
+    CHECK(qrace_last_error_line() == 2);
     return NULL;
 }
 
 static void a_failure_is_read_on_the_thread_that_failed(void) {
     char *formatted = NULL;
-    CHECK(alq_format_qasm(NULL, &formatted) == ALQ_INVALID_INPUT);
+    CHECK(qrace_format_qasm(NULL, &formatted) == QRACE_INVALID_INPUT);
     pthread_t thread;
 
     CHECK(pthread_create(&thread, NULL, fail_on_another_thread, NULL) == 0);
     CHECK(pthread_join(thread, NULL) == 0);
 
-    CHECK(strcmp(alq_last_error_message(), "invalid input: 'qasm' is null") == 0);
-    CHECK(alq_last_error_line() == 0);
+    CHECK(strcmp(qrace_last_error_message(), "invalid input: 'qasm' is null") == 0);
+    CHECK(qrace_last_error_line() == 0);
 }
 
 int main(void) {

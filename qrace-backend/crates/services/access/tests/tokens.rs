@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -13,7 +13,7 @@
 //! The jobs' tokens against those the Python backend issued, recorded in
 //! tests/fixtures/reference/mss
 
-use bcc_access::tokens::{self, Claims};
+use qrace_backend_access::tokens::{self, Claims};
 use serde_json::Value;
 
 const SECRET: &str = "a secret of thirty-two bytes or more, as HS256 wants";

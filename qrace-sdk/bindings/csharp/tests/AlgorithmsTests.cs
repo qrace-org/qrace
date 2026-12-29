@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -13,7 +13,7 @@
 using System.Numerics;
 using System.Text.RegularExpressions;
 
-namespace Alqontrol.Tests;
+namespace Qrace.Tests;
 
 public class AlgorithmsTests
 {
@@ -140,7 +140,7 @@ public class AlgorithmsTests
 
     private static void AssertRefused(ErrorKind kind, Func<object> action)
     {
-        Assert.Equal(kind, Assert.Throws<AlqontrolException>(action).Kind);
+        Assert.Equal(kind, Assert.Throws<QraceException>(action).Kind);
     }
 
     /// <summary>The values the qubits of a circuit may have, each as a key of counts, and how likely it is.</summary>

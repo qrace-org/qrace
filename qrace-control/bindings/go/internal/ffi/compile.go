@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,7 +14,7 @@ package ffi
 
 /*
 #include <stdlib.h>
-#include "rfqontrol.h"
+#include "qrace_control.h"
 */
 import "C"
 
@@ -35,11 +35,11 @@ func QbloxCompile(timed Document[TimedSchedule], hardware Document[HardwareConfi
 	}
 	defer runtime.KeepAlive(timedHandle)
 	defer runtime.KeepAlive(hardwareHandle)
-	return produce[CompiledInstructions](func(output *unsafe.Pointer) C.RfqStatus {
-		return C.rfq_qblox_compile(
-			(*C.RfqTimedSchedule)(timedHandle.pointer),
-			(*C.RfqHardwareConfig)(hardwareHandle.pointer),
-			(**C.RfqCompiledInstructions)(unsafe.Pointer(output)),
+	return produce[CompiledInstructions](func(output *unsafe.Pointer) C.QraceControlStatus {
+		return C.qrace_control_qblox_compile(
+			(*C.QraceControlTimedSchedule)(timedHandle.pointer),
+			(*C.QraceControlHardwareConfig)(hardwareHandle.pointer),
+			(**C.QraceControlCompiledInstructions)(unsafe.Pointer(output)),
 		)
 	})
 }
@@ -56,11 +56,11 @@ func CompileToDevice(gates Document[Schedule], device Document[DeviceConfig]) (D
 	}
 	defer runtime.KeepAlive(scheduleHandle)
 	defer runtime.KeepAlive(deviceHandle)
-	return produce[TimedSchedule](func(output *unsafe.Pointer) C.RfqStatus {
-		return C.rfq_compile_to_device(
-			(*C.RfqSchedule)(scheduleHandle.pointer),
-			(*C.RfqDeviceConfig)(deviceHandle.pointer),
-			(**C.RfqTimedSchedule)(unsafe.Pointer(output)),
+	return produce[TimedSchedule](func(output *unsafe.Pointer) C.QraceControlStatus {
+		return C.qrace_control_compile_to_device(
+			(*C.QraceControlSchedule)(scheduleHandle.pointer),
+			(*C.QraceControlDeviceConfig)(deviceHandle.pointer),
+			(**C.QraceControlTimedSchedule)(unsafe.Pointer(output)),
 		)
 	})
 }
@@ -74,9 +74,9 @@ func ConvertToSchedule(program string, options *ConversionOptions) (Document[Sch
 	}
 	defer C.free(unsafe.Pointer(cProgram))
 	defer runtime.KeepAlive(options)
-	return produce[Schedule](func(output *unsafe.Pointer) C.RfqStatus {
-		return C.rfq_convert_to_schedule(
-			cProgram, options.get(), (**C.RfqSchedule)(unsafe.Pointer(output)),
+	return produce[Schedule](func(output *unsafe.Pointer) C.QraceControlStatus {
+		return C.qrace_control_convert_to_schedule(
+			cProgram, options.get(), (**C.QraceControlSchedule)(unsafe.Pointer(output)),
 		)
 	})
 }
@@ -88,10 +88,10 @@ func ScheduleWithRepetitions(gates Document[Schedule], repetitions uint32) (Docu
 		return Document[Schedule]{}, err
 	}
 	defer runtime.KeepAlive(handle)
-	return produce[Schedule](func(output *unsafe.Pointer) C.RfqStatus {
-		return C.rfq_schedule_with_repetitions(
-			(*C.RfqSchedule)(handle.pointer), C.uint32_t(repetitions),
-			(**C.RfqSchedule)(unsafe.Pointer(output)),
+	return produce[Schedule](func(output *unsafe.Pointer) C.QraceControlStatus {
+		return C.qrace_control_schedule_with_repetitions(
+			(*C.QraceControlSchedule)(handle.pointer), C.uint32_t(repetitions),
+			(**C.QraceControlSchedule)(unsafe.Pointer(output)),
 		)
 	})
 }
@@ -120,14 +120,14 @@ func Compile(
 	defer runtime.KeepAlive(deviceHandle)
 	defer runtime.KeepAlive(hardwareHandle)
 	defer runtime.KeepAlive(options)
-	return produce[CompiledInstructions](func(output *unsafe.Pointer) C.RfqStatus {
-		return C.rfq_compile(
+	return produce[CompiledInstructions](func(output *unsafe.Pointer) C.QraceControlStatus {
+		return C.qrace_control_compile(
 			cProgram,
-			(*C.RfqDeviceConfig)(deviceHandle.pointer),
-			(*C.RfqHardwareConfig)(hardwareHandle.pointer),
+			(*C.QraceControlDeviceConfig)(deviceHandle.pointer),
+			(*C.QraceControlHardwareConfig)(hardwareHandle.pointer),
 			C.uint32_t(repetitions),
 			options.get(),
-			(**C.RfqCompiledInstructions)(unsafe.Pointer(output)),
+			(**C.QraceControlCompiledInstructions)(unsafe.Pointer(output)),
 		)
 	})
 }
@@ -139,16 +139,18 @@ func ClusterNames(compiled Document[CompiledInstructions]) ([]string, error) {
 		return nil, err
 	}
 	defer runtime.KeepAlive(h)
-	pointer := (*C.RfqCompiledInstructions)(h.pointer)
+	pointer := (*C.QraceControlCompiledInstructions)(h.pointer)
 	var count C.size_t
-	if err := call(func() C.RfqStatus { return C.rfq_compiled_instructions_get_name_count(pointer, &count) }); err != nil {
+	if err := call(func() C.QraceControlStatus {
+		return C.qrace_control_compiled_instructions_get_name_count(pointer, &count)
+	}); err != nil {
 		return nil, err
 	}
 	names := make([]string, count)
 	for index := range names {
 		var name *C.char
-		err := call(func() C.RfqStatus {
-			return C.rfq_compiled_instructions_get_name(pointer, C.size_t(index), &name)
+		err := call(func() C.QraceControlStatus {
+			return C.qrace_control_compiled_instructions_get_name(pointer, C.size_t(index), &name)
 		})
 		if err != nil {
 			return nil, err
@@ -165,9 +167,11 @@ func Generic(compiled Document[CompiledInstructions]) (map[string]float64, error
 		return nil, err
 	}
 	defer runtime.KeepAlive(h)
-	pointer := (*C.RfqCompiledInstructions)(h.pointer)
+	pointer := (*C.QraceControlCompiledInstructions)(h.pointer)
 	var count C.size_t
-	err = call(func() C.RfqStatus { return C.rfq_compiled_instructions_get_generic_count(pointer, &count) })
+	err = call(func() C.QraceControlStatus {
+		return C.qrace_control_compiled_instructions_get_generic_count(pointer, &count)
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -175,8 +179,8 @@ func Generic(compiled Document[CompiledInstructions]) (map[string]float64, error
 	for index := range int(count) {
 		var name *C.char
 		var value C.double
-		err := call(func() C.RfqStatus {
-			return C.rfq_compiled_instructions_get_generic(pointer, C.size_t(index), &name, &value)
+		err := call(func() C.QraceControlStatus {
+			return C.qrace_control_compiled_instructions_get_generic(pointer, C.size_t(index), &name, &value)
 		})
 		if err != nil {
 			return nil, err
@@ -198,9 +202,9 @@ func Cluster(compiled Document[CompiledInstructions], name string) (Document[Clu
 		return Document[ClusterInstructions]{}, err
 	}
 	defer C.free(unsafe.Pointer(cName))
-	return produce[ClusterInstructions](func(output *unsafe.Pointer) C.RfqStatus {
-		return C.rfq_compiled_instructions_get_cluster(
-			(*C.RfqCompiledInstructions)(h.pointer), cName, (**C.RfqClusterInstructions)(unsafe.Pointer(output)),
+	return produce[ClusterInstructions](func(output *unsafe.Pointer) C.QraceControlStatus {
+		return C.qrace_control_compiled_instructions_get_cluster(
+			(*C.QraceControlCompiledInstructions)(h.pointer), cName, (**C.QraceControlClusterInstructions)(unsafe.Pointer(output)),
 		)
 	})
 }

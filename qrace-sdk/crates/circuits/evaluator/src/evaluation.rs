@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,7 +12,7 @@
 
 //! What a program comes to, as data.
 
-use rfqontrol_gates::one_qubit::Matrix;
+use qrace_control_gates::one_qubit::Matrix;
 
 /// What a program comes to: its qubits and bits, and what it does to them, in order.
 ///

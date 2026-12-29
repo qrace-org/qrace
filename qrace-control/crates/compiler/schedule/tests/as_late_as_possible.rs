@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -13,9 +13,11 @@
 //! Programs converted from OpenQASM 3 and compiled as late as possible: each gate ends where
 //! the next on any of its qubits starts, and each qubit's last with the circuit.
 
-use rfqontrol_qasm::parse;
-use rfqontrol_schedule::device::{DeviceElement, SchedulingStrategy};
-use rfqontrol_schedule::{QuantumDevice, TimedSchedule, compile_to_device, convert_to_schedule};
+use qrace_control_qasm::parse;
+use qrace_control_schedule::device::{DeviceElement, SchedulingStrategy};
+use qrace_control_schedule::{
+    QuantumDevice, TimedSchedule, compile_to_device, convert_to_schedule,
+};
 
 const DEVICE: &str = include_str!("../../../../tests/reference/devices/two_qubits.json");
 
@@ -25,7 +27,7 @@ cal {
     port q0_mw; port q0_res;
     frame q0_01 = newframe(q0_mw, 5.1e9, 0.0);
     frame q0_ro = newframe(q0_res, 7.2e9, 0.0);
-    @rfqontrol.clock q0.ro
+    @qrace.clock q0.ro
     frame q0_acquire = newframe(q0_res, 7.2e9, 0.0);
 }
 "#;

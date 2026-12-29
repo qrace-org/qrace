@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,10 +14,10 @@
 
 use std::ffi::c_char;
 
-use alqontrol::{LocalNoise, NoiseModel, Relaxation};
+use qrace_sdk::{LocalNoise, NoiseModel, Relaxation};
 
 use crate::arrays::get_array;
-use crate::error::{AlqStatus, run};
+use crate::error::{QraceStatus, run};
 use crate::handles::{free, get, get_mut, put};
 use crate::text::get_text;
 
@@ -25,19 +25,23 @@ use crate::text::get_text;
 /// own.
 ///
 /// A chance is from 0 to 1. What is set is checked when a circuit is simulated with it.
-pub struct AlqNoiseModel(pub(crate) NoiseModel);
+pub struct QraceNoiseModel(pub(crate) NoiseModel);
 
 /// Makes a noise model without noise, to set the noise of.
 ///
-/// On success `*noise` is a handle to free with `alq_noise_model_free`; on failure it is null.
+/// On success `*noise` is a handle to free with `qrace_noise_model_free`; on failure it is null.
 ///
 /// # Safety
 ///
 /// `noise` must point to memory a pointer can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_noise_model_new(noise: *mut *mut AlqNoiseModel) -> AlqStatus {
+pub unsafe extern "C" fn qrace_noise_model_new(noise: *mut *mut QraceNoiseModel) -> QraceStatus {
     // SAFETY: as the caller guarantees.
-    unsafe { put(noise, "noise", || Ok(AlqNoiseModel(NoiseModel::default()))) }
+    unsafe {
+        put(noise, "noise", || {
+            Ok(QraceNoiseModel(NoiseModel::default()))
+        })
+    }
 }
 
 /// Sets the chance that a gate flips a qubit it is on: an X after it.
@@ -46,10 +50,10 @@ pub unsafe extern "C" fn alq_noise_model_new(noise: *mut *mut AlqNoiseModel) -> 
 ///
 /// `noise` must be a handle of a noise model that nothing else is using.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_noise_model_set_bit_flip(
-    noise: *mut AlqNoiseModel,
+pub unsafe extern "C" fn qrace_noise_model_set_bit_flip(
+    noise: *mut QraceNoiseModel,
     chance: f64,
-) -> AlqStatus {
+) -> QraceStatus {
     // SAFETY: as the caller guarantees.
     unsafe { change(noise, |noise| noise.bit_flip = chance) }
 }
@@ -60,10 +64,10 @@ pub unsafe extern "C" fn alq_noise_model_set_bit_flip(
 ///
 /// `noise` must be a handle of a noise model that nothing else is using.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_noise_model_set_phase_flip(
-    noise: *mut AlqNoiseModel,
+pub unsafe extern "C" fn qrace_noise_model_set_phase_flip(
+    noise: *mut QraceNoiseModel,
     chance: f64,
-) -> AlqStatus {
+) -> QraceStatus {
     // SAFETY: as the caller guarantees.
     unsafe { change(noise, |noise| noise.phase_flip = chance) }
 }
@@ -74,25 +78,25 @@ pub unsafe extern "C" fn alq_noise_model_set_phase_flip(
 ///
 /// `noise` must be a handle of a noise model that nothing else is using.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_noise_model_set_depolarizing(
-    noise: *mut AlqNoiseModel,
+pub unsafe extern "C" fn qrace_noise_model_set_depolarizing(
+    noise: *mut QraceNoiseModel,
     chance: f64,
-) -> AlqStatus {
+) -> QraceStatus {
     // SAFETY: as the caller guarantees.
     unsafe { change(noise, |noise| noise.depolarizing = chance) }
 }
 
-/// Sets the same chance as `alq_noise_model_set_depolarizing` for a gate on two qubits or more,
+/// Sets the same chance as `qrace_noise_model_set_depolarizing` for a gate on two qubits or more,
 /// for each of its qubits.
 ///
 /// # Safety
 ///
 /// `noise` must be a handle of a noise model that nothing else is using.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_noise_model_set_depolarizing_two_qubit(
-    noise: *mut AlqNoiseModel,
+pub unsafe extern "C" fn qrace_noise_model_set_depolarizing_two_qubit(
+    noise: *mut QraceNoiseModel,
     chance: f64,
-) -> AlqStatus {
+) -> QraceStatus {
     // SAFETY: as the caller guarantees.
     unsafe { change(noise, |noise| noise.depolarizing_two_qubit = chance) }
 }
@@ -104,10 +108,10 @@ pub unsafe extern "C" fn alq_noise_model_set_depolarizing_two_qubit(
 ///
 /// `noise` must be a handle of a noise model that nothing else is using.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_noise_model_set_depolarizing_pair(
-    noise: *mut AlqNoiseModel,
+pub unsafe extern "C" fn qrace_noise_model_set_depolarizing_pair(
+    noise: *mut QraceNoiseModel,
     chance: f64,
-) -> AlqStatus {
+) -> QraceStatus {
     // SAFETY: as the caller guarantees.
     unsafe { change(noise, |noise| noise.depolarizing_pair = chance) }
 }
@@ -118,10 +122,10 @@ pub unsafe extern "C" fn alq_noise_model_set_depolarizing_pair(
 ///
 /// `noise` must be a handle of a noise model that nothing else is using.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_noise_model_set_readout_0_as_1(
-    noise: *mut AlqNoiseModel,
+pub unsafe extern "C" fn qrace_noise_model_set_readout_0_as_1(
+    noise: *mut QraceNoiseModel,
     chance: f64,
-) -> AlqStatus {
+) -> QraceStatus {
     // SAFETY: as the caller guarantees.
     unsafe { change(noise, |noise| noise.readout_0_as_1 = chance) }
 }
@@ -132,10 +136,10 @@ pub unsafe extern "C" fn alq_noise_model_set_readout_0_as_1(
 ///
 /// `noise` must be a handle of a noise model that nothing else is using.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_noise_model_set_readout_1_as_0(
-    noise: *mut AlqNoiseModel,
+pub unsafe extern "C" fn qrace_noise_model_set_readout_1_as_0(
+    noise: *mut QraceNoiseModel,
     chance: f64,
-) -> AlqStatus {
+) -> QraceStatus {
     // SAFETY: as the caller guarantees.
     unsafe { change(noise, |noise| noise.readout_1_as_0 = chance) }
 }
@@ -151,12 +155,12 @@ pub unsafe extern "C" fn alq_noise_model_set_readout_1_as_0(
 ///
 /// `noise` must be a handle of a noise model that nothing else is using.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_noise_model_set_relaxation(
-    noise: *mut AlqNoiseModel,
+pub unsafe extern "C" fn qrace_noise_model_set_relaxation(
+    noise: *mut QraceNoiseModel,
     t1: f64,
     t2: f64,
     gate_seconds: f64,
-) -> AlqStatus {
+) -> QraceStatus {
     let relaxation = Relaxation {
         t1,
         t2,
@@ -180,13 +184,13 @@ pub unsafe extern "C" fn alq_noise_model_set_relaxation(
 /// another. `gate` must be null or zero-terminated text, and `qubits` must point to `qubit_count`
 /// numbers.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_noise_model_add_local(
-    noise: *mut AlqNoiseModel,
+pub unsafe extern "C" fn qrace_noise_model_add_local(
+    noise: *mut QraceNoiseModel,
     gate: *const c_char,
     qubits: *const usize,
     qubit_count: usize,
-    local: *const AlqNoiseModel,
-) -> AlqStatus {
+    local: *const QraceNoiseModel,
+) -> QraceStatus {
     run(|| {
         // SAFETY: as the caller guarantees of each pointer.
         let noise = unsafe { get_mut(noise, "noise") }?;
@@ -215,7 +219,7 @@ pub unsafe extern "C" fn alq_noise_model_add_local(
 ///
 /// `noise` must be null or a handle of a noise model that was not freed before.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_noise_model_free(noise: *mut AlqNoiseModel) {
+pub unsafe extern "C" fn qrace_noise_model_free(noise: *mut QraceNoiseModel) {
     // SAFETY: as the caller guarantees.
     unsafe { free(noise) }
 }
@@ -225,7 +229,7 @@ pub unsafe extern "C" fn alq_noise_model_free(noise: *mut AlqNoiseModel) {
 /// # Safety
 ///
 /// `noise` must be null or a handle of a noise model that nothing else is using.
-unsafe fn change(noise: *mut AlqNoiseModel, action: impl FnOnce(&mut NoiseModel)) -> AlqStatus {
+unsafe fn change(noise: *mut QraceNoiseModel, action: impl FnOnce(&mut NoiseModel)) -> QraceStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         let noise = unsafe { get_mut(noise, "noise") }?;

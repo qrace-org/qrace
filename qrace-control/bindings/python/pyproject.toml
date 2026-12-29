@@ -3,7 +3,7 @@ requires = ["maturin>=1.9,<2"]
 build-backend = "maturin"
 
 [project]
-name = "rfqontrol"
+name = "qrace-control"
 description = "Turns OpenQASM 3 programs into instructions for radio frequency controllers, and runs them"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -19,7 +19,7 @@ classifiers = [
 dev = ["pytest>=8"]
 
 [tool.maturin]
-module-name = "rfqontrol._native"
+module-name = "qrace.control._native"
 python-source = "python"
 
 # Rebuild the extension when Rust sources change, not only when this file does.

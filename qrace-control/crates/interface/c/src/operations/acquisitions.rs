@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,13 +14,14 @@
 
 use std::ffi::c_char;
 
-use rfqontrol::Result;
-use rfqontrol::schedule::{DIGITAL_CLOCK, PulseOperation, TimeSource, TriggerCondition};
+use qrace_control::Result;
+use qrace_control::schedule::{DIGITAL_CLOCK, PulseOperation, TimeSource, TriggerCondition};
 
 use super::{
-    RfqOperation, get_clock, get_optional, get_string, get_time_ref, get_value, get_variant, make,
+    QraceControlOperation, get_clock, get_optional, get_string, get_time_ref, get_value,
+    get_variant, make,
 };
-use crate::error::RfqStatus;
+use crate::error::QraceControlStatus;
 use crate::text::get_array;
 
 /// Makes an integration of the input against weights: real ones for each path, spread evenly
@@ -31,9 +32,9 @@ use crate::text::get_array;
 ///
 /// `port`, `clock` and `acq_label` must be zero-terminated strings; `duration` and
 /// `average_segment_repetitions` null or point to a value; `weights_a` and `weights_b` null or
-/// point to `weights_count` doubles each; `operation` as for `rfq_operation_square_pulse`.
+/// point to `weights_count` doubles each; `operation` as for `qrace_control_operation_square_pulse`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_operation_iq_integration(
+pub unsafe extern "C" fn qrace_control_operation_iq_integration(
     port: *const c_char,
     clock: *const c_char,
     duration: *const f64,
@@ -42,8 +43,8 @@ pub unsafe extern "C" fn rfq_operation_iq_integration(
     weights_b: *const f64,
     weights_count: usize,
     average_segment_repetitions: *const bool,
-    operation: *mut *mut RfqOperation,
-) -> RfqStatus {
+    operation: *mut *mut QraceControlOperation,
+) -> QraceControlStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         make(operation, || {
@@ -67,10 +68,10 @@ pub unsafe extern "C" fn rfq_operation_iq_integration(
 ///
 /// # Safety
 ///
-/// As for `rfq_operation_iq_integration`, and `feedback_trigger_label` must be null or a
+/// As for `qrace_control_operation_iq_integration`, and `feedback_trigger_label` must be null or a
 /// zero-terminated string.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_operation_thresholded_iq_integration(
+pub unsafe extern "C" fn qrace_control_operation_thresholded_iq_integration(
     port: *const c_char,
     clock: *const c_char,
     duration: f64,
@@ -79,8 +80,8 @@ pub unsafe extern "C" fn rfq_operation_thresholded_iq_integration(
     acq_threshold: f64,
     average_segment_repetitions: *const bool,
     feedback_trigger_label: *const c_char,
-    operation: *mut *mut RfqOperation,
-) -> RfqStatus {
+    operation: *mut *mut QraceControlOperation,
+) -> QraceControlStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         make(operation, || {
@@ -106,15 +107,15 @@ pub unsafe extern "C" fn rfq_operation_thresholded_iq_integration(
 ///
 /// # Safety
 ///
-/// As for `rfq_operation_iq_integration`.
+/// As for `qrace_control_operation_iq_integration`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_operation_trace(
+pub unsafe extern "C" fn qrace_control_operation_trace(
     duration: f64,
     port: *const c_char,
     clock: *const c_char,
     acq_label: *const c_char,
-    operation: *mut *mut RfqOperation,
-) -> RfqStatus {
+    operation: *mut *mut QraceControlOperation,
+) -> QraceControlStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         make(operation, || {
@@ -135,9 +136,9 @@ pub unsafe extern "C" fn rfq_operation_trace(
 ///
 /// # Safety
 ///
-/// As for `rfq_operation_iq_integration`.
+/// As for `qrace_control_operation_iq_integration`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_operation_trigger_count(
+pub unsafe extern "C" fn qrace_control_operation_trigger_count(
     port: *const c_char,
     clock: *const c_char,
     duration: f64,
@@ -145,8 +146,8 @@ pub unsafe extern "C" fn rfq_operation_trigger_count(
     average_segment_repetitions: *const bool,
     fine_start_delay: f64,
     fine_end_delay: f64,
-    operation: *mut *mut RfqOperation,
-) -> RfqStatus {
+    operation: *mut *mut QraceControlOperation,
+) -> QraceControlStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         make(operation, || {
@@ -168,17 +169,17 @@ pub unsafe extern "C" fn rfq_operation_trigger_count(
 ///
 /// # Safety
 ///
-/// As for `rfq_operation_iq_integration`.
+/// As for `qrace_control_operation_iq_integration`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_operation_trigger_count_distribution(
+pub unsafe extern "C" fn qrace_control_operation_trigger_count_distribution(
     port: *const c_char,
     clock: *const c_char,
     duration: f64,
     acq_label: *const c_char,
     fine_start_delay: f64,
     fine_end_delay: f64,
-    operation: *mut *mut RfqOperation,
-) -> RfqStatus {
+    operation: *mut *mut QraceControlOperation,
+) -> QraceControlStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         make(operation, || {
@@ -196,13 +197,13 @@ pub unsafe extern "C" fn rfq_operation_trigger_count_distribution(
 }
 
 /// Makes a count of the triggers on an input compared with `threshold`: 1 for the counts
-/// `feedback_trigger_condition`, an `RfqTriggerCondition`, names.
+/// `feedback_trigger_condition`, an `QraceControlTriggerCondition`, names.
 ///
 /// # Safety
 ///
-/// As for `rfq_operation_thresholded_iq_integration`.
+/// As for `qrace_control_operation_thresholded_iq_integration`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_operation_thresholded_trigger_count(
+pub unsafe extern "C" fn qrace_control_operation_thresholded_trigger_count(
     port: *const c_char,
     clock: *const c_char,
     duration: f64,
@@ -211,8 +212,8 @@ pub unsafe extern "C" fn rfq_operation_thresholded_trigger_count(
     acq_label: *const c_char,
     average_segment_repetitions: *const bool,
     feedback_trigger_label: *const c_char,
-    operation: *mut *mut RfqOperation,
-) -> RfqStatus {
+    operation: *mut *mut QraceControlOperation,
+) -> QraceControlStatus {
     let conditions = [
         TriggerCondition::LessThan,
         TriggerCondition::GreaterThanEqualTo,
@@ -244,16 +245,16 @@ pub unsafe extern "C" fn rfq_operation_thresholded_trigger_count(
 }
 
 /// Makes a record of the time of one trigger on an input: the one `time_source`, an
-/// `RfqTimeSource`, names, counted from what `time_ref`, an `RfqTimeRef`, names. A null clock is
+/// `QraceControlTimeSource`, names, counted from what `time_ref`, an `QraceControlTimeRef`, names. A null clock is
 /// `digital`, as for each operation on a digital port. `time_ref_port` is the port whose first
-/// trigger the time is counted from with `RFQ_TIME_REF_PORT`, and null otherwise.
+/// trigger the time is counted from with `QRACE_CONTROL_TIME_REF_PORT`, and null otherwise.
 ///
 /// # Safety
 ///
-/// As for `rfq_operation_thresholded_iq_integration`; `time_ref_port` null or a zero-terminated
+/// As for `qrace_control_operation_thresholded_iq_integration`; `time_ref_port` null or a zero-terminated
 /// string.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_operation_timetag(
+pub unsafe extern "C" fn qrace_control_operation_timetag(
     duration: f64,
     port: *const c_char,
     clock: *const c_char,
@@ -264,8 +265,8 @@ pub unsafe extern "C" fn rfq_operation_timetag(
     time_ref_port: *const c_char,
     fine_start_delay: f64,
     fine_end_delay: f64,
-    operation: *mut *mut RfqOperation,
-) -> RfqStatus {
+    operation: *mut *mut QraceControlOperation,
+) -> QraceControlStatus {
     let sources = [TimeSource::First, TimeSource::Second, TimeSource::Last];
     // SAFETY: as the caller guarantees.
     unsafe {
@@ -287,14 +288,14 @@ pub unsafe extern "C" fn rfq_operation_timetag(
     }
 }
 
-/// Makes a record of the times of all the triggers on an input, as `rfq_operation_timetag`
+/// Makes a record of the times of all the triggers on an input, as `qrace_control_operation_timetag`
 /// counts them.
 ///
 /// # Safety
 ///
-/// As for `rfq_operation_timetag`.
+/// As for `qrace_control_operation_timetag`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_operation_timetag_trace(
+pub unsafe extern "C" fn qrace_control_operation_timetag_trace(
     duration: f64,
     port: *const c_char,
     clock: *const c_char,
@@ -303,8 +304,8 @@ pub unsafe extern "C" fn rfq_operation_timetag_trace(
     time_ref_port: *const c_char,
     fine_start_delay: f64,
     fine_end_delay: f64,
-    operation: *mut *mut RfqOperation,
-) -> RfqStatus {
+    operation: *mut *mut QraceControlOperation,
+) -> QraceControlStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         make(operation, || {
@@ -323,17 +324,17 @@ pub unsafe extern "C" fn rfq_operation_timetag_trace(
     }
 }
 
-/// Makes the mark of the instant that time tags with `RFQ_TIME_REF_TIMESTAMP` are counted from.
+/// Makes the mark of the instant that time tags with `QRACE_CONTROL_TIME_REF_TIMESTAMP` are counted from.
 ///
 /// # Safety
 ///
-/// As for `rfq_operation_square_pulse`.
+/// As for `qrace_control_operation_square_pulse`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_operation_timestamp(
+pub unsafe extern "C" fn qrace_control_operation_timestamp(
     port: *const c_char,
     clock: *const c_char,
-    operation: *mut *mut RfqOperation,
-) -> RfqStatus {
+    operation: *mut *mut QraceControlOperation,
+) -> QraceControlStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         make(operation, || {

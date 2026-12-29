@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -14,12 +14,12 @@
 
 use std::path::PathBuf;
 
-use bcc_config::DeviceSettings;
-use bcc_config::datetime::utc_now_str;
-use bcc_config::folders::{delete_job_files, wake_workers};
-use bcc_db::Db;
-use bcc_devices::parameters;
-use bcc_mss::MssClient;
+use qrace_backend_config::DeviceSettings;
+use qrace_backend_config::datetime::utc_now_str;
+use qrace_backend_config::folders::{delete_job_files, wake_workers};
+use qrace_backend_db::Db;
+use qrace_backend_devices::parameters;
+use qrace_backend_mss::MssClient;
 
 use crate::{Job, JobError, JobStatus, JobsStore, Stage, updates};
 

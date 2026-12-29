@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -20,8 +20,8 @@ use std::thread::{self, ThreadId};
 use std::time::Duration;
 
 use pyo3::prelude::*;
-use rfqontrol::qblox::HardwareConfig as RustHardwareConfig;
-use rfqontrol_tuner::{
+use qrace_control::qblox::HardwareConfig as RustHardwareConfig;
+use qrace_tuner::{
     Error, NodeConfig as RustNodeConfig, NodeRun, Progress, Session as RustSession, SessionConfig,
     Stopper,
 };
@@ -40,7 +40,7 @@ const MAX_TIMEOUT: f64 = 1e12;
 const SIGNAL_CHECK_PERIOD: Duration = Duration::from_millis(50);
 
 /// A calibration session: the device state, and the clusters it opened.
-#[pyclass(frozen, module = "rfqontrol_tuner._native")]
+#[pyclass(frozen, module = "qrace_tuner._native")]
 pub(crate) struct Session {
     // A `Mutex` lets one call at a time use the session, whichever thread makes it; `None` once closed.
     session: Mutex<Option<RustSession>>,
@@ -177,18 +177,18 @@ impl Session {
     }
 }
 
-/// rfqontrol's own hardware configuration, `rfqontrol.qblox.HardwareConfig`, which rfqontrol's Python
+/// qrace-control's own hardware configuration, `qrace.control.qblox.HardwareConfig`, which qrace-control's Python
 /// package read and checked. It is another extension's class, so what it holds crosses as the JSON it
-/// writes, and is read again here as rfqontrol reads it.
+/// writes, and is read again here as qrace-control reads it.
 fn get_hardware_config(value: &Bound<'_, PyAny>) -> PyResult<RustHardwareConfig> {
     let class = value
         .py()
-        .import("rfqontrol.qblox")?
+        .import("qrace.control.qblox")?
         .getattr("HardwareConfig")?;
     if !value.is_instance(&class)? {
         return Err(get_type_err(
             "'hardware_config'",
-            "an rfqontrol.qblox.HardwareConfig",
+            "a qrace.control.qblox.HardwareConfig",
             value,
         ));
     }

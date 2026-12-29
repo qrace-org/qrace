@@ -1,6 +1,6 @@
 [package]
-name = "rfqontrol-twin-ffi"
-description = "The C ABI of the twin of rfqontrol, for tests in other languages"
+name = "qrace-twin-ffi"
+description = "The C ABI of the twin of qrace-control, for tests in other languages"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,15 +9,15 @@ license.workspace = true
 crate-type = ["cdylib", "staticlib", "rlib"]
 
 [dependencies]
-rfqontrol-twin.workspace = true
+qrace-twin.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
 cbindgen.workspace = true
-rfqontrol.workspace = true
+qrace-control.workspace = true
 
-# Pointers cross the boundary here, so unsafe code is allowed, as in rfqontrol-ffi.
+# Pointers cross the boundary here, so unsafe code is allowed, as in qrace-control-ffi.
 [lints.clippy]
 all = { level = "warn", priority = -1 }
 undocumented_unsafe_blocks = "deny"

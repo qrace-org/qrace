@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -20,9 +20,9 @@ import (
 	"strings"
 	"testing"
 
-	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
+	control "github.com/qrace-org/qrace/qrace-control/bindings/go"
 
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/qblox"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/qblox"
 )
 
 func TestResultsComeBackByAcquisitionLabel(t *testing.T) {
@@ -86,8 +86,8 @@ func TestTheBitsOfARegisterAreOneNumberForEachRepetition(t *testing.T) {
 		"c\x00d": "invalid input: 'register' holds a zero byte",
 	} {
 		_, err := qblox.JoinBits(results, register)
-		var rfqError *rfqontrol.Error
-		if !errors.As(err, &rfqError) || rfqError.Kind != rfqontrol.InvalidInput || rfqError.Message != message {
+		var controlError *control.Error
+		if !errors.As(err, &controlError) || controlError.Kind != control.InvalidInput || controlError.Message != message {
 			t.Errorf("%q: %v", register, err)
 		}
 	}

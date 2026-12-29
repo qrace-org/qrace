@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -16,13 +16,13 @@
 #include <string>
 #include <vector>
 
-#include <rfqontrol_tuner.hpp>
+#include <qrace_tuner.hpp>
 
 #include "utils/testing.hpp"
 
 /// The files a session is opened with, and what is refused of them.
 inline std::vector<Test> document_tests() {
-    using namespace rfqontrol_tuner;
+    using namespace qrace::tuner;
     return {
         {"each configuration reads its file, and what it writes", [] {
             const std::string device = DeviceConfig::from_file("device_config.toml").to_json();

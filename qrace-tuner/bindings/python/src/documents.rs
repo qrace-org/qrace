@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -23,7 +23,7 @@ use pyo3::exceptions::PyTypeError;
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyMapping, PyTuple, PyType};
 use pythonize::{depythonize, pythonize};
-use rfqontrol_tuner::{
+use qrace_tuner::{
     DeviceConfig as RustDeviceConfig, DeviceState as RustDeviceState, Error, Format,
     NodeConfig as RustNodeConfig, SpiConfig as RustSpiConfig,
 };
@@ -40,7 +40,7 @@ macro_rules! document {
         { $($extra:tt)* }
     ) => {
         $(#[$attribute])*
-        #[pyclass(module = "rfqontrol_tuner", frozen)]
+        #[pyclass(module = "qrace.tuner", frozen)]
         pub(crate) struct $class {
             pub(crate) inner: $rust,
         }

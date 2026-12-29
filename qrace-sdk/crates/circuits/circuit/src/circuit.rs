@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -19,12 +19,12 @@ mod size;
 
 use std::path::Path;
 
-use alqontrol_evaluator::{
+use qrace_control_error::{Error, ErrorKind, Result};
+use qrace_control_qasm::ast::{Operand, Program, Statement, StatementKind, TimeUnit};
+use qrace_sdk_evaluator::{
     Evaluation, MAX_REGISTER_MEMBERS, Register, bind_inputs, check_inputs, evaluate,
     find_registers, get_input_names, get_size, get_standard_gate,
 };
-use rfqontrol_error::{Error, ErrorKind, Result};
-use rfqontrol_qasm::ast::{Operand, Program, Statement, StatementKind, TimeUnit};
 
 use crate::blocks::{has_calibration, has_end};
 use crate::reading::{self, parse_with_sources};

@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -15,11 +15,11 @@
 use std::collections::BTreeMap;
 use std::f64::consts::FRAC_1_SQRT_2;
 
-use alqontrol_evaluator::{Evaluation, Instruction, evaluate, get_size};
-use alqontrol_observables::{SparsePauliOp, get_expectation_value_of_amplitudes};
 use num_complex::Complex64;
-use rfqontrol_error::{Error, ErrorKind, Result};
-use rfqontrol_qasm::ast::Program;
+use qrace_control_error::{Error, ErrorKind, Result};
+use qrace_control_qasm::ast::Program;
+use qrace_sdk_evaluator::{Evaluation, Instruction, evaluate, get_size};
+use qrace_sdk_observables::{SparsePauliOp, get_expectation_value_of_amplitudes};
 
 use crate::counts::{Counts, add_shot};
 use crate::random::{Random, get_fresh_seed};
@@ -43,12 +43,12 @@ impl Statevector {
     /// 1, and `r` and `l` for those with an `s` after the `h`.
     ///
     /// ```
-    /// use alqontrol_simulator::Statevector;
+    /// use qrace_sdk_simulator::Statevector;
     ///
     /// let state = Statevector::from_label("+0")?;
     ///
     /// assert!((state.probabilities()[2] - 0.5).abs() < 1e-12);
-    /// # Ok::<(), rfqontrol_error::Error>(())
+    /// # Ok::<(), qrace_control_error::Error>(())
     /// ```
     pub fn from_label(label: &str) -> Result<Self> {
         let num_qubits = label.chars().count();

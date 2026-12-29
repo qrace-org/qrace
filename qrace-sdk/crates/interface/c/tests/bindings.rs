@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -16,17 +16,16 @@
 use std::env;
 use std::path::{Path, PathBuf};
 
-use rfqontrol_bindgen::files::{GeneratedFile, find_changed_files, find_leftover_files};
-use rfqontrol_bindgen::files::{remove_leftover_files, write_files};
-use rfqontrol_bindgen::languages::{Language, generate};
-use rfqontrol_bindgen::{get_abi_file, read_abi};
+use qrace_control_bindgen::files::{GeneratedFile, find_changed_files, find_leftover_files};
+use qrace_control_bindgen::files::{remove_leftover_files, write_files};
+use qrace_control_bindgen::languages::{Language, generate};
+use qrace_control_bindgen::{get_abi_file, read_abi};
 
 /// Set to any value to write what is generated instead of checking it.
-const UPDATE_VARIABLE: &str = "ALQONTROL_UPDATE_BINDINGS";
-const UPDATE_COMMAND: &str =
-    "ALQONTROL_UPDATE_BINDINGS=1 cargo test -p alqontrol-ffi --test bindings";
+const UPDATE_VARIABLE: &str = "QRACE_UPDATE_BINDINGS";
+const UPDATE_COMMAND: &str = "QRACE_UPDATE_BINDINGS=1 cargo test -p qrace-ffi --test bindings";
 /// What the name of every function of the C ABI starts with.
-const PREFIX: &str = "alq_";
+const PREFIX: &str = "qrace_";
 /// The languages with a wrapper, each with its folder below `bindings/`.
 const WRAPPERS: [(Language, &str); 10] = [
     (Language::Cpp, "cpp"),
@@ -66,7 +65,7 @@ fn is_update() -> bool {
 
 fn get_layer_dir(folder: &str) -> PathBuf {
     let bindings_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../bindings");
-    bindings_dir.join(folder).join("generated/alqontrol")
+    bindings_dir.join(folder).join("generated/qrace")
 }
 
 /// Fails if a file of the layer is not as generated, or was generated once and is no more.

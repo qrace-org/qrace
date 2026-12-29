@@ -1,7 +1,7 @@
 #!/bin/sh
-# This code is part of rfqontrol-tuner.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -12,7 +12,7 @@
 # that they have been altered from the originals.
 #
 # Checks the code of the gem for warnings, installs it as a user does, and runs its tests, its example and those of the
-# docs on the twin of rfqontrol's own gem. The gem is the one given, or else one built now.
+# docs on the twin of qrace-control's own gem. The gem is the one given, or else one built now.
 #
 #   scripts/test.sh [gem]
 
@@ -21,18 +21,18 @@ set -eu
 ruby_dir=$(cd "$(dirname "$0")/.." && pwd)
 repository_dir=$(cd "$ruby_dir/../.." && pwd)
 cd "$ruby_dir"
-for file in lib/*.rb lib/*/*.rb generated/*/*.rb examples/*.rb test/*.rb test/*/*.rb; do
+for file in lib/*/*.rb lib/*/*.rb generated/*/*.rb examples/*.rb test/*.rb test/*/*.rb; do
     warnings=$(ruby -wc "$file" 2>&1 | grep -v '^Syntax OK$' || true)
     [ -z "$warnings" ] || { echo "$file: $warnings" >&2; exit 1; }
 done
 
 gem=$(realpath "${1:-$(scripts/build-package.sh)}")
-rfqontrol_dir=$(../scripts/find-rfqontrol.sh)
-rfqontrol_gem=$("$rfqontrol_dir/bindings/ruby/scripts/build-package.sh")
+control_dir=$(../scripts/find-control.sh)
+control_gem=$("$control_dir/bindings/ruby/scripts/build-package.sh")
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
 export GEM_HOME="$work_dir/gems"
-gem install --local --no-document "$gem" "$rfqontrol_gem"
+gem install --local --no-document "$gem" "$control_gem"
 
 # The files that the tests and the examples read.
 cd "$repository_dir/crates/tuner/tests/chips/two_transmons"

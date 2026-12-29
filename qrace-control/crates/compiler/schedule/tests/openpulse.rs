@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,9 +14,9 @@
 //! everywhere in a calibration, the scale of a frame, and a `defcal` for a gate with a
 //! modifier or in the body of a `gate`.
 
-use rfqontrol_error::ErrorKind;
-use rfqontrol_qasm::parse;
-use rfqontrol_schedule::{QuantumDevice, Schedule, compile_to_device, convert_to_schedule};
+use qrace_control_error::ErrorKind;
+use qrace_control_qasm::parse;
+use qrace_control_schedule::{QuantumDevice, Schedule, compile_to_device, convert_to_schedule};
 use serde_json::Value;
 
 const DEVICE: &str = include_str!("../../../../tests/reference/devices/two_qubits.json");
@@ -529,7 +529,7 @@ fn the_frequency_of_a_frame_is_read() {
 fn a_phase_that_is_set_is_a_shift_from_what_the_device_has_shifted_it_by() {
     // The frames are on the clocks of the qubits, which the gates of the device shift.
     let frames = "cal {
-    @rfqontrol.clock q0.01
+    @qrace.clock q0.01
     frame drive = newframe(q0_mw, 5.1e9, 0.0);
 }
 ";

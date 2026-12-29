@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,7 +14,7 @@ package ffi
 
 /*
 #include <stdlib.h>
-#include "rfqontrol.h"
+#include "qrace_control.h"
 */
 import "C"
 
@@ -23,7 +23,7 @@ import (
 	"strings"
 	"unsafe"
 
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/input"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/internal/input"
 )
 
 // arena is C memory for what a call takes that holds pointers of its own, which C cannot be

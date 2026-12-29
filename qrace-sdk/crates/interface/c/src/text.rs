@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -16,10 +16,10 @@
 use std::ffi::{CStr, CString, c_char};
 use std::ptr;
 
-use alqontrol::Result;
+use qrace_sdk::Result;
 
 use crate::arrays::get_array;
-use crate::error::{AlqStatus, get_internal_error, get_invalid, get_null_error, run};
+use crate::error::{QraceStatus, get_internal_error, get_invalid, get_null_error, run};
 
 const ZERO_BYTE_MESSAGE: &str = "a text the library made holds a zero byte";
 
@@ -31,7 +31,7 @@ const ZERO_BYTE_MESSAGE: &str = "a text the library made holds a zero byte";
 /// `text` must be null or text this library gave through a `char **` argument, and not freed
 /// before.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_free_string(text: *mut c_char) {
+pub unsafe extern "C" fn qrace_free_string(text: *mut c_char) {
     if text.is_null() {
         return;
     }
@@ -80,7 +80,7 @@ pub(crate) unsafe fn get_texts<'a>(
     Ok(borrowed)
 }
 
-/// Makes text and gives it to the caller through `*output`, to free with `alq_free_string`.
+/// Makes text and gives it to the caller through `*output`, to free with `qrace_free_string`.
 /// `*output` is null if it fails.
 ///
 /// # Safety
@@ -90,7 +90,7 @@ pub(crate) unsafe fn put_text(
     output: *mut *mut c_char,
     name: &str,
     make: impl FnOnce() -> Result<String>,
-) -> AlqStatus {
+) -> QraceStatus {
     run(|| {
         if output.is_null() {
             return Err(get_null_error(name));
@@ -98,7 +98,7 @@ pub(crate) unsafe fn put_text(
         // SAFETY: `output` is not null, and the caller guarantees it can be written to.
         unsafe { output.write(ptr::null_mut()) };
         let text = get_c_string(&make()?)?;
-        // `into_raw` gives the text away: Rust no longer frees it, and `alq_free_string` does.
+        // `into_raw` gives the text away: Rust no longer frees it, and `qrace_free_string` does.
         // SAFETY: as above.
         unsafe { output.write(text.into_raw()) };
         Ok(())
@@ -115,7 +115,7 @@ pub(crate) fn get_c_string(text: &str) -> Result<CString> {
 
 #[cfg(test)]
 mod tests {
-    use crate::error::alq_last_error_message;
+    use crate::error::qrace_last_error_message;
 
     use super::*;
 
@@ -126,10 +126,10 @@ mod tests {
         // SAFETY: `output` can be written to.
         let status = unsafe { put_text(&mut output, "output", || Ok("a\0b".to_owned())) };
 
-        assert_eq!(status, AlqStatus::ALQ_INTERNAL_ERROR);
+        assert_eq!(status, QraceStatus::QRACE_INTERNAL_ERROR);
         assert!(output.is_null());
         // SAFETY: the message is zero-terminated, and valid until this thread next fails.
-        let message = unsafe { CStr::from_ptr(alq_last_error_message()) };
+        let message = unsafe { CStr::from_ptr(qrace_last_error_message()) };
         let expected = format!("internal error: {ZERO_BYTE_MESSAGE}");
         assert_eq!(message.to_str(), Ok(expected.as_str()));
     }

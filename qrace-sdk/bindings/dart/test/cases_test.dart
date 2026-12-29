@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -13,7 +13,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:alqontrol/alqontrol.dart';
+import 'package:qrace/qrace.dart';
 
 import 'utils/checks.dart';
 
@@ -71,7 +71,7 @@ List<String> _sort(Iterable<Object?> keys) => keys.cast<String>().toList()..sort
 Future<Json> _getOutcomeOrError(Json testCase, Uri folder) async {
   try {
     return await _getOutcome(testCase, folder);
-  } on AlqontrolException catch (error) {
+  } on QraceException catch (error) {
     final kind = switch (error.kind) {
       ErrorKind.invalidInput => 'invalid input',
       ErrorKind.unsupported => 'unsupported',

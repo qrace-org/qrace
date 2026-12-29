@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -11,12 +11,12 @@
 // that they have been altered from the originals.
 
 //! A cluster as a caller sees it. These run against the emulator, or against the cluster
-//! `RFQONTROL_TEST_QBLOX_ADDRESS` names: qblox-instruments' own dummy, behind a socket.
+//! `QRACE_CONTROL_TEST_QBLOX_ADDRESS` names: qblox-instruments' own dummy, behind a socket.
 
 mod utils;
 
-use rfqontrol::ErrorKind;
-use rfqontrol::qblox::{SequencerStates, SequencerStatuses, has_acquisitions};
+use qrace_control::ErrorKind;
+use qrace_control::qblox::{SequencerStates, SequencerStatuses, has_acquisitions};
 use utils::{
     BIN_COUNT, EMPTY_SLOT, QCM_SLOT, QRM_SLOT, SEQUENCER, TIMEOUT, connect, get_acquiring_sequence,
     get_playing_sequence, get_waveform, start_cluster,
@@ -107,7 +107,7 @@ fn armed_sequencers_start_together_and_stop_together() {
     let test_cluster = start_cluster();
     let mut cluster = connect(&test_cluster);
     let sequencers = [(QCM_SLOT, SEQUENCER), (QRM_SLOT, SEQUENCER)];
-    let get_states = |cluster: &mut rfqontrol::qblox::Cluster| {
+    let get_states = |cluster: &mut qrace_control::qblox::Cluster| {
         sequencers.map(|(slot, sequencer)| {
             cluster
                 .wait_for_sequencer(slot, sequencer, TIMEOUT)

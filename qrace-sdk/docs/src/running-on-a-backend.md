@@ -4,9 +4,9 @@ A quantum computer that others use too is run through a server: you send it a ci
 turn, and you ask for what it measured. The server can be anywhere, also on this computer.
 
 ```text
- your program ──► alqontrol ──► tergite-frontend: who may use what
+ your program ──► qrace ──► tergite-frontend: who may use what
                       │
-                      └───────► tergite-backend-rs: compiles the job with rfqontrol ──► instruments, or their twin
+                      └───────► qrace-backend: compiles the job with qrace-control ──► instruments, or their twin
 ```
 
 You need the URL of the server, an app token from its dashboard, and the name of a backend. Each program below
@@ -16,9 +16,9 @@ You need the URL of the server, an app token from its dashboard, and the name of
 In Rust:
 
 ```rust
-use alqontrol::{Provider, QuantumCircuit, RunOptions, TranspileOptions, transpile};
+use qrace_sdk::{Provider, QuantumCircuit, RunOptions, TranspileOptions, transpile};
 
-fn main() -> alqontrol::Result<()> {
+fn main() -> qrace_sdk::Result<()> {
     let provider = Provider::new("http://localhost:8002", Some("my-app-token"))?;
     let backend = provider.get_backend("sim_2q")?;
 
@@ -37,7 +37,7 @@ fn main() -> alqontrol::Result<()> {
 In Python:
 
 ```python,ignore
-from alqontrol import Provider, QuantumCircuit, transpile
+from qrace import Provider, QuantumCircuit, transpile
 
 circuit = QuantumCircuit(2)
 circuit.h(0)
@@ -54,7 +54,7 @@ print(job.result().get_counts())
 In JavaScript, and TypeScript:
 
 ```js,ignore
-import { Provider, QuantumCircuit, transpile } from '@placeholder/alqontrol';
+import { Provider, QuantumCircuit, transpile } from 'qrace';
 
 const circuit = new QuantumCircuit(2);
 circuit.h(0);
@@ -71,7 +71,7 @@ console.log((await job.result()).getCounts());
 In Java:
 
 ```java,ignore
-import alqontrol.*;
+import qrace.*;
 
 public class Bell {
     public static void main(String[] args) throws InterruptedException {
@@ -94,7 +94,7 @@ public class Bell {
 In C#:
 
 ```csharp,ignore
-using Alqontrol;
+using Qrace;
 
 using var provider = new Provider("http://localhost:8002", "my-app-token");
 using var backend = provider.GetBackend("sim_2q");
@@ -118,19 +118,19 @@ In C++:
 ```cpp,ignore
 #include <iostream>
 
-#include <alqontrol.hpp>
+#include <qrace.hpp>
 
 int main() {
-    alqontrol::QuantumCircuit circuit(2, 2);
+    qrace::QuantumCircuit circuit(2, 2);
     circuit.h(0);
     circuit.cx(0, 1);
     circuit.measure({0, 1}, {0, 1});
 
-    const alqontrol::Provider provider("http://localhost:8002", "my-app-token");
+    const qrace::Provider provider("http://localhost:8002", "my-app-token");
     const auto backend = provider.get_backend("sim_2q");
-    const auto fitted = alqontrol::transpile(circuit, backend.target());
+    const auto fitted = qrace::transpile(circuit, backend.target());
 
-    alqontrol::RunOptions options;
+    qrace::RunOptions options;
     options.shots = 1000;
     const auto job = backend.run(fitted.circuit, options);
     for (const auto& [bits, count] : job.result().get_counts()) {
@@ -149,22 +149,22 @@ import (
 	"fmt"
 	"log"
 
-	alqontrol "github.com/chalmersnextlabs/alqontrol/bindings/go"
+	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
 )
 
 func main() {
 	ctx := context.Background()
-	circuit := must(alqontrol.NewQuantumCircuit(2, 2))
+	circuit := must(qrace.NewQuantumCircuit(2, 2))
 	circuit.H(0)
 	circuit.CX(0, 1)
 	circuit.Measure([]int{0, 1}, []int{0, 1})
 
-	provider := must(alqontrol.NewProvider("http://localhost:8002", "my-app-token"))
+	provider := must(qrace.NewProvider("http://localhost:8002", "my-app-token"))
 	backend := must(provider.GetBackend("sim_2q"))
-	fitted := must(alqontrol.Transpile(ctx, circuit, must(backend.Target()), nil))
+	fitted := must(qrace.Transpile(ctx, circuit, must(backend.Target()), nil))
 
-	options := &alqontrol.RunOptions{Shots: 1000}
-	job := must(backend.Run([]*alqontrol.QuantumCircuit{fitted.Circuit}, options))
+	options := &qrace.RunOptions{Shots: 1000}
+	job := must(backend.Run([]*qrace.QuantumCircuit{fitted.Circuit}, options))
 	fmt.Println(must(job.Result(ctx)).GetCounts())
 }
 
@@ -179,7 +179,7 @@ func must[Value any](value Value, err error) Value {
 In R:
 
 ```r,ignore
-library(alqontrol)
+library(qrace)
 
 circuit <- quantum_circuit(2, 2)$h(0)$cx(0, 1)$measure(c(0, 1), c(0, 1))
 
@@ -193,7 +193,7 @@ print(job$result()$get_counts())
 In Swift:
 
 ```swift,ignore
-import Alqontrol
+import Qrace
 
 let provider = try Provider(url: "http://localhost:8002", token: "my-app-token")
 let backend = try await provider.getBackend("sim_2q")
@@ -211,14 +211,14 @@ print(try await job.result().getCounts())
 In Ruby:
 
 ```ruby,ignore
-require 'alqontrol'
+require 'qrace'
 
-circuit = Alqontrol::QuantumCircuit.new(2, 2)
+circuit = Qrace::QuantumCircuit.new(2, 2)
 circuit.h(0).cx(0, 1).measure([0, 1], [0, 1])
 
-provider = Alqontrol::Provider.new('http://localhost:8002', token: 'my-app-token')
+provider = Qrace::Provider.new('http://localhost:8002', token: 'my-app-token')
 backend = provider.get_backend('sim_2q')
-fitted = Alqontrol.transpile(circuit, backend.target)
+fitted = Qrace.transpile(circuit, backend.target)
 
 job = backend.run(fitted.circuit, shots: 1000)
 job.result.get_counts.each { |bits, count| puts "#{bits}: #{count}" }
@@ -227,7 +227,7 @@ job.result.get_counts.each { |bits, count| puts "#{bits}: #{count}" }
 In Dart:
 
 ```dart,ignore
-import 'package:alqontrol/alqontrol.dart';
+import 'package:qrace/qrace.dart';
 
 Future<void> main() async {
   final provider = Provider('http://localhost:8002', token: 'my-app-token');

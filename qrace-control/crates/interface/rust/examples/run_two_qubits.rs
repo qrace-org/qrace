@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,8 +14,8 @@
 //! cluster and counts what each bit measured.
 //!
 //! ```text
-//! cargo run -p rfqontrol-emulator -- spirack --module 2=s4g
-//! cargo run -p rfqontrol-emulator -- qblox --module 2=qcm-rf --module 4=qrm-rf --module 6=qcm
+//! cargo run -p qrace-control-emulator -- spirack --module 2=s4g
+//! cargo run -p qrace-control-emulator -- qblox --module 2=qcm-rf --module 4=qrm-rf --module 6=qcm
 //! cargo run --example run_two_qubits -- 127.0.0.1:5025 /dev/ttys004 2 \
 //!     crates/interface/rust/examples/data/two_qubits.qasm \
 //!     crates/interface/rust/examples/data/two_qubits_device_config.json \
@@ -32,12 +32,12 @@ use std::fs;
 use std::process::ExitCode;
 use std::time::Duration;
 
-use rfqontrol::qblox::{
+use qrace_control::qblox::{
     AcquisitionResult, AcquisitionValues, Cluster, ClusterInstructions, HardwareConfig,
 };
-use rfqontrol::schedule::QuantumDevice;
-use rfqontrol::spirack::{ModuleType, Ramp, SpiRack};
-use rfqontrol::{Error, ErrorKind, Result, compile};
+use qrace_control::schedule::QuantumDevice;
+use qrace_control::spirack::{ModuleType, Ramp, SpiRack};
+use qrace_control::{Error, ErrorKind, Result, compile};
 
 const CLUSTER_TIMEOUT: Duration = Duration::from_secs(10);
 const RACK_TIMEOUT: Duration = Duration::from_secs(1);

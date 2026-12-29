@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,8 +12,8 @@
 
 import 'dart:io';
 
-import 'generated/rfqontrol_tuner/api.dart' as layer;
-import 'generated/rfqontrol_tuner/runtime.dart' show NativeHandle;
+import 'generated/qrace_tuner/api.dart' as layer;
+import 'generated/qrace_tuner/runtime.dart' show NativeHandle;
 
 /// What is read from the text of a document, and checked. The classes below are each one kind.
 sealed class Document<Handle extends NativeHandle> {
@@ -32,11 +32,11 @@ final class DeviceConfig extends Document<layer.DeviceConfig> {
   /// Reads a file whose name ends in `.json` or `.toml`.
   factory DeviceConfig.fromFile(String path) => DeviceConfig._read(_getFormat(path), _readText(path));
 
-  factory DeviceConfig.fromJson(String text) => DeviceConfig._read(layer.RfqFormat.json, text);
+  factory DeviceConfig.fromJson(String text) => DeviceConfig._read(layer.QraceControlFormat.json, text);
 
-  factory DeviceConfig.fromToml(String text) => DeviceConfig._read(layer.RfqFormat.toml, text);
+  factory DeviceConfig.fromToml(String text) => DeviceConfig._read(layer.QraceControlFormat.toml, text);
 
-  factory DeviceConfig._read(layer.RfqFormat format, String text) {
+  factory DeviceConfig._read(layer.QraceControlFormat format, String text) {
     return DeviceConfig._(layer.deviceConfigRead(text, format));
   }
 
@@ -51,11 +51,11 @@ final class NodeConfig extends Document<layer.NodeConfig> {
   /// Reads a file whose name ends in `.json` or `.toml`.
   factory NodeConfig.fromFile(String path) => NodeConfig._read(_getFormat(path), _readText(path));
 
-  factory NodeConfig.fromJson(String text) => NodeConfig._read(layer.RfqFormat.json, text);
+  factory NodeConfig.fromJson(String text) => NodeConfig._read(layer.QraceControlFormat.json, text);
 
-  factory NodeConfig.fromToml(String text) => NodeConfig._read(layer.RfqFormat.toml, text);
+  factory NodeConfig.fromToml(String text) => NodeConfig._read(layer.QraceControlFormat.toml, text);
 
-  factory NodeConfig._read(layer.RfqFormat format, String text) {
+  factory NodeConfig._read(layer.QraceControlFormat format, String text) {
     return NodeConfig._(layer.nodeConfigRead(text, format));
   }
 
@@ -70,11 +70,11 @@ final class HardwareConfig extends Document<layer.HardwareConfig> {
   /// Reads a file whose name ends in `.json`, `.yaml` or `.yml`.
   factory HardwareConfig.fromFile(String path) => HardwareConfig._read(_getFormat(path), _readText(path));
 
-  factory HardwareConfig.fromJson(String text) => HardwareConfig._read(layer.RfqFormat.json, text);
+  factory HardwareConfig.fromJson(String text) => HardwareConfig._read(layer.QraceControlFormat.json, text);
 
-  factory HardwareConfig.fromYaml(String text) => HardwareConfig._read(layer.RfqFormat.yaml, text);
+  factory HardwareConfig.fromYaml(String text) => HardwareConfig._read(layer.QraceControlFormat.yaml, text);
 
-  factory HardwareConfig._read(layer.RfqFormat format, String text) {
+  factory HardwareConfig._read(layer.QraceControlFormat format, String text) {
     return HardwareConfig._(layer.hardwareConfigRead(text, format));
   }
 
@@ -89,11 +89,11 @@ final class SpiConfig extends Document<layer.SpiConfig> {
   /// Reads a file whose name ends in `.json` or `.toml`.
   factory SpiConfig.fromFile(String path) => SpiConfig._read(_getFormat(path), _readText(path));
 
-  factory SpiConfig.fromJson(String text) => SpiConfig._read(layer.RfqFormat.json, text);
+  factory SpiConfig.fromJson(String text) => SpiConfig._read(layer.QraceControlFormat.json, text);
 
-  factory SpiConfig.fromToml(String text) => SpiConfig._read(layer.RfqFormat.toml, text);
+  factory SpiConfig.fromToml(String text) => SpiConfig._read(layer.QraceControlFormat.toml, text);
 
-  factory SpiConfig._read(layer.RfqFormat format, String text) {
+  factory SpiConfig._read(layer.QraceControlFormat format, String text) {
     return SpiConfig._(layer.spiConfigRead(text, format));
   }
 
@@ -109,11 +109,11 @@ final class DeviceState extends Document<layer.DeviceState> {
   /// Reads a file whose name ends in `.json` or `.toml`.
   factory DeviceState.fromFile(String path) => DeviceState._read(_getFormat(path), _readText(path));
 
-  factory DeviceState.fromJson(String text) => DeviceState._read(layer.RfqFormat.json, text);
+  factory DeviceState.fromJson(String text) => DeviceState._read(layer.QraceControlFormat.json, text);
 
-  factory DeviceState.fromToml(String text) => DeviceState._read(layer.RfqFormat.toml, text);
+  factory DeviceState.fromToml(String text) => DeviceState._read(layer.QraceControlFormat.toml, text);
 
-  factory DeviceState._read(layer.RfqFormat format, String text) {
+  factory DeviceState._read(layer.QraceControlFormat format, String text) {
     return DeviceState._(layer.deviceStateRead(text, format));
   }
 
@@ -128,11 +128,11 @@ Handle getHandle<Handle extends NativeHandle>(Document<Handle> document) => docu
 DeviceState makeDeviceState(layer.DeviceState handle) => DeviceState._(handle);
 
 /// Gives the format that the end of a file's name says it is in.
-layer.RfqFormat _getFormat(String path) {
+layer.QraceControlFormat _getFormat(String path) {
   return switch (path.split('.').last.toLowerCase()) {
-    'json' => layer.RfqFormat.json,
-    'toml' => layer.RfqFormat.toml,
-    'yaml' || 'yml' => layer.RfqFormat.yaml,
+    'json' => layer.QraceControlFormat.json,
+    'toml' => layer.QraceControlFormat.toml,
+    'yaml' || 'yml' => layer.QraceControlFormat.yaml,
     _ => throw ArgumentError.value(path, 'path', 'must end in .json, .toml, .yaml or .yml'),
   };
 }

@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,9 +12,9 @@
 
 //! The transpiler as a caller uses it.
 
-use alqontrol_circuit::{QuantumCircuit, Register};
-use alqontrol_evaluator::Evaluation;
-use rfqontrol_error::{Error, ErrorKind, Result};
+use qrace_control_error::{Error, ErrorKind, Result};
+use qrace_sdk_circuit::{QuantumCircuit, Register};
+use qrace_sdk_evaluator::Evaluation;
 
 use crate::basis::{choose_basis, write_in_basis};
 use crate::couplings::{Couplings, UNREACHABLE};

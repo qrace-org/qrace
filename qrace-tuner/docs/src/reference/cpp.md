@@ -1,26 +1,26 @@
 # C++
 
-The package is in `bindings/cpp`, headers for C++17 or later. It is written by hand over a low layer that rfqontrol's
+The package is in `bindings/cpp`, headers for C++17 or later. It is written by hand over a low layer that qrace-control's
 generator makes from the [C ABI](c-abi.md), and does what [the session](session.md) does in Rust.
 
 ```cpp
 #include <iostream>
 
-#include <rfqontrol/twin.hpp>
-#include <rfqontrol_tuner.hpp>
+#include <qrace_control/twin.hpp>
+#include <qrace_tuner.hpp>
 
 int main() {
-    rfqontrol::TwinOptions twin_options;
+    qrace::control::TwinOptions twin_options;
     twin_options.cluster = "cluster0";
-    const rfqontrol::Twin twin(
-        rfqontrol::Chip::from_file("chip.toml"), rfqontrol::Wiring::from_file("wiring.toml"), twin_options);
+    const qrace::control::Twin twin(
+        qrace::control::Chip::from_file("chip.toml"), qrace::control::Wiring::from_file("wiring.toml"), twin_options);
 
-    rfqontrol_tuner::SessionOptions options;
-    options.node_config = rfqontrol_tuner::NodeConfig::from_file("node_config.toml");
-    rfqontrol_tuner::Session session(
+    qrace::tuner::SessionOptions options;
+    options.node_config = qrace::tuner::NodeConfig::from_file("node_config.toml");
+    qrace::tuner::Session session(
         {"q06"},
-        rfqontrol_tuner::DeviceConfig::from_file("device_config.toml"),
-        rfqontrol_tuner::HardwareConfig::from_file("hardware.json"),
+        qrace::tuner::DeviceConfig::from_file("device_config.toml"),
+        qrace::tuner::HardwareConfig::from_file("hardware.json"),
         {{"cluster0", twin.cluster_address()}},
         options);
 
@@ -29,14 +29,14 @@ int main() {
             std::cout << run.node << ": " << name << " = " << fit.value << "\n";
         }
     }
-    std::cout << session.device_file();  // the calibrated gates, for rfqontrol
+    std::cout << session.device_file();  // the calibrated gates, for qrace-control
 }
 ```
 
-The files are in `crates/tuner/tests/chips/two_transmons`. The twin is that of rfqontrol's C++ package. With real
+The files are in `crates/tuner/tests/chips/two_transmons`. The twin is that of qrace-control's C++ package. With real
 instruments, leave it out and give the session the address of each cluster: `{{"cluster0", "192.168.0.2"}}`.
 
-`rfqontrol_tuner.hpp` has everything. All names below are in the namespace `rfqontrol_tuner`. What is in its `detail`
+`qrace_tuner.hpp` has everything. All names below are in the namespace `qrace_tuner`. What is in its `detail`
 and `generated` is not for a program to use, and may change.
 
 ## Install
@@ -52,11 +52,11 @@ in `lib/pkgconfig`. Unpack it where you like, in a path without a space, and com
 
 ```sh
 export PKG_CONFIG_PATH=<folder>/lib/pkgconfig
-c++ -std=c++17 tune.cpp $(pkg-config --cflags --libs rfqontrol-tuner) -o tune
+c++ -std=c++17 tune.cpp $(pkg-config --cflags --libs qrace-tuner) -o tune
 ```
 
-The program above uses the twin too. For it, unpack rfqontrol's package as well, add its `lib/pkgconfig` to
-`PKG_CONFIG_PATH` after a `:`, and ask pkg-config for `rfqontrol-tuner rfqontrol-twin`.
+The program above uses the twin too. For it, unpack qrace-control's package as well, add its `lib/pkgconfig` to
+`PKG_CONFIG_PATH` after a `:`, and ask pkg-config for `qrace-tuner qrace-twin`.
 
 It is built for Linux (x86_64 or arm64) and macOS (arm64).
 
@@ -91,7 +91,7 @@ Every call waits until it is done.
 | `run_node(node)` | Runs one node, calibrated or not, and gives its `NodeRun`. |
 | `stop()` | Asks a tune to stop before its next node. Any thread may call it, and `on_progress`. The tune then throws an `Error` of the kind `stopped`. |
 | `device_state()` | Gives what was found so far, to save with `to_json()` or start a later session from. |
-| `device_file()` | Gives the calibrated gates as OpenPulse, for a program of rfqontrol to include as `device.inc`. |
+| `device_file()` | Gives the calibrated gates as OpenPulse, for a program of qrace-control to include as `device.inc`. |
 
 `on_progress` is a function told as each node starts and as it ends. Its `Progress` has the `node`, its `elements` and,
 once it has run, a pointer to its `run`, which is null as it starts. An exception it throws stops the tune, once the node
@@ -110,11 +110,11 @@ each it did not. A `Fit` is a `value` and its standard `error`, if the fit gives
 ```cpp
 #include <iostream>
 
-#include <rfqontrol_tuner.hpp>
+#include <qrace_tuner.hpp>
 
 int main() {
     const std::string folder = "../../data/resonator_spectroscopy/20240904-151511-375";
-    const auto fits = rfqontrol_tuner::analyse("resonator_spectroscopy", folder, "q06");
+    const auto fits = qrace::tuner::analyse("resonator_spectroscopy", folder, "q06");
     std::cout << fits.at("frequency").value << "\n";
 }
 ```

@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-import type { AlqSparsePauliOp } from '../generated/alqontrol/index.js';
+import type { QraceSparsePauliOp } from '../generated/qrace/index.js';
 import {
   checkHandle,
   checkInstance,
@@ -26,15 +26,15 @@ import { type SimulationOptions, writeOptions } from './simulation.js';
 
 /** A sum of Pauli strings, each times a number: what is asked of a state or of counts. */
 export class SparsePauliOp {
-  readonly #handle: AlqSparsePauliOp;
+  readonly #handle: QraceSparsePauliOp;
 
-  private constructor(handle: AlqSparsePauliOp) {
+  private constructor(handle: QraceSparsePauliOp) {
     const origin = 'SparsePauliOp.fromList';
-    this.#handle = checkHandle(handle, native.AlqSparsePauliOp, 'SparsePauliOp', origin);
+    this.#handle = checkHandle(handle, native.QraceSparsePauliOp, 'SparsePauliOp', origin);
   }
 
   /** @internal */
-  get handle(): AlqSparsePauliOp {
+  get handle(): QraceSparsePauliOp {
     return checkOpen(this.#handle, 'observable');
   }
 

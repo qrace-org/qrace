@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -15,7 +15,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import {
-  AlqontrolError,
+  QraceError,
   type Counts,
   type NoiseModel,
   QuantumCircuit,
@@ -45,7 +45,7 @@ import {
   realAmplitudes,
   simulate,
   transpile,
-} from '@placeholder/alqontrol';
+} from 'qrace';
 
 import {
   type Algorithm,
@@ -410,7 +410,7 @@ function getTranspileOptions(fit: Fit): TranspileOptions {
 }
 
 function describeError(error: unknown): Outcome {
-  if (!(error instanceof AlqontrolError)) {
+  if (!(error instanceof QraceError)) {
     throw error;
   }
   const { kind, line, column, message } = error;

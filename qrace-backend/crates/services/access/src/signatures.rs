@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -17,9 +17,9 @@
 
 use std::time::Duration;
 
-use bcc_db::{Db, DbError};
-use bcc_mss::PublicKey;
 use chrono::Utc;
+use qrace_backend_db::{Db, DbError};
+use qrace_backend_mss::PublicKey;
 
 use crate::nonces;
 

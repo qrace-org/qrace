@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,13 +12,13 @@
 
 //! The statements a circuit adds to its program, as nodes of the syntax tree.
 
-use alqontrol_evaluator::Register;
-use rfqontrol_qasm::ast::{
+use qrace_control_qasm::ast::{
     AssignmentOperator, BinaryOperator, ClassicalType, ClassicalTypeKind, Expression,
     ExpressionKind, GateModifierName, IOKeyword, Identifier, IndexElement, IndexItem,
     IndexedIdentifier, Measurement, Operand, Program, QuantumGateModifier, QuantumMeasurement,
     Span, Statement, StatementKind, TimeUnit, UnaryOperator,
 };
+use qrace_sdk_evaluator::Register;
 
 /// The place of what a circuit builds: it is in no text.
 pub(crate) const NOWHERE: Span = Span {
@@ -232,7 +232,7 @@ pub(crate) fn get_member(register: &Register, place: usize) -> Operand {
 /// Whether a program can use a text as a name: the parser reads `qubit name;` as one qubit of
 /// that name. It does not for a keyword, as `if`, nor for text that is more than a name.
 pub(crate) fn is_name(text: &str) -> bool {
-    let Ok(program) = rfqontrol_qasm::parse(&format!("qubit {text};")) else {
+    let Ok(program) = qrace_control_qasm::parse(&format!("qubit {text};")) else {
         return false;
     };
     match program.statements.as_slice() {

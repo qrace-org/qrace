@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-import type { AlqSimulationOptions, AlqSimulationResult } from '../generated/alqontrol/index.js';
+import type { QraceSimulationOptions, QraceSimulationResult } from '../generated/qrace/index.js';
 import {
   checkBigCount,
   checkCount,
@@ -52,8 +52,8 @@ export class SimulationResult {
   readonly seed: bigint;
   readonly #counts: Counts;
 
-  private constructor(handle: AlqSimulationResult) {
-    checkHandle(handle, native.AlqSimulationResult, 'SimulationResult', 'simulate');
+  private constructor(handle: QraceSimulationResult) {
+    checkHandle(handle, native.QraceSimulationResult, 'SimulationResult', 'simulate');
     using counts = native.simulationResultGetCounts(handle);
     this.#counts = readCounts(counts);
     this.shots = Number(native.simulationResultGetShots(handle));
@@ -61,7 +61,7 @@ export class SimulationResult {
   }
 
   /** @internal */
-  static fromHandle(handle: AlqSimulationResult): SimulationResult {
+  static fromHandle(handle: QraceSimulationResult): SimulationResult {
     return new SimulationResult(handle);
   }
 
@@ -90,7 +90,7 @@ export async function simulate(
  *
  * @internal
  */
-export function writeOptions(options: SimulationOptions): AlqSimulationOptions {
+export function writeOptions(options: SimulationOptions): QraceSimulationOptions {
   checkOptions(options, 'options', OPTION_NAMES);
   const handle = native.simulationOptionsNew();
   if (options.shots !== undefined) {

@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -12,9 +12,9 @@
 
 //! The recalibrations of a device, done, under way or due
 
-use bcc_db::sql::{Row, Value};
-use bcc_db::{Db, DbError, ImmediateTransaction};
 use chrono::{DateTime, TimeDelta, Utc};
+use qrace_backend_db::sql::{Row, Value};
+use qrace_backend_db::{Db, DbError, ImmediateTransaction};
 
 /// A recalibration of a device
 #[derive(Debug, Clone, PartialEq)]

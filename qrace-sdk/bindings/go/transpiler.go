@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -11,12 +11,12 @@
 // that they have been altered from the originals.
 //
 
-package alqontrol
+package qrace
 
 import (
 	"context"
 
-	layer "github.com/chalmersnextlabs/alqontrol/bindings/go/internal/generated/alqontrol"
+	layer "github.com/qrace-org/qrace/qrace-sdk/bindings/go/internal/generated/qrace"
 )
 
 // Target is a device, as a circuit is fitted to it: its qubits, its gates and which qubits are coupled. Several
@@ -36,7 +36,7 @@ func NewTarget(numQubits int, couplingMap [][2]int, basisGates []string) (*Targe
 	return newTarget(layer.TargetNew(numQubits, couplings, basisGates))
 }
 
-// TargetFromDeviceConfig makes the device that a device configuration of rfqontrol describes, from the text of its JSON
+// TargetFromDeviceConfig makes the device that a device configuration of qrace-control describes, from the text of its JSON
 // or YAML file. Qubits and couplings that are not calibrated are left out.
 func TargetFromDeviceConfig(text string) (*Target, error) {
 	return newTarget(layer.TargetFromDeviceConfig(&text))

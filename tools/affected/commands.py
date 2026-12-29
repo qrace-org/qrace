@@ -23,25 +23,25 @@ IMAGE_SCRIPT = Path(__file__).resolve().parents[1] / "toolchains/image.sh"
 
 # Test programs that take minutes each. They are left out of a component's other tests.
 SLOW_TESTS = {
-    "rfqontrol-tuner": ("cz", "parking", "searches", "tune"),
+    "qrace-tuner": ("cz", "parking", "searches", "tune"),
 }
 
 # What takes so long that it is started by hand: the job's name, the crate it tests and the command.
 LONG_JOBS = (
     (
         "qrace-tuner tune-ups",
-        "rfqontrol-tuner",
-        "cargo test --locked -p rfqontrol-tuner --test cz --test parking --test searches --test tune",
+        "qrace-tuner",
+        "cargo test --locked -p qrace-tuner --test cz --test parking --test searches --test tune",
     ),
     (
         "qrace-tuner long",
-        "rfqontrol-tuner",
-        "cargo test --release --locked -p rfqontrol-tuner --lib --test searches -- --ignored",
+        "qrace-tuner",
+        "cargo test --release --locked -p qrace-tuner --lib --test searches -- --ignored",
     ),
     (
         "qrace-backend long",
-        "bcc-executor",
-        "cargo test --release --locked -p bcc-executor --test recalibration -- --ignored",
+        "qrace-backend-executor",
+        "cargo test --release --locked -p qrace-backend-executor --test recalibration -- --ignored",
     ),
 )
 

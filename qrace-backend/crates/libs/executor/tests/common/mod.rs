@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -20,15 +20,15 @@ pub mod device;
 
 use std::path::Path;
 
-use bcc_calibrator::CalibrationFiles;
-use bcc_circuits::{QasmCircuit, STACK_SIZE};
-use bcc_config::Calibrator;
-use bcc_config::device_parameters::{BackendConfig, DeviceCalibration};
-use bcc_executor::{
-    ExecutorError, ExecutorOptions, ExperimentLogger, RfqontrolExecutor, Timeouts,
+use qrace_backend_calibrator::CalibrationFiles;
+use qrace_backend_circuits::{QasmCircuit, STACK_SIZE};
+use qrace_backend_config::Calibrator;
+use qrace_backend_config::device_parameters::{BackendConfig, DeviceCalibration};
+use qrace_backend_executor::{
+    ExecutorError, ExecutorOptions, ExperimentLogger, QraceControlExecutor, Timeouts,
     create_experiment_folder,
 };
-use bcc_results::{Dataset, NativeConfig, apply_linear_discriminator};
+use qrace_backend_results::{Dataset, NativeConfig, apply_linear_discriminator};
 use serde_json::json;
 
 pub use device::{fixture, get_qasm, load_toml, save_toml};
@@ -82,22 +82,22 @@ pub fn chip_options(
 }
 
 /// The executor of the simulated chip device, calibrated by the 2-qubit seed
-pub fn chip_executor(folder: &Path) -> RfqontrolExecutor {
+pub fn chip_executor(folder: &Path) -> QraceControlExecutor {
     let seed_file = folder.join("seed.toml");
     std::fs::copy(fixture("sim_2q.seed.toml"), &seed_file).expect("a seed");
-    RfqontrolExecutor::new(chip_options(folder, &seed_file, None, Calibrator::None))
+    QraceControlExecutor::new(chip_options(folder, &seed_file, None, Calibrator::None))
         .expect("an executor")
 }
 
 /// The logger of a new experiment's folder
-pub fn logger(executor: &RfqontrolExecutor) -> ExperimentLogger {
+pub fn logger(executor: &QraceControlExecutor) -> ExperimentLogger {
     let (tuid, _) = create_experiment_folder(executor.data_dir()).expect("a folder");
     ExperimentLogger::new(executor.data_dir(), &tuid).expect("a logger")
 }
 
 /// Compiles and runs the circuit, and gets its duration and results
 pub fn run(
-    executor: &RfqontrolExecutor,
+    executor: &QraceControlExecutor,
     body: &str,
     num_clbits: u64,
     meas_return: &str,
@@ -112,7 +112,7 @@ pub fn run(
 
 /// Runs a circuit on the simulated chip device, each shot discriminated as the
 /// calibration's LDA does, and gets the share of each outcome, q12's bit first
-pub fn outcome_shares(executor: &RfqontrolExecutor, body: &str) -> [(&'static str, f64); 4] {
+pub fn outcome_shares(executor: &QraceControlExecutor, body: &str) -> [(&'static str, f64); 4] {
     let body = format!("{body}\nc[0] = measure $0;\nc[1] = measure $1;");
     let (_, dataset) = run(executor, &body, 2, "single", SHOTS).expect("a run");
     let calibration =
@@ -136,7 +136,7 @@ pub fn outcome_shares(executor: &RfqontrolExecutor, body: &str) -> [(&'static st
 
 /// Checks the outcomes' shares are the expected ones, those not named being none
 pub fn check_shares(
-    executor: &RfqontrolExecutor,
+    executor: &QraceControlExecutor,
     body: &str,
     expected: &[(&str, f64)],
     tolerance: f64,

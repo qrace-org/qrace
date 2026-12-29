@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -13,7 +13,7 @@
 // Entangles two qubits of a chip that the twin plays, so that it needs no hardware. The files it
 // reads are in crates/twin/twin/examples/data, and are looked for where it is run.
 
-using Rfqontrol;
+using Qrace.Control;
 
 using var device = DeviceConfig.FromFile("device.json");
 using var hardware = HardwareConfig.FromFile("hardware.json");

@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,14 +10,14 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-// Package rfqontrol turns OpenQASM 3 programs into instructions for radio frequency
-// controllers, and runs them. It wraps the rfqontrol library through its C ABI.
+// Package qrace-control turns OpenQASM 3 programs into instructions for radio frequency
+// controllers, and runs them. It wraps the qrace-control library through its C ABI.
 //
 // The qblox package compiles a program for a Qblox cluster, with
 // CompileProgram, and runs it. Each stage is a function of its own: Parse and
 // ConvertToSchedule in the qasm package, CompileToDevice in the schedule package and Compile
 // in the qblox package.
-package rfqontrol
+package control
 
 // ErrorKind is the broad cause of an Error, for callers that react differently to each.
 type ErrorKind int32
@@ -35,7 +35,7 @@ const (
 	Unsupported
 	// InvalidInput: the caller passed a value that cannot be used.
 	InvalidInput
-	// Internal: a fault in rfqontrol itself.
+	// Internal: a fault in qrace-control itself.
 	Internal
 	// Stopped: the caller stopped what was being done before it was done.
 	Stopped
@@ -132,7 +132,7 @@ func (e *Error) Error() string {
 }
 
 // Is reports whether target is an *Error of the same kind, so that
-// errors.Is(err, &rfqontrol.Error{Kind: rfqontrol.Timeout}) works.
+// errors.Is(err, &control.Error{Kind: control.Timeout}) works.
 func (e *Error) Is(target error) bool {
 	other, ok := target.(*Error)
 	return ok && other.Kind == e.Kind

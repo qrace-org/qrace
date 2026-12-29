@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -18,7 +18,7 @@
 # The arguments are the serial port, the address of the module, its type, the DAC and the value: amperes for an S4g,
 # volts for a D5a.
 
-require 'rfqontrol'
+require 'qrace/control'
 
 usage = 'usage: set_spi_rack.rb PORT ADDRESS S4g|D5a DAC VALUE'
 module_type = { 'S4g' => :s4g, 'D5a' => :d5a }[ARGV[2]]
@@ -28,7 +28,7 @@ address = Integer(ARGV[1])
 dac = Integer(ARGV[3])
 value = Float(ARGV[4])
 
-Rfqontrol::SpiRack.connect(port) do |rack|
+Qrace::Control::SpiRack.connect(port) do |rack|
   puts "firmware #{rack.get_firmware_version}, #{rack.get_temperature} °C"
   rack.add_spi_module(address, module_type)
   unit = module_type == :s4g ? 'A' : 'V'

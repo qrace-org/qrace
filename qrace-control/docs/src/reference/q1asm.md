@@ -1,7 +1,7 @@
 # Q1 assembler
 
 A sequencer of a Qblox cluster runs a Q1 program. The cluster assembles the text of one when it is
-uploaded, and refuses a program it cannot assemble. `rfqontrol-emulator` assembles as the assembler
+uploaded, and refuses a program it cannot assemble. `qrace-control-emulator` assembles as the assembler
 that `qblox-instruments` 1.4.2 ships does: the two take and refuse the same programs, make the same
 instructions of them, and name the same errors at the same places.
 
@@ -10,7 +10,7 @@ This page says what that assembler takes. It was learned from the assembler itse
 program the Qblox compiler's fixtures hold and on a set of wrong ones, logs and all.
 
 ```sh
-cargo run -p rfqontrol-emulator -- q1asm program.q1asm
+cargo run -p qrace-control-emulator -- q1asm program.q1asm
 ```
 
 ```text
@@ -107,8 +107,8 @@ wait 65536
 A line that starts with `.` is a directive, which a cluster has none of. It is refused by both, but
 not always in the same words.
 
-Through a cluster, the log is of the program that was sent: `rfqontrol` sends it without comments,
-blank lines or indentation, so its lines are counted in that. `rfqontrol` refuses a program with a
+Through a cluster, the log is of the program that was sent: `qrace-control` sends it without comments,
+blank lines or indentation, so its lines are counted in that. `qrace-control` refuses a program with a
 character that is not ASCII before it is sent.
 
 ## What it does not check

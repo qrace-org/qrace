@@ -11,7 +11,7 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-# Packages build/bcc, which pkg/build.sh builds, as a macOS installer: from the repo root, with
+# Packages build/qrace-backend, which pkg/build.sh builds, as a macOS installer: from the repo root, with
 # VERSION set, `pkg/macos/build.sh`. SIGN_IDENTITY, a "Developer ID Installer" certificate's
 # name, signs it; without one Gatekeeper blocks it.
 
@@ -22,7 +22,7 @@ set -e
 	exit 1
 }
 
-binary=bcc
+binary=qrace-backend
 package=$(pkg/render.sh)
 rendered=build/pkg-$binary
 output=dist/$package-$VERSION-macos-$(uname -m).pkg
@@ -32,8 +32,8 @@ trap 'rm -rf "$root" "$scripts"' EXIT
 
 share=$root/usr/local/share/$package
 install -d "$root/usr/local/bin" "$root/usr/local/sbin" "$root/usr/local/lib" "$share/examples"
-# the bcc binary, which finds its folder through the link
-cp -R build/bcc "$root/usr/local/lib/$package"
+# the qrace-backend binary, which finds its folder through the link
+cp -R build/qrace-backend "$root/usr/local/lib/$package"
 ln -s "../lib/$package/$binary" "$root/usr/local/bin/$binary"
 install -m 0755 "$rendered/provision.sh" "$root/usr/local/sbin/$binary-provision"
 install -m 0755 "$rendered/macos/uninstall.sh" "$share/"

@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,7 +14,7 @@ package ffi
 
 /*
 #include <stdlib.h>
-#include "rfqontrol.h"
+#include "qrace_control.h"
 */
 import "C"
 
@@ -29,8 +29,8 @@ func QasmParse(program string) (string, error) {
 		return "", textErr
 	}
 	defer C.free(unsafe.Pointer(cProgram))
-	return callForJSON(func(json **C.char) C.RfqStatus {
-		return C.rfq_qasm_parse(cProgram, json)
+	return callForJSON(func(json **C.char) C.QraceControlStatus {
+		return C.qrace_control_qasm_parse(cProgram, json)
 	})
 }
 
@@ -43,11 +43,11 @@ func QasmInspect(program string, options *ConversionOptions) (string, error) {
 	}
 	defer C.free(unsafe.Pointer(cProgram))
 	defer runtime.KeepAlive(options)
-	var pointer *C.RfqConversionOptions
+	var pointer *C.QraceControlConversionOptions
 	if options != nil {
 		pointer = options.pointer
 	}
-	return callForJSON(func(json **C.char) C.RfqStatus {
-		return C.rfq_qasm_inspect(cProgram, pointer, json)
+	return callForJSON(func(json **C.char) C.QraceControlStatus {
+		return C.qrace_control_qasm_inspect(cProgram, pointer, json)
 	})
 }

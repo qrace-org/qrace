@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,7 +14,7 @@ package ffi
 
 /*
 #include <stdlib.h>
-#include "rfqontrol.h"
+#include "qrace_control.h"
 */
 import "C"
 
@@ -24,14 +24,14 @@ import (
 	"sync"
 	"unsafe"
 
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/input"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/internal/input"
 )
 
 // Operation is an operation of a schedule the library has checked. Copies share the library's
 // handle, which is freed once no copy is left. Its zero value holds none.
 type Operation struct{ handle *operationHandle }
 
-type operationHandle struct{ pointer *C.RfqOperation }
+type operationHandle struct{ pointer *C.QraceControlOperation }
 
 // args lays the arguments of a call out in C memory, and keeps the first fault of one, which is
 // returned in place of the call's.
@@ -81,13 +81,13 @@ func (a *args) flag(value *bool) *C.bool {
 }
 
 // toComplex is a complex number for C.
-func toComplex(value complex128) C.RfqComplex {
-	return C.RfqComplex{re: C.double(real(value)), im: C.double(imag(value))}
+func toComplex(value complex128) C.QraceControlComplex {
+	return C.QraceControlComplex{re: C.double(real(value)), im: C.double(imag(value))}
 }
 
 // complexes is an array of complex numbers for C; null for none.
-func (a *args) complexes(values []complex128) *C.RfqComplex {
-	array := newArray[C.RfqComplex](&a.memory, len(values))
+func (a *args) complexes(values []complex128) *C.QraceControlComplex {
+	array := newArray[C.QraceControlComplex](&a.memory, len(values))
 	for index, value := range values {
 		array[index] = toComplex(value)
 	}
@@ -95,7 +95,7 @@ func (a *args) complexes(values []complex128) *C.RfqComplex {
 }
 
 // complexPointer is a pointer to a complex number for C, or null for none.
-func (a *args) complexPointer(value *complex128) *C.RfqComplex {
+func (a *args) complexPointer(value *complex128) *C.QraceControlComplex {
 	if value == nil {
 		return nil
 	}
@@ -106,9 +106,9 @@ func (a *args) complexPointer(value *complex128) *C.RfqComplex {
 type OverrideKind uint32
 
 const (
-	OverrideNumber OverrideKind = C.RFQ_OVERRIDE_NUMBER
-	OverrideText   OverrideKind = C.RFQ_OVERRIDE_TEXT
-	OverrideFlag   OverrideKind = C.RFQ_OVERRIDE_FLAG
+	OverrideNumber OverrideKind = C.QRACE_CONTROL_OVERRIDE_NUMBER
+	OverrideText   OverrideKind = C.QRACE_CONTROL_OVERRIDE_TEXT
+	OverrideFlag   OverrideKind = C.QRACE_CONTROL_OVERRIDE_FLAG
 )
 
 // Override replaces a value of the device configuration for one gate.
@@ -121,10 +121,10 @@ type Override struct {
 }
 
 // overrides is an array of overrides for C, and its length.
-func (a *args) overrides(overrides []Override) (*C.RfqDeviceOverride, C.size_t) {
-	array := newArray[C.RfqDeviceOverride](&a.memory, len(overrides))
+func (a *args) overrides(overrides []Override) (*C.QraceControlDeviceOverride, C.size_t) {
+	array := newArray[C.QraceControlDeviceOverride](&a.memory, len(overrides))
 	for index, given := range overrides {
-		array[index] = C.RfqDeviceOverride{
+		array[index] = C.QraceControlDeviceOverride{
 			name: a.text("override", given.Name), kind: C.uint32_t(given.Kind),
 			number: C.double(given.Number), flag: C.bool(given.Flag),
 		}
@@ -137,13 +137,13 @@ func (a *args) overrides(overrides []Override) (*C.RfqDeviceOverride, C.size_t) 
 
 // makeOperation has the library make and check an operation of what create lays out and passes
 // to it. The call is made only if everything could be laid out.
-func makeOperation(create func(a *args, operation **C.RfqOperation) C.RfqStatus) (Operation, error) {
+func makeOperation(create func(a *args, operation **C.QraceControlOperation) C.QraceControlStatus) (Operation, error) {
 	var a args
 	defer a.memory.free()
-	var pointer *C.RfqOperation
-	err := call(func() C.RfqStatus { return create(&a, &pointer) })
+	var pointer *C.QraceControlOperation
+	err := call(func() C.QraceControlStatus { return create(&a, &pointer) })
 	if a.err != nil {
-		C.rfq_operation_free(pointer)
+		C.qrace_control_operation_free(pointer)
 		return Operation{}, a.err
 	}
 	if err != nil {
@@ -152,9 +152,9 @@ func makeOperation(create func(a *args, operation **C.RfqOperation) C.RfqStatus)
 	return newOperation(pointer), nil
 }
 
-func newOperation(pointer *C.RfqOperation) Operation {
+func newOperation(pointer *C.QraceControlOperation) Operation {
 	h := &operationHandle{pointer}
-	runtime.AddCleanup(h, func(pointer *C.RfqOperation) { C.rfq_operation_free(pointer) }, pointer)
+	runtime.AddCleanup(h, func(pointer *C.QraceControlOperation) { C.qrace_control_operation_free(pointer) }, pointer)
 	return Operation{h}
 }
 
@@ -180,8 +180,8 @@ func ScheduleOperation(schedule Document[Schedule]) (Operation, error) {
 		return Operation{}, err
 	}
 	defer runtime.KeepAlive(h)
-	return makeOperation(func(_ *args, operation **C.RfqOperation) C.RfqStatus {
-		return C.rfq_operation_schedule((*C.RfqSchedule)(h.pointer), operation)
+	return makeOperation(func(_ *args, operation **C.QraceControlOperation) C.QraceControlStatus {
+		return C.qrace_control_operation_schedule((*C.QraceControlSchedule)(h.pointer), operation)
 	})
 }
 
@@ -189,7 +189,7 @@ func ScheduleOperation(schedule Document[Schedule]) (Operation, error) {
 // run one at a time.
 type ScheduleBuilder struct {
 	mutex   sync.Mutex
-	pointer *C.RfqScheduleBuilder
+	pointer *C.QraceControlScheduleBuilder
 }
 
 // NewScheduleBuilder starts a schedule.
@@ -197,18 +197,18 @@ func NewScheduleBuilder(name string, repetitions uint32) (*ScheduleBuilder, erro
 	var a args
 	defer a.memory.free()
 	builder := &ScheduleBuilder{}
-	err := call(func() C.RfqStatus {
-		return C.rfq_schedule_builder_new(a.text("name", name), C.uint32_t(repetitions), &builder.pointer)
+	err := call(func() C.QraceControlStatus {
+		return C.qrace_control_schedule_builder_new(a.text("name", name), C.uint32_t(repetitions), &builder.pointer)
 	})
 	if a.err != nil {
-		C.rfq_schedule_builder_free(builder.pointer)
+		C.qrace_control_schedule_builder_free(builder.pointer)
 		return nil, a.err
 	}
 	if err != nil {
 		return nil, err
 	}
-	runtime.AddCleanup(builder, func(pointer *C.RfqScheduleBuilder) {
-		C.rfq_schedule_builder_free(pointer)
+	runtime.AddCleanup(builder, func(pointer *C.QraceControlScheduleBuilder) {
+		C.qrace_control_schedule_builder_free(pointer)
 	}, builder.pointer)
 	return builder, nil
 }
@@ -216,15 +216,15 @@ func NewScheduleBuilder(name string, repetitions uint32) (*ScheduleBuilder, erro
 // SetClock gives a clock the frequency the schedule runs it at.
 func (b *ScheduleBuilder) SetClock(clock string, frequency float64) error {
 	var name *C.char
-	return b.callPrepared(func(a *args) { name = a.text("clock", clock) }, func(builder *C.RfqScheduleBuilder) C.RfqStatus {
-		return C.rfq_schedule_builder_set_clock(builder, name, C.double(frequency))
+	return b.callPrepared(func(a *args) { name = a.text("clock", clock) }, func(builder *C.QraceControlScheduleBuilder) C.QraceControlStatus {
+		return C.qrace_control_schedule_builder_set_clock(builder, name, C.double(frequency))
 	})
 }
 
 // SetDuration gives the schedule a length.
 func (b *ScheduleBuilder) SetDuration(duration float64) error {
-	return b.callPrepared(func(*args) {}, func(builder *C.RfqScheduleBuilder) C.RfqStatus {
-		return C.rfq_schedule_builder_set_duration(builder, C.double(duration))
+	return b.callPrepared(func(*args) {}, func(builder *C.QraceControlScheduleBuilder) C.QraceControlStatus {
+		return C.qrace_control_schedule_builder_set_duration(builder, C.double(duration))
 	})
 }
 
@@ -251,30 +251,30 @@ func (b *ScheduleBuilder) Add(operation Operation, placement *Placement) error {
 		return err
 	}
 	defer runtime.KeepAlive(h)
-	var cPlacement *C.RfqPlacement
-	var constraints []C.RfqTimingConstraint
+	var cPlacement *C.QraceControlPlacement
+	var constraints []C.QraceControlTimingConstraint
 	return b.callPrepared(func(a *args) {
 		if placement != nil {
 			cPlacement, constraints = a.placement(placement)
 		}
-	}, func(builder *C.RfqScheduleBuilder) C.RfqStatus {
-		return C.rfq_schedule_builder_add(
+	}, func(builder *C.QraceControlScheduleBuilder) C.QraceControlStatus {
+		return C.qrace_control_schedule_builder_add(
 			builder, h.pointer, cPlacement, unsafe.SliceData(constraints), C.size_t(len(constraints)),
 		)
 	})
 }
 
 // placement is a placement and its timing constraints for C.
-func (a *args) placement(placement *Placement) (*C.RfqPlacement, []C.RfqTimingConstraint) {
-	cPlacement := &newArray[C.RfqPlacement](&a.memory, 1)[0]
-	*cPlacement = C.RfqPlacement{
+func (a *args) placement(placement *Placement) (*C.QraceControlPlacement, []C.QraceControlTimingConstraint) {
+	cPlacement := &newArray[C.QraceControlPlacement](&a.memory, 1)[0]
+	*cPlacement = C.QraceControlPlacement{
 		label: a.optionalText("label", placement.Label), rel_time: C.double(placement.RelTime),
 		ref_op: a.optionalText("ref_op", placement.RefOp),
 		ref_pt: C.uint32_t(placement.RefPt), ref_pt_new: C.uint32_t(placement.RefPtNew),
 	}
-	constraints := newArray[C.RfqTimingConstraint](&a.memory, len(placement.Constraints))
+	constraints := newArray[C.QraceControlTimingConstraint](&a.memory, len(placement.Constraints))
 	for index, constraint := range placement.Constraints {
-		constraints[index] = C.RfqTimingConstraint{
+		constraints[index] = C.QraceControlTimingConstraint{
 			rel_time:        C.double(constraint.RelTime),
 			ref_schedulable: a.optionalText("ref_schedulable", constraint.RefSchedulable),
 			ref_pt:          C.uint32_t(constraint.RefPt), ref_pt_new: C.uint32_t(constraint.RefPtNew),
@@ -288,13 +288,13 @@ func (b *ScheduleBuilder) Build() (Document[Schedule], error) {
 	b.mutex.Lock()
 	defer b.mutex.Unlock()
 	defer runtime.KeepAlive(b)
-	return produce[Schedule](func(output *unsafe.Pointer) C.RfqStatus {
-		return C.rfq_schedule_builder_build(b.pointer, (**C.RfqSchedule)(unsafe.Pointer(output)))
+	return produce[Schedule](func(output *unsafe.Pointer) C.QraceControlStatus {
+		return C.qrace_control_schedule_builder_build(b.pointer, (**C.QraceControlSchedule)(unsafe.Pointer(output)))
 	})
 }
 
 // callPrepared has prepare lay the arguments out, and makes the call only if they all could be.
-func (b *ScheduleBuilder) callPrepared(prepare func(a *args), action func(builder *C.RfqScheduleBuilder) C.RfqStatus) error {
+func (b *ScheduleBuilder) callPrepared(prepare func(a *args), action func(builder *C.QraceControlScheduleBuilder) C.QraceControlStatus) error {
 	b.mutex.Lock()
 	defer b.mutex.Unlock()
 	defer runtime.KeepAlive(b)
@@ -304,7 +304,7 @@ func (b *ScheduleBuilder) callPrepared(prepare func(a *args), action func(builde
 	if a.err != nil {
 		return a.err
 	}
-	return call(func() C.RfqStatus { return action(b.pointer) })
+	return call(func() C.QraceControlStatus { return action(b.pointer) })
 }
 
 // optionalText is text for C, or null if it is empty.
@@ -319,75 +319,75 @@ func (a *args) optionalText(name, text string) *C.char {
 type Gate uint32
 
 const (
-	GateX       Gate = C.RFQ_GATE_X
-	GateY       Gate = C.RFQ_GATE_Y
-	GateX90     Gate = C.RFQ_GATE_X90
-	GateY90     Gate = C.RFQ_GATE_Y90
-	GateZ       Gate = C.RFQ_GATE_Z
-	GateZ90     Gate = C.RFQ_GATE_Z90
-	GateS       Gate = C.RFQ_GATE_S
-	GateSDagger Gate = C.RFQ_GATE_S_DAGGER
-	GateT       Gate = C.RFQ_GATE_T
-	GateTDagger Gate = C.RFQ_GATE_T_DAGGER
-	GateH       Gate = C.RFQ_GATE_H
-	GateReset   Gate = C.RFQ_GATE_RESET
-	GateCZ      Gate = C.RFQ_GATE_CZ
-	GateCNOT    Gate = C.RFQ_GATE_CNOT
+	GateX       Gate = C.QRACE_CONTROL_GATE_X
+	GateY       Gate = C.QRACE_CONTROL_GATE_Y
+	GateX90     Gate = C.QRACE_CONTROL_GATE_X90
+	GateY90     Gate = C.QRACE_CONTROL_GATE_Y90
+	GateZ       Gate = C.QRACE_CONTROL_GATE_Z
+	GateZ90     Gate = C.QRACE_CONTROL_GATE_Z90
+	GateS       Gate = C.QRACE_CONTROL_GATE_S
+	GateSDagger Gate = C.QRACE_CONTROL_GATE_S_DAGGER
+	GateT       Gate = C.QRACE_CONTROL_GATE_T
+	GateTDagger Gate = C.QRACE_CONTROL_GATE_T_DAGGER
+	GateH       Gate = C.QRACE_CONTROL_GATE_H
+	GateReset   Gate = C.QRACE_CONTROL_GATE_RESET
+	GateCZ      Gate = C.QRACE_CONTROL_GATE_CZ
+	GateCNOT    Gate = C.QRACE_CONTROL_GATE_CNOT
 )
 
 // The library's numbers of the choices an operation has.
 const (
-	PointStart       = uint32(C.RFQ_REFERENCE_POINT_START)
-	PointCenter      = uint32(C.RFQ_REFERENCE_POINT_CENTER)
-	PointEnd         = uint32(C.RFQ_REFERENCE_POINT_END)
-	LoopRealtime     = uint32(C.RFQ_LOOP_STRATEGY_REALTIME)
-	LoopUnrolled     = uint32(C.RFQ_LOOP_STRATEGY_UNROLLED)
-	TriggerOr        = uint32(C.RFQ_TRIGGER_OPERATOR_OR)
-	TriggerNor       = uint32(C.RFQ_TRIGGER_OPERATOR_NOR)
-	TriggerAnd       = uint32(C.RFQ_TRIGGER_OPERATOR_AND)
-	TriggerNand      = uint32(C.RFQ_TRIGGER_OPERATOR_NAND)
-	TriggerXor       = uint32(C.RFQ_TRIGGER_OPERATOR_XOR)
-	TriggerXnor      = uint32(C.RFQ_TRIGGER_OPERATOR_XNOR)
-	LessThan         = uint32(C.RFQ_TRIGGER_CONDITION_LESS_THAN)
-	GreaterThanEqual = uint32(C.RFQ_TRIGGER_CONDITION_GREATER_THAN_EQUAL_TO)
-	SourceFirst      = uint32(C.RFQ_TIME_SOURCE_FIRST)
-	SourceSecond     = uint32(C.RFQ_TIME_SOURCE_SECOND)
-	SourceLast       = uint32(C.RFQ_TIME_SOURCE_LAST)
-	RefStart         = uint32(C.RFQ_TIME_REF_START)
-	RefEnd           = uint32(C.RFQ_TIME_REF_END)
-	RefFirst         = uint32(C.RFQ_TIME_REF_FIRST)
-	RefTimestamp     = uint32(C.RFQ_TIME_REF_TIMESTAMP)
-	RefPort          = uint32(C.RFQ_TIME_REF_PORT)
-	InterpLinear     = uint32(C.RFQ_INTERPOLATION_LINEAR)
-	InterpNearest    = uint32(C.RFQ_INTERPOLATION_NEAREST)
-	InterpZero       = uint32(C.RFQ_INTERPOLATION_ZERO)
-	InterpSlinear    = uint32(C.RFQ_INTERPOLATION_SLINEAR)
-	InterpQuadratic  = uint32(C.RFQ_INTERPOLATION_QUADRATIC)
-	InterpCubic      = uint32(C.RFQ_INTERPOLATION_CUBIC)
+	PointStart       = uint32(C.QRACE_CONTROL_REFERENCE_POINT_START)
+	PointCenter      = uint32(C.QRACE_CONTROL_REFERENCE_POINT_CENTER)
+	PointEnd         = uint32(C.QRACE_CONTROL_REFERENCE_POINT_END)
+	LoopRealtime     = uint32(C.QRACE_CONTROL_LOOP_STRATEGY_REALTIME)
+	LoopUnrolled     = uint32(C.QRACE_CONTROL_LOOP_STRATEGY_UNROLLED)
+	TriggerOr        = uint32(C.QRACE_CONTROL_TRIGGER_OPERATOR_OR)
+	TriggerNor       = uint32(C.QRACE_CONTROL_TRIGGER_OPERATOR_NOR)
+	TriggerAnd       = uint32(C.QRACE_CONTROL_TRIGGER_OPERATOR_AND)
+	TriggerNand      = uint32(C.QRACE_CONTROL_TRIGGER_OPERATOR_NAND)
+	TriggerXor       = uint32(C.QRACE_CONTROL_TRIGGER_OPERATOR_XOR)
+	TriggerXnor      = uint32(C.QRACE_CONTROL_TRIGGER_OPERATOR_XNOR)
+	LessThan         = uint32(C.QRACE_CONTROL_TRIGGER_CONDITION_LESS_THAN)
+	GreaterThanEqual = uint32(C.QRACE_CONTROL_TRIGGER_CONDITION_GREATER_THAN_EQUAL_TO)
+	SourceFirst      = uint32(C.QRACE_CONTROL_TIME_SOURCE_FIRST)
+	SourceSecond     = uint32(C.QRACE_CONTROL_TIME_SOURCE_SECOND)
+	SourceLast       = uint32(C.QRACE_CONTROL_TIME_SOURCE_LAST)
+	RefStart         = uint32(C.QRACE_CONTROL_TIME_REF_START)
+	RefEnd           = uint32(C.QRACE_CONTROL_TIME_REF_END)
+	RefFirst         = uint32(C.QRACE_CONTROL_TIME_REF_FIRST)
+	RefTimestamp     = uint32(C.QRACE_CONTROL_TIME_REF_TIMESTAMP)
+	RefPort          = uint32(C.QRACE_CONTROL_TIME_REF_PORT)
+	InterpLinear     = uint32(C.QRACE_CONTROL_INTERPOLATION_LINEAR)
+	InterpNearest    = uint32(C.QRACE_CONTROL_INTERPOLATION_NEAREST)
+	InterpZero       = uint32(C.QRACE_CONTROL_INTERPOLATION_ZERO)
+	InterpSlinear    = uint32(C.QRACE_CONTROL_INTERPOLATION_SLINEAR)
+	InterpQuadratic  = uint32(C.QRACE_CONTROL_INTERPOLATION_QUADRATIC)
+	InterpCubic      = uint32(C.QRACE_CONTROL_INTERPOLATION_CUBIC)
 )
 
 // GateOperation makes a gate that is no more than its qubits.
 func GateOperation(gate Gate, qubits []string, overrides []Override) (Operation, error) {
-	return makeOperation(func(a *args, out **C.RfqOperation) C.RfqStatus {
+	return makeOperation(func(a *args, out **C.QraceControlOperation) C.QraceControlStatus {
 		cQubits, qubitCount := a.texts("qubit", qubits)
 		cOverrides, overrideCount := a.overrides(overrides)
-		return C.rfq_operation_gate(C.enum_RfqGate(gate), cQubits, qubitCount, cOverrides, overrideCount, out)
+		return C.qrace_control_operation_gate(C.enum_QraceControlGate(gate), cQubits, qubitCount, cOverrides, overrideCount, out)
 	})
 }
 
 // Rxy makes a rotation about an axis in the equator.
 func Rxy(theta, phi float64, qubit string, overrides []Override) (Operation, error) {
-	return makeOperation(func(a *args, out **C.RfqOperation) C.RfqStatus {
+	return makeOperation(func(a *args, out **C.QraceControlOperation) C.QraceControlStatus {
 		cOverrides, count := a.overrides(overrides)
-		return C.rfq_operation_rxy(C.double(theta), C.double(phi), a.text("qubit", qubit), cOverrides, count, out)
+		return C.qrace_control_operation_rxy(C.double(theta), C.double(phi), a.text("qubit", qubit), cOverrides, count, out)
 	})
 }
 
 // Rz makes a rotation about z.
 func Rz(theta float64, qubit string, overrides []Override) (Operation, error) {
-	return makeOperation(func(a *args, out **C.RfqOperation) C.RfqStatus {
+	return makeOperation(func(a *args, out **C.QraceControlOperation) C.QraceControlStatus {
 		cOverrides, count := a.overrides(overrides)
-		return C.rfq_operation_rz(C.double(theta), a.text("qubit", qubit), cOverrides, count, out)
+		return C.qrace_control_operation_rz(C.double(theta), a.text("qubit", qubit), cOverrides, count, out)
 	})
 }
 
@@ -395,10 +395,10 @@ func Rz(theta float64, qubit string, overrides []Override) (Operation, error) {
 func Measure(
 	qubits []string, acqLabel, acqProtocol string, average *bool, feedbackLabel string, overrides []Override,
 ) (Operation, error) {
-	return makeOperation(func(a *args, out **C.RfqOperation) C.RfqStatus {
+	return makeOperation(func(a *args, out **C.QraceControlOperation) C.QraceControlStatus {
 		cQubits, qubitCount := a.texts("qubit", qubits)
 		cOverrides, overrideCount := a.overrides(overrides)
-		return C.rfq_operation_measure(
+		return C.qrace_control_operation_measure(
 			cQubits, qubitCount, a.optionalText("acq_label", acqLabel),
 			a.optionalText("acq_protocol", acqProtocol), a.flag(average),
 			a.optionalText("feedback_trigger_label", feedbackLabel), cOverrides, overrideCount, out,
@@ -408,8 +408,8 @@ func Measure(
 
 // ConditionalReset makes a measurement that turns a qubit found in 1 to 0.
 func ConditionalReset(qubit, acqLabel string, average *bool) (Operation, error) {
-	return makeOperation(func(a *args, out **C.RfqOperation) C.RfqStatus {
-		return C.rfq_operation_conditional_reset(
+	return makeOperation(func(a *args, out **C.QraceControlOperation) C.QraceControlStatus {
+		return C.qrace_control_operation_conditional_reset(
 			a.text("qubit", qubit), a.optionalText("acq_label", acqLabel), a.flag(average), out,
 		)
 	})
@@ -417,15 +417,15 @@ func ConditionalReset(qubit, acqLabel string, average *bool) (Operation, error) 
 
 // IdlePulse makes nothing, for a while.
 func IdlePulse(duration float64) (Operation, error) {
-	return makeOperation(func(_ *args, out **C.RfqOperation) C.RfqStatus {
-		return C.rfq_operation_idle_pulse(C.double(duration), out)
+	return makeOperation(func(_ *args, out **C.QraceControlOperation) C.QraceControlStatus {
+		return C.qrace_control_operation_idle_pulse(C.double(duration), out)
 	})
 }
 
 // SquarePulse makes a pulse of a constant amplitude. An empty clock is the default.
 func SquarePulse(amplitude complex128, duration float64, port, clock string, phase float64) (Operation, error) {
-	return makeOperation(func(a *args, out **C.RfqOperation) C.RfqStatus {
-		return C.rfq_operation_square_pulse(
+	return makeOperation(func(a *args, out **C.QraceControlOperation) C.QraceControlStatus {
+		return C.qrace_control_operation_square_pulse(
 			toComplex(amplitude), C.double(duration), a.text("port", port), a.optionalText("clock", clock),
 			C.double(phase), out,
 		)
@@ -434,8 +434,8 @@ func SquarePulse(amplitude complex128, duration float64, port, clock string, pha
 
 // DRAGPulse makes a Gaussian with its derivative on the other quadrature.
 func DRAGPulse(amplitude, beta, duration float64, port, clock string, sigma *float64, phase float64) (Operation, error) {
-	return makeOperation(func(a *args, out **C.RfqOperation) C.RfqStatus {
-		return C.rfq_operation_drag_pulse(
+	return makeOperation(func(a *args, out **C.QraceControlOperation) C.QraceControlStatus {
+		return C.qrace_control_operation_drag_pulse(
 			C.double(amplitude), C.double(beta), C.double(duration), a.text("port", port), a.text("clock", clock),
 			a.number(sigma), C.double(phase), out,
 		)
@@ -444,8 +444,8 @@ func DRAGPulse(amplitude, beta, duration float64, port, clock string, sigma *flo
 
 // GaussPulse makes a Gaussian.
 func GaussPulse(amplitude, duration float64, port, clock string, sigma *float64, phase float64) (Operation, error) {
-	return makeOperation(func(a *args, out **C.RfqOperation) C.RfqStatus {
-		return C.rfq_operation_gauss_pulse(
+	return makeOperation(func(a *args, out **C.QraceControlOperation) C.QraceControlStatus {
+		return C.qrace_control_operation_gauss_pulse(
 			C.double(amplitude), C.double(duration), a.text("port", port), a.optionalText("clock", clock),
 			a.number(sigma), C.double(phase), out,
 		)
@@ -454,8 +454,8 @@ func GaussPulse(amplitude, duration float64, port, clock string, sigma *float64,
 
 // RampPulse makes a line from zero to the amplitude.
 func RampPulse(amplitude, duration float64, port, clock string, phase float64) (Operation, error) {
-	return makeOperation(func(a *args, out **C.RfqOperation) C.RfqStatus {
-		return C.rfq_operation_ramp_pulse(
+	return makeOperation(func(a *args, out **C.QraceControlOperation) C.QraceControlStatus {
+		return C.qrace_control_operation_ramp_pulse(
 			C.double(amplitude), C.double(duration), a.text("port", port), a.optionalText("clock", clock),
 			C.double(phase), out,
 		)
@@ -464,8 +464,8 @@ func RampPulse(amplitude, duration float64, port, clock string, phase float64) (
 
 // SoftSquarePulse makes a square with Hann-shaped edges.
 func SoftSquarePulse(amplitude, duration float64, port, clock string, phase float64) (Operation, error) {
-	return makeOperation(func(a *args, out **C.RfqOperation) C.RfqStatus {
-		return C.rfq_operation_soft_square_pulse(
+	return makeOperation(func(a *args, out **C.QraceControlOperation) C.QraceControlStatus {
+		return C.qrace_control_operation_soft_square_pulse(
 			C.double(amplitude), C.double(duration), a.text("port", port), a.optionalText("clock", clock),
 			C.double(phase), out,
 		)
@@ -483,8 +483,8 @@ func NumericalPulse(
 			len(samples), len(times),
 		)
 	}
-	return makeOperation(func(a *args, out **C.RfqOperation) C.RfqStatus {
-		return C.rfq_operation_numerical_pulse(
+	return makeOperation(func(a *args, out **C.QraceControlOperation) C.QraceControlStatus {
+		return C.qrace_control_operation_numerical_pulse(
 			a.complexes(samples), a.numbers(times), C.size_t(len(samples)), a.text("port", port),
 			a.optionalText("clock", clock), a.complexPointer(amplitude), C.uint32_t(interpolation),
 			C.double(phase), out,
@@ -494,8 +494,8 @@ func NumericalPulse(
 
 // VoltageOffset makes a constant output level.
 func VoltageOffset(pathI, pathQ float64, port, clock string) (Operation, error) {
-	return makeOperation(func(a *args, out **C.RfqOperation) C.RfqStatus {
-		return C.rfq_operation_voltage_offset(
+	return makeOperation(func(a *args, out **C.QraceControlOperation) C.QraceControlStatus {
+		return C.qrace_control_operation_voltage_offset(
 			C.double(pathI), C.double(pathQ), a.text("port", port), a.optionalText("clock", clock), out,
 		)
 	})
@@ -503,15 +503,15 @@ func VoltageOffset(pathI, pathQ float64, port, clock string) (Operation, error) 
 
 // ShiftClockPhase makes a shift of the phase of a clock.
 func ShiftClockPhase(shift float64, clock string) (Operation, error) {
-	return makeOperation(func(a *args, out **C.RfqOperation) C.RfqStatus {
-		return C.rfq_operation_shift_clock_phase(C.double(shift), a.text("clock", clock), out)
+	return makeOperation(func(a *args, out **C.QraceControlOperation) C.QraceControlStatus {
+		return C.qrace_control_operation_shift_clock_phase(C.double(shift), a.text("clock", clock), out)
 	})
 }
 
 // SetClockPhase makes a setting of the phase of a clock.
 func SetClockPhase(phase float64, clock string) (Operation, error) {
-	return makeOperation(func(a *args, out **C.RfqOperation) C.RfqStatus {
-		return C.rfq_operation_set_clock_phase(C.double(phase), a.text("clock", clock), out)
+	return makeOperation(func(a *args, out **C.QraceControlOperation) C.QraceControlStatus {
+		return C.qrace_control_operation_set_clock_phase(C.double(phase), a.text("clock", clock), out)
 	})
 }
 
@@ -532,31 +532,31 @@ func (a *args) terms(name string, terms map[string]float64) (**C.char, *C.double
 
 // StretchDelay makes a wait that compiling for a device solves.
 func StretchDelay(duration float64, stretches map[string]float64) (Operation, error) {
-	return makeOperation(func(a *args, out **C.RfqOperation) C.RfqStatus {
+	return makeOperation(func(a *args, out **C.QraceControlOperation) C.QraceControlStatus {
 		names, factors, count := a.terms("stretches", stretches)
-		return C.rfq_operation_stretch_delay(C.double(duration), names, factors, count, out)
+		return C.qrace_control_operation_stretch_delay(C.double(duration), names, factors, count, out)
 	})
 }
 
 // Synchronize makes a point where lines meet.
 func Synchronize() (Operation, error) {
-	return makeOperation(func(_ *args, out **C.RfqOperation) C.RfqStatus {
-		return C.rfq_operation_synchronize(out)
+	return makeOperation(func(_ *args, out **C.QraceControlOperation) C.QraceControlStatus {
+		return C.qrace_control_operation_synchronize(out)
 	})
 }
 
 // ReadClockPhase makes a reading of the phase of a clock.
 func ReadClockPhase(clock, reading string) (Operation, error) {
-	return makeOperation(func(a *args, out **C.RfqOperation) C.RfqStatus {
-		return C.rfq_operation_read_clock_phase(a.text("clock", clock), a.text("reading", reading), out)
+	return makeOperation(func(a *args, out **C.QraceControlOperation) C.QraceControlStatus {
+		return C.qrace_control_operation_read_clock_phase(a.text("clock", clock), a.text("reading", reading), out)
 	})
 }
 
 // ShiftClockPhaseByReadings makes a shift of the phase of a clock by what was read.
 func ShiftClockPhaseByReadings(shift float64, clock string, readings map[string]float64) (Operation, error) {
-	return makeOperation(func(a *args, out **C.RfqOperation) C.RfqStatus {
+	return makeOperation(func(a *args, out **C.QraceControlOperation) C.QraceControlStatus {
 		names, factors, count := a.terms("readings", readings)
-		return C.rfq_operation_shift_clock_phase_by_readings(
+		return C.qrace_control_operation_shift_clock_phase_by_readings(
 			C.double(shift), a.text("clock", clock), names, factors, count, out,
 		)
 	})
@@ -564,9 +564,9 @@ func ShiftClockPhaseByReadings(shift float64, clock string, readings map[string]
 
 // SetClockPhaseByReadings makes a setting of the phase of a clock by what was read.
 func SetClockPhaseByReadings(phase float64, clock string, readings map[string]float64) (Operation, error) {
-	return makeOperation(func(a *args, out **C.RfqOperation) C.RfqStatus {
+	return makeOperation(func(a *args, out **C.QraceControlOperation) C.QraceControlStatus {
 		names, factors, count := a.terms("readings", readings)
-		return C.rfq_operation_set_clock_phase_by_readings(
+		return C.qrace_control_operation_set_clock_phase_by_readings(
 			C.double(phase), a.text("clock", clock), names, factors, count, out,
 		)
 	})
@@ -574,15 +574,15 @@ func SetClockPhaseByReadings(phase float64, clock string, readings map[string]fl
 
 // ResetClockPhase makes a reset of the phase of a clock.
 func ResetClockPhase(clock string) (Operation, error) {
-	return makeOperation(func(a *args, out **C.RfqOperation) C.RfqStatus {
-		return C.rfq_operation_reset_clock_phase(a.text("clock", clock), out)
+	return makeOperation(func(a *args, out **C.QraceControlOperation) C.QraceControlStatus {
+		return C.qrace_control_operation_reset_clock_phase(a.text("clock", clock), out)
 	})
 }
 
 // SetClockFrequency makes a setting of the frequency of a clock; nil returns it to its own.
 func SetClockFrequency(clock string, frequency *float64) (Operation, error) {
-	return makeOperation(func(a *args, out **C.RfqOperation) C.RfqStatus {
-		return C.rfq_operation_set_clock_frequency(a.text("clock", clock), a.number(frequency), out)
+	return makeOperation(func(a *args, out **C.QraceControlOperation) C.QraceControlStatus {
+		return C.qrace_control_operation_set_clock_frequency(a.text("clock", clock), a.number(frequency), out)
 	})
 }
 
@@ -597,8 +597,8 @@ func IQIntegration(
 			len(weightsA), len(weightsB),
 		)
 	}
-	return makeOperation(func(a *args, out **C.RfqOperation) C.RfqStatus {
-		return C.rfq_operation_iq_integration(
+	return makeOperation(func(a *args, out **C.QraceControlOperation) C.QraceControlStatus {
+		return C.qrace_control_operation_iq_integration(
 			a.text("port", port), a.text("clock", clock), a.number(duration), a.text("acq_label", acqLabel),
 			a.weights(weightsA), a.weights(weightsB), C.size_t(count), a.flag(average), out,
 		)
@@ -610,8 +610,8 @@ func ThresholdedIQIntegration(
 	port, clock string, duration float64, acqLabel string, rotation, threshold float64, average *bool,
 	feedbackLabel string,
 ) (Operation, error) {
-	return makeOperation(func(a *args, out **C.RfqOperation) C.RfqStatus {
-		return C.rfq_operation_thresholded_iq_integration(
+	return makeOperation(func(a *args, out **C.QraceControlOperation) C.QraceControlStatus {
+		return C.qrace_control_operation_thresholded_iq_integration(
 			a.text("port", port), a.text("clock", clock), C.double(duration), a.text("acq_label", acqLabel),
 			C.double(rotation), C.double(threshold), a.flag(average),
 			a.optionalText("feedback_trigger_label", feedbackLabel), out,
@@ -621,8 +621,8 @@ func ThresholdedIQIntegration(
 
 // Trace makes a recording of the raw input.
 func Trace(duration float64, port, clock, acqLabel string) (Operation, error) {
-	return makeOperation(func(a *args, out **C.RfqOperation) C.RfqStatus {
-		return C.rfq_operation_trace(
+	return makeOperation(func(a *args, out **C.QraceControlOperation) C.QraceControlStatus {
+		return C.qrace_control_operation_trace(
 			C.double(duration), a.text("port", port), a.text("clock", clock), a.text("acq_label", acqLabel), out,
 		)
 	})
@@ -632,8 +632,8 @@ func Trace(duration float64, port, clock, acqLabel string) (Operation, error) {
 func TriggerCount(
 	port, clock string, duration float64, acqLabel string, average *bool, fineStart, fineEnd float64,
 ) (Operation, error) {
-	return makeOperation(func(a *args, out **C.RfqOperation) C.RfqStatus {
-		return C.rfq_operation_trigger_count(
+	return makeOperation(func(a *args, out **C.QraceControlOperation) C.QraceControlStatus {
+		return C.qrace_control_operation_trigger_count(
 			a.text("port", port), a.text("clock", clock), C.double(duration), a.text("acq_label", acqLabel),
 			a.flag(average), C.double(fineStart), C.double(fineEnd), out,
 		)
@@ -645,8 +645,8 @@ func TriggerCount(
 func TriggerCountDistribution(
 	port, clock string, duration float64, acqLabel string, fineStart, fineEnd float64,
 ) (Operation, error) {
-	return makeOperation(func(a *args, out **C.RfqOperation) C.RfqStatus {
-		return C.rfq_operation_trigger_count_distribution(
+	return makeOperation(func(a *args, out **C.QraceControlOperation) C.QraceControlStatus {
+		return C.qrace_control_operation_trigger_count_distribution(
 			a.text("port", port), a.text("clock", clock), C.double(duration), a.text("acq_label", acqLabel),
 			C.double(fineStart), C.double(fineEnd), out,
 		)
@@ -658,8 +658,8 @@ func ThresholdedTriggerCount(
 	port, clock string, duration float64, threshold, condition uint32, acqLabel string, average *bool,
 	feedbackLabel string,
 ) (Operation, error) {
-	return makeOperation(func(a *args, out **C.RfqOperation) C.RfqStatus {
-		return C.rfq_operation_thresholded_trigger_count(
+	return makeOperation(func(a *args, out **C.QraceControlOperation) C.QraceControlStatus {
+		return C.qrace_control_operation_thresholded_trigger_count(
 			a.text("port", port), a.text("clock", clock), C.double(duration), C.uint32_t(threshold),
 			C.uint32_t(condition), a.text("acq_label", acqLabel), a.flag(average),
 			a.optionalText("feedback_trigger_label", feedbackLabel), out,
@@ -672,8 +672,8 @@ func Timetag(
 	duration float64, port, clock, acqLabel string, average *bool, source, ref uint32, refPort string,
 	fineStart, fineEnd float64,
 ) (Operation, error) {
-	return makeOperation(func(a *args, out **C.RfqOperation) C.RfqStatus {
-		return C.rfq_operation_timetag(
+	return makeOperation(func(a *args, out **C.QraceControlOperation) C.QraceControlStatus {
+		return C.qrace_control_operation_timetag(
 			C.double(duration), a.text("port", port), a.optionalText("clock", clock), a.text("acq_label", acqLabel),
 			a.flag(average), C.uint32_t(source), C.uint32_t(ref), a.optionalText("time_ref_port", refPort),
 			C.double(fineStart), C.double(fineEnd), out,
@@ -685,8 +685,8 @@ func Timetag(
 func TimetagTrace(
 	duration float64, port, clock, acqLabel string, ref uint32, refPort string, fineStart, fineEnd float64,
 ) (Operation, error) {
-	return makeOperation(func(a *args, out **C.RfqOperation) C.RfqStatus {
-		return C.rfq_operation_timetag_trace(
+	return makeOperation(func(a *args, out **C.QraceControlOperation) C.QraceControlStatus {
+		return C.qrace_control_operation_timetag_trace(
 			C.double(duration), a.text("port", port), a.optionalText("clock", clock), a.text("acq_label", acqLabel),
 			C.uint32_t(ref), a.optionalText("time_ref_port", refPort), C.double(fineStart), C.double(fineEnd), out,
 		)
@@ -695,8 +695,8 @@ func TimetagTrace(
 
 // MarkerPulse makes a digital output high for a while.
 func MarkerPulse(duration float64, port, clock string, fineStart, fineEnd float64) (Operation, error) {
-	return makeOperation(func(a *args, out **C.RfqOperation) C.RfqStatus {
-		return C.rfq_operation_marker_pulse(
+	return makeOperation(func(a *args, out **C.QraceControlOperation) C.QraceControlStatus {
+		return C.qrace_control_operation_marker_pulse(
 			C.double(duration), a.text("port", port), a.optionalText("clock", clock), C.double(fineStart),
 			C.double(fineEnd), out,
 		)
@@ -705,8 +705,8 @@ func MarkerPulse(duration float64, port, clock string, fineStart, fineEnd float6
 
 // Timestamp makes the mark of the instant time tags are counted from.
 func Timestamp(port, clock string) (Operation, error) {
-	return makeOperation(func(a *args, out **C.RfqOperation) C.RfqStatus {
-		return C.rfq_operation_timestamp(a.text("port", port), a.optionalText("clock", clock), out)
+	return makeOperation(func(a *args, out **C.QraceControlOperation) C.QraceControlStatus {
+		return C.qrace_control_operation_timestamp(a.text("port", port), a.optionalText("clock", clock), out)
 	})
 }
 
@@ -717,8 +717,8 @@ func Stepped(operation Operation, step float64) (Operation, error) {
 		return Operation{}, err
 	}
 	defer runtime.KeepAlive(h)
-	return makeOperation(func(_ *args, out **C.RfqOperation) C.RfqStatus {
-		return C.rfq_operation_stepped(h.pointer, C.double(step), out)
+	return makeOperation(func(_ *args, out **C.QraceControlOperation) C.QraceControlStatus {
+		return C.qrace_control_operation_stepped(h.pointer, C.double(step), out)
 	})
 }
 
@@ -729,8 +729,8 @@ func Loop(body Operation, repetitions, strategy uint32) (Operation, error) {
 		return Operation{}, err
 	}
 	defer runtime.KeepAlive(h)
-	return makeOperation(func(_ *args, out **C.RfqOperation) C.RfqStatus {
-		return C.rfq_operation_loop(h.pointer, C.uint32_t(repetitions), C.uint32_t(strategy), out)
+	return makeOperation(func(_ *args, out **C.QraceControlOperation) C.QraceControlStatus {
+		return C.qrace_control_operation_loop(h.pointer, C.uint32_t(repetitions), C.uint32_t(strategy), out)
 	})
 }
 
@@ -741,9 +741,9 @@ func Conditional(body Operation, labels []string, operator uint32) (Operation, e
 		return Operation{}, err
 	}
 	defer runtime.KeepAlive(h)
-	return makeOperation(func(a *args, out **C.RfqOperation) C.RfqStatus {
+	return makeOperation(func(a *args, out **C.QraceControlOperation) C.QraceControlStatus {
 		cLabels, count := a.texts("label", labels)
-		return C.rfq_operation_conditional(h.pointer, cLabels, count, C.uint32_t(operator), out)
+		return C.qrace_control_operation_conditional(h.pointer, cLabels, count, C.uint32_t(operator), out)
 	})
 }
 

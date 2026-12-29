@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -68,12 +68,12 @@ pub use inspect::{
 pub use options::{ConversionOptions, Input};
 pub use outputs::{OutputResult, OutputType, OutputValues, Outputs};
 use pulses::Pulses;
-use registers::Registers;
-use rfqontrol_error::{Detail, Error, ErrorKind, Position, Result, ValueFault};
-use rfqontrol_qasm::Program;
-use rfqontrol_qasm::ast::{
+use qrace_control_error::{Detail, Error, ErrorKind, Position, Result, ValueFault};
+use qrace_control_qasm::Program;
+use qrace_control_qasm::ast::{
     Expression, Identifier, Operand, QuantumGateModifier, Span, Statement, StatementKind,
 };
+use registers::Registers;
 use subroutines::{Frame, Subroutine};
 use timing::{Recorded, Stretches};
 use tracks::Tracks;

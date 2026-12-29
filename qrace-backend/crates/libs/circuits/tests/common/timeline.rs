@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -17,7 +17,7 @@
 
 use std::collections::BTreeMap;
 
-use rfqontrol::schedule::{self, Complex64, PulseOperation, TimedSchedule};
+use qrace_control::schedule::{self, Complex64, PulseOperation, TimedSchedule};
 use serde_json::Value;
 
 /// the clusters' sampling interval, in seconds
@@ -74,7 +74,7 @@ fn samples_in(seconds: f64) -> i64 {
     (seconds / SAMPLE).round_ties_even() as i64
 }
 
-/// What a schedule rfqontrol compiled for a device plays
+/// What a schedule qrace-control compiled for a device plays
 pub fn get_timeline(timed: &TimedSchedule) -> Timeline {
     let mut timeline = Timeline {
         frequencies: timed.clocks.clone(),

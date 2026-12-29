@@ -1,6 +1,6 @@
-# This code is part of rfqontrol-tuner.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -50,8 +50,8 @@ class SessionTest < Minitest::Test
       run = TwoTransmons.open_session(output: output) { |session| session.run_node(RESONATOR) }
 
       folder = File.dirname(Dir.glob("#{output}/**/dataset.json").fetch(0))
-      assert_equal run.dataset, RfqontrolTuner.read_dataset(folder)
-      assert_equal run.fits['q06'], RfqontrolTuner.analyse(RESONATOR, folder, 'q06')
+      assert_equal run.dataset, Qrace::Tuner.read_dataset(folder)
+      assert_equal run.fits['q06'], Qrace::Tuner.analyse(RESONATOR, folder, 'q06')
     end
   end
 
@@ -74,7 +74,7 @@ class SessionTest < Minitest::Test
 
   def test_a_stopped_tune_raises_and_the_session_goes_on
     TwoTransmons.open_session do |session|
-      error = assert_raises(RfqontrolTuner::Error) do
+      error = assert_raises(Qrace::Tuner::Error) do
         session.tune('rabi_oscillations') { |progress| session.stop if progress.finished? }
       end
 
@@ -95,7 +95,7 @@ class SessionTest < Minitest::Test
   def test_a_close_from_the_block_stops_the_tune
     nodes = []
     TwoTransmons.open_session do |session|
-      error = assert_raises(RfqontrolTuner::Error) do
+      error = assert_raises(Qrace::Tuner::Error) do
         session.tune('rabi_oscillations') do |progress|
           nodes << progress.node
           session.close
@@ -123,7 +123,7 @@ class SessionTest < Minitest::Test
 
   def test_a_node_that_is_not_known_is_refused
     TwoTransmons.open_session do |session|
-      error = assert_raises(RfqontrolTuner::Error) { session.tune('rabi') }
+      error = assert_raises(Qrace::Tuner::Error) { session.tune('rabi') }
 
       assert_equal :invalid_input, error.kind
       assert_includes error.message, 'rabi'
@@ -131,7 +131,7 @@ class SessionTest < Minitest::Test
   end
 
   def test_a_cluster_that_is_not_there_is_a_connection_error
-    error = assert_raises(RfqontrolTuner::Error) { TwoTransmons.open_on('127.0.0.1:1') }
+    error = assert_raises(Qrace::Tuner::Error) { TwoTransmons.open_on('127.0.0.1:1') }
 
     assert_equal :connection, error.kind
   end
@@ -144,7 +144,7 @@ class SessionTest < Minitest::Test
   end
 
   def test_an_spi_configuration_without_its_port_and_a_wrong_timeout_are_refused
-    spi_config = RfqontrolTuner::SpiConfig.from_file('spi_config.toml')
+    spi_config = Qrace::Tuner::SpiConfig.from_file('spi_config.toml')
 
     assert_raises(ArgumentError) { TwoTransmons.open_on('127.0.0.1:1', spi_config: spi_config) }
     assert_raises(ArgumentError) { TwoTransmons.open_on('127.0.0.1:1', timeout: 0) }
@@ -154,7 +154,7 @@ class SessionTest < Minitest::Test
   def test_a_session_is_opened_with_a_coupler_and_the_rack_that_biases_it
     options = {
       couplers: ['q06_q07'],
-      spi_config: RfqontrolTuner::SpiConfig.from_file('spi_config.toml'),
+      spi_config: Qrace::Tuner::SpiConfig.from_file('spi_config.toml'),
       spi_port: ->(twin) { twin.rack_addresses.fetch('spi') },
     }
 

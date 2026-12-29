@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,12 +10,12 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-import RfqontrolTuner
+import QraceTuner
 
-import struct Rfqontrol.Chip
-import class Rfqontrol.Twin
-import struct Rfqontrol.TwinOptions
-import struct Rfqontrol.Wiring
+import struct QraceControl.Chip
+import class QraceControl.Twin
+import struct QraceControl.TwinOptions
+import struct QraceControl.Wiring
 
 /// A chip of two qubits and a coupler, whose folder the tests run in.
 enum TwoTransmons {

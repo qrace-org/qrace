@@ -18,7 +18,7 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 - Added `AGENTS.md`, and the layout rules to `CONTRIBUTING.md`
 - Added `docs/rewrite_gains_and_costs.md`, what rewriting the backend in Rust gained and cost, with the figures
   measured
-- Added a performance suite, `crates/bcc/tests/performance.rs`, run by hand: it measures start,
+- Added a performance suite, `crates/backend/tests/performance.rs`, run by hand: it measures start,
   memory, endpoint latency and throughput, and jobs' time to a result, and fails on any measure
   more than a tenth worse than a baseline of the same machine
 - Added `dev/compare_performance.sh`, which measures this checkout and another commit in turn with
@@ -26,7 +26,7 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 - Added a CI job to GitLab, `performance`, started by hand, which compares a branch's speed and
   memory with those of the commit it left `main` at
 - Added readable-code rules to `CONTRIBUTING.md`
-- Added registered clients: programs whose public keys an admin lists in `BCC_CLIENTS_FILE` can submit jobs and read
+- Added registered clients: programs whose public keys an admin lists in `QRACE_BACKEND_CLIENTS_FILE` can submit jobs and read
   their results without MSS. None is taken by default. See `docs/auth.md`
 - Added `GET /devices`, which gives a registered client the names of the devices that take it
 
@@ -39,23 +39,23 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 - Moved the example configs into `examples/`, `.env.example` to `examples/env.example`,
   `DESIGN.md` and `ROADMAP.md` to `docs/design.md` and `docs/roadmap.md`, and `renovate.json`
   into `.github/`; the packages install the examples where they did
-- Moved the libraries' crates into `crates/libs/`, `bcc-device` as `bcc-circuits`
-- Merged `bcc-api` into `bcc`, the interface: `bcc::http` serves the API, `bcc::cli` runs the
-  commands; the OpenAPI schema moved from `dev/openapi/` to `crates/bcc/openapi/`
+- Moved the libraries' crates into `crates/libs/`, `qrace-backend-device` as `qrace-backend-circuits`
+- Merged `qrace-backend-api` into `qrace-backend`, the interface: `qrace_backend::http` serves the API, `qrace_backend::cli` runs the
+  commands; the OpenAPI schema moved from `dev/openapi/` to `crates/backend/openapi/`
 - Moved the JSON and value checks into `crates/libs/validation`, and the job file into the jobs
   service, `crates/services/jobs`
 - Declared each route file's routes as a table of method, path and handler, which the router
   matches in the Python backend's order
 - Gave each part of the business its service in `crates/services/`, owning its tables: `access`
   (users, MSS's signatures, job tokens), `bookings`, `devices` (parameters, switch), `jobs`
-  (store, queue, MSS updates) and `recalibration`; `bcc-db` keeps the connection, statements,
-  migrations and locks, and the events kept for MSS moved to `bcc-mss`
-- Moved the supervisor of `bcc start`, and what tells systemd a process is alive, into
+  (store, queue, MSS updates) and `recalibration`; `qrace-backend-db` keeps the connection, statements,
+  migrations and locks, and the events kept for MSS moved to `qrace-backend-mss`
+- Moved the supervisor of `qrace-backend start`, and what tells systemd a process is alive, into
   `crates/libs/supervisor`
-- Split `bcc-scheduler` by what each part is about: the loop, wake-ups and time limits stay in
+- Split `qrace-backend-scheduler` by what each part is about: the loop, wake-ups and time limits stay in
   `crates/libs/scheduler`, behind a `Work` trait; the job stages and their upkeep go to the
   jobs service, running a recalibration to the recalibration service, what a worker runs a
-  device with to the devices service, and the dispatcher that composes them to `bcc worker`
+  device with to the devices service, and the dispatcher that composes them to `qrace-backend worker`
 - Moved the rules behind the routes into the services: booking and cancelling a booking, and
   submitting, cancelling and deleting a job, and a deleted user's jobs
 - Redrew the code map in `docs/design.md` as interface, services and libs, with the way a job
@@ -73,21 +73,21 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 
 ### Changed
 
-- The backend is now written in Rust, one `bcc` binary with rfqontrol and rfqontrol-tuner built in. The REST API,
+- The backend is now written in Rust, one `qrace-backend` binary with qrace-control and qrace-tuner built in. The REST API,
   MSS events, settings, config files, database, result files, package names and paths are as before, so an
   installed instance upgrades in place.
 - It is faster and smaller. Serving two devices, it starts in 0.05 s instead of 5.6 s, takes 75 MB of memory idle
   instead of 800 MB, returns a job's result in 60 ms instead of 84 ms (87 ms instead of 112 ms on a simulated
   qubit), and runs about 1.3 to 1.4 times as many queued jobs a second.
 - The deb needs glibc 2.39 or newer (Ubuntu 24.04, Debian 13).
-- Without the packages, install it with `cargo install`, no longer with `uv`. Releases no longer ship rfqontrol and
-  rfqontrol-tuner wheels.
-- `--workers`, and `bcc serve --reload`, are accepted but have no effect, and `bcc` says so as it starts.
+- Without the packages, install it with `cargo install`, no longer with `uv`. Releases no longer ship qrace-control and
+  qrace-tuner wheels.
+- `--workers`, and `qrace-backend serve --reload`, are accepted but have no effect, and `qrace-backend` says so as it starts.
   `WEB_CONCURRENCY` is not read.
 - A preprocessed job's metadata is kept as JSON instead of a Python pickle. A job still waiting to execute after an
   upgrade is preprocessed again from its uploaded file, and so it is after a rollback to 2027.01.0-rc.3 or a later
   Python release. Rolled back to 2027.01.0-rc.2 or earlier, such a job fails; drain the queue first.
-- A worker whose stage runs past its time limit and cannot be interrupted fails the job and exits, and `bcc start`
+- A worker whose stage runs past its time limit and cannot be interrupted fails the job and exits, and `qrace-backend start`
   restarts it at once.
 - A shot's memory holds registers of 64 or more classical bits whole.
 - Errors that the Python backend reported as a bare Python exception, such as a `KeyError`, in logs and a
@@ -105,7 +105,7 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 - Fixed a job waiting to execute failing after a rollback from the Rust backend: one whose experiments' metadata
   is not there is preprocessed again from its uploaded file.
 - Fixed `calib_device_config.example.toml` giving the example device's couplers no control and target qubits or
-  parking currents, which stopped a recalibration of the examples at rfqontrol-tuner's config check
+  parking currents, which stopped a recalibration of the examples at qrace-tuner's config check
 
 ## [2027.01.0-rc.2] - 2026-12-23
 
@@ -118,20 +118,20 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 
 ### Removed
 
-- Removed `openpulse`, and with it `openqasm3` and antlr: rfqontrol reads each circuit
+- Removed `openpulse`, and with it `openqasm3` and antlr: qrace-control reads each circuit
 - Removed the quantify executor and, with it, qblox-scheduler, qblox-instruments, tergite-twin and their dependencies,
   the `quantify`, `tuner` and `bragi` extras, and the calibrators `tuner` (tergite-tuner) and `bragi` (bragi-quantum)
-- Removed the settings `BCC_EXECUTOR_TYPE`, `BCC_ARE_CLUSTERS_RESETTABLE` and `BCC_SHOULD_RESTORE_CURRENTS`, which only
+- Removed the settings `QRACE_BACKEND_EXECUTOR_TYPE`, `QRACE_BACKEND_ARE_CLUSTERS_RESETTABLE` and `QRACE_BACKEND_SHOULD_RESTORE_CURRENTS`, which only
   the quantify executor used
 - Removed the logs of each schedule's timing table and Q1ASM programs from an experiment's folder; it logs the program
   of each circuit instead
 
 ### Changed
 
-- Changed the backend to give rfqontrol each circuit as it was written, with a device configuration of the device's
+- Changed the backend to give qrace-control each circuit as it was written, with a device configuration of the device's
   calibration, where it parsed the circuit and wrote a program of its own. Results, durations and the published
   `defcal`s are unchanged. The upload check and preprocessing take about an eighth of the time they did.
-- Changed the reasons of some refusals, those of syntax errors among them, which are now rfqontrol's; a syntax error in
+- Changed the reasons of some refusals, those of syntax errors among them, which are now qrace-control's; a syntax error in
   a `cal` block now has its line and column
 - Changed what is refused: an index that is not a whole number, as `q[0.5]`, which was cut down to one, a register
   declared twice, a `defcal` of `reset` or of `measure`, an
@@ -140,22 +140,22 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
   that no circuit can crash or tie up the API
 - Changed the pulse limits to count a `barrier;` in a `cal` block that names no frame as it is played, lining up every
   frame of the block, so such a shot's blocks may count as longer
-- Changed rfqontrol to a dependency of the backend
-- Changed rfqontrol-tuner to a dependency of the backend, and the default `BCC_CALIBRATOR` from `tuner` to
-  `rfqontrol-tuner`; the installers ship its wheel, built as rfqontrol's is
+- Changed qrace-control to a dependency of the backend
+- Changed qrace-tuner to a dependency of the backend, and the default `QRACE_BACKEND_CALIBRATOR` from `tuner` to
+  `qrace-tuner`; the installers ship its wheel, built as qrace-control's is
 - Changed `quantify-config.json` to `hardware-config.json`, `quantify-metadata.yml` to `instruments.yml`, and their
-  settings to `BCC_HARDWARE_CONFIG_FILE` and `BCC_INSTRUMENTS_FILE`. The old names are not read. The files' formats are
-  unchanged. An env file or variable that still has the old keys, or `BCC_EXECUTOR_TYPE` other than `rfqontrol`, is
+  settings to `QRACE_BACKEND_HARDWARE_CONFIG_FILE` and `QRACE_BACKEND_INSTRUMENTS_FILE`. The old names are not read. The files' formats are
+  unchanged. An env file or variable that still has the old keys, or `QRACE_BACKEND_EXECUTOR_TYPE` other than `qrace-control`, is
   refused, naming the key that replaced it.
 - Changed a device with a dummy cluster to need a simulated chip, `[simulator.chip]`; without one it refuses to start
 
 ### Fixed
 
-- Fixed the rfqontrol executor's shots ending at their last gate, 4 ns sooner than the quantify executor's, which gave
+- Fixed the qrace-control executor's shots ending at their last gate, 4 ns sooner than the quantify executor's, which gave
   jobs a shorter estimated duration
 - Fixed `GET /bookings` sorted by `metadata`, or another name of the model that is no column, failing with 500; it
   is refused with 400, as a field that does not exist is
-- Fixed `.env.example` giving `none` as the default `BCC_CALIBRATOR`
+- Fixed `.env.example` giving `none` as the default `QRACE_BACKEND_CALIBRATOR`
 - Fixed the discrimination of a qubit numbered below 10, whose LDA discriminator, keyed `q06` as qubits are named, was
   looked up as `q6`; either key is now found
 
@@ -164,22 +164,22 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 ### Added
 
 - Added `ROADMAP.md`: a calibrator interface that every executor shares, an extra for each control stack, so
-  that a device installs only its own, and an executor and calibrator on rfqontrol and rfqontrol-tuner
-- Added the rfqontrol executor, `BCC_EXECUTOR_TYPE=rfqontrol`, installed by the `rfqontrol` extra. It
+  that a device installs only its own, and an executor and calibrator on qrace-control and qrace-tuner
+- Added the qrace-control executor, `QRACE_BACKEND_EXECUTOR_TYPE=qrace-control`, installed by the `qrace-control` extra. It
   compiles each circuit, gate-level or pulse-level, as an OpenQASM 3 program whose `defcal`s play the
-  quantify executor's pulses, runs it with rfqontrol's driver, and saves its acquisitions as the quantify
-  executor does. A simulated device runs it on rfqontrol's twin of its chip. It has no calibrator yet.
-- Added rfqontrol to the installers, and its wheels for Linux and macOS to each release, built from the
-  commit `uv.lock` pins by `pkg/build-rfqontrol.sh`; building them needs Rust. GitLab CI runs the
-  rfqontrol executor's tests.
-- Added `flux_phase_bins` to a simulated chip: rfqontrol's twin rounds a CZ's carrier phase to that many bins a
+  quantify executor's pulses, runs it with qrace-control's driver, and saves its acquisitions as the quantify
+  executor does. A simulated device runs it on qrace-control's twin of its chip. It has no calibrator yet.
+- Added qrace-control to the installers, and its wheels for Linux and macOS to each release, built from the
+  commit `uv.lock` pins by `pkg/build-qrace-control.sh`; building them needs Rust. GitLab CI runs the
+  qrace-control executor's tests.
+- Added `flux_phase_bins` to a simulated chip: qrace-control's twin rounds a CZ's carrier phase to that many bins a
   turn, 64 by default as tergite-twin does, so a shot of 20 CZs takes some 15 ms where it took 100; 0 plays it
   exactly.
-- Added the rfqontrol executor's published frames and `defcal`s, of `x`, `sx`, `rz` and `cz`: the samples and
+- Added the qrace-control executor's published frames and `defcal`s, of `x`, `sx`, `rz` and `cz`: the samples and
   phase shifts its gates play, so that a job's copy of one plays what the gate plays.
-- Added the rfqontrol-tuner calibrator, `BCC_CALIBRATOR=rfqontrol-tuner`, installed by the `rfqontrol-tuner`
-  extra, on the rfqontrol executor. It reads tergite-tuner's device and SPI configs, and a node config of
-  rfqontrol-tuner's nodes, runs tergite-tuner's nodes of a recalibration, and keeps its results beside the
+- Added the qrace-tuner calibrator, `QRACE_BACKEND_CALIBRATOR=qrace-tuner`, installed by the `qrace-tuner`
+  extra, on the qrace-control executor. It reads tergite-tuner's device and SPI configs, and a node config of
+  qrace-tuner's nodes, runs tergite-tuner's nodes of a recalibration, and keeps its results beside the
   seed for the next. A simulated chip's twin emulates the metadata's SPI rack, so the tuner parks its couplers
   on the chip. A coupler's `cz_mixer_frequency`, 4.4 GHz, says its CZ plays through the mixer tergite-tuner
   assumes. On the twin, a recalibration from rough guesses, CZ included, takes 7.5 minutes, where
@@ -188,7 +188,7 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 
 ### Fixed
 
-- Fixed two measurements into one bit on the rfqontrol executor: they started together; the second now
+- Fixed two measurements into one bit on the qrace-control executor: they started together; the second now
   follows the first, as on the quantify executor.
 - Fixed `set_phase` in a `cal` block on the quantify executor: it sets the frame's phase, as OpenPulse says,
   undoing the `rz`s, CZ phase corrections and shifts before it. It reset the clock's phase instead, which also
@@ -196,7 +196,7 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 
 ### Changed
 
-- The rfqontrol executor times a program as late as possible, as the quantify executor does: a gate ends as the
+- The qrace-control executor times a program as late as possible, as the quantify executor does: a gate ends as the
   next on its qubits starts, and each qubit's last gate ends with the circuit.
 - Changed the core backend to install no control stack: qblox-scheduler, qblox-instruments,
   tergite-twin and what only they need moved to the new `quantify` extra, which `tuner` and
@@ -253,7 +253,7 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 
 ### Added
 
-- Added the `bragi` extra and `BCC_CALIBRATOR="bragi"`, which recalibrates the device with bragi-quantum on its own
+- Added the `bragi` extra and `QRACE_BACKEND_CALIBRATOR="bragi"`, which recalibrates the device with bragi-quantum on its own
   cluster and quantum device, from the tuner's device config, and looks for a CZ's frequency and amplitude with a pulse of
   half the CZ's duration; it leaves the couplers' currents as they are
 - Added bragi-quantum to the installers, and its wheels to each release, as it is not on PyPI yet
@@ -263,8 +263,8 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 
 ### Changed
 
-- Changed tergite-tuner from a dependency to the `tuner` extra, `pip install "tergite-backend[tuner]"`, and added the
-  `BCC_CALIBRATOR` setting, `tuner` by default or `none`; a device whose calibrator is not installed refuses to start
+- Changed tergite-tuner from a dependency to the `tuner` extra, `pip install "qrace-backend[tuner]"`, and added the
+  `QRACE_BACKEND_CALIBRATOR` setting, `tuner` by default or `none`; a device whose calibrator is not installed refuses to start
 - Changed the scheduler from quantify-scheduler, which is no longer maintained, to qblox-scheduler 1.0.0b6. The quantify
   config's `config_type` is now `"QbloxHardwareCompilationConfig"`; quantify-scheduler's import path of it still loads,
   with a deprecation warning
@@ -281,7 +281,7 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 - Fixed `reverse_phase_qubits` having no effect on a recalibration with tergite-tuner, whose CZ phase corrections were
   negated by the tuner and again by the backend; recalibrate the couplers of such a device
 - Fixed `ry`, `y` and `h` turning about the wrong axis after an `rz` on a qubit whose drive LO sits below its frequency
-- Fixed a recalibration running on past `BCC_MAX_RECALIBRATION_QUEUE_TIME` when its calibrator caught the time limit's
+- Fixed a recalibration running on past `QRACE_BACKEND_MAX_RECALIBRATION_QUEUE_TIME` when its calibrator caught the time limit's
   error, as a calibration's fits catch every `Exception`
 
 ## [2026.12.0-rc.1] - 2026-12-04
@@ -305,13 +305,13 @@ This is part of the tergite release v2026.11.0.
   upload
 - Added `docs/how_circuits_run.md`, on what the backend does to a circuit that can change a job's results: when its
   gates run, the 4 ns grid, resets and the phase turned on drives whose LO sits below the qubit
-- Added the `bcc` command to the package, so `uv tool install` installs bcc from its repository with its migrations,
+- Added the `qrace-backend` command to the package, so `uv tool install` installs qrace-backend from its repository with its migrations,
   where before only the deb and macOS installers ran it outside a checkout
 - Added the events the backend sends MSS over its websocket, `DeviceEvent` with its `Device`, `DeviceCalibration`,
   `Job` and `DeviceSwitchData`, and MSS's `EventResponse`, to the OpenAPI spec, so that MSS generates its models of them
 - Added the job file, `JobFile` with its `CircuitJobParams` and `QasmCircuit`, to the OpenAPI spec, as the JSON the
   upload to `POST /jobs` carries, so a client generates it rather than writing it by hand
-- Added `BCC_SHOULD_RECALIBRATE_AT_START`, off by default: a device now starts with its calibration seed and first
+- Added `QRACE_BACKEND_SHOULD_RECALIBRATE_AT_START`, off by default: a device now starts with its calibration seed and first
   recalibrates an interval later, where before every start ran tergite-tuner for minutes before any job; set it to
   recalibrate at start as before
 - Added simulated devices as simulated chips: a `[simulator.chip]` section of a chip's true parameters, couplers with
@@ -333,31 +333,31 @@ This is part of the tergite release v2026.11.0.
 - Added `dev/check_gate_level.py`, which checks the configs of each device env file for gate-level jobs,
   without the instruments: missing calibration or LDA values, couplers whose CZ plays no pulse, and ports the
   compiler refuses or whose LO puts an NCO beyond ±500 MHz
-- Added a systemd watchdog to `bcc@.service`, `WatchdogSec=60s`: `bcc start`, and a `bcc worker` its unit runs alone,
+- Added a systemd watchdog to `qrace-backend@.service`, `WatchdogSec=60s`: `qrace-backend start`, and a `qrace-backend worker` its unit runs alone,
   tell systemd they are alive while on time, so a hung one is restarted
-- Added `GET /health`, unauthenticated, which `bcc start` asks every 5 s, killing an API that misses 3 in a row, as a
+- Added `GET /health`, unauthenticated, which `qrace-backend start` asks every 5 s, killing an API that misses 3 in a row, as a
   hung event loop left it running but deaf
-- Added `BCC_MAX_WORKER_START_TIME`, 10 minutes by default and 0 for none: `bcc start` kills a worker that has not
+- Added `QRACE_BACKEND_MAX_WORKER_START_TIME`, 10 minutes by default and 0 for none: `qrace-backend start` kills a worker that has not
   finished starting by then, e.g. stuck connecting to the clusters, which went unnoticed
 - Added `<seed>.tuner.json` beside the calibration seed file, tergite-tuner's results of the last recalibration, which
   the next one starts from, as tergite-tuner keeps nothing between its sessions
-- Added `BCC_MAX_EXECUTION_QUEUE_TIME`, a day by default and 0 for none: a preprocessed job waiting longer to execute,
+- Added `QRACE_BACKEND_MAX_EXECUTION_QUEUE_TIME`, a day by default and 0 for none: a preprocessed job waiting longer to execute,
   e.g. for room between bookings, is failed and its user told, where it waited indefinitely
-- Added `BCC_MAX_WORKER_WAIT_TIME`, the longest a worker with nothing to do waits before looking again, which bounds
+- Added `QRACE_BACKEND_MAX_WORKER_WAIT_TIME`, the longest a worker with nothing to do waits before looking again, which bounds
   how late a lost wake-up, a due recalibration or a dead worker's job is noticed; default 5 seconds, as before
 - Added GitLab jobs that, on a `v*` tag, build the debs and macOS packages, upload them to the package registry and link
   them from the GitLab release; the macOS ones run where `PUBLISH_MACOS_ARM64` is `true`, on a runner tagged `macos`
-- Added amd64 debs, for Debian 13 and Ubuntu 24.04 onwards, and macOS arm64 packages, `tergite-backend` and
-  `tergite-backend-simulator`, running each backend instance, named for its `DEFAULT_PREFIX`, as a `bcc@<name>` service
-  set up by `bcc-provision`
-- Added `bcc start`, the default command, to the Nuitka binary, which runs the API, one worker for preprocessing,
+- Added amd64 debs, for Debian 13 and Ubuntu 24.04 onwards, and macOS arm64 packages, `qrace-backend` and
+  `qrace-backend-simulator`, running each backend instance, named for its `DEFAULT_PREFIX`, as a `qrace-backend@<name>` service
+  set up by `qrace-backend-provision`
+- Added `qrace-backend start`, the default command, to the Nuitka binary, which runs the API, one worker for preprocessing,
   executions and recalibrations, and `--light-workers` (default 1) for postprocessing as one process tree
-- Added `--env-file`, given once per device, to `bcc start`, `serve` and `worker`, which serves several devices from one
+- Added `--env-file`, given once per device, to `qrace-backend start`, `serve` and `worker`, which serves several devices from one
   process, each device's API under `/<DEFAULT_PREFIX>/`, with a heavy worker per device and light workers shared by all
-- Added `--workers` to `bcc start` and `serve`, the number of API processes, defaulting as uvicorn does to
-  `$WEB_CONCURRENCY` or 1; `BCC_ENV_FILE` may name several env files, separated as in PATH, as `--env-file` does
-- Added `BCC_<NAME>` env variables, e.g. `BCC_MAX_IDLE_TIME`, which set every device's `<NAME>`, and
-  `BCC_<PREFIX>_<NAME>`, e.g. `BCC_LOKE_MAX_IDLE_TIME`, one device's over them
+- Added `--workers` to `qrace-backend start` and `serve`, the number of API processes, defaulting as uvicorn does to
+  `$WEB_CONCURRENCY` or 1; `QRACE_BACKEND_ENV_FILE` may name several env files, separated as in PATH, as `--env-file` does
+- Added `QRACE_BACKEND_<NAME>` env variables, e.g. `QRACE_BACKEND_MAX_IDLE_TIME`, which set every device's `<NAME>`, and
+  `QRACE_BACKEND_<PREFIX>_<NAME>`, e.g. `QRACE_BACKEND_LOKE_MAX_IDLE_TIME`, one device's over them
 
 ### Changed
 
@@ -379,7 +379,7 @@ This is part of the tergite release v2026.11.0.
   circuit; gates on other qubits now run beside it
 - Changed the linting from black, isort and pyflakes to ruff, which formats, sorts the imports and finds what
   pyflakes did; contributors run `ruff format` and `ruff check` where they ran the three
-- Changed the default `.env`, and a relative `BCC_ENV_FILE`, to be read from the folder bcc starts in, where before
+- Changed the default `.env`, and a relative `QRACE_BACKEND_ENV_FILE`, to be read from the folder qrace-backend starts in, where before
   they were read from beside `settings.py`
 - Changed the calibration and the jobs the backend sends MSS to carry only the fields their models declare, where
   before they also passed on any other key a calibration seed or a job held
@@ -395,10 +395,10 @@ This is part of the tergite release v2026.11.0.
   x, rx, measure, reset and delay, and cz where it has couplers), from the names of its config's gate settings
 - Changed `POST /jobs` to take OpenQASM 3 circuits only, deleting the qobj path: an older SDK's qobj job is now
   refused with 400, "the backend takes OpenQASM 3 circuits only, not a qobj", so send circuits, pulses as OpenPulse
-- Changed the backend to install as one package with no extras, one `bcc` binary replacing `bcc` and `bcc.simulator`,
-  and deleted the qiskit-dynamics simulators: `BCC_EXECUTOR_TYPE=qiskit_pulse_1q`/`qiskit_pulse_2q` is now refused, a
+- Changed the backend to install as one package with no extras, one `qrace-backend` binary replacing `qrace-backend` and `qrace-backend.simulator`,
+  and deleted the qiskit-dynamics simulators: `QRACE_BACKEND_EXECUTOR_TYPE=qiskit_pulse_1q`/`qiskit_pulse_2q` is now refused, a
   simulated device being executor type `quantify` with a `[simulator]` section in its backend config
-- Changed the simulated devices' names, and their example seeds', to `sim_1q` and `sim_2q`, as `bcc-provision` calls
+- Changed the simulated devices' names, and their example seeds', to `sim_1q` and `sim_2q`, as `qrace-backend-provision` calls
   them; a device provisioned before keeps the name its backend config gives it
 - Changed a tag's GitHub release notes, which only said "See CHANGELOG.md.", to its CHANGELOG.md section; a tag
   without one now fails the release workflow before it builds anything
@@ -411,7 +411,7 @@ This is part of the tergite release v2026.11.0.
 - Changed the job supervisor log to plain lines, as Python's logging writes them, without the ANSI colour codes
 - Changed a recalibration's calibration to hold every stored value, not only those the run set, so it no longer
   fails on values the run leaves alone, such as `acq_delay`, with tergite-tuner's exact `read_result` matching
-- Changed the jobs to be kept in the bookings database, `BCC_BOOKING_DB_URL`, instead of Redis; jobs stored in
+- Changed the jobs to be kept in the bookings database, `QRACE_BACKEND_BOOKING_DB_URL`, instead of Redis; jobs stored in
   Redis before upgrading are no longer listed, so let the queues empty first
 - Changed whether a device is switched off to be kept in the bookings database instead of Redis; a device switched
   off before upgrading is on after it, so switch it off again
@@ -421,37 +421,37 @@ This is part of the tergite release v2026.11.0.
 - Changed the 422 for a booking that starts in the past or lasts outside the device's limits to give its message
   as `detail`, as the other errors do, instead of pydantic's list of errors
 - Changed the workers to take their jobs and recalibrations from the bookings database instead of RQ's queues, and
-  `bcc rq --kind` to `bcc worker --kind`; work queued in RQ before upgrading is dropped, so let the queues empty first.
+  `qrace-backend rq --kind` to `qrace-backend worker --kind`; work queued in RQ before upgrading is dropped, so let the queues empty first.
   An idle worker waits on a UDP port of 127.0.0.1, which the API wakes it on
 - Changed a booker's job submitted before their booking to run in it, ahead of other users' jobs, instead of waiting
   behind them
-- Changed the settings to be read with pydantic-settings: the `BCC_` names are the same, but now match whatever their
+- Changed the settings to be read with pydantic-settings: the `QRACE_BACKEND_` names are the same, but now match whatever their
   case, and an empty value counts as unset rather than as an empty string
-- Changed the BCC to keep no password for a user: it hashed the one MSS sends and checked it nowhere, so
+- Changed the backend to keep no password for a user: it hashed the one MSS sends and checked it nowhere, so
   `bcrypt` is no longer needed
-- Moved `start_bcc.sh` to `dev/start_bcc.sh`, with the other development tooling; it runs from any folder as before
-- bcc needs Python 3.13 or later, and its debs and macOS packages are built with it: on 3.12 a Nuitka build
+- Moved `start_backend.sh` to `dev/start_backend.sh`, with the other development tooling; it runs from any folder as before
+- qrace-backend needs Python 3.13 or later, and its debs and macOS packages are built with it: on 3.12 a Nuitka build
   raised TypeError where anyio sorts exception groups, as CPython 3.12 refuses compiled functions there
-- Changed `start_bcc.sh` to run `main.py start`, after decrypting a SOPS env file, instead of the API and six RQ
-  workers itself; it no longer installs sops, and `BCC_DEBUG` and `BCC_UVICORN_LOG_LEVEL` are gone with its uses of them
+- Changed `start_backend.sh` to run `main.py start`, after decrypting a SOPS env file, instead of the API and six RQ
+  workers itself; it no longer installs sops, and `QRACE_BACKEND_DEBUG` and `QRACE_BACKEND_UVICORN_LOG_LEVEL` are gone with its uses of them
 - Renamed `dot-env-template.txt` to `.env.example`, which now also documents the env variables and serving several
   devices
-- Changed every env variable and env file key the backend reads to its `BCC_` name, e.g. `BCC_DEFAULT_PREFIX`: a bare
-  one is no longer read, and in an env file is an error, and `BCC_ENV_FILE` replaces `ENV_FILE`
-- Renamed the settings `BCC_PORT` and `BCC_MACHINE_ROOT_URL` to `PORT` and `MACHINE_ROOT_URL`, so their variables and
-  env file keys stay `BCC_PORT` and `BCC_MACHINE_ROOT_URL`
+- Changed every env variable and env file key the backend reads to its `QRACE_BACKEND_` name, e.g. `QRACE_BACKEND_DEFAULT_PREFIX`: a bare
+  one is no longer read, and in an env file is an error, and `QRACE_BACKEND_ENV_FILE` replaces `ENV_FILE`
+- Renamed the settings `QRACE_BACKEND_PORT` and `QRACE_BACKEND_MACHINE_ROOT_URL` to `PORT` and `MACHINE_ROOT_URL`, so their variables and
+  env file keys stay `QRACE_BACKEND_PORT` and `QRACE_BACKEND_MACHINE_ROOT_URL`
 - Changed the API to start without building a quantum executor or importing quantify, in about 2 s and 80 MB
   instead of 10 s and 330 MB; a broken quantify config or metadata file now fails the heavy worker's start instead
-- Removed Redis, which nothing needs since tergite-tuner 2026.10.0rc2: `BCC_RQ_REDIS_URL` and the `BCC_REDIS_*`
-  settings are ignored, and the deb and `bcc-provision` no longer ask for one
-- Removed RQ and `BCC_MAX_GENERAL_QUEUE_TIME`, and the `storage_id` of jobs and the RQ job ids of bookings, which only
+- Removed Redis, which nothing needs since tergite-tuner 2026.10.0rc2: `QRACE_BACKEND_RQ_REDIS_URL` and the `QRACE_BACKEND_REDIS_*`
+  settings are ignored, and the deb and `qrace-backend-provision` no longer ask for one
+- Removed RQ and `QRACE_BACKEND_MAX_GENERAL_QUEUE_TIME`, and the `storage_id` of jobs and the RQ job ids of bookings, which only
   RQ's queues read; macOS no longer needs `OBJC_DISABLE_INITIALIZE_FORK_SAFETY`, as nothing forks
-- Removed `BCC_JOBS_STORE_CLEAN_INTERVAL`: a job older than `BCC_JOBS_STORE_TTL` is deleted as another is stored
-- Removed `BCC_REQUEST_LOG_TTL` and `BCC_REQUEST_LOG_CLEAN_INTERVAL`, with the two weeks of requests the BCC kept in
+- Removed `QRACE_BACKEND_JOBS_STORE_CLEAN_INTERVAL`: a job older than `QRACE_BACKEND_JOBS_STORE_TTL` is deleted as another is stored
+- Removed `QRACE_BACKEND_REQUEST_LOG_TTL` and `QRACE_BACKEND_REQUEST_LOG_CLEAN_INTERVAL`, with the two weeks of requests the backend kept in
   Redis and read nowhere; MSS's nonces are still kept for `MSS_NONCE_TTL`
-- Removed `BCC_IS_ASYNC`, which ran each job inside the API request that queued it; the jobs run on the workers only
-- Removed `bcc.service` and `start_bcc.sh`'s conda-based systemd mode, which the packages replace
-- Removed the Docker image and its release jobs; the debs and macOS packages, or `bcc` from a checkout, run the backend
+- Removed `QRACE_BACKEND_IS_ASYNC`, which ran each job inside the API request that queued it; the jobs run on the workers only
+- Removed `qrace-backend.service` and `start_backend.sh`'s conda-based systemd mode, which the packages replace
+- Removed the Docker image and its release jobs; the debs and macOS packages, or `qrace-backend` from a checkout, run the backend
 - Replaced the async websocket MSS connection with a blocking synchronous one, removing
   the `asyncio` event loop and `AsyncMssClient` complexity from the MSS service
 - Made DB, MSS, and Redis connections singletons (cached per URL) to prevent port
@@ -461,17 +461,17 @@ This is part of the tergite release v2026.11.0.
 
 ### Fixed
 
-- Fixed `bcc start` stopping every device when one worker stopped or got stuck: it now restarts that worker alone,
+- Fixed `qrace-backend start` stopping every device when one worker stopped or got stuck: it now restarts that worker alone,
   after a delay doubling from 10 s to 5 minutes, and only the API stopping restarts the whole service
-- Fixed a device staying offline in MSS after MSS restarted, until it had a job or calibration to report or `bcc` was
-  restarted; its heavy worker now reconnects it within about `BCC_MSS_MAX_RECONNECTION_DELAY`
+- Fixed a device staying offline in MSS after MSS restarted, until it had a job or calibration to report or `qrace-backend` was
+  restarted; its heavy worker now reconnects it within about `QRACE_BACKEND_MSS_MAX_RECONNECTION_DELAY`
 - Fixed a job's end being overwritten: a job cancelled while it postprocessed ended successful, one cancelled while it
   executed ended failed if the execution then failed, and a timed-out job reached MSS failed twice with two reasons
 - Fixed deleting a job while a worker had it, as during its postprocessing, stopping that worker and so restarting the
   whole backend; the worker now drops the deleted job
 - Fixed a booker's job that failed or was cancelled while it executed keeping the booker from ever counting as idle, so
   that no one else's job ran during that booker's bookings for the two weeks the job was kept
-- Fixed cancelling or deleting a job while MSS was down or slow stalling the whole API, until `bcc start` took it for
+- Fixed cancelling or deleting a job while MSS was down or slow stalling the whole API, until `qrace-backend start` took it for
   stuck and restarted the backend
 - Fixed devices that share a database, as the example env file's do, sharing their bookings: one device's booking
   refused overlapping bookings on the others and reordered their job queues; existing bookings go to the device that
@@ -482,17 +482,17 @@ This is part of the tergite release v2026.11.0.
   upload; that upload is refused with 409
 - Fixed two recalibrations scheduled at once, as by two requests to `/recalibration/init`, leaving two schedules that
   each repeated
-- Fixed each restart putting the next recalibration off by a whole `BCC_DEFAULT_RECALIBRATION_INTERVAL`, so that a
+- Fixed each restart putting the next recalibration off by a whole `QRACE_BACKEND_DEFAULT_RECALIBRATION_INTERVAL`, so that a
   device restarted more often than that never recalibrated; a restart keeps the one already scheduled if it is due
   sooner
-- Fixed `BCC_JOBS_STORE_TTL` deleting jobs that had not ended, as one left waiting by a time limit of 0, without
+- Fixed `QRACE_BACKEND_JOBS_STORE_TTL` deleting jobs that had not ended, as one left waiting by a time limit of 0, without
   telling MSS; only ended jobs expire
 - Fixed a job's uploaded file, preprocessed experiments, results file and experiment folder in the executor's data being
   kept forever on disk; they are deleted with the job, when it is deleted or expires
-- Fixed the job supervisor log growing without bound; it is rotated past `BCC_JOB_SUPERVISOR_LOG_MAX_BYTES` (10 MiB),
-  keeping `BCC_JOB_SUPERVISOR_LOG_BACKUP_COUNT` (5) backups
+- Fixed the job supervisor log growing without bound; it is rotated past `QRACE_BACKEND_JOB_SUPERVISOR_LOG_MAX_BYTES` (10 MiB),
+  keeping `QRACE_BACKEND_JOB_SUPERVISOR_LOG_BACKUP_COUNT` (5) backups
 - Fixed every recalibration done being kept in the database forever; one that ended is deleted
-  `BCC_RECALIBRATIONS_TTL` (two weeks) after it ended, but for the device's last
+  `QRACE_BACKEND_RECALIBRATIONS_TTL` (two weeks) after it ended, but for the device's last
 - Fixed an expression that cannot be computed, as in `rx(1/0) $0;`, making the upload answer 500; it is refused with
   422, e.g. "gate rx has a parameter that cannot be computed: division by zero"
 - Fixed a huge register, as `qubit[100000000] q;`, being made at upload before the circuit's qubits were counted, taking
@@ -508,10 +508,10 @@ This is part of the tergite release v2026.11.0.
   its frequency, as the qobj path's sign flip there went with it; they are negated there again, as the defcals' are
 - Fixed MSS on PostgreSQL or SQLite never registering the backend's device, which repeated five of its config's
   values under names MSS does not declare, e.g. `num_qubits`; it, and `GET /static-properties`, now carry each once
-- Fixed a device on clusters provisioned with `bcc-provision --device cluster` failing to start, as its example configs
+- Fixed a device on clusters provisioned with `qrace-backend-provision --device cluster` failing to start, as its example configs
   disagreed on its qubits; they now describe one device, q12, q13 and q14 in a row, which runs on dummy clusters as
   given
-- Fixed `bcc start` from the debs and macOS packages, whose workers stopped as they started, unable to load openqasm3's
+- Fixed `qrace-backend start` from the debs and macOS packages, whose workers stopped as they started, unable to load openqasm3's
   and openpulse's parsers, which Nuitka left out, or to look for dask, which it excluded
 - Fixed the packages' smoke test passing a heavy worker that stopped on any error but an import one, as rc.7's did on
   openqasm3's parser; it now fails on a worker that stops within its minute or logs a traceback
@@ -519,7 +519,7 @@ This is part of the tergite release v2026.11.0.
   device's transmons or coupler edges had been made anew, as after a recalibration, or a coupler had left its
   calibration
 - Fixed devices on dummy clusters, the simulated ones among them, failing recalibrations or jobs with "Assembly failed"
-  when one `bcc start` served several of them from one folder: their heavy workers each assembled in `./tmp.q1asm`, and
+  when one `qrace-backend start` served several of them from one folder: their heavy workers each assembled in `./tmp.q1asm`, and
   now each runs in its device's own folder
 - Fixed recalibrating a device with couplers, which failed at Ramsey 12: the node, run one qubit at a time, compiled a
   device holding the edge of a qubit it lacked; tergite-tuner 2026.10.0rc6, now required, leaves those couplers out
@@ -537,8 +537,8 @@ This is part of the tergite release v2026.11.0.
   took none once published
 - Fixed a release candidate's GitHub release being published as the latest release; it is now a pre-release
 - Fixed a packaged instance's quantify recalibration failing to rewrite its calibration seed, which provisioning put
-  in the service's read-only `/etc/bcc/<name>/`; it now goes in `/var/lib/bcc/<name>/`, so move an existing one there
-  and point `BCC_CALIBRATION_SEED` at it
+  in the service's read-only `/etc/qrace-backend/<name>/`; it now goes in `/var/lib/qrace-backend/<name>/`, so move an existing one there
+  and point `QRACE_BACKEND_CALIBRATION_SEED` at it
 - Fixed the calibration a heavy worker publishes at start giving its couplers no control or target qubit; they are
   named from the device config's `coupling_dict`, and a coupler missing from it is refused at start
 - Fixed a recalibration's results reaching only MSS and the seed file: jobs ran on the old qubit frequencies and were
@@ -549,14 +549,14 @@ This is part of the tergite release v2026.11.0.
   a heavy worker starting marks it failed
 - Fixed an unreachable MSS stopping the workers, and failing a job that had succeeded when its results could not be
   sent; the workers keep the events MSS cannot take, in order, and send them once it can
-- Fixed a reply from MSS being awaited past `BCC_MSS_RESPONSE_TIMEOUT` while other messages kept arriving, each of
+- Fixed a reply from MSS being awaited past `QRACE_BACKEND_MSS_RESPONSE_TIMEOUT` while other messages kept arriving, each of
   which restarted the wait
 - Fixed an event to MSS whose connection dropped before MSS replied timing out, which failed a job that had succeeded;
   the event is sent again on the new connection
 - Fixed a restart of the API alone overwriting, in Redis and MSS, the calibration the heavy worker published, e.g. the
   simulators' trained discriminators, so that jobs were discriminated wrongly until the worker restarted; the heavy
   worker alone publishes the device's properties and calibration now
-- Fixed `BCC_ARE_CLUSTERS_RESETTABLE` being ignored: the quantify executor never reset its clusters, whatever it was set
+- Fixed `QRACE_BACKEND_ARE_CLUSTERS_RESETTABLE` being ignored: the quantify executor never reset its clusters, whatever it was set
   to
 - Fixed bookings and recalibrations never taking effect: no release's workers ran RQ's scheduler, so a booking's
   start and end, and recalibration's start and repeats, never ran
@@ -596,7 +596,7 @@ This is part of the tergite release v2026.11.0.
   403; and MSS refusing or not answering a request 502 or 504, not 500
 - Fixed MSS-signed requests whose `x-mss-is-admin`, method or path could be changed in transit, as only the user,
   nonce and timestamp were signed; MSS must sign the new message too, so the two are upgraded together
-- Fixed every job token being expired when issued on a device whose `BCC_CURRENT_DATE` is in the past: its expiry is
+- Fixed every job token being expired when issued on a device whose `QRACE_BACKEND_CURRENT_DATE` is in the past: its expiry is
   now counted from the real time, as PyJWT checks it
 - Fixed a process building quantify executors for two configs failing with AttributeError on the second, which closed
   every cluster before the components cached for the first
@@ -609,15 +609,15 @@ This is part of the tergite release v2026.11.0.
 
 ### Fixed
 
-- Fixed `bcc start` stopping every device when one worker stopped or got stuck: it now restarts that worker alone,
+- Fixed `qrace-backend start` stopping every device when one worker stopped or got stuck: it now restarts that worker alone,
   after a delay doubling from 10 s to 5 minutes, and only the API stopping restarts the whole service
 
 ## [2026.11.0-rc.17] - 2026-11-25
 
 ### Fixed
 
-- Fixed a device staying offline in MSS after MSS restarted, until it had a job or calibration to report or `bcc` was
-  restarted; its heavy worker now reconnects it within about `BCC_MSS_MAX_RECONNECTION_DELAY`
+- Fixed a device staying offline in MSS after MSS restarted, until it had a job or calibration to report or `qrace-backend` was
+  restarted; its heavy worker now reconnects it within about `QRACE_BACKEND_MSS_MAX_RECONNECTION_DELAY`
 
 ## [2026.11.0-rc.16] - 2026-11-16
 
@@ -644,7 +644,7 @@ This is part of the tergite release v2026.11.0.
   whole backend; the worker now drops the deleted job
 - Fixed a booker's job that failed or was cancelled while it executed keeping the booker from ever counting as idle, so
   that no one else's job ran during that booker's bookings for the two weeks the job was kept
-- Fixed cancelling or deleting a job while MSS was down or slow stalling the whole API, until `bcc start` took it for
+- Fixed cancelling or deleting a job while MSS was down or slow stalling the whole API, until `qrace-backend start` took it for
   stuck and restarted the backend
 - Fixed devices that share a database, as the example env file's do, sharing their bookings: one device's booking
   refused overlapping bookings on the others and reordered their job queues; existing bookings go to the device that
@@ -655,16 +655,16 @@ This is part of the tergite release v2026.11.0.
   upload; that upload is refused with 409
 - Fixed two recalibrations scheduled at once, as by two requests to `/recalibration/init`, leaving two schedules that
   each repeated
-- Fixed each restart putting the next recalibration off by a whole `BCC_DEFAULT_RECALIBRATION_INTERVAL`, so that a
+- Fixed each restart putting the next recalibration off by a whole `QRACE_BACKEND_DEFAULT_RECALIBRATION_INTERVAL`, so that a
   device restarted more often than that never recalibrated; a restart keeps the one already scheduled if it is due sooner
-- Fixed `BCC_JOBS_STORE_TTL` deleting jobs that had not ended, as one left waiting by a time limit of 0, without
+- Fixed `QRACE_BACKEND_JOBS_STORE_TTL` deleting jobs that had not ended, as one left waiting by a time limit of 0, without
   telling MSS; only ended jobs expire
 - Fixed a job's uploaded file, preprocessed experiments, results file and experiment folder in the executor's data being
   kept forever on disk; they are deleted with the job, when it is deleted or expires
-- Fixed the job supervisor log growing without bound; it is rotated past `BCC_JOB_SUPERVISOR_LOG_MAX_BYTES` (10 MiB),
-  keeping `BCC_JOB_SUPERVISOR_LOG_BACKUP_COUNT` (5) backups
+- Fixed the job supervisor log growing without bound; it is rotated past `QRACE_BACKEND_JOB_SUPERVISOR_LOG_MAX_BYTES` (10 MiB),
+  keeping `QRACE_BACKEND_JOB_SUPERVISOR_LOG_BACKUP_COUNT` (5) backups
 - Fixed every recalibration done being kept in the database forever; one that ended is deleted
-  `BCC_RECALIBRATIONS_TTL` (two weeks) after it ended, but for the device's last
+  `QRACE_BACKEND_RECALIBRATIONS_TTL` (two weeks) after it ended, but for the device's last
 
 ## [2026.11.0-rc.13] - 2026-11-09
 
@@ -742,7 +742,7 @@ This is part of the tergite release v2026.11.0.
 
 ### Added
 
-- Added the `bcc` command to the package, so `uv tool install` installs bcc from its repository with its migrations,
+- Added the `qrace-backend` command to the package, so `uv tool install` installs qrace-backend from its repository with its migrations,
   where before only the deb and macOS installers ran it outside a checkout
 - Added the events the backend sends MSS over its websocket, `DeviceEvent` with its `Device`, `DeviceCalibration`,
   `Job` and `DeviceSwitchData`, and MSS's `EventResponse`, to the OpenAPI spec, so that MSS generates its models of them
@@ -751,7 +751,7 @@ This is part of the tergite release v2026.11.0.
 
 - Changed the linting from black, isort and pyflakes to ruff, which formats, sorts the imports and finds what
   pyflakes did; contributors run `ruff format` and `ruff check` where they ran the three
-- Changed the default `.env`, and a relative `BCC_ENV_FILE`, to be read from the folder bcc starts in, where before
+- Changed the default `.env`, and a relative `QRACE_BACKEND_ENV_FILE`, to be read from the folder qrace-backend starts in, where before
   they were read from beside `settings.py`
 - Changed the calibration and the jobs the backend sends MSS to carry only the fields their models declare, where
   before they also passed on any other key a calibration seed or a job held
@@ -763,9 +763,9 @@ This is part of the tergite release v2026.11.0.
 
 - Fixed MSS on PostgreSQL or SQLite never registering the backend's device, which repeated five of its config's
   values under names MSS does not declare, e.g. `num_qubits`; it, and `GET /static-properties`, now carry each once
-- Fixed a device on clusters provisioned with `bcc-provision --device cluster` failing to start, as its example configs
+- Fixed a device on clusters provisioned with `qrace-backend-provision --device cluster` failing to start, as its example configs
   disagreed on its qubits; they now describe one device, q12, q13 and q14 in a row, which runs on dummy clusters as given
-- Fixed `bcc start` from the debs and macOS packages, whose workers stopped as they started, unable to load openqasm3's
+- Fixed `qrace-backend start` from the debs and macOS packages, whose workers stopped as they started, unable to load openqasm3's
   and openpulse's parsers, which Nuitka left out, or to look for dask, which it excluded
 - Fixed the packages' smoke test passing a heavy worker that stopped on any error but an import one, as rc.7's did on
   openqasm3's parser; it now fails on a worker that stops within its minute or logs a traceback
@@ -783,7 +783,7 @@ This is part of the tergite release v2026.11.0.
 
 ### Added
 
-- Added `BCC_SHOULD_RECALIBRATE_AT_START`, off by default: a device now starts with its calibration seed and first
+- Added `QRACE_BACKEND_SHOULD_RECALIBRATE_AT_START`, off by default: a device now starts with its calibration seed and first
   recalibrates an interval later, where before every start ran tergite-tuner for minutes before any job; set it to
   recalibrate at start as before
 
@@ -792,7 +792,7 @@ This is part of the tergite release v2026.11.0.
 ### Fixed
 
 - Fixed devices on dummy clusters, the simulated ones among them, failing recalibrations or jobs with "Assembly failed"
-  when one `bcc start` served several of them from one folder: their heavy workers each assembled in `./tmp.q1asm`, and
+  when one `qrace-backend start` served several of them from one folder: their heavy workers each assembled in `./tmp.q1asm`, and
   now each runs in its device's own folder
 
 ## [2026.11.0-rc.4] - 2026-11-04
@@ -830,10 +830,10 @@ This is part of the tergite release v2026.11.0.
   x, rx, measure, reset and delay, and cz where it has couplers), from the names of its config's gate settings
 - Changed `POST /jobs` to take OpenQASM 3 circuits only, deleting the qobj path: an older SDK's qobj job is now
   refused with 400, "the backend takes OpenQASM 3 circuits only, not a qobj", so send circuits, pulses as OpenPulse
-- Changed the backend to install as one package with no extras, one `bcc` binary replacing `bcc` and `bcc.simulator`,
-  and deleted the qiskit-dynamics simulators: `BCC_EXECUTOR_TYPE=qiskit_pulse_1q`/`qiskit_pulse_2q` is now refused, a
+- Changed the backend to install as one package with no extras, one `qrace-backend` binary replacing `qrace-backend` and `qrace-backend.simulator`,
+  and deleted the qiskit-dynamics simulators: `QRACE_BACKEND_EXECUTOR_TYPE=qiskit_pulse_1q`/`qiskit_pulse_2q` is now refused, a
   simulated device being executor type `quantify` with a `[simulator]` section in its backend config
-- Changed the simulated devices' names, and their example seeds', to `sim_1q` and `sim_2q`, as `bcc-provision` calls
+- Changed the simulated devices' names, and their example seeds', to `sim_1q` and `sim_2q`, as `qrace-backend-provision` calls
   them; a device provisioned before keeps the name its backend config gives it
 
 ### Fixed
@@ -875,30 +875,30 @@ This is part of the tergite release v2026.11.0.
 
 ### Added
 
-- Added a systemd watchdog to `bcc@.service`, `WatchdogSec=60s`: `bcc start`, and a `bcc worker` its unit runs alone,
+- Added a systemd watchdog to `qrace-backend@.service`, `WatchdogSec=60s`: `qrace-backend start`, and a `qrace-backend worker` its unit runs alone,
   tell systemd they are alive while on time, so a hung one is restarted
-- Added `GET /health`, unauthenticated, which `bcc start` asks every 5 s, killing an API that misses 3 in a row, as a
+- Added `GET /health`, unauthenticated, which `qrace-backend start` asks every 5 s, killing an API that misses 3 in a row, as a
   hung event loop left it running but deaf
-- Added `BCC_MAX_WORKER_START_TIME`, 10 minutes by default and 0 for none: `bcc start` kills a worker that has not
+- Added `QRACE_BACKEND_MAX_WORKER_START_TIME`, 10 minutes by default and 0 for none: `qrace-backend start` kills a worker that has not
   finished starting by then, e.g. stuck connecting to the clusters, which went unnoticed
 - Added `<seed>.tuner.json` beside the calibration seed file, tergite-tuner's results of the last recalibration, which
   the next one starts from, as tergite-tuner keeps nothing between its sessions
-- Added `BCC_MAX_EXECUTION_QUEUE_TIME`, a day by default and 0 for none: a preprocessed job waiting longer to execute,
+- Added `QRACE_BACKEND_MAX_EXECUTION_QUEUE_TIME`, a day by default and 0 for none: a preprocessed job waiting longer to execute,
   e.g. for room between bookings, is failed and its user told, where it waited indefinitely
-- Added `BCC_MAX_WORKER_WAIT_TIME`, the longest a worker with nothing to do waits before looking again, which bounds
+- Added `QRACE_BACKEND_MAX_WORKER_WAIT_TIME`, the longest a worker with nothing to do waits before looking again, which bounds
   how late a lost wake-up, a due recalibration or a dead worker's job is noticed; default 5 seconds, as before
 - Added GitLab jobs that, on a `v*` tag, build the debs and macOS packages, upload them to the package registry and
   link them from the GitLab release; the macOS ones run where `PUBLISH_MACOS_ARM64` is `true`, on a runner tagged `macos`
-- Added amd64 debs, for Debian 13 and Ubuntu 24.04 onwards, and macOS arm64 packages, `tergite-backend` and `tergite-backend-simulator`, running each
-  backend instance, named for its `DEFAULT_PREFIX`, as a `bcc@<name>` service set up by `bcc-provision`
-- Added `bcc start`, the default command, to the Nuitka binary, which runs the API, one worker for preprocessing, executions and
+- Added amd64 debs, for Debian 13 and Ubuntu 24.04 onwards, and macOS arm64 packages, `qrace-backend` and `qrace-backend-simulator`, running each
+  backend instance, named for its `DEFAULT_PREFIX`, as a `qrace-backend@<name>` service set up by `qrace-backend-provision`
+- Added `qrace-backend start`, the default command, to the Nuitka binary, which runs the API, one worker for preprocessing, executions and
   recalibrations, and `--light-workers` (default 1) for postprocessing as one process tree
-- Added `--env-file`, given once per device, to `bcc start`, `serve` and `worker`, which serves several devices from one
+- Added `--env-file`, given once per device, to `qrace-backend start`, `serve` and `worker`, which serves several devices from one
   process, each device's API under `/<DEFAULT_PREFIX>/`, with a heavy worker per device and light workers shared by all
-- Added `--workers` to `bcc start` and `serve`, the number of API processes, defaulting as uvicorn does to
-  `$WEB_CONCURRENCY` or 1; `BCC_ENV_FILE` may name several env files, separated as in PATH, as `--env-file` does
-- Added `BCC_<NAME>` env variables, e.g. `BCC_MAX_IDLE_TIME`, which set every device's `<NAME>`, and
-  `BCC_<PREFIX>_<NAME>`, e.g. `BCC_LOKE_MAX_IDLE_TIME`, one device's over them
+- Added `--workers` to `qrace-backend start` and `serve`, the number of API processes, defaulting as uvicorn does to
+  `$WEB_CONCURRENCY` or 1; `QRACE_BACKEND_ENV_FILE` may name several env files, separated as in PATH, as `--env-file` does
+- Added `QRACE_BACKEND_<NAME>` env variables, e.g. `QRACE_BACKEND_MAX_IDLE_TIME`, which set every device's `<NAME>`, and
+  `QRACE_BACKEND_<PREFIX>_<NAME>`, e.g. `QRACE_BACKEND_LOKE_MAX_IDLE_TIME`, one device's over them
 
 ### Changed
 
@@ -911,7 +911,7 @@ This is part of the tergite release v2026.11.0.
 - Changed the job supervisor log to plain lines, as Python's logging writes them, without the ANSI colour codes
 - Changed a recalibration's calibration to hold every stored value, not only those the run set, so it no longer
   fails on values the run leaves alone, such as `acq_delay`, with tergite-tuner's exact `read_result` matching
-- Changed the jobs to be kept in the bookings database, `BCC_BOOKING_DB_URL`, instead of Redis; jobs stored in
+- Changed the jobs to be kept in the bookings database, `QRACE_BACKEND_BOOKING_DB_URL`, instead of Redis; jobs stored in
   Redis before upgrading are no longer listed, so let the queues empty first
 - Changed whether a device is switched off to be kept in the bookings database instead of Redis; a device switched
   off before upgrading is on after it, so switch it off again
@@ -921,34 +921,34 @@ This is part of the tergite release v2026.11.0.
 - Changed the 422 for a booking that starts in the past or lasts outside the device's limits to give its message
   as `detail`, as the other errors do, instead of pydantic's list of errors
 - Changed the workers to take their jobs and recalibrations from the bookings database instead of RQ's queues, and
-  `bcc rq --kind` to `bcc worker --kind`; work queued in RQ before upgrading is dropped, so let the queues empty first.
+  `qrace-backend rq --kind` to `qrace-backend worker --kind`; work queued in RQ before upgrading is dropped, so let the queues empty first.
   An idle worker waits on a UDP port of 127.0.0.1, which the API wakes it on
 - Changed a booker's job submitted before their booking to run in it, ahead of other users' jobs, instead of waiting
   behind them
-- Changed the settings to be read with pydantic-settings: the `BCC_` names are the same, but now match whatever their
+- Changed the settings to be read with pydantic-settings: the `QRACE_BACKEND_` names are the same, but now match whatever their
   case, and an empty value counts as unset rather than as an empty string
-- Changed the BCC to keep no password for a user: it hashed the one MSS sends and checked it nowhere, so
+- Changed the backend to keep no password for a user: it hashed the one MSS sends and checked it nowhere, so
   `bcrypt` is no longer needed
-- Moved `start_bcc.sh` to `dev/start_bcc.sh`, with the other development tooling; it runs from any folder as before
-- bcc needs Python 3.13 or later, and its debs and macOS packages are built with it: on 3.12 a Nuitka build
+- Moved `start_backend.sh` to `dev/start_backend.sh`, with the other development tooling; it runs from any folder as before
+- qrace-backend needs Python 3.13 or later, and its debs and macOS packages are built with it: on 3.12 a Nuitka build
   raised TypeError where anyio sorts exception groups, as CPython 3.12 refuses compiled functions there
-- The debs and macOS packages install `bcc` as Nuitka's standalone folder in `/usr/lib/<package>`, linked from the
+- The debs and macOS packages install `qrace-backend` as Nuitka's standalone folder in `/usr/lib/<package>`, linked from the
   PATH, instead of a onefile binary that unpacked itself into a temporary folder on every start
-- Changed `start_bcc.sh` to run `main.py start`, after decrypting a SOPS env file, instead of the API and six RQ
-  workers itself; it no longer installs sops, and `BCC_DEBUG` and `BCC_UVICORN_LOG_LEVEL` are gone with its uses of them
+- Changed `start_backend.sh` to run `main.py start`, after decrypting a SOPS env file, instead of the API and six RQ
+  workers itself; it no longer installs sops, and `QRACE_BACKEND_DEBUG` and `QRACE_BACKEND_UVICORN_LOG_LEVEL` are gone with its uses of them
 - Renamed `dot-env-template.txt` to `.env.example`, which now also documents the env variables and serving several devices
-- Changed every env variable and env file key the backend reads to its `BCC_` name, e.g. `BCC_DEFAULT_PREFIX`: a bare
-  one is no longer read, and in an env file is an error, and `BCC_ENV_FILE` replaces `ENV_FILE`
-- Renamed the settings `BCC_PORT` and `BCC_MACHINE_ROOT_URL` to `PORT` and `MACHINE_ROOT_URL`, so their variables and
-  env file keys stay `BCC_PORT` and `BCC_MACHINE_ROOT_URL`
+- Changed every env variable and env file key the backend reads to its `QRACE_BACKEND_` name, e.g. `QRACE_BACKEND_DEFAULT_PREFIX`: a bare
+  one is no longer read, and in an env file is an error, and `QRACE_BACKEND_ENV_FILE` replaces `ENV_FILE`
+- Renamed the settings `QRACE_BACKEND_PORT` and `QRACE_BACKEND_MACHINE_ROOT_URL` to `PORT` and `MACHINE_ROOT_URL`, so their variables and
+  env file keys stay `QRACE_BACKEND_PORT` and `QRACE_BACKEND_MACHINE_ROOT_URL`
 - Changed the API to start without building a quantum executor or importing quantify, in about 2 s and 80 MB
   instead of 10 s and 330 MB; a broken quantify config or metadata file now fails the heavy worker's start instead
 
 ### Fixed
 
 - Fixed a packaged instance's quantify recalibration failing to rewrite its calibration seed, which provisioning put
-  in the service's read-only `/etc/bcc/<name>/`; it now goes in `/var/lib/bcc/<name>/`, so move an existing one there
-  and point `BCC_CALIBRATION_SEED` at it
+  in the service's read-only `/etc/qrace-backend/<name>/`; it now goes in `/var/lib/qrace-backend/<name>/`, so move an existing one there
+  and point `QRACE_BACKEND_CALIBRATION_SEED` at it
 - Fixed the calibration a heavy worker publishes at start giving its couplers no control or target qubit; they are
   named from the device config's `coupling_dict`, and a coupler missing from it is refused at start
 - Fixed a recalibration's results reaching only MSS and the seed file: jobs ran on the old qubit frequencies and were
@@ -958,17 +958,17 @@ This is part of the tergite release v2026.11.0.
 - Fixed a recalibration whose worker died or was killed showing as under way in `/recalibration/info` from then on;
   a heavy worker starting marks it failed
 - Fixed a worker stuck in a call its time limit cannot interrupt, e.g. an instrument driver's, stalling its device until
-  someone restarted the backend; `bcc start` now kills a worker past its deadline, which restarts the backend
+  someone restarted the backend; `qrace-backend start` now kills a worker past its deadline, which restarts the backend
 - Fixed an unreachable MSS stopping the workers, and failing a job that had succeeded when its results could not be
   sent; the workers keep the events MSS cannot take, in order, and send them once it can
-- Fixed a reply from MSS being awaited past `BCC_MSS_RESPONSE_TIMEOUT` while other messages kept arriving, each of
+- Fixed a reply from MSS being awaited past `QRACE_BACKEND_MSS_RESPONSE_TIMEOUT` while other messages kept arriving, each of
   which restarted the wait
 - Fixed an event to MSS whose connection dropped before MSS replied timing out, which failed a job that had succeeded;
   the event is sent again on the new connection
 - Fixed a restart of the API alone overwriting, in Redis and MSS, the calibration the heavy worker published, e.g. the
   simulators' trained discriminators, so that jobs were discriminated wrongly until the worker restarted; the heavy
   worker alone publishes the device's properties and calibration now
-- Fixed `BCC_ARE_CLUSTERS_RESETTABLE` being ignored: the quantify executor never reset its clusters, whatever it was set to
+- Fixed `QRACE_BACKEND_ARE_CLUSTERS_RESETTABLE` being ignored: the quantify executor never reset its clusters, whatever it was set to
 - Fixed bookings and recalibrations never taking effect: no release's workers ran RQ's scheduler, so a booking's
   start and end, and recalibration's start and repeats, never ran
 - Fixed replayed MSS requests being accepted while the first was still running, or after it crashed: the nonce is
@@ -1007,23 +1007,23 @@ This is part of the tergite release v2026.11.0.
   403; and MSS refusing or not answering a request 502 or 504, not 500
 - Fixed MSS-signed requests whose `x-mss-is-admin`, method or path could be changed in transit, as only the user,
   nonce and timestamp were signed; MSS must sign the new message too, so the two are upgraded together
-- Fixed every job token being expired when issued on a device whose `BCC_CURRENT_DATE` is in the past: its expiry is
+- Fixed every job token being expired when issued on a device whose `QRACE_BACKEND_CURRENT_DATE` is in the past: its expiry is
   now counted from the real time, as PyJWT checks it
 - Fixed a process building quantify executors for two configs failing with AttributeError on the second, which closed
   every cluster before the components cached for the first
 
 ### Removed
 
-- Removed Redis, which nothing needs since tergite-tuner 2026.10.0rc2: `BCC_RQ_REDIS_URL` and the `BCC_REDIS_*`
-  settings are ignored, and the deb and `bcc-provision` no longer ask for one
-- Removed RQ and `BCC_MAX_GENERAL_QUEUE_TIME`, and the `storage_id` of jobs and the RQ job ids of bookings, which only
+- Removed Redis, which nothing needs since tergite-tuner 2026.10.0rc2: `QRACE_BACKEND_RQ_REDIS_URL` and the `QRACE_BACKEND_REDIS_*`
+  settings are ignored, and the deb and `qrace-backend-provision` no longer ask for one
+- Removed RQ and `QRACE_BACKEND_MAX_GENERAL_QUEUE_TIME`, and the `storage_id` of jobs and the RQ job ids of bookings, which only
   RQ's queues read; macOS no longer needs `OBJC_DISABLE_INITIALIZE_FORK_SAFETY`, as nothing forks
-- Removed `BCC_JOBS_STORE_CLEAN_INTERVAL`: a job older than `BCC_JOBS_STORE_TTL` is deleted as another is stored
-- Removed `BCC_REQUEST_LOG_TTL` and `BCC_REQUEST_LOG_CLEAN_INTERVAL`, with the two weeks of requests the BCC kept in
+- Removed `QRACE_BACKEND_JOBS_STORE_CLEAN_INTERVAL`: a job older than `QRACE_BACKEND_JOBS_STORE_TTL` is deleted as another is stored
+- Removed `QRACE_BACKEND_REQUEST_LOG_TTL` and `QRACE_BACKEND_REQUEST_LOG_CLEAN_INTERVAL`, with the two weeks of requests the backend kept in
   Redis and read nowhere; MSS's nonces are still kept for `MSS_NONCE_TTL`
-- Removed `BCC_IS_ASYNC`, which ran each job inside the API request that queued it; the jobs run on the workers only
-- Removed `bcc.service` and `start_bcc.sh`'s conda-based systemd mode, which the packages replace
-- Removed the Docker image and its release jobs; the debs and macOS packages, or `bcc` from a checkout, run the backend
+- Removed `QRACE_BACKEND_IS_ASYNC`, which ran each job inside the API request that queued it; the jobs run on the workers only
+- Removed `qrace-backend.service` and `start_backend.sh`'s conda-based systemd mode, which the packages replace
+- Removed the Docker image and its release jobs; the debs and macOS packages, or `qrace-backend` from a checkout, run the backend
 
 ## [2026.09.0-rc.1] - 2026-07-03
 
@@ -1147,7 +1147,7 @@ This is part of the tergite release v2026.06.0.
 
 ### Added
 
-- Added decryption of `.env` file in the `bcc_start.sh` script
+- Added decryption of `.env` file in the `qrace_backend_start.sh` script
 - [BREAKING] Added the `PRIVATE_KEY_FILE`, `PRIVATE_KEY_PASSWORD` environment variables
 - Added `PYTEST_ARGS` CI environment variable for use in CI
 - Added SpiDAC controller for controlling the flux tunable couplers
@@ -1193,7 +1193,7 @@ This is part of the tergite release v2026.06.0.
 
 ### Fixed
 
-- Fixed error "invalid value for log level" when starting BCC without specifying the `$UVICORN_LOG_LEVEL` env variable
+- Fixed error "invalid value for log level" when starting the backend without specifying the `$UVICORN_LOG_LEVEL` env variable
 - Fixed error failing qiskit-dynamics backend tests
 - Fixed 'KeyError: 'Another instrument has the name: quantify'' in spi tests
 - Fixed AttributeError: module 'bcrypt' has no attribute '**about**'
@@ -1339,7 +1339,7 @@ No change
 ### Changed
 
 - Changed the apt installation step in Dockerfile to remove `/var/lib/apt/lists/*` after completion
-- Made removal of keys in `start_bcc.sh` optional
+- Made removal of keys in `start_backend.sh` optional
 
 ### Fixed
 
@@ -1355,9 +1355,9 @@ No change
 
 ### Changed
 
-- Changed `start_bcc.sh` script to use redis connection obtained from the environment.
-- Changed `start_bcc.sh` script to update the exported environment variables after reading from the `ENV_FILE`.
-- Updated Github action to deploy built multiplatform image to docker hub as something like `tergite/tergite-backend`
+- Changed `start_backend.sh` script to use redis connection obtained from the environment.
+- Changed `start_backend.sh` script to update the exported environment variables after reading from the `ENV_FILE`.
+- Updated Github action to deploy built multiplatform image to docker hub as something like `tergite/qrace-backend`
 - Removed some redundant libraries in the `requirements.txt` file.
 - Removed some outdated docs.
 
@@ -1445,7 +1445,7 @@ This is part of the tergite release v2024.04 which merges the tergite stack into
 - Moved unused files to `archive` folder
 - BREAKING_CHANGE: Removed calibration and two state discrimination source code
 - BREAKING_CHANGE: Replaced tergite-quantify-connector-storagefile package with an internal storage_file lib
-- BREAKING_CHANGE: Merged tergite-quantify-connector into tergite-backend and renamed its service to `quantum_executor`
+- BREAKING_CHANGE: Merged tergite-quantify-connector into qrace-backend and renamed its service to `quantum_executor`
 - BREAKING_CHANGE: Changed configuration of hardware to use `executor-config.yml` file with proper validations on loading
 - BREAKING_CHANGE: Removed support for `Pulsar`, or any other instrument drivers other than `Cluster`  
   The old implementation wrongfully assumed that all these drivers have the same signature i.e. `driver(name: str, identifier: str | None)`  
@@ -1484,7 +1484,7 @@ Labber is being deprecated.
 
 ### Added
 
-- Initial release of the tergite-backend server
+- Initial release of the qrace-backend server
 - Support for [Labber](https://www.keysight.com/us/en/products/software/application-sw/labber-software.html)
 - Support for [quantify-core](https://quantify-os.org/docs/quantify-core)
 

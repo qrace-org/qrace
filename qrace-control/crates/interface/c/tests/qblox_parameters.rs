@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -18,17 +18,19 @@ use std::collections::BTreeMap;
 use std::ffi::{CStr, CString, c_char};
 use std::ptr;
 
-use rfqontrol_emulator::qblox::{ClusterConfig, ClusterEmulator, ModuleType};
-use rfqontrol_ffi::{
-    RfqChannelMap, RfqChannels, RfqModuleParameter, RfqQbloxCluster, RfqStatus, rfq_channels_free,
-    rfq_channels_get, rfq_free_string, rfq_last_error_message, rfq_qblox_close, rfq_qblox_connect,
-    rfq_qblox_get_acquisition_channel_map, rfq_qblox_get_channel_map,
-    rfq_qblox_get_io_channel_config, rfq_qblox_get_io_channel_scope_data,
-    rfq_qblox_get_module_parameter, rfq_qblox_get_scope_config, rfq_qblox_get_sequencer_config,
-    rfq_qblox_set_acquisition_channel_map, rfq_qblox_set_channel_map,
-    rfq_qblox_set_module_parameter, rfq_qblox_set_reference_source,
-    rfq_qblox_update_io_channel_config, rfq_qblox_update_scope_config,
-    rfq_qblox_update_sequencer_config,
+use qrace_control_emulator::qblox::{ClusterConfig, ClusterEmulator, ModuleType};
+use qrace_control_ffi::{
+    QraceControlChannelMap, QraceControlChannels, QraceControlModuleParameter,
+    QraceControlQbloxCluster, QraceControlStatus, qrace_control_channels_free,
+    qrace_control_channels_get, qrace_control_free_string, qrace_control_last_error_message,
+    qrace_control_qblox_close, qrace_control_qblox_connect,
+    qrace_control_qblox_get_acquisition_channel_map, qrace_control_qblox_get_channel_map,
+    qrace_control_qblox_get_io_channel_config, qrace_control_qblox_get_io_channel_scope_data,
+    qrace_control_qblox_get_module_parameter, qrace_control_qblox_get_scope_config,
+    qrace_control_qblox_get_sequencer_config, qrace_control_qblox_set_acquisition_channel_map,
+    qrace_control_qblox_set_channel_map, qrace_control_qblox_set_module_parameter,
+    qrace_control_qblox_set_reference_source, qrace_control_qblox_update_io_channel_config,
+    qrace_control_qblox_update_scope_config, qrace_control_qblox_update_sequencer_config,
 };
 use serde_json::{Value, json};
 
@@ -40,21 +42,29 @@ const EMPTY_SLOT: u32 = 9;
 const CHANNEL: u32 = 3;
 const SEQUENCER: u32 = 0;
 
-type MapGetter =
-    unsafe extern "C" fn(*mut RfqQbloxCluster, u32, u32, *mut *mut RfqChannels) -> RfqStatus;
-type MapSetter =
-    unsafe extern "C" fn(*mut RfqQbloxCluster, u32, u32, *const RfqChannelMap) -> RfqStatus;
+type MapGetter = unsafe extern "C" fn(
+    *mut QraceControlQbloxCluster,
+    u32,
+    u32,
+    *mut *mut QraceControlChannels,
+) -> QraceControlStatus;
+type MapSetter = unsafe extern "C" fn(
+    *mut QraceControlQbloxCluster,
+    u32,
+    u32,
+    *const QraceControlChannelMap,
+) -> QraceControlStatus;
 
 /// A connection to an emulated cluster, which is closed when it is dropped.
 struct Connection {
-    cluster: *mut RfqQbloxCluster,
+    cluster: *mut QraceControlQbloxCluster,
     _emulator: ClusterEmulator,
 }
 
 impl Drop for Connection {
     fn drop(&mut self) {
         // SAFETY: the handle is open and is closed exactly once.
-        unsafe { rfq_qblox_close(self.cluster) };
+        unsafe { qrace_control_qblox_close(self.cluster) };
     }
 }
 
@@ -71,8 +81,13 @@ fn connect() -> Connection {
     let address = CString::new(emulator.get_address()).unwrap();
     let mut cluster = ptr::null_mut();
     // SAFETY: `address` is a C string and `cluster` is a local the callee may write to.
-    let status = unsafe { rfq_qblox_connect(address.as_ptr(), TIMEOUT_MS, &mut cluster) };
-    assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+    let status = unsafe { qrace_control_qblox_connect(address.as_ptr(), TIMEOUT_MS, &mut cluster) };
+    assert_eq!(
+        status,
+        QraceControlStatus::QRACE_CONTROL_OK,
+        "{}",
+        get_last_error()
+    );
     Connection {
         cluster,
         _emulator: emulator,
@@ -81,7 +96,7 @@ fn connect() -> Connection {
 
 fn get_last_error() -> String {
     // SAFETY: the library returns a valid C string that lives until its next call.
-    unsafe { CStr::from_ptr(rfq_last_error_message()) }
+    unsafe { CStr::from_ptr(qrace_control_last_error_message()) }
         .to_str()
         .unwrap()
         .to_owned()
@@ -93,16 +108,22 @@ fn take_json(json: *mut c_char) -> Value {
     // SAFETY: `json` was just returned by the library and is freed exactly once below.
     let value = serde_json::from_str(unsafe { CStr::from_ptr(json) }.to_str().unwrap()).unwrap();
     // SAFETY: as above.
-    unsafe { rfq_free_string(json) };
+    unsafe { qrace_control_free_string(json) };
     value
 }
 
 fn get_sequencer_config(connection: &Connection, slot: u32) -> Value {
     let mut json = ptr::null_mut();
     // SAFETY: the handle is open and `json` is a local the callee may write to.
-    let status =
-        unsafe { rfq_qblox_get_sequencer_config(connection.cluster, slot, SEQUENCER, &mut json) };
-    assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+    let status = unsafe {
+        qrace_control_qblox_get_sequencer_config(connection.cluster, slot, SEQUENCER, &mut json)
+    };
+    assert_eq!(
+        status,
+        QraceControlStatus::QRACE_CONTROL_OK,
+        "{}",
+        get_last_error()
+    );
     take_json(json)
 }
 
@@ -110,14 +131,14 @@ fn get_map(
     connection: &Connection,
     get: MapGetter,
     slot: u32,
-) -> (RfqStatus, Option<[Vec<u32>; 2]>) {
+) -> (QraceControlStatus, Option<[Vec<u32>; 2]>) {
     let mut channels = ptr::null_mut();
     // SAFETY: the handle is open and `channels` is a local the callee may write to.
     let status = unsafe { get(connection.cluster, slot, SEQUENCER, &mut channels) };
     if channels.is_null() {
         return (status, None);
     }
-    let mut map = RfqChannelMap {
+    let mut map = QraceControlChannelMap {
         path0: ptr::null(),
         path0_length: 0,
         path1: ptr::null(),
@@ -126,7 +147,10 @@ fn get_map(
     // SAFETY: the handle of channels is live until freed below, and its arrays have their
     // lengths; a null one has none.
     let paths = unsafe {
-        assert_eq!(rfq_channels_get(channels, &mut map), RfqStatus::RFQ_OK);
+        assert_eq!(
+            qrace_control_channels_get(channels, &mut map),
+            QraceControlStatus::QRACE_CONTROL_OK
+        );
         let read = |start: *const u32, length| match length {
             0 => Vec::new(),
             _ => std::slice::from_raw_parts(start, length).to_vec(),
@@ -135,7 +159,7 @@ fn get_map(
             read(map.path0, map.path0_length),
             read(map.path1, map.path1_length),
         ];
-        rfq_channels_free(channels);
+        qrace_control_channels_free(channels);
         paths
     };
     (status, Some(paths))
@@ -146,8 +170,8 @@ fn set_map(
     set: MapSetter,
     slot: u32,
     [path0, path1]: [&[u32]; 2],
-) -> RfqStatus {
-    let map = RfqChannelMap {
+) -> QraceControlStatus {
+    let map = QraceControlChannelMap {
         path0: path0.as_ptr(),
         path0_length: path0.len(),
         path1: path1.as_ptr(),
@@ -160,24 +184,32 @@ fn set_map(
 fn set_parameter(
     connection: &Connection,
     slot: u32,
-    parameter: RfqModuleParameter,
+    parameter: QraceControlModuleParameter,
     index: u32,
     value: f64,
-) -> RfqStatus {
+) -> QraceControlStatus {
     // SAFETY: the handle is open.
-    unsafe { rfq_qblox_set_module_parameter(connection.cluster, slot, parameter, index, value) }
+    unsafe {
+        qrace_control_qblox_set_module_parameter(connection.cluster, slot, parameter, index, value)
+    }
 }
 
 fn get_parameter(
     connection: &Connection,
     slot: u32,
-    parameter: RfqModuleParameter,
+    parameter: QraceControlModuleParameter,
     index: u32,
-) -> (RfqStatus, f64) {
+) -> (QraceControlStatus, f64) {
     let mut value = f64::NAN;
     // SAFETY: the handle is open and `value` is a local.
     let status = unsafe {
-        rfq_qblox_get_module_parameter(connection.cluster, slot, parameter, index, &mut value)
+        qrace_control_qblox_get_module_parameter(
+            connection.cluster,
+            slot,
+            parameter,
+            index,
+            &mut value,
+        )
     };
     (status, value)
 }
@@ -191,10 +223,20 @@ fn a_sequencer_configuration_is_updated_in_part() {
 
     // SAFETY: the handle is open and `changes` is a C string.
     let status = unsafe {
-        rfq_qblox_update_sequencer_config(connection.cluster, QCM_SLOT, SEQUENCER, changes.as_ptr())
+        qrace_control_qblox_update_sequencer_config(
+            connection.cluster,
+            QCM_SLOT,
+            SEQUENCER,
+            changes.as_ptr(),
+        )
     };
 
-    assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+    assert_eq!(
+        status,
+        QraceControlStatus::QRACE_CONTROL_OK,
+        "{}",
+        get_last_error()
+    );
     let after = get_sequencer_config(&connection, QCM_SLOT);
     assert_eq!(after["seq_proc"]["sync_en"], json!(true));
     assert_eq!(after["awg"][0]["nco"]["freq_hz"], json!(50e6));
@@ -223,7 +265,7 @@ fn changes_that_are_not_changes_are_invalid_input() {
 
         // SAFETY: the handle is open and `changes` is a C string.
         let status = unsafe {
-            rfq_qblox_update_sequencer_config(
+            qrace_control_qblox_update_sequencer_config(
                 connection.cluster,
                 QCM_SLOT,
                 SEQUENCER,
@@ -231,38 +273,63 @@ fn changes_that_are_not_changes_are_invalid_input() {
             )
         };
 
-        assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
+        assert_eq!(status, QraceControlStatus::QRACE_CONTROL_INVALID_INPUT);
         assert!(get_last_error().contains(message), "{}", get_last_error());
     }
     // SAFETY: the handle is open; a null pointer is refused.
     let status = unsafe {
-        rfq_qblox_update_sequencer_config(connection.cluster, QCM_SLOT, SEQUENCER, ptr::null())
+        qrace_control_qblox_update_sequencer_config(
+            connection.cluster,
+            QCM_SLOT,
+            SEQUENCER,
+            ptr::null(),
+        )
     };
-    assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
+    assert_eq!(status, QraceControlStatus::QRACE_CONTROL_INVALID_INPUT);
 }
 
 #[test]
 fn channel_maps_are_set_and_read_back() {
     let connection = connect();
 
-    let set = rfq_qblox_set_channel_map;
+    let set = qrace_control_qblox_set_channel_map;
     let status = set_map(&connection, set, QCM_SLOT, [&[0], &[1]]);
-    assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
-    let (status, map) = get_map(&connection, rfq_qblox_get_channel_map, QCM_SLOT);
-    assert_eq!((status, map), (RfqStatus::RFQ_OK, Some([vec![0], vec![1]])));
+    assert_eq!(
+        status,
+        QraceControlStatus::QRACE_CONTROL_OK,
+        "{}",
+        get_last_error()
+    );
+    let (status, map) = get_map(&connection, qrace_control_qblox_get_channel_map, QCM_SLOT);
+    assert_eq!(
+        (status, map),
+        (
+            QraceControlStatus::QRACE_CONTROL_OK,
+            Some([vec![0], vec![1]])
+        )
+    );
 
     // An empty map disconnects the sequencer.
     let status = set_map(&connection, set, QCM_SLOT, [&[], &[]]);
-    assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
-    let (_, map) = get_map(&connection, rfq_qblox_get_channel_map, QCM_SLOT);
+    assert_eq!(
+        status,
+        QraceControlStatus::QRACE_CONTROL_OK,
+        "{}",
+        get_last_error()
+    );
+    let (_, map) = get_map(&connection, qrace_control_qblox_get_channel_map, QCM_SLOT);
     assert_eq!(map, Some([vec![], vec![]]));
 
-    let set = rfq_qblox_set_acquisition_channel_map;
+    let set = qrace_control_qblox_set_acquisition_channel_map;
     assert_eq!(
         set_map(&connection, set, QRM_SLOT, [&[1], &[0]]),
-        RfqStatus::RFQ_OK
+        QraceControlStatus::QRACE_CONTROL_OK
     );
-    let (_, map) = get_map(&connection, rfq_qblox_get_acquisition_channel_map, QRM_SLOT);
+    let (_, map) = get_map(
+        &connection,
+        qrace_control_qblox_get_acquisition_channel_map,
+        QRM_SLOT,
+    );
     assert_eq!(map, Some([vec![1], vec![0]]));
 }
 
@@ -271,14 +338,21 @@ fn a_channel_map_that_cannot_be_set_is_invalid_input() {
     let connection = connect();
 
     // A module that only plays has no inputs to connect.
-    let set = rfq_qblox_set_acquisition_channel_map;
+    let set = qrace_control_qblox_set_acquisition_channel_map;
     assert_eq!(
         set_map(&connection, set, QCM_SLOT, [&[0], &[1]]),
-        RfqStatus::RFQ_INVALID_INPUT
+        QraceControlStatus::QRACE_CONTROL_INVALID_INPUT
     );
-    let (status, map) = get_map(&connection, rfq_qblox_get_acquisition_channel_map, QCM_SLOT);
-    assert_eq!((status, map), (RfqStatus::RFQ_INVALID_INPUT, None));
-    let missing = RfqChannelMap {
+    let (status, map) = get_map(
+        &connection,
+        qrace_control_qblox_get_acquisition_channel_map,
+        QCM_SLOT,
+    );
+    assert_eq!(
+        (status, map),
+        (QraceControlStatus::QRACE_CONTROL_INVALID_INPUT, None)
+    );
+    let missing = QraceControlChannelMap {
         path0: ptr::null(),
         path0_length: 1,
         path1: ptr::null(),
@@ -286,48 +360,65 @@ fn a_channel_map_that_cannot_be_set_is_invalid_input() {
     };
     for map in [ptr::null(), &raw const missing] {
         // SAFETY: the handle is open; a null pointer is refused, not read.
-        let status =
-            unsafe { rfq_qblox_set_channel_map(connection.cluster, QCM_SLOT, SEQUENCER, map) };
-        assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
+        let status = unsafe {
+            qrace_control_qblox_set_channel_map(connection.cluster, QCM_SLOT, SEQUENCER, map)
+        };
+        assert_eq!(status, QraceControlStatus::QRACE_CONTROL_INVALID_INPUT);
     }
 }
 
 #[test]
 fn a_module_parameter_is_set_and_read_back() {
     let connection = connect();
-    let offset = RfqModuleParameter::RFQ_DAC_OFFSET;
-    let gain = RfqModuleParameter::RFQ_INPUT_GAIN;
+    let offset = QraceControlModuleParameter::QRACE_CONTROL_DAC_OFFSET;
+    let gain = QraceControlModuleParameter::QRACE_CONTROL_INPUT_GAIN;
 
     let status = set_parameter(&connection, QCM_SLOT, offset, 1, 0.25);
-    assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+    assert_eq!(
+        status,
+        QraceControlStatus::QRACE_CONTROL_OK,
+        "{}",
+        get_last_error()
+    );
     assert_eq!(
         get_parameter(&connection, QCM_SLOT, offset, 1),
-        (RfqStatus::RFQ_OK, 0.25)
+        (QraceControlStatus::QRACE_CONTROL_OK, 0.25)
     );
     let status = set_parameter(&connection, QRM_SLOT, gain, 0, 6.0);
-    assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+    assert_eq!(
+        status,
+        QraceControlStatus::QRACE_CONTROL_OK,
+        "{}",
+        get_last_error()
+    );
     assert_eq!(
         get_parameter(&connection, QRM_SLOT, gain, 0),
-        (RfqStatus::RFQ_OK, 6.0)
+        (QraceControlStatus::QRACE_CONTROL_OK, 6.0)
     );
 }
 
 #[test]
 fn a_module_parameter_that_cannot_be_set_is_invalid_input() {
     let connection = connect();
-    let offset = RfqModuleParameter::RFQ_DAC_OFFSET;
-    let gain = RfqModuleParameter::RFQ_INPUT_GAIN;
+    let offset = QraceControlModuleParameter::QRACE_CONTROL_DAC_OFFSET;
+    let gain = QraceControlModuleParameter::QRACE_CONTROL_INPUT_GAIN;
 
     let status = set_parameter(&connection, QRM_SLOT, gain, 0, 6.5);
-    assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
+    assert_eq!(status, QraceControlStatus::QRACE_CONTROL_INVALID_INPUT);
     let (status, value) = get_parameter(&connection, EMPTY_SLOT, offset, 0);
-    assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
+    assert_eq!(status, QraceControlStatus::QRACE_CONTROL_INVALID_INPUT);
     assert!(value.is_nan());
     // SAFETY: the handle is open; a null pointer is refused.
     let status = unsafe {
-        rfq_qblox_get_module_parameter(connection.cluster, QCM_SLOT, offset, 0, ptr::null_mut())
+        qrace_control_qblox_get_module_parameter(
+            connection.cluster,
+            QCM_SLOT,
+            offset,
+            0,
+            ptr::null_mut(),
+        )
     };
-    assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
+    assert_eq!(status, QraceControlStatus::QRACE_CONTROL_INVALID_INPUT);
     assert!(get_last_error().contains("'value'"), "{}", get_last_error());
 }
 
@@ -336,21 +427,39 @@ fn a_scope_configuration_is_read_and_updated() {
     let connection = connect();
     let mut json = ptr::null_mut();
     // SAFETY: the handle is open and `json` is a local the callee may write to.
-    let status = unsafe { rfq_qblox_get_scope_config(connection.cluster, QRM_SLOT, &mut json) };
-    assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+    let status =
+        unsafe { qrace_control_qblox_get_scope_config(connection.cluster, QRM_SLOT, &mut json) };
+    assert_eq!(
+        status,
+        QraceControlStatus::QRACE_CONTROL_OK,
+        "{}",
+        get_last_error()
+    );
     let before = take_json(json);
     let (pointer, value) = get_first_number(&before, String::new()).unwrap();
     let changes = CString::new(json!({pointer.clone(): value + 1.0}).to_string()).unwrap();
 
     // SAFETY: the handle is open and `changes` is a C string.
-    let status =
-        unsafe { rfq_qblox_update_scope_config(connection.cluster, QRM_SLOT, changes.as_ptr()) };
+    let status = unsafe {
+        qrace_control_qblox_update_scope_config(connection.cluster, QRM_SLOT, changes.as_ptr())
+    };
 
-    assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+    assert_eq!(
+        status,
+        QraceControlStatus::QRACE_CONTROL_OK,
+        "{}",
+        get_last_error()
+    );
     let mut json = ptr::null_mut();
     // SAFETY: as above.
-    let status = unsafe { rfq_qblox_get_scope_config(connection.cluster, QRM_SLOT, &mut json) };
-    assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+    let status =
+        unsafe { qrace_control_qblox_get_scope_config(connection.cluster, QRM_SLOT, &mut json) };
+    assert_eq!(
+        status,
+        QraceControlStatus::QRACE_CONTROL_OK,
+        "{}",
+        get_last_error()
+    );
     let after = take_json(json);
     assert_eq!(
         after.pointer(&pointer).and_then(Value::as_f64),
@@ -360,8 +469,9 @@ fn a_scope_configuration_is_read_and_updated() {
     // A module that only plays has no scope.
     let mut json = ptr::null_mut();
     // SAFETY: as above.
-    let status = unsafe { rfq_qblox_get_scope_config(connection.cluster, QCM_SLOT, &mut json) };
-    assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
+    let status =
+        unsafe { qrace_control_qblox_get_scope_config(connection.cluster, QCM_SLOT, &mut json) };
+    assert_eq!(status, QraceControlStatus::QRACE_CONTROL_INVALID_INPUT);
     assert!(json.is_null());
 }
 
@@ -372,18 +482,18 @@ fn the_reference_source_is_set() {
     // SAFETY: the handle is open.
     let statuses = unsafe {
         [
-            rfq_qblox_set_reference_source(connection.cluster, false),
-            rfq_qblox_set_reference_source(connection.cluster, true),
-            rfq_qblox_set_reference_source(ptr::null_mut(), true),
+            qrace_control_qblox_set_reference_source(connection.cluster, false),
+            qrace_control_qblox_set_reference_source(connection.cluster, true),
+            qrace_control_qblox_set_reference_source(ptr::null_mut(), true),
         ]
     };
 
     assert_eq!(
         statuses,
         [
-            RfqStatus::RFQ_OK,
-            RfqStatus::RFQ_OK,
-            RfqStatus::RFQ_INVALID_INPUT
+            QraceControlStatus::QRACE_CONTROL_OK,
+            QraceControlStatus::QRACE_CONTROL_OK,
+            QraceControlStatus::QRACE_CONTROL_INVALID_INPUT
         ]
     );
 }
@@ -399,50 +509,105 @@ fn a_channel_of_a_qtm_is_read_and_updated() {
 
     // SAFETY: the handle is open and `changes` is a C string.
     let status = unsafe {
-        rfq_qblox_update_io_channel_config(connection.cluster, QTM_SLOT, CHANNEL, changes.as_ptr())
+        qrace_control_qblox_update_io_channel_config(
+            connection.cluster,
+            QTM_SLOT,
+            CHANNEL,
+            changes.as_ptr(),
+        )
     };
 
-    assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+    assert_eq!(
+        status,
+        QraceControlStatus::QRACE_CONTROL_OK,
+        "{}",
+        get_last_error()
+    );
     let mut json = ptr::null_mut();
     // SAFETY: the handle is open and `json` is a local the callee may write to.
     let status = unsafe {
-        rfq_qblox_get_io_channel_config(connection.cluster, QTM_SLOT, CHANNEL, &mut json)
+        qrace_control_qblox_get_io_channel_config(connection.cluster, QTM_SLOT, CHANNEL, &mut json)
     };
-    assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+    assert_eq!(
+        status,
+        QraceControlStatus::QRACE_CONTROL_OK,
+        "{}",
+        get_last_error()
+    );
     assert_eq!(take_json(json)["out_mode"], "high");
     let mut json = ptr::null_mut();
     // SAFETY: as above.
     let status = unsafe {
-        rfq_qblox_get_io_channel_scope_data(connection.cluster, QTM_SLOT, CHANNEL, &mut json)
+        qrace_control_qblox_get_io_channel_scope_data(
+            connection.cluster,
+            QTM_SLOT,
+            CHANNEL,
+            &mut json,
+        )
     };
-    assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+    assert_eq!(
+        status,
+        QraceControlStatus::QRACE_CONTROL_OK,
+        "{}",
+        get_last_error()
+    );
     assert_eq!(take_json(json), json!([0, 1, 1]));
 
     // Another module has no such channels, a QTM has eight, and a setting must be one it has.
     let unknown = CString::new(json!({"no_such": 1}).to_string()).unwrap();
     for (slot, channel, changes, status) in [
-        (QRM_SLOT, CHANNEL, &changes, RfqStatus::RFQ_INVALID_INPUT),
-        (QTM_SLOT, 8, &changes, RfqStatus::RFQ_INVALID_INPUT),
-        (QTM_SLOT, CHANNEL, &unknown, RfqStatus::RFQ_INVALID_INPUT),
+        (
+            QRM_SLOT,
+            CHANNEL,
+            &changes,
+            QraceControlStatus::QRACE_CONTROL_INVALID_INPUT,
+        ),
+        (
+            QTM_SLOT,
+            8,
+            &changes,
+            QraceControlStatus::QRACE_CONTROL_INVALID_INPUT,
+        ),
+        (
+            QTM_SLOT,
+            CHANNEL,
+            &unknown,
+            QraceControlStatus::QRACE_CONTROL_INVALID_INPUT,
+        ),
     ] {
         // SAFETY: the handle is open and `changes` is a C string.
         let result = unsafe {
-            rfq_qblox_update_io_channel_config(connection.cluster, slot, channel, changes.as_ptr())
+            qrace_control_qblox_update_io_channel_config(
+                connection.cluster,
+                slot,
+                channel,
+                changes.as_ptr(),
+            )
         };
         assert_eq!(result, status, "slot {slot}, channel {channel}");
     }
     let mut json = ptr::null_mut();
     // SAFETY: the handle is open; a null `json` is refused.
     let status = unsafe {
-        rfq_qblox_get_io_channel_scope_data(connection.cluster, QRM_SLOT, CHANNEL, &mut json)
+        qrace_control_qblox_get_io_channel_scope_data(
+            connection.cluster,
+            QRM_SLOT,
+            CHANNEL,
+            &mut json,
+        )
     };
-    assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
+    assert_eq!(status, QraceControlStatus::QRACE_CONTROL_INVALID_INPUT);
     assert!(json.is_null());
     // SAFETY: as above.
     let status = unsafe {
-        rfq_qblox_get_io_channel_config(connection.cluster, QTM_SLOT, CHANNEL, ptr::null_mut())
+        qrace_control_qblox_get_io_channel_config(
+            connection.cluster,
+            QTM_SLOT,
+            CHANNEL,
+            ptr::null_mut(),
+        )
     };
-    assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
+    assert_eq!(status, QraceControlStatus::QRACE_CONTROL_INVALID_INPUT);
 }
 
 fn get_first_number(value: &Value, pointer: String) -> Option<(String, f64)> {

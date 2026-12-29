@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,8 +14,10 @@
 
 use std::time::Duration;
 
-use rfqontrol::qblox::CompiledInstructions;
-use rfqontrol::schedule::{ConversionOptions, Input, QuantumDevice, TimedSchedule, get_duration};
+use qrace_control::qblox::CompiledInstructions;
+use qrace_control::schedule::{
+    ConversionOptions, Input, QuantumDevice, TimedSchedule, get_duration,
+};
 use serde_json::{Value, json};
 
 use crate::Error;
@@ -96,18 +98,20 @@ fn get_timed_schedule(
     options: &ConversionOptions,
     repetitions: u32,
 ) -> Result<TimedSchedule, Error> {
-    // Every gate of a node has a defcal in the device file, so rfqontrol is given no gates of its own.
+    // Every gate of a node has a defcal in the device file, so qrace-control is given no gates of its own.
     let device = QuantumDevice::from_json(r#"{"elements": {}}"#)?;
-    // As `rfqontrol::compile_with`, keeping the timed schedule for how long the program plays.
-    let tree = rfqontrol::qasm::parse(program)?;
-    let mut schedule = rfqontrol::schedule::convert_to_schedule_with(&tree, options)?;
+    // As `qrace_control::compile_with`, keeping the timed schedule for how long the program plays.
+    let tree = qrace_control::qasm::parse(program)?;
+    let mut schedule = qrace_control::schedule::convert_to_schedule_with(&tree, options)?;
     if schedule.operations.is_empty() {
         return Err(Error::invalid_input(
             "the program has nothing to run: no gate, reset, delay or measurement",
         ));
     }
     schedule.repetitions = repetitions;
-    Ok(rfqontrol::schedule::compile_to_device(&schedule, &device)?)
+    Ok(qrace_control::schedule::compile_to_device(
+        &schedule, &device,
+    )?)
 }
 
 /// The instructions of each cluster that plays the schedule.
@@ -115,7 +119,7 @@ fn get_instructions(
     timed: &TimedSchedule,
     config: &SessionConfig,
 ) -> Result<CompiledInstructions, Error> {
-    let instructions = rfqontrol::qblox::compile(timed, &config.hardware)?;
+    let instructions = qrace_control::qblox::compile(timed, &config.hardware)?;
     if instructions.clusters.is_empty() {
         return Err(Error::invalid_input(
             "the program has nothing to run: it plays no pulse and measures nothing",

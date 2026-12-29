@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,9 +10,9 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-using Alqontrol.Generated;
+using Qrace.Generated;
 
-namespace Alqontrol;
+namespace Qrace;
 
 /// <summary>
 /// Simulates circuits. A call may take long and cannot be stopped: a program that has other work to do
@@ -28,7 +28,7 @@ public static class Simulator
         using var handleOfOptions = WriteOptions(options ?? new SimulationOptions());
         // A circuit is used by one call at a time: a copy leaves this one to other threads.
         using var copy = circuit.Copy();
-        using var result = AlqApi.Simulate(copy.Handle, handleOfOptions);
+        using var result = QraceApi.Simulate(copy.Handle, handleOfOptions);
         return new SimulationResult(result);
     }
 
@@ -40,7 +40,7 @@ public static class Simulator
     {
         ArgumentNullException.ThrowIfNull(circuit);
         using var copy = circuit.Copy();
-        return new Statevector(AlqApi.GetStatevector(copy.Handle));
+        return new Statevector(QraceApi.GetStatevector(copy.Handle));
     }
 
     /// <summary>
@@ -56,8 +56,8 @@ public static class Simulator
         ArgumentNullException.ThrowIfNull(circuit);
         ArgumentNullException.ThrowIfNull(observable);
         using var copy = circuit.Copy();
-        using var copyOfObservable = AlqApi.SparsePauliOpCopy(observable.Handle);
-        return AlqApi.GetExpectationValue(copy.Handle, copyOfObservable);
+        using var copyOfObservable = QraceApi.SparsePauliOpCopy(observable.Handle);
+        return QraceApi.GetExpectationValue(copy.Handle, copyOfObservable);
     }
 
     /// <summary>
@@ -76,8 +76,8 @@ public static class Simulator
         ArgumentNullException.ThrowIfNull(observable);
         using var handleOfOptions = WriteOptions(options ?? new SimulationOptions());
         using var copy = circuit.Copy();
-        using var copyOfObservable = AlqApi.SparsePauliOpCopy(observable.Handle);
-        return AlqApi.EstimateExpectationValue(copy.Handle, copyOfObservable, handleOfOptions);
+        using var copyOfObservable = QraceApi.SparsePauliOpCopy(observable.Handle);
+        return QraceApi.EstimateExpectationValue(copy.Handle, copyOfObservable, handleOfOptions);
     }
 
     /// <summary>
@@ -98,56 +98,56 @@ public static class Simulator
         var (names, numbers) = Arguments.CheckNamedNumbers(values, nameof(values));
         ArgumentNullException.ThrowIfNull(observable);
         using var copy = circuit.Copy();
-        using var copyOfObservable = AlqApi.SparsePauliOpCopy(observable.Handle);
-        using var gradient = AlqApi.GetGradient(copy.Handle, names, numbers, copyOfObservable);
-        return AlqApi.GradientGetValues(gradient);
+        using var copyOfObservable = QraceApi.SparsePauliOpCopy(observable.Handle);
+        using var gradient = QraceApi.GetGradient(copy.Handle, names, numbers, copyOfObservable);
+        return QraceApi.GradientGetValues(gradient);
     }
 
     /// <summary>Copies options into the library, for the caller to dispose of.</summary>
-    private static AlqSimulationOptions WriteOptions(SimulationOptions options)
+    private static QraceSimulationOptions WriteOptions(SimulationOptions options)
     {
-        var handle = AlqApi.SimulationOptionsNew();
+        var handle = QraceApi.SimulationOptionsNew();
         if (options.Shots is long shots)
         {
             ArgumentOutOfRangeException.ThrowIfNegative(shots, nameof(options.Shots));
-            AlqApi.SimulationOptionsSetShots(handle, (ulong)shots);
+            QraceApi.SimulationOptionsSetShots(handle, (ulong)shots);
         }
         if (options.Seed is ulong seed)
         {
-            AlqApi.SimulationOptionsSetSeed(handle, seed);
+            QraceApi.SimulationOptionsSetSeed(handle, seed);
         }
         if (options.MaxQubits is int maxQubits)
         {
-            AlqApi.SimulationOptionsSetMaxQubits(handle, Arguments.CheckCount(maxQubits, nameof(options.MaxQubits)));
+            QraceApi.SimulationOptionsSetMaxQubits(handle, Arguments.CheckCount(maxQubits, nameof(options.MaxQubits)));
         }
         if (options.Noise is NoiseModel noise)
         {
             using var handleOfNoise = WriteNoise(noise);
-            AlqApi.SimulationOptionsSetNoise(handle, handleOfNoise);
+            QraceApi.SimulationOptionsSetNoise(handle, handleOfNoise);
         }
         return handle;
     }
 
     /// <summary>Copies a noise model into the library, for the caller to dispose of.</summary>
-    private static AlqNoiseModel WriteNoise(NoiseModel noise)
+    private static QraceNoiseModel WriteNoise(NoiseModel noise)
     {
-        var handle = AlqApi.NoiseModelNew();
-        AlqApi.NoiseModelSetBitFlip(handle, noise.BitFlip);
-        AlqApi.NoiseModelSetPhaseFlip(handle, noise.PhaseFlip);
-        AlqApi.NoiseModelSetDepolarizing(handle, noise.Depolarizing);
-        AlqApi.NoiseModelSetDepolarizingTwoQubit(handle, noise.DepolarizingTwoQubit);
-        AlqApi.NoiseModelSetDepolarizingPair(handle, noise.DepolarizingPair);
-        AlqApi.NoiseModelSetReadout0As1(handle, noise.Readout0As1);
-        AlqApi.NoiseModelSetReadout1As0(handle, noise.Readout1As0);
+        var handle = QraceApi.NoiseModelNew();
+        QraceApi.NoiseModelSetBitFlip(handle, noise.BitFlip);
+        QraceApi.NoiseModelSetPhaseFlip(handle, noise.PhaseFlip);
+        QraceApi.NoiseModelSetDepolarizing(handle, noise.Depolarizing);
+        QraceApi.NoiseModelSetDepolarizingTwoQubit(handle, noise.DepolarizingTwoQubit);
+        QraceApi.NoiseModelSetDepolarizingPair(handle, noise.DepolarizingPair);
+        QraceApi.NoiseModelSetReadout0As1(handle, noise.Readout0As1);
+        QraceApi.NoiseModelSetReadout1As0(handle, noise.Readout1As0);
         if (noise.Relaxation is Relaxation relaxation)
         {
-            AlqApi.NoiseModelSetRelaxation(handle, relaxation.T1, relaxation.T2, relaxation.GateSeconds);
+            QraceApi.NoiseModelSetRelaxation(handle, relaxation.T1, relaxation.T2, relaxation.GateSeconds);
         }
         foreach (var local in noise.Local)
         {
             var qubits = Arguments.CheckCounts(local.Qubits, nameof(local.Qubits), "A qubit with noise");
             using var handleOfLocal = WriteNoise(local.Noise);
-            AlqApi.NoiseModelAddLocal(handle, local.Gate, qubits, handleOfLocal);
+            QraceApi.NoiseModelAddLocal(handle, local.Gate, qubits, handleOfLocal);
         }
         return handle;
     }

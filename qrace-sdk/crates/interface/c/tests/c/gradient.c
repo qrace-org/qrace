@@ -1,7 +1,7 @@
 /*
- * This code is part of alqontrol.
+ * This code is part of qrace.
  *
- * (C) Copyright Chalmers Next Labs 2026
+ * (C) Copyright Chalmers Next Labs AB 2026
  *
  * This code is licensed under the Apache License, Version 2.0. You may
  * obtain a copy of this license in the LICENSE file in the root directory
@@ -26,93 +26,93 @@ static bool is_near(double value, double expected) {
     return fabs(value - expected) < 1e-8;
 }
 
-static AlqQuantumCircuit *read_circuit(const char *qasm) {
-    AlqQuantumCircuit *circuit = NULL;
-    CHECK(alq_quantum_circuit_from_qasm(qasm, &circuit) == ALQ_OK);
+static QraceQuantumCircuit *read_circuit(const char *qasm) {
+    QraceQuantumCircuit *circuit = NULL;
+    CHECK(qrace_quantum_circuit_from_qasm(qasm, &circuit) == QRACE_OK);
     return circuit;
 }
 
 /* An observable of one Pauli string, times 2. */
-static AlqSparsePauliOp *new_observable(const char *label) {
-    AlqSparsePauliOp *observable = NULL;
+static QraceSparsePauliOp *new_observable(const char *label) {
+    QraceSparsePauliOp *observable = NULL;
     double coefficient = 2.0;
-    CHECK(alq_sparse_pauli_op_from_list(&label, 1, &coefficient, 1, &observable) == ALQ_OK);
+    CHECK(qrace_sparse_pauli_op_from_list(&label, 1, &coefficient, 1, &observable) == QRACE_OK);
     return observable;
 }
 
 static void a_gradient_has_a_number_a_parameter(void) {
-    AlqQuantumCircuit *circuit = read_circuit(TWO_ANGLES);
-    AlqSparsePauliOp *observable = new_observable("ZZ");
-    AlqGradient *gradient = NULL;
+    QraceQuantumCircuit *circuit = read_circuit(TWO_ANGLES);
+    QraceSparsePauliOp *observable = new_observable("ZZ");
+    QraceGradient *gradient = NULL;
     /* The values are given in another order than the circuit has its parameters in. */
     const char *names[] = {"b", "a"};
     const double angles[] = {0.3, 0.7};
     const double *values = NULL;
     size_t count = 0;
 
-    CHECK(alq_get_gradient(circuit, names, 2, angles, 2, observable, &gradient) == ALQ_OK);
+    CHECK(qrace_get_gradient(circuit, names, 2, angles, 2, observable, &gradient) == QRACE_OK);
 
-    CHECK(alq_gradient_get_values(gradient, &values, &count) == ALQ_OK);
+    CHECK(qrace_gradient_get_values(gradient, &values, &count) == QRACE_OK);
     CHECK(count == 2);
     CHECK(is_near(values[0], -2.0 * sin(0.7) * cos(0.3)));
     CHECK(is_near(values[1], -2.0 * cos(0.7) * sin(0.3)));
-    alq_gradient_free(gradient);
-    alq_sparse_pauli_op_free(observable);
-    alq_quantum_circuit_free(circuit);
+    qrace_gradient_free(gradient);
+    qrace_sparse_pauli_op_free(observable);
+    qrace_quantum_circuit_free(circuit);
 }
 
 static void a_circuit_without_parameters_has_an_empty_gradient(void) {
-    AlqQuantumCircuit *circuit = read_circuit("qubit q; h q;");
-    AlqSparsePauliOp *observable = new_observable("Z");
-    AlqGradient *gradient = NULL;
+    QraceQuantumCircuit *circuit = read_circuit("qubit q; h q;");
+    QraceSparsePauliOp *observable = new_observable("Z");
+    QraceGradient *gradient = NULL;
     const double *values = NULL;
     size_t count = 7;
 
-    CHECK(alq_get_gradient(circuit, NULL, 0, NULL, 0, observable, &gradient) == ALQ_OK);
+    CHECK(qrace_get_gradient(circuit, NULL, 0, NULL, 0, observable, &gradient) == QRACE_OK);
 
-    CHECK(alq_gradient_get_values(gradient, &values, &count) == ALQ_OK);
+    CHECK(qrace_gradient_get_values(gradient, &values, &count) == QRACE_OK);
     CHECK(count == 0);
-    alq_gradient_free(gradient);
-    alq_sparse_pauli_op_free(observable);
-    alq_quantum_circuit_free(circuit);
+    qrace_gradient_free(gradient);
+    qrace_sparse_pauli_op_free(observable);
+    qrace_quantum_circuit_free(circuit);
 }
 
 static void an_observable_outlives_the_one_it_is_a_copy_of(void) {
-    AlqSparsePauliOp *observable = new_observable("ZZ");
-    AlqSparsePauliOp *copy = NULL;
-    AlqPauliTerm term;
+    QraceSparsePauliOp *observable = new_observable("ZZ");
+    QraceSparsePauliOp *copy = NULL;
+    QracePauliTerm term;
 
-    CHECK(alq_sparse_pauli_op_copy(observable, &copy) == ALQ_OK);
-    alq_sparse_pauli_op_free(observable);
+    CHECK(qrace_sparse_pauli_op_copy(observable, &copy) == QRACE_OK);
+    qrace_sparse_pauli_op_free(observable);
 
-    CHECK(alq_sparse_pauli_op_get_term(copy, 0, &term) == ALQ_OK);
+    CHECK(qrace_sparse_pauli_op_get_term(copy, 0, &term) == QRACE_OK);
     CHECK(term.label[0] == 'Z' && term.coefficient == 2.0);
-    alq_sparse_pauli_op_free(copy);
+    qrace_sparse_pauli_op_free(copy);
 }
 
 static void what_has_no_gradient_is_refused(void) {
-    AlqQuantumCircuit *circuit = read_circuit(TWO_ANGLES);
-    AlqQuantumCircuit *measured =
+    QraceQuantumCircuit *circuit = read_circuit(TWO_ANGLES);
+    QraceQuantumCircuit *measured =
         read_circuit("input float a; qubit q; bit c; rx(a) q; c = measure q; h q;");
-    AlqSparsePauliOp *observable = new_observable("ZZ");
-    AlqSparsePauliOp *small_observable = new_observable("Z");
-    AlqGradient *gradient = NULL;
+    QraceSparsePauliOp *observable = new_observable("ZZ");
+    QraceSparsePauliOp *small_observable = new_observable("Z");
+    QraceGradient *gradient = NULL;
     const char *names[] = {"a", "b"};
     const double angles[] = {0.3, 0.7};
 
-    CHECK(alq_get_gradient(circuit, names, 1, angles, 1, observable, &gradient) ==
-          ALQ_INVALID_INPUT);
-    CHECK(alq_get_gradient(circuit, names, 2, angles, 1, observable, &gradient) ==
-          ALQ_INVALID_INPUT);
-    CHECK(alq_get_gradient(circuit, names, 2, angles, 2, small_observable, &gradient) ==
-          ALQ_INVALID_INPUT);
-    CHECK(alq_get_gradient(measured, names, 1, angles, 1, small_observable, &gradient) ==
-          ALQ_INVALID_INPUT);
+    CHECK(qrace_get_gradient(circuit, names, 1, angles, 1, observable, &gradient) ==
+          QRACE_INVALID_INPUT);
+    CHECK(qrace_get_gradient(circuit, names, 2, angles, 1, observable, &gradient) ==
+          QRACE_INVALID_INPUT);
+    CHECK(qrace_get_gradient(circuit, names, 2, angles, 2, small_observable, &gradient) ==
+          QRACE_INVALID_INPUT);
+    CHECK(qrace_get_gradient(measured, names, 1, angles, 1, small_observable, &gradient) ==
+          QRACE_INVALID_INPUT);
     CHECK(gradient == NULL);
-    alq_sparse_pauli_op_free(small_observable);
-    alq_sparse_pauli_op_free(observable);
-    alq_quantum_circuit_free(measured);
-    alq_quantum_circuit_free(circuit);
+    qrace_sparse_pauli_op_free(small_observable);
+    qrace_sparse_pauli_op_free(observable);
+    qrace_quantum_circuit_free(measured);
+    qrace_quantum_circuit_free(circuit);
 }
 
 int main(void) {

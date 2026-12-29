@@ -1,6 +1,6 @@
-# This code is part of rfqontrol-tuner.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -14,7 +14,7 @@ require 'utils/two_transmons'
 
 # The files a session is opened with, recorded datasets, and what is refused of them.
 class DocumentsTest < Minitest::Test
-  include RfqontrolTuner
+  include Qrace::Tuner
 
   def test_each_configuration_reads_its_file_and_what_it_writes
     {
@@ -48,17 +48,17 @@ class DocumentsTest < Minitest::Test
   end
 
   def test_a_recorded_dataset_is_read_and_analysed
-    dataset = RfqontrolTuner.read_dataset(TwoTransmons::RECORDED)
+    dataset = Qrace::Tuner.read_dataset(TwoTransmons::RECORDED)
 
     refute_empty dataset.variables
     dataset.variables.each_value { |variable| assert_equal variable.shape.reduce(1, :*), variable.values.length }
     assert_kind_of Hash, dataset.attributes
-    fits = RfqontrolTuner.analyse('resonator_spectroscopy', TwoTransmons::RECORDED, 'q06')
+    fits = Qrace::Tuner.analyse('resonator_spectroscopy', TwoTransmons::RECORDED, 'q06')
     assert_operator fits['frequency'].value, :>, 6e9
   end
 
   def test_a_dataset_that_is_not_there_is_refused
-    error = assert_raises(Error) { RfqontrolTuner.read_dataset('missing') }
+    error = assert_raises(Error) { Qrace::Tuner.read_dataset('missing') }
 
     assert_equal :io, error.kind
   end

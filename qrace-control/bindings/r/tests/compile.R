@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -10,7 +10,7 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-library(rfqontrol)
+library(qrace.control)
 source("utils/checks.R")
 source("utils/two_qubits.R")
 
@@ -125,7 +125,7 @@ test("dt is as long as it is told to be", {
 test("A mistake in a program is an error with where it is", {
   error <- get_error(compile_two_qubits("qubit q;\n\n  \u00a4"))
 
-  stopifnot(is_rfqontrol_error(error, "invalid_input"), error$line == 3, error$column == 3)
+  stopifnot(is_control_error(error, "invalid_input"), error$line == 3, error$column == 3)
 })
 
 test("A text in another encoding reaches the library as UTF-8", {
@@ -133,7 +133,7 @@ test("A text in another encoding reaches the library as UTF-8", {
 
   error <- get_error(compile_two_qubits(latin))
 
-  stopifnot(is_rfqontrol_error(error, "invalid_input"), error$line == 2, error$column == 1)
+  stopifnot(is_control_error(error, "invalid_input"), error$line == 2, error$column == 1)
 })
 
 test("A date, or another value with a class, is no input", {
@@ -148,7 +148,7 @@ test("A date, or another value with a class, is no input", {
 })
 
 test("What cannot be used is refused", {
-  stopifnot(is_rfqontrol_error(get_error(compile_two_qubits(one, max_operations = 1)), "unsupported"))
+  stopifnot(is_control_error(get_error(compile_two_qubits(one, max_operations = 1)), "unsupported"))
   get_error(compile_two_qubits(one, repetitions = -1))
   get_error(compile_two_qubits(one, repetitions = 1.5))
   get_error(compile_two_qubits(one, repetitions = NA))

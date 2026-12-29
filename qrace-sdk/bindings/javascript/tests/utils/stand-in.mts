@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -16,7 +16,7 @@ import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
-const COMMAND = ['run', '--quiet', '--release', '--locked', '--package', 'alqontrol-stand-in'];
+const COMMAND = ['run', '--quiet', '--release', '--locked', '--package', 'qrace-sdk-stand-in'];
 
 /** The private key of `lab`, a client that the stand-in knows. */
 export const CLIENT_KEY = `${ROOT}crates/remote/stand-in/client_key.pem`;

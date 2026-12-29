@@ -1,21 +1,21 @@
 # Java
 
-The package is in `bindings/java`, for Java 22 or later. It is written by hand over a low layer that rfqontrol's
+The package is in `bindings/java`, for Java 22 or later. It is written by hand over a low layer that qrace-control's
 generator makes from the [C ABI](c-abi.md), and does what [the session](session.md) does in Rust.
 
 ```java
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
-import rfqontrol.Chip;
-import rfqontrol.Twin;
-import rfqontrol.TwinOptions;
-import rfqontrol.Wiring;
-import rfqontrol.tuner.DeviceConfig;
-import rfqontrol.tuner.HardwareConfig;
-import rfqontrol.tuner.NodeConfig;
-import rfqontrol.tuner.Session;
-import rfqontrol.tuner.SessionOptions;
+import qrace.control.Chip;
+import qrace.control.Twin;
+import qrace.control.TwinOptions;
+import qrace.control.Wiring;
+import qrace.tuner.DeviceConfig;
+import qrace.tuner.HardwareConfig;
+import qrace.tuner.NodeConfig;
+import qrace.tuner.Session;
+import qrace.tuner.SessionOptions;
 
 public class TuneQubit {
     public static void main(String[] args) throws Exception {
@@ -33,19 +33,19 @@ public class TuneQubit {
                     run.fits().get("q06").forEach(
                         (name, fit) -> System.out.println(run.node() + ": " + name + " = " + fit.value()));
                 }
-                System.out.println(session.getDeviceFile()); // the calibrated gates, for rfqontrol
+                System.out.println(session.getDeviceFile()); // the calibrated gates, for qrace-control
             }
         }
     }
 }
 ```
 
-The files are in `crates/tuner/tests/chips/two_transmons`. The twin is that of rfqontrol's package. With real
+The files are in `crates/tuner/tests/chips/two_transmons`. The twin is that of qrace-control's package. With real
 instruments, leave it out and give the session the address of each cluster: `Map.of("cluster0", "192.168.0.2")`.
 
 ## Install
 
-`placeholder:rfqontrol-tuner` stands for the name of the package, which is not chosen yet, and nothing is published.
+Nothing is published yet.
 Build it from a checkout, with a Rust toolchain and a JDK:
 
 ```sh
@@ -62,11 +62,11 @@ repositories {
 }
 
 dependencies {
-    implementation("placeholder:rfqontrol-tuner:2026.12.0")
+    implementation("io.github.qrace-org:qrace-tuner:2026.12.0")
 }
 ```
 
-Run a program with `--enable-native-access=ALL-UNNAMED`, or with `rfqontrol.tuner` in its place where the package is a
+Run a program with `--enable-native-access=ALL-UNNAMED`, or with `qrace.tuner` in its place where the package is a
 module: Java warns of one that calls a library of C.
 
 ## Open a session
@@ -105,7 +105,7 @@ Threads may share a session. A call waits for the one before it, but while a tun
 | `runNode(node)` | Runs one node, calibrated or not, and gives its `NodeRun`. |
 | `stop()` | Asks a tune to stop before its next node, and a coupler's node, of a tune or of `runNode`, before its next current. The call that runs it then throws an exception of the kind `STOPPED`. |
 | `getDeviceState()` | Gives what was found so far, to save with `toJson()` or start a later session from. |
-| `getDeviceFile()` | Gives the calibrated gates as OpenPulse, for a program of rfqontrol to include as `device.inc`. |
+| `getDeviceFile()` | Gives the calibrated gates as OpenPulse, for a program of qrace-control to include as `device.inc`. |
 | `close()` | Closes the connections. A tune is stopped, as by `stop()`, and they close as it ends. |
 
 `onProgress`, which may be left out, is told as each node starts and as it ends. Its `Progress` has the `node`, its
@@ -125,7 +125,7 @@ Java has no parser of its own.
 
 ```java
 import java.nio.file.Path;
-import rfqontrol.tuner.Recordings;
+import qrace.tuner.Recordings;
 
 public class Analyse {
     public static void main(String[] args) {
@@ -138,7 +138,7 @@ public class Analyse {
 
 ## Errors
 
-What the library refuses, and what fails on an instrument, is an `RfqontrolTunerException`. Its `getMessage()` says why,
+What the library refuses, and what fails on an instrument, is a `TunerException`. Its `getMessage()` says why,
 and its `getKind()` what went wrong: `CONNECTION`, `TIMEOUT`, `PROTOCOL`, `INSTRUMENT`, `UNSUPPORTED`, `INVALID_INPUT`,
 `STOPPED`, `IO`, `ANALYSIS_FAILED` or `INTERNAL_ERROR`. An argument that cannot be used is an
 `IllegalArgumentException`, or a `NullPointerException` if it is null, with its name. A call on a session that is closed

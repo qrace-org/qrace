@@ -1,5 +1,5 @@
 [package]
-name = "rfqontrol-timeouts"
+name = "qrace-control-timeouts"
 description = "Timeouts of a connection that hold though signals interrupt a wait"
 version.workspace = true
 edition.workspace = true

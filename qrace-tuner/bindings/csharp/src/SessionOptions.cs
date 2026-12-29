@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,9 +10,9 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-using RfqontrolTuner.Generated;
+using QraceTuner.Generated;
 
-namespace RfqontrolTuner;
+namespace Qrace.Tuner;
 
 /// <summary>What a session is opened with.</summary>
 public sealed record SessionOptions
@@ -59,40 +59,40 @@ public sealed record SessionOptions
         new Dictionary<string, IReadOnlyList<string>>();
 
     /// <summary>Gives the options as the library takes them.</summary>
-    internal RfqTunerSessionConfig Write()
+    internal QraceTunerSessionConfig Write()
     {
         ArgumentNullException.ThrowIfNull(DeviceConfig);
         ArgumentNullException.ThrowIfNull(HardwareConfig);
         var qubits = Arguments.CheckTexts(Qubits, nameof(Qubits));
-        var config = RfqTunerApi.SessionConfigNew(qubits, DeviceConfig.Handle, HardwareConfig.Handle);
+        var config = QraceTunerApi.SessionConfigNew(qubits, DeviceConfig.Handle, HardwareConfig.Handle);
         AddClusters(config);
         SetCouplers(config);
         SetNodes(config);
-        RfqTunerApi.SessionConfigSetTimeout(config, Arguments.CheckTimeout(Timeout, nameof(Timeout)));
+        QraceTunerApi.SessionConfigSetTimeout(config, Arguments.CheckTimeout(Timeout, nameof(Timeout)));
         if (Start is not null)
         {
-            RfqTunerApi.SessionConfigSetStart(config, Start.Handle);
+            QraceTunerApi.SessionConfigSetStart(config, Start.Handle);
         }
         if (Output is not null)
         {
-            RfqTunerApi.SessionConfigSetOutput(config, Arguments.CheckText(Output, nameof(Output)));
+            QraceTunerApi.SessionConfigSetOutput(config, Arguments.CheckText(Output, nameof(Output)));
         }
         return config;
     }
 
-    private void AddClusters(RfqTunerSessionConfig config)
+    private void AddClusters(QraceTunerSessionConfig config)
     {
         ArgumentNullException.ThrowIfNull(Clusters);
         foreach (var (name, address) in Clusters)
         {
             Arguments.CheckText(name, nameof(Clusters));
-            RfqTunerApi.SessionConfigAddCluster(config, name, Arguments.CheckText(address, nameof(Clusters)));
+            QraceTunerApi.SessionConfigAddCluster(config, name, Arguments.CheckText(address, nameof(Clusters)));
         }
     }
 
-    private void SetCouplers(RfqTunerSessionConfig config)
+    private void SetCouplers(QraceTunerSessionConfig config)
     {
-        RfqTunerApi.SessionConfigSetCouplers(config, Arguments.CheckTexts(Couplers, nameof(Couplers)));
+        QraceTunerApi.SessionConfigSetCouplers(config, Arguments.CheckTexts(Couplers, nameof(Couplers)));
         if (SpiConfig is null != SpiPort is null)
         {
             var missing = SpiPort is null ? nameof(SpiPort) : nameof(SpiConfig);
@@ -100,21 +100,21 @@ public sealed record SessionOptions
         }
         if (SpiConfig is not null)
         {
-            RfqTunerApi.SessionConfigSetSpi(config, SpiConfig.Handle, Arguments.CheckText(SpiPort!, nameof(SpiPort)));
+            QraceTunerApi.SessionConfigSetSpi(config, SpiConfig.Handle, Arguments.CheckText(SpiPort!, nameof(SpiPort)));
         }
     }
 
-    private void SetNodes(RfqTunerSessionConfig config)
+    private void SetNodes(QraceTunerSessionConfig config)
     {
         if (NodeConfig is not null)
         {
-            RfqTunerApi.SessionConfigSetNodeConfig(config, NodeConfig.Handle);
+            QraceTunerApi.SessionConfigSetNodeConfig(config, NodeConfig.Handle);
         }
         ArgumentNullException.ThrowIfNull(DependsOn);
         foreach (var (node, nodes) in DependsOn)
         {
             Arguments.CheckText(node, nameof(DependsOn));
-            RfqTunerApi.SessionConfigAddDependency(config, node, Arguments.CheckTexts(nodes, nameof(DependsOn)));
+            QraceTunerApi.SessionConfigAddDependency(config, node, Arguments.CheckTexts(nodes, nameof(DependsOn)));
         }
     }
 }

@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,8 +12,8 @@
 
 //! Gates, phases, resets, delays and barriers on qubits.
 
-use rfqontrol_error::{Detail, ErrorKind, Result};
-use rfqontrol_qasm::ast::{Expression, Identifier, Operand, QuantumGateModifier, Span};
+use qrace_control_error::{Detail, ErrorKind, Result};
+use qrace_control_qasm::ast::{Expression, Identifier, Operand, QuantumGateModifier, Span};
 
 use super::timing::Delay;
 use super::{

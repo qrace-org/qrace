@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -19,8 +19,8 @@ import (
 	"sync"
 	"testing"
 
-	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/schedule"
+	control "github.com/qrace-org/qrace/qrace-control/bindings/go"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/schedule"
 )
 
 func newBuilder(t *testing.T, name string, repetitions uint32) *schedule.Builder {
@@ -60,7 +60,7 @@ func build(t *testing.T, builder *schedule.Builder) map[string]any {
 
 func requireFailure(t *testing.T, err error, expected string) {
 	t.Helper()
-	requireKind(t, err, rfqontrol.InvalidInput)
+	requireKind(t, err, control.InvalidInput)
 	if !strings.Contains(err.Error(), expected) {
 		t.Fatalf("%q does not say %q", err, expected)
 	}
@@ -79,7 +79,7 @@ func TestABuiltScheduleIsTheOneReadFromJSON(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	read, err := schedule.ParseSchedule(readFile(t, "gates.json"), rfqontrol.JSON)
+	read, err := schedule.ParseSchedule(readFile(t, "gates.json"), control.JSON)
 	if err != nil {
 		t.Fatal(err)
 	}

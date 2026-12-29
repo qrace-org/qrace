@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,8 +14,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
-import 'package:rfqontrol/rfqontrol.dart' as rfqontrol;
-import 'package:rfqontrol_tuner/rfqontrol_tuner.dart';
+import 'package:qrace_control/qrace_control.dart' as control;
+import 'package:qrace_tuner/qrace_tuner.dart';
 
 const qubits = ['q06', 'q07'];
 const clusterName = 'cluster0';
@@ -41,9 +41,9 @@ Future<void> main(List<String> arguments) async {
   if (arguments.length > 2) {
     return serve(Device(folder, arguments[2]), port);
   }
-  final twin = await rfqontrol.Twin.start(
-    rfqontrol.Chip.fromFile('$folder/chip.toml'),
-    rfqontrol.Wiring.fromFile('$folder/wiring.toml'),
+  final twin = await control.Twin.start(
+    control.Chip.fromFile('$folder/chip.toml'),
+    control.Wiring.fromFile('$folder/wiring.toml'),
     cluster: clusterName,
   );
   try {
@@ -60,13 +60,13 @@ class Device {
     : deviceConfig = DeviceConfig.fromFile('$folder/device_config.toml'),
       nodeConfig = NodeConfig.fromFile('$folder/node_config.toml'),
       tunerHardware = HardwareConfig.fromFile('$folder/hardware.json'),
-      hardware = rfqontrol.HardwareConfig.fromFile('$folder/hardware.json');
+      hardware = control.HardwareConfig.fromFile('$folder/hardware.json');
 
   final String address;
   final DeviceConfig deviceConfig;
   final NodeConfig nodeConfig;
   final HardwareConfig tunerHardware;
-  final rfqontrol.HardwareConfig hardware;
+  final control.HardwareConfig hardware;
   String properties = '{}';
   String calibrations = '';
 
@@ -104,15 +104,15 @@ class Device {
   }
 
   /// Runs a program, and gives what it measured into each bit of its register `c`.
-  Future<List<rfqontrol.AcquiredValues>> run(String program, int shots) async {
-    final compiled = await rfqontrol.compile(
+  Future<List<control.AcquiredValues>> run(String program, int shots) async {
+    final compiled = await control.compile(
       program,
-      device: rfqontrol.DeviceConfig.fromJson(emptyDevice),
+      device: control.DeviceConfig.fromJson(emptyDevice),
       hardware: hardware,
       repetitions: shots,
       includes: {'device.inc': calibrations},
     );
-    final cluster = await rfqontrol.Cluster.connect(address);
+    final cluster = await control.Cluster.connect(address);
     try {
       final results = await cluster.run(compiled.clusters[clusterName]!);
       final labels = [for (var i = 0; i < results.length; i++) 'c[$i]'];
@@ -234,8 +234,8 @@ String setThreshold(
 }
 
 /// Gives the middle of the points of all shots.
-rfqontrol.IqPoint getMean(rfqontrol.AcquiredValues values) {
-  final points = (values as rfqontrol.IqPoints).points;
+control.IqPoint getMean(control.AcquiredValues values) {
+  final points = (values as control.IqPoints).points;
   var i = 0.0;
   var q = 0.0;
   for (final point in points) {
@@ -246,9 +246,9 @@ rfqontrol.IqPoint getMean(rfqontrol.AcquiredValues values) {
 }
 
 /// Counts the shots of each outcome. Bit 0 is the last character, as in Qiskit.
-Map<String, int> countBits(List<rfqontrol.AcquiredValues> values) {
+Map<String, int> countBits(List<control.AcquiredValues> values) {
   final bits = [
-    for (final bit in values.reversed) (bit as rfqontrol.Thresholded).bits,
+    for (final bit in values.reversed) (bit as control.Thresholded).bits,
   ];
   final counts = <String, int>{};
   for (var shot = 0; shot < bits.first.length; shot++) {

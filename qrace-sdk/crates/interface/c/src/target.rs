@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,42 +14,42 @@
 
 use std::ffi::c_char;
 
-use alqontrol::{Error, ErrorKind, MAX_TARGET_QUBITS, Target};
+use qrace_sdk::{Error, ErrorKind, MAX_TARGET_QUBITS, Target};
 
 use crate::arrays::{get_array, set_array};
-use crate::error::{AlqStatus, get_invalid, run};
+use crate::error::{QraceStatus, get_invalid, run};
 use crate::handles::{free, get, put, set};
 use crate::text::{get_text, get_texts};
 
 /// A device, as the transpiler sees it.
-pub struct AlqTarget(pub(crate) Target);
+pub struct QraceTarget(pub(crate) Target);
 
 /// Two qubits of a device that a gate can be on, whichever is the first.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct AlqCoupling {
+pub struct QraceCoupling {
     pub qubit1: usize,
     pub qubit2: usize,
 }
 
 /// Makes a device of `num_qubits` qubits, counted from 0, with these couplings and gates. A gate
-/// has its name in `stdgates.inc`, or is `U`. More than 2048 qubits are `ALQ_UNSUPPORTED`.
+/// has its name in `stdgates.inc`, or is `U`. More than 2048 qubits are `QRACE_UNSUPPORTED`.
 ///
-/// On success `*target` is a handle to free with `alq_target_free`; on failure it is null.
+/// On success `*target` is a handle to free with `qrace_target_free`; on failure it is null.
 ///
 /// # Safety
 ///
 /// `couplings` must point to `coupling_count` couplings, `basis_gates` to `basis_gate_count`
 /// pointers to zero-terminated text, and `target` to memory a pointer can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_target_new(
+pub unsafe extern "C" fn qrace_target_new(
     num_qubits: usize,
-    couplings: *const AlqCoupling,
+    couplings: *const QraceCoupling,
     coupling_count: usize,
     basis_gates: *const *const c_char,
     basis_gate_count: usize,
-    target: *mut *mut AlqTarget,
-) -> AlqStatus {
+    target: *mut *mut QraceTarget,
+) -> QraceStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put(target, "target", || {
@@ -64,15 +64,15 @@ pub unsafe extern "C" fn alq_target_new(
                 pairs.push((coupling.qubit1, coupling.qubit2));
             }
             let basis_gates = get_texts(basis_gates, basis_gate_count, "basis_gates")?;
-            Ok(AlqTarget(Target::new(num_qubits, &pairs, &basis_gates)))
+            Ok(QraceTarget(Target::new(num_qubits, &pairs, &basis_gates)))
         })
     }
 }
 
-/// Makes the device a device configuration of rfqontrol describes, from the text of its JSON or
+/// Makes the device a device configuration of qrace-control describes, from the text of its JSON or
 /// YAML file. Qubits and couplings that are not calibrated are left out.
 ///
-/// On success `*target` is a handle to free with `alq_target_free`; on failure it
+/// On success `*target` is a handle to free with `qrace_target_free`; on failure it
 /// is null.
 ///
 /// # Safety
@@ -80,14 +80,14 @@ pub unsafe extern "C" fn alq_target_new(
 /// `text` must be zero-terminated text, and `target` must point to memory a pointer can be written
 /// to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_target_from_device_config(
+pub unsafe extern "C" fn qrace_target_from_device_config(
     text: *const c_char,
-    target: *mut *mut AlqTarget,
-) -> AlqStatus {
+    target: *mut *mut QraceTarget,
+) -> QraceStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put(target, "target", || {
-            Ok(AlqTarget(Target::from_device_config(get_text(
+            Ok(QraceTarget(Target::from_device_config(get_text(
                 text, "text",
             )?)?))
         })
@@ -97,22 +97,22 @@ pub unsafe extern "C" fn alq_target_from_device_config(
 /// Makes a device that is the same as another, and apart from it: a circuit may be fitted to one
 /// on a thread while the other is used, or freed.
 ///
-/// On success `*copy` is a handle to free with `alq_target_free`; on failure it is null.
+/// On success `*copy` is a handle to free with `qrace_target_free`; on failure it is null.
 ///
 /// # Safety
 ///
 /// `target` must be a handle of a target, and `copy` must point to memory a pointer can be written
 /// to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_target_copy(
-    target: *const AlqTarget,
-    copy: *mut *mut AlqTarget,
-) -> AlqStatus {
+pub unsafe extern "C" fn qrace_target_copy(
+    target: *const QraceTarget,
+    copy: *mut *mut QraceTarget,
+) -> QraceStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put(copy, "copy", || {
             let handle = get(target, "target")?;
-            Ok(AlqTarget(handle.0.clone()))
+            Ok(QraceTarget(handle.0.clone()))
         })
     }
 }
@@ -126,11 +126,11 @@ pub unsafe extern "C" fn alq_target_copy(
 /// `target` must be a handle of a target, and `qubits` and `qubit_count` must point to memory a
 /// pointer and a `size_t` can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_target_get_qubits(
-    target: *const AlqTarget,
+pub unsafe extern "C" fn qrace_target_get_qubits(
+    target: *const QraceTarget,
     qubits: *mut *const usize,
     qubit_count: *mut usize,
-) -> AlqStatus {
+) -> QraceStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         let handle = unsafe { get(target, "target") }?;
@@ -148,10 +148,10 @@ pub unsafe extern "C" fn alq_target_get_qubits(
 /// `target` must be a handle of a target, and `count` must point to memory a `size_t` can be
 /// written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_target_get_coupling_count(
-    target: *const AlqTarget,
+pub unsafe extern "C" fn qrace_target_get_coupling_count(
+    target: *const QraceTarget,
     count: *mut usize,
-) -> AlqStatus {
+) -> QraceStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         let handle = unsafe { get(target, "target") }?;
@@ -164,14 +164,14 @@ pub unsafe extern "C" fn alq_target_get_coupling_count(
 ///
 /// # Safety
 ///
-/// `target` must be a handle of a target, and `coupling` must point to memory an `AlqCoupling` can
+/// `target` must be a handle of a target, and `coupling` must point to memory an `QraceCoupling` can
 /// be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_target_get_coupling(
-    target: *const AlqTarget,
+pub unsafe extern "C" fn qrace_target_get_coupling(
+    target: *const QraceTarget,
     index: usize,
-    coupling: *mut AlqCoupling,
-) -> AlqStatus {
+    coupling: *mut QraceCoupling,
+) -> QraceStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         let handle = unsafe { get(target, "target") }?;
@@ -184,7 +184,7 @@ pub unsafe extern "C" fn alq_target_get_coupling(
             return Err(get_invalid(message));
         };
         // SAFETY: as the caller guarantees.
-        unsafe { set(coupling, "coupling", AlqCoupling { qubit1, qubit2 }) }
+        unsafe { set(coupling, "coupling", QraceCoupling { qubit1, qubit2 }) }
     })
 }
 
@@ -194,7 +194,7 @@ pub unsafe extern "C" fn alq_target_get_coupling(
 ///
 /// `target` must be null or a handle of a target that was not freed before.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_target_free(target: *mut AlqTarget) {
+pub unsafe extern "C" fn qrace_target_free(target: *mut QraceTarget) {
     // SAFETY: as the caller guarantees.
     unsafe { free(target) }
 }

@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,14 +12,14 @@
 
 /** The test chip, whose folder the tests run in. */
 
-import { Chip, Twin, Wiring } from '@placeholder/rfqontrol/twin';
+import { Chip, Twin, Wiring } from '@qrace/control/twin';
 import {
   DeviceConfig,
   HardwareConfig,
   NodeConfig,
   Session,
   type SessionOptions,
-} from '@placeholder/rfqontrol-tuner';
+} from '@qrace/tuner';
 
 /** A dataset that was recorded on a real chip. */
 export const RECORDED = '../../data/resonator_spectroscopy/20240904-151511-375';

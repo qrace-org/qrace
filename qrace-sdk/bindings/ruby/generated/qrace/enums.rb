@@ -1,0 +1,68 @@
+# This code is part of qrace.
+#
+# (C) Copyright Chalmers Next Labs AB 2026
+#
+# This code is licensed under the Apache License, Version 2.0. You may
+# obtain a copy of this license in the LICENSE file in the root directory
+# of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+#
+# Any modifications or derivative works of this code must retain this
+# copyright notice, and modified files need to carry a notice indicating
+# that they have been altered from the originals.
+#
+# Generated from the abi.json of qrace by qrace-control-bindgen. Do not edit.
+
+module QraceLayer
+  # Which qubits a layer of an ansatz ties together, each pair with a `cx`.
+  ENTANGLEMENT = {
+    # Each qubit with the next, the last pair first. It gives the same as
+    # `QRACE_ENTANGLEMENT_FULL`, with fewer gates.
+    reverse_linear: 0,
+    # Each qubit with the next, the first pair first.
+    linear: 1,
+    # The last qubit with the first, and then as `QRACE_ENTANGLEMENT_LINEAR`.
+    circular: 2,
+    # Each qubit with every one after it.
+    full: 3,
+  }.freeze
+
+  # How far a job is.
+  JOB_STATUS = {
+    # It waits for its turn.
+    queued: 0,
+    running: 1,
+    # It ran, and what it measured can be read.
+    done: 2,
+    cancelled: 3,
+    failed: 4,
+  }.freeze
+
+  # What a call came to. Anything but `QRACE_OK` is a failure.
+  #
+  # The numbers are those of qrace-control's `QraceControlStatus`, which has more of them: qrace has no
+  # instrument to fail.
+  STATUS = {
+    ok: 0,
+    # A server could not be reached, or the connection broke.
+    connection_error: 1,
+    # A server did not answer in time.
+    timeout: 2,
+    # A server or a quantum computer reported a failure of its own, such as a job that failed.
+    backend_error: 4,
+    # What is asked is not supported: a statement that is not simulated yet, or a circuit of
+    # more qubits than fit in memory.
+    unsupported: 5,
+    # The caller passed a value that cannot be used.
+    invalid_input: 6,
+    # A fault in qrace itself.
+    internal_error: 7,
+  }.freeze
+
+  # The page a drawing is made for.
+  THEME = {
+    # Dark lines on white.
+    light: 0,
+    # Light lines on near black.
+    dark: 1,
+  }.freeze
+end

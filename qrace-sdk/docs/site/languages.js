@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -26,7 +26,7 @@ const LANGUAGE_NAMES = {
   ruby: 'Ruby',
   r: 'R',
 };
-const STORAGE_KEY = 'alqontrol-language';
+const STORAGE_KEY = 'qrace-language';
 
 const programs = findPrograms();
 for (const blocks of programs) {

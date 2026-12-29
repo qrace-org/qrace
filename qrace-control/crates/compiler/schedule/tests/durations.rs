@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,9 +12,9 @@
 
 //! Tests of durations: a `box` and a gate of a given length, and the unit `dt`.
 
-use rfqontrol_error::{Error, ErrorKind};
-use rfqontrol_qasm::parse;
-use rfqontrol_schedule::{
+use qrace_control_error::{Error, ErrorKind};
+use qrace_control_qasm::parse;
+use qrace_control_schedule::{
     ConversionOptions, GateOperation, QuantumDevice, QubitGate, Schedule, compile_to_device,
     convert_to_schedule, convert_to_schedule_with,
 };

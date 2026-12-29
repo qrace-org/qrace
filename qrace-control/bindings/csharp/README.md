@@ -1,12 +1,12 @@
-# rfqontrol for C\#
+# qrace-control for C\#
 
 OpenQASM 3 programs and schedules compiled for Qblox clusters and run on them, and SPI racks set, in .NET, with no
 Python. A twin of a chip stands in where there is no hardware.
 
-> `Placeholder.Rfqontrol` stands for the name of the package, which is not chosen yet. Nothing is published.
+> Nothing is published yet.
 
 ```csharp
-using Rfqontrol;
+using Qrace.Control;
 
 using var device = DeviceConfig.FromFile("device.json");
 using var hardware = HardwareConfig.FromFile("hardware.json");

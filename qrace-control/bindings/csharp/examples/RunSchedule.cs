@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -17,7 +17,7 @@
 // The files are such as those of crates/interface/rust/examples/data: gates.json with a device configuration, or
 // timed_schedule.json without one.
 
-using Rfqontrol;
+using Qrace.Control;
 
 if (args.Length is not (3 or 4))
 {

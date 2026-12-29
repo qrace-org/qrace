@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -13,7 +13,7 @@
 //! How the twin's cost grows with the shots of a program: qubit spectroscopy and a Rabi
 //! oscillation, each over a few points, at 200 shots and at 1024. Once the repetitions of a
 //! program settle, a shot costs little, so 1024 shots cost much less than five times 200. Run with
-//! `cargo bench -p rfqontrol-twin --bench shots`.
+//! `cargo bench -p qrace-twin --bench shots`.
 
 #[path = "../tests/pair/mod.rs"]
 mod pair;

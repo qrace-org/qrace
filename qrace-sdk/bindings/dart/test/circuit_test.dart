@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,7 +12,7 @@
 
 import 'dart:io';
 
-import 'package:alqontrol/alqontrol.dart';
+import 'package:qrace/qrace.dart';
 
 import 'utils/checks.dart';
 import 'utils/circuits.dart';
@@ -38,7 +38,7 @@ Future<void> main() async {
   });
 
   await test('A mistake in a program is thrown with its line and column', () async {
-    final error = await getThrown<AlqontrolException>(() => QuantumCircuit.fromQasm('qubit q;\n\n  ¤'));
+    final error = await getThrown<QraceException>(() => QuantumCircuit.fromQasm('qubit q;\n\n  ¤'));
 
     expectSame([error.kind, error.line, error.column], [ErrorKind.invalidInput, 3, 3]);
     expect(error.message.contains("unexpected character '¤'"), error);
@@ -47,14 +47,14 @@ Future<void> main() async {
   await test('A gate on a qubit the circuit lacks is refused and leaves it as it was', () async {
     final circuit = QuantumCircuit(2);
 
-    final error = await getThrown<AlqontrolException>(() => circuit.h(2));
+    final error = await getThrown<QraceException>(() => circuit.h(2));
 
     expect(error.message.contains('there is no qubit 2: the circuit has 2'), error);
     expectSame([error.line, circuit.size()], [0, 0]);
   });
 
   await test('Lists of qubits and bits that differ in length are refused', () async {
-    final error = await getThrown<AlqontrolException>(() => QuantumCircuit(2, 2).measure([0, 1], [0]));
+    final error = await getThrown<QraceException>(() => QuantumCircuit(2, 2).measure([0, 1], [0]));
 
     expect(error.message.contains('2 qubits cannot be measured into 1 bits'), error);
   });
@@ -121,7 +121,7 @@ Future<void> main() async {
 
     expectSame(circuit.assignParameters({'phi': 0.5}).parameters, ['theta']);
     expectSame(circuit.parameters, ['theta', 'phi']);
-    final error = await getThrown<AlqontrolException>(() => circuit.assignParameters({'lam': 1}));
+    final error = await getThrown<QraceException>(() => circuit.assignParameters({'lam': 1}));
     expect(error.message.contains("no input named 'lam'"), error);
   });
 

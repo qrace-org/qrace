@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -15,7 +15,7 @@
 
 use std::collections::BTreeMap;
 
-use rfqontrol_schedule::{TimeRef, TimeSource, TriggerCondition};
+use qrace_control_schedule::{TimeRef, TimeSource, TriggerCondition};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -23,7 +23,7 @@ use crate::config::{LoCalibration, ModuleType, ReferenceSource, SidebandCalibrat
 use crate::transport::Sequence;
 
 /// Everything needed to run a schedule: the instructions of each cluster, by its name, and
-/// under `generic` the settings of the instruments that rfqontrol does not drive.
+/// under `generic` the settings of the instruments that qrace-control does not drive.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct CompiledInstructions {
     #[serde(flatten)]
@@ -34,7 +34,7 @@ pub struct CompiledInstructions {
     pub generic: BTreeMap<String, f64>,
 }
 
-/// The name that the settings of the instruments rfqontrol does not drive are compiled under.
+/// The name that the settings of the instruments qrace-control does not drive are compiled under.
 pub(crate) const GENERIC_NAME: &str = "generic";
 
 // Written out: a flattened map cannot read the slots of a module, which are numbers, from the

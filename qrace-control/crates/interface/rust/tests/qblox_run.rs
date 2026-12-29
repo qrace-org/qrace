@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -11,16 +11,18 @@
 // that they have been altered from the originals.
 
 //! Compiling a schedule and running it. These run against the emulator, or against the cluster
-//! `RFQONTROL_TEST_QBLOX_ADDRESS` names.
+//! `QRACE_CONTROL_TEST_QBLOX_ADDRESS` names.
 
 mod utils;
 
 use std::fs;
 use std::path::PathBuf;
 
-use rfqontrol::ErrorKind;
-use rfqontrol::qblox::{AcquisitionValues, HardwareConfig, ModuleType, SequencerStates, compile};
-use rfqontrol::schedule::TimedSchedule;
+use qrace_control::ErrorKind;
+use qrace_control::qblox::{
+    AcquisitionValues, HardwareConfig, ModuleType, SequencerStates, compile,
+};
+use qrace_control::schedule::TimedSchedule;
 use serde_json::{Value, json};
 use utils::{
     QCM_SLOT, QRM_SLOT, QTM_SLOT, READOUT, SEQUENCER, TIMEOUT, compile_for, connect, start_cluster,
@@ -99,11 +101,11 @@ fn preparing_sets_what_was_compiled_on_the_modules_and_sequencers() {
         cluster.get_channel_map(QCM_SLOT, SEQUENCER).unwrap(),
         [vec![2], vec![3]]
     );
-    let get_offset = |cluster: &mut rfqontrol::qblox::Cluster, index| {
+    let get_offset = |cluster: &mut qrace_control::qblox::Cluster, index| {
         cluster
             .get_module_parameter(
                 QCM_SLOT,
-                rfqontrol::qblox::ModuleParameter::DacOffset(index),
+                qrace_control::qblox::ModuleParameter::DacOffset(index),
             )
             .unwrap()
     };
@@ -128,7 +130,10 @@ fn preparing_sets_what_was_compiled_on_the_modules_and_sequencers() {
         [vec![0], vec![1]]
     );
     let gain = cluster
-        .get_module_parameter(QRM_SLOT, rfqontrol::qblox::ModuleParameter::InputGain(1))
+        .get_module_parameter(
+            QRM_SLOT,
+            qrace_control::qblox::ModuleParameter::InputGain(1),
+        )
         .unwrap();
     assert!((gain - 3.0).abs() < 1e-9, "{gain}");
 }
@@ -178,7 +183,10 @@ fn a_port_on_real_channels_is_played_in_real_mode_and_acquired_on_its_input() {
         [vec![], vec![1]]
     );
     let gain = cluster
-        .get_module_parameter(QRM_SLOT, rfqontrol::qblox::ModuleParameter::InputGain(1))
+        .get_module_parameter(
+            QRM_SLOT,
+            qrace_control::qblox::ModuleParameter::InputGain(1),
+        )
         .unwrap();
     assert!((gain - 6.0).abs() < 1e-9, "{gain}");
     assert_eq!(results.keys().collect::<Vec<_>>(), ["m0"]);

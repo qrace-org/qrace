@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,7 +14,7 @@ package ffi
 
 /*
 #include <stdlib.h>
-#include "rfqontrol.h"
+#include "qrace_control.h"
 */
 import "C"
 
@@ -22,8 +22,8 @@ import (
 	"runtime"
 	"unsafe"
 
-	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/input"
+	control "github.com/qrace-org/qrace/qrace-control/bindings/go"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/internal/input"
 )
 
 // Kind is a type of document, as the type parameter of a Document.
@@ -74,7 +74,7 @@ type handle struct {
 }
 
 // Parse has the library read and check the text of a document.
-func Parse[K Kind](text string, format rfqontrol.Format) (Document[K], error) {
+func Parse[K Kind](text string, format control.Format) (Document[K], error) {
 	var k K
 	cFormat, err := getFormat(format)
 	if err != nil {
@@ -85,7 +85,7 @@ func Parse[K Kind](text string, format rfqontrol.Format) (Document[K], error) {
 		return Document[K]{}, err
 	}
 	defer C.free(unsafe.Pointer(cText))
-	return produce[K](func(output *unsafe.Pointer) C.RfqStatus {
+	return produce[K](func(output *unsafe.Pointer) C.QraceControlStatus {
 		return readDocument(k.kind(), cText, cFormat, output)
 	})
 }
@@ -106,10 +106,10 @@ func New[K Kind](value any) (Document[K], error) {
 	if err != nil {
 		return Document[K]{}, err
 	}
-	return Parse[K](text, rfqontrol.JSON)
+	return Parse[K](text, control.JSON)
 }
 
-// Document is the library's document, for the packages of rfqontrol that take one.
+// Document is the library's document, for the packages of qrace-control that take one.
 func (d Document[K]) Document() Document[K] { return d }
 
 // JSON is the document as the library writes it.
@@ -119,7 +119,7 @@ func (d Document[K]) JSON() (string, error) {
 		return "", err
 	}
 	defer runtime.KeepAlive(h)
-	return callForJSON(func(json **C.char) C.RfqStatus { return toJSON(h, json) })
+	return callForJSON(func(json **C.char) C.QraceControlStatus { return toJSON(h, json) })
 }
 
 // MarshalJSON writes the document; the zero value is an error.
@@ -130,7 +130,7 @@ func (d Document[K]) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON reads and checks a document.
 func (d *Document[K]) UnmarshalJSON(text []byte) error {
-	parsed, err := Parse[K](string(text), rfqontrol.JSON)
+	parsed, err := Parse[K](string(text), control.JSON)
 	*d = parsed
 	return err
 }
@@ -146,10 +146,10 @@ func (d Document[K]) get() (*handle, error) {
 }
 
 // produce runs a call that writes a handle, and holds what it wrote.
-func produce[K Kind](action func(output *unsafe.Pointer) C.RfqStatus) (Document[K], error) {
+func produce[K Kind](action func(output *unsafe.Pointer) C.QraceControlStatus) (Document[K], error) {
 	var k K
 	var pointer unsafe.Pointer
-	if err := call(func() C.RfqStatus { return action(&pointer) }); err != nil {
+	if err := call(func() C.QraceControlStatus { return action(&pointer) }); err != nil {
 		return Document[K]{}, err
 	}
 	h := &handle{pointer: pointer, kind: k.kind()}
@@ -158,49 +158,49 @@ func produce[K Kind](action func(output *unsafe.Pointer) C.RfqStatus) (Document[
 	return Document[K]{h}, nil
 }
 
-func getFormat(format rfqontrol.Format) (C.RfqFormat, error) {
+func getFormat(format control.Format) (C.QraceControlFormat, error) {
 	switch format {
-	case rfqontrol.JSON:
-		return C.RFQ_FORMAT_JSON, nil
-	case rfqontrol.YAML:
-		return C.RFQ_FORMAT_YAML, nil
-	case rfqontrol.TOML:
-		return C.RFQ_FORMAT_TOML, nil
+	case control.JSON:
+		return C.QRACE_CONTROL_FORMAT_JSON, nil
+	case control.YAML:
+		return C.QRACE_CONTROL_FORMAT_YAML, nil
+	case control.TOML:
+		return C.QRACE_CONTROL_FORMAT_TOML, nil
 	}
-	return 0, input.Invalid("the format is %d, and must be rfqontrol.JSON, YAML or TOML", int(format))
+	return 0, input.Invalid("the format is %d, and must be control.JSON, YAML or TOML", int(format))
 }
 
 // readDocument has the library parse text as a document of a kind.
-func readDocument(k kind, text *C.char, format C.RfqFormat, output *unsafe.Pointer) C.RfqStatus {
+func readDocument(k kind, text *C.char, format C.QraceControlFormat, output *unsafe.Pointer) C.QraceControlStatus {
 	switch k {
 	case hardwareConfig:
-		return C.rfq_hardware_config_read(text, format, (**C.RfqHardwareConfig)(unsafe.Pointer(output)))
+		return C.qrace_control_hardware_config_read(text, format, (**C.QraceControlHardwareConfig)(unsafe.Pointer(output)))
 	case deviceConfig:
-		return C.rfq_device_config_read(text, format, (**C.RfqDeviceConfig)(unsafe.Pointer(output)))
+		return C.qrace_control_device_config_read(text, format, (**C.QraceControlDeviceConfig)(unsafe.Pointer(output)))
 	case schedule:
-		return C.rfq_schedule_read(text, format, (**C.RfqSchedule)(unsafe.Pointer(output)))
+		return C.qrace_control_schedule_read(text, format, (**C.QraceControlSchedule)(unsafe.Pointer(output)))
 	case timedSchedule:
-		return C.rfq_timed_schedule_read(text, format, (**C.RfqTimedSchedule)(unsafe.Pointer(output)))
+		return C.qrace_control_timed_schedule_read(text, format, (**C.QraceControlTimedSchedule)(unsafe.Pointer(output)))
 	case clusterInstructions:
-		return C.rfq_cluster_instructions_read(text, format, (**C.RfqClusterInstructions)(unsafe.Pointer(output)))
+		return C.qrace_control_cluster_instructions_read(text, format, (**C.QraceControlClusterInstructions)(unsafe.Pointer(output)))
 	}
 	panic("compiled instructions are made by compiling, not read")
 }
 
-func toJSON(h *handle, json **C.char) C.RfqStatus {
+func toJSON(h *handle, json **C.char) C.QraceControlStatus {
 	switch h.kind {
 	case hardwareConfig:
-		return C.rfq_hardware_config_to_json((*C.RfqHardwareConfig)(h.pointer), json)
+		return C.qrace_control_hardware_config_to_json((*C.QraceControlHardwareConfig)(h.pointer), json)
 	case deviceConfig:
-		return C.rfq_device_config_to_json((*C.RfqDeviceConfig)(h.pointer), json)
+		return C.qrace_control_device_config_to_json((*C.QraceControlDeviceConfig)(h.pointer), json)
 	case schedule:
-		return C.rfq_schedule_to_json((*C.RfqSchedule)(h.pointer), json)
+		return C.qrace_control_schedule_to_json((*C.QraceControlSchedule)(h.pointer), json)
 	case timedSchedule:
-		return C.rfq_timed_schedule_to_json((*C.RfqTimedSchedule)(h.pointer), json)
+		return C.qrace_control_timed_schedule_to_json((*C.QraceControlTimedSchedule)(h.pointer), json)
 	case compiledInstructions:
-		return C.rfq_compiled_instructions_to_json((*C.RfqCompiledInstructions)(h.pointer), json)
+		return C.qrace_control_compiled_instructions_to_json((*C.QraceControlCompiledInstructions)(h.pointer), json)
 	default:
-		return C.rfq_cluster_instructions_to_json((*C.RfqClusterInstructions)(h.pointer), json)
+		return C.qrace_control_cluster_instructions_to_json((*C.QraceControlClusterInstructions)(h.pointer), json)
 	}
 }
 
@@ -208,16 +208,16 @@ func toJSON(h *handle, json **C.char) C.RfqStatus {
 func freeHandle(h handle) {
 	switch h.kind {
 	case hardwareConfig:
-		C.rfq_hardware_config_free((*C.RfqHardwareConfig)(h.pointer))
+		C.qrace_control_hardware_config_free((*C.QraceControlHardwareConfig)(h.pointer))
 	case deviceConfig:
-		C.rfq_device_config_free((*C.RfqDeviceConfig)(h.pointer))
+		C.qrace_control_device_config_free((*C.QraceControlDeviceConfig)(h.pointer))
 	case schedule:
-		C.rfq_schedule_free((*C.RfqSchedule)(h.pointer))
+		C.qrace_control_schedule_free((*C.QraceControlSchedule)(h.pointer))
 	case timedSchedule:
-		C.rfq_timed_schedule_free((*C.RfqTimedSchedule)(h.pointer))
+		C.qrace_control_timed_schedule_free((*C.QraceControlTimedSchedule)(h.pointer))
 	case compiledInstructions:
-		C.rfq_compiled_instructions_free((*C.RfqCompiledInstructions)(h.pointer))
+		C.qrace_control_compiled_instructions_free((*C.QraceControlCompiledInstructions)(h.pointer))
 	default:
-		C.rfq_cluster_instructions_free((*C.RfqClusterInstructions)(h.pointer))
+		C.qrace_control_cluster_instructions_free((*C.QraceControlClusterInstructions)(h.pointer))
 	}
 }

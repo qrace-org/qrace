@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,8 +14,6 @@
 /// it: rustc would name it by the folder it was linked in.
 fn main() {
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
-        println!(
-            "cargo:rustc-cdylib-link-arg=-Wl,-install_name,@rpath/librfqontrol_tuner_ffi.dylib"
-        );
+        println!("cargo:rustc-cdylib-link-arg=-Wl,-install_name,@rpath/libqrace_tuner_ffi.dylib");
     }
 }

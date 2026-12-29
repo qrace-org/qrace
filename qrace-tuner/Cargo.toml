@@ -14,14 +14,14 @@ edition = "2024"
 license = "Apache-2.0"
 
 [workspace.dependencies]
-rfqontrol-tuner = { path = "crates/tuner" }
-rfqontrol-tuner-fit = { path = "crates/libs/fit" }
+qrace-tuner = { path = "crates/tuner" }
+qrace-tuner-fit = { path = "crates/libs/fit" }
 # The C ABI, which the generated addon for JavaScript links.
-rfqontrol-tuner-ffi = { path = "crates/interface/c" }
-rfqontrol = { path = "../qrace-control/crates/interface/rust", version = "2026.12.0" }
-rfqontrol-twin = { path = "../qrace-control/crates/twin/twin", version = "2026.12.0" }
+qrace-tuner-ffi = { path = "crates/interface/c" }
+qrace-control = { path = "../qrace-control/crates/interface/rust", version = "2026.12.0" }
+qrace-twin = { path = "../qrace-control/crates/twin/twin", version = "2026.12.0" }
 # The generator of the wrappers.
-rfqontrol-bindgen = { path = "../qrace-control/crates/tools/bindgen", version = "2026.12.0" }
+qrace-control-bindgen = { path = "../qrace-control/crates/tools/bindgen", version = "2026.12.0" }
 cbindgen = { version = "0.29", default-features = false }
 pyo3 = { version = "0.30", features = ["abi3-py310"] }
 pyo3-build-config = "0.30"
@@ -48,10 +48,10 @@ unsafe_code = "forbid"
 all = { level = "warn", priority = -1 }
 
 # The twin computes every sample of a run: unoptimized, the tests that run nodes on it take minutes.
-[profile.dev.package.rfqontrol-emulator]
+[profile.dev.package.qrace-control-emulator]
 opt-level = 3
 
-[profile.dev.package.rfqontrol-twin]
+[profile.dev.package.qrace-twin]
 opt-level = 3
 
 [profile.dev.package.nalgebra]

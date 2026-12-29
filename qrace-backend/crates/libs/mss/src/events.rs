@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -14,11 +14,11 @@
 
 use std::time::Duration;
 
-use bcc_config::datetime::format_utc;
-use bcc_config::device_parameters::{Device, DeviceCalibration};
-use bcc_config::pyjson::to_model_json;
-use bcc_db::{Db, DbError};
 use chrono::{DateTime, Utc};
+use qrace_backend_config::datetime::format_utc;
+use qrace_backend_config::device_parameters::{Device, DeviceCalibration};
+use qrace_backend_config::pyjson::to_model_json;
+use qrace_backend_db::{Db, DbError};
 use serde::{Serialize, Serializer};
 
 use crate::client::Connection;
@@ -146,7 +146,7 @@ fn serialize_time<S: Serializer>(time: &DateTime<Utc>, serializer: S) -> Result<
 
 /// The database's error of an event that cannot be written as JSON
 fn to_db_error(error: serde_json::Error) -> DbError {
-    DbError::Sql(bcc_db::SqlError::Encode(Box::new(error)))
+    DbError::Sql(qrace_backend_db::SqlError::Encode(Box::new(error)))
 }
 
 /// Sends the event, keeping it if MSS cannot be reached

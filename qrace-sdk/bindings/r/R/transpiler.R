@@ -1,6 +1,6 @@
-# This code is part of alqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -11,12 +11,12 @@
 # that they have been altered from the originals.
 
 target_fields <- list(
-  qubits = function(self) alq_target_get_qubits(self[["handle"]]),
+  qubits = function(self) qrace_target_get_qubits(self[["handle"]]),
   coupling_map = function(self) {
     handle <- self[["handle"]]
     couplings <- read_each(
-      alq_target_get_coupling_count(handle),
-      function(index) alq_target_get_coupling(handle, index)
+      qrace_target_get_coupling_count(handle),
+      function(index) qrace_target_get_coupling(handle, index)
     )
     lapply(couplings, function(coupling) c(coupling$qubit1, coupling$qubit2))
   }
@@ -28,29 +28,29 @@ target <- function(num_qubits, coupling_map, basis_gates) {
   }
   couplings <- lapply(coupling_map, function(pair) {
     refuse_class(pair, "coupling_map")
-    AlqCoupling(pair[[1]], pair[[2]])
+    QraceCoupling(pair[[1]], pair[[2]])
   })
-  new_target(alq_target_new(num_qubits, couplings, basis_gates))
+  new_target(qrace_target_new(num_qubits, couplings, basis_gates))
 }
 
 target_from_device_config <- function(text) {
-  new_target(alq_target_from_device_config(text))
+  new_target(qrace_target_from_device_config(text))
 }
 
 transpile <- function(circuit, target, optimization_level = 2, initial_layout = NULL, should_reset_qubits = TRUE) {
   circuit <- get_handle(circuit, "quantum_circuit", "circuit")
   target <- get_handle(target, "target", "target")
-  options <- alq_transpile_options_new()
-  alq_transpile_options_set_optimization_level(options, optimization_level)
+  options <- qrace_transpile_options_new()
+  qrace_transpile_options_set_optimization_level(options, optimization_level)
   if (!is.null(initial_layout)) {
-    alq_transpile_options_set_initial_layout(options, initial_layout)
+    qrace_transpile_options_set_initial_layout(options, initial_layout)
   }
-  alq_transpile_options_set_should_reset_qubits(options, should_reset_qubits)
-  fitted <- alq_transpile(circuit, target, options)
+  qrace_transpile_options_set_should_reset_qubits(options, should_reset_qubits)
+  fitted <- qrace_transpile(circuit, target, options)
   list(
-    circuit = new_circuit(alq_fitted_circuit_get_circuit(fitted)),
-    initial_layout = alq_fitted_circuit_get_initial_layout(fitted),
-    final_layout = alq_fitted_circuit_get_final_layout(fitted)
+    circuit = new_circuit(qrace_fitted_circuit_get_circuit(fitted)),
+    initial_layout = qrace_fitted_circuit_get_initial_layout(fitted),
+    final_layout = qrace_fitted_circuit_get_final_layout(fitted)
   )
 }
 

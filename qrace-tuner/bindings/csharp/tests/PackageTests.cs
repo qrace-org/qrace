@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -11,9 +11,9 @@
 // that they have been altered from the originals.
 
 using System.Text;
-using RfqontrolTuner.Tests.Utils;
+using Qrace.Tuner.Tests.Utils;
 
-namespace RfqontrolTuner.Tests;
+namespace Qrace.Tuner.Tests;
 
 public class PackageTests
 {
@@ -23,7 +23,7 @@ public class PackageTests
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         var cargoHome = Environment.GetEnvironmentVariable("CARGO_HOME") ?? Path.Combine(home, ".cargo");
         var programDir = Path.GetDirectoryName(typeof(Session).Assembly.Location)!;
-        var libraries = Directory.GetFiles(programDir, "*rfqontrol_tuner_ffi*", SearchOption.AllDirectories);
+        var libraries = Directory.GetFiles(programDir, "*qrace_tuner_ffi*", SearchOption.AllDirectories);
 
         Assert.NotEmpty(libraries);
         foreach (var file in libraries.Append(typeof(Session).Assembly.Location))

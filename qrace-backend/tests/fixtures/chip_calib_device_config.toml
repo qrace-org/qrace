@@ -51,7 +51,7 @@ VNA_f12_frequency = 4.5010e9
 
 [device.coupler.all]
 attenuation = 0
-# the CZ's pulse plays through a 4.4 GHz mixer, as tergite-tuner plays it; rfqontrol-tuner reads it,
+# the CZ's pulse plays through a 4.4 GHz mixer, as tergite-tuner plays it; qrace-tuner reads it,
 # and tergite-tuner keeps it as it is
 cz_mixer_frequency = 4.4e9
 cz_pulse_amplitude = 0.5

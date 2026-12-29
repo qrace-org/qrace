@@ -1,7 +1,7 @@
 #!/bin/sh
-# This code is part of alqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -28,7 +28,7 @@ tar -xzf "$archive" -C "$work_dir/package" --strip-components 1
 export PKG_CONFIG_PATH="$work_dir/package/lib/pkgconfig"
 # The library is to be found where the package has it, and nowhere else.
 unset LD_LIBRARY_PATH
-flags=$(pkg-config --cflags --libs alqontrol)
+flags=$(pkg-config --cflags --libs qrace)
 
 standard=c++17
 
@@ -49,12 +49,12 @@ compile tests "$cpp_dir/tests/main.cpp" "$cpp_dir/tests/second_unit.cpp"
 echo "What is to be refused by the compiler:"
 # C++20 has a character type that C++17 does not.
 for standard in c++17 c++20; do
-    printf '#include <alqontrol.hpp>\nint main() { alqontrol::QuantumCircuit circuit(1); circuit.%s; }\n' \
+    printf '#include <qrace.hpp>\nint main() { qrace::QuantumCircuit circuit(1); circuit.%s; }\n' \
         'rz(0.5, 0)' > "$work_dir/right.cpp"
     compile right "$work_dir/right.cpp"
     for call in 'rz(0, 0.5)' 'h(true)' "h('1')" "h(L'1')" "h(u8'1')" 'barrier(std::string("01"))' 'power(0.5)' \
         'measure(0.5, 0)' 'append("rz", {0}, {0.5})'; do
-        printf '#include <alqontrol.hpp>\nint main() { alqontrol::QuantumCircuit circuit(1); circuit.%s; }\n' \
+        printf '#include <qrace.hpp>\nint main() { qrace::QuantumCircuit circuit(1); circuit.%s; }\n' \
             "$call" > "$work_dir/wrong.cpp"
         if compile wrong "$work_dir/wrong.cpp" 2> /dev/null; then
             echo "circuit.$call compiles in $standard" >&2

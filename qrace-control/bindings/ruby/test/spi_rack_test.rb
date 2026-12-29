@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -54,7 +54,7 @@ class SpiRackTest < Minitest::Test
 
   def test_a_ramp_takes_its_time_and_other_threads_run_meanwhile
     connect do |rack|
-      rack.set_ramp(D5A, 2, Rfqontrol::Ramp.new(rate: 10.0, max_step: 0.1))
+      rack.set_ramp(D5A, 2, Qrace::Control::Ramp.new(rate: 10.0, max_step: 0.1))
       tick_count = 0
       ticker = Thread.new { loop { sleep(0.01) && (tick_count += 1) } }
 
@@ -63,7 +63,7 @@ class SpiRackTest < Minitest::Test
 
       assert_includes 0.3..3.0, elapsed
       assert_operator tick_count, :>, 5
-      assert_equal Rfqontrol::Ramp.new(rate: 10.0, max_step: 0.1), rack.get_ramp(D5A, 2)
+      assert_equal Qrace::Control::Ramp.new(rate: 10.0, max_step: 0.1), rack.get_ramp(D5A, 2)
       assert_nil rack.get_ramp(D5A, 3)
       rack.clear_ramp(D5A, 2)
       assert_nil rack.get_ramp(D5A, 2)
@@ -72,11 +72,11 @@ class SpiRackTest < Minitest::Test
 
   def test_a_ramp_is_stopped_from_another_thread
     connect do |rack|
-      rack.set_ramp(S4G, 0, Rfqontrol::Ramp.new(rate: 20e-3, max_step: 1e-4))
+      rack.set_ramp(S4G, 0, Qrace::Control::Ramp.new(rate: 20e-3, max_step: 1e-4))
       rack.stop_ramp
       stopper = stop_when_ramping(rack) { rack.stop_ramp }
 
-      error = assert_raises(Rfqontrol::Error) { rack.set_current(S4G, 0, 40e-3) }
+      error = assert_raises(Qrace::Control::Error) { rack.set_current(S4G, 0, 40e-3) }
       stopper.join
 
       assert_equal :stopped, error.kind
@@ -87,7 +87,7 @@ class SpiRackTest < Minitest::Test
 
   def test_an_interrupt_stops_a_ramp_and_is_raised
     connect do |rack|
-      rack.set_ramp(D5A, 1, Rfqontrol::Ramp.new(rate: 1.0, max_step: 0.01))
+      rack.set_ramp(D5A, 1, Qrace::Control::Ramp.new(rate: 1.0, max_step: 0.01))
       interrupted = Thread.current
       stopper = stop_when_ramping(rack) { interrupted.raise(Interrupt) }
 
@@ -102,10 +102,10 @@ class SpiRackTest < Minitest::Test
 
   def test_an_interrupt_of_a_call_that_waits_for_a_ramp_stops_the_ramp
     connect do |rack|
-      rack.set_ramp(D5A, 1, Rfqontrol::Ramp.new(rate: 1.0, max_step: 0.01))
+      rack.set_ramp(D5A, 1, Qrace::Control::Ramp.new(rate: 1.0, max_step: 0.01))
       interrupted = Thread.current
       stopper = stop_when_ramping(rack) { interrupted.raise(Interrupt) }
-      ramp = Thread.new { assert_raises(Rfqontrol::Error) { rack.set_voltage(D5A, 1, 3.0) }.kind }
+      ramp = Thread.new { assert_raises(Qrace::Control::Error) { rack.set_voltage(D5A, 1, 3.0) }.kind }
       wait_for_ramp(rack)
 
       assert_raises(Interrupt) { rack.get_voltage(D5A, 2) }
@@ -117,8 +117,8 @@ class SpiRackTest < Minitest::Test
 
   def test_a_close_waits_for_the_ramp_which_can_still_be_stopped
     connect do |rack|
-      rack.set_ramp(D5A, 1, Rfqontrol::Ramp.new(rate: 1.0, max_step: 0.01))
-      ramp = Thread.new { assert_raises(Rfqontrol::Error) { rack.set_voltage(D5A, 1, 3.0) }.kind }
+      rack.set_ramp(D5A, 1, Qrace::Control::Ramp.new(rate: 1.0, max_step: 0.01))
+      ramp = Thread.new { assert_raises(Qrace::Control::Error) { rack.set_voltage(D5A, 1, 3.0) }.kind }
       wait_for_ramp(rack)
       closer = Thread.new { rack.close }
       sleep(0.05)
@@ -146,7 +146,7 @@ class SpiRackTest < Minitest::Test
 
   def test_what_cannot_be_done_is_refused
     connect do |rack|
-      error = assert_raises(Rfqontrol::Error) { rack.set_voltage(S4G, 0, 0.0) }
+      error = assert_raises(Qrace::Control::Error) { rack.set_voltage(S4G, 0, 0.0) }
 
       assert_equal :invalid_input, error.kind
       assert_equal 'invalid input: module 2 is an S4g, which outputs currents, not voltages', error.message
@@ -156,7 +156,7 @@ class SpiRackTest < Minitest::Test
       rack.close
       assert_raises(IOError) { rack.get_temperature }
     end
-    error = assert_raises(Rfqontrol::Error) { Rfqontrol::SpiRack.connect('/dev/rfqontrol-no-such-port') }
+    error = assert_raises(Qrace::Control::Error) { Qrace::Control::SpiRack.connect('/dev/qrace-control-no-such-port') }
     assert_equal :connection, error.kind
   end
 
@@ -165,7 +165,7 @@ class SpiRackTest < Minitest::Test
   # A rack with an S4g and a D5a, on the serial port that the emulator makes.
   def connect
     Emulator.start('spirack') do |port|
-      Rfqontrol::SpiRack.connect(port, timeout: 5) do |rack|
+      Qrace::Control::SpiRack.connect(port, timeout: 5) do |rack|
         rack.add_spi_module(S4G, :s4g)
         rack.add_spi_module(D5A, :d5a)
         yield rack

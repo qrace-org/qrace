@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -16,9 +16,9 @@ import math
 
 import pytest
 
-from rfqontrol import ErrorKind, RfqontrolError
+from qrace.control import ErrorKind, ControlError
 from helpers import as_hardware, as_timed
-from rfqontrol.qblox import Cluster, ClusterInstructions, compile
+from qrace.control.qblox import Cluster, ClusterInstructions, compile
 
 TIMEOUT = 5.0
 QRM_SLOT = 4
@@ -122,13 +122,13 @@ def test_a_channel_of_a_qtm_is_read_and_updated(start_emulator):
         assert cluster.get_io_channel_config(QTM_SLOT, 0)["out_mode"] == "high"
         assert cluster.get_io_channel_config(QTM_SLOT, 1)["out_mode"] == "disabled"
         assert cluster.get_io_channel_scope_data(QTM_SLOT, 0) == []
-        with pytest.raises(RfqontrolError, match="no setting 'no_such'") as raised:
+        with pytest.raises(ControlError, match="no setting 'no_such'") as raised:
             cluster.update_io_channel_config(QTM_SLOT, 0, {"no_such": 1})
         assert raised.value.kind == ErrorKind.INVALID_INPUT
-        with pytest.raises(RfqontrolError, match="those of a QTM") as raised:
+        with pytest.raises(ControlError, match="those of a QTM") as raised:
             cluster.get_io_channel_config(QRM_SLOT, 0)
         assert raised.value.kind == ErrorKind.INVALID_INPUT
-        with pytest.raises(RfqontrolError) as raised:
+        with pytest.raises(ControlError) as raised:
             cluster.get_io_channel_scope_data(QTM_SLOT, -1)
         assert raised.value.kind == ErrorKind.INVALID_INPUT
 
@@ -149,7 +149,7 @@ def test_what_needs_a_qtm_is_refused_on_another_module():
         {"time": 0, "name": "Timetag", "duration": 1e-6, "port": "qe0:in", "acq_label": "arrival"},
     )
 
-    with pytest.raises(RfqontrolError, match="needs a QTM") as raised:
+    with pytest.raises(ControlError, match="needs a QTM") as raised:
         build(schedule, hardware)
 
     assert raised.value.kind == ErrorKind.INVALID_INPUT

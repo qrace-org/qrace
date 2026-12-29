@@ -1,34 +1,34 @@
 # Ruby
 
-The gem is in `bindings/ruby`, for Ruby 3.2 or later. It is written by hand over a low layer that rfqontrol's generator
+The gem is in `bindings/ruby`, for Ruby 3.2 or later. It is written by hand over a low layer that qrace-control's generator
 makes from the [C ABI](c-abi.md), and does what [the session](session.md) does in Rust.
 
 ```ruby
-require 'rfqontrol'
-require 'rfqontrol_tuner'
+require 'qrace/control'
+require 'qrace/tuner'
 
-chip = Rfqontrol::Chip.from_file('chip.toml')
-wiring = Rfqontrol::Wiring.from_file('wiring.toml')
-Rfqontrol::Twin.start(chip, wiring, cluster: 'cluster0') do |twin|
-  RfqontrolTuner::Session.open(
+chip = Qrace::Control::Chip.from_file('chip.toml')
+wiring = Qrace::Control::Wiring.from_file('wiring.toml')
+Qrace::Control::Twin.start(chip, wiring, cluster: 'cluster0') do |twin|
+  Qrace::Tuner::Session.open(
     qubits: ['q06'],
-    device_config: RfqontrolTuner::DeviceConfig.from_file('device_config.toml'),
-    node_config: RfqontrolTuner::NodeConfig.from_file('node_config.toml'),
-    hardware_config: RfqontrolTuner::HardwareConfig.from_file('hardware.json'),
+    device_config: Qrace::Tuner::DeviceConfig.from_file('device_config.toml'),
+    node_config: Qrace::Tuner::NodeConfig.from_file('node_config.toml'),
+    hardware_config: Qrace::Tuner::HardwareConfig.from_file('hardware.json'),
     clusters: { 'cluster0' => twin.cluster_address }
   ) do |session|
     session.tune('rabi_oscillations').each do |run|
       run.fits['q06'].each { |name, fit| puts "#{run.node}: #{name} = #{fit.value}" }
     end
-    puts session.device_file # the calibrated gates, for rfqontrol
+    puts session.device_file # the calibrated gates, for qrace-control
   end
 end
 ```
 
-The files are in `crates/tuner/tests/chips/two_transmons`. The twin is that of rfqontrol's gem. With real instruments,
+The files are in `crates/tuner/tests/chips/two_transmons`. The twin is that of qrace-control's gem. With real instruments,
 leave it out and give the session the address of each cluster: `{ 'cluster0' => '192.168.0.2' }`.
 
-All names below are in the module `RfqontrolTuner`. What is in `RfqontrolTunerLayer` is not for a program to use, and
+All names below are in the module `Qrace::Tuner`. What is in `QraceTunerLayer` is not for a program to use, and
 may change.
 
 ## Install
@@ -74,7 +74,7 @@ another thread, but for `stop`. An interrupt, as Ctrl-C, takes effect once the n
 | `run_node(node)` | Runs one node, calibrated or not, and gives its `NodeRun`. |
 | `stop` | Asks a tune to stop before its next node. Any thread may call it, and the block of `tune`. The tune then raises an `Error` of the kind `:stopped`. |
 | `device_state` | Gives what was found so far, to save with `to_json` or start a later session from. |
-| `device_file` | Gives the calibrated gates as OpenPulse, for a program of rfqontrol to include as `device.inc`. |
+| `device_file` | Gives the calibrated gates as OpenPulse, for a program of qrace-control to include as `device.inc`. |
 
 The block, which may be left out, is told as each node starts and as it ends. Its `Progress` has the `node`, its
 `elements` and, once it is `finished?`, its `run`. What the block raises, and a `break`, stops the tune, once the
@@ -92,10 +92,10 @@ fastest; `shape` is the length of each axis.
 finds in it what the node would:
 
 ```ruby
-require 'rfqontrol_tuner'
+require 'qrace/tuner'
 
 folder = '../../data/resonator_spectroscopy/20240904-151511-375'
-fits = RfqontrolTuner.analyse('resonator_spectroscopy', folder, 'q06')
+fits = Qrace::Tuner.analyse('resonator_spectroscopy', folder, 'q06')
 puts fits['frequency'].value
 ```
 

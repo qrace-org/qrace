@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -11,6 +11,6 @@
 // that they have been altered from the originals.
 
 /** OpenQASM 3 programs compiled for Qblox clusters, and run on them or on a twin of a chip. */
-module rfqontrol {
-    exports rfqontrol;
+module qrace.control {
+    exports qrace.control;
 }

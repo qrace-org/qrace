@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,17 +14,17 @@
 
 use std::ffi::{CString, c_char};
 
-use alqontrol::{Backend, QuantumCircuit, Result, RunOptions};
+use qrace_sdk::{Backend, QuantumCircuit, Result, RunOptions};
 
-use crate::circuit::AlqQuantumCircuit;
-use crate::error::{AlqStatus, run};
+use crate::circuit::QraceQuantumCircuit;
+use crate::error::{QraceStatus, run};
 use crate::handles::{free, get, get_mut, put, set};
-use crate::job::AlqJob;
-use crate::target::AlqTarget;
+use crate::job::QraceJob;
+use crate::target::QraceTarget;
 use crate::text::get_c_string;
 
 /// A quantum computer that a server knows.
-pub struct AlqBackend {
+pub struct QraceBackend {
     backend: Backend,
     // C reads text that ends in a zero byte, which Rust's own has not.
     name: CString,
@@ -35,7 +35,7 @@ pub struct AlqBackend {
 /// What a server says of a quantum computer.
 #[repr(C)]
 #[derive(Debug)]
-pub struct AlqBackendInfo {
+pub struct QraceBackendInfo {
     /// Zero-terminated text the backend owns, valid until it is freed, as are the two below.
     pub name: *const c_char,
     pub version: *const c_char,
@@ -47,12 +47,12 @@ pub struct AlqBackendInfo {
 }
 
 /// Circuits to be sent as one job.
-pub struct AlqCircuits(Vec<QuantumCircuit>);
+pub struct QraceCircuits(Vec<QuantumCircuit>);
 
 /// How the circuits of a job are run.
-pub struct AlqRunOptions(RunOptions);
+pub struct QraceRunOptions(RunOptions);
 
-impl AlqBackend {
+impl QraceBackend {
     pub(crate) fn new(backend: Backend) -> Result<Self> {
         Ok(Self {
             name: get_c_string(&backend.name)?,
@@ -67,17 +67,17 @@ impl AlqBackend {
 ///
 /// # Safety
 ///
-/// `backend` must be a handle of a backend, and `info` must point to memory an `AlqBackendInfo` can
+/// `backend` must be a handle of a backend, and `info` must point to memory an `QraceBackendInfo` can
 /// be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_backend_get_info(
-    backend: *const AlqBackend,
-    info: *mut AlqBackendInfo,
-) -> AlqStatus {
+pub unsafe extern "C" fn qrace_backend_get_info(
+    backend: *const QraceBackend,
+    info: *mut QraceBackendInfo,
+) -> QraceStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         let handle = unsafe { get(backend, "backend") }?;
-        let found = AlqBackendInfo {
+        let found = QraceBackendInfo {
             name: handle.name.as_ptr(),
             version: handle.version.as_ptr(),
             description: handle.description.as_ptr(),
@@ -93,37 +93,37 @@ pub unsafe extern "C" fn alq_backend_get_info(
 /// Asks the server for the gates of the backend and the qubits it couples, as its latest
 /// calibration has them: what to transpile a circuit to before it is run.
 ///
-/// On success `*target` is a handle to free with `alq_target_free`; on failure it is null.
+/// On success `*target` is a handle to free with `qrace_target_free`; on failure it is null.
 ///
 /// # Safety
 ///
 /// `backend` must be a handle of a backend, and `target` must point to memory a pointer can be
 /// written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_backend_get_target(
-    backend: *const AlqBackend,
-    target: *mut *mut AlqTarget,
-) -> AlqStatus {
+pub unsafe extern "C" fn qrace_backend_get_target(
+    backend: *const QraceBackend,
+    target: *mut *mut QraceTarget,
+) -> QraceStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put(target, "target", || {
             let handle = get(backend, "backend")?;
-            Ok(AlqTarget(handle.backend.target()?))
+            Ok(QraceTarget(handle.backend.target()?))
         })
     }
 }
 
 /// Makes a list of circuits, empty, to be sent as one job.
 ///
-/// On success `*circuits` is a handle to free with `alq_circuits_free`; on failure it is null.
+/// On success `*circuits` is a handle to free with `qrace_circuits_free`; on failure it is null.
 ///
 /// # Safety
 ///
 /// `circuits` must point to memory a pointer can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_circuits_new(circuits: *mut *mut AlqCircuits) -> AlqStatus {
+pub unsafe extern "C" fn qrace_circuits_new(circuits: *mut *mut QraceCircuits) -> QraceStatus {
     // SAFETY: as the caller guarantees.
-    unsafe { put(circuits, "circuits", || Ok(AlqCircuits(Vec::new()))) }
+    unsafe { put(circuits, "circuits", || Ok(QraceCircuits(Vec::new()))) }
 }
 
 /// Adds a copy of a circuit to the end of the list.
@@ -133,10 +133,10 @@ pub unsafe extern "C" fn alq_circuits_new(circuits: *mut *mut AlqCircuits) -> Al
 /// `circuits` must be a handle of a list of circuits that nothing else uses meanwhile, and
 /// `circuit` a handle of a circuit.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_circuits_add(
-    circuits: *mut AlqCircuits,
-    circuit: *const AlqQuantumCircuit,
-) -> AlqStatus {
+pub unsafe extern "C" fn qrace_circuits_add(
+    circuits: *mut QraceCircuits,
+    circuit: *const QraceQuantumCircuit,
+) -> QraceStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         let circuits = unsafe { get_mut(circuits, "circuits") }?;
@@ -149,17 +149,17 @@ pub unsafe extern "C" fn alq_circuits_add(
 
 /// Makes the options of a job: 1024 shots.
 ///
-/// On success `*options` is a handle to free with `alq_run_options_free`; on failure it is null.
+/// On success `*options` is a handle to free with `qrace_run_options_free`; on failure it is null.
 ///
 /// # Safety
 ///
 /// `options` must point to memory a pointer can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_run_options_new(options: *mut *mut AlqRunOptions) -> AlqStatus {
+pub unsafe extern "C" fn qrace_run_options_new(options: *mut *mut QraceRunOptions) -> QraceStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put(options, "options", || {
-            Ok(AlqRunOptions(RunOptions::default()))
+            Ok(QraceRunOptions(RunOptions::default()))
         })
     }
 }
@@ -170,10 +170,10 @@ pub unsafe extern "C" fn alq_run_options_new(options: *mut *mut AlqRunOptions) -
 ///
 /// `options` must be a handle of options that nothing else uses meanwhile.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_run_options_set_shots(
-    options: *mut AlqRunOptions,
+pub unsafe extern "C" fn qrace_run_options_set_shots(
+    options: *mut QraceRunOptions,
     shots: u64,
-) -> AlqStatus {
+) -> QraceStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         let options = unsafe { get_mut(options, "options") }?;
@@ -186,21 +186,21 @@ pub unsafe extern "C" fn alq_run_options_set_shots(
 /// default ones.
 ///
 /// Qubit 0 of a circuit is qubit 0 of the backend, which refuses a gate on two qubits that it does
-/// not couple: a circuit of several qubits is best transpiled to `alq_backend_get_target` first.
+/// not couple: a circuit of several qubits is best transpiled to `qrace_backend_get_target` first.
 ///
-/// On success `*job` is a handle to free with `alq_job_free`; on failure it is null.
+/// On success `*job` is a handle to free with `qrace_job_free`; on failure it is null.
 ///
 /// # Safety
 ///
 /// `backend` must be a handle of a backend, `circuits` one of a list of circuits, `options` null or
 /// a handle of options, and `job` must point to memory a pointer can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_backend_run(
-    backend: *const AlqBackend,
-    circuits: *const AlqCircuits,
-    options: *const AlqRunOptions,
-    job: *mut *mut AlqJob,
-) -> AlqStatus {
+pub unsafe extern "C" fn qrace_backend_run(
+    backend: *const QraceBackend,
+    circuits: *const QraceCircuits,
+    options: *const QraceRunOptions,
+    job: *mut *mut QraceJob,
+) -> QraceStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put(job, "job", || {
@@ -210,7 +210,7 @@ pub unsafe extern "C" fn alq_backend_run(
                 Some(options) => options.0.clone(),
                 None => RunOptions::default(),
             };
-            AlqJob::new(handle.backend.run(&circuits.0, &options)?)
+            QraceJob::new(handle.backend.run(&circuits.0, &options)?)
         })
     }
 }
@@ -221,7 +221,7 @@ pub unsafe extern "C" fn alq_backend_run(
 ///
 /// `backend` must be null or a handle of a backend that was not freed before.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_backend_free(backend: *mut AlqBackend) {
+pub unsafe extern "C" fn qrace_backend_free(backend: *mut QraceBackend) {
     // SAFETY: as the caller guarantees.
     unsafe { free(backend) }
 }
@@ -232,7 +232,7 @@ pub unsafe extern "C" fn alq_backend_free(backend: *mut AlqBackend) {
 ///
 /// `circuits` must be null or a handle of a list of circuits that was not freed before.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_circuits_free(circuits: *mut AlqCircuits) {
+pub unsafe extern "C" fn qrace_circuits_free(circuits: *mut QraceCircuits) {
     // SAFETY: as the caller guarantees.
     unsafe { free(circuits) }
 }
@@ -243,7 +243,7 @@ pub unsafe extern "C" fn alq_circuits_free(circuits: *mut AlqCircuits) {
 ///
 /// `options` must be null or a handle of options that was not freed before.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_run_options_free(options: *mut AlqRunOptions) {
+pub unsafe extern "C" fn qrace_run_options_free(options: *mut QraceRunOptions) {
     // SAFETY: as the caller guarantees.
     unsafe { free(options) }
 }

@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -18,9 +18,9 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use pyo3::prelude::*;
-use rfqontrol::{Error, ErrorKind};
-use rfqontrol_emulator::qblox::ModuleType;
-use rfqontrol_twin::{
+use qrace_control::{Error, ErrorKind};
+use qrace_control_emulator::qblox::ModuleType;
+use qrace_twin::{
     BiasLine as RustBiasLine, Chip as RustChip, ClusterOptions, Connector as RustConnector,
     Coupler as RustCoupler, Crosstalk as RustCrosstalk, Emulators, Feedline as RustFeedline,
     FluxLine as RustFluxLine, Format, Options, Resonator as RustResonator,
@@ -32,7 +32,7 @@ use crate::record::{Field, get_argument, get_optional_argument, record};
 
 record! {
     /// A fixed-frequency transmon, as it is, not as its calibration finds it.
-    Transmon(RustTransmon) in "rfqontrol.twin" {
+    Transmon(RustTransmon) in "qrace.twin" {
         frequency,
         anharmonicity,
         rabi_frequency,
@@ -47,7 +47,7 @@ record! {
 
 record! {
     /// A transmon's readout resonator, a hanger on its feedline.
-    Resonator(RustResonator) in "rfqontrol.twin" {
+    Resonator(RustResonator) in "qrace.twin" {
         frequency,
         dispersive_shift,
         bare_frequency,
@@ -60,7 +60,7 @@ record! {
 
 record! {
     /// A flux-tunable coupler: a transmon of a SQUID between two transmons.
-    Coupler(RustCoupler) in "rfqontrol.twin" {
+    Coupler(RustCoupler) in "qrace.twin" {
         transmons,
         max_frequency,
         asymmetry = Default::default(),
@@ -78,7 +78,7 @@ record! {
 
 record! {
     /// A chip: its transmons and their resonators, by transmon name, and its couplers.
-    Chip(RustChip) in "rfqontrol.twin" {
+    Chip(RustChip) in "qrace.twin" {
         transmons,
         resonators,
         couplers = Default::default(),
@@ -95,7 +95,7 @@ record! {
 
 record! {
     /// An RF output or input of a module of a cluster, and the gain of the cable on it.
-    Connector(RustConnector) in "rfqontrol.twin" {
+    Connector(RustConnector) in "qrace.twin" {
         component,
         slot,
         index,
@@ -106,7 +106,7 @@ record! {
 
 record! {
     /// A readout feedline: the resonators hanging on it, and where it meets the cluster.
-    Feedline(RustFeedline) in "rfqontrol.twin" {
+    Feedline(RustFeedline) in "qrace.twin" {
         transmons,
         source,
         sink,
@@ -118,7 +118,7 @@ record! {
 
 record! {
     /// A coupler's flux line: the output that drives it, through a mixer if the output is RF.
-    FluxLine(RustFluxLine) in "rfqontrol.twin" {
+    FluxLine(RustFluxLine) in "qrace.twin" {
         port,
         mixer_frequency = None,
     }
@@ -127,7 +127,7 @@ record! {
 
 record! {
     /// A coupler's DC bias: an output of a module of an SPI rack, whose current it takes.
-    BiasLine(RustBiasLine) in "rfqontrol.twin" {
+    BiasLine(RustBiasLine) in "qrace.twin" {
         component,
         module,
         dac,
@@ -138,7 +138,7 @@ record! {
 
 record! {
     /// What a transmon's drive line plays that also reaches another transmon.
-    Crosstalk(RustCrosstalk) in "rfqontrol.twin" {
+    Crosstalk(RustCrosstalk) in "qrace.twin" {
         line,
         transmon,
         gain,
@@ -149,7 +149,7 @@ record! {
 
 record! {
     /// How the instruments are wired to the chip.
-    Wiring(RustWiring) in "rfqontrol.twin" {
+    Wiring(RustWiring) in "qrace.twin" {
         drives,
         feedlines,
         fluxes = Default::default(),
@@ -169,7 +169,7 @@ fn parse<T: Send>(
     py: Python<'_>,
     text: &str,
     format: Format,
-    parse: fn(&str, Format) -> rfqontrol_twin::Result<T>,
+    parse: fn(&str, Format) -> qrace_twin::Result<T>,
 ) -> PyResult<T> {
     py.detach(|| parse(text, format)).map_err(get_twin_err)
 }
@@ -178,25 +178,25 @@ fn parse<T: Send>(
 fn read<T: Send>(
     py: Python<'_>,
     path: &Path,
-    read: fn(&Path) -> rfqontrol_twin::Result<T>,
+    read: fn(&Path) -> qrace_twin::Result<T>,
 ) -> PyResult<T> {
     py.detach(|| read(path)).map_err(get_twin_err)
 }
 
-fn parse_wiring(text: &str, format: Format) -> rfqontrol_twin::Result<RustWiring> {
+fn parse_wiring(text: &str, format: Format) -> qrace_twin::Result<RustWiring> {
     let wiring = RustWiring::parse(text, format)?;
     wiring.check_values()?;
     Ok(wiring)
 }
 
-fn read_wiring(path: &Path) -> rfqontrol_twin::Result<RustWiring> {
+fn read_wiring(path: &Path) -> qrace_twin::Result<RustWiring> {
     let wiring = RustWiring::read(path)?;
     wiring.check_values()?;
     Ok(wiring)
 }
 
 /// How a further cluster of a twin of several is started, besides `cluster`.
-#[pyclass(frozen, module = "rfqontrol.twin")]
+#[pyclass(frozen, module = "qrace.twin")]
 pub(crate) struct OtherCluster {
     inner: ClusterOptions,
 }
@@ -238,7 +238,7 @@ fn get_modules(
 }
 
 /// A twin that runs until it is stopped.
-#[pyclass(module = "rfqontrol.twin")]
+#[pyclass(module = "qrace.twin")]
 pub(crate) struct Twin {
     // Python shares the object between threads, so the instruments are behind a `Mutex`, a
     // lock that owns what it guards. None once they are stopped.
@@ -354,7 +354,7 @@ fn get_running(emulators: &Option<Emulators>) -> PyResult<&Emulators> {
 }
 
 /// A twin that cannot listen is a failure of connecting, and any other of its input.
-fn get_start_err(error: &rfqontrol_twin::Error) -> PyErr {
+fn get_start_err(error: &qrace_twin::Error) -> PyErr {
     let kind = if error.is_listening() {
         ErrorKind::Connection
     } else {

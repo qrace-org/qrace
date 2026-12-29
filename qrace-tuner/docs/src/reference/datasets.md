@@ -2,7 +2,7 @@
 
 A dataset is what a node measured: variables over named axes, one axis for each sweep, and for a node that
 keeps each shot, a last axis `shots<qubit>`, numbered from 0. It is a plain
-struct, `rfqontrol_tuner::fit::Dataset`, and on disk a folder any language reads.
+struct, `qrace_tuner::fit::Dataset`, and on disk a folder any language reads.
 
 ```text
 dataset/
@@ -43,7 +43,7 @@ frequencies = np.load("dataset/ro_frequenciesq06.npy")
 In Rust:
 
 ```rust
-use rfqontrol_tuner::fit::dataset;
+use qrace_tuner::fit::dataset;
 
 let recorded = dataset::read(Path::new("dataset"))?;
 dataset::write(&recorded, Path::new("copy"))?;

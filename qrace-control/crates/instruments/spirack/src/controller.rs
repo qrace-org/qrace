@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -18,8 +18,8 @@ use std::net::{TcpStream, ToSocketAddrs};
 use std::os::fd::{AsFd, BorrowedFd};
 use std::time::Duration;
 
-use rfqontrol_error::{Error, ErrorKind, Result};
-use rfqontrol_timeouts::TimedStream;
+use qrace_control_error::{Error, ErrorKind, Result};
+use qrace_control_timeouts::TimedStream;
 use serial2::SerialPort;
 
 /// The controller is a USB device, which has no baud rate; this is what the reference asks for.

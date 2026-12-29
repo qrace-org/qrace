@@ -3,12 +3,12 @@
 The package builds, draws and simulates circuits on the JVM, and fits them to a device. Its names are Qiskit's in Java's
 casing: `measure_all` is `measureAll`.
 
-> `placeholder:alqontrol` stands for the name of the package, which is not chosen yet. Nothing is published.
+> Nothing is published yet.
 
 ```java
-import alqontrol.QuantumCircuit;
-import alqontrol.SimulationOptions;
-import alqontrol.Simulator;
+import qrace.QuantumCircuit;
+import qrace.SimulationOptions;
+import qrace.Simulator;
 import java.util.List;
 
 public class Bell {
@@ -49,20 +49,20 @@ repositories {
 }
 
 dependencies {
-    implementation("placeholder:alqontrol:2026.12.0")
+    implementation("io.github.qrace-org:qrace:2026.12.0")
 }
 ```
 
 Java asks that a program allows its packages to call a library of C, and warns of it from version 24 on, unless it is
-run with `--enable-native-access=ALL-UNNAMED`. A program that is a module writes `requires alqontrol;` and is run with
-`--enable-native-access=alqontrol`. Where a drawing is printed as `???`, as in a container with no locale,
+run with `--enable-native-access=ALL-UNNAMED`. A program that is a module writes `requires qrace;` and is run with
+`--enable-native-access=qrace`. Where a drawing is printed as `???`, as in a container with no locale,
 `-Dstdout.encoding=UTF-8` gives its lines.
 
 The program above is `bindings/java/examples/Bell.java`. The other examples of this page are the body of a `main`, and
 start with these lines:
 
 ```text
-import alqontrol.*;
+import qrace.*;
 import java.util.*;
 import java.util.concurrent.*;
 ```
@@ -256,14 +256,14 @@ try (QuantumCircuit circuit = new QuantumCircuit(3);
 | | |
 |---|---|
 | `new Target(numQubits, couplingMap, basisGates)` | A device of qubits numbered from 0 |
-| `Target.fromDeviceConfig(text)` | The one a device configuration of rfqontrol describes, in JSON or YAML |
+| `Target.fromDeviceConfig(text)` | The one a device configuration of qrace-control describes, in JSON or YAML |
 | `target.qubits()`, `target.couplingMap()` | The numbers of its qubits, and the pairs of them a gate can be on |
 | `Transpiler.transpile(circuit, target, options)` | The `circuit()`, on hardware qubits, its `initialLayout()` and its `finalLayout()` |
 
 The options are `withOptimizationLevel`, from 0 to 3 and 2 if left out, `withInitialLayout`, a list of the target's
 qubits, and `withShouldResetQubits`, which is `true` if left out.
 
-rfqontrol [runs the fitted circuit](../running-on-hardware.md) and gives, for each bit, a 0 or a 1 for every
+qrace-control [runs the fitted circuit](../running-on-hardware.md) and gives, for each bit, a 0 or a 1 for every
 measurement into it, shot by shot. `Counts.fromShots` counts them under the keys a simulation has:
 
 ```java
@@ -312,19 +312,19 @@ slow to answer is waited for first.
 
 ## Errors
 
-What the library refuses is thrown as an `AlqontrolException`, which is unchecked:
+What the library refuses is thrown as an `QraceException`, which is unchecked:
 
 ```java
 try (QuantumCircuit circuit = QuantumCircuit.fromQasm("qubit q;\nh q")) {
     System.out.println(circuit.draw());
-} catch (AlqontrolException error) {
+} catch (QraceException error) {
     System.out.println(error.getKind() + " at " + error.getLine() + ":" + error.getColumn());
     System.out.println(error.getMessage());
 }
 ```
 
 The line and the column are where in a program the mistake is, from 1, and 0 if it is in none. The kind is
-`ErrorKind.INVALID_INPUT`, `ErrorKind.UNSUPPORTED` or `ErrorKind.INTERNAL_ERROR`, a fault of alqontrol's own. A
+`ErrorKind.INVALID_INPUT`, `ErrorKind.UNSUPPORTED` or `ErrorKind.INTERNAL_ERROR`, a fault of qrace's own. A
 provider and what comes from it also have `ErrorKind.CONNECTION_ERROR`, `ErrorKind.TIMEOUT` and
 `ErrorKind.BACKEND_ERROR`, for a [job that failed](provider.md#what-goes-wrong) too.
 

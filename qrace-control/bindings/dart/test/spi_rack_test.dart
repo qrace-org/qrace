@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-import 'package:rfqontrol/rfqontrol.dart';
+import 'package:qrace_control/qrace_control.dart';
 
 import 'utils/checks.dart';
 import 'utils/emulator.dart';
@@ -75,7 +75,7 @@ Future<void> main() async {
     await _connect((rack) async {
       await rack.setRamp(s4g, 0, (rate: 20e-3, maxStep: 1e-4));
       rack.stopRamp();
-      final ramping = getThrown<RfqontrolException>(() => rack.setCurrent(s4g, 0, 40e-3));
+      final ramping = getThrown<ControlException>(() => rack.setCurrent(s4g, 0, 40e-3));
       await _waitForRamp(rack);
       await Future<void>.delayed(const Duration(milliseconds: 60));
 
@@ -91,7 +91,7 @@ Future<void> main() async {
   await test('A close waits for the ramp, which can still be stopped', () async {
     await _connect((rack) async {
       await rack.setRamp(d5a, 1, (rate: 1, maxStep: 0.01));
-      final ramping = getThrown<RfqontrolException>(() => rack.setVoltage(d5a, 1, 3));
+      final ramping = getThrown<ControlException>(() => rack.setVoltage(d5a, 1, 3));
       await _waitForRamp(rack);
       var isClosed = false;
       final closing = rack.close().then((_) => isClosed = true);
@@ -119,7 +119,7 @@ Future<void> main() async {
 
   await test('What cannot be done is refused', () async {
     await _connect((rack) async {
-      final error = await getThrown<RfqontrolException>(() => rack.setVoltage(s4g, 0, 0));
+      final error = await getThrown<ControlException>(() => rack.setVoltage(s4g, 0, 0));
       expect(error.kind == ErrorKind.invalidInput);
       expect(
         error.message == 'invalid input: module 2 is an S4g, which outputs currents, not voltages',
@@ -129,7 +129,7 @@ Future<void> main() async {
       await rack.close();
       await getThrown<StateError>(rack.getTemperature);
     });
-    final error = await getThrown<RfqontrolException>(() => SpiRack.connect('/dev/rfqontrol-no-such-port'));
+    final error = await getThrown<ControlException>(() => SpiRack.connect('/dev/qrace-control-no-such-port'));
     expect(error.kind == ErrorKind.connection, error);
   });
 }

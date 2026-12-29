@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,9 +14,9 @@
 
 use std::ptr;
 
-use alqontrol::Result;
+use qrace_sdk::Result;
 
-use crate::error::{AlqStatus, get_null_error, run};
+use crate::error::{QraceStatus, get_null_error, run};
 
 /// Makes a value and gives it to the caller through `*output`, as a handle to free with the
 /// `_free` of its type. `*output` is null if it fails.
@@ -31,7 +31,7 @@ pub(crate) unsafe fn put<T: Sync>(
     output: *mut *mut T,
     name: &str,
     make: impl FnOnce() -> Result<T>,
-) -> AlqStatus {
+) -> QraceStatus {
     run(|| {
         if output.is_null() {
             return Err(get_null_error(name));

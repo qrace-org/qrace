@@ -1,12 +1,12 @@
 [package]
-name = "rfqontrol-qasm"
+name = "qrace-control-qasm"
 description = "A hand-written OpenQASM 3 parser, and its syntax tree"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
-rfqontrol-error.workspace = true
+qrace-control-error.workspace = true
 serde.workspace = true
 
 [dev-dependencies]

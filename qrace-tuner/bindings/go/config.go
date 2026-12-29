@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -13,7 +13,7 @@
 package tuner
 
 /*
-#include "rfqontrol_tuner.h"
+#include "qrace_tuner.h"
 */
 import "C"
 
@@ -54,7 +54,7 @@ type Config struct {
 
 // newConfig makes the configuration as the library takes it, which the caller frees. It holds copies of the
 // documents and the texts.
-func newConfig(config Config) (*C.RfqTunerSessionConfig, error) {
+func newConfig(config Config) (*C.QraceTunerSessionConfig, error) {
 	memory := &cMemory{}
 	defer memory.free()
 	// The documents' handles stay the caller's, whose finalizers may not free them before this is done.
@@ -63,21 +63,21 @@ func newConfig(config Config) (*C.RfqTunerSessionConfig, error) {
 	if err != nil {
 		return nil, err
 	}
-	device := (*C.RfqTunerDeviceConfig)(config.DeviceConfig.pointer())
-	hardware := (*C.RfqTunerHardwareConfig)(config.HardwareConfig.pointer())
-	var made *C.RfqTunerSessionConfig
-	err = call(func() C.RfqTunerStatus {
-		return C.rfq_tuner_session_config_new(qubits, count, device, hardware, &made)
+	device := (*C.QraceTunerDeviceConfig)(config.DeviceConfig.pointer())
+	hardware := (*C.QraceTunerHardwareConfig)(config.HardwareConfig.pointer())
+	var made *C.QraceTunerSessionConfig
+	err = call(func() C.QraceTunerStatus {
+		return C.qrace_tuner_session_config_new(qubits, count, device, hardware, &made)
 	})
 	if err != nil {
 		return nil, err
 	}
-	setters := []func(*C.RfqTunerSessionConfig, *cMemory, Config) error{
+	setters := []func(*C.QraceTunerSessionConfig, *cMemory, Config) error{
 		setNodeConfig, setCouplers, setSPI, setStart, setOutput, setTimeout, addClusters, addDependencies,
 	}
 	for _, set := range setters {
 		if err := set(made, memory, config); err != nil {
-			C.rfq_tuner_session_config_free(made)
+			C.qrace_tuner_session_config_free(made)
 			return nil, err
 		}
 	}
@@ -85,28 +85,28 @@ func newConfig(config Config) (*C.RfqTunerSessionConfig, error) {
 }
 
 // setNodeConfig gives the session how its nodes are run, if the program says so.
-func setNodeConfig(made *C.RfqTunerSessionConfig, _ *cMemory, config Config) error {
-	nodes := (*C.RfqTunerNodeConfig)(config.NodeConfig.pointer())
+func setNodeConfig(made *C.QraceTunerSessionConfig, _ *cMemory, config Config) error {
+	nodes := (*C.QraceTunerNodeConfig)(config.NodeConfig.pointer())
 	if nodes == nil {
 		return nil
 	}
-	return call(func() C.RfqTunerStatus { return C.rfq_tuner_session_config_set_node_config(made, nodes) })
+	return call(func() C.QraceTunerStatus { return C.qrace_tuner_session_config_set_node_config(made, nodes) })
 }
 
 // setCouplers gives the session the couplers to tune.
-func setCouplers(made *C.RfqTunerSessionConfig, memory *cMemory, config Config) error {
+func setCouplers(made *C.QraceTunerSessionConfig, memory *cMemory, config Config) error {
 	couplers, count, err := memory.copyTexts(config.Couplers, "a coupler")
 	if err != nil {
 		return err
 	}
-	return call(func() C.RfqTunerStatus {
-		return C.rfq_tuner_session_config_set_couplers(made, couplers, count)
+	return call(func() C.QraceTunerStatus {
+		return C.qrace_tuner_session_config_set_couplers(made, couplers, count)
 	})
 }
 
 // setSPI gives the session its SPI rack, if it has one.
-func setSPI(made *C.RfqTunerSessionConfig, memory *cMemory, config Config) error {
-	spi := (*C.RfqTunerSpiConfig)(config.SPIConfig.pointer())
+func setSPI(made *C.QraceTunerSessionConfig, memory *cMemory, config Config) error {
+	spi := (*C.QraceTunerSpiConfig)(config.SPIConfig.pointer())
 	port, err := memory.copyOptionalText(config.SPIPort, "the SPI port")
 	if err != nil || (spi == nil && port == nil) {
 		return err
@@ -114,29 +114,29 @@ func setSPI(made *C.RfqTunerSessionConfig, memory *cMemory, config Config) error
 	if spi == nil || port == nil {
 		return invalid("an SPI configuration needs the port of its rack, and a port its configuration")
 	}
-	return call(func() C.RfqTunerStatus { return C.rfq_tuner_session_config_set_spi(made, spi, port) })
+	return call(func() C.QraceTunerStatus { return C.qrace_tuner_session_config_set_spi(made, spi, port) })
 }
 
 // setStart gives the session what an earlier one found, if the program has it.
-func setStart(made *C.RfqTunerSessionConfig, _ *cMemory, config Config) error {
-	start := (*C.RfqTunerDeviceState)(config.Start.pointer())
+func setStart(made *C.QraceTunerSessionConfig, _ *cMemory, config Config) error {
+	start := (*C.QraceTunerDeviceState)(config.Start.pointer())
 	if start == nil {
 		return nil
 	}
-	return call(func() C.RfqTunerStatus { return C.rfq_tuner_session_config_set_start(made, start) })
+	return call(func() C.QraceTunerStatus { return C.qrace_tuner_session_config_set_start(made, start) })
 }
 
 // setOutput gives the session the folder to write to, if there is one.
-func setOutput(made *C.RfqTunerSessionConfig, memory *cMemory, config Config) error {
+func setOutput(made *C.QraceTunerSessionConfig, memory *cMemory, config Config) error {
 	output, err := memory.copyOptionalText(config.Output, "the output")
 	if err != nil || output == nil {
 		return err
 	}
-	return call(func() C.RfqTunerStatus { return C.rfq_tuner_session_config_set_output(made, output) })
+	return call(func() C.QraceTunerStatus { return C.qrace_tuner_session_config_set_output(made, output) })
 }
 
 // setTimeout gives the session how long a cluster may take to answer, if the program says so.
-func setTimeout(made *C.RfqTunerSessionConfig, _ *cMemory, config Config) error {
+func setTimeout(made *C.QraceTunerSessionConfig, _ *cMemory, config Config) error {
 	if config.Timeout == 0 {
 		return nil
 	}
@@ -144,11 +144,11 @@ func setTimeout(made *C.RfqTunerSessionConfig, _ *cMemory, config Config) error 
 		return invalid("the timeout is %v, not from 1 ms", config.Timeout)
 	}
 	timeout := C.uint64_t(config.Timeout.Milliseconds())
-	return call(func() C.RfqTunerStatus { return C.rfq_tuner_session_config_set_timeout(made, timeout) })
+	return call(func() C.QraceTunerStatus { return C.qrace_tuner_session_config_set_timeout(made, timeout) })
 }
 
 // addClusters gives the session each cluster's name and address.
-func addClusters(made *C.RfqTunerSessionConfig, memory *cMemory, config Config) error {
+func addClusters(made *C.QraceTunerSessionConfig, memory *cMemory, config Config) error {
 	for name, address := range config.Clusters {
 		cName, err := memory.copyText(name, "a cluster's name")
 		if err != nil {
@@ -158,8 +158,8 @@ func addClusters(made *C.RfqTunerSessionConfig, memory *cMemory, config Config) 
 		if err != nil {
 			return err
 		}
-		err = call(func() C.RfqTunerStatus {
-			return C.rfq_tuner_session_config_add_cluster(made, cName, cAddress)
+		err = call(func() C.QraceTunerStatus {
+			return C.qrace_tuner_session_config_add_cluster(made, cName, cAddress)
 		})
 		if err != nil {
 			return err
@@ -169,7 +169,7 @@ func addClusters(made *C.RfqTunerSessionConfig, memory *cMemory, config Config) 
 }
 
 // addDependencies gives the session the nodes that each node runs after, where the program says so.
-func addDependencies(made *C.RfqTunerSessionConfig, memory *cMemory, config Config) error {
+func addDependencies(made *C.QraceTunerSessionConfig, memory *cMemory, config Config) error {
 	for node, nodes := range config.DependsOn {
 		cNode, err := memory.copyText(node, "a node")
 		if err != nil {
@@ -179,8 +179,8 @@ func addDependencies(made *C.RfqTunerSessionConfig, memory *cMemory, config Conf
 		if err != nil {
 			return err
 		}
-		err = call(func() C.RfqTunerStatus {
-			return C.rfq_tuner_session_config_add_dependency(made, cNode, names, count)
+		err = call(func() C.QraceTunerStatus {
+			return C.qrace_tuner_session_config_add_dependency(made, cNode, names, count)
 		})
 		if err != nil {
 			return err

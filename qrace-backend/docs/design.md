@@ -1,4 +1,4 @@
-# Tergite Backend — Design
+# qrace-backend — Design
 
 A map of the backend for contributors: what its parts are, how a job moves through them, and
 where to find things in the code. Each topic links to a page in [this folder](.) with the
@@ -7,19 +7,19 @@ details. How to set up, test and follow the code conventions is in
 
 ## What it is
 
-`tergite-backend`, the Backend Control Computer (BCC), is the device-facing half of the
+`qrace-backend`, the Backend Control Computer (the backend), is the device-facing half of the
 [Tergite stack](https://tergite.github.io/). It runs the jobs of one or more quantum devices:
-real ones on Qblox clusters through rfqontrol, or simulated ones.
+real ones on Qblox clusters through qrace-control, or simulated ones.
 Users reach it only to upload a job; everything else goes through MSS, the Main Service
 Server in [tergite-frontend](https://github.com/tergite/tergite-frontend).
 
 | Part | Path | Role |
 | --- | --- | --- |
-| **API** | `crates/bcc/src/http/` | The REST API that MSS and the SDK call: jobs, bookings, users, device properties, recalibration, switch. It reads each uploaded job's circuits with rfqontrol, to refuse what the device cannot run. |
-| **Workers** | `crates/bcc/src/cli/worker/` | Run each job's stages and the recalibrations, taking them from the SQL database. |
+| **API** | `crates/backend/src/http/` | The REST API that MSS and the SDK call: jobs, bookings, users, device properties, recalibration, switch. It reads each uploaded job's circuits with qrace-control, to refuse what the device cannot run. |
+| **Workers** | `crates/backend/src/cli/worker/` | Run each job's stages and the recalibrations, taking them from the SQL database. |
 | **Executor** | `crates/libs/executor/` | Compiles OpenQASM 3 circuits to the device's native programs and runs them, and recalibrates the device with its calibrator. |
 
-It is one Rust binary, `bcc`, with rfqontrol and rfqontrol-tuner linked into it.
+It is one Rust binary, `qrace-backend`, with qrace-control and qrace-tuner linked into it.
 
 ## How it fits in
 
@@ -28,8 +28,8 @@ flowchart LR
     SDK["tergite SDK"]
     MSS["MSS (tergite-frontend)"]
 
-    subgraph backend ["tergite-backend"]
-      API["API<br/>:8000"]
+    subgraph backend ["qrace-backend"]
+      API["API<br/>:8010"]
       Heavy["heavy worker<br/>(one per device)"]
       Light["light workers"]
       SQL[("SQL database")]
@@ -52,13 +52,13 @@ flowchart LR
     Heavy --> Cluster
 ```
 
-BCC and MSS meet in three places:
+the backend and MSS meet in three places:
 
-1. **MSS calls BCC** over HTTP, signed with MSS's key. See [auth.md](./auth.md).
-2. **BCC tells MSS** what happened (a device started, recalibrated, a job ended) with events on
+1. **MSS calls the backend** over HTTP, signed with MSS's key. See [auth.md](./auth.md).
+2. **the backend tells MSS** what happened (a device started, recalibrated, a job ended) with events on
    a websocket. See [mss_events.md](./mss_events.md).
-3. **Job tokens.** MSS gets a token from BCC for each job and hands it to the user's SDK,
-   which uploads the job to BCC directly with it.
+3. **Job tokens.** MSS gets a token from the backend for each job and hands it to the user's SDK,
+   which uploads the job to the backend directly with it.
 
 A program whose key an admin has registered can also use the API without MSS, and MSS is not told of its jobs. See
 [auth.md](./auth.md#registered-clients).
@@ -100,7 +100,7 @@ How the stages, the booking rules, wake-ups and timeouts work:
 
 The code is in three parts, so that a request can be followed down the tree:
 
-- **Interface**, `crates/bcc`: every way a user reaches the backend, its HTTP routes and its
+- **Interface**, `crates/backend`: every way a user reaches the backend, its HTTP routes and its
   commands.
 - **Services**, `crates/services`: what the backend is for, a crate each, each owning its
   tables.
@@ -109,7 +109,7 @@ The code is in three parts, so that a request can be followed down the tree:
 ```
 .
 ├── crates/
-│   ├── bcc/                    # the interface
+│   ├── qrace-backend/                    # the interface
 │   │   ├── openapi/            # the OpenAPI schema and its pages
 │   │   └── src/
 │   │       ├── http/           # the API: server, router, middleware, request, reply
@@ -124,10 +124,10 @@ The code is in three parts, so that a request can be followed down the tree:
 │   │   └── recalibration/      # when recalibrations are due, and running one
 │   └── libs/
 │       ├── scheduler/          # a worker's loop, wake-ups and time limits
-│       ├── supervisor/         # what `bcc start` runs the processes under; systemd
+│       ├── supervisor/         # what `qrace-backend start` runs the processes under; systemd
 │       ├── circuits/           # reading, refusing and compiling circuits
 │       ├── executor/           # running circuits on the clusters or the twin
-│       ├── calibrator/         # recalibration with rfqontrol-tuner
+│       ├── calibrator/         # recalibration with qrace-tuner
 │       ├── results/            # result files, memory, discrimination
 │       ├── mss/                # the client to MSS, its keys, and the events kept for it
 │       ├── db/                 # the SQL database: connection, statements, migrations, locks
@@ -137,7 +137,7 @@ The code is in three parts, so that a request can be followed down the tree:
 ├── tests/fixtures/             # the simulated devices' configs, shared by the tests
 ├── pkg/                        # the deb, the macOS installer, provisioning
 ├── docs/
-└── dev/                        # start_bcc.sh
+└── dev/                        # start_backend.sh
 ```
 
 ### Following a request
@@ -146,7 +146,7 @@ A job upload enters at `POST /jobs` in `http/routes/jobs.rs`. The route reads th
 checks the job token with `http/middleware/auth.rs`, which asks the access service, and calls
 the jobs service's `actions::enqueue`, which stores the job and wakes the heavy worker.
 
-The heavy worker, `bcc worker`, runs `cli/worker/dispatcher.rs` under the scheduler lib. For
+The heavy worker, `qrace-backend worker`, runs `cli/worker/dispatcher.rs` under the scheduler lib. For
 each device in turn the dispatcher keeps the jobs and recalibrations right and calls the jobs
 service's `steps`, which claim the next job from `queue.rs`, run its stage's task from
 `tasks.rs` on the executor lib, and move it on with `stages.rs`. A recalibration due runs
@@ -170,7 +170,7 @@ it as an argument: the scheduler runs whatever implements its `Work` trait, whic
 
 ### Processes
 
-`bcc start` runs these as child processes:
+`qrace-backend start` runs these as child processes:
 
 | Process | Does |
 | --- | --- |
@@ -178,7 +178,7 @@ it as an argument: the scheduler runs whatever implements its `Work` trait, whic
 | Heavy worker, one per device | preprocessing, execution and recalibration: the work that needs the instruments |
 | Light workers | postprocessing for every device: the work that does not |
 
-A worker that stops, or that `bcc start` kills as stuck, is restarted alone, after a delay
+A worker that stops, or that `qrace-backend start` kills as stuck, is restarted alone, after a delay
 that doubles from 10 s up to 5 minutes while it keeps stopping, so one device's failing heavy
 worker leaves the other devices running. The API stopping, or stuck, stops them all, so the
 service manager restarts the backend as a whole: the API serves every device, so none is
@@ -201,7 +201,7 @@ executor.
 
 1. A request under `/<device>/...` goes to that device; any other path goes to the first
    device.
-2. CORS, if a device sets `BCC_CORS_ORIGINS`.
+2. CORS, if a device sets `QRACE_BACKEND_CORS_ORIGINS`.
 3. The reply is given the `X-Request-ID` header.
 4. The route is given its device's resources, after MSS's signature, a registered client's or the job
    token is checked ([auth.md](./auth.md)).
@@ -210,19 +210,19 @@ executor.
 ## Devices
 
 One process tree can serve several devices, one env file each. A device is named by its
-`BCC_DEFAULT_PREFIX`, and everything it owns (jobs, bookings, switch, recalibrations,
+`QRACE_BACKEND_DEFAULT_PREFIX`, and everything it owns (jobs, bookings, switch, recalibrations,
 executor, files) is keyed by that name. Databases may be shared between devices. How to run
 several: [deployment.md](./deployment.md#serve-several-devices-from-one-process).
 
 ## Data
 
-**SQL** (`BCC_BOOKING_DB_URL`, SQLite by default; PostgreSQL works too):
+**SQL** (`QRACE_BACKEND_BOOKING_DB_URL`, SQLite by default; PostgreSQL works too):
 
 | Table | Holds |
 | --- | --- |
 | `user`, `booking` | users who have booked or submitted, shared by the devices of the database, and each device's bookings |
 | `job` | each device's jobs and their stages |
-| `recalibration` | recalibrations done, kept for `BCC_RECALIBRATIONS_TTL`, running and due |
+| `recalibration` | recalibrations done, kept for `QRACE_BACKEND_RECALIBRATIONS_TTL`, running and due |
 | `device_parameters` | each device's properties and calibration |
 | `switched_off_device` | devices that are switched off |
 | `mss_nonce` | MSS's and the registered clients' request ids, against replays |
@@ -232,11 +232,11 @@ The API and the heavy workers migrate it as they start, recording the revision i
 `alembic_version`, as the Python backend did, so a database it left is taken over as it is.
 `crates/libs/db/tests/migrations.rs` checks the resulting schema. On SQLite the database runs in WAL mode, so it wants a local disk.
 
-**Files**, under `<BCC_STORAGE_ROOT>/<device>/`: each job's upload, preprocessed experiments,
+**Files**, under `<QRACE_BACKEND_STORAGE_ROOT>/<device>/`: each job's upload, preprocessed experiments,
 results (as HDF5) and experiment folder in the executor's data, kept until the job is deleted
 or expires; the rest of the executor's data and its lock, the workers' wake-up port files and
-the job supervisor log, rotated as `BCC_JOB_SUPERVISOR_LOG_MAX_BYTES` and
-`BCC_JOB_SUPERVISOR_LOG_BACKUP_COUNT` say.
+the job supervisor log, rotated as `QRACE_BACKEND_JOB_SUPERVISOR_LOG_MAX_BYTES` and
+`QRACE_BACKEND_JOB_SUPERVISOR_LOG_BACKUP_COUNT` say.
 
 **Configuration**: each device's env file and the files it names. See
 [configuration.md](./configuration.md).
@@ -246,9 +246,9 @@ the job supervisor log, rotated as `BCC_JOB_SUPERVISOR_LOG_MAX_BYTES` and
 - **MSS learns late what happened while it was unreachable.** Kept events reach it once it is
   back. A switch made in the meantime reaches it only when switched again.
 - **A worker run alone is watched only by systemd.** Outside a unit with `WatchdogSec`,
-  nothing restarts a stuck `bcc worker` or `bcc serve`.
+  nothing restarts a stuck `qrace-backend worker` or `qrace-backend serve`.
 - **Nothing ages a waiting job.** Outside bookings, a long job waits while shorter ones
-  overtake it, until `BCC_MAX_EXECUTION_QUEUE_TIME` (a day) fails it.
+  overtake it, until `QRACE_BACKEND_MAX_EXECUTION_QUEUE_TIME` (a day) fails it.
 
 ## What is planned
 

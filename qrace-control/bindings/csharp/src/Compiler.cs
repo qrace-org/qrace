@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,9 +10,9 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-using Rfqontrol.Generated;
+using QraceControl.Generated;
 
-namespace Rfqontrol;
+namespace Qrace.Control;
 
 /// <summary>Compiles OpenQASM 3 programs for Qblox clusters.</summary>
 public static class Compiler
@@ -32,9 +32,9 @@ public static class Compiler
         ArgumentNullException.ThrowIfNull(hardware);
         options ??= new CompileOptions();
         var repetitions = Arguments.CheckCount(options.Repetitions, nameof(options.Repetitions));
-        using var handle = RfqApi.ConversionOptionsNew();
+        using var handle = QraceControlApi.ConversionOptionsNew();
         WriteOptions(handle, options);
-        using var compiled = RfqApi.Compile(program, device.Handle, hardware.Handle, repetitions, handle);
+        using var compiled = QraceControlApi.Compile(program, device.Handle, hardware.Handle, repetitions, handle);
         return new CompiledInstructions(compiled);
     }
 
@@ -49,13 +49,13 @@ public static class Compiler
     {
         Arguments.CheckText(program, nameof(program));
         options ??= new CompileOptions();
-        using var handle = RfqApi.ConversionOptionsNew();
+        using var handle = QraceControlApi.ConversionOptionsNew();
         WriteOptions(handle, options);
         if (device is not null)
         {
-            RfqApi.ConversionOptionsSetDevice(handle, device.Handle);
+            QraceControlApi.ConversionOptionsSetDevice(handle, device.Handle);
         }
-        using var converted = new Schedule(RfqApi.ConvertToSchedule(program, handle));
+        using var converted = new Schedule(QraceControlApi.ConvertToSchedule(program, handle));
         return converted.WithRepetitions(options.Repetitions);
     }
 
@@ -66,9 +66,9 @@ public static class Compiler
     public static ProgramSummary InspectProgram(string program, IReadOnlyDictionary<string, string>? includes = null)
     {
         Arguments.CheckText(program, nameof(program));
-        using var handle = RfqApi.ConversionOptionsNew();
+        using var handle = QraceControlApi.ConversionOptionsNew();
         WriteOptions(handle, new CompileOptions { Includes = includes });
-        return ProgramSummary.FromJson(RfqApi.QasmInspect(program, handle)!);
+        return ProgramSummary.FromJson(QraceControlApi.QasmInspect(program, handle)!);
     }
 
     /// <summary>Compiles a schedule to the pulses of a device, each at its time.</summary>
@@ -76,7 +76,7 @@ public static class Compiler
     {
         ArgumentNullException.ThrowIfNull(schedule);
         ArgumentNullException.ThrowIfNull(device);
-        return new TimedSchedule(RfqApi.CompileToDevice(schedule.Handle, device.Handle));
+        return new TimedSchedule(QraceControlApi.CompileToDevice(schedule.Handle, device.Handle));
     }
 
     /// <summary>Compiles a timed schedule for the clusters. What it gives is run with <see cref="Cluster.Run"/>.</summary>
@@ -84,7 +84,7 @@ public static class Compiler
     {
         ArgumentNullException.ThrowIfNull(schedule);
         ArgumentNullException.ThrowIfNull(hardware);
-        using var compiled = RfqApi.QbloxCompile(schedule.Handle, hardware.Handle);
+        using var compiled = QraceControlApi.QbloxCompile(schedule.Handle, hardware.Handle);
         return new CompiledInstructions(compiled);
     }
 
@@ -100,14 +100,14 @@ public static class Compiler
         DeviceConfig? device = null)
     {
         Arguments.CheckText(program, nameof(program));
-        using var handle = RfqApi.ConversionOptionsNew();
+        using var handle = QraceControlApi.ConversionOptionsNew();
         WriteOptions(handle, options ?? new CompileOptions());
         if (device is not null)
         {
-            RfqApi.ConversionOptionsSetDevice(handle, device.Handle);
+            QraceControlApi.ConversionOptionsSetDevice(handle, device.Handle);
         }
         var count = Arguments.CheckCount(repetitions, nameof(repetitions));
-        using var outputs = RfqApi.ComputeOutputs(program, handle, AcquisitionResult.WriteAll(results), count);
+        using var outputs = QraceControlApi.ComputeOutputs(program, handle, AcquisitionResult.WriteAll(results), count);
         return Output.ReadAll(outputs);
     }
 
@@ -120,12 +120,12 @@ public static class Compiler
         string register)
     {
         Arguments.CheckText(register, nameof(register));
-        using var numbers = RfqApi.QbloxJoinBits(AcquisitionResult.WriteAll(results), register);
-        return RfqApi.NumbersGet(numbers);
+        using var numbers = QraceControlApi.QbloxJoinBits(AcquisitionResult.WriteAll(results), register);
+        return QraceControlApi.NumbersGet(numbers);
     }
 
     /// <summary>Copies options into the library.</summary>
-    private static void WriteOptions(RfqConversionOptions handle, CompileOptions options)
+    private static void WriteOptions(QraceControlConversionOptions handle, CompileOptions options)
     {
         foreach (var (name, input) in options.Inputs ?? new Dictionary<string, Input>())
         {
@@ -135,20 +135,20 @@ public static class Compiler
         foreach (var (name, text) in options.Includes ?? new Dictionary<string, string>())
         {
             Arguments.CheckText(name, nameof(options.Includes));
-            RfqApi.ConversionOptionsAddInclude(handle, name, Arguments.CheckText(text, nameof(options.Includes)));
+            QraceControlApi.ConversionOptionsAddInclude(handle, name, Arguments.CheckText(text, nameof(options.Includes)));
         }
         if (options.TimeStep is double timeStep)
         {
-            RfqApi.ConversionOptionsSetTimeStep(handle, timeStep);
+            QraceControlApi.ConversionOptionsSetTimeStep(handle, timeStep);
         }
         if (options.LoopStrategy is LoopStrategy loopStrategy)
         {
-            RfqApi.ConversionOptionsSetLoopStrategy(handle, (uint)loopStrategy);
+            QraceControlApi.ConversionOptionsSetLoopStrategy(handle, (uint)loopStrategy);
         }
         if (options.MaxOperations is long maxOperations)
         {
             ArgumentOutOfRangeException.ThrowIfNegative(maxOperations, nameof(options.MaxOperations));
-            RfqApi.ConversionOptionsSetMaxOperations(handle, (ulong)maxOperations);
+            QraceControlApi.ConversionOptionsSetMaxOperations(handle, (ulong)maxOperations);
         }
     }
 }

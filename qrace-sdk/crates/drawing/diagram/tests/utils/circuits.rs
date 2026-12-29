@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,7 +12,7 @@
 
 //! Programs as the circuits a drawing is made from.
 
-use alqontrol_evaluator::Evaluation;
+use qrace_sdk_evaluator::Evaluation;
 
 pub const BELL: &str = "qubit[2] q; bit[2] c; h q[0]; cx q[0], q[1]; c = measure q;";
 pub const CONTROLS: &str = "qubit[3] q; negctrl @ ctrl @ x q[0], q[2], q[1]; ctrl @ inv @ s q[0], q[1]; \
@@ -31,6 +31,6 @@ pub const BRANCHES: &str = "qubit[3] q; bit[2] c; bit d; c = measure q[0:1]; d =
 
 /// What a program of OpenQASM 3 comes to.
 pub fn evaluate(program: &str) -> Evaluation {
-    let program = rfqontrol_qasm::parse(program).expect("a program that parses");
-    alqontrol_evaluator::evaluate(&program).expect("a program that evaluates")
+    let program = qrace_control_qasm::parse(program).expect("a program that parses");
+    qrace_sdk_evaluator::evaluate(&program).expect("a program that evaluates")
 }

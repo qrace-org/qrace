@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -15,8 +15,8 @@ library;
 
 import 'dart:io';
 
-import 'package:rfqontrol/src/generated/rfqontrol/api.dart' as layer;
-import 'package:rfqontrol/src/generated/rfqontrol_twin/api.dart' as twin_layer;
+import 'package:qrace_control/src/generated/qrace_control/api.dart' as layer;
+import 'package:qrace_control/src/generated/qrace_twin/api.dart' as twin_layer;
 
 import 'utils/checks.dart';
 import 'utils/two_qubits.dart';

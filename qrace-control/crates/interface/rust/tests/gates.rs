@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -16,10 +16,10 @@ mod utils;
 
 use std::collections::BTreeMap;
 
-use rfqontrol::ErrorKind;
-use rfqontrol::qblox::{AcquisitionValues, Cluster, HardwareConfig, compile};
-use rfqontrol::schedule::{PulseOperation, QuantumDevice, Schedule, compile_to_device};
-use rfqontrol_emulator::qblox::{ClusterConfig, ModuleType, RawBin};
+use qrace_control::ErrorKind;
+use qrace_control::qblox::{AcquisitionValues, Cluster, HardwareConfig, compile};
+use qrace_control::schedule::{PulseOperation, QuantumDevice, Schedule, compile_to_device};
+use qrace_control_emulator::qblox::{ClusterConfig, ModuleType, RawBin};
 use utils::{TIMEOUT, start_emulator};
 
 const GATES: &str = include_str!("../examples/data/gates.json");

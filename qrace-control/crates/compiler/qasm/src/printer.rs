@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -24,7 +24,7 @@ mod types;
 use std::fmt;
 
 use layout::Layout;
-use rfqontrol_error::Result;
+use qrace_control_error::Result;
 
 use crate::ast::{Expression, Program, Statement};
 use crate::parser::parse;
@@ -39,8 +39,8 @@ const INDENT: &str = "    ";
 /// ```
 /// let program = "h   q; // a coin\n\n\ncx q,r;";
 ///
-/// assert_eq!(rfqontrol_qasm::format(program)?, "h q; // a coin\n\ncx q, r;\n");
-/// # Ok::<(), rfqontrol_error::Error>(())
+/// assert_eq!(qrace_control_qasm::format(program)?, "h q; // a coin\n\ncx q, r;\n");
+/// # Ok::<(), qrace_control_error::Error>(())
 /// ```
 pub fn format(text: &str) -> Result<String> {
     let program = parse(text)?;

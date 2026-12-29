@@ -1,4 +1,4 @@
-# rfqontrol for Dart
+# qrace-control for Dart
 
 OpenQASM 3 programs compiled for Qblox clusters and run on them, in Dart 3.8 or later, with no Python. A twin of a chip
 stands in where there is no hardware.
@@ -8,7 +8,7 @@ stands in where there is no hardware.
 ```dart
 import 'dart:io';
 
-import 'package:rfqontrol/rfqontrol.dart';
+import 'package:qrace_control/qrace_control.dart';
 
 Future<void> main() async {
   final device = DeviceConfig.fromFile('device.json');
@@ -27,7 +27,7 @@ Future<void> main() async {
 }
 ```
 
-The files are in rfqontrol's `crates/twin/twin/examples/data`. It runs on Linux with glibc 2.35 or later
+The files are in qrace-control's `crates/twin/twin/examples/data`. It runs on Linux with glibc 2.35 or later
 (x86_64 or arm64). The reference, `docs/src/reference/dart.md`, has the rest.
 
 | Folder | What it is |

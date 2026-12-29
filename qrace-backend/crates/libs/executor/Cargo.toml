@@ -1,6 +1,6 @@
 [package]
-name = "bcc-executor"
-description = "Runs a device's circuits on its Qblox clusters, or on rfqontrol's twin of them"
+name = "qrace-backend-executor"
+description = "Runs a device's circuits on its Qblox clusters, or on qrace-control's twin of them"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,16 +8,16 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
-bcc-calibrator.workspace = true
-bcc-config.workspace = true
-bcc-circuits.workspace = true
-bcc-results.workspace = true
+qrace-backend-calibrator.workspace = true
+qrace-backend-config.workspace = true
+qrace-backend-circuits.workspace = true
+qrace-backend-results.workspace = true
 chrono.workspace = true
 indexmap.workspace = true
 num-complex = "0.4"
 regex.workspace = true
-rfqontrol.workspace = true
-rfqontrol-twin.workspace = true
+qrace-control.workspace = true
+qrace-twin.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

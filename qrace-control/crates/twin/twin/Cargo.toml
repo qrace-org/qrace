@@ -1,6 +1,6 @@
 [package]
-name = "rfqontrol-twin"
-description = "A twin of a chip behind the emulated instruments of rfqontrol, for tests"
+name = "qrace-twin"
+description = "A twin of a chip behind the emulated instruments of qrace-control, for tests"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,14 +10,14 @@ clap.workspace = true
 nalgebra.workspace = true
 num-complex.workspace = true
 rand.workspace = true
-rfqontrol-emulator.workspace = true
+qrace-control-emulator.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 toml.workspace = true
 yaml_serde.workspace = true
 
 [dev-dependencies]
-rfqontrol.workspace = true
+qrace-control.workspace = true
 
 [lints]
 workspace = true

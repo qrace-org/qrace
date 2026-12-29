@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -19,8 +19,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { Schedule, ScheduleBuilder } from '@placeholder/rfqontrol';
-import * as operations from '@placeholder/rfqontrol/operations';
+import { Schedule, ScheduleBuilder } from '@qrace/control';
+import * as operations from '@qrace/control/operations';
 
 const FIXTURES = fileURLToPath(new URL('../../fixtures/', import.meta.url));
 const OVERRIDES = { amp180: 0.4 };

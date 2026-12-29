@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -15,8 +15,8 @@
 //! A value is a number that does not know how many bits it is of. What it is rotated within is
 //! read off the expression: the size of the variable or the register, or of the cast.
 
-use rfqontrol_error::Result;
-use rfqontrol_qasm::ast::{Expression, ExpressionKind, Identifier, Span, UnaryOperator};
+use qrace_control_error::Result;
+use qrace_control_qasm::ast::{Expression, ExpressionKind, Identifier, Span, UnaryOperator};
 
 use crate::errors::get_invalid;
 use crate::evaluator::Evaluator;

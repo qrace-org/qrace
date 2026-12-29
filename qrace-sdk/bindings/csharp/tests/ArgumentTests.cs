@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,9 +10,9 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-using Alqontrol.Tests.Utils;
+using Qrace.Tests.Utils;
 
-namespace Alqontrol.Tests;
+namespace Qrace.Tests;
 
 /// <summary>An argument that cannot be right is refused by its name, before the library is called.</summary>
 public class ArgumentTests
@@ -75,8 +75,8 @@ public class ArgumentTests
         var layout = new TranspileOptions { InitialLayout = [0, -1] };
         AssertOutOfRange("InitialLayout", () => Transpiler.Transpile(circuit, target, layout));
         AssertOutOfRange("theme", () => circuit.DrawSvg(new SvgOptions { Theme = (Theme)5 }));
-        Assert.Throws<AlqontrolException>(() => circuit.Draw(new DrawOptions { Fold = -2 }));
-        Assert.Throws<AlqontrolException>(() => circuit.DrawLatex(new LatexOptions { Fold = -2 }));
+        Assert.Throws<QraceException>(() => circuit.Draw(new DrawOptions { Fold = -2 }));
+        Assert.Throws<QraceException>(() => circuit.DrawLatex(new LatexOptions { Fold = -2 }));
     }
 
     [Fact]

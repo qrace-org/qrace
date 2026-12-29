@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -14,11 +14,11 @@
 
 use std::path::PathBuf;
 
-use bcc_calibrator::CalibratorError;
-use bcc_circuits::{CircuitError, DeviceError, SetupError};
-use bcc_config::ConfigError;
-use bcc_config::pyrepr::repr_of;
-use bcc_results::ResultsError;
+use qrace_backend_calibrator::CalibratorError;
+use qrace_backend_circuits::{CircuitError, DeviceError, SetupError};
+use qrace_backend_config::ConfigError;
+use qrace_backend_config::pyrepr::repr_of;
+use qrace_backend_results::ResultsError;
 
 /// What a failed job says of an error that is not of its own making
 pub const UNEXPECTED_ERROR: &str = "unexpected error during execution";
@@ -40,7 +40,7 @@ pub enum ExecutorError {
     #[error(transparent)]
     Calibrator(#[from] CalibratorError),
     #[error(transparent)]
-    Rfqontrol(#[from] rfqontrol::Error),
+    QraceControl(#[from] qrace_control::Error),
     /// Instruments and a backend config that do not go together
     #[error("{0}")]
     Refused(String),
@@ -58,7 +58,7 @@ impl ExecutorError {
         match self {
             // the backend's own, whose repr is its name and message
             Self::Circuit(_) => format!("UnsupportedCircuitError: {message}"),
-            Self::Rfqontrol(_) => repr_of("RfqontrolError", &message),
+            Self::QraceControl(_) => repr_of("QraceControlError", &message),
             Self::Calibrator(_) => repr_of("TunerError", &message),
             _ => repr_of("RuntimeError", &message),
         }

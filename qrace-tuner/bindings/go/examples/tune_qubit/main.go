@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-// Command tune_qubit tunes a qubit of a chip on rfqontrol's twin, and prints what each node found.
+// Command tune_qubit tunes a qubit of a chip on qrace-control's twin, and prints what each node found.
 //
 //	go run ./examples/tune_qubit [CHIP_FOLDER] [QUBIT] [TARGET]
 //
@@ -25,8 +25,8 @@ import (
 	"path/filepath"
 	"sort"
 
-	tuner "github.com/chalmersnextlabs/rfqontrol-tuner/bindings/go"
-	"github.com/chalmersnextlabs/rfqontrol-tuner/bindings/go/twin"
+	tuner "github.com/qrace-org/qrace/qrace-tuner/bindings/go"
+	"github.com/qrace-org/qrace/qrace-tuner/bindings/go/twin"
 )
 
 const cluster = "cluster0"

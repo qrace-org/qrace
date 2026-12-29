@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,9 +10,9 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-using Alqontrol.Generated;
+using Qrace.Generated;
 
-namespace Alqontrol;
+namespace Qrace;
 
 /// <summary>One thing a circuit does.</summary>
 /// <param name="Name">
@@ -54,12 +54,12 @@ public sealed record Instruction(
     }
 
     /// <summary>Copies instructions out of the library, and frees what it has for them.</summary>
-    internal static IReadOnlyList<Instruction> ReadAll(AlqInstructions handle)
+    internal static IReadOnlyList<Instruction> ReadAll(QraceInstructions handle)
     {
         using (handle)
         {
             var instructions = new List<Instruction>();
-            var count = AlqApi.InstructionsGetCount(handle);
+            var count = QraceApi.InstructionsGetCount(handle);
             for (nuint index = 0; index < count; index++)
             {
                 instructions.Add(Read(handle, index));
@@ -68,26 +68,26 @@ public sealed record Instruction(
         }
     }
 
-    private static Instruction Read(AlqInstructions handle, nuint index)
+    private static Instruction Read(QraceInstructions handle, nuint index)
     {
         return new Instruction(
-            AlqApi.InstructionsGetName(handle, index)!,
-            AlqApi.InstructionsGetParams(handle, index),
-            ToIntegers(AlqApi.InstructionsGetQubits(handle, index)),
-            ToIntegers(AlqApi.InstructionsGetClbits(handle, index)),
+            QraceApi.InstructionsGetName(handle, index)!,
+            QraceApi.InstructionsGetParams(handle, index),
+            ToIntegers(QraceApi.InstructionsGetQubits(handle, index)),
+            ToIntegers(QraceApi.InstructionsGetClbits(handle, index)),
             ReadCondition(handle, index),
-            ReadAll(AlqApi.InstructionsGetIfBlock(handle, index)),
-            ReadAll(AlqApi.InstructionsGetElseBlock(handle, index)));
+            ReadAll(QraceApi.InstructionsGetIfBlock(handle, index)),
+            ReadAll(QraceApi.InstructionsGetElseBlock(handle, index)));
     }
 
-    private static Condition? ReadCondition(AlqInstructions handle, nuint index)
+    private static Condition? ReadCondition(QraceInstructions handle, nuint index)
     {
-        var clbits = AlqApi.InstructionsGetConditionClbits(handle, index);
+        var clbits = QraceApi.InstructionsGetConditionClbits(handle, index);
         if (clbits.Length == 0)
         {
             return null;
         }
-        var values = AlqApi.InstructionsGetConditionValues(handle, index);
+        var values = QraceApi.InstructionsGetConditionValues(handle, index);
         return new Condition(ToIntegers(clbits), Array.ConvertAll(values, value => (int)value));
     }
 

@@ -12,15 +12,15 @@
 	</array>
 	<key>EnvironmentVariables</key>
 	<dict>
-		<key>BCC_ENV_FILE</key>
-		<string>/usr/local/etc/bcc/@NAME@/backend.env</string>
+		<key>QRACE_BACKEND_ENV_FILE</key>
+		<string>/usr/local/etc/qrace-backend/@NAME@/backend.env</string>
 	</dict>
 	<key>UserName</key>
-	<string>_bcc</string>
+	<string>_qrace_backend</string>
 	<key>GroupName</key>
-	<string>_bcc</string>
+	<string>_qrace_backend</string>
 	<key>WorkingDirectory</key>
-	<string>/usr/local/var/bcc/@NAME@</string>
+	<string>/usr/local/var/qrace-backend/@NAME@</string>
 	<key>RunAtLoad</key>
 	<true/>
 	<key>KeepAlive</key>
@@ -30,8 +30,8 @@
 	<key>Umask</key>
 	<integer>23</integer>
 	<key>StandardOutPath</key>
-	<string>/usr/local/var/log/bcc/@NAME@.log</string>
+	<string>/usr/local/var/log/qrace-backend/@NAME@.log</string>
 	<key>StandardErrorPath</key>
-	<string>/usr/local/var/log/bcc/@NAME@.log</string>
+	<string>/usr/local/var/log/qrace-backend/@NAME@.log</string>
 </dict>
 </plist>

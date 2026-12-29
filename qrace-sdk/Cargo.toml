@@ -8,32 +8,32 @@ edition = "2024"
 license = "Apache-2.0"
 
 [workspace.dependencies]
-alqontrol = { path = "crates/interface/rust", version = "2026.12.0" }
-alqontrol-algorithms = { path = "crates/circuits/algorithms", version = "2026.12.0" }
-alqontrol-circuit = { path = "crates/circuits/circuit", version = "2026.12.0" }
-alqontrol-diagram = { path = "crates/drawing/diagram", version = "2026.12.0" }
-alqontrol-evaluator = { path = "crates/circuits/evaluator", version = "2026.12.0" }
+qrace-sdk = { path = "crates/interface/rust", version = "2026.12.0" }
+qrace-sdk-algorithms = { path = "crates/circuits/algorithms", version = "2026.12.0" }
+qrace-sdk-circuit = { path = "crates/circuits/circuit", version = "2026.12.0" }
+qrace-sdk-diagram = { path = "crates/drawing/diagram", version = "2026.12.0" }
+qrace-sdk-evaluator = { path = "crates/circuits/evaluator", version = "2026.12.0" }
 # The C ABI, which the generated addon for JavaScript links.
-alqontrol-ffi = { path = "crates/interface/c", version = "2026.12.0" }
-alqontrol-observables = { path = "crates/simulation/observables", version = "2026.12.0" }
-alqontrol-provider = { path = "crates/remote/provider", version = "2026.12.0" }
-alqontrol-simulator = { path = "crates/simulation/simulator", version = "2026.12.0" }
+qrace-ffi = { path = "crates/interface/c", version = "2026.12.0" }
+qrace-sdk-observables = { path = "crates/simulation/observables", version = "2026.12.0" }
+qrace-sdk-provider = { path = "crates/remote/provider", version = "2026.12.0" }
+qrace-sdk-simulator = { path = "crates/simulation/simulator", version = "2026.12.0" }
 # Tests only.
-alqontrol-stand-in = { path = "crates/remote/stand-in", version = "2026.12.0" }
-alqontrol-transpiler = { path = "crates/compiler/transpiler", version = "2026.12.0" }
-rfqontrol = { path = "../qrace-control/crates/interface/rust", version = "2026.12.0" }
-rfqontrol-error = { path = "../qrace-control/crates/libs/error", version = "2026.12.0" }
-rfqontrol-gates = { path = "../qrace-control/crates/libs/gates", version = "2026.12.0" }
-rfqontrol-qasm = { path = "../qrace-control/crates/compiler/qasm", version = "2026.12.0" }
-rfqontrol-emulator = { path = "../qrace-control/crates/twin/emulator", version = "2026.12.0" }
-rfqontrol-twin = { path = "../qrace-control/crates/twin/twin", version = "2026.12.0" }
+qrace-sdk-stand-in = { path = "crates/remote/stand-in", version = "2026.12.0" }
+qrace-sdk-transpiler = { path = "crates/compiler/transpiler", version = "2026.12.0" }
+qrace-control = { path = "../qrace-control/crates/interface/rust", version = "2026.12.0" }
+qrace-control-error = { path = "../qrace-control/crates/libs/error", version = "2026.12.0" }
+qrace-control-gates = { path = "../qrace-control/crates/libs/gates", version = "2026.12.0" }
+qrace-control-qasm = { path = "../qrace-control/crates/compiler/qasm", version = "2026.12.0" }
+qrace-control-emulator = { path = "../qrace-control/crates/twin/emulator", version = "2026.12.0" }
+qrace-twin = { path = "../qrace-control/crates/twin/twin", version = "2026.12.0" }
 # Signs requests, and is what rustls encrypts them with already.
 aws-lc-rs = { version = "1.20", default-features = false, features = ["aws-lc-sys", "alloc", "ring-io"] }
 base64 = "0.23"
 cbindgen = { version = "0.29", default-features = false }
-rfqontrol-schedule = { path = "../qrace-control/crates/compiler/schedule", version = "2026.12.0" }
+qrace-control-schedule = { path = "../qrace-control/crates/compiler/schedule", version = "2026.12.0" }
 # The generator of wrappers, which only a test uses.
-rfqontrol-bindgen = { path = "../qrace-control/crates/tools/bindgen", version = "2026.12.0" }
+qrace-control-bindgen = { path = "../qrace-control/crates/tools/bindgen", version = "2026.12.0" }
 clap = { version = "4", features = ["derive"] }
 # Node-API, with the BigInt of its version 6: the generated addon for JavaScript.
 napi = { version = "3", features = ["napi6"] }
@@ -53,10 +53,10 @@ unsafe_code = "forbid"
 all = { level = "warn", priority = -1 }
 
 # The twin computes every sample of a run: unoptimized, a test on it takes minutes.
-[profile.dev.package.rfqontrol-emulator]
+[profile.dev.package.qrace-control-emulator]
 opt-level = 3
 
-[profile.dev.package.rfqontrol-twin]
+[profile.dev.package.qrace-twin]
 opt-level = 3
 
 [profile.dev.package.num-complex]

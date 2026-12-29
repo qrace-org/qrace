@@ -1,8 +1,8 @@
 {
-  "name": "@placeholder/rfqontrol",
+  "name": "@qrace/control",
   "version": "2026.12.0",
   "private": true,
-  "description": "OpenQASM 3 programs compiled for Qblox clusters, and run on them. The name is a placeholder.",
+  "description": "OpenQASM 3 programs compiled for Qblox clusters, and run on them.",
   "license": "Apache-2.0",
   "type": "commonjs",
   "engines": {
@@ -40,7 +40,7 @@
   "scripts": {
     "build": "scripts/build-addons.sh && npm run build:package",
     "build:package": "rm -rf dist && tsc --project tsconfig.build.json",
-    "build:emulator": "cargo build --release --locked --package rfqontrol-emulator --manifest-path ../../Cargo.toml",
+    "build:emulator": "cargo build --release --locked --package qrace-control-emulator --manifest-path ../../Cargo.toml",
     "test": "npm run build:package && npm run build:emulator && tsc && node --expose-gc --test --test-concurrency=1 --test-timeout=60000 \"tests/*.test.mts\"",
     "prepack": "cp ../../LICENSE ../../NOTICE .",
     "test:package": "scripts/test-package.sh",

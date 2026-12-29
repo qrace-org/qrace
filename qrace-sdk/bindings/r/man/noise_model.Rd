@@ -1,6 +1,6 @@
-% This code is part of alqontrol.
+% This code is part of qrace.
 %
-% (C) Copyright Chalmers Next Labs 2026
+% (C) Copyright Chalmers Next Labs AB 2026
 %
 % This code is licensed under the Apache License, Version 2.0. You may
 % obtain a copy of this license in the LICENSE file in the root directory
@@ -39,7 +39,7 @@ local_noise(noise, gate = NULL, qubits = integer())
   \item{qubits}{None for every qubit, one for that qubit, and several for the gates on exactly those.}
 }
 \value{
-A noise model, for \code{\link[=simulate.alqontrol_quantum_circuit]{simulate}}, or a part of one for \code{local}.
+A noise model, for \code{\link[=simulate.qrace_quantum_circuit]{simulate}}, or a part of one for \code{local}.
 }
 \examples{
 circuit <- quantum_circuit(2)$h(0)$cx(0, 1)$measure_all()

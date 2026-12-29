@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -18,8 +18,8 @@ package native
 /*
 #cgo LDFLAGS: -L${SRCDIR} -Wl,-rpath,${SRCDIR}
 #cgo linux LDFLAGS: -Wl,-rpath,$ORIGIN
-#cgo darwin,arm64 LDFLAGS: -lalqontrol_ffi_darwin_arm64
-#cgo linux,amd64 LDFLAGS: -lalqontrol_ffi_linux_amd64
-#cgo linux,arm64 LDFLAGS: -lalqontrol_ffi_linux_arm64
+#cgo darwin,arm64 LDFLAGS: -lqrace_ffi_darwin_arm64
+#cgo linux,amd64 LDFLAGS: -lqrace_ffi_linux_amd64
+#cgo linux,arm64 LDFLAGS: -lqrace_ffi_linux_arm64
 */
 import "C"

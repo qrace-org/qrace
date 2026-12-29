@@ -1,11 +1,11 @@
-# alqontrol for JavaScript and TypeScript
+# qrace for JavaScript and TypeScript
 
 Quantum circuits as OpenQASM 3 programs: built with Qiskit's names, drawn, and simulated in Node, with no Python.
 
-> `@placeholder/alqontrol` stands for the name of the package, which is not chosen yet. Nothing is published.
+> Nothing is published yet.
 
 ```js
-import { QuantumCircuit, simulate } from '@placeholder/alqontrol';
+import { QuantumCircuit, simulate } from 'qrace';
 
 const circuit = new QuantumCircuit(2, 2);
 circuit.h(0);

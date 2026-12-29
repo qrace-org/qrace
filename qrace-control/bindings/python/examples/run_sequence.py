@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -19,8 +19,8 @@ import json
 import math
 import sys
 
-from rfqontrol import RfqontrolError
-from rfqontrol.qblox import Cluster, Module, SequencerStatus, Sequence
+from qrace.control import ControlError
+from qrace.control.qblox import Cluster, Module, SequencerStatus, Sequence
 
 TIMEOUT = 10.0
 USAGE = "usage: run_sequence.py <address> <slot> <sequencer> <sequence file>"
@@ -29,7 +29,7 @@ USAGE = "usage: run_sequence.py <address> <slot> <sequencer> <sequence file>"
 def main(arguments: list[str]) -> int:
     try:
         run(arguments)
-    except (RfqontrolError, ValueError, OSError) as error:
+    except (ControlError, ValueError, OSError) as error:
         print(error, file=sys.stderr)
         return 1
     return 0

@@ -8,18 +8,18 @@ Qiskit's, spelled as they are in Python: `measure_all`, `QuantumCircuit`.
 ```cpp
 #include <iostream>
 
-#include <alqontrol.hpp>
+#include <qrace.hpp>
 
 int main() {
-    alqontrol::QuantumCircuit circuit(2, 2);
+    qrace::QuantumCircuit circuit(2, 2);
     circuit.h(0);
     circuit.cx(0, 1);
     circuit.measure({0, 1}, {0, 1});
     std::cout << circuit.draw() << "\n";
 
-    alqontrol::SimulationOptions options;
+    qrace::SimulationOptions options;
     options.shots = 1000;
-    for (const auto& [bits, count] : alqontrol::simulate(circuit, options).get_counts()) {
+    for (const auto& [bits, count] : qrace::simulate(circuit, options).get_counts()) {
         std::cout << bits << ": " << count << "\n";
     }
 
@@ -45,7 +45,7 @@ export PKG_CONFIG_PATH=<the unpacked folder>/lib/pkgconfig
 ```
 
 ```bash
-c++ -std=c++17 bell.cpp -o bell $(pkg-config --cflags --libs alqontrol)
+c++ -std=c++17 bell.cpp -o bell $(pkg-config --cflags --libs qrace)
 ```
 
 With CMake, name the unpacked folder in `CMAKE_PREFIX_PATH`, as in
@@ -55,9 +55,9 @@ With CMake, name the unpacked folder in `CMAKE_PREFIX_PATH`, as in
 cmake_minimum_required(VERSION 3.16)
 project(bell CXX)
 
-find_package(alqontrol REQUIRED)
+find_package(qrace REQUIRED)
 add_executable(bell bell.cpp)
-target_link_libraries(bell PRIVATE alqontrol::alqontrol)
+target_link_libraries(bell PRIVATE qrace::qrace)
 ```
 
 The program finds the library in the unpacked folder when it runs. The program above is
@@ -100,10 +100,10 @@ a list too. A `double` is no qubit: `rz(0, 0.5)`, whose arguments are the wrong 
 #include <map>
 #include <string>
 
-#include <alqontrol.hpp>
+#include <qrace.hpp>
 
 int main() {
-    const auto circuit = alqontrol::QuantumCircuit::from_qasm("input float theta; qubit q; rx(theta) q;");
+    const auto circuit = qrace::QuantumCircuit::from_qasm("input float theta; qubit q; rx(theta) q;");
     std::map<std::string, double> values;
     values["theta"] = 1.5;
     std::cout << circuit.assign_parameters(values).draw();
@@ -115,27 +115,27 @@ int main() {
 ```cpp
 #include <iostream>
 
-#include <alqontrol.hpp>
+#include <qrace.hpp>
 
 int main() {
-    alqontrol::QuantumCircuit circuit(2);
+    qrace::QuantumCircuit circuit(2);
     circuit.h(0);
     circuit.cx(0, 1);
     circuit.measure_all();
 
-    alqontrol::Relaxation relaxation;
+    qrace::Relaxation relaxation;
     relaxation.t1 = 50e-6;
     relaxation.t2 = 70e-6;
     relaxation.gate_seconds = 20e-9;
-    alqontrol::NoiseModel noise;
+    qrace::NoiseModel noise;
     noise.depolarizing = 0.001;
     noise.relaxation = relaxation;
 
-    alqontrol::SimulationOptions options;
+    qrace::SimulationOptions options;
     options.shots = 1000;
     options.seed = 7;
     options.noise = noise;
-    const auto result = alqontrol::simulate(circuit, options);
+    const auto result = qrace::simulate(circuit, options);
     std::cout << result.get_counts().at("00") << "\n";
 }
 ```
@@ -160,14 +160,14 @@ take long, and work until they are done. `std::async` puts one on another thread
 #include <future>
 #include <iostream>
 
-#include <alqontrol.hpp>
+#include <qrace.hpp>
 
 int main() {
-    alqontrol::QuantumCircuit circuit(1);
+    qrace::QuantumCircuit circuit(1);
     circuit.h(0);
     circuit.measure_all();
 
-    auto result = std::async(std::launch::async, [circuit] { return alqontrol::simulate(circuit); });
+    auto result = std::async(std::launch::async, [circuit] { return qrace::simulate(circuit); });
     circuit.x(0);  // The simulation has a copy.
     std::cout << result.get().shots() << "\n";
 }
@@ -182,15 +182,15 @@ simulation cannot be stopped once it runs.
 ```cpp
 #include <iostream>
 
-#include <alqontrol.hpp>
+#include <qrace.hpp>
 
 int main() {
-    alqontrol::QuantumCircuit circuit(2);
+    qrace::QuantumCircuit circuit(2);
     circuit.h(0);
     circuit.cx(0, 1);
 
-    const auto state = alqontrol::get_statevector(circuit);
-    const auto observable = alqontrol::SparsePauliOp::from_list({{"ZZ", 1}, {"XX", 0.5}});
+    const auto state = qrace::get_statevector(circuit);
+    const auto observable = qrace::SparsePauliOp::from_list({{"ZZ", 1}, {"XX", 0.5}});
     for (const auto& [bits, probability] : state.probabilities_dict()) {
         std::cout << bits << ": " << probability << "\n";
     }
@@ -220,11 +220,11 @@ downhill:
 #include <map>
 #include <string>
 
-#include <alqontrol.hpp>
+#include <qrace.hpp>
 
 int main() {
-    const auto energy = alqontrol::SparsePauliOp::from_list({{"ZZ", 1}, {"XI", 0.5}, {"IX", 0.5}});
-    const auto ansatz = alqontrol::real_amplitudes(2, alqontrol::Entanglement::linear, 1);
+    const auto energy = qrace::SparsePauliOp::from_list({{"ZZ", 1}, {"XI", 0.5}, {"IX", 0.5}});
+    const auto ansatz = qrace::real_amplitudes(2, qrace::Entanglement::linear, 1);
 
     const auto names = ansatz.parameters();
     std::map<std::string, double> angles;
@@ -232,12 +232,12 @@ int main() {
         angles[name] = 0.1;
     }
     for (int step = 0; step < 200; step++) {
-        const auto gradient = alqontrol::get_gradient(ansatz, angles, energy);
+        const auto gradient = qrace::get_gradient(ansatz, angles, energy);
         for (std::size_t index = 0; index < names.size(); index++) {
             angles[names[index]] -= 0.2 * gradient[index];
         }
     }
-    std::cout << alqontrol::get_expectation_value(ansatz.assign_parameters(angles), energy) << "\n";
+    std::cout << qrace::get_expectation_value(ansatz.assign_parameters(angles), energy) << "\n";
 }
 ```
 
@@ -251,19 +251,19 @@ given a value. [Gradients](observables.md#gradients) says which circuits have on
 ```cpp
 #include <iostream>
 
-#include <alqontrol.hpp>
+#include <qrace.hpp>
 
 int main() {
-    const auto oracle = alqontrol::grover_oracle({"10110"});
-    const auto step = alqontrol::grover_operator(oracle);
-    const int num_steps = alqontrol::optimal_num_iterations(1, 5);  // 1 value marked, of the 32 of 5 qubits
+    const auto oracle = qrace::grover_oracle({"10110"});
+    const auto step = qrace::grover_operator(oracle);
+    const int num_steps = qrace::optimal_num_iterations(1, 5);  // 1 value marked, of the 32 of 5 qubits
 
-    alqontrol::QuantumCircuit start(5);
+    qrace::QuantumCircuit start(5);
     for (int qubit = 0; qubit < 5; qubit++) {
         start.h(qubit);
     }
     const auto search = start.compose(step.power(num_steps));
-    std::cout << alqontrol::get_statevector(search).probabilities_dict().at("10110") << "\n";
+    std::cout << qrace::get_statevector(search).probabilities_dict().at("10110") << "\n";
 }
 ```
 
@@ -282,19 +282,19 @@ int main() {
 ```cpp
 #include <iostream>
 
-#include <alqontrol.hpp>
+#include <qrace.hpp>
 
 int main() {
-    alqontrol::QuantumCircuit circuit(3);
+    qrace::QuantumCircuit circuit(3);
     circuit.h(0);
     circuit.cx(0, 1);
     circuit.cx(0, 2);
     circuit.measure_all();
 
-    const alqontrol::Target target(3, {{0, 1}, {1, 2}}, {"rx", "ry", "rz", "cz"});
-    alqontrol::TranspileOptions options;
+    const qrace::Target target(3, {{0, 1}, {1, 2}}, {"rx", "ry", "rz", "cz"});
+    qrace::TranspileOptions options;
     options.optimization_level = 3;
-    const auto fitted = alqontrol::transpile(circuit, target, options);
+    const auto fitted = qrace::transpile(circuit, target, options);
     std::cout << fitted.circuit.to_qasm();
     for (const int qubit : fitted.final_layout) {
         std::cout << qubit << " ";
@@ -307,14 +307,14 @@ int main() {
 | | |
 |---|---|
 | `Target target(num_qubits, coupling_map, basis_gates)` | A device of qubits numbered from 0 |
-| `Target::from_device_config(text)` | The one a device configuration of rfqontrol describes, in JSON or YAML |
+| `Target::from_device_config(text)` | The one a device configuration of qrace-control describes, in JSON or YAML |
 | `target.qubits()`, `target.coupling_map()` | The numbers of its qubits, and the pairs of them a gate can be on |
 | `transpile(circuit, target, options)` | The `circuit`, on hardware qubits, its `initial_layout` and its `final_layout` |
 
 The options are `optimization_level`, from 0 to 3 and 2 if left out, `initial_layout`, a list of the target's qubits,
 and `should_reset_qubits`, which is `true` if left out.
 
-rfqontrol [runs the fitted circuit](../running-on-hardware.md) and gives, for each bit, a 0 or a 1 for every
+qrace-control [runs the fitted circuit](../running-on-hardware.md) and gives, for each bit, a 0 or a 1 for every
 measurement into it, shot by shot. `get_counts_of_shots` counts them under the keys a simulation has:
 
 ```cpp
@@ -323,15 +323,15 @@ measurement into it, shot by shot. `get_counts_of_shots` counts them under the k
 #include <string>
 #include <vector>
 
-#include <alqontrol.hpp>
+#include <qrace.hpp>
 
 int main() {
     const auto circuit =
-        alqontrol::QuantumCircuit::from_qasm("bit[2] c; c[0] = measure $0; c[1] = measure $1;");
+        qrace::QuantumCircuit::from_qasm("bit[2] c; c[0] = measure $0; c[1] = measure $1;");
     std::map<std::string, std::vector<double>> measured;
     measured["c[0]"] = {0, 1, 1};
     measured["c[1]"] = {0, 0, 1};
-    for (const auto& [bits, count] : alqontrol::get_counts_of_shots(circuit, measured)) {
+    for (const auto& [bits, count] : qrace::get_counts_of_shots(circuit, measured)) {
         std::cout << bits << ": " << count << "\n";
     }
 }
@@ -344,11 +344,11 @@ The circuit is the one that ran, that of `transpile`.
 A [backend](provider.md) is a quantum computer that takes circuits as jobs, through a server at any address:
 
 ```cpp,ignore
-const alqontrol::Provider provider("http://localhost:8002", "my-app-token");
+const qrace::Provider provider("http://localhost:8002", "my-app-token");
 const auto backend = provider.get_backend("sim_2q");
-alqontrol::RunOptions options;
+qrace::RunOptions options;
 options.shots = 1000;
-const auto job = backend.run(alqontrol::transpile(circuit, backend.target()).circuit, options);
+const auto job = backend.run(qrace::transpile(circuit, backend.target()).circuit, options);
 for (const auto& [bits, count] : job.result().get_counts()) {
     std::cout << bits << ": " << count << "\n";
 }
@@ -377,17 +377,17 @@ to meanwhile.
 
 ## Errors
 
-What the library refuses is thrown as an `alqontrol::Error`:
+What the library refuses is thrown as a `qrace::Error`:
 
 ```cpp
 #include <iostream>
 
-#include <alqontrol.hpp>
+#include <qrace.hpp>
 
 int main() {
     try {
-        alqontrol::QuantumCircuit::from_qasm("qubit q;\nh q");
-    } catch (const alqontrol::Error& error) {
+        qrace::QuantumCircuit::from_qasm("qubit q;\nh q");
+    } catch (const qrace::Error& error) {
         std::cout << error.line() << ":" << error.column() << ": " << error.what() << "\n";
     }
 }
@@ -396,7 +396,7 @@ int main() {
 `line()` and `column()` are where in a program the mistake is, from 1, and 0 if it is in none. `kind()` is
 `ErrorKind::invalid_input`, `ErrorKind::unsupported`, `ErrorKind::connection_error`, of a connection that failed,
 `ErrorKind::timeout`, of a server that did not answer in time, `ErrorKind::backend_error`, a failure that the server or
-the backend reports, such as a failed job, or `ErrorKind::internal_error`, a fault of alqontrol's own.
+the backend reports, such as a failed job, or `ErrorKind::internal_error`, a fault of qrace's own.
 
 An argument that is a mistake in the program that calls is a `std::invalid_argument`, whose message names it: a qubit
 or a number of shots below 0, a number that does not fit, or a text with a zero character in it.

@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,9 +12,9 @@
 
 //! Tests of `durationof`, `stretch` and `get_phase`.
 
-use rfqontrol_error::{Error, ErrorKind};
-use rfqontrol_qasm::parse;
-use rfqontrol_schedule::{
+use qrace_control_error::{Error, ErrorKind};
+use qrace_control_qasm::parse;
+use qrace_control_schedule::{
     ConversionOptions, QuantumDevice, Schedule, compile_to_device, convert_to_schedule_with,
 };
 
@@ -277,7 +277,7 @@ fn get_phase_is_what_the_frame_was_shifted_to() {
     assert_eq!(shifts, [90.0, 45.0, -135.0, 90.0]);
 }
 
-const FRAME: &str = "cal { port p; @rfqontrol.clock q0.01\n frame f = newframe(p, 5e9, 0); }";
+const FRAME: &str = "cal { port p; @qrace.clock q0.01\n frame f = newframe(p, 5e9, 0); }";
 
 #[test]
 fn get_phase_of_a_clock_that_gates_shift_is_read_when_the_schedule_is_timed() {
@@ -318,8 +318,8 @@ fn get_phase_of_a_clock_that_gates_shift_is_read_when_the_schedule_is_timed() {
     // Two frames on one clock, in the order of time.
     assert_eq!(
         get_times(
-            "cal { port p; port r; @rfqontrol.clock c\n frame f = newframe(p, 5e9, 0);
-             @rfqontrol.clock c\n frame g = newframe(r, 5e9, 0);
+            "cal { port p; port r; @qrace.clock c\n frame f = newframe(p, 5e9, 0);
+             @qrace.clock c\n frame g = newframe(r, 5e9, 0);
              shift_phase(f, pi / 2); barrier f, g; shift_phase(g, pi / 4); barrier f, g;
              shift_phase(f, get_phase(f)); }",
             ONE_QUBIT

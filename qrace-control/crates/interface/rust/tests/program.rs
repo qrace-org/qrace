@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -16,10 +16,12 @@ mod utils;
 
 use std::collections::BTreeMap;
 
-use rfqontrol::qblox::{AcquisitionValues, BinMode, Cluster, CompiledInstructions, HardwareConfig};
-use rfqontrol::schedule::{ConversionOptions, OutputValues, QuantumDevice};
-use rfqontrol::{ErrorKind, compile, compute_outputs};
-use rfqontrol_emulator::qblox::{ClusterConfig, ModuleType, RawBin};
+use qrace_control::qblox::{
+    AcquisitionValues, BinMode, Cluster, CompiledInstructions, HardwareConfig,
+};
+use qrace_control::schedule::{ConversionOptions, OutputValues, QuantumDevice};
+use qrace_control::{ErrorKind, compile, compute_outputs};
+use qrace_control_emulator::qblox::{ClusterConfig, ModuleType, RawBin};
 use utils::{TIMEOUT, start_emulator};
 
 const PROGRAM: &str = include_str!("../examples/data/program.qasm");
@@ -148,8 +150,8 @@ fn a_program_runs_and_its_outputs_are_worked_out_from_the_bits_of_each_shot() {
 fn the_outputs_of_a_sweep_run_as_a_loop_are_worked_out_from_each_pass() {
     let program = "OPENQASM 3; qubit q; bit c; output int ones; ones = 0;
         for int i in [0:3] { x q; delay[i * 20ns + 40ns] q; c = measure q; ones += int(c); }";
-    let tree = rfqontrol::qasm::parse(program).unwrap();
-    let schedule = rfqontrol::schedule::convert_to_schedule(&tree).unwrap();
+    let tree = qrace_control::qasm::parse(program).unwrap();
+    let schedule = qrace_control::schedule::convert_to_schedule(&tree).unwrap();
     let json = serde_json::to_string(&schedule).unwrap();
     assert!(json.contains("LoopOperation"), "{json}");
     let compiled = compile(program, SHOTS, &get_device(), &get_hardware()).unwrap();

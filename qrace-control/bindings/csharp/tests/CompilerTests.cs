@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,9 +10,9 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-using Rfqontrol.Tests.Utils;
+using Qrace.Control.Tests.Utils;
 
-namespace Rfqontrol.Tests;
+namespace Qrace.Control.Tests;
 
 public class CompilerTests
 {
@@ -112,7 +112,7 @@ public class CompilerTests
     [Fact]
     public void A_mistake_in_a_program_is_an_exception_with_where_it_is()
     {
-        var error = Assert.Throws<RfqontrolException>(() => TwoQubits.Compile("qubit q;\n\n  ¤"));
+        var error = Assert.Throws<ControlException>(() => TwoQubits.Compile("qubit q;\n\n  ¤"));
 
         Assert.Equal(ErrorKind.InvalidInput, error.Kind);
         Assert.Equal((3, 3), (error.Line, error.Column));
@@ -121,7 +121,7 @@ public class CompilerTests
     [Fact]
     public void What_cannot_be_used_is_refused()
     {
-        var tooMany = Assert.Throws<RfqontrolException>(() => Compile(new CompileOptions { MaxOperations = 1 }));
+        var tooMany = Assert.Throws<ControlException>(() => Compile(new CompileOptions { MaxOperations = 1 }));
         Assert.Equal(ErrorKind.Unsupported, tooMany.Kind);
         Assert.Throws<ArgumentOutOfRangeException>(() => Compile(new CompileOptions { Repetitions = -1 }));
         Assert.Throws<ArgumentOutOfRangeException>(() => Compile(new CompileOptions { MaxOperations = -1 }));

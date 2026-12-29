@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -16,13 +16,13 @@
 #include <string>
 #include <vector>
 
-#include <rfqontrol.hpp>
+#include <qrace_control.hpp>
 
 /// The schedules of `bindings/python/tests/test_golden_schedules.py`, whose JSON is in `bindings/fixtures`.
 namespace golden {
 
-inline std::vector<rfqontrol::Operation> make_required_gates() {
-    using rfqontrol::Operation;
+inline std::vector<qrace::control::Operation> make_required_gates() {
+    using qrace::control::Operation;
     return {
         Operation::x("q0"),
         Operation::y("q0"),
@@ -46,8 +46,8 @@ inline std::vector<rfqontrol::Operation> make_required_gates() {
     };
 }
 
-inline std::vector<rfqontrol::Operation> make_required_pulses(const rfqontrol::Operation& bare) {
-    using rfqontrol::Operation;
+inline std::vector<qrace::control::Operation> make_required_pulses(const qrace::control::Operation& bare) {
+    using qrace::control::Operation;
     const std::string port = "q0:res";
     const std::string clock = "q0.ro";
     const std::string mw = "q0:mw";
@@ -85,12 +85,12 @@ inline std::vector<rfqontrol::Operation> make_required_pulses(const rfqontrol::O
     };
 }
 
-inline rfqontrol::Schedule build_required() {
-    using rfqontrol::Operation;
+inline qrace::control::Schedule build_required() {
+    using qrace::control::Operation;
     const Operation bare = Operation::square_pulse(0.5, 2e-8, "q0:mw");
-    rfqontrol::ScheduleBuilder inner;
+    qrace::control::ScheduleBuilder inner;
     inner.add(bare);
-    rfqontrol::ScheduleBuilder builder;
+    qrace::control::ScheduleBuilder builder;
     for (const Operation& operation : make_required_gates()) {
         builder.add(operation);
     }
@@ -101,35 +101,35 @@ inline rfqontrol::Schedule build_required() {
     return builder.build();
 }
 
-inline rfqontrol::Operation make_drive_pulse(std::complex<double> amplitude) {
-    rfqontrol::PulseOptions options;
+inline qrace::control::Operation make_drive_pulse(std::complex<double> amplitude) {
+    qrace::control::PulseOptions options;
     options.clock = "q0.01";
     options.phase = 45;
-    return rfqontrol::Operation::square_pulse(amplitude, 2e-8, "q0:mw", options);
+    return qrace::control::Operation::square_pulse(amplitude, 2e-8, "q0:mw", options);
 }
 
 /// Adds a pulse three times, with every argument that places one.
-inline void place_pulses(rfqontrol::ScheduleBuilder& builder, const rfqontrol::Operation& operation) {
-    using rfqontrol::ReferencePoint;
-    rfqontrol::Placement first;
+inline void place_pulses(qrace::control::ScheduleBuilder& builder, const qrace::control::Operation& operation) {
+    using qrace::control::ReferencePoint;
+    qrace::control::Placement first;
     first.label = "first";
     builder.add(operation, first);
-    rfqontrol::Placement second;
+    qrace::control::Placement second;
     second.label = "second";
     second.rel_time = 1e-7;
     second.ref_op = "first";
     second.ref_pt = ReferencePoint::start;
     second.ref_pt_new = ReferencePoint::center;
     builder.add(operation, second);
-    rfqontrol::Placement third;
+    qrace::control::Placement third;
     third.timing_constraints = {{2e-7, "first", ReferencePoint::center, ReferencePoint::end}};
     builder.add(operation, third);
 }
 
-inline std::vector<rfqontrol::Operation> make_full_gates() {
-    using rfqontrol::Operation;
-    const rfqontrol::DeviceOverrides overrides{{"amp180", 0.4}};
-    rfqontrol::MeasureOptions measured;
+inline std::vector<qrace::control::Operation> make_full_gates() {
+    using qrace::control::Operation;
+    const qrace::control::DeviceOverrides overrides{{"amp180", 0.4}};
+    qrace::control::MeasureOptions measured;
     measured.acq_label = "measured";
     measured.acq_protocol = "ThresholdedIQIntegration";
     measured.average_segment_repetitions = false;
@@ -158,31 +158,31 @@ inline std::vector<rfqontrol::Operation> make_full_gates() {
     };
 }
 
-inline std::vector<rfqontrol::Operation> make_full_pulses(
-    const rfqontrol::Operation& both,
-    const rfqontrol::Operation& real
+inline std::vector<qrace::control::Operation> make_full_pulses(
+    const qrace::control::Operation& both,
+    const qrace::control::Operation& real
 ) {
-    using rfqontrol::Operation;
+    using qrace::control::Operation;
     const std::string port = "q0:res";
     const std::string clock = "q0.ro";
     const std::string mw = "q0:mw";
     const std::string drive = "q0.01";
     const std::string digital = "q0:switch";
     const std::string marker = "q0.digital";
-    rfqontrol::DragOptions drag{4e-9, 45};
-    rfqontrol::GaussOptions gauss{drive, 4e-9, 45};
-    rfqontrol::PulseOptions pulse{drive, 45};
-    rfqontrol::NumericalOptions numerical{drive, 0.7, rfqontrol::Interpolation::cubic, 45};
-    rfqontrol::IqIntegrationOptions integration{1e-6, {0.5, 1}, {0.25, 0.75}, false};
-    rfqontrol::ThresholdOptions threshold{30, 0.5, false, "m1"};
-    rfqontrol::TriggerCountOptions count{false, 1e-9, 2e-9};
-    rfqontrol::DistributionOptions distribution{1e-9, 2e-9};
-    rfqontrol::ThresholdedCountOptions many{rfqontrol::TriggerCondition::less_than, false, "m2"};
-    rfqontrol::TimetagOptions timetag{
-        marker, false, rfqontrol::TimeSource::last, rfqontrol::TimeRef::port, "q1:switch", 1e-9, 2e-9};
-    rfqontrol::TimetagTraceOptions trace{marker, rfqontrol::TimeRef::port, "q1:switch", 1e-9, 2e-9};
-    rfqontrol::MarkerOptions marked{marker, 1e-9, 2e-9};
-    rfqontrol::ConditionalOptions conditional{{"m1"}, rfqontrol::TriggerOperator::and_};
+    qrace::control::DragOptions drag{4e-9, 45};
+    qrace::control::GaussOptions gauss{drive, 4e-9, 45};
+    qrace::control::PulseOptions pulse{drive, 45};
+    qrace::control::NumericalOptions numerical{drive, 0.7, qrace::control::Interpolation::cubic, 45};
+    qrace::control::IqIntegrationOptions integration{1e-6, {0.5, 1}, {0.25, 0.75}, false};
+    qrace::control::ThresholdOptions threshold{30, 0.5, false, "m1"};
+    qrace::control::TriggerCountOptions count{false, 1e-9, 2e-9};
+    qrace::control::DistributionOptions distribution{1e-9, 2e-9};
+    qrace::control::ThresholdedCountOptions many{qrace::control::TriggerCondition::less_than, false, "m2"};
+    qrace::control::TimetagOptions timetag{
+        marker, false, qrace::control::TimeSource::last, qrace::control::TimeRef::port, "q1:switch", 1e-9, 2e-9};
+    qrace::control::TimetagTraceOptions trace{marker, qrace::control::TimeRef::port, "q1:switch", 1e-9, 2e-9};
+    qrace::control::MarkerOptions marked{marker, 1e-9, 2e-9};
+    qrace::control::ConditionalOptions conditional{{"m1"}, qrace::control::TriggerOperator::and_};
     return {
         both,
         Operation::drag_pulse(0.7, 0.1, 4e-8, mw, drive, drag),
@@ -210,21 +210,21 @@ inline std::vector<rfqontrol::Operation> make_full_pulses(
         Operation::timetag_trace(1e-6, digital, "tags", trace),
         Operation::marker_pulse(1e-6, digital, marked),
         Operation::timestamp(digital, marker),
-        Operation::loop(both, 3, rfqontrol::LoopStrategy::unrolled),
+        Operation::loop(both, 3, qrace::control::LoopStrategy::unrolled),
         Operation::loop(Operation::stepped(real, 0.05), 2),
         Operation::conditional(both, "m0", conditional),
     };
 }
 
-inline rfqontrol::Schedule build_full() {
-    using rfqontrol::Operation;
+inline qrace::control::Schedule build_full() {
+    using qrace::control::Operation;
     const Operation both = make_drive_pulse({0.1, 0.2});
     // Only the amplitude of a real pulse steps.
     const Operation real = make_drive_pulse(0.1);
-    rfqontrol::ScheduleOptions options{"every operation", 2, {{"q0.01", 5.1e9}, {"q0.ro", 7e9}}, 1e-3};
-    rfqontrol::ScheduleBuilder builder(options);
+    qrace::control::ScheduleOptions options{"every operation", 2, {{"q0.01", 5.1e9}, {"q0.ro", 7e9}}, 1e-3};
+    qrace::control::ScheduleBuilder builder(options);
     place_pulses(builder, both);
-    rfqontrol::ScheduleBuilder inner({"inner", 2, {}, {}});
+    qrace::control::ScheduleBuilder inner({"inner", 2, {}, {}});
     inner.add(both);
     for (const Operation& operation : make_full_gates()) {
         builder.add(operation);

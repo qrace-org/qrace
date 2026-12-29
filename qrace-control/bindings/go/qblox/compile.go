@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -16,18 +16,18 @@ import (
 	"encoding/json"
 	"sync"
 
-	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/ffi"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/input"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/qasm"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/schedule"
+	control "github.com/qrace-org/qrace/qrace-control/bindings/go"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/internal/ffi"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/internal/input"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/qasm"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/schedule"
 )
 
 type hardwareDocument = ffi.Document[ffi.HardwareConfig]
 
 // HardwareConfig is a qblox-scheduler hardware configuration, held by the library. It is checked
 // where it is made, so that none that is wrong exists to be compiled for: an attribute it does
-// not have, one of the wrong type and one out of its range are rfqontrol.InvalidInput. It cannot
+// not have, one of the wrong type and one out of its range are control.InvalidInput. It cannot
 // change. The zero value holds none, and is refused where one is wanted.
 //
 // It is the format of qblox-scheduler, which has hundreds of attributes, so it is not a struct for
@@ -35,9 +35,9 @@ type hardwareDocument = ffi.Document[ffi.HardwareConfig]
 // and checks one.
 type HardwareConfig struct{ hardwareDocument }
 
-// ParseHardwareConfig reads the text of a hardware configuration, rfqontrol.JSON or
-// rfqontrol.YAML.
-func ParseHardwareConfig(text string, format rfqontrol.Format) (HardwareConfig, error) {
+// ParseHardwareConfig reads the text of a hardware configuration, control.JSON or
+// control.YAML.
+func ParseHardwareConfig(text string, format control.Format) (HardwareConfig, error) {
 	document, err := ffi.Parse[ffi.HardwareConfig](text, format)
 	return HardwareConfig{document}, err
 }
@@ -52,8 +52,8 @@ func ReadHardwareConfig(path string) (HardwareConfig, error) {
 // returns each cluster's instructions by cluster name, with the settings of the local
 // oscillators outside the clusters.
 //
-// It fails with rfqontrol.InvalidInput if the schedule cannot be played on the hardware, or if
-// either is the zero value, and with rfqontrol.Unsupported if it needs what rfqontrol does not
+// It fails with control.InvalidInput if the schedule cannot be played on the hardware, or if
+// either is the zero value, and with control.Unsupported if it needs what qrace-control does not
 // do yet.
 func Compile(timed schedule.TimedSchedule, hardwareConfig HardwareConfig) (CompiledInstructions, error) {
 	compiled, err := ffi.QbloxCompile(timed.Document(), hardwareConfig.Document())
@@ -67,8 +67,8 @@ func Compile(timed schedule.TimedSchedule, hardwareConfig HardwareConfig) (Compi
 // configuration, to be run repetitions times, and returns each cluster's instructions by
 // cluster name.
 //
-// It fails with rfqontrol.InvalidInput if the program does not make sense or cannot be played
-// on the hardware, and with rfqontrol.Unsupported if it needs what rfqontrol does not do yet.
+// It fails with control.InvalidInput if the program does not make sense or cannot be played
+// on the hardware, and with control.Unsupported if it needs what qrace-control does not do yet.
 // An error of the conversion names the line and the column of the program. One of a later
 // stage has neither: it names an operation by its position in the timed schedule.
 func CompileProgram(
@@ -123,13 +123,13 @@ func readCompiled(compiled ffi.Document[ffi.CompiledInstructions]) (CompiledInst
 type CompiledInstructions struct {
 	// Clusters is each cluster's instructions, by cluster name.
 	Clusters map[string]ClusterInstructions
-	// Generic is what to set the local oscillators outside the clusters to, which rfqontrol
+	// Generic is what to set the local oscillators outside the clusters to, which qrace-control
 	// does not drive: by the name of the oscillator, a dot, and what is set, such as
 	// "lo0.frequency" in hertz and "lo0.power". It is empty if no port is wired through one.
 	Generic map[string]float64
 }
 
-// genericName is what the settings of the instruments rfqontrol does not drive are under.
+// genericName is what the settings of the instruments qrace-control does not drive are under.
 const genericName = "generic"
 
 // MarshalJSON writes the instructions as the library does: the clusters by name, and beside
@@ -194,7 +194,7 @@ func newInstructions(document ffi.Document[ffi.ClusterInstructions]) ClusterInst
 }
 
 // ParseClusterInstructions reads one cluster's instructions from JSON, as JSON writes them.
-func ParseClusterInstructions(text string, format rfqontrol.Format) (ClusterInstructions, error) {
+func ParseClusterInstructions(text string, format control.Format) (ClusterInstructions, error) {
 	document, err := ffi.Parse[ffi.ClusterInstructions](text, format)
 	if err != nil {
 		return ClusterInstructions{}, err
@@ -250,7 +250,7 @@ func (instructions ClusterInstructions) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON has the library read and check instructions.
 func (instructions *ClusterInstructions) UnmarshalJSON(text []byte) error {
-	read, err := ParseClusterInstructions(string(text), rfqontrol.JSON)
+	read, err := ParseClusterInstructions(string(text), control.JSON)
 	*instructions = read
 	return err
 }
@@ -440,10 +440,10 @@ const (
 	ModuleQRM   ModuleType = "QRM"
 	ModuleQCMRF ModuleType = "QCM_RF"
 	ModuleQRMRF ModuleType = "QRM_RF"
-	// ModuleQRC is a module rfqontrol does not compile for.
+	// ModuleQRC is a module qrace-control does not compile for.
 	ModuleQRC ModuleType = "QRC"
 	ModuleQTM ModuleType = "QTM"
-	// ModuleQSM is a module rfqontrol does not compile for.
+	// ModuleQSM is a module qrace-control does not compile for.
 	ModuleQSM ModuleType = "QSM"
 )
 

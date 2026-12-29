@@ -1,11 +1,11 @@
 # Cliffords
 
-`rfqontrol_tuner::clifford` is the Clifford group on one qubit as tergite-tuner's: 24 elements, element 0
+`qrace_tuner::clifford` is the Clifford group on one qubit as tergite-tuner's: 24 elements, element 0
 the identity, each played as one to three turns about an axis in the xy plane, by 90° or 180°, 1.875 turns
 on average. Its products and inverses are tergite-tuner's, element for element.
 
 ```rust
-use rfqontrol_tuner::clifford::{self, Random};
+use qrace_tuner::clifford::{self, Random};
 
 let element = clifford::get_product(16, 21); // y90, then x90
 let inverse = clifford::get_inverse(element);
@@ -29,13 +29,13 @@ another.
 
 ## Two qubits
 
-`rfqontrol_tuner::two_qubit_clifford` is the Clifford group on two qubits as tergite-tuner's, after PycQED:
+`qrace_tuner::two_qubit_clifford` is the Clifford group on two qubits as tergite-tuner's, after PycQED:
 11,520 elements, element for element, in four classes: single-qubit Cliffords on each qubit (576), then
 those with one CZ (5,184), two (5,184) and three (576). Each element is its `Step`s: single-qubit elements on
 both qubits together, and CZs. `get_cz()` is the bare CZ, element 4368, tergite-tuner's `CZ_CLIFFORD_INDEX`.
 
 ```rust
-use rfqontrol_tuner::{clifford::Random, two_qubit_clifford as cliffords};
+use qrace_tuner::{clifford::Random, two_qubit_clifford as cliffords};
 
 let cz = cliffords::get_cz();
 let mut random = Random::new(0);

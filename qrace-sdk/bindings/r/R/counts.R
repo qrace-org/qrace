@@ -1,6 +1,6 @@
-# This code is part of alqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -20,21 +20,21 @@ get_counts_of_shots <- function(circuit, measured) {
   for (values in if (is.list(measured)) measured else list(measured)) {
     refuse_class(values, "measured")
   }
-  bits <- alq_measured_bits_new()
+  bits <- qrace_measured_bits_new()
   for (name in names) {
-    alq_measured_bits_set(bits, name, measured[[name]])
+    qrace_measured_bits_set(bits, name, measured[[name]])
   }
-  read_counts(alq_get_counts_of_shots(circuit, bits))
+  read_counts(qrace_get_counts_of_shots(circuit, bits))
 }
 
 get_expectation_value_of_counts <- function(counts, observable) {
   observable <- get_handle(observable, "sparse_pauli_op", "observable")
-  alq_get_expectation_value_of_counts(write_counts(counts), observable)
+  qrace_get_expectation_value_of_counts(write_counts(counts), observable)
 }
 
 # Copies counts out of the library, as a vector of numbers with their keys as names.
 read_counts <- function(handle) {
-  entries <- read_each(alq_counts_get_count(handle), function(index) alq_counts_get(handle, index))
+  entries <- read_each(qrace_counts_get_count(handle), function(index) qrace_counts_get(handle, index))
   counts <- vapply(entries, function(entry) entry$count, numeric(1))
   names(counts) <- vapply(entries, function(entry) entry$key, character(1))
   counts
@@ -43,5 +43,5 @@ read_counts <- function(handle) {
 # Copies counts into the library.
 write_counts <- function(counts) {
   counts <- split_values(counts, "counts")
-  alq_counts_from_list(counts$names, counts$values)
+  qrace_counts_from_list(counts$names, counts$values)
 }

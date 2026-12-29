@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -1351,7 +1351,7 @@ fn triggers_are_counted_on_the_real_input_a_port_is_wired_to() {
         .collect();
     let few = CountThreshold {
         threshold: 3,
-        condition: rfqontrol_schedule::TriggerCondition::LessThan,
+        condition: qrace_control_schedule::TriggerCondition::LessThan,
     };
     assert_eq!(
         mapping,
@@ -1592,11 +1592,11 @@ fn a_sequencer_of_a_qtm_is_that_of_its_channel() {
     assert_eq!(get_timetag(6).analog_threshold, None);
     assert_eq!(
         get_timetag(6).time_source,
-        Some(rfqontrol_schedule::TimeSource::First)
+        Some(qrace_control_schedule::TimeSource::First)
     );
     assert_eq!(
         get_timetag(6).time_ref,
-        Some(rfqontrol_schedule::TimeRef::Start)
+        Some(qrace_control_schedule::TimeRef::Start)
     );
     let mapping = &module.sequencers[&6].acq_hardware_mapping[0];
     assert_eq!(mapping.protocol, AcquisitionProtocol::Timetag);

@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -13,7 +13,7 @@
 package tuner
 
 /*
-#include "rfqontrol_tuner.h"
+#include "qrace_tuner.h"
 */
 import "C"
 
@@ -45,11 +45,11 @@ type Progress struct {
 
 // runTune goes through a tune from event to event, tells onProgress of each, if it is not nil, and gives the run of
 // each node that ended.
-func runTune(tune *C.RfqTunerTune, onProgress func(Progress)) ([]*Run, error) {
+func runTune(tune *C.QraceTunerTune, onProgress func(Progress)) ([]*Run, error) {
 	var runs []*Run
 	for {
 		var hasEvent C.bool
-		err := call(func() C.RfqTunerStatus { return C.rfq_tuner_tune_advance(tune, &hasEvent) })
+		err := call(func() C.QraceTunerStatus { return C.qrace_tuner_tune_advance(tune, &hasEvent) })
 		if err != nil || !bool(hasEvent) {
 			return runs, err
 		}
@@ -67,20 +67,20 @@ func runTune(tune *C.RfqTunerTune, onProgress func(Progress)) ([]*Run, error) {
 }
 
 // toProgress copies the event a tune is at.
-func toProgress(tune *C.RfqTunerTune) (Progress, error) {
-	var event C.RfqTunerEvent
-	if err := call(func() C.RfqTunerStatus { return C.rfq_tuner_tune_get_event(tune, &event) }); err != nil {
+func toProgress(tune *C.QraceTunerTune) (Progress, error) {
+	var event C.QraceTunerEvent
+	if err := call(func() C.QraceTunerStatus { return C.qrace_tuner_tune_get_event(tune, &event) }); err != nil {
 		return Progress{}, err
 	}
 	progress := Progress{Node: C.GoString(event.node), Elements: toStrings(event.elements, event.element_count)}
-	if event.kind == C.RFQ_TUNER_STARTED {
+	if event.kind == C.QRACE_TUNER_STARTED {
 		return progress, nil
 	}
-	var run *C.RfqTunerRun
-	if err := call(func() C.RfqTunerStatus { return C.rfq_tuner_tune_get_run(tune, &run) }); err != nil {
+	var run *C.QraceTunerRun
+	if err := call(func() C.QraceTunerStatus { return C.qrace_tuner_tune_get_run(tune, &run) }); err != nil {
 		return Progress{}, err
 	}
-	defer C.rfq_tuner_run_free(run)
+	defer C.qrace_tuner_run_free(run)
 	var err error
 	progress.Event = Finished
 	progress.Run, err = toRun(progress.Node, run)

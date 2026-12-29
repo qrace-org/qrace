@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -20,8 +20,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/ffi"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/input"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/internal/ffi"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/internal/input"
 )
 
 // ModuleType is the kind of a module in a rack.
@@ -94,7 +94,7 @@ type SpiRack struct {
 // that starts with "socket://", as "socket://127.0.0.1:5026" does, is the TCP socket of an
 // emulated rack.
 //
-// It fails with rfqontrol.Connection if the port cannot be opened, and with rfqontrol.Timeout
+// It fails with control.Connection if the port cannot be opened, and with control.Timeout
 // if nothing answers as a rack does.
 func Connect(port string, timeout time.Duration) (*SpiRack, error) {
 	handle, err := ffi.SpiRackConnect(port, toMilliseconds(timeout))
@@ -128,7 +128,7 @@ func (r *SpiRack) Close() {
 
 // StopRamp stops the ramp that is under way, if one is, from another goroutine than the one
 // that ramps: the DAC stays at the step it is on, and the call that ramps fails with
-// rfqontrol.Stopped. SetDacsZero is stopped as a whole, and leaves the DACs it had not come
+// control.Stopped. SetDacsZero is stopped as a whole, and leaves the DACs it had not come
 // to as they were. It does nothing if no ramp is under way.
 func (r *SpiRack) StopRamp() {
 	r.controlMutex.RLock()

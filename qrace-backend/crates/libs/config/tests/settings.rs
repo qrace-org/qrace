@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -16,14 +16,17 @@ mod common;
 
 use std::path::Path;
 
-use bcc_config::device_parameters::BackendConfig;
-use bcc_config::hardware::load_hardware_config;
-use bcc_config::instruments::Instruments;
-use bcc_config::{Devices, Environment};
 use common::{context, fixture, fixture_str, test_environment};
+use qrace_backend_config::device_parameters::BackendConfig;
+use qrace_backend_config::hardware::load_hardware_config;
+use qrace_backend_config::instruments::Instruments;
+use qrace_backend_config::{Devices, Environment};
 
 /// The test environment's settings with the variables set over it
-fn read(folder: &Path, variables: &[(&str, &str)]) -> Result<Devices, bcc_config::ConfigError> {
+fn read(
+    folder: &Path,
+    variables: &[(&str, &str)],
+) -> Result<Devices, qrace_backend_config::ConfigError> {
     let mut environment: Environment = test_environment(folder);
     for (key, value) in variables {
         environment.insert((*key).to_owned(), (*value).to_owned());
@@ -70,17 +73,17 @@ fn start_simulator_with_seed(seed: &str) -> String {
     let devices = read(
         folder.path(),
         &[
-            ("BCC_DEFAULT_PREFIX", "sim_1q"),
+            ("QRACE_BACKEND_DEFAULT_PREFIX", "sim_1q"),
             (
-                "BCC_BACKEND_SETTINGS",
+                "QRACE_BACKEND_CONFIG",
                 &fixture_str("backend_config.simq1.toml"),
             ),
-            ("BCC_CALIBRATION_SEED", seed),
+            ("QRACE_BACKEND_CALIBRATION_SEED", seed),
         ],
     )
     .unwrap();
     let device = devices.default_device();
-    BackendConfig::from_toml(&device.backend_settings, &device.calibration_seed)
+    BackendConfig::from_toml(&device.config, &device.calibration_seed)
         .expect_err("a simulator without a calibration")
         .to_string()
 }
@@ -103,14 +106,21 @@ fn calibration_seed_broken_for_simulator() {
 fn instruments_file_is_broken() {
     let error = Instruments::from_yaml(&fixture("broken-instruments.yml"));
 
-    assert!(matches!(error, Err(bcc_config::ConfigError::Invalid(_))));
+    assert!(matches!(
+        error,
+        Err(qrace_backend_config::ConfigError::Invalid(_))
+    ));
 }
 
 #[test]
 fn max_worker_wait_time_must_be_above_zero() {
     let folder = tempfile::tempdir().unwrap();
     for wait in ["0", "-1"] {
-        let error = read(folder.path(), &[("BCC_MAX_WORKER_WAIT_TIME", wait)]).unwrap_err();
+        let error = read(
+            folder.path(),
+            &[("QRACE_BACKEND_MAX_WORKER_WAIT_TIME", wait)],
+        )
+        .unwrap_err();
 
         assert!(
             error.to_string().contains("max_worker_wait_time"),
@@ -127,9 +137,9 @@ fn relative_paths_are_read_from_the_folder_the_settings_are_read_in() {
     let devices = read(
         cwd,
         &[
-            ("BCC_HARDWARE_CONFIG_FILE", "hardware-config.json"),
-            ("BCC_CALIBRATION_SEED", "./calibration.seed.toml"),
-            ("BCC_BOOKING_DB_URL", "sqlite:///booking_db.db"),
+            ("QRACE_BACKEND_HARDWARE_CONFIG_FILE", "hardware-config.json"),
+            ("QRACE_BACKEND_CALIBRATION_SEED", "./calibration.seed.toml"),
+            ("QRACE_BACKEND_BOOKING_DB_URL", "sqlite:///booking_db.db"),
         ],
     )
     .unwrap();
@@ -150,11 +160,11 @@ fn relative_paths_are_read_from_the_folder_the_settings_are_read_in() {
 fn absolute_and_memory_database_urls_stay_as_they_are() {
     let folder = tempfile::tempdir().unwrap();
     for url in [
-        "sqlite:////var/lib/bcc/booking_db.db",
+        "sqlite:////var/lib/qrace-backend/booking_db.db",
         "sqlite:///:memory:",
         "sqlite://",
     ] {
-        let devices = read(folder.path(), &[("BCC_BOOKING_DB_URL", url)]).unwrap();
+        let devices = read(folder.path(), &[("QRACE_BACKEND_BOOKING_DB_URL", url)]).unwrap();
 
         assert_eq!(devices.default_device().booking_db_url, url);
     }

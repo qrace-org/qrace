@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -11,17 +11,17 @@
 # that they have been altered from the originals.
 
 cluster_connect <- function(address, timeout = 10) {
-  new_object("cluster", rfq_qblox_connect(address, get_milliseconds(timeout)))
+  new_object("cluster", qrace_control_qblox_connect(address, get_milliseconds(timeout)))
 }
 
 cluster_identity <- function(cluster) {
-  rfq_qblox_get_identity(get_cluster_handle(cluster))
+  qrace_control_qblox_get_identity(get_cluster_handle(cluster))
 }
 
 cluster_modules <- function(cluster) {
   handle <- get_cluster_handle(cluster)
-  count <- rfq_qblox_get_module_count(handle)
-  modules <- lapply(seq_len(count), function(index) rfq_qblox_get_module(handle, index - 1))
+  count <- qrace_control_qblox_get_module_count(handle)
+  modules <- lapply(seq_len(count), function(index) qrace_control_qblox_get_module(handle, index - 1))
   data.frame(
     slot = vapply(modules, function(module) module$slot, numeric(1)),
     model = vapply(modules, function(module) module$model, character(1)),
@@ -30,17 +30,17 @@ cluster_modules <- function(cluster) {
 }
 
 cluster_prepare <- function(cluster, instructions) {
-  rfq_qblox_prepare(get_cluster_handle(cluster), get_instructions_handle(instructions))
+  qrace_control_qblox_prepare(get_cluster_handle(cluster), get_instructions_handle(instructions))
   invisible(cluster)
 }
 
 cluster_start <- function(cluster, instructions) {
-  rfq_qblox_start(get_cluster_handle(cluster), get_instructions_handle(instructions))
+  qrace_control_qblox_start(get_cluster_handle(cluster), get_instructions_handle(instructions))
   invisible(cluster)
 }
 
 cluster_wait <- function(cluster, instructions, timeout = 10) {
-  rfq_qblox_wait_done(
+  qrace_control_qblox_wait_done(
     get_cluster_handle(cluster),
     get_instructions_handle(instructions),
     get_milliseconds(timeout)
@@ -49,7 +49,7 @@ cluster_wait <- function(cluster, instructions, timeout = 10) {
 }
 
 cluster_results <- function(cluster, instructions) {
-  read_results(rfq_qblox_get_results(get_cluster_handle(cluster), get_instructions_handle(instructions)))
+  read_results(qrace_control_qblox_get_results(get_cluster_handle(cluster), get_instructions_handle(instructions)))
 }
 
 cluster_run <- function(cluster, instructions, timeout = 10) {
@@ -61,8 +61,8 @@ cluster_run <- function(cluster, instructions, timeout = 10) {
   cluster_results(cluster, instructions)
 }
 
-close.rfqontrol_cluster <- function(con, ...) {
-  rfq_qblox_close(con$handle)
+close.qrace_control_cluster <- function(con, ...) {
+  qrace_control_qblox_close(con$handle)
 }
 
 # The handle of a cluster, which must be one.

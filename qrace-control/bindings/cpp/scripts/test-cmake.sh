@@ -1,7 +1,7 @@
 #!/bin/sh
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -31,7 +31,7 @@ cmake -S "$cpp_dir/tests" -B "$work_dir/build" -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_PREFIX_PATH="$work_dir/package"
 cmake --build "$work_dir/build"
 
-cargo build --release --locked --package rfqontrol-emulator --manifest-path "$cpp_dir/../../Cargo.toml"
+cargo build --release --locked --package qrace-control-emulator --manifest-path "$cpp_dir/../../Cargo.toml"
 
 echo "The tests:"
 "$work_dir/build/tests"

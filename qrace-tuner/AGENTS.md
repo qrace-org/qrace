@@ -12,7 +12,7 @@ Instructions for coding agents working in this repository.
   comment only where Rust has what Python does not, such as a lifetime, a trait, `Arc`/`Mutex` or `unsafe`.
 - Keep the library's outside behaviour: its Rust API, its C ABI and header, its wrappers, the files it reads
   and writes, and what it sends to an instrument. A change to any of them is a changelog entry.
-- rfqontrol is used through its public API only. What it lacks is added there, for every caller.
+- qrace-control is used through its public API only. What it lacks is added there, for every caller.
 - What the nodes calibrate is snapshotted on the test chips: rewrite the snapshots only for a change meant to
   change it, with a changelog entry. Run the performance suite by hand before and after a change that may
   touch speed or memory; it fails if a measure is more than a tenth worse than its baseline.

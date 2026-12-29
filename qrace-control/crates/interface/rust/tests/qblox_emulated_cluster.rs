@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -19,10 +19,12 @@ use std::net::TcpListener;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use rfqontrol::ErrorKind;
-use rfqontrol::qblox::{AcquisitionValues, Cluster, HardwareConfig, ModuleParameter, compile};
-use rfqontrol::schedule::TimedSchedule;
-use rfqontrol_emulator::qblox::{ClusterConfig, DEFAULT_IDN, MixerCalibration, ModuleType, RawBin};
+use qrace_control::ErrorKind;
+use qrace_control::qblox::{AcquisitionValues, Cluster, HardwareConfig, ModuleParameter, compile};
+use qrace_control::schedule::TimedSchedule;
+use qrace_control_emulator::qblox::{
+    ClusterConfig, DEFAULT_IDN, MixerCalibration, ModuleType, RawBin,
+};
 use serde_json::json;
 use utils::{
     EMPTY_SLOT, QCM_SLOT, QRM_SLOT, READOUT, SEQUENCER, TIMEOUT, compile_for,
@@ -34,7 +36,7 @@ const SHORT_TIMEOUT: Duration = Duration::from_millis(200);
 /// A full-scale integration: a full-scale input against a weight of ones is 2048 * 2048 a sample.
 const FULL_SCALE_SUM: i64 = 2048 * 2048;
 
-fn connect_with_idn(idn: &str) -> rfqontrol::Result<Cluster> {
+fn connect_with_idn(idn: &str) -> qrace_control::Result<Cluster> {
     let emulator = start_emulator(&ClusterConfig {
         idn: idn.to_owned(),
         ..get_cluster_config()

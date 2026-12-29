@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,9 +12,9 @@
 
 //! What the parser says of a program it refuses, where its nodes end, and how deep it goes.
 
-use rfqontrol_error::{Error, ErrorKind, Position};
-use rfqontrol_qasm::ast::{ExpressionKind, Span, StatementKind};
-use rfqontrol_qasm::parse;
+use qrace_control_error::{Error, ErrorKind, Position};
+use qrace_control_qasm::ast::{ExpressionKind, Span, StatementKind};
+use qrace_control_qasm::parse;
 
 /// What an error says, with its place and without its kind.
 fn get_text(error: &Error) -> String {

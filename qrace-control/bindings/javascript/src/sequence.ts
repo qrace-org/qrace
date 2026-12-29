@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -15,13 +15,13 @@
 import { readFileSync } from 'node:fs';
 
 import type {
-  RfqAcquisition,
-  RfqAcquisitions,
-  RfqAcquisitionSpec,
-  RfqSequence,
-  RfqSequencerReport,
-  RfqWaveform,
-} from '../generated/rfqontrol/index.js';
+  QraceControlAcquisition,
+  QraceControlAcquisitions,
+  QraceControlAcquisitionSpec,
+  QraceControlSequence,
+  QraceControlSequencerReport,
+  QraceControlWaveform,
+} from '../generated/qrace_control/index.js';
 import { callLayer, checkOptions, checkPlainObject, checkText } from './arguments.js';
 import { native } from './native.js';
 
@@ -60,14 +60,14 @@ export interface SequenceValues {
 /** What one sequencer runs, as in the sequence files of qblox-instruments. */
 export class Sequence {
   /** @internal */
-  readonly handle: RfqSequence;
+  readonly handle: QraceControlSequence;
 
   /** Makes a sequence of its values, which the library checks. */
   constructor(values: SequenceValues);
   /** @internal */
-  constructor(handle: RfqSequence);
-  constructor(given: SequenceValues | RfqSequence) {
-    this.handle = given instanceof native.RfqSequence ? given : makeSequence(given);
+  constructor(handle: QraceControlSequence);
+  constructor(given: SequenceValues | QraceControlSequence) {
+    this.handle = given instanceof native.QraceControlSequence ? given : makeSequence(given);
   }
 
   /**
@@ -75,7 +75,7 @@ export class Sequence {
    * twice are refused.
    */
   static fromJson(text: string): Sequence {
-    return new Sequence(native.sequenceRead(checkText(text, 'text'), native.RfqFormat.JSON));
+    return new Sequence(native.sequenceRead(checkText(text, 'text'), native.QraceControlFormat.JSON));
   }
 
   /** Reads a sequence file. */
@@ -124,7 +124,7 @@ export interface Acquisition {
  *
  * @internal
  */
-export function readStatus(report: RfqSequencerReport): SequencerStatus {
+export function readStatus(report: QraceControlSequencerReport): SequencerStatus {
   const { status, state, exitCode, infoFlags, warnFlags, errFlags, log } =
     native.sequencerReportGet(report);
   return {
@@ -143,7 +143,7 @@ export function readStatus(report: RfqSequencerReport): SequencerStatus {
  *
  * @internal
  */
-export function readAcquisitions(handle: RfqAcquisitions): Map<string, Acquisition> {
+export function readAcquisitions(handle: QraceControlAcquisitions): Map<string, Acquisition> {
   const acquisitions = new Map<string, Acquisition>();
   const count = native.acquisitionsGetCount(handle);
   for (let index = 0; index < count; index++) {
@@ -153,7 +153,7 @@ export function readAcquisitions(handle: RfqAcquisitions): Map<string, Acquisiti
   return acquisitions;
 }
 
-function readAcquisition(acquisition: RfqAcquisition): Acquisition {
+function readAcquisition(acquisition: QraceControlAcquisition): Acquisition {
   const { index, scopePath0, scopePath1, integrationPath0, integrationPath1 } = acquisition;
   const { threshold, avgCnt } = acquisition;
   const integration = { path0: integrationPath0, path1: integrationPath1 };
@@ -166,15 +166,15 @@ function readAcquisition(acquisition: RfqAcquisition): Acquisition {
   };
 }
 
-function makeSequence(values: SequenceValues): RfqSequence {
+function makeSequence(values: SequenceValues): QraceControlSequence {
   checkOptions(values, 'a sequence', SEQUENCE_NAMES);
   const { program, waveforms = {}, weights = {}, acquisitions = {} } = values;
   return callLayer(() =>
     native.sequenceNew(
       program,
-      writeNamed<RfqWaveform>(waveforms, 'waveforms', WAVEFORM_NAMES),
-      writeNamed<RfqWaveform>(weights, 'weights', WAVEFORM_NAMES),
-      writeNamed<RfqAcquisitionSpec>(acquisitions, 'acquisitions', ACQUISITION_NAMES),
+      writeNamed<QraceControlWaveform>(waveforms, 'waveforms', WAVEFORM_NAMES),
+      writeNamed<QraceControlWaveform>(weights, 'weights', WAVEFORM_NAMES),
+      writeNamed<QraceControlAcquisitionSpec>(acquisitions, 'acquisitions', ACQUISITION_NAMES),
     ),
   );
 }

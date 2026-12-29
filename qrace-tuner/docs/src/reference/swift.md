@@ -1,15 +1,15 @@
 # Swift
 
-The package is in `bindings/swift`, for Swift 6. It is written by hand over a low layer that rfqontrol's generator makes
+The package is in `bindings/swift`, for Swift 6. It is written by hand over a low layer that qrace-control's generator makes
 from the [C ABI](c-abi.md), and does what [the session](session.md) does in Rust.
 
 ```swift
-import RfqontrolTuner
+import QraceTuner
 
-import struct Rfqontrol.Chip
-import class Rfqontrol.Twin
-import struct Rfqontrol.TwinOptions
-import struct Rfqontrol.Wiring
+import struct QraceControl.Chip
+import class QraceControl.Twin
+import struct QraceControl.TwinOptions
+import struct QraceControl.Wiring
 
 let chip = try Chip(contentsOfFile: "chip.toml")
 let wiring = try Wiring(contentsOfFile: "wiring.toml")
@@ -29,10 +29,10 @@ for run in try await session.tune("rabi_oscillations") {
         print("\(run.node): \(name) = \(fit.value)")
     }
 }
-print(try await session.getDeviceFile())  // the calibrated gates, for rfqontrol
+print(try await session.getDeviceFile())  // the calibrated gates, for qrace-control
 ```
 
-The files are in `crates/tuner/tests/chips/two_transmons`. The twin is that of rfqontrol's package, whose types are
+The files are in `crates/tuner/tests/chips/two_transmons`. The twin is that of qrace-control's package, whose types are
 imported one by one, as both packages have a `DeviceConfig` and a `HardwareConfig`. With real instruments, leave the twin
 out and give the session the address of each cluster: `["cluster0": "192.168.0.2"]`.
 
@@ -45,7 +45,7 @@ cd bindings/swift
 scripts/build-package.sh   # an archive in packages/, with the library for this system
 ```
 
-Unpack the archive where it can stay, as a program looks for the library there when it runs. Do the same with rfqontrol's
+Unpack the archive where it can stay, as a program looks for the library there when it runs. Do the same with qrace-control's
 package if your program uses the twin, as the one above does. Then name the folders in the `Package.swift` of your
 program:
 
@@ -56,13 +56,13 @@ import PackageDescription
 let package = Package(
     name: "program",
     platforms: [.macOS(.v14)],
-    dependencies: [.package(path: "../rfqontrol-tuner"), .package(path: "../rfqontrol")],
+    dependencies: [.package(path: "../qrace-tuner"), .package(path: "../qrace-control")],
     targets: [
         .executableTarget(
             name: "program",
             dependencies: [
-                .product(name: "RfqontrolTuner", package: "rfqontrol-tuner"),
-                .product(name: "Rfqontrol", package: "rfqontrol"),
+                .product(name: "QraceTuner", package: "qrace-tuner"),
+                .product(name: "QraceControl", package: "qrace-control"),
             ]
         )
     ]
@@ -102,7 +102,7 @@ What waits for an instrument is `async`, and holds up no other task.
 | `runNode(_:)` | Runs one node, calibrated or not, and gives its `NodeRun`. |
 | `stop()` | Asks a tune to stop before its next node. The tune then throws a `TunerError` of the kind `.stopped`. |
 | `getDeviceState()` | Gives what was found so far, to save with `toJSON()` or start a later session from. |
-| `getDeviceFile()` | Gives the calibrated gates as OpenPulse, for a program of rfqontrol to include as `device.inc`. |
+| `getDeviceFile()` | Gives the calibrated gates as OpenPulse, for a program of qrace-control to include as `device.inc`. |
 
 `onProgress` is a closure told as each node starts and as it ends. Its `TuneProgress` has the `node`, its `elements` and its
 `run`, which is `nil` as it starts. The tune waits for the closure. What it throws stops the tune, once the
@@ -121,7 +121,7 @@ text of a JSON object.
 finds in it what the node would:
 
 ```swift
-import RfqontrolTuner
+import QraceTuner
 
 let folder = "../../data/resonator_spectroscopy/20240904-151511-375"
 let fits = try await analyse("resonator_spectroscopy", folder: folder, element: "q06")

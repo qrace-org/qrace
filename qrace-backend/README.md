@@ -1,17 +1,10 @@
-# Tergite Backend (formerly Tergite BCC)
+# qrace-backend
 
-![CI](https://github.com/tergite/tergite-backend/actions/workflows/ci.yml/badge.svg)
+Runs quantum jobs on devices controlled by Qblox clusters, or on simulated devices. It compiles each job with
+[qrace-control](../qrace-control), keeps the devices calibrated with [qrace-tuner](../qrace-tuner), and answers to
+MSS, the server of [tergite-frontend](https://github.com/tergite/tergite-frontend), or to its clients directly.
 
-The Backend in the [Tergite software stack](https://tergite.github.io/) of the WACQT quantum computer.
-It runs quantum jobs on devices controlled by Qblox clusters, or on simulated devices.
-
-**This project is developed by a core group of collaborators.**    
-**Chalmers Next Labs AB (CNL) takes on the role of managing and maintaining this project.**
-
-## Version Control
-
-The tergite stack is developed on a separate version control system and mirrored on Github.
-If you are reading this on GitHub, then you are looking at a mirror. 
+It is developed and maintained by Chalmers Next Labs AB and a core group of collaborators.
 
 ## Dependencies
 
@@ -30,28 +23,28 @@ no hardware. To install it as a service instead, see [docs/deployment.md](./docs
   run MSS from its Quick Start
 
 ```shell
-git clone https://github.com/tergite/tergite-backend.git
-cd tergite-backend
+git clone https://github.com/qrace-org/qrace.git
+cd qrace/qrace-backend
 ```
 
-- Build `bcc`, which takes a few minutes the first time
+- Build `qrace-backend`, which takes a few minutes the first time
 
 ```shell
-cargo build --release --locked -p bcc
+cargo build --release --locked -p qrace-backend
 ```
 
 - Generate the backend's key pair. MSS checks the backend's events with its public key.
 
 ```shell
-openssl genpkey -algorithm RSA -out private-bcc-key.pem -pkeyopt rsa_keygen_bits:4096
-openssl rsa -pubout -in private-bcc-key.pem -out public-bcc-key.pem
+openssl genpkey -algorithm RSA -out private-backend-key.pem -pkeyopt rsa_keygen_bits:4096
+openssl rsa -pubout -in private-backend-key.pem -out public-backend-key.pem
 ```
 
 - Put MSS's public key, `public-mss-key.pem`, in this folder. For an MSS run from
-  tergite-frontend's Quick Start, beside this repo, make it from MSS's private key:
+  tergite-frontend's Quick Start, beside qrace's folder, make it from MSS's private key:
 
 ```shell
-openssl rsa -pubout -in ../tergite-frontend/private-mss-key.pem -out public-mss-key.pem
+openssl rsa -pubout -in ../../tergite-frontend/private-mss-key.pem -out public-mss-key.pem
 ```
 
   For an MSS elsewhere, copy its `public-mss-key.pem` from that machine. Without any MSS,
@@ -62,15 +55,15 @@ openssl genpkey -algorithm RSA -out private-mss-key.pem -pkeyopt rsa_keygen_bits
 openssl rsa -pubout -in private-mss-key.pem -out public-mss-key.pem
 ```
 
-- Create the `.env` file. `BCC_DEFAULT_PREFIX` is the name MSS knows the backend by, and the
-  backend expects MSS at `http://localhost:8002`; set `BCC_MSS_MACHINE_ROOT_URL` if yours is
+- Create the `.env` file. `QRACE_BACKEND_DEFAULT_PREFIX` is the name MSS knows the backend by, and the
+  backend expects MSS at `http://localhost:8002`; set `QRACE_BACKEND_MSS_MACHINE_ROOT_URL` if yours is
   elsewhere. Every other setting, its default and what it does, is in `examples/env.example`.
 
 ```shell
 cat > .env <<EOF
-BCC_DEFAULT_PREFIX=sim_2q
-BCC_JWT_SECRET=$(openssl rand -hex 32)
-BCC_CALIBRATOR=rfqontrol-tuner
+QRACE_BACKEND_DEFAULT_PREFIX=sim_2q
+QRACE_BACKEND_JWT_SECRET=$(openssl rand -hex 32)
+QRACE_BACKEND_CALIBRATOR=qrace-tuner
 EOF
 ```
 
@@ -89,14 +82,14 @@ cp tests/fixtures/dummy_spi_config.calib.toml spi_config.calib.toml
 - Start the backend
 
 ```shell
-./dev/start_bcc.sh
+./dev/start_backend.sh
 ```
 
-- Open [http://localhost:8000/docs](http://localhost:8000/docs) to see the interactive API docs.
+- Open [http://localhost:8010/docs](http://localhost:8010/docs) to see the interactive API docs.
 
 Without MSS running, the backend still starts; it keeps its events and sends them once MSS is up.
-MSS needs the backend's public key, `public-bcc-key.pem`, and a `[[backends]]` entry named
-`sim_2q` at `http://127.0.0.1:8000`, which tergite-frontend's example config has: see its
+MSS needs the backend's public key, `public-backend-key.pem`, and a `[[backends]]` entry named
+`sim_2q` at `http://127.0.0.1:8010`, where tergite-frontend's example config has port 8000: see its
 [Quick Start](https://github.com/tergite/tergite-frontend#quick-start).
 To run a real device on Qblox clusters, see [docs/configuration.md](./docs/configuration.md).
 
@@ -122,7 +115,7 @@ If you would like to contribute, please have a look at our
 ## Authors
 
 This project is a work of
-[many contributors](https://github.com/tergite/tergite-backend/graphs/contributors).
+[many contributors](../CREDITS.md).
 
 Special credit goes to the authors of this project as seen in the [CREDITS](../CREDITS.md) file.
 

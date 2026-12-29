@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -11,9 +11,9 @@
 // that they have been altered from the originals.
 
 using System.Runtime.CompilerServices;
-using Rfqontrol.Generated;
+using QraceControl.Generated;
 
-namespace Rfqontrol;
+namespace Qrace.Control;
 
 /// <summary>What a module of an SPI rack is.</summary>
 public enum SpiModuleType
@@ -65,19 +65,19 @@ public sealed record Ramp(double Rate, double MaxStep);
 /// </summary>
 public sealed class SpiRack : IDisposable
 {
-    private readonly RfqSpiRack handle;
+    private readonly QraceControlSpiRack handle;
 
     /// <summary>What stops a ramp, which any thread may use while a call has the rack.</summary>
-    private readonly RfqRampControl control;
+    private readonly QraceControlRampControl control;
 
-    private SpiRack(RfqSpiRack handle)
+    private SpiRack(QraceControlSpiRack handle)
     {
         this.handle = handle;
-        control = RfqApi.SpiRackGetRampControl(handle);
+        control = QraceControlApi.SpiRackGetRampControl(handle);
     }
 
     /// <summary>Whether a DAC ramps.</summary>
-    public bool IsRamping => RfqApi.RampControlIsRamping(control);
+    public bool IsRamping => QraceControlApi.RampControlIsRamping(control);
 
     /// <summary>
     /// Opens the serial port of the rack's controller, such as <c>/dev/ttyACM0</c>, or
@@ -88,116 +88,116 @@ public sealed class SpiRack : IDisposable
     {
         Arguments.CheckText(port, nameof(port));
         var milliseconds = Arguments.CheckTimeout(timeout ?? TimeSpan.FromSeconds(1), nameof(timeout));
-        return new SpiRack(RfqApi.SpiRackConnect(port, milliseconds));
+        return new SpiRack(QraceControlApi.SpiRackConnect(port, milliseconds));
     }
 
     /// <summary>Gives the version of the firmware of the controller.</summary>
     public string GetFirmwareVersion()
     {
-        return RfqApi.SpiRackGetFirmwareVersion(handle)!;
+        return QraceControlApi.SpiRackGetFirmwareVersion(handle)!;
     }
 
     /// <summary>Gives the temperature of the controller, in degrees Celsius.</summary>
     public double GetTemperature()
     {
-        return RfqApi.SpiRackGetTemperature(handle);
+        return QraceControlApi.SpiRackGetTemperature(handle);
     }
 
     /// <summary>Gives the positive and the negative voltage of the battery.</summary>
     public (double Positive, double Negative) GetBatteryVoltages()
     {
-        var voltages = RfqApi.SpiRackGetBatteryVoltages(handle);
+        var voltages = QraceControlApi.SpiRackGetBatteryVoltages(handle);
         return (voltages.Positive, voltages.Negative);
     }
 
     /// <summary>Says what the module at an address is.</summary>
     public void AddSpiModule(int address, SpiModuleType moduleType)
     {
-        RfqApi.SpiRackAddSpiModule(handle, Check(address), (RfqSpiModuleType)moduleType);
+        QraceControlApi.SpiRackAddSpiModule(handle, Check(address), (QraceControlSpiModuleType)moduleType);
     }
 
     /// <summary>Gives the type of each module that was added, by its address.</summary>
     public IReadOnlyDictionary<int, SpiModuleType> GetModules()
     {
-        return RfqApi.SpiRackGetModules(handle).Modules.ToDictionary(
+        return QraceControlApi.SpiRackGetModules(handle).Modules.ToDictionary(
             module => (int)module.Address, module => (SpiModuleType)module.ModuleType);
     }
 
     /// <summary>Sets the current, in amperes, of a DAC of an S4g.</summary>
     public void SetCurrent(int module, int dac, double current)
     {
-        RfqApi.SpiRackSetCurrent(handle, Check(module), Check(dac), current);
+        QraceControlApi.SpiRackSetCurrent(handle, Check(module), Check(dac), current);
     }
 
     /// <summary>Gives the current, in amperes, of a DAC of an S4g.</summary>
     public double GetCurrent(int module, int dac)
     {
-        return RfqApi.SpiRackGetCurrent(handle, Check(module), Check(dac));
+        return QraceControlApi.SpiRackGetCurrent(handle, Check(module), Check(dac));
     }
 
     /// <summary>Sets the voltage, in volts, of a DAC of a D5a.</summary>
     public void SetVoltage(int module, int dac, double voltage)
     {
-        RfqApi.SpiRackSetVoltage(handle, Check(module), Check(dac), voltage);
+        QraceControlApi.SpiRackSetVoltage(handle, Check(module), Check(dac), voltage);
     }
 
     /// <summary>Gives the voltage, in volts, of a DAC of a D5a.</summary>
     public double GetVoltage(int module, int dac)
     {
-        return RfqApi.SpiRackGetVoltage(handle, Check(module), Check(dac));
+        return QraceControlApi.SpiRackGetVoltage(handle, Check(module), Check(dac));
     }
 
     /// <summary>Changes the span of a DAC, keeping what it outputs.</summary>
     public void SetSpan(int module, int dac, Span span)
     {
-        RfqApi.SpiRackSetSpan(handle, Check(module), Check(dac), (RfqSpan)span);
+        QraceControlApi.SpiRackSetSpan(handle, Check(module), Check(dac), (QraceControlSpan)span);
     }
 
     /// <summary>Gives the span of a DAC.</summary>
     public Span GetSpan(int module, int dac)
     {
-        return (Span)RfqApi.SpiRackGetSpan(handle, Check(module), Check(dac));
+        return (Span)QraceControlApi.SpiRackGetSpan(handle, Check(module), Check(dac));
     }
 
     /// <summary>Gives the smallest change a DAC makes in its span.</summary>
     public double GetStepsize(int module, int dac)
     {
-        return RfqApi.SpiRackGetStepsize(handle, Check(module), Check(dac));
+        return QraceControlApi.SpiRackGetStepsize(handle, Check(module), Check(dac));
     }
 
     /// <summary>Makes a DAC go to each new value by a ramp.</summary>
     public void SetRamp(int module, int dac, Ramp ramp)
     {
         ArgumentNullException.ThrowIfNull(ramp);
-        RfqApi.SpiRackSetRamp(handle, Check(module), Check(dac), ramp.Rate, ramp.MaxStep);
+        QraceControlApi.SpiRackSetRamp(handle, Check(module), Check(dac), ramp.Rate, ramp.MaxStep);
     }
 
     /// <summary>Makes a DAC go to each new value at once.</summary>
     public void ClearRamp(int module, int dac)
     {
-        RfqApi.SpiRackClearRamp(handle, Check(module), Check(dac));
+        QraceControlApi.SpiRackClearRamp(handle, Check(module), Check(dac));
     }
 
     /// <summary>Gives the ramp of a DAC, or <c>null</c> if it has none.</summary>
     public Ramp? GetRamp(int module, int dac)
     {
-        var ramp = RfqApi.SpiRackGetRamp(handle, Check(module), Check(dac));
+        var ramp = QraceControlApi.SpiRackGetRamp(handle, Check(module), Check(dac));
         return ramp.Rate == 0 ? null : new Ramp(ramp.Rate, ramp.MaxStep);
     }
 
     /// <summary>Sets every DAC of every module to 0, each by its ramp if it has one.</summary>
     public void SetDacsZero()
     {
-        RfqApi.SpiRackSetDacsZero(handle);
+        QraceControlApi.SpiRackSetDacsZero(handle);
     }
 
     /// <summary>
     /// Stops the ramp that is under way, if one is: its DAC stays where it is, and the call that ramps throws an
-    /// <see cref="RfqontrolException"/> of the kind <see cref="ErrorKind.Stopped"/>.
+    /// <see cref="ControlException"/> of the kind <see cref="ErrorKind.Stopped"/>.
     /// </summary>
     public void StopRamp()
     {
-        RfqApi.RampControlStop(control);
+        QraceControlApi.RampControlStop(control);
     }
 
     /// <summary>

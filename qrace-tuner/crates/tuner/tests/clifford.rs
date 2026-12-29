@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,7 +12,7 @@
 
 //! The Clifford group on one qubit against tergite-tuner's.
 
-use rfqontrol_tuner::clifford::{self, COUNT, GATES, Random};
+use qrace_tuner::clifford::{self, COUNT, GATES, Random};
 
 /// tergite-tuner's products, from its matrices: `PRODUCTS[a][b]` is `b` followed by `a`.
 const PRODUCTS: [[usize; COUNT]; COUNT] = [

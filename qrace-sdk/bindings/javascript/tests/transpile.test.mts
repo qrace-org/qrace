@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -19,7 +19,7 @@ import {
   Target,
   transpile,
   type TranspileOptions,
-} from '@placeholder/alqontrol';
+} from 'qrace';
 
 import { newBellPair } from './utils/circuits.mts';
 
@@ -84,9 +84,9 @@ function newRow(numQubits: number): Target {
 
 async function assertOptionsRefused(options: unknown, message: RegExp): Promise<void> {
   const fitting = transpile(newBellPair(), newRow(2), options as TranspileOptions);
-  await assert.rejects(fitting, { name: 'AlqontrolError', kind: 'invalid input', message });
+  await assert.rejects(fitting, { name: 'QraceError', kind: 'invalid input', message });
 }
 
 function assertRefused(action: () => unknown, message: RegExp): void {
-  assert.throws(action, { name: 'AlqontrolError', kind: 'invalid input', message });
+  assert.throws(action, { name: 'QraceError', kind: 'invalid input', message });
 }

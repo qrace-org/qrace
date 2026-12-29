@@ -1,6 +1,6 @@
-% This code is part of alqontrol.
+% This code is part of qrace.
 %
-% (C) Copyright Chalmers Next Labs 2026
+% (C) Copyright Chalmers Next Labs AB 2026
 %
 % This code is licensed under the Apache License, Version 2.0. You may
 % obtain a copy of this license in the LICENSE file in the root directory
@@ -14,7 +14,7 @@
 \alias{quantum_circuit}
 \alias{quantum_circuit_from_qasm}
 \alias{quantum_circuit_from_qasm_file}
-\alias{print.alqontrol_quantum_circuit}
+\alias{print.qrace_quantum_circuit}
 \title{A quantum circuit}
 \description{
 Makes a circuit, or reads one from an OpenQASM 3 program. Its methods, after \code{$}, have the names and the order of
@@ -25,7 +25,7 @@ quantum_circuit(num_qubits = 0, num_clbits = 0)
 quantum_circuit_from_qasm(text)
 quantum_circuit_from_qasm_file(file)
 
-\method{print}{alqontrol_quantum_circuit}(x, ...)
+\method{print}{qrace_quantum_circuit}(x, ...)
 }
 \arguments{
   \item{num_qubits, num_clbits}{How many qubits and bits the circuit has.}

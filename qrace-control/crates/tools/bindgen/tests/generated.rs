@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -15,29 +15,29 @@
 use std::env;
 use std::path::Path;
 
-use rfqontrol_bindgen::abi::Abi;
-use rfqontrol_bindgen::files::{GeneratedFile, find_changed_files, find_leftover_files};
-use rfqontrol_bindgen::files::{remove_leftover_files, write_files};
-use rfqontrol_bindgen::languages::{LANGUAGES, generate};
-use rfqontrol_bindgen::{get_abi_file, read_abi};
+use qrace_control_bindgen::abi::Abi;
+use qrace_control_bindgen::files::{GeneratedFile, find_changed_files, find_leftover_files};
+use qrace_control_bindgen::files::{remove_leftover_files, write_files};
+use qrace_control_bindgen::languages::{LANGUAGES, generate};
+use qrace_control_bindgen::{get_abi_file, read_abi};
 
 /// Set to any value to rewrite what is generated instead of checking it.
-const UPDATE_VARIABLE: &str = "RFQONTROL_UPDATE_BINDINGS";
+const UPDATE_VARIABLE: &str = "QRACE_CONTROL_UPDATE_BINDINGS";
 const UPDATE_COMMAND: &str =
-    "RFQONTROL_UPDATE_BINDINGS=1 cargo test -p rfqontrol-bindgen --test generated";
+    "QRACE_CONTROL_UPDATE_BINDINGS=1 cargo test -p qrace-control-bindgen --test generated";
 /// The languages whose wrappers here are written by hand, and have no layer.
 const WRITTEN_BY_HAND: [&str; 2] = ["go", "python"];
 /// Where the wrappers are, from this crate.
 const BINDINGS_DIR: &str = "../../../bindings";
 
 #[test]
-fn what_is_generated_for_rfqontrol_matches_the_source() {
-    check_generated("../../interface/c", "rfq_");
+fn what_is_generated_for_control_matches_the_source() {
+    check_generated("../../interface/c", "qrace_control_");
 }
 
 #[test]
 fn what_is_generated_for_the_twin_matches_the_source() {
-    check_generated("../../twin/c", "rfq_twin_");
+    check_generated("../../twin/c", "qrace_twin_");
 }
 
 /// Checks the `abi.json` of a crate and each language's layer over it, or rewrites them.

@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -13,8 +13,8 @@
 //! What compilation to a timed schedule does that the comparison with the reference does not
 //! show: what it refuses and how it says so, and where it differs from qblox-scheduler.
 
-use rfqontrol_error::{Error, ErrorKind};
-use rfqontrol_schedule::{
+use qrace_control_error::{Error, ErrorKind};
+use qrace_control_schedule::{
     ConditionalOperation, GateOperation, HARDWARE_BUFFER_TIME, LoopOperation, PulseOperation,
     QuantumDevice, QubitGate, QubitsGate, ReferencePoint, Schedule, TRIGGER_DELAY, TimedSchedule,
     TriggerOperator, compile_to_device,
@@ -105,7 +105,7 @@ fn a_schedule_survives_a_round_trip_through_json() {
 
     assert_eq!(Schedule::from_json(&written).unwrap(), schedule);
     let GateOperation::Measure { acq_label, .. } = (match &schedule.operations[5].operation {
-        rfqontrol_schedule::Operation::Gate(gate) => gate,
+        qrace_control_schedule::Operation::Gate(gate) => gate,
         other => panic!("{other:?} should be a gate"),
     }) else {
         panic!("operation 5 should be a Measure");
@@ -462,7 +462,7 @@ fn get_late_device() -> QuantumDevice {
 }
 
 fn get_times(schedule: &TimedSchedule) -> Vec<(i64, &'static str)> {
-    let get = |timed: &rfqontrol_schedule::TimedOperation| {
+    let get = |timed: &qrace_control_schedule::TimedOperation| {
         let name = match &timed.operation {
             PulseOperation::DragPulse { .. } => "drag",
             PulseOperation::SquarePulse { .. } => "square",
@@ -726,7 +726,7 @@ fn a_loop_the_instrument_runs_may_measure_and_play_on_the_result() {
     );
     let measured: Vec<bool> = operations
         .iter()
-        .map(|inner| rfqontrol_schedule::get_feedback_trigger_label(&inner.operation).is_some())
+        .map(|inner| qrace_control_schedule::get_feedback_trigger_label(&inner.operation).is_some())
         .collect();
     assert!(measured.contains(&true), "{pass:?}");
     assert_eq!(shifted.kind, ErrorKind::InvalidInput, "{shifted}");
@@ -966,7 +966,8 @@ fn a_conditional_lasts_its_body_and_the_time_the_hardware_needs() {
     );
     let times = get_times(&schedule);
     assert_eq!(times.last(), Some(&(2560, "drag")));
-    let label = rfqontrol_schedule::get_feedback_trigger_label(&schedule.operations[2].operation);
+    let label =
+        qrace_control_schedule::get_feedback_trigger_label(&schedule.operations[2].operation);
     assert_eq!(label, Some("q0"));
     assert_eq!((HARDWARE_BUFFER_TIME, TRIGGER_DELAY), (4e-9, 364e-9));
 }

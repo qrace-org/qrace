@@ -1,13 +1,13 @@
 # Session
 
-A `Session` runs nodes through rfqontrol and keeps what they find.
+A `Session` runs nodes through qrace-control and keeps what they find.
 
 ```rust
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use rfqontrol::qblox::HardwareConfig;
-use rfqontrol_tuner::{DeviceConfig, NodeConfig, Session, SessionConfig};
+use qrace_control::qblox::HardwareConfig;
+use qrace_tuner::{DeviceConfig, NodeConfig, Session, SessionConfig};
 
 let config = SessionConfig {
     qubits: vec!["q06".into(), "q07".into()],
@@ -182,7 +182,7 @@ configuration may have a section for a caller's node.
 | `spi_port` | The SPI rack's serial port, or `socket://HOST:PORT` for an emulated one: given with `spi`. |
 | `device` | tergite-tuner's `device_config.toml`: what is known of each element before tuning. |
 | `nodes` | tergite-tuner's `node_config.toml`: values laid over the device state while a node runs. |
-| `hardware` | qblox-scheduler's hardware configuration, which rfqontrol compiles for. |
+| `hardware` | qblox-scheduler's hardware configuration, which qrace-control compiles for. |
 | `clusters` | The address of each cluster of the hardware configuration, by its name. |
 | `start` | An earlier run's results, laid over the device configuration. |
 | `depends_on` | Changes to what a node runs after, by its name: see [A caller's own nodes](#a-callers-own-nodes). |
@@ -315,11 +315,11 @@ The device state as OpenPulse, which a node's program includes as `device.inc`:
 
 ```qasm
 cal {
-    @rfqontrol.port q06:res
+    @qrace.port q06:res
     port q0_res;
-    @rfqontrol.clock q06.ro
+    @qrace.clock q06.ro
     frame q0_ro = newframe(q0_res, 6500600000.0, 0.0);
-    @rfqontrol.clock q06.ro
+    @qrace.clock q06.ro
     frame q0_acquire = newframe(q0_res, 6500600000.0, 0.0);
 }
 defcal reset $0 { delay[20000ns] q0_ro; }
@@ -339,9 +339,9 @@ A qubit with a drive frequency, `clock_freqs:f01`, also has a drive port and fra
 too, and the gates of its transition from 0 to 1 whose values it has:
 
 ```qasm
-    @rfqontrol.port q06:mw
+    @qrace.port q06:mw
     port q0_mw;
-    @rfqontrol.clock q06.01
+    @qrace.clock q06.01
     frame q0_01 = newframe(q0_mw, 4800000000.0, 0.0);
 
 defcal set_drive_frequency(float frequency) $0 { set_frequency(q0_01, frequency); }
@@ -384,9 +384,9 @@ Each coupler of a coupler node's run, and each of the session's in `Session::get
 port and its CZ's frame, and the [CZ's gates](../nodes/cz.md#the-gates) on its control and target qubit:
 
 ```qasm
-    @rfqontrol.port q06_q07:fl
+    @qrace.port q06_q07:fl
     port c0_fl;
-    @rfqontrol.clock q06_q07.cz
+    @qrace.clock q06_q07.cz
     frame c0_cz = newframe(c0_fl, 81000000.0, 0.0);
 
 defcal set_cz_frequency(float frequency) $1, $0 { set_frequency(c0_cz, frequency); }
@@ -468,7 +468,7 @@ of the three-state readout it reads its shots with.
 
 ## Errors
 
-An error has a `kind` and a `message`. One from rfqontrol keeps its kind: `Connection`, `Timeout`,
+An error has a `kind` and a `message`. One from qrace-control keeps its kind: `Connection`, `Timeout`,
 `Protocol`, `Instrument`, `Unsupported` or `Stopped`. `InvalidInput` is a configuration, a name or a value
 that cannot be used; `Io` a file that could not be written; `AnalysisFailed` an element whose fit failed,
 which `run_node` reports in its `fits` rather than as its error.

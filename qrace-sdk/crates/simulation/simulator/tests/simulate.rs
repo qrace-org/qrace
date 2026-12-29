@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,11 +14,11 @@
 
 mod utils;
 
-use alqontrol_observables::{SparsePauliOp, get_expectation_value_of_counts};
-use alqontrol_simulator::{
+use qrace_control_error::ErrorKind;
+use qrace_sdk_observables::{SparsePauliOp, get_expectation_value_of_counts};
+use qrace_sdk_simulator::{
     Complex64, NoiseModel, Relaxation, SimulationOptions, get_statevector, simulate,
 };
-use rfqontrol_error::ErrorKind;
 use utils::{CLOSE, count, list, parse};
 
 const BELL: &str = "qubit[2] q; bit[2] c; h q[0]; cx q[0], q[1]; c = measure q;";

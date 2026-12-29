@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,9 +12,9 @@
 
 //! A circuit is built, written as OpenQASM 3 and read back.
 
-use alqontrol_circuit::{QuantumCircuit, parse_qasm};
-use alqontrol_evaluator::{evaluate, get_names};
-use rfqontrol_error::ErrorKind;
+use qrace_control_error::ErrorKind;
+use qrace_sdk_circuit::{QuantumCircuit, parse_qasm};
+use qrace_sdk_evaluator::{evaluate, get_names};
 
 const HEADER: &str = "OPENQASM 3.0;\ninclude \"stdgates.inc\";\n";
 

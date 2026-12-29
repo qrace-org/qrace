@@ -9,11 +9,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- `rfq_schedule_with_repetitions` makes a copy of a schedule that is run another number of times. Over the C ABI, a
+- `qrace_control_schedule_with_repetitions` makes a copy of a schedule that is run another number of times. Over the C ABI, a
   schedule converted from a program ran once.
 - Go: `qblox.ReadSequence` and `ParseSequence` read a sequence file. The example's own reader kept the last of two equal
   names, dropped a misspelled key and ignored case.
-- `rfq_sequence_read` and `Sequence::from_json` read a sequence file, and refuse an attribute it lacks and a name given
+- `qrace_control_sequence_read` and `Sequence::from_json` read a sequence file, and refuse an attribute it lacks and a name given
   twice. The C ABI had no reader of one.
 - C#, C++, Dart, Java, JavaScript, R, Ruby and Swift: schedules built in code, sequencers one by one, SPI racks, the
   outputs of a program and the joined bits of a register, a chip and a wiring made of values, and twins of several
@@ -29,8 +29,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   it. A loop that the instrument can step could not be written out.
 - JavaScript: the package runs on Bun and on Deno as on Node, and `npm run test:bun` and `test:deno` run its tests
   there. Deno read the package as a module and found none of its names, since it did not say that it is CommonJS.
-- C++: CMake finds the package, with `find_package(rfqontrol)` and the targets `rfqontrol::rfqontrol` and
-  `rfqontrol::twin`. Only pkg-config found it.
+- C++: CMake finds the package, with `find_package(qrace-control)` and the targets `qrace::control` and
+  `qrace_control::twin`. Only pkg-config found it.
 - `memory` in the `bindings.toml` of a C ABI names, by handle, the function that says how many bytes one holds, and the
   JavaScript layer tells them to the collector. It saw a few bytes for a handle that holds gigabytes, and let them pile up.
 - The generator writes an array of enums for C#, and a handle among several results for JavaScript, where it is
@@ -38,23 +38,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The generator checks the functions it read against those the C header of the crate declares, in `include/<name>.h`.
   A function that a macro writes was left out of every wrapper without a word.
 - `required` in the `bindings.toml` of a C ABI says which pointers to one value must be given, and a layer then takes
-  the value itself. The map of `rfq_qblox_set_channel_map` and the values of a twin's chip or wiring could be left out
+  the value itself. The map of `qrace_control_qblox_set_channel_map` and the values of a twin's chip or wiring could be left out
   in every layer, which the library refuses.
-- The C ABIs give the version of the library that is loaded, with `rfq_get_version` and `rfq_twin_get_version`, and so
+- The C ABIs give the version of the library that is loaded, with `qrace_control_get_version` and `qrace_twin_get_version`, and so
   does every generated layer. A program knew only the version its layer was generated from.
 - `internal` in the `bindings.toml` of a C ABI keeps the generated layer of C# from the users of the package it is in.
   Its types were public, beside those of the package.
 - `internal` takes `java` too, and the layer is then one class of the wrapper's package that is not public, with the
   others nested in it. A program on the class path, where no module hides a package, could call every class of the
   layer.
-- `rfqontrol`: `qasm::format` writes a program anew with its comments and a blank line where it has any. Writing a
+- `qrace-control`: `qasm::format` writes a program anew with its comments and a blank line where it has any. Writing a
   tree as text loses them.
-- The generator writes the low layer of Go, for a library other than rfqontrol: before, a wrapper for Go had to call
-  and free by hand, as that of rfqontrol does.
+- The generator writes the low layer of Go, for a library other than qrace-control: before, a wrapper for Go had to call
+  and free by hand, as that of qrace-control does.
 - The generator writes the low layer of Python, over `ctypes`, for a library whose wrapper is not written by hand as
-  rfqontrol's is: such a library had to declare each function and struct of its C ABI itself.
+  qrace-control's is: such a library had to declare each function and struct of its C ABI itself.
 - `skip` in the `bindings.toml` of a C ABI says which functions wrappers leave out. Before, the generator wrote a wrapper
-  that looked for functions the library has only when built with a feature, as rfqontrol-tuner's twin.
+  that looked for functions the library has only when built with a feature, as qrace-tuner's twin.
 - The generator writes the low layer of C++, as headers for C++17, in `bindings/cpp/generated`: C++ had only the C ABI,
   whose memory a program frees by hand.
 - The generator writes the low layer of Swift, in `bindings/swift/generated`: Swift could only import the C header, whose
@@ -85,7 +85,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and starts a twin. Before, Java had only the generated layer, which is the C ABI as it is.
 - A chip of two qubits on the twin with its calibrated gates, in `crates/twin/twin/examples/data`, that runs
   `bell.qasm`. Before, no configuration in the repository read a 1 for a qubit in 1.
-- A generator of wrappers for other languages, `rfqontrol-bindgen` in `crates/tools/bindgen`: its first stage
+- A generator of wrappers for other languages, `qrace-control-bindgen` in `crates/tools/bindgen`: its first stage
   reads the Rust source of a C ABI and writes its functions, handles, structs and enums, and who frees what,
   to an `abi.json` that `cargo test` keeps up to date. Before, a new language meant declaring some 180
   functions by hand.
@@ -111,22 +111,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   under `errors`. Before, a wrapper had to catch the layer's own error around every call to throw its own.
 - The generated layer for JavaScript gives an array of `double`s as a `Float64Array`. Before, it was a common
   array, which for the state of 27 qubits filled Node's heap.
-- `rfqontrol-bindgen generate` removes only files that say at their top that they are generated. Before, it
+- `qrace-control-bindgen generate` removes only files that say at their top that they are generated. Before, it
   deleted every file in the folder that it had not written.
 - An image for each language a wrapper is written in, with its compiler and package tool, each at one version:
   `tools/toolchains/Dockerfile`, built and used with `tools/toolchains/image.sh`. Before, testing a wrapper
   meant installing its language by hand, and .NET, R and a JDK of 22 or later were on no developer's machine.
 - The matrices of gates on one and two qubits, and the gates a matrix is taken apart into, are public, in Rust:
-  `rfqontrol::gates`, the new crate `rfqontrol-gates`. They were private to the conversion of a program, so a
+  `qrace_control::gates`, the new crate `qrace-control-gates`. They were private to the conversion of a program, so a
   tool that simulates or rewrites circuits had to write its own.
 - A syntax tree is written back as OpenQASM 3 with `to_string`, in Rust: a `Program`, a `Statement` or an
-  `Expression` of `rfqontrol::qasm::ast`. A tree that `parse` gave is written as a program that parses to the
+  `Expression` of `qrace_control::qasm::ast`. A tree that `parse` gave is written as a program that parses to the
   same tree; before, there was no way from a tree to text.
 - `AGENTS.md`, and the layout rules in `CONTRIBUTING.md`.
 - Readable-code rules in `CONTRIBUTING.md`.
 - A snapshot of what each circuit of tergite-backend's corpus compiles to, which `cargo test` checks, and a
   performance suite run by hand that fails if a measure is more than a tenth worse than its baseline:
-  `cargo test --release -p rfqontrol --test performance -- --ignored --nocapture`.
+  `cargo test --release -p qrace-control --test performance -- --ignored --nocapture`.
 - A program nests at most 64 levels deep, its blocks, calls, gate definitions, calibrations and
   includes counted together, and a deeper one is refused with the detail `too_deep`. A program that
   is accepted is converted in less than 1 MiB of stack in a debug build and 256 KiB in a release
@@ -140,8 +140,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   other than by measuring into them, which its acquisitions do not show.
 - The OpenQASM gate `i`, the identity, as `id`; a program may define its own.
 - What a program is refused for, in parts, beside the message: `Error.detail` (a `Detail`) in
-  Rust, `RfqontrolError.detail` (one of `rfqontrol.errors`) and `.reason` in Python,
-  `rfq_last_error_detail` in C and `Error.Detail` in Go.
+  Rust, `QraceControlError.detail` (one of `qrace.control.errors`) and `.reason` in Python,
+  `qrace_control_last_error_detail` in C and `Error.Detail` in Go.
 - Details of a frequency below 0 Hz (`negative_frequency`), an argument of a gate that is no
   number (`not_a_number`), what is played and is no waveform (`not_a_waveform`), an index on
   what is no register (`not_a_register`), a gate on registers of different sizes
@@ -154,10 +154,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A capture assigned to more bits than one has the detail `capture_target`, and
   `index_out_of_range` and `not_a_register` say whether they are of what a capture is assigned
   to.
-- `inspect_program` in Rust and Python (`qasm.Inspect` in Go, `rfq_qasm_inspect` in C): the registers, highest hardware qubit, `defcal`s and
+- `inspect_program` in Rust and Python (`qasm.Inspect` in Go, `qrace_control_qasm_inspect` in C): the registers, highest hardware qubit, `defcal`s and
   `extern`s of a program, and the frames its calibrations name, from parsing it alone.
 - `max_operations` among the conversion options (Python, Go `MaxOperations`, and
-  `rfq_conversion_options_set_max_operations` in C): a program whose schedule would have more
+  `qrace_control_conversion_options_set_max_operations` in C): a program whose schedule would have more
   is refused as it is converted, so that a short program cannot ask for millions of passes.
 - A program that has an `if` on a measured bit is refused at conversion, in those words, for a
   device whose `program_rules.acquisitions` is `numbered`.
@@ -175,7 +175,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   edge takes `cz.flux_pulse`, a sampled flux pulse with waits.
 - `Schedule.acquisitions`, the bit each numbered acquisition is for, and in Python
   `TimedOperation.operation`, `TimedSchedule.leaf_operations` and `Schedule.acquisitions`.
-- `Cluster::arm` (`arm`, `rfq_qblox_arm`, `Arm`) arms the sequencers of instructions without starting them,
+- `Cluster::arm` (`arm`, `qrace_control_qblox_arm`, `Arm`) arms the sequencers of instructions without starting them,
   so that clusters joined by SYNQ are each armed before any is started.
 - A twin of several clusters: a wiring puts lines on modules of more than one, and its `synq` names those
   joined by SYNQ cables: once each takes the external reference, their sequencers wait for the armed ones
@@ -183,7 +183,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   starts such clusters with `ClusterEmulator::start_together`.
 - OpenQASM `durationof`, as long as compiling its block for the device makes it
   (`ConversionOptions::device`, which `compile_with` sets; `device` of `convert_to_schedule` and
-  `compute_outputs` in Python, `rfq_conversion_options_set_device` in C, `qasm.Options.Device` in Go).
+  `compute_outputs` in Python, `qrace_control_conversion_options_set_device` in C, `qasm.Options.Device` in Go).
 - OpenQASM `stretch` in delays: in a `box`, solved so that its lines fill it; outside one, solved when
   the schedule is compiled for a device, so that lines end together between barriers.
 - OpenPulse `get_phase`. Of a clock that device gates or a second frame also change, it is read when the
@@ -193,7 +193,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Python, Go and C too.
 - An `output` of a `bool`, an `int`, a `uint`, a `float`, an `angle`, bits or an array of these is
   worked out on the host, for each repetition, from the measured bits: `compute_outputs` in Rust and
-  Python, `rfq_compute_outputs` in C and `qblox.ComputeOutputs` in Go. Variables and bits may be given
+  Python, `qrace_control_compute_outputs` in C and `qblox.ComputeOutputs` in Go. Variables and bits may be given
   values worked out of measured bits, and `popcount` is evaluated.
 - Loops that the instrument runs over the points of a sweep: a `SteppedOperation` in a `LoopOperation` steps
   the amplitude of a pulse, a frequency, a phase shift or a delay from pass to pass, and the Qblox compiler
@@ -206,9 +206,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Qblox compiler: `rf_output_on: "auto"`, `mix_lo: false`, `downconverter_freq`, `crosstalk`, software
   `distortion_corrections` (`scipy.signal.lfilter` and `sosfilt`), and the `nearest`, `zero`, `slinear`,
   `quadratic` and `cubic` interpolations of a `NumericalPulse`, compiled as `qblox-scheduler` does. Where it
-  scales equal pulses more than once or drops a phase or path Q, rfqontrol does not.
+  scales equal pulses more than once or drops a phase or path Q, qrace-control does not.
 - The `Cluster` driver of `qblox-instruments` connects to the emulated cluster and runs sequences on it, and
-  so on the twin: `--module-ports` of `rfqontrol-emulator qblox` and `rfqontrol-twin`, or
+  so on the twin: `--module-ports` of `qrace-control-emulator qblox` and `qrace-twin`, or
   `ClusterEmulator::open_module_ports`, listens on port 25000 plus its slot for each module. The emulator
   also lists its modules, gives its system status and the maximum output attenuation, gives back waveforms
   and weights, clears the flags of a sequencer, and keeps marker inversion, the external trigger input, the
@@ -229,13 +229,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - JavaScript: long calls run on threads of their own, max(4, processors) of them at once, and a handle is freed off the
   event loop. They ran on Node's pool, where one that waited for a handle held a thread, so `UV_THREADPOOL_SIZE` no
   longer matters.
-- `rfqontrol-ffi`: `rfq_operation_gate` takes an `RfqGate`, and the two functions of a module parameter an
-  `RfqModuleParameter`, where they took a `uint32_t` and refused a number that names none: a caller must now give a
+- `qrace-control-ffi`: `qrace_control_operation_gate` takes an `QraceControlGate`, and the two functions of a module parameter an
+  `QraceControlModuleParameter`, where they took a `uint32_t` and refused a number that names none: a caller must now give a
   value of the enum. C compiles as before; C++ and cgo need a cast from a number, and Rust the variant itself.
-- C#: the generated layers, `Rfqontrol.Generated` and `RfqontrolTwin.Generated`, are internal. A program could build on
+- C#: the generated layers, `QraceControl.Generated` and `QraceTwin.Generated`, are internal. A program could build on
   them, and break when they changed.
-- Java: the generated layers are internal, as `rfqontrol.RfqontrolLayer` and `rfqontrol.RfqontrolTwinLayer`. The packages
-  `rfqontrol.generated` and `rfqontrol.twin.generated` are gone, which a program on the class path could build on.
+- Java: the generated layers are internal, as `qrace.control.QraceControlLayer` and `qrace.control.QraceTwinLayer`. The packages
+  `qrace.control.generated` and `qrace.twin.generated` are gone, which a program on the class path could build on.
 - The C ABI lets several threads read one device configuration, hardware configuration, cluster instructions, chip or
   wiring at the same time. Before, its reference asked for one thread at a time, though nothing changes them.
 - The crates are grouped by what they are for: `crates/interface` (the Rust API and the C ABI),
@@ -243,7 +243,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `crates/libs` (the error type) and `crates/twin` (the emulator, the twin and its C ABI). The
   crates keep their names; the headers moved to `crates/interface/c/include` and
   `crates/twin/c/include`.
-- `rfqontrol.h` declares the operations and the schedule builder in a different order. The
+- `qrace_control.h` declares the operations and the schedule builder in a different order. The
   declarations themselves are unchanged.
 - `DESIGN.md` and `ROADMAP.md` moved to `docs/src/design.md` and `docs/src/roadmap.md`.
 - `Port` of the emulator has a `cluster`, and `Wiring::get_modules` of the twin takes the cluster's name.
@@ -263,11 +263,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - SPI rack: a serial port is free again once its connection is closed. On Linux it stayed in use for as long as another
   program had it open, as the emulated rack does, and a second connection said only that the port could not be opened.
-- `rfqontrol-emulator`: an emulated SPI rack takes a new client on Linux after one that was killed. It had to be started
+- `qrace-control-emulator`: an emulated SPI rack takes a new client on Linux after one that was killed. It had to be started
   again.
 - Python: `Sequence.from_json` and `from_file` refuse a name that is given twice. The last one was taken without a word,
   so that another waveform could play.
-- `rfqontrol`: `qasm::format` keeps an `else` whose braces hold only a comment, with the comment in it. It left the
+- `qrace-control`: `qasm::format` keeps an `else` whose braces hold only a comment, with the comment in it. It left the
   `else` out and moved the comment after the closing brace.
 - `bindings/r`: the package names nobody but its authors. It had the login name of whoever built it.
 - `bindings/cpp`, `bindings/dart`, `bindings/swift`: the archive of the package names no user or group, and one packed on
@@ -283,7 +283,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `bindings/r`: the package passes `R CMD check`, which stopped as the archive named no author and no maintainer.
 - The Ruby layer refuses a text where the library takes a number that need not be whole. Before, it read `'0.5'` as 0.5.
 - The Swift layer declares an array of structs or enums that a function gives with the type of C. Before, the layer of an
-  ABI with such a function, as that of alqontrol is, did not compile.
+  ABI with such a function, as that of qrace is, did not compile.
 - A wait for a cluster or an SPI rack times out in a process that is sent signals over and over, as one that is profiled
   is. Before, each signal started the timeout again, so that the wait never ended.
 - The packages for Python, C#, Java and JavaScript hold the `NOTICE` file, with the licence of the code of
@@ -312,9 +312,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Releases: a `v*` tag publishes the Python wheel and the C libraries as a GitLab release, and on GitHub as a
   GitHub release with macOS builds too.
-- Schedules are built in code from typed operations: `rfqontrol.ScheduleBuilder` and `rfqontrol.operations` in
-  Python, `schedule.Builder` and a struct for each operation in Go, `rfq_operation_*` and
-  `rfq_schedule_builder_*` in C. Rust checks each operation when made, its placement when added and the
+- Schedules are built in code from typed operations: `qrace.control.ScheduleBuilder` and `qrace.control.operations` in
+  Python, `schedule.Builder` and a struct for each operation in Go, `qrace_control_operation_*` and
+  `qrace_control_schedule_builder_*` in C. Rust checks each operation when made, its placement when added and the
   schedule when built.
 - Go: `schedule.NewDeviceConfig(name, strategy)` makes a device configuration of no qubits, with
   `schedule.ASAP` or `schedule.ALAP`.
@@ -323,14 +323,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   is placed after it allows, the last on each qubit ending with the schedule, as in qiskit's ALAP. A placement
   that names `ref_pt_new` is kept, its two operations moving as one. A schedule placed against the next
   operation is read as before; one that mixes the two is `Unsupported`.
-- Python: every type is rfqontrol's own Rust type as a frozen class, so one source of truth: the twin's
+- Python: every type is qrace-control's own Rust type as a frozen class, so one source of truth: the twin's
   `Chip`, `Transmon`, `Resonator`, `Coupler`, `Wiring`, `Connector`, `Feedline`, `FluxLine` and
   `BiasLine`; a cluster's `Sequence`, `Waveform`, `AcquisitionSpec`, `Identity`, `Module`,
   `SequencerStatus`, `Acquisition`, `AcquisitionResult` and the classes in them; the SPI rack's `Ramp`.
   Each is made by keyword and checked by Rust when made, read (`from_dict`, `from_toml`, `from_json`,
   `from_yaml`, `from_file`) or `replace`d: a wrong Python type or an unknown keyword is a `TypeError`, a
-  value Rust refuses or anything wrong in what is read an `RfqontrolError` of the kind `INVALID_INPUT`.
-  Records, documents, enums and `RfqontrolError` pickle and copy, and equal values hash alike.
+  value Rust refuses or anything wrong in what is read a `QraceControlError` of the kind `INVALID_INPUT`.
+  Records, documents, enums and `QraceControlError` pickle and copy, and equal values hash alike.
 - Python: `HardwareConfig`, `DeviceConfig`, `Schedule`, `TimedSchedule`, `ClusterInstructions` and
   `CompiledInstructions` are documents read and checked once, by `from_dict`, `from_json`, `from_file` (and
   `from_yaml` for the configurations). `DeviceConfig(name=...)` makes a device of no qubits;
@@ -341,16 +341,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `SequencerState`, `SequencerStatuses`, `AcquisitionProtocol`, `BinMode`, `SpiModuleType`, `Span`,
   `PhaseDirection`, `ModuleType` and `SchedulingStrategy`.
 - C ABI and Go: configurations, schedules, instructions, chips and wirings are handles, not text. Each
-  is read once by `rfq_X_read(text, RfqFormat, &handle)`, checked fully there, and freed by
-  `rfq_X_free`; compile functions take and return handles, the cluster's run functions take an
-  `RfqClusterInstructions`, and `rfq_twin_start` takes chip and wiring handles and an `RfqTwinOptions`.
-  `RfqFormat` is one enum in both headers. Go's documents hold the library's handle, and its
+  is read once by `qrace_control_X_read(text, QraceControlFormat, &handle)`, checked fully there, and freed by
+  `qrace_control_X_free`; compile functions take and return handles, the cluster's run functions take an
+  `QraceControlClusterInstructions`, and `qrace_twin_start` takes chip and wiring handles and an `QraceTwinOptions`.
+  `QraceControlFormat` is one enum in both headers. Go's documents hold the library's handle, and its
   `ClusterInstructions` is passed to `Prepare`, `Start`, `WaitDone` and `GetResults` as it is; the typed
   struct is `ClusterView`, from `View()`, and `NewClusterInstructions(view)` makes checked instructions
-  of one. New in C: `rfq_compiled_instructions_get_cluster`, `_get_names` and `_get_generic`.
-- C ABI and Go: `rfq_qblox_get_results` returns an `RfqResults`, read as arrays with
-  `rfq_results_get_count` and `rfq_results_get` (an `RfqAcquisitionResult` each, with
-  `RfqAcquisitionProtocol`, `RfqBinMode` and `RfqValuesKind`), and as JSON with `rfq_results_to_json`.
+  of one. New in C: `qrace_control_compiled_instructions_get_cluster`, `_get_names` and `_get_generic`.
+- C ABI and Go: `qrace_control_qblox_get_results` returns an `QraceControlResults`, read as arrays with
+  `qrace_control_results_get_count` and `qrace_control_results_get` (an `QraceControlAcquisitionResult` each, with
+  `QraceControlAcquisitionProtocol`, `QraceControlBinMode` and `QraceControlValuesKind`), and as JSON with `qrace_control_results_to_json`.
   Getting 30,000 bins and a trace in Go takes 5.5 ms where its JSON took 97.
 - Go: compiled-instruction fields that take a few names are typed (`ReferenceSource`, `ModuleType`,
   `BinMode`, `AcquisitionProtocol`, `LoCalibration`, `SidebandCalibration`, `TriggerCondition`,
@@ -365,10 +365,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   stepping costs 100, and a different program of the same CZs about as little. Rounding to 64 bins
   moves a population by about 1e-3 on that program (one draw in 400 reads another level); 256 less.
   The drives' phases are never rounded. Off by default, and for a cell of more than 24 states.
-- Twin: `cargo bench -p rfqontrol-twin --bench deep` runs a program of 20 CZs between Hadamards on the
+- Twin: `cargo bench -p qrace-twin --bench deep` runs a program of 20 CZs between Hadamards on the
   two-qubit simulated chip of tergite-backend, with and without barriers, twice each, and says what the
   first run and the second cost a shot.
-- Twin: `cargo bench -p rfqontrol-twin --bench shots` times qubit spectroscopy and a Rabi oscillation
+- Twin: `cargo bench -p qrace-twin --bench shots` times qubit spectroscopy and a Rabi oscillation
   at 200 and at 1024 shots, and says what a point and a shot cost.
 - Twin: the repetitions of a program are folded once they settle. A stretch between readings played on
   populations within 1e-10 of those it was last played on leaves what it left then, as it moves no
@@ -382,8 +382,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - A coupler's `direct_coupling` in the twin: the exchange coupling between its transmons themselves, with
   which a chip cancels their ZZ where the coupler idles.
-- Twin from other languages: `rfqontrol-twin-ffi`, a C ABI that starts a twin from the text of its chip
-  and its wiring, gives its addresses and stops it; `rfqontrol.twin.Twin` in Python and package `twin`
+- Twin from other languages: `qrace-twin-ffi`, a C ABI that starts a twin from the text of its chip
+  and its wiring, gives its addresses and stops it; `qrace.twin.Twin` in Python and package `twin`
   in Go. In Rust, `Twin::start_from_text` with `Options`.
 - Twin: `Chip::parse` and `Wiring::parse` read text of a `Format`; `Wiring::get_modules` gives the
   modules the binary infers. Emulator: a `ModuleType` is parsed from its name.
@@ -391,7 +391,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `store_scope_acquisition`, which only Rust had.
 - Emulator: `Link::get_noise` and `Link::draw_normal`. A link gives the noise at an input as a level,
   and the emulator draws it once for an integrated value and once for each sample of the scope.
-- Twin: `cargo bench -p rfqontrol-twin` times a recalibration of a coupled pair at 1024 shots.
+- Twin: `cargo bench -p qrace-twin` times a recalibration of a coupled pair at 1024 shots.
 - Twin: couplers. A coupler's flux follows the current of its bias, from an S4g or a D5a of an
   emulated SPI rack, and the signal on its flux line. A parked coupler moves its transmons and their
   resonators and gives two driven transmons its static ZZ; one whose flux line plays is played with its
@@ -399,11 +399,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   lines of one cell, are played together. `Twin::start` starts the racks the wiring needs, and the
   binary takes `--rack NAME=PORT`.
 - Emulator: `Outputs::is_played`, whether an output plays anything over a stretch.
-- Twin: `rfqontrol-twin` puts a chip of transmons and their resonators behind an emulated cluster. Drives
+- Twin: `qrace-twin` puts a chip of transmons and their resonators behind an emulated cluster. Drives
   turn a transmon of three levels, which relaxes and dephases between them; each acquisition on a
   feedline reads its transmons, and the readout comes back through their resonators with the cable's gain,
   delay and seeded noise. A transmon's `phase_direction` says which way a phase shift turns its drive.
-  The chip and the wiring are TOML, JSON or YAML; `rfqontrol-twin --chip --wiring` runs one.
+  The chip and the wiring are TOML, JSON or YAML; `qrace-twin --chip --wiring` runs one.
 - Emulator: the trigger network. A sequencer sends its thresholded results, or the triggers it counts
   with `acquire_ttl`, to an address; others count them with `set_latch_en` and `latch_rst`, and play on
   them with `set_cond`. A compiled `ConditionalOperation` is played on what was measured.
@@ -421,8 +421,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   refuses an argument of the wrong kind or out of its range, a label that is missing or given twice, and a
   program longer than a sequencer holds: 16,384 instructions, or 12,288 on a QRM. The assembler log names each
   error with its line and column. Before, only the names of the instructions were checked.
-- Emulator: `rfqontrol-emulator q1asm <file>` prints what a program is assembled to, or the assembler's log.
-  `rfqontrol_emulator::qblox::q1asm` does the same in Rust.
+- Emulator: `qrace-control-emulator q1asm <file>` prints what a program is assembled to, or the assembler's log.
+  `qrace_control_emulator::qblox::q1asm` does the same in Rust.
 - Qblox: the QTM. A port is wired to `digital_output_<n>` or `digital_input_<n>` of one, 0 to 7. A
   `MarkerPulse` sets an output, with a `fine_start_delay` and a `fine_end_delay`; `Timetag`, `TimetagTrace`,
   `TriggerCount`, `ThresholdedTriggerCount` and `Trace` acquire on an input, and a `ConditionalOperation`
@@ -457,10 +457,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `bit[4] c = "0101";`, `c[1] = 1;`, `if (c == 7)`. Bits are declared in a block and in a subroutine, and a
   bit of an `int` or a `uint` is read and given a value, `n[0] = 1;`. `bit(value)` casts to a bit.
 - SPI rack: a ramp is stopped from another thread, by `SpiRack::get_ramp_control` in Rust,
-  `rfq_spi_rack_get_ramp_control` in C, `stop_ramp` in Python and `StopRamp` in Go, with `is_ramping` beside
+  `qrace_control_spi_rack_get_ramp_control` in C, `stop_ramp` in Python and `StopRamp` in Go, with `is_ramping` beside
   each. The call that ramps fails with the new error kind `Stopped`, and the DAC stays at the step it is on.
   In Python, Ctrl-C stops a ramp and raises `KeyboardInterrupt`.
-- SPI rack: a port that starts with `socket://` is a TCP socket, and `rfqontrol-emulator spirack --tcp-port`
+- SPI rack: a port that starts with `socket://` is a TCP socket, and `qrace-control-emulator spirack --tcp-port`
   serves the emulated rack on one. It is what the emulator is on where there is no pseudo-terminal, as on
   Windows.
 
@@ -493,7 +493,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   in the timed schedule.
 - The scheduling strategy `alap` of a device configuration: each operation as late as possible.
 - `join_bits` joins the bits of a register into one number for each repetition, from the results of a run:
-  `rfq_qblox_join_bits` in C, `rfqontrol.qblox.join_bits` in Python and `qblox.JoinBits` in Go.
+  `qrace_control_qblox_join_bits` in C, `qrace.control.qblox.join_bits` in Python and `qblox.JoinBits` in Go.
 - The gates that only `qelib1.inc` has: `u`, `u0`, `sxdg`, `cu1`, `cu3`, `csx`, `rxx`, `rzz`, `rccx`, `rc3x`,
   `c3x`, `c3sqrtx` and `c4x`. A program that includes `stdgates.inc` alone may define one.
 - `pow` with an exponent that is not a whole number, of gates on up to 5 qubits: `pow(0.5) @ swap`.
@@ -514,8 +514,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - OpenQASM 3: a call of a subroutine anywhere in an expression, as in `rx(f(1) * pi) q[g(0)];`, and `~`.
 - OpenQASM 3: `input` values and the files a program includes, given when it is converted or compiled:
   `compile_with` and `convert_to_schedule_with` in Rust, `inputs` and `includes` in Python,
-  `CompileProgramWith` and `ConvertToScheduleWith` in Go, `rfq_compile_with` and
-  `rfq_convert_to_schedule_with` in C. `output` of bits declares them.
+  `CompileProgramWith` and `ConvertToScheduleWith` in Go, `qrace_control_compile_with` and
+  `qrace_control_convert_to_schedule_with` in C. `output` of bits declares them.
 - OpenQASM 3: subroutines, with arguments that are numbers, qubits and registers, `return` of a value, and
   `return measure` into the bits a call is assigned to.
 - OpenQASM 3: variables of type `float`, `angle`, `int`, `uint`, `bool` and `duration`, assignments, `while`,
@@ -527,7 +527,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The settings of a cluster from Python, Go and C, as Rust has them: the reference source, the parameters of a
   module, the configuration and the channel maps of a sequencer, and the configuration of a scope.
 - The line and the column of an error in a program are fields of the error: `position` in Rust, `line` and
-  `column` in Python, `Line` and `Column` in Go, `rfq_last_error_line()` and `rfq_last_error_column()` in C.
+  `column` in Python, `Line` and `Column` in Go, `qrace_control_last_error_line()` and `qrace_control_last_error_column()` in C.
 - `cal` and `defcal` of a program are converted to pulses: frames, the waveforms `constant`, `gaussian`, `drag`
   and lists of samples, `play`, phase and frequency calls, `delay` and `barrier` on frames, and `capture_v1`,
   `capture_v2` and `capture_v3`. A gate, a `measure` or a `reset` is done by the `defcal` that fits it best.
@@ -543,53 +543,53 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `run_two_qubits` examples in Rust, Python and Go: set the flux biases on an SPI rack, then run a program on
   two qubits.
 - The Qblox compiler takes `real_output_<n>` channels of baseband modules, for flux lines.
-- `rfqontrol-spirack`: set and read the currents of S4g modules and the voltages of D5a modules of a Qblox SPI
+- `qrace-control-spirack`: set and read the currents of S4g modules and the voltages of D5a modules of a Qblox SPI
   rack, with spans and ramps, in the bytes `spirack` and `qblox-instruments` send.
-- `rfq_spi_rack_*` in the C ABI, `rfqontrol.spirack.SpiRack` in the Python wrapper and the `spirack` package in
+- `qrace_control_spi_rack_*` in the C ABI, `qrace.control.spirack.SpiRack` in the Python wrapper and the `spirack` package in
   the Go wrapper.
-- `rfqontrol-emulator spirack`: an emulated SPI rack on a pseudo-terminal.
+- `qrace-control-emulator spirack`: an emulated SPI rack on a pseudo-terminal.
 - `set_spi_rack` example in Rust, Python and Go.
-- `rfqontrol-schedule`: the schedule, with gates, pulse-level operations and schedules inside it, each placed
+- `qrace-control-schedule`: the schedule, with gates, pulse-level operations and schedules inside it, each placed
   against another.
-- `rfqontrol-schedule`: `QuantumDevice`, the device configuration with its transmon elements, read from the
+- `qrace-control-schedule`: `QuantumDevice`, the device configuration with its transmon elements, read from the
   JSON or YAML `qblox-scheduler` writes.
 - `compile_to_device`: compile a schedule into a timed schedule that matches `qblox-scheduler`'s.
-- `rfq_compile_to_device` in the C ABI, `rfqontrol.compile_to_device` in the Python wrapper and
+- `qrace_control_compile_to_device` in the C ABI, `qrace.control.compile_to_device` in the Python wrapper and
   `schedule.CompileToDevice` in the Go wrapper.
 - The `run_schedule` examples take a device configuration, and then a schedule of gates.
 - `convert_to_schedule`: convert an OpenQASM 3 program of gates on single qubits to a schedule, with a
   measurement into a bit kept for every repetition under the bit's name.
-- `rfqontrol::compile`, `rfq_compile`, `rfqontrol.compile` and `qblox.CompileProgram`: compile a program to
-  instructions in one call. `rfq_qasm_parse` and `rfq_convert_to_schedule`, `rfqontrol.parse` and
-  `rfqontrol.convert_to_schedule`, and `qasm.Parse` and `qasm.ConvertToSchedule` are its first two stages.
+- `qrace_control::compile`, `qrace_control_compile`, `qrace.control.compile` and `qblox.CompileProgram`: compile a program to
+  instructions in one call. `qrace_control_qasm_parse` and `qrace_control_convert_to_schedule`, `qrace.control.parse` and
+  `qrace.control.convert_to_schedule`, and `qasm.Parse` and `qasm.ConvertToSchedule` are its first two stages.
 - `run_program` examples.
-- `rfqontrol-qasm`: a hand-written OpenQASM 3 parser. `parse` gives the syntax tree `openqasm3`, the Python
+- `qrace-control-qasm`: a hand-written OpenQASM 3 parser. `parse` gives the syntax tree `openqasm3`, the Python
   reference parser, gives, and an error that names its line and column.
 - Design, roadmap and contribution guide.
 - Documentation site in `docs/`, published once per version.
-- `rfqontrol::qblox::Cluster`: connect to a Qblox cluster, upload a sequence, arm, start and stop a
+- `qrace_control::qblox::Cluster`: connect to a Qblox cluster, upload a sequence, arm, start and stop a
   sequencer, read its status and fetch its acquisitions.
-- `rfqontrol-emulator`: an emulated Qblox cluster that answers SCPI on a local port.
+- `qrace-control-emulator`: an emulated Qblox cluster that answers SCPI on a local port.
 - `run_sequence` example.
-- C ABI for the Qblox transport, `rfqontrol-ffi`, with its header `include/rfqontrol.h`.
+- C ABI for the Qblox transport, `qrace-control-ffi`, with its header `include/qrace_control.h`.
 - Python wrapper in `bindings/python`.
 - Go wrapper in `bindings/go`.
-- `rfqontrol-schedule`: the timed schedule, with pulses, clock phase and frequency changes, voltage
+- `qrace-control-schedule`: the timed schedule, with pulses, clock phase and frequency changes, voltage
   offsets and acquisitions.
-- `rfqontrol::qblox::HardwareConfig`: the hardware configuration, read from JSON or YAML.
+- `qrace_control::qblox::HardwareConfig`: the hardware configuration, read from JSON or YAML.
 - `Cluster` calls that set and read module parameters, sequencer configuration, channel maps and the
   scope configuration.
-- `rfqontrol::qblox::compile`: compile a timed schedule into Q1ASM programs, waveforms, weights and
+- `qrace_control::qblox::compile`: compile a timed schedule into Q1ASM programs, waveforms, weights and
   settings that match `qblox-scheduler`'s.
 - `Cluster::prepare`, `start` and `wait_done`: run compiled instructions on a cluster.
 - `Cluster` calls that start and stop all sequencers, clear acquired data and store a recorded trace.
-- `rfqontrol::schedule`: the timed schedule, re-exported.
-- `rfq_qblox_compile`, `rfq_qblox_prepare`, `rfq_qblox_start` and `rfq_qblox_wait_done` in the C ABI.
-- `rfqontrol.qblox.compile` and `Cluster.prepare`, `start` and `wait_done` in the Python wrapper.
+- `qrace_control::schedule`: the timed schedule, re-exported.
+- `qrace_control_qblox_compile`, `qrace_control_qblox_prepare`, `qrace_control_qblox_start` and `qrace_control_qblox_wait_done` in the C ABI.
+- `qrace.control.qblox.compile` and `Cluster.prepare`, `start` and `wait_done` in the Python wrapper.
 - `qblox.Compile` and `Cluster.Prepare`, `Start` and `WaitDone` in the Go wrapper.
 - `run_schedule` example in Rust, Python and Go.
 - `ErrorKind.String` in the Go wrapper.
-- `Cluster::get_results`, `rfq_qblox_get_results`, `Cluster.get_results` and `Cluster.GetResults`: what a run
+- `Cluster::get_results`, `qrace_control_qblox_get_results`, `Cluster.get_results` and `Cluster.GetResults`: what a run
   measured, by acquisition label, as IQ points or thresholded values.
 
 ### Changed
@@ -602,8 +602,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   addresses cross as typed structs and handles, not JSON. Go's `qblox.NewSequence` makes a checked
   `Sequence`, program inputs are `qasm.Input` values, and `ModuleParameter` is a number, 0 refused.
 - Removed: Go's `NewHardwareConfig`, `NewSchedule` and `NewTimedSchedule`, which took any value that
-  marshals to JSON, and `NewDeviceConfig(value)`; in C, `rfq_conversion_options_read` and `_to_json`,
-  `rfq_results_to_json` and `rfq_compiled_instructions_get_names`.
+  marshals to JSON, and `NewDeviceConfig(value)`; in C, `qrace_control_conversion_options_read` and `_to_json`,
+  `qrace_control_results_to_json` and `qrace_control_compiled_instructions_get_names`.
 - Twin: a stretch between readings is kept for each dressed state it is played on, and played on a mixture as
   the sum over its states, in place of folding populations that settle. A program repeating its pulses costs a
   play for each state its readings find (a recalibration about 15% more), and a run played again replays a shot
@@ -616,13 +616,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `compile_to_device`, `compile_program`, `convert_to_schedule`, the twin's `start` (Python:
   `Twin.start(chip, wiring, ...)`; Go: `twin.Start(chip, wiring, Options)`), and a cluster's calls,
   whose `Cluster.connect` is the only constructor. Go's `Parse...` functions take an
-  `rfqontrol.Format`. Python's `RfqontrolError.kind` is an `ErrorKind`, `Cluster.set_module_parameter`
+  `qrace.control.Format`. Python's `QraceControlError.kind` is an `ErrorKind`, `Cluster.set_module_parameter`
   takes a `ModuleParameter`, and `SpiRack.set_ramp(module, dac, Ramp(rate=..., max_step=...))` takes a
   `Ramp`. What stays a dict is the instrument's own open-ended JSON: the sequencer, scope and IO
   channel configurations and their changes.
-- Removed: Python's `rfqontrol.parse` and `rfqontrol.twin.TextFormat`; Go's `qasm.Options.JSON`; in C,
-  the text-taking `rfq_compile_with` and `rfq_convert_to_schedule_with`, and the twin's
-  `RFQ_TWIN_FORMAT_*`.
+- Removed: Python's `qrace.control.parse` and `qrace.twin.TextFormat`; Go's `qasm.Options.JSON`; in C,
+  the text-taking `qrace_control_compile_with` and `qrace_control_convert_to_schedule_with`, and the twin's
+  `QRACE_TWIN_FORMAT_*`.
 
 ### Fixed
 
@@ -672,7 +672,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   is no longer said to clear its acquisitions, which it keeps.
 - Twin: a bias the racks do not have is refused before any instrument starts, an `idn` with a control
   character and a `--rack` given twice are refused, and Python's options out of range raise
-  `RfqontrolError`. In Go, `Stop` on nil does nothing, and a twin is stopped once nothing refers to it.
+  `QraceControlError`. In Go, `Stop` on nil does nothing, and a twin is stopped once nothing refers to it.
 
 - Twin: a cell keeps three excitations, so three coupled transmons excited at once read so, where a
   cell of four or five modes kept two; one of more than three transmons is refused.
@@ -767,8 +767,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - OpenPulse: a `reset` or a `measure` of a register is one unit when a `defcal` does some of its qubits.
 - OpenPulse: `set_scale`, `shift_scale`, `get_scale`, `get_phase` and `get_frequency` are `Unsupported`,
   not `InvalidInput`.
-- OpenPulse: `@rfqontrol.port` and `@rfqontrol.clock` are refused where they say nothing, as is any other
-  annotation that starts with `@rfqontrol`.
+- OpenPulse: `@qrace.port` and `@qrace.clock` are refused where they say nothing, as is any other
+  annotation that starts with `@qrace`.
 - OpenPulse: the rotation of `capture_v2` is kept as 0° to 360°; a negative one was refused by the cluster.
 - The parser gives an annotation in a calibration the keyword up to its first dot, and refuses an empty
   list there, as the reference does.
@@ -830,10 +830,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `connect` a timeout of 0. Span names are read in any case.
 - SPI rack: a ramp takes the time its rate gives, however many steps it has, and a ramp to the step a DAC is
   on already returns at once.
-- `rfqontrol-emulator spirack` refuses an address outside 1 to 15, an address given twice and an empty firmware
+- `qrace-control-emulator spirack` refuses an address outside 1 to 15, an address given twice and an empty firmware
   version as wrong arguments.
 - OpenQASM 3: a statement starts as soon as every qubit and bit it is on is free, so statements on different
   qubits are done at the same time. A `barrier` makes qubits wait for each other; it changed nothing before.
 - Python: a schedule or a configuration that is neither a dict nor text raises `TypeError`, not
-  `RfqontrolError`.
+  `QraceControlError`.
 - A timed schedule with a number that is infinite, or not a number, is refused.

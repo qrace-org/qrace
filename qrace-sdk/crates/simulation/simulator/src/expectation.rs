@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,10 +12,10 @@
 
 //! What an operator is expected to measure of the state a program leaves.
 
-use alqontrol_evaluator::{Evaluation, Runner, evaluate, get_registers, get_size};
-use alqontrol_observables::{SparsePauliOp, get_expectation_value_of_amplitudes};
-use rfqontrol_error::{Error, ErrorKind, Result};
-use rfqontrol_qasm::ast::Program;
+use qrace_control_error::{Error, ErrorKind, Result};
+use qrace_control_qasm::ast::Program;
+use qrace_sdk_evaluator::{Evaluation, Runner, evaluate, get_registers, get_size};
+use qrace_sdk_observables::{SparsePauliOp, get_expectation_value_of_amplitudes};
 
 use crate::noise::{check_noise, is_quiet};
 use crate::random::{Random, get_fresh_seed};

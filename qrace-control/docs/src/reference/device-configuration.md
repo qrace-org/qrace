@@ -2,10 +2,10 @@
 
 A device configuration says what a gate is on each qubit: the amplitude and length of its pulses, the
 ports they go to and the frequencies of the clocks they are on. It is what calibration produces;
-rfqontrol reads it.
+qrace-control reads it.
 
 It is the file `qblox-scheduler` writes for a `QuantumDevice`, as JSON or YAML, and
-`rfqontrol::schedule::QuantumDevice` in Rust.
+`qrace_control::schedule::QuantumDevice` in Rust.
 
 ```json
 {
@@ -25,7 +25,7 @@ It is the file `qblox-scheduler` writes for a `QuantumDevice`, as JSON or YAML, 
 ```
 
 ```rust
-use rfqontrol::schedule::QuantumDevice;
+use qrace_control::schedule::QuantumDevice;
 
 let device = QuantumDevice::from_json_or_yaml(&text)?;  // or from_json, from_yaml
 ```
@@ -60,7 +60,7 @@ convert it with `qblox-scheduler migrate-configs`.
 | `rxy.amp180` | | rotations about x and y, `H` | The amplitude of a rotation by 180 degrees. |
 | `rxy.beta` | | the same | The DRAG coefficient. |
 | `rxy.duration` | s | the same | The length of the pulse. |
-| `rxy.samples` | | the same | The waveform of a rotation by 180 degrees, a `[real, imag]` pair per nanosecond, played instead of a DRAG pulse; `amp180`, `beta` and `duration` are then not used. A rfqontrol extension. |
+| `rxy.samples` | | the same | The waveform of a rotation by 180 degrees, a `[real, imag]` pair per nanosecond, played instead of a DRAG pulse; `amp180`, `beta` and `duration` are then not used. A qrace-control extension. |
 | `rz.phase_direction` | | `Rz` and the gates made of it | `ahead`, which it is if left out, or `behind`: which way a positive shift of the `<element>.01` clock moves the carrier. `behind` negates the shift. An extension. |
 | `rz.duration` | s | the same | How long the drive is held for each shift of its phase. 0 if left out; if not, an angle is not wrapped to one turn. An extension. |
 | `measure.pulse_type` | | `Measure` | `SquarePulse`, which it is if left out. Anything else is `Unsupported`. |
@@ -149,7 +149,7 @@ module, and its bias is set on an [SPI rack](./spi-rack.md).
 
 ## Program rules
 
-`program_rules`, an rfqontrol extension beside `elements` and `edges`, says how a program of
+`program_rules`, a qrace-control extension beside `elements` and `edges`, says how a program of
 [OpenQASM](./openqasm.md) is converted for the device. It is used when a conversion is given the
 device (`ConversionOptions::device`, `convert_to_schedule(..., device=device)` in Python). Each
 field has a default that changes nothing.
@@ -187,5 +187,5 @@ element of `quantify-scheduler`, its predecessor, made of it, built from `qblox-
 and measurement factories. The tests compare against `qblox-scheduler`'s device passes given exactly
 that.
 
-Unlike `qblox-scheduler`, which plays nothing for a pulse whose amplitude is not set, rfqontrol refuses
+Unlike `qblox-scheduler`, which plays nothing for a pulse whose amplitude is not set, qrace-control refuses
 the gate.

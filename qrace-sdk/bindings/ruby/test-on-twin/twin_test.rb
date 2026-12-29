@@ -1,6 +1,6 @@
-# This code is part of alqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -11,10 +11,10 @@
 # that they have been altered from the originals.
 
 require 'minitest/autorun'
-require 'alqontrol'
-require 'rfqontrol'
+require 'qrace'
+require 'qrace/control'
 
-# A circuit gives the same counts simulated and on rfqontrol's twin of a chip.
+# A circuit gives the same counts simulated and on qrace-control's twin of a chip.
 class TwinTest < Minitest::Test
   SHOTS = 500
   # The most shots that may differ: the gates and the readout are as good as a chip's.
@@ -29,9 +29,9 @@ class TwinTest < Minitest::Test
   }.each do |name, statements|
     define_method("test_a_#{name.tr(' ', '_')}_is_counted_as_it_is_simulated") do
       program = "include \"stdgates.inc\"; qubit[2] q; bit[2] c; #{statements}"
-      circuit = Alqontrol::QuantumCircuit.from_qasm(program)
+      circuit = Qrace::QuantumCircuit.from_qasm(program)
 
-      simulated = Alqontrol.simulate(circuit, shots: SHOTS, seed: 1).get_counts
+      simulated = Qrace.simulate(circuit, shots: SHOTS, seed: 1).get_counts
       measured = run_on_twin(circuit)
 
       assert_operator count_differing_shots(simulated, measured), :<=, MAX_DIFFERENCE
@@ -42,21 +42,21 @@ class TwinTest < Minitest::Test
 
   # Fits a circuit to the chip, runs it there, and counts what it measured.
   def run_on_twin(circuit)
-    target = Alqontrol::Target.from_device_config(File.read("#{FOLDER}/device.json"))
-    fitted = Alqontrol.transpile(circuit, target).circuit
+    target = Qrace::Target.from_device_config(File.read("#{FOLDER}/device.json"))
+    fitted = Qrace.transpile(circuit, target).circuit
 
-    device = Rfqontrol::DeviceConfig.from_file("#{FOLDER}/device.json")
-    hardware = Rfqontrol::HardwareConfig.from_file("#{FOLDER}/hardware.json")
-    compiled = Rfqontrol.compile(fitted.to_qasm, device: device, hardware: hardware, repetitions: SHOTS)
+    device = Qrace::Control::DeviceConfig.from_file("#{FOLDER}/device.json")
+    hardware = Qrace::Control::HardwareConfig.from_file("#{FOLDER}/hardware.json")
+    compiled = Qrace::Control.compile(fitted.to_qasm, device: device, hardware: hardware, repetitions: SHOTS)
 
     results = connect_to_twin { |cluster| cluster.run(compiled.clusters['cluster']) }
-    Alqontrol.get_counts_of_shots(fitted, results.transform_values { |result| result.values.bits })
+    Qrace.get_counts_of_shots(fitted, results.transform_values { |result| result.values.bits })
   end
 
   def connect_to_twin(&)
-    chip = Rfqontrol::Chip.from_file("#{FOLDER}/chip.toml")
-    wiring = Rfqontrol::Wiring.from_file("#{FOLDER}/wiring.toml")
-    Rfqontrol::Twin.start(chip, wiring, seed: 7) { |twin| Rfqontrol::Cluster.connect(twin.cluster_address, &) }
+    chip = Qrace::Control::Chip.from_file("#{FOLDER}/chip.toml")
+    wiring = Qrace::Control::Wiring.from_file("#{FOLDER}/wiring.toml")
+    Qrace::Control::Twin.start(chip, wiring, seed: 7) { |twin| Qrace::Control::Cluster.connect(twin.cluster_address, &) }
   end
 
   # Counts the shots of one run that would need another value for its counts to be the other's.

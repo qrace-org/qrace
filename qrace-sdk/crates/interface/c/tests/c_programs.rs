@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -131,7 +131,7 @@ fn a_gradient_has_a_number_for_each_parameter() {
 
 #[test]
 fn circuits_are_sent_to_a_backend_as_a_job() {
-    let url = alqontrol_stand_in::start().expect("a free port");
+    let url = qrace_sdk_stand_in::start().expect("a free port");
 
     run_program_with("provider", OsStr::new(&url));
 }
@@ -217,7 +217,7 @@ fn compile(source: &Path) -> PathBuf {
         .arg(source)
         .arg("-L")
         .arg(library_dir)
-        .arg("-lalqontrol_ffi")
+        .arg("-lqrace_ffi")
         .arg(format!("-Wl,-rpath,{}", library_dir.display()))
         .arg("-lm")
         .arg("-o")
@@ -245,7 +245,7 @@ fn get_library_dir() -> &'static Path {
 fn build_library() -> PathBuf {
     let target_dir = Path::new(WORK_DIR).join("library");
     let output = Command::new(env!("CARGO"))
-        .args(["build", "--locked", "--package", "alqontrol-ffi"])
+        .args(["build", "--locked", "--package", "qrace-ffi"])
         .arg("--target-dir")
         .arg(&target_dir)
         .output()

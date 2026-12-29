@@ -1,6 +1,6 @@
-# This code is part of alqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -10,10 +10,10 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-# A circuit gives the same counts simulated and on rfqontrol's twin of a chip.
+# A circuit gives the same counts simulated and on qrace-control's twin of a chip.
 
-library(alqontrol)
-library(rfqontrol)
+library(qrace)
+library(qrace.control)
 source("../tests/utils/checks.R")
 
 SHOTS <- 500

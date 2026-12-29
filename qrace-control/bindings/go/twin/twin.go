@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,18 +10,18 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-// Package twin starts the twin of rfqontrol: a chip behind an emulated cluster and SPI racks,
+// Package twin starts the twin of qrace-control: a chip behind an emulated cluster and SPI racks,
 // which a test connects to as to real instruments.
 //
 // It links the shared library of the twin's C ABI; build it first:
-// cargo build --release -p rfqontrol-twin-ffi
+// cargo build --release -p qrace-twin-ffi
 package twin
 
 /*
 #cgo CFLAGS: -I${SRCDIR}/../../../crates/twin/c/include
-#cgo LDFLAGS: -L${SRCDIR}/../../../target/release -lrfqontrol_twin_ffi -Wl,-rpath,${SRCDIR}/../../../target/release
+#cgo LDFLAGS: -L${SRCDIR}/../../../target/release -lqrace_twin_ffi -Wl,-rpath,${SRCDIR}/../../../target/release
 #include <stdlib.h>
-#include "rfqontrol_twin.h"
+#include "qrace_twin.h"
 */
 import "C"
 
@@ -33,12 +33,12 @@ import (
 	"sync"
 	"unsafe"
 
-	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/input"
+	control "github.com/qrace-org/qrace/qrace-control/bindings/go"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/internal/input"
 )
 
-var moduleTypes = map[ModuleType]C.RfqTwinModuleType{
-	QCM: C.RFQ_TWIN_QCM, QCMRF: C.RFQ_TWIN_QCM_RF, QRM: C.RFQ_TWIN_QRM, QRMRF: C.RFQ_TWIN_QRM_RF, QTM: C.RFQ_TWIN_QTM,
+var moduleTypes = map[ModuleType]C.QraceTwinModuleType{
+	QCM: C.QRACE_TWIN_QCM, QCMRF: C.QRACE_TWIN_QCM_RF, QRM: C.QRACE_TWIN_QRM, QRMRF: C.QRACE_TWIN_QRM_RF, QTM: C.QRACE_TWIN_QTM,
 }
 
 // Options says how a twin is started. Every field may be left at its zero value.
@@ -81,7 +81,7 @@ type Addresses struct {
 // Twin is a running twin. Its methods are safe for use by several goroutines at once.
 type Twin struct {
 	mutex   sync.Mutex
-	handle  *C.RfqTwin
+	handle  *C.QraceControlTwin
 	cleanup runtime.Cleanup
 }
 
@@ -92,20 +92,20 @@ func Start(chip Chip, wiring Wiring, settings Options) (*Twin, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer C.rfq_twin_chip_free(cChip)
+	defer C.qrace_twin_chip_free(cChip)
 	cWiring, err := newWiring(wiring)
 	if err != nil {
 		return nil, err
 	}
-	defer C.rfq_twin_wiring_free(cWiring)
+	defer C.qrace_twin_wiring_free(cWiring)
 	options, err := newOptions(settings)
 	if err != nil {
 		return nil, err
 	}
 	defer options.free()
 
-	var handle *C.RfqTwin
-	err = call(func() C.RfqTwinStatus { return C.rfq_twin_start(cChip, cWiring, options.options, &handle) })
+	var handle *C.QraceControlTwin
+	err = call(func() C.QraceTwinStatus { return C.qrace_twin_start(cChip, cWiring, options.options, &handle) })
 	if err != nil {
 		return nil, err
 	}
@@ -114,17 +114,17 @@ func Start(chip Chip, wiring Wiring, settings Options) (*Twin, error) {
 
 // newTwin takes over a handle of the library's, which is stopped once nothing refers to the
 // twin.
-func newTwin(handle *C.RfqTwin) *Twin {
+func newTwin(handle *C.QraceControlTwin) *Twin {
 	twin := &Twin{handle: handle}
 	// The cleanup is given the handle, not the twin: what refers to the twin keeps it alive.
-	twin.cleanup = runtime.AddCleanup(twin, func(handle *C.RfqTwin) { C.rfq_twin_stop(handle) }, handle)
+	twin.cleanup = runtime.AddCleanup(twin, func(handle *C.QraceControlTwin) { C.qrace_twin_stop(handle) }, handle)
 	return twin
 }
 
 // cOptions are options in C memory, as the library takes them.
 type cOptions struct {
 	cMemory
-	options *C.RfqTwinOptions
+	options *C.QraceTwinOptions
 }
 
 func newOptions(settings Options) (*cOptions, error) {
@@ -137,7 +137,7 @@ func newOptions(settings Options) (*cOptions, error) {
 }
 
 func (o *cOptions) fill(settings Options) error {
-	o.options = (*C.RfqTwinOptions)(o.allocate(C.sizeof_RfqTwinOptions))
+	o.options = (*C.QraceTwinOptions)(o.allocate(C.sizeof_QraceTwinOptions))
 	o.options.port = C.uint16_t(settings.Port)
 	o.options.seed = o.uint64(settings.Seed)
 	var err error
@@ -158,11 +158,11 @@ func (o *cOptions) fill(settings Options) error {
 
 // otherClusters lays out the further clusters, in the order of their names; null if there are
 // none.
-func (o *cOptions) otherClusters(given map[string]ClusterOptions) (*C.RfqTwinCluster, C.size_t, error) {
+func (o *cOptions) otherClusters(given map[string]ClusterOptions) (*C.QraceTwinCluster, C.size_t, error) {
 	if len(given) == 0 {
 		return nil, 0, nil
 	}
-	others := newArray[C.RfqTwinCluster](&o.cMemory, len(given))
+	others := newArray[C.QraceTwinCluster](&o.cMemory, len(given))
 	for index, name := range slices.Sorted(maps.Keys(given)) {
 		other := &others[index]
 		var err error
@@ -187,18 +187,18 @@ func (o *cOptions) optionalText(name, value string) (*C.char, error) {
 }
 
 // modules lays out module types by slot, in the order of the slots; null if there are none.
-func (o *cOptions) modules(given map[uint32]ModuleType) (*C.RfqTwinModule, C.size_t, error) {
+func (o *cOptions) modules(given map[uint32]ModuleType) (*C.QraceTwinModule, C.size_t, error) {
 	if len(given) == 0 {
 		return nil, 0, nil
 	}
-	modules := newArray[C.RfqTwinModule](&o.cMemory, len(given))
+	modules := newArray[C.QraceTwinModule](&o.cMemory, len(given))
 	for index, slot := range slices.Sorted(maps.Keys(given)) {
 		name := given[slot]
 		moduleType, ok := moduleTypes[name]
 		if !ok {
 			return nil, 0, input.Invalid("the module %q of slot %d is not one of qcm, qcm-rf, qrm, qrm-rf and qtm", name, slot)
 		}
-		modules[index] = C.RfqTwinModule{slot: C.uint32_t(slot), module_type: uint32(moduleType)}
+		modules[index] = C.QraceTwinModule{slot: C.uint32_t(slot), module_type: uint32(moduleType)}
 	}
 	return unsafe.SliceData(modules), C.size_t(len(modules)), nil
 }
@@ -210,15 +210,15 @@ func (t *Twin) Addresses() (Addresses, error) {
 	if t.handle == nil {
 		return Addresses{}, input.Invalid("the twin is stopped")
 	}
-	var addresses C.RfqTwinAddresses
-	if err := call(func() C.RfqTwinStatus { return C.rfq_twin_get_addresses(t.handle, &addresses) }); err != nil {
+	var addresses C.QraceTwinAddresses
+	if err := call(func() C.QraceTwinStatus { return C.qrace_twin_get_addresses(t.handle, &addresses) }); err != nil {
 		return Addresses{}, err
 	}
 	return getAddresses(&addresses), nil
 }
 
 // getAddresses copies the library's addresses into Go.
-func getAddresses(addresses *C.RfqTwinAddresses) Addresses {
+func getAddresses(addresses *C.QraceTwinAddresses) Addresses {
 	copied := Addresses{
 		Cluster:       C.GoString(addresses.cluster),
 		Racks:         map[string]string{},
@@ -243,30 +243,30 @@ func (t *Twin) Stop() {
 	defer t.mutex.Unlock()
 	if t.handle != nil {
 		t.cleanup.Stop()
-		C.rfq_twin_stop(t.handle)
+		C.qrace_twin_stop(t.handle)
 		t.handle = nil
 	}
 }
 
-// call runs a function of the C ABI and turns its failure into an *rfqontrol.Error.
-func call(action func() C.RfqTwinStatus) error {
+// call runs a function of the C ABI and turns its failure into a *control.Error.
+func call(action func() C.QraceTwinStatus) error {
 	// The message of a failure is kept per thread, and a goroutine may change threads
 	// between two calls into C.
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 
 	status := action()
-	if status == C.RFQ_TWIN_OK {
+	if status == C.QRACE_TWIN_OK {
 		return nil
 	}
-	kind := rfqontrol.Internal
+	kind := control.Internal
 	switch status {
-	case C.RFQ_TWIN_INVALID_INPUT:
-		kind = rfqontrol.InvalidInput
-	case C.RFQ_TWIN_LISTEN_ERROR:
-		kind = rfqontrol.Connection
+	case C.QRACE_TWIN_INVALID_INPUT:
+		kind = control.InvalidInput
+	case C.QRACE_TWIN_LISTEN_ERROR:
+		kind = control.Connection
 	}
-	return &rfqontrol.Error{Kind: kind, Message: C.GoString(C.rfq_twin_last_error_message())}
+	return &control.Error{Kind: kind, Message: C.GoString(C.qrace_twin_last_error_message())}
 }
 
 // newText copies text for C, refusing a zero byte, where C would end it early.

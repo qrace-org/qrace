@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -13,13 +13,13 @@
 //! Schedules from Python.
 
 use pyo3::prelude::*;
-use rfqontrol::schedule::compile_to_device as compile_schedule;
+use qrace_control::schedule::compile_to_device as compile_schedule;
 
 use crate::documents::{DeviceConfig, Schedule, TimedSchedule};
 use crate::error::to_py_err;
 
 /// Compiles a schedule of gates and pulse-level operations to a timed schedule, for the device
-/// configuration. Returns the timed schedule, for `rfqontrol.qblox.compile`.
+/// configuration. Returns the timed schedule, for `qrace.control.qblox.compile`.
 #[pyfunction]
 pub(crate) fn compile_to_device(
     py: Python<'_>,

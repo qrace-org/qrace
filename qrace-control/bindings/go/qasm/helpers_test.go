@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -17,18 +17,18 @@ import (
 	"strings"
 	"testing"
 
-	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/qasm"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/qblox"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/schedule"
+	control "github.com/qrace-org/qrace/qrace-control/bindings/go"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/qasm"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/qblox"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/schedule"
 )
 
 // formatOf is the format of the text of a document in these tests: JSON if it is an object.
-func formatOf(text string) rfqontrol.Format {
+func formatOf(text string) control.Format {
 	if strings.HasPrefix(strings.TrimSpace(text), "{") {
-		return rfqontrol.JSON
+		return control.JSON
 	}
-	return rfqontrol.YAML
+	return control.YAML
 }
 
 // convertToSchedule converts a program and returns the JSON of the schedule.
@@ -45,7 +45,7 @@ func convertToScheduleWith(program string, options qasm.Options) (string, error)
 }
 
 func compileToDeviceTexts(scheduleText, deviceText string) (string, error) {
-	gates, err := schedule.ParseSchedule(scheduleText, rfqontrol.JSON)
+	gates, err := schedule.ParseSchedule(scheduleText, control.JSON)
 	if err != nil {
 		return "", err
 	}

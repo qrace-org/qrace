@@ -1,6 +1,6 @@
-# This code is part of alqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -10,18 +10,17 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-"""A circuit gives the same counts simulated and on rfqontrol's twin of a chip."""
+"""A circuit gives the same counts simulated and on qrace-control's twin of a chip."""
 
 from pathlib import Path
 
 import pytest
-import rfqontrol
-from rfqontrol import DeviceConfig
-from rfqontrol.qblox import Cluster, HardwareConfig
-from rfqontrol.twin import Chip, Twin, Wiring
+from qrace.control import DeviceConfig
+from qrace.control.qblox import Cluster, HardwareConfig
+from qrace.twin import Chip, Twin, Wiring
 
-import alqontrol
-from alqontrol import QuantumCircuit, Target
+import qrace
+from qrace import QuantumCircuit, Target, control
 
 SHOTS = 500
 # The most shots that may differ: the gates and the readout are as good as a chip's.
@@ -45,7 +44,7 @@ FOLDER = Path(__file__).parents[3] / "examples" / "twin"
 def test_a_circuit_is_counted_as_it_is_simulated(statements):
     circuit = QuantumCircuit.from_qasm(f'include "stdgates.inc"; qubit[2] q; bit[2] c; {statements}')
 
-    simulated = alqontrol.simulate(circuit, shots=SHOTS, seed=1).get_counts()
+    simulated = qrace.simulate(circuit, shots=SHOTS, seed=1).get_counts()
     measured = run_on_twin(circuit)
 
     assert count_differing_shots(simulated, measured) <= MAX_DIFFERENCE
@@ -54,11 +53,11 @@ def test_a_circuit_is_counted_as_it_is_simulated(statements):
 def run_on_twin(circuit):
     """Fits a circuit to the chip, runs it there, and counts what it measured."""
     target = Target.from_device_config((FOLDER / "device.json").read_text())
-    fitted = alqontrol.transpile(circuit, target).circuit
+    fitted = qrace.transpile(circuit, target).circuit
 
     device = DeviceConfig.from_file(FOLDER / "device.json")
     hardware = HardwareConfig.from_file(FOLDER / "hardware.json")
-    instructions = rfqontrol.compile(fitted.to_qasm(), device, hardware, SHOTS).clusters["cluster"]
+    instructions = control.compile(fitted.to_qasm(), device, hardware, SHOTS).clusters["cluster"]
 
     chip, wiring = Chip.from_file(FOLDER / "chip.toml"), Wiring.from_file(FOLDER / "wiring.toml")
     with Twin.start(chip, wiring, seed=7) as twin, Cluster.connect(twin.cluster_address) as cluster:
@@ -66,7 +65,7 @@ def run_on_twin(circuit):
         cluster.start(instructions)
         cluster.wait_done(instructions)
         results = cluster.get_results(instructions)
-    return alqontrol.get_counts_of_shots(fitted, {bit: result.values for bit, result in results.items()})
+    return qrace.get_counts_of_shots(fitted, {bit: result.values for bit, result in results.items()})
 
 
 def count_differing_shots(counts, others):

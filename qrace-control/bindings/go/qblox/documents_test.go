@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -19,9 +19,9 @@ import (
 	"strings"
 	"testing"
 
-	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/qblox"
-	sched "github.com/chalmersnextlabs/rfqontrol/bindings/go/schedule"
+	control "github.com/qrace-org/qrace/qrace-control/bindings/go"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/qblox"
+	sched "github.com/qrace-org/qrace/qrace-control/bindings/go/schedule"
 )
 
 func jsonOf(t *testing.T, document interface{ JSON() (string, error) }) string {
@@ -34,11 +34,11 @@ func jsonOf(t *testing.T, document interface{ JSON() (string, error) }) string {
 }
 
 func TestAHardwareConfigIsReadFromTextOfEitherFormatAndFromAFile(t *testing.T) {
-	fromJSON, err := qblox.ParseHardwareConfig(hardwareConfig, rfqontrol.JSON)
+	fromJSON, err := qblox.ParseHardwareConfig(hardwareConfig, control.JSON)
 	if err != nil {
 		t.Fatal(err)
 	}
-	fromYAML, err := qblox.ParseHardwareConfig(hardwareConfigYAML, rfqontrol.YAML)
+	fromYAML, err := qblox.ParseHardwareConfig(hardwareConfigYAML, control.YAML)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,35 +65,35 @@ func TestAHardwareConfigThatIsWrongIsNeverMade(t *testing.T) {
 		"a module in a slot a cluster lacks": strings.Replace(hardwareConfig, `"4": {`, `"99": {`, 1),
 		"a zero byte":                        hardwareConfig + "\x00",
 	} {
-		config, err := qblox.ParseHardwareConfig(text, rfqontrol.JSON)
-		requireKind(t, err, rfqontrol.InvalidInput)
+		config, err := qblox.ParseHardwareConfig(text, control.JSON)
+		requireKind(t, err, control.InvalidInput)
 		if _, err := config.JSON(); err == nil {
 			t.Errorf("%s: a configuration was made of it", name)
 		}
 	}
-	_, err := qblox.ParseHardwareConfig(hardwareConfig, rfqontrol.TOML)
-	rfqError := requireKind(t, err, rfqontrol.InvalidInput)
-	if !strings.Contains(rfqError.Message, "is read from JSON or YAML, not from TOML") {
-		t.Error(rfqError.Message)
+	_, err := qblox.ParseHardwareConfig(hardwareConfig, control.TOML)
+	controlError := requireKind(t, err, control.InvalidInput)
+	if !strings.Contains(controlError.Message, "is read from JSON or YAML, not from TOML") {
+		t.Error(controlError.Message)
 	}
 }
 
 func TestAFileOfAnotherKindIsInvalidInput(t *testing.T) {
 	_, err := qblox.ReadHardwareConfig(filepath.Join(t.TempDir(), "hardware.ini"))
-	rfqError := requireKind(t, err, rfqontrol.InvalidInput)
-	if !strings.Contains(rfqError.Message, ".ini") {
-		t.Error(rfqError.Message)
+	controlError := requireKind(t, err, control.InvalidInput)
+	if !strings.Contains(controlError.Message, ".ini") {
+		t.Error(controlError.Message)
 	}
 	_, err = qblox.ReadHardwareConfig(filepath.Join(t.TempDir(), "missing.json"))
-	requireKind(t, err, rfqontrol.InvalidInput)
+	requireKind(t, err, control.InvalidInput)
 }
 
 func TestTheZeroValueOfADocumentIsNotCompiled(t *testing.T) {
-	timed, err := sched.ParseTimedSchedule(schedule, rfqontrol.JSON)
+	timed, err := sched.ParseTimedSchedule(schedule, control.JSON)
 	if err != nil {
 		t.Fatal(err)
 	}
-	hardware, err := qblox.ParseHardwareConfig(hardwareConfig, rfqontrol.JSON)
+	hardware, err := qblox.ParseHardwareConfig(hardwareConfig, control.JSON)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,8 +107,8 @@ func TestTheZeroValueOfADocumentIsNotCompiled(t *testing.T) {
 	} {
 		if err := call(); err == nil {
 			t.Errorf("%s: compiled", name)
-		} else if rfqError := requireKind(t, err, rfqontrol.InvalidInput); !strings.HasPrefix(rfqError.Message, "invalid input: the zero ") {
-			t.Errorf("%s: %s", name, rfqError.Message)
+		} else if controlError := requireKind(t, err, control.InvalidInput); !strings.HasPrefix(controlError.Message, "invalid input: the zero ") {
+			t.Errorf("%s: %s", name, controlError.Message)
 		}
 	}
 	if _, err := json.Marshal(qblox.HardwareConfig{}); err == nil {
@@ -117,7 +117,7 @@ func TestTheZeroValueOfADocumentIsNotCompiled(t *testing.T) {
 }
 
 func TestADocumentIsWrittenAndReadAsJSONAndCheckedOnTheWay(t *testing.T) {
-	config, err := qblox.ParseHardwareConfig(hardwareConfig, rfqontrol.JSON)
+	config, err := qblox.ParseHardwareConfig(hardwareConfig, control.JSON)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,5 +134,5 @@ func TestADocumentIsWrittenAndReadAsJSONAndCheckedOnTheWay(t *testing.T) {
 		t.Errorf("read %v, error %v", read.Hardware, err)
 	}
 	err = json.Unmarshal([]byte(`{"hardware": {"connectivity": 3}}`), &read)
-	requireKind(t, err, rfqontrol.InvalidInput)
+	requireKind(t, err, control.InvalidInput)
 }

@@ -1,4 +1,4 @@
-# Contributing to rfqontrol-tuner
+# Contributing to qrace-tuner
 
 **This project is currently not accepting pull requests from the general public yet.**
 
@@ -8,7 +8,7 @@
 contributors.
 
 What the software is and how its parts fit is in [the design](./docs/src/design.md). The conventions here are
-rfqontrol's, so the two read alike.
+qrace-control's, so the two read alike.
 
 ### How we work
 
@@ -19,8 +19,8 @@ rfqontrol's, so the two read alike.
   working notes, kept out of the repository. `main` is then pushed to GitLab.
 - **Commit often.** Each logical change is committed as soon as it works, with its changelog entry.
 - **Document as you go.** A change and the documentation it affects go in the same commit.
-- **rfqontrol is used as any caller uses it.** What this library needs and rfqontrol lacks is added to
-  rfqontrol, as a feature for every caller. Nothing here reaches into its internals.
+- **qrace-control is used as any caller uses it.** What this library needs and qrace-control lacks is added to
+  qrace-control, as a feature for every caller. Nothing here reaches into its internals.
 
 ### Checks
 
@@ -32,23 +32,23 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
-`crates/interface/c/include/rfqontrol_tuner.h` is generated from the Rust source, and a test fails
+`crates/interface/c/include/qrace_tuner.h` is generated from the Rust source, and a test fails
 when it is out of date. After changing the C ABI, write it again:
 
 ```shell
-RFQONTROL_TUNER_UPDATE_HEADER=1 cargo test -p rfqontrol-tuner-ffi --test header
+QRACE_TUNER_UPDATE_HEADER=1 cargo test -p qrace-tuner-ffi --test header
 ```
 
-`crates/interface/c/abi.json` and what is in `bindings/*/generated` are generated from the C ABI too, by rfqontrol's
+`crates/interface/c/abi.json` and what is in `bindings/*/generated` are generated from the C ABI too, by qrace-control's
 wrapper generator, `qrace-control/docs/src/reference/bindgen.md`,
-and written again with `RFQONTROL_TUNER_UPDATE_BINDINGS=1 cargo test -p rfqontrol-tuner-ffi --test bindings`. What the
+and written again with `QRACE_TUNER_UPDATE_BINDINGS=1 cargo test -p qrace-tuner-ffi --test bindings`. What the
 source does not say is in `crates/interface/c/bindings.toml`, as which calls take long.
 
 The C ABI's tests build `examples/tune.c` with `cc`.
 
-The tests that run nodes start rfqontrol's twin in the test process, on free local ports.
+The tests that run nodes start qrace-control's twin in the test process, on free local ports.
 
-The packages are tested as a program has them, on the twin of rfqontrol's own package for the same language, which their
+The packages are tested as a program has them, on the twin of qrace-control's own package for the same language, which their
 scripts build. Each language has one script for all its tests, which also checks its
 [minimal backend](./examples/minimal-backend/README.md):
 
@@ -64,17 +64,17 @@ of the twin's shots, so there a value may move by three of its fit errors, or 5%
 meant to change what a node calibrates writes the snapshots again, and says what changed in the changelog:
 
 ```shell
-RFQONTROL_TUNER_UPDATE_SNAPSHOTS=1 cargo test -p rfqontrol-tuner --test tune --test cz
+QRACE_TUNER_UPDATE_SNAPSHOTS=1 cargo test -p qrace-tuner --test tune --test cz
 ```
 
 Speed and memory are guarded by the performance suite: tuning two_transmons' qubits to a pi pulse and their
 coupler to a CZ, and the memory it takes, against a baseline recorded on one machine. It fails if a measure
 is more than a tenth worse. Run it by hand, before and after a change that may touch speed or memory, on the
 machine the baseline was recorded on (an Apple M1 Pro), or record one of your own first into a file that
-`RFQONTROL_TUNER_PERF_BASELINE` names, with `RFQONTROL_TUNER_PERF_RECORD=1`:
+`QRACE_TUNER_PERF_BASELINE` names, with `QRACE_TUNER_PERF_RECORD=1`:
 
 ```shell
-cargo test --release -p rfqontrol-tuner --test performance -- --ignored --nocapture
+cargo test --release -p qrace-tuner --test performance -- --ignored --nocapture
 ```
 
 The documentation must build with no warning:
@@ -154,9 +154,9 @@ Code reads like an article: the overview first, the detail below it.
    C ABI: it is caught and returned as an error. Errors are the one error type.
 8. **One home per kind of thing.** Each crate knows only what the design says it knows: the fitting crate nothing
    of nodes or instruments. A node is a folder: its program, its sweeps, its analysis and its tests. `unsafe`
-   appears in `rfqontrol-tuner-ffi` only. Shared test helpers live in `tests/utils/`.
+   appears in `qrace-tuner-ffi` only. Shared test helpers live in `tests/utils/`.
 9. **Names are tergite-tuner's** wherever it has one: nodes, fits, and the fields of the device state and of
-   the configuration files. Ports, clocks and operations carry qblox-scheduler's names, as in rfqontrol.
+   the configuration files. Ports, clocks and operations carry qblox-scheduler's names, as in qrace-control.
    Invent a name only for what they lack.
 10. **Physics constants and a node's defaults are named once**, at the top of the module that owns them.
 11. **A reputable crate beats our own code.** Write our own only where no crate does the job, or where getting
@@ -224,9 +224,9 @@ A rewrite for readability keeps behaviour and speed: the snapshots and the perfo
 - **License header** on every file, with a copyright line per contributing party:
 
   ```rust
-  // This code is part of rfqontrol-tuner.
+  // This code is part of qrace.
   //
-  // (C) Copyright Chalmers Next Labs 2026
+  // (C) Copyright Chalmers Next Labs AB 2026
   //
   // This code is licensed under the Apache License, Version 2.0. You may
   // obtain a copy of this license in the LICENSE file in the root directory
@@ -262,5 +262,5 @@ A rewrite for readability keeps behaviour and speed: the snapshots and the perfo
   that finds or leaves a gap adds it.
 - A change to how the parts fit updates [the design](./docs/src/design.md) in the same commit.
 - Versions are `{year}.{month}.{patch}`, with no leading zeros, as Cargo requires. A release sets the version in
-  the workspace `Cargo.toml` and in each wrapper's manifest, updates `Cargo.lock`, states the version of rfqontrol
+  the workspace `Cargo.toml` and in each wrapper's manifest, updates `Cargo.lock`, states the version of qrace-control
   it is built on, and dates the `[Unreleased]` section.

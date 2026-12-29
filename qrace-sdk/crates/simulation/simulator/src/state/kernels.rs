@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -19,8 +19,8 @@
 //! A large state is cut into pieces that several threads work on. How it is cut does not depend
 //! on how many threads there are, so neither does the least digit of any number.
 
-use alqontrol_evaluator::Matrix;
 use num_complex::Complex64;
+use qrace_sdk_evaluator::Matrix;
 
 use crate::state::threads::share_out;
 
@@ -217,7 +217,7 @@ fn add_up_ones(amplitudes: &[Complex64], start: usize, qubit: usize) -> f64 {
 
 #[cfg(test)]
 mod tests {
-    use rfqontrol_gates::one_qubit::get_matrix;
+    use qrace_control_gates::one_qubit::get_matrix;
 
     use super::*;
 

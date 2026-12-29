@@ -1,6 +1,6 @@
-# This code is part of alqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -15,8 +15,8 @@
 import pytest
 from utils.circuits import make_bell_pair
 
-import alqontrol
-from alqontrol import NoiseModel, QuantumCircuit, SparsePauliOp, Target
+import qrace
+from qrace import NoiseModel, QuantumCircuit, SparsePauliOp, Target
 
 
 @pytest.mark.parametrize(
@@ -27,8 +27,8 @@ from alqontrol import NoiseModel, QuantumCircuit, SparsePauliOp, Target
         ("clbit", lambda circuit: circuit.measure(0, -1)),
         ("qubits", lambda circuit: circuit.barrier(0, -1)),
         ("num_ctrl_qubits", lambda circuit: circuit.control(-1)),
-        ("shots", lambda circuit: alqontrol.simulate(circuit, shots=-1)),
-        ("num_state_qubits", lambda _: alqontrol.adder(-1)),
+        ("shots", lambda circuit: qrace.simulate(circuit, shots=-1)),
+        ("num_state_qubits", lambda _: qrace.adder(-1)),
     ],
 )
 def test_a_number_below_0_is_refused(name, call):
@@ -69,7 +69,7 @@ def test_a_name_that_is_not_known_is_refused_with_those_that_are():
     with pytest.raises(ValueError, match="`theme` must be one of 'light', 'dark', not 'blue'"):
         circuit.draw("svg", theme="blue")
     with pytest.raises(ValueError, match="`entanglement` must be one of 'reverse_linear', 'linear'"):
-        alqontrol.real_amplitudes(2, "ring")
+        qrace.real_amplitudes(2, "ring")
     with pytest.raises(ValueError, match="'text', 'svg' or 'latex', not as 'png'"):
         circuit.draw("png")
     with pytest.raises(ValueError, match="`scale` and `theme` are for an SVG drawing only"):
@@ -80,9 +80,9 @@ def test_noise_is_a_model_and_nothing_else():
     circuit = make_bell_pair()
 
     with pytest.raises(TypeError, match="`noise` must be a NoiseModel, not dict"):
-        alqontrol.simulate(circuit, noise={"bit_flip": 0.1})
+        qrace.simulate(circuit, noise={"bit_flip": 0.1})
     with pytest.raises(TypeError, match="`chance` must be a number, not str"):
-        alqontrol.simulate(circuit, noise=NoiseModel(bit_flip="0.1"))
+        qrace.simulate(circuit, noise=NoiseModel(bit_flip="0.1"))
 
 
 @pytest.mark.parametrize("coupling_map", [[[1]], [(0, 1, 2)], [0, 1], ["01"]])
@@ -99,14 +99,14 @@ def test_a_term_that_is_no_pair_is_refused(terms):
 
 def test_one_text_is_no_list_of_them():
     with pytest.raises(TypeError, match="`marked_states` must be a list"):
-        alqontrol.grover_oracle("011")
+        qrace.grover_oracle("011")
     with pytest.raises(TypeError, match="`basis_gates` must be a list"):
         Target(1, [], "rz")
 
 
 def test_a_text_with_a_zero_character_is_refused():
     with pytest.raises(ValueError, match="zero byte"):
-        alqontrol.format_qasm("qubit q;\0 h q;")
+        qrace.format_qasm("qubit q;\0 h q;")
 
 
 @pytest.mark.parametrize(
@@ -116,11 +116,11 @@ def test_a_text_with_a_zero_character_is_refused():
         ("clbits", lambda circuit: circuit.measure([0, 1], {1: 0, 0: 1})),
         ("qubits", lambda circuit: circuit.append("cx", [], {1, 0})),
         ("qubits", lambda circuit: circuit.compose(make_bell_pair(), {1: 0, 0: 1})),
-        ("initial_layout", lambda circuit: alqontrol.transpile(circuit, make_line(), initial_layout={1, 0})),
+        ("initial_layout", lambda circuit: qrace.transpile(circuit, make_line(), initial_layout={1, 0})),
         ("paulis", lambda _: SparsePauliOp({"ZZ": 1, "XX": 0.5})),
         ("coeffs", lambda _: SparsePauliOp(["ZZ", "XX"], {2, 1})),
         ("terms", lambda _: SparsePauliOp.from_list({"ZZ": 1, "XX": 0.5})),
-        ("amplitudes", lambda _: alqontrol.prepare_state({1, 0})),
+        ("amplitudes", lambda _: qrace.prepare_state({1, 0})),
     ],
 )
 def test_a_collection_without_an_order_is_refused_where_the_order_counts(name, call):
@@ -148,8 +148,8 @@ def test_the_keys_values_and_items_of_a_dict_have_its_order():
     "call",
     [
         lambda circuit: circuit.assign_parameters([0.5]),
-        lambda circuit: alqontrol.get_gradient(circuit, [0.5], SparsePauliOp("ZZ")),
-        lambda _: alqontrol.draw_histogram_svg([1, 2]),
+        lambda circuit: qrace.get_gradient(circuit, [0.5], SparsePauliOp("ZZ")),
+        lambda _: qrace.draw_histogram_svg([1, 2]),
     ],
 )
 def test_values_that_have_no_names_are_refused(call):
@@ -159,9 +159,9 @@ def test_values_that_have_no_names_are_refused(call):
 
 def test_an_amplitude_and_a_relaxation_of_another_type_are_refused():
     with pytest.raises(TypeError, match="`amplitudes` must be a Complex, not str"):
-        alqontrol.prepare_state(["1", "0"])
+        qrace.prepare_state(["1", "0"])
     with pytest.raises(TypeError, match="`relaxation` must be a Relaxation, not tuple"):
-        alqontrol.simulate(make_bell_pair(), noise=NoiseModel(relaxation=(1, 1, 1)))
+        qrace.simulate(make_bell_pair(), noise=NoiseModel(relaxation=(1, 1, 1)))
 
 
 def make_line() -> Target:

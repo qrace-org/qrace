@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -17,7 +17,7 @@
 // The arguments are the serial port, the address of the module, its type, the DAC and the value:
 // amperes for an S4g, volts for a D5a.
 
-import { SpiRack } from '@placeholder/rfqontrol';
+import { SpiRack } from '@qrace/control';
 
 const [port, addressText, moduleType, dacText, valueText] = process.argv.slice(2);
 if (process.argv.length !== 7 || !['S4g', 'D5a'].includes(moduleType)) {

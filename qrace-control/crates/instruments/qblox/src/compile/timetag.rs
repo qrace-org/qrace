@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -16,8 +16,8 @@
 //! output and has a sequencer of its own: an output is set high and low, and an input counts
 //! its triggers and records when they came, both in steps finer than the nanosecond grid.
 
-use rfqontrol_error::{Error, ErrorKind, Result};
-use rfqontrol_schedule::{TimeRef, TriggerCondition, get_port};
+use qrace_control_error::{Error, ErrorKind, Result};
+use qrace_control_schedule::{TimeRef, TriggerCondition, get_port};
 
 use super::assign::{
     Sequencer, get_channel_of_port, get_connected_input_indices, get_connected_output_indices,

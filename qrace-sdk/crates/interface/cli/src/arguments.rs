@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! What is typed after `alq`. The `derive` lines have clap write the code that reads them, and
+//! What is typed after `qrace`. The `derive` lines have clap write the code that reads them, and
 //! the comments on the fields are the help it prints.
 
 use clap::error::ErrorKind;
@@ -23,7 +23,7 @@ const RUN: &str = "run";
 
 #[derive(Parser)]
 #[command(
-    name = "alq",
+    name = "qrace",
     version,
     about = "Draws, runs and formats OpenQASM 3 programs"
 )]
@@ -46,10 +46,10 @@ pub(crate) fn parse() -> Arguments {
     arguments
 }
 
-/// Ends the command as clap ends one typed wrongly, with how `alq run` is used.
+/// Ends the command as clap ends one typed wrongly, with how `qrace run` is used.
 fn refuse_run(message: String) -> ! {
     let mut command = Arguments::command();
-    // Building the command gives its subcommands their full names, as `alq run`.
+    // Building the command gives its subcommands their full names, as `qrace run`.
     command.build();
     match command.find_subcommand_mut(RUN) {
         Some(run_command) => run_command
@@ -138,7 +138,7 @@ pub(crate) struct RunArguments {
 pub(crate) struct TranspileArguments {
     /// The program's file, or - to read what is piped in
     pub(crate) file: String,
-    /// The device configuration of rfqontrol that the program is fitted to, in JSON or YAML
+    /// The device configuration of qrace-control that the program is fitted to, in JSON or YAML
     #[arg(long, value_name = "FILE")]
     pub(crate) device: String,
     /// How much is done to make the program short, from 0 to 3

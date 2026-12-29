@@ -1,7 +1,7 @@
 #!/bin/sh
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -28,9 +28,9 @@ case "$(uname -s) $(uname -m)" in
     ;;
 esac
 
-cp "$repository_dir/crates/interface/c/include/rfqontrol.h" "$swift_dir/Sources/CRfqontrol"
-cp "$repository_dir/crates/twin/c/include/rfqontrol_twin.h" "$swift_dir/Sources/CRfqontrolTwin"
-for library in rfqontrol rfqontrol_twin; do
+cp "$repository_dir/crates/interface/c/include/qrace_control.h" "$swift_dir/Sources/CQraceControl"
+cp "$repository_dir/crates/twin/c/include/qrace_twin.h" "$swift_dir/Sources/CQraceTwin"
+for library in qrace_control qrace_twin; do
     crate=$(printf '%s' "$library" | tr _ -)-ffi
     file="lib${library}_ffi.$extension"
     "$swift_dir/../scripts/build-library.sh" "$crate" "$swift_dir/lib/$system/$file"

@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -14,19 +14,19 @@ import math
 from pathlib import Path
 
 import pytest
-import rfqontrol
-from rfqontrol import (
+from qrace import control
+from qrace.control import (
     DeviceConfig,
     ErrorKind,
-    RfqontrolError,
+    ControlError,
     Schedule,
     OutputType,
     compile_to_device,
     compute_outputs,
     convert_to_schedule,
 )
-from rfqontrol.operations import LoopStrategy
-from rfqontrol.qblox import (
+from qrace.control.operations import LoopStrategy
+from qrace.control.qblox import (
     AcquisitionProtocol,
     AcquisitionResult,
     BinMode,
@@ -117,8 +117,8 @@ def test_a_box_and_a_gate_of_a_given_length_are_schedules_of_that_length():
     ]
     assert starts == [0, 100]
 
-    with pytest.raises(RfqontrolError) as raised:
-        rfqontrol.compile("qubit q;\nbox[30ns] { x q; x q; }", DEVICE, HARDWARE, SHOTS)
+    with pytest.raises(ControlError) as raised:
+        control.compile("qubit q;\nbox[30ns] { x q; x q; }", DEVICE, HARDWARE, SHOTS)
     assert raised.value.kind == ErrorKind.INVALID_INPUT
     assert "is given 30 ns and its operations take" in str(raised.value)
 
@@ -139,17 +139,17 @@ def test_dt_is_as_long_as_the_time_step_that_is_given():
     schedule = convert_to_schedule(program, time_step=4e-9).to_dict()
 
     assert schedule == convert_to_schedule("qubit q; delay[100ns] q; x q;").to_dict()
-    compiled = rfqontrol.compile(program, DEVICE, HARDWARE, SHOTS, time_step=4e-9)
-    assert compiled == rfqontrol.compile("qubit q; delay[100ns] q; x q;", DEVICE, HARDWARE, SHOTS)
-    with pytest.raises(RfqontrolError) as raised:
+    compiled = control.compile(program, DEVICE, HARDWARE, SHOTS, time_step=4e-9)
+    assert compiled == control.compile("qubit q; delay[100ns] q; x q;", DEVICE, HARDWARE, SHOTS)
+    with pytest.raises(ControlError) as raised:
         convert_to_schedule(program)
     assert (raised.value.kind, raised.value.line) == (ErrorKind.UNSUPPORTED, 1)
     assert "the unit 'dt' has no length here" in str(raised.value)
-    with pytest.raises(RfqontrolError, match="the time step is a number of seconds above 0") as raised:
+    with pytest.raises(ControlError, match="the time step is a number of seconds above 0") as raised:
         convert_to_schedule(program, time_step=0.0)
     assert raised.value.kind == ErrorKind.INVALID_INPUT
     for time_step in (math.nan, math.inf):
-        with pytest.raises(RfqontrolError, match="the time step is a number of seconds above 0") as raised:
+        with pytest.raises(ControlError, match="the time step is a number of seconds above 0") as raised:
             convert_to_schedule(program, time_step=time_step)
         assert raised.value.kind == ErrorKind.INVALID_INPUT
     # True is the number 1 to Python, and is no length of time.
@@ -178,8 +178,8 @@ def test_a_program_is_given_its_inputs_and_the_files_it_includes():
     assert schedule == convert_to_schedule(written).to_dict()
 
     one_qubit = "input float theta; qubit q; bit c; rx(theta) q; c = measure q;"
-    compiled = rfqontrol.compile(one_qubit, DEVICE, HARDWARE, SHOTS, inputs={"theta": math.pi})
-    assert compiled == rfqontrol.compile("qubit q; bit c; x q; c = measure q;", DEVICE, HARDWARE, SHOTS)
+    compiled = control.compile(one_qubit, DEVICE, HARDWARE, SHOTS, inputs={"theta": math.pi})
+    assert compiled == control.compile("qubit q; bit c; x q; c = measure q;", DEVICE, HARDWARE, SHOTS)
 
 
 @pytest.mark.parametrize(
@@ -195,7 +195,7 @@ def test_a_program_is_given_its_inputs_and_the_files_it_includes():
 def test_what_a_program_is_given_wrongly_is_refused(inputs, includes, text, place):
     program = "input float theta; include \"a.inc\";"
 
-    with pytest.raises(RfqontrolError) as raised:
+    with pytest.raises(ControlError) as raised:
         convert_to_schedule(program, inputs=inputs, includes=includes)
 
     assert raised.value.kind == ErrorKind.INVALID_INPUT
@@ -225,7 +225,7 @@ def test_a_program_with_calibrations_is_converted_to_pulses():
         "phase": 0.0,
         "label": "1",
     }
-    compiled = rfqontrol.compile(CALIBRATED, DEVICE, HARDWARE, repetitions=SHOTS)
+    compiled = control.compile(CALIBRATED, DEVICE, HARDWARE, repetitions=SHOTS)
     readout = compiled.clusters["cluster0"].to_dict()["modules"][4]["sequencers"][0]
     assert readout["acq_hardware_mapping"][0]["acq_label"] == "c"
 
@@ -261,25 +261,25 @@ def test_a_calibration_that_computes_its_pulses_compiles_as_the_one_written_out(
 
     names = [operation["name"] for operation in schedule["operations"]]
     assert names == ["Rz", "SetClockPhase"] + ["SquarePulse"] * 4
-    compiled = rfqontrol.compile(computed, DEVICE, HARDWARE, SHOTS)
-    assert compiled == rfqontrol.compile(written, DEVICE, HARDWARE, SHOTS)
+    compiled = control.compile(computed, DEVICE, HARDWARE, SHOTS)
+    assert compiled == control.compile(written, DEVICE, HARDWARE, SHOTS)
 
 
 def test_a_program_is_compiled_in_one_call_as_in_its_stages():
     schedule = convert_to_schedule(PROGRAM).to_dict()
     schedule["repetitions"] = SHOTS
-    in_stages = rfqontrol.qblox.compile(compile_to_device(Schedule.from_dict(schedule), DEVICE), HARDWARE)
+    in_stages = control.qblox.compile(compile_to_device(Schedule.from_dict(schedule), DEVICE), HARDWARE)
 
-    compiled = rfqontrol.compile(PROGRAM, DEVICE, HARDWARE, repetitions=SHOTS)
+    compiled = control.compile(PROGRAM, DEVICE, HARDWARE, repetitions=SHOTS)
 
     assert compiled == in_stages
     assert compiled.clusters["cluster0"].to_dict()["repetitions"] == SHOTS
-    assert rfqontrol.compile(PROGRAM, DEVICE, HARDWARE).clusters["cluster0"].to_dict()["repetitions"] == 1
+    assert control.compile(PROGRAM, DEVICE, HARDWARE).clusters["cluster0"].to_dict()["repetitions"] == 1
 
 
 def test_a_program_runs_and_a_value_comes_back_for_every_shot(start_emulator):
     address = start_emulator("--module", "2=qcm-rf", "--module", "4=qrm-rf")
-    instructions = rfqontrol.compile(PROGRAM, DEVICE, HARDWARE, SHOTS).clusters["cluster0"]
+    instructions = control.compile(PROGRAM, DEVICE, HARDWARE, SHOTS).clusters["cluster0"]
 
     with Cluster.connect(address, TIMEOUT) as cluster:
         cluster.prepare(instructions)
@@ -297,7 +297,7 @@ def test_a_program_plays_on_what_it_measured(start_emulator):
     address = start_emulator("--module", "2=qcm-rf", "--module", "4=qrm-rf")
     schedule = convert_to_schedule(FEEDBACK).to_dict()
 
-    instructions = rfqontrol.compile(FEEDBACK, DEVICE, HARDWARE, SHOTS).clusters["cluster0"]
+    instructions = control.compile(FEEDBACK, DEVICE, HARDWARE, SHOTS).clusters["cluster0"]
     with Cluster.connect(address, TIMEOUT) as cluster:
         cluster.prepare(instructions)
         cluster.start(instructions)
@@ -333,7 +333,7 @@ def test_a_program_plays_on_a_bit_that_is_0_and_on_what_is_left_after_an_if():
     program = "qubit q; bit c; c = measure q; if (!c) { x q; } else { y q; }"
 
     schedule = convert_to_schedule(program).to_dict()
-    instructions = rfqontrol.compile(program, DEVICE, HARDWARE, SHOTS).clusters["cluster0"]
+    instructions = control.compile(program, DEVICE, HARDWARE, SHOTS).clusters["cluster0"]
 
     conditionals = schedule["operations"][1:]
     assert [op["name"] for op in conditionals] == ["ConditionalOperation"] * 2
@@ -367,8 +367,8 @@ def test_a_program_plays_on_a_bit_that_is_0_and_on_what_is_left_after_an_if():
     ],
 )
 def test_a_program_that_is_refused_says_where(program, kind, text, place):
-    with pytest.raises(RfqontrolError) as raised:
-        rfqontrol.compile(program, DEVICE, HARDWARE)
+    with pytest.raises(ControlError) as raised:
+        control.compile(program, DEVICE, HARDWARE)
 
     assert raised.value.kind == kind
     assert text in str(raised.value)
@@ -376,8 +376,8 @@ def test_a_program_that_is_refused_says_where(program, kind, text, place):
 
 
 def test_an_error_of_a_wrong_argument_has_no_place():
-    with pytest.raises(RfqontrolError) as raised:
-        rfqontrol.compile(PROGRAM, DEVICE, HARDWARE, repetitions=0)
+    with pytest.raises(ControlError) as raised:
+        control.compile(PROGRAM, DEVICE, HARDWARE, repetitions=0)
 
     assert (raised.value.kind, raised.value.line, raised.value.column) == (
         ErrorKind.INVALID_INPUT,
@@ -390,15 +390,15 @@ def test_arguments_of_the_wrong_type_are_type_errors():
     with pytest.raises(TypeError):
         convert_to_schedule(None)
     with pytest.raises(TypeError):
-        rfqontrol.compile(PROGRAM, 3, HARDWARE)
+        control.compile(PROGRAM, 3, HARDWARE)
     with pytest.raises(TypeError):
-        rfqontrol.compile(PROGRAM, DEVICE, HARDWARE, repetitions="many")
+        control.compile(PROGRAM, DEVICE, HARDWARE, repetitions="many")
     for value in ("1", None, object()):
         with pytest.raises(TypeError, match="'inputs'\\['theta'\\] must be a bool, an int, a float"):
             convert_to_schedule("input float theta;", inputs={"theta": value})
     for repetitions in (-1, 0):
-        with pytest.raises(RfqontrolError, match="repetitions") as raised:
-            rfqontrol.compile(PROGRAM, DEVICE, HARDWARE, repetitions=repetitions)
+        with pytest.raises(ControlError, match="repetitions") as raised:
+            control.compile(PROGRAM, DEVICE, HARDWARE, repetitions=repetitions)
         assert raised.value.kind == ErrorKind.INVALID_INPUT
 
 
@@ -408,7 +408,7 @@ def test_an_input_that_is_an_array_is_given_a_list():
     schedule = convert_to_schedule(program, inputs={"places": [[0, 1], [3, 2]]}).to_dict()
 
     assert schedule["operations"] == [{"name": "X", "qubit": "q3"}]
-    with pytest.raises(RfqontrolError, match="the input 'places' has 2 here, and is given 1") as raised:
+    with pytest.raises(ControlError, match="the input 'places' has 2 here, and is given 1") as raised:
         convert_to_schedule(program, inputs={"places": [[0, 1]]})
     assert raised.value.kind == ErrorKind.INVALID_INPUT
 
@@ -429,7 +429,7 @@ cal {
 
     assert [op["name"] for op in schedule["operations"]] == ["SquarePulse"]
     assert schedule["operations"][0]["port"] == "q0:mw"
-    with pytest.raises(RfqontrolError, match="'flags' is declared in a 'cal'") as raised:
+    with pytest.raises(ControlError, match="'flags' is declared in a 'cal'") as raised:
         convert_to_schedule(program + "qubit q; if (flags[0]) x q;")
     assert raised.value.kind == ErrorKind.INVALID_INPUT
 
@@ -438,7 +438,7 @@ def test_a_program_plays_on_a_bit_that_was_measured_in_a_box():
     program = "qubit q; bit[2] c; c[1] = 1; box[2us] { c[0] = measure q; } if (c == 3) x q;"
 
     conditional = convert_to_schedule(program).to_dict()["operations"][1]
-    instructions = rfqontrol.compile(program, DEVICE, HARDWARE, SHOTS).clusters["cluster0"]
+    instructions = control.compile(program, DEVICE, HARDWARE, SHOTS).clusters["cluster0"]
 
     assert conditional["name"] == "ConditionalOperation"
     assert conditional["feedback_trigger_label"] == "q0"
@@ -450,7 +450,7 @@ def test_a_program_compiled_as_late_as_possible_does_each_gate_right_before_the_
     device_json = (Path(__file__).resolve().parents[3] / "tests/reference/devices/two_qubits.json").read_text()
     soon = DeviceConfig.from_json(device_json)
     late = DeviceConfig.from_json(device_json.replace('"asap"', '"alap"'))
-    assert late.scheduling_strategy == rfqontrol.SchedulingStrategy.ALAP
+    assert late.scheduling_strategy == control.SchedulingStrategy.ALAP
     schedule = convert_to_schedule("bit[2] c; rx(pi) $1; reset $0; c[0] = measure $0; c[1] = measure $1;")
 
     def get_starts(device):
@@ -495,7 +495,7 @@ def test_a_program_runs_and_its_outputs_are_worked_out_from_the_bits_of_each_sho
         output array[uint, 2] pair; pair[0] = int(c); pair[1] = 2;
         output bit copy; copy = c;
     """
-    instructions = rfqontrol.compile(program, DEVICE, HARDWARE, SHOTS).clusters["cluster0"]
+    instructions = control.compile(program, DEVICE, HARDWARE, SHOTS).clusters["cluster0"]
     with Cluster.connect(address, TIMEOUT) as cluster:
         cluster.prepare(instructions)
         cluster.start(instructions)
@@ -512,7 +512,7 @@ def test_a_program_runs_and_its_outputs_are_worked_out_from_the_bits_of_each_sho
     assert outputs["pair"].shape == (2,)
     assert outputs["pair"].values == tuple(value for bit in bits for value in (bit, 2))
     assert outputs["copy"].values == tuple(bool(bit) for bit in bits)
-    with pytest.raises(RfqontrolError, match="no bit 'c'") as raised:
+    with pytest.raises(ControlError, match="no bit 'c'") as raised:
         compute_outputs(program, {}, SHOTS)
     assert raised.value.kind is ErrorKind.INVALID_INPUT
 
@@ -525,7 +525,7 @@ def test_a_duration_of_a_gate_is_converted_for_a_device() -> None:
 
     schedule = convert_to_schedule(program, device=DEVICE)
     assert "IdlePulse" in str(schedule.to_dict())
-    with pytest.raises(RfqontrolError, match="without the device") as raised:
+    with pytest.raises(ControlError, match="without the device") as raised:
         convert_to_schedule(program)
     assert raised.value.kind is ErrorKind.UNSUPPORTED
 
@@ -538,5 +538,5 @@ def test_a_duration_of_a_gate_is_converted_for_a_device() -> None:
         )
     }
     assert compute_outputs(program, results, 1, device=DEVICE)["n"].values == (1,)
-    with pytest.raises(RfqontrolError, match="without the device"):
+    with pytest.raises(ControlError, match="without the device"):
         compute_outputs(program, results, 1)

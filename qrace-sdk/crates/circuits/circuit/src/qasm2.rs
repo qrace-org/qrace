@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -21,8 +21,8 @@ mod tokens;
 
 use std::collections::BTreeSet;
 
-use alqontrol_evaluator::get_standard_gate;
-use rfqontrol_error::{Error, ErrorKind, Position, Result};
+use qrace_control_error::{Error, ErrorKind, Position, Result};
+use qrace_sdk_evaluator::get_standard_gate;
 
 pub(crate) use crate::qasm2::including::parse_with_included;
 use crate::qasm2::tokens::{Token, TokenKind, get_tokens};

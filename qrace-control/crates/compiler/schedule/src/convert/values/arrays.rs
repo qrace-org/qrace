@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,8 +14,8 @@
 
 use std::collections::BTreeMap;
 
-use rfqontrol_error::{ErrorKind, Result};
-use rfqontrol_qasm::ast::{
+use qrace_control_error::{ErrorKind, Result};
+use qrace_control_qasm::ast::{
     AccessControl, ArrayReferenceDimensions, AssignmentOperator, ClassicalArgument, ClassicalType,
     ClassicalTypeKind, DiscreteSet, Expression, ExpressionKind, Identifier, IndexElement,
     IndexItem, IndexedIdentifier, RangeDefinition, Span,
@@ -952,11 +952,11 @@ fn get_selected_element(
 }
 
 /// The error of what a program has wrong.
-fn invalid(span: Span, message: &str) -> rfqontrol_error::Error {
+fn invalid(span: Span, message: &str) -> qrace_control_error::Error {
     get_error(ErrorKind::InvalidInput, span, message)
 }
 
 /// The error of what is not converted.
-fn unsupported(span: Span, message: &str) -> rfqontrol_error::Error {
+fn unsupported(span: Span, message: &str) -> qrace_control_error::Error {
     get_error(ErrorKind::Unsupported, span, message)
 }

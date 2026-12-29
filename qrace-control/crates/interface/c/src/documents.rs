@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -21,48 +21,48 @@ use std::fmt::Display;
 use std::panic::AssertUnwindSafe;
 use std::ptr;
 
-use rfqontrol::qblox::{ClusterInstructions, CompiledInstructions, HardwareConfig, Sequence};
-use rfqontrol::schedule::{QuantumDevice, Schedule, TimedSchedule};
-use rfqontrol::{Error, ErrorKind, Result};
+use qrace_control::qblox::{ClusterInstructions, CompiledInstructions, HardwareConfig, Sequence};
+use qrace_control::schedule::{QuantumDevice, Schedule, TimedSchedule};
+use qrace_control::{Error, ErrorKind, Result};
 use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::answers::get_index_error;
-use crate::error::{RfqStatus, run};
-use crate::sequence::RfqSequence;
+use crate::error::{QraceControlStatus, run};
+use crate::sequence::QraceControlSequence;
 use crate::text::{get_c_string, get_null_error, get_text, set_json};
 
-/// How the text of a document is written. Defined alike in `rfqontrol_twin.h`.
+/// How the text of a document is written. Defined alike in `qrace_twin.h`.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[allow(non_camel_case_types, clippy::upper_case_acronyms)]
-pub enum RfqFormat {
-    RFQ_FORMAT_JSON = 0,
-    RFQ_FORMAT_YAML = 1,
-    RFQ_FORMAT_TOML = 2,
+pub enum QraceControlFormat {
+    QRACE_CONTROL_FORMAT_JSON = 0,
+    QRACE_CONTROL_FORMAT_YAML = 1,
+    QRACE_CONTROL_FORMAT_TOML = 2,
 }
 
 /// A qblox-scheduler hardware configuration, checked.
-pub struct RfqHardwareConfig(pub(crate) HardwareConfig);
+pub struct QraceControlHardwareConfig(pub(crate) HardwareConfig);
 
 /// A qblox-scheduler device configuration, checked.
-pub struct RfqDeviceConfig(pub(crate) QuantumDevice);
+pub struct QraceControlDeviceConfig(pub(crate) QuantumDevice);
 
 /// A schedule of gates and pulse-level operations, checked.
-pub struct RfqSchedule(pub(crate) Schedule);
+pub struct QraceControlSchedule(pub(crate) Schedule);
 
 /// A schedule whose operations each have a time, checked.
-pub struct RfqTimedSchedule(pub(crate) TimedSchedule);
+pub struct QraceControlTimedSchedule(pub(crate) TimedSchedule);
 
 /// The instructions of each cluster, by name, and the settings of the instruments outside them.
-pub struct RfqCompiledInstructions {
+pub struct QraceControlCompiledInstructions {
     pub(crate) compiled: CompiledInstructions,
     /// The names of the clusters, and the generic settings, as the getters hand them out.
     names: Vec<CString>,
     generic: Vec<(CString, f64)>,
 }
 
-impl RfqCompiledInstructions {
+impl QraceControlCompiledInstructions {
     /// Keeps the instructions, with the names the getters hand out ready as C strings.
     pub(crate) fn new(compiled: CompiledInstructions) -> Result<Self> {
         let names = compiled
@@ -84,40 +84,40 @@ impl RfqCompiledInstructions {
 }
 
 /// What one cluster runs.
-pub struct RfqClusterInstructions(pub(crate) ClusterInstructions);
+pub struct QraceControlClusterInstructions(pub(crate) ClusterInstructions);
 
 /// Several threads may read one of these at the same time, as the reference of the C ABI says. It does
 /// not compile if one of them comes to hold what only one thread may read.
 const _: () = {
     const fn check_is_shared<T: Sync>() {}
-    check_is_shared::<RfqDeviceConfig>();
-    check_is_shared::<RfqHardwareConfig>();
-    check_is_shared::<RfqClusterInstructions>();
+    check_is_shared::<QraceControlDeviceConfig>();
+    check_is_shared::<QraceControlHardwareConfig>();
+    check_is_shared::<QraceControlClusterInstructions>();
 };
 
 /// Reads a hardware configuration from JSON or YAML text.
 ///
-/// On success `*config` is a handle to free with `rfq_hardware_config_free`; on failure it is
+/// On success `*config` is a handle to free with `qrace_control_hardware_config_free`; on failure it is
 /// null. A configuration with an attribute it should not have, one of the wrong type or one out of
-/// its range is `RFQ_INVALID_INPUT`.
+/// its range is `QRACE_CONTROL_INVALID_INPUT`.
 ///
 /// # Safety
 ///
-/// `text` must be a zero-terminated string, `format` one of `RfqFormat`, and `config` must point
+/// `text` must be a zero-terminated string, `format` one of `QraceControlFormat`, and `config` must point
 /// to memory a pointer can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_hardware_config_read(
+pub unsafe extern "C" fn qrace_control_hardware_config_read(
     text: *const c_char,
-    format: RfqFormat,
-    config: *mut *mut RfqHardwareConfig,
-) -> RfqStatus {
+    format: QraceControlFormat,
+    config: *mut *mut QraceControlHardwareConfig,
+) -> QraceControlStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         read(text, config, "config", |text| {
             let config = match format {
-                RfqFormat::RFQ_FORMAT_JSON => HardwareConfig::from_json(text)?,
-                RfqFormat::RFQ_FORMAT_YAML => HardwareConfig::from_yaml(text)?,
-                RfqFormat::RFQ_FORMAT_TOML => {
+                QraceControlFormat::QRACE_CONTROL_FORMAT_JSON => HardwareConfig::from_json(text)?,
+                QraceControlFormat::QRACE_CONTROL_FORMAT_YAML => HardwareConfig::from_yaml(text)?,
+                QraceControlFormat::QRACE_CONTROL_FORMAT_TOML => {
                     return Err(get_format_error(
                         "a hardware configuration",
                         "JSON or YAML",
@@ -125,22 +125,22 @@ pub unsafe extern "C" fn rfq_hardware_config_read(
                     ));
                 }
             };
-            Ok(RfqHardwareConfig(config))
+            Ok(QraceControlHardwareConfig(config))
         })
     }
 }
 
-/// Writes a hardware configuration to `*json`. Free it with `rfq_free_string`.
+/// Writes a hardware configuration to `*json`. Free it with `qrace_control_free_string`.
 ///
 /// # Safety
 ///
-/// `config` must be a handle from `rfq_hardware_config_read`, and `json` must point to memory a
+/// `config` must be a handle from `qrace_control_hardware_config_read`, and `json` must point to memory a
 /// pointer can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_hardware_config_to_json(
-    config: *const RfqHardwareConfig,
+pub unsafe extern "C" fn qrace_control_hardware_config_to_json(
+    config: *const QraceControlHardwareConfig,
     json: *mut *mut c_char,
-) -> RfqStatus {
+) -> QraceControlStatus {
     // SAFETY: as the caller guarantees.
     unsafe { to_json(config, "config", json, |config| &config.0) }
 }
@@ -151,30 +151,32 @@ pub unsafe extern "C" fn rfq_hardware_config_to_json(
 ///
 /// `config` must be null or a handle that was not freed before.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_hardware_config_free(config: *mut RfqHardwareConfig) {
+pub unsafe extern "C" fn qrace_control_hardware_config_free(
+    config: *mut QraceControlHardwareConfig,
+) {
     // SAFETY: as the caller guarantees.
     unsafe { free(config) }
 }
 
-/// Reads a device configuration from JSON or YAML text, as `rfq_hardware_config_read` reads a
-/// hardware configuration. Free it with `rfq_device_config_free`.
+/// Reads a device configuration from JSON or YAML text, as `qrace_control_hardware_config_read` reads a
+/// hardware configuration. Free it with `qrace_control_device_config_free`.
 ///
 /// # Safety
 ///
-/// As for `rfq_hardware_config_read`.
+/// As for `qrace_control_hardware_config_read`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_device_config_read(
+pub unsafe extern "C" fn qrace_control_device_config_read(
     text: *const c_char,
-    format: RfqFormat,
-    config: *mut *mut RfqDeviceConfig,
-) -> RfqStatus {
+    format: QraceControlFormat,
+    config: *mut *mut QraceControlDeviceConfig,
+) -> QraceControlStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         read(text, config, "config", |text| {
             let config = match format {
-                RfqFormat::RFQ_FORMAT_JSON => QuantumDevice::from_json(text)?,
-                RfqFormat::RFQ_FORMAT_YAML => QuantumDevice::from_yaml(text)?,
-                RfqFormat::RFQ_FORMAT_TOML => {
+                QraceControlFormat::QRACE_CONTROL_FORMAT_JSON => QuantumDevice::from_json(text)?,
+                QraceControlFormat::QRACE_CONTROL_FORMAT_YAML => QuantumDevice::from_yaml(text)?,
+                QraceControlFormat::QRACE_CONTROL_FORMAT_TOML => {
                     return Err(get_format_error(
                         "a device configuration",
                         "JSON or YAML",
@@ -182,22 +184,22 @@ pub unsafe extern "C" fn rfq_device_config_read(
                     ));
                 }
             };
-            Ok(RfqDeviceConfig(config))
+            Ok(QraceControlDeviceConfig(config))
         })
     }
 }
 
-/// Writes a device configuration to `*json`. Free it with `rfq_free_string`.
+/// Writes a device configuration to `*json`. Free it with `qrace_control_free_string`.
 ///
 /// # Safety
 ///
-/// `config` must be a handle from `rfq_device_config_read`, and `json` must point to memory a
+/// `config` must be a handle from `qrace_control_device_config_read`, and `json` must point to memory a
 /// pointer can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_device_config_to_json(
-    config: *const RfqDeviceConfig,
+pub unsafe extern "C" fn qrace_control_device_config_to_json(
+    config: *const QraceControlDeviceConfig,
     json: *mut *mut c_char,
-) -> RfqStatus {
+) -> QraceControlStatus {
     // SAFETY: as the caller guarantees.
     unsafe { to_json(config, "config", json, |config| &config.0) }
 }
@@ -208,70 +210,70 @@ pub unsafe extern "C" fn rfq_device_config_to_json(
 ///
 /// `config` must be null or a handle that was not freed before.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_device_config_free(config: *mut RfqDeviceConfig) {
+pub unsafe extern "C" fn qrace_control_device_config_free(config: *mut QraceControlDeviceConfig) {
     // SAFETY: as the caller guarantees.
     unsafe { free(config) }
 }
 
 /// Reads a schedule of gates and pulse-level operations from JSON: `name`, `repetitions`,
-/// `clocks` and `operations`. Free it with `rfq_schedule_free`.
+/// `clocks` and `operations`. Free it with `qrace_control_schedule_free`.
 ///
 /// # Safety
 ///
-/// As for `rfq_hardware_config_read`.
+/// As for `qrace_control_hardware_config_read`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_schedule_read(
+pub unsafe extern "C" fn qrace_control_schedule_read(
     text: *const c_char,
-    format: RfqFormat,
-    schedule: *mut *mut RfqSchedule,
-) -> RfqStatus {
+    format: QraceControlFormat,
+    schedule: *mut *mut QraceControlSchedule,
+) -> QraceControlStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         read(text, schedule, "schedule", |text| {
             let schedule = match format {
-                RfqFormat::RFQ_FORMAT_JSON => Schedule::from_json(text)?,
+                QraceControlFormat::QRACE_CONTROL_FORMAT_JSON => Schedule::from_json(text)?,
                 _ => return Err(get_format_error("a schedule", "JSON", format)),
             };
-            Ok(RfqSchedule(schedule))
+            Ok(QraceControlSchedule(schedule))
         })
     }
 }
 
-/// Writes a schedule to `*json`. Free it with `rfq_free_string`.
+/// Writes a schedule to `*json`. Free it with `qrace_control_free_string`.
 ///
 /// # Safety
 ///
 /// `schedule` must be a handle of a schedule, and `json` must point to memory a pointer can be
 /// written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_schedule_to_json(
-    schedule: *const RfqSchedule,
+pub unsafe extern "C" fn qrace_control_schedule_to_json(
+    schedule: *const QraceControlSchedule,
     json: *mut *mut c_char,
-) -> RfqStatus {
+) -> QraceControlStatus {
     // SAFETY: as the caller guarantees.
     unsafe { to_json(schedule, "schedule", json, |schedule| &schedule.0) }
 }
 
 /// Makes a copy of a schedule that is run `repetitions` times, at least once. On success
-/// `*repeated` is a handle to free with `rfq_schedule_free`; on failure it is null.
+/// `*repeated` is a handle to free with `qrace_control_schedule_free`; on failure it is null.
 ///
 /// # Safety
 ///
 /// `schedule` must be a handle of a schedule, and `repeated` must point to memory a pointer can
 /// be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_schedule_with_repetitions(
-    schedule: *const RfqSchedule,
+pub unsafe extern "C" fn qrace_control_schedule_with_repetitions(
+    schedule: *const QraceControlSchedule,
     repetitions: u32,
-    repeated: *mut *mut RfqSchedule,
-) -> RfqStatus {
+    repeated: *mut *mut QraceControlSchedule,
+) -> QraceControlStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put(repeated, "repeated", || {
             let mut repeated = get(schedule, "schedule")?.0.clone();
             repeated.repetitions = repetitions;
             repeated.check()?;
-            Ok(RfqSchedule(repeated))
+            Ok(QraceControlSchedule(repeated))
         })
     }
 }
@@ -282,45 +284,45 @@ pub unsafe extern "C" fn rfq_schedule_with_repetitions(
 ///
 /// `schedule` must be null or a handle that was not freed before.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_schedule_free(schedule: *mut RfqSchedule) {
+pub unsafe extern "C" fn qrace_control_schedule_free(schedule: *mut QraceControlSchedule) {
     // SAFETY: as the caller guarantees.
     unsafe { free(schedule) }
 }
 
-/// Reads a timed schedule from JSON. Free it with `rfq_timed_schedule_free`.
+/// Reads a timed schedule from JSON. Free it with `qrace_control_timed_schedule_free`.
 ///
 /// # Safety
 ///
-/// As for `rfq_hardware_config_read`.
+/// As for `qrace_control_hardware_config_read`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_timed_schedule_read(
+pub unsafe extern "C" fn qrace_control_timed_schedule_read(
     text: *const c_char,
-    format: RfqFormat,
-    schedule: *mut *mut RfqTimedSchedule,
-) -> RfqStatus {
+    format: QraceControlFormat,
+    schedule: *mut *mut QraceControlTimedSchedule,
+) -> QraceControlStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         read(text, schedule, "schedule", |text| {
             let schedule = match format {
-                RfqFormat::RFQ_FORMAT_JSON => TimedSchedule::from_json(text)?,
+                QraceControlFormat::QRACE_CONTROL_FORMAT_JSON => TimedSchedule::from_json(text)?,
                 _ => return Err(get_format_error("a timed schedule", "JSON", format)),
             };
-            Ok(RfqTimedSchedule(schedule))
+            Ok(QraceControlTimedSchedule(schedule))
         })
     }
 }
 
-/// Writes a timed schedule to `*json`. Free it with `rfq_free_string`.
+/// Writes a timed schedule to `*json`. Free it with `qrace_control_free_string`.
 ///
 /// # Safety
 ///
 /// `schedule` must be a handle of a timed schedule, and `json` must point to memory a pointer can
 /// be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_timed_schedule_to_json(
-    schedule: *const RfqTimedSchedule,
+pub unsafe extern "C" fn qrace_control_timed_schedule_to_json(
+    schedule: *const QraceControlTimedSchedule,
     json: *mut *mut c_char,
-) -> RfqStatus {
+) -> QraceControlStatus {
     // SAFETY: as the caller guarantees.
     unsafe { to_json(schedule, "schedule", json, |schedule| &schedule.0) }
 }
@@ -331,42 +333,44 @@ pub unsafe extern "C" fn rfq_timed_schedule_to_json(
 ///
 /// `schedule` must be null or a handle that was not freed before.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_timed_schedule_free(schedule: *mut RfqTimedSchedule) {
+pub unsafe extern "C" fn qrace_control_timed_schedule_free(
+    schedule: *mut QraceControlTimedSchedule,
+) {
     // SAFETY: as the caller guarantees.
     unsafe { free(schedule) }
 }
 
 /// Writes compiled instructions to `*json`: an object from cluster name to that cluster's
 /// instructions, and beside them, under `generic`, what to set the local oscillators outside the
-/// clusters to, if any. Free it with `rfq_free_string`.
+/// clusters to, if any. Free it with `qrace_control_free_string`.
 ///
 /// # Safety
 ///
 /// `compiled` must be a handle of compiled instructions, and `json` must point to memory a pointer
 /// can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_compiled_instructions_to_json(
-    compiled: *const RfqCompiledInstructions,
+pub unsafe extern "C" fn qrace_control_compiled_instructions_to_json(
+    compiled: *const QraceControlCompiledInstructions,
     json: *mut *mut c_char,
-) -> RfqStatus {
+) -> QraceControlStatus {
     // SAFETY: as the caller guarantees.
     unsafe { to_json(compiled, "compiled", json, |compiled| &compiled.compiled) }
 }
 
 /// Writes to `*instructions` a handle of the instructions of the cluster `name`, which
-/// `rfq_qblox_prepare` takes. Free it with `rfq_cluster_instructions_free`. Fails with
-/// `RFQ_INVALID_INPUT`, and writes null, if no such cluster was compiled for.
+/// `qrace_control_qblox_prepare` takes. Free it with `qrace_control_cluster_instructions_free`. Fails with
+/// `QRACE_CONTROL_INVALID_INPUT`, and writes null, if no such cluster was compiled for.
 ///
 /// # Safety
 ///
 /// `compiled` must be a handle of compiled instructions, `name` a zero-terminated string, and
 /// `instructions` must point to memory a pointer can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_compiled_instructions_get_cluster(
-    compiled: *const RfqCompiledInstructions,
+pub unsafe extern "C" fn qrace_control_compiled_instructions_get_cluster(
+    compiled: *const QraceControlCompiledInstructions,
     name: *const c_char,
-    instructions: *mut *mut RfqClusterInstructions,
-) -> RfqStatus {
+    instructions: *mut *mut QraceControlClusterInstructions,
+) -> QraceControlStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put(instructions, "instructions", || {
@@ -375,7 +379,7 @@ pub unsafe extern "C" fn rfq_compiled_instructions_get_cluster(
             let Some(cluster) = compiled.compiled.clusters.get(name) else {
                 return Err(get_cluster_error(name, &compiled.compiled));
             };
-            Ok(RfqClusterInstructions(cluster.clone()))
+            Ok(QraceControlClusterInstructions(cluster.clone()))
         })
     }
 }
@@ -387,10 +391,10 @@ pub unsafe extern "C" fn rfq_compiled_instructions_get_cluster(
 /// `compiled` must be a handle of compiled instructions, and `count` must point to memory a
 /// `size_t` can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_compiled_instructions_get_name_count(
-    compiled: *const RfqCompiledInstructions,
+pub unsafe extern "C" fn qrace_control_compiled_instructions_get_name_count(
+    compiled: *const QraceControlCompiledInstructions,
     count: *mut usize,
-) -> RfqStatus {
+) -> QraceControlStatus {
     run(AssertUnwindSafe(|| {
         // SAFETY: as the caller guarantees.
         let compiled = unsafe { get(compiled, "compiled") }?;
@@ -404,7 +408,7 @@ pub unsafe extern "C" fn rfq_compiled_instructions_get_name_count(
 }
 
 /// Writes to `*name` the name of the cluster at `index`, from 0, which
-/// `rfq_compiled_instructions_get_cluster` takes. The string is valid until the instructions are
+/// `qrace_control_compiled_instructions_get_cluster` takes. The string is valid until the instructions are
 /// freed.
 ///
 /// # Safety
@@ -412,11 +416,11 @@ pub unsafe extern "C" fn rfq_compiled_instructions_get_name_count(
 /// `compiled` must be a handle of compiled instructions, and `name` must point to memory a pointer
 /// can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_compiled_instructions_get_name(
-    compiled: *const RfqCompiledInstructions,
+pub unsafe extern "C" fn qrace_control_compiled_instructions_get_name(
+    compiled: *const QraceControlCompiledInstructions,
     index: usize,
     name: *mut *const c_char,
-) -> RfqStatus {
+) -> QraceControlStatus {
     run(AssertUnwindSafe(|| {
         // SAFETY: as the caller guarantees.
         let compiled = unsafe { get(compiled, "compiled") }?;
@@ -437,12 +441,12 @@ pub unsafe extern "C" fn rfq_compiled_instructions_get_name(
 ///
 /// # Safety
 ///
-/// As for `rfq_compiled_instructions_get_name_count`.
+/// As for `qrace_control_compiled_instructions_get_name_count`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_compiled_instructions_get_generic_count(
-    compiled: *const RfqCompiledInstructions,
+pub unsafe extern "C" fn qrace_control_compiled_instructions_get_generic_count(
+    compiled: *const QraceControlCompiledInstructions,
     count: *mut usize,
-) -> RfqStatus {
+) -> QraceControlStatus {
     run(AssertUnwindSafe(|| {
         // SAFETY: as the caller guarantees.
         let compiled = unsafe { get(compiled, "compiled") }?;
@@ -464,12 +468,12 @@ pub unsafe extern "C" fn rfq_compiled_instructions_get_generic_count(
 /// `compiled` must be a handle of compiled instructions, and `name` and `value` must point to
 /// memory a pointer and a double can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_compiled_instructions_get_generic(
-    compiled: *const RfqCompiledInstructions,
+pub unsafe extern "C" fn qrace_control_compiled_instructions_get_generic(
+    compiled: *const QraceControlCompiledInstructions,
     index: usize,
     name: *mut *const c_char,
     value: *mut f64,
-) -> RfqStatus {
+) -> QraceControlStatus {
     run(AssertUnwindSafe(|| {
         // SAFETY: as the caller guarantees.
         let compiled = unsafe { get(compiled, "compiled") }?;
@@ -495,74 +499,76 @@ pub unsafe extern "C" fn rfq_compiled_instructions_get_generic(
 ///
 /// `compiled` must be null or a handle that was not freed before.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_compiled_instructions_free(compiled: *mut RfqCompiledInstructions) {
+pub unsafe extern "C" fn qrace_control_compiled_instructions_free(
+    compiled: *mut QraceControlCompiledInstructions,
+) {
     // SAFETY: as the caller guarantees.
     unsafe { free(compiled) }
 }
 
-/// Reads one cluster's instructions from JSON, as `rfq_cluster_instructions_to_json` writes them.
-/// An attribute they do not have, or one of the wrong type, is `RFQ_INVALID_INPUT`. Free them with
-/// `rfq_cluster_instructions_free`.
+/// Reads one cluster's instructions from JSON, as `qrace_control_cluster_instructions_to_json` writes them.
+/// An attribute they do not have, or one of the wrong type, is `QRACE_CONTROL_INVALID_INPUT`. Free them with
+/// `qrace_control_cluster_instructions_free`.
 ///
 /// # Safety
 ///
-/// As for `rfq_hardware_config_read`.
+/// As for `qrace_control_hardware_config_read`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_cluster_instructions_read(
+pub unsafe extern "C" fn qrace_control_cluster_instructions_read(
     text: *const c_char,
-    format: RfqFormat,
-    instructions: *mut *mut RfqClusterInstructions,
-) -> RfqStatus {
+    format: QraceControlFormat,
+    instructions: *mut *mut QraceControlClusterInstructions,
+) -> QraceControlStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         read(text, instructions, "instructions", |text| {
             let instructions = match format {
-                RfqFormat::RFQ_FORMAT_JSON => read_instructions(text)?,
+                QraceControlFormat::QRACE_CONTROL_FORMAT_JSON => read_instructions(text)?,
                 _ => return Err(get_format_error("a cluster's instructions", "JSON", format)),
             };
-            Ok(RfqClusterInstructions(instructions))
+            Ok(QraceControlClusterInstructions(instructions))
         })
     }
 }
 
 /// Reads what a sequencer runs from JSON, in the layout of qblox-instruments' sequence files:
 /// `program`, and `waveforms`, `weights` and `acquisitions` by name, each of which may be left
-/// out; one that is `null` counts as left out. It is checked as `rfq_sequence_new` checks it. An attribute a sequence lacks, a name that
+/// out; one that is `null` counts as left out. It is checked as `qrace_control_sequence_new` checks it. An attribute a sequence lacks, a name that
 /// is given twice and a list where an object belongs are refused. Free it with
-/// `rfq_sequence_free`.
+/// `qrace_control_sequence_free`.
 ///
 /// # Safety
 ///
-/// As for `rfq_hardware_config_read`.
+/// As for `qrace_control_hardware_config_read`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_sequence_read(
+pub unsafe extern "C" fn qrace_control_sequence_read(
     text: *const c_char,
-    format: RfqFormat,
-    sequence: *mut *mut RfqSequence,
-) -> RfqStatus {
+    format: QraceControlFormat,
+    sequence: *mut *mut QraceControlSequence,
+) -> QraceControlStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         read(text, sequence, "sequence", |text| {
             let sequence = match format {
-                RfqFormat::RFQ_FORMAT_JSON => Sequence::from_json(text)?,
+                QraceControlFormat::QRACE_CONTROL_FORMAT_JSON => Sequence::from_json(text)?,
                 _ => return Err(get_format_error("a sequence", "JSON", format)),
             };
-            Ok(RfqSequence(sequence))
+            Ok(QraceControlSequence(sequence))
         })
     }
 }
 
-/// Writes one cluster's instructions to `*json`. Free it with `rfq_free_string`.
+/// Writes one cluster's instructions to `*json`. Free it with `qrace_control_free_string`.
 ///
 /// # Safety
 ///
 /// `instructions` must be a handle of a cluster's instructions, and `json` must point to memory a
 /// pointer can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_cluster_instructions_to_json(
-    instructions: *const RfqClusterInstructions,
+pub unsafe extern "C" fn qrace_control_cluster_instructions_to_json(
+    instructions: *const QraceControlClusterInstructions,
     json: *mut *mut c_char,
-) -> RfqStatus {
+) -> QraceControlStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         to_json(instructions, "instructions", json, |instructions| {
@@ -577,7 +583,9 @@ pub unsafe extern "C" fn rfq_cluster_instructions_to_json(
 ///
 /// `instructions` must be null or a handle that was not freed before.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_cluster_instructions_free(instructions: *mut RfqClusterInstructions) {
+pub unsafe extern "C" fn qrace_control_cluster_instructions_free(
+    instructions: *mut QraceControlClusterInstructions,
+) {
     // SAFETY: as the caller guarantees.
     unsafe { free(instructions) }
 }
@@ -593,7 +601,7 @@ unsafe fn read<H>(
     output: *mut *mut H,
     name: &str,
     parse: impl FnOnce(&str) -> Result<H>,
-) -> RfqStatus {
+) -> QraceControlStatus {
     // SAFETY: as the caller guarantees.
     unsafe { put(output, name, || parse(get_text(text, "text")?)) }
 }
@@ -609,7 +617,7 @@ pub(crate) unsafe fn put<T>(
     output: *mut *mut T,
     name: &str,
     make: impl FnOnce() -> Result<T>,
-) -> RfqStatus {
+) -> QraceControlStatus {
     run(AssertUnwindSafe(|| {
         if output.is_null() {
             return Err(get_null_error(name));
@@ -646,7 +654,7 @@ unsafe fn to_json<H, T: Serialize>(
     name: &str,
     json: *mut *mut c_char,
     value: impl FnOnce(&H) -> &T,
-) -> RfqStatus {
+) -> QraceControlStatus {
     run(AssertUnwindSafe(|| {
         // SAFETY: as the caller guarantees.
         let handle = unsafe { get(handle, name) }?;
@@ -676,11 +684,11 @@ pub(crate) unsafe fn free<H>(handle: *mut H) {
 }
 
 /// The error of text in a format that `what` is not read from.
-fn get_format_error(what: &str, formats: &str, format: RfqFormat) -> Error {
+fn get_format_error(what: &str, formats: &str, format: QraceControlFormat) -> Error {
     let format = match format {
-        RfqFormat::RFQ_FORMAT_JSON => "JSON",
-        RfqFormat::RFQ_FORMAT_YAML => "YAML",
-        RfqFormat::RFQ_FORMAT_TOML => "TOML",
+        QraceControlFormat::QRACE_CONTROL_FORMAT_JSON => "JSON",
+        QraceControlFormat::QRACE_CONTROL_FORMAT_YAML => "YAML",
+        QraceControlFormat::QRACE_CONTROL_FORMAT_TOML => "TOML",
     };
     let message = format!("{what} is read from {formats}, not from {format}");
     Error::new(ErrorKind::InvalidInput, message)

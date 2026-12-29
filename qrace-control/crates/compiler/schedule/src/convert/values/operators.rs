@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,8 +12,8 @@
 
 //! The operators, casts and built-in functions of OpenQASM's classical values.
 
-use rfqontrol_error::ErrorKind;
-use rfqontrol_qasm::ast::{AssignmentOperator, BinaryOperator, UnaryOperator};
+use qrace_control_error::ErrorKind;
+use qrace_control_qasm::ast::{AssignmentOperator, BinaryOperator, UnaryOperator};
 
 use super::{MAX_WIDTH, Refusal, Type, Value, WHOLE_LIMIT};
 

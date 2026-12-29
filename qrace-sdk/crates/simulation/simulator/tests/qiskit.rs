@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -15,7 +15,7 @@
 
 mod utils;
 
-use alqontrol_simulator::{Complex64, NoiseModel, Relaxation};
+use qrace_sdk_simulator::{Complex64, NoiseModel, Relaxation};
 use serde_json::Value;
 
 use crate::utils::{count_with_noise, get_state};

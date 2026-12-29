@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,7 +14,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:rfqontrol_tuner/rfqontrol_tuner.dart';
+import 'package:qrace_tuner/qrace_tuner.dart';
 
 import 'utils/checks.dart';
 import 'utils/two_transmons.dart';
@@ -60,7 +60,7 @@ Future<void> main() async {
 
   await test('what a session records is analysed to the same fits', () async {
     final twin = await startTwin();
-    final output = Directory.systemTemp.createTempSync('rfqontrol-tuner-');
+    final output = Directory.systemTemp.createTempSync('qrace-tuner-');
     final session = await openSession(twin.clusterAddress, output: output.path);
 
     final run = await session.runNode(_resonator);

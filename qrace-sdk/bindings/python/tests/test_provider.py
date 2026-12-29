@@ -1,6 +1,6 @@
-# This code is part of alqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -19,8 +19,8 @@ from utils.circuits import make_bell_pair
 from utils.files import get_path
 from utils.stand_in import start_stand_in
 
-import alqontrol
-from alqontrol import AlqontrolError, ErrorKind, JobStatus, Provider
+import qrace
+from qrace import ErrorKind, JobStatus, Provider, QraceError
 
 TOKEN = "app-token"
 
@@ -48,7 +48,7 @@ def test_the_backends_of_a_server_are_listed(provider):
 
 def test_a_circuit_is_fitted_to_a_backend_run_and_counted(provider):
     backend = provider.get_backend("sim_3q")
-    fitted = alqontrol.transpile(make_bell_pair(), backend.target())
+    fitted = qrace.transpile(make_bell_pair(), backend.target())
 
     job = backend.run(fitted.circuit, shots=100)
 
@@ -83,7 +83,7 @@ def test_a_job_is_cancelled(provider):
     job.cancel()
 
     assert job.status() == JobStatus.CANCELLED
-    with pytest.raises(AlqontrolError, match="was cancelled") as caught:
+    with pytest.raises(QraceError, match="was cancelled") as caught:
         job.result()
     assert caught.value.kind == ErrorKind.BACKEND_ERROR
 
@@ -112,19 +112,19 @@ def test_a_timeout_that_is_no_time_is_refused(provider):
 
 
 def test_what_goes_wrong_has_a_kind_of_its_own(url, provider):
-    with pytest.raises(AlqontrolError, match="qubit 0 is not calibrated") as failed:
+    with pytest.raises(QraceError, match="qubit 0 is not calibrated") as failed:
         provider.job("failed-job").result()
     assert failed.value.kind == ErrorKind.BACKEND_ERROR
 
-    with pytest.raises(AlqontrolError, match="at most 1000000 shots") as refused:
+    with pytest.raises(QraceError, match="at most 1000000 shots") as refused:
         provider.get_backend("sim_3q").run(make_bell_pair(), shots=1_000_001)
     assert refused.value.kind == ErrorKind.INVALID_INPUT
 
-    with pytest.raises(AlqontrolError, match="the token is not valid") as unknown:
+    with pytest.raises(QraceError, match="the token is not valid") as unknown:
         Provider(url, "another").backends()
     assert unknown.value.kind == ErrorKind.INVALID_INPUT
 
-    with pytest.raises(AlqontrolError) as unreachable:
+    with pytest.raises(QraceError) as unreachable:
         # Nothing listens on port 1.
         Provider("http://127.0.0.1:1").backends()
     assert unreachable.value.kind == ErrorKind.CONNECTION_ERROR
@@ -137,11 +137,11 @@ def test_a_client_with_a_key_sends_jobs_for_its_users(url):
     job = of_ada.get_backend("sim_3q").run(make_bell_pair(), shots=10)
 
     assert of_ada.job(job.job_id).result().get_counts() == {"00": 5, "11": 5}
-    with pytest.raises(AlqontrolError):
+    with pytest.raises(QraceError):
         backend_itself.for_user("bob").job(job.job_id)
 
 
 def test_a_key_that_cannot_be_read_is_refused(url, tmp_path):
-    with pytest.raises(AlqontrolError, match="missing.key") as missing:
+    with pytest.raises(QraceError, match="missing.key") as missing:
         Provider.with_key(url, "lab", tmp_path / "missing.key")
     assert missing.value.kind == ErrorKind.INVALID_INPUT

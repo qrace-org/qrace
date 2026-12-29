@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -26,11 +26,11 @@ DynamicLibrary openLibrary(String name) {
   if (inPackage != null && inPackage.existsSync()) {
     return DynamicLibrary.open(inPackage.path);
   }
-  throw UnsupportedError('there is no $file for ${Abi.current()} in alqontrol, nor at ${besideProgram.path}');
+  throw UnsupportedError('there is no $file for ${Abi.current()} in qrace, nor at ${besideProgram.path}');
 }
 
 File? _findInPackage(String file) {
-  final uri = Uri.parse('package:alqontrol/src/native/${Abi.current()}/$file');
+  final uri = Uri.parse('package:qrace/src/native/${Abi.current()}/$file');
   try {
     final resolved = Isolate.resolvePackageUriSync(uri);
     return resolved == null ? null : File.fromUri(resolved);

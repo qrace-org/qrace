@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,13 +14,15 @@
 
 use std::collections::BTreeSet;
 
-use rfqontrol_error::{Error, ErrorKind, Result};
-use rfqontrol_schedule::QuantumDevice;
-use rfqontrol_schedule::device::{BasicTransmonElement, CompositeSquareEdge, DeviceElement, Edge};
+use qrace_control_error::{Error, ErrorKind, Result};
+use qrace_control_schedule::QuantumDevice;
+use qrace_control_schedule::device::{
+    BasicTransmonElement, CompositeSquareEdge, DeviceElement, Edge,
+};
 
 /// The most qubits a target has: a distance is kept for every pair of them, which takes 32 MB.
 pub const MAX_TARGET_QUBITS: usize = 2048;
-/// What rfqontrol plays as one pulse or none on one qubit, and as one pulse between two.
+/// What qrace-control plays as one pulse or none on one qubit, and as one pulse between two.
 const DEVICE_GATES: [&str; 4] = ["rx", "ry", "rz", "cz"];
 
 /// A device, as the transpiler sees it.
@@ -44,12 +46,12 @@ impl Target {
         }
     }
 
-    /// The device a device configuration of rfqontrol describes, from the text of its JSON or
+    /// The device a device configuration of qrace-control describes, from the text of its JSON or
     /// YAML file.
     ///
-    /// Qubit `n` is the element rfqontrol plays `$n` on: `q<n>`, or the one `program_rules`
+    /// Qubit `n` is the element qrace-control plays `$n` on: `q<n>`, or the one `program_rules`
     /// names. A qubit or a coupling whose pulses are not calibrated is left out, since
-    /// rfqontrol would refuse a gate on it.
+    /// qrace-control would refuse a gate on it.
     pub fn from_device_config(text: &str) -> Result<Self> {
         let device = QuantumDevice::from_json_or_yaml(text)?;
         let names = get_qubit_names(&device)?;
@@ -85,7 +87,7 @@ fn get_qubit_names(device: &QuantumDevice) -> Result<Vec<String>> {
     Ok((0..num_qubits).map(|number| format!("q{number}")).collect())
 }
 
-/// The number of a qubit named as rfqontrol names them: 3 for `q3`.
+/// The number of a qubit named as qrace-control names them: 3 for `q3`.
 fn get_number(name: &str) -> Option<usize> {
     let digits = name.strip_prefix('q')?;
     let number: u16 = digits.parse().ok()?;
@@ -131,7 +133,7 @@ fn get_coupling_map(
     pairs.into_iter().collect()
 }
 
-/// Whether rfqontrol plays a `cz` on two elements. The edge from the control to the target is
+/// Whether qrace-control plays a `cz` on two elements. The edge from the control to the target is
 /// the one it plays, and without one the edge from the target to the control.
 fn has_controlled_z(device: &QuantumDevice, control: &str, target: &str) -> bool {
     for (parent, child) in [(control, target), (target, control)] {
@@ -139,7 +141,7 @@ fn has_controlled_z(device: &QuantumDevice, control: &str, target: &str) -> bool
         if edges.is_empty() {
             continue;
         }
-        // Of several edges, rfqontrol takes the one named after the two elements.
+        // Of several edges, qrace-control takes the one named after the two elements.
         let usual = format!("{parent}_{child}");
         let edge = match edges.as_slice() {
             [(_, only)] => Some(only),

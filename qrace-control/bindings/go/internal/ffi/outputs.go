@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,7 +14,7 @@ package ffi
 
 /*
 #include <stdlib.h>
-#include "rfqontrol.h"
+#include "qrace_control.h"
 */
 import "C"
 
@@ -50,28 +50,28 @@ func ComputeOutputs(program string, options *ConversionOptions, results []Result
 		return nil, err
 	}
 	defer runtime.KeepAlive(options)
-	var cOutputs *C.RfqOutputs
-	err = call(func() C.RfqStatus {
-		return C.rfq_compute_outputs(cProgram, options.get(), unsafe.SliceData(written),
+	var cOutputs *C.QraceControlOutputs
+	err = call(func() C.QraceControlStatus {
+		return C.qrace_control_compute_outputs(cProgram, options.get(), unsafe.SliceData(written),
 			C.size_t(len(written)), C.uint32_t(repetitions), &cOutputs)
 	})
 	if err != nil {
 		return nil, err
 	}
-	defer C.rfq_outputs_free(cOutputs)
+	defer C.qrace_control_outputs_free(cOutputs)
 	return getOutputs(cOutputs)
 }
 
 // getOutputs copies the library's outputs into Go.
-func getOutputs(cOutputs *C.RfqOutputs) ([]Output, error) {
+func getOutputs(cOutputs *C.QraceControlOutputs) ([]Output, error) {
 	var count C.size_t
-	if err := call(func() C.RfqStatus { return C.rfq_outputs_get_count(cOutputs, &count) }); err != nil {
+	if err := call(func() C.QraceControlStatus { return C.qrace_control_outputs_get_count(cOutputs, &count) }); err != nil {
 		return nil, err
 	}
 	outputs := make([]Output, count)
 	for index := range outputs {
-		var output C.RfqOutput
-		if err := call(func() C.RfqStatus { return C.rfq_outputs_get(cOutputs, C.size_t(index), &output) }); err != nil {
+		var output C.QraceControlOutput
+		if err := call(func() C.QraceControlStatus { return C.qrace_control_outputs_get(cOutputs, C.size_t(index), &output) }); err != nil {
 			return nil, err
 		}
 		outputs[index] = getOutput(&output)
@@ -79,7 +79,7 @@ func getOutputs(cOutputs *C.RfqOutputs) ([]Output, error) {
 	return outputs, nil
 }
 
-func getOutput(output *C.RfqOutput) Output {
+func getOutput(output *C.QraceControlOutput) Output {
 	copied := Output{
 		Name:  C.GoString(output.name),
 		Type:  uint32(output.output_type),
@@ -91,9 +91,9 @@ func getOutput(output *C.RfqOutput) Output {
 	}
 	length := int(output.length)
 	switch output.output_type {
-	case C.RFQ_OUTPUT_BOOL, C.RFQ_OUTPUT_BIT:
+	case C.QRACE_CONTROL_OUTPUT_BOOL, C.QRACE_CONTROL_OUTPUT_BIT:
 		copied.Bools = slices.Clone(getSlice[bool](output.bools, length))
-	case C.RFQ_OUTPUT_INT, C.RFQ_OUTPUT_UINT:
+	case C.QRACE_CONTROL_OUTPUT_INT, C.QRACE_CONTROL_OUTPUT_UINT:
 		copied.Integers = slices.Clone(getSlice[int64](output.integers, length))
 	default:
 		copied.Floats = slices.Clone(getSlice[float64](output.floats, length))

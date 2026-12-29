@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -12,8 +12,8 @@
 
 //! The linear discrimination of IQ points into states, with the calibration's coefficients
 
-use bcc_config::device_parameters::DeviceCalibration;
 use num_complex::Complex64;
+use qrace_backend_config::device_parameters::DeviceCalibration;
 use serde_json::Value;
 
 use crate::{ResultsError, invalid};

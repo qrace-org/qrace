@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -27,10 +27,10 @@ class StandIn {
 public:
     /// Starts it from the folder of the repository, and waits until it says where it is.
     explicit StandIn(const std::filesystem::path& repository) {
-        const std::filesystem::path output = std::filesystem::temp_directory_path() / "alqontrol-stand-in-cpp.txt";
+        const std::filesystem::path output = std::filesystem::temp_directory_path() / "qrace-sdk-stand-in-cpp.txt";
         std::filesystem::remove(output);
         const std::string command = "cd '" + repository.string()
-            + "' && exec cargo run --quiet --release --locked --package alqontrol-stand-in > '" + output.string() + "'";
+            + "' && exec cargo run --quiet --release --locked --package qrace-sdk-stand-in > '" + output.string() + "'";
         // Its input is a pipe of ours: it stops when that closes.
         input_.reset(popen(command.c_str(), "w"));
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::minutes(10);

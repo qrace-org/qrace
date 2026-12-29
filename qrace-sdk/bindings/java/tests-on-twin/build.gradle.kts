@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-// Needs the package of rfqontrol: scripts/test-on-twin.sh makes it, and runs these tests.
+// Needs the package of qrace-control: scripts/test-on-twin.sh makes it, and runs these tests.
 plugins {
     java
 }
@@ -22,13 +22,13 @@ val javaVersion = 22
 repositories {
     mavenCentral()
     maven {
-        url = uri(providers.gradleProperty("rfqontrolPackages").get())
+        url = uri(providers.gradleProperty("controlPackages").get())
     }
 }
 
 dependencies {
-    testImplementation("placeholder:alqontrol:2026.12.0")
-    testImplementation("placeholder:rfqontrol:2026.12.0")
+    testImplementation("io.github.qrace-org:qrace:2026.12.0")
+    testImplementation("io.github.qrace-org:qrace-control:2026.12.0")
     testImplementation("org.junit.jupiter:junit-jupiter:$junitVersion")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:$junitVersion")
 }

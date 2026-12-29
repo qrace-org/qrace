@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! `alq fmt`: programs printed, written back or checked.
+//! `qrace fmt`: programs printed, written back or checked.
 
 use super::{PIPED_IN, describe, read_text};
 use crate::arguments::FmtArguments;
@@ -54,7 +54,7 @@ impl Program<'_> {
 
 fn read_program(file: &str) -> Result<Program<'_>, String> {
     let text = read_text(file)?;
-    let formatted = alqontrol::format_qasm(&text).map_err(|error| describe(file, &error))?;
+    let formatted = qrace_sdk::format_qasm(&text).map_err(|error| describe(file, &error))?;
     Ok(Program {
         file,
         text,

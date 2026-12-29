@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -15,14 +15,14 @@ import { after, before, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 import {
-  AlqontrolError,
+  QraceError,
   isFinalStatus,
   Provider,
   QuantumCircuit,
   simulate,
   transpile,
   type ErrorKind,
-} from '@placeholder/alqontrol';
+} from 'qrace';
 
 import { newBellPair } from './utils/circuits.mts';
 import { CLIENT_KEY, startStandIn, type StandIn } from './utils/stand-in.mts';
@@ -181,7 +181,7 @@ function newCounts(count: number): Map<string, number> {
 
 function isRefusal(kind: ErrorKind, message: RegExp): (error: unknown) => boolean {
   return (error) =>
-    error instanceof AlqontrolError && error.kind === kind && message.test(error.message);
+    error instanceof QraceError && error.kind === kind && message.test(error.message);
 }
 
 test('a client with a key sends jobs for its users', async () => {
@@ -192,7 +192,7 @@ test('a client with a key sends jobs for its users', async () => {
 
   const found = await ofAda.job(job.jobId);
   assert.deepEqual((await found.result()).getCounts(), newCounts(5));
-  await assert.rejects(backendItself.forUser('bob').job(job.jobId), AlqontrolError);
+  await assert.rejects(backendItself.forUser('bob').job(job.jobId), QraceError);
 });
 
 test('a key that cannot be read is refused', () => {

@@ -1,16 +1,16 @@
-# rfqontrol-tuner for R
+# qrace-tuner for R
 
-Superconducting qubits tuned up through rfqontrol, in R 4.3 or later, with no Python: on real instruments, or on the twin
-of rfqontrol's own package.
+Superconducting qubits tuned up through qrace-control, in R 4.3 or later, with no Python: on real instruments, or on the twin
+of qrace-control's own package.
 
 > Nothing is published yet: build the package here.
 
 ```r
-library(rfqontrol.tuner)
+library(qrace.tuner)
 
-chip <- rfqontrol::read_chip("chip.toml")
-wiring <- rfqontrol::read_wiring("wiring.toml")
-twin <- rfqontrol::twin_start(chip, wiring, cluster = "cluster0")
+chip <- qrace.control::read_chip("chip.toml")
+wiring <- qrace.control::read_wiring("wiring.toml")
+twin <- qrace.control::twin_start(chip, wiring, cluster = "cluster0")
 
 session <- session_open(
   qubits = "q06",
@@ -21,22 +21,22 @@ session <- session_open(
 )
 runs <- session_tune(session, "rabi_oscillations")
 print(runs$rabi_oscillations$fits$q06$amp180$value)
-cat(session_device_file(session))  # the calibrated gates, for rfqontrol
+cat(session_device_file(session))  # the calibrated gates, for qrace-control
 close(session)
 close(twin)
 ```
 
-The files are in `crates/tuner/tests/chips/two_transmons` of rfqontrol-tuner's repository. The reference,
+The files are in `crates/tuner/tests/chips/two_transmons` of qrace-tuner's repository. The reference,
 `docs/src/reference/r.md`, has the rest.
 
 | Folder | What it is |
 | --- | --- |
 | `R/`, `man/` | The package, written by hand over the low layer, and its manual |
 | `src/` | How the low layer is built and installed |
-| `generated/` | The low layer, from rfqontrol's wrapper generator. Do not edit it: `CONTRIBUTING.md` says how it is made |
+| `generated/` | The low layer, from qrace-control's wrapper generator. Do not edit it: `CONTRIBUTING.md` says how it is made |
 | `native/` | The library built for each system, by `scripts/build-library.sh` |
 
-Build and test it on Linux, with a Rust toolchain, R and a C compiler. The tests build rfqontrol's package too, for its
+Build and test it on Linux, with a Rust toolchain, R and a C compiler. The tests build qrace-control's package too, for its
 twin:
 
 ```sh

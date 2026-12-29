@@ -8,7 +8,7 @@ amplitude, which the nodes after it read out at.
 ## What it measures
 
 S21 over the readout frequency at each amplitude. tergite-tuner sweeps the amplitude in its schedule;
-rfqontrol converts only `measure` as a measurement, so each amplitude is a run of its own, whose device file
+qrace-control converts only `measure` as a measurement, so each amplitude is a run of its own, whose device file
 reads out at it:
 
 ```qasm

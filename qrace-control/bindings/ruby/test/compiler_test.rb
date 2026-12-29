@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -16,7 +16,7 @@ require 'utils/two_qubits'
 
 class CompilerTest < Minitest::Test
   def test_a_program_is_compiled_for_each_cluster_it_runs_on
-    compiled = Rfqontrol.compile(TwoQubits::ONE, device: TwoQubits::DEVICE, hardware: TwoQubits::HARDWARE)
+    compiled = Qrace::Control.compile(TwoQubits::ONE, device: TwoQubits::DEVICE, hardware: TwoQubits::HARDWARE)
 
     assert_equal ['cluster'], compiled.clusters.keys
     assert_empty compiled.generic
@@ -26,31 +26,31 @@ class CompilerTest < Minitest::Test
     device = TwoQubits::DEVICE.to_json
     hardware = TwoQubits::HARDWARE.to_json
 
-    assert_equal device, Rfqontrol::DeviceConfig.from_json(device).to_json
-    assert_equal hardware, Rfqontrol::HardwareConfig.from_yaml(hardware).to_json
+    assert_equal device, Qrace::Control::DeviceConfig.from_json(device).to_json
+    assert_equal hardware, Qrace::Control::HardwareConfig.from_yaml(hardware).to_json
     assert_equal JSON.parse(device), JSON.parse(JSON.generate(TwoQubits::DEVICE))
-    assert_raises(ArgumentError) { Rfqontrol::DeviceConfig.from_file('device.txt') }
-    assert_raises(Errno::ENOENT) { Rfqontrol::DeviceConfig.from_file('missing.json') }
+    assert_raises(ArgumentError) { Qrace::Control::DeviceConfig.from_file('device.txt') }
+    assert_raises(Errno::ENOENT) { Qrace::Control::DeviceConfig.from_file('missing.json') }
   end
 
   def test_a_file_with_a_zero_byte_is_refused_and_not_read_up_to_it
-    chip = Rfqontrol::Chip.from_file(TwoQubits.get_path('chip.toml'))
+    chip = Qrace::Control::Chip.from_file(TwoQubits.get_path('chip.toml'))
 
     write_file("#{chip.to_json}\0garbage", '.json') do |path|
-      assert_raises(ArgumentError) { Rfqontrol::Chip.from_file(path) }
+      assert_raises(ArgumentError) { Qrace::Control::Chip.from_file(path) }
     end
   end
 
   def test_a_file_with_a_byte_order_mark_is_read_without_it
     write_file("\uFEFF#{TwoQubits::DEVICE.to_json}", '.JSON') do |path|
-      assert_equal TwoQubits::DEVICE.to_json, Rfqontrol::DeviceConfig.from_file(path).to_json
+      assert_equal TwoQubits::DEVICE.to_json, Qrace::Control::DeviceConfig.from_file(path).to_json
     end
   end
 
   def test_instructions_are_read_back_from_the_json_they_are_written_as
     json = TwoQubits.compile(TwoQubits::ONE).to_json
 
-    assert_equal json, Rfqontrol::ClusterInstructions.from_json(json).to_json
+    assert_equal json, Qrace::Control::ClusterInstructions.from_json(json).to_json
   end
 
   def test_an_input_is_a_number_a_truth_value_or_an_array
@@ -92,7 +92,7 @@ class CompilerTest < Minitest::Test
       assert_equal TwoQubits.compile(program).to_json, TwoQubits.compile(program.dup.force_encoding(encoding)).to_json
     end
     assert_equal TwoQubits.compile(program).to_json, TwoQubits.compile(program.encode('UTF-16LE')).to_json
-    assert_raises(Rfqontrol::Error) { TwoQubits.compile("// \xFF".b) }
+    assert_raises(Qrace::Control::Error) { TwoQubits.compile("// \xFF".b) }
   end
 
   def test_dt_is_as_long_as_it_is_told_to_be
@@ -103,13 +103,13 @@ class CompilerTest < Minitest::Test
   end
 
   def test_a_mistake_in_a_program_is_an_error_with_where_it_is
-    error = assert_raises(Rfqontrol::Error) { TwoQubits.compile("qubit q;\n\n  ¤") }
+    error = assert_raises(Qrace::Control::Error) { TwoQubits.compile("qubit q;\n\n  ¤") }
 
     assert_equal [:invalid_input, 3, 3], [error.kind, error.line, error.column]
   end
 
   def test_what_cannot_be_used_is_refused
-    error = assert_raises(Rfqontrol::Error) { TwoQubits.compile(TwoQubits::ONE, max_operations: 1) }
+    error = assert_raises(Qrace::Control::Error) { TwoQubits.compile(TwoQubits::ONE, max_operations: 1) }
 
     assert_equal :unsupported, error.kind
     assert_raises(RangeError) { TwoQubits.compile(TwoQubits::ONE, max_operations: -1) }
@@ -124,7 +124,7 @@ class CompilerTest < Minitest::Test
     answers = Array.new(8) do |index|
       Thread.new do
         TwoQubits.compile("#{"\n" * index}qubit q; #{index.even? ? '' : '¤'} bit c = measure q;").to_json
-      rescue Rfqontrol::Error => e
+      rescue Qrace::Control::Error => e
         e.line
       end
     end.map(&:value)

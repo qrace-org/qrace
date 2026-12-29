@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,15 +10,15 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-// Tunes a qubit of a chip on rfqontrol's twin, and prints what each node found. It is run in the folder of a test chip,
+// Tunes a qubit of a chip on qrace-control's twin, and prints what each node found. It is run in the folder of a test chip,
 // crates/tuner/tests/chips/two_transmons.
 
 #include <iostream>
 
-#include <rfqontrol/twin.hpp>
-#include <rfqontrol_tuner.hpp>
+#include <qrace_control/twin.hpp>
+#include <qrace_tuner.hpp>
 
-namespace tuner = rfqontrol_tuner;
+namespace tuner = qrace::tuner;
 
 /// Prints what a node found of the qubit, or why it is not calibrated.
 void print_run(const tuner::NodeRun& run) {
@@ -33,10 +33,10 @@ void print_run(const tuner::NodeRun& run) {
 }
 
 int main() {
-    rfqontrol::TwinOptions twin_options;
+    qrace::control::TwinOptions twin_options;
     twin_options.cluster = "cluster0";
-    const rfqontrol::Twin twin(
-        rfqontrol::Chip::from_file("chip.toml"), rfqontrol::Wiring::from_file("wiring.toml"), twin_options);
+    const qrace::control::Twin twin(
+        qrace::control::Chip::from_file("chip.toml"), qrace::control::Wiring::from_file("wiring.toml"), twin_options);
 
     tuner::SessionOptions options;
     options.node_config = tuner::NodeConfig::from_file("node_config.toml");

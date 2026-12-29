@@ -1,16 +1,16 @@
 [package]
-name = "alqontrol-cli"
-description = "The alq command: draws, runs and formats an OpenQASM 3 program"
+name = "qrace-sdk-cli"
+description = "The qrace command: draws, runs and formats an OpenQASM 3 program"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [[bin]]
-name = "alq"
+name = "qrace"
 path = "src/main.rs"
 
 [dependencies]
-alqontrol.workspace = true
+qrace-sdk.workspace = true
 clap.workspace = true
 
 [lints]

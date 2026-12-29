@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,12 +14,12 @@
 use std::collections::BTreeMap;
 
 use num_complex::Complex64;
+use qrace_tuner::fit::models::oscillation;
+use qrace_tuner::fit::{Axis, Dataset, Values, Variable};
+use qrace_tuner::{ErrorKind, nodes};
 use rand::SeedableRng;
 use rand::rngs::StdRng;
 use rand_distr::{Distribution, Normal};
-use rfqontrol_tuner::fit::models::oscillation;
-use rfqontrol_tuner::fit::{Axis, Dataset, Values, Variable};
-use rfqontrol_tuner::{ErrorKind, nodes};
 
 /// A dataset of one qubit, `q0`, over `axes`, of `values` and normal noise in I and in Q.
 fn get_dataset(axes: &[(&str, Vec<f64>)], values: Vec<Complex64>, noise: f64) -> Dataset {
@@ -277,7 +277,7 @@ fn t1_beyond_the_sweep_or_in_noise_fails() {
 
 #[test]
 fn delays_off_the_nanosecond_grid_or_too_few_are_invalid_input() {
-    let device = rfqontrol_tuner::DeviceConfig::default();
+    let device = qrace_tuner::DeviceConfig::default();
     for (node, delays) in [
         (&nodes::t1::NODE, vec![1.5e-9; 1]),
         (
@@ -451,7 +451,7 @@ fn all_xy_measures_how_far_the_gates_are_from_right() {
 
 #[test]
 fn repeated_pulse_nodes_measure_the_ground_state_first_and_refuse_bad_settings() {
-    let device = rfqontrol_tuner::DeviceConfig::default();
+    let device = qrace_tuner::DeviceConfig::default();
     let get_record = |settings: serde_json::Value| {
         let mut record = serde_json::json!({"rxy": {"amp180": 0.5}});
         for (key, value) in settings.as_object().unwrap() {

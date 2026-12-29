@@ -6,7 +6,7 @@ casing: `measure_all` is `measureAll`.
 > The package has no address to be fetched from yet. Nothing is published.
 
 ```swift
-import Alqontrol
+import Qrace
 
 var circuit = try QuantumCircuit(2, 2)
 try circuit.h(0)
@@ -35,7 +35,7 @@ bindings/swift/scripts/build-library.sh
 bindings/swift/scripts/build-package.sh
 ```
 
-That puts an archive in `bindings/swift/packages`, and says its name. In it is one folder, `alqontrol`. Unpack it where
+That puts an archive in `bindings/swift/packages`, and says its name. In it is one folder, `qrace`. Unpack it where
 it can stay, as a program looks for the library there when it runs, and name the folder in the `Package.swift` of your
 program:
 
@@ -46,9 +46,9 @@ import PackageDescription
 let package = Package(
     name: "program",
     platforms: [.macOS(.v14)],
-    dependencies: [.package(path: "../alqontrol")],
+    dependencies: [.package(path: "../qrace")],
     targets: [
-        .executableTarget(name: "program", dependencies: [.product(name: "Alqontrol", package: "alqontrol")])
+        .executableTarget(name: "program", dependencies: [.product(name: "Qrace", package: "qrace")])
     ]
 )
 ```
@@ -89,7 +89,7 @@ changed, and a change to one is no change to the other.
 `formatQASM(text)` formats a program, and `convertQASM2(text)` writes an OpenQASM 2 program as OpenQASM 3.
 
 ```swift
-import Alqontrol
+import Qrace
 
 let circuit = try QuantumCircuit(qasm: "input float theta; qubit q; rx(theta) q;")
 let assigned = try circuit.assignParameters(["theta": .pi / 2])
@@ -99,7 +99,7 @@ print(try assigned.draw())
 ## Simulating
 
 ```swift
-import Alqontrol
+import Qrace
 
 var circuit = try QuantumCircuit(2)
 try circuit.h(0)
@@ -134,7 +134,7 @@ the machine has cores, and the rest wait for their turn, so a program may ask fo
 fewer cores, it is still the number the machine has:
 
 ```swift
-import Alqontrol
+import Qrace
 
 var circuits: [QuantumCircuit] = []
 for numQubits in 1...3 {
@@ -163,7 +163,7 @@ seconds.
 ## States and observables
 
 ```swift
-import Alqontrol
+import Qrace
 
 var circuit = try QuantumCircuit(2)
 try circuit.h(0)
@@ -195,7 +195,7 @@ A state is freed when nothing uses it any more. One of 20 qubits takes 16 MiB, a
 `getGradient` gives how fast the value of an observable grows with each parameter, for an optimizer that goes downhill:
 
 ```swift
-import Alqontrol
+import Qrace
 
 let energy = try SparsePauliOp([("ZZ", 1), ("XI", 0.5), ("IX", 0.5)])
 let ansatz = try realAmplitudes(2, entanglement: .linear, reps: 1)
@@ -218,7 +218,7 @@ It is a `[Double]` with a number a parameter, in the order of `circuit.parameter
 [Ready-made circuits](algorithms.md) says what each is for. In Swift each is a function that gives a `QuantumCircuit`:
 
 ```swift
-import Alqontrol
+import Qrace
 
 let oracle = try groverOracle(["10110"])
 let step = try groverOperator(oracle)
@@ -245,7 +245,7 @@ print(try await getStatevector(search).probabilitiesDict()["10110"]!)
 ## Fitting a circuit to a device
 
 ```swift
-import Alqontrol
+import Qrace
 
 var circuit = try QuantumCircuit(3)
 try circuit.h(0)
@@ -264,18 +264,18 @@ print(fitted.finalLayout)
 | | |
 |---|---|
 | `Target(numQubits: 3, couplingMap: pairs, basisGates: names)` | A device of qubits numbered from 0 |
-| `Target(deviceConfig: text)` | The one a device configuration of rfqontrol describes, in JSON or YAML |
+| `Target(deviceConfig: text)` | The one a device configuration of qrace-control describes, in JSON or YAML |
 | `target.qubits`, `target.couplingMap` | The numbers of its qubits, and the pairs of them a gate can be on |
 | `transpile(circuit, target: target, options: options)` | The `circuit`, on hardware qubits, its `initialLayout` and its `finalLayout` |
 
 The options are `optimizationLevel`, from 0 to 3 and 2 if left out, `initialLayout`, a list of the target's qubits, and
 `shouldResetQubits`, which is `true` if left out.
 
-rfqontrol [runs the fitted circuit](../running-on-hardware.md) and gives, for each bit, a 0 or a 1 for every
+qrace-control [runs the fitted circuit](../running-on-hardware.md) and gives, for each bit, a 0 or a 1 for every
 measurement into it, shot by shot. `getCountsOfShots` counts them under the keys a simulation has:
 
 ```swift
-import Alqontrol
+import Qrace
 
 let circuit = try QuantumCircuit(qasm: "bit[2] c; c[0] = measure $0; c[1] = measure $1;")
 let measured: [String: [Double]] = ["c[0]": [0, 1, 1], "c[1]": [0, 0, 1]]
@@ -291,7 +291,7 @@ The circuit is the one that ran, that of `transpile`.
 A [backend](provider.md) is a quantum computer that takes circuits as jobs, through a server at any address:
 
 ```swift,ignore
-import Alqontrol
+import Qrace
 
 let backend = try await Provider(url: "http://localhost:8002", token: "my-app-token").getBackend("sim_2q")
 let fitted = try await transpile(circuit, target: try await backend.target())
@@ -319,21 +319,21 @@ A task that is cancelled waits no longer, and the job goes on.
 
 ## Errors
 
-What the library refuses is thrown as an `AlqontrolError`:
+What the library refuses is thrown as an `QraceError`:
 
 ```swift
-import Alqontrol
+import Qrace
 
 do {
     _ = try QuantumCircuit(qasm: "qubit q;\nh q")
-} catch let error as AlqontrolError {
+} catch let error as QraceError {
     print("\(error.kind) at \(error.line):\(error.column): \(error.message)")
 }
 ```
 
 `line` and `column` are where in a program the mistake is, from 1, and 0 if it is in none. `kind` is `.invalidInput`,
-`.unsupported` or `.internalError`, a fault of alqontrol's own. A provider and what comes from it also have
+`.unsupported` or `.internalError`, a fault of qrace's own. A provider and what comes from it also have
 `.connectionError`, `.timeout` and `.backendError`, for a [job that failed](provider.md#what-goes-wrong) too.
 
 An argument that is a mistake in the program that calls, such as a qubit or a number of shots below 0, is an
-`AlqontrolError` of the kind `.invalidInput` too, whose message names it.
+`QraceError` of the kind `.invalidInput` too, whose message names it.

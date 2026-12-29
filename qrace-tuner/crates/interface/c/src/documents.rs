@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -18,57 +18,57 @@
 
 use std::ffi::c_char;
 
-use rfqontrol::qblox::HardwareConfig;
-use rfqontrol_tuner::{DeviceConfig, DeviceState, Error, Format, NodeConfig, SpiConfig};
+use qrace_control::qblox::HardwareConfig;
+use qrace_tuner::{DeviceConfig, DeviceState, Error, Format, NodeConfig, SpiConfig};
 use serde::Serialize;
 
-use crate::{RfqTunerStatus, clear_output, free, get, get_text, put, run, set_text};
+use crate::{QraceTunerStatus, clear_output, free, get, get_text, put, run, set_text};
 
-/// How the text of a document is written. Defined alike in `rfqontrol.h` and `rfqontrol_twin.h`.
+/// How the text of a document is written. Defined alike in `qrace_control.h` and `qrace_twin.h`.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[allow(non_camel_case_types, clippy::upper_case_acronyms)]
-pub enum RfqFormat {
-    RFQ_FORMAT_JSON = 0,
-    RFQ_FORMAT_YAML = 1,
-    RFQ_FORMAT_TOML = 2,
+pub enum QraceControlFormat {
+    QRACE_CONTROL_FORMAT_JSON = 0,
+    QRACE_CONTROL_FORMAT_YAML = 1,
+    QRACE_CONTROL_FORMAT_TOML = 2,
 }
 
 /// tergite-tuner's `device_config.toml`, checked.
 // Each handle is a type of its own around the Rust value, which C sees only as a pointer.
-pub struct RfqTunerDeviceConfig(pub(crate) DeviceConfig);
+pub struct QraceTunerDeviceConfig(pub(crate) DeviceConfig);
 
 /// tergite-tuner's `node_config.toml`, checked.
-pub struct RfqTunerNodeConfig(pub(crate) NodeConfig);
+pub struct QraceTunerNodeConfig(pub(crate) NodeConfig);
 
 /// tergite-tuner's `spi_config.toml`, checked.
-pub struct RfqTunerSpiConfig(pub(crate) SpiConfig);
+pub struct QraceTunerSpiConfig(pub(crate) SpiConfig);
 
-/// A qblox-scheduler hardware configuration, checked as rfqontrol checks it.
-pub struct RfqTunerHardwareConfig(pub(crate) HardwareConfig);
+/// A qblox-scheduler hardware configuration, checked as qrace-control checks it.
+pub struct QraceTunerHardwareConfig(pub(crate) HardwareConfig);
 
 /// The device state, as tergite-tuner's `results.json`: each element's values, and its status per node.
-pub struct RfqTunerDeviceState(pub(crate) DeviceState);
+pub struct QraceTunerDeviceState(pub(crate) DeviceState);
 
 /// Reads a device configuration from TOML or JSON text, and checks it.
 ///
-/// On success `*config` is a handle to free with `rfq_tuner_device_config_free`; on failure it is null.
-/// Text that is not a device configuration, or a format it is not read from, is `RFQ_TUNER_INVALID_INPUT`.
+/// On success `*config` is a handle to free with `qrace_tuner_device_config_free`; on failure it is null.
+/// Text that is not a device configuration, or a format it is not read from, is `QRACE_TUNER_INVALID_INPUT`.
 ///
 /// # Safety
 ///
-/// `text` is a zero-terminated string, `format` one of `RfqFormat`, and `config` can be written to.
+/// `text` is a zero-terminated string, `format` one of `QraceControlFormat`, and `config` can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_tuner_device_config_read(
+pub unsafe extern "C" fn qrace_tuner_device_config_read(
     text: *const c_char,
-    format: RfqFormat,
-    config: *mut *mut RfqTunerDeviceConfig,
-) -> RfqTunerStatus {
+    format: QraceControlFormat,
+    config: *mut *mut QraceTunerDeviceConfig,
+) -> QraceTunerStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put(config, "config", || {
             let format = get_format(format, "a device configuration")?;
-            Ok(RfqTunerDeviceConfig(DeviceConfig::parse(
+            Ok(QraceTunerDeviceConfig(DeviceConfig::parse(
                 get_text(text, "text")?,
                 format,
             )?))
@@ -77,16 +77,16 @@ pub unsafe extern "C" fn rfq_tuner_device_config_read(
 }
 
 /// Writes a device configuration to `*json`, each element with its `all` section under it. Free it with
-/// `rfq_tuner_free_string`.
+/// `qrace_tuner_free_string`.
 ///
 /// # Safety
 ///
-/// `config` is a handle from `rfq_tuner_device_config_read`, and `json` can be written to.
+/// `config` is a handle from `qrace_tuner_device_config_read`, and `json` can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_tuner_device_config_to_json(
-    config: *const RfqTunerDeviceConfig,
+pub unsafe extern "C" fn qrace_tuner_device_config_to_json(
+    config: *const QraceTunerDeviceConfig,
     json: *mut *mut c_char,
-) -> RfqTunerStatus {
+) -> QraceTunerStatus {
     // SAFETY: as the caller guarantees.
     unsafe { to_json(config, "config", json, |config| &config.0) }
 }
@@ -97,28 +97,28 @@ pub unsafe extern "C" fn rfq_tuner_device_config_to_json(
 ///
 /// `config` is null or a handle that was not freed before.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_tuner_device_config_free(config: *mut RfqTunerDeviceConfig) {
+pub unsafe extern "C" fn qrace_tuner_device_config_free(config: *mut QraceTunerDeviceConfig) {
     // SAFETY: as the caller guarantees.
     unsafe { free(config) }
 }
 
-/// Reads a node configuration from TOML or JSON text, as `rfq_tuner_device_config_read` reads a device
-/// configuration. Free it with `rfq_tuner_node_config_free`.
+/// Reads a node configuration from TOML or JSON text, as `qrace_tuner_device_config_read` reads a device
+/// configuration. Free it with `qrace_tuner_node_config_free`.
 ///
 /// # Safety
 ///
-/// As for `rfq_tuner_device_config_read`.
+/// As for `qrace_tuner_device_config_read`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_tuner_node_config_read(
+pub unsafe extern "C" fn qrace_tuner_node_config_read(
     text: *const c_char,
-    format: RfqFormat,
-    config: *mut *mut RfqTunerNodeConfig,
-) -> RfqTunerStatus {
+    format: QraceControlFormat,
+    config: *mut *mut QraceTunerNodeConfig,
+) -> QraceTunerStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put(config, "config", || {
             let format = get_format(format, "a node configuration")?;
-            Ok(RfqTunerNodeConfig(NodeConfig::parse(
+            Ok(QraceTunerNodeConfig(NodeConfig::parse(
                 get_text(text, "text")?,
                 format,
             )?))
@@ -126,16 +126,16 @@ pub unsafe extern "C" fn rfq_tuner_node_config_read(
     }
 }
 
-/// Writes a node configuration to `*json`. Free it with `rfq_tuner_free_string`.
+/// Writes a node configuration to `*json`. Free it with `qrace_tuner_free_string`.
 ///
 /// # Safety
 ///
-/// `config` is a handle from `rfq_tuner_node_config_read`, and `json` can be written to.
+/// `config` is a handle from `qrace_tuner_node_config_read`, and `json` can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_tuner_node_config_to_json(
-    config: *const RfqTunerNodeConfig,
+pub unsafe extern "C" fn qrace_tuner_node_config_to_json(
+    config: *const QraceTunerNodeConfig,
     json: *mut *mut c_char,
-) -> RfqTunerStatus {
+) -> QraceTunerStatus {
     // SAFETY: as the caller guarantees.
     unsafe { to_json(config, "config", json, |config| &config.0) }
 }
@@ -146,29 +146,29 @@ pub unsafe extern "C" fn rfq_tuner_node_config_to_json(
 ///
 /// `config` is null or a handle that was not freed before.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_tuner_node_config_free(config: *mut RfqTunerNodeConfig) {
+pub unsafe extern "C" fn qrace_tuner_node_config_free(config: *mut QraceTunerNodeConfig) {
     // SAFETY: as the caller guarantees.
     unsafe { free(config) }
 }
 
-/// Reads an SPI configuration from TOML or JSON text, as `rfq_tuner_device_config_read` reads a device
+/// Reads an SPI configuration from TOML or JSON text, as `qrace_tuner_device_config_read` reads a device
 /// configuration: each DAC's module, number, ramp and limit, in their ranges. Free it with
-/// `rfq_tuner_spi_config_free`.
+/// `qrace_tuner_spi_config_free`.
 ///
 /// # Safety
 ///
-/// As for `rfq_tuner_device_config_read`.
+/// As for `qrace_tuner_device_config_read`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_tuner_spi_config_read(
+pub unsafe extern "C" fn qrace_tuner_spi_config_read(
     text: *const c_char,
-    format: RfqFormat,
-    config: *mut *mut RfqTunerSpiConfig,
-) -> RfqTunerStatus {
+    format: QraceControlFormat,
+    config: *mut *mut QraceTunerSpiConfig,
+) -> QraceTunerStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put(config, "config", || {
             let format = get_format(format, "an SPI configuration")?;
-            Ok(RfqTunerSpiConfig(SpiConfig::parse(
+            Ok(QraceTunerSpiConfig(SpiConfig::parse(
                 get_text(text, "text")?,
                 format,
             )?))
@@ -177,16 +177,16 @@ pub unsafe extern "C" fn rfq_tuner_spi_config_read(
 }
 
 /// Writes an SPI configuration to `*json`, each DAC with its ramp and limit. Free it with
-/// `rfq_tuner_free_string`.
+/// `qrace_tuner_free_string`.
 ///
 /// # Safety
 ///
-/// `config` is a handle from `rfq_tuner_spi_config_read`, and `json` can be written to.
+/// `config` is a handle from `qrace_tuner_spi_config_read`, and `json` can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_tuner_spi_config_to_json(
-    config: *const RfqTunerSpiConfig,
+pub unsafe extern "C" fn qrace_tuner_spi_config_to_json(
+    config: *const QraceTunerSpiConfig,
     json: *mut *mut c_char,
-) -> RfqTunerStatus {
+) -> QraceTunerStatus {
     // SAFETY: as the caller guarantees.
     unsafe { to_json(config, "config", json, |config| &config.0) }
 }
@@ -197,51 +197,51 @@ pub unsafe extern "C" fn rfq_tuner_spi_config_to_json(
 ///
 /// `config` is null or a handle that was not freed before.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_tuner_spi_config_free(config: *mut RfqTunerSpiConfig) {
+pub unsafe extern "C" fn qrace_tuner_spi_config_free(config: *mut QraceTunerSpiConfig) {
     // SAFETY: as the caller guarantees.
     unsafe { free(config) }
 }
 
-/// Reads a hardware configuration from JSON or YAML text, and checks it as rfqontrol's
-/// `rfq_hardware_config_read` does. Free it with `rfq_tuner_hardware_config_free`.
+/// Reads a hardware configuration from JSON or YAML text, and checks it as qrace-control's
+/// `qrace_control_hardware_config_read` does. Free it with `qrace_tuner_hardware_config_free`.
 ///
 /// # Safety
 ///
-/// As for `rfq_tuner_device_config_read`.
+/// As for `qrace_tuner_device_config_read`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_tuner_hardware_config_read(
+pub unsafe extern "C" fn qrace_tuner_hardware_config_read(
     text: *const c_char,
-    format: RfqFormat,
-    config: *mut *mut RfqTunerHardwareConfig,
-) -> RfqTunerStatus {
+    format: QraceControlFormat,
+    config: *mut *mut QraceTunerHardwareConfig,
+) -> QraceTunerStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put(config, "config", || {
             let text = get_text(text, "text")?;
             let config = match format {
-                RfqFormat::RFQ_FORMAT_JSON => HardwareConfig::from_json(text)?,
-                RfqFormat::RFQ_FORMAT_YAML => HardwareConfig::from_yaml(text)?,
-                RfqFormat::RFQ_FORMAT_TOML => {
+                QraceControlFormat::QRACE_CONTROL_FORMAT_JSON => HardwareConfig::from_json(text)?,
+                QraceControlFormat::QRACE_CONTROL_FORMAT_YAML => HardwareConfig::from_yaml(text)?,
+                QraceControlFormat::QRACE_CONTROL_FORMAT_TOML => {
                     return Err(Error::invalid_input(
                         "a hardware configuration is read from JSON or YAML, not TOML",
                     ));
                 }
             };
-            Ok(RfqTunerHardwareConfig(config))
+            Ok(QraceTunerHardwareConfig(config))
         })
     }
 }
 
-/// Writes a hardware configuration to `*json`. Free it with `rfq_tuner_free_string`.
+/// Writes a hardware configuration to `*json`. Free it with `qrace_tuner_free_string`.
 ///
 /// # Safety
 ///
-/// `config` is a handle from `rfq_tuner_hardware_config_read`, and `json` can be written to.
+/// `config` is a handle from `qrace_tuner_hardware_config_read`, and `json` can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_tuner_hardware_config_to_json(
-    config: *const RfqTunerHardwareConfig,
+pub unsafe extern "C" fn qrace_tuner_hardware_config_to_json(
+    config: *const QraceTunerHardwareConfig,
     json: *mut *mut c_char,
-) -> RfqTunerStatus {
+) -> QraceTunerStatus {
     // SAFETY: as the caller guarantees.
     unsafe { to_json(config, "config", json, |config| &config.0) }
 }
@@ -252,28 +252,28 @@ pub unsafe extern "C" fn rfq_tuner_hardware_config_to_json(
 ///
 /// `config` is null or a handle that was not freed before.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_tuner_hardware_config_free(config: *mut RfqTunerHardwareConfig) {
+pub unsafe extern "C" fn qrace_tuner_hardware_config_free(config: *mut QraceTunerHardwareConfig) {
     // SAFETY: as the caller guarantees.
     unsafe { free(config) }
 }
 
 /// Reads a device state from JSON, as a run's `results.json`, or TOML text, and checks it: its elements'
-/// values, and each status `calibrated` or `not_calibrated`. Free it with `rfq_tuner_device_state_free`.
+/// values, and each status `calibrated` or `not_calibrated`. Free it with `qrace_tuner_device_state_free`.
 ///
 /// # Safety
 ///
-/// As for `rfq_tuner_device_config_read`.
+/// As for `qrace_tuner_device_config_read`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_tuner_device_state_read(
+pub unsafe extern "C" fn qrace_tuner_device_state_read(
     text: *const c_char,
-    format: RfqFormat,
-    state: *mut *mut RfqTunerDeviceState,
-) -> RfqTunerStatus {
+    format: QraceControlFormat,
+    state: *mut *mut QraceTunerDeviceState,
+) -> QraceTunerStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put(state, "state", || {
             let format = get_format(format, "a device state")?;
-            Ok(RfqTunerDeviceState(DeviceState::parse(
+            Ok(QraceTunerDeviceState(DeviceState::parse(
                 get_text(text, "text")?,
                 format,
             )?))
@@ -281,16 +281,16 @@ pub unsafe extern "C" fn rfq_tuner_device_state_read(
     }
 }
 
-/// Writes a device state to `*json`, as a run's `results.json`. Free it with `rfq_tuner_free_string`.
+/// Writes a device state to `*json`, as a run's `results.json`. Free it with `qrace_tuner_free_string`.
 ///
 /// # Safety
 ///
 /// `state` is a handle of a device state, and `json` can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_tuner_device_state_to_json(
-    state: *const RfqTunerDeviceState,
+pub unsafe extern "C" fn qrace_tuner_device_state_to_json(
+    state: *const QraceTunerDeviceState,
     json: *mut *mut c_char,
-) -> RfqTunerStatus {
+) -> QraceTunerStatus {
     // SAFETY: as the caller guarantees.
     unsafe { to_json(state, "state", json, |state| &state.0) }
 }
@@ -301,17 +301,17 @@ pub unsafe extern "C" fn rfq_tuner_device_state_to_json(
 ///
 /// `state` is null or a handle that was not freed before.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_tuner_device_state_free(state: *mut RfqTunerDeviceState) {
+pub unsafe extern "C" fn qrace_tuner_device_state_free(state: *mut QraceTunerDeviceState) {
     // SAFETY: as the caller guarantees.
     unsafe { free(state) }
 }
 
 /// The format of the tuner's own documents, which are not read from YAML.
-pub(crate) fn get_format(format: RfqFormat, what: &str) -> Result<Format, Error> {
+pub(crate) fn get_format(format: QraceControlFormat, what: &str) -> Result<Format, Error> {
     match format {
-        RfqFormat::RFQ_FORMAT_JSON => Ok(Format::Json),
-        RfqFormat::RFQ_FORMAT_TOML => Ok(Format::Toml),
-        RfqFormat::RFQ_FORMAT_YAML => Err(Error::invalid_input(format!(
+        QraceControlFormat::QRACE_CONTROL_FORMAT_JSON => Ok(Format::Json),
+        QraceControlFormat::QRACE_CONTROL_FORMAT_TOML => Ok(Format::Toml),
+        QraceControlFormat::QRACE_CONTROL_FORMAT_YAML => Err(Error::invalid_input(format!(
             "{what} is read from TOML or JSON, not YAML"
         ))),
     }
@@ -329,7 +329,7 @@ pub(crate) unsafe fn to_json<H, T: Serialize>(
     name: &str,
     json: *mut *mut c_char,
     value: impl FnOnce(&H) -> &T,
-) -> RfqTunerStatus {
+) -> QraceTunerStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         unsafe { clear_output(json, "json") }?;

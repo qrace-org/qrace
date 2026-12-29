@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -12,7 +12,7 @@
 
 //! Whether a device is switched off, in which state its workers run nothing
 
-use bcc_db::{Db, DbError};
+use qrace_backend_db::{Db, DbError};
 
 /// Whether the device is switched off
 pub async fn is_off(db: &Db, device_name: &str) -> Result<bool, DbError> {

@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -16,8 +16,8 @@ mod common;
 
 use std::path::{Path, PathBuf};
 
-use bcc_config::{ConfigError, Devices, Environment};
 use common::{context, test_environment};
+use qrace_backend_config::{ConfigError, Devices, Environment};
 
 /// Serves a device of each name, each with its own booking database and the given values in
 /// its env file
@@ -28,8 +28,8 @@ fn load_test_devices(
     variables: &[(&str, &str)],
 ) -> Result<Devices, ConfigError> {
     let mut environment: Environment = test_environment(folder);
-    environment.remove("BCC_DEFAULT_PREFIX");
-    environment.remove("BCC_BOOKING_DB_URL");
+    environment.remove("QRACE_BACKEND_DEFAULT_PREFIX");
+    environment.remove("QRACE_BACKEND_BOOKING_DB_URL");
     for (key, value) in variables {
         if value.is_empty() {
             environment.remove(*key);
@@ -41,7 +41,7 @@ fn load_test_devices(
         .iter()
         .map(|name| {
             let mut lines = format!(
-                "BCC_DEFAULT_PREFIX={name}\nBCC_BOOKING_DB_URL=sqlite:///{}/{name}.db\n",
+                "QRACE_BACKEND_DEFAULT_PREFIX={name}\nQRACE_BACKEND_BOOKING_DB_URL=sqlite:///{}/{name}.db\n",
                 folder.display()
             );
             for (key, value) in file_values {
@@ -72,19 +72,19 @@ fn load_devices_serves_each_device_settings() {
 }
 
 #[test]
-fn bcc_env_file_names_each_device_an_api_worker_serves() {
+fn qrace_backend_env_file_names_each_device_an_api_worker_serves() {
     let folder = tempfile::tempdir().unwrap();
     let mut environment = test_environment(folder.path());
-    environment.remove("BCC_DEFAULT_PREFIX");
+    environment.remove("QRACE_BACKEND_DEFAULT_PREFIX");
     let env_files: Vec<String> = ["Alpha", "Beta"]
         .iter()
         .map(|name| {
             let file = folder.path().join(format!("{name}.env"));
-            std::fs::write(&file, format!("BCC_DEFAULT_PREFIX={name}\n")).unwrap();
+            std::fs::write(&file, format!("QRACE_BACKEND_DEFAULT_PREFIX={name}\n")).unwrap();
             file.display().to_string()
         })
         .collect();
-    environment.insert("BCC_ENV_FILE".to_owned(), env_files.join(":"));
+    environment.insert("QRACE_BACKEND_ENV_FILE".to_owned(), env_files.join(":"));
 
     let devices = Devices::load_from_environment(&context(folder.path(), environment)).unwrap();
 
@@ -100,9 +100,9 @@ fn device_env_variables_override_the_shared_ones() {
         &["sim", "sim_2q"],
         &[],
         &[
-            ("BCC_MAX_IDLE_TIME", "7"),
-            ("BCC_SIM_2Q_MAX_IDLE_TIME", "42"),
-            ("BCC_MAX_SLOTS_PER_DAY", ""),
+            ("QRACE_BACKEND_MAX_IDLE_TIME", "7"),
+            ("QRACE_BACKEND_SIM_2Q_MAX_IDLE_TIME", "42"),
+            ("QRACE_BACKEND_MAX_SLOTS_PER_DAY", ""),
             ("MAX_SLOTS_PER_DAY", "3"),
         ],
     )
@@ -110,17 +110,22 @@ fn device_env_variables_override_the_shared_ones() {
 
     assert_eq!(devices.get(Some("sim")).unwrap().max_idle_time, 7);
     assert_eq!(devices.get(Some("sim_2q")).unwrap().max_idle_time, 42);
-    // the default, as MAX_SLOTS_PER_DAY is not BCC_ prefixed
+    // the default, as MAX_SLOTS_PER_DAY is not QRACE_BACKEND_ prefixed
     assert_eq!(devices.get(Some("sim_2q")).unwrap().max_slots_per_day, 1);
 }
 
 #[test]
-fn env_file_keys_are_bcc_prefixed() {
+fn env_file_keys_are_backend_prefixed() {
     let folder = tempfile::tempdir().unwrap();
-    let no_port = [("BCC_PORT", "")];
+    let no_port = [("QRACE_BACKEND_PORT", "")];
 
-    let devices =
-        load_test_devices(folder.path(), &["sim"], &[("BCC_PORT", "8123")], &no_port).unwrap();
+    let devices = load_test_devices(
+        folder.path(),
+        &["sim"],
+        &[("QRACE_BACKEND_PORT", "8123")],
+        &no_port,
+    )
+    .unwrap();
     assert_eq!(devices.get(Some("sim")).unwrap().port, 8123);
 
     let error =
@@ -128,7 +133,7 @@ fn env_file_keys_are_bcc_prefixed() {
     assert!(
         error
             .to_string()
-            .contains("PORT must be written BCC_<NAME>")
+            .contains("PORT must be written QRACE_BACKEND_<NAME>")
     );
 }
 
@@ -137,19 +142,19 @@ fn keys_of_the_quantify_executor_are_refused() {
     let folder = tempfile::tempdir().unwrap();
     for (key, value, message) in [
         (
-            "BCC_QUANTIFY_CONFIG_FILE",
+            "QRACE_BACKEND_QUANTIFY_CONFIG_FILE",
             "q.json",
-            "BCC_QUANTIFY_CONFIG_FILE is now BCC_HARDWARE_CONFIG_FILE",
+            "QRACE_BACKEND_QUANTIFY_CONFIG_FILE is now QRACE_BACKEND_HARDWARE_CONFIG_FILE",
         ),
         (
-            "BCC_QUANTIFY_METADATA_FILE",
+            "QRACE_BACKEND_QUANTIFY_METADATA_FILE",
             "q.yml",
-            "BCC_QUANTIFY_METADATA_FILE is now BCC_INSTRUMENTS_FILE",
+            "QRACE_BACKEND_QUANTIFY_METADATA_FILE is now QRACE_BACKEND_INSTRUMENTS_FILE",
         ),
         (
-            "BCC_EXECUTOR_TYPE",
+            "QRACE_BACKEND_EXECUTOR_TYPE",
             "quantify",
-            "rfqontrol is the one executor",
+            "qrace-control is the one executor",
         ),
     ] {
         let error = load_test_devices(folder.path(), &["sim"], &[(key, value)], &[]).unwrap_err();
@@ -159,13 +164,13 @@ fn keys_of_the_quantify_executor_are_refused() {
 }
 
 #[test]
-fn an_env_file_that_chose_rfqontrol_still_loads() {
+fn an_env_file_that_chose_control_still_loads() {
     let folder = tempfile::tempdir().unwrap();
 
     let devices = load_test_devices(
         folder.path(),
         &["sim"],
-        &[("BCC_EXECUTOR_TYPE", "rfqontrol")],
+        &[("QRACE_BACKEND_EXECUTOR_TYPE", "qrace-control")],
         &[],
     )
     .unwrap();
@@ -177,8 +182,8 @@ fn an_env_file_that_chose_rfqontrol_still_loads() {
 fn an_env_file_from_before_redis_was_dropped_still_loads() {
     let folder = tempfile::tempdir().unwrap();
     let file_values = [
-        ("BCC_TUNER_REDIS_URL", "redis://old:1/0"),
-        ("BCC_REDIS_PORT", "6379"),
+        ("QRACE_BACKEND_TUNER_REDIS_URL", "redis://old:1/0"),
+        ("QRACE_BACKEND_REDIS_PORT", "6379"),
     ];
 
     let devices = load_test_devices(folder.path(), &["sim"], &file_values, &[]).unwrap();

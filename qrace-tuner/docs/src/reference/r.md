@@ -1,14 +1,14 @@
 # R
 
-The package is in `bindings/r`, for R 4.3 or later. It is written by hand over a low layer that rfqontrol's generator
+The package is in `bindings/r`, for R 4.3 or later. It is written by hand over a low layer that qrace-control's generator
 makes from the [C ABI](c-abi.md), and does what [the session](session.md) does in Rust.
 
 ```r
-library(rfqontrol.tuner)
+library(qrace.tuner)
 
-chip <- rfqontrol::read_chip("chip.toml")
-wiring <- rfqontrol::read_wiring("wiring.toml")
-twin <- rfqontrol::twin_start(chip, wiring, cluster = "cluster0")
+chip <- qrace.control::read_chip("chip.toml")
+wiring <- qrace.control::read_wiring("wiring.toml")
+twin <- qrace.control::twin_start(chip, wiring, cluster = "cluster0")
 
 session <- session_open(
   qubits = "q06",
@@ -19,13 +19,13 @@ session <- session_open(
 )
 runs <- session_tune(session, "rabi_oscillations")
 print(runs$rabi_oscillations$fits$q06$amp180$value)
-cat(session_device_file(session))  # the calibrated gates, for rfqontrol
+cat(session_device_file(session))  # the calibrated gates, for qrace-control
 close(session)
 close(twin)
 ```
 
-The files are in `crates/tuner/tests/chips/two_transmons`. The twin is that of rfqontrol's package, called with
-`rfqontrol::`, as both packages have a `read_device_config`, a `read_hardware_config` and a `to_json`. With real
+The files are in `crates/tuner/tests/chips/two_transmons`. The twin is that of qrace-control's package, called with
+`qrace.control::`, as both packages have a `read_device_config`, a `read_hardware_config` and a `to_json`. With real
 instruments, leave the twin out and give the session the address of each cluster: `c(cluster0 = "192.168.0.2")`.
 
 ## Install
@@ -40,7 +40,7 @@ scripts/build-package.sh   # an archive in packages/, with the library for this 
 Then install the archive, which needs the C compiler too:
 
 ```sh
-R CMD INSTALL packages/rfqontrol.tuner_*.tar.gz
+R CMD INSTALL packages/qrace.tuner_*.tar.gz
 ```
 
 It is built for Linux (x86_64 or arm64). Each function has a page of help, as `?session_open`.
@@ -74,7 +74,7 @@ The other arguments may each be left out:
 | `session_run_node(session, node)` | Runs one node, calibrated or not, and gives its run. |
 | `session_stop(session)` | Asks a tune to stop before its next node, from `on_progress`. The tune is then an error of the kind `"stopped"`. |
 | `session_device_state(session)` | Gives what was found so far, to save with `to_json` or start a later session from. |
-| `session_device_file(session)` | Gives the calibrated gates as OpenPulse, for a program of rfqontrol to include as `device.inc`. |
+| `session_device_file(session)` | Gives the calibrated gates as OpenPulse, for a program of qrace-control to include as `device.inc`. |
 
 `on_progress` is a function called as each node starts and as it ends, with a list of the `node`, its `elements` and its
 `run`, which is `NULL` as it starts. An error in it stops the tune, once the node that was told of last has run. While a
@@ -93,7 +93,7 @@ object.
 in it what the node would:
 
 ```r
-library(rfqontrol.tuner)
+library(qrace.tuner)
 
 folder <- "../../data/resonator_spectroscopy/20240904-151511-375"
 fits <- analyse("resonator_spectroscopy", folder, "q06")

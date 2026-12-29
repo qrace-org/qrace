@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -34,7 +34,7 @@ const VERSION_NAME: &str = "version";
 
 /// Classifies every function, struct, enum and handle of a crate's source.
 ///
-/// `prefix` is what the name of each of its functions starts with, such as `rfq_`.
+/// `prefix` is what the name of each of its functions starts with, such as `qrace_control_`.
 pub fn classify(
     source: &Source,
     manifest: &Manifest,

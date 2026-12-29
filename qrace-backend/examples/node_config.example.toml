@@ -1,6 +1,6 @@
-# rfqontrol-tuner's node config: each node's sweep, under the node's name, for every qubit or
-# coupler (`all`) or for one by its name, over rfqontrol-tuner's defaults. It names only
-# rfqontrol-tuner's nodes, as it refuses any other; tests/fixtures/chip_node_config.toml has
+# qrace-tuner's node config: each node's sweep, under the node's name, for every qubit or
+# coupler (`all`) or for one by its name, over qrace-tuner's defaults. It names only
+# qrace-tuner's nodes, as it refuses any other; tests/fixtures/chip_node_config.toml has
 # them all.
 
 [resonator_spectroscopy]

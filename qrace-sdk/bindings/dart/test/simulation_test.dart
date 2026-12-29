@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,7 +14,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
-import 'package:alqontrol/alqontrol.dart';
+import 'package:qrace/qrace.dart';
 
 import 'utils/checks.dart';
 import 'utils/circuits.dart';
@@ -51,11 +51,11 @@ Future<void> main() async {
       ..cx(0, 1)
       ..measureAll();
 
-    final noShots = await getThrown<AlqontrolException>(() => simulate(circuit, shots: 0));
-    final noChance = await getThrown<AlqontrolException>(
+    final noShots = await getThrown<QraceException>(() => simulate(circuit, shots: 0));
+    final noChance = await getThrown<QraceException>(
       () => simulate(circuit, noise: const NoiseModel(bitFlip: 2)),
     );
-    final tooLarge = await getThrown<AlqontrolException>(() => simulate(circuit, maxQubits: 1));
+    final tooLarge = await getThrown<QraceException>(() => simulate(circuit, maxQubits: 1));
 
     expect(noShots.message.contains('needs 1 shot or more'), noShots);
     expect(noChance.message.contains('from 0 to 1, and not 2'), noChance);
@@ -154,7 +154,7 @@ Future<void> main() async {
     expectSame(after.probabilitiesDict().keys.toList(), [value * 2]);
     expectSame((await after.measure()).value, value * 2);
     expectSame(bell.probabilitiesDict().length, 2);
-    final error = await getThrown<AlqontrolException>(() => Statevector.fromLabel('0x'));
+    final error = await getThrown<QraceException>(() => Statevector.fromLabel('0x'));
     expect(error.message.contains("'0x' has 'x'"), error);
   });
 
@@ -166,7 +166,7 @@ Future<void> main() async {
     expect(state.amplitude(1) == const Complex(1));
     expectSame(state.probabilities(), [0.0, 1.0, 0.0, 0.0]);
     expectSame(state.probabilitiesDict(), {'01': 1.0});
-    final error = await getThrown<AlqontrolException>(() => state.amplitude(4));
+    final error = await getThrown<QraceException>(() => state.amplitude(4));
     expect(error.message.contains('there is no amplitude 4: the state has 4'), error);
   });
 
@@ -180,7 +180,7 @@ Future<void> main() async {
     expectSame(state.probabilities().indexOf(1), 1 << 20);
     expect(state.amplitude(1 << 20) == const Complex(1));
     for (final list in [state.amplitudes, state.probabilitiesDict]) {
-      final error = await getThrown<AlqontrolException>(list);
+      final error = await getThrown<QraceException>(list);
       expectSame(error.kind, ErrorKind.unsupported);
       expect(error.message.contains('for 20 qubits at most, and the state has 21'), error);
     }
@@ -223,7 +223,7 @@ Future<void> main() async {
     expectSame(gradient.length, 2);
     expectNear(gradient[0], -2 * sin(0.7) * cos(0.3), 1e-8);
     expectNear(gradient[1], -2 * cos(0.7) * sin(0.3), 1e-8);
-    await getThrown<AlqontrolException>(() => getGradient(circuit, {'a': 0.7}, energy));
+    await getThrown<QraceException>(() => getGradient(circuit, {'a': 0.7}, energy));
   });
 
   await test('Shots are counted under the keys of a simulation', () async {
@@ -235,7 +235,7 @@ Future<void> main() async {
     });
 
     expectSame(counts, {'00': 1, '01': 1, '11': 1});
-    final error = await getThrown<AlqontrolException>(
+    final error = await getThrown<QraceException>(
       () => getCountsOfShots(circuit, {
         'c[0]': [double.nan],
         'c[1]': [0],

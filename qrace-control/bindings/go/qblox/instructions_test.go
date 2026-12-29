@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -23,9 +23,9 @@ import (
 
 	"maps"
 
-	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/qblox"
-	sched "github.com/chalmersnextlabs/rfqontrol/bindings/go/schedule"
+	control "github.com/qrace-org/qrace/qrace-control/bindings/go"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/qblox"
+	sched "github.com/qrace-org/qrace/qrace-control/bindings/go/schedule"
 )
 
 const examples = "../../../crates/interface/rust/examples/data/"
@@ -74,11 +74,11 @@ func compiledByRust(t *testing.T) map[string]string {
 		"counts":  {countSchedule, countConfig},
 		"QTM":     {timetagSchedule, timetagConfig},
 	} {
-		timed, err := sched.ParseTimedSchedule(texts[0], rfqontrol.JSON)
+		timed, err := sched.ParseTimedSchedule(texts[0], control.JSON)
 		if err != nil {
 			t.Fatal(err)
 		}
-		hardware, err := qblox.ParseHardwareConfig(texts[1], rfqontrol.JSON)
+		hardware, err := qblox.ParseHardwareConfig(texts[1], control.JSON)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -130,11 +130,11 @@ func TestCompiledInstructionsAreReadWholeAndWrittenBackAsTheLibraryWroteThem(t *
 // What is compiled is the library's: a view of it, made into instructions again, is the same,
 // and the instructions are written as the library wrote them.
 func TestInstructionsAreTheLibrarysAndAViewMakesThemAgain(t *testing.T) {
-	timed, err := sched.ParseTimedSchedule(timetagSchedule, rfqontrol.JSON)
+	timed, err := sched.ParseTimedSchedule(timetagSchedule, control.JSON)
 	if err != nil {
 		t.Fatal(err)
 	}
-	hardware, err := qblox.ParseHardwareConfig(timetagConfig, rfqontrol.JSON)
+	hardware, err := qblox.ParseHardwareConfig(timetagConfig, control.JSON)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -275,8 +275,8 @@ func TestEachConstantIsAValueTheLibraryReads(t *testing.T) {
 		}
 		set(field, "sideways")
 		err := qblox.ReadInstructions(instructions)
-		if rfqError := requireKind(t, err, rfqontrol.InvalidInput); !strings.Contains(rfqError.Message, "sideways") {
-			t.Errorf("%s: %s", field, rfqError.Message)
+		if controlError := requireKind(t, err, control.InvalidInput); !strings.Contains(controlError.Message, "sideways") {
+			t.Errorf("%s: %s", field, controlError.Message)
 		}
 		set(field, values[0])
 	}

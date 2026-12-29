@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -16,13 +16,13 @@ mod common;
 
 use std::time::Duration;
 
-use bcc_db::{Db, FileLock};
 use common::{connect, url};
+use qrace_backend_db::{Db, FileLock};
 
 #[tokio::test]
 async fn a_sqlite_file_is_written_ahead_and_synced_at_checkpoints() {
     let folder = tempfile::tempdir().unwrap();
-    let (_, pool) = connect(&url(folder.path(), "bcc.db")).await;
+    let (_, pool) = connect(&url(folder.path(), "qrace-backend.db")).await;
 
     let journal_mode: String = sqlx::query_scalar("PRAGMA journal_mode")
         .fetch_one(&pool)

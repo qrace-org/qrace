@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -22,9 +22,9 @@ from pathlib import Path
 
 import pytest
 
-import rfqontrol
-from rfqontrol import DeviceConfig, ErrorKind, OutputResult, OutputType, RfqontrolError, SchedulingStrategy, _native
-from rfqontrol.qblox import (
+from qrace import control
+from qrace.control import DeviceConfig, ErrorKind, OutputResult, OutputType, ControlError, SchedulingStrategy, _native
+from qrace.control.qblox import (
     Acquisition,
     AcquisitionData,
     AcquisitionProtocol,
@@ -48,13 +48,13 @@ from rfqontrol.qblox import (
     TimedSchedule,
     Waveform,
 )
-from rfqontrol.spirack import Ramp, Span
-from rfqontrol.twin import Chip, Connector, ModuleType, Wiring
+from qrace.control.spirack import Ramp, Span
+from qrace.twin import Chip, Connector, ModuleType, Twin, Wiring
 
 ROOT = Path(__file__).resolve().parents[3]
 DATA = ROOT / "crates/interface/rust/examples/data"
 TWIN = ROOT / "crates/twin/twin/tests/data"
-STUB = Path(rfqontrol.__file__).with_name("_native.pyi")
+STUB = Path(control.__file__).with_name("_native.pyi")
 PATH = ScopePath(data=[0.5, math.nan], is_out_of_range=False, avg_cnt=2)
 
 
@@ -82,9 +82,9 @@ def get_records() -> list[object]:
 def get_documents() -> list[object]:
     device = DeviceConfig.from_file(DATA / "device_config.yaml")
     hardware = HardwareConfig.from_file(DATA / "hardware_config.json")
-    schedule = rfqontrol.convert_to_schedule((DATA / "program.qasm").read_text())
-    timed = rfqontrol.compile_to_device(schedule, device)
-    compiled = rfqontrol.compile((DATA / "program.qasm").read_text(), device, hardware, 4)
+    schedule = control.convert_to_schedule((DATA / "program.qasm").read_text())
+    timed = control.compile_to_device(schedule, device)
+    compiled = control.compile((DATA / "program.qasm").read_text(), device, hardware, 4)
     return [device, hardware, schedule, timed, *timed.operations, compiled, *compiled.clusters.values()]
 
 
@@ -136,7 +136,7 @@ def test_a_distribution_goes_through_its_plain_values_and_back():
     assert plain["values"] == {"counts": [1, 2], "occurrences": [3, 7]}
     assert AcquisitionResult.from_dict(plain) == result
     assert result.values == Distribution(counts=(1, 2), occurrences=(3, 7))
-    with pytest.raises(RfqontrolError, match="2 counts and 1 occurrences") as raised:
+    with pytest.raises(ControlError, match="2 counts and 1 occurrences") as raised:
         Distribution(counts=[1, 2], occurrences=[3])
     assert raised.value.kind == ErrorKind.INVALID_INPUT
 
@@ -151,7 +151,7 @@ def test_the_values_of_a_result_are_read_as_rust_reads_them_from_json():
     assert points == (0.5 + 1j,) and isinstance(points[0], complex)
     assert get_values(AcquisitionProtocol.SSB_INTEGRATION_COMPLEX, BinMode.AVERAGE, [0.5j]) == (0.5j,)
     assert get_values(AcquisitionProtocol.TIMETAG_TRACE, BinMode.APPEND, []) == ()
-    with pytest.raises(RfqontrolError, match="do not fit its protocol") as raised:
+    with pytest.raises(ControlError, match="do not fit its protocol") as raised:
         get_values(AcquisitionProtocol.SSB_INTEGRATION_COMPLEX, BinMode.AVERAGE, [[0.5, 1.0, 2.0]])
     assert raised.value.kind == ErrorKind.INVALID_INPUT
     with pytest.raises(TypeError, match="AcquisitionResult.values must be"):
@@ -178,16 +178,16 @@ def test_a_device_config_is_made_by_keyword_and_reads_back_as_it_was():
 
 
 def test_a_schedule_is_given_its_repetitions_without_changing_it():
-    schedule = rfqontrol.convert_to_schedule("qubit q; x q;", repetitions=5)
+    schedule = control.convert_to_schedule("qubit q; x q;", repetitions=5)
     device = DeviceConfig.from_file(DATA / "device_config.yaml")
-    timed = rfqontrol.compile_to_device(schedule.with_repetitions(7), device)
+    timed = control.compile_to_device(schedule.with_repetitions(7), device)
 
     assert schedule.repetitions == 5
     assert schedule.with_repetitions(7).repetitions == 7
     assert timed.repetitions == 7
     assert timed.with_repetitions(3).repetitions == 3
     for value in (schedule, timed):
-        with pytest.raises(RfqontrolError, match="'repetitions' is 0") as raised:
+        with pytest.raises(ControlError, match="'repetitions' is 0") as raised:
             value.with_repetitions(0)
         assert raised.value.kind == ErrorKind.INVALID_INPUT
         with pytest.raises(TypeError, match="'repetitions' must be an int"):
@@ -196,7 +196,7 @@ def test_a_schedule_is_given_its_repetitions_without_changing_it():
 
 def test_a_timed_schedule_has_its_operations_and_its_duration():
     device = DeviceConfig.from_file(DATA / "device_config.yaml")
-    timed = rfqontrol.compile_to_device(rfqontrol.convert_to_schedule((DATA / "program.qasm").read_text()), device)
+    timed = control.compile_to_device(control.convert_to_schedule((DATA / "program.qasm").read_text()), device)
     operations = timed.operations
 
     assert len(operations) == len(timed.to_dict()["operations"])
@@ -210,7 +210,7 @@ def test_a_timed_schedule_has_its_operations_and_its_duration():
 def test_compiled_instructions_give_the_same_clusters_each_time():
     device = DeviceConfig.from_file(DATA / "device_config.yaml")
     hardware = HardwareConfig.from_file(DATA / "hardware_config.json")
-    compiled = rfqontrol.compile((DATA / "program.qasm").read_text(), device, hardware, 4)
+    compiled = control.compile((DATA / "program.qasm").read_text(), device, hardware, 4)
 
     assert compiled.clusters["cluster0"] is compiled.clusters["cluster0"]
     assert compiled.clusters["cluster0"].repetitions == 4
@@ -237,12 +237,12 @@ def test_an_enum_is_a_python_enum_that_pickles_to_itself(kind):
 
 
 def test_an_error_pickles_with_its_kind_and_place():
-    with pytest.raises(RfqontrolError) as raised:
-        rfqontrol.convert_to_schedule("qubit q;\nfoo q;")
+    with pytest.raises(ControlError) as raised:
+        control.convert_to_schedule("qubit q;\nfoo q;")
 
     again = pickle.loads(pickle.dumps(raised.value))
 
-    assert type(again) is RfqontrolError
+    assert type(again) is ControlError
     assert (again.kind, again.line, again.column) == (raised.value.kind, raised.value.line, raised.value.column)
     assert again.line == 2
     assert str(again) == str(raised.value)
@@ -251,7 +251,7 @@ def test_an_error_pickles_with_its_kind_and_place():
 def test_an_enum_value_is_taken_where_it_is_read_and_a_member_where_it_is_made():
     assert Connector.from_dict({"component": "c", "slot": 1, "index": 0}) == Connector(component="c", slot=1, index=0)
     assert AcquisitionResult.from_dict({"protocol": "Trace", "bin_mode": "average", "repetitions": 1, "values": []}).protocol is AcquisitionProtocol.TRACE
-    with pytest.raises(RfqontrolError, match="AcquisitionResult.protocol is 'trace'") as raised:
+    with pytest.raises(ControlError, match="AcquisitionResult.protocol is 'trace'") as raised:
         AcquisitionResult.from_dict({"protocol": "trace", "bin_mode": "average", "repetitions": 1, "values": []})
     assert raised.value.kind == ErrorKind.INVALID_INPUT
     with pytest.raises(TypeError, match="must be BinMode, not Span"):
@@ -297,5 +297,5 @@ def test_each_module_type_of_the_twin_is_one_it_takes():
     wiring = Wiring.from_file(TWIN / "pair_wiring.toml")
 
     for kind in ModuleType:
-        with rfqontrol.twin.Twin.start(chip, wiring, modules={12: kind}) as twin:
-            assert twin.cluster_address
+        with Twin.start(chip, wiring, modules={12: kind}) as running:
+            assert running.cluster_address

@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -17,8 +17,8 @@
 // Without the address of a cluster, it starts a twin of the chip.
 
 import Foundation
-import Rfqontrol
-import RfqontrolTuner
+import QraceControl
+import QraceTuner
 
 let qubits = ["q06", "q07"]
 let clusterName = "cluster0"
@@ -63,10 +63,10 @@ struct UnmeasuredError: Error, CustomStringConvertible {
 /// The chip: its calibrations, as OpenPulse, and the cluster that plays them.
 actor Device {
     private let address: String
-    private let deviceConfig: RfqontrolTuner.DeviceConfig
+    private let deviceConfig: QraceTuner.DeviceConfig
     private let nodeConfig: NodeConfig
-    private let tunerHardware: RfqontrolTuner.HardwareConfig
-    private let hardware: Rfqontrol.HardwareConfig
+    private let tunerHardware: QraceTuner.HardwareConfig
+    private let hardware: QraceControl.HardwareConfig
     private var calibrations = ""
     private(set) var properties = "{}"
 
@@ -121,7 +121,7 @@ actor Device {
     func run(_ program: String, shots: Int) async throws -> [AcquisitionResult] {
         let compiled = try compile(
             program,
-            device: Rfqontrol.DeviceConfig(json: emptyDevice),
+            device: QraceControl.DeviceConfig(json: emptyDevice),
             hardware: hardware,
             options: CompileOptions(repetitions: shots, includes: ["device.inc": calibrations])
         )

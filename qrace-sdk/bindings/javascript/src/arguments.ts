@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,10 +14,10 @@
 /**
  * What an argument must be, checked before it reaches the library: JavaScript would turn a value
  * of another type into a number, and run something else than was asked. Each check gives the
- * value back, or throws an `AlqontrolError` that names the argument.
+ * value back, or throws an `QraceError` that names the argument.
  */
 
-import { AlqontrolError } from './errors.js';
+import { QraceError } from './errors.js';
 
 /** The most a signed 32-bit number can be: a fold and an exponent are one in the C ABI. */
 const MAX_I32 = 2 ** 31 - 1;
@@ -25,8 +25,8 @@ const MAX_I32 = 2 ** 31 - 1;
 const MAX_U64 = 2n ** 64n - 1n;
 
 /** The error of a value that cannot be used. */
-export function refuse(message: string): AlqontrolError {
-  return new AlqontrolError(`invalid input: ${message}`, 'invalid input');
+export function refuse(message: string): QraceError {
+  return new QraceError(`invalid input: ${message}`, 'invalid input');
 }
 
 /** A number, for an angle, a chance or a time. */

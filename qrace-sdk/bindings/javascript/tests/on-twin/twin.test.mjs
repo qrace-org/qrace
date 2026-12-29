@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-// A circuit gives the same counts simulated and on rfqontrol's twin of a chip.
+// A circuit gives the same counts simulated and on qrace-control's twin of a chip.
 // scripts/test-on-twin.sh runs this, beside the files of `examples/twin/`.
 
 import assert from 'node:assert/strict';
@@ -24,9 +24,9 @@ import {
   simulate,
   Target,
   transpile,
-} from '@placeholder/alqontrol';
-import { Cluster, compile, DeviceConfig, HardwareConfig } from '@placeholder/rfqontrol';
-import { Chip, Twin, Wiring } from '@placeholder/rfqontrol/twin';
+} from 'qrace';
+import { Cluster, compile, DeviceConfig, HardwareConfig } from '@qrace/control';
+import { Chip, Twin, Wiring } from '@qrace/control/twin';
 
 const SHOTS = 500;
 /** The most shots that may differ: the gates and the readout are as good as a chip's. */

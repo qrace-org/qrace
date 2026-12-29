@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -49,11 +49,11 @@ const WRAPPER_ERROR: &str = "WrapperError";
 /// long the ABI is there, which is longer than this.
 pub struct Context<'a> {
     pub abi: &'a Abi,
-    /// What the layer's own types start with: `Rfq`.
+    /// What the layer's own types start with: `QraceControl`.
     pub prefix: String,
-    /// The environment variable that names the addon's file: `RFQONTROL_ADDON`.
+    /// The environment variable that names the addon's file: `QRACE_CONTROL_ADDON`.
     pub addon_variable: String,
-    /// What `index.js` calls the class a failure is thrown as: `RfqError`, the layer's own, or
+    /// What `index.js` calls the class a failure is thrown as: `QraceControlError`, the layer's own, or
     /// `WrapperError` whatever the wrapper calls its class, so that it hides no other name.
     pub error: String,
     /// The module and the name of the wrapper's own class for failures, if it has one.

@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -21,10 +21,10 @@ import (
 	"strings"
 	"testing"
 
-	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/qasm"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/qblox"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/schedule"
+	control "github.com/qrace-org/qrace/qrace-control/bindings/go"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/qasm"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/qblox"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/schedule"
 )
 
 const (
@@ -193,23 +193,23 @@ func TestDtIsAsLongAsTheTimeStepThatIsGiven(t *testing.T) {
 	}
 
 	_, err = convertToSchedule(program)
-	var failure *rfqontrol.Error
-	if !errors.As(err, &failure) || failure.Kind != rfqontrol.Unsupported || failure.Line != 1 {
+	var failure *control.Error
+	if !errors.As(err, &failure) || failure.Kind != control.Unsupported || failure.Line != 1 {
 		t.Errorf("dt with no time step fails with %v", err)
 	}
 	_, err = convertToScheduleWith(program, qasm.Options{TimeStep: -1e-9})
-	if !errors.As(err, &failure) || failure.Kind != rfqontrol.InvalidInput {
+	if !errors.As(err, &failure) || failure.Kind != control.InvalidInput {
 		t.Errorf("a negative time step fails with %v", err)
 	}
 	_, err = compileProgram("qubit q; box[30ns] { x q; x q; }", device, hardware, shots)
-	if !errors.As(err, &failure) || failure.Kind != rfqontrol.InvalidInput ||
+	if !errors.As(err, &failure) || failure.Kind != control.InvalidInput ||
 		!strings.Contains(failure.Message, "is given 30 ns and its operations take") {
 		t.Errorf("a box that is too short fails with %v", err)
 	}
 }
 
 func TestARefusalHasItsParts(t *testing.T) {
-	for program, want := range map[string]rfqontrol.Detail{
+	for program, want := range map[string]control.Detail{
 		"qubit[2] a; qubit[3] b; cz a, b;":                               {Kind: "register_sizes_differ", Gate: "cz", Sizes: []uint64{2, 3}},
 		"bit c; c[0] = measure $0;":                                      {Kind: "not_a_register", Name: "c", IsOfBits: true},
 		"delay[len] $0;":                                                 {Kind: "unknown_value", Name: "len", IsDuration: true},
@@ -217,7 +217,7 @@ func TestARefusalHasItsParts(t *testing.T) {
 		"for int i in [0:999999] { for int j in [0:999999] { break; } }": {Kind: "too_much_work", Max: 10_000_000},
 	} {
 		_, err := convertToSchedule(program)
-		var failure *rfqontrol.Error
+		var failure *control.Error
 		if !errors.As(err, &failure) || failure.Detail == nil {
 			t.Fatalf("%q fails with %v", program, err)
 		}
@@ -334,11 +334,11 @@ func TestWhatAProgramIsGivenWronglyIsRefused(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			_, err := convertToScheduleWith(program, test.options)
 
-			var failure *rfqontrol.Error
+			var failure *control.Error
 			if !errors.As(err, &failure) {
 				t.Fatalf("the error is %v", err)
 			}
-			if failure.Kind != rfqontrol.InvalidInput || !strings.Contains(failure.Message, test.text) {
+			if failure.Kind != control.InvalidInput || !strings.Contains(failure.Message, test.text) {
 				t.Errorf("kind %v, message %q", failure.Kind, failure.Message)
 			}
 			if failure.Line != test.line || failure.Column != test.column {
@@ -522,9 +522,9 @@ func TestAProgramPlaysOnWhatItMeasured(t *testing.T) {
 	}
 
 	_, err = convertToSchedule("qubit q; bit c; c = measure q; while (c) x q;")
-	var rfqError *rfqontrol.Error
-	if !errors.As(err, &rfqError) || rfqError.Kind.String() != "unsupported" ||
-		!strings.Contains(rfqError.Message, "a cluster does not loop on a result") {
+	var controlError *control.Error
+	if !errors.As(err, &controlError) || controlError.Kind.String() != "unsupported" ||
+		!strings.Contains(controlError.Message, "a cluster does not loop on a result") {
 		t.Errorf("the error is %v", err)
 	}
 }
@@ -533,23 +533,23 @@ func TestAProgramThatIsRefusedSaysWhere(t *testing.T) {
 	device, hardware := readFile(t, "device_config.yaml"), readFile(t, "hardware_config.json")
 	cases := []struct {
 		name, program string
-		kind          rfqontrol.ErrorKind
+		kind          control.ErrorKind
 		text          string
 		line, column  int
 	}{
-		{"syntax", "qubit q;\nh q", rfqontrol.InvalidInput, "line 2, column 4: expected ';'", 2, 4},
-		{"unknown gate", "qubit q;\nfoo q;", rfqontrol.InvalidInput, "line 2, column 1: there is no gate named 'foo'", 2, 1},
-		{"output", "qubit q;\noutput float t;", rfqontrol.InvalidInput, "the output 't' is given no value", 2, 14},
-		{"no value", "qubit q; int n; rx(n) q;", rfqontrol.InvalidInput, "'n' has no value yet", 1, 20},
+		{"syntax", "qubit q;\nh q", control.InvalidInput, "line 2, column 4: expected ';'", 2, 4},
+		{"unknown gate", "qubit q;\nfoo q;", control.InvalidInput, "line 2, column 1: there is no gate named 'foo'", 2, 1},
+		{"output", "qubit q;\noutput float t;", control.InvalidInput, "the output 't' is given no value", 2, 14},
+		{"no value", "qubit q; int n; rx(n) q;", control.InvalidInput, "'n' has no value yet", 1, 20},
 		// What the program asks of the device is found after it is converted: it has no place.
-		{"no such element", "qubit[2] q; x q[1];", rfqontrol.InvalidInput, "'q1'", 0, 0},
-		{"zero byte", "qubit q;\x00 x q;", rfqontrol.InvalidInput, "'program' holds a zero byte", 0, 0},
+		{"no such element", "qubit[2] q; x q[1];", control.InvalidInput, "'q1'", 0, 0},
+		{"zero byte", "qubit q;\x00 x q;", control.InvalidInput, "'program' holds a zero byte", 0, 0},
 	}
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {
 			_, err := compileProgram(test.program, device, hardware, shots)
 
-			var failure *rfqontrol.Error
+			var failure *control.Error
 			if !errors.As(err, &failure) {
 				t.Fatalf("the error is %v", err)
 			}
@@ -563,7 +563,7 @@ func TestAProgramThatIsRefusedSaysWhere(t *testing.T) {
 	}
 	for _, convert := range []func(string) (string, error){qasm.Parse, convertToSchedule} {
 		text, err := convert("qubit q;\x00")
-		if text != "" || !errors.Is(err, &rfqontrol.Error{Kind: rfqontrol.InvalidInput}) {
+		if text != "" || !errors.Is(err, &control.Error{Kind: control.InvalidInput}) {
 			t.Errorf("a zero byte gave %q and %v", text, err)
 		}
 		if _, err := convert("qubit q;\nh q"); err == nil || !strings.Contains(err.Error(), "line 2, column 4") {
@@ -644,13 +644,13 @@ func TestADurationOfAGateIsConvertedForADevice(t *testing.T) {
 		t.Errorf("outputs %+v", outputs)
 	}
 
-	var refused *rfqontrol.Error
+	var refused *control.Error
 	_, err = qasm.ConvertToSchedule(program)
-	if !errors.As(err, &refused) || refused.Kind != rfqontrol.Unsupported {
+	if !errors.As(err, &refused) || refused.Kind != control.Unsupported {
 		t.Errorf("converted without the device: %v", err)
 	}
 	_, err = qblox.ComputeOutputs(program, results, 1, qasm.Options{})
-	if !errors.As(err, &refused) || refused.Kind != rfqontrol.Unsupported {
+	if !errors.As(err, &refused) || refused.Kind != control.Unsupported {
 		t.Errorf("outputs without the device: %v", err)
 	}
 }
@@ -660,8 +660,8 @@ func TestAProgramThatWritesOutTooMuchIsRefused(t *testing.T) {
 
 	_, err := convertToScheduleWith(program, qasm.Options{MaxOperations: 2})
 
-	var failure *rfqontrol.Error
-	if !errors.As(err, &failure) || failure.Kind != rfqontrol.Unsupported {
+	var failure *control.Error
+	if !errors.As(err, &failure) || failure.Kind != control.Unsupported {
 		t.Errorf("more than the operations allowed fails with %v", err)
 	}
 }
@@ -684,7 +684,7 @@ func TestAProgramSaysWhatItDeclares(t *testing.T) {
 func TestARefusalSaysWhatItIsAboutInParts(t *testing.T) {
 	_, err := convertToSchedule(`include "stdgates.inc"; qubit q; rx q;`)
 
-	var failure *rfqontrol.Error
+	var failure *control.Error
 	if !errors.As(err, &failure) || failure.Detail == nil {
 		t.Fatalf("a gate without its angle fails with %v", err)
 	}

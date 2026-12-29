@@ -11,12 +11,12 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-# Renders pkg/ for bcc into build/pkg-bcc/: `pkg/render.sh`, from the repo root. Replaces the
+# Renders pkg/ for qrace-backend into build/pkg-qrace-backend/: `pkg/render.sh`, from the repo root. Replaces the
 # @...@ placeholders, which the packaging tools cannot.
 
 set -e
 
-package=tergite-backend binary=bcc name=default port=8000
+package=qrace-backend binary=qrace-backend name=default port=8010
 
 rendered=build/pkg-$binary
 rm -rf "$rendered"

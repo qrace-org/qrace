@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -20,13 +20,13 @@
 
 #define MAX_FUNCTIONS 256
 
-extern const R_CallMethodDef rfqontrol_functions[];
-extern const R_CallMethodDef rfqontrol_twin_functions[];
+extern const R_CallMethodDef qrace_control_functions[];
+extern const R_CallMethodDef qrace_twin_functions[];
 
 static int add_functions(R_CallMethodDef *all, int count, const R_CallMethodDef *functions) {
     for (int index = 0; functions[index].name != NULL; index++) {
         if (count == MAX_FUNCTIONS) {
-            Rf_error("rfqontrol has more than %d functions", MAX_FUNCTIONS);
+            Rf_error("qrace-control has more than %d functions", MAX_FUNCTIONS);
         }
         all[count++] = functions[index];
     }
@@ -34,11 +34,11 @@ static int add_functions(R_CallMethodDef *all, int count, const R_CallMethodDef 
 }
 
 // R calls this when it loads the package.
-void attribute_visible R_init_rfqontrol(DllInfo *library) {
+void attribute_visible R_init_qrace_control(DllInfo *library) {
     // R copies the table, and takes one only.
     R_CallMethodDef all[MAX_FUNCTIONS + 1] = {{NULL, NULL, 0}};
-    int count = add_functions(all, 0, rfqontrol_functions);
-    add_functions(all, count, rfqontrol_twin_functions);
+    int count = add_functions(all, 0, qrace_control_functions);
+    add_functions(all, count, qrace_twin_functions);
     R_registerRoutines(library, NULL, all, NULL, NULL);
     R_useDynamicSymbols(library, FALSE);
     R_forceSymbols(library, TRUE);

@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -15,8 +15,8 @@ library;
 
 import 'circuit.dart';
 import 'counts.dart';
-import 'generated/alqontrol/api.dart' as layer;
-import 'generated/alqontrol/enums.dart';
+import 'generated/qrace/api.dart' as layer;
+import 'generated/qrace/enums.dart';
 import 'transpiler.dart';
 
 const _firstPause = Duration(milliseconds: 100);
@@ -153,7 +153,7 @@ final class Job {
   }
 
   /// Waits until the job has ended, and gives what its circuits measured. A job that failed or was cancelled
-  /// throws an `AlqontrolException` that says why.
+  /// throws an `QraceException` that says why.
   Future<JobResult> result() async {
     await wait();
     return JobResult._(await layer.jobGetResult(_handle));

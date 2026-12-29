@@ -1,5 +1,5 @@
 [package]
-name = "bcc-circuits"
+name = "qrace-backend-circuits"
 description = "A device's circuits, as the Backend Control Computer reads and compiles them"
 version.workspace = true
 edition.workspace = true
@@ -8,10 +8,10 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
-bcc-config.workspace = true
+qrace-backend-config.workspace = true
 indexmap.workspace = true
 regex.workspace = true
-rfqontrol.workspace = true
+qrace-control.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

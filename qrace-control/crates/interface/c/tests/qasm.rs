@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -18,7 +18,7 @@ use std::ffi::{CStr, CString, c_char};
 use std::ptr;
 
 use common::*;
-use rfqontrol_ffi::*;
+use qrace_control_ffi::*;
 use serde_json::Value;
 
 const PROGRAM: &str = include_str!("../../rust/examples/data/program.qasm");
@@ -26,21 +26,25 @@ const CALIBRATED: &str = include_str!("../../rust/examples/data/calibrated.qasm"
 const DEVICE: &str = include_str!("../../rust/examples/data/device_config.yaml");
 const HARDWARE: &str = include_str!("../../rust/examples/data/hardware_config.json");
 
-fn parse(program: &str) -> (RfqStatus, *mut c_char) {
+fn parse(program: &str) -> (QraceControlStatus, *mut c_char) {
     let program = CString::new(program).unwrap();
     let mut json = ptr::null_mut();
     // SAFETY: the string is zero-terminated and `json` can be written to.
-    let status = unsafe { rfq_qasm_parse(program.as_ptr(), &mut json) };
+    let status = unsafe { qrace_control_qasm_parse(program.as_ptr(), &mut json) };
     (status, json)
 }
 
-fn convert(program: &str, options: Option<&Handle<RfqConversionOptions>>) -> Outcome<RfqSchedule> {
+fn convert(
+    program: &str,
+    options: Option<&Handle<QraceControlConversionOptions>>,
+) -> Outcome<QraceControlSchedule> {
     let program = CString::new(program).unwrap();
     let options = options.map_or(ptr::null(), Handle::get);
     let mut schedule = ptr::dangling_mut();
     // SAFETY: the string is zero-terminated, `options` null or live, and `schedule` can be
     // written to.
-    let status = unsafe { rfq_convert_to_schedule(program.as_ptr(), options, &mut schedule) };
+    let status =
+        unsafe { qrace_control_convert_to_schedule(program.as_ptr(), options, &mut schedule) };
     take(status, schedule)
 }
 
@@ -48,8 +52,8 @@ fn compile(
     program: &str,
     device: &str,
     repetitions: u32,
-    options: Option<&Handle<RfqConversionOptions>>,
-) -> Outcome<RfqCompiledInstructions> {
+    options: Option<&Handle<QraceControlConversionOptions>>,
+) -> Outcome<QraceControlCompiledInstructions> {
     let program = CString::new(program).unwrap();
     let (device, hardware) = (
         common::device(device, YAML),
@@ -59,7 +63,7 @@ fn compile(
     let mut compiled = ptr::dangling_mut();
     // SAFETY: the string is zero-terminated, the handles live, and `compiled` can be written to.
     let status = unsafe {
-        rfq_compile(
+        qrace_control_compile(
             program.as_ptr(),
             device.get(),
             hardware.get(),
@@ -71,30 +75,30 @@ fn compile(
     take(status, compiled)
 }
 
-fn new_options() -> Handle<RfqConversionOptions> {
+fn new_options() -> Handle<QraceControlConversionOptions> {
     let mut options = ptr::dangling_mut();
     // SAFETY: `options` can be written to.
-    let status = unsafe { rfq_conversion_options_new(&mut options) };
+    let status = unsafe { qrace_control_conversion_options_new(&mut options) };
     take(status, options).unwrap()
 }
 
-fn get_status(status: RfqStatus) -> Result<(), (RfqStatus, String)> {
+fn get_status(status: QraceControlStatus) -> Result<(), (QraceControlStatus, String)> {
     match status {
-        RfqStatus::RFQ_OK => Ok(()),
+        QraceControlStatus::QRACE_CONTROL_OK => Ok(()),
         status => Err((status, get_last_error())),
     }
 }
 
 fn add_floats(
-    options: &Handle<RfqConversionOptions>,
+    options: &Handle<QraceControlConversionOptions>,
     name: &str,
     values: &[f64],
     dimensions: &[usize],
-) -> Result<(), (RfqStatus, String)> {
+) -> Result<(), (QraceControlStatus, String)> {
     let name = CString::new(name).unwrap();
     // SAFETY: the handle is live, the name zero-terminated and the arrays have their lengths.
     get_status(unsafe {
-        rfq_conversion_options_add_floats(
+        qrace_control_conversion_options_add_floats(
             options.0,
             name.as_ptr(),
             values.as_ptr(),
@@ -106,15 +110,15 @@ fn add_floats(
 }
 
 fn add_integers(
-    options: &Handle<RfqConversionOptions>,
+    options: &Handle<QraceControlConversionOptions>,
     name: &str,
     values: &[i64],
     dimensions: &[usize],
-) -> Result<(), (RfqStatus, String)> {
+) -> Result<(), (QraceControlStatus, String)> {
     let name = CString::new(name).unwrap();
     // SAFETY: as in `add_floats`.
     get_status(unsafe {
-        rfq_conversion_options_add_integers(
+        qrace_control_conversion_options_add_integers(
             options.0,
             name.as_ptr(),
             values.as_ptr(),
@@ -125,31 +129,38 @@ fn add_integers(
     })
 }
 
-fn add_bool(options: &Handle<RfqConversionOptions>, name: &str, value: bool) {
+fn add_bool(options: &Handle<QraceControlConversionOptions>, name: &str, value: bool) {
     let name = CString::new(name).unwrap();
     // SAFETY: as in `add_floats`; a null array of no dimensions is allowed.
     let status = unsafe {
-        rfq_conversion_options_add_bools(options.0, name.as_ptr(), &value, 1, ptr::null(), 0)
+        qrace_control_conversion_options_add_bools(
+            options.0,
+            name.as_ptr(),
+            &value,
+            1,
+            ptr::null(),
+            0,
+        )
     };
     get_status(status).unwrap();
 }
 
 fn add_include(
-    options: &Handle<RfqConversionOptions>,
+    options: &Handle<QraceControlConversionOptions>,
     name: &str,
     text: &str,
-) -> Result<(), (RfqStatus, String)> {
+) -> Result<(), (QraceControlStatus, String)> {
     let (name, text) = (CString::new(name).unwrap(), CString::new(text).unwrap());
     // SAFETY: the handle is live and both strings are zero-terminated.
     get_status(unsafe {
-        rfq_conversion_options_add_include(options.0, name.as_ptr(), text.as_ptr())
+        qrace_control_conversion_options_add_include(options.0, name.as_ptr(), text.as_ptr())
     })
 }
 
-fn with_time_step(time_step: f64) -> Handle<RfqConversionOptions> {
+fn with_time_step(time_step: f64) -> Handle<QraceControlConversionOptions> {
     let options = new_options();
     // SAFETY: the handle is live.
-    let status = unsafe { rfq_conversion_options_set_time_step(options.0, time_step) };
+    let status = unsafe { qrace_control_conversion_options_set_time_step(options.0, time_step) };
     get_status(status).unwrap();
     options
 }
@@ -162,7 +173,12 @@ fn get_schedule(program: &str) -> Value {
 fn a_program_is_parsed_to_its_syntax_tree() {
     let (status, json) = parse(PROGRAM);
 
-    assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+    assert_eq!(
+        status,
+        QraceControlStatus::QRACE_CONTROL_OK,
+        "{}",
+        get_last_error()
+    );
     let tree = take_json(json);
     assert_eq!(tree["version"], "3");
     let nodes: Vec<&str> = tree["statements"]
@@ -198,7 +214,8 @@ fn a_program_is_converted_to_a_schedule_the_device_compiler_takes() {
     let device = device(DEVICE, YAML);
     let mut timed = ptr::dangling_mut();
     // SAFETY: both handles are live and `timed` can be written to.
-    let status = unsafe { rfq_compile_to_device(schedule.get(), device.get(), &mut timed) };
+    let status =
+        unsafe { qrace_control_compile_to_device(schedule.get(), device.get(), &mut timed) };
     let timed = take(status, timed).unwrap().to_json();
     assert_eq!(timed["operations"][5]["name"], "ThresholdedIQIntegration");
 }
@@ -206,7 +223,12 @@ fn a_program_is_converted_to_a_schedule_the_device_compiler_takes() {
 #[test]
 fn a_program_with_calibrations_is_converted_to_pulses() {
     let (status, json) = parse(CALIBRATED);
-    assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+    assert_eq!(
+        status,
+        QraceControlStatus::QRACE_CONTROL_OK,
+        "{}",
+        get_last_error()
+    );
     let tree = take_json(json);
     // The body of a calibration is statements, with the types of OpenPulse.
     let port = &tree["statements"][1]["body"][0];
@@ -255,7 +277,11 @@ fn a_program_is_compiled_to_instructions_in_one_call() {
     let mut instructions = ptr::dangling_mut();
     // SAFETY: the handle is live, the name zero-terminated and `instructions` can be written to.
     let status = unsafe {
-        rfq_compiled_instructions_get_cluster(compiled.get(), name.as_ptr(), &mut instructions)
+        qrace_control_compiled_instructions_get_cluster(
+            compiled.get(),
+            name.as_ptr(),
+            &mut instructions,
+        )
     };
     let instructions = take(status, instructions).unwrap();
     assert_eq!(&instructions.to_json(), cluster);
@@ -271,20 +297,26 @@ fn a_program_is_compiled_to_instructions_in_one_call() {
     let mut first: *const c_char = ptr::null();
     // SAFETY: the handle is live, and each output can be written to.
     unsafe {
-        let status = rfq_compiled_instructions_get_name_count(compiled.get(), &mut count);
-        assert_eq!(status, RfqStatus::RFQ_OK);
-        let status = rfq_compiled_instructions_get_name(compiled.get(), 0, &mut first);
-        assert_eq!(status, RfqStatus::RFQ_OK);
+        let status = qrace_control_compiled_instructions_get_name_count(compiled.get(), &mut count);
+        assert_eq!(status, QraceControlStatus::QRACE_CONTROL_OK);
+        let status = qrace_control_compiled_instructions_get_name(compiled.get(), 0, &mut first);
+        assert_eq!(status, QraceControlStatus::QRACE_CONTROL_OK);
         assert_eq!(CStr::from_ptr(first).to_str().unwrap(), "cluster0");
-        let status = rfq_compiled_instructions_get_name(compiled.get(), 1, &mut first);
-        assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
-        let status =
-            rfq_compiled_instructions_get_generic_count(compiled.get(), &mut generic_count);
-        assert_eq!(status, RfqStatus::RFQ_OK);
+        let status = qrace_control_compiled_instructions_get_name(compiled.get(), 1, &mut first);
+        assert_eq!(status, QraceControlStatus::QRACE_CONTROL_INVALID_INPUT);
+        let status = qrace_control_compiled_instructions_get_generic_count(
+            compiled.get(),
+            &mut generic_count,
+        );
+        assert_eq!(status, QraceControlStatus::QRACE_CONTROL_OK);
         let mut value = 0.0;
-        let status =
-            rfq_compiled_instructions_get_generic(compiled.get(), 0, &mut first, &mut value);
-        assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
+        let status = qrace_control_compiled_instructions_get_generic(
+            compiled.get(),
+            0,
+            &mut first,
+            &mut value,
+        );
+        assert_eq!(status, QraceControlStatus::QRACE_CONTROL_INVALID_INPUT);
     }
     assert_eq!((count, generic_count), (1, 0));
 
@@ -292,10 +324,14 @@ fn a_program_is_compiled_to_instructions_in_one_call() {
     let mut instructions = ptr::dangling_mut();
     // SAFETY: as above.
     let status = unsafe {
-        rfq_compiled_instructions_get_cluster(compiled.get(), name.as_ptr(), &mut instructions)
+        qrace_control_compiled_instructions_get_cluster(
+            compiled.get(),
+            name.as_ptr(),
+            &mut instructions,
+        )
     };
     let (status, message) = take(status, instructions).err().unwrap();
-    assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
+    assert_eq!(status, QraceControlStatus::QRACE_CONTROL_INVALID_INPUT);
     assert!(
         message.contains(r#"no cluster 'cluster9' was compiled for; there are ["cluster0"]"#),
         "{message}"
@@ -310,7 +346,7 @@ fn instructions_with_an_attribute_they_do_not_have_are_refused() {
     let settings = &mut misspelt["modules"]["4"]["sequencers"]["0"]["settings"];
     settings["nco_enabled"] = Value::Bool(true);
     let (status, message) = instructions(&misspelt.to_string()).err().unwrap();
-    assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
+    assert_eq!(status, QraceControlStatus::QRACE_CONTROL_INVALID_INPUT);
     assert!(
         message.contains("they have no attribute modules/4/sequencers/0/settings/nco_enabled"),
         "{message}"
@@ -322,14 +358,14 @@ fn instructions_with_an_attribute_they_do_not_have_are_refused() {
     let mut wrong = cluster.clone();
     wrong["settings"]["reference_source"] = Value::from("sideways");
     let (status, message) = instructions(&wrong.to_string()).err().unwrap();
-    assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
+    assert_eq!(status, QraceControlStatus::QRACE_CONTROL_INVALID_INPUT);
     assert!(message.contains("sideways"), "{message}");
 }
 
 #[test]
 fn a_program_that_is_refused_fails_with_its_status_and_its_place() {
     let (status, json) = parse("qubit q;\nh q");
-    assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
+    assert_eq!(status, QraceControlStatus::QRACE_CONTROL_INVALID_INPUT);
     assert!(json.is_null());
     assert!(
         get_last_error().contains("line 2, column 4"),
@@ -339,17 +375,17 @@ fn a_program_that_is_refused_fails_with_its_status_and_its_place() {
     let cases = [
         (
             "qubit q;\nh q",
-            RfqStatus::RFQ_INVALID_INPUT,
+            QraceControlStatus::QRACE_CONTROL_INVALID_INPUT,
             "line 2, column 4",
         ),
         (
             "qubit q;\nfoo q;",
-            RfqStatus::RFQ_INVALID_INPUT,
+            QraceControlStatus::QRACE_CONTROL_INVALID_INPUT,
             "line 2, column 1",
         ),
         (
             "extern f(int) -> int;",
-            RfqStatus::RFQ_UNSUPPORTED,
+            QraceControlStatus::QRACE_CONTROL_UNSUPPORTED,
             "'extern f'",
         ),
     ];
@@ -359,28 +395,42 @@ fn a_program_that_is_refused_fails_with_its_status_and_its_place() {
         assert_eq!(status, expected_status, "{message}");
         assert!(message.contains(expected_text), "{message}");
         // The place is in the message, and on its own.
-        let place = (rfq_last_error_line(), rfq_last_error_column());
+        let place = (
+            qrace_control_last_error_line(),
+            qrace_control_last_error_column(),
+        );
         let shown = format!("line {}, column {}: ", place.0, place.1);
         assert!(message.contains(&shown), "{place:?}");
     }
     let (status, _) = parse("qubit q;\n\n  ¤");
-    assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
-    assert_eq!((rfq_last_error_line(), rfq_last_error_column()), (3, 3));
+    assert_eq!(status, QraceControlStatus::QRACE_CONTROL_INVALID_INPUT);
+    assert_eq!(
+        (
+            qrace_control_last_error_line(),
+            qrace_control_last_error_column()
+        ),
+        (3, 3)
+    );
 
     let cases = [
         (
             "qubit q; output float t;",
             1,
-            RfqStatus::RFQ_INVALID_INPUT,
+            QraceControlStatus::QRACE_CONTROL_INVALID_INPUT,
             "the output 't' is given no value",
         ),
         (
             "qubit[2] q; x q[1];",
             1,
-            RfqStatus::RFQ_INVALID_INPUT,
+            QraceControlStatus::QRACE_CONTROL_INVALID_INPUT,
             "'q1'",
         ),
-        (PROGRAM, 0, RfqStatus::RFQ_INVALID_INPUT, "repetitions"),
+        (
+            PROGRAM,
+            0,
+            QraceControlStatus::QRACE_CONTROL_INVALID_INPUT,
+            "repetitions",
+        ),
     ];
     for (program, repetitions, expected_status, expected_text) in cases {
         let (status, message) = compile(program, DEVICE, repetitions, None).err().unwrap();
@@ -388,7 +438,10 @@ fn a_program_that_is_refused_fails_with_its_status_and_its_place() {
         assert_eq!(status, expected_status, "{message}");
         // A failure after the program is converted has no place in it.
         let has_place = message.contains(": line ");
-        let place = (rfq_last_error_line(), rfq_last_error_column());
+        let place = (
+            qrace_control_last_error_line(),
+            qrace_control_last_error_column(),
+        );
         assert_eq!(place != (0, 0), has_place, "{message}");
         assert!(message.contains(expected_text), "{message}");
     }
@@ -407,18 +460,21 @@ fn a_null_pointer_is_invalid_input() {
     // SAFETY: a null pointer is what each call is given on purpose; the others are valid.
     let statuses = unsafe {
         [
-            rfq_qasm_parse(ptr::null(), &mut json),
-            rfq_qasm_parse(text, ptr::null_mut()),
-            rfq_convert_to_schedule(ptr::null(), ptr::null(), &mut schedule),
-            rfq_convert_to_schedule(text, ptr::null(), ptr::null_mut()),
-            rfq_compile(ptr::null(), device, hardware, 1, ptr::null(), &mut compiled),
-            rfq_compile(text, ptr::null(), hardware, 1, ptr::null(), &mut compiled),
-            rfq_compile(text, device, ptr::null(), 1, ptr::null(), &mut compiled),
-            rfq_compile(text, device, hardware, 1, ptr::null(), ptr::null_mut()),
+            qrace_control_qasm_parse(ptr::null(), &mut json),
+            qrace_control_qasm_parse(text, ptr::null_mut()),
+            qrace_control_convert_to_schedule(ptr::null(), ptr::null(), &mut schedule),
+            qrace_control_convert_to_schedule(text, ptr::null(), ptr::null_mut()),
+            qrace_control_compile(ptr::null(), device, hardware, 1, ptr::null(), &mut compiled),
+            qrace_control_compile(text, ptr::null(), hardware, 1, ptr::null(), &mut compiled),
+            qrace_control_compile(text, device, ptr::null(), 1, ptr::null(), &mut compiled),
+            qrace_control_compile(text, device, hardware, 1, ptr::null(), ptr::null_mut()),
         ]
     };
 
-    assert_eq!(statuses, [RfqStatus::RFQ_INVALID_INPUT; 8]);
+    assert_eq!(
+        statuses,
+        [QraceControlStatus::QRACE_CONTROL_INVALID_INPUT; 8]
+    );
     assert!(json.is_null());
     assert!(schedule.is_null());
     assert!(compiled.is_null());
@@ -436,14 +492,14 @@ fn dt_is_as_long_as_the_time_step_that_is_given() {
     assert_eq!(schedule["operations"][0]["schedule"]["duration"], 2e-7);
 
     let (status, message) = convert(program, None).err().unwrap();
-    assert_eq!(status, RfqStatus::RFQ_UNSUPPORTED);
+    assert_eq!(status, QraceControlStatus::QRACE_CONTROL_UNSUPPORTED);
     assert!(
         message.contains("the unit 'dt' has no length here"),
         "{message}"
     );
     let zero = with_time_step(0.0);
     let (status, message) = convert(program, Some(&zero)).err().unwrap();
-    assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
+    assert_eq!(status, QraceControlStatus::QRACE_CONTROL_INVALID_INPUT);
     assert!(
         message.contains("the time step is a number of seconds above 0"),
         "{message}"
@@ -526,9 +582,19 @@ fn what_a_program_is_given_wrongly_fails_with_its_place() {
     for (given, text, place) in cases {
         let (status, message) = convert(program, Some(&given)).err().unwrap();
 
-        assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT, "{message}");
+        assert_eq!(
+            status,
+            QraceControlStatus::QRACE_CONTROL_INVALID_INPUT,
+            "{message}"
+        );
         assert!(message.contains(text), "{message}");
-        assert_eq!((rfq_last_error_line(), rfq_last_error_column()), place);
+        assert_eq!(
+            (
+                qrace_control_last_error_line(),
+                qrace_control_last_error_column()
+            ),
+            place
+        );
     }
 }
 
@@ -564,16 +630,20 @@ fn a_value_that_cannot_be_given_is_refused_as_it_is_given() {
     for (result, text) in cases {
         let (status, message) = result.unwrap_err();
 
-        assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT, "{message}");
+        assert_eq!(
+            status,
+            QraceControlStatus::QRACE_CONTROL_INVALID_INPUT,
+            "{message}"
+        );
         assert!(message.contains(text), "{message}");
     }
     // SAFETY: null pointers are what the calls are given on purpose.
     unsafe {
-        let status = rfq_conversion_options_new(ptr::null_mut());
-        assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
-        let status = rfq_conversion_options_set_time_step(ptr::null_mut(), 1e-9);
-        assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
-        let status = rfq_conversion_options_add_floats(
+        let status = qrace_control_conversion_options_new(ptr::null_mut());
+        assert_eq!(status, QraceControlStatus::QRACE_CONTROL_INVALID_INPUT);
+        let status = qrace_control_conversion_options_set_time_step(ptr::null_mut(), 1e-9);
+        assert_eq!(status, QraceControlStatus::QRACE_CONTROL_INVALID_INPUT);
+        let status = qrace_control_conversion_options_add_floats(
             options.0,
             c"x".as_ptr(),
             ptr::null(),
@@ -581,11 +651,11 @@ fn a_value_that_cannot_be_given_is_refused_as_it_is_given() {
             ptr::null(),
             0,
         );
-        assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
+        assert_eq!(status, QraceControlStatus::QRACE_CONTROL_INVALID_INPUT);
     }
 }
 
-fn get_given_options() -> Handle<RfqConversionOptions> {
+fn get_given_options() -> Handle<QraceControlConversionOptions> {
     let options = new_options();
     add_floats(&options, "given", &[1.0], &[]).unwrap();
     add_include(&options, "a.inc", "").unwrap();
@@ -597,12 +667,12 @@ fn outputs_are_worked_out_from_the_bits_of_each_repetition() {
     let program = c"qubit q; bit c; c = measure q; output int[8] sign; sign = 1 - 2 * int(c); \
         output array[bool, 2] flags; flags[0] = bool(c); flags[1] = true;";
     let values = [1.0, 0.0];
-    let result = RfqAcquisitionResult {
+    let result = QraceControlAcquisitionResult {
         label: c"c".as_ptr(),
-        protocol: RfqAcquisitionProtocol::RFQ_THRESHOLDED_IQ_INTEGRATION,
-        bin_mode: RfqBinMode::RFQ_BIN_MODE_APPEND,
+        protocol: QraceControlAcquisitionProtocol::QRACE_CONTROL_THRESHOLDED_IQ_INTEGRATION,
+        bin_mode: QraceControlBinMode::QRACE_CONTROL_BIN_MODE_APPEND,
         repetitions: 2,
-        kind: RfqValuesKind::RFQ_VALUES_THRESHOLDED,
+        kind: QraceControlValuesKind::QRACE_CONTROL_VALUES_THRESHOLDED,
         values: values.as_ptr(),
         imaginary: ptr::null(),
         length: values.len(),
@@ -614,25 +684,42 @@ fn outputs_are_worked_out_from_the_bits_of_each_repetition() {
     };
     let mut outputs = ptr::null_mut();
     // SAFETY: the program and the result outlive the call, and `outputs` can be written to.
-    let status =
-        unsafe { rfq_compute_outputs(program.as_ptr(), ptr::null(), &result, 1, 2, &mut outputs) };
-    assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+    let status = unsafe {
+        qrace_control_compute_outputs(program.as_ptr(), ptr::null(), &result, 1, 2, &mut outputs)
+    };
+    assert_eq!(
+        status,
+        QraceControlStatus::QRACE_CONTROL_OK,
+        "{}",
+        get_last_error()
+    );
     let mut count = 0;
     // SAFETY: the handle is live, and `count` can be written to.
-    unsafe { rfq_outputs_get_count(outputs, &mut count) };
+    unsafe { qrace_control_outputs_get_count(outputs, &mut count) };
     assert_eq!(count, 2);
     let get = |index| {
-        let mut output = std::mem::MaybeUninit::<RfqOutput>::uninit();
+        let mut output = std::mem::MaybeUninit::<QraceControlOutput>::uninit();
         // SAFETY: the handle is live, and `output` can be written to.
-        let status = unsafe { rfq_outputs_get(outputs, index, output.as_mut_ptr()) };
-        assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+        let status = unsafe { qrace_control_outputs_get(outputs, index, output.as_mut_ptr()) };
+        assert_eq!(
+            status,
+            QraceControlStatus::QRACE_CONTROL_OK,
+            "{}",
+            get_last_error()
+        );
         // SAFETY: the call succeeded, which wrote it.
         unsafe { output.assume_init() }
     };
     let (flags, sign) = (get(0), get(1));
-    assert_eq!(flags.output_type, RfqOutputType::RFQ_OUTPUT_BOOL);
+    assert_eq!(
+        flags.output_type,
+        QraceControlOutputType::QRACE_CONTROL_OUTPUT_BOOL
+    );
     assert_eq!((flags.dimension_count, flags.length), (1, 4));
-    assert_eq!(sign.output_type, RfqOutputType::RFQ_OUTPUT_INT);
+    assert_eq!(
+        sign.output_type,
+        QraceControlOutputType::QRACE_CONTROL_OUTPUT_INT
+    );
     assert_eq!((sign.width, sign.dimension_count, sign.length), (8, 0, 2));
     assert!(sign.bools.is_null() && sign.floats.is_null());
     // SAFETY: the arrays have the lengths that were written, and the handle is live.
@@ -643,11 +730,11 @@ fn outputs_are_worked_out_from_the_bits_of_each_repetition() {
             std::slice::from_raw_parts(sign.integers, sign.length),
             [-1, 1]
         );
-        rfq_outputs_free(outputs);
+        qrace_control_outputs_free(outputs);
     }
     // SAFETY: as above, with no results.
     let status = unsafe {
-        rfq_compute_outputs(
+        qrace_control_compute_outputs(
             program.as_ptr(),
             ptr::null(),
             ptr::null(),
@@ -656,7 +743,7 @@ fn outputs_are_worked_out_from_the_bits_of_each_repetition() {
             &mut outputs,
         )
     };
-    assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
+    assert_eq!(status, QraceControlStatus::QRACE_CONTROL_INVALID_INPUT);
     assert!(outputs.is_null());
 }
 
@@ -667,22 +754,31 @@ fn a_duration_of_a_gate_is_converted_for_a_device() {
     let device = common::device(DEVICE, YAML);
     let options = new_options();
     // SAFETY: both handles are live.
-    let status = unsafe { rfq_conversion_options_set_device(options.0, device.get()) };
-    assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+    let status = unsafe { qrace_control_conversion_options_set_device(options.0, device.get()) };
+    assert_eq!(
+        status,
+        QraceControlStatus::QRACE_CONTROL_OK,
+        "{}",
+        get_last_error()
+    );
     assert!(convert(program, Some(&options)).is_ok());
     let Err((status, message)) = convert(program, None) else {
         panic!("converted without the device");
     };
-    assert_eq!(status, RfqStatus::RFQ_UNSUPPORTED, "{message}");
+    assert_eq!(
+        status,
+        QraceControlStatus::QRACE_CONTROL_UNSUPPORTED,
+        "{message}"
+    );
 
     let text = CString::new(program).unwrap();
     let values = [0.0];
-    let result = RfqAcquisitionResult {
+    let result = QraceControlAcquisitionResult {
         label: c"c".as_ptr(),
-        protocol: RfqAcquisitionProtocol::RFQ_THRESHOLDED_IQ_INTEGRATION,
-        bin_mode: RfqBinMode::RFQ_BIN_MODE_APPEND,
+        protocol: QraceControlAcquisitionProtocol::QRACE_CONTROL_THRESHOLDED_IQ_INTEGRATION,
+        bin_mode: QraceControlBinMode::QRACE_CONTROL_BIN_MODE_APPEND,
         repetitions: 1,
-        kind: RfqValuesKind::RFQ_VALUES_THRESHOLDED,
+        kind: QraceControlValuesKind::QRACE_CONTROL_VALUES_THRESHOLDED,
         values: values.as_ptr(),
         imaginary: ptr::null(),
         length: values.len(),
@@ -692,20 +788,24 @@ fn a_duration_of_a_gate_is_converted_for_a_device() {
         trace_ends: ptr::null(),
         trace_count: 0,
     };
-    let compute = |options: *const RfqConversionOptions| {
+    let compute = |options: *const QraceControlConversionOptions| {
         let mut outputs = ptr::null_mut();
         // SAFETY: the program and the result outlive the call, `options` is null or live, and
         // `outputs` can be written to.
-        let status =
-            unsafe { rfq_compute_outputs(text.as_ptr(), options, &result, 1, 1, &mut outputs) };
+        let status = unsafe {
+            qrace_control_compute_outputs(text.as_ptr(), options, &result, 1, 1, &mut outputs)
+        };
         // SAFETY: the handle is null or one that was just made.
-        unsafe { rfq_outputs_free(outputs) };
+        unsafe { qrace_control_outputs_free(outputs) };
         status
     };
-    assert_eq!(compute(options.get()), RfqStatus::RFQ_OK);
-    assert_eq!(compute(ptr::null()), RfqStatus::RFQ_UNSUPPORTED);
+    assert_eq!(compute(options.get()), QraceControlStatus::QRACE_CONTROL_OK);
+    assert_eq!(
+        compute(ptr::null()),
+        QraceControlStatus::QRACE_CONTROL_UNSUPPORTED
+    );
 
     // SAFETY: the handle is live, and a null device is refused.
-    let status = unsafe { rfq_conversion_options_set_device(options.0, ptr::null()) };
-    assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
+    let status = unsafe { qrace_control_conversion_options_set_device(options.0, ptr::null()) };
+    assert_eq!(status, QraceControlStatus::QRACE_CONTROL_INVALID_INPUT);
 }

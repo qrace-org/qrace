@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -14,13 +14,13 @@
 
 mod common;
 
-use bcc_circuits::{
+use common::{config_of, fixture, get_qasm, load_toml};
+use indexmap::IndexMap;
+use qrace_backend_circuits::{
     CircuitError, PulseUse, QasmCircuit, check_pulse_limits, get_calibrated_frame_frequencies,
     read_circuit,
 };
-use bcc_config::device_parameters::{BackendConfig, FrameKind, PulseLimits};
-use common::{config_of, fixture, get_qasm, load_toml};
-use indexmap::IndexMap;
+use qrace_backend_config::device_parameters::{BackendConfig, FrameKind, PulseLimits};
 use serde_json::json;
 
 const FREQUENCIES: [(&str, f64); 3] = [

@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,9 +14,9 @@
 
 mod utils;
 
-use rfqontrol_tuner::fit::{Values, dataset};
-use rfqontrol_tuner::state::get_value;
-use rfqontrol_tuner::{DeviceState, ErrorKind, Session, Status};
+use qrace_tuner::fit::{Values, dataset};
+use qrace_tuner::state::get_value;
+use qrace_tuner::{DeviceState, ErrorKind, Session, Status};
 use serde_json::json;
 use utils::start_chip;
 
@@ -88,10 +88,7 @@ fn a_run_writes_its_folder_and_its_results_start_a_later_session() {
     let recorded = dataset::read(&run.join(NODE)).unwrap();
     assert_eq!(recorded.attributes["name"], json!(NODE));
     let device_file = std::fs::read_to_string(run.join(NODE).join("device.inc")).unwrap();
-    assert!(
-        device_file.contains("@rfqontrol.port q06:res"),
-        "{device_file}"
-    );
+    assert!(device_file.contains("@qrace.port q06:res"), "{device_file}");
 
     let mut later = chip.get_session_config(&["q06"]);
     later.start = Some(results.clone());

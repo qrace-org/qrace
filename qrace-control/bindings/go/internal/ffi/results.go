@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,7 +14,7 @@ package ffi
 
 /*
 #include <stdlib.h>
-#include "rfqontrol.h"
+#include "qrace_control.h"
 */
 import "C"
 
@@ -22,37 +22,37 @@ import (
 	"slices"
 	"unsafe"
 
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/input"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/internal/input"
 )
 
 // ValuesKind is which of a Result's slices hold its values.
 type ValuesKind int
 
 const (
-	ValuesIQ           ValuesKind = C.RFQ_VALUES_IQ
-	ValuesThresholded  ValuesKind = C.RFQ_VALUES_THRESHOLDED
-	ValuesCounts       ValuesKind = C.RFQ_VALUES_COUNTS
-	ValuesDistribution ValuesKind = C.RFQ_VALUES_DISTRIBUTION
-	ValuesTimes        ValuesKind = C.RFQ_VALUES_TIMES
-	ValuesTimeTraces   ValuesKind = C.RFQ_VALUES_TIME_TRACES
+	ValuesIQ           ValuesKind = C.QRACE_CONTROL_VALUES_IQ
+	ValuesThresholded  ValuesKind = C.QRACE_CONTROL_VALUES_THRESHOLDED
+	ValuesCounts       ValuesKind = C.QRACE_CONTROL_VALUES_COUNTS
+	ValuesDistribution ValuesKind = C.QRACE_CONTROL_VALUES_DISTRIBUTION
+	ValuesTimes        ValuesKind = C.QRACE_CONTROL_VALUES_TIMES
+	ValuesTimeTraces   ValuesKind = C.QRACE_CONTROL_VALUES_TIME_TRACES
 )
 
 // protocols and binModes are the names of the library's enums, as JSON writes them.
 var (
-	protocols = map[C.RfqAcquisitionProtocol]string{
-		C.RFQ_SSB_INTEGRATION_COMPLEX:                  "SSBIntegrationComplex",
-		C.RFQ_NUMERICAL_SEPARATED_WEIGHTED_INTEGRATION: "NumericalSeparatedWeightedIntegration",
-		C.RFQ_THRESHOLDED_IQ_INTEGRATION:               "ThresholdedIQIntegration",
-		C.RFQ_TRACE:                                    "Trace",
-		C.RFQ_TRIGGER_COUNT:                            "TriggerCount",
-		C.RFQ_THRESHOLDED_TRIGGER_COUNT:                "ThresholdedTriggerCount",
-		C.RFQ_TIMETAG:                                  "Timetag",
-		C.RFQ_TIMETAG_TRACE:                            "TimetagTrace",
+	protocols = map[C.QraceControlAcquisitionProtocol]string{
+		C.QRACE_CONTROL_SSB_INTEGRATION_COMPLEX:                  "SSBIntegrationComplex",
+		C.QRACE_CONTROL_NUMERICAL_SEPARATED_WEIGHTED_INTEGRATION: "NumericalSeparatedWeightedIntegration",
+		C.QRACE_CONTROL_THRESHOLDED_IQ_INTEGRATION:               "ThresholdedIQIntegration",
+		C.QRACE_CONTROL_TRACE:                                    "Trace",
+		C.QRACE_CONTROL_TRIGGER_COUNT:                            "TriggerCount",
+		C.QRACE_CONTROL_THRESHOLDED_TRIGGER_COUNT:                "ThresholdedTriggerCount",
+		C.QRACE_CONTROL_TIMETAG:                                  "Timetag",
+		C.QRACE_CONTROL_TIMETAG_TRACE:                            "TimetagTrace",
 	}
-	binModes = map[C.RfqBinMode]string{
-		C.RFQ_BIN_MODE_AVERAGE:      "average",
-		C.RFQ_BIN_MODE_APPEND:       "append",
-		C.RFQ_BIN_MODE_DISTRIBUTION: "distribution",
+	binModes = map[C.QraceControlBinMode]string{
+		C.QRACE_CONTROL_BIN_MODE_AVERAGE:      "average",
+		C.QRACE_CONTROL_BIN_MODE_APPEND:       "append",
+		C.QRACE_CONTROL_BIN_MODE_DISTRIBUTION: "distribution",
 	}
 )
 
@@ -76,27 +76,27 @@ type Result struct {
 
 // GetResults is what a run of instructions measured, read as arrays.
 func (c *QbloxCluster) GetResults(instructions Document[ClusterInstructions]) ([]Result, error) {
-	var cResults *C.RfqResults
-	err := c.runInstructions(instructions, func(cluster *C.RfqQbloxCluster, i *C.RfqClusterInstructions) C.RfqStatus {
-		return C.rfq_qblox_get_results(cluster, i, &cResults)
+	var cResults *C.QraceControlResults
+	err := c.runInstructions(instructions, func(cluster *C.QraceControlQbloxCluster, i *C.QraceControlClusterInstructions) C.QraceControlStatus {
+		return C.qrace_control_qblox_get_results(cluster, i, &cResults)
 	})
 	if err != nil {
 		return nil, err
 	}
-	defer C.rfq_results_free(cResults)
+	defer C.qrace_control_results_free(cResults)
 	return getResults(cResults)
 }
 
 // getResults copies the library's results into Go.
-func getResults(cResults *C.RfqResults) ([]Result, error) {
+func getResults(cResults *C.QraceControlResults) ([]Result, error) {
 	var count C.size_t
-	if err := call(func() C.RfqStatus { return C.rfq_results_get_count(cResults, &count) }); err != nil {
+	if err := call(func() C.QraceControlStatus { return C.qrace_control_results_get_count(cResults, &count) }); err != nil {
 		return nil, err
 	}
 	results := make([]Result, count)
 	for index := range results {
-		var result C.RfqAcquisitionResult
-		if err := call(func() C.RfqStatus { return C.rfq_results_get(cResults, C.size_t(index), &result) }); err != nil {
+		var result C.QraceControlAcquisitionResult
+		if err := call(func() C.QraceControlStatus { return C.qrace_control_results_get(cResults, C.size_t(index), &result) }); err != nil {
 			return nil, err
 		}
 		results[index] = getResult(&result)
@@ -104,11 +104,11 @@ func getResults(cResults *C.RfqResults) ([]Result, error) {
 	return results, nil
 }
 
-func getResult(result *C.RfqAcquisitionResult) Result {
+func getResult(result *C.QraceControlAcquisitionResult) Result {
 	copied := Result{
 		Label:       C.GoString(result.label),
-		Protocol:    protocols[C.RfqAcquisitionProtocol(result.protocol)],
-		BinMode:     binModes[C.RfqBinMode(result.bin_mode)],
+		Protocol:    protocols[C.QraceControlAcquisitionProtocol(result.protocol)],
+		BinMode:     binModes[C.QraceControlBinMode(result.bin_mode)],
 		Repetitions: uint32(result.repetitions),
 		Kind:        ValuesKind(result.kind),
 	}
@@ -160,25 +160,25 @@ func QbloxJoinBits(results []Result, register string) ([]uint64, error) {
 	if err != nil {
 		return nil, err
 	}
-	var numbers *C.RfqNumbers
-	err = call(func() C.RfqStatus {
-		return C.rfq_qblox_join_bits(unsafe.SliceData(written), C.size_t(len(written)), cRegister, &numbers)
+	var numbers *C.QraceControlNumbers
+	err = call(func() C.QraceControlStatus {
+		return C.qrace_control_qblox_join_bits(unsafe.SliceData(written), C.size_t(len(written)), cRegister, &numbers)
 	})
 	if err != nil {
 		return nil, err
 	}
-	defer C.rfq_numbers_free(numbers)
+	defer C.qrace_control_numbers_free(numbers)
 	var values *C.uint64_t
 	var length C.size_t
-	if err := call(func() C.RfqStatus { return C.rfq_numbers_get(numbers, &values, &length) }); err != nil {
+	if err := call(func() C.QraceControlStatus { return C.qrace_control_numbers_get(numbers, &values, &length) }); err != nil {
 		return nil, err
 	}
 	return getCopy[uint64](values, length), nil
 }
 
 // newResults lays results out in C memory, as the library takes them.
-func newResults(memory *arena, results []Result) ([]C.RfqAcquisitionResult, error) {
-	written := newArray[C.RfqAcquisitionResult](memory, len(results))
+func newResults(memory *arena, results []Result) ([]C.QraceControlAcquisitionResult, error) {
+	written := newArray[C.QraceControlAcquisitionResult](memory, len(results))
 	for index, result := range results {
 		var err error
 		if written[index], err = newResult(memory, result); err != nil {
@@ -189,8 +189,8 @@ func newResults(memory *arena, results []Result) ([]C.RfqAcquisitionResult, erro
 }
 
 // newResult writes a result as the library takes it.
-func newResult(memory *arena, result Result) (C.RfqAcquisitionResult, error) {
-	var written C.RfqAcquisitionResult
+func newResult(memory *arena, result Result) (C.QraceControlAcquisitionResult, error) {
+	var written C.QraceControlAcquisitionResult
 	label, err := memory.text("label", result.Label)
 	if err != nil {
 		return written, err

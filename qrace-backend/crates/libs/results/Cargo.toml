@@ -1,5 +1,5 @@
 [package]
-name = "bcc-results"
+name = "qrace-backend-results"
 description = "A job's measurements: its result file, its memory and their discrimination"
 version.workspace = true
 edition.workspace = true
@@ -8,8 +8,8 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
-bcc-config.workspace = true
-bcc-circuits.workspace = true
+qrace-backend-config.workspace = true
+qrace-backend-circuits.workspace = true
 # built from its own source, so that no system HDF5 is needed
 hdf5 = { package = "hdf5-metno", version = "0.15", features = ["complex", "static"] }
 indexmap.workspace = true

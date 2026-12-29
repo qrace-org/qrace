@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -11,7 +11,7 @@
 // that they have been altered from the originals.
 
 //! The threads circuit work runs on, apart from the async runtime's: their stacks are large
-//! enough for the deepest program rfqontrol takes, and there are only so many at a time
+//! enough for the deepest program qrace-control takes, and there are only so many at a time
 
 use std::any::Any;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -21,7 +21,7 @@ use std::thread;
 
 use tokio::sync::oneshot;
 
-/// rfqontrol converts the deepest program it takes within 256 KiB of stack in a release build
+/// qrace-control converts the deepest program it takes within 256 KiB of stack in a release build
 /// and 1 MiB in a debug one; the parser and compiler are given far more
 pub const STACK_SIZE: usize = 8 << 20;
 

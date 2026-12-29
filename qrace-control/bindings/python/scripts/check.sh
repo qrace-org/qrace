@@ -1,7 +1,7 @@
 #!/bin/sh
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -16,6 +16,6 @@
 set -eu
 
 cd "$(dirname "$0")/.."
-cargo build --release --locked --package rfqontrol-emulator --manifest-path ../../Cargo.toml
-export RFQONTROL_EMULATOR="${CARGO_TARGET_DIR:-$(cd ../.. && pwd)/target}/release/rfqontrol-emulator"
+cargo build --release --locked --package qrace-control-emulator --manifest-path ../../Cargo.toml
+export QRACE_CONTROL_EMULATOR="${CARGO_TARGET_DIR:-$(cd ../.. && pwd)/target}/release/qrace-control-emulator"
 uv run --locked --python 3.12 pytest

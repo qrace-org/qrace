@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -13,15 +13,15 @@
 package qblox
 
 import (
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/ffi"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/qasm"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/internal/ffi"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/qasm"
 )
 
 // OutputType is the type an output of a program is declared with, or the type of its
 // elements.
 type OutputType int
 
-// The types of an output, in the order of RfqOutputType.
+// The types of an output, in the order of QraceControlOutputType.
 const (
 	BoolOutput OutputType = iota
 	IntOutput
@@ -56,7 +56,7 @@ type Output struct {
 // results are those of all the clusters that ran the program, repetitions is what it was
 // compiled for, and options those it was compiled with.
 //
-// It fails with rfqontrol.InvalidInput if the results do not hold a bit that an output
+// It fails with control.InvalidInput if the results do not hold a bit that an output
 // depends on for every repetition, or if a value cannot be worked out in one.
 func ComputeOutputs(
 	program string,

@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -16,14 +16,14 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/ffi"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/input"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/internal/ffi"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/internal/input"
 )
 
 // A schedule is built in code with a Builder: each operation is a struct of this package, which
 // the library checks when it is added, or when NewOperation makes an Operation of it, and the
 // schedule is checked when it is built. A value an operation cannot have is
-// rfqontrol.InvalidInput.
+// control.InvalidInput.
 //
 // The fields are qblox-scheduler's, in its units: durations are seconds, angles and phases
 // degrees, frequencies hertz, and amplitudes fractions of the output's full scale. Text that is
@@ -468,7 +468,7 @@ func (p ResetClockPhase) operation() (ffi.Operation, error) { return ffi.ResetCl
 
 // StretchDelay is a wait of Duration seconds and of each stretch, by its name, times its
 // factor, which compiling for a device solves: the line it is in, between two Synchronize,
-// lasts until the second. It is an extension of rfqontrol.
+// lasts until the second. It is an extension of qrace-control.
 type StretchDelay struct {
 	Duration  float64
 	Stretches map[string]float64
@@ -479,13 +479,13 @@ func (d StretchDelay) operation() (ffi.Operation, error) {
 }
 
 // Synchronize is a point where lines meet, which the lines with a stretch end at. It is an
-// extension of rfqontrol.
+// extension of qrace-control.
 type Synchronize struct{}
 
 func (Synchronize) operation() (ffi.Operation, error) { return ffi.Synchronize() }
 
 // ReadClockPhase keeps the phase a clock has by then under a name, for what is compiled for a
-// device. It is an extension of rfqontrol.
+// device. It is an extension of qrace-control.
 type ReadClockPhase struct{ Clock, Reading string }
 
 func (p ReadClockPhase) operation() (ffi.Operation, error) {
@@ -493,7 +493,7 @@ func (p ReadClockPhase) operation() (ffi.Operation, error) {
 }
 
 // ShiftClockPhaseByReadings is a shift of the phase of a clock by PhaseShift degrees and by
-// each reading times its factor. It is an extension of rfqontrol.
+// each reading times its factor. It is an extension of qrace-control.
 type ShiftClockPhaseByReadings struct {
 	PhaseShift float64
 	Clock      string
@@ -505,7 +505,7 @@ func (p ShiftClockPhaseByReadings) operation() (ffi.Operation, error) {
 }
 
 // SetClockPhaseByReadings is a setting of the phase of a clock to Phase degrees and each
-// reading times its factor. It is an extension of rfqontrol.
+// reading times its factor. It is an extension of qrace-control.
 type SetClockPhaseByReadings struct {
 	Phase    float64
 	Clock    string

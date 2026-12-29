@@ -8,7 +8,7 @@ cal {
     // The drive, the readout tone, and what comes back on the readout line.
     frame q0_01 = newframe(q0_mw, 5.1e9, 0.0);
     frame q0_ro = newframe(q0_res, 7.2e9, 0.0);
-    @rfqontrol.clock q0.ro
+    @qrace.clock q0.ro
     frame q0_acquire = newframe(q0_res, 7.2e9, 0.0);
     waveform tone = constant(0.2, 300ns);
 }

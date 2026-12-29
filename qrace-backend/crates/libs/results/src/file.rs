@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -14,12 +14,12 @@
 
 use std::path::Path;
 
-use bcc_circuits::CircuitReadout;
 use hdf5::plist::group_create::{AttrCreationOrder, LinkCreationOrder};
 use hdf5::types::VarLenUnicode;
 use hdf5::{Dataset as Hdf5Dataset, File, Group, H5Type, Location};
 use indexmap::IndexMap;
 use num_complex::Complex64;
+use qrace_backend_circuits::CircuitReadout;
 
 use crate::job::{Acquisitions, Dataset, QuantumJob};
 use crate::{MeasLevel, MeasReturn, ResultsError, invalid};
@@ -103,8 +103,8 @@ fn write_attributes(file: &File, job: &QuantumJob) -> Result<(), ResultsError> {
 fn write_readouts(file: &File, job: &QuantumJob) -> Result<(), ResultsError> {
     let header = file.create_group("header")?;
     let readouts = header.create_group("readouts")?;
-    let json =
-        bcc_config::pyjson::to_dumps(&job.readouts).map_err(|error| invalid(error.to_string()))?;
+    let json = qrace_backend_config::pyjson::to_dumps(&job.readouts)
+        .map_err(|error| invalid(error.to_string()))?;
     write_string(&readouts, "readouts", &json)
 }
 

@@ -4,7 +4,7 @@ A device has a few gates, and couples only some of its qubits. `transpile` gives
 does with those gates on those qubits. It is Qiskit's `transpile`.
 
 ```rust
-use alqontrol::{QuantumCircuit, Target, TranspileOptions, transpile};
+use qrace_sdk::{QuantumCircuit, Target, TranspileOptions, transpile};
 
 let mut circuit = QuantumCircuit::new(3, 0)?;
 circuit.h(0)?;
@@ -31,14 +31,14 @@ The same circuit, target and options always give the same one.
 `Target::new(num_qubits, coupling_map, basis_gates)` has its qubits numbered from 0.
 
 `Target::from_device_config(text)` reads a [device configuration of
-rfqontrol](https://github.com/chalmersnextlabs/rfqontrol/blob/main/docs/src/reference/device-configuration.md), in
+qrace-control](https://github.com/chalmersnextlabs/qrace-control/blob/main/docs/src/reference/device-configuration.md), in
 JSON or YAML:
 
-- Qubit `n` is the element rfqontrol plays `$n` on: `q<n>`, or the one `program_rules.qubits` names.
-- Its gates are `rx`, `ry`, `rz` and `cz`, each a pulse or none. rfqontrol makes the others of these.
+- Qubit `n` is the element qrace-control plays `$n` on: `q<n>`, or the one `program_rules.qubits` names.
+- Its gates are `rx`, `ry`, `rz` and `cz`, each a pulse or none. qrace-control makes the others of these.
 - A qubit without a calibrated `rxy` or its frequency `f01`, and two qubits without a calibrated `cz` both ways
-  round, are left out: rfqontrol refuses a gate on them. Of several edges between two qubits, it is the one
-  rfqontrol plays that counts.
+  round, are left out: qrace-control refuses a gate on them. Of several edges between two qubits, it is the one
+  qrace-control plays that counts.
 - An element that is no qubit, such as a coupler, is passed over.
 
 A circuit is written in these of its gates, the first that it has:
@@ -62,7 +62,7 @@ the counts are read as those of the first circuit are.
 An `if` on [what is measured](evaluation.md#what-depends-on-a-measurement) is fitted on both its sides. Each side
 swaps its qubits back at its end, so that what comes after finds them in one place, whichever side was done.
 
-rfqontrol refuses to measure a qubit again after an `if` that read its first result and did nothing to it. A
+qrace-control refuses to measure a qubit again after an `if` that read its first result and did nothing to it. A
 `barrier q;` before the second measurement makes it wait for the `if`.
 
 ## Options
@@ -82,7 +82,7 @@ A higher level is not a shorter circuit every time: the fewest gates are looked 
 
 `should_reset_qubits`, which is `true` unless told otherwise, starts the circuit with a `reset` of every qubit it
 uses. A circuit is written as if its qubits start at 0, and simulated so. A device starts a shot with them as the
-last shot left them: without the resets, an `x` that is measured gives 1 in every other shot only. rfqontrol
+last shot left them: without the resets, an `x` that is measured gives 1 in every other shot only. qrace-control
 plays a reset only on a qubit whose device configuration sets `reset.duration`.
 
 A `barrier` keeps the gates before it apart from those after it, at every level.

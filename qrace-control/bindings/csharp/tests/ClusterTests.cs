@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,9 +10,9 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-using Rfqontrol.Tests.Utils;
+using Qrace.Control.Tests.Utils;
 
-namespace Rfqontrol.Tests;
+namespace Qrace.Control.Tests;
 
 public class ClusterTests
 {
@@ -24,7 +24,7 @@ public class ClusterTests
         cal {
           port q0_res;
           frame q0_ro = newframe(q0_res, 6.4995e9, 0.0);
-          @rfqontrol.clock q0.ro
+          @qrace.clock q0.ro
           frame q0_acquire = newframe(q0_res, 6.4995e9, 0.0);
           play(q0_ro, constant(0.05, 1200ns));
           delay[100ns] q0_acquire;
@@ -128,7 +128,7 @@ public class ClusterTests
 
         Assert.Contains("\"transmons\"", chip.ToJson());
         Assert.Contains("\"drives\"", wiring.ToJson());
-        Assert.Throws<RfqontrolException>(() => Chip.FromToml("transmons = 3"));
+        Assert.Throws<ControlException>(() => Chip.FromToml("transmons = 3"));
     }
 
     [Fact]
@@ -142,7 +142,7 @@ public class ClusterTests
 
         twin.Dispose();
         twin.Dispose();
-        var error = Assert.Throws<RfqontrolException>(
+        var error = Assert.Throws<ControlException>(
             () => Cluster.Connect(twin.ClusterAddress, TimeSpan.FromSeconds(1)));
         Assert.Equal(ErrorKind.Connection, error.Kind);
     }
@@ -157,7 +157,7 @@ public class ClusterTests
 
         Assert.Throws<ArgumentOutOfRangeException>(() => cluster.Run(instructions, TimeSpan.Zero));
 
-        var error = Assert.Throws<RfqontrolException>(() => cluster.GetResults(instructions));
+        var error = Assert.Throws<ControlException>(() => cluster.GetResults(instructions));
         Assert.Contains("were the instructions prepared?", error.Message);
     }
 

@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -28,6 +28,6 @@ get_error <- function(call) {
   error
 }
 
-is_rfqontrol_error <- function(error, kind) {
-  inherits(error, "rfqontrol_error") && error$kind == kind
+is_control_error <- function(error, kind) {
+  inherits(error, "control_error") && error$kind == kind
 }

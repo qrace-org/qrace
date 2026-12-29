@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -55,11 +55,11 @@ fn a_coupler_has_its_flux_port_and_cz_frame_and_its_gates_once_calibrated() {
     let text = get_device_file_with(&qubits, &[coupler], Readout::Iq).unwrap();
 
     assert!(
-        text.contains("@rfqontrol.port q06_q07:fl\n    port c0_fl;"),
+        text.contains("@qrace.port q06_q07:fl\n    port c0_fl;"),
         "{text}"
     );
     assert!(
-        text.contains("@rfqontrol.clock q06_q07.cz\n    frame c0_cz = newframe(c0_fl, 0.0, 0.0);"),
+        text.contains("@qrace.clock q06_q07.cz\n    frame c0_cz = newframe(c0_fl, 0.0, 0.0);"),
         "{text}"
     );
     assert!(
@@ -219,12 +219,14 @@ fn each_qubit_is_numbered_in_order_with_its_ports_and_clocks_named_by_qblox_sche
     let text = get_device_file(&qubits, Readout::Iq).unwrap();
 
     assert!(
-        text.contains("@rfqontrol.port q07:res\n    port q1_res;"),
+        text.contains("@qrace.port q07:res\n    port q1_res;"),
         "{text}"
     );
-    assert!(text.contains(
-        "@rfqontrol.clock q06.ro\n    frame q0_ro = newframe(q0_res, 6500000000.0, 0.0);"
-    ));
+    assert!(
+        text.contains(
+            "@qrace.clock q06.ro\n    frame q0_ro = newframe(q0_res, 6500000000.0, 0.0);"
+        )
+    );
     assert!(
         text.contains("defcal reset $1 { delay[20000ns] q1_ro; }"),
         "{text}"
@@ -307,9 +309,7 @@ fn a_qubit_with_a_frequency_from_1_to_2_has_the_gates_of_that_transition_too() {
 
     assert_eq!(text.matches("port q0_mw;").count(), 1, "{text}");
     assert!(
-        text.contains(
-            "@rfqontrol.clock q06.12\n    frame q0_12 = newframe(q0_mw, 4570000000.0, 0.0);"
-        ),
+        text.contains("@qrace.clock q06.12\n    frame q0_12 = newframe(q0_mw, 4570000000.0, 0.0);"),
         "{text}"
     );
     assert!(
@@ -382,7 +382,7 @@ fn a_qubit_with_a_drive_frequency_has_the_gates_its_record_has_the_values_of() {
     let text = get_device_file(&[("q06".to_string(), record.clone())], Readout::Iq).unwrap();
 
     assert!(
-        text.contains("@rfqontrol.port q06:mw\n    port q0_mw;"),
+        text.contains("@qrace.port q06:mw\n    port q0_mw;"),
         "{text}"
     );
     assert!(

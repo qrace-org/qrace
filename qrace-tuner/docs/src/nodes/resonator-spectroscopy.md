@@ -59,7 +59,7 @@ sweep's span and its step can tell apart, the phase's slope from the median step
 A recorded dataset is analysed without an instrument:
 
 ```rust
-use rfqontrol_tuner::{fit::dataset, nodes};
+use qrace_tuner::{fit::dataset, nodes};
 
 let recorded = dataset::read(Path::new("dataset"))?;
 let fits = nodes::analyse("resonator_spectroscopy", &recorded, "q06")?;

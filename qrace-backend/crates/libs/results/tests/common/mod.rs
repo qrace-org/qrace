@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -14,8 +14,8 @@
 
 #![allow(dead_code)]
 
-use bcc_circuits::{CircuitReadout, Measurement};
-use bcc_results::{Acquisitions, Dataset, MeasLevel, MeasReturn, QuantumJob};
+use qrace_backend_circuits::{CircuitReadout, Measurement};
+use qrace_backend_results::{Acquisitions, Dataset, MeasLevel, MeasReturn, QuantumJob};
 use indexmap::IndexMap;
 use num_complex::Complex64;
 use serde_json::{Value, json};

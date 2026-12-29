@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -11,12 +11,12 @@
 // that they have been altered from the originals.
 
 //! How a device runs a program: what is converted to what, and the frames it publishes for
-//! the calibrations of a program. An extension of rfqontrol, which every field of has a
+//! the calibrations of a program. An extension of qrace-control, which every field of has a
 //! default that changes nothing.
 
 use std::collections::BTreeMap;
 
-use rfqontrol_error::{Error, ErrorKind, Result};
+use qrace_control_error::{Error, ErrorKind, Result};
 use serde::{Deserialize, Serialize};
 
 /// How a program is converted for a device.
@@ -84,7 +84,7 @@ pub struct DeviceFrame {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum GateSet {
-    /// rfqontrol's own: the gates of qblox-scheduler's library.
+    /// qrace-control's own: the gates of qblox-scheduler's library.
     #[default]
     BuiltIn,
     /// `Rxy`, `Rz` and `CZ` alone, each gate of `stdgates.inc` as `qelib1.inc` of OpenQASM 2

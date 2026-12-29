@@ -1,7 +1,7 @@
 #!/bin/sh
-# This code is part of alqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -11,7 +11,7 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-# Runs circuits on rfqontrol's twin of a chip, from this package and that of rfqontrol, both installed in a
+# Runs circuits on qrace-control's twin of a chip, from this package and that of qrace-control, both installed in a
 # project of their own.
 
 set -eu
@@ -21,8 +21,8 @@ repository_dir=$(cd "$javascript_dir/../.." && pwd)
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
 
-rfqontrol_dir=$("$repository_dir/bindings/scripts/find-rfqontrol.sh")
-cd "$rfqontrol_dir/bindings/javascript"
+control_dir=$("$repository_dir/bindings/scripts/find-control.sh")
+cd "$control_dir/bindings/javascript"
 npm ci --silent --no-audit --no-fund
 npm run --silent build
 npm pack --silent --pack-destination "$work_dir"

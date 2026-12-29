@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -15,10 +15,12 @@
 
 mod utils;
 
-use rfqontrol::ErrorKind;
-use rfqontrol::qblox::{AcquisitionValues, Cluster, ClusterInstructions, HardwareConfig, compile};
-use rfqontrol::schedule::TimedSchedule;
-use rfqontrol_emulator::qblox::{ClusterEmulator, RawBin};
+use qrace_control::ErrorKind;
+use qrace_control::qblox::{
+    AcquisitionValues, Cluster, ClusterInstructions, HardwareConfig, compile,
+};
+use qrace_control::schedule::TimedSchedule;
+use qrace_control_emulator::qblox::{ClusterEmulator, RawBin};
 use serde_json::json;
 use utils::{QCM_SLOT, QRM_SLOT, QTM_SLOT, TIMEOUT, get_cluster_config, start_emulator};
 
@@ -375,7 +377,7 @@ fn results_of_a_qtm_are_written_and_read_as_json() {
     let results = cluster.get_results(&instructions).unwrap();
 
     let text = serde_json::to_string(&results).unwrap();
-    let read: std::collections::BTreeMap<String, rfqontrol::qblox::AcquisitionResult> =
+    let read: std::collections::BTreeMap<String, qrace_control::qblox::AcquisitionResult> =
         serde_json::from_str(&text).unwrap();
     assert_eq!(read["clicks"], results["clicks"]);
     assert_eq!(

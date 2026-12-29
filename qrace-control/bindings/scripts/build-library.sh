@@ -1,7 +1,7 @@
 #!/bin/sh
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -43,7 +43,7 @@ rust_dir=$(rustc --print sysroot)
 separator=$(printf '\037')
 given_flags=$(printf '%s' "${RUSTFLAGS:-}" | tr -s ' ' "$separator")
 export CARGO_ENCODED_RUSTFLAGS="${given_flags:+$given_flags$separator}\
---remap-path-prefix=$repository_dir=rfqontrol$separator\
+--remap-path-prefix=$repository_dir=qrace-control$separator\
 --remap-path-prefix=$cargo_dir=cargo$separator\
 --remap-path-prefix=$rust_dir=rust"
 

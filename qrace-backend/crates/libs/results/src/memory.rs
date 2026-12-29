@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -14,10 +14,10 @@
 
 use std::collections::BTreeMap;
 
-use bcc_circuits::CircuitReadout;
-use bcc_config::device_parameters::DeviceCalibration;
 use indexmap::IndexMap;
 use num_complex::Complex64;
+use qrace_backend_circuits::CircuitReadout;
+use qrace_backend_config::device_parameters::DeviceCalibration;
 use serde::Serialize;
 
 use crate::job::{Acquisitions, Dataset, QuantumJob};

@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -23,10 +23,10 @@ The last argument is how many times the program is run; 1024 if left out.
 import sys
 from pathlib import Path
 
-import rfqontrol
-from rfqontrol import RfqontrolError
-from rfqontrol import DeviceConfig
-from rfqontrol.qblox import (
+from qrace import control
+from qrace.control import ControlError
+from qrace.control import DeviceConfig
+from qrace.control.qblox import (
     AcquisitionProtocol,
     AcquisitionResult,
     Cluster,
@@ -46,7 +46,7 @@ USAGE = (
 def main(arguments: list[str]) -> int:
     try:
         run(arguments)
-    except (RfqontrolError, ValueError, OverflowError, OSError) as error:
+    except (ControlError, ValueError, OverflowError, OSError) as error:
         print(error, file=sys.stderr)
         return 1
     return 0
@@ -76,7 +76,7 @@ def compile_for_cluster(
     program_path: str, device_path: str, hardware_path: str, shots: int
 ) -> tuple[str, ClusterInstructions]:
     """The name and the instructions of the one cluster the program uses."""
-    compiled = rfqontrol.compile(
+    compiled = control.compile(
         Path(program_path).read_text(),
         DeviceConfig.from_file(device_path),
         HardwareConfig.from_file(hardware_path),

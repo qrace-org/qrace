@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! Schedules, as rfqontrol passes them between its stages. Names are qblox-scheduler's.
+//! Schedules, as qrace-control passes them between its stages. Names are qblox-scheduler's.
 //!
 //! A schedule is gates and pulse-level operations, each placed against another: built by the
 //! caller, or converted from the syntax tree of an OpenQASM 3 program. With a device

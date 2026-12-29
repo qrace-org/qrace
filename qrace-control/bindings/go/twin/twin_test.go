@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -22,10 +22,10 @@ import (
 	"testing"
 	"time"
 
-	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/qblox"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/spirack"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/twin"
+	control "github.com/qrace-org/qrace/qrace-control/bindings/go"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/qblox"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/spirack"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/twin"
 )
 
 const (
@@ -129,12 +129,12 @@ func TestAProgramRunsOnATwin(t *testing.T) {
 
 func requireInvalid(t *testing.T, err error, message string) {
 	t.Helper()
-	var rfqError *rfqontrol.Error
-	if !errors.As(err, &rfqError) || rfqError.Kind != rfqontrol.InvalidInput {
+	var controlError *control.Error
+	if !errors.As(err, &controlError) || controlError.Kind != control.InvalidInput {
 		t.Fatalf("expected invalid input, got %v", err)
 	}
-	if !strings.Contains(rfqError.Message, message) {
-		t.Errorf("expected %q in the message, got %q", message, rfqError.Message)
+	if !strings.Contains(controlError.Message, message) {
+		t.Errorf("expected %q in the message, got %q", message, controlError.Message)
 	}
 }
 
@@ -185,18 +185,18 @@ func TestAChipOrAWiringThatIsWrongIsNeverRead(t *testing.T) {
 		"tone = 1\n":                        "unknown field",
 		"[transmons.q0]\nfrequency = 'x'\n": "invalid type",
 	} {
-		_, err := twin.ParseChip(text, rfqontrol.TOML)
+		_, err := twin.ParseChip(text, control.TOML)
 		requireInvalid(t, err, message)
 	}
-	_, err := twin.ParseChip(`{"transmons": {}, "resonators": {}, "flux_phase_bins": 3}`, rfqontrol.JSON)
+	_, err := twin.ParseChip(`{"transmons": {}, "resonators": {}, "flux_phase_bins": 3}`, control.JSON)
 	requireInvalid(t, err, "flux_phase_bins of the chip is 3")
-	_, err = twin.ParseWiring("drives = {}\nbogus = 1\n", rfqontrol.TOML)
+	_, err = twin.ParseWiring("drives = {}\nbogus = 1\n", control.TOML)
 	requireInvalid(t, err, "unknown field")
-	_, err = twin.ParseChip("", rfqontrol.Format(9))
+	_, err = twin.ParseChip("", control.Format(9))
 	requireInvalid(t, err, "the format is 9")
 	_, err = twin.ReadChip(filepath.Join(t.TempDir(), "chip.ini"))
 	requireInvalid(t, err, "none of .json")
-	_, err = twin.ParseChip("a\x00b", rfqontrol.TOML)
+	_, err = twin.ParseChip("a\x00b", control.TOML)
 	requireInvalid(t, err, "zero byte")
 }
 
@@ -348,7 +348,7 @@ func requireCrosses(t *testing.T, chip twin.Chip, wiring twin.Wiring) {
 	check(t, err)
 	encoded, err := json.Marshal(chip)
 	check(t, err)
-	parsed, err := twin.ParseChip(string(encoded), rfqontrol.JSON)
+	parsed, err := twin.ParseChip(string(encoded), control.JSON)
 	check(t, err)
 	if !reflect.DeepEqual(made, chip) || !reflect.DeepEqual(parsed, chip) {
 		t.Errorf("the chip %+v is made as %+v and read as %+v", chip, made, parsed)
@@ -357,7 +357,7 @@ func requireCrosses(t *testing.T, chip twin.Chip, wiring twin.Wiring) {
 	check(t, err)
 	encoded, err = json.Marshal(wiring)
 	check(t, err)
-	parsedWiring, err := twin.ParseWiring(string(encoded), rfqontrol.JSON)
+	parsedWiring, err := twin.ParseWiring(string(encoded), control.JSON)
 	check(t, err)
 	if !reflect.DeepEqual(madeWiring, wiring) || !reflect.DeepEqual(parsedWiring, wiring) {
 		t.Errorf("the wiring %+v is made as %+v and read as %+v", wiring, madeWiring, parsedWiring)
@@ -380,7 +380,7 @@ func TestANameThatCannotCrossIsRefused(t *testing.T) {
 	requireInvalid(t, wiring.Validate(), "zero byte")
 	_, err := twin.ParseChip("[transmons.\"q\\u0000\"]\nfrequency=1e9\nanharmonicity=-1\nrabi_frequency=1\nt1=1\nt2=1\n"+
 		"[resonators.\"q\\u0000\"]\nfrequency=1\ndispersive_shift=1\nbare_frequency=1\ncritical_amplitude=1\n"+
-		"internal_quality=1\ncoupling_quality=1\n", rfqontrol.TOML)
+		"internal_quality=1\ncoupling_quality=1\n", control.TOML)
 	requireInvalid(t, err, "zero byte")
 }
 

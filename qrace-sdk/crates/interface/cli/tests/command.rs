@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The `alq` command is run as a user runs it, on the Bell pair of the examples.
+//! The `qrace` command is run as a user runs it, on the Bell pair of the examples.
 
 use std::io::Write;
 use std::process::{Command, Output, Stdio};
@@ -18,28 +18,28 @@ use std::process::{Command, Output, Stdio};
 const BELL: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../examples/bell.qasm");
 const DEVICE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../examples/device.json");
 
-/// Runs `alq` with some arguments. Cargo builds the command before the tests, and says where.
-fn run_alq(arguments: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_alq"))
+/// Runs `qrace` with some arguments. Cargo builds the command before the tests, and says where.
+fn run_qrace(arguments: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_qrace"))
         .args(arguments)
         .output()
-        .expect("alq to run")
+        .expect("qrace to run")
 }
 
-/// Runs `alq` with a program piped in.
-fn pipe_into_alq(arguments: &[&str], program: &str) -> Output {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_alq"))
+/// Runs `qrace` with a program piped in.
+fn pipe_into_qrace(arguments: &[&str], program: &str) -> Output {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_qrace"))
         .args(arguments)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .expect("alq to start");
-    let mut stdin = child.stdin.take().expect("a pipe into alq");
-    stdin.write_all(program.as_bytes()).expect("alq to read");
-    // Closing the pipe tells alq that the program has ended.
+        .expect("qrace to start");
+    let mut stdin = child.stdin.take().expect("a pipe into qrace");
+    stdin.write_all(program.as_bytes()).expect("qrace to read");
+    // Closing the pipe tells qrace that the program has ended.
     drop(stdin);
-    child.wait_with_output().expect("alq to end")
+    child.wait_with_output().expect("qrace to end")
 }
 
 fn get_stdout(output: &Output) -> String {
@@ -52,7 +52,7 @@ fn get_stderr(output: &Output) -> String {
 
 #[test]
 fn draw_prints_the_circuit() {
-    let output = run_alq(&["draw", BELL]);
+    let output = run_qrace(&["draw", BELL]);
 
     let expected = [
         "     ┌───┐     ┌─┐",
@@ -70,8 +70,8 @@ fn draw_prints_the_circuit() {
 
 #[test]
 fn draw_folds_at_the_width_it_is_given_or_not_at_all() {
-    let folded = run_alq(&["draw", BELL, "--fold", "15"]);
-    let whole = run_alq(&["draw", BELL, "--no-fold"]);
+    let folded = run_qrace(&["draw", BELL, "--fold", "15"]);
+    let whole = run_qrace(&["draw", BELL, "--no-fold"]);
 
     assert!(get_stdout(&folded).contains('»'));
     assert_eq!(get_stdout(&whole).lines().count(), 7);
@@ -79,7 +79,7 @@ fn draw_folds_at_the_width_it_is_given_or_not_at_all() {
 
 #[test]
 fn run_counts_a_bell_pair_as_00_and_11_alone() {
-    let output = run_alq(&["run", BELL, "--shots", "1000", "--seed", "7"]);
+    let output = run_qrace(&["run", BELL, "--shots", "1000", "--seed", "7"]);
 
     let text = get_stdout(&output);
     let lines: Vec<&str> = text.lines().collect();
@@ -102,14 +102,14 @@ fn run_counts_the_same_for_the_same_seed() {
     let arguments = ["run", BELL, "--seed", "3"];
 
     assert_eq!(
-        get_stdout(&run_alq(&arguments)),
-        get_stdout(&run_alq(&arguments))
+        get_stdout(&run_qrace(&arguments)),
+        get_stdout(&run_qrace(&arguments))
     );
 }
 
 #[test]
 fn fmt_writes_a_statement_a_line_and_leaves_what_it_wrote_as_it_is() {
-    let output = pipe_into_alq(&["fmt", "-"], "qubit[2] q; for int i in [0:1] { h q[i]; }");
+    let output = pipe_into_qrace(&["fmt", "-"], "qubit[2] q; for int i in [0:1] { h q[i]; }");
 
     let formatted = get_stdout(&output);
     assert_eq!(
@@ -117,7 +117,7 @@ fn fmt_writes_a_statement_a_line_and_leaves_what_it_wrote_as_it_is() {
         "qubit[2] q;\nfor int i in [0:1] {\n    h q[i];\n}\n"
     );
     assert_eq!(
-        get_stdout(&pipe_into_alq(&["fmt", "-"], &formatted)),
+        get_stdout(&pipe_into_qrace(&["fmt", "-"], &formatted)),
         formatted
     );
 }
@@ -126,7 +126,7 @@ fn fmt_writes_a_statement_a_line_and_leaves_what_it_wrote_as_it_is() {
 fn fmt_keeps_comments_also_of_openqasm_2() {
     let program = "OPENQASM 2.0; // old\ninclude \"qelib1.inc\";\nqreg q[1]; h   q[0]; // a coin\n";
 
-    let output = pipe_into_alq(&["fmt", "-"], program);
+    let output = pipe_into_qrace(&["fmt", "-"], program);
 
     let expected =
         "OPENQASM 3.0; // old\ninclude \"stdgates.inc\";\nqubit[1] q;\nh q[0]; // a coin\n";
@@ -135,16 +135,16 @@ fn fmt_keeps_comments_also_of_openqasm_2() {
 
 #[test]
 fn fmt_writes_files_back_and_checks_them() {
-    let folder = std::env::temp_dir().join(format!("alq-fmt-{}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("qrace-fmt-{}", std::process::id()));
     std::fs::create_dir_all(&folder).unwrap();
     let paths = [folder.join("tidy.qasm"), folder.join("untidy.qasm")];
     std::fs::write(&paths[0], "qubit q;\n").unwrap();
     std::fs::write(&paths[1], "qubit   q; // one\n").unwrap();
     let files = paths.each_ref().map(|path| path.to_str().unwrap());
 
-    let before = run_alq(&["fmt", "--check", files[0], files[1]]);
-    let written = run_alq(&["fmt", "--write", files[0], files[1]]);
-    let after = run_alq(&["fmt", "--check", files[0], files[1]]);
+    let before = run_qrace(&["fmt", "--check", files[0], files[1]]);
+    let written = run_qrace(&["fmt", "--write", files[0], files[1]]);
+    let after = run_qrace(&["fmt", "--check", files[0], files[1]]);
 
     let text = std::fs::read_to_string(&paths[1]).unwrap();
     std::fs::remove_dir_all(&folder).unwrap();
@@ -163,7 +163,7 @@ fn fmt_writes_files_back_and_checks_them() {
 
 #[test]
 fn fmt_says_every_file_that_has_a_mistake_and_writes_none() {
-    let folder = std::env::temp_dir().join(format!("alq-fmt-mistakes-{}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("qrace-fmt-mistakes-{}", std::process::id()));
     std::fs::create_dir_all(&folder).unwrap();
     let paths = ["one.qasm", "two.qasm", "three.qasm"].map(|name| folder.join(name));
     for (path, text) in paths.iter().zip(["qubit", "qubit   q;", "bit"]) {
@@ -171,7 +171,7 @@ fn fmt_says_every_file_that_has_a_mistake_and_writes_none() {
     }
     let files = paths.each_ref().map(|path| path.to_str().unwrap());
 
-    let output = run_alq(&["fmt", "--write", files[0], files[1], files[2]]);
+    let output = run_qrace(&["fmt", "--write", files[0], files[1], files[2]]);
 
     let untouched = std::fs::read_to_string(&paths[1]).unwrap();
     std::fs::remove_dir_all(&folder).unwrap();
@@ -187,7 +187,7 @@ fn fmt_says_every_file_that_has_a_mistake_and_writes_none() {
 
 #[test]
 fn fmt_cannot_write_what_is_piped_in() {
-    let output = pipe_into_alq(&["fmt", "--write", "-"], "qubit   q;");
+    let output = pipe_into_qrace(&["fmt", "--write", "-"], "qubit   q;");
 
     assert_eq!(output.status.code(), Some(1));
     assert_eq!(
@@ -198,7 +198,7 @@ fn fmt_cannot_write_what_is_piped_in() {
 
 #[test]
 fn a_mistake_in_a_program_is_said_with_its_file_line_and_column() {
-    let output = pipe_into_alq(&["run", "-"], "qubit q;\nbit c;\nh q\nc = measure q;");
+    let output = pipe_into_qrace(&["run", "-"], "qubit q;\nbit c;\nh q\nc = measure q;");
 
     assert_eq!(output.status.code(), Some(1));
     assert_eq!(get_stdout(&output), "");
@@ -210,8 +210,8 @@ fn a_mistake_in_a_program_is_said_with_its_file_line_and_column() {
 
 #[test]
 fn a_file_that_is_not_there_and_a_circuit_with_no_bits_are_refused() {
-    let missing = run_alq(&["draw", "no-such-file.qasm"]);
-    let no_bits = pipe_into_alq(&["run", "-"], "qubit q; h q;");
+    let missing = run_qrace(&["draw", "no-such-file.qasm"]);
+    let no_bits = pipe_into_qrace(&["run", "-"], "qubit q; h q;");
 
     assert_eq!(missing.status.code(), Some(1));
     assert!(get_stderr(&missing).starts_with("error: no-such-file.qasm cannot be read: "));
@@ -224,12 +224,12 @@ fn an_input_of_a_program_is_given_its_value_on_the_command_line() {
     let program = "input float theta; input int turns; qubit q; \
                    for int i in [1:turns] { rx(theta) q; }";
 
-    let drawn = pipe_into_alq(
+    let drawn = pipe_into_qrace(
         &["draw", "-", "--input", "theta=0.5", "--input", "turns=2"],
         program,
     );
-    let unbound = pipe_into_alq(&["draw", "-", "--input", "turns=2"], program);
-    let mistyped = pipe_into_alq(&["draw", "-", "--input", "theta"], program);
+    let unbound = pipe_into_qrace(&["draw", "-", "--input", "turns=2"], program);
+    let mistyped = pipe_into_qrace(&["draw", "-", "--input", "theta"], program);
 
     assert!(drawn.status.success());
     assert_eq!(get_stdout(&drawn).matches("Rx(0.5)").count(), 2);
@@ -246,7 +246,7 @@ fn an_input_of_a_program_is_given_its_value_on_the_command_line() {
 
 /// A folder for the files of one test, emptied before it is used.
 fn make_folder(name: &str) -> std::path::PathBuf {
-    let folder = std::env::temp_dir().join(format!("alq-{name}-{}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("qrace-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
     std::fs::create_dir_all(&folder).expect("a folder for the test");
     folder
@@ -268,11 +268,11 @@ fn a_file_a_program_includes_is_read_from_beside_it() {
     .unwrap();
     let program = program.to_str().expect("a path that is text");
 
-    let drawn = run_alq(&["draw", program]);
+    let drawn = run_qrace(&["draw", program]);
     std::fs::write(folder.join("pairs.inc"), "gate pair a, b {\n h a\n}\n").unwrap();
-    let mistaken = run_alq(&["draw", program]);
+    let mistaken = run_qrace(&["draw", program]);
     std::fs::remove_file(folder.join("pairs.inc")).unwrap();
-    let missing = run_alq(&["draw", program]);
+    let missing = run_qrace(&["draw", program]);
     std::fs::remove_dir_all(&folder).unwrap();
 
     assert!(drawn.status.success());
@@ -307,8 +307,8 @@ fn a_mistake_in_an_included_file_is_told_with_the_file_and_the_place_in_it() {
     let twice = folder.join("twice.qasm");
     let (nested, twice) = (nested.to_str().unwrap(), twice.to_str().unwrap());
 
-    let found_when_run = run_alq(&["draw", nested]);
-    let defined_twice = run_alq(&["draw", twice]);
+    let found_when_run = run_qrace(&["draw", nested]);
+    let defined_twice = run_qrace(&["draw", twice]);
     std::fs::remove_dir_all(&folder).unwrap();
 
     assert_eq!(
@@ -329,9 +329,9 @@ fn a_mistake_in_an_included_file_is_told_with_the_file_and_the_place_in_it() {
 
 #[test]
 fn run_prints_json_or_an_svg_histogram_when_asked() {
-    let json = run_alq(&["run", BELL, "--shots", "1000", "--seed", "7", "--json"]);
-    let svg = run_alq(&["run", BELL, "--shots", "1000", "--seed", "7", "--svg"]);
-    let both = run_alq(&["run", BELL, "--json", "--svg"]);
+    let json = run_qrace(&["run", BELL, "--shots", "1000", "--seed", "7", "--json"]);
+    let svg = run_qrace(&["run", BELL, "--shots", "1000", "--seed", "7", "--svg"]);
+    let both = run_qrace(&["run", BELL, "--json", "--svg"]);
 
     assert_eq!(
         get_stdout(&json),
@@ -344,7 +344,7 @@ fn run_prints_json_or_an_svg_histogram_when_asked() {
 
 #[test]
 fn draw_draws_an_svg_when_asked() {
-    let svg = run_alq(&["draw", BELL, "--svg"]);
+    let svg = run_qrace(&["draw", BELL, "--svg"]);
 
     assert!(svg.status.success());
     assert!(get_stdout(&svg).starts_with("<svg "));
@@ -353,9 +353,9 @@ fn draw_draws_an_svg_when_asked() {
 
 #[test]
 fn draw_draws_latex_when_asked_and_folds_it_as_asked() {
-    let latex = run_alq(&["draw", BELL, "--latex"]);
-    let folded = run_alq(&["draw", BELL, "--latex", "--fold", "2"]);
-    let both = run_alq(&["draw", BELL, "--latex", "--svg"]);
+    let latex = run_qrace(&["draw", BELL, "--latex"]);
+    let folded = run_qrace(&["draw", BELL, "--latex", "--fold", "2"]);
+    let both = run_qrace(&["draw", BELL, "--latex", "--svg"]);
 
     assert!(latex.status.success());
     assert!(get_stdout(&latex).starts_with(r"\documentclass"));
@@ -370,11 +370,11 @@ fn run_takes_noise_from_the_command_line() {
     let shots = ["--shots", "10", "--seed", "1", "--json"];
     let all_zero = "{\"shots\": 10, \"seed\": 1, \"counts\": {\"0\": 10}}\n";
 
-    let bit_flip = pipe_into_alq(
+    let bit_flip = pipe_into_qrace(
         &[&["run", "-", "--bit-flip", "1"], &shots[..]].concat(),
         flipped,
     );
-    let misread = pipe_into_alq(
+    let misread = pipe_into_qrace(
         &[&["run", "-", "--readout-error", "1"], &shots[..]].concat(),
         flipped,
     );
@@ -388,9 +388,9 @@ fn run_takes_noise_from_the_command_line() {
         "--gate-seconds",
         "1",
     ];
-    let relaxed = pipe_into_alq(&[&relaxing[..], &shots[..]].concat(), flipped);
-    let half_given = pipe_into_alq(&["run", "-", "--t1", "1e-6"], flipped);
-    let no_chance = pipe_into_alq(&["run", "-", "--depolarizing", "2"], flipped);
+    let relaxed = pipe_into_qrace(&[&relaxing[..], &shots[..]].concat(), flipped);
+    let half_given = pipe_into_qrace(&["run", "-", "--t1", "1e-6"], flipped);
+    let no_chance = pipe_into_qrace(&["run", "-", "--depolarizing", "2"], flipped);
 
     assert_eq!(get_stdout(&bit_flip), all_zero);
     assert_eq!(get_stdout(&misread), all_zero);
@@ -412,7 +412,7 @@ fn an_option_with_a_value_it_cannot_have_is_a_command_typed_wrongly() {
     ];
 
     for options in cases {
-        let output = run_alq(&[&["run", BELL], options].concat());
+        let output = run_qrace(&[&["run", BELL], options].concat());
 
         assert_eq!(output.status.code(), Some(2), "{options:?}");
         assert!(get_stderr(&output).contains("--help"), "{options:?}");
@@ -421,18 +421,18 @@ fn an_option_with_a_value_it_cannot_have_is_a_command_typed_wrongly() {
 
 #[test]
 fn a_t2_of_more_than_twice_t1_is_refused_with_how_run_is_used() {
-    let output = run_alq(&["run", BELL, "--t1", "1e-6", "--t2", "3e-6"]);
+    let output = run_qrace(&["run", BELL, "--t1", "1e-6", "--t2", "3e-6"]);
 
     let said = get_stderr(&output);
     assert_eq!(output.status.code(), Some(2));
     assert!(said.contains("--t2 is at most twice --t1"), "{said}");
-    assert!(said.contains("Usage: alq run"), "{said}");
+    assert!(said.contains("Usage: qrace run"), "{said}");
 }
 
 #[test]
 fn transpile_writes_the_program_in_the_gates_of_a_device() {
-    let output = run_alq(&["transpile", BELL, "--device", DEVICE]);
-    let without_reset = run_alq(&["transpile", BELL, "--device", DEVICE, "--no-reset"]);
+    let output = run_qrace(&["transpile", BELL, "--device", DEVICE]);
+    let without_reset = run_qrace(&["transpile", BELL, "--device", DEVICE, "--no-reset"]);
 
     let program = get_stdout(&output);
     assert!(program.contains("reset $0;"));
@@ -444,10 +444,10 @@ fn transpile_writes_the_program_in_the_gates_of_a_device() {
 
 #[test]
 fn transpile_says_which_file_it_cannot_use() {
-    let missing = run_alq(&["transpile", BELL, "--device", "none.json"]);
-    let wrong = run_alq(&["transpile", BELL, "--device", BELL]);
+    let missing = run_qrace(&["transpile", BELL, "--device", "none.json"]);
+    let wrong = run_qrace(&["transpile", BELL, "--device", BELL]);
     let program = "qubit[3] q; h q;";
-    let too_large = pipe_into_alq(&["transpile", "-", "--device", DEVICE], program);
+    let too_large = pipe_into_qrace(&["transpile", "-", "--device", DEVICE], program);
 
     assert!(get_stderr(&missing).starts_with("error: none.json cannot be read"));
     assert!(get_stderr(&wrong).starts_with(&format!("error: {BELL}:")));

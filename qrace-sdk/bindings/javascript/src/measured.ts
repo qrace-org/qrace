@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-import type { AlqMeasuredBits } from '../generated/alqontrol/index.js';
+import type { QraceMeasuredBits } from '../generated/qrace/index.js';
 import { checkInstance, checkNumbers, checkPlainObject, checkText } from './arguments.js';
 import { QuantumCircuit } from './circuit.js';
 import { type Counts, readCounts } from './counts.js';
@@ -18,7 +18,7 @@ import { native } from './native.js';
 
 /**
  * What each bit of a circuit was measured as, by its name: a 0 or a 1 for every measurement into
- * it, shot by shot, as rfqontrol gives it.
+ * it, shot by shot, as qrace-control gives it.
  */
 export type MeasuredBits = Record<string, readonly number[] | Float64Array>;
 
@@ -35,7 +35,7 @@ export function getCountsOfShots(circuit: QuantumCircuit, measured: MeasuredBits
 }
 
 /** Copies measured bits into the library, for the caller to close. */
-function writeMeasuredBits(measured: MeasuredBits): AlqMeasuredBits {
+function writeMeasuredBits(measured: MeasuredBits): QraceMeasuredBits {
   const handle = native.measuredBitsNew();
   for (const [name, values] of Object.entries(checkPlainObject(measured, 'measured'))) {
     const numbers = readValues(values, name);

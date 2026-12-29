@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -18,8 +18,8 @@ use serde_json::Value;
 
 use crate::ConfigError;
 
-/// Reads the hardware config, its connectivity as the pairs rfqontrol takes where it is
-/// networkx's node-link data. rfqontrol checks the rest as it parses it
+/// Reads the hardware config, its connectivity as the pairs qrace-control takes where it is
+/// networkx's node-link data. qrace-control checks the rest as it parses it
 pub fn load_hardware_config(file: &Path) -> Result<Value, ConfigError> {
     let text = std::fs::read_to_string(file).map_err(|error| ConfigError::io(file, error))?;
     let mut config: Value =

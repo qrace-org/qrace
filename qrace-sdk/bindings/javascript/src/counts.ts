@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-import type { AlqCounts } from '../generated/alqontrol/index.js';
+import type { QraceCounts } from '../generated/qrace/index.js';
 import { checkBigCount, checkText, describe, refuse } from './arguments.js';
 import { native } from './native.js';
 
@@ -25,7 +25,7 @@ export type Counts = Map<string, number>;
  *
  * @internal
  */
-export function readCounts(handle: AlqCounts): Counts {
+export function readCounts(handle: QraceCounts): Counts {
   const counts: Counts = new Map();
   const keyCount = native.countsGetCount(handle);
   for (let index = 0; index < keyCount; index++) {
@@ -40,7 +40,7 @@ export function readCounts(handle: AlqCounts): Counts {
  *
  * @internal
  */
-export function writeCounts(counts: ReadonlyMap<string, number | bigint>): AlqCounts {
+export function writeCounts(counts: ReadonlyMap<string, number | bigint>): QraceCounts {
   if (!(counts instanceof Map)) {
     throw refuse(`counts must be a Map of keys to numbers, not ${describe(counts)}`);
   }

@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -13,12 +13,12 @@
 /** Schedules of gates and pulse-level operations: built in code or read, and compiled for a device. */
 
 import type {
-  RfqOperation,
-  RfqSchedule,
-  RfqScheduleBuilder,
-  RfqTimedSchedule,
-  RfqTimingConstraint,
-} from '../generated/rfqontrol/index.js';
+  QraceControlOperation,
+  QraceControlSchedule,
+  QraceControlScheduleBuilder,
+  QraceControlTimedSchedule,
+  QraceControlTimingConstraint,
+} from '../generated/qrace_control/index.js';
 import {
   callLayer,
   callLayerAsync,
@@ -46,11 +46,11 @@ export type ReferencePoint = (typeof REFERENCE_POINTS)[number];
 /** A schedule of gates and pulse-level operations: what a `ScheduleBuilder` builds, or what is read. */
 export class Schedule {
   /** @internal */
-  readonly handle: RfqSchedule;
+  readonly handle: QraceControlSchedule;
 
   /** @internal */
-  constructor(handle: RfqSchedule) {
-    this.handle = checkHandle(handle, native.RfqSchedule, 'Schedule', 'ScheduleBuilder.build');
+  constructor(handle: QraceControlSchedule) {
+    this.handle = checkHandle(handle, native.QraceControlSchedule, 'Schedule', 'ScheduleBuilder.build');
   }
 
   /** Reads a file by the end of its name: `.json`, `.yaml` or `.yml`. */
@@ -60,7 +60,7 @@ export class Schedule {
   }
 
   static fromJson(text: string): Schedule {
-    return new Schedule(native.scheduleRead(checkText(text, 'text'), native.RfqFormat.JSON));
+    return new Schedule(native.scheduleRead(checkText(text, 'text'), native.QraceControlFormat.JSON));
   }
 
   toJson(): string {
@@ -77,11 +77,11 @@ export class Schedule {
 /** A schedule compiled for a device: its pulses and acquisitions, each at its time. */
 export class TimedSchedule {
   /** @internal */
-  readonly handle: RfqTimedSchedule;
+  readonly handle: QraceControlTimedSchedule;
 
   /** @internal */
-  constructor(handle: RfqTimedSchedule) {
-    this.handle = checkHandle(handle, native.RfqTimedSchedule, 'TimedSchedule', 'compileToDevice');
+  constructor(handle: QraceControlTimedSchedule) {
+    this.handle = checkHandle(handle, native.QraceControlTimedSchedule, 'TimedSchedule', 'compileToDevice');
   }
 
   /** Reads a file by the end of its name: `.json`, `.yaml` or `.yml`. */
@@ -92,7 +92,7 @@ export class TimedSchedule {
 
   static fromJson(text: string): TimedSchedule {
     const json = checkText(text, 'text');
-    return new TimedSchedule(native.timedScheduleRead(json, native.RfqFormat.JSON));
+    return new TimedSchedule(native.timedScheduleRead(json, native.QraceControlFormat.JSON));
   }
 
   toJson(): string {
@@ -103,11 +103,11 @@ export class TimedSchedule {
 /** An operation of a schedule. A function of `operations` makes one. */
 export class Operation {
   /** @internal */
-  readonly handle: RfqOperation;
+  readonly handle: QraceControlOperation;
 
   /** @internal */
-  constructor(handle: RfqOperation) {
-    this.handle = checkHandle(handle, native.RfqOperation, 'Operation', 'a function of operations');
+  constructor(handle: QraceControlOperation) {
+    this.handle = checkHandle(handle, native.QraceControlOperation, 'Operation', 'a function of operations');
   }
 }
 
@@ -151,7 +151,7 @@ export interface Placement {
 
 /** Places operations, each against another, and builds a `Schedule` of them. */
 export class ScheduleBuilder {
-  readonly #handle: RfqScheduleBuilder;
+  readonly #handle: QraceControlScheduleBuilder;
   #length = 0;
 
   constructor(options: ScheduleOptions = {}) {
@@ -210,14 +210,14 @@ export async function compileToDevice(schedule: Schedule, device: DeviceConfig):
  *
  * @internal
  */
-export function getOperationHandle(operation: Operation | Schedule, name: string): RfqOperation {
+export function getOperationHandle(operation: Operation | Schedule, name: string): QraceControlOperation {
   if (operation instanceof Schedule) {
     return native.operationSchedule(operation.handle);
   }
   return checkInstance(operation, Operation, name).handle;
 }
 
-function writeConstraint(constraint: unknown): RfqTimingConstraint {
+function writeConstraint(constraint: unknown): QraceControlTimingConstraint {
   checkOptions(constraint, 'a timing constraint', CONSTRAINT_NAMES);
   const { relTime = 0, refSchedulable, refPt, refPtNew } = constraint as TimingConstraint;
   const written = { relTime, refPt: findPoint(refPt), refPtNew: findPoint(refPtNew) };

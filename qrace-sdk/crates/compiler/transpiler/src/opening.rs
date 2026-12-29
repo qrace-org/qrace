@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,9 +12,9 @@
 
 //! Every gate of a circuit, opened into gates on one qubit and `cx`.
 
-use alqontrol_evaluator::{Gate, Instruction, Operation};
-use rfqontrol_error::{Error, ErrorKind, Result};
-use rfqontrol_gates::one_qubit::X;
+use qrace_control_error::{Error, ErrorKind, Result};
+use qrace_control_gates::one_qubit::X;
+use qrace_sdk_evaluator::{Gate, Instruction, Operation};
 
 use crate::controls::{add_controlled, add_cx, add_named};
 use crate::step::Step;

@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -16,44 +16,44 @@
 #include <string>
 #include <vector>
 
-#include <rfqontrol.hpp>
-#include <rfqontrol/twin.hpp>
+#include <qrace_control.hpp>
+#include <qrace_control/twin.hpp>
 
 #include "utils/testing.hpp"
 #include "utils/two_qubits.hpp"
 
-inline rfqontrol::Chip make_chip() {
+inline qrace::control::Chip make_chip() {
     const auto make_transmon = [](double frequency) {
-        return rfqontrol::Transmon{frequency, -230e6, 25e6, 60e-6, 50e-6};
+        return qrace::control::Transmon{frequency, -230e6, 25e6, 60e-6, 50e-6};
     };
     const auto make_resonator = [](double frequency) {
-        return rfqontrol::Resonator{frequency, -1e6, frequency + 2e6, 0.5, 1e6, 2e4};
+        return qrace::control::Resonator{frequency, -1e6, frequency + 2e6, 0.5, 1e6, 2e4};
     };
-    rfqontrol::Coupler coupler{{"q0", "q1"}, 7e9, -100e6, {80e6, 80e6}, 0.25};
+    qrace::control::Coupler coupler{{"q0", "q1"}, 7e9, -100e6, {80e6, 80e6}, 0.25};
     coupler.t1 = 20e-6;
     coupler.t2 = 20e-6;
     coupler.flux_offset = 0.2;
     coupler.flux_per_current = 20;
-    rfqontrol::ChipOptions options;
+    qrace::control::ChipOptions options;
     options.noise_seed = 7;
-    return rfqontrol::Chip(
+    return qrace::control::Chip(
         {{"q0", make_transmon(4.8e9)}, {"q1", make_transmon(4.5e9)}},
         {{"q0", make_resonator(6.5e9)}, {"q1", make_resonator(6.7e9)}},
         {{"c01", coupler}},
         options);
 }
 
-inline rfqontrol::Wiring make_wiring() {
-    rfqontrol::WiringLines lines;
+inline qrace::control::Wiring make_wiring() {
+    qrace::control::WiringLines lines;
     lines.drives = {{"q0", {"cluster", 2, 0}}, {"q1", {"cluster", 2, 1}}};
     lines.feedlines = {{{"q0", "q1"}, {"cluster", 4, 0, -20}, {"cluster", 4, 0}, 1e-3, 100}};
     lines.fluxes = {{"c01", {{"cluster", 6, 0}}}};
     lines.biases = {{"c01", {"spi", 4, 1}}};
-    return rfqontrol::Wiring(lines);
+    return qrace::control::Wiring(lines);
 }
 
 inline std::vector<Test> twin_value_tests() {
-    using namespace rfqontrol;
+    using namespace qrace::control;
     return {
         {"a program runs on a twin of a chip and a wiring made of values", [] {
             CompileOptions options;

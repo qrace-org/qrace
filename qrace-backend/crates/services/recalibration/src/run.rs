@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -15,14 +15,14 @@
 use std::sync::PoisonError;
 use std::time::Duration;
 
-use bcc_circuits::{CircuitPool, PoolError};
-use bcc_config::device_parameters::DeviceCalibration;
-use bcc_config::pyrepr::repr_of;
-use bcc_db::{Db, DbError, FileLock};
-use bcc_devices::{DeviceResources, DevicesError, StartupError, parameters};
-use bcc_executor::{Cancellation, Executor, ExecutorError, SharedExecutor};
-use bcc_scheduler::Limits;
 use chrono::{TimeDelta, Utc};
+use qrace_backend_circuits::{CircuitPool, PoolError};
+use qrace_backend_config::device_parameters::DeviceCalibration;
+use qrace_backend_config::pyrepr::repr_of;
+use qrace_backend_db::{Db, DbError, FileLock};
+use qrace_backend_devices::{DeviceResources, DevicesError, StartupError, parameters};
+use qrace_backend_executor::{Cancellation, Executor, ExecutorError, SharedExecutor};
+use qrace_backend_scheduler::Limits;
 
 use crate::Claimed;
 
@@ -89,7 +89,7 @@ struct Failure {
     recorded: String,
 }
 
-/// Deletes the device's recalibrations that ended over BCC_RECALIBRATIONS_TTL ago, but the
+/// Deletes the device's recalibrations that ended over QRACE_BACKEND_RECALIBRATIONS_TTL ago, but the
 /// last that ended of each recipe, and of the full recalibration, which
 /// /recalibration/info shows
 pub async fn delete_expired(device: &DeviceResources) -> Result<(), DbError> {
@@ -304,7 +304,7 @@ async fn cancel_when_asked(db: &Db, id: &str, cancellation: &Cancellation) {
 
 /// Runs `work` with the executor to itself
 // the executor is behind a `Mutex`, shared with the worker's other stages, and is a
-// `Box<dyn Executor>`: an rfqontrol or a simulated one. A lock that a panicking thread held
+// `Box<dyn Executor>`: a qrace-control or a simulated one. A lock that a panicking thread held
 // is taken all the same (`into_inner`)
 fn run_with_executor<T>(
     executor: &SharedExecutor,

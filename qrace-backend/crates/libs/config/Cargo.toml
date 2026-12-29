@@ -1,5 +1,5 @@
 [package]
-name = "bcc-config"
+name = "qrace-backend-config"
 description = "The settings and config files of the Backend Control Computer"
 version.workspace = true
 edition.workspace = true

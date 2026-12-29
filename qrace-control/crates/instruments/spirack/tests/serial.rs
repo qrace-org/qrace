@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -22,9 +22,11 @@ use std::io::Write;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use rfqontrol_emulator::spirack::{DacState, ModuleType as EmulatedType, RackConfig, RackEmulator};
-use rfqontrol_error::ErrorKind;
-use rfqontrol_spirack::{ModuleType, Span, SpiRack};
+use qrace_control_emulator::spirack::{
+    DacState, ModuleType as EmulatedType, RackConfig, RackEmulator,
+};
+use qrace_control_error::ErrorKind;
+use qrace_control_spirack::{ModuleType, Span, SpiRack};
 use rustix::pty::{OpenptFlags, grantpt, openpt, ptsname, unlockpt};
 use rustix::termios::ioctl_tiocexcl;
 use utils::{D5A, S4G, assert_close};
@@ -127,7 +129,7 @@ fn an_emulated_rack_is_free_after_a_client_that_was_killed() {
 
 #[test]
 fn a_port_that_is_not_there_is_a_connection_error() {
-    let error = SpiRack::connect("/dev/rfqontrol-no-such-port", TIMEOUT)
+    let error = SpiRack::connect("/dev/qrace-control-no-such-port", TIMEOUT)
         .err()
         .expect("no such port");
 
@@ -135,7 +137,7 @@ fn a_port_that_is_not_there_is_a_connection_error() {
     assert!(
         error
             .message
-            .starts_with("cannot open the serial port '/dev/rfqontrol-no-such-port': "),
+            .starts_with("cannot open the serial port '/dev/qrace-control-no-such-port': "),
         "{error}"
     );
 }

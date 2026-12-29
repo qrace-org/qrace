@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -13,12 +13,12 @@
 //! The job file a job is uploaded as, checked as the Python backend's `JobFile` checks it,
 //! with its error as pydantic writes it
 
-use bcc_circuits::{CircuitJobParams, QasmCircuit};
 use indexmap::IndexMap;
+use qrace_backend_circuits::{CircuitJobParams, QasmCircuit};
 use serde_json::{Map, Value};
 
-use bcc_validation::json::{self, Dialect, Json};
-use bcc_validation::values::{Coerced, Refusal, to_int, to_str};
+use qrace_backend_validation::json::{self, Dialect, Json};
+use qrace_backend_validation::values::{Coerced, Refusal, to_int, to_str};
 
 const QOBJ_REFUSAL: &str = "the backend takes OpenQASM 3 circuits only, not a qobj; \
                             upgrade the tergite SDK to send them";
@@ -374,7 +374,7 @@ fn format_repr(value: &Json) -> String {
         Json::Bool(true) => "True".to_owned(),
         Json::Bool(false) => "False".to_owned(),
         Json::Int(digits) => digits.clone(),
-        Json::Float(number) => bcc_config::pyjson::float_repr(*number),
+        Json::Float(number) => qrace_backend_config::pyjson::float_repr(*number),
         Json::Str(text) => format_str_repr(text),
         Json::Array(items) => {
             let items: Vec<String> = items.iter().map(format_repr).collect();

@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -13,9 +13,9 @@
 /// What the package makes of the values of the library, for those that no program here measures.
 library;
 
-import 'package:rfqontrol/rfqontrol.dart';
-import 'package:rfqontrol/src/generated/rfqontrol/api.dart' as layer;
-import 'package:rfqontrol/src/results.dart' show readResult;
+import 'package:qrace_control/qrace_control.dart';
+import 'package:qrace_control/src/generated/qrace_control/api.dart' as layer;
+import 'package:qrace_control/src/results.dart' show readResult;
 
 import 'utils/checks.dart';
 

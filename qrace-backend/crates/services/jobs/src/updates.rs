@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -12,9 +12,9 @@
 
 //! What MSS is told of the jobs: each change it should see
 
-use bcc_access::clients::is_client_user;
-use bcc_db::{Db, DbError};
-use bcc_mss::{Event, MssClient, send_mss_event};
+use qrace_backend_access::clients::is_client_user;
+use qrace_backend_db::{Db, DbError};
+use qrace_backend_mss::{Event, MssClient, send_mss_event};
 use serde::Serialize;
 
 use crate::Job;

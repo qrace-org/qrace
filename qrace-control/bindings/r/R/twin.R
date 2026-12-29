@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -22,12 +22,12 @@ twin_start <- function(
 ) {
   others <- lapply(get_names(other_clusters, "other_clusters"), function(name) {
     other <- other_clusters[[name]]
-    RfqTwinCluster(name = name, port = other$port, modules = make_modules(other$modules))
+    QraceTwinCluster(name = name, port = other$port, modules = make_modules(other$modules))
   })
-  handle <- rfq_twin_start(
+  handle <- qrace_twin_start(
     check_object(chip, "chip")$handle,
     check_object(wiring, "wiring")$handle,
-    RfqTwinOptions(
+    QraceTwinOptions(
       cluster = cluster,
       port = port,
       seed = seed,
@@ -36,7 +36,7 @@ twin_start <- function(
       other_clusters = others
     )
   )
-  addresses <- rfq_twin_get_addresses(handle)
+  addresses <- qrace_twin_get_addresses(handle)
   new_object(
     "twin",
     handle,
@@ -46,14 +46,14 @@ twin_start <- function(
   )
 }
 
-close.rfqontrol_twin <- function(con, ...) {
-  rfq_twin_stop(con$handle)
+close.qrace_control_twin <- function(con, ...) {
+  qrace_twin_stop(con$handle)
 }
 
 # The address of each instrument, by its name.
 make_modules <- function(modules) {
   unname(Map(
-    function(slot, type) RfqTwinModule(slot = as.numeric(slot), module_type = type),
+    function(slot, type) QraceTwinModule(slot = as.numeric(slot), module_type = type),
     get_names(modules, "modules"),
     modules
   ))

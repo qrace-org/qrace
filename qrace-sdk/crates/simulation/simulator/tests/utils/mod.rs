@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -15,16 +15,16 @@
 // Each test file is its own crate and uses only some of this.
 #![allow(dead_code)]
 
-use alqontrol_simulator::{
+use qrace_control_qasm::ast::Program;
+use qrace_sdk_simulator::{
     Complex64, Counts, NoiseModel, SimulationOptions, get_statevector, simulate,
 };
-use rfqontrol_qasm::ast::Program;
 
 /// How close two amplitudes are to be the same: gates are computed to about 1e-16.
 pub const CLOSE: f64 = 1e-12;
 
 pub fn parse(text: &str) -> Program {
-    rfqontrol_qasm::parse(text).expect("a program that parses")
+    qrace_control_qasm::parse(text).expect("a program that parses")
 }
 
 /// What `shots` shots of a program count, from a seed.

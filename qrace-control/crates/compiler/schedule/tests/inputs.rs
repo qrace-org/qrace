@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -17,9 +17,11 @@
 
 use std::collections::BTreeMap;
 
-use rfqontrol_error::{Error, ErrorKind};
-use rfqontrol_qasm::parse;
-use rfqontrol_schedule::{ConversionOptions, Input, convert_to_schedule, convert_to_schedule_with};
+use qrace_control_error::{Error, ErrorKind};
+use qrace_control_qasm::parse;
+use qrace_control_schedule::{
+    ConversionOptions, Input, convert_to_schedule, convert_to_schedule_with,
+};
 use serde_json::Value;
 
 fn get_options(inputs: &[(&str, Input)], includes: &[(&str, &str)]) -> ConversionOptions {

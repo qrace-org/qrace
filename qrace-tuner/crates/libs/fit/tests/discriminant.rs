@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,8 +12,8 @@
 //! The discriminant of two states' shots, against scikit-learn's of the same shots.
 
 use num_complex::Complex64;
-use rfqontrol_tuner_fit::ErrorKind;
-use rfqontrol_tuner_fit::discriminant;
+use qrace_tuner_fit::ErrorKind;
+use qrace_tuner_fit::discriminant;
 use serde_json::Value;
 
 /// Shots of states, and scikit-learn's discriminant of them, made by `data/lda/make_<name>.py`.

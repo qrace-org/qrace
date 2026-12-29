@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,20 +14,20 @@
 
 #include <iostream>
 
-#include <alqontrol.hpp>
+#include <qrace.hpp>
 
 int main() {
-    alqontrol::QuantumCircuit circuit(2, 2);
+    qrace::QuantumCircuit circuit(2, 2);
     circuit.h(0);
     circuit.cx(0, 1);
     circuit.measure({0, 1}, {0, 1});
 
     std::cout << circuit.draw() << "\n";
 
-    alqontrol::SimulationOptions options;
+    qrace::SimulationOptions options;
     options.shots = 1000;
     options.seed = 7;
-    for (const auto& [bits, count] : alqontrol::simulate(circuit, options).get_counts()) {
+    for (const auto& [bits, count] : qrace::simulate(circuit, options).get_counts()) {
         std::cout << bits << ": " << count << "\n";
     }
 

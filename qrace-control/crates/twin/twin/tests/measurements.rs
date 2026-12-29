@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! A lab's first measurements of a transmon, as OpenQASM 3 programs that rfqontrol compiles and
+//! A lab's first measurements of a transmon, as OpenQASM 3 programs that qrace-control compiles and
 //! runs on a cluster with the twin behind it. Each finds a value of the chip within what its
 //! shots and its steps allow. The programs in `tests/data/cluster` read as tergite-twin's own
 //! cluster reads them, from `tests/fixtures/twin_cluster.json`.
@@ -22,10 +22,10 @@ use std::time::Duration;
 
 use nalgebra::{Matrix3, Vector3};
 use num_complex::Complex64;
-use rfqontrol::qblox::{AcquisitionValues, Cluster, HardwareConfig};
-use rfqontrol::schedule::QuantumDevice;
-use rfqontrol_emulator::qblox::{ClusterConfig, ClusterEmulator, DEFAULT_IDN, ModuleType};
-use rfqontrol_twin::{Chip, PhaseDirection, Twin, Wiring};
+use qrace_control::qblox::{AcquisitionValues, Cluster, HardwareConfig};
+use qrace_control::schedule::QuantumDevice;
+use qrace_control_emulator::qblox::{ClusterConfig, ClusterEmulator, DEFAULT_IDN, ModuleType};
+use qrace_twin::{Chip, PhaseDirection, Twin, Wiring};
 use serde_json::Value;
 
 const DATA: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data");
@@ -70,7 +70,7 @@ fn run_shots(emulator: &ClusterEmulator, program: &str, shots: u32) -> Vec<Compl
     let read = |name: &str| std::fs::read_to_string(Path::new(DATA).join(name)).unwrap();
     let device = QuantumDevice::from_json_or_yaml(&read("device_config.yaml")).unwrap();
     let hardware = HardwareConfig::from_json_or_yaml(&read("hardware_config.json")).unwrap();
-    let compiled = rfqontrol::compile(program, shots, &device, &hardware).unwrap();
+    let compiled = qrace_control::compile(program, shots, &device, &hardware).unwrap();
     let instructions = &compiled.clusters["cluster"];
     let mut cluster = Cluster::connect(&emulator.get_address(), TIMEOUT).unwrap();
     cluster.prepare(instructions).unwrap();
@@ -102,7 +102,7 @@ cal {{
     port q0_res;
     frame q0_01 = newframe(q0_mw, {drive_frequency:e}, 0.0);
     frame q0_ro = newframe(q0_res, {readout_frequency:e}, 0.0);
-    @rfqontrol.clock q0.ro
+    @qrace.clock q0.ro
     frame q0_acquire = newframe(q0_res, {readout_frequency:e}, 0.0);
 }}
 cal {{

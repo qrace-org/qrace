@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-/** The emulator of rfqontrol, run as a program of its own. */
+/** The emulator of qrace-control, run as a program of its own. */
 
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 
 const REPOSITORY = fileURLToPath(new URL('../../../../', import.meta.url));
 const TARGET = process.env['CARGO_TARGET_DIR'] ?? `${REPOSITORY}target`;
-const EMULATOR_PATH = process.env['RFQONTROL_EMULATOR'] ?? `${TARGET}/release/rfqontrol-emulator`;
+const EMULATOR_PATH = process.env['QRACE_CONTROL_EMULATOR'] ?? `${TARGET}/release/qrace-control-emulator`;
 
 /** The files of the examples of the Rust library, by name. */
 export function getDataPath(name: string): string {

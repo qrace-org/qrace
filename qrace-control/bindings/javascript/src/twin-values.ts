@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -13,14 +13,14 @@
 /** What a chip and its wiring are made of, and how they go to the twin's library and back. */
 
 import type {
-  RfqTwinChipValues,
-  RfqTwinConnector,
-  RfqTwinCoupler,
-  RfqTwinFeedline,
-  RfqTwinFluxLine,
-  RfqTwinTransmon,
-  RfqTwinWiringValues,
-} from '../generated/rfqontrol_twin/index.js';
+  QraceTwinChipValues,
+  QraceTwinConnector,
+  QraceTwinCoupler,
+  QraceTwinFeedline,
+  QraceTwinFluxLine,
+  QraceTwinTransmon,
+  QraceTwinWiringValues,
+} from '../generated/qrace_twin/index.js';
 import { checkBigCount, checkList, checkOptions, checkPlainObject } from './arguments.js';
 import { loadTwin } from './native.js';
 
@@ -220,7 +220,7 @@ export interface WiringValues {
  *
  * @internal
  */
-export function writeChip(values: ChipValues): RfqTwinChipValues {
+export function writeChip(values: ChipValues): QraceTwinChipValues {
   checkOptions(values, 'a chip', CHIP_NAMES);
   const { transmons, resonators, couplers = {}, staticZz, noiseSeed, fluxPhaseBins } = values;
   return {
@@ -241,12 +241,12 @@ export function writeChip(values: ChipValues): RfqTwinChipValues {
  *
  * @internal
  */
-export function readChip(values: RfqTwinChipValues): ChipValues {
+export function readChip(values: QraceTwinChipValues): ChipValues {
   const { staticZz, noiseSeed, fluxPhaseBins } = values;
   const chip = {
     transmons: readNamed(values.transmons, ({ phaseDirection, ...transmon }) => ({
       ...transmon,
-      phaseDirection: phaseDirection === native.RfqTwinPhaseDirection.AHEAD ? 'ahead' : 'behind',
+      phaseDirection: phaseDirection === native.QraceTwinPhaseDirection.AHEAD ? 'ahead' : 'behind',
     })),
     resonators: readNamed(values.resonators, (resonator) => resonator),
     couplers: readNamed(values.couplers, (coupler) => coupler),
@@ -263,7 +263,7 @@ export function readChip(values: RfqTwinChipValues): ChipValues {
  *
  * @internal
  */
-export function writeWiring(values: WiringValues): RfqTwinWiringValues {
+export function writeWiring(values: WiringValues): QraceTwinWiringValues {
   checkOptions(values, 'a wiring', WIRING_NAMES);
   const { drives, feedlines, fluxes = {}, biases = {}, crosstalk = [], synq = [] } = values;
   return {
@@ -291,7 +291,7 @@ export function writeWiring(values: WiringValues): RfqTwinWiringValues {
  *
  * @internal
  */
-export function readWiring(values: RfqTwinWiringValues): Required<WiringValues> {
+export function readWiring(values: QraceTwinWiringValues): Required<WiringValues> {
   const wiring = {
     drives: Object.fromEntries(values.drives.map((drive) => [drive.transmon!, drive.connector])),
     feedlines: values.feedlines.map((line) => ({ ...line, delay: Number(line.delay) })),
@@ -322,10 +322,10 @@ function readNamed<T extends { name?: string }, U>(
   return Object.fromEntries(values.map(({ name, ...value }) => [name!, read(value)]));
 }
 
-function writeTransmon(transmon: Transmon, name: string): RfqTwinTransmon {
+function writeTransmon(transmon: Transmon, name: string): QraceTwinTransmon {
   checkOptions(transmon, `the transmon '${name}'`, TRANSMON_NAMES);
   const { phaseDirection = 'behind', residualPopulation = 0, frequencyDrift = 0 } = transmon;
-  const directions = native.RfqTwinPhaseDirection;
+  const directions = native.QraceTwinPhaseDirection;
   return {
     ...transmon,
     name,
@@ -335,7 +335,7 @@ function writeTransmon(transmon: Transmon, name: string): RfqTwinTransmon {
   };
 }
 
-function writeCoupler(coupler: Coupler, name: string): RfqTwinCoupler {
+function writeCoupler(coupler: Coupler, name: string): QraceTwinCoupler {
   checkOptions(coupler, `the coupler '${name}'`, COUPLER_NAMES);
   const { asymmetry = 0, directCoupling = 0, fluxOffset = 0, fluxPerCurrent = 0 } = coupler;
   const [transmons, couplings] = [[...coupler.transmons], [...coupler.couplings]];
@@ -343,20 +343,20 @@ function writeCoupler(coupler: Coupler, name: string): RfqTwinCoupler {
   return { ...coupler, ...filled, name, transmons, couplings };
 }
 
-function writeConnector(connector: Connector, name: string): RfqTwinConnector {
+function writeConnector(connector: Connector, name: string): QraceTwinConnector {
   checkOptions(connector, name, CONNECTOR_NAMES);
   const { gain = 0 } = connector;
   return { ...connector, gain };
 }
 
-function writeFluxLine(line: FluxLine, coupler: string): RfqTwinFluxLine {
+function writeFluxLine(line: FluxLine, coupler: string): QraceTwinFluxLine {
   checkOptions(line, `the flux line of '${coupler}'`, FLUX_LINE_NAMES);
   const { port, mixerFrequency } = line;
   const connector = writeConnector(port, `the port of the flux line of '${coupler}'`);
   return { coupler, port: connector, ...(mixerFrequency !== undefined && { mixerFrequency }) };
 }
 
-function writeFeedline(line: Feedline): RfqTwinFeedline {
+function writeFeedline(line: Feedline): QraceTwinFeedline {
   checkOptions(line, 'a feedline', FEEDLINE_NAMES);
   const { transmons, source, sink, noise = 0, delay = 0 } = line;
   return {

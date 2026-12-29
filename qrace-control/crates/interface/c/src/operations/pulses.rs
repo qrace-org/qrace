@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,12 +14,13 @@
 
 use std::ffi::c_char;
 
-use rfqontrol::schedule::{BASEBAND_CLOCK, DIGITAL_CLOCK, Interpolation, PulseOperation};
+use qrace_control::schedule::{BASEBAND_CLOCK, DIGITAL_CLOCK, Interpolation, PulseOperation};
 
 use super::{
-    RfqComplex, RfqOperation, get_clock, get_complex, get_string, get_value, get_variant, make,
+    QraceControlComplex, QraceControlOperation, get_clock, get_complex, get_string, get_value,
+    get_variant, make,
 };
-use crate::error::RfqStatus;
+use crate::error::QraceControlStatus;
 use crate::text::get_array;
 
 /// Makes nothing, for `duration` seconds.
@@ -28,10 +29,10 @@ use crate::text::get_array;
 ///
 /// `operation` must point to memory a pointer can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_operation_idle_pulse(
+pub unsafe extern "C" fn qrace_control_operation_idle_pulse(
     duration: f64,
-    operation: *mut *mut RfqOperation,
-) -> RfqStatus {
+    operation: *mut *mut QraceControlOperation,
+) -> QraceControlStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         make(operation, || {
@@ -49,14 +50,14 @@ pub unsafe extern "C" fn rfq_operation_idle_pulse(
 /// a pointer can be written to. Each function that makes a pulse-level operation takes its strings
 /// so.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_operation_square_pulse(
-    amplitude: RfqComplex,
+pub unsafe extern "C" fn qrace_control_operation_square_pulse(
+    amplitude: QraceControlComplex,
     duration: f64,
     port: *const c_char,
     clock: *const c_char,
     phase: f64,
-    operation: *mut *mut RfqOperation,
-) -> RfqStatus {
+    operation: *mut *mut QraceControlOperation,
+) -> QraceControlStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         make(operation, || {
@@ -77,9 +78,9 @@ pub unsafe extern "C" fn rfq_operation_square_pulse(
 ///
 /// # Safety
 ///
-/// As for `rfq_operation_square_pulse`, and `sigma` must be null or point to a double.
+/// As for `qrace_control_operation_square_pulse`, and `sigma` must be null or point to a double.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_operation_drag_pulse(
+pub unsafe extern "C" fn qrace_control_operation_drag_pulse(
     amplitude: f64,
     beta: f64,
     duration: f64,
@@ -87,8 +88,8 @@ pub unsafe extern "C" fn rfq_operation_drag_pulse(
     clock: *const c_char,
     sigma: *const f64,
     phase: f64,
-    operation: *mut *mut RfqOperation,
-) -> RfqStatus {
+    operation: *mut *mut QraceControlOperation,
+) -> QraceControlStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         make(operation, || {
@@ -110,17 +111,17 @@ pub unsafe extern "C" fn rfq_operation_drag_pulse(
 ///
 /// # Safety
 ///
-/// As for `rfq_operation_drag_pulse`.
+/// As for `qrace_control_operation_drag_pulse`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_operation_gauss_pulse(
+pub unsafe extern "C" fn qrace_control_operation_gauss_pulse(
     amplitude: f64,
     duration: f64,
     port: *const c_char,
     clock: *const c_char,
     sigma: *const f64,
     phase: f64,
-    operation: *mut *mut RfqOperation,
-) -> RfqStatus {
+    operation: *mut *mut QraceControlOperation,
+) -> QraceControlStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         make(operation, || {
@@ -141,16 +142,16 @@ pub unsafe extern "C" fn rfq_operation_gauss_pulse(
 ///
 /// # Safety
 ///
-/// As for `rfq_operation_square_pulse`.
+/// As for `qrace_control_operation_square_pulse`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_operation_ramp_pulse(
+pub unsafe extern "C" fn qrace_control_operation_ramp_pulse(
     amplitude: f64,
     duration: f64,
     port: *const c_char,
     clock: *const c_char,
     phase: f64,
-    operation: *mut *mut RfqOperation,
-) -> RfqStatus {
+    operation: *mut *mut QraceControlOperation,
+) -> QraceControlStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         make(operation, || {
@@ -170,16 +171,16 @@ pub unsafe extern "C" fn rfq_operation_ramp_pulse(
 ///
 /// # Safety
 ///
-/// As for `rfq_operation_square_pulse`.
+/// As for `qrace_control_operation_square_pulse`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_operation_soft_square_pulse(
+pub unsafe extern "C" fn qrace_control_operation_soft_square_pulse(
     amplitude: f64,
     duration: f64,
     port: *const c_char,
     clock: *const c_char,
     phase: f64,
-    operation: *mut *mut RfqOperation,
-) -> RfqStatus {
+    operation: *mut *mut QraceControlOperation,
+) -> QraceControlStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         make(operation, || {
@@ -197,31 +198,31 @@ pub unsafe extern "C" fn rfq_operation_soft_square_pulse(
 
 /// Makes a pulse of `count` samples, each at its time in `t_samples` from the start of the
 /// pulse, interpolated onto the instrument's time grid as `interpolation`, an
-/// `RfqInterpolation`, says. `amplitude` scales them; null is 1.
+/// `QraceControlInterpolation`, says. `amplitude` scales them; null is 1.
 ///
 /// # Safety
 ///
 /// `samples` and `t_samples` must point to `count` values each; `amplitude` be null or point to
-/// a complex number; the rest as for `rfq_operation_square_pulse`.
+/// a complex number; the rest as for `qrace_control_operation_square_pulse`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_operation_numerical_pulse(
-    samples: *const RfqComplex,
+pub unsafe extern "C" fn qrace_control_operation_numerical_pulse(
+    samples: *const QraceControlComplex,
     t_samples: *const f64,
     count: usize,
     port: *const c_char,
     clock: *const c_char,
-    amplitude: *const RfqComplex,
+    amplitude: *const QraceControlComplex,
     interpolation: u32,
     phase: f64,
-    operation: *mut *mut RfqOperation,
-) -> RfqStatus {
+    operation: *mut *mut QraceControlOperation,
+) -> QraceControlStatus {
     use Interpolation::*;
     // SAFETY: as the caller guarantees.
     unsafe {
         make(operation, || {
             let samples = get_array(samples, count, "samples")?;
             let interpolations = [Linear, Nearest, Zero, Slinear, Quadratic, Cubic];
-            let unscaled = RfqComplex { re: 1.0, im: 0.0 };
+            let unscaled = QraceControlComplex { re: 1.0, im: 0.0 };
             let scale = get_value(amplitude).unwrap_or(unscaled);
             Ok(PulseOperation::NumericalPulse {
                 samples: samples.iter().copied().map(get_complex).collect(),
@@ -242,15 +243,15 @@ pub unsafe extern "C" fn rfq_operation_numerical_pulse(
 ///
 /// # Safety
 ///
-/// As for `rfq_operation_square_pulse`.
+/// As for `qrace_control_operation_square_pulse`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_operation_voltage_offset(
+pub unsafe extern "C" fn qrace_control_operation_voltage_offset(
     offset_path_i: f64,
     offset_path_q: f64,
     port: *const c_char,
     clock: *const c_char,
-    operation: *mut *mut RfqOperation,
-) -> RfqStatus {
+    operation: *mut *mut QraceControlOperation,
+) -> QraceControlStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         make(operation, || {
@@ -269,16 +270,16 @@ pub unsafe extern "C" fn rfq_operation_voltage_offset(
 ///
 /// # Safety
 ///
-/// As for `rfq_operation_square_pulse`.
+/// As for `qrace_control_operation_square_pulse`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_operation_marker_pulse(
+pub unsafe extern "C" fn qrace_control_operation_marker_pulse(
     duration: f64,
     port: *const c_char,
     clock: *const c_char,
     fine_start_delay: f64,
     fine_end_delay: f64,
-    operation: *mut *mut RfqOperation,
-) -> RfqStatus {
+    operation: *mut *mut QraceControlOperation,
+) -> QraceControlStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         make(operation, || {

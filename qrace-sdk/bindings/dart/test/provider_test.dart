@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-import 'package:alqontrol/alqontrol.dart';
+import 'package:qrace/qrace.dart';
 
 import 'utils/checks.dart';
 import 'utils/circuits.dart';
@@ -82,11 +82,11 @@ Future<void> runTests(String url) async {
 
     final found = await ofAda.job(job.jobId);
     expectSame((await found.result()).getCounts(), {'00': 5, '11': 5});
-    await getThrown<AlqontrolException>(() => backendItself.forUser('bob').job(job.jobId));
+    await getThrown<QraceException>(() => backendItself.forUser('bob').job(job.jobId));
   });
 
   await test('A key that cannot be read is refused', () async {
-    final refused = await getThrown<AlqontrolException>(
+    final refused = await getThrown<QraceException>(
       () => Provider.withKey(url, client: 'lab', keyFile: 'missing.key'),
     );
 
@@ -158,7 +158,7 @@ Future<void> runTests(String url) async {
 
 /// Stops the test unless a call is refused for a reason of a kind.
 Future<void> expectRefused(Future<Object?> Function() call, ErrorKind kind, String message) async {
-  final error = await getThrown<AlqontrolException>(call);
+  final error = await getThrown<QraceException>(call);
   expectSame(error.kind, kind);
   expect(error.message.contains(message), error.message);
 }

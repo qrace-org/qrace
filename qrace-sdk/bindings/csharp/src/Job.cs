@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -11,9 +11,9 @@
 // that they have been altered from the originals.
 
 using System.Diagnostics;
-using Alqontrol.Generated;
+using Qrace.Generated;
 
-namespace Alqontrol;
+namespace Qrace;
 
 /// <summary>Circuits that were sent to a backend.</summary>
 public sealed class Job : IDisposable
@@ -21,18 +21,18 @@ public sealed class Job : IDisposable
     // How long the library waits at a time. A cancellation is heeded only in between.
     private static readonly TimeSpan Slice = TimeSpan.FromSeconds(1);
 
-    private readonly AlqJob handle;
+    private readonly QraceJob handle;
 
-    internal Job(AlqJob handle)
+    internal Job(QraceJob handle)
     {
         this.handle = handle;
-        JobId = AlqApi.JobGetId(handle) ?? "";
+        JobId = QraceApi.JobGetId(handle) ?? "";
     }
 
     /// <summary>The id that the server knows the job by, to find it again with <see cref="Provider.Job"/>.</summary>
     public string JobId { get; }
 
-    private AlqJob Handle
+    private QraceJob Handle
     {
         get
         {
@@ -44,7 +44,7 @@ public sealed class Job : IDisposable
     /// <summary>Asks the server how far the job is.</summary>
     public JobStatus Status()
     {
-        return AlqApi.JobGetStatus(Handle).ToJobStatus();
+        return QraceApi.JobGetStatus(Handle).ToJobStatus();
     }
 
     /// <summary>Waits until the job has ended, or for a time if one is given, and gives how far it is then.</summary>
@@ -60,7 +60,7 @@ public sealed class Job : IDisposable
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var status = AlqApi.JobWait(Handle, GetNextSlice(timeout, waited.Elapsed).TotalSeconds).ToJobStatus();
+            var status = QraceApi.JobWait(Handle, GetNextSlice(timeout, waited.Elapsed).TotalSeconds).ToJobStatus();
             if (status.IsFinal() || waited.Elapsed >= timeout)
             {
                 return status;
@@ -70,20 +70,20 @@ public sealed class Job : IDisposable
 
     /// <summary>
     /// Waits until the job has ended, and gives what its circuits measured. A job that failed or was
-    /// cancelled throws an <see cref="AlqontrolException"/> that says why.
+    /// cancelled throws an <see cref="QraceException"/> that says why.
     /// </summary>
     /// <param name="cancellationToken">Cuts the wait short, within about a second. The job goes on.</param>
     public JobResult Result(CancellationToken cancellationToken = default)
     {
         Wait(null, cancellationToken);
-        using var result = AlqApi.JobGetResult(Handle);
+        using var result = QraceApi.JobGetResult(Handle);
         return new JobResult(result);
     }
 
     /// <summary>Asks the backend to cancel the job. At a frontend, only the program that sent a job can.</summary>
     public void Cancel()
     {
-        AlqApi.JobCancel(Handle);
+        QraceApi.JobCancel(Handle);
     }
 
     /// <summary>Gives the memory of the job back now. The job itself goes on.</summary>

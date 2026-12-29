@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -22,20 +22,20 @@ compute_outputs <- function(
 ) {
   options <- make_options(inputs, includes, time_step, NULL, loop_strategy)
   if (!is.null(device)) {
-    rfq_conversion_options_set_device(options, check_object(device, "device_config")$handle)
+    qrace_control_conversion_options_set_device(options, check_object(device, "device_config")$handle)
   }
-  outputs <- rfq_compute_outputs(program, options, write_results(results), repetitions)
+  outputs <- qrace_control_compute_outputs(program, options, write_results(results), repetitions)
   read <- list()
-  for (index in seq_len(rfq_outputs_get_count(outputs))) {
-    output <- rfq_outputs_get(outputs, index - 1)
+  for (index in seq_len(qrace_control_outputs_get_count(outputs))) {
+    output <- qrace_control_outputs_get(outputs, index - 1)
     read[[output$name]] <- read_output(output)
   }
   read
 }
 
 join_bits <- function(results, register) {
-  numbers <- rfq_qblox_join_bits(write_results(results), register)
-  rfq_numbers_get(numbers)
+  numbers <- qrace_control_qblox_join_bits(write_results(results), register)
+  qrace_control_numbers_get(numbers)
 }
 
 read_output <- function(output) {
@@ -61,8 +61,8 @@ write_results <- function(results) {
 }
 
 write_result <- function(label, result) {
-  if (!inherits(result, "rfqontrol_result")) {
-    stop("the result of `", label, "` must be a result of rfqontrol", call. = FALSE)
+  if (!inherits(result, "qrace_control_result")) {
+    stop("the result of `", label, "` must be a result of qrace-control", call. = FALSE)
   }
   fields <- switch(
     result$kind,
@@ -75,7 +75,7 @@ write_result <- function(label, result) {
   if (is.null(fields$imaginary)) {
     fields$imaginary <- numeric(length(fields$values))
   }
-  do.call(RfqAcquisitionResult, c(
+  do.call(QraceControlAcquisitionResult, c(
     list(
       label = label,
       protocol = result$protocol,

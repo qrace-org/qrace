@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-import 'package:rfqontrol/rfqontrol.dart';
+import 'package:qrace_control/qrace_control.dart';
 
 import 'utils/checks.dart';
 import 'utils/two_qubits.dart';
@@ -47,7 +47,7 @@ Future<void> main() async {
           ].join(' '),
     );
     expect(outputs['copy']!.values.join(' ') == [for (final bit in bits) bit == 1].join(' '));
-    final error = await getThrown<RfqontrolException>(() => computeOutputs(program, {}, 5));
+    final error = await getThrown<ControlException>(() => computeOutputs(program, {}, 5));
     expect(error.kind == ErrorKind.invalidInput, error);
   });
 
@@ -58,7 +58,7 @@ Future<void> main() async {
     };
 
     expect((await joinBits(results, 'c')).join(' ') == '1 0 3');
-    await getThrown<RfqontrolException>(() => joinBits(results, 'd'));
+    await getThrown<ControlException>(() => joinBits(results, 'd'));
   });
 }
 

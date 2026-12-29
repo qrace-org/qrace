@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -12,41 +12,41 @@
 
 # What the generated layer does that the package does not show.
 
-library(rfqontrol)
+library(qrace.control)
 source("utils/checks.R")
 source("utils/two_qubits.R")
 
-layer <- asNamespace("rfqontrol")
+layer <- asNamespace("qrace.control")
 
 test("The library that is loaded says the version of its source", {
-  stopifnot(identical(layer$rfq_get_version(), layer$RFQ_VERSION))
-  stopifnot(identical(layer$rfq_twin_get_version(), layer$RFQ_TWIN_VERSION))
+  stopifnot(identical(layer$qrace_control_get_version(), layer$QRACE_CONTROL_VERSION))
+  stopifnot(identical(layer$qrace_twin_get_version(), layer$QRACE_TWIN_VERSION))
 })
 
 test("A handle that is freed is refused, and may be freed again", {
-  options <- layer$rfq_conversion_options_new()
-  layer$rfq_conversion_options_free(options)
-  layer$rfq_conversion_options_free(options)
+  options <- layer$qrace_control_conversion_options_new()
+  layer$qrace_control_conversion_options_free(options)
+  layer$qrace_control_conversion_options_free(options)
 
-  error <- get_error(layer$rfq_conversion_options_set_time_step(options, 1e-9))
+  error <- get_error(layer$qrace_control_conversion_options_set_time_step(options, 1e-9))
 
   stopifnot(grepl("closed", conditionMessage(error)))
 })
 
 test("A handle of another kind is refused", {
-  options <- layer$rfq_conversion_options_new()
+  options <- layer$qrace_control_conversion_options_new()
 
-  get_error(layer$rfq_device_config_to_json(options))
-  get_error(layer$rfq_device_config_to_json("device"))
-  get_error(layer$rfq_device_config_to_json(NULL))
+  get_error(layer$qrace_control_device_config_to_json(options))
+  get_error(layer$qrace_control_device_config_to_json("device"))
+  get_error(layer$qrace_control_device_config_to_json(NULL))
 })
 
 test("A date, a factor or a number of a class is no number", {
-  options <- layer$rfq_conversion_options_new()
+  options <- layer$qrace_control_conversion_options_new()
   long_integer <- structure(1, class = "integer64")
 
   for (value in list(as.Date("2026-01-01"), factor("1"), long_integer, Sys.time())) {
-    error <- get_error(layer$rfq_conversion_options_set_time_step(options, value))
+    error <- get_error(layer$qrace_control_conversion_options_set_time_step(options, value))
 
     stopifnot(grepl("must be a number", conditionMessage(error)))
   }
@@ -54,16 +54,16 @@ test("A date, a factor or a number of a class is no number", {
 
 test("A handle that a session saved is refused in the next", {
   file <- tempfile()
-  saveRDS(layer$rfq_conversion_options_new(), file)
+  saveRDS(layer$qrace_control_conversion_options_new(), file)
 
   options <- readRDS(file)
 
-  get_error(layer$rfq_conversion_options_set_time_step(options, 1e-9))
+  get_error(layer$qrace_control_conversion_options_set_time_step(options, 1e-9))
 })
 
 test("Results are given back to the library, without the arrays they do not have", {
   results <- list(
-    layer$RfqAcquisitionResult(
+    layer$QraceControlAcquisitionResult(
       label = "c",
       protocol = "thresholded_iq_integration",
       bin_mode = "append",
@@ -74,12 +74,12 @@ test("Results are given back to the library, without the arrays they do not have
   )
   program <- "output bit c; qubit q; c = measure q;"
 
-  outputs <- layer$rfq_compute_outputs(program, NULL, results, 2)
+  outputs <- layer$qrace_control_compute_outputs(program, NULL, results, 2)
 
-  output <- layer$rfq_outputs_get(outputs, 0)
+  output <- layer$qrace_control_outputs_get(outputs, 0)
   stopifnot(output$name == "c", identical(output$bools, c(FALSE, TRUE)))
   results[[1]]$imaginary <- c(1, 2, 3)
-  error <- get_error(layer$rfq_compute_outputs(program, NULL, results, 2))
+  error <- get_error(layer$qrace_control_compute_outputs(program, NULL, results, 2))
   stopifnot(grepl("differ in length: 2 and 3", conditionMessage(error)))
 })
 

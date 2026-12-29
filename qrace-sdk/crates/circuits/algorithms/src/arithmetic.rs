@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,8 +12,8 @@
 
 //! Sums and products of the numbers that registers of qubits hold.
 
-use alqontrol_circuit::QuantumCircuit;
-use rfqontrol_error::{Error, ErrorKind, Result};
+use qrace_control_error::{Error, ErrorKind, Result};
+use qrace_sdk_circuit::QuantumCircuit;
 
 /// The names of the registers: the two numbers, what comes out, and a qubit to work with.
 const FIRST_NAME: &str = "a";

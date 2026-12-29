@@ -1,7 +1,7 @@
 #!/bin/sh
-# This code is part of alqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -18,13 +18,13 @@ set -eu
 
 java_dir=$(cd "$(dirname "$0")/.." && pwd)
 case "$(uname -s) $(uname -m)" in
-"Darwin arm64") library_file=macos-aarch64/libalqontrol_ffi.dylib ;;
-"Linux aarch64") library_file=linux-aarch64/libalqontrol_ffi.so ;;
-"Linux x86_64") library_file=linux-amd64/libalqontrol_ffi.so ;;
+"Darwin arm64") library_file=macos-aarch64/libqrace_ffi.dylib ;;
+"Linux aarch64") library_file=linux-aarch64/libqrace_ffi.so ;;
+"Linux x86_64") library_file=linux-amd64/libqrace_ffi.so ;;
 *)
     echo "The package is not built for $(uname -s) on $(uname -m)" >&2
     exit 1
     ;;
 esac
 
-"$java_dir/../scripts/build-library.sh" alqontrol-ffi "$java_dir/native/$library_file"
+"$java_dir/../scripts/build-library.sh" qrace-ffi "$java_dir/native/$library_file"

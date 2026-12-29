@@ -1,7 +1,7 @@
 #!/bin/sh
-# This code is part of alqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -28,5 +28,5 @@ linux_amd64 | linux_arm64) extension=so ;;
 esac
 
 native_dir="$go_dir/internal/native"
-cp "$repository_dir/crates/interface/c/include/alqontrol.h" "$native_dir"
-"$go_dir/../scripts/build-library.sh" alqontrol-ffi "$native_dir/libalqontrol_ffi_$system.$extension"
+cp "$repository_dir/crates/interface/c/include/qrace.h" "$native_dir"
+"$go_dir/../scripts/build-library.sh" qrace-ffi "$native_dir/libqrace_ffi_$system.$extension"

@@ -30,13 +30,13 @@ book a time slot to accept only one user's jobs and waitlist other users' jobs.
 
 ## Operations (REST API)
 
-- Start BCC as the [README](../README.md#quick-start) says; it serves on `BCC_PORT`, 8000 by default.
+- Start the backend as the [README](../README.md#quick-start) says; it serves on `QRACE_BACKEND_PORT`, 8010 by default.
   The `x-mss-*` headers below stand for those MSS signs, as [auth.md](./auth.md) describes.
 
 - Through, MSS, create users e.g.
 
 ```shell
-curl -L 'http://127.0.0.1:8000/users' \
+curl -L 'http://127.0.0.1:8010/users' \
 -H 'Content-Type: application/json' \
 -H 'x-mss-request-id: 5655b4b8-a589-4b8b-89eb-5204625c141a' \
 -H 'x-mss-timestamp: 1754995916.082073' \
@@ -63,7 +63,7 @@ Responding with:
 - Through MSS, create a booking for one user e.g..
 
 ```shell
-curl -L 'http://127.0.0.1:8000/bookings' \
+curl -L 'http://127.0.0.1:8010/bookings' \
 -H 'Content-Type: application/json' \
 -H 'x-mss-request-id: 5655b4b8-a589-4b8b-89eb-5204625c141a' \
 -H 'x-mss-timestamp: 1754995916.082073' \
@@ -89,7 +89,7 @@ Responding with something like:
 - Through MSS, get token for submitting a job later e.g.
 
 ```shell
-curl -L 'http://127.0.0.1:8000/token' \
+curl -L 'http://127.0.0.1:8010/token' \
 -H 'Content-Type: application/json' \
 -H 'x-mss-request-id: 5655b4b8-a589-4b8b-89eb-5204625c141a' \
 -H 'x-mss-timestamp: 1754995916.082073' \
@@ -114,7 +114,7 @@ public key, which MSS decrypts before handing it to the user:
 - Directly submit jobs using the decrypted `access_token` e.g.
 
 ```shell
-curl -L 'http://127.0.0.1:8000/jobs' \
+curl -L 'http://127.0.0.1:8010/jobs' \
 -H 'Content-Type: application/json' \
 -H 'Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiYWRtaW4iOnRydWUsImlhdCI6MTUxNjIzOTAyMn0.KMUFsIDTnFmyG3nMiGM6H9FNFUROf3wh7SmqJp-QV30' \
 -F 'upload_file=@"/Users/johndoe/jobs/job_17be2242-ebd1-46c4-b249-8bbe018d321c.json"'
@@ -134,7 +134,7 @@ Responding like:
 - Through MSS, you can also view a given job you submitted.
 
 ```shell
-curl -L 'http://127.0.0.1:8000/jobs/17be2242-ebd1-46c4-b249-8bbe018d321c' \
+curl -L 'http://127.0.0.1:8010/jobs/17be2242-ebd1-46c4-b249-8bbe018d321c' \
 -H 'x-mss-request-id: 5655b4b8-a589-4b8b-89eb-5204625c141a' \
 -H 'x-mss-timestamp: 1754995916.082073' \
 -H 'x-mss-signature: MTA1ZjIyZTEtNmIyYS00YjBlLWE4YTEtMGMzNTMwOWNiNDIw' \
@@ -144,7 +144,7 @@ curl -L 'http://127.0.0.1:8000/jobs/17be2242-ebd1-46c4-b249-8bbe018d321c' \
 - Through MSS, you can cancel a job you submitted (or if you are admin)
 
 ```shell
-curl -L 'http://127.0.0.1:8000/jobs/17be2242-ebd1-46c4-b249-8bbe018d321c/cancel' \
+curl -L 'http://127.0.0.1:8010/jobs/17be2242-ebd1-46c4-b249-8bbe018d321c/cancel' \
 -H 'x-mss-request-id: 5655b4b8-a589-4b8b-89eb-5204625c141a' \
 -H 'x-mss-timestamp: 1754995916.082073' \
 -H 'x-mss-signature: MTA1ZjIyZTEtNmIyYS00YjBlLWE4YTEtMGMzNTMwOWNiNDIw' \
@@ -157,7 +157,7 @@ curl -L 'http://127.0.0.1:8000/jobs/17be2242-ebd1-46c4-b249-8bbe018d321c/cancel'
 - Through MSS, you can also delete a job you submitted (or if you are admin)
 
 ```shell
-curl -L -X DELETE 'http://127.0.0.1:8000/jobs/17be2242-ebd1-46c4-b249-8bbe018d321c' \
+curl -L -X DELETE 'http://127.0.0.1:8010/jobs/17be2242-ebd1-46c4-b249-8bbe018d321c' \
 -H 'x-mss-request-id: 5655b4b8-a589-4b8b-89eb-5204625c141a' \
 -H 'x-mss-timestamp: 1754995916.082073' \
 -H 'x-mss-signature: MTA1ZjIyZTEtNmIyYS00YjBlLWE4YTEtMGMzNTMwOWNiNDIw' \
@@ -168,7 +168,7 @@ curl -L -X DELETE 'http://127.0.0.1:8000/jobs/17be2242-ebd1-46c4-b249-8bbe018d32
 - Through MSS, you can also view a list of jobs.
 
 ```shell
-curl -L 'http://127.0.0.1:8000/jobs?skip=1&limit=10' \
+curl -L 'http://127.0.0.1:8010/jobs?skip=1&limit=10' \
 -H 'x-mss-request-id: 5655b4b8-a589-4b8b-89eb-5204625c141a' \
 -H 'x-mss-timestamp: 1754995916.082073' \
 -H 'x-mss-signature: MTA1ZjIyZTEtNmIyYS00YjBlLWE4YTEtMGMzNTMwOWNiNDIw' \
@@ -178,7 +178,7 @@ curl -L 'http://127.0.0.1:8000/jobs?skip=1&limit=10' \
 - Through MSS, you can also view a list of bookings.
 
 ```shell
-curl -L 'http://127.0.0.1:8000/bookings?skip=1&limit=10' \
+curl -L 'http://127.0.0.1:8010/bookings?skip=1&limit=10' \
 -H 'x-mss-request-id: 5655b4b8-a589-4b8b-89eb-5204625c141a' \
 -H 'x-mss-timestamp: 1754995916.082073' \
 -H 'x-mss-signature: MTA1ZjIyZTEtNmIyYS00YjBlLWE4YTEtMGMzNTMwOWNiNDIw' \
@@ -188,7 +188,7 @@ curl -L 'http://127.0.0.1:8000/bookings?skip=1&limit=10' \
 - Through MSS, you can cancel your own booking given that you know the booking ID.
 
 ```shell
-curl -L -X POST 'http://127.0.0.1:8000/bookings/68530559-b54d-4ffe-9f3b-d17bbf141c43/cancel' \
+curl -L -X POST 'http://127.0.0.1:8010/bookings/68530559-b54d-4ffe-9f3b-d17bbf141c43/cancel' \
 -H 'x-mss-request-id: 5655b4b8-a589-4b8b-89eb-5204625c141a' \
 -H 'x-mss-timestamp: 1754995916.082073' \
 -H 'x-mss-signature: MTA1ZjIyZTEtNmIyYS00YjBlLWE4YTEtMGMzNTMwOWNiNDIw' \
@@ -224,7 +224,7 @@ _Note: The user must specify the backend they are booking when submitting reques
   datagram to the loopback port it names in `<storage root>/<device>/wakeups/`. A heavy worker
   with a job waiting to execute also wakes itself at the next moment the rules below could pick
   a different job: the active booking's end, its booker turning idle, or the next booking's
-  start. No worker waits more than `BCC_MAX_WORKER_WAIT_TIME`, 5 seconds by default.
+  start. No worker waits more than `QRACE_BACKEND_MAX_WORKER_WAIT_TIME`, 5 seconds by default.
 - [dispatcher.md](./dispatcher.md) describes this in full, with diagrams.
 
 ### When there is no active booking:

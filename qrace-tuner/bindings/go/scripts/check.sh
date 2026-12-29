@@ -1,7 +1,7 @@
 #!/bin/sh
-# This code is part of rfqontrol-tuner.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -18,7 +18,7 @@ set -eu
 cd "$(dirname "$0")/.."
 # The module links the library in target/release of this checkout, and is to load no other.
 unset CARGO_TARGET_DIR LD_LIBRARY_PATH
-cargo build --release --locked --manifest-path ../../Cargo.toml --package rfqontrol-tuner-ffi --features twin
+cargo build --release --locked --manifest-path ../../Cargo.toml --package qrace-tuner-ffi --features twin
 unformatted=$(gofmt -l .)
 [ -z "$unformatted" ] || { echo "gofmt would change $unformatted" >&2; exit 1; }
 go vet ./...

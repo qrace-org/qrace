@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -18,8 +18,8 @@
 //! computer.
 //!
 //! ```no_run
-//! use alqontrol_circuit::QuantumCircuit;
-//! use alqontrol_provider::{Provider, RunOptions};
+//! use qrace_sdk_circuit::QuantumCircuit;
+//! use qrace_sdk_provider::{Provider, RunOptions};
 //!
 //! let provider = Provider::new("http://localhost:8002", Some("my-app-token"))?;
 //! let backend = provider.get_backend("sim_2q")?;
@@ -30,7 +30,7 @@
 //! let job = backend.run(&[circuit], &RunOptions::default())?;
 //!
 //! println!("{:?}", job.result()?.counts[0]);
-//! # Ok::<(), rfqontrol_error::Error>(())
+//! # Ok::<(), qrace_control_error::Error>(())
 //! ```
 
 mod backend;

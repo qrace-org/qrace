@@ -1,4 +1,4 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
 // (C) Copyright Eleftherios Moschandreou 2023
 // (C) Copyright Michele Faucci Giannelli 2024

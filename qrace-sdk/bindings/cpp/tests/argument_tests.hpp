@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -20,7 +20,7 @@
 #include <string>
 #include <vector>
 
-#include <alqontrol.hpp>
+#include <qrace.hpp>
 
 #include "utils/circuits.hpp"
 #include "utils/testing.hpp"
@@ -32,7 +32,7 @@ inline void require_refused(const std::string& name, const std::function<void()>
 }
 
 inline std::vector<Test> argument_tests() {
-    using namespace alqontrol;
+    using namespace qrace;
     return {
         {"a number below 0 is refused by name", [] {
             QuantumCircuit circuit(2, 2);

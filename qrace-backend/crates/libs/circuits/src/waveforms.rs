@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -15,12 +15,12 @@
 
 use std::f64::consts::PI;
 
-use bcc_config::pyjson::float_repr;
-use rfqontrol::schedule::Complex64;
+use qrace_backend_config::pyjson::float_repr;
+use qrace_control::schedule::Complex64;
 
 use crate::device::{Coupler, DRAG_NR_SIGMA, DeviceError, Qubit, to_whole};
 
-/// rfqontrol plays a waveform of samples at one a nanosecond
+/// qrace-control plays a waveform of samples at one a nanosecond
 pub const SAMPLE_TIME: f64 = 1e-9;
 /// more samples than any calibrated pulse has, which are not allocated
 const MAX_SAMPLES: f64 = 1e7;

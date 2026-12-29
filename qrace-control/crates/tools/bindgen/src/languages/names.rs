@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -76,7 +76,7 @@ pub fn check_own_names(abi: &Abi, own_names: &[String]) -> Result<()> {
     Ok(())
 }
 
-/// The words of the prefix of the ABI's functions: `rfq` and `twin` for `rfq_twin_`. What a
+/// The words of the prefix of the ABI's functions: `qrace` and `twin` for `qrace_twin_`. What a
 /// wrapper names after the ABI, such as its exception, starts with them.
 pub fn get_prefix_words(abi: &Abi) -> Vec<String> {
     split_words(&abi.prefix)
@@ -98,7 +98,7 @@ pub fn get_constant_words(abi: &Abi, name: &str) -> Vec<String> {
 }
 
 /// The words of each variant of an enum, without the words they all start with:
-/// `RFQ_FORMAT_JSON` and `RFQ_FORMAT_YAML` are `json` and `yaml`. Fewer words are left out
+/// `QRACE_CONTROL_FORMAT_JSON` and `QRACE_CONTROL_FORMAT_YAML` are `json` and `yaml`. Fewer words are left out
 /// where a name would be empty or start with a digit, which no language takes.
 pub fn get_variant_words(abi: &Abi, item: &Enum) -> Vec<Vec<String>> {
     let variants: Vec<Vec<String>> = (item.variants.iter())

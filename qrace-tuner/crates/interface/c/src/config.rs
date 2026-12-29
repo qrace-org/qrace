@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -18,38 +18,38 @@ use std::ffi::c_char;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use rfqontrol_tuner::{Error, SessionConfig};
+use qrace_tuner::{Error, SessionConfig};
 
 use crate::documents::{
-    RfqTunerDeviceConfig, RfqTunerDeviceState, RfqTunerHardwareConfig, RfqTunerNodeConfig,
-    RfqTunerSpiConfig,
+    QraceTunerDeviceConfig, QraceTunerDeviceState, QraceTunerHardwareConfig, QraceTunerNodeConfig,
+    QraceTunerSpiConfig,
 };
-use crate::{RfqTunerStatus, free, get, get_text, get_texts, put, run};
+use crate::{QraceTunerStatus, free, get, get_text, get_texts, put, run};
 
 /// What a session is opened with: the qubits, the configurations, and where the instruments are. It is set up
 /// by one thread at a time.
-pub struct RfqTunerSessionConfig(pub(crate) SessionConfig);
+pub struct QraceTunerSessionConfig(pub(crate) SessionConfig);
 
 /// Makes the configuration of a session for these qubits, numbered from 0 in this order in the device file.
 /// The address of each cluster of the hardware configuration is still to be added. The documents are copied:
-/// they may be freed once it returns. Free it with `rfq_tuner_session_config_free`.
+/// they may be freed once it returns. Free it with `qrace_tuner_session_config_free`.
 ///
 /// # Safety
 ///
 /// `qubits` points to `qubit_count` zero-terminated strings; `device_config` and `hardware_config` are live
 /// handles of their types; `config` can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_tuner_session_config_new(
+pub unsafe extern "C" fn qrace_tuner_session_config_new(
     qubits: *const *const c_char,
     qubit_count: usize,
-    device_config: *const RfqTunerDeviceConfig,
-    hardware_config: *const RfqTunerHardwareConfig,
-    config: *mut *mut RfqTunerSessionConfig,
-) -> RfqTunerStatus {
+    device_config: *const QraceTunerDeviceConfig,
+    hardware_config: *const QraceTunerHardwareConfig,
+    config: *mut *mut QraceTunerSessionConfig,
+) -> QraceTunerStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put(config, "config", || {
-            Ok(RfqTunerSessionConfig(SessionConfig {
+            Ok(QraceTunerSessionConfig(SessionConfig {
                 qubits: get_texts(qubits, qubit_count, "qubits")?,
                 couplers: Vec::new(),
                 spi: None,
@@ -73,11 +73,11 @@ pub unsafe extern "C" fn rfq_tuner_session_config_new(
 ///
 /// `config` is a live configuration, and `name` and `address` are zero-terminated strings.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_tuner_session_config_add_cluster(
-    config: *mut RfqTunerSessionConfig,
+pub unsafe extern "C" fn qrace_tuner_session_config_add_cluster(
+    config: *mut QraceTunerSessionConfig,
     name: *const c_char,
     address: *const c_char,
-) -> RfqTunerStatus {
+) -> QraceTunerStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         let (config, name, address) = unsafe {
@@ -100,10 +100,10 @@ pub unsafe extern "C" fn rfq_tuner_session_config_add_cluster(
 ///
 /// `config` is a live configuration, and `node_config` a live handle.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_tuner_session_config_set_node_config(
-    config: *mut RfqTunerSessionConfig,
-    node_config: *const RfqTunerNodeConfig,
-) -> RfqTunerStatus {
+pub unsafe extern "C" fn qrace_tuner_session_config_set_node_config(
+    config: *mut QraceTunerSessionConfig,
+    node_config: *const QraceTunerNodeConfig,
+) -> QraceTunerStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         unsafe { get_mut(config)?.nodes = get(node_config, "node_config")?.0.clone() };
@@ -111,17 +111,17 @@ pub unsafe extern "C" fn rfq_tuner_session_config_set_node_config(
     })
 }
 
-/// Sets the couplers to tune, each of two of the qubits. They need `rfq_tuner_session_config_set_spi`.
+/// Sets the couplers to tune, each of two of the qubits. They need `qrace_tuner_session_config_set_spi`.
 ///
 /// # Safety
 ///
 /// `config` is a live configuration, and `couplers` points to `coupler_count` zero-terminated strings.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_tuner_session_config_set_couplers(
-    config: *mut RfqTunerSessionConfig,
+pub unsafe extern "C" fn qrace_tuner_session_config_set_couplers(
+    config: *mut QraceTunerSessionConfig,
     couplers: *const *const c_char,
     coupler_count: usize,
-) -> RfqTunerStatus {
+) -> QraceTunerStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         unsafe { get_mut(config)?.couplers = get_texts(couplers, coupler_count, "couplers")? };
@@ -136,11 +136,11 @@ pub unsafe extern "C" fn rfq_tuner_session_config_set_couplers(
 ///
 /// `config` is a live configuration, `spi_config` a live handle, and `spi_port` a zero-terminated string.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_tuner_session_config_set_spi(
-    config: *mut RfqTunerSessionConfig,
-    spi_config: *const RfqTunerSpiConfig,
+pub unsafe extern "C" fn qrace_tuner_session_config_set_spi(
+    config: *mut QraceTunerSessionConfig,
+    spi_config: *const QraceTunerSpiConfig,
     spi_port: *const c_char,
-) -> RfqTunerStatus {
+) -> QraceTunerStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         let (config, spi, port) = unsafe {
@@ -162,10 +162,10 @@ pub unsafe extern "C" fn rfq_tuner_session_config_set_spi(
 ///
 /// `config` is a live configuration, and `start` a live handle.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_tuner_session_config_set_start(
-    config: *mut RfqTunerSessionConfig,
-    start: *const RfqTunerDeviceState,
-) -> RfqTunerStatus {
+pub unsafe extern "C" fn qrace_tuner_session_config_set_start(
+    config: *mut QraceTunerSessionConfig,
+    start: *const QraceTunerDeviceState,
+) -> QraceTunerStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         unsafe { get_mut(config)?.start = Some(get(start, "start")?.0.clone()) };
@@ -179,10 +179,10 @@ pub unsafe extern "C" fn rfq_tuner_session_config_set_start(
 ///
 /// `config` is a live configuration, and `output` a zero-terminated string.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_tuner_session_config_set_output(
-    config: *mut RfqTunerSessionConfig,
+pub unsafe extern "C" fn qrace_tuner_session_config_set_output(
+    config: *mut QraceTunerSessionConfig,
     output: *const c_char,
-) -> RfqTunerStatus {
+) -> QraceTunerStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         unsafe { get_mut(config)?.output = Some(PathBuf::from(get_text(output, "output")?)) };
@@ -197,10 +197,10 @@ pub unsafe extern "C" fn rfq_tuner_session_config_set_output(
 ///
 /// `config` is a live configuration.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_tuner_session_config_set_timeout(
-    config: *mut RfqTunerSessionConfig,
+pub unsafe extern "C" fn qrace_tuner_session_config_set_timeout(
+    config: *mut QraceTunerSessionConfig,
     timeout_ms: u64,
-) -> RfqTunerStatus {
+) -> QraceTunerStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         let config = unsafe { get_mut(config) }?;
@@ -219,12 +219,12 @@ pub unsafe extern "C" fn rfq_tuner_session_config_set_timeout(
 /// `config` is a live configuration, `node` a zero-terminated string, and `nodes` points to `node_count`
 /// zero-terminated strings.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_tuner_session_config_add_dependency(
-    config: *mut RfqTunerSessionConfig,
+pub unsafe extern "C" fn qrace_tuner_session_config_add_dependency(
+    config: *mut QraceTunerSessionConfig,
     node: *const c_char,
     nodes: *const *const c_char,
     node_count: usize,
-) -> RfqTunerStatus {
+) -> QraceTunerStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         let (config, node, nodes) = unsafe {
@@ -245,9 +245,9 @@ pub unsafe extern "C" fn rfq_tuner_session_config_add_dependency(
 ///
 /// # Safety
 ///
-/// `config` is null, or a configuration `rfq_tuner_session_config_new` gave that was not freed before.
+/// `config` is null, or a configuration `qrace_tuner_session_config_new` gave that was not freed before.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_tuner_session_config_free(config: *mut RfqTunerSessionConfig) {
+pub unsafe extern "C" fn qrace_tuner_session_config_free(config: *mut QraceTunerSessionConfig) {
     // SAFETY: as the caller guarantees.
     unsafe { free(config) }
 }
@@ -258,7 +258,9 @@ pub unsafe extern "C" fn rfq_tuner_session_config_free(config: *mut RfqTunerSess
 ///
 /// `config` is null or a live configuration that nothing else uses for as long as `'a`.
 // `'a`: how long the borrow lasts is the caller's to choose, as a raw pointer says nothing of it.
-unsafe fn get_mut<'a>(config: *mut RfqTunerSessionConfig) -> Result<&'a mut SessionConfig, Error> {
+unsafe fn get_mut<'a>(
+    config: *mut QraceTunerSessionConfig,
+) -> Result<&'a mut SessionConfig, Error> {
     // SAFETY: as the caller guarantees.
     match unsafe { config.as_mut() } {
         Some(config) => Ok(&mut config.0),

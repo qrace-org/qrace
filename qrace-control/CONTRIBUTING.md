@@ -1,4 +1,4 @@
-# Contributing to rfqontrol
+# Contributing to qrace-control
 
 **This project is currently not accepting pull requests from the general public yet.**
 
@@ -32,7 +32,7 @@ cargo test
 The wrappers have their own, which need the release build of the library and the emulator:
 
 ```shell
-cargo build --release -p rfqontrol-ffi -p rfqontrol-twin-ffi -p rfqontrol-emulator
+cargo build --release -p qrace-control-ffi -p qrace-twin-ffi -p qrace-control-emulator
 (cd bindings/python && uv run pytest)
 (cd bindings/go && gofmt -l . && go vet ./... && go test -race ./...)
 ```
@@ -44,47 +44,47 @@ Each other language is tested in an image of its own, which `../tools/toolchains
 ../tools/toolchains/image.sh run cpp bindings/cpp/scripts/check.sh
 ```
 
-What rfqontrol sends to an instrument is guarded by a snapshot: each circuit of tergite-backend's corpus
+What qrace-control sends to an instrument is guarded by a snapshot: each circuit of tergite-backend's corpus
 (`tests/reference/backend_corpus`) compiles to the instructions it compiled to before, or is refused with
 the same error, and `cargo test` fails when one does not. A change meant to change what is sent writes the
 snapshot again, and says what changed in the changelog:
 
 ```shell
-RFQONTROL_UPDATE_SNAPSHOTS=1 cargo test -p rfqontrol --test snapshots
+QRACE_CONTROL_UPDATE_SNAPSHOTS=1 cargo test -p qrace-control --test snapshots
 ```
 
 Speed and memory are guarded by the performance suite: each stage's time over the corpus, the twin's runs of
 20 CZs, and the memory each takes, against a baseline recorded on one machine. It fails if a measure is more
 than a tenth worse. Run it by hand, before and after a change that may touch speed or memory, on the machine
 the baseline was recorded on (an Apple M1 Pro), or record one of your own first into a file that
-`RFQONTROL_PERF_BASELINE` names, with `RFQONTROL_PERF_RECORD=1`:
+`QRACE_CONTROL_PERF_BASELINE` names, with `QRACE_CONTROL_PERF_RECORD=1`:
 
 ```shell
-cargo test --release -p rfqontrol --test performance -- --ignored --nocapture
+cargo test --release -p qrace-control --test performance -- --ignored --nocapture
 ```
 
 The twin's benchmarks measure more of it; run one before and after a change to the emulator or the twin,
 with the name of one measurement to run only that one:
 
 ```shell
-cargo bench -p rfqontrol-twin -- 'CZ chevron'
+cargo bench -p qrace-twin -- 'CZ chevron'
 ```
 
-`crates/interface/c/include/rfqontrol.h` and `crates/twin/c/include/rfqontrol_twin.h` are
+`crates/interface/c/include/qrace_control.h` and `crates/twin/c/include/qrace_twin.h` are
 generated. After changing a C ABI, rewrite its header with
-`RFQONTROL_UPDATE_HEADER=1 cargo test -p rfqontrol-ffi --test header`, or `-p rfqontrol-twin-ffi`.
+`QRACE_CONTROL_UPDATE_HEADER=1 cargo test -p qrace-control-ffi --test header`, or `-p qrace-twin-ffi`.
 
 `abi.json`, beside the `Cargo.toml` of each C ABI, is generated too: it is what the
 [wrapper generator](./docs/src/reference/bindgen.md) read from the source. So is every folder named
 `generated` under `bindings/`: the low layer of a language, written from `abi.json`. After changing a C ABI,
 rewrite them all with
-`RFQONTROL_UPDATE_BINDINGS=1 cargo test -p rfqontrol-bindgen --test generated`. If the generator stops at a
+`QRACE_CONTROL_UPDATE_BINDINGS=1 cargo test -p qrace-control-bindgen --test generated`. If the generator stops at a
 function it cannot classify, name its parameters by the conventions, or state what they are in the crate's
 `bindings.toml`.
 
 The tests of every wrapper build two schedules of every operation and compare them with `bindings/fixtures`. After
 changing an operation, write those again in `bindings/python` with
-`RFQONTROL_UPDATE_FIXTURES=1 uv run pytest tests/test_golden_schedules.py`.
+`QRACE_CONTROL_UPDATE_FIXTURES=1 uv run pytest tests/test_golden_schedules.py`.
 
 The tests that compare a stage with its Python reference need Python; nothing else does. To run the cluster
 tests against the dummy cluster of `qblox-instruments`:
@@ -94,7 +94,7 @@ uv run --python 3.12 --with qblox-instruments==1.4.2 tests/reference/qblox_dummy
 ```
 
 ```shell
-RFQONTROL_TEST_QBLOX_ADDRESS=127.0.0.1:5026 cargo test -p rfqontrol --test qblox_cluster \
+QRACE_CONTROL_TEST_QBLOX_ADDRESS=127.0.0.1:5026 cargo test -p qrace-control --test qblox_cluster \
     --test qblox_parameters --test qblox_run -- --test-threads=1
 ```
 
@@ -170,7 +170,7 @@ uv run --python 3.12 --with qblox-instruments==1.4.2 --with scipy --with pydanti
 ```
 
 Whole programs are compared too: `tests/reference/twin_cluster.py` compiles those of
-`crates/twin/twin/tests/data/cluster` with rfqontrol's Python package, built from this checkout, and runs
+`crates/twin/twin/tests/data/cluster` with qrace-control's Python package, built from this checkout, and runs
 them on tergite-twin's own cluster. That needs the `qblox-instruments` tergite-twin takes. After changing a
 program, or the chip, wiring or configurations beside them, write the fixture again:
 
@@ -236,7 +236,7 @@ detail below it.
    an error. Errors are the one error type in `error.rs`.
 8. **One home per kind of thing.** Each crate knows only what the design says it knows: the parser nothing of
    instruments, the schedule nothing of any one instrument, an instrument's transport nothing of schedules.
-   `unsafe` appears in `rfqontrol-ffi` and `rfqontrol-twin-ffi` only, and in the addons for JavaScript that
+   `unsafe` appears in `qrace-control-ffi` and `qrace-twin-ffi` only, and in the addons for JavaScript that
    are generated from them. Shared test helpers live in `tests/utils/`.
 9. **Names are qblox-scheduler's** wherever it has one: operations, ports, clocks, acquisition protocols and
    configuration keys. Invent a name only for what it lacks.

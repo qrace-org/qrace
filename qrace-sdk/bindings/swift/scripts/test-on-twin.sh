@@ -1,7 +1,7 @@
 #!/bin/sh
-# This code is part of alqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -11,7 +11,7 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-# Runs circuits on rfqontrol's twin of a chip, with this package and that of rfqontrol. This package is the
+# Runs circuits on qrace-control's twin of a chip, with this package and that of qrace-control. This package is the
 # archive given, or else one made now of the library that scripts/build-library.sh built.
 #
 #   scripts/test-on-twin.sh [archive]
@@ -21,12 +21,12 @@ set -eu
 swift_dir=$(cd "$(dirname "$0")/.." && pwd)
 repository_dir=$(cd "$swift_dir/../.." && pwd)
 archive=${1:-$("$swift_dir/scripts/build-package.sh")}
-rfqontrol_dir=$("$swift_dir/../scripts/find-rfqontrol.sh")
-rfqontrol_archive=$("$rfqontrol_dir/bindings/swift/scripts/build-package.sh")
+control_dir=$("$swift_dir/../scripts/find-control.sh")
+control_archive=$("$control_dir/bindings/swift/scripts/build-package.sh")
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
 tar -xzf "$archive" -C "$work_dir"
-tar -xzf "$rfqontrol_archive" -C "$work_dir"
+tar -xzf "$control_archive" -C "$work_dir"
 
 mkdir -p "$work_dir/program/Sources/tests" "$work_dir/program/Sources/example"
 cp "$swift_dir/tests-on-twin/Package.swift" "$work_dir/program"

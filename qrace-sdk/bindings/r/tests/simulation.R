@@ -1,6 +1,6 @@
-# This code is part of alqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -10,7 +10,7 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-library(alqontrol)
+library(qrace)
 source("utils/checks.R")
 source("utils/circuits.R")
 source("utils/memory.R")
@@ -67,7 +67,7 @@ test("What a simulation refuses is an error that says why", {
 
   get_error(simulate(circuit, shots = 0), "needs 1 shot or more")
   get_error(simulate(circuit, noise = noise_model(bit_flip = 2)), "from 0 to 1, and not 2")
-  stopifnot(is_alqontrol_error(get_error(simulate(circuit, max_qubits = 1)), "unsupported"))
+  stopifnot(is_qrace_error(get_error(simulate(circuit, max_qubits = 1)), "unsupported"))
 })
 
 test("A state gives its amplitudes and probabilities", {
@@ -106,7 +106,7 @@ test("A state of many qubits gives numbers, and refuses a name for each value", 
 
   stopifnot(length(state$probabilities()) == 2^21, state$amplitudes()[[2^20 + 1]] == 1)
   error <- get_error(state$probabilities_dict(), "for 20 qubits at most, and the state has 21: use probabilities()")
-  stopifnot(is_alqontrol_error(error, "unsupported"))
+  stopifnot(is_qrace_error(error, "unsupported"))
 })
 
 test("What is closed is refused, and may be closed again", {

@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -15,13 +15,13 @@
 use std::path::{Path, PathBuf};
 use std::sync::PoisonError;
 
-use bcc_circuits::{CircuitPool, PoolError};
-use bcc_config::device_parameters::DeviceCalibration;
-use bcc_config::pyrepr::repr_of;
-use bcc_db::{DbError, FileLock};
-use bcc_devices::{DeviceResources, DevicesError, parameters};
-use bcc_executor::{Executor, ExecutorError, SharedExecutor, UNEXPECTED_ERROR};
-use bcc_results::{MeasLevel, ResultsError, get_job_result};
+use qrace_backend_circuits::{CircuitPool, PoolError};
+use qrace_backend_config::device_parameters::DeviceCalibration;
+use qrace_backend_config::pyrepr::repr_of;
+use qrace_backend_db::{DbError, FileLock};
+use qrace_backend_devices::{DeviceResources, DevicesError, parameters};
+use qrace_backend_executor::{Executor, ExecutorError, SharedExecutor, UNEXPECTED_ERROR};
+use qrace_backend_results::{MeasLevel, ResultsError, get_job_result};
 
 use crate::stages::{mark_job_failed, update_job_stage};
 use crate::{
@@ -223,7 +223,7 @@ async fn lock_executor(device: &DeviceResources) -> Result<FileLock, TaskError> 
 
 /// Runs `work` with the executor to itself
 // the executor is behind a `Mutex`, shared with recalibration, and is a `Box<dyn Executor>`:
-// an rfqontrol or a simulated one. A lock that a panicking thread held is taken all the same
+// a qrace-control or a simulated one. A lock that a panicking thread held is taken all the same
 // (`into_inner`)
 fn run_with_executor<T>(
     executor: &SharedExecutor,
@@ -296,7 +296,7 @@ async fn end_successfully(
     result: JobResult,
 ) -> Result<(), TaskError> {
     let url = format!("{}/logfiles/{job_id}", device.settings.machine_root_url);
-    let now = bcc_config::datetime::utc_now_str();
+    let now = qrace_backend_config::datetime::utc_now_str();
     let ended = store_of(device)
         .mark_ended(job_id, |job| {
             job.status = JobStatus::Successful;
@@ -320,10 +320,10 @@ async fn fetch_calibration(device: &DeviceResources) -> Result<DeviceCalibration
 }
 
 /// The result as the job keeps it
-fn convert_result(result: bcc_results::JobResult) -> JobResult {
+fn convert_result(result: qrace_backend_results::JobResult) -> JobResult {
     let memory = match result.memory {
-        bcc_results::Memory::Hex(shots) => Memory::Hex(shots),
-        bcc_results::Memory::Iq(experiments) => {
+        qrace_backend_results::Memory::Hex(shots) => Memory::Hex(shots),
+        qrace_backend_results::Memory::Iq(experiments) => {
             let mut lists = Vec::new();
             for shots in experiments {
                 let mut shot_lists = Vec::new();

@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,32 +12,34 @@
 
 //! Schedules over the C ABI.
 
-use rfqontrol::schedule::compile_to_device;
+use qrace_control::schedule::compile_to_device;
 
-use crate::documents::{RfqDeviceConfig, RfqSchedule, RfqTimedSchedule, get, put};
-use crate::error::RfqStatus;
+use crate::documents::{
+    QraceControlDeviceConfig, QraceControlSchedule, QraceControlTimedSchedule, get, put,
+};
+use crate::error::QraceControlStatus;
 
 /// Compiles a schedule of gates and pulse-level operations to a timed schedule, which
-/// `rfq_qblox_compile` takes.
+/// `qrace_control_qblox_compile` takes.
 ///
-/// On success `*timed` is a handle to free with `rfq_timed_schedule_free`; on failure it is null.
+/// On success `*timed` is a handle to free with `qrace_control_timed_schedule_free`; on failure it is null.
 ///
 /// # Safety
 ///
 /// `schedule` and `device` must be handles of their types, and `timed` must point to memory a
 /// pointer can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_compile_to_device(
-    schedule: *const RfqSchedule,
-    device: *const RfqDeviceConfig,
-    timed: *mut *mut RfqTimedSchedule,
-) -> RfqStatus {
+pub unsafe extern "C" fn qrace_control_compile_to_device(
+    schedule: *const QraceControlSchedule,
+    device: *const QraceControlDeviceConfig,
+    timed: *mut *mut QraceControlTimedSchedule,
+) -> QraceControlStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put(timed, "timed", || {
             let (schedule, device) = (get(schedule, "schedule")?, get(device, "device")?);
             let compiled = compile_to_device(&schedule.0, &device.0)?;
-            Ok(RfqTimedSchedule(compiled))
+            Ok(QraceControlTimedSchedule(compiled))
         })
     }
 }

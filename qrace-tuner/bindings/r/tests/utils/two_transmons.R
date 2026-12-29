@@ -1,6 +1,6 @@
-# This code is part of rfqontrol-tuner.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -14,9 +14,9 @@
 
 # Starts a twin of the chip.
 start_two_transmons <- function() {
-  rfqontrol::twin_start(
-    rfqontrol::read_chip("chip.toml"),
-    rfqontrol::read_wiring("wiring.toml"),
+  qrace.control::twin_start(
+    qrace.control::read_chip("chip.toml"),
+    qrace.control::read_wiring("wiring.toml"),
     cluster = "cluster0"
   )
 }

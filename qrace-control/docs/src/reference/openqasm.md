@@ -1,6 +1,6 @@
 # OpenQASM 3
 
-rfqontrol reads a program in [OpenQASM 3](https://openqasm.com), converts it to a
+qrace-control reads a program in [OpenQASM 3](https://openqasm.com), converts it to a
 [schedule](./schedule.md) of gates, and from there compiles it as any schedule. A program may say in
 [OpenPulse](#calibrations) which pulses a gate is.
 
@@ -17,9 +17,9 @@ c = measure q;
 ```
 
 ```rust
-use rfqontrol::compile;
-use rfqontrol::qblox::HardwareConfig;
-use rfqontrol::schedule::QuantumDevice;
+use qrace_control::compile;
+use qrace_control::qblox::HardwareConfig;
+use qrace_control::schedule::QuantumDevice;
 
 let device = QuantumDevice::from_json_or_yaml(&device_text)?;
 let hardware = HardwareConfig::from_json_or_yaml(&hardware_text)?;
@@ -30,10 +30,10 @@ let compiled = compile(&program, 1024, &device, &hardware)?;  // run 1024 times
 
 | Stage | Rust | Gives |
 | --- | --- | --- |
-| Parse | `rfqontrol::qasm::parse` | The syntax tree. |
-| Convert | `rfqontrol::schedule::convert_to_schedule` | A [schedule](./schedule.md) that is run once. Set its `repetitions`. |
-| Compile to device | `rfqontrol::schedule::compile_to_device` | A [timed schedule](./timed-schedule.md), with a [device configuration](./device-configuration.md). |
-| Compile to hardware | `rfqontrol::qblox::compile` | [Instructions](./qblox-compiler.md#compiled-instructions), with a hardware configuration. |
+| Parse | `qrace_control::qasm::parse` | The syntax tree. |
+| Convert | `qrace_control::schedule::convert_to_schedule` | A [schedule](./schedule.md) that is run once. Set its `repetitions`. |
+| Compile to device | `qrace_control::schedule::compile_to_device` | A [timed schedule](./timed-schedule.md), with a [device configuration](./device-configuration.md). |
+| Compile to hardware | `qrace_control::qblox::compile` | [Instructions](./qblox-compiler.md#compiled-instructions), with a hardware configuration. |
 
 `compile_with` and `convert_to_schedule_with` also take the values of the program's
 [inputs](#inputs) and the [files it includes](#included-files).
@@ -51,7 +51,7 @@ invalid input: line 9, column 1: there is no gate named 'hh'
 
 The line and the column are also fields of the error, for a program that shows them its own way:
 `position` in Rust, `line` and `column` in Python, `Line` and `Column` in Go, and
-`rfq_last_error_line()` and `rfq_last_error_column()` in C. A column counts characters, not bytes.
+`qrace_control_last_error_line()` and `qrace_control_last_error_column()` in C. A column counts characters, not bytes.
 An error with no place in a program has none: `None` in Rust and Python, 0 in Go and C.
 
 A program that does not make sense is `InvalidInput`; one that has what is not converted yet is
@@ -337,7 +337,7 @@ for int i in [0:100] {
   time, such as `rz`.
 - It is also written out in a `box`, a gate with a duration or a calibration, in an `if` on what
   is measured, if it has a `break`, and if an `if` is on a bit that it measured.
-- With the option `loop_strategy` `unrolled` every loop is written out. `rfqontrol::compile` also
+- With the option `loop_strategy` `unrolled` every loop is written out. `qrace_control::compile` also
   writes them out if a loop is more than the [Qblox compiler](./qblox-compiler.md#parameters-in-registers)
   can do.
 
@@ -611,12 +611,12 @@ for int i in [1:count] { rx(theta) q; }
 ```
 
 ```rust
-use rfqontrol::schedule::{ConversionOptions, Input};
+use qrace_control::schedule::{ConversionOptions, Input};
 
 let mut options = ConversionOptions::default();
 options.inputs.insert("theta".to_owned(), Input::Float(0.5));
 options.inputs.insert("count".to_owned(), Input::Integer(3));
-let compiled = rfqontrol::compile_with(&program, 1024, &device, &hardware, &options)?;
+let compiled = qrace_control::compile_with(&program, 1024, &device, &hardware, &options)?;
 ```
 
 - An input is a `float`, an `angle`, an `int`, a `uint`, a `bool` or a `duration`. A value is a
@@ -650,7 +650,7 @@ parity = bool(c[0] ^ c[1] ^ c[2]);
 
 ```rust
 let results = cluster.get_results(instructions)?;
-let outputs = rfqontrol::compute_outputs(&program, &results, 1024, &options)?;
+let outputs = qrace_control::compute_outputs(&program, &results, 1024, &options)?;
 let ones = &outputs["ones"].values; // OutputValues::Int, one for each repetition
 ```
 
@@ -759,7 +759,7 @@ block has gates, delays, barriers, measurements, resets, boxes, `for` loops and 
 How long a gate takes is what compiling the block for the device makes of it. `compile` has the
 device. A program that is only converted, or whose [outputs](#outputs) are computed, is given it:
 `ConversionOptions::device` in Rust, `device=` of `convert_to_schedule` and `compute_outputs` in
-Python, `rfq_conversion_options_set_device` in C and `qasm.Options.Device` in Go. Without it a
+Python, `qrace_control_conversion_options_set_device` in C and `qasm.Options.Device` in Go. Without it a
 block of pulses and delays is timed, and a gate that the device does is `Unsupported`.
 
 ### Stretches
@@ -887,7 +887,7 @@ cal {
     port q0_res;
     frame q0_01 = newframe(q0_mw, 5.1e9, 0.0);
     frame q0_ro = newframe(q0_res, 7.2e9, 0.0);
-    @rfqontrol.clock q0.ro
+    @qrace.clock q0.ro
     frame q0_acquire = newframe(q0_res, 7.2e9, 0.0);
 }
 
@@ -919,13 +919,13 @@ they are, as for any schedule. Their names come from the names in the program:
 | --- | --- | --- |
 | `port q0_mw;` | Port `q0:mw` | The last `_` inside the name is the `:`. |
 | `frame q0_01 = newframe(...)` | Clock `q0.01` | The last `_` inside the name is the `.`. |
-| `@rfqontrol.port feedline`, then `port p;` | Port `feedline` | The annotation gives the name. |
-| `@rfqontrol.clock q0.ro`, then `frame f = ...` | Clock `q0.ro` | The annotation gives the name. |
+| `@qrace.port feedline`, then `port p;` | Port `feedline` | The annotation gives the name. |
+| `@qrace.clock q0.ro`, then `frame f = ...` | Clock `q0.ro` | The annotation gives the name. |
 
 A name with no `_` inside it is used as it is. An `extern port` is refused, as the reference parser
-refuses it: a port is declared `port name;`. `@rfqontrol.port` is before the declaration of a port
-and `@rfqontrol.clock` before that of a frame; either anywhere else in a calibration, and any other
-annotation that starts with `@rfqontrol`, is refused.
+refuses it: a port is declared `port name;`. `@qrace.port` is before the declaration of a port
+and `@qrace.clock` before that of a frame; either anywhere else in a calibration, and any other
+annotation that starts with `@qrace`, is refused.
 
 `newframe(port, frequency, phase)` gives the clock its frequency, in hertz, and shifts it to the
 phase. Frames may share a clock, as one that plays a readout tone and one that acquires it do; they
@@ -1224,13 +1224,13 @@ beside it, and one within a statement goes to the end of its line. Of the blank 
 statements, one is kept. An `else` with no statement is left out, unless its braces hold a comment.
 
 ```rust
-let tree = rfqontrol::qasm::parse("qubit q;h q;")?;
+let tree = qrace_control::qasm::parse("qubit q;h q;")?;
 assert_eq!(tree.to_string(), "qubit q;\nh q;\n");
 ```
 
 In a calibration the keyword of an annotation ends at its first dot, as the reference has it:
-`@rfqontrol.clock q0.ro` is the keyword `rfqontrol` and the command `.clock q0.ro` there, and the
-keyword `rfqontrol.clock` and the command `q0.ro` anywhere else.
+`@qrace.clock q0.ro` is the keyword `qrace-control` and the command `.clock q0.ro` there, and the
+keyword `qrace.control.clock` and the command `q0.ro` anywhere else.
 
 - A whole number is at most 2^64 - 1, and a float is 64 bits.
 - Statements and expressions nest at most 64 deep. Every operator in a row of them is a level, as

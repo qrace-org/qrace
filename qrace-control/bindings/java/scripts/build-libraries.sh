@@ -1,7 +1,7 @@
 #!/bin/sh
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -27,7 +27,7 @@ case "$(uname -s) $(uname -m)" in
     ;;
 esac
 
-for library in rfqontrol rfqontrol_twin; do
+for library in qrace_control qrace_twin; do
     crate=$(printf '%s' "$library" | tr _ -)-ffi
     file="lib${library}_ffi.$extension"
     "$java_dir/../scripts/build-library.sh" "$crate" "$java_dir/native/$system/$file"

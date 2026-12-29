@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -18,18 +18,18 @@
 #include <utility>
 #include <vector>
 
-#include <alqontrol.hpp>
+#include <qrace.hpp>
 
 #include "utils/circuits.hpp"
 #include "utils/testing.hpp"
 
 /// Makes a device of three qubits in a row.
-inline alqontrol::Target make_row() {
-    return alqontrol::Target(3, {{0, 1}, {1, 2}}, {"rx", "ry", "rz", "cz"});
+inline qrace::Target make_row() {
+    return qrace::Target(3, {{0, 1}, {1, 2}}, {"rx", "ry", "rz", "cz"});
 }
 
 inline std::vector<Test> transpile_tests() {
-    using namespace alqontrol;
+    using namespace qrace;
     return {
         {"a fitted circuit has the gates of the target only, on qubits it couples", [] {
             QuantumCircuit circuit(3);

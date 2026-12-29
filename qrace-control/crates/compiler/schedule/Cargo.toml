@@ -1,15 +1,15 @@
 [package]
-name = "rfqontrol-schedule"
-description = "Schedules of gates, pulses and acquisitions, as rfqontrol passes them between its stages"
+name = "qrace-control-schedule"
+description = "Schedules of gates, pulses and acquisitions, as qrace-control passes them between its stages"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
 num-complex.workspace = true
-rfqontrol-error.workspace = true
-rfqontrol-gates.workspace = true
-rfqontrol-qasm.workspace = true
+qrace-control-error.workspace = true
+qrace-control-gates.workspace = true
+qrace-control-qasm.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 yaml_serde.workspace = true

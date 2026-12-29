@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -18,7 +18,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { Cluster, RfqontrolError, Sequence } from '@placeholder/rfqontrol';
+import { Cluster, ControlError, Sequence } from '@qrace/control';
 import { startCluster } from './utils/emulator.mts';
 
 /** A module that only plays, and one that reads. */
@@ -58,7 +58,7 @@ async function connectToCluster() {
 /** Checks that a call is refused, with an error of a kind whose message matches. */
 async function assertRefused(call: Promise<unknown>, kind: string, message: RegExp = /./) {
   await assert.rejects(call, (error) => {
-    assert.ok(error instanceof RfqontrolError, String(error));
+    assert.ok(error instanceof ControlError, String(error));
     assert.equal(error.kind, kind, error.message);
     assert.match(error.message, message);
     return true;
@@ -121,7 +121,7 @@ test('every sequencer is started and stopped, and a scope kept', async () => {
 test('a sequence needs only a program, and is read from a sequence file', async () => {
   using connected = await connectToCluster();
   const { cluster } = connected;
-  const folder = mkdtempSync(join(tmpdir(), 'rfqontrol-'));
+  const folder = mkdtempSync(join(tmpdir(), 'qrace-control-'));
   const path = join(folder, 'sequence.json');
   const acquisitions = { averaged: { num_bins: BIN_COUNT, index: 0 }, single: { num_bins: 1, index: 1 } };
   writeFileSync(path, JSON.stringify({ ...SEQUENCE, acquisitions }));
@@ -143,7 +143,7 @@ test('a sequence file that is wrong is refused', () => {
 
   for (const [text, message] of refused) {
     assert.throws(() => Sequence.fromJson(text), (error) => {
-      assert.ok(error instanceof RfqontrolError && error.kind === 'invalid input', String(error));
+      assert.ok(error instanceof ControlError && error.kind === 'invalid input', String(error));
       assert.match(error.message, message);
       return true;
     });
@@ -166,7 +166,7 @@ test('something that is no sequence never exists, and is not uploaded', async ()
 
   for (const [values, message] of refused) {
     assert.throws(() => new Sequence(values as never), (error) => {
-      assert.ok(error instanceof RfqontrolError && error.kind === 'invalid input', String(error));
+      assert.ok(error instanceof ControlError && error.kind === 'invalid input', String(error));
       assert.match(error.message, message);
       return true;
     });

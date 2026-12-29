@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -13,11 +13,11 @@
 //! What a user may book and cancel: the device's limits on a booking's start, length and
 //! number a day, and no booking over another
 
-use bcc_config::DeviceSettings;
-use bcc_config::pyjson::float_repr;
-use bcc_db::{Db, DbError, ImmediateTransaction};
-use bcc_validation::values::{python_naive_time, python_time};
 use chrono::{DateTime, Days, NaiveTime, TimeDelta, Utc};
+use qrace_backend_config::DeviceSettings;
+use qrace_backend_config::pyjson::float_repr;
+use qrace_backend_db::{Db, DbError, ImmediateTransaction};
+use qrace_backend_validation::values::{python_naive_time, python_time};
 
 use crate::{Booking, delete, get, insert, overlapping};
 

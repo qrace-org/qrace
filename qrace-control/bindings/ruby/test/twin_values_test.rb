@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -25,33 +25,33 @@ class TwinValuesTest < Minitest::Test
     assert_equal 4.8e9, chip['transmons']['q0']['frequency']
     assert_equal ['c01'], chip['couplers'].keys
     assert_equal 'spi', wiring['biases']['c01']['component']
-    assert_equal wiring, JSON.parse(Rfqontrol::Wiring.from_json(JSON.generate(wiring)).to_json)
-    error = assert_raises(Rfqontrol::Error) { Rfqontrol::Wiring.new(drives: {}, feedlines: [], synq: ['a']) }
+    assert_equal wiring, JSON.parse(Qrace::Control::Wiring.from_json(JSON.generate(wiring)).to_json)
+    error = assert_raises(Qrace::Control::Error) { Qrace::Control::Wiring.new(drives: {}, feedlines: [], synq: ['a']) }
     assert_equal :invalid_input, error.kind
-    assert_raises(ArgumentError) { Rfqontrol::Chip.new(transmons: {}) }
+    assert_raises(ArgumentError) { Qrace::Control::Chip.new(transmons: {}) }
   end
 
   def test_a_program_runs_on_a_twin_of_values
     instructions = TwoQubits.compile(TwoQubits::ONE, repetitions: 5)
 
-    results = Rfqontrol::Twin.start(make_chip, make_wiring, seed: 7) do |twin|
+    results = Qrace::Control::Twin.start(make_chip, make_wiring, seed: 7) do |twin|
       assert_equal ['spi'], twin.rack_addresses.keys
-      Rfqontrol::Cluster.connect(twin.cluster_address) { |cluster| cluster.run(instructions) }
+      Qrace::Control::Cluster.connect(twin.cluster_address) { |cluster| cluster.run(instructions) }
     end
 
     assert_equal 5, results['c'].repetitions
   end
 
   def test_a_twin_of_two_clusters_listens_on_each
-    plain = JSON.parse(Rfqontrol::Wiring.from_file(TwoQubits.get_path('wiring.toml')).to_json)
+    plain = JSON.parse(Qrace::Control::Wiring.from_file(TwoQubits.get_path('wiring.toml')).to_json)
     plain['feedlines'].each { |line| line['source']['component'] = line['sink']['component'] = 'readout' }
-    wiring = Rfqontrol::Wiring.from_json(JSON.generate(plain.merge('synq' => %w[cluster readout])))
-    chip = Rfqontrol::Chip.from_file(TwoQubits.get_path('chip.toml'))
+    wiring = Qrace::Control::Wiring.from_json(JSON.generate(plain.merge('synq' => %w[cluster readout])))
+    chip = Qrace::Control::Chip.from_file(TwoQubits.get_path('chip.toml'))
 
-    Rfqontrol::Twin.start(chip, wiring, other_clusters: { 'readout' => Rfqontrol::OtherCluster.new }) do |twin|
+    Qrace::Control::Twin.start(chip, wiring, other_clusters: { 'readout' => Qrace::Control::OtherCluster.new }) do |twin|
       assert_equal ['readout'], twin.other_cluster_addresses.keys
-      Rfqontrol::Cluster.connect(twin.cluster_address) { |cluster| refute_includes cluster.modules.keys, 4 }
-      Rfqontrol::Cluster.connect(twin.other_cluster_addresses['readout']) do |cluster|
+      Qrace::Control::Cluster.connect(twin.cluster_address) { |cluster| refute_includes cluster.modules.keys, 4 }
+      Qrace::Control::Cluster.connect(twin.other_cluster_addresses['readout']) do |cluster|
         assert_includes cluster.modules.keys, 4
       end
     end
@@ -62,17 +62,17 @@ class TwinValuesTest < Minitest::Test
   def make_chip
     transmon = { anharmonicity: -230e6, rabi_frequency: 25e6, t1: 60e-6, t2: 50e-6 }
     resonator = { dispersive_shift: -1e6, critical_amplitude: 0.5, internal_quality: 1e6, coupling_quality: 2e4 }
-    Rfqontrol::Chip.new(
+    Qrace::Control::Chip.new(
       transmons: {
-        'q0' => Rfqontrol::Transmon.new(frequency: 4.8e9, **transmon),
-        'q1' => Rfqontrol::Transmon.new(frequency: 4.5e9, **transmon),
+        'q0' => Qrace::Control::Transmon.new(frequency: 4.8e9, **transmon),
+        'q1' => Qrace::Control::Transmon.new(frequency: 4.5e9, **transmon),
       },
       resonators: {
-        'q0' => Rfqontrol::Resonator.new(frequency: 6.5e9, bare_frequency: 6.502e9, **resonator),
-        'q1' => Rfqontrol::Resonator.new(frequency: 6.7e9, bare_frequency: 6.702e9, **resonator),
+        'q0' => Qrace::Control::Resonator.new(frequency: 6.5e9, bare_frequency: 6.502e9, **resonator),
+        'q1' => Qrace::Control::Resonator.new(frequency: 6.7e9, bare_frequency: 6.702e9, **resonator),
       },
       couplers: {
-        'c01' => Rfqontrol::Coupler.new(
+        'c01' => Qrace::Control::Coupler.new(
           transmons: %w[q0 q1], max_frequency: 7e9, anharmonicity: -100e6, couplings: [80e6, 80e6],
           flux_per_amplitude: 0.25, t1: 20e-6, t2: 20e-6, flux_offset: 0.2, flux_per_current: 20
         ),
@@ -82,19 +82,19 @@ class TwinValuesTest < Minitest::Test
   end
 
   def make_wiring
-    readout = Rfqontrol::Connector.new(component: 'cluster', slot: 4, index: 0)
-    Rfqontrol::Wiring.new(
+    readout = Qrace::Control::Connector.new(component: 'cluster', slot: 4, index: 0)
+    Qrace::Control::Wiring.new(
       drives: {
-        'q0' => Rfqontrol::Connector.new(component: 'cluster', slot: 2, index: 0),
-        'q1' => Rfqontrol::Connector.new(component: 'cluster', slot: 2, index: 1),
+        'q0' => Qrace::Control::Connector.new(component: 'cluster', slot: 2, index: 0),
+        'q1' => Qrace::Control::Connector.new(component: 'cluster', slot: 2, index: 1),
       },
       feedlines: [
-        Rfqontrol::Feedline.new(transmons: %w[q0 q1], source: readout.with(gain: -20), sink: readout, delay: 100,
+        Qrace::Control::Feedline.new(transmons: %w[q0 q1], source: readout.with(gain: -20), sink: readout, delay: 100,
                                 noise: 1e-3),
       ],
-      fluxes: { 'c01' => Rfqontrol::FluxLine.new(port: Rfqontrol::Connector.new(component: 'cluster', slot: 6,
+      fluxes: { 'c01' => Qrace::Control::FluxLine.new(port: Qrace::Control::Connector.new(component: 'cluster', slot: 6,
                                                                                 index: 0)) },
-      biases: { 'c01' => Rfqontrol::BiasLine.new(component: 'spi', module: 4, dac: 1) }
+      biases: { 'c01' => Qrace::Control::BiasLine.new(component: 'spi', module: 4, dac: 1) }
     )
   end
 end

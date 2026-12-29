@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -11,11 +11,11 @@
 // that they have been altered from the originals.
 
 //! A device's circuits, as the Python backend reads, refuses and compiles them: the pulses of its
-//! calibration, the rfqontrol device configurations made of them, the limits of its pulse-level
+//! calibration, the qrace-control device configurations made of them, the limits of its pulse-level
 //! jobs and the frames and defcals it publishes.
 //!
 //! The work on a circuit, [`check_upload`] and [`Compiler::preprocess`], belongs on the threads
-//! of a [`CircuitPool`], whose stacks are large enough for any program rfqontrol takes.
+//! of a [`CircuitPool`], whose stacks are large enough for any program qrace-control takes.
 
 mod circuit;
 mod compile;

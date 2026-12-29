@@ -1,5 +1,5 @@
 [package]
-name = "bcc-bookings"
+name = "qrace-backend-bookings"
 description = "The bookings of the Backend Control Computer's devices"
 version.workspace = true
 edition.workspace = true
@@ -8,9 +8,9 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
-bcc-config.workspace = true
-bcc-db.workspace = true
-bcc-validation.workspace = true
+qrace-backend-config.workspace = true
+qrace-backend-db.workspace = true
+qrace-backend-validation.workspace = true
 chrono.workspace = true
 serde.workspace = true
 thiserror.workspace = true

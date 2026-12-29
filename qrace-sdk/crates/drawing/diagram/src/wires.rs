@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,7 +12,7 @@
 
 //! The lines of a drawing: one for each qubit, then one for each register of bits.
 
-use alqontrol_evaluator::{Evaluation, Register, get_size};
+use qrace_sdk_evaluator::{Evaluation, Register, get_size};
 
 pub(crate) struct Wires {
     /// What is written before each wire: `q_0: `, and `c: 2/` for a register of two bits.

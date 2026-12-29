@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,22 +14,22 @@ import { readFileSync } from 'node:fs';
 import { extname } from 'node:path';
 
 import type {
-  RfqFormat,
-  RfqTunerDeviceConfig,
-  RfqTunerDeviceState,
-  RfqTunerHardwareConfig,
-  RfqTunerNodeConfig,
-  RfqTunerSpiConfig,
-} from '../generated/rfqontrol_tuner/index.js';
+  QraceControlFormat,
+  QraceTunerDeviceConfig,
+  QraceTunerDeviceState,
+  QraceTunerHardwareConfig,
+  QraceTunerNodeConfig,
+  QraceTunerSpiConfig,
+} from '../generated/qrace_tuner/index.js';
 import { checkHandle, checkText, refuse } from './arguments.js';
 import { native } from './native.js';
 
 /** The formats a document is read from, by the end of the name of a file. */
-const FORMATS: Record<string, RfqFormat> = {
-  '.json': native.RfqFormat.JSON,
-  '.toml': native.RfqFormat.TOML,
-  '.yaml': native.RfqFormat.YAML,
-  '.yml': native.RfqFormat.YAML,
+const FORMATS: Record<string, QraceControlFormat> = {
+  '.json': native.QraceControlFormat.JSON,
+  '.toml': native.QraceControlFormat.TOML,
+  '.yaml': native.QraceControlFormat.YAML,
+  '.yml': native.QraceControlFormat.YAML,
 };
 /** What some editors start a file with, and is no part of its text. */
 const BYTE_ORDER_MARK = '\uFEFF';
@@ -37,10 +37,10 @@ const BYTE_ORDER_MARK = '\uFEFF';
 /** What is known of the chip before it is tuned: tergite-tuner's `device_config.toml`. */
 export class DeviceConfig {
   /** @internal */
-  readonly handle: RfqTunerDeviceConfig;
+  readonly handle: QraceTunerDeviceConfig;
 
-  private constructor(handle: RfqTunerDeviceConfig) {
-    this.handle = checkHandle(handle, native.RfqTunerDeviceConfig, 'DeviceConfig', 'DeviceConfig.fromFile');
+  private constructor(handle: QraceTunerDeviceConfig) {
+    this.handle = checkHandle(handle, native.QraceTunerDeviceConfig, 'DeviceConfig', 'DeviceConfig.fromFile');
   }
 
   /** Reads a file by the end of its name: `.toml` or `.json`. */
@@ -51,12 +51,12 @@ export class DeviceConfig {
 
   /** Reads the text of JSON. */
   static fromJson(text: string): DeviceConfig {
-    return new DeviceConfig(native.deviceConfigRead(checkText(text, 'text'), native.RfqFormat.JSON));
+    return new DeviceConfig(native.deviceConfigRead(checkText(text, 'text'), native.QraceControlFormat.JSON));
   }
 
   /** Reads the text of TOML. */
   static fromToml(text: string): DeviceConfig {
-    return new DeviceConfig(native.deviceConfigRead(checkText(text, 'text'), native.RfqFormat.TOML));
+    return new DeviceConfig(native.deviceConfigRead(checkText(text, 'text'), native.QraceControlFormat.TOML));
   }
 
   /** What was read, as the text of JSON. */
@@ -68,10 +68,10 @@ export class DeviceConfig {
 /** How each node is run where its defaults do not do: tergite-tuner's `node_config.toml`. */
 export class NodeConfig {
   /** @internal */
-  readonly handle: RfqTunerNodeConfig;
+  readonly handle: QraceTunerNodeConfig;
 
-  private constructor(handle: RfqTunerNodeConfig) {
-    this.handle = checkHandle(handle, native.RfqTunerNodeConfig, 'NodeConfig', 'NodeConfig.fromFile');
+  private constructor(handle: QraceTunerNodeConfig) {
+    this.handle = checkHandle(handle, native.QraceTunerNodeConfig, 'NodeConfig', 'NodeConfig.fromFile');
   }
 
   /** Reads a file by the end of its name: `.toml` or `.json`. */
@@ -82,12 +82,12 @@ export class NodeConfig {
 
   /** Reads the text of JSON. */
   static fromJson(text: string): NodeConfig {
-    return new NodeConfig(native.nodeConfigRead(checkText(text, 'text'), native.RfqFormat.JSON));
+    return new NodeConfig(native.nodeConfigRead(checkText(text, 'text'), native.QraceControlFormat.JSON));
   }
 
   /** Reads the text of TOML. */
   static fromToml(text: string): NodeConfig {
-    return new NodeConfig(native.nodeConfigRead(checkText(text, 'text'), native.RfqFormat.TOML));
+    return new NodeConfig(native.nodeConfigRead(checkText(text, 'text'), native.QraceControlFormat.TOML));
   }
 
   /** What was read, as the text of JSON. */
@@ -99,10 +99,10 @@ export class NodeConfig {
 /** The modules of each cluster, and what they are wired to: a hardware configuration of qblox-scheduler. */
 export class HardwareConfig {
   /** @internal */
-  readonly handle: RfqTunerHardwareConfig;
+  readonly handle: QraceTunerHardwareConfig;
 
-  private constructor(handle: RfqTunerHardwareConfig) {
-    this.handle = checkHandle(handle, native.RfqTunerHardwareConfig, 'HardwareConfig', 'HardwareConfig.fromFile');
+  private constructor(handle: QraceTunerHardwareConfig) {
+    this.handle = checkHandle(handle, native.QraceTunerHardwareConfig, 'HardwareConfig', 'HardwareConfig.fromFile');
   }
 
   /** Reads a file by the end of its name: `.json`, `.yaml` or `.yml`. */
@@ -113,12 +113,12 @@ export class HardwareConfig {
 
   /** Reads the text of JSON. */
   static fromJson(text: string): HardwareConfig {
-    return new HardwareConfig(native.hardwareConfigRead(checkText(text, 'text'), native.RfqFormat.JSON));
+    return new HardwareConfig(native.hardwareConfigRead(checkText(text, 'text'), native.QraceControlFormat.JSON));
   }
 
   /** Reads the text of YAML. */
   static fromYaml(text: string): HardwareConfig {
-    return new HardwareConfig(native.hardwareConfigRead(checkText(text, 'text'), native.RfqFormat.YAML));
+    return new HardwareConfig(native.hardwareConfigRead(checkText(text, 'text'), native.QraceControlFormat.YAML));
   }
 
   /** What was read, as the text of JSON. */
@@ -130,10 +130,10 @@ export class HardwareConfig {
 /** The DAC that biases each coupler, its ramp and its limit: tergite-tuner's `spi_config.toml`. */
 export class SpiConfig {
   /** @internal */
-  readonly handle: RfqTunerSpiConfig;
+  readonly handle: QraceTunerSpiConfig;
 
-  private constructor(handle: RfqTunerSpiConfig) {
-    this.handle = checkHandle(handle, native.RfqTunerSpiConfig, 'SpiConfig', 'SpiConfig.fromFile');
+  private constructor(handle: QraceTunerSpiConfig) {
+    this.handle = checkHandle(handle, native.QraceTunerSpiConfig, 'SpiConfig', 'SpiConfig.fromFile');
   }
 
   /** Reads a file by the end of its name: `.toml` or `.json`. */
@@ -144,12 +144,12 @@ export class SpiConfig {
 
   /** Reads the text of JSON. */
   static fromJson(text: string): SpiConfig {
-    return new SpiConfig(native.spiConfigRead(checkText(text, 'text'), native.RfqFormat.JSON));
+    return new SpiConfig(native.spiConfigRead(checkText(text, 'text'), native.QraceControlFormat.JSON));
   }
 
   /** Reads the text of TOML. */
   static fromToml(text: string): SpiConfig {
-    return new SpiConfig(native.spiConfigRead(checkText(text, 'text'), native.RfqFormat.TOML));
+    return new SpiConfig(native.spiConfigRead(checkText(text, 'text'), native.QraceControlFormat.TOML));
   }
 
   /** What was read, as the text of JSON. */
@@ -164,14 +164,14 @@ export class SpiConfig {
  */
 export class DeviceState {
   /** @internal */
-  readonly handle: RfqTunerDeviceState;
+  readonly handle: QraceTunerDeviceState;
 
-  private constructor(handle: RfqTunerDeviceState) {
-    this.handle = checkHandle(handle, native.RfqTunerDeviceState, 'DeviceState', 'DeviceState.fromFile');
+  private constructor(handle: QraceTunerDeviceState) {
+    this.handle = checkHandle(handle, native.QraceTunerDeviceState, 'DeviceState', 'DeviceState.fromFile');
   }
 
   /** @internal */
-  static fromHandle(handle: RfqTunerDeviceState): DeviceState {
+  static fromHandle(handle: QraceTunerDeviceState): DeviceState {
     return new DeviceState(handle);
   }
 
@@ -183,12 +183,12 @@ export class DeviceState {
 
   /** Reads the text of JSON. */
   static fromJson(text: string): DeviceState {
-    return new DeviceState(native.deviceStateRead(checkText(text, 'text'), native.RfqFormat.JSON));
+    return new DeviceState(native.deviceStateRead(checkText(text, 'text'), native.QraceControlFormat.JSON));
   }
 
   /** Reads the text of TOML. */
   static fromToml(text: string): DeviceState {
-    return new DeviceState(native.deviceStateRead(checkText(text, 'text'), native.RfqFormat.TOML));
+    return new DeviceState(native.deviceStateRead(checkText(text, 'text'), native.QraceControlFormat.TOML));
   }
 
   /** What was read, as the text of JSON. */
@@ -198,7 +198,7 @@ export class DeviceState {
 }
 
 /** The text of a file, and the format the end of its name says. */
-function readDocument(path: string): { text: string; format: RfqFormat } {
+function readDocument(path: string): { text: string; format: QraceControlFormat } {
   const extension = extname(checkText(path, 'path')).toLowerCase();
   const format = FORMATS[extension];
   if (format === undefined) {

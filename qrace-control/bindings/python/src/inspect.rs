@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -15,7 +15,7 @@
 use std::collections::BTreeMap;
 
 use pyo3::prelude::*;
-use rfqontrol::schedule::{self, inspect_program as inspect};
+use qrace_control::schedule::{self, inspect_program as inspect};
 
 use crate::error::to_py_err;
 use crate::record::get_optional_argument;
@@ -24,7 +24,7 @@ use crate::record::get_optional_argument;
 macro_rules! summary {
     ($(#[$doc:meta])* $class:ident { $($(#[$field_doc:meta])* $field:ident: $type:ty),* $(,)? }) => {
         $(#[$doc])*
-        #[pyclass(module = "rfqontrol", frozen, eq, get_all)]
+        #[pyclass(module = "qrace.control", frozen, eq, get_all)]
         #[derive(Clone, Debug, PartialEq)]
         pub(crate) struct $class {
             $($(#[$field_doc])* $field: $type),*

@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-import type { AlqNoiseModel } from '../generated/alqontrol/index.js';
+import type { QraceNoiseModel } from '../generated/qrace/index.js';
 import { checkCounts, checkList, checkNumber, checkOptions, checkText } from './arguments.js';
 import { native } from './native.js';
 
@@ -81,7 +81,7 @@ export interface LocalNoise {
  *
  * @internal
  */
-export function writeNoise(noise: NoiseModel): AlqNoiseModel {
+export function writeNoise(noise: NoiseModel): QraceNoiseModel {
   checkOptions(noise, 'noise', NOISE_NAMES);
   const handle = native.noiseModelNew();
   native.noiseModelSetBitFlip(handle, getChance(noise, 'bitFlip'));
@@ -107,7 +107,7 @@ export function writeNoise(noise: NoiseModel): AlqNoiseModel {
   return handle;
 }
 
-function addLocal(handle: AlqNoiseModel, local: LocalNoise): void {
+function addLocal(handle: QraceNoiseModel, local: LocalNoise): void {
   checkOptions(local, 'noise.local', LOCAL_NAMES);
   const gate = local.gate === undefined ? null : checkText(local.gate, 'noise.local.gate');
   const qubits = checkCounts(local.qubits ?? [], 'noise.local.qubits', 'a qubit with noise');

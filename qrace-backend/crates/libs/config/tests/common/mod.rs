@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -16,7 +16,7 @@
 
 use std::path::{Path, PathBuf};
 
-use bcc_config::{Environment, SettingsContext};
+use qrace_backend_config::{Environment, SettingsContext};
 
 /// The repository's root, where the example configs are
 pub fn root() -> PathBuf {
@@ -44,7 +44,7 @@ pub fn test_environment(folder: &Path) -> Environment {
         ("APP_SETTINGS", text("test")),
         ("DEFAULT_PREFIX", text("system_test")),
         ("STORAGE_ROOT", folder.join("storage").display().to_string()),
-        ("BACKEND_SETTINGS", fixture_str("backend_config.toml")),
+        ("CONFIG", fixture_str("backend_config.toml")),
         ("CALIBRATION_SEED", fixture_str("dummy_system.seed.toml")),
         (
             "HARDWARE_CONFIG_FILE",
@@ -67,8 +67,8 @@ pub fn test_environment(folder: &Path) -> Environment {
         ("STORAGE_PREFIX_DIRNAME", text("system_test")),
         ("EXECUTOR_DATA_DIRNAME", text("test_executor_data")),
         ("MSS_MACHINE_ROOT_URL", text("http://localhost:8005")),
-        ("MACHINE_ROOT_URL", text("http://localhost:8000")),
-        ("PORT", text("8000")),
+        ("MACHINE_ROOT_URL", text("http://localhost:8010")),
+        ("PORT", text("8010")),
         ("MAX_TIME_SLOT_LENGTH", text("3600")),
         ("MIN_TIME_SLOT_LENGTH", text("2")),
         ("MAX_SLOTS_PER_DAY", text("2")),
@@ -90,12 +90,12 @@ pub fn test_environment(folder: &Path) -> Environment {
         ("JWT_TTL", text("120")),
         ("MSS_PUBLIC_KEY_PATH", fixture_str("mss_public_key.pem")),
         ("MSS_NONCE_TTL", text("200")),
-        ("PRIVATE_KEY_FILE", fixture_str("private-bcc-key.pem")),
+        ("PRIVATE_KEY_FILE", fixture_str("private-backend-key.pem")),
         ("CORS_ORIGINS", text("testclient,localhost,127.0.0.1")),
         ("LOG_LEVEL", text("ERROR")),
     ]
     .into_iter()
-    .map(|(name, value)| (format!("BCC_{name}"), value))
+    .map(|(name, value)| (format!("QRACE_BACKEND_{name}"), value))
     .collect()
 }
 
@@ -118,5 +118,5 @@ pub fn load_toml(file: &Path) -> serde_json::Value {
 /// Writes JSON's values as the TOML file
 pub fn save_toml(file: &Path, value: &serde_json::Value) {
     let table = value.as_object().expect("a table");
-    std::fs::write(file, bcc_config::pytoml::dumps(table)).expect("a written file");
+    std::fs::write(file, qrace_backend_config::pytoml::dumps(table)).expect("a written file");
 }

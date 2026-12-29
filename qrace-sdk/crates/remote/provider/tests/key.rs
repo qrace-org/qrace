@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -18,15 +18,15 @@ use std::fs::{self, Permissions};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
-use alqontrol_circuit::QuantumCircuit;
-use alqontrol_provider::{JobStatus, Provider, RunOptions};
 use aws_lc_rs::digest::{SHA256, digest};
 use aws_lc_rs::encoding::AsDer;
 use aws_lc_rs::rsa::{KeyPair, KeySize};
 use aws_lc_rs::signature::{KeyPair as _, RSA_PSS_2048_8192_SHA256, UnparsedPublicKey};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use rfqontrol_error::ErrorKind;
+use qrace_control_error::ErrorKind;
+use qrace_sdk_circuit::QuantumCircuit;
+use qrace_sdk_provider::{JobStatus, Provider, RunOptions};
 use rustls_pki_types::PrivatePkcs8KeyDer;
 use rustls_pki_types::pem::PemObject;
 use utils::{Request, StandIn};
@@ -80,7 +80,7 @@ fn check_signature(request: &Request) {
         .map(|byte| format!("{byte:02x}"))
         .collect();
     let message = format!(
-        "tergite-client-v1\n{}\n{}\n{}\n{}\n{method}\n{path}\n\n{body_digest}",
+        "qrace-client-v1\n{}\n{}\n{}\n{}\n{method}\n{path}\n\n{body_digest}",
         header("x-client-name"),
         header("x-client-user"),
         header("x-client-request-id"),
@@ -205,11 +205,11 @@ fn requests_can_be_made_for_a_user_of_the_client() {
 
 #[test]
 fn a_key_that_cannot_be_used_is_refused_before_anything_is_sent() {
-    let folder = std::env::temp_dir().join(format!("alqontrol-key-{}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("qrace-key-{}", std::process::id()));
     fs::create_dir_all(&folder).unwrap();
     let not_a_key = folder.join("not_a_key.pem");
     write_private(&not_a_key, "hello");
-    let url = "http://localhost:8000";
+    let url = "http://localhost:8010";
 
     let missing = Provider::with_key(url, "lab", folder.join("missing.pem")).unwrap_err();
     let unreadable = Provider::with_key(url, "lab", &not_a_key).unwrap_err();
@@ -247,12 +247,12 @@ fn get_short_key() -> String {
 
 #[test]
 fn a_provider_never_prints_its_key() {
-    let provider = Provider::with_key("http://localhost:8000", "lab", get_key_file()).unwrap();
+    let provider = Provider::with_key("http://localhost:8010", "lab", get_key_file()).unwrap();
 
     let printed = format!("{provider:?}");
 
     assert_eq!(
         printed,
-        "Provider { connection: Connection(http://localhost:8000) }"
+        "Provider { connection: Connection(http://localhost:8010) }"
     );
 }

@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -22,7 +22,7 @@ class ClusterTest < Minitest::Test
     cal {
       port q0_res;
       frame q0_ro = newframe(q0_res, 6.4995e9, 0.0);
-      @rfqontrol.clock q0.ro
+      @qrace.clock q0.ro
       frame q0_acquire = newframe(q0_res, 6.4995e9, 0.0);
       play(q0_ro, constant(0.05, 1200ns));
       delay[100ns] q0_acquire;
@@ -106,8 +106,8 @@ class ClusterTest < Minitest::Test
     tick_count = 0
     ticker = Thread.new { loop { sleep(0.001) && (tick_count += 1) } }
 
-    error = assert_raises(Rfqontrol::Error) do
-      Rfqontrol::Cluster.connect("127.0.0.1:#{silent.addr[1]}", timeout: 0.2)
+    error = assert_raises(Qrace::Control::Error) do
+      Qrace::Control::Cluster.connect("127.0.0.1:#{silent.addr[1]}", timeout: 0.2)
     end
 
     assert_equal :timeout, error.kind
@@ -126,21 +126,21 @@ class ClusterTest < Minitest::Test
   end
 
   def test_a_chip_and_its_wiring_are_read_and_written
-    assert_includes Rfqontrol::Chip.from_file(TwoQubits.get_path('chip.toml')).to_json, '"transmons"'
-    assert_includes Rfqontrol::Wiring.from_file(TwoQubits.get_path('wiring.toml')).to_json, '"drives"'
-    error = assert_raises(Rfqontrol::Error) { Rfqontrol::Chip.from_toml('transmons = 3') }
+    assert_includes Qrace::Control::Chip.from_file(TwoQubits.get_path('chip.toml')).to_json, '"transmons"'
+    assert_includes Qrace::Control::Wiring.from_file(TwoQubits.get_path('wiring.toml')).to_json, '"drives"'
+    error = assert_raises(Qrace::Control::Error) { Qrace::Control::Chip.from_toml('transmons = 3') }
     assert_equal :invalid_input, error.kind
     assert_nil error.line
   end
 
   def test_a_cluster_that_is_closed_or_not_there_is_refused
     twin = TwoQubits.start_twin
-    cluster = Rfqontrol::Cluster.connect(twin.cluster_address)
+    cluster = Qrace::Control::Cluster.connect(twin.cluster_address)
     2.times { cluster.close }
     assert_raises(IOError) { cluster.identity }
 
     2.times { twin.stop }
-    error = assert_raises(Rfqontrol::Error) { Rfqontrol::Cluster.connect(twin.cluster_address, timeout: 1) }
+    error = assert_raises(Qrace::Control::Error) { Qrace::Control::Cluster.connect(twin.cluster_address, timeout: 1) }
     assert_equal :connection, error.kind
   end
 
@@ -164,14 +164,14 @@ class ClusterTest < Minitest::Test
         assert_raises(ArgumentError) { cluster.run(instructions, timeout: timeout) }
       end
 
-      error = assert_raises(Rfqontrol::Error) { cluster.get_results(instructions) }
+      error = assert_raises(Qrace::Control::Error) { cluster.get_results(instructions) }
       assert_includes error.message, 'were the instructions prepared?'
     end
   end
 
   def test_a_child_process_leaves_the_twin_of_its_parent_running
     TwoQubits.start_twin do |twin|
-      Rfqontrol::Cluster.connect(twin.cluster_address) do |cluster|
+      Qrace::Control::Cluster.connect(twin.cluster_address) do |cluster|
         _, errors = capture_subprocess_io { Process.wait(fork { twin.stop }) }
 
         assert_empty errors

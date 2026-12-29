@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -19,9 +19,9 @@ use std::sync::Arc;
 use std::thread;
 
 use clap::Parser;
-use rfqontrol_emulator::qblox::{ClusterConfig, ClusterEmulator, DEFAULT_IDN, ModuleType};
-use rfqontrol_emulator::spirack::{RackConfig, TcpRackEmulator};
-use rfqontrol_twin::{Chip, Dacs, SpiRack, Twin, Wiring};
+use qrace_control_emulator::qblox::{ClusterConfig, ClusterEmulator, DEFAULT_IDN, ModuleType};
+use qrace_control_emulator::spirack::{RackConfig, TcpRackEmulator};
+use qrace_twin::{Chip, Dacs, SpiRack, Twin, Wiring};
 
 const DEFAULT_PORT: u16 = 5025;
 const DEFAULT_CLUSTER: &str = "cluster";
@@ -293,7 +293,7 @@ fn print_addresses(configs: &ClusterConfigs, emulators: &[ClusterEmulator]) {
 }
 
 /// The failure of arguments or files that the twin refuses.
-fn refuse(error: rfqontrol_twin::Error) -> Failure {
+fn refuse(error: qrace_twin::Error) -> Failure {
     Failure::Usage(error.to_string())
 }
 

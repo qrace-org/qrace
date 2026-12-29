@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,16 +10,16 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-using Alqontrol.Generated;
+using Qrace.Generated;
 
-namespace Alqontrol;
+namespace Qrace;
 
 /// <summary>
 /// A device, as a circuit is fitted to it: its qubits, its gates and which qubits are coupled.
 /// </summary>
 public sealed class Target : IDisposable
 {
-    private readonly AlqTarget handle;
+    private readonly QraceTarget handle;
 
     /// <summary>
     /// Makes a device of qubits counted from 0:
@@ -32,36 +32,36 @@ public sealed class Target : IDisposable
     {
         ArgumentNullException.ThrowIfNull(couplingMap);
         ArgumentNullException.ThrowIfNull(basisGates);
-        var couplings = new List<AlqCoupling>();
+        var couplings = new List<QraceCoupling>();
         foreach (var (qubit1, qubit2) in couplingMap)
         {
             var pair = Arguments.CheckCounts([qubit1, qubit2], nameof(couplingMap), "A qubit of a pair");
-            couplings.Add(new AlqCoupling { Qubit1 = pair[0], Qubit2 = pair[1] });
+            couplings.Add(new QraceCoupling { Qubit1 = pair[0], Qubit2 = pair[1] });
         }
         var gates = new List<string>();
         foreach (var gate in basisGates)
         {
             gates.Add(Arguments.CheckText(gate, nameof(basisGates)));
         }
-        handle = AlqApi.TargetNew(Arguments.CheckCount(numQubits, nameof(numQubits)), [.. couplings], [.. gates]);
+        handle = QraceApi.TargetNew(Arguments.CheckCount(numQubits, nameof(numQubits)), [.. couplings], [.. gates]);
     }
 
-    internal Target(AlqTarget handle)
+    internal Target(QraceTarget handle)
     {
         this.handle = handle;
     }
 
     /// <summary>
-    /// Makes the device a device configuration of rfqontrol describes, from the text of its JSON or YAML
+    /// Makes the device a device configuration of qrace-control describes, from the text of its JSON or YAML
     /// file. Qubits and couplings that are not calibrated are left out.
     /// </summary>
     public static Target FromDeviceConfig(string text)
     {
-        return new Target(AlqApi.TargetFromDeviceConfig(Arguments.CheckText(text, nameof(text))));
+        return new Target(QraceApi.TargetFromDeviceConfig(Arguments.CheckText(text, nameof(text))));
     }
 
     /// <summary>The numbers of its qubits. One may be missing, as that of a qubit out of use.</summary>
-    public IReadOnlyList<int> Qubits => Array.ConvertAll(AlqApi.TargetGetQubits(Handle), qubit => (int)qubit);
+    public IReadOnlyList<int> Qubits => Array.ConvertAll(QraceApi.TargetGetQubits(Handle), qubit => (int)qubit);
 
     /// <summary>The pairs of qubits a gate can be on, either way round.</summary>
     public IReadOnlyList<(int Qubit1, int Qubit2)> CouplingMap
@@ -69,17 +69,17 @@ public sealed class Target : IDisposable
         get
         {
             var couplingMap = new List<(int, int)>();
-            var count = AlqApi.TargetGetCouplingCount(Handle);
+            var count = QraceApi.TargetGetCouplingCount(Handle);
             for (nuint index = 0; index < count; index++)
             {
-                var coupling = AlqApi.TargetGetCoupling(Handle, index);
+                var coupling = QraceApi.TargetGetCoupling(Handle, index);
                 couplingMap.Add(((int)coupling.Qubit1, (int)coupling.Qubit2));
             }
             return couplingMap;
         }
     }
 
-    internal AlqTarget Handle
+    internal QraceTarget Handle
     {
         get
         {

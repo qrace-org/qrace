@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -16,8 +16,8 @@ use std::collections::BTreeMap;
 use std::hash::{DefaultHasher, Hash};
 
 use pyo3::prelude::*;
-use rfqontrol::qblox::AcquisitionResult;
-use rfqontrol::schedule::{OutputResult as RustOutputResult, OutputType, OutputValues};
+use qrace_control::qblox::AcquisitionResult;
+use qrace_control::schedule::{OutputResult as RustOutputResult, OutputType, OutputValues};
 
 use crate::documents::DeviceConfig;
 use crate::error::{get_invalid_input_err, to_py_err};
@@ -107,7 +107,7 @@ fn fit_values(kind: OutputType, values: OutputValues) -> PyResult<OutputValues> 
 
 record! {
     /// What one `output` of a program is in each repetition.
-    OutputResult(RustOutputResult) in "rfqontrol" {
+    OutputResult(RustOutputResult) in "qrace.control" {
         kind,
         width,
         shape,
@@ -140,7 +140,7 @@ pub(crate) fn compute_outputs<'py>(
     let repetitions: u32 = get_argument(repetitions, "repetitions")?;
     let options = get_options(inputs, includes, time_step, loop_strategy, device, None)?;
     let outputs = py
-        .detach(|| rfqontrol::compute_outputs(program, &results, repetitions, &options))
+        .detach(|| qrace_control::compute_outputs(program, &results, repetitions, &options))
         .map_err(|error| to_py_err(&error))?;
     Ok((outputs.into_iter())
         .map(|(name, inner)| (name, OutputResult { inner }))

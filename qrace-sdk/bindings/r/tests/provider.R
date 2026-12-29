@@ -1,6 +1,6 @@
-# This code is part of alqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -10,7 +10,7 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-library(alqontrol)
+library(qrace)
 
 source("utils/checks.R")
 source("utils/circuits.R")
@@ -41,7 +41,7 @@ test("The backends are listed with what they are", {
   simulator <- backends[[1]]
   stopifnot(simulator$num_qubits == 3, simulator$is_simulator)
   stopifnot(simulator$version == "2026.12.0", simulator$description == "Three qubits in a row")
-  stopifnot(identical(capture.output(print(simulator)), "<alqontrol backend sim_3q>"))
+  stopifnot(identical(capture.output(print(simulator)), "<qrace backend sim_3q>"))
 })
 
 test("A client with a key sends jobs for its users", {
@@ -80,7 +80,7 @@ test("A job is found by its id", {
   found <- server$job(sent$job_id)
 
   stopifnot(identical(found$result()$get_counts(), c("00" = 5, "11" = 5)))
-  stopifnot(identical(capture.output(print(found)), paste0("<alqontrol job ", sent$job_id, ">")))
+  stopifnot(identical(capture.output(print(found)), paste0("<qrace job ", sent$job_id, ">")))
 })
 
 test("A cancelled job has no result", {
@@ -89,7 +89,7 @@ test("A cancelled job has no result", {
   job$cancel()
 
   stopifnot(job$status() == "cancelled")
-  stopifnot(is_alqontrol_error(get_error(job$result(), "was cancelled"), "backend_error"))
+  stopifnot(is_qrace_error(get_error(job$result(), "was cancelled"), "backend_error"))
 })
 
 test("A status is final once the job has ended", {
@@ -117,7 +117,7 @@ test("A timeout that is no time is refused", {
 })
 
 test("What the server refuses is an error of its kind", {
-  refused <- function(call, kind, text) stopifnot(is_alqontrol_error(get_error(call, text), kind))
+  refused <- function(call, kind, text) stopifnot(is_qrace_error(get_error(call, text), kind))
 
   refused(server$job("failed-job")$result(), "backend_error", "qubit 0 is not calibrated")
   refused(backend$run(make_bell_pair(), shots = 1000001), "invalid_input", "at most 1000000 shots")

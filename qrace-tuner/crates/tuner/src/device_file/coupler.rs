@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -72,8 +72,8 @@ pub(super) fn write_cz_frame(
     let name = coupler.name;
     let _ = write!(
         text,
-        "    @rfqontrol.port {name}:fl\n    port c{index}_fl;\n    \
-         @rfqontrol.clock {name}.cz\n    frame c{index}_cz = newframe(c{index}_fl, {frequency:?}, 0.0);\n"
+        "    @qrace.port {name}:fl\n    port c{index}_fl;\n    \
+         @qrace.clock {name}.cz\n    frame c{index}_cz = newframe(c{index}_fl, {frequency:?}, 0.0);\n"
     );
     Ok(())
 }

@@ -1,7 +1,7 @@
 #!/bin/sh
-# This code is part of alqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -11,7 +11,7 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-# Runs circuits on rfqontrol's twin of a chip, with this package and that of rfqontrol. The package is the
+# Runs circuits on qrace-control's twin of a chip, with this package and that of qrace-control. The package is the
 # archive given, or else one made now.
 #
 #   scripts/test-on-twin.sh [archive]
@@ -20,13 +20,13 @@ set -eu
 
 r_dir=$(cd "$(dirname "$0")/.." && pwd)
 archive=$(realpath "${1:-$("$r_dir/scripts/build-package.sh")}")
-rfqontrol_dir=$("$r_dir/../scripts/find-rfqontrol.sh")
-rfqontrol_archive=$("$rfqontrol_dir/bindings/r/scripts/build-package.sh")
+control_dir=$("$r_dir/../scripts/find-control.sh")
+control_archive=$("$control_dir/bindings/r/scripts/build-package.sh")
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
 mkdir "$work_dir/library"
 export R_LIBS="$work_dir/library"
-R CMD INSTALL --library="$R_LIBS" "$archive" "$rfqontrol_archive"
+R CMD INSTALL --library="$R_LIBS" "$archive" "$control_archive"
 
 cd "$r_dir/tests-on-twin"
 Rscript twin.R

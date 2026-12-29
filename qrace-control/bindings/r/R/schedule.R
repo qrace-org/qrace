@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -18,12 +18,12 @@ read_schedule <- function(file) {
 }
 
 parse_schedule <- function(text, format = "json") {
-  new_object("schedule", rfq_schedule_read(text, format))
+  new_object("schedule", qrace_control_schedule_read(text, format))
 }
 
 schedule_with_repetitions <- function(schedule, repetitions) {
   handle <- check_object(schedule, "schedule")$handle
-  new_object("schedule", rfq_schedule_with_repetitions(handle, repetitions))
+  new_object("schedule", qrace_control_schedule_with_repetitions(handle, repetitions))
 }
 
 convert_to_schedule <- function(
@@ -38,9 +38,9 @@ convert_to_schedule <- function(
 ) {
   options <- make_options(inputs, includes, time_step, max_operations, loop_strategy)
   if (!is.null(device)) {
-    rfq_conversion_options_set_device(options, check_object(device, "device_config")$handle)
+    qrace_control_conversion_options_set_device(options, check_object(device, "device_config")$handle)
   }
-  converted <- new_object("schedule", rfq_convert_to_schedule(program, options))
+  converted <- new_object("schedule", qrace_control_convert_to_schedule(program, options))
   schedule_with_repetitions(converted, repetitions)
 }
 
@@ -50,24 +50,24 @@ read_timed_schedule <- function(file) {
 }
 
 parse_timed_schedule <- function(text, format = "json") {
-  new_object("timed_schedule", rfq_timed_schedule_read(text, format))
+  new_object("timed_schedule", qrace_control_timed_schedule_read(text, format))
 }
 
-to_json.rfqontrol_schedule <- function(x) {
-  rfq_schedule_to_json(x$handle)
+to_json.qrace_control_schedule <- function(x) {
+  qrace_control_schedule_to_json(x$handle)
 }
 
-to_json.rfqontrol_timed_schedule <- function(x) {
-  rfq_timed_schedule_to_json(x$handle)
+to_json.qrace_control_timed_schedule <- function(x) {
+  qrace_control_timed_schedule_to_json(x$handle)
 }
 
 schedule_builder <- function(name = "", repetitions = 1, clocks = list(), duration = NULL) {
-  handle <- rfq_schedule_builder_new(name, repetitions)
+  handle <- qrace_control_schedule_builder_new(name, repetitions)
   for (clock in get_names(clocks, "clocks")) {
-    rfq_schedule_builder_set_clock(handle, clock, clocks[[clock]])
+    qrace_control_schedule_builder_set_clock(handle, clock, clocks[[clock]])
   }
   if (!is.null(duration)) {
-    rfq_schedule_builder_set_duration(handle, duration)
+    qrace_control_schedule_builder_set_duration(handle, duration)
   }
   new_object("schedule_builder", handle)
 }
@@ -82,7 +82,7 @@ schedule_add <- function(
   ref_pt_new = NULL,
   timing_constraints = list()
 ) {
-  placement <- RfqPlacement(
+  placement <- QraceControlPlacement(
     label = label,
     rel_time = rel_time,
     ref_op = ref_op,
@@ -91,7 +91,7 @@ schedule_add <- function(
   )
   constraints <- lapply(timing_constraints, function(constraint) {
     constraint <- check_object(constraint, "timing_constraint")
-    RfqTimingConstraint(
+    QraceControlTimingConstraint(
       rel_time = constraint$rel_time,
       ref_schedulable = constraint$ref_schedulable,
       ref_pt = get_point(constraint$ref_pt),
@@ -99,23 +99,23 @@ schedule_add <- function(
     )
   })
   handle <- check_object(builder, "schedule_builder")$handle
-  rfq_schedule_builder_add(handle, get_operation_handle(operation), placement, constraints)
+  qrace_control_schedule_builder_add(handle, get_operation_handle(operation), placement, constraints)
   invisible(builder)
 }
 
 schedule_build <- function(builder) {
-  new_object("schedule", rfq_schedule_builder_build(check_object(builder, "schedule_builder")$handle))
+  new_object("schedule", qrace_control_schedule_builder_build(check_object(builder, "schedule_builder")$handle))
 }
 
 timing_constraint <- function(rel_time = 0, ref_schedulable = NULL, ref_pt = NULL, ref_pt_new = NULL) {
   structure(
     list(rel_time = rel_time, ref_schedulable = ref_schedulable, ref_pt = ref_pt, ref_pt_new = ref_pt_new),
-    class = "rfqontrol_timing_constraint"
+    class = "qrace_control_timing_constraint"
   )
 }
 
 compile_to_device <- function(schedule, device) {
-  timed <- rfq_compile_to_device(
+  timed <- qrace_control_compile_to_device(
     check_object(schedule, "schedule")$handle,
     check_object(device, "device_config")$handle
   )
@@ -123,7 +123,7 @@ compile_to_device <- function(schedule, device) {
 }
 
 compile_timed_schedule <- function(schedule, hardware) {
-  compiled <- rfq_qblox_compile(
+  compiled <- qrace_control_qblox_compile(
     check_object(schedule, "timed_schedule")$handle,
     check_object(hardware, "hardware_config")$handle
   )

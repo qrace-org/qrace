@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -17,14 +17,14 @@ mod utils;
 
 use std::sync::{Arc, Mutex};
 
-use rfqontrol::ErrorKind;
-use rfqontrol::qasm::parse;
-use rfqontrol::qblox::{AcquisitionValues, ClusterInstructions, HardwareConfig, compile};
-use rfqontrol::schedule::{
+use qrace_control::ErrorKind;
+use qrace_control::qasm::parse;
+use qrace_control::qblox::{AcquisitionValues, ClusterInstructions, HardwareConfig, compile};
+use qrace_control::schedule::{
     ConversionOptions, LoopStrategy, Operation, QuantumDevice, Schedule, TimedSchedule,
     compile_to_device, convert_to_schedule_with,
 };
-use rfqontrol_emulator::qblox::{Cable, Cables, Link, Outputs, Port, Tone};
+use qrace_control_emulator::qblox::{Cable, Cables, Link, Outputs, Port, Tone};
 use serde_json::{Value, json};
 use utils::{QCM_SLOT, QRM_SLOT, TIMEOUT, connect, get_cluster_config, start_emulator};
 
@@ -95,7 +95,7 @@ fn get_signal(outputs: &dyn Outputs, port: Port) -> Signal {
 }
 
 /// A schedule that does `body` in a loop of `passes`, with the strategy.
-fn get_schedule(body: &[Value], passes: u32, strategy: &str) -> rfqontrol::Result<Schedule> {
+fn get_schedule(body: &[Value], passes: u32, strategy: &str) -> qrace_control::Result<Schedule> {
     Schedule::from_json(
         &json!({
             "name": "sweep", "repetitions": 2, "clocks": {"q0.01": 5e7, "q0.ro": 3e7},
@@ -112,13 +112,16 @@ fn try_compile(
     body: &[Value],
     passes: u32,
     strategy: &str,
-) -> rfqontrol::Result<ClusterInstructions> {
+) -> qrace_control::Result<ClusterInstructions> {
     let device = QuantumDevice::from_yaml(DEVICE)?;
     let timed = compile_to_device(&get_schedule(body, passes, strategy)?, &device)?;
     compile_timed(&timed, "{}")
 }
 
-fn compile_timed(timed: &TimedSchedule, options: &str) -> rfqontrol::Result<ClusterInstructions> {
+fn compile_timed(
+    timed: &TimedSchedule,
+    options: &str,
+) -> qrace_control::Result<ClusterInstructions> {
     let config = HardwareConfig::from_json(&format!(
         r#"{{
             "hardware_description": {{"cluster0": {{"instrument_type": "Cluster", "ref": "internal", "modules": {{
@@ -590,7 +593,7 @@ fn a_loop_that_the_hardware_cannot_step_is_written_out() {
         .unwrap();
         let sweep = "for int i in [0:7] { amplitude(i * 0.1) $0; delay[100ns] $0; }";
         let program = format!("{PROGRAM}{sweep}");
-        let mut compiled = rfqontrol::compile(&program, 1, &device, &config).unwrap();
+        let mut compiled = qrace_control::compile(&program, 1, &device, &config).unwrap();
         let cluster = compiled.clusters.remove("cluster0").unwrap();
         serde_json::to_string(&cluster).unwrap()
     };

@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -15,10 +15,10 @@
 mod kernels;
 mod threads;
 
-use alqontrol_evaluator::{Gate, Matrix, Operation};
 use num_complex::Complex64;
-use rfqontrol_error::{Error, ErrorKind, Result};
-use rfqontrol_gates::one_qubit::X;
+use qrace_control_error::{Error, ErrorKind, Result};
+use qrace_control_gates::one_qubit::X;
+use qrace_sdk_evaluator::{Gate, Matrix, Operation};
 
 use crate::random::Random;
 use crate::state::kernels::Controls;

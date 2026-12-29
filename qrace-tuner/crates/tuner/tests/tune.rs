@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -13,8 +13,8 @@
 
 mod utils;
 
-use rfqontrol_tuner::state::get_number;
-use rfqontrol_tuner::{Session, Status};
+use qrace_tuner::state::get_number;
+use qrace_tuner::{Session, Status};
 use serde_json::json;
 use utils::{TestChip, check_snapshot, start_chip};
 
@@ -95,7 +95,7 @@ fn a_target_that_is_not_a_node_is_invalid_input() {
 
     let error = session.tune("rabi").unwrap_err();
 
-    assert_eq!(error.kind, rfqontrol_tuner::ErrorKind::InvalidInput);
+    assert_eq!(error.kind, qrace_tuner::ErrorKind::InvalidInput);
 }
 
 /// Tunes `qubits` of `chip` to the target, and checks each value stored against the chip's.
@@ -514,7 +514,7 @@ fn check_coherence(name: &str, chip: &TestChip, session: &mut Session, qubits: &
     }
 }
 
-/// The amplitude of a DRAG pulse that turns the qubit half a turn, by its area as rfqontrol samples it.
+/// The amplitude of a DRAG pulse that turns the qubit half a turn, by its area as qrace-control samples it.
 fn get_pi_amplitude(chip: &TestChip, qubit: &str, duration: f64) -> f64 {
     let rabi = chip.get_true_value(&format!("transmons.{qubit}.rabi_frequency"));
     let samples = (duration * 1e9).round() as usize;
@@ -527,11 +527,7 @@ fn get_pi_amplitude(chip: &TestChip, qubit: &str, duration: f64) -> f64 {
     1.0 / (2.0 * rabi * area)
 }
 
-fn get_failure(
-    runs: &[(String, rfqontrol_tuner::NodeRun)],
-    node: &str,
-    qubit: &str,
-) -> Option<String> {
+fn get_failure(runs: &[(String, qrace_tuner::NodeRun)], node: &str, qubit: &str) -> Option<String> {
     let (_, run) = runs.iter().find(|(name, _)| name == node)?;
     Some(format!("{:?}", run.fits.get(qubit)?.as_ref().err()?))
 }
@@ -564,7 +560,7 @@ fn a_value_a_gate_needs_is_named_before_anything_runs() {
 
     let error = session.run_node(TARGET).unwrap_err();
 
-    assert_eq!(error.kind, rfqontrol_tuner::ErrorKind::InvalidInput);
+    assert_eq!(error.kind, qrace_tuner::ErrorKind::InvalidInput);
     assert!(
         error.message.starts_with("ramsey_correction: "),
         "{}",
@@ -635,22 +631,22 @@ fn a_program_that_includes_the_device_file_runs_the_calibrated_gates() {
     let device_file = session.get_device_file().unwrap();
     drop(session);
 
-    let mut options = rfqontrol::schedule::ConversionOptions::default();
+    let mut options = qrace_control::schedule::ConversionOptions::default();
     options.includes.insert("device.inc".into(), device_file);
-    let device = rfqontrol::schedule::QuantumDevice::from_json(r#"{"elements": {}}"#).unwrap();
+    let device = qrace_control::schedule::QuantumDevice::from_json(r#"{"elements": {}}"#).unwrap();
     let compiled =
-        rfqontrol::compile_with(GATES_PROGRAM, 400, &device, &hardware, &options).unwrap();
+        qrace_control::compile_with(GATES_PROGRAM, 400, &device, &hardware, &options).unwrap();
     let (name, instructions) = compiled.clusters.iter().next().unwrap();
     let (address, _) = chip.twin.get_addresses();
     assert_eq!(name, "cluster0");
-    let mut cluster = rfqontrol::qblox::Cluster::connect(&address, timeout).unwrap();
+    let mut cluster = qrace_control::qblox::Cluster::connect(&address, timeout).unwrap();
     cluster.prepare(instructions).unwrap();
     cluster.start(instructions).unwrap();
     cluster.wait_done(instructions, timeout).unwrap();
     let results = cluster.get_results(instructions).unwrap();
 
     let get_mean = |bit: usize| match &results[&format!("measured[{bit}]")].values {
-        rfqontrol::qblox::AcquisitionValues::Iq(values) => {
+        qrace_control::qblox::AcquisitionValues::Iq(values) => {
             values.iter().sum::<num_complex::Complex64>() / values.len() as f64
         }
         other => panic!("{other:?}"),
@@ -710,21 +706,21 @@ fn once_the_two_states_are_told_apart_a_measurement_is_a_bit() {
     let device_file = session.get_device_file().unwrap();
     drop(session);
 
-    let mut options = rfqontrol::schedule::ConversionOptions::default();
+    let mut options = qrace_control::schedule::ConversionOptions::default();
     options.includes.insert("device.inc".into(), device_file);
-    let device = rfqontrol::schedule::QuantumDevice::from_json(r#"{"elements": {}}"#).unwrap();
+    let device = qrace_control::schedule::QuantumDevice::from_json(r#"{"elements": {}}"#).unwrap();
     let compiled =
-        rfqontrol::compile_with(BITS_PROGRAM, 1000, &device, &hardware, &options).unwrap();
+        qrace_control::compile_with(BITS_PROGRAM, 1000, &device, &hardware, &options).unwrap();
     let (_, instructions) = compiled.clusters.iter().next().unwrap();
     let (address, _) = chip.twin.get_addresses();
-    let mut cluster = rfqontrol::qblox::Cluster::connect(&address, timeout).unwrap();
+    let mut cluster = qrace_control::qblox::Cluster::connect(&address, timeout).unwrap();
     cluster.prepare(instructions).unwrap();
     cluster.start(instructions).unwrap();
     cluster.wait_done(instructions, timeout).unwrap();
     let results = cluster.get_results(instructions).unwrap();
 
     let get_ones = |bit: usize| match &results[&format!("measured[{bit}]")].values {
-        rfqontrol::qblox::AcquisitionValues::Thresholded(values) => {
+        qrace_control::qblox::AcquisitionValues::Thresholded(values) => {
             values.iter().sum::<f64>() / values.len() as f64
         }
         other => panic!("measured[{bit}] is not a bit: {other:?}"),

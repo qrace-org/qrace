@@ -1,4 +1,4 @@
-# alqontrol
+# qrace
 
 A native library for quantum circuits: it builds them, draws them, simulates them, fits them to a device and sends them
 to one, and what it builds is an [OpenQASM 3](https://openqasm.com) program.
@@ -8,7 +8,7 @@ Ruby, Dart, R, Go, or any language that can call C. No Python is needed at runti
 [Qiskit](https://www.ibm.com/quantum/qiskit)'s wherever Qiskit has one, so what is known from there carries
 over. A circuit runs on hardware as a job: it is sent to a [Tergite](https://github.com/tergite) server, on the
 internet or on the same computer, whose backend runs it with
-[rfqontrol](https://github.com/chalmersnextlabs/rfqontrol).
+[qrace-control](https://github.com/chalmersnextlabs/qrace-control).
 
 ## Status
 
@@ -21,7 +21,7 @@ C++, Swift, Python, Ruby, Dart, R and Go are built from this repository and not 
 [roadmap](./docs/src/roadmap.md).
 
 ```bash
-cargo run -p alqontrol-cli -- draw examples/bell.qasm
+cargo run -p qrace-sdk-cli -- draw examples/bell.qasm
 ```
 
 ```text
@@ -35,7 +35,7 @@ c: 2/═══════════╩══╩═
 ```
 
 ```bash
-cargo run -p alqontrol-cli -- run examples/bell.qasm --shots 1000 --seed 7
+cargo run -p qrace-sdk-cli -- run examples/bell.qasm --shots 1000 --seed 7
 ```
 
 ```text

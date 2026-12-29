@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! Compares the timed schedule rfqontrol compiles a schedule to with what qblox-scheduler's
+//! Compares the timed schedule qrace-control compiles a schedule to with what qblox-scheduler's
 //! device passes made of the same schedule and device configuration.
 //!
 //! The fixtures are written by `tests/reference/device_compile_fixtures.py` from the scenarios
@@ -19,8 +19,8 @@
 use std::fs;
 use std::path::PathBuf;
 
-use rfqontrol_error::ErrorKind;
-use rfqontrol_schedule::{QuantumDevice, Schedule, TimedSchedule, compile_to_device};
+use qrace_control_error::ErrorKind;
+use qrace_control_schedule::{QuantumDevice, Schedule, TimedSchedule, compile_to_device};
 use serde_json::Value;
 
 const FEWEST_COMPILED: usize = 31;
@@ -45,7 +45,7 @@ fn get_fixtures() -> Vec<(String, Value)> {
     fixtures
 }
 
-fn compile(fixture: &Value) -> rfqontrol_error::Result<TimedSchedule> {
+fn compile(fixture: &Value) -> qrace_control_error::Result<TimedSchedule> {
     let schedule = Schedule::from_json(&fixture["schedule"].to_string())?;
     let device = QuantumDevice::from_json(&fixture["device"].to_string())?;
     compile_to_device(&schedule, &device)

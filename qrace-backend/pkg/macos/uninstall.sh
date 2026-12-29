@@ -12,8 +12,8 @@
 # that they have been altered from the originals.
 
 # macOS installers have no uninstall: `sudo /usr/local/share/@PACKAGE@/uninstall.sh`. Stops and
-# removes this binary's instances' LaunchDaemons, and leaves /usr/local/etc/bcc,
-# /usr/local/var/bcc and the _bcc account, which hold the instances' secrets and bookings.
+# removes this binary's instances' LaunchDaemons, and leaves /usr/local/etc/qrace-backend,
+# /usr/local/var/qrace-backend and the _qrace_backend account, which hold the instances' secrets and bookings.
 
 set -e
 
@@ -31,4 +31,4 @@ rm -f /usr/local/bin/@BINARY@ /usr/local/sbin/@BINARY@-provision
 rm -rf /usr/local/lib/@PACKAGE@
 rm -rf /usr/local/share/@PACKAGE@
 pkgutil --forget se.chalmersnextlabs.@PACKAGE@ >/dev/null 2>&1 || true
-echo "@PACKAGE@: removed; the instances' config and data are still in /usr/local/etc/bcc, /usr/local/var/bcc."
+echo "@PACKAGE@: removed; the instances' config and data are still in /usr/local/etc/qrace-backend, /usr/local/var/qrace-backend."

@@ -14,6 +14,6 @@ Instructions for coding agents working in this repository.
   [the design](./docs/src/design.md#names).
 - Keep the library's outside behaviour: its Rust API, the OpenQASM 3 it writes, what its simulator counts for a
   seed, and its diagrams. A change to any of them is a changelog entry.
-- rfqontrol is used through its public API only. What it lacks is added there, for every caller.
+- qrace-control is used through its public API only. What it lacks is added there, for every caller.
 - Run `cargo fmt --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` and
   `cargo test --workspace --locked` before you commit.

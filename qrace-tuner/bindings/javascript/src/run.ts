@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,10 +10,10 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-import type { RfqTunerFits, RfqTunerRun } from '../generated/rfqontrol_tuner/index.js';
+import type { QraceTunerFits, QraceTunerRun } from '../generated/qrace_tuner/index.js';
 import { checkText } from './arguments.js';
 import { copyDataset, type Dataset } from './dataset.js';
-import { LibraryError, type RfqontrolTunerError } from './errors.js';
+import { LibraryError, type TunerError } from './errors.js';
 import { native } from './native.js';
 
 /** A value that a node found. */
@@ -33,7 +33,7 @@ export interface NodeRun {
   /** What it found of each qubit or coupler that it calibrated. */
   readonly fits: Map<string, Fits>;
   /** Why each other one is not calibrated. */
-  readonly failures: Map<string, RfqontrolTunerError>;
+  readonly failures: Map<string, TunerError>;
 }
 
 /** Analyses a recorded dataset, in a folder, for one qubit or coupler, as `node` does. It needs no instrument. */
@@ -49,15 +49,15 @@ export async function analyse(node: string, folder: string, element: string): Pr
  *
  * @internal
  */
-export function takeRun(handle: RfqTunerRun): NodeRun {
+export function takeRun(handle: QraceTunerRun): NodeRun {
   using run = handle;
   using dataset = native.runGetDataset(run);
   const fits = new Map<string, Fits>();
-  const failures = new Map<string, RfqontrolTunerError>();
+  const failures = new Map<string, TunerError>();
   const count = native.runGetCount(run);
   for (let index = 0; index < count; index++) {
     const { element, status, message } = native.runGet(run, index);
-    if (status === native.RfqTunerStatus.OK) {
+    if (status === native.QraceTunerStatus.OK) {
       fits.set(element!, takeFits(native.runGetFits(run, index)));
     } else {
       failures.set(element!, LibraryError(status, message!));
@@ -67,7 +67,7 @@ export function takeRun(handle: RfqTunerRun): NodeRun {
 }
 
 /** Copies fits out of the library, and frees those of the library. */
-function takeFits(handle: RfqTunerFits): Fits {
+function takeFits(handle: QraceTunerFits): Fits {
   using found = handle;
   const fits: Fits = new Map();
   const count = native.fitsGetCount(found);

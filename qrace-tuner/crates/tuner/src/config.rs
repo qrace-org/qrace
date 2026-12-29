@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -17,7 +17,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use rfqontrol::qblox::HardwareConfig;
+use qrace_control::qblox::HardwareConfig;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -187,7 +187,7 @@ pub struct SessionConfig {
     pub spi_port: Option<String>,
     pub device: DeviceConfig,
     pub nodes: NodeConfig,
-    /// qblox-scheduler's hardware configuration, as rfqontrol reads it.
+    /// qblox-scheduler's hardware configuration, as qrace-control reads it.
     pub hardware: HardwareConfig,
     /// The address of each cluster of the hardware configuration, by its name.
     pub clusters: BTreeMap<String, String>,

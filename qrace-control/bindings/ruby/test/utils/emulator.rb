@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -11,11 +11,11 @@
 # that they have been altered from the originals.
 
 
-# The emulator of rfqontrol, run as a program of its own.
+# The emulator of qrace-control, run as a program of its own.
 module Emulator
   REPOSITORY = File.expand_path('../../../..', __dir__)
-  PATH = ENV.fetch('RFQONTROL_EMULATOR') do
-    "#{ENV.fetch('CARGO_TARGET_DIR', "#{REPOSITORY}/target")}/release/rfqontrol-emulator"
+  PATH = ENV.fetch('QRACE_CONTROL_EMULATOR') do
+    "#{ENV.fetch('CARGO_TARGET_DIR', "#{REPOSITORY}/target")}/release/qrace-control-emulator"
   end
 
   # Starts an emulator of `qblox` or `spirack` until the block is done, and gives the block where it listens.

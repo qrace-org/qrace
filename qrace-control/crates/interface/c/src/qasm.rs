@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -15,16 +15,17 @@
 use std::ffi::c_char;
 use std::panic::AssertUnwindSafe;
 
-use rfqontrol::qasm::parse;
-use rfqontrol::schedule::{
+use qrace_control::qasm::parse;
+use qrace_control::schedule::{
     ConversionOptions, Input, LoopStrategy, convert_to_schedule_with, inspect_program,
 };
-use rfqontrol::{Result, compile_with};
+use qrace_control::{Result, compile_with};
 
 use crate::documents::{
-    RfqCompiledInstructions, RfqDeviceConfig, RfqHardwareConfig, RfqSchedule, free, get, put,
+    QraceControlCompiledInstructions, QraceControlDeviceConfig, QraceControlHardwareConfig,
+    QraceControlSchedule, free, get, put,
 };
-use crate::error::{RfqStatus, run};
+use crate::error::{QraceControlStatus, run};
 use crate::operations::{get_invalid, get_variant};
 use crate::text::{get_array, get_null_error, get_text, set_json};
 
@@ -33,19 +34,22 @@ const MAX_DIMENSIONS: usize = 32;
 
 /// What an OpenQASM 3 program is given when it is converted: the values of its inputs, the files
 /// it includes, how long `1dt` is and the device whose gates are timed.
-pub struct RfqConversionOptions(ConversionOptions);
+pub struct QraceControlConversionOptions(ConversionOptions);
 
 /// Parses an OpenQASM 3 program.
 ///
 /// `*json` becomes the syntax tree, in the shape of the Python package `openqasm3`: each node
-/// an object with its type under `node`. Free it with `rfq_free_string`.
+/// an object with its type under `node`. Free it with `qrace_control_free_string`.
 ///
 /// # Safety
 ///
 /// `qasm` must be a zero-terminated string. `json` must point to memory a pointer can be
 /// written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_qasm_parse(qasm: *const c_char, json: *mut *mut c_char) -> RfqStatus {
+pub unsafe extern "C" fn qrace_control_qasm_parse(
+    qasm: *const c_char,
+    json: *mut *mut c_char,
+) -> QraceControlStatus {
     run(|| {
         // SAFETY: the caller guarantees it is a zero-terminated string.
         let program = unsafe { get_text(qasm, "qasm")? };
@@ -62,18 +66,18 @@ pub unsafe extern "C" fn rfq_qasm_parse(qasm: *const c_char, json: *mut *mut c_c
 /// `highest_hardware_qubit` (a number or null), `calibrations` (`name`, `qubits`,
 /// `argument_count`, `has_result`), `externs` (`name`, `argument_count`) and `frames` (names).
 /// Free it with
-/// `rfq_free_string`.
+/// `qrace_control_free_string`.
 ///
 /// # Safety
 ///
 /// `qasm` must be a zero-terminated string, `options` null or a handle of conversion options, and
 /// `json` must point to memory a pointer can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_qasm_inspect(
+pub unsafe extern "C" fn qrace_control_qasm_inspect(
     qasm: *const c_char,
-    options: *const RfqConversionOptions,
+    options: *const QraceControlConversionOptions,
     json: *mut *mut c_char,
-) -> RfqStatus {
+) -> QraceControlStatus {
     run(|| {
         // SAFETY: the caller guarantees it is a zero-terminated string.
         let program = unsafe { get_text(qasm, "qasm")? };
@@ -86,21 +90,21 @@ pub unsafe extern "C" fn rfq_qasm_inspect(
 }
 
 /// Converts an OpenQASM 3 program to a schedule of gates that is run once, which
-/// `rfq_compile_to_device` takes.
+/// `qrace_control_compile_to_device` takes.
 ///
 /// `options` is null, or the values of the program's inputs and the files it includes. On success
-/// `*schedule` is a handle to free with `rfq_schedule_free`; on failure it is null.
+/// `*schedule` is a handle to free with `qrace_control_schedule_free`; on failure it is null.
 ///
 /// # Safety
 ///
 /// `qasm` must be a zero-terminated string, `options` null or a handle of conversion options, and
 /// `schedule` must point to memory a pointer can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_convert_to_schedule(
+pub unsafe extern "C" fn qrace_control_convert_to_schedule(
     qasm: *const c_char,
-    options: *const RfqConversionOptions,
-    schedule: *mut *mut RfqSchedule,
-) -> RfqStatus {
+    options: *const QraceControlConversionOptions,
+    schedule: *mut *mut QraceControlSchedule,
+) -> QraceControlStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put(schedule, "schedule", || {
@@ -108,15 +112,15 @@ pub unsafe extern "C" fn rfq_convert_to_schedule(
             let options = get_options(options);
             let tree = parse(program)?;
             let converted = convert_to_schedule_with(&tree, &options)?;
-            Ok(RfqSchedule(converted))
+            Ok(QraceControlSchedule(converted))
         })
     }
 }
 
 /// Compiles an OpenQASM 3 program to instructions, to be run `repetitions` times.
 ///
-/// `options` is null, or as for `rfq_convert_to_schedule`. On success `*compiled` is a handle to
-/// free with `rfq_compiled_instructions_free`; on failure it is null.
+/// `options` is null, or as for `qrace_control_convert_to_schedule`. On success `*compiled` is a handle to
+/// free with `qrace_control_compiled_instructions_free`; on failure it is null.
 ///
 /// # Safety
 ///
@@ -124,14 +128,14 @@ pub unsafe extern "C" fn rfq_convert_to_schedule(
 /// `options` null or a handle of conversion options, and `compiled` must point to memory a pointer
 /// can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_compile(
+pub unsafe extern "C" fn qrace_control_compile(
     qasm: *const c_char,
-    device: *const RfqDeviceConfig,
-    hardware: *const RfqHardwareConfig,
+    device: *const QraceControlDeviceConfig,
+    hardware: *const QraceControlHardwareConfig,
     repetitions: u32,
-    options: *const RfqConversionOptions,
-    compiled: *mut *mut RfqCompiledInstructions,
-) -> RfqStatus {
+    options: *const QraceControlConversionOptions,
+    compiled: *mut *mut QraceControlCompiledInstructions,
+) -> QraceControlStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put(compiled, "compiled", || {
@@ -139,7 +143,7 @@ pub unsafe extern "C" fn rfq_compile(
             let (device, hardware) = (get(device, "device")?, get(hardware, "hardware")?);
             let options = get_options(options);
             let compiled = compile_with(program, repetitions, &device.0, &hardware.0, &options)?;
-            RfqCompiledInstructions::new(compiled)
+            QraceControlCompiledInstructions::new(compiled)
         })
     }
 }
@@ -149,7 +153,9 @@ pub unsafe extern "C" fn rfq_compile(
 /// # Safety
 ///
 /// `options` must be null or a handle of conversion options.
-pub(crate) unsafe fn get_options(options: *const RfqConversionOptions) -> ConversionOptions {
+pub(crate) unsafe fn get_options(
+    options: *const QraceControlConversionOptions,
+) -> ConversionOptions {
     // SAFETY: as the caller guarantees.
     match unsafe { options.as_ref() } {
         Some(options) => options.0.clone(),
@@ -158,20 +164,20 @@ pub(crate) unsafe fn get_options(options: *const RfqConversionOptions) -> Conver
 }
 
 /// Makes conversion options with nothing in them, to be given what a program takes with the
-/// functions below. On success `*options` is a handle to free with `rfq_conversion_options_free`;
+/// functions below. On success `*options` is a handle to free with `qrace_control_conversion_options_free`;
 /// on failure it is null.
 ///
 /// # Safety
 ///
 /// `options` must point to memory a pointer can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_conversion_options_new(
-    options: *mut *mut RfqConversionOptions,
-) -> RfqStatus {
+pub unsafe extern "C" fn qrace_control_conversion_options_new(
+    options: *mut *mut QraceControlConversionOptions,
+) -> QraceControlStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put(options, "options", || {
-            Ok(RfqConversionOptions(ConversionOptions::default()))
+            Ok(QraceControlConversionOptions(ConversionOptions::default()))
         })
     }
 }
@@ -181,7 +187,7 @@ pub unsafe extern "C" fn rfq_conversion_options_new(
 /// With no dimensions, `dimension_count` 0, the input is the one value of `values`. Else it is an
 /// array of those dimensions, each at least 1, whose values are given one after the other, the
 /// last dimension varying fastest, and `count` of them is the product of the dimensions. A name
-/// that was given before is `RFQ_INVALID_INPUT`.
+/// that was given before is `QRACE_CONTROL_INVALID_INPUT`.
 ///
 /// # Safety
 ///
@@ -189,14 +195,14 @@ pub unsafe extern "C" fn rfq_conversion_options_new(
 /// zero-terminated string, `values` an array of `count` values and `dimensions` one of
 /// `dimension_count`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_conversion_options_add_bools(
-    options: *mut RfqConversionOptions,
+pub unsafe extern "C" fn qrace_control_conversion_options_add_bools(
+    options: *mut QraceControlConversionOptions,
     name: *const c_char,
     values: *const bool,
     count: usize,
     dimensions: *const usize,
     dimension_count: usize,
-) -> RfqStatus {
+) -> QraceControlStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         add_input(options, name, dimensions, dimension_count, || {
@@ -207,20 +213,20 @@ pub unsafe extern "C" fn rfq_conversion_options_add_bools(
 }
 
 /// Gives an `input` of the program that is a whole number, or an array of them, as
-/// `rfq_conversion_options_add_bools` does a `bool`.
+/// `qrace_control_conversion_options_add_bools` does a `bool`.
 ///
 /// # Safety
 ///
-/// As for `rfq_conversion_options_add_bools`.
+/// As for `qrace_control_conversion_options_add_bools`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_conversion_options_add_integers(
-    options: *mut RfqConversionOptions,
+pub unsafe extern "C" fn qrace_control_conversion_options_add_integers(
+    options: *mut QraceControlConversionOptions,
     name: *const c_char,
     values: *const i64,
     count: usize,
     dimensions: *const usize,
     dimension_count: usize,
-) -> RfqStatus {
+) -> QraceControlStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         add_input(options, name, dimensions, dimension_count, || {
@@ -231,21 +237,21 @@ pub unsafe extern "C" fn rfq_conversion_options_add_integers(
 }
 
 /// Gives an `input` of the program that is a number, a duration in seconds among them, or an
-/// array of them, as `rfq_conversion_options_add_bools` does a `bool`. A value that is not finite
-/// is `RFQ_INVALID_INPUT`.
+/// array of them, as `qrace_control_conversion_options_add_bools` does a `bool`. A value that is not finite
+/// is `QRACE_CONTROL_INVALID_INPUT`.
 ///
 /// # Safety
 ///
-/// As for `rfq_conversion_options_add_bools`.
+/// As for `qrace_control_conversion_options_add_bools`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_conversion_options_add_floats(
-    options: *mut RfqConversionOptions,
+pub unsafe extern "C" fn qrace_control_conversion_options_add_floats(
+    options: *mut QraceControlConversionOptions,
     name: *const c_char,
     values: *const f64,
     count: usize,
     dimensions: *const usize,
     dimension_count: usize,
-) -> RfqStatus {
+) -> QraceControlStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         add_input(options, name, dimensions, dimension_count, || {
@@ -261,18 +267,18 @@ pub unsafe extern "C" fn rfq_conversion_options_add_floats(
 }
 
 /// Gives the text of a file the program includes, by the name it is included as. A name that was
-/// given before is `RFQ_INVALID_INPUT`.
+/// given before is `QRACE_CONTROL_INVALID_INPUT`.
 ///
 /// # Safety
 ///
 /// `options` must be a handle of conversion options nothing else is using, and `name` and `text`
 /// zero-terminated strings.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_conversion_options_add_include(
-    options: *mut RfqConversionOptions,
+pub unsafe extern "C" fn qrace_control_conversion_options_add_include(
+    options: *mut QraceControlConversionOptions,
     name: *const c_char,
     text: *const c_char,
-) -> RfqStatus {
+) -> QraceControlStatus {
     run(AssertUnwindSafe(|| {
         // SAFETY: as the caller guarantees.
         let (options, name, text) = unsafe {
@@ -297,10 +303,10 @@ pub unsafe extern "C" fn rfq_conversion_options_add_include(
 ///
 /// `options` must be a handle of conversion options nothing else is using.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_conversion_options_set_time_step(
-    options: *mut RfqConversionOptions,
+pub unsafe extern "C" fn qrace_control_conversion_options_set_time_step(
+    options: *mut QraceControlConversionOptions,
     time_step: f64,
-) -> RfqStatus {
+) -> QraceControlStatus {
     run(AssertUnwindSafe(|| {
         // SAFETY: as the caller guarantees.
         unsafe { get_options_mut(options) }?.time_step = Some(time_step);
@@ -309,16 +315,16 @@ pub unsafe extern "C" fn rfq_conversion_options_set_time_step(
 }
 
 /// Sets the most operations the schedule may have; a program that needs more is
-/// `RFQ_STATUS_UNSUPPORTED`.
+/// `QRACE_CONTROL_STATUS_UNSUPPORTED`.
 ///
 /// # Safety
 ///
 /// `options` must be a handle of conversion options nothing else is using.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_conversion_options_set_max_operations(
-    options: *mut RfqConversionOptions,
+pub unsafe extern "C" fn qrace_control_conversion_options_set_max_operations(
+    options: *mut QraceControlConversionOptions,
     max_operations: u64,
-) -> RfqStatus {
+) -> QraceControlStatus {
     run(AssertUnwindSafe(|| {
         // SAFETY: as the caller guarantees.
         unsafe { get_options_mut(options) }?.max_operations = Some(max_operations);
@@ -327,7 +333,7 @@ pub unsafe extern "C" fn rfq_conversion_options_set_max_operations(
 }
 
 /// Gives the device the program is for, which says how long its gates take: a `durationof` or a
-/// `stretch` of them needs it, to be converted or to have its outputs worked out. `rfq_compile`
+/// `stretch` of them needs it, to be converted or to have its outputs worked out. `qrace_control_compile`
 /// uses the device it compiles for, whatever is given here. The options keep a copy.
 ///
 /// # Safety
@@ -335,10 +341,10 @@ pub unsafe extern "C" fn rfq_conversion_options_set_max_operations(
 /// `options` must be a handle of conversion options nothing else is using, and `device` a handle
 /// of a device configuration.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_conversion_options_set_device(
-    options: *mut RfqConversionOptions,
-    device: *const RfqDeviceConfig,
-) -> RfqStatus {
+pub unsafe extern "C" fn qrace_control_conversion_options_set_device(
+    options: *mut QraceControlConversionOptions,
+    device: *const QraceControlDeviceConfig,
+) -> QraceControlStatus {
     run(AssertUnwindSafe(|| {
         // SAFETY: as the caller guarantees.
         let (options, device) = unsafe { (get_options_mut(options)?, get(device, "device")?) };
@@ -348,17 +354,17 @@ pub unsafe extern "C" fn rfq_conversion_options_set_device(
 }
 
 /// Says how a `for` over a range is converted whose passes differ only in what a loop of the
-/// instrument can step: `strategy` is an `RfqLoopStrategy`. It is such a loop unless the
-/// strategy is `RFQ_LOOP_STRATEGY_UNROLLED`, which writes every loop out, pass after pass.
+/// instrument can step: `strategy` is an `QraceControlLoopStrategy`. It is such a loop unless the
+/// strategy is `QRACE_CONTROL_LOOP_STRATEGY_UNROLLED`, which writes every loop out, pass after pass.
 ///
 /// # Safety
 ///
 /// `options` must be a handle of conversion options nothing else is using.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_conversion_options_set_loop_strategy(
-    options: *mut RfqConversionOptions,
+pub unsafe extern "C" fn qrace_control_conversion_options_set_loop_strategy(
+    options: *mut QraceControlConversionOptions,
     strategy: u32,
-) -> RfqStatus {
+) -> QraceControlStatus {
     let strategies = [LoopStrategy::Realtime, LoopStrategy::Unrolled];
     run(AssertUnwindSafe(|| {
         let strategy = get_variant(strategy, "strategy", &strategies)?;
@@ -374,7 +380,9 @@ pub unsafe extern "C" fn rfq_conversion_options_set_loop_strategy(
 ///
 /// `options` must be null or a handle that was not freed before.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_conversion_options_free(options: *mut RfqConversionOptions) {
+pub unsafe extern "C" fn qrace_control_conversion_options_free(
+    options: *mut QraceControlConversionOptions,
+) {
     // SAFETY: as the caller guarantees.
     unsafe { free(options) }
 }
@@ -388,7 +396,7 @@ pub unsafe extern "C" fn rfq_conversion_options_free(options: *mut RfqConversion
 // The lifetime `'a` is how long the borrow lasts. The compiler cannot see it behind a raw
 // pointer, so the caller of this function answers for it.
 unsafe fn get_options_mut<'a>(
-    options: *mut RfqConversionOptions,
+    options: *mut QraceControlConversionOptions,
 ) -> Result<&'a mut ConversionOptions> {
     // SAFETY: as the caller guarantees.
     let Some(handle) = (unsafe { options.as_mut() }) else {
@@ -401,14 +409,14 @@ unsafe fn get_options_mut<'a>(
 ///
 /// # Safety
 ///
-/// `options`, `name` and `dimensions` must be as `rfq_conversion_options_add_bools` requires.
+/// `options`, `name` and `dimensions` must be as `qrace_control_conversion_options_add_bools` requires.
 unsafe fn add_input(
-    options: *mut RfqConversionOptions,
+    options: *mut QraceControlConversionOptions,
     name: *const c_char,
     dimensions: *const usize,
     dimension_count: usize,
     read: impl FnOnce() -> Result<Vec<Input>>,
-) -> RfqStatus {
+) -> QraceControlStatus {
     run(AssertUnwindSafe(|| {
         // SAFETY: as the caller guarantees.
         let (options, name, dimensions) = unsafe {

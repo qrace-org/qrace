@@ -1,8 +1,8 @@
 {
-  "name": "@placeholder/alqontrol",
+  "name": "qrace",
   "version": "2026.12.0",
   "private": true,
-  "description": "Quantum circuits as OpenQASM 3 programs: built, drawn, simulated and run on backends. The name is a placeholder.",
+  "description": "Quantum circuits as OpenQASM 3 programs: built, drawn, simulated and run on backends.",
   "license": "Apache-2.0",
   "engines": {
     "node": ">=22"

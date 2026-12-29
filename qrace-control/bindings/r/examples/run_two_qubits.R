@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -19,7 +19,7 @@
 # files, such as the two_qubits ones of crates/interface/rust/examples/data, and a current in amperes for each DAC of
 # the module from 0 up: the bias of the flux line of each qubit.
 
-library(rfqontrol)
+library(qrace.control)
 
 SHOTS <- 1024
 # A flux bias goes to its value at 10 mA a second, in steps of 0.1 mA.
@@ -38,7 +38,7 @@ set_biases <- function(port, address, currents) {
       previous <- c(previous, spi_rack_current(rack, address, dac))
       spi_rack_set_current(rack, address, dac, currents[[dac + 1]])
     },
-    rfqontrol_error = function(error) {
+    control_error = function(error) {
       for (dac in seq_along(previous) - 1) {
         spi_rack_set_current(rack, address, dac, previous[[dac + 1]])
       }

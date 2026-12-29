@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -13,7 +13,7 @@
 import 'dart:async';
 
 import 'documents.dart';
-import 'generated/rfqontrol_tuner/api.dart' as layer;
+import 'generated/qrace_tuner/api.dart' as layer;
 import 'run.dart';
 
 /// A node of a tune that starts or has run, for its elements, which are qubits or couplers. Its run is null as it
@@ -115,7 +115,7 @@ final class Session {
   Future<DeviceState> getDeviceState() async => makeDeviceState(await layer.getDeviceState(_handle));
 
   /// Gives the chip as calibrated, as OpenPulse: a program that includes it as `device.inc` runs the calibrated
-  /// gates through rfqontrol.
+  /// gates through qrace-control.
   Future<String> getDeviceFile() async => (await layer.getDeviceFile(_handle))!;
 
   /// Closes the connections, once the calls before it are done. A tune is stopped, as by [stop], and they close as it

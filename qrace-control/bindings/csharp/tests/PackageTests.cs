@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -11,9 +11,9 @@
 // that they have been altered from the originals.
 
 using System.Text;
-using Rfqontrol.Tests.Utils;
+using Qrace.Control.Tests.Utils;
 
-namespace Rfqontrol.Tests;
+namespace Qrace.Control.Tests;
 
 public class PackageTests
 {
@@ -32,7 +32,7 @@ public class PackageTests
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         var cargoHome = Environment.GetEnvironmentVariable("CARGO_HOME") ?? Path.Combine(home, ".cargo");
         var libraries = Directory.GetFiles(
-            Repository.GetPath("bindings/csharp/runtimes"), "*rfqontrol*", SearchOption.AllDirectories);
+            Repository.GetPath("bindings/csharp/runtimes"), "*qrace-control*", SearchOption.AllDirectories);
 
         foreach (var file in libraries.Append(typeof(Cluster).Assembly.Location))
         {

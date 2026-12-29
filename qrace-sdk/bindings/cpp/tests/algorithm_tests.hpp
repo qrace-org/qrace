@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -19,17 +19,17 @@
 #include <string>
 #include <vector>
 
-#include <alqontrol.hpp>
+#include <qrace.hpp>
 
 #include "utils/testing.hpp"
 
 /// Checks how likely each value of the qubits of a circuit is, where every value that is not named never is.
 inline void require_probabilities(
     const std::map<std::string, double>& expected,
-    const alqontrol::QuantumCircuit& circuit
+    const qrace::QuantumCircuit& circuit
 ) {
     double named = 0;
-    const std::map<std::string, double> probabilities = alqontrol::get_statevector(circuit).probabilities_dict();
+    const std::map<std::string, double> probabilities = qrace::get_statevector(circuit).probabilities_dict();
     for (const auto& [bits, probability] : expected) {
         require(probabilities.count(bits) == 1, bits + " is never measured");
         require_near(probability, probabilities.at(bits));
@@ -39,7 +39,7 @@ inline void require_probabilities(
 }
 
 inline std::vector<Test> algorithm_tests() {
-    using namespace alqontrol;
+    using namespace qrace;
     static const double pi = std::acos(-1.0);
     return {
         {"the Fourier transform of 0 has every value alike", [] {

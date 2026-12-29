@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -13,9 +13,9 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
-using RfqontrolTuner.Tests.Utils;
+using Qrace.Tuner.Tests.Utils;
 
-namespace RfqontrolTuner.Tests;
+namespace Qrace.Tuner.Tests;
 
 public class SessionTests
 {
@@ -104,7 +104,7 @@ public class SessionTests
         using var chip = new TwoTransmons();
         using var session = chip.OpenSession();
 
-        var error = Assert.Throws<RfqontrolTunerException>(() => session.Tune(Rabi, _ => session.Stop()));
+        var error = Assert.Throws<TunerException>(() => session.Tune(Rabi, _ => session.Stop()));
 
         Assert.Equal(ErrorKind.Stopped, error.Kind);
         Assert.Contains("q06", session.RunNode(Resonator).Fits);
@@ -121,7 +121,7 @@ public class SessionTests
 
         session.Stop();
 
-        var error = await Assert.ThrowsAsync<RfqontrolTunerException>(() => tuning);
+        var error = await Assert.ThrowsAsync<TunerException>(() => tuning);
         Assert.Equal(ErrorKind.Stopped, error.Kind);
     }
 
@@ -140,7 +140,7 @@ public class SessionTests
         var duration = watch.Elapsed;
 
         Assert.True(duration < TimeSpan.FromMilliseconds(100), $"Stop took {duration}");
-        var error = await Assert.ThrowsAsync<RfqontrolTunerException>(() => running);
+        var error = await Assert.ThrowsAsync<TunerException>(() => running);
         Assert.Equal(ErrorKind.Stopped, error.Kind);
     }
 
@@ -205,7 +205,7 @@ public class SessionTests
         using var chip = new TwoTransmons();
         using var session = chip.OpenSession();
 
-        var error = Assert.Throws<RfqontrolTunerException>(() => session.Tune("rabi"));
+        var error = Assert.Throws<TunerException>(() => session.Tune("rabi"));
 
         Assert.Equal(ErrorKind.InvalidInput, error.Kind);
         Assert.Contains("rabi", error.Message, StringComparison.Ordinal);
@@ -214,7 +214,7 @@ public class SessionTests
     [Fact]
     public void A_cluster_that_is_not_there_is_a_connection_error()
     {
-        var error = Assert.Throws<RfqontrolTunerException>(() => Session.Open(TwoTransmons.GetOptions(Nowhere)));
+        var error = Assert.Throws<TunerException>(() => Session.Open(TwoTransmons.GetOptions(Nowhere)));
 
         Assert.Equal(ErrorKind.Connection, error.Kind);
     }
@@ -226,7 +226,7 @@ public class SessionTests
         using var session = chip.OpenSession();
         var nodes = new HashSet<string>();
 
-        var error = Assert.Throws<RfqontrolTunerException>(() => session.Tune(Rabi, progress =>
+        var error = Assert.Throws<TunerException>(() => session.Tune(Rabi, progress =>
         {
             nodes.Add(progress.Node);
             session.Dispose();
@@ -321,7 +321,7 @@ public class SessionTests
     private static void AssertInTune(Func<object> call)
     {
         var watch = Stopwatch.StartNew();
-        var error = Assert.Throws<RfqontrolTunerException>(call);
+        var error = Assert.Throws<TunerException>(call);
 
         Assert.Equal(ErrorKind.InvalidInput, error.Kind);
         Assert.Contains("in a tune", error.Message, StringComparison.Ordinal);

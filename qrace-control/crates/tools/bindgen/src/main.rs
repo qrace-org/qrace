@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -17,11 +17,11 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
-use rfqontrol_bindgen::error::{Error, Result};
-use rfqontrol_bindgen::files::{GeneratedFile, find_changed_files, find_foreign_files};
-use rfqontrol_bindgen::files::{find_leftover_files, remove_leftover_files, write_files};
-use rfqontrol_bindgen::languages::{LANGUAGES, find_language, generate};
-use rfqontrol_bindgen::{get_abi_file, read_abi, read_abi_file};
+use qrace_control_bindgen::error::{Error, Result};
+use qrace_control_bindgen::files::{GeneratedFile, find_changed_files, find_foreign_files};
+use qrace_control_bindgen::files::{find_leftover_files, remove_leftover_files, write_files};
+use qrace_control_bindgen::languages::{LANGUAGES, find_language, generate};
+use qrace_control_bindgen::{get_abi_file, read_abi, read_abi_file};
 
 #[derive(Parser)]
 #[command(version, about)]
@@ -37,7 +37,7 @@ enum Command {
         /// The folder of the crate, which holds its `Cargo.toml` and, if it needs one, its
         /// `bindings.toml`.
         crate_dir: PathBuf,
-        /// What the name of every function of the ABI starts with, such as `rfq_`.
+        /// What the name of every function of the ABI starts with, such as `qrace_control_`.
         #[arg(long)]
         prefix: String,
         /// Write nothing, and fail if `abi.json` is not what would be written.

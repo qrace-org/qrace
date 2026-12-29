@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -16,13 +16,13 @@
 //! What it is expected to measure is its mean over many shots.
 //!
 //! ```
-//! use alqontrol_observables::{Complex64, SparsePauliOp, get_expectation_value_of_amplitudes};
+//! use qrace_sdk_observables::{Complex64, SparsePauliOp, get_expectation_value_of_amplitudes};
 //!
 //! let operator = SparsePauliOp::from_list(&[("Z", 1.0)])?;
 //! let one = [Complex64::ZERO, Complex64::ONE];
 //!
 //! assert_eq!(get_expectation_value_of_amplitudes(&one, &operator)?, -1.0);
-//! # Ok::<(), rfqontrol_error::Error>(())
+//! # Ok::<(), qrace_control_error::Error>(())
 //! ```
 
 mod expectation;

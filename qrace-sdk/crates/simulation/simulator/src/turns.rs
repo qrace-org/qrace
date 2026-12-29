@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,14 +14,14 @@
 
 use std::f64::consts::PI;
 
-use alqontrol_evaluator::{
+use num_complex::Complex64;
+use qrace_control_error::{Error, ErrorKind, Result};
+use qrace_control_gates::one_qubit::{X, Z, get_inverse, multiply, scale};
+use qrace_control_qasm::ast::Program;
+use qrace_sdk_evaluator::{
     Evaluation, Gate, Instruction, Matrix, Operation, Roundings, bind_inputs, evaluate_moved,
     get_input_names,
 };
-use num_complex::Complex64;
-use rfqontrol_error::{Error, ErrorKind, Result};
-use rfqontrol_gates::one_qubit::{X, Z, get_inverse, multiply, scale};
-use rfqontrol_qasm::ast::Program;
 
 /// The largest size of an input. Next to a larger one a step that is not lost in rounding is so
 /// wide that a gate may turn whole circles in it.

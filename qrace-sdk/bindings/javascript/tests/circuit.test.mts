@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { AlqontrolError, QuantumCircuit } from '@placeholder/alqontrol';
+import { QraceError, QuantumCircuit } from 'qrace';
 
 import { newBellPair } from './utils/circuits.mts';
 
@@ -51,8 +51,8 @@ test('a mistake in a program is thrown with its line and column', () => {
   assert.throws(
     () => QuantumCircuit.fromQasm('qubit q;\n\n  ¤'),
     (error) => {
-      assert.ok(error instanceof AlqontrolError);
-      assert.equal(error.name, 'AlqontrolError');
+      assert.ok(error instanceof QraceError);
+      assert.equal(error.name, 'QraceError');
       assert.equal(error.kind, 'invalid input');
       assert.equal(error.line, 3);
       assert.equal(error.column, 3);
@@ -162,7 +162,7 @@ test('a circuit is closed at the end of its block, and refused after', () => {
   }
 
   closed.close();
-  const refusal = { name: 'AlqontrolError', message: 'invalid input: the circuit is closed' };
+  const refusal = { name: 'QraceError', message: 'invalid input: the circuit is closed' };
   assert.throws(() => closed.h(0), refusal);
   assert.throws(() => closed.measure([], []), refusal);
 });

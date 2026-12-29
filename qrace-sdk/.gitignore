@@ -34,5 +34,5 @@
 /bindings/swift/lib/
 /bindings/swift/packages/
 /bindings/python/packages/
-/bindings/python/src/alqontrol/_native/
+/bindings/python/src/qrace/_native/
 __pycache__/

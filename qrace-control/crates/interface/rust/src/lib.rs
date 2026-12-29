@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -28,35 +28,35 @@
 
 use std::collections::BTreeMap;
 
-pub use rfqontrol_error::{Detail, Error, ErrorKind, Position, Result, ValueFault};
+pub use qrace_control_error::{Detail, Error, ErrorKind, Position, Result, ValueFault};
 
 /// OpenQASM 3: the parser and the syntax tree.
 pub mod qasm {
-    pub use rfqontrol_qasm::*;
+    pub use qrace_control_qasm::*;
 }
 
 /// The maths of gates: their matrices, and the gates a matrix is taken apart into.
 pub mod gates {
-    pub use rfqontrol_gates::*;
+    pub use qrace_control_gates::*;
 }
 
 /// Schedules: gates and pulses, the device configuration, and what is played and acquired, on
 /// which port and clock, and when.
 pub mod schedule {
-    pub use rfqontrol_schedule::*;
+    pub use qrace_control_schedule::*;
 }
 
 /// Qblox clusters: the hardware configuration, the compiler and the instrument itself.
 pub mod qblox {
-    pub use rfqontrol_qblox::compile::*;
-    pub use rfqontrol_qblox::config::*;
-    pub use rfqontrol_qblox::results::*;
-    pub use rfqontrol_qblox::transport::*;
+    pub use qrace_control_qblox::compile::*;
+    pub use qrace_control_qblox::config::*;
+    pub use qrace_control_qblox::results::*;
+    pub use qrace_control_qblox::transport::*;
 }
 
 /// Qblox SPI racks: currents on S4g modules and voltages on D5a modules.
 pub mod spirack {
-    pub use rfqontrol_spirack::*;
+    pub use qrace_control_spirack::*;
 }
 
 /// Compiles an OpenQASM 3 program to instructions for the instruments of a hardware

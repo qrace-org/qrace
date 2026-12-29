@@ -1,6 +1,6 @@
-# This code is part of alqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -16,8 +16,8 @@ import pytest
 from utils import files
 from utils.circuits import make_bell_pair
 
-import alqontrol
-from alqontrol import AlqontrolError, Condition, ErrorKind, Instruction, QuantumCircuit, Register
+import qrace
+from qrace import Condition, ErrorKind, Instruction, QraceError, QuantumCircuit, Register
 
 PARAMETRIC_PROGRAM = "input float theta; input float phi; qubit q; rx(theta) q; rz(phi) q;"
 
@@ -38,7 +38,7 @@ def test_a_circuit_is_read_from_a_file():
 
 
 def test_a_mistake_in_a_program_is_raised_with_its_line_and_column():
-    with pytest.raises(AlqontrolError, match="unexpected character '¤'") as caught:
+    with pytest.raises(QraceError, match="unexpected character '¤'") as caught:
         QuantumCircuit.from_qasm("qubit q;\n\n  ¤")
 
     error = caught.value
@@ -48,7 +48,7 @@ def test_a_mistake_in_a_program_is_raised_with_its_line_and_column():
 def test_a_gate_on_a_qubit_the_circuit_lacks_is_refused_and_leaves_it_as_it_was():
     circuit = QuantumCircuit(2)
 
-    with pytest.raises(AlqontrolError, match="there is no qubit 2: the circuit has 2") as caught:
+    with pytest.raises(QraceError, match="there is no qubit 2: the circuit has 2") as caught:
         circuit.h(2)
 
     assert caught.value.line is None
@@ -65,7 +65,7 @@ def test_qubits_are_one_or_any_collection():
 
 
 def test_lists_of_qubits_and_bits_that_differ_in_length_are_refused():
-    with pytest.raises(AlqontrolError, match="2 qubits cannot be measured into 1 bits") as caught:
+    with pytest.raises(QraceError, match="2 qubits cannot be measured into 1 bits") as caught:
         QuantumCircuit(2, 2).measure([0, 1], [0])
 
     assert caught.value.kind is ErrorKind.INVALID_INPUT
@@ -95,7 +95,7 @@ def test_a_name_in_an_angle_is_a_new_parameter_of_the_circuit():
 
     assert circuit.parameters == ["theta", "phi"]
     assert "rx(2 * theta) q[0];\nU(theta, 0.1, phi) q[0];" in circuit.to_qasm()
-    with pytest.raises(AlqontrolError, match="'inf' is no angle"):
+    with pytest.raises(QraceError, match="'inf' is no angle"):
         circuit.u("theta", float("inf"), 0, 0)
 
 
@@ -104,7 +104,7 @@ def test_a_parameter_is_given_a_value_in_a_new_circuit():
 
     assert circuit.assign_parameters({"phi": 0.5}).parameters == ["theta"]
     assert circuit.parameters == ["theta", "phi"]
-    with pytest.raises(AlqontrolError, match="no input named 'lam'"):
+    with pytest.raises(QraceError, match="no input named 'lam'"):
         circuit.assign_parameters({"lam": 1})
 
 
@@ -137,10 +137,10 @@ def test_a_circuit_that_is_closed_is_refused():
     with pytest.raises(ValueError, match="the QuantumCircuit is closed"):
         circuit.h(0)
     with pytest.raises(ValueError, match="the QuantumCircuit is closed"):
-        alqontrol.simulate(circuit)
+        qrace.simulate(circuit)
 
 
 def test_a_program_is_formatted_and_converted():
-    assert alqontrol.format_qasm("qubit   q;h    q;") == "qubit q;\nh q;\n"
-    converted = alqontrol.convert_qasm2('OPENQASM 2.0;\ninclude "qelib1.inc";')
+    assert qrace.format_qasm("qubit   q;h    q;") == "qubit q;\nh q;\n"
+    converted = qrace.convert_qasm2('OPENQASM 2.0;\ninclude "qelib1.inc";')
     assert converted == 'OPENQASM 3.0;\ninclude "stdgates.inc";'

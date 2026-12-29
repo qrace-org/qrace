@@ -1,7 +1,7 @@
 #!/bin/sh
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -24,13 +24,13 @@ trap 'rm -rf "$work_dir"' EXIT
 "$ruby_dir/scripts/build-libraries.sh" >&2
 mkdir -p "$ruby_dir/packages" "$work_dir/native"
 cd "$ruby_dir"
-cp -R README.md rfqontrol.gemspec lib generated examples "$work_dir"
+cp -R README.md qrace-control.gemspec lib generated examples "$work_dir"
 case "$(uname -s)" in
 Darwin) cp -R native/macos-* "$work_dir/native" ;;
 *) cp -R "native/linux-$(uname -m)" "$work_dir/native" ;;
 esac
 cp "$repository_dir/LICENSE" "$repository_dir/NOTICE" "$work_dir"
 cd "$work_dir"
-gem build rfqontrol.gemspec >&2
+gem build qrace-control.gemspec >&2
 cp ./*.gem "$ruby_dir/packages"
 echo "$ruby_dir/packages/$(ls ./*.gem | sed 's|^./||')"

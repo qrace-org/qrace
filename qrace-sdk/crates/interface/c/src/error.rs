@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -16,12 +16,12 @@ use std::cell::RefCell;
 use std::ffi::{CStr, CString, c_char};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use alqontrol::{Error, ErrorKind, Result};
+use qrace_sdk::{Error, ErrorKind, Result};
 
 /// What the message of a fault of the library starts with, as that of another starts with its
 /// kind.
 const INTERNAL_LABEL: &str = "internal error";
-const PANIC_REASON: &str = "alqontrol panicked; please report this";
+const PANIC_REASON: &str = "qrace panicked; please report this";
 /// What a thread with no last error reads as its message.
 const NO_MESSAGE: &CStr = c"";
 
@@ -34,28 +34,28 @@ thread_local! {
     static LAST_ERROR: RefCell<LastError> = RefCell::new(LastError::new());
 }
 
-/// What a call came to. Anything but `ALQ_OK` is a failure.
+/// What a call came to. Anything but `QRACE_OK` is a failure.
 ///
-/// The numbers are those of rfqontrol's `RfqStatus`, which has more of them: alqontrol has no
+/// The numbers are those of qrace-control's `QraceControlStatus`, which has more of them: qrace has no
 /// instrument to fail.
 #[repr(i32)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[allow(non_camel_case_types, clippy::upper_case_acronyms)]
-pub enum AlqStatus {
-    ALQ_OK = 0,
+pub enum QraceStatus {
+    QRACE_OK = 0,
     /// A server could not be reached, or the connection broke.
-    ALQ_CONNECTION_ERROR = 1,
+    QRACE_CONNECTION_ERROR = 1,
     /// A server did not answer in time.
-    ALQ_TIMEOUT = 2,
+    QRACE_TIMEOUT = 2,
     /// A server or a quantum computer reported a failure of its own, such as a job that failed.
-    ALQ_BACKEND_ERROR = 4,
+    QRACE_BACKEND_ERROR = 4,
     /// What is asked is not supported: a statement that is not simulated yet, or a circuit of
     /// more qubits than fit in memory.
-    ALQ_UNSUPPORTED = 5,
+    QRACE_UNSUPPORTED = 5,
     /// The caller passed a value that cannot be used.
-    ALQ_INVALID_INPUT = 6,
-    /// A fault in alqontrol itself.
-    ALQ_INTERNAL_ERROR = 7,
+    QRACE_INVALID_INPUT = 6,
+    /// A fault in qrace itself.
+    QRACE_INTERNAL_ERROR = 7,
 }
 
 /// The message of the last failure on the calling thread, or an empty string if it has had
@@ -64,7 +64,7 @@ pub enum AlqStatus {
 /// The library owns the string: do not free it. It is valid until the next call of the calling
 /// thread that fails. Never null.
 #[unsafe(no_mangle)]
-pub extern "C" fn alq_last_error_message() -> *const c_char {
+pub extern "C" fn qrace_last_error_message() -> *const c_char {
     let message = LAST_ERROR.try_with(|last| last.borrow().message.as_ptr());
     message.unwrap_or(NO_MESSAGE.as_ptr())
 }
@@ -72,29 +72,29 @@ pub extern "C" fn alq_last_error_message() -> *const c_char {
 /// The line of the program that the last failure on the calling thread is in, from 1, or 0 if
 /// the failure is not at a place in a program.
 #[unsafe(no_mangle)]
-pub extern "C" fn alq_last_error_line() -> u32 {
+pub extern "C" fn qrace_last_error_line() -> u32 {
     let line = LAST_ERROR.try_with(|last| last.borrow().line);
     line.unwrap_or(0)
 }
 
 /// The column of the program that the last failure on the calling thread is at, from 1 and in
-/// characters, or 0 as `alq_last_error_line` is.
+/// characters, or 0 as `qrace_last_error_line` is.
 #[unsafe(no_mangle)]
-pub extern "C" fn alq_last_error_column() -> u32 {
+pub extern "C" fn qrace_last_error_column() -> u32 {
     let column = LAST_ERROR.try_with(|last| last.borrow().column);
     column.unwrap_or(0)
 }
 
 /// Runs what a function of the ABI does, and gives its status. A failure becomes the last
 /// error of the thread.
-pub(crate) fn run(action: impl FnOnce() -> Result<()>) -> AlqStatus {
+pub(crate) fn run(action: impl FnOnce() -> Result<()>) -> QraceStatus {
     // A panic that went on into C would be undefined behaviour, so it is caught here.
     // `AssertUnwindSafe` accepts that a handle the action was changing may be left half
-    // changed: the caller is told so by `ALQ_INTERNAL_ERROR`.
+    // changed: the caller is told so by `QRACE_INTERNAL_ERROR`.
     let (status, failure) = match catch_unwind(AssertUnwindSafe(action)) {
-        Ok(Ok(())) => return AlqStatus::ALQ_OK,
+        Ok(Ok(())) => return QraceStatus::QRACE_OK,
         Ok(Err(error)) => (get_status(error.kind), LastError::from_error(&error)),
-        Err(_) => (AlqStatus::ALQ_INTERNAL_ERROR, LastError::from_panic()),
+        Err(_) => (QraceStatus::QRACE_INTERNAL_ERROR, LastError::from_panic()),
     };
     // A thread that is ending keeps no last error: the status is all it is told.
     let _ = LAST_ERROR.try_with(|last| last.replace(failure));
@@ -126,7 +126,7 @@ impl LastError {
             None => (0, 0),
         };
         let message = match get_status(error.kind) {
-            AlqStatus::ALQ_INTERNAL_ERROR => get_fault_message(&error.message),
+            QraceStatus::QRACE_INTERNAL_ERROR => get_fault_message(&error.message),
             _ => error.to_string(),
         };
         Self {
@@ -156,27 +156,27 @@ pub(crate) fn get_invalid(message: String) -> Error {
     Error::new(ErrorKind::InvalidInput, message)
 }
 
-/// A fault of the library, which its caller is told as `ALQ_INTERNAL_ERROR`.
+/// A fault of the library, which its caller is told as `QRACE_INTERNAL_ERROR`.
 ///
-/// rfqontrol's error has no kind for one, so it is of a kind alqontrol gives for nothing
+/// qrace-control's error has no kind for one, so it is of a kind qrace gives for nothing
 /// else.
 pub(crate) fn get_internal_error(message: &str) -> Error {
     Error::new(ErrorKind::Protocol, message)
 }
 
 /// The status a kind of error is told as.
-fn get_status(kind: ErrorKind) -> AlqStatus {
+fn get_status(kind: ErrorKind) -> QraceStatus {
     match kind {
-        ErrorKind::Connection => AlqStatus::ALQ_CONNECTION_ERROR,
-        ErrorKind::Timeout => AlqStatus::ALQ_TIMEOUT,
-        // What rfqontrol calls an instrument is a server or a quantum computer here.
-        ErrorKind::Instrument => AlqStatus::ALQ_BACKEND_ERROR,
-        ErrorKind::Unsupported => AlqStatus::ALQ_UNSUPPORTED,
-        ErrorKind::InvalidInput => AlqStatus::ALQ_INVALID_INPUT,
+        ErrorKind::Connection => QraceStatus::QRACE_CONNECTION_ERROR,
+        ErrorKind::Timeout => QraceStatus::QRACE_TIMEOUT,
+        // What qrace-control calls an instrument is a server or a quantum computer here.
+        ErrorKind::Instrument => QraceStatus::QRACE_BACKEND_ERROR,
+        ErrorKind::Unsupported => QraceStatus::QRACE_UNSUPPORTED,
+        ErrorKind::InvalidInput => QraceStatus::QRACE_INVALID_INPUT,
         // The kind `get_internal_error` gives.
-        ErrorKind::Protocol => AlqStatus::ALQ_INTERNAL_ERROR,
-        // A kind this library does not know is reported as internal too: rfqontrol may add one.
-        _ => AlqStatus::ALQ_INTERNAL_ERROR,
+        ErrorKind::Protocol => QraceStatus::QRACE_INTERNAL_ERROR,
+        // A kind this library does not know is reported as internal too: qrace-control may add one.
+        _ => QraceStatus::QRACE_INTERNAL_ERROR,
     }
 }
 
@@ -192,13 +192,13 @@ fn get_message(message: &str) -> CString {
 
 #[cfg(test)]
 mod tests {
-    use alqontrol::Position;
+    use qrace_sdk::Position;
 
     use super::*;
 
     fn get_last_message() -> String {
         // SAFETY: the message is zero-terminated, and valid until this thread next fails.
-        let message = unsafe { CStr::from_ptr(alq_last_error_message()) };
+        let message = unsafe { CStr::from_ptr(qrace_last_error_message()) };
         message.to_str().unwrap().to_owned()
     }
 
@@ -209,9 +209,9 @@ mod tests {
 
         let status = run(|| panic!("a fault of the library"));
 
-        assert_eq!(status, AlqStatus::ALQ_INTERNAL_ERROR);
-        let expected = "internal error: alqontrol panicked; please report this";
+        assert_eq!(status, QraceStatus::QRACE_INTERNAL_ERROR);
+        let expected = "internal error: qrace panicked; please report this";
         assert_eq!(get_last_message(), expected);
-        assert_eq!((alq_last_error_line(), alq_last_error_column()), (0, 0));
+        assert_eq!((qrace_last_error_line(), qrace_last_error_column()), (0, 0));
     }
 }

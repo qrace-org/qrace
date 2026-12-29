@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -16,18 +16,18 @@ require 'utils/two_qubits'
 
 # Schedules built in code, mirroring tests/test_operations.py and test_schedule.py of the Python package.
 class ScheduleTest < Minitest::Test
-  Operations = Rfqontrol::Operations
+  Operations = Qrace::Control::Operations
   FIXTURES = File.expand_path('../../fixtures', __dir__)
   OVERRIDES = { amp180: 0.4 }.freeze
   DATA = File.expand_path('../../../crates/interface/rust/examples/data', __dir__)
-  DEVICE = Rfqontrol::DeviceConfig.from_file("#{DATA}/device_config.yaml")
-  HARDWARE = Rfqontrol::HardwareConfig.from_file("#{DATA}/hardware_config.json")
+  DEVICE = Qrace::Control::DeviceConfig.from_file("#{DATA}/device_config.yaml")
+  HARDWARE = Qrace::Control::HardwareConfig.from_file("#{DATA}/hardware_config.json")
 
   def test_a_schedule_built_in_code_is_the_one_read_from_json
-    read = Rfqontrol::Schedule.from_file("#{DATA}/gates.json")
+    read = Qrace::Control::Schedule.from_file("#{DATA}/gates.json")
     fields = JSON.parse(read.to_json)
 
-    built = Rfqontrol::ScheduleBuilder.new(name: fields['name'], repetitions: fields['repetitions'])
+    built = Qrace::Control::ScheduleBuilder.new(name: fields['name'], repetitions: fields['repetitions'])
     built.add(Operations.reset(qubits: ['q0']))
     built.add(Operations.h(qubits: ['q0']))
     built.add(Operations.rz(theta: 90, qubit: 'q0'))
@@ -38,52 +38,52 @@ class ScheduleTest < Minitest::Test
   end
 
   def test_operations_are_placed_against_each_other
-    builder = Rfqontrol::ScheduleBuilder.new(name: 'placed', repetitions: 2, clocks: { 'q0.01' => 5.1e9 })
+    builder = Qrace::Control::ScheduleBuilder.new(name: 'placed', repetitions: 2, clocks: { 'q0.01' => 5.1e9 })
     builder.add(pulse, label: 'first')
     builder.add(pulse, ref_op: 'first', ref_pt: :start, ref_pt_new: :center, rel_time: 100e-9)
-    builder.add(pulse, timing_constraints: [Rfqontrol::TimingConstraint.new(ref_schedulable: 'first', rel_time: 1e-6)])
+    builder.add(pulse, timing_constraints: [Qrace::Control::TimingConstraint.new(ref_schedulable: 'first', rel_time: 1e-6)])
 
-    timed = JSON.parse(Rfqontrol.compile_to_device(builder.build, DEVICE).to_json)
+    timed = JSON.parse(Qrace::Control.compile_to_device(builder.build, DEVICE).to_json)
 
     assert_equal [0, 90, 1020], timed['operations'].map { |operation| (operation['time'] * 1e9).round }
   end
 
   def test_every_operation_has_the_arguments_of_the_python_wrapper
     { 'required' => build_required, 'full' => build_full }.each do |name, schedule|
-      expected = Rfqontrol::Schedule.from_file("#{FIXTURES}/operations_#{name}.json")
+      expected = Qrace::Control::Schedule.from_file("#{FIXTURES}/operations_#{name}.json")
 
       assert_equal expected.to_json, schedule.to_json, name
     end
   end
 
   def test_a_schedule_runs_on_a_cluster
-    builder = Rfqontrol::ScheduleBuilder.new(name: 'run', repetitions: 4)
+    builder = Qrace::Control::ScheduleBuilder.new(name: 'run', repetitions: 4)
     builder.add(Operations.reset(qubits: ['q0']))
     builder.add(Operations.x(qubit: 'q0'))
     builder.add(Operations.measure(qubits: ['q0'], average_segment_repetitions: false))
-    timed = Rfqontrol.compile_to_device(builder.build, DEVICE)
-    instructions = Rfqontrol.compile_timed_schedule(timed, hardware: HARDWARE).clusters.fetch('cluster0')
+    timed = Qrace::Control.compile_to_device(builder.build, DEVICE)
+    instructions = Qrace::Control.compile_timed_schedule(timed, hardware: HARDWARE).clusters.fetch('cluster0')
 
     results = Emulator.start('qblox', '--port', '0', '--module', '2=qcm-rf', '--module', '4=qrm-rf') do |address|
-      Rfqontrol::Cluster.connect(address) { |cluster| cluster.run(instructions) }
+      Qrace::Control::Cluster.connect(address) { |cluster| cluster.run(instructions) }
     end
 
     assert_equal 4, results.values.first.repetitions
-    assert_equal timed.to_json, Rfqontrol::TimedSchedule.from_json(timed.to_json).to_json
+    assert_equal timed.to_json, Qrace::Control::TimedSchedule.from_json(timed.to_json).to_json
   end
 
   def test_what_the_library_refuses_is_an_error
-    builder = Rfqontrol::ScheduleBuilder.new
+    builder = Qrace::Control::ScheduleBuilder.new
     refused = [
       -> { Operations.idle_pulse(duration: -1e-9) },
       -> { Operations.cz(control: 'q0', target: 'q0') },
       -> { Operations.measure(qubits: []) },
       -> { Operations.loop_operation(body: Operations.x(qubit: 'q0'), repetitions: 0) },
-      -> { Rfqontrol::ScheduleBuilder.new(repetitions: 0) },
+      -> { Qrace::Control::ScheduleBuilder.new(repetitions: 0) },
       -> { builder.add(pulse, ref_op: 'later').build },
     ]
 
-    refused.each { |call| assert_equal :invalid_input, assert_raises(Rfqontrol::Error, &call).kind }
+    refused.each { |call| assert_equal :invalid_input, assert_raises(Qrace::Control::Error, &call).kind }
     assert_raises(ArgumentError) { builder.add(pulse, ref_pt: :middle) }
     assert_raises(ArgumentError) { Operations.x }
   end
@@ -94,10 +94,10 @@ class ScheduleTest < Minitest::Test
 
   # As build_required of bindings/python/tests/test_golden_schedules.py.
   def build_required
-    builder = Rfqontrol::ScheduleBuilder.new
+    builder = Qrace::Control::ScheduleBuilder.new
     bare = pulse_of(port: 'q0:mw')
     make_required(bare).each { |operation| builder.add(operation) }
-    builder.add(Rfqontrol::ScheduleBuilder.new.add(bare).build)
+    builder.add(Qrace::Control::ScheduleBuilder.new.add(bare).build)
     builder.build
   end
 
@@ -156,11 +156,11 @@ class ScheduleTest < Minitest::Test
     both = Operations.square_pulse(amplitude: Complex(0.1, 0.2), duration: 2e-8, **drive)
     # Only the amplitude of a real pulse steps.
     real = Operations.square_pulse(amplitude: 0.1, duration: 2e-8, **drive)
-    builder = Rfqontrol::ScheduleBuilder.new(name: 'every operation', repetitions: 2,
+    builder = Qrace::Control::ScheduleBuilder.new(name: 'every operation', repetitions: 2,
                                              clocks: { 'q0.01' => 5.1e9, 'q0.ro' => 7e9 }, duration: 1e-3)
     place(builder, both)
     make_full(both, real, drive).each { |operation| builder.add(operation) }
-    builder.add(Rfqontrol::ScheduleBuilder.new(name: 'inner', repetitions: 2).add(both).build)
+    builder.add(Qrace::Control::ScheduleBuilder.new(name: 'inner', repetitions: 2).add(both).build)
     builder.build
   end
 
@@ -169,7 +169,7 @@ class ScheduleTest < Minitest::Test
     builder.add(operation, label: 'first')
     builder.add(operation, label: 'second', rel_time: 1e-7, ref_op: 'first', ref_pt: :start, ref_pt_new: :center)
     builder.add(operation, timing_constraints: [
-                  Rfqontrol::TimingConstraint.new(rel_time: 2e-7, ref_schedulable: 'first', ref_pt: :center,
+                  Qrace::Control::TimingConstraint.new(rel_time: 2e-7, ref_schedulable: 'first', ref_pt: :center,
                                                   ref_pt_new: :end),
                 ])
   end
@@ -239,8 +239,8 @@ class ScheduleTest < Minitest::Test
   def test_a_program_is_converted_to_a_schedule_that_runs_as_often_as_said
     program = "OPENQASM 3.0;\ninclude \"stdgates.inc\";\nqubit q;\nfor int i in [0:3] { delay[i * 20ns + 40ns] q; x q; }"
 
-    converted = Rfqontrol.convert_to_schedule(program, repetitions: 7)
-    unrolled = Rfqontrol.convert_to_schedule(program, repetitions: 7, loop_strategy: :unrolled)
+    converted = Qrace::Control.convert_to_schedule(program, repetitions: 7)
+    unrolled = Qrace::Control.convert_to_schedule(program, repetitions: 7, loop_strategy: :unrolled)
 
     assert_equal 7, JSON.parse(converted.to_json)['repetitions']
     refute_equal converted.to_json, unrolled.to_json
@@ -248,13 +248,13 @@ class ScheduleTest < Minitest::Test
   end
 
   def test_a_program_is_inspected_without_converting_it
-    summary = Rfqontrol.inspect_program("qubit[100] q;\ninclude \"mine.inc\";\ndefcal measure $3 -> bit { }",
+    summary = Qrace::Control.inspect_program("qubit[100] q;\ninclude \"mine.inc\";\ndefcal measure $3 -> bit { }",
                                         includes: { 'mine.inc' => 'creg e[4]; x $9;' })
 
     assert_equal [100], summary.qubit_registers.map(&:size)
     assert_equal ['e'], summary.bit_registers.map(&:name)
     assert_equal 9, summary.highest_hardware_qubit
     assert_equal [['$3']], summary.calibrations.map(&:qubits)
-    assert_nil Rfqontrol.inspect_program('qubit q;').highest_hardware_qubit
+    assert_nil Qrace::Control.inspect_program('qubit q;').highest_hardware_qubit
   end
 end

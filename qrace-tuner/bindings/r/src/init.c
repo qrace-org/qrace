@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -17,11 +17,11 @@
 #include <R_ext/Rdynload.h>
 #include <R_ext/Visibility.h>
 
-extern const R_CallMethodDef rfqontrol_tuner_functions[];
+extern const R_CallMethodDef qrace_tuner_functions[];
 
 // R calls this when it loads the package.
-void attribute_visible R_init_rfqontrol_tuner(DllInfo *library) {
-    R_registerRoutines(library, NULL, rfqontrol_tuner_functions, NULL, NULL);
+void attribute_visible R_init_qrace_tuner(DllInfo *library) {
+    R_registerRoutines(library, NULL, qrace_tuner_functions, NULL, NULL);
     R_useDynamicSymbols(library, FALSE);
     R_forceSymbols(library, TRUE);
 }

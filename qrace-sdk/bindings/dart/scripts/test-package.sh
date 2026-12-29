@@ -1,7 +1,7 @@
 #!/bin/sh
-# This code is part of alqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -30,8 +30,8 @@ name: program
 environment:
   sdk: ^3.8.0
 dependencies:
-  alqontrol:
-    path: ../alqontrol
+  qrace:
+    path: ../qrace
 END
 dart pub get --offline
 
@@ -47,8 +47,8 @@ mkdir compiled
 echo "import 'dart:ffi'; void main() => print(Abi.current());" > bin/system.dart
 system=$(dart run bin/system.dart)
 dart compile exe bin/bell.dart -o compiled/bell
-cp "$work_dir"/alqontrol/lib/src/native/$system/* compiled
-rm -rf "$work_dir/alqontrol/lib"
+cp "$work_dir"/qrace/lib/src/native/$system/* compiled
+rm -rf "$work_dir/qrace/lib"
 compiled/bell > output.txt
 diff "$dart_dir/example/bell.txt" output.txt
 echo "ok"

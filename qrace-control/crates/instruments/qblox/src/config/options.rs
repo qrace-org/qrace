@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -16,7 +16,7 @@
 use std::collections::BTreeMap;
 use std::str::FromStr;
 
-use rfqontrol_schedule::Complex64;
+use qrace_control_schedule::Complex64;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -51,7 +51,7 @@ pub struct HardwareOptions {
     /// What is done to the waveforms of a port and clock before they are uploaded.
     #[serde(default, deserialize_with = "deserialize_map")]
     pub distortion_corrections: BTreeMap<String, DistortionCorrection>,
-    /// Options rfqontrol does not implement. A configuration that sets one for a port and
+    /// Options qrace-control does not implement. A configuration that sets one for a port and
     /// clock in use is refused when compiling, not silently ignored.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub net_zero_pulse_parameters: Option<BTreeMap<String, serde_json::Value>>,
@@ -244,7 +244,7 @@ pub enum DistortionCorrection {
     /// A filter run on the waveforms when compiling.
     Software(SoftwareDistortionCorrection),
     /// The filters of a module's outputs, one set for a real channel and two for a complex
-    /// one. rfqontrol does not set them.
+    /// one. qrace-control does not set them.
     Hardware(HardwareDistortionCorrection),
 }
 
@@ -292,7 +292,7 @@ pub enum DistortionFilter {
     Lfilter { b: Vec<f64>, a: Vec<f64> },
     /// `scipy.signal.sosfilt`, with its second-order sections, each `b0 b1 b2 a0 a1 a2`.
     Sosfilt { sos: Vec<[f64; 6]> },
-    /// A function rfqontrol has none of: compiling a configuration with it is refused.
+    /// A function qrace-control has none of: compiling a configuration with it is refused.
     Other {
         filter_func: String,
         input_var_name: String,

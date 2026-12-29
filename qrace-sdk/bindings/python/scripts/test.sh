@@ -1,7 +1,7 @@
 #!/bin/sh
-# This code is part of alqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -20,5 +20,5 @@ scripts/build-library.sh
 uvx ruff@0.17.8 check .
 uvx ruff@0.17.8 format --check .
 export PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1
-uvx --python 3.10 mypy@2.5.0 --strict --cache-dir=/dev/null -p alqontrol
+uvx --python 3.10 mypy@2.5.0 --strict --cache-dir=/dev/null -p qrace
 uv run --isolated --no-project --python 3.10 --with pytest==9.2.0 pytest -p no:cacheprovider tests

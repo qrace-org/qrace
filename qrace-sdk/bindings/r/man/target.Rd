@@ -1,6 +1,6 @@
-% This code is part of alqontrol.
+% This code is part of qrace.
 %
-% (C) Copyright Chalmers Next Labs 2026
+% (C) Copyright Chalmers Next Labs AB 2026
 %
 % This code is licensed under the Apache License, Version 2.0. You may
 % obtain a copy of this license in the LICENSE file in the root directory
@@ -25,7 +25,7 @@ target_from_device_config(text)
   \item{num_qubits}{How many qubits it has.}
   \item{coupling_map}{A list of the pairs of qubits that a gate can be on.}
   \item{basis_gates}{The names of its gates.}
-  \item{text}{A device configuration of rfqontrol, in JSON or YAML.}
+  \item{text}{A device configuration of qrace-control, in JSON or YAML.}
 }
 \value{
 A target, with its \code{qubits} and its \code{coupling_map}.

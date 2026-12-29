@@ -1,12 +1,12 @@
 # Talking to MSS
 
-BCC and MSS talk over two channels, one in each direction:
+the backend and MSS talk over two channels, one in each direction:
 
-- **MSS → BCC**: signed HTTP calls. See [auth.md](auth.md).
-- **BCC → MSS**: events over a websocket of MSS's, `/devices/ws/{device}`. This page
+- **MSS → the backend**: signed HTTP calls. See [auth.md](auth.md).
+- **the backend → MSS**: events over a websocket of MSS's, `/devices/ws/{device}`. This page
   describes them. The code is in `crates/libs/mss`.
 
-MSS keeps users, projects, QPU seconds and the job's record. BCC keeps the bookings, its own
+MSS keeps users, projects, QPU seconds and the job's record. The backend keeps the bookings, its own
 copy of the users who have booked or submitted, the jobs it runs and the device's parameters.
 
 ## The events
@@ -34,13 +34,13 @@ The socket stays open.
 | `switched_off` | `{"date"}` | API | on `POST /switch/off` |
 | `switched_on` | `{"date"}` | API | on `POST /switch/on` |
 
-MSS never sends requests on the socket. It only answers BCC's events.
+MSS never sends requests on the socket. It only answers the backend's events.
 
 ## The connections
 
 ```mermaid
 flowchart LR
-    subgraph bcc ["one BCC process tree serving device loke"]
+    subgraph qrace-backend ["one the backend process tree serving device loke"]
       API["API<br/>MssClient for loke"]
       Heavy["heavy worker<br/>MssClient for loke"]
       Light1["light worker 1<br/>MssClient for loke"]
@@ -60,12 +60,12 @@ flowchart LR
   whose ping goes unanswered for 20 s. The next event reconnects.
 - **Kept open by the heavy worker.** Each pass of its loop reopens its device's socket if it
   has closed, as when MSS restarts, so that MSS counts the device online again within about
-  `BCC_MSS_MAX_RECONNECTION_DELAY`, or once a job or recalibration the worker is busy with
+  `QRACE_BACKEND_MSS_MAX_RECONNECTION_DELAY`, or once a job or recalibration the worker is busy with
   ends. Its attempts follow the kept events' (below).
-- **The URL** is `BCC_MSS_DEVICE_EVENTS_ENDPOINT`. By default it is `ws://` (or `wss://` for an
-  `https` MSS) on the host and port of `BCC_MSS_MACHINE_ROOT_URL`, path `/devices/ws/<prefix>`.
-- **The handshake is signed** with BCC's private key (`BCC_PRIVATE_KEY_FILE`). See
-  [auth.md](auth.md#how-mss-authenticates-bccs) for the headers and what MSS checks. A
+- **The URL** is `QRACE_BACKEND_MSS_DEVICE_EVENTS_ENDPOINT`. By default it is `ws://` (or `wss://` for an
+  `https` MSS) on the host and port of `QRACE_BACKEND_MSS_MACHINE_ROOT_URL`, path `/devices/ws/<prefix>`.
+- **The handshake is signed** with the backend's private key (`QRACE_BACKEND_PRIVATE_KEY_FILE`). See
+  [auth.md](auth.md#how-mss-authenticates-backends) for the headers and what MSS checks. A
   refused handshake counts as a failed connection attempt.
 - **Online and offline.** MSS shows a device as online while any of its sockets is live and
   it is not switched off. A process that dies without closing its sockets leaves the device
@@ -78,15 +78,15 @@ connection drops before the reply, it reconnects and sends the same event again.
 
 ```mermaid
 sequenceDiagram
-    participant W as BCC process
+    participant W as the backend process
     participant M as MSS
 
-    Note over W: deadline = now + BCC_MSS_RESPONSE_TIMEOUT
+    Note over W: deadline = now + QRACE_BACKEND_MSS_RESPONSE_TIMEOUT
     W->>M: connect, if not connected (signed handshake)
     W->>M: event {id: E1, ...}
     M-->>W: other frames, skipped
     Note over W,M: the connection drops before the reply
-    W->>W: sleep 1 s, then 2, 4, … up to BCC_MSS_MAX_RECONNECTION_DELAY
+    W->>W: sleep 1 s, then 2, 4, … up to QRACE_BACKEND_MSS_MAX_RECONNECTION_DELAY
     W->>M: connect again
     W->>M: event {id: E1, ...} again
     M-->>W: {id: E1, status: "success"}
@@ -95,14 +95,14 @@ sequenceDiagram
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `BCC_MSS_RESPONSE_TIMEOUT` | 120 s | Deadline for the whole operation, retries included. |
-| `BCC_MSS_CONNECTION_MAX_ATTEMPTS` | 5 | Reconnections allowed per event, after the first attempt. |
-| `BCC_MSS_CONNECTION_TIMEOUT` | 5 s | Time to open one connection. |
-| `BCC_MSS_MAX_RECONNECTION_DELAY` | 60 s | Longest sleep between reconnections. |
+| `QRACE_BACKEND_MSS_RESPONSE_TIMEOUT` | 120 s | Deadline for the whole operation, retries included. |
+| `QRACE_BACKEND_MSS_CONNECTION_MAX_ATTEMPTS` | 5 | Reconnections allowed per event, after the first attempt. |
+| `QRACE_BACKEND_MSS_CONNECTION_TIMEOUT` | 5 s | Time to open one connection. |
+| `QRACE_BACKEND_MSS_MAX_RECONNECTION_DELAY` | 60 s | Longest sleep between reconnections. |
 
 - **Errors**: past the deadline or out of attempts, `MssError::Timeout`. A reply whose status
   is not `success`, `MssError::Rejected`.
-- **At least once.** If MSS handled an event but its reply was lost, BCC sends it again with
+- **At least once.** If MSS handled an event but its reply was lost, the backend sends it again with
   the same id. Each event carries the whole job, device or calibration, so handling it twice
   leaves the same state.
 - **Order** is kept within a process, which sends one event at a time. There is no order
@@ -127,9 +127,9 @@ Neither a job nor a worker depends on MSS answering (`send_mss_event`, in
 - While a device has kept events, new ones are kept **behind them** without being sent, so
   MSS gets the device's events in order.
 - **Each pass of a worker's loop** sends its devices' kept events first, oldest first, with a
-  single connection attempt. After a failure it waits `BCC_MSS_MAX_RECONNECTION_DELAY` before
+  single connection attempt. After a failure it waits `QRACE_BACKEND_MSS_MAX_RECONNECTION_DELAY` before
   trying again. A process claims an event while it sends it, so two processes never send the
-  same one; a claim older than twice `BCC_MSS_RESPONSE_TIMEOUT` lapses.
+  same one; a claim older than twice `QRACE_BACKEND_MSS_RESPONSE_TIMEOUT` lapses.
 - An event MSS **refuses** is logged and dropped: sending it again would not change MSS's
   answer.
 - A **switch** is the exception. The API sends it directly, since it is answering MSS's own
@@ -156,14 +156,14 @@ sequenceDiagram
 
 ## Changing an event's schema
 
-`crates/bcc/openapi/openapi.json` publishes the events (`DeviceEvent`, with what each one carries)
+`crates/backend/openapi/openapi.json` publishes the events (`DeviceEvent`, with what each one carries)
 and MSS's `EventResponse`. MSS and the SDK generate their models from it, so it is a
 contract:
 
 - **Nothing undeclared is sent.** The device, calibration and job models declare every field
   they send and drop any other.
 - **Changes are additive.** A new field is optional with a default, so an MSS without it
-  ignores it and an older BCC without it is still read. A field is never renamed, retyped or
+  ignores it and an older the backend without it is still read. A field is never renamed, retyped or
   removed in one release: it is deprecated for one release first.
 - **In order**: add the field here and in the spec; then MSS copies the spec
   (its `dev/openapi/sync.sh`), regenerates its models and stores the field; then the SDK

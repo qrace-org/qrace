@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -11,11 +11,11 @@
 # that they have been altered from the originals.
 """Writes the corpus that shows a device configuration to play what a program writer plays.
 
-The writer is tergite-backend's, on its branch that runs on rfqontrol alone, which parses a circuit and writes an OpenQASM 3 program of
+The writer is tergite-backend's, on its branch that runs on qrace-control alone, which parses a circuit and writes an OpenQASM 3 program of
 `defcal`s for it. For each circuit this keeps the circuit, that program, and the device
 configuration built of the same calibration. Run it with the backend's environment:
 
-    cd <tergite-backend> && uv run python <rfqontrol>/tests/reference/backend_corpus.py
+    cd <tergite-backend> && uv run python <qrace-control>/tests/reference/backend_corpus.py
 
 `bindings/python/tests/test_backend_corpus.py` compares the two compiled.
 """
@@ -38,11 +38,11 @@ from libs.device_parameters import BackendConfig  # noqa: E402
 from libs.quantum_executor.base.circuits import QasmCircuit  # noqa: E402
 from libs.quantum_executor.base import gates  # noqa: E402
 from libs.quantum_executor.base.qasm import to_native_circuit  # noqa: E402
-from libs.quantum_executor.rfqontrol import device as devices  # noqa: E402
-from libs.quantum_executor.rfqontrol.defcals import get_pulse_calibration  # noqa: E402
-from libs.quantum_executor.rfqontrol.executor import _get_hardware_config  # noqa: E402
-from libs.quantum_executor.rfqontrol.program import get_program  # noqa: E402
-from libs.quantum_executor.rfqontrol.waveforms import (  # noqa: E402
+from libs.quantum_executor.qrace-control import device as devices  # noqa: E402
+from libs.quantum_executor.control.defcals import get_pulse_calibration  # noqa: E402
+from libs.quantum_executor.control.executor import _get_hardware_config  # noqa: E402
+from libs.quantum_executor.control.program import get_program  # noqa: E402
+from libs.quantum_executor.control.waveforms import (  # noqa: E402
     get_drag_samples,
     get_soft_square_samples,
 )

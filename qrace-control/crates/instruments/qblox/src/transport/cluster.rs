@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use rfqontrol_error::{Error, ErrorKind, Result};
+use qrace_control_error::{Error, ErrorKind, Result};
 
 use super::acquisition::{
     Acquisition, AcquisitionData, Scope, ScopePath, decode_bins, decode_scope_path, decode_u32,
@@ -58,7 +58,7 @@ impl Cluster {
     /// Connects to the cluster at `address`, a host or a `host:port` (the port defaults to 5025).
     ///
     /// `timeout` bounds the connection attempt and every later exchange with the cluster.
-    /// Fails with `Unsupported` if the instrument is not a Qblox cluster rfqontrol can drive.
+    /// Fails with `Unsupported` if the instrument is not a Qblox cluster qrace-control can drive.
     pub fn connect(address: &str, timeout: Duration) -> Result<Self> {
         let mut connection = ScpiConnection::open(address, timeout)?;
         let identity = parse_identity(&connection.query_line("*IDN?")?)?;

@@ -5,7 +5,7 @@ a qubit leans towards 1. It is written as a sum of Pauli strings, and what it is
 mean over many shots.
 
 ```rust
-use alqontrol::{QuantumCircuit, SparsePauliOp, get_statevector};
+use qrace_sdk::{QuantumCircuit, SparsePauliOp, get_statevector};
 
 let mut circuit = QuantumCircuit::new(2, 0)?;
 circuit.h(0)?;
@@ -70,7 +70,7 @@ for. So it is also for a [Clifford circuit](./simulator.md#clifford-circuits-on-
 to 10,000, whose state no memory holds:
 
 ```rust
-use alqontrol::{QuantumCircuit, SparsePauliOp, get_expectation_value};
+use qrace_sdk::{QuantumCircuit, SparsePauliOp, get_expectation_value};
 
 let mut circuit = QuantumCircuit::new(500, 0)?;
 circuit.h(0)?;
@@ -95,7 +95,7 @@ assert_eq!(get_expectation_value(&circuit, &parity)?, 1.0);
 [noise](./simulator.md#noise), and of a circuit that measures as it goes.
 
 ```rust
-use alqontrol::{
+use qrace_sdk::{
     NoiseModel, QuantumCircuit, SimulationOptions, SparsePauliOp, estimate_expectation_value,
 };
 
@@ -122,7 +122,7 @@ assert!((value - 0.8).abs() < 0.05); // 1 without the noise
 and all, or over counts from a device.
 
 ```rust
-use alqontrol::{SimulationOptions, SparsePauliOp, get_expectation_value_of_counts, simulate};
+use qrace_sdk::{SimulationOptions, SparsePauliOp, get_expectation_value_of_counts, simulate};
 
 circuit.measure_all()?;
 let result = simulate(&circuit, &SimulationOptions::default())?;
@@ -143,7 +143,7 @@ let value = get_expectation_value_of_counts(&result.counts, &parity)?;
 goes downhill, as VQE's does.
 
 ```rust
-use alqontrol::{Entanglement, SparsePauliOp, get_gradient, get_statevector, real_amplitudes};
+use qrace_sdk::{Entanglement, SparsePauliOp, get_gradient, get_statevector, real_amplitudes};
 
 let energy = SparsePauliOp::from_list(&[("ZZ", 1.0), ("XI", 0.5), ("IX", 0.5)])?;
 let ansatz = real_amplitudes(2, Entanglement::Linear, 1)?;

@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -10,13 +10,13 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! What rfqontrol plays of statements on a device configuration
+//! What qrace-control plays of statements on a device configuration
 
 #![allow(dead_code)]
 
-use bcc_circuits::RELAXATION_DURATION;
-use rfqontrol::qasm;
-use rfqontrol::schedule::{
+use qrace_backend_circuits::RELAXATION_DURATION;
+use qrace_control::qasm;
+use qrace_control::schedule::{
     self, ConversionOptions, LoopStrategy, PulseOperation, QuantumDevice, TimedOperation,
 };
 

@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -18,7 +18,7 @@ import (
 	"strings"
 	"testing"
 
-	alqontrol "github.com/chalmersnextlabs/alqontrol/bindings/go"
+	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
 )
 
 // Must gives the value of a call that does not fail in this test: if it does, the test ends where it was.
@@ -30,9 +30,9 @@ func Must[Value any](value Value, err error) Value {
 }
 
 // RequireRefused checks that an error is of a kind, and that its message has these words in it.
-func RequireRefused(t *testing.T, err error, kind alqontrol.ErrorKind, words string) *alqontrol.Error {
+func RequireRefused(t *testing.T, err error, kind qrace.ErrorKind, words string) *qrace.Error {
 	t.Helper()
-	var refused *alqontrol.Error
+	var refused *qrace.Error
 	if !errors.As(err, &refused) {
 		t.Fatalf("%v is no error of the library", err)
 	}

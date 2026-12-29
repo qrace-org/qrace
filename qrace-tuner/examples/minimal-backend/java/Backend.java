@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -24,20 +24,20 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
-import rfqontrol.AcquisitionResult;
-import rfqontrol.Chip;
-import rfqontrol.Cluster;
-import rfqontrol.CompileOptions;
-import rfqontrol.Compiler;
-import rfqontrol.Complex;
-import rfqontrol.Twin;
-import rfqontrol.TwinOptions;
-import rfqontrol.Wiring;
-import rfqontrol.tuner.DeviceConfig;
-import rfqontrol.tuner.HardwareConfig;
-import rfqontrol.tuner.NodeConfig;
-import rfqontrol.tuner.Session;
-import rfqontrol.tuner.SessionOptions;
+import qrace.control.AcquisitionResult;
+import qrace.control.Chip;
+import qrace.control.Cluster;
+import qrace.control.CompileOptions;
+import qrace.control.Compiler;
+import qrace.control.Complex;
+import qrace.control.Twin;
+import qrace.control.TwinOptions;
+import qrace.control.Wiring;
+import qrace.tuner.DeviceConfig;
+import qrace.tuner.HardwareConfig;
+import qrace.tuner.NodeConfig;
+import qrace.tuner.Session;
+import qrace.tuner.SessionOptions;
 
 /**
  * A minimal quantum backend: calibrates a chip, and runs OpenQASM 3 programs sent to it over HTTP.
@@ -200,7 +200,7 @@ public class Backend {
         private final DeviceConfig deviceConfig;
         private final NodeConfig nodeConfig;
         private final HardwareConfig tunerHardware;
-        private final rfqontrol.HardwareConfig hardware;
+        private final qrace.control.HardwareConfig hardware;
         private String calibrations = "";
         /** Read by the server while the worker calibrates. */
         private volatile String properties = "{}";
@@ -211,7 +211,7 @@ public class Backend {
             deviceConfig = DeviceConfig.fromFile(folder.resolve("device_config.toml"));
             nodeConfig = NodeConfig.fromFile(folder.resolve("node_config.toml"));
             tunerHardware = HardwareConfig.fromFile(folder.resolve("hardware.json"));
-            hardware = rfqontrol.HardwareConfig.fromFile(folder.resolve("hardware.json"));
+            hardware = qrace.control.HardwareConfig.fromFile(folder.resolve("hardware.json"));
         }
 
         /** Tunes the qubits, then the readout that tells a 0 from a 1. */
@@ -251,7 +251,7 @@ public class Backend {
         /** Runs a program, and gives what it measured into each bit of its register `c`. */
         List<AcquisitionResult> run(String program, int shots) {
             var options = new CompileOptions().withRepetitions(shots).withInclude("device.inc", calibrations);
-            try (var chip = rfqontrol.DeviceConfig.fromJson(EMPTY_DEVICE);
+            try (var chip = qrace.control.DeviceConfig.fromJson(EMPTY_DEVICE);
                     var compiled = Compiler.compile(program, chip, hardware, options);
                     var cluster = Cluster.connect(address)) {
                 var results = cluster.run(compiled.clusters().get(CLUSTER));

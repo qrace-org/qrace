@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -28,8 +28,8 @@ mod variable_bits;
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
-use rfqontrol_error::Result;
-use rfqontrol_qasm::ast::{
+use qrace_control_error::Result;
+use qrace_control_qasm::ast::{
     ClassicalType, ClassicalTypeKind, IOKeyword, Program, Span, Statement, StatementKind,
     SubroutineArgument,
 };
@@ -711,13 +711,13 @@ fn refuse<T>(span: Span, what: &str) -> Result<T> {
 
 #[cfg(test)]
 mod tests {
-    use rfqontrol_error::ErrorKind;
+    use qrace_control_error::ErrorKind;
 
     use super::*;
 
     /// How many instructions a program comes to within some limits, or why it is stopped.
     fn count_within(limits: Limits, text: &str) -> Result<usize> {
-        let program = rfqontrol_qasm::parse(text).expect("a program that parses");
+        let program = qrace_control_qasm::parse(text).expect("a program that parses");
         Ok(evaluate_with_limits(&program, limits)?.instructions.len())
     }
 

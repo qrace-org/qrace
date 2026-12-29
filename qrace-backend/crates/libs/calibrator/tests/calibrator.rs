@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -10,8 +10,8 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! rfqontrol-tuner's device state as the device's calibration; its recalibration on the twin is
-//! bcc-executor's to test
+//! qrace-tuner's device state as the device's calibration; its recalibration on the twin is
+//! qrace-backend-executor's to test
 
 #[path = "../../circuits/tests/common/mod.rs"]
 mod common;
@@ -19,14 +19,14 @@ mod common;
 use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::PI;
 
-use bcc_calibrator::{
-    CalibrationFiles, CalibratorError, RfqontrolTunerCalibrator, check_recipes, get_calibration,
-    rfqontrol_tuner::{DeviceState, Format},
+use common::{env, fixture, gate_level_config};
+use qrace_backend_calibrator::{
+    CalibrationFiles, CalibratorError, QraceTunerCalibrator, check_recipes, get_calibration,
+    qrace_tuner::{DeviceState, Format},
     to_compact_json,
 };
-use bcc_config::Calibrator;
-use bcc_config::device_parameters::{BackendConfig, Recipe, Scalar};
-use common::{env, fixture, gate_level_config};
+use qrace_backend_config::Calibrator;
+use qrace_backend_config::device_parameters::{BackendConfig, Recipe, Scalar};
 use serde_json::json;
 
 /// The tuner's device state of the JSON
@@ -40,7 +40,7 @@ fn close(first: f64, second: f64) -> bool {
 }
 
 #[test]
-fn a_missing_config_of_rfqontrol_tuner_is_named() {
+fn a_missing_config_of_qrace_tuner_is_named() {
     let folder = tempfile::tempdir().unwrap();
     let files = CalibrationFiles {
         seed_file: folder.path().join("seed.toml"),
@@ -49,16 +49,16 @@ fn a_missing_config_of_rfqontrol_tuner_is_named() {
         node_config: fixture("chip_node_config.toml"),
     };
 
-    let error = RfqontrolTunerCalibrator::new(files).unwrap_err();
+    let error = QraceTunerCalibrator::new(files).unwrap_err();
 
     assert!(matches!(error, CalibratorError::MissingConfig(_)));
-    assert!(error.to_string().starts_with("rfqontrol-tuner's config "));
+    assert!(error.to_string().starts_with("qrace-tuner's config "));
 }
 
 #[test]
 fn the_configs_give_the_couplers_roles_and_the_results_file() {
     let folder = tempfile::tempdir().unwrap();
-    let calibrator = RfqontrolTunerCalibrator::new(CalibrationFiles {
+    let calibrator = QraceTunerCalibrator::new(CalibrationFiles {
         seed_file: folder.path().join("sim_2q.rough.seed.toml"),
         device_config: fixture("chip_calib_device_config.toml"),
         spi_config: env::fixture("dummy_spi_config.calib.toml"),
@@ -68,7 +68,7 @@ fn the_configs_give_the_couplers_roles_and_the_results_file() {
 
     assert_eq!(
         calibrator.results_file(),
-        folder.path().join("sim_2q.rough.seed.rfqontrol-tuner.json")
+        folder.path().join("sim_2q.rough.seed.qrace-tuner.json")
     );
     for (name, (control, target)) in calibrator.coupler_roles() {
         assert!(name.contains(&control) && name.contains(&target), "{name}");
@@ -205,14 +205,14 @@ fn config_with_recipe(nodes: &[&str]) -> BackendConfig {
 fn a_recipe_of_the_tuners_nodes_is_accepted() {
     let config = config_with_recipe(&["t1", "cz_rb", "randomized_benchmarking"]);
 
-    check_recipes(&config, Calibrator::RfqontrolTuner).unwrap();
+    check_recipes(&config, Calibrator::QraceTuner).unwrap();
 }
 
 #[test]
 fn a_recipe_of_an_unknown_node_is_refused() {
     let config = config_with_recipe(&["t1", "t3"]);
 
-    let error = check_recipes(&config, Calibrator::RfqontrolTuner).unwrap_err();
+    let error = check_recipes(&config, Calibrator::QraceTuner).unwrap_err();
 
     let message = error.to_string();
     assert!(

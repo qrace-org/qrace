@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -23,9 +23,9 @@ use sqlx::{Postgres, Sqlite, Transaction};
 
 use crate::DbError;
 
-/// the key of the PostgreSQL advisory lock that immediate transactions take, "bcc_imme" in
+/// the key of the PostgreSQL advisory lock that immediate transactions take, "qrb_imme" in
 /// ASCII, the one the Python backend takes
-const IMMEDIATE_LOCK_KEY: i64 = 0x6263_635F_696D_6D65;
+const IMMEDIATE_LOCK_KEY: i64 = 0x7172_625F_696D_6D65;
 /// how long a SQLite statement waits for another to finish writing
 const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -46,7 +46,7 @@ pub enum ImmediateTransaction {
 
 impl Db {
     /// Connects to the database of the URL, as SQLAlchemy writes it, e.g.
-    /// `sqlite:////var/lib/bcc/booking.db` or `postgresql://user@host/name`
+    /// `sqlite:////var/lib/qrace-backend/booking.db` or `postgresql://user@host/name`
     ///
     /// A SQLite file is created if missing. It is written ahead to a log, synced at
     /// checkpoints rather than at every commit, and its foreign keys are not enforced, as the

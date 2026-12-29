@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -18,20 +18,22 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use bcc_calibrator::{
-    CalibrationFiles, CalibrationHardware, Cancellation, RfqontrolTunerCalibrator, TunerResults,
-};
-use bcc_circuits::{CircuitExperiment, CompiledProgram, Compiler, QasmCircuit};
-use bcc_config::device_parameters::{BackendConfig, DeviceCalibration, save_calibration_seed};
-use bcc_config::hardware::load_hardware_config;
-use bcc_config::instruments::{InstrumentConfig, Instruments};
-use bcc_config::{Calibrator, DeviceSettings};
-use bcc_results::{Acquisitions, Dataset, MeasReturn, NativeConfig};
 use num_complex::Complex64;
-use rfqontrol::qblox::{AcquisitionResult, AcquisitionValues, Cluster};
-use rfqontrol::spirack::{ModuleType as SpiModuleType, SpiRack};
-use rfqontrol::{Error, ErrorKind};
-use rfqontrol_twin::{BiasLine, Emulators, Options, Twin};
+use qrace_backend_calibrator::{
+    CalibrationFiles, CalibrationHardware, Cancellation, QraceTunerCalibrator, TunerResults,
+};
+use qrace_backend_circuits::{CircuitExperiment, CompiledProgram, Compiler, QasmCircuit};
+use qrace_backend_config::device_parameters::{
+    BackendConfig, DeviceCalibration, save_calibration_seed,
+};
+use qrace_backend_config::hardware::load_hardware_config;
+use qrace_backend_config::instruments::{InstrumentConfig, Instruments};
+use qrace_backend_config::{Calibrator, DeviceSettings};
+use qrace_backend_results::{Acquisitions, Dataset, MeasReturn, NativeConfig};
+use qrace_control::qblox::{AcquisitionResult, AcquisitionValues, Cluster};
+use qrace_control::spirack::{ModuleType as SpiModuleType, SpiRack};
+use qrace_control::{Error, ErrorKind};
+use qrace_twin::{BiasLine, Emulators, Options, Twin};
 
 use crate::twin::{get_chip, get_modules, get_wiring, read_biases};
 use crate::{ExecutorError, ExperimentLogger};
@@ -68,7 +70,7 @@ impl Default for Timeouts {
 /// What an executor is made of
 #[derive(Debug, Clone)]
 pub struct ExecutorOptions {
-    /// the clusters' Qblox hardware compilation config, which rfqontrol reads
+    /// the clusters' Qblox hardware compilation config, which qrace-control reads
     pub hardware_config_file: PathBuf,
     /// the instruments: the clusters' addresses and modules
     pub instruments_file: PathBuf,
@@ -89,10 +91,7 @@ impl ExecutorOptions {
         Ok(Self {
             hardware_config_file: settings.hardware_config_file.clone(),
             instruments_file: settings.instruments_file.clone(),
-            backend_config: BackendConfig::from_toml(
-                &settings.backend_settings,
-                &settings.calibration_seed,
-            )?,
+            backend_config: BackendConfig::from_toml(&settings.config, &settings.calibration_seed)?,
             data_dir: settings.executor_data_dir(),
             calibration: CalibrationFiles {
                 seed_file: settings.calibration_seed.clone(),
@@ -106,14 +105,14 @@ impl ExecutorOptions {
     }
 }
 
-/// Runs a device's circuits with rfqontrol: on its clusters, or on rfqontrol's twin of the
+/// Runs a device's circuits with qrace-control: on its clusters, or on qrace-control's twin of the
 /// chip of its backend config's simulator section
-pub struct RfqontrolExecutor {
+pub struct QraceControlExecutor {
     // holds the backend config behind an `Arc`, so that those who ask for it share one copy
     compiler: Compiler,
     data_dir: PathBuf,
     seed_file: PathBuf,
-    calibrator: Option<RfqontrolTunerCalibrator>,
+    calibrator: Option<QraceTunerCalibrator>,
     /// the tuner's results of a recalibration whose calibration is yet to be kept
     unsaved_results: Option<TunerResults>,
     timeouts: Timeouts,
@@ -125,7 +124,7 @@ pub struct RfqontrolExecutor {
     twin: Option<Emulators>,
 }
 
-impl RfqontrolExecutor {
+impl QraceControlExecutor {
     /// Reads the device's files and, for a simulated chip, starts its twin
     pub fn new(options: ExecutorOptions) -> Result<Self, ExecutorError> {
         let calibrator = create_calibrator(&options)?;
@@ -194,7 +193,7 @@ impl RfqontrolExecutor {
 
     /// Compiles the circuits of a gate-level job for the clusters
     ///
-    /// This needs the stack of a [`CircuitPool`](bcc_circuits::CircuitPool) thread.
+    /// This needs the stack of a [`CircuitPool`](qrace_backend_circuits::CircuitPool) thread.
     pub fn to_circuit_experiments(
         &self,
         circuits: &[QasmCircuit],
@@ -248,7 +247,7 @@ impl RfqontrolExecutor {
     /// nodes, or every node without one. None if the device has no calibrator, or the recipe
     /// has no node that can run on it
     ///
-    /// Nothing is kept until [`RfqontrolExecutor::keep_calibration`], so that a
+    /// Nothing is kept until [`QraceControlExecutor::keep_calibration`], so that a
     /// recalibration cancelled meanwhile leaves no trace.
     pub fn recalibrate(
         &mut self,
@@ -395,11 +394,9 @@ impl RfqontrolExecutor {
 /// The calibrator the device is recalibrated with, if any
 fn create_calibrator(
     options: &ExecutorOptions,
-) -> Result<Option<RfqontrolTunerCalibrator>, ExecutorError> {
+) -> Result<Option<QraceTunerCalibrator>, ExecutorError> {
     Ok(match options.calibrator {
-        Calibrator::RfqontrolTuner => {
-            Some(RfqontrolTunerCalibrator::new(options.calibration.clone())?)
-        }
+        Calibrator::QraceTuner => Some(QraceTunerCalibrator::new(options.calibration.clone())?),
         Calibrator::None => None,
     })
 }

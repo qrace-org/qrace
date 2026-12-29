@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -18,16 +18,16 @@ from pathlib import Path
 
 import pytest
 from helpers import as_device
-from rfqontrol import (
+from qrace.control import (
     ErrorKind,
     ReferencePoint,
-    RfqontrolError,
+    ControlError,
     Schedule,
     ScheduleBuilder,
     TimingConstraint,
     compile_to_device,
 )
-from rfqontrol.operations import (
+from qrace.control.operations import (
     CZ,
     ConditionalOperation,
     DRAGPulse,
@@ -62,7 +62,7 @@ GATES = json.loads((DATA / "gates.json").read_text())
 DEVICE_YAML = (DATA / "device_config.yaml").read_text()
 
 
-def assert_invalid(error: pytest.ExceptionInfo[RfqontrolError], *parts: str) -> None:
+def assert_invalid(error: pytest.ExceptionInfo[ControlError], *parts: str) -> None:
     assert error.value.kind is ErrorKind.INVALID_INPUT
     for part in parts:
         assert part in str(error.value)
@@ -139,7 +139,7 @@ def test_a_value_of_the_wrong_type_or_an_unknown_keyword_is_a_type_error():
     ],
 )
 def test_a_value_rust_refuses_is_invalid_input(make, parts):
-    with pytest.raises(RfqontrolError) as error:
+    with pytest.raises(ControlError) as error:
         make()
     assert_invalid(error, *parts)
 
@@ -171,7 +171,7 @@ def test_a_stepped_operation_holds_a_pulse():
     assert LoopOperation.from_dict(loop.to_dict()) == loop
     with pytest.raises(TypeError, match="a pulse operation"):
         SteppedOperation(operation=X(qubit="q0"), step=0.1)  # type: ignore[arg-type]
-    with pytest.raises(RfqontrolError) as error:
+    with pytest.raises(ControlError) as error:
         SteppedOperation(operation=pulse, step=math.inf)
     assert_invalid(error, "step")
 
@@ -232,20 +232,20 @@ def test_a_schedule_is_an_operation_of_another():
 def test_a_placement_rust_refuses_is_invalid_input():
     builder = ScheduleBuilder(name="test")
     builder.add(X(qubit="q0"), label="x")
-    with pytest.raises(RfqontrolError) as error:
+    with pytest.raises(ControlError) as error:
         builder.add(X(qubit="q0"), label="x")
     assert_invalid(error, "label 'x' already")
-    with pytest.raises(RfqontrolError) as error:
+    with pytest.raises(ControlError) as error:
         builder.add(X(qubit="q0"), rel_time=math.nan)
     assert_invalid(error, "must be a number")
-    with pytest.raises(RfqontrolError) as error:
+    with pytest.raises(ControlError) as error:
         builder.add(X(qubit="q0"), label="")
     assert_invalid(error, "empty label")
     with pytest.raises(TypeError, match="ReferencePoint"):
         builder.add(X(qubit="q0"), ref_pt="end")  # type: ignore[arg-type]
     with pytest.raises(TypeError, match="an operation"):
         builder.add({"name": "X", "qubit": "q0"})  # type: ignore[arg-type]
-    with pytest.raises(RfqontrolError) as error:
+    with pytest.raises(ControlError) as error:
         TimingConstraint(rel_time=math.inf)
     assert_invalid(error, "must be a number")
     assert len(builder) == 1
@@ -254,23 +254,23 @@ def test_a_placement_rust_refuses_is_invalid_input():
 def test_a_schedule_is_checked_when_it_is_built():
     builder = ScheduleBuilder(name="test")
     builder.add(X(qubit="q0"), ref_op="later")
-    with pytest.raises(RfqontrolError) as error:
+    with pytest.raises(ControlError) as error:
         builder.build()
     assert_invalid(error, "'later'", "the schedule 'test'")
     measurement = ThresholdedIQIntegration(port="q0:res", clock="q0.ro", duration=1e-6, acq_label="m")
     builder.add(measurement, label="later")
     assert len(builder.build().to_dict()["operations"]) == 2
-    with pytest.raises(RfqontrolError) as error:
+    with pytest.raises(ControlError) as error:
         ScheduleBuilder(repetitions=0)
     assert_invalid(error, "at least once")
-    with pytest.raises(RfqontrolError) as error:
+    with pytest.raises(ControlError) as error:
         ScheduleBuilder(duration=-1.0)
     assert_invalid(error, "0 or more")
 
 
 def test_a_schedule_read_from_a_dict_has_its_operations_checked():
     text = {"name": "test", "operations": [{"name": "X", "qubit": ""}]}
-    with pytest.raises(RfqontrolError) as error:
+    with pytest.raises(ControlError) as error:
         Schedule.from_dict(text)
     assert_invalid(error, "operation 0 of the schedule 'test'", "empty name")
 

@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -22,30 +22,30 @@ import (
 	"path/filepath"
 	"strings"
 
-	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
+	control "github.com/qrace-org/qrace/qrace-control/bindings/go"
 )
 
-// Invalid is an rfqontrol.InvalidInput, whose message starts with its kind as the library's do.
+// Invalid is a control.InvalidInput, whose message starts with its kind as the library's do.
 func Invalid(format string, arguments ...any) error {
-	return &rfqontrol.Error{
-		Kind:    rfqontrol.InvalidInput,
+	return &control.Error{
+		Kind:    control.InvalidInput,
 		Message: "invalid input: " + fmt.Sprintf(format, arguments...),
 	}
 }
 
-// Internal is an rfqontrol.Internal, a fault in rfqontrol itself.
+// Internal is a control.Internal, a fault in qrace-control itself.
 func Internal(format string, arguments ...any) error {
-	return &rfqontrol.Error{
-		Kind:    rfqontrol.Internal,
+	return &control.Error{
+		Kind:    control.Internal,
 		Message: "internal error: " + fmt.Sprintf(format, arguments...),
 	}
 }
 
 // ReadFile reads the text of a document and its format, by the extension of its path: .json,
 // .yaml, .yml or .toml. The library refuses a format a document is not read from.
-func ReadFile(path string) (string, rfqontrol.Format, error) {
-	formats := map[string]rfqontrol.Format{
-		".json": rfqontrol.JSON, ".yaml": rfqontrol.YAML, ".yml": rfqontrol.YAML, ".toml": rfqontrol.TOML,
+func ReadFile(path string) (string, control.Format, error) {
+	formats := map[string]control.Format{
+		".json": control.JSON, ".yaml": control.YAML, ".yml": control.YAML, ".toml": control.TOML,
 	}
 	format, ok := formats[strings.ToLower(filepath.Ext(path))]
 	if !ok {

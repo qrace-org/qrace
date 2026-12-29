@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -11,7 +11,7 @@
 // that they have been altered from the originals.
 //
 
-// Package program has the test that a circuit gives the same counts simulated and on rfqontrol's twin of a chip. It is
+// Package program has the test that a circuit gives the same counts simulated and on qrace-control's twin of a chip. It is
 // run in the folder of that chip, examples/twin.
 package program
 
@@ -20,10 +20,10 @@ import (
 	"testing"
 	"time"
 
-	alqontrol "github.com/chalmersnextlabs/alqontrol/bindings/go"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/qblox"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/schedule"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/twin"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/qblox"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/schedule"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/twin"
+	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
 )
 
 const (
@@ -43,11 +43,11 @@ func TestACircuitGivesTheSameCountsSimulatedAndOnTheTwin(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			program := `include "stdgates.inc"; qubit[2] q; bit[2] c; ` + statements
-			circuit := must(alqontrol.QuantumCircuitFromQASM(program))
+			circuit := must(qrace.QuantumCircuitFromQASM(program))
 			seed := uint64(1)
-			options := &alqontrol.SimulationOptions{Shots: shots, Seed: &seed}
+			options := &qrace.SimulationOptions{Shots: shots, Seed: &seed}
 
-			simulated := must(alqontrol.Simulate(t.Context(), circuit, options)).GetCounts()
+			simulated := must(qrace.Simulate(t.Context(), circuit, options)).GetCounts()
 			measured := runOnTwin(t, circuit)
 
 			if differing := countDifferingShots(simulated, measured); differing > maxDifference {
@@ -58,9 +58,9 @@ func TestACircuitGivesTheSameCountsSimulatedAndOnTheTwin(t *testing.T) {
 }
 
 // runOnTwin fits a circuit to the chip, runs it there, and counts what it measured.
-func runOnTwin(t *testing.T, circuit *alqontrol.QuantumCircuit) map[string]int {
-	target := must(alqontrol.TargetFromDeviceConfig(string(must(os.ReadFile("device.json")))))
-	fitted := must(alqontrol.Transpile(t.Context(), circuit, target, nil)).Circuit
+func runOnTwin(t *testing.T, circuit *qrace.QuantumCircuit) map[string]int {
+	target := must(qrace.TargetFromDeviceConfig(string(must(os.ReadFile("device.json")))))
+	fitted := must(qrace.Transpile(t.Context(), circuit, target, nil)).Circuit
 
 	device := must(schedule.ReadDeviceConfig("device.json"))
 	hardware := must(qblox.ReadHardwareConfig("hardware.json"))
@@ -84,7 +84,7 @@ func runOnTwin(t *testing.T, circuit *alqontrol.QuantumCircuit) map[string]int {
 	for bit, result := range must(cluster.GetResults(instructions)) {
 		measured[bit] = result.Thresholded
 	}
-	return must(alqontrol.GetCountsOfShots(fitted, measured))
+	return must(qrace.GetCountsOfShots(fitted, measured))
 }
 
 // countDifferingShots counts how many shots of one run would need another value for its counts to be the other's.

@@ -1,7 +1,7 @@
 #!/bin/sh
-# This code is part of rfqontrol-tuner.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -11,7 +11,7 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-# Installs the package in projects as a user does, with rfqontrol's own for its twin, and there runs the tests, the
+# Installs the package in projects as a user does, with qrace-control's own for its twin, and there runs the tests, the
 # example and those of the docs. The package is the one in the folder given, or else one built now.
 #
 #   scripts/test.sh [folder]
@@ -33,21 +33,21 @@ else
     dotnet format "$csharp_dir/src" --no-restore --verify-no-changes
 fi
 
-rfqontrol_dir=$("$csharp_dir/../scripts/find-rfqontrol.sh")
-"$rfqontrol_dir/bindings/csharp/scripts/build-libraries.sh"
-dotnet pack "$rfqontrol_dir/bindings/csharp/src" --output "$work_dir/rfqontrol"
+control_dir=$("$csharp_dir/../scripts/find-control.sh")
+"$control_dir/bindings/csharp/scripts/build-libraries.sh"
+dotnet pack "$control_dir/bindings/csharp/src" --output "$work_dir/control"
 
 # A folder of its own for what is installed: one of the same version from before would be taken else.
 export NUGET_PACKAGES="$work_dir/installed"
-export RestoreAdditionalProjectSources="$package_dir;$work_dir/rfqontrol"
+export RestoreAdditionalProjectSources="$package_dir;$work_dir/control"
 
 echo "The tests:"
 dotnet test "$csharp_dir/tests" --logger "console;verbosity=normal"
 dotnet format "$csharp_dir/tests" --no-restore --verify-no-changes
 
 dotnet new console --framework net8.0 --no-restore --output "$work_dir/program"
-dotnet add "$work_dir/program" package Placeholder.RfqontrolTuner --version 2026.12.0
-dotnet add "$work_dir/program" package Placeholder.Rfqontrol --version 2026.12.0
+dotnet add "$work_dir/program" package Qrace.Tuner --version 2026.12.0
+dotnet add "$work_dir/program" package Qrace.Control --version 2026.12.0
 
 # Builds a program with the installed packages.
 build_program() {

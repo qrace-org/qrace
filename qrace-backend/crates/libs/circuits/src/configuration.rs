@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -10,15 +10,15 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The rfqontrol device configurations of a device: that of its calibration, by which a circuit
+//! The qrace-control device configurations of a device: that of its calibration, by which a circuit
 //! is compiled, and that by which a circuit is read, which no calibration changes
 
 use std::collections::BTreeSet;
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 
-use bcc_config::device_parameters::{BackendConfig, FrameKind};
 use indexmap::IndexMap;
-use rfqontrol::schedule::{Complex64, QuantumDevice};
+use qrace_backend_config::device_parameters::{BackendConfig, FrameKind};
+use qrace_control::schedule::{Complex64, QuantumDevice};
 use serde_json::Value;
 
 use crate::device::{
@@ -45,7 +45,7 @@ pub enum BuildError {
     #[error(transparent)]
     Device(#[from] DeviceError),
     #[error(transparent)]
-    Rfqontrol(#[from] rfqontrol::Error),
+    QraceControl(#[from] qrace_control::Error),
 }
 
 /// What a reading configuration is made of
@@ -57,12 +57,12 @@ struct ReadingKey {
     frames: Vec<(String, String, u64)>,
 }
 
-/// rfqontrol's device configuration of a device's calibration: each transmon's and coupler's
+/// qrace-control's device configuration of a device's calibration: each transmon's and coupler's
 /// pulses, the frames the device publishes and the rules a program is converted by, as late as
 /// possible
 ///
 /// A transmon or coupler the calibration says too little of is left without the pulses it lacks,
-/// so that rfqontrol refuses a circuit that needs them.
+/// so that qrace-control refuses a circuit that needs them.
 pub fn get_device_config(
     config: &BackendConfig,
     hardware_config: Option<&Value>,
@@ -92,7 +92,7 @@ pub fn get_reading_config(
     qubit_ids: &[i64],
     couplings: &[(i64, i64)],
     frames: &[(String, String, f64)],
-) -> Result<Arc<QuantumDevice>, rfqontrol::Error> {
+) -> Result<Arc<QuantumDevice>, qrace_control::Error> {
     // made on first use, then kept for as long as the process runs
     static CACHE: LazyLock<Cache> = LazyLock::new(|| Mutex::new(Vec::new()));
     let key = get_reading_key(qubit_ids, couplings, frames);
@@ -228,7 +228,7 @@ fn get_flux_pulse(coupler: &Coupler) -> Result<Doc, DeviceError> {
     Ok(Doc::Map(flux_pulse))
 }
 
-/// The rules by which rfqontrol converts a program for the device
+/// The rules by which qrace-control converts a program for the device
 fn get_program_rules(
     config: &BackendConfig,
     qubit_ids: &[i64],
@@ -338,7 +338,7 @@ fn new_reading_config(
     qubit_ids: &[i64],
     couplings: &[(i64, i64)],
     frames: &[(String, String, f64)],
-) -> Result<QuantumDevice, rfqontrol::Error> {
+) -> Result<QuantumDevice, qrace_control::Error> {
     let element_names: Vec<String> = qubit_ids.iter().map(|&id| get_element_name(id)).collect();
     let edge_map = get_stand_in_edges(couplings);
     let frame_map = get_reading_frames(frames, &element_names);

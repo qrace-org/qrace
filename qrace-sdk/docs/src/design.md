@@ -1,6 +1,6 @@
 # Design
 
-alqontrol builds quantum circuits, draws them and simulates them. What it builds is an
+qrace builds quantum circuits, draws them and simulates them. What it builds is an
 [OpenQASM 3](https://openqasm.com) program, so a circuit goes to any tool that reads one. It is a Rust library
 that exposes a C ABI, so any language that can call C can use it, and no Python runs at any point.
 
@@ -8,8 +8,8 @@ It is for the programmer who does not work in Python. Qiskit has a C API, but on
 circuits only: it reads and writes no OpenQASM 3, draws nothing and simulates nothing.
 
 To run on hardware, a circuit is sent as a job to a server, whose backend runs it, as the tergite SDK does for Python.
-What is sent is the OpenQASM 3 the circuit is, and [rfqontrol](https://github.com/chalmersnextlabs/rfqontrol) turns
-it into what a controller plays. alqontrol knows no instrument.
+What is sent is the OpenQASM 3 the circuit is, and [qrace-control](https://github.com/chalmersnextlabs/qrace-control) turns
+it into what a controller plays. qrace knows no instrument.
 
 What is left to build, and in what order, is in [the roadmap](./roadmap.md).
 
@@ -31,26 +31,26 @@ The first version covers:
 
 It leaves out:
 
-- **Driving instruments.** rfqontrol does that, on a backend or in the program itself, and alqontrol gives it the
+- **Driving instruments.** qrace-control does that, on a backend or in the program itself, and qrace gives it the
   circuit.
-- **Pulses.** A calibration is carried through and never simulated: the twin of rfqontrol simulates pulses on a
+- **Pulses.** A calibration is carried through and never simulated: the twin of qrace-control simulates pulses on a
   chip.
-- **Accounts and queues.** The server has those: alqontrol sends the token it is given.
+- **Accounts and queues.** The server has those: qrace sends the token it is given.
 
 ## How a circuit travels
 
 ```
- your language ──► alqontrol: build, draw, simulate, fit to a device
+ your language ──► qrace: build, draw, simulate, fit to a device
                        │  a job: OpenQASM 3 text
                        ▼
-                   a server and its backend, tergite-backend-rs, which has
-                   rfqontrol: compile, run on a cluster or its twin ──► bits ──► alqontrol: counts, drawings
+                   a server and its backend, qrace-backend, which has
+                   qrace-control: compile, run on a cluster or its twin ──► bits ──► qrace: counts, drawings
 ```
 
-A program on the computer that has the instruments can also [give rfqontrol the circuit](./running-on-hardware.md)
+A program on the computer that has the instruments can also [give qrace-control the circuit](./running-on-hardware.md)
 itself, with no server between.
 
-Inside alqontrol:
+Inside qrace:
 
 ```
 QuantumCircuit ◄──── OpenQASM 3 text       read and written without loss
@@ -65,11 +65,11 @@ Each arrow is a function that can be called on its own. A circuit with parameter
 
 ## A circuit is an OpenQASM 3 program
 
-A `QuantumCircuit` holds the syntax tree of a program, the one rfqontrol's parser gives. A method that adds a
+A `QuantumCircuit` holds the syntax tree of a program, the one qrace-control's parser gives. A method that adds a
 gate adds a statement to the tree. Reading a program is parsing it, and writing one is printing the tree.
 
 - **Nothing is lost.** A program that was read is written back with every statement it had: loops, subroutines,
-  calibrations and what alqontrol does not simulate among them.
+  calibrations and what qrace does not simulate among them.
 - **There is one model.** What is drawn and simulated is what is written, so the three cannot disagree.
 - **It costs a step.** Before a circuit is simulated or drawn its program is evaluated: loops are run, gate
   definitions and subroutines are opened, and constants are worked out.
@@ -86,7 +86,7 @@ rightmost character of a count's key. A circuit that flips qubit 0 of two and me
 
 A drawing looks as Qiskit's does: a wire a qubit, a double wire for the bits, and the same boxes.
 
-Where alqontrol departs:
+Where qrace departs:
 
 - **A circuit is a program.** It can hold what Qiskit's cannot write to OpenQASM 3, and holds nothing else.
 - **A gate is named as `stdgates.inc` names it** where Qiskit's name differs.
@@ -122,12 +122,12 @@ Where alqontrol departs:
 - **Swift has initializers where others have `from_qasm`**: `QuantumCircuit(qasm:)`, `QuantumCircuit(contentsOfFile:)`,
   `SparsePauliOp([("ZZ", 1)])` and `Target(deviceConfig:)`. A circuit is a value, so it has no `copy`: `var other =
   circuit` is one. What may take long is `async`, the same functions as in JavaScript, and runs on a thread of its own.
-- **C++ has the functions of Rust**, in the namespace `alqontrol`, with options that are plain structs. A circuit is
+- **C++ has the functions of Rust**, in the namespace `qrace`, with options that are plain structs. A circuit is
   copied when it is assigned or given by value, as a `std::vector` is, where Python's names share one.
 - **Python has the functions of Rust**, with options as keywords, and names such as `"svg"` and `"linear"` as texts, as
   Qiskit has them. What adds to a circuit gives the circuit back, where Qiskit gives what was added, and a noise model
   is a dataclass, `NoiseModel(bit_flip=0.01)`.
-- **Ruby has the functions of Rust as methods of the module `Alqontrol`**, with options as keywords, and names such as
+- **Ruby has the functions of Rust as methods of the module `Qrace`**, with options as keywords, and names such as
   `:svg` and `:linear` as symbols. What adds to a circuit gives the circuit back, so that calls can follow one another,
   where Qiskit gives what was added.
 - **Dart has the functions of Rust**, with options as named arguments. What adds to a circuit gives nothing back, as
@@ -161,9 +161,9 @@ each gate, measurement and reset is done on the state as the program reaches it.
 - **Random numbers come from a seed** the caller gives, so a test counts the same each time.
 - **A circuit that measures only at its end is played once**, and every shot is drawn from the state it leaves.
 
-rfqontrol has a twin, and it is no replacement for this: it simulates pulses on a chip of transmons behind
+qrace-control has a twin, and it is no replacement for this: it simulates pulses on a chip of transmons behind
 emulated instruments, and needs a chip, a wiring, a device configuration and a hardware configuration. A circuit
-is run on it to see what a device would give, and on alqontrol's simulator to see what the circuit is.
+is run on it to see what a device would give, and on qrace's simulator to see what the circuit is.
 
 ## Crates
 
@@ -172,36 +172,36 @@ that needs it:
 
 | Folder | Crate | Does |
 |---|---|---|
-| `interface/rust` | `alqontrol` | The public Rust API |
-| `interface/c` | `alqontrol-ffi` | The C ABI and its generated header |
-| `interface/cli` | `alqontrol-cli` | The `alq` command: draw, run and format a program |
-| `circuits/circuit` | `alqontrol-circuit` | A circuit, its registers and parameters, and the methods that build it |
-| `circuits/evaluator` | `alqontrol-evaluator` | What a program comes to: its instructions on numbered qubits |
-| `circuits/algorithms` | `alqontrol-algorithms` | Ready-made circuits |
-| `simulation/simulator` | `alqontrol-simulator` | States as vectors and as stabilizers, gates on them, noise, counts, and gradients |
-| `simulation/observables` | `alqontrol-observables` | Pauli operators and what they are expected to measure |
-| `compiler/transpiler` | `alqontrol-transpiler` | A circuit fitted to a device |
-| `remote/provider` | `alqontrol-provider` | Circuits sent to a backend as jobs, and what they measured |
-| `remote/stand-in` | `alqontrol-stand-in` | A stand-in for a server and its backend, for the tests of every language |
-| `drawing/diagram` | `alqontrol-diagram` | Circuits and results as text, SVG and LaTeX |
+| `interface/rust` | `qrace` | The public Rust API |
+| `interface/c` | `qrace-ffi` | The C ABI and its generated header |
+| `interface/cli` | `qrace-sdk-cli` | The `qrace` command: draw, run and format a program |
+| `circuits/circuit` | `qrace-sdk-circuit` | A circuit, its registers and parameters, and the methods that build it |
+| `circuits/evaluator` | `qrace-sdk-evaluator` | What a program comes to: its instructions on numbered qubits |
+| `circuits/algorithms` | `qrace-sdk-algorithms` | Ready-made circuits |
+| `simulation/simulator` | `qrace-sdk-simulator` | States as vectors and as stabilizers, gates on them, noise, counts, and gradients |
+| `simulation/observables` | `qrace-sdk-observables` | Pauli operators and what they are expected to measure |
+| `compiler/transpiler` | `qrace-sdk-transpiler` | A circuit fitted to a device |
+| `remote/provider` | `qrace-sdk-provider` | Circuits sent to a backend as jobs, and what they measured |
+| `remote/stand-in` | `qrace-sdk-stand-in` | A stand-in for a server and its backend, for the tests of every language |
+| `drawing/diagram` | `qrace-sdk-diagram` | Circuits and results as text, SVG and LaTeX |
 
 The interface calls the rest. Simulation, the compiler and drawing call circuits, and not one another. The remote
 part calls circuits, and has the counts of a simulation and the target of the compiler, so that what a backend
 measured and what it is are the same types.
 
-From rfqontrol it uses the parser (`rfqontrol-qasm`), the matrices and decompositions of gates
-(`rfqontrol-gates`) and the error type (`rfqontrol-error`). The compiler also uses its
-reader of device configurations (`rfqontrol-schedule`), so that the two read a file alike. The rest of rfqontrol
+From qrace-control it uses the parser (`qrace-control-qasm`), the matrices and decompositions of gates
+(`qrace-control-gates`) and the error type (`qrace-control-error`). The compiler also uses its
+reader of device configurations (`qrace-control-schedule`), so that the two read a file alike. The rest of qrace-control
 is for tests and examples only.
 
 ## Other languages
 
-- **A C ABI**, by rfqontrol's rules: text, numbers and handles cross the boundary, every function returns a
+- **A C ABI**, by qrace-control's rules: text, numbers and handles cross the boundary, every function returns a
   status code, the library frees what it allocates, and no panic crosses. Its functions are in
   [its reference](./reference/c.md).
 - **Options are handles, with a function an option.** An option added later is one more function, so a
   program built against an older library goes on working.
-- **Wrappers are generated, then finished by hand.** rfqontrol's generator reads a C ABI and
+- **Wrappers are generated, then finished by hand.** qrace-control's generator reads a C ABI and
   writes each language's low layer. A thin layer in the language's own idiom is written on top of it. A function
   added to the C ABI then reaches every language.
 - **A wrapper runs what it was asked, or refuses.** An argument of another type, or an option there is none of, is an
@@ -223,30 +223,30 @@ is for tests and examples only.
   the proxy that the environment names, if any. It follows no redirect. The backend is sent the token of the job, and
   never that of the account. No token or key is printed.
 - **A key signs and is never sent.** A provider of a backend itself signs each request with the caller's private key, as
-  tergite-backend-rs's `docs/auth.md` says. The key stays in the library, so a frontend written in any language can
+  qrace-backend's `docs/auth.md` says. The key stays in the library, so a frontend written in any language can
   leave the signing to it.
 - **A circuit is changed by one thread at a time**, and read by any number of them while none changes it. Simulating
   holds no state between calls.
-- **Errors are one type**, rfqontrol's: a kind, a message, and the line and column of what a program is refused
+- **Errors are one type**, qrace-control's: a kind, a message, and the line and column of what a program is refused
   for.
-- **alqontrol never takes over its host**: the library does not exit the process, print, install signal
-  handlers, or keep global state. Only the `alq` command prints.
+- **qrace never takes over its host**: the library does not exit the process, print, install signal
+  handlers, or keep global state. Only the `qrace` command prints.
 
 ## Testing
 
 - **A program written is a program read**: what a circuit writes parses back to the same tree.
 - **The simulator is checked two ways**: against matrices worked out apart from it for every gate, and against
   Qiskit Aer on fixtures. Python is needed to write the fixtures only.
-- **What is written is what rfqontrol converts**: its gates give the same unitary, up to a global phase.
+- **What is written is what qrace-control converts**: its gates give the same unitary, up to a global phase.
 - **Drawings are compared with text kept in the repository.**
 - **Jobs are sent to a stand-in** for the server and its backend, over HTTP on the computer of the tests. Its private
   key, `crates/remote/stand-in/client_key.pem`, was made for the tests and opens nothing else.
 
 ## What it is built from
 
-alqontrol is Apache-2.0.
+qrace is Apache-2.0.
 
-- **rfqontrol** (Apache-2.0): the OpenQASM 3 parser and printer, the gate maths and the error type.
+- **qrace-control** (Apache-2.0): the OpenQASM 3 parser and printer, the gate maths and the error type.
 - **ureq** (MIT or Apache-2.0) and **rustls** (Apache-2.0, ISC or MIT): HTTP and its encryption. Both are Rust, so a
   package needs no OpenSSL. **AWS-LC** (Apache-2.0 or ISC, and others), which rustls encrypts with, also signs.
 - **Qiskit** (Apache-2.0): its names and the look of its drawings. No code is derived from it.
@@ -254,7 +254,7 @@ alqontrol is Apache-2.0.
 ## Risks
 
 - **Size**: Qiskit is the work of many people over many years. The prototypes take its most used parts first.
-- **Two evaluators**: rfqontrol converts a program to a schedule, and alqontrol evaluates it to instructions.
+- **Two evaluators**: qrace-control converts a program to a schedule, and qrace evaluates it to instructions.
   They can come to differ on what a program means. Tests run both on the same programs.
 - **Speed**: a simulator written to be read is slower than one written to be fast. Its inner loops are the one
   place where speed comes first.

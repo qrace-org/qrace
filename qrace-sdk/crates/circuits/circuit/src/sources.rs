@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,7 +12,7 @@
 
 //! Where the text of a program came from, to say where a mistake in it is.
 
-use rfqontrol_error::{Error, Position};
+use qrace_control_error::{Error, Position};
 
 /// What is remembered of how a program was read: the files it included, and what converting
 /// it from OpenQASM 2 wrote otherwise.

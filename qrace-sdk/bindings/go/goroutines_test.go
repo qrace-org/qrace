@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -11,7 +11,7 @@
 // that they have been altered from the originals.
 //
 
-package alqontrol_test
+package qrace_test
 
 import (
 	"context"
@@ -19,27 +19,27 @@ import (
 	"testing"
 	"time"
 
-	alqontrol "github.com/chalmersnextlabs/alqontrol/bindings/go"
-	. "github.com/chalmersnextlabs/alqontrol/bindings/go/internal/testutils"
+	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	. "github.com/qrace-org/qrace/qrace-sdk/bindings/go/internal/testutils"
 )
 
 func TestGoroutinesShareACircuitAStateATargetAndAnObservable(t *testing.T) {
 	circuit := MakeBellPair()
-	state := Must(alqontrol.GetStatevector(t.Context(), Must(alqontrol.QFT(10))))
-	target := Must(alqontrol.NewTarget(2, [][2]int{{0, 1}}, []string{"rx", "rz", "cz"}))
-	parity := Must(alqontrol.NewSparsePauliOp([]string{"ZZ"}, []float64{1}))
+	state := Must(qrace.GetStatevector(t.Context(), Must(qrace.QFT(10))))
+	target := Must(qrace.NewTarget(2, [][2]int{{0, 1}}, []string{"rx", "rz", "cz"}))
+	parity := Must(qrace.NewSparsePauliOp([]string{"ZZ"}, []float64{1}))
 	seed := uint64(7)
-	options := &alqontrol.SimulationOptions{Seed: &seed}
-	expected := Must(alqontrol.Simulate(t.Context(), circuit, options))
+	options := &qrace.SimulationOptions{Seed: &seed}
+	expected := Must(qrace.Simulate(t.Context(), circuit, options))
 
 	var group sync.WaitGroup
 	for range 50 {
 		group.Add(1)
 		go func() {
 			defer group.Done()
-			result := Must(alqontrol.Simulate(t.Context(), circuit, options))
-			fitted := Must(alqontrol.Transpile(t.Context(), circuit, target, nil))
-			value := Must(alqontrol.GetExpectationValueOfCounts(result.GetCounts(), parity))
+			result := Must(qrace.Simulate(t.Context(), circuit, options))
+			fitted := Must(qrace.Transpile(t.Context(), circuit, target, nil))
+			value := Must(qrace.GetExpectationValueOfCounts(result.GetCounts(), parity))
 			if result.Seed != expected.Seed || result.GetCounts()["00"] != expected.GetCounts()["00"] {
 				t.Error("the same seed gave other counts")
 			}
@@ -59,9 +59,9 @@ func TestAnErrorIsReadOnTheThreadThatFailed(t *testing.T) {
 			go func() {
 				defer group.Done()
 				for range 200 {
-					_, err := alqontrol.QuantumCircuitFromQASM(program)
-					if err.(*alqontrol.Error).Line != line {
-						t.Errorf("line %d of %q", err.(*alqontrol.Error).Line, program)
+					_, err := qrace.QuantumCircuitFromQASM(program)
+					if err.(*qrace.Error).Line != line {
+						t.Errorf("line %d of %q", err.(*qrace.Error).Line, program)
 					}
 				}
 			}()
@@ -77,7 +77,7 @@ func TestACircuitIsReadWhileItIsSimulated(t *testing.T) {
 	ended := make(chan error, 1)
 	start := time.Now()
 	go func() {
-		_, err := alqontrol.GetStatevector(ctx, circuit)
+		_, err := qrace.GetStatevector(ctx, circuit)
 		ended <- err
 	}()
 
@@ -97,7 +97,7 @@ func TestASimulationIsLeftAsSoonAsItsContextIsDone(t *testing.T) {
 	defer cancel()
 	circuit := MakeLayers(20, 100)
 
-	_, err := alqontrol.GetStatevector(ctx, circuit)
+	_, err := qrace.GetStatevector(ctx, circuit)
 
 	RequireEqual(t, err, context.DeadlineExceeded)
 }

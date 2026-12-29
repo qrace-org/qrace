@@ -1,7 +1,7 @@
 #!/bin/sh
-# This code is part of alqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -11,7 +11,7 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-# Runs circuits on rfqontrol's twin of a chip, with this wheel and that of rfqontrol. The wheel is the one
+# Runs circuits on qrace-control's twin of a chip, with this wheel and that of qrace-control. The wheel is the one
 # given, or else one made now.
 #
 #   scripts/test-on-twin.sh [wheel]
@@ -20,13 +20,13 @@ set -eu
 
 python_dir=$(cd "$(dirname "$0")/.." && pwd)
 wheel=$(realpath "${1:-$("$python_dir/scripts/build-package.sh")}")
-rfqontrol_dir=$("$python_dir/../scripts/find-rfqontrol.sh")
+control_dir=$("$python_dir/../scripts/find-control.sh")
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
 cd "$work_dir"
 uv venv --quiet --python 3.10
-uv build --wheel --python 3.10 --out-dir rfqontrol "$rfqontrol_dir/bindings/python"
-uv pip install --quiet "$wheel" rfqontrol/*.whl pytest==9.2.0
+uv build --wheel --python 3.10 --out-dir control "$control_dir/bindings/python"
+uv pip install --quiet "$wheel" control/*.whl pytest==9.2.0
 
 .venv/bin/python -m pytest -p no:cacheprovider "$python_dir/tests_on_twin"
 

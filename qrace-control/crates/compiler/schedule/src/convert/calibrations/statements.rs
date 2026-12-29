@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -13,8 +13,8 @@
 //! The statements that a calibration has, or has in its own way: declarations, captures and
 //! waits.
 
-use rfqontrol_error::{Detail, Error, ErrorKind, Result};
-use rfqontrol_qasm::ast::{
+use qrace_control_error::{Detail, Error, ErrorKind, Result};
+use qrace_control_qasm::ast::{
     self, Annotation, AssignmentOperator, ClassicalType, ClassicalTypeKind, Expression,
     ExpressionKind, Identifier, Operand, Span, Statement, StatementKind,
 };
@@ -37,11 +37,11 @@ const FRAME_INSTRUCTIONS: &[&str] = &[
 ];
 
 /// The annotations that say what a port and the clock of a frame are called in qblox-scheduler.
-const ANNOTATIONS: &str = "rfqontrol";
+const ANNOTATIONS: &str = "qrace";
 
-const PORT_ANNOTATION: &str = "rfqontrol.port";
+const PORT_ANNOTATION: &str = "qrace.port";
 
-const CLOCK_ANNOTATION: &str = "rfqontrol.clock";
+const CLOCK_ANNOTATION: &str = "qrace.clock";
 
 impl Converter<'_> {
     /// Adds a statement that only a calibration has, or that it has in its own way, and says
@@ -461,7 +461,7 @@ fn get_given_name<'a>(
 /// An annotation of this library: itself, its keyword in full, and what follows the keyword.
 ///
 /// In a calibration the keyword of an annotation ends at its first dot, so that
-/// `@rfqontrol.port q0:res` has the keyword `rfqontrol` and the command `.port q0:res`.
+/// `@qrace.port q0:res` has the keyword `qrace-control` and the command `.port q0:res`.
 fn get_annotation(annotation: &Annotation) -> Option<(&Annotation, String, &str)> {
     let command = annotation.command.as_deref().unwrap_or_default();
     if annotation.keyword == ANNOTATIONS && command.starts_with('.') {
@@ -478,8 +478,8 @@ fn get_annotation(annotation: &Annotation) -> Option<(&Annotation, String, &str)
     is_ours.then(|| (annotation, annotation.keyword.clone(), command.trim()))
 }
 
-/// Refuses an annotation of this library where it says nothing: `@rfqontrol.port` is on the
-/// declaration of a port, and `@rfqontrol.clock` on that of a frame.
+/// Refuses an annotation of this library where it says nothing: `@qrace.port` is on the
+/// declaration of a port, and `@qrace.clock` on that of a frame.
 fn check_annotations(statement: &Statement) -> Result<()> {
     let declared = match &statement.kind {
         StatementKind::ClassicalDeclaration { classical_type, .. } => Some(&classical_type.kind),

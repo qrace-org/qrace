@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -17,38 +17,38 @@ use std::ffi::{CString, c_char};
 use std::panic::AssertUnwindSafe;
 use std::ptr;
 
-use rfqontrol::schedule::{OutputResult, OutputType, OutputValues};
-use rfqontrol::{Error, compute_outputs};
+use qrace_control::schedule::{OutputResult, OutputType, OutputValues};
+use qrace_control::{Error, compute_outputs};
 
 use crate::answers::get_index_error;
 use crate::documents::{free, get, put};
-use crate::error::{RfqStatus, run};
-use crate::qasm::{RfqConversionOptions, get_options};
-use crate::results::{RfqAcquisitionResult, get_start, read_results};
+use crate::error::{QraceControlStatus, run};
+use crate::qasm::{QraceControlConversionOptions, get_options};
+use crate::results::{QraceControlAcquisitionResult, get_start, read_results};
 use crate::text::{get_c_string, get_null_error, get_text};
 
 /// The type an `output` is declared with, or the type of its elements.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[allow(non_camel_case_types)]
-pub enum RfqOutputType {
-    RFQ_OUTPUT_BOOL = 0,
-    RFQ_OUTPUT_INT = 1,
-    RFQ_OUTPUT_UINT = 2,
-    RFQ_OUTPUT_FLOAT = 3,
+pub enum QraceControlOutputType {
+    QRACE_CONTROL_OUTPUT_BOOL = 0,
+    QRACE_CONTROL_OUTPUT_INT = 1,
+    QRACE_CONTROL_OUTPUT_UINT = 2,
+    QRACE_CONTROL_OUTPUT_FLOAT = 3,
     /// In radians.
-    RFQ_OUTPUT_ANGLE = 4,
-    RFQ_OUTPUT_BIT = 5,
+    QRACE_CONTROL_OUTPUT_ANGLE = 4,
+    QRACE_CONTROL_OUTPUT_BIT = 5,
 }
 
-/// What one `output` is in each repetition. Its pointers are into an `RfqOutputs`, and valid
+/// What one `output` is in each repetition. Its pointers are into an `QraceControlOutputs`, and valid
 /// until that is freed.
 #[repr(C)]
 #[derive(Debug)]
-pub struct RfqOutput {
+pub struct QraceControlOutput {
     /// The name of the variable, zero-terminated.
     pub name: *const c_char,
-    pub output_type: RfqOutputType,
+    pub output_type: QraceControlOutputType,
     /// The width in bits an int or a uint is declared with; 0 if none.
     pub width: u32,
     /// None for one value; the size of a register of bits, or the dimensions of an array.
@@ -64,12 +64,12 @@ pub struct RfqOutput {
     pub floats: *const f64,
 }
 
-/// The outputs of a program, by name, from `rfq_compute_outputs`.
-pub struct RfqOutputs {
+/// The outputs of a program, by name, from `qrace_control_compute_outputs`.
+pub struct QraceControlOutputs {
     entries: Vec<(CString, OutputResult)>,
 }
 
-impl RfqOutputs {
+impl QraceControlOutputs {
     /// Keeps the outputs, each with its name as C reads it.
     fn new(outputs: BTreeMap<String, OutputResult>) -> Result<Self, Error> {
         let entries = outputs
@@ -82,25 +82,25 @@ impl RfqOutputs {
 
 /// Works out the `output` variables of an OpenQASM 3 program from what a run of it measured.
 ///
-/// `results` are `count` acquisition labels and what they measured, as `rfq_results_get` writes
+/// `results` are `count` acquisition labels and what they measured, as `qrace_control_results_get` writes
 /// them, of all the clusters that ran the program; `repetitions` is what it was compiled for,
 /// and `options` is null or those it was compiled with. On success `*outputs` is a handle to
-/// free with `rfq_outputs_free`; on failure it is null.
+/// free with `qrace_control_outputs_free`; on failure it is null.
 ///
 /// # Safety
 ///
 /// `qasm` must be a zero-terminated string, `options` null or a handle of conversion options,
-/// `results` as for `rfq_qblox_join_bits`, and `outputs` must point to memory a pointer can be
+/// `results` as for `qrace_control_qblox_join_bits`, and `outputs` must point to memory a pointer can be
 /// written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_compute_outputs(
+pub unsafe extern "C" fn qrace_control_compute_outputs(
     qasm: *const c_char,
-    options: *const RfqConversionOptions,
-    results: *const RfqAcquisitionResult,
+    options: *const QraceControlConversionOptions,
+    results: *const QraceControlAcquisitionResult,
     count: usize,
     repetitions: u32,
-    outputs: *mut *mut RfqOutputs,
-) -> RfqStatus {
+    outputs: *mut *mut QraceControlOutputs,
+) -> QraceControlStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put(outputs, "outputs", || {
@@ -108,7 +108,7 @@ pub unsafe extern "C" fn rfq_compute_outputs(
             let results = read_results(results, count)?;
             let options = get_options(options);
             let outputs = compute_outputs(program, &results, repetitions, &options)?;
-            RfqOutputs::new(outputs)
+            QraceControlOutputs::new(outputs)
         })
     }
 }
@@ -117,13 +117,13 @@ pub unsafe extern "C" fn rfq_compute_outputs(
 ///
 /// # Safety
 ///
-/// `outputs` must be a handle from `rfq_compute_outputs`, and `count` must point to memory a
+/// `outputs` must be a handle from `qrace_control_compute_outputs`, and `count` must point to memory a
 /// `size_t` can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_outputs_get_count(
-    outputs: *const RfqOutputs,
+pub unsafe extern "C" fn qrace_control_outputs_get_count(
+    outputs: *const QraceControlOutputs,
     count: *mut usize,
-) -> RfqStatus {
+) -> QraceControlStatus {
     run(AssertUnwindSafe(|| {
         // SAFETY: as the caller guarantees.
         let outputs = unsafe { get(outputs, "outputs") }?;
@@ -141,14 +141,14 @@ pub unsafe extern "C" fn rfq_outputs_get_count(
 ///
 /// # Safety
 ///
-/// `outputs` must be a handle from `rfq_compute_outputs`, and `output` must point to memory an
-/// `RfqOutput` can be written to.
+/// `outputs` must be a handle from `qrace_control_compute_outputs`, and `output` must point to memory an
+/// `QraceControlOutput` can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_outputs_get(
-    outputs: *const RfqOutputs,
+pub unsafe extern "C" fn qrace_control_outputs_get(
+    outputs: *const QraceControlOutputs,
     index: usize,
-    output: *mut RfqOutput,
-) -> RfqStatus {
+    output: *mut QraceControlOutput,
+) -> QraceControlStatus {
     run(AssertUnwindSafe(|| {
         // SAFETY: as the caller guarantees.
         let outputs = unsafe { get(outputs, "outputs") }?;
@@ -171,14 +171,14 @@ pub unsafe extern "C" fn rfq_outputs_get(
 ///
 /// `outputs` must be null or a handle that was not freed before.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_outputs_free(outputs: *mut RfqOutputs) {
+pub unsafe extern "C" fn qrace_control_outputs_free(outputs: *mut QraceControlOutputs) {
     // SAFETY: as the caller guarantees.
     unsafe { free(outputs) }
 }
 
 /// One output as C reads it, with pointers into `name` and `result`.
-fn get_output(name: &CString, result: &OutputResult) -> RfqOutput {
-    let mut output = RfqOutput {
+fn get_output(name: &CString, result: &OutputResult) -> QraceControlOutput {
+    let mut output = QraceControlOutput {
         name: name.as_ptr(),
         output_type: get_output_type(result.kind),
         width: result.width.unwrap_or(0),
@@ -204,13 +204,13 @@ fn get_output(name: &CString, result: &OutputResult) -> RfqOutput {
 }
 
 /// The type of an output as the C ABI numbers it.
-fn get_output_type(output_type: OutputType) -> RfqOutputType {
+fn get_output_type(output_type: OutputType) -> QraceControlOutputType {
     match output_type {
-        OutputType::Bool => RfqOutputType::RFQ_OUTPUT_BOOL,
-        OutputType::Int => RfqOutputType::RFQ_OUTPUT_INT,
-        OutputType::Uint => RfqOutputType::RFQ_OUTPUT_UINT,
-        OutputType::Float => RfqOutputType::RFQ_OUTPUT_FLOAT,
-        OutputType::Angle => RfqOutputType::RFQ_OUTPUT_ANGLE,
-        OutputType::Bit => RfqOutputType::RFQ_OUTPUT_BIT,
+        OutputType::Bool => QraceControlOutputType::QRACE_CONTROL_OUTPUT_BOOL,
+        OutputType::Int => QraceControlOutputType::QRACE_CONTROL_OUTPUT_INT,
+        OutputType::Uint => QraceControlOutputType::QRACE_CONTROL_OUTPUT_UINT,
+        OutputType::Float => QraceControlOutputType::QRACE_CONTROL_OUTPUT_FLOAT,
+        OutputType::Angle => QraceControlOutputType::QRACE_CONTROL_OUTPUT_ANGLE,
+        OutputType::Bit => QraceControlOutputType::QRACE_CONTROL_OUTPUT_BIT,
     }
 }

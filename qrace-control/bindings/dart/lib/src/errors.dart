@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,8 +10,8 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-import 'generated/rfqontrol/enums.dart' as layer;
-import 'generated/rfqontrol_twin/enums.dart' as twin_layer;
+import 'generated/qrace_control/enums.dart' as layer;
+import 'generated/qrace_twin/enums.dart' as twin_layer;
 
 /// What went wrong, as a program may want to tell it apart.
 enum ErrorKind {
@@ -36,13 +36,13 @@ enum ErrorKind {
   /// It was stopped before it was done.
   stopped,
 
-  /// A fault of rfqontrol's own.
+  /// A fault of qrace-control's own.
   internal,
 }
 
 /// The library refused what it was asked, or an instrument failed.
-final class RfqontrolException implements Exception {
-  const RfqontrolException(this.kind, this.message, {this.line = 0, this.column = 0, this.detail});
+final class ControlException implements Exception {
+  const ControlException(this.kind, this.message, {this.line = 0, this.column = 0, this.detail});
 
   final ErrorKind kind;
 
@@ -59,17 +59,11 @@ final class RfqontrolException implements Exception {
   final String? detail;
 
   @override
-  String toString() => 'RfqontrolException: $message';
+  String toString() => 'ControlException: $message';
 }
 
 /// Makes what the generated layer of the library throws.
-RfqontrolException makeLibraryError(
-  layer.Status status,
-  String message,
-  int line,
-  int column,
-  String? detail,
-) {
+ControlException makeLibraryError(layer.Status status, String message, int line, int column, String? detail) {
   final kind = switch (status) {
     layer.Status.connectionError => ErrorKind.connection,
     layer.Status.timeout => ErrorKind.timeout,
@@ -80,11 +74,11 @@ RfqontrolException makeLibraryError(
     layer.Status.stopped => ErrorKind.stopped,
     layer.Status.internalError || layer.Status.ok => ErrorKind.internal,
   };
-  return RfqontrolException(kind, message, line: line, column: column, detail: detail);
+  return ControlException(kind, message, line: line, column: column, detail: detail);
 }
 
 /// Makes what the generated layer of the twin throws.
-RfqontrolException makeTwinLibraryError(
+ControlException makeTwinLibraryError(
   twin_layer.Status status,
   String message,
   int line,
@@ -96,5 +90,5 @@ RfqontrolException makeTwinLibraryError(
     twin_layer.Status.listenError => ErrorKind.connection,
     twin_layer.Status.internalError || twin_layer.Status.ok => ErrorKind.internal,
   };
-  return RfqontrolException(kind, message, line: line, column: column, detail: detail);
+  return ControlException(kind, message, line: line, column: column, detail: detail);
 }

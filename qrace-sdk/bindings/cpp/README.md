@@ -1,4 +1,4 @@
-# alqontrol for C++
+# qrace for C++
 
 Quantum circuits as OpenQASM 3 programs: built with Qiskit's names, drawn, simulated and fitted to a device in C++,
 with no Python.
@@ -8,18 +8,18 @@ with no Python.
 ```cpp
 #include <iostream>
 
-#include <alqontrol.hpp>
+#include <qrace.hpp>
 
 int main() {
-    alqontrol::QuantumCircuit circuit(2, 2);
+    qrace::QuantumCircuit circuit(2, 2);
     circuit.h(0);
     circuit.cx(0, 1);
     circuit.measure({0, 1}, {0, 1});
     std::cout << circuit.draw() << "\n";
 
-    alqontrol::SimulationOptions options;
+    qrace::SimulationOptions options;
     options.shots = 1000;
-    for (const auto& [bits, count] : alqontrol::simulate(circuit, options).get_counts()) {
+    for (const auto& [bits, count] : qrace::simulate(circuit, options).get_counts()) {
         std::cout << bits << ": " << count << "\n";
     }
 }

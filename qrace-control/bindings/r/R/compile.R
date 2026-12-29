@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -22,7 +22,7 @@ compile_program <- function(
   loop_strategy = NULL
 ) {
   options <- make_options(inputs, includes, time_step, max_operations, loop_strategy)
-  compiled <- rfq_compile(
+  compiled <- qrace_control_compile(
     program,
     check_object(device, "device_config")$handle,
     check_object(hardware, "hardware_config")$handle,
@@ -34,22 +34,22 @@ compile_program <- function(
 
 # Copies the options of a compilation into the library.
 make_options <- function(inputs, includes, time_step, max_operations, loop_strategy = NULL) {
-  options <- rfq_conversion_options_new()
+  options <- qrace_control_conversion_options_new()
   for (name in get_names(inputs, "inputs")) {
     add_input(options, name, inputs[[name]])
   }
   for (name in get_names(includes, "includes")) {
-    rfq_conversion_options_add_include(options, name, includes[[name]])
+    qrace_control_conversion_options_add_include(options, name, includes[[name]])
   }
   if (!is.null(time_step)) {
-    rfq_conversion_options_set_time_step(options, time_step)
+    qrace_control_conversion_options_set_time_step(options, time_step)
   }
   if (!is.null(loop_strategy)) {
     number <- get_number(LOOP_STRATEGIES, loop_strategy, "loop_strategy")
-    rfq_conversion_options_set_loop_strategy(options, number)
+    qrace_control_conversion_options_set_loop_strategy(options, number)
   }
   if (!is.null(max_operations)) {
-    rfq_conversion_options_set_max_operations(options, max_operations)
+    qrace_control_conversion_options_set_max_operations(options, max_operations)
   }
   options
 }
@@ -75,11 +75,11 @@ add_input <- function(options, name, value) {
   }
   values <- if (length(dimensions) > 1) as.vector(aperm(value)) else as.vector(value)
   add <- if (is.logical(values)) {
-    rfq_conversion_options_add_bools
+    qrace_control_conversion_options_add_bools
   } else if (is_whole(values)) {
-    rfq_conversion_options_add_integers
+    qrace_control_conversion_options_add_integers
   } else {
-    rfq_conversion_options_add_floats
+    qrace_control_conversion_options_add_floats
   }
   add(options, name, values, dimensions)
 }
@@ -93,9 +93,9 @@ is_whole <- function(values) {
 # The instructions of each cluster, by its name.
 read_clusters <- function(compiled) {
   clusters <- list()
-  for (index in seq_len(rfq_compiled_instructions_get_name_count(compiled))) {
-    name <- rfq_compiled_instructions_get_name(compiled, index - 1)
-    handle <- rfq_compiled_instructions_get_cluster(compiled, name)
+  for (index in seq_len(qrace_control_compiled_instructions_get_name_count(compiled))) {
+    name <- qrace_control_compiled_instructions_get_name(compiled, index - 1)
+    handle <- qrace_control_compiled_instructions_get_cluster(compiled, name)
     clusters[[name]] <- new_object("cluster_instructions", handle)
   }
   clusters
@@ -104,8 +104,8 @@ read_clusters <- function(compiled) {
 # What the local oscillators outside the clusters are set to, by name.
 read_generic <- function(compiled) {
   settings <- numeric()
-  for (index in seq_len(rfq_compiled_instructions_get_generic_count(compiled))) {
-    setting <- rfq_compiled_instructions_get_generic(compiled, index - 1)
+  for (index in seq_len(qrace_control_compiled_instructions_get_generic_count(compiled))) {
+    setting <- qrace_control_compiled_instructions_get_generic(compiled, index - 1)
     settings[[setting$name]] <- setting$value
   }
   settings

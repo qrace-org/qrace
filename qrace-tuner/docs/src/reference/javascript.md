@@ -1,12 +1,12 @@
 # JavaScript and TypeScript
 
 The package is in `bindings/javascript`, for Node 22 or later, with its own types for TypeScript. It is written by hand
-over a low layer that rfqontrol's generator makes from the [C ABI](c-abi.md), and does what [the session](session.md)
+over a low layer that qrace-control's generator makes from the [C ABI](c-abi.md), and does what [the session](session.md)
 does in Rust.
 
 ```js
-import { Chip, Twin, Wiring } from '@placeholder/rfqontrol/twin';
-import { DeviceConfig, HardwareConfig, NodeConfig, Session } from '@placeholder/rfqontrol-tuner';
+import { Chip, Twin, Wiring } from '@qrace/control/twin';
+import { DeviceConfig, HardwareConfig, NodeConfig, Session } from '@qrace/tuner';
 
 const chip = Chip.fromFile('chip.toml');
 const wiring = Wiring.fromFile('wiring.toml');
@@ -24,18 +24,18 @@ for (const { node, fits } of await session.tune('rabi_oscillations')) {
     console.log(`${node}: ${name} = ${fit.value}`);
   }
 }
-console.log(await session.getDeviceFile()); // the calibrated gates, for rfqontrol
+console.log(await session.getDeviceFile()); // the calibrated gates, for qrace-control
 
 session.close();
 twin.stop();
 ```
 
-The files are in `crates/tuner/tests/chips/two_transmons`. The twin is that of rfqontrol's package. With real
+The files are in `crates/tuner/tests/chips/two_transmons`. The twin is that of qrace-control's package. With real
 instruments, leave it out and give the session the address of each cluster: `{ cluster0: '192.168.0.2' }`.
 
 ## Install
 
-`@placeholder/rfqontrol-tuner` stands for the name of the package, which is not chosen yet, and nothing is published.
+Nothing is published yet.
 Build it from a checkout, with a Rust toolchain:
 
 ```sh
@@ -85,7 +85,7 @@ it, but while a tune runs any other than `stop` and `close` is refused at once.
 | `runNode(node)` | Runs one node, calibrated or not, and gives its `NodeRun`. |
 | `stop()` | Asks a tune to stop before its next node, and a coupler's node, of a tune or of `runNode`, before its next current. The call that runs it is then rejected with an error of the kind `'stopped'`. |
 | `getDeviceState()` | Gives what was found so far, to save with `toJson()` or start a later session from. |
-| `getDeviceFile()` | Gives the calibrated gates as OpenPulse, for a program of rfqontrol to include as `device.inc`. |
+| `getDeviceFile()` | Gives the calibrated gates as OpenPulse, for a program of qrace-control to include as `device.inc`. |
 | `close()` | Closes the connections, once the calls made before it are done. A tune is stopped, as by `stop()`, and they close as it ends. A call made after it is refused. |
 
 `onProgress`, which may be left out, is told as each node starts and as it ends, and the tune waits for the promise it
@@ -107,7 +107,7 @@ They have threads of their own, so reading a file does not wait for them.
 finds in it what the node would. Both give a promise:
 
 ```js
-import { analyse } from '@placeholder/rfqontrol-tuner';
+import { analyse } from '@qrace/tuner';
 
 const folder = '../../data/resonator_spectroscopy/20240904-151511-375';
 const fits = await analyse('resonator_spectroscopy', folder, 'q06');
@@ -116,7 +116,7 @@ console.log(fits.get('frequency').value);
 
 ## Errors
 
-What the library refuses, and what fails on an instrument, is an `RfqontrolTunerError`; only a configuration's file that
+What the library refuses, and what fails on an instrument, is a `TunerError`; only a configuration's file that
 cannot be read is an error of Node's. Its `message` says why, and its `kind` what went wrong: `'connection'`,
 `'timeout'`, `'protocol'`, `'instrument'`, `'unsupported'`, `'invalid input'`, `'stopped'`, `'io'`, `'analysis failed'`
 or `'internal error'`. An argument that cannot be used is of the kind `'invalid input'`, and so is a call on a session

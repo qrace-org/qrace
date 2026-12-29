@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
-  AlqontrolError,
+  QraceError,
   QuantumCircuit,
   SparsePauliOp,
   Statevector,
@@ -22,7 +22,7 @@ import {
   getExpectationValueOfCounts,
   getStatevector,
   simulate,
-} from '@placeholder/alqontrol';
+} from 'qrace';
 
 import { newBellPair } from './utils/circuits.mts';
 
@@ -102,7 +102,7 @@ test('what a simulation refuses is thrown by its promise', async () => {
   // Clifford gates alone would be simulated on any number of qubits.
   circuit.t(0);
   await assert.rejects(simulate(circuit, { maxQubits: 1 }), (error) => {
-    return error instanceof AlqontrolError && error.kind === 'unsupported';
+    return error instanceof QraceError && error.kind === 'unsupported';
   });
 });
 
@@ -183,7 +183,7 @@ test('a state of many qubits gives what fits in memory, and refuses the rest', a
   using state = await getStatevector(circuit);
 
   const refusal = {
-    name: 'AlqontrolError',
+    name: 'QraceError',
     kind: 'unsupported',
     message: /for 20 qubits at most, and the state has 21: use probabilities\(\), or amplitude/,
   };

@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -11,7 +11,7 @@
 // that they have been altered from the originals.
 //
 
-package alqontrol_test
+package qrace_test
 
 import (
 	"context"
@@ -22,8 +22,8 @@ import (
 	"testing"
 	"time"
 
-	alqontrol "github.com/chalmersnextlabs/alqontrol/bindings/go"
-	. "github.com/chalmersnextlabs/alqontrol/bindings/go/internal/testutils"
+	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	. "github.com/qrace-org/qrace/qrace-sdk/bindings/go/internal/testutils"
 )
 
 func TestNoMoreLongCallsRunAtOnceThanThereAreTurns(t *testing.T) {
@@ -31,12 +31,12 @@ func TestNoMoreLongCallsRunAtOnceThanThereAreTurns(t *testing.T) {
 	var running atomic.Int32
 	var group sync.WaitGroup
 
-	for range 10 * alqontrol.NumTurns {
+	for range 10 * qrace.NumTurns {
 		group.Add(1)
 		go func() {
 			defer group.Done()
-			err := alqontrol.RunLong(t.Context(), circuit, func(func() string) error {
-				if count := running.Add(1); int(count) > alqontrol.NumTurns {
+			err := qrace.RunLong(t.Context(), circuit, func(func() string) error {
+				if count := running.Add(1); int(count) > qrace.NumTurns {
 					t.Errorf("%d calls run at once", count)
 				}
 				time.Sleep(time.Millisecond)
@@ -54,8 +54,8 @@ func TestNoMoreLongCallsRunAtOnceThanThereAreTurns(t *testing.T) {
 func TestACallThatFailsGivesItsTurnBack(t *testing.T) {
 	failure := errors.New("failure")
 
-	for range 2 * alqontrol.NumTurns {
-		err := alqontrol.RunLong(t.Context(), MakeBellPair(), func(func() string) error { return failure })
+	for range 2 * qrace.NumTurns {
+		err := qrace.RunLong(t.Context(), MakeBellPair(), func(func() string) error { return failure })
 		RequireEqual(t, err, failure)
 	}
 }
@@ -64,20 +64,20 @@ func TestACallWithNothingWhereAnArgumentShouldBePanicsWhereItCanBeRecovered(t *t
 	circuit := MakeBellPair()
 	for name, call := range map[string]func() error{
 		"circuit that was not made": func() error {
-			return getError(alqontrol.Simulate(t.Context(), &alqontrol.QuantumCircuit{}, nil))
+			return getError(qrace.Simulate(t.Context(), &qrace.QuantumCircuit{}, nil))
 		},
-		"no target": func() error { return getError(alqontrol.Transpile(t.Context(), circuit, nil, nil)) },
+		"no target": func() error { return getError(qrace.Transpile(t.Context(), circuit, nil, nil)) },
 		"target that was not made": func() error {
-			return getError(alqontrol.Transpile(t.Context(), circuit, &alqontrol.Target{}, nil))
+			return getError(qrace.Transpile(t.Context(), circuit, &qrace.Target{}, nil))
 		},
-		"no observable": func() error { return getError(alqontrol.GetExpectationValue(t.Context(), circuit, nil)) },
+		"no observable": func() error { return getError(qrace.GetExpectationValue(t.Context(), circuit, nil)) },
 		"no observable of a gradient": func() error {
-			return getError(alqontrol.GetGradient(t.Context(), circuit, nil, nil))
+			return getError(qrace.GetGradient(t.Context(), circuit, nil, nil))
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			// More often than there are turns, as each has to be given back.
-			for range alqontrol.NumTurns + 1 {
+			for range qrace.NumTurns + 1 {
 				if !isRefusedOrPanics(call) {
 					t.Fatal("the call did not fail")
 				}
@@ -112,7 +112,7 @@ func TestACallThatIsLeftGoesOnWithTheCircuitItWasGiven(t *testing.T) {
 	release := make(chan struct{})
 	read := make(chan string)
 
-	err := alqontrol.RunLong(ctx, circuit, func(toQASM func() string) error {
+	err := qrace.RunLong(ctx, circuit, func(toQASM func() string) error {
 		cancel()
 		<-release
 		read <- toQASM()
@@ -127,7 +127,7 @@ func TestACallThatIsLeftGoesOnWithTheCircuitItWasGiven(t *testing.T) {
 
 func TestWhatACallMakesOnceItIsLeftIsFreed(t *testing.T) {
 	const numQubits = 22
-	circuit := Must(alqontrol.NewQuantumCircuit(numQubits, 0))
+	circuit := Must(qrace.NewQuantumCircuit(numQubits, 0))
 	for index := range 10 * numQubits {
 		circuit.H(index % numQubits)
 		circuit.CX(index%numQubits, (index+1)%numQubits)
@@ -139,7 +139,7 @@ func TestWhatACallMakesOnceItIsLeftIsFreed(t *testing.T) {
 	// Each state takes 64 MiB: all of them would take 640 MiB.
 	for range 10 {
 		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Millisecond)
-		_, err := alqontrol.GetStatevector(ctx, circuit)
+		_, err := qrace.GetStatevector(ctx, circuit)
 		cancel()
 		RequireEqual(t, err, context.DeadlineExceeded)
 		waitForEveryCall(t)
@@ -161,7 +161,7 @@ func isRefusedOrPanics(call func() error) (hasFailed bool) {
 
 func requireNotStarted(t *testing.T, ctx context.Context, expected error) {
 	t.Helper()
-	err := alqontrol.RunLong(ctx, MakeBellPair(), func(func() string) error {
+	err := qrace.RunLong(ctx, MakeBellPair(), func(func() string) error {
 		t.Error("the call was started")
 		return nil
 	})
@@ -178,12 +178,12 @@ func takeEveryTurn(t *testing.T) (release func()) {
 	circuit := MakeBellPair()
 	held := make(chan struct{})
 	var started, ended sync.WaitGroup
-	for range alqontrol.NumTurns {
+	for range qrace.NumTurns {
 		started.Add(1)
 		ended.Add(1)
 		go func() {
 			defer ended.Done()
-			err := alqontrol.RunLong(t.Context(), circuit, func(func() string) error {
+			err := qrace.RunLong(t.Context(), circuit, func(func() string) error {
 				started.Done()
 				<-held
 				return nil

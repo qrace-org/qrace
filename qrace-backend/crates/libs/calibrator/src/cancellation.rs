@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -14,7 +14,7 @@
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use rfqontrol_tuner::Stopper;
+use qrace_tuner::Stopper;
 
 /// Asks a recalibration to stop; its clones all ask the same one
 #[derive(Debug, Clone, Default)]

@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -15,14 +15,16 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use bcc_circuits::{CircuitPool, PoolError};
-use bcc_config::device_parameters::{BackendConfig, DeviceCalibration};
-use bcc_config::folders::create_device_folders;
-use bcc_config::{ConfigError, DeviceSettings};
-use bcc_db::{Db, DbError, FileLock, migrate};
-use bcc_executor::{ExecutorError, ExecutorOptions, RfqontrolExecutor, SharedExecutor, share};
-use bcc_mss::{KeyError, MssClient, PrivateKey, PublicKey};
-use bcc_results::{QuantumJob, ResultsError, read_job_from_hdf5};
+use qrace_backend_circuits::{CircuitPool, PoolError};
+use qrace_backend_config::device_parameters::{BackendConfig, DeviceCalibration};
+use qrace_backend_config::folders::create_device_folders;
+use qrace_backend_config::{ConfigError, DeviceSettings};
+use qrace_backend_db::{Db, DbError, FileLock, migrate};
+use qrace_backend_executor::{
+    ExecutorError, ExecutorOptions, QraceControlExecutor, SharedExecutor, share,
+};
+use qrace_backend_mss::{KeyError, MssClient, PrivateKey, PublicKey};
+use qrace_backend_results::{QuantumJob, ResultsError, read_job_from_hdf5};
 
 use crate::DevicesError;
 
@@ -93,9 +95,8 @@ pub async fn connect(settings: &DeviceSettings) -> Result<DeviceResources, Start
     let private_key = load_private_key(settings)?;
     // read though no worker checks a signature, so that a missing key stops it too
     PublicKey::load(&settings.mss_public_key_path)?;
-    let backend_config =
-        BackendConfig::from_toml(&settings.backend_settings, &settings.calibration_seed)?;
-    bcc_executor::check_recipes(&backend_config, settings.calibrator)?;
+    let backend_config = BackendConfig::from_toml(&settings.config, &settings.calibration_seed)?;
+    qrace_backend_executor::check_recipes(&backend_config, settings.calibrator)?;
     Ok(DeviceResources {
         mss: Arc::new(MssClient::from_settings(settings, private_key)),
         backend_config: Arc::new(backend_config),
@@ -114,7 +115,9 @@ pub async fn start_executor(
 ) -> Result<DeviceCalibration, StartupError> {
     let options = ExecutorOptions::from_settings(&device.settings)?;
     let name = options.backend_config.general_config.name.clone();
-    let executor = pool.run(move || RfqontrolExecutor::new(options)).await??;
+    let executor = pool
+        .run(move || QraceControlExecutor::new(options))
+        .await??;
     device.backend_config = executor.backend_config().clone();
     tracing::info!(
         target: "uvicorn.error",

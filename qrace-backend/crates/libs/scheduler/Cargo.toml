@@ -1,5 +1,5 @@
 [package]
-name = "bcc-scheduler"
+name = "qrace-backend-scheduler"
 description = "The scheduling of a Backend Control Computer worker's work"
 version.workspace = true
 edition.workspace = true

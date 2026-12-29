@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -17,15 +17,15 @@
 use std::ffi::{CStr, CString, c_char};
 use std::ptr;
 
-use rfqontrol_ffi::*;
+use qrace_control_ffi::*;
 use serde_json::Value;
 
-pub const JSON: RfqFormat = RfqFormat::RFQ_FORMAT_JSON;
-pub const YAML: RfqFormat = RfqFormat::RFQ_FORMAT_YAML;
+pub const JSON: QraceControlFormat = QraceControlFormat::QRACE_CONTROL_FORMAT_JSON;
+pub const YAML: QraceControlFormat = QraceControlFormat::QRACE_CONTROL_FORMAT_YAML;
 
 pub fn get_last_error() -> String {
     // SAFETY: the library returns a valid C string that lives until its next call.
-    unsafe { CStr::from_ptr(rfq_last_error_message()) }
+    unsafe { CStr::from_ptr(qrace_control_last_error_message()) }
         .to_str()
         .unwrap()
         .to_owned()
@@ -37,7 +37,7 @@ pub fn take_json(json: *mut c_char) -> Value {
     // SAFETY: `json` was just returned by the library and is freed exactly once below.
     let value = serde_json::from_str(unsafe { CStr::from_ptr(json) }.to_str().unwrap()).unwrap();
     // SAFETY: as above.
-    unsafe { rfq_free_string(json) };
+    unsafe { qrace_control_free_string(json) };
     value
 }
 
@@ -48,7 +48,7 @@ pub trait Document: Sized {
 
 /// A type of handle that is written as JSON.
 pub trait Written: Document {
-    const TO_JSON: unsafe extern "C" fn(*const Self, *mut *mut c_char) -> RfqStatus;
+    const TO_JSON: unsafe extern "C" fn(*const Self, *mut *mut c_char) -> QraceControlStatus;
 }
 
 macro_rules! document {
@@ -60,41 +60,53 @@ macro_rules! document {
     ($type:ty, $free:ident, $to_json:ident) => {
         document!($type, $free);
         impl Written for $type {
-            const TO_JSON: unsafe extern "C" fn(*const Self, *mut *mut c_char) -> RfqStatus =
-                $to_json;
+            const TO_JSON: unsafe extern "C" fn(
+                *const Self,
+                *mut *mut c_char,
+            ) -> QraceControlStatus = $to_json;
         }
     };
 }
 
 document!(
-    RfqHardwareConfig,
-    rfq_hardware_config_free,
-    rfq_hardware_config_to_json
+    QraceControlHardwareConfig,
+    qrace_control_hardware_config_free,
+    qrace_control_hardware_config_to_json
 );
 document!(
-    RfqDeviceConfig,
-    rfq_device_config_free,
-    rfq_device_config_to_json
+    QraceControlDeviceConfig,
+    qrace_control_device_config_free,
+    qrace_control_device_config_to_json
 );
-document!(RfqSchedule, rfq_schedule_free, rfq_schedule_to_json);
 document!(
-    RfqTimedSchedule,
-    rfq_timed_schedule_free,
-    rfq_timed_schedule_to_json
+    QraceControlSchedule,
+    qrace_control_schedule_free,
+    qrace_control_schedule_to_json
 );
-document!(RfqConversionOptions, rfq_conversion_options_free);
 document!(
-    RfqCompiledInstructions,
-    rfq_compiled_instructions_free,
-    rfq_compiled_instructions_to_json
+    QraceControlTimedSchedule,
+    qrace_control_timed_schedule_free,
+    qrace_control_timed_schedule_to_json
 );
-document!(RfqResults, rfq_results_free);
-document!(RfqOperation, rfq_operation_free);
-document!(RfqScheduleBuilder, rfq_schedule_builder_free);
 document!(
-    RfqClusterInstructions,
-    rfq_cluster_instructions_free,
-    rfq_cluster_instructions_to_json
+    QraceControlConversionOptions,
+    qrace_control_conversion_options_free
+);
+document!(
+    QraceControlCompiledInstructions,
+    qrace_control_compiled_instructions_free,
+    qrace_control_compiled_instructions_to_json
+);
+document!(QraceControlResults, qrace_control_results_free);
+document!(QraceControlOperation, qrace_control_operation_free);
+document!(
+    QraceControlScheduleBuilder,
+    qrace_control_schedule_builder_free
+);
+document!(
+    QraceControlClusterInstructions,
+    qrace_control_cluster_instructions_free,
+    qrace_control_cluster_instructions_to_json
 );
 
 /// A handle the library returned, freed when it is dropped.
@@ -113,7 +125,12 @@ impl<H: Document> Handle<H> {
         let mut json = ptr::null_mut();
         // SAFETY: the handle is live, and `json` can be written to.
         let status = unsafe { H::TO_JSON(self.0, &mut json) };
-        assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+        assert_eq!(
+            status,
+            QraceControlStatus::QRACE_CONTROL_OK,
+            "{}",
+            get_last_error()
+        );
         take_json(json)
     }
 }
@@ -125,12 +142,12 @@ impl<H: Document> Drop for Handle<H> {
     }
 }
 
-pub type Outcome<H> = Result<Handle<H>, (RfqStatus, String)>;
+pub type Outcome<H> = Result<Handle<H>, (QraceControlStatus, String)>;
 
 /// Takes the handle a function of the library wrote, or the status and the message of its
 /// failure, which must leave no handle.
-pub fn take<H: Document>(status: RfqStatus, pointer: *mut H) -> Outcome<H> {
-    if status == RfqStatus::RFQ_OK {
+pub fn take<H: Document>(status: QraceControlStatus, pointer: *mut H) -> Outcome<H> {
+    if status == QraceControlStatus::QRACE_CONTROL_OK {
         assert!(!pointer.is_null());
         Ok(Handle(pointer))
     } else {
@@ -139,10 +156,11 @@ pub fn take<H: Document>(status: RfqStatus, pointer: *mut H) -> Outcome<H> {
     }
 }
 
-pub type Reader<H> = unsafe extern "C" fn(*const c_char, RfqFormat, *mut *mut H) -> RfqStatus;
+pub type Reader<H> =
+    unsafe extern "C" fn(*const c_char, QraceControlFormat, *mut *mut H) -> QraceControlStatus;
 
 /// Reads text with a reader of the library.
-pub fn read<H: Document>(reader: Reader<H>, text: &str, format: RfqFormat) -> Outcome<H> {
+pub fn read<H: Document>(reader: Reader<H>, text: &str, format: QraceControlFormat) -> Outcome<H> {
     let text = CString::new(text).unwrap();
     let mut pointer = ptr::dangling_mut();
     // SAFETY: the string is zero-terminated, and `pointer` can be written to.
@@ -150,22 +168,22 @@ pub fn read<H: Document>(reader: Reader<H>, text: &str, format: RfqFormat) -> Ou
     take(status, pointer)
 }
 
-pub fn hardware(text: &str, format: RfqFormat) -> Handle<RfqHardwareConfig> {
-    read(rfq_hardware_config_read, text, format).unwrap()
+pub fn hardware(text: &str, format: QraceControlFormat) -> Handle<QraceControlHardwareConfig> {
+    read(qrace_control_hardware_config_read, text, format).unwrap()
 }
 
-pub fn device(text: &str, format: RfqFormat) -> Handle<RfqDeviceConfig> {
-    read(rfq_device_config_read, text, format).unwrap()
+pub fn device(text: &str, format: QraceControlFormat) -> Handle<QraceControlDeviceConfig> {
+    read(qrace_control_device_config_read, text, format).unwrap()
 }
 
-pub fn schedule(text: &str) -> Handle<RfqSchedule> {
-    read(rfq_schedule_read, text, JSON).unwrap()
+pub fn schedule(text: &str) -> Handle<QraceControlSchedule> {
+    read(qrace_control_schedule_read, text, JSON).unwrap()
 }
 
-pub fn timed(text: &str) -> Handle<RfqTimedSchedule> {
-    read(rfq_timed_schedule_read, text, JSON).unwrap()
+pub fn timed(text: &str) -> Handle<QraceControlTimedSchedule> {
+    read(qrace_control_timed_schedule_read, text, JSON).unwrap()
 }
 
-pub fn instructions(text: &str) -> Outcome<RfqClusterInstructions> {
-    read(rfq_cluster_instructions_read, text, JSON)
+pub fn instructions(text: &str) -> Outcome<QraceControlClusterInstructions> {
+    read(qrace_control_cluster_instructions_read, text, JSON)
 }

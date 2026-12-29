@@ -17,7 +17,7 @@
   - [Fitting a circuit to a device](reference/transpiler.md)
   - [Sending jobs to a backend](reference/provider.md)
   - [Drawing](reference/drawing.md)
-  - [The alq command](reference/cli.md)
+  - [The qrace command](reference/cli.md)
   - [C ABI](reference/c.md)
   - [JavaScript and TypeScript](reference/javascript.md)
   - [C#](reference/csharp.md)

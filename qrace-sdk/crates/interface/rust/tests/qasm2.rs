@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,7 +14,7 @@
 
 use std::f64::consts::FRAC_1_SQRT_2;
 
-use alqontrol::{Complex64, QuantumCircuit, get_statevector};
+use qrace_sdk::{Complex64, QuantumCircuit, get_statevector};
 
 const CLOSE: f64 = 1e-12;
 const HEADER: &str = "OPENQASM 2.0; include \"qelib1.inc\";";

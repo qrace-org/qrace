@@ -8,19 +8,19 @@ edition = "2024"
 license = "Apache-2.0"
 
 [workspace.dependencies]
-rfqontrol-error = { path = "crates/libs/error", version = "2026.12.0" }
-rfqontrol-gates = { path = "crates/libs/gates", version = "2026.12.0" }
-rfqontrol-timeouts = { path = "crates/libs/timeouts", version = "2026.12.0" }
-rfqontrol-qasm = { path = "crates/compiler/qasm", version = "2026.12.0" }
-rfqontrol-schedule = { path = "crates/compiler/schedule", version = "2026.12.0" }
-rfqontrol-qblox = { path = "crates/instruments/qblox", version = "2026.12.0" }
-rfqontrol-spirack = { path = "crates/instruments/spirack", version = "2026.12.0" }
-rfqontrol-emulator = { path = "crates/twin/emulator", version = "2026.12.0" }
-rfqontrol-twin = { path = "crates/twin/twin", version = "2026.12.0" }
-rfqontrol = { path = "crates/interface/rust", version = "2026.12.0" }
+qrace-control-error = { path = "crates/libs/error", version = "2026.12.0" }
+qrace-control-gates = { path = "crates/libs/gates", version = "2026.12.0" }
+qrace-control-timeouts = { path = "crates/libs/timeouts", version = "2026.12.0" }
+qrace-control-qasm = { path = "crates/compiler/qasm", version = "2026.12.0" }
+qrace-control-schedule = { path = "crates/compiler/schedule", version = "2026.12.0" }
+qrace-control-qblox = { path = "crates/instruments/qblox", version = "2026.12.0" }
+qrace-control-spirack = { path = "crates/instruments/spirack", version = "2026.12.0" }
+qrace-control-emulator = { path = "crates/twin/emulator", version = "2026.12.0" }
+qrace-twin = { path = "crates/twin/twin", version = "2026.12.0" }
+qrace-control = { path = "crates/interface/rust", version = "2026.12.0" }
 # The C ABIs, which the generated addons for JavaScript link.
-rfqontrol-ffi = { path = "crates/interface/c", version = "2026.12.0" }
-rfqontrol-twin-ffi = { path = "crates/twin/c", version = "2026.12.0" }
+qrace-control-ffi = { path = "crates/interface/c", version = "2026.12.0" }
+qrace-twin-ffi = { path = "crates/twin/c", version = "2026.12.0" }
 pyo3 = { version = "0.30", features = ["abi3-py310"] }
 pyo3-build-config = "0.30"
 pythonize = "0.30"
@@ -53,10 +53,10 @@ needless_range_loop = "allow"
 
 # The emulated instruments and the twin compute every sample of a run: their tests take minutes
 # unoptimized.
-[profile.dev.package.rfqontrol-emulator]
+[profile.dev.package.qrace-control-emulator]
 opt-level = 3
 
-[profile.dev.package.rfqontrol-twin]
+[profile.dev.package.qrace-twin]
 opt-level = 3
 
 [profile.dev.package.nalgebra]

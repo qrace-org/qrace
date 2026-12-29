@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -20,16 +20,16 @@
 # files, such as the two_qubits ones of crates/interface/rust/examples/data, and a current in amperes for each DAC of
 # the module from 0 up: the bias of the flux line of each qubit.
 
-require 'rfqontrol'
+require 'qrace/control'
 
 SHOTS = 1024
 # A flux bias goes to its value at 10 mA a second, in steps of 0.1 mA.
-RAMP = Rfqontrol::Ramp.new(rate: 10e-3, max_step: 0.1e-3)
+RAMP = Qrace::Control::Ramp.new(rate: 10e-3, max_step: 0.1e-3)
 USAGE = 'usage: run_two_qubits.rb ADDRESS PORT S4G PROGRAM DEVICE HARDWARE CURRENT...'
 
 # Ramps each DAC of an S4g to its current. If one cannot be set, those before it are ramped back to what they were.
 def set_biases(port, address, currents)
-  Rfqontrol::SpiRack.connect(port) do |rack|
+  Qrace::Control::SpiRack.connect(port) do |rack|
     rack.add_spi_module(address, :s4g)
     previous = []
     begin
@@ -38,7 +38,7 @@ def set_biases(port, address, currents)
         previous << rack.get_current(address, dac)
         rack.set_current(address, dac, current)
       end
-    rescue Rfqontrol::Error
+    rescue Qrace::Control::Error
       previous.each_with_index { |current, dac| rack.set_current(address, dac, current) }
       raise
     end
@@ -52,17 +52,17 @@ module_address = Integer(module_address)
 currents = currents.map { |current| Float(current) }
 
 # Compile first: a program that cannot run changes no bias.
-compiled = Rfqontrol.compile(
+compiled = Qrace::Control.compile(
   File.read(program_path),
-  device: Rfqontrol::DeviceConfig.from_file(device_path),
-  hardware: Rfqontrol::HardwareConfig.from_file(hardware_path),
+  device: Qrace::Control::DeviceConfig.from_file(device_path),
+  hardware: Qrace::Control::HardwareConfig.from_file(hardware_path),
   repetitions: SHOTS
 )
 abort 'this example runs a program that uses exactly one cluster' unless compiled.clusters.length == 1
 name, instructions = compiled.clusters.first
 
 # Reach the cluster next: one that is not there changes no bias either.
-Rfqontrol::Cluster.connect(address) do |cluster|
+Qrace::Control::Cluster.connect(address) do |cluster|
   set_biases(port, module_address, currents)
   puts "#{SHOTS} shots on #{name}"
   cluster.run(instructions).each do |label, result|

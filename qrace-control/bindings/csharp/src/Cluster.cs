@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,9 +10,9 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-using Rfqontrol.Generated;
+using QraceControl.Generated;
 
-namespace Rfqontrol;
+namespace Qrace.Control;
 
 /// <summary>
 /// A connection to a Qblox cluster, which <see cref="Dispose"/> closes. Every call waits for the cluster: a
@@ -21,12 +21,12 @@ namespace Rfqontrol;
 /// </summary>
 public sealed partial class Cluster : IDisposable
 {
-    private readonly RfqQbloxCluster handle;
+    private readonly QraceControlQbloxCluster handle;
 
     /// <summary>Held by the call that has the cluster. A thread that holds it may take it again.</summary>
     private readonly object turn = new();
 
-    private Cluster(RfqQbloxCluster handle)
+    private Cluster(QraceControlQbloxCluster handle)
     {
         this.handle = handle;
     }
@@ -41,7 +41,7 @@ public sealed partial class Cluster : IDisposable
     public static Cluster Connect(string address, TimeSpan? timeout = null)
     {
         Arguments.CheckText(address, nameof(address));
-        return new Cluster(RfqApi.QbloxConnect(address, Arguments.CheckTimeout(timeout, nameof(timeout))));
+        return new Cluster(QraceControlApi.QbloxConnect(address, Arguments.CheckTimeout(timeout, nameof(timeout))));
     }
 
     /// <summary>Asks the cluster what it is.</summary>
@@ -49,7 +49,7 @@ public sealed partial class Cluster : IDisposable
     {
         lock (turn)
         {
-            var identity = RfqApi.QbloxGetIdentity(handle);
+            var identity = QraceControlApi.QbloxGetIdentity(handle);
             return new Identity(identity.Manufacturer!, identity.Model!, identity.Serial, identity.FirmwareVersion);
         }
     }
@@ -60,10 +60,10 @@ public sealed partial class Cluster : IDisposable
         lock (turn)
         {
             var modules = new Dictionary<int, ClusterModule>();
-            var count = RfqApi.QbloxGetModuleCount(handle);
+            var count = QraceControlApi.QbloxGetModuleCount(handle);
             for (nuint index = 0; index < count; index++)
             {
-                var module = RfqApi.QbloxGetModule(handle, index);
+                var module = QraceControlApi.QbloxGetModule(handle, index);
                 var slot = (int)module.Slot;
                 modules.Add(slot, new ClusterModule(slot, module.Model!, module.IsRf));
             }
@@ -77,7 +77,7 @@ public sealed partial class Cluster : IDisposable
         ArgumentNullException.ThrowIfNull(instructions);
         lock (turn)
         {
-            RfqApi.QbloxPrepare(handle, instructions.Handle);
+            QraceControlApi.QbloxPrepare(handle, instructions.Handle);
         }
     }
 
@@ -87,14 +87,14 @@ public sealed partial class Cluster : IDisposable
         ArgumentNullException.ThrowIfNull(instructions);
         lock (turn)
         {
-            RfqApi.QbloxStart(handle, instructions.Handle);
+            QraceControlApi.QbloxStart(handle, instructions.Handle);
         }
     }
 
     /// <summary>
     /// Waits until every sequencer of the instructions has stopped. One that still runs after
     /// <paramref name="timeout"/>, 10 seconds if left out, or that stopped on an error is an
-    /// <see cref="RfqontrolException"/>.
+    /// <see cref="ControlException"/>.
     /// </summary>
     public void WaitDone(ClusterInstructions instructions, TimeSpan? timeout = null)
     {
@@ -102,7 +102,7 @@ public sealed partial class Cluster : IDisposable
         var milliseconds = Arguments.CheckTimeout(timeout, nameof(timeout));
         lock (turn)
         {
-            RfqApi.QbloxWaitDone(handle, instructions.Handle, milliseconds);
+            QraceControlApi.QbloxWaitDone(handle, instructions.Handle, milliseconds);
         }
     }
 
@@ -115,7 +115,7 @@ public sealed partial class Cluster : IDisposable
         ArgumentNullException.ThrowIfNull(instructions);
         lock (turn)
         {
-            using var results = RfqApi.QbloxGetResults(handle, instructions.Handle);
+            using var results = QraceControlApi.QbloxGetResults(handle, instructions.Handle);
             return AcquisitionResult.ReadAll(results);
         }
     }

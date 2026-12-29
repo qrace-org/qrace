@@ -1,17 +1,17 @@
-# rfqontrol-tuner for Swift
+# qrace-tuner for Swift
 
-Superconducting qubits tuned up through rfqontrol, in Swift 6, with no Python: on real instruments, or on the twin of
-rfqontrol's own package.
+Superconducting qubits tuned up through qrace-control, in Swift 6, with no Python: on real instruments, or on the twin of
+qrace-control's own package.
 
 > Nothing is published yet: build the package here.
 
 ```swift
-import RfqontrolTuner
+import QraceTuner
 
-import struct Rfqontrol.Chip
-import class Rfqontrol.Twin
-import struct Rfqontrol.TwinOptions
-import struct Rfqontrol.Wiring
+import struct QraceControl.Chip
+import class QraceControl.Twin
+import struct QraceControl.TwinOptions
+import struct QraceControl.Wiring
 
 let chip = try Chip(contentsOfFile: "chip.toml")
 let wiring = try Wiring(contentsOfFile: "wiring.toml")
@@ -31,20 +31,20 @@ for run in try await session.tune("rabi_oscillations") {
         print("\(run.node): \(name) = \(fit.value)")
     }
 }
-print(try await session.getDeviceFile())  // the calibrated gates, for rfqontrol
+print(try await session.getDeviceFile())  // the calibrated gates, for qrace-control
 ```
 
-The files are in `crates/tuner/tests/chips/two_transmons` of rfqontrol-tuner's repository. The reference,
+The files are in `crates/tuner/tests/chips/two_transmons` of qrace-tuner's repository. The reference,
 `docs/src/reference/swift.md`, has the rest.
 
 | Folder | What it is |
 | --- | --- |
-| `Sources/RfqontrolTuner/` | The package, written by hand over the low layer |
-| `generated/` | The low layer, from rfqontrol's wrapper generator. Do not edit it: `CONTRIBUTING.md` says how it is made |
-| `Sources/CRfqontrolTuner/` | The C header, as a module |
+| `Sources/QraceTuner/` | The package, written by hand over the low layer |
+| `generated/` | The low layer, from qrace-control's wrapper generator. Do not edit it: `CONTRIBUTING.md` says how it is made |
+| `Sources/CQraceTuner/` | The C header, as a module |
 | `lib/` | The library built for each system, by `scripts/build-library.sh` |
 
-Build and test it with a Rust toolchain and Swift 6. The tests build rfqontrol's package too, for its twin:
+Build and test it with a Rust toolchain and Swift 6. The tests build qrace-control's package too, for its twin:
 
 ```sh
 scripts/build-package.sh

@@ -3,16 +3,16 @@
 This page is for a program on the computer that has the instruments. A quantum computer behind a server is sent
 [a job](running-on-a-backend.md).
 
-A circuit is an OpenQASM 3 program, and [rfqontrol](https://github.com/chalmersnextlabs/rfqontrol) runs one on a
-Qblox cluster, or on its [twin](https://github.com/chalmersnextlabs/rfqontrol/blob/main/docs/src/reference/twin.md),
+A circuit is an OpenQASM 3 program, and [qrace-control](https://github.com/chalmersnextlabs/qrace-control) runs one on a
+Qblox cluster, or on its [twin](https://github.com/chalmersnextlabs/qrace-control/blob/main/docs/src/reference/twin.md),
 which simulates the chip and the instruments on this computer. Four steps take a circuit there and back, in Rust:
 
 ```rust
 use std::collections::BTreeMap;
 
-use alqontrol::{Target, TranspileOptions, get_counts_of_shots, transpile};
-use rfqontrol::qblox::{AcquisitionValues, Cluster, HardwareConfig};
-use rfqontrol::schedule::QuantumDevice;
+use qrace_sdk::{Target, TranspileOptions, get_counts_of_shots, transpile};
+use qrace_control::qblox::{AcquisitionValues, Cluster, HardwareConfig};
+use qrace_control::schedule::QuantumDevice;
 
 // 1. Fit the circuit to the device.
 let target = Target::from_device_config(&device_config)?;
@@ -21,7 +21,7 @@ let fitted = transpile(&circuit, &target, &TranspileOptions::default())?;
 // 2. Compile its program for the cluster.
 let device = QuantumDevice::from_json_or_yaml(&device_config)?;
 let hardware = HardwareConfig::from_json_or_yaml(&hardware_config)?;
-let compiled = rfqontrol::compile(&fitted.circuit.to_qasm(), shots, &device, &hardware)?;
+let compiled = qrace_control::compile(&fitted.circuit.to_qasm(), shots, &device, &hardware)?;
 let instructions = &compiled.clusters["cluster"];
 
 // 3. Run it.
@@ -40,14 +40,14 @@ for (bit, result) in cluster.get_results(instructions)? {
 let counts = get_counts_of_shots(&fitted.circuit, &measured)?;
 ```
 
-In JavaScript, with the package of rfqontrol beside that of alqontrol, and the twin for a cluster:
+In JavaScript, with the package of qrace-control beside that of qrace, and the twin for a cluster:
 
 ```js
 import { readFileSync } from 'node:fs';
 
-import { getCountsOfShots, QuantumCircuit, Target, transpile } from '@placeholder/alqontrol';
-import { Cluster, compile, DeviceConfig, HardwareConfig } from '@placeholder/rfqontrol';
-import { Chip, Twin, Wiring } from '@placeholder/rfqontrol/twin';
+import { getCountsOfShots, QuantumCircuit, Target, transpile } from 'qrace';
+import { Cluster, compile, DeviceConfig, HardwareConfig } from '@qrace/control';
+import { Chip, Twin, Wiring } from '@qrace/control/twin';
 
 const circuit = new QuantumCircuit(2, 2);
 circuit.h(0);
@@ -78,11 +78,11 @@ for (const [bit, result] of results) {
 console.log(getCountsOfShots(fitted, measured));
 ```
 
-In C#, likewise with the package of rfqontrol:
+In C#, likewise with the package of qrace-control:
 
 ```csharp
-using Alqontrol;
-using Rfqontrol;
+using Qrace;
+using Qrace.Control;
 
 using var circuit = new QuantumCircuit(2, 2);
 circuit.H(0);
@@ -118,15 +118,15 @@ foreach (var (value, count) in Counts.FromShots(fitted, measured))
 }
 ```
 
-In Java, with the package of rfqontrol beside that of alqontrol:
+In Java, with the package of qrace-control beside that of qrace:
 
 ```java
-import alqontrol.*;
+import qrace.*;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
-import rfqontrol.*;
+import qrace.control.*;
 
 public class Bell {
     public static void main(String[] args) throws Exception {
@@ -178,12 +178,12 @@ And in C++:
 #include <variant>
 #include <vector>
 
-#include <alqontrol.hpp>
-#include <rfqontrol.hpp>
-#include <rfqontrol/twin.hpp>
+#include <qrace.hpp>
+#include <qrace_control.hpp>
+#include <qrace_control/twin.hpp>
 
 int main() {
-    alqontrol::QuantumCircuit circuit(2, 2);
+    qrace::QuantumCircuit circuit(2, 2);
     circuit.h(0);
     circuit.cx(0, 1);
     circuit.measure({0, 1}, {0, 1});
@@ -191,29 +191,29 @@ int main() {
     // 1. Fit the circuit to the device.
     std::ifstream file("device.json");
     const std::string device_config(std::istreambuf_iterator<char>(file), {});
-    const auto target = alqontrol::Target::from_device_config(device_config);
-    const auto fitted = alqontrol::transpile(circuit, target).circuit;
+    const auto target = qrace::Target::from_device_config(device_config);
+    const auto fitted = qrace::transpile(circuit, target).circuit;
 
     // 2. Compile its program for the cluster.
-    const auto device = rfqontrol::DeviceConfig::from_file("device.json");
-    const auto hardware = rfqontrol::HardwareConfig::from_file("hardware.json");
-    rfqontrol::CompileOptions options;
+    const auto device = qrace::control::DeviceConfig::from_file("device.json");
+    const auto hardware = qrace::control::HardwareConfig::from_file("hardware.json");
+    qrace::control::CompileOptions options;
     options.repetitions = 500;
-    const auto compiled = rfqontrol::compile(fitted.to_qasm(), device, hardware, options);
+    const auto compiled = qrace::control::compile(fitted.to_qasm(), device, hardware, options);
 
     // 3. Run it. With a cluster, leave out the twin and connect to the address of the cluster.
-    const auto chip = rfqontrol::Chip::from_file("chip.toml");
-    const auto wiring = rfqontrol::Wiring::from_file("wiring.toml");
-    const rfqontrol::Twin twin(chip, wiring);
-    rfqontrol::Cluster cluster(twin.cluster_address());
+    const auto chip = qrace::control::Chip::from_file("chip.toml");
+    const auto wiring = qrace::control::Wiring::from_file("wiring.toml");
+    const qrace::control::Twin twin(chip, wiring);
+    qrace::control::Cluster cluster(twin.cluster_address());
     const auto results = cluster.run(compiled.clusters.at("cluster"));
 
     // 4. Count what each bit was measured as, shot by shot.
     std::map<std::string, std::vector<double>> measured;
     for (const auto& [bit, result] : results) {
-        measured[bit] = std::get<rfqontrol::ThresholdedResult>(result).values;
+        measured[bit] = std::get<qrace::control::ThresholdedResult>(result).values;
     }
-    for (const auto& [value, count] : alqontrol::get_counts_of_shots(fitted, measured)) {
+    for (const auto& [value, count] : qrace::get_counts_of_shots(fitted, measured)) {
         std::cout << value << ": " << count << "\n";
     }
 }
@@ -222,8 +222,8 @@ int main() {
 And in Swift:
 
 ```swift
-import Alqontrol
-import Rfqontrol
+import Qrace
+import QraceControl
 
 var circuit = try QuantumCircuit(2, 2)
 try circuit.h(0)
@@ -265,10 +265,10 @@ And in Python:
 ```python
 from pathlib import Path
 
-import rfqontrol
-from alqontrol import QuantumCircuit, Target, get_counts_of_shots, transpile
-from rfqontrol.qblox import Cluster, HardwareConfig
-from rfqontrol.twin import Chip, Twin, Wiring
+from qrace import control
+from qrace import QuantumCircuit, Target, get_counts_of_shots, transpile
+from qrace.control.qblox import Cluster, HardwareConfig
+from qrace.twin import Chip, Twin, Wiring
 
 circuit = QuantumCircuit(2, 2).h(0).cx(0, 1).measure([0, 1], [0, 1])
 
@@ -277,9 +277,9 @@ target = Target.from_device_config(Path("device.json").read_text())
 fitted = transpile(circuit, target).circuit
 
 # 2. Compile its program for the cluster.
-device = rfqontrol.DeviceConfig.from_file("device.json")
+device = control.DeviceConfig.from_file("device.json")
 hardware = HardwareConfig.from_file("hardware.json")
-compiled = rfqontrol.compile(fitted.to_qasm(), device, hardware, repetitions=500)
+compiled = control.compile(fitted.to_qasm(), device, hardware, repetitions=500)
 instructions = compiled.clusters["cluster"]
 
 # 3. Run it. With a cluster, leave out the twin and connect to the address of the cluster.
@@ -300,30 +300,30 @@ for bits, count in get_counts_of_shots(fitted, measured).items():
 And in Ruby:
 
 ```ruby
-require 'alqontrol'
-require 'rfqontrol'
+require 'qrace'
+require 'qrace/control'
 
-circuit = Alqontrol::QuantumCircuit.new(2, 2).h(0).cx(0, 1).measure([0, 1], [0, 1])
+circuit = Qrace::QuantumCircuit.new(2, 2).h(0).cx(0, 1).measure([0, 1], [0, 1])
 
 # 1. Fit the circuit to the device.
-target = Alqontrol::Target.from_device_config(File.read('device.json'))
-fitted = Alqontrol.transpile(circuit, target).circuit
+target = Qrace::Target.from_device_config(File.read('device.json'))
+fitted = Qrace.transpile(circuit, target).circuit
 
 # 2. Compile its program for the cluster.
-device = Rfqontrol::DeviceConfig.from_file('device.json')
-hardware = Rfqontrol::HardwareConfig.from_file('hardware.json')
-compiled = Rfqontrol.compile(fitted.to_qasm, device: device, hardware: hardware, repetitions: 500)
+device = Qrace::Control::DeviceConfig.from_file('device.json')
+hardware = Qrace::Control::HardwareConfig.from_file('hardware.json')
+compiled = Qrace::Control.compile(fitted.to_qasm, device: device, hardware: hardware, repetitions: 500)
 
 # 3. Run it. With a cluster, leave out the twin and connect to the address of the cluster.
-chip = Rfqontrol::Chip.from_file('chip.toml')
-wiring = Rfqontrol::Wiring.from_file('wiring.toml')
-results = Rfqontrol::Twin.start(chip, wiring) do |twin|
-  Rfqontrol::Cluster.connect(twin.cluster_address) { |cluster| cluster.run(compiled.clusters['cluster']) }
+chip = Qrace::Control::Chip.from_file('chip.toml')
+wiring = Qrace::Control::Wiring.from_file('wiring.toml')
+results = Qrace::Control::Twin.start(chip, wiring) do |twin|
+  Qrace::Control::Cluster.connect(twin.cluster_address) { |cluster| cluster.run(compiled.clusters['cluster']) }
 end
 
 # 4. Count what each bit was measured as, shot by shot.
 measured = results.transform_values { |result| result.values.bits }
-Alqontrol.get_counts_of_shots(fitted, measured).each { |bits, count| puts "#{bits}: #{count}" }
+Qrace.get_counts_of_shots(fitted, measured).each { |bits, count| puts "#{bits}: #{count}" }
 ```
 
 And in Dart:
@@ -331,8 +331,8 @@ And in Dart:
 ```dart
 import 'dart:io';
 
-import 'package:alqontrol/alqontrol.dart';
-import 'package:rfqontrol/rfqontrol.dart';
+import 'package:qrace/qrace.dart';
+import 'package:qrace_control/qrace_control.dart';
 
 Future<void> main() async {
   final circuit = QuantumCircuit(2, 2)
@@ -368,8 +368,8 @@ Future<void> main() async {
 And in R:
 
 ```r
-library(alqontrol)
-library(rfqontrol)
+library(qrace)
+library(qrace.control)
 
 circuit <- quantum_circuit(2, 2)$h(0)$cx(0, 1)$measure(c(0, 1), c(0, 1))
 
@@ -395,7 +395,7 @@ counts <- get_counts_of_shots(fitted, measured)
 cat(paste0(names(counts), ": ", counts, "\n"), sep = "")
 ```
 
-And in Go, whose package of rfqontrol is in its repository only, as [its reference][rfqontrol-go] says:
+And in Go, whose package of qrace-control is in its repository only, as [its reference][qrace-control-go] says:
 
 ```go
 package main
@@ -410,10 +410,10 @@ import (
 	"slices"
 	"time"
 
-	alqontrol "github.com/chalmersnextlabs/alqontrol/bindings/go"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/qblox"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/schedule"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/twin"
+	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/qblox"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/schedule"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/twin"
 )
 
 const (
@@ -422,7 +422,7 @@ const (
 )
 
 func main() {
-	circuit, err := alqontrol.NewQuantumCircuit(2, 2)
+	circuit, err := qrace.NewQuantumCircuit(2, 2)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -464,7 +464,7 @@ func main() {
 			measured[bit] = result.Thresholded
 		}
 	}
-	counts, err := alqontrol.GetCountsOfShots(fitted, measured)
+	counts, err := qrace.GetCountsOfShots(fitted, measured)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -473,23 +473,23 @@ func main() {
 	}
 }
 
-func fit(circuit *alqontrol.QuantumCircuit) (*alqontrol.QuantumCircuit, error) {
+func fit(circuit *qrace.QuantumCircuit) (*qrace.QuantumCircuit, error) {
 	device, err := os.ReadFile("device.json")
 	if err != nil {
 		return nil, err
 	}
-	target, err := alqontrol.TargetFromDeviceConfig(string(device))
+	target, err := qrace.TargetFromDeviceConfig(string(device))
 	if err != nil {
 		return nil, err
 	}
-	fitted, err := alqontrol.Transpile(context.Background(), circuit, target, nil)
+	fitted, err := qrace.Transpile(context.Background(), circuit, target, nil)
 	if err != nil {
 		return nil, err
 	}
 	return fitted.Circuit, nil
 }
 
-func compile(circuit *alqontrol.QuantumCircuit) (instructions qblox.ClusterInstructions, err error) {
+func compile(circuit *qrace.QuantumCircuit) (instructions qblox.ClusterInstructions, err error) {
 	program, err := circuit.ToQASM()
 	if err != nil {
 		return instructions, err
@@ -534,7 +534,7 @@ func run(address string, instructions qblox.ClusterInstructions) (map[string]qbl
 }
 ```
 
-[rfqontrol-go]: https://github.com/chalmersnextlabs/rfqontrol/blob/main/docs/src/reference/go.md
+[qrace-control-go]: https://github.com/chalmersnextlabs/qrace-control/blob/main/docs/src/reference/go.md
 
 The counts have the keys that [a simulation](reference/simulator.md#counts) has, so the two are compared as they are.
 
@@ -549,5 +549,5 @@ but for a few shots, in about a second.
   `reset.duration` in the device configuration.
 - **Readout needs a threshold.** A measurement is a 0 or a 1 by `measure.acq_rotation` and `measure.acq_threshold`
   of the device configuration.
-- **A cluster has limits a simulation has not.** rfqontrol's reference says which programs it
-  [does not run](https://github.com/chalmersnextlabs/rfqontrol/blob/main/docs/src/reference/openqasm.md).
+- **A cluster has limits a simulation has not.** qrace-control's reference says which programs it
+  [does not run](https://github.com/chalmersnextlabs/qrace-control/blob/main/docs/src/reference/openqasm.md).

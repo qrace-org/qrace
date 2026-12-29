@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,9 +12,9 @@
 
 //! Reading a device configuration from the files qblox-scheduler writes.
 
-use rfqontrol_error::ErrorKind;
-use rfqontrol_schedule::QuantumDevice;
-use rfqontrol_schedule::device::{DeviceElement, Edge, SchedulingStrategy};
+use qrace_control_error::ErrorKind;
+use qrace_control_schedule::QuantumDevice;
+use qrace_control_schedule::device::{DeviceElement, Edge, SchedulingStrategy};
 
 const JSON: &str = include_str!("../../../../tests/reference/devices/one_qubit.json");
 const YAML: &str = include_str!("../../../../tests/reference/devices/one_qubit.yaml");
@@ -23,7 +23,7 @@ const TWO_QUBITS: &str = include_str!("../../../../tests/reference/devices/two_q
 fn get_element<'a>(
     device: &'a QuantumDevice,
     name: &str,
-) -> &'a rfqontrol_schedule::device::BasicTransmonElement {
+) -> &'a qrace_control_schedule::device::BasicTransmonElement {
     let DeviceElement::BasicTransmonElement(element) = &device.elements[name];
     element
 }

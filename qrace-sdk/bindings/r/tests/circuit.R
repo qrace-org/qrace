@@ -1,6 +1,6 @@
-# This code is part of alqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -10,7 +10,7 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-library(alqontrol)
+library(qrace)
 source("utils/checks.R")
 source("utils/circuits.R")
 
@@ -32,13 +32,13 @@ test("A circuit is read from a file, and one that is none is refused", {
   circuit <- quantum_circuit_from_qasm_file("../../../examples/bell.qasm")
 
   stopifnot(identical(circuit$count_ops(), make_bell_pair()$count_ops()))
-  stopifnot(is_alqontrol_error(get_error(quantum_circuit_from_qasm_file("none.qasm")), "invalid_input"))
+  stopifnot(is_qrace_error(get_error(quantum_circuit_from_qasm_file("none.qasm")), "invalid_input"))
 })
 
 test("A mistake in a program is an error with where it is", {
   error <- get_error(quantum_circuit_from_qasm("qubit q;\n\n  \u00a4"), "unexpected character '\u00a4'")
 
-  stopifnot(is_alqontrol_error(error, "invalid_input"), error$line == 3, error$column == 3)
+  stopifnot(is_qrace_error(error, "invalid_input"), error$line == 3, error$column == 3)
 })
 
 test("What adds to a circuit gives it back, and shows nothing", {
@@ -94,11 +94,11 @@ test("A circuit with a parameter lists nothing, and says so once", {
 
   warned <- FALSE
   refusal <- withCallingHandlers(
-    tryCatch(circuit$instructions(), alqontrol_error = identity),
+    tryCatch(circuit$instructions(), qrace_error = identity),
     warning = function(warning) warned <<- TRUE
   )
 
-  stopifnot(inherits(refusal, "alqontrol_error"), !warned)
+  stopifnot(inherits(refusal, "qrace_error"), !warned)
 })
 
 test("A name in an angle is a new parameter of the circuit", {

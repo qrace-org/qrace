@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -11,7 +11,7 @@
 // that they have been altered from the originals.
 
 //! Datasets, models and least squares: the analysis a calibration node needs, knowing nothing of nodes,
-//! instruments or rfqontrol.
+//! instruments or qrace-control.
 
 pub mod dataset;
 pub mod discriminant;

@@ -1,6 +1,6 @@
-# This code is part of alqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -12,16 +12,16 @@
 
 # Builds a Bell pair, draws it, runs it and writes it as OpenQASM 3.
 
-require 'alqontrol'
+require 'qrace'
 
-circuit = Alqontrol::QuantumCircuit.new(2, 2)
+circuit = Qrace::QuantumCircuit.new(2, 2)
 circuit.h(0)
 circuit.cx(0, 1)
 circuit.measure([0, 1], [0, 1])
 
 puts circuit.draw, ''
 
-result = Alqontrol.simulate(circuit, shots: 1000, seed: 7)
+result = Qrace.simulate(circuit, shots: 1000, seed: 7)
 result.get_counts.each { |bits, count| puts "#{bits}: #{count}" }
 
 puts circuit.to_qasm

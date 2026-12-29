@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,11 +12,11 @@
 
 //! The least-squares fit, its errors, and what it refuses.
 
+use qrace_tuner_fit::ErrorKind;
+use qrace_tuner_fit::least_squares::{self, Parameter};
 use rand::SeedableRng;
 use rand::rngs::StdRng;
 use rand_distr::{Distribution, Normal};
-use rfqontrol_tuner_fit::ErrorKind;
-use rfqontrol_tuner_fit::least_squares::{self, Parameter};
 
 #[test]
 fn a_line_is_fitted_with_the_errors_of_linear_regression() {

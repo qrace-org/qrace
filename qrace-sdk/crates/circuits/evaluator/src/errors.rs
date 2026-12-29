@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,8 +12,8 @@
 
 //! The errors a program is refused with, each with where in the program it is.
 
-use rfqontrol_error::{Error, ErrorKind, Position};
-use rfqontrol_qasm::ast::Span;
+use qrace_control_error::{Error, ErrorKind, Position};
+use qrace_control_qasm::ast::Span;
 
 /// The place of what was built, and not read from a text.
 pub(crate) const NOWHERE: Span = Span {

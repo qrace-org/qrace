@@ -1,6 +1,6 @@
-# This code is part of rfqontrol-tuner.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -10,11 +10,11 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-# Tunes a qubit of a chip on rfqontrol's twin, and prints what each node found. It is run in the folder of a test chip,
+# Tunes a qubit of a chip on qrace-control's twin, and prints what each node found. It is run in the folder of a test chip,
 # crates/tuner/tests/chips/two_transmons.
 
-require 'rfqontrol'
-require 'rfqontrol_tuner'
+require 'qrace/control'
+require 'qrace/tuner'
 
 # Prints what a node found of the qubit, or why it is not calibrated.
 def print_run(run)
@@ -25,11 +25,11 @@ def print_run(run)
 end
 
 def tune_qubit(cluster_address)
-  RfqontrolTuner::Session.open(
+  Qrace::Tuner::Session.open(
     qubits: ['q06'],
-    device_config: RfqontrolTuner::DeviceConfig.from_file('device_config.toml'),
-    node_config: RfqontrolTuner::NodeConfig.from_file('node_config.toml'),
-    hardware_config: RfqontrolTuner::HardwareConfig.from_file('hardware.json'),
+    device_config: Qrace::Tuner::DeviceConfig.from_file('device_config.toml'),
+    node_config: Qrace::Tuner::NodeConfig.from_file('node_config.toml'),
+    hardware_config: Qrace::Tuner::HardwareConfig.from_file('hardware.json'),
     clusters: { 'cluster0' => cluster_address }
   ) do |session|
     session.tune('rabi_oscillations') { |progress| print_run(progress.run) if progress.finished? }
@@ -37,6 +37,6 @@ def tune_qubit(cluster_address)
   end
 end
 
-chip = Rfqontrol::Chip.from_file('chip.toml')
-wiring = Rfqontrol::Wiring.from_file('wiring.toml')
-Rfqontrol::Twin.start(chip, wiring, cluster: 'cluster0') { |twin| tune_qubit(twin.cluster_address) }
+chip = Qrace::Control::Chip.from_file('chip.toml')
+wiring = Qrace::Control::Wiring.from_file('wiring.toml')
+Qrace::Control::Twin.start(chip, wiring, cluster: 'cluster0') { |twin| tune_qubit(twin.cluster_address) }

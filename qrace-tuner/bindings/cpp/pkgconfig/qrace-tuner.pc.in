@@ -1,0 +1,8 @@
+prefix=${pcfiledir}/../..
+libdir=${prefix}/lib
+
+Name: qrace-tuner
+Description: Superconducting qubits tuned up through qrace-control
+Version: @version@
+Cflags: -I${prefix}/include
+Libs: -L${libdir} -Wl,-rpath,${libdir} -lqrace_tuner_ffi

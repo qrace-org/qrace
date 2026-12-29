@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -21,7 +21,7 @@
 #include <string>
 #include <vector>
 
-#include <rfqontrol.hpp>
+#include <qrace_control.hpp>
 
 namespace {
 
@@ -35,9 +35,9 @@ void run(const std::vector<std::string>& arguments) {
     const double value = std::stod(arguments[4]);
     const std::string unit = is_current ? "A" : "V";
 
-    rfqontrol::SpiRack rack(arguments[0]);
+    qrace::control::SpiRack rack(arguments[0]);
     std::cout << "firmware " << rack.get_firmware_version() << ", " << rack.get_temperature() << " C\n";
-    rack.add_spi_module(address, is_current ? rfqontrol::SpiModuleType::s4g : rfqontrol::SpiModuleType::d5a);
+    rack.add_spi_module(address, is_current ? qrace::control::SpiModuleType::s4g : qrace::control::SpiModuleType::d5a);
     std::cout << "in steps of " << rack.get_stepsize(address, dac) << " " << unit << "\n";
     const double before = is_current ? rack.get_current(address, dac) : rack.get_voltage(address, dac);
     if (is_current) {

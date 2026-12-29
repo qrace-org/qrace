@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,45 +10,45 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-using RfqontrolTuner.Generated;
+using QraceTuner.Generated;
 
-namespace RfqontrolTuner;
+namespace Qrace.Tuner;
 
 /// <summary>
 /// The DAC that biases each coupler, its ramp and its limit: tergite-tuner's <c>spi_config.toml</c>.
 /// </summary>
 public sealed class SpiConfig : IDisposable
 {
-    private SpiConfig(RfqTunerSpiConfig handle)
+    private SpiConfig(QraceTunerSpiConfig handle)
     {
         Handle = handle;
     }
 
-    internal RfqTunerSpiConfig Handle { get; }
+    internal QraceTunerSpiConfig Handle { get; }
 
     /// <summary>Reads a file by the end of its name: <c>.toml</c> or <c>.json</c>.</summary>
     public static SpiConfig FromFile(string path)
     {
         var (text, format) = Document.ReadFile(path);
-        return new SpiConfig(RfqTunerApi.SpiConfigRead(text, format));
+        return new SpiConfig(QraceTunerApi.SpiConfigRead(text, format));
     }
 
     /// <summary>Reads the text of a JSON file.</summary>
     public static SpiConfig FromJson(string text)
     {
-        return Read(text, RfqFormat.Json);
+        return Read(text, QraceControlFormat.Json);
     }
 
     /// <summary>Reads the text of a TOML file.</summary>
     public static SpiConfig FromToml(string text)
     {
-        return Read(text, RfqFormat.Toml);
+        return Read(text, QraceControlFormat.Toml);
     }
 
     /// <summary>Gives what was read as the text of JSON.</summary>
     public string ToJson()
     {
-        return RfqTunerApi.SpiConfigToJson(Handle)!;
+        return QraceTunerApi.SpiConfigToJson(Handle)!;
     }
 
     /// <summary>Gives the memory of the configuration back now.</summary>
@@ -57,8 +57,8 @@ public sealed class SpiConfig : IDisposable
         Handle.Dispose();
     }
 
-    private static SpiConfig Read(string text, RfqFormat format)
+    private static SpiConfig Read(string text, QraceControlFormat format)
     {
-        return new SpiConfig(RfqTunerApi.SpiConfigRead(Arguments.CheckText(text, nameof(text)), format));
+        return new SpiConfig(QraceTunerApi.SpiConfigRead(Arguments.CheckText(text, nameof(text)), format));
     }
 }

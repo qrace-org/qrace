@@ -2,11 +2,11 @@
 
 A backend is a quantum computer, or a simulator of one, that takes jobs through a server. The server is
 [tergite-frontend](https://github.com/tergite/tergite-frontend)'s API, which knows the backends and who may use them,
-and each backend is a tergite-backend or a tergite-backend-rs. alqontrol sends them jobs as the
+and each backend is a tergite-backend or a qrace-backend. qrace sends them jobs as the
 [tergite SDK](https://github.com/tergite/tergite) does for a circuit of Qiskit.
 
 ```rust
-use alqontrol::{Provider, RunOptions, TranspileOptions, transpile};
+use qrace_sdk::{Provider, RunOptions, TranspileOptions, transpile};
 
 let provider = Provider::new("http://localhost:8002", Some(token))?;
 let backend = provider.get_backend("sim_2q")?;
@@ -34,7 +34,7 @@ println!("{:?}", job.result()?.counts[0]);
 - **Use `https`** for a server that is not on this computer: with `http`, anyone on the way can read the token. The
   certificates that the operating system trusts are trusted here.
 - **The backend is reached too.** The server says where a job is to be sent, which is the URL that the backend
-  told it. A backend that calls itself `http://localhost:8000` can only be sent jobs from its own computer: its
+  told it. A backend that calls itself `http://localhost:8010` can only be sent jobs from its own computer: its
   settings must name an address that yours can reach.
 - **The frontend and the backend both run**, also when all is on one computer: the backend takes a job only with the
   token that the server asked it for. Without a frontend, a program needs [a key](#straight-to-a-backend).
@@ -45,7 +45,7 @@ A backend also takes jobs from a program whose public key its admin has register
 is to a backend what an API key is to a web service, except that it is never sent: each request is signed with it.
 
 ```rust,ignore
-let provider = Provider::with_key("http://192.168.1.20:8000", "lab-laptop", "lab-laptop.key")?;
+let provider = Provider::with_key("http://192.168.1.20:8010", "lab-laptop", "lab-laptop.key")?;
 ```
 
 1. Make a pair of keys. The first file is yours alone, and the second is for the admin:
@@ -55,7 +55,7 @@ let provider = Provider::with_key("http://192.168.1.20:8000", "lab-laptop", "lab
    openssl pkey -in lab-laptop.key -pubout -out lab-laptop.pem
    ```
 
-2. The admin registers `lab-laptop.pem` under a name, as "Registered clients" of tergite-backend-rs's `docs/auth.md`
+2. The admin registers `lab-laptop.pem` under a name, as "Registered clients" of qrace-backend's `docs/auth.md`
    says, with the networks it may be used from and the day it expires.
 3. Give `Provider::with_key` the URL of the backend, that name and the file of the private key. The rest is as with a
    frontend: the same `Backend` and `Job`.

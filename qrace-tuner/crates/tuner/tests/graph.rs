@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,10 +14,10 @@
 mod utils;
 
 use num_complex::Complex64;
-use rfqontrol_tuner::fit::{Dataset, Fit, Values};
-use rfqontrol_tuner::nodes::{Element, Graph, Node, Points};
-use rfqontrol_tuner::state::{Record, get_number};
-use rfqontrol_tuner::{DeviceConfig, Error, ErrorKind, Fits, Session, Status};
+use qrace_tuner::fit::{Dataset, Fit, Values};
+use qrace_tuner::nodes::{Element, Graph, Node, Points};
+use qrace_tuner::state::{Record, get_number};
+use qrace_tuner::{DeviceConfig, Error, ErrorKind, Fits, Session, Status};
 use utils::start_chip;
 
 const CHIP: &str = "two_transmons";
@@ -170,9 +170,7 @@ fn a_graph_in_a_circle_a_node_named_twice_or_one_that_depends_on_none_is_refused
         [] as [&str; 0]
     );
 
-    let error = graph
-        .add_node(&rfqontrol_tuner::nodes::t1::NODE)
-        .unwrap_err();
+    let error = graph.add_node(&qrace_tuner::nodes::t1::NODE).unwrap_err();
     assert_eq!(error.kind, ErrorKind::InvalidInput, "{error}");
     const ORPHAN: Node = Node {
         name: "orphan",

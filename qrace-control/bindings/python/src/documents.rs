@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,11 +10,11 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The configurations, schedules and instructions that rfqontrol reads, as types of their own.
+//! The configurations, schedules and instructions that qrace-control reads, as types of their own.
 //!
 //! They are the formats of qblox-scheduler, which have hundreds of attributes, so each holds what
 //! it read as a whole. Each is read from a dict, JSON, YAML or a file, and refused there if it is
-//! not what it says: anything wrong in it is an `RfqontrolError` of the kind `INVALID_INPUT`.
+//! not what it says: anything wrong in it is an `ControlError` of the kind `INVALID_INPUT`.
 //! What is read cannot change, so a function that takes one has nothing left to check.
 //!
 //! Two are equal if what they write is, where a field that is not set equals one that is null.
@@ -27,15 +27,15 @@ use pyo3::exceptions::PyTypeError;
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyString, PyTuple, PyType};
 use pythonize::pythonize;
-use rfqontrol::qblox::{
+use qrace_control::qblox::{
     ClusterInstructions as RustClusterInstructions, CompiledInstructions as RustCompiled,
     HardwareConfig as RustHardwareConfig,
 };
-use rfqontrol::schedule::{
+use qrace_control::schedule::{
     QuantumDevice, Schedule as RustSchedule, TimedOperation as RustTimedOperation,
     TimedSchedule as RustTimedSchedule, check_timed_schedule, get_duration,
 };
-use rfqontrol::{Error, ErrorKind, Result};
+use qrace_control::{Error, ErrorKind, Result};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -255,14 +255,14 @@ fn from_operation_json(text: &str) -> Result<RustTimedOperation> {
 
 document!(
     /// A qblox-scheduler hardware configuration.
-    HardwareConfig(RustHardwareConfig) in "rfqontrol.qblox",
+    HardwareConfig(RustHardwareConfig) in "qrace.control.qblox",
     json = RustHardwareConfig::from_json, nan = false, yaml = RustHardwareConfig::from_yaml,
     {}
 );
 
 document!(
     /// A qblox-scheduler device configuration: the qubits and what it takes to do a gate on each.
-    DeviceConfig(QuantumDevice) in "rfqontrol",
+    DeviceConfig(QuantumDevice) in "qrace.control",
     json = QuantumDevice::from_json, nan = true, yaml = QuantumDevice::from_yaml,
     {
         /// A device of no qubits, which compiles a schedule of pulses alone.
@@ -308,10 +308,10 @@ document!(
 
 /// A `cal`, or one use of a `defcal`, of a converted program, and how long its frames are
 /// busy.
-#[pyclass(module = "rfqontrol", frozen, eq)]
+#[pyclass(module = "qrace.control", frozen, eq)]
 #[derive(Clone, PartialEq)]
 pub(crate) struct CalibrationBlock {
-    inner: rfqontrol::schedule::CalibrationBlock,
+    inner: qrace_control::schedule::CalibrationBlock,
 }
 
 #[pymethods]
@@ -344,7 +344,7 @@ impl CalibrationBlock {
 
 document!(
     /// A schedule of gates and pulse-level operations, without times.
-    Schedule(RustSchedule) in "rfqontrol",
+    Schedule(RustSchedule) in "qrace.control",
     json = RustSchedule::from_json, nan = false,
     {
         #[getter]
@@ -407,7 +407,7 @@ document!(
 
 document!(
     /// What to play and acquire, and when. It names no instrument.
-    TimedSchedule(RustTimedSchedule) in "rfqontrol.qblox",
+    TimedSchedule(RustTimedSchedule) in "qrace.control.qblox",
     json = RustTimedSchedule::from_json, nan = false,
     {
         #[getter]
@@ -471,7 +471,7 @@ document!(
 
 document!(
     /// An operation of a timed schedule, and when it starts.
-    TimedOperation(RustTimedOperation) in "rfqontrol.qblox",
+    TimedOperation(RustTimedOperation) in "qrace.control.qblox",
     json = from_operation_json, nan = false,
     {
         /// Seconds from the start of a repetition.
@@ -486,7 +486,7 @@ document!(
             get_duration(&self.inner.operation)
         }
 
-        /// What is done, as a class of `rfqontrol.operations`: a `SquarePulse`, an
+        /// What is done, as a class of `qrace.control.operations`: a `SquarePulse`, an
         /// `IQIntegration`, and so on. One made of others, a `LoopOperation` or a
         /// `ConditionalOperation`, is refused: see `TimedSchedule.leaf_operations`.
         #[getter]
@@ -498,7 +498,7 @@ document!(
 
 document!(
     /// What one cluster is set up and run with.
-    ClusterInstructions(RustClusterInstructions) in "rfqontrol.qblox",
+    ClusterInstructions(RustClusterInstructions) in "qrace.control.qblox",
     json = from_instructions_json, nan = false,
     {
         /// How many times the schedule is run.
@@ -510,8 +510,8 @@ document!(
 );
 
 /// Everything needed to run a schedule: each cluster's instructions, and the settings of the
-/// instruments rfqontrol does not drive.
-#[pyclass(module = "rfqontrol.qblox", frozen)]
+/// instruments qrace-control does not drive.
+#[pyclass(module = "qrace.control.qblox", frozen)]
 pub(crate) struct CompiledInstructions {
     // `Py` holds a Python object, so that `clusters` gives the same ones each time.
     clusters: BTreeMap<String, Py<ClusterInstructions>>,
@@ -577,7 +577,7 @@ impl CompiledInstructions {
             .collect()
     }
 
-    /// What to set the local oscillators outside the clusters to, which rfqontrol does not
+    /// What to set the local oscillators outside the clusters to, which qrace-control does not
     /// drive: by the name of the oscillator, a dot, and what is set, such as `lo0.frequency`.
     #[getter]
     fn generic(&self) -> BTreeMap<String, f64> {

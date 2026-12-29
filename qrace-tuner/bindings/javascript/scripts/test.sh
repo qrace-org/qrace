@@ -1,7 +1,7 @@
 #!/bin/sh
-# This code is part of rfqontrol-tuner.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -11,7 +11,7 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-# Installs the package in a project as a user does, with rfqontrol's own for its twin, and there runs the tests, the
+# Installs the package in a project as a user does, with qrace-control's own for its twin, and there runs the tests, the
 # example and those of the docs. The package is the one given, or else one built now.
 #
 #   scripts/test.sh [package.tgz]
@@ -21,19 +21,19 @@ set -eu
 javascript_dir=$(cd "$(dirname "$0")/.." && pwd)
 repository_dir=$(cd "$javascript_dir/../.." && pwd)
 package=$(realpath "${1:-$("$javascript_dir/scripts/build-package.sh")}")
-rfqontrol_dir=$("$javascript_dir/../scripts/find-rfqontrol.sh")
+control_dir=$("$javascript_dir/../scripts/find-control.sh")
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
 
-cd "$rfqontrol_dir/bindings/javascript"
+cd "$control_dir/bindings/javascript"
 npm ci --silent --no-audit --no-fund
 npm run --silent build
-rfqontrol_package="$work_dir/$(npm pack --silent --pack-destination "$work_dir")"
+control_package="$work_dir/$(npm pack --silent --pack-destination "$work_dir")"
 
 cd "$work_dir"
 cp -R "$javascript_dir/tests" "$javascript_dir/examples" "$javascript_dir/tsconfig.json" .
 echo '{ "private": true }' > package.json
-npm install --silent --offline --no-audit --no-fund "$package" "$rfqontrol_package"
+npm install --silent --offline --no-audit --no-fund "$package" "$control_package"
 
 echo "The types of the tests and of the example:"
 tsc="$javascript_dir/node_modules/.bin/tsc"

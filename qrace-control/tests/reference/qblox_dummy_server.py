@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -12,12 +12,12 @@
 
 """Puts the dummy cluster of qblox-instruments behind a TCP socket.
 
-The cluster tests of rfqontrol can then run against the vendor's own model of a cluster:
+The cluster tests of qrace-control can then run against the vendor's own model of a cluster:
 
     uv run --python 3.12 --with qblox-instruments==1.4.2 \
         tests/reference/qblox_dummy_server.py --port 5026
-    RFQONTROL_TEST_QBLOX_ADDRESS=127.0.0.1:5026 \
-        cargo test -p rfqontrol --test qblox_cluster -- --test-threads=1
+    QRACE_CONTROL_TEST_QBLOX_ADDRESS=127.0.0.1:5026 \
+        cargo test -p qrace-control --test qblox_cluster -- --test-threads=1
 
 The dummy is one cluster shared by every connection, hence the single test thread.
 """

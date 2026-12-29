@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,11 +12,11 @@
 
 //! How large a circuit is: its depth, its size, and how many of each operation it has.
 
-use alqontrol::Counts;
+use qrace_sdk::Counts;
 
-use crate::circuit::AlqQuantumCircuit;
-use crate::counts::AlqCounts;
-use crate::error::{AlqStatus, run};
+use crate::circuit::QraceQuantumCircuit;
+use crate::counts::QraceCounts;
+use crate::error::{QraceStatus, run};
 use crate::handles::{get, put, set};
 
 /// Writes to `*depth` how many steps the circuit takes if operations on different qubits are
@@ -31,10 +31,10 @@ use crate::handles::{get, put, set};
 /// `circuit` must be a handle of a circuit, and `depth` must point to memory a `size_t` can be
 /// written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_quantum_circuit_depth(
-    circuit: *const AlqQuantumCircuit,
+pub unsafe extern "C" fn qrace_quantum_circuit_depth(
+    circuit: *const QraceQuantumCircuit,
     depth: *mut usize,
-) -> AlqStatus {
+) -> QraceStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         let handle = unsafe { get(circuit, "circuit") }?;
@@ -52,10 +52,10 @@ pub unsafe extern "C" fn alq_quantum_circuit_depth(
 /// `circuit` must be a handle of a circuit, and `size` must point to memory a `size_t` can be
 /// written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_quantum_circuit_size(
-    circuit: *const AlqQuantumCircuit,
+pub unsafe extern "C" fn qrace_quantum_circuit_size(
+    circuit: *const QraceQuantumCircuit,
     size: *mut usize,
-) -> AlqStatus {
+) -> QraceStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         let handle = unsafe { get(circuit, "circuit") }?;
@@ -69,17 +69,17 @@ pub unsafe extern "C" fn alq_quantum_circuit_size(
 /// `measure`. A barrier is counted too. The circuit is evaluated for it.
 ///
 /// On success `*counts` is a handle to read as the counts of a simulation are and to free with
-/// `alq_counts_free`; on failure it is null.
+/// `qrace_counts_free`; on failure it is null.
 ///
 /// # Safety
 ///
 /// `circuit` must be a handle of a circuit, and `counts` must point to memory a pointer can be
 /// written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_quantum_circuit_count_ops(
-    circuit: *const AlqQuantumCircuit,
-    counts: *mut *mut AlqCounts,
-) -> AlqStatus {
+pub unsafe extern "C" fn qrace_quantum_circuit_count_ops(
+    circuit: *const QraceQuantumCircuit,
+    counts: *mut *mut QraceCounts,
+) -> QraceStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put(counts, "counts", || {
@@ -89,7 +89,7 @@ pub unsafe extern "C" fn alq_quantum_circuit_count_ops(
                 // A `usize` is of 64 bits at most, so it fits: `as` only says its type.
                 counts.insert(name, count as u64);
             }
-            AlqCounts::new(counts)
+            QraceCounts::new(counts)
         })
     }
 }

@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,16 +10,16 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-using Alqontrol.Generated;
+using Qrace.Generated;
 
-namespace Alqontrol;
+namespace Qrace;
 
 /// <summary>A sum of Pauli strings, each times a number: what is asked of a state or of counts.</summary>
 public sealed class SparsePauliOp : IDisposable
 {
-    private readonly AlqSparsePauliOp handle;
+    private readonly QraceSparsePauliOp handle;
 
-    private SparsePauliOp(AlqSparsePauliOp handle)
+    private SparsePauliOp(QraceSparsePauliOp handle)
     {
         this.handle = handle;
     }
@@ -39,13 +39,13 @@ public sealed class SparsePauliOp : IDisposable
             labels.Add(Arguments.CheckText(label, nameof(list)));
             coefficients.Add(coefficient);
         }
-        return new SparsePauliOp(AlqApi.SparsePauliOpFromList([.. labels], [.. coefficients]));
+        return new SparsePauliOp(QraceApi.SparsePauliOpFromList([.. labels], [.. coefficients]));
     }
 
     /// <summary>How many qubits the observable is on.</summary>
-    public int NumQubits => (int)AlqApi.SparsePauliOpNumQubits(Handle);
+    public int NumQubits => (int)QraceApi.SparsePauliOpNumQubits(Handle);
 
-    internal AlqSparsePauliOp Handle
+    internal QraceSparsePauliOp Handle
     {
         get
         {
@@ -58,10 +58,10 @@ public sealed class SparsePauliOp : IDisposable
     public IReadOnlyList<(string Label, double Coefficient)> ToList()
     {
         var list = new List<(string, double)>();
-        var termCount = AlqApi.SparsePauliOpGetTermCount(Handle);
+        var termCount = QraceApi.SparsePauliOpGetTermCount(Handle);
         for (nuint index = 0; index < termCount; index++)
         {
-            var term = AlqApi.SparsePauliOpGetTerm(Handle, index);
+            var term = QraceApi.SparsePauliOpGetTerm(Handle, index);
             list.Add((term.Label!, term.Coefficient));
         }
         return list;

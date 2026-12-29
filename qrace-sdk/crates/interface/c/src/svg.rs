@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,12 +14,12 @@
 
 use std::ffi::c_char;
 
-use alqontrol::{HistogramOptions, Result, SvgOptions, Theme};
+use qrace_sdk::{HistogramOptions, Result, SvgOptions, Theme};
 
-use crate::circuit::AlqQuantumCircuit;
-use crate::counts::AlqCounts;
+use crate::circuit::QraceQuantumCircuit;
+use crate::counts::QraceCounts;
 use crate::draw::get_fold;
-use crate::error::{AlqStatus, get_invalid, run};
+use crate::error::{QraceStatus, get_invalid, run};
 use crate::handles::{free, get, get_mut, put};
 use crate::text::put_text;
 
@@ -30,34 +30,34 @@ const MAX_SCALE: f64 = 1000.0;
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[allow(non_camel_case_types, clippy::upper_case_acronyms)]
-pub enum AlqTheme {
+pub enum QraceTheme {
     /// Dark lines on white.
-    ALQ_THEME_LIGHT = 0,
+    QRACE_THEME_LIGHT = 0,
     /// Light lines on near black.
-    ALQ_THEME_DARK = 1,
+    QRACE_THEME_DARK = 1,
 }
 
 /// How a circuit is drawn as SVG. Each option is set by a function of its own.
-pub struct AlqSvgOptions(SvgOptions);
+pub struct QraceSvgOptions(SvgOptions);
 
 /// How counts are drawn as SVG. Each option is set by a function of its own.
-pub struct AlqHistogramOptions(HistogramOptions);
+pub struct QraceHistogramOptions(HistogramOptions);
 
 /// Makes the options an SVG drawing has unless told otherwise: rows of at most 25 columns, in
 /// its own size, for a light page.
 ///
-/// On success `*options` is a handle to free with `alq_svg_options_free`; on failure it is
+/// On success `*options` is a handle to free with `qrace_svg_options_free`; on failure it is
 /// null.
 ///
 /// # Safety
 ///
 /// `options` must point to memory a pointer can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_svg_options_new(options: *mut *mut AlqSvgOptions) -> AlqStatus {
+pub unsafe extern "C" fn qrace_svg_options_new(options: *mut *mut QraceSvgOptions) -> QraceStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put(options, "options", || {
-            Ok(AlqSvgOptions(SvgOptions::default()))
+            Ok(QraceSvgOptions(SvgOptions::default()))
         })
     }
 }
@@ -69,10 +69,10 @@ pub unsafe extern "C" fn alq_svg_options_new(options: *mut *mut AlqSvgOptions) -
 ///
 /// `options` must be a handle of SVG options that nothing else is using.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_svg_options_set_fold(
-    options: *mut AlqSvgOptions,
+pub unsafe extern "C" fn qrace_svg_options_set_fold(
+    options: *mut QraceSvgOptions,
     fold: i32,
-) -> AlqStatus {
+) -> QraceStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         let options = unsafe { get_mut(options, "options") }?;
@@ -88,10 +88,10 @@ pub unsafe extern "C" fn alq_svg_options_set_fold(
 ///
 /// `options` must be a handle of SVG options that nothing else is using.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_svg_options_set_scale(
-    options: *mut AlqSvgOptions,
+pub unsafe extern "C" fn qrace_svg_options_set_scale(
+    options: *mut QraceSvgOptions,
     scale: f64,
-) -> AlqStatus {
+) -> QraceStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         let options = unsafe { get_mut(options, "options") }?;
@@ -105,12 +105,12 @@ pub unsafe extern "C" fn alq_svg_options_set_scale(
 /// # Safety
 ///
 /// `options` must be a handle of SVG options that nothing else is using, and `theme` one of
-/// `AlqTheme`.
+/// `QraceTheme`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_svg_options_set_theme(
-    options: *mut AlqSvgOptions,
-    theme: AlqTheme,
-) -> AlqStatus {
+pub unsafe extern "C" fn qrace_svg_options_set_theme(
+    options: *mut QraceSvgOptions,
+    theme: QraceTheme,
+) -> QraceStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         let options = unsafe { get_mut(options, "options") }?;
@@ -120,10 +120,10 @@ pub unsafe extern "C" fn alq_svg_options_set_theme(
 }
 
 /// Draws a circuit as the text of an SVG file, for a page: one `<svg>` element that needs no
-/// other file, with in each column what `alq_draw` has in it.
+/// other file, with in each column what `qrace_draw` has in it.
 ///
 /// `options` is null, or how to draw it. On success `*svg` is text to free with
-/// `alq_free_string`; on failure it is null. An `if` on what is measured is drawn
+/// `qrace_free_string`; on failure it is null. An `if` on what is measured is drawn
 /// with both its sides.
 ///
 /// # Safety
@@ -131,11 +131,11 @@ pub unsafe extern "C" fn alq_svg_options_set_theme(
 /// `circuit` must be a handle of a circuit, `options` null or a handle of SVG options, and
 /// `svg` must point to memory a pointer can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_draw_svg(
-    circuit: *const AlqQuantumCircuit,
-    options: *const AlqSvgOptions,
+pub unsafe extern "C" fn qrace_draw_svg(
+    circuit: *const QraceQuantumCircuit,
+    options: *const QraceSvgOptions,
     svg: *mut *mut c_char,
-) -> AlqStatus {
+) -> QraceStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put_text(svg, "svg", || {
@@ -144,7 +144,7 @@ pub unsafe extern "C" fn alq_draw_svg(
                 Some(options) => options.0.clone(),
                 None => SvgOptions::default(),
             };
-            alqontrol::draw_svg(&handle.circuit, &options)
+            qrace_sdk::draw_svg(&handle.circuit, &options)
         })
     }
 }
@@ -155,27 +155,27 @@ pub unsafe extern "C" fn alq_draw_svg(
 ///
 /// `options` must be null or a handle of SVG options that was not freed before.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_svg_options_free(options: *mut AlqSvgOptions) {
+pub unsafe extern "C" fn qrace_svg_options_free(options: *mut QraceSvgOptions) {
     // SAFETY: as the caller guarantees.
     unsafe { free(options) }
 }
 
 /// Makes the options a histogram has unless told otherwise: its own size, for a light page.
 ///
-/// On success `*options` is a handle to free with `alq_histogram_options_free`; on failure it
+/// On success `*options` is a handle to free with `qrace_histogram_options_free`; on failure it
 /// is null.
 ///
 /// # Safety
 ///
 /// `options` must point to memory a pointer can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_histogram_options_new(
-    options: *mut *mut AlqHistogramOptions,
-) -> AlqStatus {
+pub unsafe extern "C" fn qrace_histogram_options_new(
+    options: *mut *mut QraceHistogramOptions,
+) -> QraceStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put(options, "options", || {
-            Ok(AlqHistogramOptions(HistogramOptions::default()))
+            Ok(QraceHistogramOptions(HistogramOptions::default()))
         })
     }
 }
@@ -187,10 +187,10 @@ pub unsafe extern "C" fn alq_histogram_options_new(
 ///
 /// `options` must be a handle of histogram options that nothing else is using.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_histogram_options_set_scale(
-    options: *mut AlqHistogramOptions,
+pub unsafe extern "C" fn qrace_histogram_options_set_scale(
+    options: *mut QraceHistogramOptions,
     scale: f64,
-) -> AlqStatus {
+) -> QraceStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         let options = unsafe { get_mut(options, "options") }?;
@@ -204,12 +204,12 @@ pub unsafe extern "C" fn alq_histogram_options_set_scale(
 /// # Safety
 ///
 /// `options` must be a handle of histogram options that nothing else is using, and `theme` one
-/// of `AlqTheme`.
+/// of `QraceTheme`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_histogram_options_set_theme(
-    options: *mut AlqHistogramOptions,
-    theme: AlqTheme,
-) -> AlqStatus {
+pub unsafe extern "C" fn qrace_histogram_options_set_theme(
+    options: *mut QraceHistogramOptions,
+    theme: QraceTheme,
+) -> QraceStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         let options = unsafe { get_mut(options, "options") }?;
@@ -222,18 +222,18 @@ pub unsafe extern "C" fn alq_histogram_options_set_theme(
 /// high as its count. It is one `<svg>` element that needs no other file.
 ///
 /// `options` is null, or how to draw it. On success `*svg` is text to free with
-/// `alq_free_string`; on failure it is null.
+/// `qrace_free_string`; on failure it is null.
 ///
 /// # Safety
 ///
 /// `counts` must be a handle of counts, `options` null or a handle of histogram options, and
 /// `svg` must point to memory a pointer can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_draw_histogram_svg(
-    counts: *const AlqCounts,
-    options: *const AlqHistogramOptions,
+pub unsafe extern "C" fn qrace_draw_histogram_svg(
+    counts: *const QraceCounts,
+    options: *const QraceHistogramOptions,
     svg: *mut *mut c_char,
-) -> AlqStatus {
+) -> QraceStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put_text(svg, "svg", || {
@@ -242,7 +242,7 @@ pub unsafe extern "C" fn alq_draw_histogram_svg(
                 Some(options) => options.0.clone(),
                 None => HistogramOptions::default(),
             };
-            Ok(alqontrol::draw_histogram_svg(&handle.counts, &options))
+            Ok(qrace_sdk::draw_histogram_svg(&handle.counts, &options))
         })
     }
 }
@@ -253,7 +253,7 @@ pub unsafe extern "C" fn alq_draw_histogram_svg(
 ///
 /// `options` must be null or a handle of histogram options that was not freed before.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_histogram_options_free(options: *mut AlqHistogramOptions) {
+pub unsafe extern "C" fn qrace_histogram_options_free(options: *mut QraceHistogramOptions) {
     // SAFETY: as the caller guarantees.
     unsafe { free(options) }
 }
@@ -268,9 +268,9 @@ fn get_scale(scale: f64) -> Result<f64> {
 }
 
 /// The theme a value of the C enum names.
-fn get_theme(theme: AlqTheme) -> Theme {
+fn get_theme(theme: QraceTheme) -> Theme {
     match theme {
-        AlqTheme::ALQ_THEME_LIGHT => Theme::Light,
-        AlqTheme::ALQ_THEME_DARK => Theme::Dark,
+        QraceTheme::QRACE_THEME_LIGHT => Theme::Light,
+        QraceTheme::QRACE_THEME_DARK => Theme::Dark,
     }
 }

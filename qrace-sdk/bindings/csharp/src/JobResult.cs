@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,23 +10,23 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-using Alqontrol.Generated;
+using Qrace.Generated;
 
-namespace Alqontrol;
+namespace Qrace;
 
 /// <summary>What the circuits of a job measured.</summary>
 public sealed class JobResult
 {
     private readonly IReadOnlyList<IReadOnlyDictionary<string, long>> counts;
 
-    internal JobResult(AlqJobResult handle)
+    internal JobResult(QraceJobResult handle)
     {
-        Shots = (long)AlqApi.JobResultGetShots(handle);
+        Shots = (long)QraceApi.JobResultGetShots(handle);
         var countsOfCircuits = new List<IReadOnlyDictionary<string, long>>();
-        var circuitCount = AlqApi.JobResultGetCircuitCount(handle);
+        var circuitCount = QraceApi.JobResultGetCircuitCount(handle);
         for (nuint index = 0; index < circuitCount; index++)
         {
-            using var handleOfCounts = AlqApi.JobResultGetCounts(handle, index);
+            using var handleOfCounts = QraceApi.JobResultGetCounts(handle, index);
             countsOfCircuits.Add(Counts.Read(handleOfCounts));
         }
         counts = countsOfCircuits;

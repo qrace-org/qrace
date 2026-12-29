@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,11 +14,11 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import rfqontrol.Cluster;
-import rfqontrol.ClusterModule;
-import rfqontrol.Identity;
-import rfqontrol.Sequence;
-import rfqontrol.SequencerStatus;
+import qrace.control.Cluster;
+import qrace.control.ClusterModule;
+import qrace.control.Identity;
+import qrace.control.Sequence;
+import qrace.control.SequencerStatus;
 
 /**
  * Runs a sequence file on one sequencer of a cluster and prints what it acquired.

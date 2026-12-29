@@ -1,6 +1,6 @@
-# This code is part of alqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -12,22 +12,22 @@
 
 # What a circuit has after `$` that is no method.
 circuit_fields <- list(
-  num_qubits = function(self) alq_quantum_circuit_num_qubits(self[["handle"]]),
-  num_clbits = function(self) alq_quantum_circuit_num_clbits(self[["handle"]]),
+  num_qubits = function(self) qrace_quantum_circuit_num_qubits(self[["handle"]]),
+  num_clbits = function(self) qrace_quantum_circuit_num_clbits(self[["handle"]]),
   qregs = function(self) {
     handle <- self[["handle"]]
-    count <- alq_quantum_circuit_get_qreg_count(handle)
-    read_registers(count, function(index) alq_quantum_circuit_get_qreg(handle, index))
+    count <- qrace_quantum_circuit_get_qreg_count(handle)
+    read_registers(count, function(index) qrace_quantum_circuit_get_qreg(handle, index))
   },
   cregs = function(self) {
     handle <- self[["handle"]]
-    count <- alq_quantum_circuit_get_creg_count(handle)
-    read_registers(count, function(index) alq_quantum_circuit_get_creg(handle, index))
+    count <- qrace_quantum_circuit_get_creg_count(handle)
+    read_registers(count, function(index) qrace_quantum_circuit_get_creg(handle, index))
   },
   parameters = function(self) {
     handle <- self[["handle"]]
-    count <- alq_quantum_circuit_get_parameter_count(handle)
-    as.character(read_each(count, function(index) alq_quantum_circuit_get_parameter(handle, index)))
+    count <- qrace_quantum_circuit_get_parameter_count(handle)
+    as.character(read_each(count, function(index) qrace_quantum_circuit_get_parameter(handle, index)))
   }
 )
 
@@ -68,11 +68,11 @@ circuit_methods <- list(
     invisible(self)
   },
   measure_all = function(self) {
-    alq_quantum_circuit_measure_all(self[["handle"]])
+    qrace_quantum_circuit_measure_all(self[["handle"]])
     invisible(self)
   },
   reset = function(self, qubit) {
-    alq_quantum_circuit_reset(self[["handle"]], qubit)
+    qrace_quantum_circuit_reset(self[["handle"]], qubit)
     invisible(self)
   },
   barrier = function(self, ...) {
@@ -82,58 +82,58 @@ circuit_methods <- list(
     if (!is_empty && !all(vapply(qubits, is_plain, logical(1)))) {
       stop("`qubits` must be numbers", call. = FALSE)
     }
-    alq_quantum_circuit_barrier(self[["handle"]], as.numeric(unlist(qubits)))
+    qrace_quantum_circuit_barrier(self[["handle"]], as.numeric(unlist(qubits)))
     invisible(self)
   },
   delay = function(self, duration, qubits, unit) {
-    alq_quantum_circuit_delay(self[["handle"]], duration, qubits, unit)
+    qrace_quantum_circuit_delay(self[["handle"]], duration, qubits, unit)
     invisible(self)
   },
   add_quantum_register = function(self, size, name) {
-    alq_quantum_circuit_add_quantum_register(self[["handle"]], size, name)
+    qrace_quantum_circuit_add_quantum_register(self[["handle"]], size, name)
     invisible(self)
   },
   add_classical_register = function(self, size, name) {
-    alq_quantum_circuit_add_classical_register(self[["handle"]], size, name)
+    qrace_quantum_circuit_add_classical_register(self[["handle"]], size, name)
     invisible(self)
   },
   assign_parameters = function(self, values) {
     values <- split_values(values, "values")
-    new_circuit(alq_quantum_circuit_assign_parameters(self[["handle"]], values$names, values$values))
+    new_circuit(qrace_quantum_circuit_assign_parameters(self[["handle"]], values$names, values$values))
   },
   compose = function(self, other, qubits = numeric(), clbits = numeric()) {
     other <- get_handle(other, "quantum_circuit", "other")
-    new_circuit(alq_quantum_circuit_compose(self[["handle"]], other, qubits, clbits))
+    new_circuit(qrace_quantum_circuit_compose(self[["handle"]], other, qubits, clbits))
   },
-  inverse = function(self) new_circuit(alq_quantum_circuit_inverse(self[["handle"]])),
+  inverse = function(self) new_circuit(qrace_quantum_circuit_inverse(self[["handle"]])),
   control = function(self, num_ctrl_qubits = 1) {
-    new_circuit(alq_quantum_circuit_control(self[["handle"]], num_ctrl_qubits))
+    new_circuit(qrace_quantum_circuit_control(self[["handle"]], num_ctrl_qubits))
   },
-  power = function(self, exponent) new_circuit(alq_quantum_circuit_power(self[["handle"]], exponent)),
-  copy = function(self) new_circuit(alq_quantum_circuit_copy(self[["handle"]])),
-  depth = function(self) alq_quantum_circuit_depth(self[["handle"]]),
-  size = function(self) alq_quantum_circuit_size(self[["handle"]]),
-  count_ops = function(self) read_counts(alq_quantum_circuit_count_ops(self[["handle"]])),
-  instructions = function(self) read_instructions(alq_quantum_circuit_get_instructions(self[["handle"]])),
-  to_qasm = function(self) alq_quantum_circuit_to_qasm(self[["handle"]]),
+  power = function(self, exponent) new_circuit(qrace_quantum_circuit_power(self[["handle"]], exponent)),
+  copy = function(self) new_circuit(qrace_quantum_circuit_copy(self[["handle"]])),
+  depth = function(self) qrace_quantum_circuit_depth(self[["handle"]]),
+  size = function(self) qrace_quantum_circuit_size(self[["handle"]]),
+  count_ops = function(self) read_counts(qrace_quantum_circuit_count_ops(self[["handle"]])),
+  instructions = function(self) read_instructions(qrace_quantum_circuit_get_instructions(self[["handle"]])),
+  to_qasm = function(self) qrace_quantum_circuit_to_qasm(self[["handle"]]),
   draw = function(self, output = "text", fold = NULL, scale = NULL, theme = NULL) {
     draw_circuit(self[["handle"]], output, fold, scale, theme)
   }
 )
 
 quantum_circuit <- function(num_qubits = 0, num_clbits = 0) {
-  new_circuit(alq_quantum_circuit_new(num_qubits, num_clbits))
+  new_circuit(qrace_quantum_circuit_new(num_qubits, num_clbits))
 }
 
 quantum_circuit_from_qasm <- function(text) {
-  new_circuit(alq_quantum_circuit_from_qasm(text))
+  new_circuit(qrace_quantum_circuit_from_qasm(text))
 }
 
 quantum_circuit_from_qasm_file <- function(file) {
-  new_circuit(alq_quantum_circuit_from_qasm_file(path.expand(file)))
+  new_circuit(qrace_quantum_circuit_from_qasm_file(path.expand(file)))
 }
 
-print.alqontrol_quantum_circuit <- function(x, ...) {
+print.qrace_quantum_circuit <- function(x, ...) {
   cat(x$draw(), "\n", sep = "")
   invisible(x)
 }
@@ -145,9 +145,9 @@ new_circuit <- function(handle) {
 # Applies a gate, and gives the circuit back.
 add_gate <- function(circuit, name, params, qubits) {
   if (any(vapply(params, is.character, logical(1)))) {
-    alq_quantum_circuit_append_expressions(circuit[["handle"]], name, write_angles(params), qubits)
+    qrace_quantum_circuit_append_expressions(circuit[["handle"]], name, write_angles(params), qubits)
   } else {
-    alq_quantum_circuit_append(circuit[["handle"]], name, params, qubits)
+    qrace_quantum_circuit_append(circuit[["handle"]], name, params, qubits)
   }
   invisible(circuit)
 }
@@ -156,22 +156,22 @@ add_gate <- function(circuit, name, params, qubits) {
 measure_each <- function(circuit, qubits, clbits) {
   if (length(qubits) != length(clbits)) {
     message <- paste0("invalid input: ", length(qubits), " qubits cannot be measured into ", length(clbits), " bits")
-    stop(alqontrol_error("invalid_input", message))
+    stop(qrace_error("invalid_input", message))
   }
   replaced <- circuit[["handle"]]
   if (length(qubits) == 1) {
-    alq_quantum_circuit_measure(replaced, qubits, clbits)
+    qrace_quantum_circuit_measure(replaced, qubits, clbits)
     return()
   }
   refuse_class(qubits, "qubits")
   refuse_class(clbits, "clbits")
-  measured <- alq_quantum_circuit_copy(replaced)
+  measured <- qrace_quantum_circuit_copy(replaced)
   for (place in seq_along(qubits)) {
-    alq_quantum_circuit_measure(measured, qubits[[place]], clbits[[place]])
+    qrace_quantum_circuit_measure(measured, qubits[[place]], clbits[[place]])
   }
   circuit[["handle"]] <- measured
   # R does not see how much memory it holds, and might be long in freeing it.
-  alq_quantum_circuit_free(replaced)
+  qrace_quantum_circuit_free(replaced)
 }
 
 # The size of each register, by its name.
@@ -186,19 +186,19 @@ read_registers <- function(count, get) {
 read_instructions <- function(handle) {
   # R makes an argument where it is first used. If it cannot be made, there is nothing to free.
   force(handle)
-  on.exit(alq_instructions_free(handle))
-  read_each(alq_instructions_get_count(handle), function(index) {
+  on.exit(qrace_instructions_free(handle))
+  read_each(qrace_instructions_get_count(handle), function(index) {
     instruction <- list(
-      name = alq_instructions_get_name(handle, index),
-      params = alq_instructions_get_params(handle, index),
-      qubits = alq_instructions_get_qubits(handle, index),
-      clbits = alq_instructions_get_clbits(handle, index)
+      name = qrace_instructions_get_name(handle, index),
+      params = qrace_instructions_get_params(handle, index),
+      qubits = qrace_instructions_get_qubits(handle, index),
+      clbits = qrace_instructions_get_clbits(handle, index)
     )
-    clbits <- alq_instructions_get_condition_clbits(handle, index)
+    clbits <- qrace_instructions_get_condition_clbits(handle, index)
     if (length(clbits) > 0) {
-      instruction$condition <- list(clbits = clbits, values = alq_instructions_get_condition_values(handle, index))
-      instruction$if_block <- read_instructions(alq_instructions_get_if_block(handle, index))
-      instruction$else_block <- read_instructions(alq_instructions_get_else_block(handle, index))
+      instruction$condition <- list(clbits = clbits, values = qrace_instructions_get_condition_values(handle, index))
+      instruction$if_block <- read_instructions(qrace_instructions_get_if_block(handle, index))
+      instruction$else_block <- read_instructions(qrace_instructions_get_else_block(handle, index))
     }
     instruction
   })

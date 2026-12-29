@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -13,10 +13,10 @@
 /**
  * What an argument must be, checked before it reaches the library: JavaScript would turn a value
  * of another type into a number, and run something else than was asked. Each check gives the
- * value back, or throws an `RfqontrolError` that names the argument.
+ * value back, or throws a `ControlError` that names the argument.
  */
 
-import { RfqontrolError } from './errors.js';
+import { ControlError } from './errors.js';
 
 /** The most a 32-bit number without a sign can be. */
 const MAX_U32 = 2 ** 32 - 1;
@@ -24,8 +24,8 @@ const MAX_U32 = 2 ** 32 - 1;
 const MAX_U64 = 2n ** 64n - 1n;
 
 /** The error of a value that cannot be used. */
-export function refuse(message: string): RfqontrolError {
-  return new RfqontrolError(`invalid input: ${message}`, 'invalid input');
+export function refuse(message: string): ControlError {
+  return new ControlError(`invalid input: ${message}`, 'invalid input');
 }
 
 /** A number, for an angle, a chance or a time. */
@@ -112,10 +112,10 @@ export function checkInstance<T>(
 
 /**
  * The error to throw for one that a call of the generated layer threw. What the layer refuses for
- * its type, as a text where a number is wanted, is an `RfqontrolError` as any other refusal is.
+ * its type, as a text where a number is wanted, is a `ControlError` as any other refusal is.
  */
 export function toRefusal(error: unknown): unknown {
-  const isRefusedType = error instanceof Error && !(error instanceof RfqontrolError);
+  const isRefusedType = error instanceof Error && !(error instanceof ControlError);
   return isRefusedType ? refuse(error.message) : error;
 }
 

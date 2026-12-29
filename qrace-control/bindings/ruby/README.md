@@ -1,4 +1,4 @@
-# rfqontrol for Ruby
+# qrace-control for Ruby
 
 OpenQASM 3 programs compiled for Qblox clusters and run on them, in Ruby 3.2 or later, with no Python. A twin of a chip
 stands in where there is no hardware.
@@ -6,23 +6,23 @@ stands in where there is no hardware.
 > Nothing is published yet: build the gem here.
 
 ```ruby
-require 'rfqontrol'
+require 'qrace/control'
 
-device = Rfqontrol::DeviceConfig.from_file('device.json')
-hardware = Rfqontrol::HardwareConfig.from_file('hardware.json')
-compiled = Rfqontrol.compile(File.read('bell.qasm'), device: device, hardware: hardware, repetitions: 100)
+device = Qrace::Control::DeviceConfig.from_file('device.json')
+hardware = Qrace::Control::HardwareConfig.from_file('hardware.json')
+compiled = Qrace::Control.compile(File.read('bell.qasm'), device: device, hardware: hardware, repetitions: 100)
 
-chip = Rfqontrol::Chip.from_file('chip.toml')
-wiring = Rfqontrol::Wiring.from_file('wiring.toml')
-Rfqontrol::Twin.start(chip, wiring) do |twin|
-  Rfqontrol::Cluster.connect(twin.cluster_address) do |cluster|
+chip = Qrace::Control::Chip.from_file('chip.toml')
+wiring = Qrace::Control::Wiring.from_file('wiring.toml')
+Qrace::Control::Twin.start(chip, wiring) do |twin|
+  Qrace::Control::Cluster.connect(twin.cluster_address) do |cluster|
     results = cluster.run(compiled.clusters['cluster'])
     p results['c[0]'].values.bits # a 0 or a 1 for each repetition
   end
 end
 ```
 
-The files are in rfqontrol's `crates/twin/twin/examples/data`. It runs on Linux with glibc 2.35 or later
+The files are in qrace-control's `crates/twin/twin/examples/data`. It runs on Linux with glibc 2.35 or later
 (x86_64 or arm64). The reference, `docs/src/reference/ruby.md`, has the rest.
 
 | Folder | What it is |

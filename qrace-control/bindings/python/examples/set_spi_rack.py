@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -20,8 +20,8 @@ amperes for an S4g, volts for a D5a.
 
 import sys
 
-from rfqontrol import RfqontrolError
-from rfqontrol.spirack import SpiModuleType, SpiRack
+from qrace.control import ControlError
+from qrace.control.spirack import SpiModuleType, SpiRack
 
 MODULE_TYPES = {"S4g": SpiModuleType.S4G, "D5a": SpiModuleType.D5A}
 
@@ -31,7 +31,7 @@ USAGE = "usage: set_spi_rack.py <port> <module address> <S4g or D5a> <dac> <valu
 def main(arguments: list[str]) -> int:
     try:
         run(arguments)
-    except (RfqontrolError, ValueError) as error:
+    except (ControlError, ValueError) as error:
         print(error, file=sys.stderr)
         return 1
     return 0

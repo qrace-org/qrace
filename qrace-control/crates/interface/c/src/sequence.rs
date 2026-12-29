@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -15,17 +15,17 @@
 use std::collections::BTreeMap;
 use std::ffi::c_char;
 
-use rfqontrol::qblox::{AcquisitionSpec, Sequence, Waveform};
-use rfqontrol::{Error, ErrorKind, Result};
+use qrace_control::qblox::{AcquisitionSpec, Sequence, Waveform};
+use qrace_control::{Error, ErrorKind, Result};
 
 use crate::documents::{free, put};
-use crate::error::RfqStatus;
+use crate::error::QraceControlStatus;
 use crate::text::{get_array, get_text};
 
 /// A waveform or a weight of a sequence, by name.
 #[repr(C)]
 #[derive(Debug)]
-pub struct RfqWaveform {
+pub struct QraceControlWaveform {
     /// Zero-terminated.
     pub name: *const c_char,
     /// The samples, each between -1 and 1; null if `length` is 0.
@@ -38,7 +38,7 @@ pub struct RfqWaveform {
 /// Room for what a program acquires, by name.
 #[repr(C)]
 #[derive(Debug)]
-pub struct RfqAcquisitionSpec {
+pub struct QraceControlAcquisitionSpec {
     /// Zero-terminated.
     pub name: *const c_char,
     pub num_bins: u32,
@@ -47,15 +47,15 @@ pub struct RfqAcquisitionSpec {
 }
 
 /// What one sequencer runs, checked.
-pub struct RfqSequence(pub(crate) Sequence);
+pub struct QraceControlSequence(pub(crate) Sequence);
 
 /// Makes a sequence of a Q1ASM program, its waveforms, its weights and its acquisitions, which
-/// `rfq_qblox_upload_sequence` takes. All of them are copied. An array with a count of 0 may be
+/// `qrace_control_qblox_upload_sequence` takes. All of them are copied. An array with a count of 0 may be
 /// null.
 ///
-/// On success `*sequence` is a handle to free with `rfq_sequence_free`; on failure it is null. A
+/// On success `*sequence` is a handle to free with `qrace_control_sequence_free`; on failure it is null. A
 /// program that is not ASCII or too long, a name a cluster cannot hold or that is given twice, and
-/// a sample outside -1 to 1 are `RFQ_INVALID_INPUT`.
+/// a sample outside -1 to 1 are `QRACE_CONTROL_INVALID_INPUT`.
 ///
 /// # Safety
 ///
@@ -64,16 +64,16 @@ pub struct RfqSequence(pub(crate) Sequence);
 /// lengths and whose indices are null or point to a number. `sequence` must point to memory a
 /// pointer can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_sequence_new(
+pub unsafe extern "C" fn qrace_control_sequence_new(
     program: *const c_char,
-    waveforms: *const RfqWaveform,
+    waveforms: *const QraceControlWaveform,
     waveform_count: usize,
-    weights: *const RfqWaveform,
+    weights: *const QraceControlWaveform,
     weight_count: usize,
-    acquisitions: *const RfqAcquisitionSpec,
+    acquisitions: *const QraceControlAcquisitionSpec,
     acquisition_count: usize,
-    sequence: *mut *mut RfqSequence,
-) -> RfqStatus {
+    sequence: *mut *mut QraceControlSequence,
+) -> QraceControlStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put(sequence, "sequence", || {
@@ -85,7 +85,7 @@ pub unsafe extern "C" fn rfq_sequence_new(
                 acquisitions: get_acquisition_specs(acquisitions)?,
             };
             made.check()?;
-            Ok(RfqSequence(made))
+            Ok(QraceControlSequence(made))
         })
     }
 }
@@ -96,7 +96,7 @@ pub unsafe extern "C" fn rfq_sequence_new(
 ///
 /// `sequence` must be null or a handle that was not freed before.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_sequence_free(sequence: *mut RfqSequence) {
+pub unsafe extern "C" fn qrace_control_sequence_free(sequence: *mut QraceControlSequence) {
     // SAFETY: as the caller guarantees.
     unsafe { free(sequence) }
 }
@@ -105,9 +105,9 @@ pub unsafe extern "C" fn rfq_sequence_free(sequence: *mut RfqSequence) {
 ///
 /// # Safety
 ///
-/// As `rfq_sequence_new` requires of `waveforms`.
+/// As `qrace_control_sequence_new` requires of `waveforms`.
 unsafe fn get_waveforms(
-    waveforms: *const RfqWaveform,
+    waveforms: *const QraceControlWaveform,
     count: usize,
     what: &str,
 ) -> Result<BTreeMap<String, Waveform>> {
@@ -130,9 +130,9 @@ unsafe fn get_waveforms(
 ///
 /// # Safety
 ///
-/// As `rfq_sequence_new` requires of `acquisitions`.
+/// As `qrace_control_sequence_new` requires of `acquisitions`.
 unsafe fn get_acquisition_specs(
-    acquisitions: &[RfqAcquisitionSpec],
+    acquisitions: &[QraceControlAcquisitionSpec],
 ) -> Result<BTreeMap<String, AcquisitionSpec>> {
     let mut named = BTreeMap::new();
     for acquisition in acquisitions {

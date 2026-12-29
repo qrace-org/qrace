@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/bcc", "crates/libs/*", "crates/services/*"]
+members = ["crates/backend", "crates/libs/*", "crates/services/*"]
 
 [workspace.package]
 version = "2027.2.0-rc.0"
@@ -10,28 +10,28 @@ rust-version = "1.94"
 publish = false
 
 [workspace.dependencies]
-bcc-access = { path = "crates/services/access" }
-bcc-bookings = { path = "crates/services/bookings" }
-bcc-calibrator = { path = "crates/libs/calibrator" }
-bcc-circuits = { path = "crates/libs/circuits" }
-bcc-config = { path = "crates/libs/config" }
-bcc-db = { path = "crates/libs/db" }
-bcc-devices = { path = "crates/services/devices" }
-bcc-executor = { path = "crates/libs/executor" }
-bcc-jobs = { path = "crates/services/jobs" }
-bcc-mss = { path = "crates/libs/mss" }
-bcc-recalibration = { path = "crates/services/recalibration" }
-bcc-results = { path = "crates/libs/results" }
-bcc-scheduler = { path = "crates/libs/scheduler" }
-bcc-supervisor = { path = "crates/libs/supervisor" }
-bcc-validation = { path = "crates/libs/validation" }
+qrace-backend-access = { path = "crates/services/access" }
+qrace-backend-bookings = { path = "crates/services/bookings" }
+qrace-backend-calibrator = { path = "crates/libs/calibrator" }
+qrace-backend-circuits = { path = "crates/libs/circuits" }
+qrace-backend-config = { path = "crates/libs/config" }
+qrace-backend-db = { path = "crates/libs/db" }
+qrace-backend-devices = { path = "crates/services/devices" }
+qrace-backend-executor = { path = "crates/libs/executor" }
+qrace-backend-jobs = { path = "crates/services/jobs" }
+qrace-backend-mss = { path = "crates/libs/mss" }
+qrace-backend-recalibration = { path = "crates/services/recalibration" }
+qrace-backend-results = { path = "crates/libs/results" }
+qrace-backend-scheduler = { path = "crates/libs/scheduler" }
+qrace-backend-supervisor = { path = "crates/libs/supervisor" }
+qrace-backend-validation = { path = "crates/libs/validation" }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std", "serde"] }
 clap = { version = "4.6", features = ["derive"] }
 indexmap = { version = "2", features = ["serde"] }
 regex = { version = "1", default-features = false, features = ["std", "unicode-gencat"] }
-rfqontrol = { path = "../qrace-control/crates/interface/rust", version = "2026.12.0" }
-rfqontrol-tuner = { path = "../qrace-tuner/crates/tuner", version = "2026.12.0" }
-rfqontrol-twin = { path = "../qrace-control/crates/twin/twin", version = "2026.12.0" }
+qrace-control = { path = "../qrace-control/crates/interface/rust", version = "2026.12.0" }
+qrace-tuner = { path = "../qrace-tuner/crates/tuner", version = "2026.12.0" }
+qrace-twin = { path = "../qrace-control/crates/twin/twin", version = "2026.12.0" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
 serde_yaml_ng = "0.10"
@@ -55,10 +55,10 @@ debug = "line-tables-only"
 opt-level = 3
 
 # the twin computes every sample of a run: unoptimised, the tests on it take minutes
-[profile.dev.package.rfqontrol-emulator]
+[profile.dev.package.qrace-control-emulator]
 opt-level = 3
 
-[profile.dev.package.rfqontrol-twin]
+[profile.dev.package.qrace-twin]
 opt-level = 3
 
 [profile.dev.package.nalgebra]

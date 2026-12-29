@@ -1,13 +1,13 @@
 # Qblox SPI rack
 
 An SPI rack holds what does not change while a schedule runs, such as the current that biases the
-flux of a qubit. rfqontrol sets and reads the currents of S4g modules and the voltages of D5a modules,
+flux of a qubit. qrace-control sets and reads the currents of S4g modules and the voltages of D5a modules,
 in the bytes that `spirack` and `qblox-instruments` send.
 
 ```rust
 use std::time::Duration;
 
-use rfqontrol::spirack::{ModuleType, SpiRack};
+use qrace_control::spirack::{ModuleType, SpiRack};
 
 let mut rack = SpiRack::connect("/dev/ttyACM0", Duration::from_secs(1))?;
 rack.add_spi_module(2, ModuleType::S4g)?;       // the module at address 2 is an S4g
@@ -39,8 +39,8 @@ serial port: its controller takes each command as one USB packet, which a socket
 A rack takes one connection at a time. A second `connect` to its port fails with `Connection`, from
 this program or another, until the first is closed: two that wrote at once would garble each other's
 bytes, and the rack would take what is left as values to set. Another program is refused only if it
-asks for the port to itself, as rfqontrol does. `spirack` does not ask: do not run it on a rack that
-rfqontrol has open.
+asks for the port to itself, as qrace-control does. `spirack` does not ask: do not run it on a rack that
+qrace-control has open.
 
 Closing the connection changes nothing the rack outputs.
 
@@ -152,8 +152,8 @@ let reached = rack.get_current(2, 0)?;
   at once.
 - In Python, `rack.stop_ramp()` and `rack.is_ramping()` are called from another thread, and
   [Ctrl-C](./python.md#set-an-spi-rack) stops a ramp and raises `KeyboardInterrupt`. In Go, `rack.StopRamp()` and
-  `rack.IsRamping()` are called from another goroutine. In C, `rfq_spi_rack_get_ramp_control`
-  gives a handle of its own for `rfq_ramp_control_stop` and `rfq_ramp_control_is_ramping`.
+  `rack.IsRamping()` are called from another goroutine. In C, `qrace_control_spi_rack_get_ramp_control`
+  gives a handle of its own for `qrace_control_ramp_control_stop` and `qrace_control_ramp_control_is_ramping`.
 
 `set_dacs_zero()` sets every DAC of every module that was added to 0, each by its ramp if it has one.
 It cannot tell a module that was added at an address with nothing at it: zeros are what such an
@@ -168,7 +168,7 @@ address reads back.
 - **A set is read back.** The reference writes and does not look. A set here ends with one more read
   of the DAC, so it sends what the reference sends and then what a `get_` sends.
 - **A port is taken.** The reference opens the port for anyone to share, and so can still open one
-  that rfqontrol has.
+  that qrace-control has.
 - **A ramp reaches its value.** The reference's steps start at the present value, so its last step is
   taken one interval late and a ramp of one step never moves.
 - **A value outside the span is refused.** The reference sets the end of the span and prints a warning.
@@ -184,14 +184,14 @@ These are checked against an emulated rack only. Running on a real rack is
 
 ## The emulator
 
-`rfqontrol-emulator spirack` is a rack on a pseudo-terminal, which a program opens as a serial port.
+`qrace-control-emulator spirack` is a rack on a pseudo-terminal, which a program opens as a serial port.
 Only Unix has pseudo-terminals. With `--tcp-port` the rack is on a local TCP port, which a program
 opens as a [socket](#connecting); that is what it is on without the option on Windows.
 
 ```sh
-cargo run -p rfqontrol-emulator -- spirack --module 2=s4g --module 4=d5a
+cargo run -p qrace-control-emulator -- spirack --module 2=s4g --module 4=d5a
 # Emulated SPI rack on serial port /dev/ttys004
-cargo run -p rfqontrol-emulator -- spirack --tcp-port 5026
+cargo run -p qrace-control-emulator -- spirack --tcp-port 5026
 # Emulated SPI rack on socket://127.0.0.1:5026
 ```
 
@@ -201,16 +201,16 @@ closes a second one.
 It has the controller, with its lock, thermometer and battery monitor, and the DAC chips of the
 modules, which keep a written value in an input register until they are updated, as the LTC2758
 does. `spirack` and `qblox-instruments` themselves drive it: `tests/fixtures/reference.json` in
-`rfqontrol-spirack` is what they sent it, and rfqontrol sends the same bytes, but for the read that
+`qrace-control-spirack` is what they sent it, and qrace-control sends the same bytes, but for the read that
 ends a set and a chip it does not select twice.
 
 `--module` takes an address from 1 to 15, once each, and `--firmware` the version the controller
 answers.
 
 A DAC powers up at 0 A or 0 V, in `range_max_bi` or `range_4V_bi`. An address with no module answers
-zeros. In Rust tests, `rfqontrol_emulator::spirack::RackEmulator::start` runs one on a
+zeros. In Rust tests, `qrace_control_emulator::spirack::RackEmulator::start` runs one on a
 pseudo-terminal and `TcpRackEmulator::start` one on a socket, and
-`rfqontrol_emulator::spirack::Rack` is the same rack without a port, for `SpiRack::from_stream`.
+`qrace_control_emulator::spirack::Rack` is the same rack without a port, for `SpiRack::from_stream`.
 
 ## The protocol
 
@@ -218,7 +218,7 @@ The controller takes one command a write, each a letter and its bytes:
 
 | Command | Does |
 | --- | --- |
-| `u`, `l` | Unlocks and locks the controller. Locked, it passes nothing on. rfqontrol unlocks before every transfer, as `qblox-instruments` does. |
+| `u`, `l` | Unlocks and locks the controller. Locked, it passes nothing on. qrace-control unlocks before every transfer, as `qblox-instruments` does. |
 | `v` | Answers the firmware version, as a line of text. |
 | `c`, then the chip and the module in one byte, the SPI mode, the clock divider | Chooses the chip that data goes to. Sent when the chip or the speed changes. |
 | `w`, then data | Writes the data to the chip. |

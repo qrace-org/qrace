@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! Recalibration with rfqontrol-tuner, on the rfqontrol executor's clusters or twin
+//! Recalibration with qrace-tuner, on the qrace-control executor's clusters or twin
 
 mod calibration;
 mod cancellation;
@@ -20,20 +20,20 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use bcc_config::ConfigError;
-use bcc_config::datetime::utc_now_str;
-use bcc_config::device_parameters::{BackendConfig, DeviceCalibration};
-use rfqontrol::qblox::HardwareConfig;
-use rfqontrol_tuner::nodes::Graph;
-use rfqontrol_tuner::{
+use qrace_backend_config::ConfigError;
+use qrace_backend_config::datetime::utc_now_str;
+use qrace_backend_config::device_parameters::{BackendConfig, DeviceCalibration};
+use qrace_control::qblox::HardwareConfig;
+use qrace_tuner::nodes::Graph;
+use qrace_tuner::{
     DeviceConfig, DeviceState, ErrorKind, NodeConfig, Session, SessionConfig, SpiConfig,
 };
 use serde_json::{Map, Value};
 
 pub use calibration::get_calibration;
 pub use cancellation::Cancellation;
+pub use qrace_tuner;
 pub use recipes::check_recipes;
-pub use rfqontrol_tuner;
 
 /// The qubits' nodes, in order: tergite-tuner's of a recalibration
 pub const QUBIT_NODES: [&str; 17] = [
@@ -95,11 +95,11 @@ pub struct CalibrationHardware<'a> {
 #[derive(Debug, thiserror::Error)]
 pub enum CalibratorError {
     /// A config the calibrator reads is missing
-    #[error("rfqontrol-tuner's config {} not found", .0.display())]
+    #[error("qrace-tuner's config {} not found", .0.display())]
     MissingConfig(PathBuf),
-    /// What rfqontrol-tuner refuses or fails at
+    /// What qrace-tuner refuses or fails at
     #[error(transparent)]
-    Tuner(#[from] rfqontrol_tuner::Error),
+    Tuner(#[from] qrace_tuner::Error),
     #[error(transparent)]
     Config(#[from] ConfigError),
     /// Stopped as its [`Cancellation`] asked
@@ -143,17 +143,17 @@ impl TunerResults {
     }
 }
 
-/// Recalibrates the device with rfqontrol-tuner, from tergite-tuner's configs
+/// Recalibrates the device with qrace-tuner, from tergite-tuner's configs
 #[derive(Debug, Clone)]
-pub struct RfqontrolTunerCalibrator {
+pub struct QraceTunerCalibrator {
     files: CalibrationFiles,
     device_config: DeviceConfig,
     node_config: NodeConfig,
     spi_config: Option<SpiConfig>,
 }
 
-impl RfqontrolTunerCalibrator {
-    /// Reads the configs once, each checked by rfqontrol-tuner
+impl QraceTunerCalibrator {
+    /// Reads the configs once, each checked by qrace-tuner
     pub fn new(files: CalibrationFiles) -> Result<Self, CalibratorError> {
         for file in [&files.node_config, &files.device_config] {
             if !file.exists() {
@@ -178,7 +178,7 @@ impl RfqontrolTunerCalibrator {
     /// Where the tuner's device state of the last recalibration is kept, beside the seed,
     /// which the next starts from
     pub fn results_file(&self) -> PathBuf {
-        self.files.seed_file.with_extension("rfqontrol-tuner.json")
+        self.files.seed_file.with_extension("qrace-tuner.json")
     }
 
     /// Recalibrates the device, from the tuner's device state of the last recalibration,
@@ -309,10 +309,7 @@ impl RfqontrolTunerCalibrator {
             let port = hardware.spi_port.map(str::to_owned);
             (self.spi_config.clone(), port)
         };
-        let output = hardware
-            .data_dir
-            .join("rfqontrol-tuner")
-            .join(utc_now_str());
+        let output = hardware.data_dir.join("tuner").join(utc_now_str());
         Ok(Session::open(SessionConfig {
             qubits: hardware.backend_config.device_config.qubit_ids.clone(),
             couplers: couplers.to_vec(),

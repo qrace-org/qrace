@@ -1,7 +1,7 @@
 #!/bin/sh
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -33,9 +33,9 @@ import PackageDescription
 let package = Package(
     name: "program",
     platforms: [.macOS(.v14)],
-    dependencies: [.package(path: "../rfqontrol")],
+    dependencies: [.package(path: "../qrace-control")],
     targets: [
-        .executableTarget(name: "bell", dependencies: [.product(name: "Rfqontrol", package: "rfqontrol")])
+        .executableTarget(name: "bell", dependencies: [.product(name: "QraceControl", package: "qrace-control")])
     ]
 )
 END
@@ -47,8 +47,8 @@ diff "$swift_dir/examples/bell.txt" output.txt
 echo "ok"
 
 echo "The other examples, on the emulator:"
-cargo build --release --locked --package rfqontrol-emulator --manifest-path "$swift_dir/../../Cargo.toml"
-emulator=${CARGO_TARGET_DIR:-$swift_dir/../../target}/release/rfqontrol-emulator
+cargo build --release --locked --package qrace-control-emulator --manifest-path "$swift_dir/../../Cargo.toml"
+emulator=${CARGO_TARGET_DIR:-$swift_dir/../../target}/release/qrace-control-emulator
 data=$swift_dir/../../crates/interface/rust/examples/data
 emulators=""
 trap 'kill $emulators 2>/dev/null || true; rm -rf "$work_dir"' EXIT

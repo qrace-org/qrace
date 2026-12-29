@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -15,7 +15,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { inspectProgram, RfqontrolError } from '@placeholder/rfqontrol';
+import { inspectProgram, ControlError } from '@qrace/control';
 
 test('it reports what is declared', async () => {
   const program = `OPENQASM 3.0;
@@ -69,7 +69,7 @@ test('what cannot be read is refused', async () => {
   ];
 
   for (const call of refused) {
-    await assert.rejects(call, (error) => error instanceof RfqontrolError && error.kind === 'invalid input');
+    await assert.rejects(call, (error) => error instanceof ControlError && error.kind === 'invalid input');
   }
 });
 

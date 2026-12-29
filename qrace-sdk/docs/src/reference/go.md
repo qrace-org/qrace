@@ -3,7 +3,7 @@
 The package builds, draws and simulates circuits in Go, and fits them to a device. Its names are Qiskit's in Go's
 casing: `measure_all` is `MeasureAll`.
 
-> The address of the module is a placeholder. Nothing is published, and `go get` does not find it.
+> Nothing is published yet, and `go get` does not find it.
 
 ```go
 package main
@@ -13,11 +13,11 @@ import (
 	"fmt"
 	"log"
 
-	alqontrol "github.com/chalmersnextlabs/alqontrol/bindings/go"
+	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
 )
 
 func main() {
-	circuit, err := alqontrol.NewQuantumCircuit(2, 2)
+	circuit, err := qrace.NewQuantumCircuit(2, 2)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -30,8 +30,8 @@ func main() {
 	}
 	fmt.Println(drawing)
 
-	options := &alqontrol.SimulationOptions{Shots: 1000}
-	result, err := alqontrol.Simulate(context.Background(), circuit, options)
+	options := &qrace.SimulationOptions{Shots: 1000}
+	result, err := qrace.Simulate(context.Background(), circuit, options)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -49,12 +49,12 @@ bindings/go/scripts/build-library.sh
 bindings/go/scripts/build-package.sh
 ```
 
-That puts an archive in `bindings/go/packages`, and says its name. In it is one folder, `alqontrol`, with the module and
+That puts an archive in `bindings/go/packages`, and says its name. In it is one folder, `qrace`, with the module and
 the library. Unpack it, and name the folder in the module of your program, which is beside it here:
 
 ```bash
 go mod init program
-go mod edit -replace github.com/chalmersnextlabs/alqontrol/bindings/go=../alqontrol
+go mod edit -replace github.com/qrace-org/qrace/qrace-sdk/bindings/go=../qrace
 go mod tidy
 ```
 
@@ -65,8 +65,8 @@ The program above, with a seed, is `bindings/go/examples/bell`.
 A program looks for the library in the folder that the package was in when the program was built, so it runs where it
 was built with nothing to set. `go mod vendor` copies the library too.
 
-To take a program to another computer, put the library beside it. It is the file in `alqontrol/internal/native` whose
-name ends in the system, as `libalqontrol_ffi_linux_amd64.so`. On macOS, the program has to be built to look there:
+To take a program to another computer, put the library beside it. It is the file in `qrace/internal/native` whose
+name ends in the system, as `libqrace_ffi_linux_amd64.so`. On macOS, the program has to be built to look there:
 
 ```shell
 go build -ldflags '-extldflags=-Wl,-rpath,@executable_path'
@@ -112,11 +112,11 @@ import (
 	"fmt"
 	"log"
 
-	alqontrol "github.com/chalmersnextlabs/alqontrol/bindings/go"
+	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
 )
 
 func main() {
-	circuit, err := alqontrol.NewQuantumCircuit(2, 0)
+	circuit, err := qrace.NewQuantumCircuit(2, 0)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -138,11 +138,11 @@ import (
 	"log"
 	"math"
 
-	alqontrol "github.com/chalmersnextlabs/alqontrol/bindings/go"
+	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
 )
 
 func main() {
-	circuit, err := alqontrol.QuantumCircuitFromQASM("input float theta; qubit q; rx(theta) q;")
+	circuit, err := qrace.QuantumCircuitFromQASM("input float theta; qubit q; rx(theta) q;")
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -170,11 +170,11 @@ import (
 	"fmt"
 	"log"
 
-	alqontrol "github.com/chalmersnextlabs/alqontrol/bindings/go"
+	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
 )
 
 func main() {
-	circuit, err := alqontrol.NewQuantumCircuit(2, 0)
+	circuit, err := qrace.NewQuantumCircuit(2, 0)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -183,12 +183,12 @@ func main() {
 	circuit.MeasureAll()
 
 	seed := uint64(7)
-	result, err := alqontrol.Simulate(context.Background(), circuit, &alqontrol.SimulationOptions{
+	result, err := qrace.Simulate(context.Background(), circuit, &qrace.SimulationOptions{
 		Shots: 1000,
 		Seed:  &seed,
-		Noise: &alqontrol.NoiseModel{
+		Noise: &qrace.NoiseModel{
 			Depolarizing: 0.001,
-			Relaxation:   &alqontrol.Relaxation{T1: 50e-6, T2: 70e-6, GateSeconds: 20e-9},
+			Relaxation:   &qrace.Relaxation{T1: 50e-6, T2: 70e-6, GateSeconds: 20e-9},
 		},
 	})
 	if err != nil {
@@ -204,7 +204,7 @@ func main() {
 | `Seed` | What the random numbers start from. `result.Seed` is the one a run had |
 | `MaxQubits` | The most qubits a circuit may use, unless its gates are Clifford gates alone: 28 if it is 0 |
 | `Noise` | A [noise model](simulator.md#noise): `BitFlip`, `PhaseFlip`, `Depolarizing`, `DepolarizingTwoQubit`, `DepolarizingPair`, `Readout0As1`, `Readout1As0`, `Relaxation`, `Local` |
-| `Noise.Local` | The [noise of some gates or qubits](simulator.md#noise-of-some-gates-or-qubits): a slice of `alqontrol.LocalNoise{Gate: "cx", Qubits: []int{0, 1}, Noise: noise}` |
+| `Noise.Local` | The [noise of some gates or qubits](simulator.md#noise-of-some-gates-or-qubits): a slice of `qrace.LocalNoise{Gate: "cx", Qubits: []int{0, 1}, Noise: noise}` |
 
 Options are the last argument everywhere, and `nil` for none. Counts are a `map[string]int`, which `fmt` prints in the
 order of its keys. `DrawHistogramSVG(counts, &HistogramOptions{Scale: 2, Theme: ThemeDark})` draws them as an SVG
@@ -229,7 +229,7 @@ import (
 	"sync"
 	"time"
 
-	alqontrol "github.com/chalmersnextlabs/alqontrol/bindings/go"
+	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
 )
 
 func main() {
@@ -241,12 +241,12 @@ func main() {
 		group.Add(1)
 		go func() {
 			defer group.Done()
-			circuit, err := alqontrol.QFT(numQubits)
+			circuit, err := qrace.QFT(numQubits)
 			if err != nil {
 				log.Fatal(err)
 			}
 			circuit.MeasureAll()
-			result, err := alqontrol.Simulate(ctx, circuit, nil)
+			result, err := qrace.Simulate(ctx, circuit, nil)
 			if err != nil {
 				log.Fatal(err)
 			}
@@ -272,17 +272,17 @@ import (
 	"fmt"
 	"log"
 
-	alqontrol "github.com/chalmersnextlabs/alqontrol/bindings/go"
+	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
 )
 
 func main() {
-	circuit, err := alqontrol.NewQuantumCircuit(2, 0)
+	circuit, err := qrace.NewQuantumCircuit(2, 0)
 	if err != nil {
 		log.Fatal(err)
 	}
 	circuit.H(0)
 	circuit.CX(0, 1)
-	state, err := alqontrol.GetStatevector(context.Background(), circuit)
+	state, err := qrace.GetStatevector(context.Background(), circuit)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -293,7 +293,7 @@ func main() {
 	}
 	fmt.Println(probabilities)
 
-	observable, err := alqontrol.NewSparsePauliOp([]string{"ZZ", "XX"}, []float64{1, 0.5})
+	observable, err := qrace.NewSparsePauliOp([]string{"ZZ", "XX"}, []float64{1, 0.5})
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -334,15 +334,15 @@ import (
 	"fmt"
 	"log"
 
-	alqontrol "github.com/chalmersnextlabs/alqontrol/bindings/go"
+	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
 )
 
 func main() {
-	energy, err := alqontrol.NewSparsePauliOp([]string{"ZZ", "XI", "IX"}, []float64{1, 0.5, 0.5})
+	energy, err := qrace.NewSparsePauliOp([]string{"ZZ", "XI", "IX"}, []float64{1, 0.5, 0.5})
 	if err != nil {
 		log.Fatal(err)
 	}
-	ansatz, err := alqontrol.RealAmplitudes(2, alqontrol.EntanglementLinear, 1)
+	ansatz, err := qrace.RealAmplitudes(2, qrace.EntanglementLinear, 1)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -352,7 +352,7 @@ func main() {
 		angles[name] = 0.1
 	}
 	for range 200 {
-		gradient, err := alqontrol.GetGradient(context.Background(), ansatz, angles, energy)
+		gradient, err := qrace.GetGradient(context.Background(), ansatz, angles, energy)
 		if err != nil {
 			log.Fatal(err)
 		}
@@ -365,7 +365,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	value, err := alqontrol.GetExpectationValue(context.Background(), circuit, energy)
+	value, err := qrace.GetExpectationValue(context.Background(), circuit, energy)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -388,7 +388,7 @@ import (
 	"fmt"
 	"log"
 
-	alqontrol "github.com/chalmersnextlabs/alqontrol/bindings/go"
+	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
 )
 
 func main() {
@@ -396,7 +396,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	state, err := alqontrol.GetStatevector(context.Background(), search)
+	state, err := qrace.GetStatevector(context.Background(), search)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -409,17 +409,17 @@ func main() {
 }
 
 // makeSearch makes a circuit that finds one value among all those of its qubits.
-func makeSearch(marked string) (*alqontrol.QuantumCircuit, error) {
+func makeSearch(marked string) (*qrace.QuantumCircuit, error) {
 	numQubits := len(marked)
-	oracle, err := alqontrol.GroverOracle([]string{marked})
+	oracle, err := qrace.GroverOracle([]string{marked})
 	if err != nil {
 		return nil, err
 	}
-	step, err := alqontrol.GroverOperator(oracle, nil)
+	step, err := qrace.GroverOperator(oracle, nil)
 	if err != nil {
 		return nil, err
 	}
-	numSteps, err := alqontrol.OptimalNumIterations(1, numQubits)
+	numSteps, err := qrace.OptimalNumIterations(1, numQubits)
 	if err != nil {
 		return nil, err
 	}
@@ -427,7 +427,7 @@ func makeSearch(marked string) (*alqontrol.QuantumCircuit, error) {
 	if err != nil {
 		return nil, err
 	}
-	start, err := alqontrol.NewQuantumCircuit(numQubits, 0)
+	start, err := qrace.NewQuantumCircuit(numQubits, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -458,11 +458,11 @@ import (
 	"fmt"
 	"log"
 
-	alqontrol "github.com/chalmersnextlabs/alqontrol/bindings/go"
+	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
 )
 
 func main() {
-	circuit, err := alqontrol.NewQuantumCircuit(3, 0)
+	circuit, err := qrace.NewQuantumCircuit(3, 0)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -471,13 +471,13 @@ func main() {
 	circuit.CX(0, 2)
 	circuit.MeasureAll()
 
-	target, err := alqontrol.NewTarget(3, [][2]int{{0, 1}, {1, 2}}, []string{"rx", "ry", "rz", "cz"})
+	target, err := qrace.NewTarget(3, [][2]int{{0, 1}, {1, 2}}, []string{"rx", "ry", "rz", "cz"})
 	if err != nil {
 		log.Fatal(err)
 	}
 	level := 3
-	options := &alqontrol.TranspileOptions{OptimizationLevel: &level}
-	fitted, err := alqontrol.Transpile(context.Background(), circuit, target, options)
+	options := &qrace.TranspileOptions{OptimizationLevel: &level}
+	fitted, err := qrace.Transpile(context.Background(), circuit, target, options)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -495,14 +495,14 @@ func main() {
 | | |
 |---|---|
 | `NewTarget(numQubits, couplingMap, basisGates)` | A device of qubits numbered from 0 |
-| `TargetFromDeviceConfig(text)` | The one a device configuration of rfqontrol describes, in JSON or YAML |
+| `TargetFromDeviceConfig(text)` | The one a device configuration of qrace-control describes, in JSON or YAML |
 | `target.Qubits()`, `target.CouplingMap()` | The numbers of its qubits, and the pairs of them a gate can be on |
 | `Transpile(ctx, circuit, target, options)` | The `Circuit`, on hardware qubits, its `InitialLayout` and its `FinalLayout` |
 
 The options are `OptimizationLevel`, from 0 to 3 and 2 if it is `nil`, `InitialLayout`, a list of the target's qubits,
 and `ShouldResetQubits`, which is true if it is `nil`.
 
-rfqontrol [runs the fitted circuit](../running-on-hardware.md) and gives, for each bit, a 0 or a 1 for every
+qrace-control [runs the fitted circuit](../running-on-hardware.md) and gives, for each bit, a 0 or a 1 for every
 measurement into it, shot by shot. `GetCountsOfShots` counts them under the keys a simulation has:
 
 ```go
@@ -512,16 +512,16 @@ import (
 	"fmt"
 	"log"
 
-	alqontrol "github.com/chalmersnextlabs/alqontrol/bindings/go"
+	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
 )
 
 func main() {
-	circuit, err := alqontrol.QuantumCircuitFromQASM("bit[2] c; c[0] = measure $0; c[1] = measure $1;")
+	circuit, err := qrace.QuantumCircuitFromQASM("bit[2] c; c[0] = measure $0; c[1] = measure $1;")
 	if err != nil {
 		log.Fatal(err)
 	}
 	measured := map[string][]float64{"c[0]": {0, 1, 1}, "c[1]": {0, 0, 1}}
-	counts, err := alqontrol.GetCountsOfShots(circuit, measured)
+	counts, err := qrace.GetCountsOfShots(circuit, measured)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -537,7 +537,7 @@ A [backend](provider.md) is a quantum computer that takes circuits as jobs, thro
 
 ```go,ignore
 ctx := context.Background()
-provider, err := alqontrol.NewProvider("http://localhost:8002", "my-app-token")
+provider, err := qrace.NewProvider("http://localhost:8002", "my-app-token")
 if err != nil {
 	log.Fatal(err)
 }
@@ -549,11 +549,11 @@ target, err := backend.Target()
 if err != nil {
 	log.Fatal(err)
 }
-fitted, err := alqontrol.Transpile(ctx, circuit, target, nil)
+fitted, err := qrace.Transpile(ctx, circuit, target, nil)
 if err != nil {
 	log.Fatal(err)
 }
-job, err := backend.Run([]*alqontrol.QuantumCircuit{fitted.Circuit}, &alqontrol.RunOptions{Shots: 1000})
+job, err := backend.Run([]*qrace.QuantumCircuit{fitted.Circuit}, &qrace.RunOptions{Shots: 1000})
 if err != nil {
 	log.Fatal(err)
 }
@@ -594,13 +594,13 @@ import (
 	"errors"
 	"fmt"
 
-	alqontrol "github.com/chalmersnextlabs/alqontrol/bindings/go"
+	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
 )
 
 func main() {
-	_, err := alqontrol.QuantumCircuitFromQASM("qubit q;\nh q")
-	var refused *alqontrol.Error
-	if errors.As(err, &refused) && refused.Kind == alqontrol.InvalidInput {
+	_, err := qrace.QuantumCircuitFromQASM("qubit q;\nh q")
+	var refused *qrace.Error
+	if errors.As(err, &refused) && refused.Kind == qrace.InvalidInput {
 		fmt.Printf("%d:%d: %s\n", refused.Line, refused.Column, refused.Message)
 	}
 }
@@ -609,7 +609,7 @@ func main() {
 `Line` and `Column` are where in a program the mistake is, from 1, and 0 if it is in none. `Kind` is `InvalidInput`,
 `Unsupported`, `ConnectionError`, of a connection that failed, `Timeout`, of a server that did not answer in time,
 `BackendError`, a failure that the server or the backend reports, such as a failed job, or `Internal`, a fault of
-alqontrol's own.
+qrace's own.
 
 An argument that is a mistake in the program that calls, such as a number of shots below 0, is an `*Error` of the kind
 `InvalidInput` too, whose message names it. A call that is left because its context is done returns the error of the

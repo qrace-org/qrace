@@ -1,6 +1,6 @@
-# This code is part of alqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -23,7 +23,7 @@ class DrawingTest < Minitest::Test
   end
 
   def test_a_long_circuit_is_folded_or_not
-    circuit = Alqontrol::QuantumCircuit.new(1)
+    circuit = Qrace::QuantumCircuit.new(1)
     40.times { circuit.h(0) }
 
     assert_operator circuit.draw(fold: 40).lines(chomp: true).map(&:length).max, :<=, 40
@@ -51,8 +51,8 @@ class DrawingTest < Minitest::Test
   end
 
   def test_counts_are_drawn_as_svg
-    svg = Alqontrol.draw_histogram_svg(COUNTS)
-    dark = Alqontrol.draw_histogram_svg(COUNTS, scale: 2, theme: :dark)
+    svg = Qrace.draw_histogram_svg(COUNTS)
+    dark = Qrace.draw_histogram_svg(COUNTS, scale: 2, theme: :dark)
 
     assert_match(/\A<svg /, svg)
     assert_equal 2 * get_width(svg), get_width(dark)

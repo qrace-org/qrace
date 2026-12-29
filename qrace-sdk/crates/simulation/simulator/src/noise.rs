@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -17,10 +17,10 @@
 
 use std::collections::BTreeMap;
 
-use alqontrol_evaluator::Gate;
-use alqontrol_observables::SparsePauliOp;
-use rfqontrol_error::{Error, ErrorKind, Result};
-use rfqontrol_gates::one_qubit::{X, Z};
+use qrace_control_error::{Error, ErrorKind, Result};
+use qrace_control_gates::one_qubit::{X, Z};
+use qrace_sdk_evaluator::Gate;
+use qrace_sdk_observables::SparsePauliOp;
 
 use crate::qubits::Qubits;
 use crate::random::Random;
@@ -30,7 +30,7 @@ use crate::shots::get_qubits;
 /// set: no noise.
 ///
 /// ```
-/// use alqontrol_simulator::NoiseModel;
+/// use qrace_sdk_simulator::NoiseModel;
 ///
 /// let noise = NoiseModel { depolarizing: 0.001, ..NoiseModel::default() };
 /// ```
@@ -60,7 +60,7 @@ pub struct NoiseModel {
 /// The noise of some gates or qubits, which is all they have: that of the model is not for them.
 ///
 /// ```
-/// use alqontrol_simulator::{LocalNoise, NoiseModel};
+/// use qrace_sdk_simulator::{LocalNoise, NoiseModel};
 ///
 /// let bad_qubit = NoiseModel { depolarizing: 0.01, ..NoiseModel::default() };
 /// let local = LocalNoise { gate: None, qubits: vec![3], noise: bad_qubit };

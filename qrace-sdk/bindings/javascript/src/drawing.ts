@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-import type { AlqQuantumCircuit, AlqTheme } from '../generated/alqontrol/index.js';
+import type { QraceQuantumCircuit, QraceTheme } from '../generated/qrace/index.js';
 import { checkFold, checkNumber, checkOptions, describe, refuse } from './arguments.js';
 import { writeCounts } from './counts.js';
 import { native } from './native.js';
@@ -51,7 +51,7 @@ export interface HistogramOptions {
  *
  * @internal
  */
-export function drawText(circuit: AlqQuantumCircuit, options: DrawOptions): string {
+export function drawText(circuit: QraceQuantumCircuit, options: DrawOptions): string {
   checkOptions(options, 'options', ['fold']);
   using handle = native.drawOptionsNew();
   if (options.fold !== undefined) {
@@ -65,7 +65,7 @@ export function drawText(circuit: AlqQuantumCircuit, options: DrawOptions): stri
  *
  * @internal
  */
-export function drawSvg(circuit: AlqQuantumCircuit, options: SvgOptions): string {
+export function drawSvg(circuit: QraceQuantumCircuit, options: SvgOptions): string {
   checkOptions(options, 'options', ['fold', 'scale', 'theme']);
   using handle = native.svgOptionsNew();
   if (options.fold !== undefined) {
@@ -85,7 +85,7 @@ export function drawSvg(circuit: AlqQuantumCircuit, options: SvgOptions): string
  *
  * @internal
  */
-export function drawLatex(circuit: AlqQuantumCircuit, options: LatexOptions): string {
+export function drawLatex(circuit: QraceQuantumCircuit, options: LatexOptions): string {
   checkOptions(options, 'options', ['fold']);
   using handle = native.latexOptionsNew();
   if (options.fold !== undefined) {
@@ -111,12 +111,12 @@ export function drawHistogramSvg(
   return native.drawHistogramSvg(countsHandle, handle)!;
 }
 
-function getTheme(theme: Theme): AlqTheme {
+function getTheme(theme: Theme): QraceTheme {
   switch (theme) {
     case 'light':
-      return native.AlqTheme.LIGHT;
+      return native.QraceTheme.LIGHT;
     case 'dark':
-      return native.AlqTheme.DARK;
+      return native.QraceTheme.DARK;
     default:
       throw refuse(`theme must be 'light' or 'dark', not ${describe(theme)}`);
   }

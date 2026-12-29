@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -17,10 +17,10 @@ mod common;
 
 use std::path::{Path, PathBuf};
 
-use bcc_config::device_parameters::{BackendConfig, Device, DeviceCalibration};
-use bcc_config::instruments::Instruments;
-use bcc_config::{ConfigError, Environment, ValidationError, dotenv, pyjson, pytoml};
 use common::{context, fixture, load_toml, root, save_toml, test_environment};
+use qrace_backend_config::device_parameters::{BackendConfig, Device, DeviceCalibration};
+use qrace_backend_config::instruments::Instruments;
+use qrace_backend_config::{ConfigError, Environment, ValidationError, dotenv, pyjson, pytoml};
 use serde_json::{Map, Value, json};
 
 /// The Python backend's outcome of each case, its folders `{root}` and `{cwd}` here
@@ -213,12 +213,12 @@ fn settings_are_read_as_python_reads_them() {
     let env_file = cwd.join("device.env");
     std::fs::write(
         &env_file,
-        "export BCC_PORT=9000 # a comment\nBCC_CORS_ORIGINS=' a , b ,'\n\
-         BCC_LOG_LEVEL=\" info \"\nBCC_JWT_TTL=-5\nBCC_MAX_IDLE_TIME=\n\
-         BCC_SHOULD_RECALIBRATE_AT_START=yes\nBCC_STORAGE_ROOT=data//./x/\n\
-         BCC_PRIVATE_KEY_PASSWORD=secret\nBCC_STORAGE_PREFIX_DIRNAME=shared\n\
-         BCC_MSS_MACHINE_ROOT_URL=HTTPS://user@MSS.Example.com:8443/path\n\
-         BCC_SIM_2Q_PORT=1\nBCC_UNKNOWN=1\n",
+        "export QRACE_BACKEND_PORT=9000 # a comment\nQRACE_BACKEND_CORS_ORIGINS=' a , b ,'\n\
+         QRACE_BACKEND_LOG_LEVEL=\" info \"\nQRACE_BACKEND_JWT_TTL=-5\nQRACE_BACKEND_MAX_IDLE_TIME=\n\
+         QRACE_BACKEND_SHOULD_RECALIBRATE_AT_START=yes\nQRACE_BACKEND_STORAGE_ROOT=data//./x/\n\
+         QRACE_BACKEND_PRIVATE_KEY_PASSWORD=secret\nQRACE_BACKEND_STORAGE_PREFIX_DIRNAME=shared\n\
+         QRACE_BACKEND_MSS_MACHINE_ROOT_URL=HTTPS://user@MSS.Example.com:8443/path\n\
+         QRACE_BACKEND_SIM_2Q_PORT=1\nQRACE_BACKEND_UNKNOWN=1\n",
     )
     .unwrap();
     let base = test_environment(&cwd);
@@ -231,10 +231,10 @@ fn settings_are_read_as_python_reads_them() {
         "MAX_IDLE_TIME",
         "STORAGE_ROOT",
     ] {
-        without.remove(&format!("BCC_{name}"));
+        without.remove(&format!("QRACE_BACKEND_{name}"));
     }
-    without.remove("BCC_MSS_MACHINE_ROOT_URL");
-    without.remove("BCC_STORAGE_PREFIX_DIRNAME");
+    without.remove("QRACE_BACKEND_MSS_MACHINE_ROOT_URL");
+    without.remove("QRACE_BACKEND_STORAGE_PREFIX_DIRNAME");
     let with = |environment: &Environment, variables: &[(&str, &str)]| {
         let mut environment = environment.clone();
         for (key, value) in variables {
@@ -248,50 +248,56 @@ fn settings_are_read_as_python_reads_them() {
         with(
             &without,
             &[
-                ("BCC_DEFAULT_PREFIX", "sim-2q"),
-                ("BCC_SIM_2Q_PORT", "8_001"),
-                ("BCC_SIM_2Q_MAX_SLOTS_PER_DAY", "-3"),
-                ("BCC_SIM_2Q_JOB_SUPERVISOR_LOG", "s.log"),
-                ("bcc_max_execution_time", "12.0"),
-                ("BCC_CURRENT_DATE", "2030-01-01T10:00:00+02:00"),
-                ("BCC_CALIBRATOR", "none"),
+                ("QRACE_BACKEND_DEFAULT_PREFIX", "sim-2q"),
+                ("QRACE_BACKEND_SIM_2Q_PORT", "8_001"),
+                ("QRACE_BACKEND_SIM_2Q_MAX_SLOTS_PER_DAY", "-3"),
+                ("QRACE_BACKEND_SIM_2Q_JOB_SUPERVISOR_LOG", "s.log"),
+                ("qrace_backend_max_execution_time", "12.0"),
+                ("QRACE_BACKEND_CURRENT_DATE", "2030-01-01T10:00:00+02:00"),
+                ("QRACE_BACKEND_CALIBRATOR", "none"),
             ],
         ),
         with(
             &base,
             &[
-                ("BCC_APP_SETTINGS", "production"),
-                ("BCC_CURRENT_DATE", "2030-01-01"),
-            ],
-        ),
-        with(&base, &[("BCC_BOOKING_DB_URL", "postgresql://u:p%40@db/x")]),
-        with(
-            &base,
-            &[
-                ("BCC_PORT", "abc"),
-                ("BCC_MAX_WORKER_WAIT_TIME", "0"),
-                ("BCC_CALIBRATOR", "x"),
-                ("BCC_MAX_IDLE_TIME", "1.5"),
-                ("BCC_SHOULD_RECALIBRATE_AT_START", "2"),
-                ("BCC_JOB_SUPERVISOR_LOG_MAX_BYTES", "-1"),
-                ("BCC_MSS_PUBLIC_KEY_PATH", "no-such.pem"),
-                ("BCC_PRIVATE_KEY_FILE", "no-such.pem"),
-                ("BCC_JWT_SECRET", ""),
+                ("QRACE_BACKEND_APP_SETTINGS", "production"),
+                ("QRACE_BACKEND_CURRENT_DATE", "2030-01-01"),
             ],
         ),
         with(
             &base,
+            &[("QRACE_BACKEND_BOOKING_DB_URL", "postgresql://u:p%40@db/x")],
+        ),
+        with(
+            &base,
             &[
-                ("BCC_QUANTIFY_CONFIG_FILE", "q"),
-                ("BCC_EXECUTOR_TYPE", "quantify"),
+                ("QRACE_BACKEND_PORT", "abc"),
+                ("QRACE_BACKEND_MAX_WORKER_WAIT_TIME", "0"),
+                ("QRACE_BACKEND_CALIBRATOR", "x"),
+                ("QRACE_BACKEND_MAX_IDLE_TIME", "1.5"),
+                ("QRACE_BACKEND_SHOULD_RECALIBRATE_AT_START", "2"),
+                ("QRACE_BACKEND_JOB_SUPERVISOR_LOG_MAX_BYTES", "-1"),
+                ("QRACE_BACKEND_MSS_PUBLIC_KEY_PATH", "no-such.pem"),
+                ("QRACE_BACKEND_PRIVATE_KEY_FILE", "no-such.pem"),
+                ("QRACE_BACKEND_JWT_SECRET", ""),
             ],
         ),
-        with(&base, &[("BCC_SYSTEM_TEST_EXECUTOR_TYPE", "quantify")]),
+        with(
+            &base,
+            &[
+                ("QRACE_BACKEND_QUANTIFY_CONFIG_FILE", "q"),
+                ("QRACE_BACKEND_EXECUTOR_TYPE", "quantify"),
+            ],
+        ),
+        with(
+            &base,
+            &[("QRACE_BACKEND_SYSTEM_TEST_EXECUTOR_TYPE", "quantify")],
+        ),
     ];
     let expected = python("settings-8", &cwd.display().to_string());
     for (environment, expected) in environments.into_iter().zip(expected) {
         let context = context(&cwd, environment);
-        let got = match bcc_config::read_device_settings(&env_file, &context) {
+        let got = match qrace_backend_config::read_device_settings(&env_file, &context) {
             Ok(settings) => {
                 let mut settings = serde_json::to_value(settings).unwrap();
                 // the Python backend had no such setting

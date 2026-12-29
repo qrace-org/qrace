@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,9 +14,9 @@ using System.Reflection;
 using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
-using Rfqontrol.Tests.Utils;
+using Qrace.Control.Tests.Utils;
 
-namespace Rfqontrol.Tests;
+namespace Qrace.Control.Tests;
 
 /// <summary>
 /// Every example in C# of the docs is a program that compiles and runs by itself, in the folder that has
@@ -127,7 +127,7 @@ public class ExamplesTests
         return Assembly.Load(program.ToArray());
     }
 
-    /// <summary>What this program was started with: the libraries of .NET, and rfqontrol.</summary>
+    /// <summary>What this program was started with: the libraries of .NET, and qrace-control.</summary>
     private static IEnumerable<MetadataReference> GetReferences()
     {
         var paths = (string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!;

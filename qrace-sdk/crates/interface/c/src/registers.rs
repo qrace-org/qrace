@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,16 +14,16 @@
 
 use std::ffi::{CString, c_char};
 
-use alqontrol::{Register, Result};
+use qrace_sdk::{Register, Result};
 
-use crate::circuit::AlqQuantumCircuit;
-use crate::error::{AlqStatus, get_invalid, run};
+use crate::circuit::QraceQuantumCircuit;
+use crate::error::{QraceStatus, get_invalid, run};
 use crate::handles::{get, set};
 
 /// Qubits or bits declared under one name.
 #[repr(C)]
 #[derive(Debug)]
-pub struct AlqRegister {
+pub struct QraceRegister {
     /// Zero-terminated text the circuit owns, valid until the circuit is freed.
     pub name: *const c_char,
     pub size: usize,
@@ -39,10 +39,10 @@ pub struct AlqRegister {
 /// `circuit` must be a handle of a circuit, and `count` must point to memory a `size_t` can be
 /// written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_quantum_circuit_get_qreg_count(
-    circuit: *const AlqQuantumCircuit,
+pub unsafe extern "C" fn qrace_quantum_circuit_get_qreg_count(
+    circuit: *const QraceQuantumCircuit,
     count: *mut usize,
-) -> AlqStatus {
+) -> QraceStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         let handle = unsafe { get(circuit, "circuit") }?;
@@ -56,14 +56,14 @@ pub unsafe extern "C" fn alq_quantum_circuit_get_qreg_count(
 ///
 /// # Safety
 ///
-/// `circuit` must be a handle of a circuit, and `qreg` must point to memory an `AlqRegister`
+/// `circuit` must be a handle of a circuit, and `qreg` must point to memory an `QraceRegister`
 /// can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_quantum_circuit_get_qreg(
-    circuit: *const AlqQuantumCircuit,
+pub unsafe extern "C" fn qrace_quantum_circuit_get_qreg(
+    circuit: *const QraceQuantumCircuit,
     index: usize,
-    qreg: *mut AlqRegister,
-) -> AlqStatus {
+    qreg: *mut QraceRegister,
+) -> QraceStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         let handle = unsafe { get(circuit, "circuit") }?;
@@ -80,10 +80,10 @@ pub unsafe extern "C" fn alq_quantum_circuit_get_qreg(
 /// `circuit` must be a handle of a circuit, and `count` must point to memory a `size_t` can be
 /// written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_quantum_circuit_get_creg_count(
-    circuit: *const AlqQuantumCircuit,
+pub unsafe extern "C" fn qrace_quantum_circuit_get_creg_count(
+    circuit: *const QraceQuantumCircuit,
     count: *mut usize,
-) -> AlqStatus {
+) -> QraceStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         let handle = unsafe { get(circuit, "circuit") }?;
@@ -97,14 +97,14 @@ pub unsafe extern "C" fn alq_quantum_circuit_get_creg_count(
 ///
 /// # Safety
 ///
-/// `circuit` must be a handle of a circuit, and `creg` must point to memory an `AlqRegister`
+/// `circuit` must be a handle of a circuit, and `creg` must point to memory an `QraceRegister`
 /// can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_quantum_circuit_get_creg(
-    circuit: *const AlqQuantumCircuit,
+pub unsafe extern "C" fn qrace_quantum_circuit_get_creg(
+    circuit: *const QraceQuantumCircuit,
     index: usize,
-    creg: *mut AlqRegister,
-) -> AlqStatus {
+    creg: *mut QraceRegister,
+) -> QraceStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         let handle = unsafe { get(circuit, "circuit") }?;
@@ -115,13 +115,13 @@ pub unsafe extern "C" fn alq_quantum_circuit_get_creg(
 }
 
 /// The register at an index, with its name as the circuit's handle keeps it for C.
-fn get_register(registers: &[Register], names: &[CString], index: usize) -> Result<AlqRegister> {
+fn get_register(registers: &[Register], names: &[CString], index: usize) -> Result<QraceRegister> {
     let (Some(register), Some(name)) = (registers.get(index), names.get(index)) else {
         let count = registers.len();
         let message = format!("there is no register {index}: the circuit has {count}");
         return Err(get_invalid(message));
     };
-    Ok(AlqRegister {
+    Ok(QraceRegister {
         name: name.as_ptr(),
         size: register.size,
         is_indexed: register.is_indexed,

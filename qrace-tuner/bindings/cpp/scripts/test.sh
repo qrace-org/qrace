@@ -1,7 +1,7 @@
 #!/bin/sh
-# This code is part of rfqontrol-tuner.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -11,7 +11,7 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 #
-# Tests the package as a program has it, unpacked, on the twin of rfqontrol's own package: the archive given, or else
+# Tests the package as a program has it, unpacked, on the twin of qrace-control's own package: the archive given, or else
 # one built now.
 #
 #   scripts/test.sh [archive]
@@ -21,18 +21,18 @@ set -eu
 cpp_dir=$(cd "$(dirname "$0")/.." && pwd)
 repository_dir=$(cd "$cpp_dir/../.." && pwd)
 archive=${1:-$("$cpp_dir/scripts/build-package.sh")}
-rfqontrol_dir=$("$cpp_dir/../scripts/find-rfqontrol.sh")
-rfqontrol_archive=$("$rfqontrol_dir/bindings/cpp/scripts/build-package.sh")
+control_dir=$("$cpp_dir/../scripts/find-control.sh")
+control_archive=$("$control_dir/bindings/cpp/scripts/build-package.sh")
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
-mkdir "$work_dir/tuner" "$work_dir/rfqontrol"
+mkdir "$work_dir/tuner" "$work_dir/control"
 tar -xzf "$archive" -C "$work_dir/tuner" --strip-components 1
-tar -xzf "$rfqontrol_archive" -C "$work_dir/rfqontrol" --strip-components 1
+tar -xzf "$control_archive" -C "$work_dir/control" --strip-components 1
 
-export PKG_CONFIG_PATH="$work_dir/tuner/lib/pkgconfig:$work_dir/rfqontrol/lib/pkgconfig"
+export PKG_CONFIG_PATH="$work_dir/tuner/lib/pkgconfig:$work_dir/control/lib/pkgconfig"
 # The libraries are to be found where the packages have them, and nowhere else.
 unset LD_LIBRARY_PATH
-flags=$(pkg-config --cflags --libs rfqontrol-tuner rfqontrol-twin)
+flags=$(pkg-config --cflags --libs qrace-tuner qrace-twin)
 
 # Compiles source files, with every warning an error, to a program in the work folder:
 # compile <program> <source>...

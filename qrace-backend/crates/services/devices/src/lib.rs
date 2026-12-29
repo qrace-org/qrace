@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -17,9 +17,9 @@ pub mod parameters;
 pub mod resources;
 pub mod switch;
 
-use bcc_config::ConfigError;
-use bcc_db::DbError;
 pub use parameters::DeviceParameters;
+use qrace_backend_config::ConfigError;
+use qrace_backend_db::DbError;
 pub use resources::{DeviceResources, ResultsReader, StartupError};
 
 /// Why a device's parameters could not be read or published

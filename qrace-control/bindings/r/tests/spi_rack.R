@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -12,7 +12,7 @@
 
 # A rack of the emulator, as tests/test_spirack.py of the Python package.
 
-library(rfqontrol)
+library(qrace.control)
 source("utils/checks.R")
 source("utils/emulator.R")
 
@@ -78,12 +78,12 @@ test("every DAC goes to zero", with_rack(function(rack) {
 
 test("what cannot be done is refused", with_rack(function(rack) {
   error <- get_error(spi_rack_set_voltage(rack, S4G, 0, 0))
-  stopifnot(is_rfqontrol_error(error, "invalid_input"))
+  stopifnot(is_control_error(error, "invalid_input"))
   stopifnot(conditionMessage(error) == "invalid input: module 2 is an S4g, which outputs currents, not voltages")
   get_error(spi_rack_set_current(rack, -1, 0, 0))
   get_error(spi_rack_set_current(rack, S4G, 0, "much"))
   get_error(spi_rack_add_module(rack, 5, "s5g"))
   close(rack)
   get_error(spi_rack_temperature(rack))
-  stopifnot(is_rfqontrol_error(get_error(spi_rack_connect("/dev/rfqontrol-no-such-port")), "connection"))
+  stopifnot(is_control_error(get_error(spi_rack_connect("/dev/qrace-control-no-such-port")), "connection"))
 }))

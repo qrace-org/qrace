@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -16,11 +16,11 @@
 /** A chip behind an emulated cluster and SPI racks, to run programs on without hardware. */
 
 import type {
-  RfqTwin,
-  RfqTwinChip,
-  RfqTwinModuleType,
-  RfqTwinWiring,
-} from '../generated/rfqontrol_twin/index.js';
+  QraceControlTwin,
+  QraceTwinChip,
+  QraceTwinModuleType,
+  QraceTwinWiring,
+} from '../generated/qrace_twin/index.js';
 import {
   callLayer,
   checkBigCount,
@@ -74,12 +74,12 @@ const OPTION_NAMES = ['cluster', 'port', 'seed', 'modules', 'idn', 'otherCluster
 const OTHER_CLUSTER_NAMES = ['port', 'modules'];
 const MAX_PORT = 65_535;
 /** The number the C ABI has for each type of module. */
-const MODULE_TYPES: Record<ModuleType, RfqTwinModuleType> = {
-  QCM: native.RfqTwinModuleType.QCM,
-  QCM_RF: native.RfqTwinModuleType.QCM_RF,
-  QRM: native.RfqTwinModuleType.QRM,
-  QRM_RF: native.RfqTwinModuleType.QRM_RF,
-  QTM: native.RfqTwinModuleType.QTM,
+const MODULE_TYPES: Record<ModuleType, QraceTwinModuleType> = {
+  QCM: native.QraceTwinModuleType.QCM,
+  QCM_RF: native.QraceTwinModuleType.QCM_RF,
+  QRM: native.QraceTwinModuleType.QRM,
+  QRM_RF: native.QraceTwinModuleType.QRM_RF,
+  QTM: native.QraceTwinModuleType.QTM,
 };
 
 /** The type of a module of a cluster. */
@@ -115,7 +115,7 @@ export interface OtherCluster {
 /** The transmons, resonators and couplers of a chip. It is made of values, or read. */
 export class Chip {
   /** @internal */
-  readonly handle: RfqTwinChip;
+  readonly handle: QraceTwinChip;
   /** Each transmon, by name. */
   readonly transmons: Readonly<Record<string, Transmon>>;
   /** The resonator of each transmon, by the transmon's name. */
@@ -129,9 +129,9 @@ export class Chip {
   /** Makes a chip of its values, which the library checks. */
   constructor(values: ChipValues);
   /** @internal */
-  constructor(handle: RfqTwinChip);
-  constructor(given: ChipValues | RfqTwinChip) {
-    const isHandle = given instanceof native.RfqTwinChip;
+  constructor(handle: QraceTwinChip);
+  constructor(given: ChipValues | QraceTwinChip) {
+    const isHandle = given instanceof native.QraceTwinChip;
     this.handle = isHandle ? given : callLayer(() => native.chipNew(writeChip(given)));
     const values = readChip(native.chipGetValues(this.handle));
     this.transmons = values.transmons;
@@ -149,15 +149,15 @@ export class Chip {
   }
 
   static fromToml(text: string): Chip {
-    return new Chip(native.chipRead(checkText(text, 'text'), native.RfqFormat.TOML));
+    return new Chip(native.chipRead(checkText(text, 'text'), native.QraceControlFormat.TOML));
   }
 
   static fromJson(text: string): Chip {
-    return new Chip(native.chipRead(checkText(text, 'text'), native.RfqFormat.JSON));
+    return new Chip(native.chipRead(checkText(text, 'text'), native.QraceControlFormat.JSON));
   }
 
   static fromYaml(text: string): Chip {
-    return new Chip(native.chipRead(checkText(text, 'text'), native.RfqFormat.YAML));
+    return new Chip(native.chipRead(checkText(text, 'text'), native.QraceControlFormat.YAML));
   }
 
   /** What was read, as the text of JSON. */
@@ -172,7 +172,7 @@ export class Chip {
  */
 export class Wiring {
   /** @internal */
-  readonly handle: RfqTwinWiring;
+  readonly handle: QraceTwinWiring;
   /** The output that drives each transmon's drive line, by transmon name. */
   readonly drives: Readonly<Record<string, Connector>>;
   readonly feedlines: readonly Feedline[];
@@ -187,9 +187,9 @@ export class Wiring {
   /** Makes a wiring of its values, which the library checks. */
   constructor(values: WiringValues);
   /** @internal */
-  constructor(handle: RfqTwinWiring);
-  constructor(given: WiringValues | RfqTwinWiring) {
-    const isHandle = given instanceof native.RfqTwinWiring;
+  constructor(handle: QraceTwinWiring);
+  constructor(given: WiringValues | QraceTwinWiring) {
+    const isHandle = given instanceof native.QraceTwinWiring;
     this.handle = isHandle ? given : callLayer(() => native.wiringNew(writeWiring(given)));
     const values = readWiring(native.wiringGetValues(this.handle));
     this.drives = values.drives;
@@ -207,15 +207,15 @@ export class Wiring {
   }
 
   static fromToml(text: string): Wiring {
-    return new Wiring(native.wiringRead(checkText(text, 'text'), native.RfqFormat.TOML));
+    return new Wiring(native.wiringRead(checkText(text, 'text'), native.QraceControlFormat.TOML));
   }
 
   static fromJson(text: string): Wiring {
-    return new Wiring(native.wiringRead(checkText(text, 'text'), native.RfqFormat.JSON));
+    return new Wiring(native.wiringRead(checkText(text, 'text'), native.QraceControlFormat.JSON));
   }
 
   static fromYaml(text: string): Wiring {
-    return new Wiring(native.wiringRead(checkText(text, 'text'), native.RfqFormat.YAML));
+    return new Wiring(native.wiringRead(checkText(text, 'text'), native.QraceControlFormat.YAML));
   }
 
   /** What was read, as the text of JSON. */
@@ -229,7 +229,7 @@ export class Wiring {
  * or at the end of the block it is declared in with `using`.
  */
 export class Twin implements Disposable {
-  readonly #handle: RfqTwin;
+  readonly #handle: QraceControlTwin;
   /** Where the cluster listens, for `Cluster.connect`. */
   readonly clusterAddress: string;
   /** Where each further cluster listens, by its name. */
@@ -237,8 +237,8 @@ export class Twin implements Disposable {
   /** Where each SPI rack listens, by its name, for `SpiRack.connect`. */
   readonly rackAddresses: ReadonlyMap<string, string>;
 
-  private constructor(handle: RfqTwin) {
-    this.#handle = checkHandle(handle, native.RfqTwin, 'Twin', 'Twin.start');
+  private constructor(handle: QraceControlTwin) {
+    this.#handle = checkHandle(handle, native.QraceControlTwin, 'Twin', 'Twin.start');
     const addresses = native.getAddresses(handle);
     this.clusterAddress = addresses.cluster!;
     const others = addresses.otherClusters.map((other) => [other.name!, other.address!] as const);

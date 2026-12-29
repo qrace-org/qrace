@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -12,7 +12,7 @@
 
 """Runs schedules of qblox-scheduler on the emulator and on the twin, from the Python stack.
 
-qblox-scheduler compiles each schedule for the cluster of rfqontrol-twin's tests, and its
+qblox-scheduler compiles each schedule for the cluster of qrace-twin's tests, and its
 `InstrumentCoordinator` runs it through the driver of `qblox-instruments`. After
 `cargo build --release`:
 
@@ -20,8 +20,8 @@ qblox-scheduler compiles each schedule for the cluster of rfqontrol-twin's tests
         --with qblox-instruments==1.4.2 tests/reference/qblox_scheduler_run.py
 
 The emulator has a cable from its readout module back to itself; the twin has a chip behind it.
-The ports 25002 and 25004 of the local machine have to be free. `RFQONTROL_EMULATOR` and
-`RFQONTROL_TWIN` name other binaries than those of `target/release`.
+The ports 25002 and 25004 of the local machine have to be free. `QRACE_CONTROL_EMULATOR` and
+`QRACE_TWIN` name other binaries than those of `target/release`.
 """
 
 import inspect
@@ -218,9 +218,9 @@ def check_twin(results: dict) -> None:
 def main() -> None:
     cable = ("--cable", "4.0=4.0")
     modules = ("--module", "2=qcm-rf", "--module", "4=qrm-rf")
-    emulator = ("RFQONTROL_EMULATOR", "rfqontrol-emulator", "qblox", *modules, *cable)
+    emulator = ("QRACE_CONTROL_EMULATOR", "qrace-control-emulator", "qblox", *modules, *cable)
     chip = ("--chip", str(DATA / "chip.toml"), "--wiring", str(DATA / "wiring.toml"))
-    twin = ("RFQONTROL_TWIN", "rfqontrol-twin", *chip)
+    twin = ("QRACE_TWIN", "qrace-twin", *chip)
     for title, server, check in (
         ("emulator", emulator, check_emulator),
         ("twin", twin, check_twin),

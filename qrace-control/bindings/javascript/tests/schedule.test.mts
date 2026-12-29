@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -24,12 +24,12 @@ import {
   DeviceConfig,
   HardwareConfig,
   type Operation,
-  RfqontrolError,
+  ControlError,
   Schedule,
   ScheduleBuilder,
   TimedSchedule,
-} from '@placeholder/rfqontrol';
-import * as operations from '@placeholder/rfqontrol/operations';
+} from '@qrace/control';
+import * as operations from '@qrace/control/operations';
 import { getDataPath, startCluster } from './utils/emulator.mts';
 
 const DEVICE = DeviceConfig.fromFile(getDataPath('device_config.yaml'));
@@ -106,7 +106,7 @@ function makeEveryOperation(): Record<string, Operation | Schedule> {
 /** Checks that a call is refused as invalid input, with a message that has a text in it. */
 function assertInvalid(call: () => unknown, text: string) {
   assert.throws(call, (error) => {
-    assert.ok(error instanceof RfqontrolError, String(error));
+    assert.ok(error instanceof ControlError, String(error));
     assert.equal(error.kind, 'invalid input');
     assert.ok(error.message.includes(text), `${error.message} has no ${text}`);
     return true;

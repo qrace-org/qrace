@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -31,7 +31,7 @@ final class StandIn {
       '--release',
       '--locked',
       '--package',
-      'alqontrol-stand-in',
+      'qrace-sdk-stand-in',
     ], workingDirectory: '../..');
     final errors = stderr.addStream(process.stderr);
     final url = await process.stdout.transform(utf8.decoder).transform(const LineSplitter()).first;

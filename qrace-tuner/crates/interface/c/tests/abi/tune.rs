@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -18,7 +18,7 @@ use std::ptr;
 use crate::utils::{
     Documents, advance, finish, get_device_state, get_message, start_tune, start_twin, take,
 };
-use rfqontrol_tuner_ffi::*;
+use qrace_tuner_ffi::*;
 use serde_json::json;
 
 #[test]
@@ -30,20 +30,20 @@ fn a_tune_tells_each_node_as_it_starts_and_ends_and_gives_the_state_and_the_devi
     let (events, ended) = finish(start_tune(session, "rabi_oscillations"));
 
     assert_eq!(ended, Ok(()), "{}", get_message());
-    use RfqTunerEventKind::{RFQ_TUNER_FINISHED, RFQ_TUNER_STARTED};
-    let names: Vec<(RfqTunerEventKind, &str)> = events
+    use QraceTunerEventKind::{QRACE_TUNER_FINISHED, QRACE_TUNER_STARTED};
+    let names: Vec<(QraceTunerEventKind, &str)> = events
         .iter()
         .map(|(kind, node, ..)| (*kind, node.as_str()))
         .collect();
     assert_eq!(
         names,
         [
-            (RFQ_TUNER_STARTED, "resonator_spectroscopy"),
-            (RFQ_TUNER_FINISHED, "resonator_spectroscopy"),
-            (RFQ_TUNER_STARTED, "qubit_01_spectroscopy"),
-            (RFQ_TUNER_FINISHED, "qubit_01_spectroscopy"),
-            (RFQ_TUNER_STARTED, "rabi_oscillations"),
-            (RFQ_TUNER_FINISHED, "rabi_oscillations"),
+            (QRACE_TUNER_STARTED, "resonator_spectroscopy"),
+            (QRACE_TUNER_FINISHED, "resonator_spectroscopy"),
+            (QRACE_TUNER_STARTED, "qubit_01_spectroscopy"),
+            (QRACE_TUNER_FINISHED, "qubit_01_spectroscopy"),
+            (QRACE_TUNER_STARTED, "rabi_oscillations"),
+            (QRACE_TUNER_FINISHED, "rabi_oscillations"),
         ]
     );
     assert_eq!(events[0].2, ["q06", "q07"]);
@@ -54,11 +54,11 @@ fn a_tune_tells_each_node_as_it_starts_and_ends_and_gives_the_state_and_the_devi
     assert_eq!(state["cs"]["q06"]["rabi_oscillations"], json!("calibrated"));
     let mut text = ptr::null_mut();
     // SAFETY: the session is open, and `text` can be written to.
-    let status = unsafe { rfq_tuner_get_device_file(session, &mut text) };
-    assert_eq!(status, RfqTunerStatus::RFQ_TUNER_OK);
+    let status = unsafe { qrace_tuner_get_device_file(session, &mut text) };
+    assert_eq!(status, QraceTunerStatus::QRACE_TUNER_OK);
     assert!(take(text).contains("defcal x $1"));
     // SAFETY: the session is open and not in use.
-    unsafe { rfq_tuner_close(session) };
+    unsafe { qrace_tuner_close(session) };
 }
 
 #[test]
@@ -72,18 +72,24 @@ fn nodes_started_by_name_run_in_their_order() {
     let mut tune = ptr::dangling_mut();
 
     // SAFETY: the session is open, `nodes` two strings, and `tune` can be written to.
-    let status = unsafe { rfq_tuner_start_nodes(session, nodes.as_ptr(), nodes.len(), &mut tune) };
+    let status =
+        unsafe { qrace_tuner_start_nodes(session, nodes.as_ptr(), nodes.len(), &mut tune) };
 
-    assert_eq!(status, RfqTunerStatus::RFQ_TUNER_OK, "{}", get_message());
+    assert_eq!(
+        status,
+        QraceTunerStatus::QRACE_TUNER_OK,
+        "{}",
+        get_message()
+    );
     let (events, ended) = finish(tune);
     assert_eq!(ended, Ok(()), "{}", get_message());
     let started: Vec<&str> = (events.iter())
-        .filter(|(kind, ..)| *kind == RfqTunerEventKind::RFQ_TUNER_STARTED)
+        .filter(|(kind, ..)| *kind == QraceTunerEventKind::QRACE_TUNER_STARTED)
         .map(|(_, node, ..)| node.as_str())
         .collect();
     assert_eq!(started, ["qubit_01_spectroscopy", "resonator_spectroscopy"]);
     // SAFETY: the session is open and not in use.
-    unsafe { rfq_tuner_close(session) };
+    unsafe { qrace_tuner_close(session) };
 }
 
 #[test]
@@ -104,15 +110,15 @@ fn nodes_that_cannot_be_run_are_refused_as_they_are_started() {
         let mut tune = ptr::dangling_mut();
         // SAFETY: the session is open, `nodes` is null or holds `count` strings or nulls, and `tune` can be
         // written to.
-        let status = unsafe { rfq_tuner_start_nodes(session, nodes, count, &mut tune) };
-        assert_eq!(status, RfqTunerStatus::RFQ_TUNER_INVALID_INPUT);
+        let status = unsafe { qrace_tuner_start_nodes(session, nodes, count, &mut tune) };
+        assert_eq!(status, QraceTunerStatus::QRACE_TUNER_INVALID_INPUT);
         assert!(tune.is_null());
     }
 
     // A tune that was refused does not hold the session.
     get_device_state(session);
     // SAFETY: the session is open and not in use.
-    unsafe { rfq_tuner_close(session) };
+    unsafe { qrace_tuner_close(session) };
 }
 
 #[test]
@@ -128,12 +134,12 @@ fn a_tune_past_its_last_event_has_none_and_lets_the_session_go() {
     get_device_state(session);
     let mut run = ptr::dangling_mut();
     // SAFETY: `tune` is live, and `run` can be written to.
-    let status = unsafe { rfq_tuner_tune_get_run(tune, &mut run) };
-    assert_eq!(status, RfqTunerStatus::RFQ_TUNER_INVALID_INPUT);
+    let status = unsafe { qrace_tuner_tune_get_run(tune, &mut run) };
+    assert_eq!(status, QraceTunerStatus::QRACE_TUNER_INVALID_INPUT);
     assert!(run.is_null());
     // SAFETY: each is live, not in use, and freed once.
     unsafe {
-        rfq_tuner_tune_free(tune);
-        rfq_tuner_close(session);
+        qrace_tuner_tune_free(tune);
+        qrace_tuner_close(session);
     }
 }

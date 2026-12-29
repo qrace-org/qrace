@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -15,10 +15,10 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use bcc_config::pyjson::to_model_json;
-use bcc_db::sql::{Value, page};
-use bcc_db::{Db, DbError};
 use chrono::{DateTime, Utc};
+use qrace_backend_config::pyjson::to_model_json;
+use qrace_backend_db::sql::{Value, page};
+use qrace_backend_db::{Db, DbError};
 
 use crate::job::{Job, JobStatus};
 
@@ -36,7 +36,7 @@ pub enum JobError {
     #[error(transparent)]
     Db(#[from] DbError),
     #[error(transparent)]
-    Device(#[from] bcc_devices::DevicesError),
+    Device(#[from] qrace_backend_devices::DevicesError),
     #[error(transparent)]
     Io(#[from] std::io::Error),
 }

@@ -1,7 +1,7 @@
 #!/bin/sh
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -27,7 +27,7 @@ tar -xzf "$archive" -C "$work_dir/package" --strip-components 1
 export PKG_CONFIG_PATH="$work_dir/package/lib/pkgconfig"
 # The libraries are to be found where the package has them, and nowhere else.
 unset LD_LIBRARY_PATH
-flags=$(pkg-config --cflags --libs rfqontrol-twin)
+flags=$(pkg-config --cflags --libs qrace-twin)
 
 # Compiles source files, with every warning an error, to a program in the work folder:
 # compile <program> <source>...
@@ -40,7 +40,7 @@ compile() {
 }
 
 repository_dir=$(cd "$cpp_dir/../.." && pwd)
-cargo build --release --locked --package rfqontrol-emulator --manifest-path "$repository_dir/Cargo.toml"
+cargo build --release --locked --package qrace-control-emulator --manifest-path "$repository_dir/Cargo.toml"
 
 echo "The tests:"
 compile tests "$cpp_dir/tests/main.cpp" "$cpp_dir/tests/second_unit.cpp"
@@ -54,7 +54,7 @@ diff "$cpp_dir/examples/bell.txt" "$work_dir/bell.txt"
 echo "ok"
 
 echo "The other examples, on the emulator:"
-emulator="${CARGO_TARGET_DIR:-$repository_dir/target}/release/rfqontrol-emulator"
+emulator="${CARGO_TARGET_DIR:-$repository_dir/target}/release/qrace-control-emulator"
 data="$repository_dir/crates/interface/rust/examples/data"
 emulators=""
 trap 'kill $emulators 2>/dev/null || true; rm -rf "$work_dir"' EXIT

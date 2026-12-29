@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -17,10 +17,10 @@
 
 use std::f64::consts::{FRAC_PI_2, PI};
 
-use alqontrol_evaluator::{Gate, Instruction, Matrix, Operation};
-use rfqontrol_gates::one_qubit::{
+use qrace_control_gates::one_qubit::{
     X, get_inverse, get_matrix, get_phase_gate, is_close, multiply, scale,
 };
+use qrace_sdk_evaluator::{Gate, Instruction, Matrix, Operation};
 
 /// A Pauli matrix or its negative. Y has both an X and a Z.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

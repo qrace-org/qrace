@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -18,8 +18,8 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use rfqontrol::qblox::HardwareConfig;
-use rfqontrol::schedule::{ConversionOptions, QuantumDevice};
+use qrace_control::qblox::HardwareConfig;
+use qrace_control::schedule::{ConversionOptions, QuantumDevice};
 use serde_json::Value;
 
 /// How many times a circuit is run

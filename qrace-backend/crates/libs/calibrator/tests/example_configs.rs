@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -11,20 +11,20 @@
 // that they have been altered from the originals.
 
 //! A recalibration of each of the shipped examples, and of the simulators' fixtures, gets
-//! past rfqontrol-tuner's checks of its configs
+//! past qrace-tuner's checks of its configs
 
 use std::collections::BTreeMap;
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use bcc_calibrator::{
-    CalibrationFiles, CalibrationHardware, CalibratorError, Cancellation, RfqontrolTunerCalibrator,
-    rfqontrol_tuner::ErrorKind,
+use qrace_backend_calibrator::{
+    CalibrationFiles, CalibrationHardware, CalibratorError, Cancellation, QraceTunerCalibrator,
+    qrace_tuner::ErrorKind,
 };
-use bcc_config::device_parameters::BackendConfig;
-use bcc_config::hardware::load_hardware_config;
-use rfqontrol::qblox::HardwareConfig;
+use qrace_backend_config::device_parameters::BackendConfig;
+use qrace_backend_config::hardware::load_hardware_config;
+use qrace_control::qblox::HardwareConfig;
 
 /// The files of one device's recalibration, from the repository's root
 struct Device {
@@ -78,7 +78,7 @@ fn check(device: &Device) {
         BackendConfig::from_toml(&root(device.backend_config), &seed_file).unwrap();
     let document = load_hardware_config(&root(device.hardware_config)).unwrap();
     let hardware_config = HardwareConfig::from_json(&document.to_string()).unwrap();
-    let calibrator = RfqontrolTunerCalibrator::new(CalibrationFiles {
+    let calibrator = QraceTunerCalibrator::new(CalibrationFiles {
         seed_file,
         device_config: root(device.device_config),
         spi_config: root(device.spi_config),

@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -36,7 +36,7 @@ const DELAY_GRID: f64 = 4e-9;
 const MAX_DELAY: f64 = 5e-3;
 /// How far a delay may be from a whole number of the step, as a part of the step.
 const STEP_TOLERANCE: f64 = 1e-3;
-/// A nanosecond, the time rfqontrol schedules to.
+/// A nanosecond, the time qrace-control schedules to.
 pub const NANOSECOND: f64 = 1e-9;
 
 /// The model a decay time is fitted with.

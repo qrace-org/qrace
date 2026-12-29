@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -12,7 +12,7 @@
 
 //! The check of an uploaded job's circuits, which the API makes before it takes the job
 
-use bcc_config::device_parameters::BackendConfig;
+use qrace_backend_config::device_parameters::BackendConfig;
 use serde_json::{Value, json};
 
 use crate::circuit::CircuitJobParams;

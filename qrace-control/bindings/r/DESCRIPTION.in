@@ -1,7 +1,7 @@
-Package: rfqontrol
+Package: qrace.control
 Title: Run OpenQASM 3 Programs on Qblox Clusters
 Version: @version@
-Authors@R: person("Chalmers Next Labs", role = c("aut", "cre", "cph"), email = "maintainer@example.org")
+Authors@R: person("Chalmers Next Labs AB", role = c("aut", "cre", "cph"), email = "contact@quantum.chalmersnextlabs.se")
 Description: Compiles OpenQASM 3 programs for Qblox clusters and runs them there, with no Python. A twin of a
     chip stands in where there is no hardware.
 License: Apache License (== 2.0)

@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -17,14 +17,14 @@ mod common;
 
 use std::f64::consts::{FRAC_PI_2, FRAC_PI_4, PI, SQRT_2};
 
-use bcc_circuits::{
+use common::{gate_level_config, get_qasm, read};
+use qrace_backend_circuits::{
     CircuitReadout, GateNeed, MAX_OPERATIONS, Measurement, NeedKind, PulseOperation, QasmCircuit,
     ReadCircuit, get_reading_config, read_circuit,
 };
-use bcc_config::device_parameters::BackendConfig;
-use common::{gate_level_config, get_qasm, read};
-use rfqontrol::qasm;
-use rfqontrol::schedule::{self, Complex64, ConversionOptions, LoopStrategy};
+use qrace_backend_config::device_parameters::BackendConfig;
+use qrace_control::qasm;
+use qrace_control::schedule::{self, Complex64, ConversionOptions, LoopStrategy};
 use serde_json::Value;
 
 const DT: f64 = 1e-9;
@@ -342,7 +342,7 @@ fn the_gates_make_the_circuit_unitary() {
     for (statements, matrices) in cases {
         let program = qasm::parse(&get_qasm(statements, 0)).unwrap();
         let mut options = ConversionOptions::default();
-        options.device = Some(rfqontrol::schedule::QuantumDevice::clone(&reading));
+        options.device = Some(qrace_control::schedule::QuantumDevice::clone(&reading));
         options.loop_strategy = Some(LoopStrategy::Unrolled);
         let converted = schedule::convert_to_schedule_with(&program, &options).unwrap();
         let document = serde_json::to_value(&converted).unwrap();
@@ -463,7 +463,7 @@ fn what_the_device_does_not_take_is_refused() {
     let cases = [
         (
             "c[0] = measure $0;\nif (c[0]) { x $0; }",
-            "rfqontrol refuses the circuit: an 'if' on 'c[0]' needs the measurement",
+            "qrace-control refuses the circuit: an 'if' on 'c[0]' needs the measurement",
         ),
         ("ccz $0, $1, $2;", "gate ccz is not supported"),
         (
@@ -502,7 +502,7 @@ fn what_the_device_does_not_take_is_refused() {
         ("h q;", "qubit q is not declared"),
         ("rz(k) $0;", "gate rz has a parameter that is not a number"),
         (too_long.as_str(), too_many.as_str()),
-        ("while (true) { }", "rfqontrol refuses the circuit"),
+        ("while (true) { }", "qrace-control refuses the circuit"),
         ("cz $0, $0;", "qubits q12 and q12 have no coupler"),
         ("cx $1, $1;", "qubits q13 and q13 have no coupler"),
         (
@@ -651,7 +651,7 @@ fn invalid_qasm_is_refused_naming_where_its_error_is() {
 
         let error = read_circuit(&circuit, &config).unwrap_err();
 
-        let bcc_circuits::CircuitError::Unsupported(refusal) = error else {
+        let qrace_backend_circuits::CircuitError::Unsupported(refusal) = error else {
             panic!("{error}");
         };
         assert_eq!(
@@ -1012,7 +1012,7 @@ const NOT_A_DURATION: &str = "a duration of other than a number and a unit is no
 const NOT_ONE_BIT: &str = "a capture is assigned to one declared classical bit";
 const NOT_CAPTURE: &str = "only a capture, as capture_v1, may be assigned in a pulse-level block";
 
-/// What the backend said before rfqontrol read its circuits, word for word
+/// What the backend said before qrace-control read its circuits, word for word
 #[test]
 fn a_refusal_says_what_it_did_before() {
     let config = gate_level_config();
@@ -1125,7 +1125,7 @@ fn a_frequency_below_0_is_left_for_the_limits_to_refuse() {
         assert!(frame == "q12_drive" && *frequency < 0.0);
         assert_eq!(
             got.refusal.as_deref(),
-            Some("rfqontrol refuses the circuit: the frequency of a frame is 0 Hz or more")
+            Some("qrace-control refuses the circuit: the frequency of a frame is 0 Hz or more")
         );
     }
 }

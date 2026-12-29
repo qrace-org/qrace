@@ -1,7 +1,7 @@
 // swift-tools-version: 6.0
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -15,14 +15,14 @@ import PackageDescription
 
 // The packages are unpacked beside this one by scripts/test-on-twin.sh.
 let packages: [Target.Dependency] = [
-    .product(name: "Alqontrol", package: "alqontrol"),
-    .product(name: "Rfqontrol", package: "rfqontrol"),
+    .product(name: "Qrace", package: "qrace"),
+    .product(name: "QraceControl", package: "qrace-control"),
 ]
 
 let package = Package(
     name: "tests-on-twin",
     platforms: [.macOS(.v14)],
-    dependencies: [.package(path: "../alqontrol"), .package(path: "../rfqontrol")],
+    dependencies: [.package(path: "../qrace"), .package(path: "../qrace-control")],
     targets: [
         .executableTarget(name: "tests", dependencies: packages),
         .executableTarget(name: "example", dependencies: packages),

@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,14 +12,14 @@
 
 import java.nio.file.Path;
 import java.util.List;
-import rfqontrol.AcquisitionResult;
-import rfqontrol.Cluster;
-import rfqontrol.ClusterInstructions;
-import rfqontrol.Compiler;
-import rfqontrol.DeviceConfig;
-import rfqontrol.HardwareConfig;
-import rfqontrol.Schedule;
-import rfqontrol.TimedSchedule;
+import qrace.control.AcquisitionResult;
+import qrace.control.Cluster;
+import qrace.control.ClusterInstructions;
+import qrace.control.Compiler;
+import qrace.control.DeviceConfig;
+import qrace.control.HardwareConfig;
+import qrace.control.Schedule;
+import qrace.control.TimedSchedule;
 
 /**
  * Compiles a schedule for a cluster, runs it and prints what each acquisition measured.

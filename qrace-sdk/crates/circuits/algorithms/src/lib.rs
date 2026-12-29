@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -13,12 +13,12 @@
 //! Ready-made circuits: the parts that quantum algorithms are put together from.
 //!
 //! ```
-//! use alqontrol_algorithms::qft;
+//! use qrace_sdk_algorithms::qft;
 //!
 //! let transform = qft(3)?;
 //!
 //! assert_eq!(transform.num_qubits(), 3);
-//! # Ok::<(), rfqontrol_error::Error>(())
+//! # Ok::<(), qrace_control_error::Error>(())
 //! ```
 
 mod ansatz;

@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,7 +12,7 @@
 
 /** Ready-made circuits: the parts that quantum algorithms are put together from. */
 
-import type { AlqComplex, AlqEntanglement } from '../generated/alqontrol/index.js';
+import type { QraceComplex, QraceEntanglement } from '../generated/qrace/index.js';
 import {
   checkBigCount,
   checkCount,
@@ -157,7 +157,7 @@ function readState(state: unknown): string {
   return checkText(state, 'a value of markedStates');
 }
 
-function readAmplitude(amplitude: unknown): AlqComplex {
+function readAmplitude(amplitude: unknown): QraceComplex {
   checkOptions(amplitude, 'an amplitude', ['re', 'im']);
   const { re, im } = amplitude as Complex;
   return {
@@ -166,16 +166,16 @@ function readAmplitude(amplitude: unknown): AlqComplex {
   };
 }
 
-function getEntanglement(entanglement: Entanglement): AlqEntanglement {
+function getEntanglement(entanglement: Entanglement): QraceEntanglement {
   switch (entanglement) {
     case 'reverse_linear':
-      return native.AlqEntanglement.REVERSE_LINEAR;
+      return native.QraceEntanglement.REVERSE_LINEAR;
     case 'linear':
-      return native.AlqEntanglement.LINEAR;
+      return native.QraceEntanglement.LINEAR;
     case 'circular':
-      return native.AlqEntanglement.CIRCULAR;
+      return native.QraceEntanglement.CIRCULAR;
     case 'full':
-      return native.AlqEntanglement.FULL;
+      return native.QraceEntanglement.FULL;
     default: {
       const wanted = "'reverse_linear', 'linear', 'circular' or 'full'";
       throw refuse(`entanglement must be ${wanted}, not ${describe(entanglement)}`);

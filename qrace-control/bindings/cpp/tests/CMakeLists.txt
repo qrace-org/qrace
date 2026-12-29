@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -14,24 +14,24 @@
 # scripts/test-cmake.sh.
 
 cmake_minimum_required(VERSION 3.16)
-project(rfqontrol_tests LANGUAGES CXX)
+project(qrace_control_tests LANGUAGES CXX)
 
-find_package(rfqontrol REQUIRED)
+find_package(qrace-control REQUIRED)
 find_package(Threads REQUIRED)
 
 add_compile_options(-Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror)
 
 add_executable(tests main.cpp second_unit.cpp)
-target_link_libraries(tests PRIVATE rfqontrol::twin Threads::Threads)
+target_link_libraries(tests PRIVATE qrace::twin Threads::Threads)
 
 add_executable(bell ../examples/bell.cpp)
-target_link_libraries(bell PRIVATE rfqontrol::twin)
+target_link_libraries(bell PRIVATE qrace::twin)
 
 foreach(example run_schedule run_sequence run_two_qubits set_spi_rack)
     add_executable(${example} ../examples/${example}.cpp)
-    target_link_libraries(${example} PRIVATE rfqontrol::rfqontrol)
+    target_link_libraries(${example} PRIVATE qrace::control)
 endforeach()
 
 # A program without the twin needs nothing of it.
 add_executable(without_twin without_twin.cpp)
-target_link_libraries(without_twin PRIVATE rfqontrol::rfqontrol)
+target_link_libraries(without_twin PRIVATE qrace::control)

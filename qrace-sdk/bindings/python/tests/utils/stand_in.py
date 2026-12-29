@@ -1,6 +1,6 @@
-# This code is part of alqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -22,7 +22,7 @@ from utils.files import ROOT
 @contextmanager
 def start_stand_in() -> Iterator[str]:
     """Runs a stand-in as long as a `with` lasts, and gives its URL."""
-    command = ["cargo", "run", "--quiet", "--release", "--locked", "--package", "alqontrol-stand-in"]
+    command = ["cargo", "run", "--quiet", "--release", "--locked", "--package", "qrace-sdk-stand-in"]
     with subprocess.Popen(command, cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as process:
         assert process.stdin is not None and process.stdout is not None
         yield process.stdout.readline().strip()

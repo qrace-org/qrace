@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -15,10 +15,10 @@ from pathlib import Path
 
 import pytest
 
-from rfqontrol import ErrorKind, RfqontrolError
-from rfqontrol.qblox import AcquisitionSpec, Cluster, Sequence, Waveform
-from rfqontrol.spirack import SpiRack
-from rfqontrol.twin import Chip, ModuleType, OtherCluster, Twin, Wiring
+from qrace.control import ErrorKind, ControlError
+from qrace.control.qblox import AcquisitionSpec, Cluster, Sequence, Waveform
+from qrace.control.spirack import SpiRack
+from qrace.twin import Chip, ModuleType, OtherCluster, Twin, Wiring
 
 DATA = Path(__file__).resolve().parents[3] / "crates/twin/twin/tests/data"
 CHIP = Chip.from_file(DATA / "pair_chip.toml")
@@ -87,7 +87,7 @@ def test_a_seed_makes_twins_read_the_same():
     ],
 )
 def test_a_twin_that_is_refused_is_invalid_input(options, expected):
-    with pytest.raises(RfqontrolError, match=expected) as raised:
+    with pytest.raises(ControlError, match=expected) as raised:
         Twin.start(CHIP, WIRING, **options)
     assert raised.value.kind == ErrorKind.INVALID_INPUT
 
@@ -117,7 +117,7 @@ def test_a_twin_started_with_the_wrong_types_is_refused_before_it_starts(argumen
     ],
 )
 def test_a_twin_started_with_values_out_of_range_is_refused_before_it_starts(arguments, expected):
-    with pytest.raises(RfqontrolError, match=expected) as raised:
+    with pytest.raises(ControlError, match=expected) as raised:
         Twin.start(**{"chip": CHIP, "wiring": WIRING, **arguments})
     assert raised.value.kind == ErrorKind.INVALID_INPUT
 
@@ -128,8 +128,8 @@ def test_a_stopped_twin_stops_listening():
     twin.stop()
     twin.stop()
 
-    with pytest.raises(RfqontrolError, match="stopped"):
+    with pytest.raises(ControlError, match="stopped"):
         twin.cluster_address
-    with pytest.raises(RfqontrolError) as raised:
+    with pytest.raises(ControlError) as raised:
         Cluster.connect(address, TIMEOUT)
     assert raised.value.kind == ErrorKind.CONNECTION

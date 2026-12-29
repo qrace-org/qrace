@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -12,9 +12,9 @@
 
 //! Each device's bookings, and those the claim of a job to execute looks at
 
-use bcc_db::sql::{Row, Value, page};
-use bcc_db::{Db, DbError, ImmediateTransaction};
 use chrono::{DateTime, Utc};
+use qrace_backend_db::sql::{Row, Value, page};
+use qrace_backend_db::{Db, DbError, ImmediateTransaction};
 use serde::Serialize;
 
 /// A user's booking of a device
@@ -235,7 +235,7 @@ fn serialize_time<S: serde::Serializer>(
     time: &DateTime<Utc>,
     serializer: S,
 ) -> Result<S::Ok, S::Error> {
-    serializer.serialize_str(&bcc_config::datetime::format_utc(*time))
+    serializer.serialize_str(&qrace_backend_config::datetime::format_utc(*time))
 }
 
 /// The SQL and values that list the bookings the query asks for

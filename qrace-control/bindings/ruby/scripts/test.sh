@@ -1,7 +1,7 @@
 #!/bin/sh
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -19,8 +19,8 @@ set -eu
 cd "$(dirname "$0")/.."
 scripts/build-libraries.sh
 # The tests of sequencers and SPI racks run it.
-cargo build --release --locked --package rfqontrol-emulator --manifest-path ../../Cargo.toml
-for file in lib/*.rb lib/*/*.rb generated/*/*.rb examples/*.rb test/*.rb test/*/*.rb; do
+cargo build --release --locked --package qrace-control-emulator --manifest-path ../../Cargo.toml
+for file in lib/*/*.rb lib/*/*.rb generated/*/*.rb examples/*.rb test/*.rb test/*/*.rb; do
     warnings=$(ruby -wc "$file" 2>&1 | grep -v '^Syntax OK$' || true)
     [ -z "$warnings" ] || { echo "$warnings" >&2; exit 1; }
 done

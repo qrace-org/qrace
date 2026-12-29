@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -72,7 +72,7 @@ pub fn get_error_class(abi: &Abi) -> &str {
     abi.error_classes.ruby.as_deref().unwrap_or("Failure")
 }
 
-/// `RfqontrolTwinLayer`.
+/// `QraceTwinLayer`.
 fn get_layer_name(abi: &Abi) -> String {
     format!("{}Layer", to_pascal_case(&split_words(&abi.name)))
 }

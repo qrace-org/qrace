@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -12,7 +12,7 @@
 
 //! Why a circuit is not taken, in the words the device's users have been told it in
 
-use rfqontrol::{Detail, Error, ValueFault};
+use qrace_control::{Detail, Error, ValueFault};
 
 /// The calls of a calibration that act on a frame, each taking it and one argument
 const FRAME_INSTRUCTIONS: [&str; 5] = [
@@ -68,7 +68,7 @@ impl CircuitError {
     }
 }
 
-/// The wording of what rfqontrol refuses a circuit for; none where the device's users have
+/// The wording of what qrace-control refuses a circuit for; none where the device's users have
 /// not been told it
 pub(crate) fn get_refusal(detail: &Detail) -> Option<String> {
     Some(match detail {
@@ -192,9 +192,9 @@ pub(crate) fn get_refusal(detail: &Detail) -> Option<String> {
     })
 }
 
-/// The reason rfqontrol gives, where it has no wording of the device's
+/// The reason qrace-control gives, where it has no wording of the device's
 pub(crate) fn get_generic_refusal(error: &Error) -> String {
-    format!("rfqontrol refuses the circuit: {}", error.message)
+    format!("qrace-control refuses the circuit: {}", error.message)
 }
 
 /// A gate given other numbers of parameters or qubits than it takes, each as

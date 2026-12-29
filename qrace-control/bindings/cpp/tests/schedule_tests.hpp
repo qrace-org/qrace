@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -15,7 +15,7 @@
 #include <string>
 #include <vector>
 
-#include <rfqontrol.hpp>
+#include <qrace_control.hpp>
 
 #include "utils/emulator.hpp"
 #include "utils/golden_schedules.hpp"
@@ -23,7 +23,7 @@
 #include "utils/two_qubits.hpp"
 
 inline std::vector<Test> schedule_tests() {
-    using namespace rfqontrol;
+    using namespace qrace::control;
     return {
         {"every operation has the arguments of the Python wrapper", [] {
             const std::string fixtures = two_qubits::get_path("../../../../../bindings/fixtures/");

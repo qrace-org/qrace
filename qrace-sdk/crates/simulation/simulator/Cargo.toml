@@ -1,17 +1,17 @@
 [package]
-name = "alqontrol-simulator"
+name = "qrace-sdk-simulator"
 description = "Runs what an OpenQASM 3 program comes to on a state vector, and counts what it measures"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
-alqontrol-evaluator.workspace = true
-alqontrol-observables.workspace = true
+qrace-sdk-evaluator.workspace = true
+qrace-sdk-observables.workspace = true
 num-complex.workspace = true
-rfqontrol-error.workspace = true
-rfqontrol-gates.workspace = true
-rfqontrol-qasm.workspace = true
+qrace-control-error.workspace = true
+qrace-control-gates.workspace = true
+qrace-control-qasm.workspace = true
 
 [dev-dependencies]
 serde_json.workspace = true

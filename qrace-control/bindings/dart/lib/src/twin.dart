@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -11,10 +11,10 @@
 // that they have been altered from the originals.
 
 import 'chip.dart';
-import 'generated/rfqontrol_twin/api.dart' as layer;
-import 'generated/rfqontrol_twin/enums.dart';
-import 'generated/rfqontrol_twin/handles.dart' as handles;
-import 'generated/rfqontrol_twin/structs.dart' as structs;
+import 'generated/qrace_twin/api.dart' as layer;
+import 'generated/qrace_twin/enums.dart';
+import 'generated/qrace_twin/handles.dart' as handles;
+import 'generated/qrace_twin/structs.dart' as structs;
 import 'twin_values.dart';
 
 /// A chip behind an emulated cluster and SPI racks, which are connected to as real ones are.
@@ -58,7 +58,7 @@ final class Twin {
     return Twin._(handle, addresses.cluster!, racks, others);
   }
 
-  final handles.RfqTwin _handle;
+  final handles.QraceControlTwin _handle;
 
   /// Where the cluster listens, for `Cluster.connect`.
   final String clusterAddress;

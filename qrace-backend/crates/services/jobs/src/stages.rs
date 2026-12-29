@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -12,9 +12,9 @@
 
 //! A job's way through the stages: the status and timestamps each sets, and its failure
 
-use bcc_config::DeviceSettings;
-use bcc_config::datetime::utc_now_str;
-use bcc_devices::DeviceResources;
+use qrace_backend_config::DeviceSettings;
+use qrace_backend_config::datetime::utc_now_str;
+use qrace_backend_devices::DeviceResources;
 
 use crate::{
     Job, JobError, JobLog, JobStatus, JobsStore, Stage, TimestampPair, Timestamps, store_of,

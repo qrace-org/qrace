@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,9 +14,9 @@
 
 //! Tests of the conversion of `cal` and `defcal` to operations at the level of pulses.
 
-use rfqontrol_error::{Error, ErrorKind};
-use rfqontrol_qasm::parse;
-use rfqontrol_schedule::{QuantumDevice, Schedule, compile_to_device, convert_to_schedule};
+use qrace_control_error::{Error, ErrorKind};
+use qrace_control_qasm::parse;
+use qrace_control_schedule::{QuantumDevice, Schedule, compile_to_device, convert_to_schedule};
 use serde_json::{Value, json};
 
 const DEVICE: &str = include_str!("../../../../tests/reference/devices/two_qubits.json");
@@ -29,7 +29,7 @@ cal {
     frame q0_01 = newframe(q0_mw, 5.1e9, 0.0);
     frame q1_01 = newframe(q1_mw, 5.2e9, 0.0);
     frame q0_ro = newframe(q0_res, 7.2e9, 0.0);
-    @rfqontrol.clock q0.ro
+    @qrace.clock q0.ro
     frame q0_acquire = newframe(q0_res, 7.2e9, 0.0);
 }
 "#;
@@ -126,12 +126,12 @@ fn a_frame_is_a_port_and_a_clock_named_after_it() {
 #[test]
 fn an_annotation_names_a_port_or_a_clock_outright() {
     let program = r#"cal {
-    @rfqontrol.port feedline_in
+    @qrace.port feedline_in
     port feed;
     port drive;
     port _odd_;
     @other.annotation of no concern
-    @rfqontrol.clock cl0.baseband
+    @qrace.clock cl0.baseband
     frame base = newframe(feed, 0, 0);
     frame tone = newframe(drive, 4e9, 0);
     frame odd_ = newframe(_odd_, 3e9, 0);
@@ -302,13 +302,13 @@ fn frames_on_one_clock_have_one_phase() {
         "cal {
     port side;
     frame out = newframe(side, 1e9, pi / 2);
-    @rfqontrol.clock out
+    @qrace.clock out
     frame back = newframe(side, 1e9, pi / 2);
     shift_phase(back, pi / 2);
     set_phase(out, pi / 4);
 }
 defcal tone $0 {
-    @rfqontrol.clock out
+    @qrace.clock out
     frame again = newframe(side, 1e9, pi / 2);
     set_phase(again, 0);
 }
@@ -766,20 +766,20 @@ fn a_calibration_that_makes_no_sense_is_invalid_input_with_its_place() {
             "line 1, column 42: expected an angle, found a duration",
         ),
         (
-            "cal { port p; frame a_b = newframe(p, 1e9, 0);\n@rfqontrol.clock a.b\nframe c = newframe(p, 2e9, 0); }",
+            "cal { port p; frame a_b = newframe(p, 1e9, 0);\n@qrace.clock a.b\nframe c = newframe(p, 2e9, 0); }",
             "line 2, column 1: the frame 'c' is on the clock 'a.b', which another frame made with 1000000000 Hz",
         ),
         (
-            "cal { @rfqontrol.port\nport p; }",
-            "line 1, column 7: '@rfqontrol.port' is followed by one name, such as '@rfqontrol.port q0:res'",
+            "cal { @qrace.port\nport p; }",
+            "line 1, column 7: '@qrace.port' is followed by one name, such as '@qrace.port q0:res'",
         ),
         (
-            "cal { port p; frame a = newframe(p, 1e9, 0);\n@rfqontrol.clock a\nframe c = newframe(p, 1e9, pi); }",
+            "cal { port p; frame a = newframe(p, 1e9, 0);\n@qrace.clock a\nframe c = newframe(p, 1e9, pi); }",
             "line 2, column 1: the frame 'c' is on the clock 'a', which another frame made with a phase of 0 degrees",
         ),
         (
-            "cal { @rfqontrol.clock a b\nframe f = newframe(p, 1, 0); }",
-            "line 1, column 7: '@rfqontrol.clock' is followed by one name",
+            "cal { @qrace.clock a b\nframe f = newframe(p, 1, 0); }",
+            "line 1, column 7: '@qrace.clock' is followed by one name",
         ),
         (
             "cal { port p; port p; }",
@@ -977,24 +977,24 @@ fn a_calibration_that_makes_no_sense_is_invalid_input_with_its_place() {
         ),
         // An annotation of this library says something where it stands.
         (
-            "cal { @rfqontrol.clock a\nport p; }",
-            "line 1, column 7: '@rfqontrol.clock' is before the declaration of a frame",
+            "cal { @qrace.clock a\nport p; }",
+            "line 1, column 7: '@qrace.clock' is before the declaration of a frame",
         ),
         (
-            "cal { port p;\n@rfqontrol.port a\nframe f = newframe(p, 1e9, 0); }",
-            "line 2, column 1: '@rfqontrol.port' is before the declaration of a port",
+            "cal { port p;\n@qrace.port a\nframe f = newframe(p, 1e9, 0); }",
+            "line 2, column 1: '@qrace.port' is before the declaration of a port",
         ),
         (
-            "cal { port p; frame f = newframe(p, 1e9, 0);\n@rfqontrol.clock a\nplay(f, constant(0.1, 20ns)); }",
-            "line 2, column 1: '@rfqontrol.clock' is before the declaration of a frame",
+            "cal { port p; frame f = newframe(p, 1e9, 0);\n@qrace.clock a\nplay(f, constant(0.1, 20ns)); }",
+            "line 2, column 1: '@qrace.clock' is before the declaration of a frame",
         ),
         (
-            "cal { @rfqontrol.frame a\nport p; }",
-            "line 1, column 7: there is no '@rfqontrol.frame'; there are '@rfqontrol.port'",
+            "cal { @qrace.frame a\nport p; }",
+            "line 1, column 7: there is no '@qrace.frame'; there are '@qrace.port'",
         ),
         (
-            "cal { @rfqontrol\nport p; }",
-            "line 1, column 7: there is no '@rfqontrol'; there are '@rfqontrol.port'",
+            "cal { @qrace\nport p; }",
+            "line 1, column 7: there is no '@qrace'; there are '@qrace.port'",
         ),
     ];
     for (program, message) in cases {
@@ -1187,7 +1187,7 @@ fn a_port_a_frame_and_a_waveform_are_given_another_name() {
     let drive = q0_01;
     let same = tone;
     let line = q0_mw;
-    @rfqontrol.clock q0.12
+    @qrace.clock q0.12
     frame second = newframe(line, 4.9e9, 0);
     play(drive, same);
     play(q0_01, tone);

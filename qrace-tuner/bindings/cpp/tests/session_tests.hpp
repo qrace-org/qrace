@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -22,8 +22,8 @@
 #include <variant>
 #include <vector>
 
-#include <rfqontrol/twin.hpp>
-#include <rfqontrol_tuner.hpp>
+#include <qrace_control/twin.hpp>
+#include <qrace_tuner.hpp>
 
 #include "utils/files.hpp"
 #include "utils/testing.hpp"
@@ -31,11 +31,11 @@
 
 /// Sessions on a twin of a chip.
 inline std::vector<Test> session_tests() {
-    using namespace rfqontrol_tuner;
+    using namespace qrace::tuner;
     using Texts = std::vector<std::string>;
     return {
         {"a qubit is tuned, and each node is told as it starts and ends", [] {
-            const rfqontrol::Twin twin = start_twin();
+            const qrace::control::Twin twin = start_twin();
             Session session = open_session(twin);
             Texts told;
 
@@ -57,7 +57,7 @@ inline std::vector<Test> session_tests() {
             require(session.device_file().find("defcal") != std::string::npos, "no gate is calibrated");
         }},
         {"what a node measured is complex, with a value for each point of its axes", [] {
-            const rfqontrol::Twin twin = start_twin();
+            const qrace::control::Twin twin = start_twin();
             Session session = open_session(twin);
 
             const NodeRun run = session.run_node("resonator_spectroscopy");
@@ -73,7 +73,7 @@ inline std::vector<Test> session_tests() {
             require_equal(variable.axes.size(), variable.shape.size());
         }},
         {"a recorded dataset is read, and analysed to the same fits", [] {
-            const rfqontrol::Twin twin = start_twin();
+            const qrace::control::Twin twin = start_twin();
             const TemporaryFolder folder;
             SessionOptions options = make_options();
             options.output = folder.path();
@@ -89,7 +89,7 @@ inline std::vector<Test> session_tests() {
             }
         }},
         {"a session starts from what an earlier one found", [] {
-            const rfqontrol::Twin twin = start_twin();
+            const qrace::control::Twin twin = start_twin();
             SessionOptions options = make_options();
             {
                 Session earlier = open_session(twin);
@@ -103,7 +103,7 @@ inline std::vector<Test> session_tests() {
             require_equal(std::string("qubit_01_spectroscopy"), runs[0].node);
         }},
         {"nodes run in the order given", [] {
-            const rfqontrol::Twin twin = start_twin();
+            const qrace::control::Twin twin = start_twin();
             Session session = open_session(twin);
 
             const auto runs = session.run_nodes({"resonator_spectroscopy", "resonator_spectroscopy"});
@@ -111,7 +111,7 @@ inline std::vector<Test> session_tests() {
             require_equal(std::size_t{2}, runs.size());
         }},
         {"a stopped tune throws, and the session goes on", [] {
-            const rfqontrol::Twin twin = start_twin();
+            const qrace::control::Twin twin = start_twin();
             Session session = open_session(twin);
 
             const Error error = require_throws<Error>([&] {
@@ -126,7 +126,7 @@ inline std::vector<Test> session_tests() {
             require(!session.run_node("resonator_spectroscopy").fits.empty(), "the session does not go on");
         }},
         {"what a program throws as it is told ends the tune", [] {
-            const rfqontrol::Twin twin = start_twin();
+            const qrace::control::Twin twin = start_twin();
             const TemporaryFolder folder;
             SessionOptions options = make_options();
             options.output = folder.path();
@@ -142,7 +142,7 @@ inline std::vector<Test> session_tests() {
             require(!session.run_node("resonator_spectroscopy").fits.empty(), "the session does not go on");
         }},
         {"a node that is not known is refused, saying so", [] {
-            const rfqontrol::Twin twin = start_twin();
+            const qrace::control::Twin twin = start_twin();
             Session session = open_session(twin);
 
             const Error error = require_throws<Error>([&] { session.tune("rabi"); });
@@ -162,21 +162,21 @@ inline std::vector<Test> session_tests() {
             require(error.kind() == ErrorKind::connection, error.what());
         }},
         {"an SPI configuration without its port is refused", [] {
-            const rfqontrol::Twin twin = start_twin();
+            const qrace::control::Twin twin = start_twin();
             SessionOptions options = make_options();
             options.spi_config = SpiConfig::from_file("spi_config.toml");
 
             require_throws<std::invalid_argument>([&] { open_session(twin, options); });
         }},
         {"a timeout of nothing is refused", [] {
-            const rfqontrol::Twin twin = start_twin();
+            const qrace::control::Twin twin = start_twin();
             SessionOptions options = make_options();
             options.timeout = std::chrono::milliseconds(0);
 
             require_throws<std::invalid_argument>([&] { open_session(twin, options); });
         }},
         {"a session is opened with a coupler and the rack that biases it", [] {
-            const rfqontrol::Twin twin = start_twin();
+            const qrace::control::Twin twin = start_twin();
             SessionOptions options = make_options();
             options.couplers = {"q06_q07"};
             options.spi_config = SpiConfig::from_file("spi_config.toml");

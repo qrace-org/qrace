@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -11,9 +11,9 @@
 // that they have been altered from the originals.
 
 import type {
-  RfqCompiledInstructions,
-  RfqConversionOptions,
-} from '../generated/rfqontrol/index.js';
+  QraceControlCompiledInstructions,
+  QraceControlConversionOptions,
+} from '../generated/qrace_control/index.js';
 import {
   checkCount,
   checkInstance,
@@ -141,7 +141,7 @@ export async function compileTimedSchedule(
  *
  * @internal
  */
-export function writeOptions(handle: RfqConversionOptions, options: CompileOptions): void {
+export function writeOptions(handle: QraceControlConversionOptions, options: CompileOptions): void {
   const { inputs = {}, includes = {}, timeStep, loopStrategy, maxOperations } = options;
   for (const [name, value] of Object.entries(checkPlainObject(inputs, 'inputs'))) {
     writeInput(handle, checkText(name, 'the name of an input'), value);
@@ -167,7 +167,7 @@ export function writeOptions(handle: RfqConversionOptions, options: CompileOptio
  *
  * @internal
  */
-export function writeDevice(handle: RfqConversionOptions, device: DeviceConfig | undefined): void {
+export function writeDevice(handle: QraceControlConversionOptions, device: DeviceConfig | undefined): void {
   if (device !== undefined) {
     const deviceHandle = checkInstance(device, DeviceConfig, 'device').handle;
     native.conversionOptionsSetDevice(handle, deviceHandle);
@@ -175,7 +175,7 @@ export function writeDevice(handle: RfqConversionOptions, device: DeviceConfig |
 }
 
 /** Gives an input to the library, as truth values, whole numbers or other numbers. */
-function writeInput(handle: RfqConversionOptions, name: string, value: unknown): void {
+function writeInput(handle: QraceControlConversionOptions, name: string, value: unknown): void {
   const dimensions = getDimensions(value);
   const values = [value].flat(Infinity);
   if (values.every((item) => typeof item === 'boolean')) {
@@ -206,7 +206,7 @@ function isWhole(value: unknown): value is number | bigint {
   return typeof value === 'bigint' || Number.isSafeInteger(value);
 }
 
-function readClusters(compiled: RfqCompiledInstructions): Map<string, ClusterInstructions> {
+function readClusters(compiled: QraceControlCompiledInstructions): Map<string, ClusterInstructions> {
   const clusters = new Map<string, ClusterInstructions>();
   const count = native.compiledInstructionsGetNameCount(compiled);
   for (let index = 0; index < count; index++) {
@@ -217,7 +217,7 @@ function readClusters(compiled: RfqCompiledInstructions): Map<string, ClusterIns
   return clusters;
 }
 
-function readGeneric(compiled: RfqCompiledInstructions): Map<string, number> {
+function readGeneric(compiled: QraceControlCompiledInstructions): Map<string, number> {
   const settings = new Map<string, number>();
   const count = native.compiledInstructionsGetGenericCount(compiled);
   for (let index = 0; index < count; index++) {

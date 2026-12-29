@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -20,29 +20,34 @@ use std::ptr;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use rfqontrol_emulator::spirack::{DacState, ModuleType, RackConfig, RackEmulator};
-use rfqontrol_ffi::{
-    RfqRampControl, RfqSpan, RfqSpiModule, RfqSpiModuleType, RfqSpiModules, RfqSpiRack, RfqStatus,
-    rfq_free_string, rfq_last_error_message, rfq_ramp_control_free, rfq_ramp_control_is_ramping,
-    rfq_ramp_control_stop, rfq_spi_rack_add_spi_module, rfq_spi_rack_clear_ramp,
-    rfq_spi_rack_close, rfq_spi_rack_connect, rfq_spi_rack_get_battery_voltages,
-    rfq_spi_rack_get_current, rfq_spi_rack_get_firmware_version, rfq_spi_rack_get_modules,
-    rfq_spi_rack_get_ramp, rfq_spi_rack_get_ramp_control, rfq_spi_rack_get_span,
-    rfq_spi_rack_get_stepsize, rfq_spi_rack_get_temperature, rfq_spi_rack_get_voltage,
-    rfq_spi_rack_set_current, rfq_spi_rack_set_dacs_zero, rfq_spi_rack_set_ramp,
-    rfq_spi_rack_set_span, rfq_spi_rack_set_voltage,
+use qrace_control_emulator::spirack::{DacState, ModuleType, RackConfig, RackEmulator};
+use qrace_control_ffi::{
+    QraceControlRampControl, QraceControlSpan, QraceControlSpiModule, QraceControlSpiModuleType,
+    QraceControlSpiModules, QraceControlSpiRack, QraceControlStatus, qrace_control_free_string,
+    qrace_control_last_error_message, qrace_control_ramp_control_free,
+    qrace_control_ramp_control_is_ramping, qrace_control_ramp_control_stop,
+    qrace_control_spi_rack_add_spi_module, qrace_control_spi_rack_clear_ramp,
+    qrace_control_spi_rack_close, qrace_control_spi_rack_connect,
+    qrace_control_spi_rack_get_battery_voltages, qrace_control_spi_rack_get_current,
+    qrace_control_spi_rack_get_firmware_version, qrace_control_spi_rack_get_modules,
+    qrace_control_spi_rack_get_ramp, qrace_control_spi_rack_get_ramp_control,
+    qrace_control_spi_rack_get_span, qrace_control_spi_rack_get_stepsize,
+    qrace_control_spi_rack_get_temperature, qrace_control_spi_rack_get_voltage,
+    qrace_control_spi_rack_set_current, qrace_control_spi_rack_set_dacs_zero,
+    qrace_control_spi_rack_set_ramp, qrace_control_spi_rack_set_span,
+    qrace_control_spi_rack_set_voltage,
 };
 
 const S4G: u8 = 2;
 const D5A: u8 = 4;
-const S4G_TYPE: RfqSpiModuleType = RfqSpiModuleType::RFQ_SPI_S4G;
-const D5A_TYPE: RfqSpiModuleType = RfqSpiModuleType::RFQ_SPI_D5A;
+const S4G_TYPE: QraceControlSpiModuleType = QraceControlSpiModuleType::QRACE_CONTROL_SPI_S4G;
+const D5A_TYPE: QraceControlSpiModuleType = QraceControlSpiModuleType::QRACE_CONTROL_SPI_D5A;
 const TIMEOUT_MS: u32 = 5000;
 
 /// An emulated rack and an open handle to it, with both modules added.
 struct TestRack {
     emulator: RackEmulator,
-    handle: *mut RfqSpiRack,
+    handle: *mut QraceControlSpiRack,
 }
 
 impl TestRack {
@@ -53,11 +58,22 @@ impl TestRack {
         };
         let emulator = RackEmulator::start(&config).expect("a pseudo-terminal");
         let (status, handle) = connect(emulator.get_port());
-        assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+        assert_eq!(
+            status,
+            QraceControlStatus::QRACE_CONTROL_OK,
+            "{}",
+            get_last_error()
+        );
         for (address, module_type) in [(S4G, S4G_TYPE), (D5A, D5A_TYPE)] {
             // SAFETY: the handle is open.
-            let status = unsafe { rfq_spi_rack_add_spi_module(handle, address, module_type) };
-            assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+            let status =
+                unsafe { qrace_control_spi_rack_add_spi_module(handle, address, module_type) };
+            assert_eq!(
+                status,
+                QraceControlStatus::QRACE_CONTROL_OK,
+                "{}",
+                get_last_error()
+            );
         }
         Self { emulator, handle }
     }
@@ -66,21 +82,21 @@ impl TestRack {
 impl Drop for TestRack {
     fn drop(&mut self) {
         // SAFETY: the handle is open and is closed exactly once.
-        unsafe { rfq_spi_rack_close(self.handle) };
+        unsafe { qrace_control_spi_rack_close(self.handle) };
     }
 }
 
-fn connect(port: &str) -> (RfqStatus, *mut RfqSpiRack) {
+fn connect(port: &str) -> (QraceControlStatus, *mut QraceControlSpiRack) {
     let port = CString::new(port).unwrap();
     let mut handle = ptr::null_mut();
     // SAFETY: the string is zero-terminated and `handle` can be written to.
-    let status = unsafe { rfq_spi_rack_connect(port.as_ptr(), TIMEOUT_MS, &mut handle) };
+    let status = unsafe { qrace_control_spi_rack_connect(port.as_ptr(), TIMEOUT_MS, &mut handle) };
     (status, handle)
 }
 
 fn get_last_error() -> String {
     // SAFETY: the library returns a valid C string that lives until its next call.
-    unsafe { CStr::from_ptr(rfq_last_error_message()) }
+    unsafe { CStr::from_ptr(qrace_control_last_error_message()) }
         .to_str()
         .unwrap()
         .to_owned()
@@ -92,7 +108,7 @@ fn take_text(text: *mut c_char) -> String {
     // SAFETY: `text` was just returned by the library and is freed exactly once below.
     let value = unsafe { CStr::from_ptr(text) }.to_str().unwrap().to_owned();
     // SAFETY: as above.
-    unsafe { rfq_free_string(text) };
+    unsafe { qrace_control_free_string(text) };
     value
 }
 
@@ -100,12 +116,12 @@ fn take_text(text: *mut c_char) -> String {
 fn a_current_and_a_voltage_are_set_and_read_back() {
     let rack = TestRack::new();
     let (mut current, mut voltage, mut stepsize) = (f64::NAN, f64::NAN, f64::NAN);
-    let mut span = RfqSpan::RFQ_SPAN_MAX_UNI;
-    let none = RfqSpiModule {
+    let mut span = QraceControlSpan::QRACE_CONTROL_SPAN_MAX_UNI;
+    let none = QraceControlSpiModule {
         address: 0,
         module_type: S4G_TYPE,
     };
-    let mut modules = RfqSpiModules {
+    let mut modules = QraceControlSpiModules {
         count: 0,
         modules: [none; 15],
     };
@@ -113,21 +129,31 @@ fn a_current_and_a_voltage_are_set_and_read_back() {
     // SAFETY: the handle is open and every output can be written to.
     let statuses = unsafe {
         [
-            rfq_spi_rack_set_current(rack.handle, S4G, 1, 12.5e-3),
-            rfq_spi_rack_get_current(rack.handle, S4G, 1, &mut current),
-            rfq_spi_rack_set_voltage(rack.handle, D5A, 9, -1.0),
-            rfq_spi_rack_set_span(rack.handle, D5A, 9, RfqSpan::RFQ_SPAN_2V_BI),
-            rfq_spi_rack_get_voltage(rack.handle, D5A, 9, &mut voltage),
-            rfq_spi_rack_get_span(rack.handle, D5A, 9, &mut span),
-            rfq_spi_rack_get_stepsize(rack.handle, D5A, 9, &mut stepsize),
-            rfq_spi_rack_get_modules(rack.handle, &mut modules),
+            qrace_control_spi_rack_set_current(rack.handle, S4G, 1, 12.5e-3),
+            qrace_control_spi_rack_get_current(rack.handle, S4G, 1, &mut current),
+            qrace_control_spi_rack_set_voltage(rack.handle, D5A, 9, -1.0),
+            qrace_control_spi_rack_set_span(
+                rack.handle,
+                D5A,
+                9,
+                QraceControlSpan::QRACE_CONTROL_SPAN_2V_BI,
+            ),
+            qrace_control_spi_rack_get_voltage(rack.handle, D5A, 9, &mut voltage),
+            qrace_control_spi_rack_get_span(rack.handle, D5A, 9, &mut span),
+            qrace_control_spi_rack_get_stepsize(rack.handle, D5A, 9, &mut stepsize),
+            qrace_control_spi_rack_get_modules(rack.handle, &mut modules),
         ]
     };
 
-    assert_eq!(statuses, [RfqStatus::RFQ_OK; 8], "{}", get_last_error());
+    assert_eq!(
+        statuses,
+        [QraceControlStatus::QRACE_CONTROL_OK; 8],
+        "{}",
+        get_last_error()
+    );
     assert!((current - 12.5e-3).abs() < 1e-12, "{current}");
     assert_eq!(voltage, -1.0);
-    assert_eq!(span, RfqSpan::RFQ_SPAN_2V_BI);
+    assert_eq!(span, QraceControlSpan::QRACE_CONTROL_SPAN_2V_BI);
     assert_eq!(stepsize, 4.0 / 262_144.0);
     let added: Vec<_> = modules.modules[..modules.count]
         .iter()
@@ -156,13 +182,18 @@ fn the_controller_reports_its_version_temperature_and_batteries() {
     // SAFETY: the handle is open and every output can be written to.
     let statuses = unsafe {
         [
-            rfq_spi_rack_get_firmware_version(rack.handle, &mut version),
-            rfq_spi_rack_get_temperature(rack.handle, &mut temperature),
-            rfq_spi_rack_get_battery_voltages(rack.handle, &mut positive, &mut negative),
+            qrace_control_spi_rack_get_firmware_version(rack.handle, &mut version),
+            qrace_control_spi_rack_get_temperature(rack.handle, &mut temperature),
+            qrace_control_spi_rack_get_battery_voltages(rack.handle, &mut positive, &mut negative),
         ]
     };
 
-    assert_eq!(statuses, [RfqStatus::RFQ_OK; 3], "{}", get_last_error());
+    assert_eq!(
+        statuses,
+        [QraceControlStatus::QRACE_CONTROL_OK; 3],
+        "{}",
+        get_last_error()
+    );
     assert_eq!(take_text(version), "v1.0");
     assert_eq!(temperature, 25.0);
     assert!((positive - 6.0).abs() < 2e-3 && (negative + 6.0).abs() < 2e-3);
@@ -177,18 +208,29 @@ fn a_ramp_is_set_read_and_cleared_and_every_dac_goes_to_zero() {
     // SAFETY: the handle is open and every output can be written to.
     let statuses = unsafe {
         [
-            rfq_spi_rack_set_ramp(rack.handle, S4G, 0, 1.0, 1e-3),
-            rfq_spi_rack_get_ramp(rack.handle, S4G, 0, &mut rate, &mut max_step),
-            rfq_spi_rack_set_current(rack.handle, S4G, 0, 4e-3),
-            rfq_spi_rack_set_voltage(rack.handle, D5A, 0, 2.0),
-            rfq_spi_rack_clear_ramp(rack.handle, S4G, 0),
-            rfq_spi_rack_get_ramp(rack.handle, S4G, 0, &mut cleared_rate, &mut cleared_step),
-            rfq_spi_rack_set_dacs_zero(rack.handle),
-            rfq_spi_rack_get_current(rack.handle, S4G, 0, &mut current),
+            qrace_control_spi_rack_set_ramp(rack.handle, S4G, 0, 1.0, 1e-3),
+            qrace_control_spi_rack_get_ramp(rack.handle, S4G, 0, &mut rate, &mut max_step),
+            qrace_control_spi_rack_set_current(rack.handle, S4G, 0, 4e-3),
+            qrace_control_spi_rack_set_voltage(rack.handle, D5A, 0, 2.0),
+            qrace_control_spi_rack_clear_ramp(rack.handle, S4G, 0),
+            qrace_control_spi_rack_get_ramp(
+                rack.handle,
+                S4G,
+                0,
+                &mut cleared_rate,
+                &mut cleared_step,
+            ),
+            qrace_control_spi_rack_set_dacs_zero(rack.handle),
+            qrace_control_spi_rack_get_current(rack.handle, S4G, 0, &mut current),
         ]
     };
 
-    assert_eq!(statuses, [RfqStatus::RFQ_OK; 8], "{}", get_last_error());
+    assert_eq!(
+        statuses,
+        [QraceControlStatus::QRACE_CONTROL_OK; 8],
+        "{}",
+        get_last_error()
+    );
     assert_eq!((rate, max_step), (1.0, 1e-3));
     assert_eq!((cleared_rate, cleared_step), (0.0, 0.0));
     assert_eq!(current, 0.0);
@@ -197,7 +239,7 @@ fn a_ramp_is_set_read_and_cleared_and_every_dac_goes_to_zero() {
 }
 
 /// A control is used from another thread than the rack.
-struct Control(*mut RfqRampControl);
+struct Control(*mut QraceControlRampControl);
 
 // SAFETY: a ramp control may be used from any thread.
 unsafe impl Send for Control {}
@@ -206,8 +248,13 @@ impl Control {
     fn is_ramping(&self) -> bool {
         let mut is_ramping = false;
         // SAFETY: the control is not freed and the output can be written to.
-        let status = unsafe { rfq_ramp_control_is_ramping(self.0, &mut is_ramping) };
-        assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+        let status = unsafe { qrace_control_ramp_control_is_ramping(self.0, &mut is_ramping) };
+        assert_eq!(
+            status,
+            QraceControlStatus::QRACE_CONTROL_OK,
+            "{}",
+            get_last_error()
+        );
         is_ramping
     }
 }
@@ -219,12 +266,17 @@ fn a_ramp_is_stopped_from_another_thread() {
     // SAFETY: the handle is open and the outputs can be written to.
     let statuses = unsafe {
         [
-            rfq_spi_rack_get_ramp_control(rack.handle, &mut control),
+            qrace_control_spi_rack_get_ramp_control(rack.handle, &mut control),
             // 40 mA at 20 mA a second: two seconds.
-            rfq_spi_rack_set_ramp(rack.handle, S4G, 0, 20e-3, 1e-4),
+            qrace_control_spi_rack_set_ramp(rack.handle, S4G, 0, 20e-3, 1e-4),
         ]
     };
-    assert_eq!(statuses, [RfqStatus::RFQ_OK; 2], "{}", get_last_error());
+    assert_eq!(
+        statuses,
+        [QraceControlStatus::QRACE_CONTROL_OK; 2],
+        "{}",
+        get_last_error()
+    );
     let control = Control(control);
     assert!(!control.is_ramping());
     let stopper = thread::spawn(move || {
@@ -234,18 +286,27 @@ fn a_ramp_is_stopped_from_another_thread() {
         }
         thread::sleep(Duration::from_millis(60));
         // SAFETY: the control is not freed.
-        let status = unsafe { rfq_ramp_control_stop(control.0) };
-        assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+        let status = unsafe { qrace_control_ramp_control_stop(control.0) };
+        assert_eq!(
+            status,
+            QraceControlStatus::QRACE_CONTROL_OK,
+            "{}",
+            get_last_error()
+        );
         control
     });
 
     let begin = Instant::now();
     // SAFETY: the handle is open, and only this thread uses it.
-    let status = unsafe { rfq_spi_rack_set_current(rack.handle, S4G, 0, 40e-3) };
+    let status = unsafe { qrace_control_spi_rack_set_current(rack.handle, S4G, 0, 40e-3) };
 
     let (elapsed, message) = (begin.elapsed(), get_last_error());
     let control = stopper.join().expect("the thread that stops");
-    assert_eq!(status, RfqStatus::RFQ_STOPPED, "{message}");
+    assert_eq!(
+        status,
+        QraceControlStatus::QRACE_CONTROL_STOPPED,
+        "{message}"
+    );
     assert!(
         message.starts_with("stopped: the ramp of dac 0 of module 2 to 0.04 A was stopped"),
         "{message}"
@@ -254,8 +315,13 @@ fn a_ramp_is_stopped_from_another_thread() {
     assert!(!control.is_ramping());
     let mut current = f64::NAN;
     // SAFETY: the handle is open and the output can be written to.
-    let status = unsafe { rfq_spi_rack_get_current(rack.handle, S4G, 0, &mut current) };
-    assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+    let status = unsafe { qrace_control_spi_rack_get_current(rack.handle, S4G, 0, &mut current) };
+    assert_eq!(
+        status,
+        QraceControlStatus::QRACE_CONTROL_OK,
+        "{}",
+        get_last_error()
+    );
     assert!(current > 0.0 && current < 10e-3, "{current}");
 
     // A control outlives its rack, and has nothing to stop then.
@@ -263,12 +329,15 @@ fn a_ramp_is_stopped_from_another_thread() {
     assert!(!control.is_ramping());
     // SAFETY: the control is not freed, and is freed exactly once; null is allowed.
     unsafe {
-        assert_eq!(rfq_ramp_control_stop(control.0), RfqStatus::RFQ_OK);
-        rfq_ramp_control_free(control.0);
-        rfq_ramp_control_free(ptr::null_mut());
         assert_eq!(
-            rfq_ramp_control_stop(ptr::null()),
-            RfqStatus::RFQ_INVALID_INPUT
+            qrace_control_ramp_control_stop(control.0),
+            QraceControlStatus::QRACE_CONTROL_OK
+        );
+        qrace_control_ramp_control_free(control.0);
+        qrace_control_ramp_control_free(ptr::null_mut());
+        assert_eq!(
+            qrace_control_ramp_control_stop(ptr::null()),
+            QraceControlStatus::QRACE_CONTROL_INVALID_INPUT
         );
     }
 }
@@ -282,20 +351,28 @@ fn what_cannot_be_done_is_invalid_input() {
     // before it is used.
     let statuses = unsafe {
         [
-            rfq_spi_rack_set_current(rack.handle, S4G, 0, 0.06),
-            rfq_spi_rack_set_voltage(rack.handle, S4G, 0, 0.0),
-            rfq_spi_rack_get_current(rack.handle, 9, 0, &mut value),
-            rfq_spi_rack_add_spi_module(rack.handle, 16, S4G_TYPE),
-            rfq_spi_rack_set_span(rack.handle, S4G, 0, RfqSpan::RFQ_SPAN_4V_BI),
-            rfq_spi_rack_get_voltage(rack.handle, D5A, 0, ptr::null_mut()),
-            rfq_spi_rack_get_span(rack.handle, D5A, 0, ptr::null_mut()),
-            rfq_spi_rack_set_dacs_zero(ptr::null_mut()),
-            rfq_spi_rack_get_modules(rack.handle, ptr::null_mut()),
-            rfq_spi_rack_set_ramp(rack.handle, S4G, 0, 0.0, 1e-3),
+            qrace_control_spi_rack_set_current(rack.handle, S4G, 0, 0.06),
+            qrace_control_spi_rack_set_voltage(rack.handle, S4G, 0, 0.0),
+            qrace_control_spi_rack_get_current(rack.handle, 9, 0, &mut value),
+            qrace_control_spi_rack_add_spi_module(rack.handle, 16, S4G_TYPE),
+            qrace_control_spi_rack_set_span(
+                rack.handle,
+                S4G,
+                0,
+                QraceControlSpan::QRACE_CONTROL_SPAN_4V_BI,
+            ),
+            qrace_control_spi_rack_get_voltage(rack.handle, D5A, 0, ptr::null_mut()),
+            qrace_control_spi_rack_get_span(rack.handle, D5A, 0, ptr::null_mut()),
+            qrace_control_spi_rack_set_dacs_zero(ptr::null_mut()),
+            qrace_control_spi_rack_get_modules(rack.handle, ptr::null_mut()),
+            qrace_control_spi_rack_set_ramp(rack.handle, S4G, 0, 0.0, 1e-3),
         ]
     };
 
-    assert_eq!(statuses, [RfqStatus::RFQ_INVALID_INPUT; 10]);
+    assert_eq!(
+        statuses,
+        [QraceControlStatus::QRACE_CONTROL_INVALID_INPUT; 10]
+    );
     assert_eq!(
         get_last_error(),
         "invalid input: the 'rate' of a ramp is above 0, not 0"
@@ -312,15 +389,18 @@ fn each_failure_leaves_its_message() {
     let rack = TestRack::new();
 
     // SAFETY: the handle is open.
-    let status = unsafe { rfq_spi_rack_set_current(rack.handle, S4G, 0, 0.06) };
+    let status = unsafe { qrace_control_spi_rack_set_current(rack.handle, S4G, 0, 0.06) };
     let outside = get_last_error();
     // SAFETY: as above.
-    let other_status = unsafe { rfq_spi_rack_set_voltage(rack.handle, S4G, 0, 0.0) };
+    let other_status = unsafe { qrace_control_spi_rack_set_voltage(rack.handle, S4G, 0, 0.0) };
     let other = get_last_error();
 
     assert_eq!(
         (status, other_status),
-        (RfqStatus::RFQ_INVALID_INPUT, RfqStatus::RFQ_INVALID_INPUT)
+        (
+            QraceControlStatus::QRACE_CONTROL_INVALID_INPUT,
+            QraceControlStatus::QRACE_CONTROL_INVALID_INPUT
+        )
     );
     assert_eq!(
         outside,
@@ -335,20 +415,21 @@ fn each_failure_leaves_its_message() {
 
 #[test]
 fn a_port_that_is_not_there_gives_no_handle() {
-    let (status, handle) = connect("/dev/rfqontrol-no-such-port");
+    let (status, handle) = connect("/dev/qrace-control-no-such-port");
     let message = get_last_error();
     let mut handle_of_null = ptr::dangling_mut();
     // SAFETY: a null port is refused before it is read, and the output can be written to.
-    let null_status = unsafe { rfq_spi_rack_connect(ptr::null(), TIMEOUT_MS, &mut handle_of_null) };
+    let null_status =
+        unsafe { qrace_control_spi_rack_connect(ptr::null(), TIMEOUT_MS, &mut handle_of_null) };
     // SAFETY: closing null does nothing.
-    unsafe { rfq_spi_rack_close(ptr::null_mut()) };
+    unsafe { qrace_control_spi_rack_close(ptr::null_mut()) };
 
-    assert_eq!(status, RfqStatus::RFQ_CONNECTION_ERROR);
+    assert_eq!(status, QraceControlStatus::QRACE_CONTROL_CONNECTION_ERROR);
     assert!(handle.is_null());
     assert!(
         message.starts_with("connection error: cannot open the serial port"),
         "{message}"
     );
-    assert_eq!(null_status, RfqStatus::RFQ_INVALID_INPUT);
+    assert_eq!(null_status, QraceControlStatus::QRACE_CONTROL_INVALID_INPUT);
     assert!(handle_of_null.is_null());
 }

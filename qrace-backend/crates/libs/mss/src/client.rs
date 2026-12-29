@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -15,10 +15,10 @@
 use std::fmt::Display;
 use std::time::Duration;
 
-use bcc_config::DeviceSettings;
-use bcc_config::pyjson::float_repr;
 use futures_util::stream::SplitSink;
 use futures_util::{SinkExt, StreamExt};
+use qrace_backend_config::DeviceSettings;
+use qrace_backend_config::pyjson::float_repr;
 use serde_json::Value;
 use tokio::sync::{Mutex, MutexGuard, mpsc};
 use tokio::time::{Instant, MissedTickBehavior, timeout};

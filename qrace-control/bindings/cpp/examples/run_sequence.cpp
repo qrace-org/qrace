@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -21,7 +21,7 @@
 #include <string>
 #include <vector>
 
-#include <rfqontrol.hpp>
+#include <qrace_control.hpp>
 
 namespace {
 
@@ -37,9 +37,9 @@ void run(const std::vector<std::string>& arguments) {
     }
     const int slot = std::stoi(arguments[1]);
     const int sequencer = std::stoi(arguments[2]);
-    const auto sequence = rfqontrol::Sequence::from_file(arguments[3]);
+    const auto sequence = qrace::control::Sequence::from_file(arguments[3]);
 
-    rfqontrol::Cluster cluster(arguments[0]);
+    qrace::control::Cluster cluster(arguments[0]);
     const auto identity = cluster.get_identity();
     std::cout << "Connected to " << identity.manufacturer << " " << identity.model << "\n";
     const auto modules = cluster.get_modules();
@@ -52,7 +52,7 @@ void run(const std::vector<std::string>& arguments) {
     cluster.start_sequencer(slot, sequencer);
     const auto status = cluster.wait_for_sequencer(slot, sequencer);
     std::cout << "Sequencer " << sequencer << " in slot " << slot
-              << (status.state == rfqontrol::SequencerStates::stopped ? ": stopped" : ": not stopped") << "\n";
+              << (status.state == qrace::control::SequencerStates::stopped ? ": stopped" : ": not stopped") << "\n";
 
     if (modules.at(slot).model == "cluster_qrm") {
         for (const auto& [name, acquisition] : cluster.get_acquisitions(slot, sequencer)) {

@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -14,7 +14,7 @@
 
 use std::path::{Path, PathBuf};
 
-use bcc_jobs::JobLog;
+use qrace_backend_jobs::JobLog;
 
 /// The log's files in the folder, in the order of their names
 fn log_files(folder: &Path) -> Vec<PathBuf> {

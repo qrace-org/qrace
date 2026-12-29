@@ -7,7 +7,7 @@ runs them on a cluster, sets an SPI rack and starts a [twin](./twin.md). The exa
 ```dart
 import 'dart:io';
 
-import 'package:rfqontrol/rfqontrol.dart';
+import 'package:qrace_control/qrace_control.dart';
 
 Future<void> main() async {
   final device = DeviceConfig.fromFile('device.json');
@@ -42,8 +42,8 @@ Unpack the archive, and name the folder in the `pubspec.yaml` of your program:
 
 ```yaml
 dependencies:
-  rfqontrol:
-    path: ../rfqontrol
+  qrace-control:
+    path: ../qrace-control
 ```
 
 A program that `dart compile exe` makes does not know where its packages were: copy the two libraries from
@@ -76,7 +76,7 @@ out:
 ```dart
 import 'dart:math';
 
-import 'package:rfqontrol/rfqontrol.dart';
+import 'package:qrace_control/qrace_control.dart';
 
 const program = '''
   include "stdgates.inc";
@@ -144,7 +144,7 @@ A schedule is built of [operations](./schedule.md), or read from a file, placed 
 and compiled for the clusters:
 
 ```dart
-import 'package:rfqontrol/rfqontrol.dart';
+import 'package:qrace_control/qrace_control.dart';
 
 Future<void> main() async {
   final builder = ScheduleBuilder(name: 'excite', repetitions: 100)
@@ -183,7 +183,7 @@ The settings are read and set with `setReferenceSource`, `setModuleParameter` an
 ## SPI racks
 
 ```dart
-import 'package:rfqontrol/rfqontrol.dart';
+import 'package:qrace_control/qrace_control.dart';
 
 Future<void> main() async {
   final twin = await Twin.start(Chip.fromFile('chip.toml'), Wiring.fromFile('wiring.toml'));
@@ -225,20 +225,20 @@ calling `stop()` at the end.
 
 ## Errors
 
-What the library refuses, and what fails on an instrument, is an `RfqontrolException`. Its `kind` is an `ErrorKind`:
+What the library refuses, and what fails on an instrument, is a `ControlException`. Its `kind` is an `ErrorKind`:
 `connection`, `timeout`, `protocol`, `instrument`, `unsupported`, `invalidInput`, `stopped` or `internal`. A mistake in
 a program has the `line` and the `column` it is at, from 1, and for many refusals a [`detail`](./errors.md), the text of
 JSON that says what it is about.
 
 ```dart
-import 'package:rfqontrol/rfqontrol.dart';
+import 'package:qrace_control/qrace_control.dart';
 
 Future<void> main() async {
   final device = DeviceConfig.fromFile('device.json');
   final hardware = HardwareConfig.fromFile('hardware.json');
   try {
     await compile('qubit q;\nflip q;', device: device, hardware: hardware);
-  } on RfqontrolException catch (error) {
+  } on ControlException catch (error) {
     print('${error.kind.name} at line ${error.line}: ${error.message}');
   }
 }

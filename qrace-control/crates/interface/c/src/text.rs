@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -15,7 +15,7 @@
 use std::ffi::{CStr, CString, c_char};
 use std::ptr;
 
-use rfqontrol::{Error, ErrorKind, Result};
+use qrace_control::{Error, ErrorKind, Result};
 use serde::Serialize;
 
 /// Frees a string this library returned. Passing null does nothing.
@@ -25,7 +25,7 @@ use serde::Serialize;
 /// `text` must be null or a string returned by a function of this library through an output
 /// parameter, and not freed before.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_free_string(text: *mut c_char) {
+pub unsafe extern "C" fn qrace_control_free_string(text: *mut c_char) {
     if text.is_null() {
         return;
     }
@@ -93,7 +93,7 @@ pub(crate) fn get_json_c_string(value: &impl Serialize) -> Option<CString> {
     CString::new(json).ok()
 }
 
-/// Hands `value` to the caller as a JSON string, which `rfq_free_string` frees.
+/// Hands `value` to the caller as a JSON string, which `qrace_control_free_string` frees.
 ///
 /// # Safety
 ///
@@ -117,7 +117,7 @@ pub(crate) unsafe fn set_json(
     Ok(())
 }
 
-/// Writes text, as it is, to `*output`. It is freed with `rfq_free_string`.
+/// Writes text, as it is, to `*output`. It is freed with `qrace_control_free_string`.
 ///
 /// # Safety
 ///

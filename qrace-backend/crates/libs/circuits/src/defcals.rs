@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -15,9 +15,11 @@
 
 use std::collections::BTreeSet;
 
-use bcc_config::device_parameters::{BackendConfig, DeviceCalibration, GateDefcal, PulseFrame};
 use indexmap::IndexMap;
-use rfqontrol::schedule::Complex64;
+use qrace_backend_config::device_parameters::{
+    BackendConfig, DeviceCalibration, GateDefcal, PulseFrame,
+};
+use qrace_control::schedule::Complex64;
 use serde_json::Value;
 
 use crate::device::{
@@ -48,7 +50,7 @@ pub fn add_pulse_calibration(
 }
 
 /// The frames a device's pulse-level jobs may play on, and the defcals of its x, sx, rz and cz,
-/// each playing what a job's gate of that name plays on rfqontrol; none of either for a device
+/// each playing what a job's gate of that name plays on qrace_control; none of either for a device
 /// without a calibration
 pub fn get_pulse_calibration(
     config: &BackendConfig,

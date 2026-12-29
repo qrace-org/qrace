@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -19,9 +19,9 @@ import (
 	"testing"
 	"time"
 
-	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/testutils"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/spirack"
+	control "github.com/qrace-org/qrace/qrace-control/bindings/go"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/internal/testutils"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/spirack"
 )
 
 const (
@@ -204,7 +204,7 @@ func TestARampIsStoppedFromAnotherGoroutine(t *testing.T) {
 	elapsed := time.Since(start)
 	<-stopped
 
-	if !errors.Is(err, &rfqontrol.Error{Kind: rfqontrol.Stopped}) {
+	if !errors.Is(err, &control.Error{Kind: control.Stopped}) {
 		t.Fatalf("the ramp ended with %v", err)
 	}
 	if !strings.HasPrefix(err.Error(), "stopped: the ramp of dac 0 of module 2 to 0.04 A was stopped") {
@@ -297,11 +297,11 @@ func TestWhatCannotBeDoneIsInvalidInput(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			err := test.call()
 
-			var failure *rfqontrol.Error
+			var failure *control.Error
 			if !errors.As(err, &failure) {
 				t.Fatalf("the error is %v", err)
 			}
-			if failure.Kind != rfqontrol.InvalidInput || failure.Message != test.message {
+			if failure.Kind != control.InvalidInput || failure.Message != test.message {
 				t.Errorf("kind %v, message %q", failure.Kind, failure.Message)
 			}
 		})
@@ -309,9 +309,9 @@ func TestWhatCannotBeDoneIsInvalidInput(t *testing.T) {
 }
 
 func TestAPortThatIsNotThereIsAConnectionError(t *testing.T) {
-	rack, err := spirack.Connect("/dev/rfqontrol-no-such-port", timeout)
+	rack, err := spirack.Connect("/dev/qrace-control-no-such-port", timeout)
 
-	if rack != nil || !errors.Is(err, &rfqontrol.Error{Kind: rfqontrol.Connection}) {
+	if rack != nil || !errors.Is(err, &control.Error{Kind: control.Connection}) {
 		t.Errorf("got %v and %v", rack, err)
 	}
 }
@@ -325,7 +325,7 @@ func TestARackTakesOneConnectionAtATime(t *testing.T) {
 
 	second, err := spirack.Connect(port, timeout)
 
-	if second != nil || !errors.Is(err, &rfqontrol.Error{Kind: rfqontrol.Connection}) {
+	if second != nil || !errors.Is(err, &control.Error{Kind: control.Connection}) {
 		t.Errorf("got %v and %v", second, err)
 	}
 	first.Close()
@@ -352,7 +352,7 @@ func TestARackOnASocketIsSetAndTakesOneConnectionAtATime(t *testing.T) {
 
 	second, err := spirack.Connect(port, timeout)
 
-	if second != nil || !errors.Is(err, &rfqontrol.Error{Kind: rfqontrol.Connection}) {
+	if second != nil || !errors.Is(err, &control.Error{Kind: control.Connection}) {
 		t.Fatalf("got %v and %v", second, err)
 	}
 	if !strings.HasSuffix(err.Error(), "a rack takes one connection at a time") {
@@ -379,7 +379,7 @@ func TestASetToAnAddressWithNoModuleIsAProtocolError(t *testing.T) {
 
 	err := rack.SetCurrent(9, 0, 1e-3)
 
-	if !errors.Is(err, &rfqontrol.Error{Kind: rfqontrol.Protocol}) {
+	if !errors.Is(err, &control.Error{Kind: control.Protocol}) {
 		t.Errorf("the error is %v", err)
 	}
 }
@@ -391,7 +391,7 @@ func TestAClosedRackIsRefused(t *testing.T) {
 
 	_, err := rack.GetTemperature()
 
-	var failure *rfqontrol.Error
+	var failure *control.Error
 	if !errors.As(err, &failure) || failure.Message != "invalid input: the SPI rack is closed" {
 		t.Errorf("the error is %v", err)
 	}

@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,7 +12,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { getCountsOfShots, type MeasuredBits } from '@placeholder/alqontrol';
+import { getCountsOfShots, type MeasuredBits } from 'qrace';
 
 import { newBellPair } from './utils/circuits.mts';
 
@@ -37,7 +37,7 @@ test('what cannot be the measured values of a bit is refused by the name of the 
 
 function assertRefused(measured: unknown, message: RegExp): void {
   assert.throws(() => getCountsOfShots(newBellPair(), measured as MeasuredBits), {
-    name: 'AlqontrolError',
+    name: 'QraceError',
     kind: 'invalid input',
     message,
   });

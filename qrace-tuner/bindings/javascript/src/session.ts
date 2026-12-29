@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-import type { RfqTunerSession, RfqTunerSessionConfig, RfqTunerTune } from '../generated/rfqontrol_tuner/index.js';
+import type { QraceTunerSession, QraceTunerSessionConfig, QraceTunerTune } from '../generated/qrace_tuner/index.js';
 import {
   checkHandle,
   checkInstance,
@@ -22,7 +22,7 @@ import {
   refuse,
 } from './arguments.js';
 import { DeviceConfig, DeviceState, HardwareConfig, NodeConfig, SpiConfig } from './documents.js';
-import type { RfqontrolTunerError } from './errors.js';
+import type { TunerError } from './errors.js';
 import { native } from './native.js';
 import { type NodeRun, takeRun } from './run.js';
 
@@ -90,7 +90,7 @@ export type OnProgress = (progress: Progress) => void | Promise<void>;
  * tune; the other calls made before it are done, and those made after it are refused.
  */
 export class Session implements Disposable {
-  readonly #handle: RfqTunerSession;
+  readonly #handle: QraceTunerSession;
   /** How often a stop was asked for. The library does not know of a tune yet while another thread starts it. */
   #stopCount = 0;
   #isClosed = false;
@@ -99,8 +99,8 @@ export class Session implements Disposable {
   /** The tunes that have started and are not over. */
   #tuneCount = 0;
 
-  private constructor(handle: RfqTunerSession) {
-    this.#handle = checkHandle(handle, native.RfqTunerSession, 'Session', 'Session.open');
+  private constructor(handle: QraceTunerSession) {
+    this.#handle = checkHandle(handle, native.QraceTunerSession, 'Session', 'Session.open');
   }
 
   /** Connects to each cluster, and to the SPI rack if there are couplers. */
@@ -153,7 +153,7 @@ export class Session implements Disposable {
 
   /**
    * The chip as calibrated, as OpenPulse: a program that includes it as `device.inc` runs the calibrated gates through
-   * rfqontrol.
+   * qrace-control.
    */
   async getDeviceFile(): Promise<string> {
     return (await this.#call((session) => native.getDeviceFile(session)))!;
@@ -180,7 +180,7 @@ export class Session implements Disposable {
     this.close();
   }
 
-  get #openHandle(): RfqTunerSession {
+  get #openHandle(): QraceTunerSession {
     if (this.#isClosed) {
       throw getClosedError();
     }
@@ -188,7 +188,7 @@ export class Session implements Disposable {
   }
 
   /** Makes a call that takes long, which a session that is closed meanwhile waits for. */
-  async #call<T>(call: (session: RfqTunerSession) => Promise<T>): Promise<T> {
+  async #call<T>(call: (session: QraceTunerSession) => Promise<T>): Promise<T> {
     const session = this.#openHandle;
     this.#callCount++;
     try {
@@ -201,7 +201,7 @@ export class Session implements Disposable {
 
   /** Starts a tune and goes through it. One that was asked to stop while it started is stopped at once. */
   async #goThrough(
-    start: (session: RfqTunerSession) => Promise<RfqTunerTune>,
+    start: (session: QraceTunerSession) => Promise<QraceTunerTune>,
     onProgress?: OnProgress,
   ): Promise<NodeRun[]> {
     const stopCount = this.#stopCount;
@@ -226,7 +226,7 @@ export class Session implements Disposable {
 }
 
 /** The options as the library takes them. */
-function makeConfig(options: SessionOptions): RfqTunerSessionConfig {
+function makeConfig(options: SessionOptions): QraceTunerSessionConfig {
   checkOptions(options, 'options', OPTION_NAMES);
   const config = native.sessionConfigNew(
     checkTexts(options.qubits, 'qubits'),
@@ -249,7 +249,7 @@ function makeConfig(options: SessionOptions): RfqTunerSessionConfig {
   return config;
 }
 
-function setCouplers(config: RfqTunerSessionConfig, options: SessionOptions): void {
+function setCouplers(config: QraceTunerSessionConfig, options: SessionOptions): void {
   const { couplers = [], spiConfig, spiPort } = options;
   native.sessionConfigSetCouplers(config, checkTexts(couplers, 'couplers'));
   if ((spiConfig === undefined) !== (spiPort === undefined)) {
@@ -261,7 +261,7 @@ function setCouplers(config: RfqTunerSessionConfig, options: SessionOptions): vo
   }
 }
 
-function setNodes(config: RfqTunerSessionConfig, options: SessionOptions): void {
+function setNodes(config: QraceTunerSessionConfig, options: SessionOptions): void {
   const { nodeConfig, dependsOn = {} } = options;
   if (nodeConfig !== undefined) {
     native.sessionConfigSetNodeConfig(config, checkInstance(nodeConfig, NodeConfig, 'nodeConfig').handle);
@@ -288,7 +288,7 @@ function checkOnProgress(onProgress: unknown): void {
 }
 
 /** Goes through a tune, which is over once the promise is settled, and gives the run of each node that ran. */
-async function goThrough(tune: RfqTunerTune, onProgress?: OnProgress): Promise<NodeRun[]> {
+async function goThrough(tune: QraceTunerTune, onProgress?: OnProgress): Promise<NodeRun[]> {
   const runs: NodeRun[] = [];
   try {
     while (await native.tuneAdvance(tune)) {
@@ -305,15 +305,15 @@ async function goThrough(tune: RfqTunerTune, onProgress?: OnProgress): Promise<N
 }
 
 /** Copies the event a tune is at out of the library. */
-function takeProgress(tune: RfqTunerTune): Progress {
+function takeProgress(tune: QraceTunerTune): Progress {
   const event = native.tuneGetEvent(tune);
   const started = { node: event.node!, elements: event.elements.map((element) => element!) };
-  if (event.kind === native.RfqTunerEventKind.STARTED) {
+  if (event.kind === native.QraceTunerEventKind.STARTED) {
     return started;
   }
   return { ...started, run: takeRun(native.tuneGetRun(tune)) };
 }
 
-function getClosedError(): RfqontrolTunerError {
+function getClosedError(): TunerError {
   return refuse('the session is closed');
 }

@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,9 +10,9 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-using RfqontrolTuner.Generated;
+using QraceTuner.Generated;
 
-namespace RfqontrolTuner;
+namespace Qrace.Tuner;
 
 /// <summary>What a session with an output recorded, read and analysed again. It needs no instrument.</summary>
 public static class Recordings
@@ -20,7 +20,7 @@ public static class Recordings
     /// <summary>Reads the dataset recorded in a folder.</summary>
     public static Dataset ReadDataset(string folder)
     {
-        using var dataset = RfqTunerApi.DatasetRead(Arguments.CheckText(folder, nameof(folder)));
+        using var dataset = QraceTunerApi.DatasetRead(Arguments.CheckText(folder, nameof(folder)));
         return Dataset.Copy(dataset);
     }
 
@@ -31,8 +31,8 @@ public static class Recordings
     {
         Arguments.CheckText(node, nameof(node));
         Arguments.CheckText(element, nameof(element));
-        using var dataset = RfqTunerApi.DatasetRead(Arguments.CheckText(folder, nameof(folder)));
-        using var fits = RfqTunerApi.Analyse(node, dataset, element);
+        using var dataset = QraceTunerApi.DatasetRead(Arguments.CheckText(folder, nameof(folder)));
+        using var fits = QraceTunerApi.Analyse(node, dataset, element);
         return Fit.CopyAll(fits);
     }
 }

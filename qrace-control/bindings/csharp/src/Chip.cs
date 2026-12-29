@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,19 +10,19 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-using RfqontrolTwin.Generated;
+using QraceTwin.Generated;
 
-namespace Rfqontrol;
+namespace Qrace.Control;
 
 /// <summary>The transmons, resonators and couplers of a chip, for a <see cref="Twin"/>.</summary>
 public sealed class Chip : IDisposable
 {
-    private Chip(RfqTwinChip handle)
+    private Chip(QraceTwinChip handle)
     {
         Handle = handle;
     }
 
-    internal RfqTwinChip Handle { get; }
+    internal QraceTwinChip Handle { get; }
 
     /// <summary>A chip of transmons and resonators, each by the name of its qubit, and of couplers.</summary>
     public static Chip Create(
@@ -35,7 +35,7 @@ public sealed class Chip : IDisposable
     {
         ArgumentNullException.ThrowIfNull(transmons);
         ArgumentNullException.ThrowIfNull(resonators);
-        var values = new RfqTwinChipValues
+        var values = new QraceTwinChipValues
         {
             Transmons = [.. transmons.Select(Write)],
             Resonators = [.. resonators.Select(Write)],
@@ -44,7 +44,7 @@ public sealed class Chip : IDisposable
             NoiseSeed = noiseSeed,
             FluxPhaseBins = fluxPhaseBins is int bins ? Arguments.CheckCount(bins, nameof(fluxPhaseBins)) : null,
         };
-        return new Chip(RfqTwinApi.ChipNew(values));
+        return new Chip(QraceTwinApi.ChipNew(values));
     }
 
     /// <summary>
@@ -54,19 +54,19 @@ public sealed class Chip : IDisposable
     {
         var (text, format) = Document.ReadFile(path);
         // The two C ABIs number the formats alike.
-        return new Chip(RfqTwinApi.ChipRead(text, (RfqFormat)format));
+        return new Chip(QraceTwinApi.ChipRead(text, (QraceControlFormat)format));
     }
 
     /// <summary>Reads the text of a TOML file.</summary>
     public static Chip FromToml(string text)
     {
-        return new Chip(RfqTwinApi.ChipRead(Arguments.CheckText(text, nameof(text)), RfqFormat.Toml));
+        return new Chip(QraceTwinApi.ChipRead(Arguments.CheckText(text, nameof(text)), QraceControlFormat.Toml));
     }
 
     /// <summary>Gives what was read as the text of JSON.</summary>
     public string ToJson()
     {
-        return RfqTwinApi.ChipToJson(Handle)!;
+        return QraceTwinApi.ChipToJson(Handle)!;
     }
 
     /// <summary>Gives the memory of the chip back now.</summary>
@@ -75,10 +75,10 @@ public sealed class Chip : IDisposable
         Handle.Dispose();
     }
 
-    private static RfqTwinTransmon Write(KeyValuePair<string, Transmon> named)
+    private static QraceTwinTransmon Write(KeyValuePair<string, Transmon> named)
     {
         var (name, transmon) = named;
-        return new RfqTwinTransmon
+        return new QraceTwinTransmon
         {
             Name = Arguments.CheckText(name, nameof(named)),
             Frequency = transmon.Frequency,
@@ -86,16 +86,16 @@ public sealed class Chip : IDisposable
             RabiFrequency = transmon.RabiFrequency,
             T1 = transmon.T1,
             T2 = transmon.T2,
-            PhaseDirection = (RfqTwinPhaseDirection)transmon.PhaseDirection,
+            PhaseDirection = (QraceTwinPhaseDirection)transmon.PhaseDirection,
             ResidualPopulation = transmon.ResidualPopulation,
             FrequencyDrift = transmon.FrequencyDrift,
         };
     }
 
-    private static RfqTwinResonator Write(KeyValuePair<string, Resonator> named)
+    private static QraceTwinResonator Write(KeyValuePair<string, Resonator> named)
     {
         var (name, resonator) = named;
-        return new RfqTwinResonator
+        return new QraceTwinResonator
         {
             Name = Arguments.CheckText(name, nameof(named)),
             Frequency = resonator.Frequency,
@@ -107,10 +107,10 @@ public sealed class Chip : IDisposable
         };
     }
 
-    private static RfqTwinCoupler Write(KeyValuePair<string, Coupler> named)
+    private static QraceTwinCoupler Write(KeyValuePair<string, Coupler> named)
     {
         var (name, coupler) = named;
-        return new RfqTwinCoupler
+        return new QraceTwinCoupler
         {
             Name = Arguments.CheckText(name, nameof(named)),
             Transmons = [.. coupler.Transmons.Select(qubit => Arguments.CheckText(qubit, nameof(named)))],

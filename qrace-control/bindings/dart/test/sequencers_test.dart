@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,7 +12,7 @@
 
 import 'dart:io';
 
-import 'package:rfqontrol/rfqontrol.dart';
+import 'package:qrace_control/qrace_control.dart';
 
 import 'utils/checks.dart';
 import 'utils/emulator.dart';
@@ -91,7 +91,7 @@ Future<void> main() async {
   });
 
   await test('A misspelled key of a sequence file is refused', () async {
-    final error = await getThrown<RfqontrolException>(
+    final error = await getThrown<ControlException>(
       () => Sequence.fromJson('{"program": "stop", "weigths": {}}'),
     );
 
@@ -121,7 +121,7 @@ Future<void> main() async {
     await _connect((cluster) async {
       await cluster.uploadSequence(qcmSlot, 0, const Sequence('wait 100\nstop'));
 
-      final error = await getThrown<RfqontrolException>(
+      final error = await getThrown<ControlException>(
         () => cluster.uploadSequence(qcmSlot, 0, const Sequence('fly R0\nstop')),
       );
       expect(error.kind == ErrorKind.instrument, error);
@@ -154,9 +154,7 @@ Future<void> main() async {
       final config = await cluster.getSequencerConfig(qcmSlot, 0);
       expect((config['seq_proc'] as Map)['sync_en'] == true);
       expect((((config['awg'] as List)[0] as Map)['nco'] as Map)['freq_hz'] == 50e6);
-      await getThrown<RfqontrolException>(
-        () => cluster.updateSequencerConfig(qcmSlot, 0, {'/awg/0/nco/x': 1}),
-      );
+      await getThrown<ControlException>(() => cluster.updateSequencerConfig(qcmSlot, 0, {'/awg/0/nco/x': 1}));
     });
   });
 

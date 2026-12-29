@@ -5,7 +5,7 @@
 [`draw_histogram_svg`](#a-histogram-of-counts) draws what a run counted.
 
 ```rust
-use alqontrol::{DrawOptions, QuantumCircuit, draw};
+use qrace_sdk::{DrawOptions, QuantumCircuit, draw};
 
 let mut circuit = QuantumCircuit::new(2, 2)?;
 circuit.h(0)?;
@@ -103,7 +103,7 @@ q: ┤ H ├┤ H ├┤ H ├»
 `mpl` drawing does.
 
 ```rust
-use alqontrol::{QuantumCircuit, SvgOptions, draw_svg};
+use qrace_sdk::{QuantumCircuit, SvgOptions, draw_svg};
 
 let mut circuit = QuantumCircuit::new(2, 2)?;
 circuit.h(0)?;
@@ -168,7 +168,7 @@ the next, which is how a box is made to fit its label.
 the paper and without colours.
 
 ```rust
-use alqontrol::{LatexOptions, QuantumCircuit, draw_latex};
+use qrace_sdk::{LatexOptions, QuantumCircuit, draw_latex};
 
 let mut circuit = QuantumCircuit::new(2, 2)?;
 circuit.h(0)?;
@@ -209,7 +209,7 @@ paper has room for about 6.
 its count.
 
 ```rust
-use alqontrol::{HistogramOptions, SimulationOptions, draw_histogram_svg, simulate};
+use qrace_sdk::{HistogramOptions, SimulationOptions, draw_histogram_svg, simulate};
 
 let result = simulate(&circuit, &SimulationOptions::default())?;
 let svg = draw_histogram_svg(&result.counts, &HistogramOptions::default());

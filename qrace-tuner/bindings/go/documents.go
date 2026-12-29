@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,7 +14,7 @@ package tuner
 
 /*
 #include <stdlib.h>
-#include "rfqontrol_tuner.h"
+#include "qrace_tuner.h"
 */
 import "C"
 
@@ -43,7 +43,7 @@ const (
 var names = [...]string{"DeviceConfig", "NodeConfig", "SPIConfig", "HardwareConfig", "DeviceState"}
 
 // cFormats are the formats as the library names them.
-var cFormats = map[Format]C.RfqFormat{JSON: C.RFQ_FORMAT_JSON, YAML: C.RFQ_FORMAT_YAML, TOML: C.RFQ_FORMAT_TOML}
+var cFormats = map[Format]C.QraceControlFormat{JSON: C.QRACE_CONTROL_FORMAT_JSON, YAML: C.QRACE_CONTROL_FORMAT_YAML, TOML: C.QRACE_CONTROL_FORMAT_TOML}
 
 // extensionFormats are the formats of files by their extensions.
 var extensionFormats = map[string]Format{".json": JSON, ".yaml": YAML, ".yml": YAML, ".toml": TOML}
@@ -70,7 +70,7 @@ func parse(k kind, text string, format Format) (document, error) {
 	}
 	defer C.free(unsafe.Pointer(cText))
 	var pointer unsafe.Pointer
-	if err := call(func() C.RfqTunerStatus { return readText(k, cText, cFormat, &pointer) }); err != nil {
+	if err := call(func() C.QraceTunerStatus { return readText(k, cText, cFormat, &pointer) }); err != nil {
 		return document{}, err
 	}
 	return hold(k, pointer), nil
@@ -113,7 +113,7 @@ func (d document) JSON() (string, error) {
 	}
 	defer runtime.KeepAlive(d.handle)
 	var text *C.char
-	if err := call(func() C.RfqTunerStatus { return toJSON(d.handle, &text) }); err != nil {
+	if err := call(func() C.QraceTunerStatus { return toJSON(d.handle, &text) }); err != nil {
 		return "", err
 	}
 	return takeString(text), nil
@@ -135,34 +135,34 @@ func (d document) pointer() unsafe.Pointer {
 }
 
 // readText calls the library's reader for the kind of document.
-func readText(k kind, text *C.char, format C.RfqFormat, output *unsafe.Pointer) C.RfqTunerStatus {
+func readText(k kind, text *C.char, format C.QraceControlFormat, output *unsafe.Pointer) C.QraceTunerStatus {
 	switch k {
 	case deviceConfigKind:
-		return C.rfq_tuner_device_config_read(text, format, (**C.RfqTunerDeviceConfig)(unsafe.Pointer(output)))
+		return C.qrace_tuner_device_config_read(text, format, (**C.QraceTunerDeviceConfig)(unsafe.Pointer(output)))
 	case nodeConfigKind:
-		return C.rfq_tuner_node_config_read(text, format, (**C.RfqTunerNodeConfig)(unsafe.Pointer(output)))
+		return C.qrace_tuner_node_config_read(text, format, (**C.QraceTunerNodeConfig)(unsafe.Pointer(output)))
 	case spiConfigKind:
-		return C.rfq_tuner_spi_config_read(text, format, (**C.RfqTunerSpiConfig)(unsafe.Pointer(output)))
+		return C.qrace_tuner_spi_config_read(text, format, (**C.QraceTunerSpiConfig)(unsafe.Pointer(output)))
 	case hardwareConfigKind:
-		return C.rfq_tuner_hardware_config_read(text, format, (**C.RfqTunerHardwareConfig)(unsafe.Pointer(output)))
+		return C.qrace_tuner_hardware_config_read(text, format, (**C.QraceTunerHardwareConfig)(unsafe.Pointer(output)))
 	default:
-		return C.rfq_tuner_device_state_read(text, format, (**C.RfqTunerDeviceState)(unsafe.Pointer(output)))
+		return C.qrace_tuner_device_state_read(text, format, (**C.QraceTunerDeviceState)(unsafe.Pointer(output)))
 	}
 }
 
 // toJSON calls the library's JSON writer for the kind of document.
-func toJSON(h *handle, json **C.char) C.RfqTunerStatus {
+func toJSON(h *handle, json **C.char) C.QraceTunerStatus {
 	switch h.kind {
 	case deviceConfigKind:
-		return C.rfq_tuner_device_config_to_json((*C.RfqTunerDeviceConfig)(h.pointer), json)
+		return C.qrace_tuner_device_config_to_json((*C.QraceTunerDeviceConfig)(h.pointer), json)
 	case nodeConfigKind:
-		return C.rfq_tuner_node_config_to_json((*C.RfqTunerNodeConfig)(h.pointer), json)
+		return C.qrace_tuner_node_config_to_json((*C.QraceTunerNodeConfig)(h.pointer), json)
 	case spiConfigKind:
-		return C.rfq_tuner_spi_config_to_json((*C.RfqTunerSpiConfig)(h.pointer), json)
+		return C.qrace_tuner_spi_config_to_json((*C.QraceTunerSpiConfig)(h.pointer), json)
 	case hardwareConfigKind:
-		return C.rfq_tuner_hardware_config_to_json((*C.RfqTunerHardwareConfig)(h.pointer), json)
+		return C.qrace_tuner_hardware_config_to_json((*C.QraceTunerHardwareConfig)(h.pointer), json)
 	default:
-		return C.rfq_tuner_device_state_to_json((*C.RfqTunerDeviceState)(h.pointer), json)
+		return C.qrace_tuner_device_state_to_json((*C.QraceTunerDeviceState)(h.pointer), json)
 	}
 }
 
@@ -170,15 +170,15 @@ func toJSON(h *handle, json **C.char) C.RfqTunerStatus {
 func free(h handle) {
 	switch h.kind {
 	case deviceConfigKind:
-		C.rfq_tuner_device_config_free((*C.RfqTunerDeviceConfig)(h.pointer))
+		C.qrace_tuner_device_config_free((*C.QraceTunerDeviceConfig)(h.pointer))
 	case nodeConfigKind:
-		C.rfq_tuner_node_config_free((*C.RfqTunerNodeConfig)(h.pointer))
+		C.qrace_tuner_node_config_free((*C.QraceTunerNodeConfig)(h.pointer))
 	case spiConfigKind:
-		C.rfq_tuner_spi_config_free((*C.RfqTunerSpiConfig)(h.pointer))
+		C.qrace_tuner_spi_config_free((*C.QraceTunerSpiConfig)(h.pointer))
 	case hardwareConfigKind:
-		C.rfq_tuner_hardware_config_free((*C.RfqTunerHardwareConfig)(h.pointer))
+		C.qrace_tuner_hardware_config_free((*C.QraceTunerHardwareConfig)(h.pointer))
 	default:
-		C.rfq_tuner_device_state_free((*C.RfqTunerDeviceState)(h.pointer))
+		C.qrace_tuner_device_state_free((*C.QraceTunerDeviceState)(h.pointer))
 	}
 }
 
@@ -233,10 +233,10 @@ func ReadSPIConfig(path string) (SPIConfig, error) {
 	return SPIConfig{parsed}, err
 }
 
-// HardwareConfig is qblox-scheduler's hardware configuration, as rfqontrol reads and checks it.
+// HardwareConfig is qblox-scheduler's hardware configuration, as qrace-control reads and checks it.
 // It is checked and held as DeviceConfig is; the zero value holds none, and Open refuses it.
 //
-// NewHardwareConfig takes rfqontrol's own qblox.HardwareConfig.
+// NewHardwareConfig takes qrace-control's own qblox.HardwareConfig.
 type HardwareConfig struct{ document }
 
 // ParseHardwareConfig reads the text of a hardware configuration, JSON or YAML.
@@ -251,7 +251,7 @@ func ReadHardwareConfig(path string) (HardwareConfig, error) {
 	return HardwareConfig{parsed}, err
 }
 
-// NewHardwareConfig makes a hardware configuration of rfqontrol's own, such as its Go module's
+// NewHardwareConfig makes a hardware configuration of qrace-control's own, such as its Go module's
 // qblox.HardwareConfig, which the library reads and checks again.
 func NewHardwareConfig(config json.Marshaler) (HardwareConfig, error) {
 	parsed, err := newDocument(hardwareConfigKind, config)

@@ -1,7 +1,7 @@
 #!/bin/sh
-# This code is part of alqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -19,10 +19,10 @@ set -eu
 r_dir=$(cd "$(dirname "$0")/.." && pwd)
 repository_dir=$(cd "$r_dir/../.." && pwd)
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' "$repository_dir/Cargo.toml" | head -1)
-archive="$r_dir/packages/alqontrol_$version.tar.gz"
+archive="$r_dir/packages/qrace_$version.tar.gz"
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
-package_dir="$work_dir/alqontrol"
+package_dir="$work_dir/qrace"
 
 "$r_dir/scripts/build-library.sh" >&2
 mkdir -p "$r_dir/packages" "$package_dir/tools" "$package_dir/inst"
@@ -31,7 +31,7 @@ cp -R NAMESPACE R man src "$package_dir"
 cp -R native "$package_dir/tools/native"
 cp generated/*/*.R "$package_dir/R"
 cp generated/*/*.c "$package_dir/src"
-cp "$repository_dir/crates/interface/c/include/alqontrol.h" "$package_dir/src"
+cp "$repository_dir/crates/interface/c/include/qrace.h" "$package_dir/src"
 # R installs what is in inst/ as it is.
 cp "$repository_dir/LICENSE" "$package_dir/inst"
 sed "s/@version@/$version/" DESCRIPTION.in > "$package_dir/DESCRIPTION"
@@ -41,7 +41,7 @@ built_dir="$work_dir/built"
 mkdir "$built_dir"
 tar -xzf "$work_dir/$(basename "$archive")" -C "$built_dir"
 # R signs a package with the login name of whoever builds it.
-sed 's/^\(Packaged: [^;]*;\) .*/\1 alqontrol/' "$built_dir/alqontrol/DESCRIPTION" > "$work_dir/DESCRIPTION"
-mv "$work_dir/DESCRIPTION" "$built_dir/alqontrol"
-"$r_dir/../scripts/pack-folder.sh" "$built_dir/alqontrol" "$archive"
+sed 's/^\(Packaged: [^;]*;\) .*/\1 qrace/' "$built_dir/qrace/DESCRIPTION" > "$work_dir/DESCRIPTION"
+mv "$work_dir/DESCRIPTION" "$built_dir/qrace"
+"$r_dir/../scripts/pack-folder.sh" "$built_dir/qrace" "$archive"
 echo "$archive"

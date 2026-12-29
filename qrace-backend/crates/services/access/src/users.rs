@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -12,9 +12,9 @@
 
 //! The users of the devices sharing a database, as MSS names them to the backend
 
-use bcc_db::sql::{Row, Value, page};
-use bcc_db::{Db, DbError};
 use chrono::{DateTime, Utc};
+use qrace_backend_db::sql::{Row, Value, page};
+use qrace_backend_db::{Db, DbError};
 use serde::Serialize;
 
 /// The users' rows

@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,32 +10,32 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-using RfqontrolTwin.Generated;
+using QraceTwin.Generated;
 
-namespace Rfqontrol;
+namespace Qrace.Control;
 
 /// <summary>Which output and input of which instrument drives and reads each part of a chip.</summary>
 public sealed class Wiring : IDisposable
 {
-    private Wiring(RfqTwinWiring handle)
+    private Wiring(QraceTwinWiring handle)
     {
         Handle = handle;
     }
 
-    internal RfqTwinWiring Handle { get; }
+    internal QraceTwinWiring Handle { get; }
 
     /// <summary>A wiring of lines made of values.</summary>
     public static Wiring Create(WiringLines lines)
     {
         ArgumentNullException.ThrowIfNull(lines);
-        var values = new RfqTwinWiringValues
+        var values = new QraceTwinWiringValues
         {
-            Drives = [.. lines.Drives.Select(drive => new RfqTwinDrive
+            Drives = [.. lines.Drives.Select(drive => new QraceTwinDrive
             {
                 Transmon = Check(drive.Key),
                 Connector = Write(drive.Value),
             })],
-            Feedlines = [.. lines.Feedlines.Select(line => new RfqTwinFeedline
+            Feedlines = [.. lines.Feedlines.Select(line => new QraceTwinFeedline
             {
                 Transmons = [.. line.Transmons.Select(Check)],
                 Source = Write(line.Source),
@@ -43,13 +43,13 @@ public sealed class Wiring : IDisposable
                 Noise = line.Noise,
                 Delay = line.Delay,
             })],
-            Fluxes = [.. lines.Fluxes.Select(line => new RfqTwinFluxLine
+            Fluxes = [.. lines.Fluxes.Select(line => new QraceTwinFluxLine
             {
                 Coupler = Check(line.Key),
                 Port = Write(line.Value.Port),
                 MixerFrequency = line.Value.MixerFrequency,
             })],
-            Biases = [.. lines.Biases.Select(line => new RfqTwinBiasLine
+            Biases = [.. lines.Biases.Select(line => new QraceTwinBiasLine
             {
                 Coupler = Check(line.Key),
                 Component = Check(line.Value.Component),
@@ -57,7 +57,7 @@ public sealed class Wiring : IDisposable
                 Dac = Arguments.CheckByte(line.Value.Dac, nameof(lines)),
                 Resistance = line.Value.Resistance,
             })],
-            Crosstalk = [.. lines.Crosstalk.Select(crosstalk => new RfqTwinCrosstalk
+            Crosstalk = [.. lines.Crosstalk.Select(crosstalk => new QraceTwinCrosstalk
             {
                 Line = Check(crosstalk.Line),
                 Transmon = Check(crosstalk.Transmon),
@@ -66,7 +66,7 @@ public sealed class Wiring : IDisposable
             })],
             Synq = [.. lines.Synq.Select(Check)],
         };
-        return new Wiring(RfqTwinApi.WiringNew(values));
+        return new Wiring(QraceTwinApi.WiringNew(values));
     }
 
     /// <summary>
@@ -76,19 +76,19 @@ public sealed class Wiring : IDisposable
     {
         var (text, format) = Document.ReadFile(path);
         // The two C ABIs number the formats alike.
-        return new Wiring(RfqTwinApi.WiringRead(text, (RfqFormat)format));
+        return new Wiring(QraceTwinApi.WiringRead(text, (QraceControlFormat)format));
     }
 
     /// <summary>Reads the text of a TOML file.</summary>
     public static Wiring FromToml(string text)
     {
-        return new Wiring(RfqTwinApi.WiringRead(Arguments.CheckText(text, nameof(text)), RfqFormat.Toml));
+        return new Wiring(QraceTwinApi.WiringRead(Arguments.CheckText(text, nameof(text)), QraceControlFormat.Toml));
     }
 
     /// <summary>Gives what was read as the text of JSON.</summary>
     public string ToJson()
     {
-        return RfqTwinApi.WiringToJson(Handle)!;
+        return QraceTwinApi.WiringToJson(Handle)!;
     }
 
     /// <summary>Gives the memory of the wiring back now.</summary>
@@ -102,9 +102,9 @@ public sealed class Wiring : IDisposable
         return Arguments.CheckText(name, nameof(name));
     }
 
-    private static RfqTwinConnector Write(Connector connector)
+    private static QraceTwinConnector Write(Connector connector)
     {
-        return new RfqTwinConnector
+        return new QraceTwinConnector
         {
             Component = Check(connector.Component),
             Slot = Arguments.CheckCount(connector.Slot, nameof(connector)),

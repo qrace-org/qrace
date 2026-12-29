@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -32,7 +32,7 @@ class OutputsTest < Minitest::Test
     results = TwoQubits.run(PROGRAM, 5)
     bits = results['c'].values.bits.map(&:to_i)
 
-    outputs = Rfqontrol.compute_outputs(PROGRAM, results, 5)
+    outputs = Qrace::Control.compute_outputs(PROGRAM, results, 5)
 
     sign = outputs.fetch('sign')
     assert_equal [:int, 8, []], [sign.kind, sign.width, sign.shape]
@@ -41,24 +41,24 @@ class OutputsTest < Minitest::Test
     assert_equal [2], outputs['pair'].shape
     assert_equal bits.flat_map { |bit| [bit, 2] }, outputs['pair'].values
     assert_equal bits.map { |bit| bit == 1 }, outputs['copy'].values
-    error = assert_raises(Rfqontrol::Error) { Rfqontrol.compute_outputs(PROGRAM, {}, 5) }
+    error = assert_raises(Qrace::Control::Error) { Qrace::Control.compute_outputs(PROGRAM, {}, 5) }
     assert_equal :invalid_input, error.kind
   end
 
   def test_the_bits_of_a_register_are_joined_into_a_number_a_shot
     results = { 'c[0]' => make_bits([1, 0, 1]), 'c[1]' => make_bits([0, 0, 1]) }
 
-    assert_equal [1, 0, 3], Rfqontrol.join_bits(results, 'c')
-    assert_raises(Rfqontrol::Error) { Rfqontrol.join_bits(results, 'd') }
-    assert_raises(TypeError) { Rfqontrol.join_bits({ 'c' => {} }, 'c') }
+    assert_equal [1, 0, 3], Qrace::Control.join_bits(results, 'c')
+    assert_raises(Qrace::Control::Error) { Qrace::Control.join_bits(results, 'd') }
+    assert_raises(TypeError) { Qrace::Control.join_bits({ 'c' => {} }, 'c') }
   end
 
   private
 
   def make_bits(bits)
-    Rfqontrol::AcquisitionResult.new(
+    Qrace::Control::AcquisitionResult.new(
       protocol: :thresholded_iq_integration, bin_mode: :append, repetitions: bits.length,
-      values: Rfqontrol::Thresholded.new(bits)
+      values: Qrace::Control::Thresholded.new(bits)
     )
   end
 end

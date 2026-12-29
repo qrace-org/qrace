@@ -1,6 +1,6 @@
-# This code is part of alqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -10,7 +10,7 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-library(alqontrol)
+library(qrace)
 source("utils/checks.R")
 source("utils/circuits.R")
 
@@ -79,9 +79,9 @@ test("A state is prepared, and one that a circuit left is prepared again", {
 })
 
 test("What cannot be part of a ready-made circuit is refused", {
-  stopifnot(is_alqontrol_error(get_error(phase_estimation(1, make_bell_pair())), "invalid_input"))
-  stopifnot(is_alqontrol_error(get_error(grover_oracle(c("0", "00"))), "invalid_input"))
-  stopifnot(is_alqontrol_error(get_error(prepare_state(c(1, 1))), "invalid_input"))
-  stopifnot(is_alqontrol_error(get_error(adder(10001)), "unsupported"))
+  stopifnot(is_qrace_error(get_error(phase_estimation(1, make_bell_pair())), "invalid_input"))
+  stopifnot(is_qrace_error(get_error(grover_oracle(c("0", "00"))), "invalid_input"))
+  stopifnot(is_qrace_error(get_error(prepare_state(c(1, 1))), "invalid_input"))
+  stopifnot(is_qrace_error(get_error(adder(10001)), "unsupported"))
   get_error(prepare_state(c("1", "0")), "`amplitudes` must be numbers")
 })

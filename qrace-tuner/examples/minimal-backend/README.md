@@ -1,11 +1,11 @@
 # A minimal quantum backend
 
-A quantum computer's backend in one file, in ten languages. It calibrates a chip with rfqontrol-tuner, then takes
-OpenQASM 3 programs over HTTP and runs them with rfqontrol on the calibrated gates. The calibrations are OpenPulse,
+A quantum computer's backend in one file, in ten languages. It calibrates a chip with qrace-tuner, then takes
+OpenQASM 3 programs over HTTP and runs them with qrace-control on the calibrated gates. The calibrations are OpenPulse,
 so a program may call them, change them, or play pulses of its own.
 
 It is a picture of what tergite-backend does, to read and to start from. It has no users, no database and no
-bookings, and forgets its jobs when it stops. It has run on the twin, rfqontrol's simulated chip, and not yet on a
+bookings, and forgets its jobs when it stops. It has run on the twin, qrace-control's simulated chip, and not yet on a
 cluster.
 
 | Language | File |
@@ -21,7 +21,7 @@ cluster.
 | Ruby | [backend.rb](./ruby/backend.rb) |
 | Swift | [main.swift](./swift/main.swift) |
 
-Each uses the packages of rfqontrol and rfqontrol-tuner and its language's standard library, and nothing else. For
+Each uses the packages of qrace-control and qrace-tuner and its language's standard library, and nothing else. For
 Rust there is tergite-backend itself.
 
 ## Run it

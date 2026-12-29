@@ -1,6 +1,6 @@
-# This code is part of rfqontrol-tuner.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -10,7 +10,7 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-library(rfqontrol.tuner)
+library(qrace.tuner)
 source(file.path(Sys.getenv("TESTS_DIR"), "utils/checks.R"))
 source(file.path(Sys.getenv("TESTS_DIR"), "utils/two_transmons.R"))
 
@@ -48,7 +48,7 @@ test("The values of a variable are in the order of its axes", {
   variable <- list(axes = list("row", "column"), real = c(1, 2, 3, 4, 5, 6), imaginary = numeric(), attributes = "{}")
   axes <- list(row = list(values = c(0, 1)), column = list(values = c(0, 1, 2)))
 
-  values <- rfqontrol.tuner:::copy_variable(variable, axes)$values
+  values <- qrace.tuner:::copy_variable(variable, axes)$values
 
   stopifnot(identical(values, rbind(c(1, 2, 3), c(4, 5, 6))))
 })

@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -12,7 +12,7 @@
 
 # Schedules built in code, as tests/test_operations.py and test_schedule.py of the Python package.
 
-library(rfqontrol)
+library(qrace.control)
 source("utils/checks.R")
 source("utils/emulator.R")
 
@@ -264,11 +264,11 @@ test("what the library refuses is an error", {
     function() build(operations = list(pulse))
   )
   for (call in refused[-6]) {
-    stopifnot(is_rfqontrol_error(get_error(call()), "invalid_input"))
+    stopifnot(is_control_error(get_error(call()), "invalid_input"))
   }
   builder <- schedule_builder()
   schedule_add(builder, pulse, ref_op = "later")
-  stopifnot(is_rfqontrol_error(get_error(schedule_build(builder)), "invalid_input"))
+  stopifnot(is_control_error(get_error(schedule_build(builder)), "invalid_input"))
   get_error(schedule_add(builder, pulse, ref_pt = "middle"))
 })
 
@@ -280,5 +280,5 @@ test("A program is converted to a schedule that runs as often as said", {
 
   stopifnot(runs(converted, 7), to_json(converted) != to_json(unrolled))
   stopifnot(runs(schedule_with_repetitions(converted, 3), 3))
-  stopifnot(is_rfqontrol_error(get_error(schedule_with_repetitions(converted, 0)), "invalid_input"))
+  stopifnot(is_control_error(get_error(schedule_with_repetitions(converted, 0)), "invalid_input"))
 })

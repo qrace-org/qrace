@@ -1,6 +1,6 @@
 # Wrapper generator
 
-`rfqontrol-bindgen` writes the low layer of a wrapper in another language from the Rust source of a
+`qrace-control-bindgen` writes the low layer of a wrapper in another language from the Rust source of a
 C ABI. A C ABI here has some 180 functions, and each language needs every one declared, called,
 checked and freed after. Written by hand, that is the same code a dozen times; generated, it is
 written once per language.
@@ -14,12 +14,12 @@ It works in two stages:
 
 It is a tool of this repository, in `crates/tools/bindgen`, and no part of the library. Any library
 whose C ABI keeps to the conventions [below](#what-it-infers) can use it: it takes the crate's
-folder and the prefix of its functions, and knows nothing else of rfqontrol.
+folder and the prefix of its functions, and knows nothing else of qrace-control.
 
 ```sh
-cargo run -p rfqontrol-bindgen -- abi crates/interface/c --prefix rfq_
-cargo run -p rfqontrol-bindgen -- generate crates/interface/c/abi.json \
-    --language csharp --output bindings/csharp/generated/rfqontrol
+cargo run -p qrace-control-bindgen -- abi crates/interface/c --prefix qrace_control_
+cargo run -p qrace-control-bindgen -- generate crates/interface/c/abi.json \
+    --language csharp --output bindings/csharp/generated/qrace_control
 ```
 
 The languages are `cpp`, `csharp`, `dart`, `go`, `java`, `javascript`, `python`, `r`, `ruby` and `swift`.
@@ -65,8 +65,8 @@ And the names and shapes of functions say what the rest is:
 
 - **The status** is the one enum that functions return. Its variant of value 0 is success.
 - **What frees a handle** is the function that takes only that handle, returns nothing, and has a
-  name that ends in `_free`, `_close` or `_stop`: `rfq_schedule_free`, `rfq_qblox_close`,
-  `rfq_twin_stop`. The name is needed: a function that resets a handle has the same shape.
+  name that ends in `_free`, `_close` or `_stop`: `qrace_control_schedule_free`, `qrace_control_qblox_close`,
+  `qrace_twin_stop`. The name is needed: a function that resets a handle has the same shape.
 - **What describes a failure** is `<prefix>last_error_message`, and `<prefix>last_error_detail`,
   `_line` and `_column` if the ABI has them.
 - **Which way a struct crosses**: to the library if a function takes it, from it if a function
@@ -78,18 +78,18 @@ What the source does not show is stated in `bindings.toml`, beside the crate's `
 is small, and a crate that needs none has none.
 
 ```toml
-skip = ["rfq_twin_*"]
-long = ["rfq_qblox_*", "rfq_compile"]
+skip = ["qrace_twin_*"]
+long = ["qrace_control_qblox_*", "qrace_control_compile"]
 
 [arrays]
-rfq_operation_stretch_delay = { names = "count", factors = "count" }
-RfqScopePath = { data = "length" }
+qrace_control_operation_stretch_delay = { names = "count", factors = "count" }
+QraceControlScopePath = { data = "length" }
 
 [values]
-RfqAcquisitionSpec = ["index"]
+QraceControlAcquisitionSpec = ["index"]
 
 [required]
-rfq_qblox_set_channel_map = ["map"]
+qrace_control_qblox_set_channel_map = ["map"]
 
 [free]
 AbcThing = "abc_thing_release"
@@ -233,14 +233,14 @@ A function, with its `docs` and two of its parameters left out here:
 
 ```json
 {
-  "name": "rfq_operation_gate",
+  "name": "qrace_control_operation_gate",
   "is_long": false,
   "returns": "status",
   "parameters": [
     { "name": "gate", "type": "u32", "pass": "value" },
     { "name": "qubits", "type": "text", "pass": { "array": { "length": "qubit_count" } } },
     { "name": "qubit_count", "type": "usize", "pass": "length" },
-    { "name": "operation", "type": { "handle": "RfqOperation" }, "pass": "out" }
+    { "name": "operation", "type": { "handle": "QraceControlOperation" }, "pass": "out" }
   ]
 }
 ```
@@ -278,7 +278,7 @@ Every language keeps the same rules:
 - **Text** is UTF-8 in the library and the language's own string outside; text the library gives
   away is freed once read.
 - **The version** of the library the layer was generated from is a constant. That of the library that is
-  loaded is a function of the C ABI, as `rfq_get_version`, which a layer has as any other: it compares
+  loaded is a function of the C ABI, as `qrace_control_get_version`, which a layer has as any other: it compares
   the two nowhere.
 - **An enum** is given to the library only as a value it has. Where the language lets a caller
   make another, as a cast does in C#, C++ and Go and a number in JavaScript, the layer refuses it: Rust may do
@@ -287,10 +287,10 @@ Every language keeps the same rules:
   has one thread for everything: in JavaScript it returns a promise and runs on another thread, and
   in Dart a `Future`, and runs in another isolate.
 
-Names follow the language: `rfq_qasm_parse` is `RfqApi.QasmParse` in C#, `RfqApi.qasmParse` in Java, `qasmParse` in
-JavaScript, Dart and Swift, `qasm_parse` in C++, Python and Ruby, `QasmParse` in Go, and `rfq_qasm_parse` in R;
-`RFQ_INVALID_INPUT` is `RfqStatus.InvalidInput` in C#, `StatusInvalidInput` in Go, `Status::invalid_input` in C++,
-`Status.invalidInput` in Dart and Swift, `"invalid_input"` in R, `:invalid_input` in Ruby and `RfqStatus.INVALID_INPUT`
+Names follow the language: `qrace_control_qasm_parse` is `QraceControlApi.QasmParse` in C#, `QraceControlApi.qasmParse` in Java, `qasmParse` in
+JavaScript, Dart and Swift, `qasm_parse` in C++, Python and Ruby, `QasmParse` in Go, and `qrace_control_qasm_parse` in R;
+`QRACE_CONTROL_INVALID_INPUT` is `QraceControlStatus.InvalidInput` in C#, `StatusInvalidInput` in Go, `Status::invalid_input` in C++,
+`Status.invalidInput` in Dart and Swift, `"invalid_input"` in R, `:invalid_input` in Ruby and `QraceControlStatus.INVALID_INPUT`
 in the others. The variants of an enum lose the words they all start with. A name that the language keeps for itself, or
 that the layer has for something of its own, has a `_` after it: `abc_new` is `new_` in Java, JavaScript and C++. A
 parameter in C# has C#'s own mark instead, `@operator`.
@@ -298,7 +298,7 @@ parameter in C# has C#'s own mark instead, `@operator`.
 ### C++
 
 For C++17 or later, all of it headers over the header of the C ABI. The namespace is `<name>::generated`, and
-stands for the prefix of the types: `RfqSchedule` is `rfqontrol::generated::Schedule`. `api.hpp` has the functions
+stands for the prefix of the types: `QraceControlSchedule` is `qrace_control::generated::Schedule`. `api.hpp` has the functions
 and includes the rest: `enums.hpp` an `enum class` for each enum, `structs.hpp` a struct for each struct, and
 `handles.hpp` a `std::unique_ptr` for each handle, which frees it with the function the ABI has for that. A text or
 a value that may be left out is a `std::optional`. A failure is thrown as `Error`, or
@@ -306,12 +306,12 @@ a value that may be left out is a `std::optional`. A failure is thrown as `Error
 `std::invalid_argument`.
 
 ```cpp
-using namespace rfqontrol::generated;
+using namespace qrace_control::generated;
 
 const Schedule schedule = convert_to_schedule(program, nullptr);
 try {
     qasm_parse("qubit q;\n\n  ¤");
-} catch (const rfqontrol::Error& error) {
+} catch (const qrace::control::Error& error) {
     std::cout << error.line() << ":" << error.column() << ": " << error.what() << "\n";
 }
 ```
@@ -326,12 +326,12 @@ class of the functions, which throw `<Prefix>Exception`, or
 closes it. The layer needs `AllowUnsafeBlocks`, and the library where the system looks for one.
 
 ```csharp
-using var schedule = RfqApi.ConvertToSchedule(program, null);
+using var schedule = QraceControlApi.ConvertToSchedule(program, null);
 try
 {
-    RfqApi.QasmParse("qubit q;\n\n  ¤");
+    QraceControlApi.QasmParse("qubit q;\n\n  ¤");
 }
-catch (RfqontrolException error)
+catch (ControlException error)
 {
     Console.WriteLine($"{error.Kind} at {error.Line}:{error.Column}: {error.Message}");
 }
@@ -356,7 +356,7 @@ with a static method for each function, which throw `<Prefix>Exception`, or
 and a `Cleaner` frees one nobody closed.
 
 A layer that is [`internal`](#what-bindingstoml-states) is one file: `<Name>Layer`, a class that is not `public`, in the
-package of the class a failure is thrown as, with every other class nested in it, as `RfqontrolLayer.RfqApi`. Java
+package of the class a failure is thrown as, with every other class nested in it, as `QraceControlLayer.QraceControlApi`. Java
 keeps a class from a program only so, where the wrapper is not used as a module, and nested, the classes that two
 layers of one wrapper both have, as `Native`, do not meet.
 
@@ -365,15 +365,15 @@ and a value that does not fit is refused; a `uint64_t` or `size_t` is a `long`. 
 arrays as arrays, so two records with equal arrays are not `equals`.
 
 ```java
-try (RfqSchedule schedule = RfqApi.convertToSchedule(program, null)) {
-    RfqApi.qasmParse("qubit q;\n\n  ¤");
-} catch (RfqontrolException error) {
+try (QraceControlSchedule schedule = QraceControlApi.convertToSchedule(program, null)) {
+    QraceControlApi.qasmParse("qubit q;\n\n  ¤");
+} catch (ControlException error) {
     System.out.println(error.getKind() + " at " + error.getLine() + ":" + error.getColumn());
 }
 ```
 
 The library is the one of its name that the system finds, or the file the system property
-`<name>.library` names: `-Drfqontrol.library=/opt/lib/librfqontrol_ffi.so`. Java asks that
+`<name>.library` names: `-Dqrace-control.library=/opt/lib/libqrace_control_ffi.so`. Java asks that
 native access be allowed, with `--enable-native-access`. Its test is `LayerTests.java`, in the package of the wrapper, among those of
 [the package](./java.md), which compile the layer with every warning an error:
 
@@ -411,18 +411,18 @@ a text or a value that may be left out is a field that may be left out, not `nul
 has is refused, as the library must not be given one.
 
 ```ts
-import { qasmParse, RfqError, RfqStatus } from './generated/rfqontrol/index.js';
+import { qasmParse, QraceControlError, QraceControlStatus } from './generated/qrace_control/index.js';
 
 try {
   await qasmParse('qubit q;\n\n  ¤');
 } catch (error) {
-  if (error instanceof RfqError && error.kind === RfqStatus.INVALID_INPUT) {
+  if (error instanceof QraceControlError && error.kind === QraceControlStatus.INVALID_INPUT) {
     console.log(`${error.line}:${error.column}: ${error.message}`);
   }
 }
 ```
 
-The addon is the file the environment variable `<NAME>_ADDON` names, `RFQONTROL_ADDON`, or else
+The addon is the file the environment variable `<NAME>_ADDON` names, `QRACE_CONTROL_ADDON`, or else
 `<name>.node` beside `index.js`, where [the package](./javascript.md) puts it. Its test is
 `bindings/javascript/tests/layer.test.mts`, which runs with those of the package, once `npm ci` and
 `npm run build` have:
@@ -437,17 +437,17 @@ generator writes; clippy checks it as it checks every crate.
 ### Swift
 
 For Swift 6, compiled into the module of the wrapper over it: nothing of it is `public`, so a user of the wrapper does
-not see it. All of it is in an enum named after the ABI, `RfqontrolLayer`, which stands for the prefix of the types:
-`RfqSchedule` is `RfqontrolLayer.Schedule`. It imports the C header as a module, `CRfqontrol`, which the wrapper's
+not see it. All of it is in an enum named after the ABI, `QraceControlLayer`, which stands for the prefix of the types:
+`QraceControlSchedule` is `QraceControlLayer.Schedule`. It imports the C header as a module, `CQraceControl`, which the wrapper's
 package declares. A handle is a class that frees it when the last reference to it goes. A text or a value that may be
 left out is an optional, several results are a tuple, and a failure is thrown as `Failure`, or
 [the error of the wrapper](#the-error-of-a-wrapper).
 
 ```swift
-let schedule = try RfqontrolLayer.convertToSchedule(qasm: program, options: nil)
+let schedule = try QraceControlLayer.convertToSchedule(qasm: program, options: nil)
 do {
-    _ = try RfqontrolLayer.qasmParse(qasm: "qubit q;\n\n  ¤")
-} catch let error as RfqontrolError {
+    _ = try QraceControlLayer.qasmParse(qasm: "qubit q;\n\n  ¤")
+} catch let error as ControlError {
     print("\(error.line):\(error.column): \(error.message)")
 }
 ```
@@ -462,8 +462,8 @@ is a text, as `"json"`; several results are a named list. A number is a double, 
 double may not hold, is refused. `NULL` leaves out what may be left out.
 
 ```r
-schedule <- rfq_convert_to_schedule(program, NULL)
-tryCatch(rfq_qasm_parse("qubit q;\n\n  \u00a4"), rfqontrol_error = function(error) {
+schedule <- qrace_control_convert_to_schedule(program, NULL)
+tryCatch(qrace_control_qasm_parse("qubit q;\n\n  \u00a4"), control_error = function(error) {
   cat(error$line, error$column, conditionMessage(error))
 })
 ```
@@ -481,7 +481,7 @@ a value that does not fit in C is a `RangeError`. A `uint64_t` is the `int` of t
 final schedule = await layer.convertToSchedule(program, null);
 try {
   await layer.qasmParse('qubit q;\n\n  ¤');
-} on RfqontrolException catch (error) {
+} on ControlException catch (error) {
   print('${error.line}:${error.column}: ${error.message}');
 }
 ```
@@ -497,10 +497,10 @@ it is done. `fiddle` passes no struct by value: one of one or two `double`s is p
 refuses any other.
 
 ```ruby
-schedule = RfqontrolLayer.convert_to_schedule(program, nil)
+schedule = QraceControlLayer.convert_to_schedule(program, nil)
 begin
-  RfqontrolLayer.qasm_parse("qubit q;\n\n  ¤")
-rescue Rfqontrol::Error => e
+  QraceControlLayer.qasm_parse("qubit q;\n\n  ¤")
+rescue Qrace::Control::Error => e
   puts "#{e.line}:#{e.column}: #{e.message}"
 end
 ```
@@ -516,14 +516,14 @@ whose module `_library` must have a function `open_library(name: str)` that find
 `with`; one that a call still uses is freed after that call, and one alive at the end of Python is left to the system.
 A process that is forked frees only what it makes itself, and is not to use a handle that another thread was using at
 the fork. A call on a closed one is a `ValueError`, and a number that does not fit in C an `OverflowError`. Other
-threads run during a call, and an interrupt from the keyboard waits until it is done. rfqontrol's own package for
+threads run during a call, and an interrupt from the keyboard waits until it is done. qrace-control's own package for
 Python is written by hand, so the layer is only written for other libraries.
 
 ```python
 schedule = api.convert_to_schedule(program, None)
 try:
     api.qasm_parse("qubit q;\n\n  ¤")
-except RfqontrolError as error:
+except ControlError as error:
     print(f"{error.line}:{error.column}: {error}")
 ```
 
@@ -547,14 +547,14 @@ if err != nil {
 defer schedule.Close()
 ```
 
-rfqontrol has no layer of Go checked in, as [its wrapper](./go.md) is written by hand over the C header.
+qrace-control has no layer of Go checked in, as [its wrapper](./go.md) is written by hand over the C header.
 
 ### What a layer does not do yet
 
 Go takes a parameter of an enum only where the C header declares it as `enum Name`, as cbindgen does, and not by the
-name of a `typedef`, as those of `RfqFormat` are: the layer of rfqontrol itself does not compile.
+name of a `typedef`, as those of `QraceControlFormat` are: the layer of qrace-control itself does not compile.
 
-A parameter that is an enum's value passed as a `uint32_t`, as the strategy of `rfq_operation_loop`,
+A parameter that is an enum's value passed as a `uint32_t`, as the strategy of `qrace_control_operation_loop`,
 stays a number: the source does not say which enum it is. `abi.json` can say a handle among
 several results, which no ABI has, and which is refused when Dart is written.
 
@@ -587,9 +587,9 @@ comment at its top is not the generator's: it is left where it is, and `generate
 After changing a C ABI, write them again:
 
 ```sh
-RFQONTROL_UPDATE_BINDINGS=1 cargo test -p rfqontrol-bindgen --test generated
+QRACE_CONTROL_UPDATE_BINDINGS=1 cargo test -p qrace-control-bindgen --test generated
 ```
 
-`rfqontrol-bindgen abi <crate> --prefix <prefix> --check` and
-`rfqontrol-bindgen generate <abi.json> --language <language> --output <folder> --check` do the
+`qrace-control-bindgen abi <crate> --prefix <prefix> --check` and
+`qrace-control-bindgen generate <abi.json> --language <language> --output <folder> --check` do the
 same checks for one crate and one language, for a library outside this repository.

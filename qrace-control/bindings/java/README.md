@@ -1,22 +1,22 @@
-# rfqontrol for Java
+# qrace-control for Java
 
 OpenQASM 3 programs compiled for Qblox clusters and run on them, on the JVM, with no Python. A twin of a chip stands
 in where there is no hardware.
 
-> `placeholder:rfqontrol` stands for the name of the package, which is not chosen yet. Nothing is published.
+> Nothing is published yet.
 
 ```java
 import java.nio.file.Files;
 import java.nio.file.Path;
-import rfqontrol.AcquisitionResult;
-import rfqontrol.Chip;
-import rfqontrol.Cluster;
-import rfqontrol.CompileOptions;
-import rfqontrol.Compiler;
-import rfqontrol.DeviceConfig;
-import rfqontrol.HardwareConfig;
-import rfqontrol.Twin;
-import rfqontrol.Wiring;
+import qrace.control.AcquisitionResult;
+import qrace.control.Chip;
+import qrace.control.Cluster;
+import qrace.control.CompileOptions;
+import qrace.control.Compiler;
+import qrace.control.DeviceConfig;
+import qrace.control.HardwareConfig;
+import qrace.control.Twin;
+import qrace.control.Wiring;
 
 public class Bell {
     public static void main(String[] args) throws Exception {

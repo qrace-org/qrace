@@ -8,8 +8,8 @@ for TypeScript. It compiles programs and schedules, runs them on a cluster, sets
 ```js
 import { readFileSync } from 'node:fs';
 
-import { Cluster, compile, DeviceConfig, HardwareConfig } from '@placeholder/rfqontrol';
-import { Chip, Twin, Wiring } from '@placeholder/rfqontrol/twin';
+import { Cluster, compile, DeviceConfig, HardwareConfig } from '@qrace/control';
+import { Chip, Twin, Wiring } from '@qrace/control/twin';
 
 const program = readFileSync('bell.qasm', 'utf8');
 const device = DeviceConfig.fromFile('device.json');
@@ -29,7 +29,7 @@ connect to the address of the cluster: `Cluster.connect('192.168.0.2')`.
 
 ## Install
 
-`@placeholder/rfqontrol` stands for the name of the package, which is not chosen yet, and nothing is published.
+Nothing is published yet.
 Until it is, build it from a checkout, with a Rust toolchain and Node 22 or later:
 
 ```sh
@@ -64,7 +64,7 @@ The options of `compile` may each be left out.
 | `maxOperations` | The most operations the program may come to, those inside loops counted once. |
 
 ```js
-import { compile, DeviceConfig, HardwareConfig } from '@placeholder/rfqontrol';
+import { compile, DeviceConfig, HardwareConfig } from '@qrace/control';
 
 const program = `
 include "stdgates.inc";
@@ -130,7 +130,7 @@ the `repetitions` its values hold. A value that nothing was acquired for is `NaN
 
 ## Schedules
 
-A schedule is built of the [operations](./schedule.md) of `@placeholder/rfqontrol/operations`, or read from a
+A schedule is built of the [operations](./schedule.md) of `@qrace/control/operations`, or read from a
 file, placed in time with the device configuration and compiled for the clusters:
 
 ```js
@@ -140,8 +140,8 @@ import {
   DeviceConfig,
   HardwareConfig,
   ScheduleBuilder,
-} from '@placeholder/rfqontrol';
-import { measure, reset, x } from '@placeholder/rfqontrol/operations';
+} from '@qrace/control';
+import { measure, reset, x } from '@qrace/control/operations';
 
 const builder = new ScheduleBuilder({ name: 'excite', repetitions: 100 });
 builder.add(reset({ qubits: ['q0'] }));
@@ -155,7 +155,7 @@ console.log(compiled.clusters.keys());
 
 | JavaScript | Gives |
 | --- | --- |
-| `@placeholder/rfqontrol/operations` | A function for each operation, with Python's name in camel case and its fields as one object: `LoopOperation` is `loopOperation({ body, repetitions })`, and so on. Each gives an `Operation`. A `Schedule` is an operation too. |
+| `@qrace/control/operations` | A function for each operation, with Python's name in camel case and its fields as one object: `LoopOperation` is `loopOperation({ body, repetitions })`, and so on. Each gives an `Operation`. A `Schedule` is an operation too. |
 | `new ScheduleBuilder({ name, repetitions, clocks, duration })` | `add(operation, { label, relTime, refOp, refPt, refPtNew, timingConstraints })` places one, and gives the builder back; `build()` gives the `Schedule`, and `length` how many were added. |
 | A timing constraint, `{ relTime, refSchedulable, refPt, refPtNew }` | When an operation starts relative to another; `refPt` and `refPtNew` are `'start'`, `'center'` or `'end'`. |
 | `Schedule`, `TimedSchedule` | Read with `fromFile(path)` or `fromJson(text)`, and written with `toJson()`. `schedule.withRepetitions(n)` is a copy run `n` times. |
@@ -181,8 +181,8 @@ The settings are read and set with `setReferenceSource`, `setModuleParameter` an
 ## SPI racks
 
 ```js
-import { SpiRack } from '@placeholder/rfqontrol';
-import { Chip, Twin, Wiring } from '@placeholder/rfqontrol/twin';
+import { SpiRack } from '@qrace/control';
+import { Chip, Twin, Wiring } from '@qrace/control/twin';
 
 const twin = await Twin.start(Chip.fromFile('chip.toml'), Wiring.fromFile('wiring.toml'));
 // In the laboratory this is a serial port, such as `/dev/ttyACM0`.
@@ -208,7 +208,7 @@ The calls of a [rack](./spi-rack.md) take turns, and the event loop goes on whil
 
 ## The twin
 
-`@placeholder/rfqontrol/twin` is a module of its own, so that a program for a real cluster does not load it.
+`@qrace/control/twin` is a module of its own, so that a program for a real cluster does not load it.
 
 | JavaScript | Gives |
 | --- | --- |
@@ -223,21 +223,21 @@ clusters connect to it.
 
 ## Errors
 
-Whatever is refused, or fails, throws an `RfqontrolError`, or rejects the promise with one; only a file that cannot
+Whatever is refused, or fails, throws a `ControlError`, or rejects the promise with one; only a file that cannot
 be read is an error of Node's. Its `kind` is
 `'connection'`, `'timeout'`, `'protocol'`, `'instrument'`, `'unsupported'`, `'invalid input'`, `'stopped'` or
 `'internal error'`. A mistake in a program has the `line` and the `column` it is at, from 1, and for many
 refusals a [`detail`](./errors.md) that says what it is about.
 
 ```js
-import { compile, DeviceConfig, HardwareConfig, RfqontrolError } from '@placeholder/rfqontrol';
+import { compile, DeviceConfig, HardwareConfig, ControlError } from '@qrace/control';
 
 const device = DeviceConfig.fromFile('device.json');
 const hardware = HardwareConfig.fromFile('hardware.json');
 try {
   await compile('qubit q;\nflip q;', device, hardware);
 } catch (error) {
-  if (error instanceof RfqontrolError) {
+  if (error instanceof ControlError) {
     console.log(error.kind, error.line, error.message);
   }
 }

@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! Compares what rfqontrol compiles with what qblox-scheduler compiled from the same schedule
+//! Compares what qrace-control compiles with what qblox-scheduler compiled from the same schedule
 //! and hardware configuration.
 //!
 //! The fixtures are written by `tests/reference/qblox_compile_fixtures.py` from the scenarios
@@ -20,10 +20,10 @@
 use std::fs;
 use std::path::PathBuf;
 
-use rfqontrol_error::{ErrorKind, Result};
-use rfqontrol_qblox::compile::{CompiledInstructions, compile};
-use rfqontrol_qblox::config::HardwareConfig;
-use rfqontrol_schedule::{QuantumDevice, Schedule, TimedSchedule, compile_to_device};
+use qrace_control_error::{ErrorKind, Result};
+use qrace_control_qblox::compile::{CompiledInstructions, compile};
+use qrace_control_qblox::config::HardwareConfig;
+use qrace_control_schedule::{QuantumDevice, Schedule, TimedSchedule, compile_to_device};
 use serde_json::Value;
 
 /// How far a sample may be from the reference's: both are sums of a few rounded terms.
@@ -151,7 +151,7 @@ fn is_same(ours: &Value, reference: &Value) -> bool {
 }
 
 /// Waveforms by index. qblox-scheduler names them by a hash of their samples; the fixtures and
-/// rfqontrol name them by index.
+/// qrace-control name them by index.
 fn get_by_index(waveforms: &Value) -> Vec<(u64, Value)> {
     let mut by_index: Vec<(u64, Value)> = waveforms
         .as_object()
@@ -198,7 +198,7 @@ fn get_differences(
     let mut differences = Vec::new();
     let ours = serde_json::to_value(ours).unwrap();
     // What the local oscillators outside the clusters are set to is beside the clusters.
-    // qblox-scheduler writes a power that is not given as null; rfqontrol leaves it out.
+    // qblox-scheduler writes a power that is not given as null; qrace-control leaves it out.
     let get_generic = |compiled: &Value| -> Vec<(String, Value)> {
         let settings = compiled.get(GENERIC).and_then(Value::as_object);
         let settings = settings.into_iter().flatten();
@@ -336,7 +336,7 @@ fn compare_sequencers(
     if !is_timetag && !ours["settings"]["timetag"].is_null() {
         differences.push(format!("{place}: it has the settings of a QTM"));
     }
-    // qblox-scheduler leaves unset what rfqontrol sets to what the cluster starts with: that
+    // qblox-scheduler leaves unset what qrace-control sets to what the cluster starts with: that
     // nothing is sent, and that one trigger is a result of 1.
     let name = "thresholded_acq_trigger_write_en";
     let is_sent = reference[name].as_bool().unwrap_or(false);

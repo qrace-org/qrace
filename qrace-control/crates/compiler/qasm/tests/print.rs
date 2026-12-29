@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,7 +14,7 @@
 
 mod utils;
 
-use rfqontrol_qasm::{format, parse};
+use qrace_control_qasm::{format, parse};
 use serde_json::Value;
 
 use utils::get_cases;
@@ -418,7 +418,7 @@ fn an_annotation_is_written_on_the_line_before_its_statement() {
 /// In a calibration the keyword of an annotation ends at its first dot.
 #[test]
 fn an_annotation_in_a_calibration_reads_back_with_its_keyword_and_command() {
-    let program = "cal {\n@rfqontrol.clock q0.ro\nplay(f, w);\n}";
+    let program = "cal {\n@qrace.clock q0.ro\nplay(f, w);\n}";
 
     let printed = parse(program).unwrap().to_string();
 
@@ -428,7 +428,7 @@ fn an_annotation_in_a_calibration_reads_back_with_its_keyword_and_command() {
 #[test]
 fn an_expression_is_written_alone() {
     let tree = parse("rx(pi / 2 + theta) q;").unwrap();
-    let rfqontrol_qasm::ast::StatementKind::QuantumGate { arguments, .. } =
+    let qrace_control_qasm::ast::StatementKind::QuantumGate { arguments, .. } =
         &tree.statements[0].kind
     else {
         panic!("not a gate");

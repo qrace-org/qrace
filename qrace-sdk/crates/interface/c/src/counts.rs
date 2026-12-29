@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -15,18 +15,18 @@
 
 use std::ffi::{CString, c_char};
 
-use alqontrol::{Counts, Result};
+use qrace_sdk::{Counts, Result};
 
 use crate::arrays::{get_array, pair};
-use crate::error::{AlqStatus, get_invalid, run};
+use crate::error::{QraceStatus, get_invalid, run};
 use crate::handles::{free, get, put, set};
 use crate::text::{get_c_string, get_texts};
 
 /// A count for each key, in the order of the keys as text: how many shots measured each value
 /// of the bits, or how many of each operation a circuit has.
-pub struct AlqCounts {
+pub struct QraceCounts {
     pub(crate) counts: Counts,
-    /// Each key as C reads text, which an `AlqCount` points to, and its count.
+    /// Each key as C reads text, which an `QraceCount` points to, and its count.
     entries: Vec<(CString, u64)>,
 }
 
@@ -34,7 +34,7 @@ pub struct AlqCounts {
 /// an operation and how many of it a circuit has.
 #[repr(C)]
 #[derive(Debug)]
-pub struct AlqCount {
+pub struct QraceCount {
     /// A value of the bits is written as Qiskit writes it: a character a bit, the first bit of
     /// a register last, and the registers apart by a space, the first register last.
     /// Zero-terminated text the counts own, valid until the counts are freed.
@@ -45,28 +45,28 @@ pub struct AlqCount {
 /// Makes counts of keys from elsewhere, as those a device measured: `values[i]` is the count of
 /// `keys[i]`. They are drawn and asked of an observable as those of a simulation are.
 ///
-/// On success `*counts` is a handle to free with `alq_counts_free`; on failure it is null. Keys
-/// and values that are not as many are `ALQ_INVALID_INPUT`, and so is a key given twice.
+/// On success `*counts` is a handle to free with `qrace_counts_free`; on failure it is null. Keys
+/// and values that are not as many are `QRACE_INVALID_INPUT`, and so is a key given twice.
 ///
 /// # Safety
 ///
 /// `keys` must point to `key_count` pointers to zero-terminated text, `values` to `value_count`
 /// numbers, and `counts` to memory a pointer can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_counts_from_list(
+pub unsafe extern "C" fn qrace_counts_from_list(
     keys: *const *const c_char,
     key_count: usize,
     values: *const u64,
     value_count: usize,
-    counts: *mut *mut AlqCounts,
-) -> AlqStatus {
+    counts: *mut *mut QraceCounts,
+) -> QraceStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put(counts, "counts", || {
             let keys = get_texts(keys, key_count, "keys")?;
             let values = get_array(values, value_count, "values")?;
             let entries = pair(&keys, values, ["keys", "values"])?;
-            AlqCounts::new(get_counts(&entries)?)
+            QraceCounts::new(get_counts(&entries)?)
         })
     }
 }
@@ -79,10 +79,10 @@ pub unsafe extern "C" fn alq_counts_from_list(
 /// `counts` must be a handle of counts, and `count` must point to memory a `size_t` can be
 /// written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_counts_get_count(
-    counts: *const AlqCounts,
+pub unsafe extern "C" fn qrace_counts_get_count(
+    counts: *const QraceCounts,
     count: *mut usize,
-) -> AlqStatus {
+) -> QraceStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         let counts = unsafe { get(counts, "counts") }?;
@@ -96,14 +96,14 @@ pub unsafe extern "C" fn alq_counts_get_count(
 ///
 /// # Safety
 ///
-/// `counts` must be a handle of counts, and `entry` must point to memory an `AlqCount` can be
+/// `counts` must be a handle of counts, and `entry` must point to memory an `QraceCount` can be
 /// written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_counts_get(
-    counts: *const AlqCounts,
+pub unsafe extern "C" fn qrace_counts_get(
+    counts: *const QraceCounts,
     index: usize,
-    entry: *mut AlqCount,
-) -> AlqStatus {
+    entry: *mut QraceCount,
+) -> QraceStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         let counts = unsafe { get(counts, "counts") }?;
@@ -112,7 +112,7 @@ pub unsafe extern "C" fn alq_counts_get(
             let message = format!("there is no key {index}: the counts have {length}");
             return Err(get_invalid(message));
         };
-        let found = AlqCount {
+        let found = QraceCount {
             key: key.as_ptr(),
             count: *count,
         };
@@ -127,12 +127,12 @@ pub unsafe extern "C" fn alq_counts_get(
 ///
 /// `counts` must be null or a handle of counts that was not freed before.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_counts_free(counts: *mut AlqCounts) {
+pub unsafe extern "C" fn qrace_counts_free(counts: *mut QraceCounts) {
     // SAFETY: as the caller guarantees.
     unsafe { free(counts) }
 }
 
-impl AlqCounts {
+impl QraceCounts {
     /// Counts with the keys C borrows from their handle.
     pub(crate) fn new(counts: Counts) -> Result<Self> {
         let mut entries = Vec::with_capacity(counts.len());

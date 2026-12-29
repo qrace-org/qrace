@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,7 +12,7 @@
 
 import 'counts.dart';
 import 'errors.dart';
-import 'generated/alqontrol/api.dart' as layer;
+import 'generated/qrace/api.dart' as layer;
 import 'instructions.dart';
 
 /// Some qubits, or some bits, under one name: a program calls them that.
@@ -181,7 +181,7 @@ final class QuantumCircuit {
   /// cannot be measured, those before it are.
   void measure(List<int> qubits, List<int> clbits) {
     if (qubits.length != clbits.length) {
-      throw AlqontrolException(
+      throw QraceException(
         ErrorKind.invalidInput,
         'invalid input: ${qubits.length} qubits cannot be measured into ${clbits.length} bits',
       );

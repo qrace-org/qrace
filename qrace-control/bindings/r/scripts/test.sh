@@ -1,7 +1,7 @@
 #!/bin/sh
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -17,7 +17,7 @@ set -eu
 
 r_dir=$(cd "$(dirname "$0")/.." && pwd)
 archive=$("$r_dir/scripts/build-package.sh")
-cargo build --release --locked --package rfqontrol-emulator --manifest-path "$r_dir/../../Cargo.toml"
+cargo build --release --locked --package qrace-control-emulator --manifest-path "$r_dir/../../Cargo.toml"
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
 export R_LIBS="$work_dir"

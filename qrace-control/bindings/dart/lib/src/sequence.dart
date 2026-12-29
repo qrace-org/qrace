@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -13,10 +13,10 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'generated/rfqontrol/api.dart' as layer;
-import 'generated/rfqontrol/enums.dart' show Format;
-import 'generated/rfqontrol/handles.dart' as handles;
-import 'generated/rfqontrol/structs.dart' as structs;
+import 'generated/qrace_control/api.dart' as layer;
+import 'generated/qrace_control/enums.dart' show Format;
+import 'generated/qrace_control/handles.dart' as handles;
+import 'generated/qrace_control/structs.dart' as structs;
 
 /// The samples a program plays or weighs with, each from -1 to 1, and the [index] the program refers to them by.
 /// Left out, the cluster picks one.

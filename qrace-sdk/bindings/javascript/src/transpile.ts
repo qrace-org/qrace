@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-import type { AlqCoupling, AlqTarget, AlqTranspileOptions } from '../generated/alqontrol/index.js';
+import type { QraceCoupling, QraceTarget, QraceTranspileOptions } from '../generated/qrace/index.js';
 import {
   checkBoolean,
   checkCount,
@@ -33,7 +33,7 @@ const LEVELS = [0, 1, 2, 3];
 
 /** A device, as a circuit is fitted to it: its qubits, its gates and which qubits are coupled. */
 export class Target {
-  readonly #handle: AlqTarget;
+  readonly #handle: QraceTarget;
 
   /**
    * A device of `numQubits` qubits, counted from 0. A gate can be on the pairs of qubits in
@@ -46,13 +46,13 @@ export class Target {
     basisGates: readonly string[],
   );
   /** @internal */
-  constructor(handle: AlqTarget);
+  constructor(handle: QraceTarget);
   constructor(
-    numQubitsOrHandle: number | AlqTarget,
+    numQubitsOrHandle: number | QraceTarget,
     couplingMap?: readonly (readonly [number, number])[],
     basisGates?: readonly string[],
   ) {
-    if (numQubitsOrHandle instanceof native.AlqTarget) {
+    if (numQubitsOrHandle instanceof native.QraceTarget) {
       this.#handle = numQubitsOrHandle;
       return;
     }
@@ -64,7 +64,7 @@ export class Target {
   }
 
   /**
-   * The device a device configuration of rfqontrol describes, from the text of its JSON or YAML
+   * The device a device configuration of qrace-control describes, from the text of its JSON or YAML
    * file. Qubits and couplings that are not calibrated are left out.
    */
   static fromDeviceConfig(text: string): Target {
@@ -72,7 +72,7 @@ export class Target {
   }
 
   /** @internal */
-  get handle(): AlqTarget {
+  get handle(): QraceTarget {
     return checkOpen(this.#handle, 'target');
   }
 
@@ -147,7 +147,7 @@ export async function transpile(
 }
 
 /** Copies options into the library, for the caller to close. */
-function writeOptions(options: TranspileOptions): AlqTranspileOptions {
+function writeOptions(options: TranspileOptions): QraceTranspileOptions {
   checkOptions(options, 'options', OPTION_NAMES);
   const { optimizationLevel, initialLayout, shouldResetQubits } = options;
   const handle = native.transpileOptionsNew();
@@ -176,7 +176,7 @@ function checkLevel(level: number): number {
   return level;
 }
 
-function readCoupling(pair: unknown): AlqCoupling {
+function readCoupling(pair: unknown): QraceCoupling {
   const qubits = checkCounts(pair, 'a pair of couplingMap', 'a qubit of couplingMap');
   if (qubits.length !== 2) {
     throw refuse(`a pair of couplingMap has 2 qubits, not ${qubits.length}`);

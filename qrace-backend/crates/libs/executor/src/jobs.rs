@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -14,12 +14,14 @@
 
 use std::path::{Path, PathBuf};
 
-use bcc_circuits::CircuitJobParams;
-use bcc_results::{NativeConfig, QuantumJob, save_job_in_hdf5};
 use indexmap::IndexMap;
+use qrace_backend_circuits::CircuitJobParams;
+use qrace_backend_results::{NativeConfig, QuantumJob, save_job_in_hdf5};
 use serde::{Deserialize, Serialize};
 
-use crate::{ExecutorError, ExperimentLogger, RfqontrolExecutor, create_exp_folder, generate_tuid};
+use crate::{
+    ExecutorError, ExperimentLogger, QraceControlExecutor, create_exp_folder, generate_tuid,
+};
 
 const MEMORY_SLOT_SIZE: i64 = 100;
 
@@ -48,7 +50,7 @@ pub fn create_experiment_folder(data_dir: &Path) -> Result<(String, PathBuf), Ex
 /// Compiles a gate-level job's circuits, but does not run them yet: gets the seconds they
 /// would take and the file of the experiments' metadata
 pub fn preprocess_circuits(
-    executor: &RfqontrolExecutor,
+    executor: &QraceControlExecutor,
     params: &CircuitJobParams,
     job_id: &str,
     results_folder: &Path,
@@ -109,7 +111,7 @@ fn write_metadata(
 
 /// Runs the preprocessed job's experiments, and gets the path of their results file
 pub fn run_job(
-    executor: &RfqontrolExecutor,
+    executor: &QraceControlExecutor,
     job_id: &str,
     inputs_folder: &Path,
 ) -> Result<PathBuf, ExecutorError> {
@@ -146,7 +148,7 @@ fn read_metadata(file: &Path) -> Result<ExperimentMetadata, ExecutorError> {
 
 /// Runs the job's experiments, compiled again, and gets the job with their results
 fn run_experiments(
-    executor: &RfqontrolExecutor,
+    executor: &QraceControlExecutor,
     job_id: &str,
     metadata: &ExperimentMetadata,
     logger: &ExperimentLogger,

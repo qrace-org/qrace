@@ -6,7 +6,7 @@ own casing.
 > The package has no name on pub.dev yet. Nothing is published.
 
 ```dart
-import 'package:alqontrol/alqontrol.dart';
+import 'package:qrace/qrace.dart';
 
 Future<void> main() async {
   final circuit = QuantumCircuit(2, 2)
@@ -31,16 +31,16 @@ Until it is published, a package is made from the repository, for the system it 
 tar -xzf "$(bindings/dart/scripts/build-package.sh)" -C ..
 ```
 
-That unpacks the folder `alqontrol` beside the repository's own, and a program names it in its `pubspec.yaml`:
+That unpacks the folder `qrace` beside the repository's own, and a program names it in its `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  alqontrol:
-    path: /path/to/alqontrol
+  qrace:
+    path: /path/to/qrace
 ```
 
 A program that is compiled, by `dart compile exe`, looks for the library beside itself: copy
-`lib/src/native/<system>/libalqontrol_ffi.so`, or `.dylib` on macOS, there. No Flutter app has been tried with the
+`lib/src/native/<system>/libqrace_ffi.so`, or `.dylib` on macOS, there. No Flutter app has been tried with the
 package, which does not have Flutter bundle the library.
 
 The program above is `bindings/dart/example/bell.dart`.
@@ -77,7 +77,7 @@ What adds to a circuit gives nothing back: a cascade, `..`, adds one thing after
 ## Simulating
 
 ```dart
-import 'package:alqontrol/alqontrol.dart';
+import 'package:qrace/qrace.dart';
 
 Future<void> main() async {
   final circuit = QuantumCircuit(2)
@@ -111,7 +111,7 @@ runs.
 ## States and observables
 
 ```dart
-import 'package:alqontrol/alqontrol.dart';
+import 'package:qrace/qrace.dart';
 
 Future<void> main() async {
   final circuit = QuantumCircuit(2)
@@ -141,7 +141,7 @@ Future<void> main() async {
 `getGradient` gives how fast the value of an observable grows with each parameter, for an optimizer that goes downhill:
 
 ```dart
-import 'package:alqontrol/alqontrol.dart';
+import 'package:qrace/qrace.dart';
 
 Future<void> main() async {
   final energy = SparsePauliOp.fromList([('ZZ', 1), ('XI', 0.5), ('IX', 0.5)]);
@@ -166,7 +166,7 @@ It is a list with a number a parameter, in the order of `circuit.parameters`. Ev
 [Ready-made circuits](algorithms.md) says what each is for. In Dart each is a function that gives a `QuantumCircuit`:
 
 ```dart
-import 'package:alqontrol/alqontrol.dart';
+import 'package:qrace/qrace.dart';
 
 Future<void> main() async {
   final step = groverOperator(groverOracle(['10110']));
@@ -196,7 +196,7 @@ They are made by the call itself, not in an isolate, though a large one takes se
 ## Fitting a circuit to a device
 
 ```dart
-import 'package:alqontrol/alqontrol.dart';
+import 'package:qrace/qrace.dart';
 
 Future<void> main() async {
   final circuit = QuantumCircuit(3)
@@ -217,18 +217,18 @@ Future<void> main() async {
 | | |
 |---|---|
 | `Target(numQubits, couplingMap, basisGates)` | A device of qubits numbered from 0 |
-| `Target.fromDeviceConfig(text)` | The one a device configuration of rfqontrol describes, in JSON or YAML |
+| `Target.fromDeviceConfig(text)` | The one a device configuration of qrace-control describes, in JSON or YAML |
 | `target.qubits`, `target.couplingMap` | The numbers of its qubits, and the pairs of them a gate can be on |
 | `transpile(circuit, target)` | A future of the `circuit`, on hardware qubits, its `initialLayout` and its `finalLayout` |
 
 The options of `transpile` are `optimizationLevel`, from 0 to 3 and 2 if left out, `initialLayout`, a list of the
 target's qubits, and `shouldResetQubits`, which is `true` if left out.
 
-rfqontrol [runs the fitted circuit](../running-on-hardware.md) and gives, for each bit, a 0 or a 1 for every
+qrace-control [runs the fitted circuit](../running-on-hardware.md) and gives, for each bit, a 0 or a 1 for every
 measurement into it, shot by shot. `getCountsOfShots` counts them under the keys a simulation has:
 
 ```dart
-import 'package:alqontrol/alqontrol.dart';
+import 'package:qrace/qrace.dart';
 
 void main() {
   final circuit = QuantumCircuit.fromQasm(r'bit[2] c; c[0] = measure $0; c[1] = measure $1;');
@@ -247,7 +247,7 @@ The circuit is the one that ran, that of `transpile`.
 A [backend](provider.md) is a quantum computer that takes circuits as jobs, through a server at any address:
 
 ```dart,ignore
-import 'package:alqontrol/alqontrol.dart';
+import 'package:qrace/qrace.dart';
 
 Future<void> main() async {
   final backend = await Provider('http://localhost:8002', token: 'my-app-token').getBackend('sim_2q');
@@ -277,22 +277,22 @@ A `timeout` ends a wait, and the job goes on.
 
 ## Errors
 
-What the library refuses is thrown as an `AlqontrolException`:
+What the library refuses is thrown as an `QraceException`:
 
 ```dart
-import 'package:alqontrol/alqontrol.dart';
+import 'package:qrace/qrace.dart';
 
 void main() {
   try {
     QuantumCircuit.fromQasm('qubit q;\nh q');
-  } on AlqontrolException catch (error) {
+  } on QraceException catch (error) {
     print('${error.line}:${error.column}: ${error.message}');
   }
 }
 ```
 
 `line` and `column` are where in a program the mistake is, from 1, and 0 if it is in none. `kind` is
-`ErrorKind.invalidInput`, `unsupported` or `internal`, a fault of alqontrol's own. A provider and what comes from it
+`ErrorKind.invalidInput`, `unsupported` or `internal`, a fault of qrace's own. A provider and what comes from it
 also have `connectionError`, `timeout` and `backendError`, for a [job that failed](provider.md#what-goes-wrong) too.
 
 A number the library has no room for, such as a qubit below 0, is a `RangeError`, and the use of a circuit that is
@@ -306,7 +306,7 @@ be in no hurry: a state of 20 qubits takes 16 MiB, and one of 28 takes 4 GiB. `c
 worth it where a loop makes large ones:
 
 ```dart
-import 'package:alqontrol/alqontrol.dart';
+import 'package:qrace/qrace.dart';
 
 Future<void> main() async {
   for (var numQubits = 1; numQubits <= 20; numQubits++) {

@@ -3,13 +3,13 @@ requires = ["maturin>=1.9,<2"]
 build-backend = "maturin"
 
 [project]
-name = "rfqontrol-tuner"
-description = "Tunes superconducting qubits through rfqontrol"
+name = "qrace-tuner"
+description = "Tunes superconducting qubits through qrace-control"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"
 dynamic = ["version"]
-dependencies = ["numpy>=1.24", "rfqontrol"]
+dependencies = ["numpy>=1.24", "qrace-control"]
 classifiers = [
     "Programming Language :: Rust",
     "Programming Language :: Python :: 3",
@@ -19,12 +19,12 @@ classifiers = [
 [dependency-groups]
 dev = ["pytest>=8"]
 
-# A session takes rfqontrol's hardware configuration, and the tests use its twin.
+# A session takes qrace-control's hardware configuration, and the tests use its twin.
 [tool.uv.sources]
-rfqontrol = { path = "../../../qrace-control/bindings/python" }
+qrace-control = { path = "../../../qrace-control/bindings/python" }
 
 [tool.maturin]
-module-name = "rfqontrol_tuner._native"
+module-name = "qrace.tuner._native"
 python-source = "python"
 
 # Rebuild the extension when Rust sources change, not only when this file does.

@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -17,8 +17,8 @@ use std::hash::{DefaultHasher, Hash};
 
 use pyo3::prelude::*;
 use pyo3::types::{PyBool, PyFloat, PyInt, PyList};
-use rfqontrol::qasm::parse;
-use rfqontrol::schedule::{
+use qrace_control::qasm::parse;
+use qrace_control::schedule::{
     ConversionOptions, Input, Schedule as RustSchedule, convert_to_schedule_with,
 };
 
@@ -172,7 +172,7 @@ pub(crate) fn compile(
         max_operations,
     )?;
     let compiled = py
-        .detach(|| rfqontrol::compile_with(program, repetitions, device, hardware, &options))
+        .detach(|| qrace_control::compile_with(program, repetitions, device, hardware, &options))
         .map_err(|error| to_py_err(&error))?;
     CompiledInstructions::new(py, compiled)
 }
@@ -182,7 +182,7 @@ fn convert_program(
     program: &str,
     options: &ConversionOptions,
     repetitions: Option<u32>,
-) -> rfqontrol::Result<RustSchedule> {
+) -> qrace_control::Result<RustSchedule> {
     let tree = parse(program)?;
     let mut schedule = convert_to_schedule_with(&tree, options)?;
     if let Some(repetitions) = repetitions {

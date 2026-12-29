@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -13,7 +13,7 @@
 //! Sets a current or a voltage on an SPI rack and reads it back.
 //!
 //! ```text
-//! cargo run -p rfqontrol-emulator -- spirack --module 2=s4g --module 4=d5a
+//! cargo run -p qrace-control-emulator -- spirack --module 2=s4g --module 4=d5a
 //! cargo run --example set_spi_rack -- /dev/ttys004 2 S4g 0 1.5e-3
 //! ```
 //!
@@ -24,8 +24,8 @@ use std::env;
 use std::process::ExitCode;
 use std::time::Duration;
 
-use rfqontrol::spirack::{ModuleType, SpiRack};
-use rfqontrol::{Error, ErrorKind, Result};
+use qrace_control::spirack::{ModuleType, SpiRack};
+use qrace_control::{Error, ErrorKind, Result};
 
 const TIMEOUT: Duration = Duration::from_secs(1);
 const USAGE: &str = "usage: set_spi_rack <port> <module address> <S4g or D5a> <dac> <value>";

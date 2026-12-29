@@ -1,14 +1,14 @@
 # C#
 
-The package is in `bindings/csharp`, for .NET 8 or later. It is written by hand over a low layer that rfqontrol's
+The package is in `bindings/csharp`, for .NET 8 or later. It is written by hand over a low layer that qrace-control's
 generator makes from the [C ABI](c-abi.md), and does what [the session](session.md) does in Rust.
 
 ```csharp
-using RfqontrolTuner;
+using Qrace.Tuner;
 
-using var chip = Rfqontrol.Chip.FromFile("chip.toml");
-using var wiring = Rfqontrol.Wiring.FromFile("wiring.toml");
-using var twin = Rfqontrol.Twin.Start(chip, wiring, new Rfqontrol.TwinOptions { Cluster = "cluster0" });
+using var chip = Qrace.Control.Chip.FromFile("chip.toml");
+using var wiring = Qrace.Control.Wiring.FromFile("wiring.toml");
+using var twin = Qrace.Control.Twin.Start(chip, wiring, new Qrace.Control.TwinOptions { Cluster = "cluster0" });
 
 using var deviceConfig = DeviceConfig.FromFile("device_config.toml");
 using var nodeConfig = NodeConfig.FromFile("node_config.toml");
@@ -29,16 +29,16 @@ foreach (var run in session.Tune("rabi_oscillations"))
         Console.WriteLine($"{run.Node}: {name} = {fit.Value}");
     }
 }
-Console.WriteLine(session.GetDeviceFile()); // the calibrated gates, for rfqontrol
+Console.WriteLine(session.GetDeviceFile()); // the calibrated gates, for qrace-control
 ```
 
-The files are in `crates/tuner/tests/chips/two_transmons`. The twin is that of rfqontrol's package, whose names are
+The files are in `crates/tuner/tests/chips/two_transmons`. The twin is that of qrace-control's package, whose names are
 written in full, as both packages have a `DeviceConfig`. With real instruments, leave it out and give the session the
 address of each cluster: `["cluster0"] = "192.168.0.2"`.
 
 ## Install
 
-`Placeholder.RfqontrolTuner` stands for the name of the package, which is not chosen yet, and nothing is published.
+Nothing is published yet.
 Build it from a checkout, with a Rust toolchain:
 
 ```sh
@@ -89,7 +89,7 @@ Threads may share a session. A call waits for the one before it, but while a tun
 | `RunNode(node)` | Runs one node, calibrated or not, and gives its `NodeRun`. |
 | `Stop()` | Asks a tune to stop before its next node, and a coupler's node, of a tune or of `RunNode`, before its next current. The call that runs it then throws an exception of the kind `Stopped`. |
 | `GetDeviceState()` | Gives what was found so far, to save with `ToJson()` or start a later session from. |
-| `GetDeviceFile()` | Gives the calibrated gates as OpenPulse, for a program of rfqontrol to include as `device.inc`. |
+| `GetDeviceFile()` | Gives the calibrated gates as OpenPulse, for a program of qrace-control to include as `device.inc`. |
 | `Dispose()` | Closes the connections. A tune is stopped, as by `Stop()`, and they close as it ends. |
 
 `onProgress`, which may be left out, is told as each node starts and as it ends. It is given the `Node`, its `Elements`
@@ -108,7 +108,7 @@ and `Variables` by name. A variable is a `ComplexVariable` for I and Q, whose `V
 `Recordings.Analyse(node, folder, element)` finds in it what the node would:
 
 ```csharp
-using RfqontrolTuner;
+using Qrace.Tuner;
 
 var folder = "../../data/resonator_spectroscopy/20240904-151511-375";
 var fits = Recordings.Analyse("resonator_spectroscopy", folder, "q06");
@@ -117,7 +117,7 @@ Console.WriteLine(fits["frequency"].Value);
 
 ## Errors
 
-What the library refuses, and what fails on an instrument, is an `RfqontrolTunerException`. Its `Message` says why, and
+What the library refuses, and what fails on an instrument, is a `TunerException`. Its `Message` says why, and
 its `Kind` what went wrong: `Connection`, `Timeout`, `Protocol`, `Instrument`, `Unsupported`, `InvalidInput`, `Stopped`,
 `Io`, `AnalysisFailed` or `InternalError`. An argument that cannot be used is an `ArgumentException` with its name, a
 call on a session that is disposed of an `ObjectDisposedException`, and a file that cannot be read an exception of

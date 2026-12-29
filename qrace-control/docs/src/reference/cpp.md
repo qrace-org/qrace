@@ -8,32 +8,32 @@ a cluster, sets SPI racks and starts a [twin](./twin.md).
 #include <iostream>
 #include <variant>
 
-#include <rfqontrol.hpp>
-#include <rfqontrol/twin.hpp>
+#include <qrace_control.hpp>
+#include <qrace_control/twin.hpp>
 
 int main() {
-    const auto device = rfqontrol::DeviceConfig::from_file("device.json");
-    const auto hardware = rfqontrol::HardwareConfig::from_file("hardware.json");
-    rfqontrol::CompileOptions options;
+    const auto device = qrace::control::DeviceConfig::from_file("device.json");
+    const auto hardware = qrace::control::HardwareConfig::from_file("hardware.json");
+    qrace::control::CompileOptions options;
     options.repetitions = 100;
-    const auto compiled = rfqontrol::compile_file("bell.qasm", device, hardware, options);
+    const auto compiled = qrace::control::compile_file("bell.qasm", device, hardware, options);
 
-    const auto chip = rfqontrol::Chip::from_file("chip.toml");
-    const auto wiring = rfqontrol::Wiring::from_file("wiring.toml");
-    const rfqontrol::Twin twin(chip, wiring);
-    rfqontrol::Cluster cluster(twin.cluster_address());
+    const auto chip = qrace::control::Chip::from_file("chip.toml");
+    const auto wiring = qrace::control::Wiring::from_file("wiring.toml");
+    const qrace::control::Twin twin(chip, wiring);
+    qrace::control::Cluster cluster(twin.cluster_address());
     const auto results = cluster.run(compiled.clusters.at("cluster"));
-    for (const double bit : std::get<rfqontrol::ThresholdedResult>(results.at("c[0]")).values) {
+    for (const double bit : std::get<qrace::control::ThresholdedResult>(results.at("c[0]")).values) {
         std::cout << bit << " ";  // a 0 or a 1 for each repetition
     }
 }
 ```
 
 The files are in `crates/twin/twin/examples/data`. For a cluster in the laboratory, leave out the twin and
-connect to the address of the cluster: `rfqontrol::Cluster cluster("192.168.0.2")`.
+connect to the address of the cluster: `qrace::control::Cluster cluster("192.168.0.2")`.
 
-`rfqontrol.hpp` has everything but the twin, which is in `rfqontrol/twin.hpp`. All names below are in the namespace
-`rfqontrol`. What is in `rfqontrol::detail` and `rfqontrol::generated` is not for a program to use, and may change.
+`qrace_control.hpp` has everything but the twin, which is in `qrace_control/twin.hpp`. All names below are in the namespace
+`qrace-control`. What is in `qrace::control::detail` and `qrace_control::generated` is not for a program to use, and may change.
 
 ## Install
 
@@ -49,20 +49,20 @@ program with it:
 
 ```sh
 export PKG_CONFIG_PATH=<folder>/lib/pkgconfig
-c++ -std=c++17 bell.cpp $(pkg-config --cflags --libs rfqontrol-twin) -o bell
+c++ -std=c++17 bell.cpp $(pkg-config --cflags --libs qrace-twin) -o bell
 ```
 
-A program without the twin needs only `rfqontrol` there. The program looks for the libraries in that folder when it
+A program without the twin needs only `qrace-control` there. The program looks for the libraries in that folder when it
 runs. The path of the folder must have no space in it: the shell would split what pkg-config gives there. It runs on
 Linux with glibc 2.35 or later (x86_64 or arm64) and on macOS (arm64).
 
-With CMake 3.16 or later, name the folder in `CMAKE_PREFIX_PATH` and link the target `rfqontrol::twin`, or
-`rfqontrol::rfqontrol` for a program without the twin:
+With CMake 3.16 or later, name the folder in `CMAKE_PREFIX_PATH` and link the target `qrace::twin`, or
+`qrace::control` for a program without the twin:
 
 ```cmake
-find_package(rfqontrol REQUIRED)
+find_package(qrace-control REQUIRED)
 add_executable(bell bell.cpp)
-target_link_libraries(bell PRIVATE rfqontrol::twin)
+target_link_libraries(bell PRIVATE qrace::twin)
 ```
 
 ```sh
@@ -97,15 +97,15 @@ An array of several dimensions is an `Input` of its values, row by row, and its 
 ```cpp
 #include <iostream>
 
-#include <rfqontrol.hpp>
+#include <qrace_control.hpp>
 
 int main() {
-    const auto device = rfqontrol::DeviceConfig::from_file("device.json");
-    const auto hardware = rfqontrol::HardwareConfig::from_file("hardware.json");
-    rfqontrol::CompileOptions options;
+    const auto device = qrace::control::DeviceConfig::from_file("device.json");
+    const auto hardware = qrace::control::HardwareConfig::from_file("hardware.json");
+    qrace::control::CompileOptions options;
     options.inputs = {{"theta", 1.5708}};
 
-    const auto compiled = rfqontrol::compile(R"(
+    const auto compiled = qrace::control::compile(R"(
         include "stdgates.inc";
         input angle theta;
         qubit q;
@@ -171,16 +171,16 @@ The Python wrapper's `inspect_program` is not here: C++ has no reader of the JSO
 ```cpp
 #include <iostream>
 
-#include <rfqontrol.hpp>
+#include <qrace_control.hpp>
 
 int main() {
-    rfqontrol::ScheduleBuilder builder;
-    builder.add(rfqontrol::Operation::reset({"q0"}));
-    builder.add(rfqontrol::Operation::x90("q0"));
-    builder.add(rfqontrol::Operation::measure({"q0"}));
+    qrace::control::ScheduleBuilder builder;
+    builder.add(qrace::control::Operation::reset({"q0"}));
+    builder.add(qrace::control::Operation::x90("q0"));
+    builder.add(qrace::control::Operation::measure({"q0"}));
 
-    const auto device = rfqontrol::DeviceConfig::from_file("device.json");
-    const auto timed = rfqontrol::compile_to_device(builder.build(), device);
+    const auto device = qrace::control::DeviceConfig::from_file("device.json");
+    const auto timed = qrace::control::compile_to_device(builder.build(), device);
     std::cout << timed.to_json() << "\n";
 }
 ```
@@ -243,14 +243,14 @@ many refusals a [`detail()`](./errors.md), the text of JSON that says what it is
 ```cpp
 #include <iostream>
 
-#include <rfqontrol.hpp>
+#include <qrace_control.hpp>
 
 int main() {
-    const auto device = rfqontrol::DeviceConfig::from_file("device.json");
-    const auto hardware = rfqontrol::HardwareConfig::from_file("hardware.json");
+    const auto device = qrace::control::DeviceConfig::from_file("device.json");
+    const auto hardware = qrace::control::HardwareConfig::from_file("hardware.json");
     try {
-        rfqontrol::compile("qubit q;\nflip q;", device, hardware);
-    } catch (const rfqontrol::Error& error) {
+        qrace::control::compile("qubit q;\nflip q;", device, hardware);
+    } catch (const qrace::control::Error& error) {
         std::cout << "line " << error.line() << ": " << error.what() << "\n";
     }
 }

@@ -1,7 +1,7 @@
 #!/bin/sh
-# This code is part of rfqontrol-tuner.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -11,7 +11,7 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 # Installs the package in a library of its own, as a user does, and runs R's own check, the tests, the example and
-# those of the docs with it, on the twin of rfqontrol's own package. The package is the archive given, or else one built
+# those of the docs with it, on the twin of qrace-control's own package. The package is the archive given, or else one built
 # now.
 #
 #   scripts/test.sh [archive]
@@ -24,16 +24,16 @@ export LC_ALL=C.UTF-8
 r_dir=$(cd "$(dirname "$0")/.." && pwd)
 repository_dir=$(cd "$r_dir/../.." && pwd)
 archive=$(realpath "${1:-$("$r_dir/scripts/build-package.sh")}")
-rfqontrol_dir=$("$r_dir/../scripts/find-rfqontrol.sh")
-rfqontrol_archive=$("$rfqontrol_dir/bindings/r/scripts/build-package.sh")
+control_dir=$("$r_dir/../scripts/find-control.sh")
+control_archive=$("$control_dir/bindings/r/scripts/build-package.sh")
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
 mkdir "$work_dir/library"
 export R_LIBS="$work_dir/library"
 Rscript -e 'install.packages(commandArgs(TRUE), lib = Sys.getenv("R_LIBS"), repos = NULL)' \
-    "$rfqontrol_archive" "$archive"
+    "$control_archive" "$archive"
 
-if ! tar -xzOf "$archive" rfqontrol.tuner/DESCRIPTION | grep -q "^Packaged: [^;]*; rfqontrol.tuner$"; then
+if ! tar -xzOf "$archive" qrace.tuner/DESCRIPTION | grep -q "^Packaged: [^;]*; qrace.tuner$"; then
     echo "The package names who built it" >&2
     exit 1
 fi

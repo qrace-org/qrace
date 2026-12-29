@@ -5,7 +5,7 @@ A schedule says what to do on which qubit, without times, ports or amplitudes. W
 [timed schedule](./timed-schedule.md).
 
 Write one yourself, or convert it from an [OpenQASM 3](./openqasm.md) program. It is the JSON below,
-and `rfqontrol::schedule::Schedule` in Rust. It corresponds to
+and `qrace_control::schedule::Schedule` in Rust. It corresponds to
 `qblox-scheduler`'s `TimeableSchedule`, and its operations carry the names and arguments of
 `qblox-scheduler`'s.
 
@@ -33,15 +33,15 @@ and `rfqontrol::schedule::Schedule` in Rust. It corresponds to
 ## Compiling
 
 ```rust
-use rfqontrol::schedule::{QuantumDevice, Schedule, compile_to_device};
+use qrace_control::schedule::{QuantumDevice, Schedule, compile_to_device};
 
 let schedule = Schedule::from_json(&schedule_text)?;
 let device = QuantumDevice::from_json_or_yaml(&device_text)?;
 let timed = compile_to_device(&schedule, &device)?;
 ```
 
-The same call is `rfqontrol.compile_to_device` in [Python](./python.md), `schedule.CompileToDevice`
-in [Go](./go.md) and `rfq_compile_to_device` in the [C ABI](./c-abi.md). `examples/run_schedule` in
+The same call is `qrace.control.compile_to_device` in [Python](./python.md), `schedule.CompileToDevice`
+in [Go](./go.md) and `qrace_control_compile_to_device` in the [C ABI](./c-abi.md). `examples/run_schedule` in
 each language compiles a schedule of gates and runs it on a cluster when given a device configuration.
 
 A schedule or a device configuration that cannot be used fails with `InvalidInput`, and one that needs
@@ -190,7 +190,7 @@ the phase the clock already has is left out. `set_phase` of a calibration is con
 
 ## What is worked out when compiling
 
-These are extensions of rfqontrol, for what is known only once the gates have their pulses. Converting
+These are extensions of qrace-control, for what is known only once the gates have their pulses. Converting
 an OpenQASM program makes them for a [stretch outside a box](./openqasm.md#stretches) and for some
 [`get_phase`](./openqasm.md#get_phase), and they can be written by hand. A timed schedule has none.
 

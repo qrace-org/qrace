@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,9 +10,9 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-using Alqontrol.Tests.Utils;
+using Qrace.Tests.Utils;
 
-namespace Alqontrol.Tests;
+namespace Qrace.Tests;
 
 public class CircuitTests
 {
@@ -54,7 +54,7 @@ public class CircuitTests
     [Fact]
     public void A_mistake_in_a_program_is_thrown_with_its_line_and_column()
     {
-        var refusal = Assert.Throws<AlqontrolException>(() => QuantumCircuit.FromQasm("qubit q;\n\n  ¤"));
+        var refusal = Assert.Throws<QraceException>(() => QuantumCircuit.FromQasm("qubit q;\n\n  ¤"));
 
         Assert.Equal(ErrorKind.InvalidInput, refusal.Kind);
         Assert.Equal((3, 3), (refusal.Line, refusal.Column));
@@ -66,7 +66,7 @@ public class CircuitTests
     {
         using var circuit = new QuantumCircuit(2);
 
-        var refusal = Assert.Throws<AlqontrolException>(() => circuit.H(2));
+        var refusal = Assert.Throws<QraceException>(() => circuit.H(2));
 
         Assert.Contains("there is no qubit 2: the circuit has 2", refusal.Message);
         Assert.Equal(0, circuit.Size());
@@ -79,7 +79,7 @@ public class CircuitTests
         circuit.Measure([0, 1], [1, 0]);
 
         Assert.Contains("c[1] = measure q[0];\nc[0] = measure q[1];", circuit.ToQasm());
-        var refusal = Assert.Throws<AlqontrolException>(() => circuit.Measure([0, 1], [0]));
+        var refusal = Assert.Throws<QraceException>(() => circuit.Measure([0, 1], [0]));
         Assert.Contains("2 qubits cannot be measured into 1 bits", refusal.Message);
     }
 
@@ -137,7 +137,7 @@ public class CircuitTests
 
         Assert.Equal(["theta"], assigned.Parameters);
         Assert.Equal(["theta", "phi"], circuit.Parameters);
-        var refusal = Assert.Throws<AlqontrolException>(
+        var refusal = Assert.Throws<QraceException>(
             () => circuit.AssignParameters(new Dictionary<string, double> { ["lam"] = 1 }));
         Assert.Contains("no input named 'lam'", refusal.Message);
     }

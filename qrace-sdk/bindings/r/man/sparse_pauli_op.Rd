@@ -1,6 +1,6 @@
-% This code is part of alqontrol.
+% This code is part of qrace.
 %
-% (C) Copyright Chalmers Next Labs 2026
+% (C) Copyright Chalmers Next Labs AB 2026
 %
 % This code is licensed under the Apache License, Version 2.0. You may
 % obtain a copy of this license in the LICENSE file in the root directory
@@ -39,7 +39,7 @@ get_expectation_value_of_counts(counts, observable)
     but for \code{estimate_expectation_value}.}
   \item{observable}{An observable, as \code{\link{sparse_pauli_op}} makes.}
   \item{shots, seed, max_qubits, noise}{What is asked of the shots, as in
-    \code{\link{simulate.alqontrol_quantum_circuit}}. The value is the mean of what the state of each shot is expected to measure.}
+    \code{\link{simulate.qrace_quantum_circuit}}. The value is the mean of what the state of each shot is expected to measure.}
   \item{counts}{How often each value was counted, by its name.}
 }
 \value{

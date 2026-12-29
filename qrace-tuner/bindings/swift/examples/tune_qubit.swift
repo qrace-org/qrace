@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,15 +10,15 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-// Tunes a qubit of a chip on rfqontrol's twin, and prints what each node found. It is run in the folder of a test
+// Tunes a qubit of a chip on qrace-control's twin, and prints what each node found. It is run in the folder of a test
 // chip, crates/tuner/tests/chips/two_transmons.
 
-import RfqontrolTuner
+import QraceTuner
 
-import struct Rfqontrol.Chip
-import class Rfqontrol.Twin
-import struct Rfqontrol.TwinOptions
-import struct Rfqontrol.Wiring
+import struct QraceControl.Chip
+import class QraceControl.Twin
+import struct QraceControl.TwinOptions
+import struct QraceControl.Wiring
 
 /// Prints what a node found of the qubit, or why it is not calibrated, once it has run.
 @Sendable

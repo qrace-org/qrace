@@ -1,6 +1,6 @@
-# This code is part of alqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -12,7 +12,7 @@
 
 # The cases every wrapper passes: what each gives is what Rust gives.
 
-library(alqontrol)
+library(qrace)
 source("utils/checks.R")
 source("utils/json.R")
 
@@ -88,7 +88,7 @@ describe_in_order <- function(numbers) {
 }
 
 get_outcome_or_error <- function(case) {
-  tryCatch(get_outcome(case), alqontrol_error = function(error) list(error = describe_error(error)))
+  tryCatch(get_outcome(case), qrace_error = function(error) list(error = describe_error(error)))
 }
 
 describe_error <- function(error) {

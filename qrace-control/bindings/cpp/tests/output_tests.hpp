@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -16,8 +16,8 @@
 #include <variant>
 #include <vector>
 
-#include <rfqontrol.hpp>
-#include <rfqontrol/twin.hpp>
+#include <qrace_control.hpp>
+#include <qrace_control/twin.hpp>
 
 #include "utils/testing.hpp"
 #include "utils/two_qubits.hpp"
@@ -35,17 +35,17 @@ inline const std::string outputs_program = R"(
     output bit copy; copy = c;
 )";
 
-inline rfqontrol::AcquisitionResult make_bits(const std::vector<double>& bits) {
-    const rfqontrol::Acquisition acquisition{
-        rfqontrol::AcquisitionProtocol::thresholded_iq_integration,
-        rfqontrol::BinMode::append,
+inline qrace::control::AcquisitionResult make_bits(const std::vector<double>& bits) {
+    const qrace::control::Acquisition acquisition{
+        qrace::control::AcquisitionProtocol::thresholded_iq_integration,
+        qrace::control::BinMode::append,
         static_cast<std::uint32_t>(bits.size()),
     };
-    return rfqontrol::ThresholdedResult{acquisition, bits};
+    return qrace::control::ThresholdedResult{acquisition, bits};
 }
 
 inline std::vector<Test> output_tests() {
-    using namespace rfqontrol;
+    using namespace qrace::control;
     return {
         {"the outputs are worked out from the bits of each shot", [] {
             CompileOptions options;

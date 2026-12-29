@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -17,8 +17,8 @@ import threading
 import time
 
 import pytest
-from rfqontrol import ErrorKind, RfqontrolError
-from rfqontrol.spirack import Ramp, Span, SpiModuleType, SpiRack
+from qrace.control import ErrorKind, ControlError
+from qrace.control.spirack import Ramp, Span, SpiModuleType, SpiRack
 
 S4G = 2
 D5A = 4
@@ -114,7 +114,7 @@ def test_a_ramp_is_stopped_from_another_thread(rack: SpiRack) -> None:
     thread = stop_when_ramping(rack, rack.stop_ramp)
 
     start = time.monotonic()
-    with pytest.raises(RfqontrolError) as raised:
+    with pytest.raises(ControlError) as raised:
         rack.set_current(S4G, 0, 40e-3)
     elapsed = time.monotonic() - start
     thread.join()
@@ -168,7 +168,7 @@ def test_an_interrupt_of_a_call_that_waits_for_a_ramp_stops_the_ramp(rack: SpiRa
     def ramp() -> None:
         try:
             rack.set_voltage(D5A, 1, 3.0)
-        except RfqontrolError as error:
+        except ControlError as error:
             kinds.append(error.kind)
 
     # Ctrl-C reaches the main thread, which waits for the ramp of the other.
@@ -261,7 +261,7 @@ def test_a_rack_keeps_what_it_was_set_to_between_connections(port: str) -> None:
     ],
 )
 def test_what_cannot_be_done_is_invalid_input(rack: SpiRack, call, message: str) -> None:
-    with pytest.raises(RfqontrolError) as raised:
+    with pytest.raises(ControlError) as raised:
         call(rack)
 
     assert raised.value.kind == ErrorKind.INVALID_INPUT
@@ -284,19 +284,19 @@ def test_a_wrong_type_is_a_type_error(rack: SpiRack) -> None:
 
 
 def test_a_port_that_is_not_there_is_a_connection_error() -> None:
-    with pytest.raises(RfqontrolError) as raised:
-        SpiRack.connect("/dev/rfqontrol-no-such-port")
+    with pytest.raises(ControlError) as raised:
+        SpiRack.connect("/dev/qrace-control-no-such-port")
 
     assert raised.value.kind == ErrorKind.CONNECTION
-    assert "/dev/rfqontrol-no-such-port" in str(raised.value)
-    with pytest.raises(RfqontrolError, match="cannot connect to 'socket://127.0.0.1'") as raised:
+    assert "/dev/qrace-control-no-such-port" in str(raised.value)
+    with pytest.raises(ControlError, match="cannot connect to 'socket://127.0.0.1'") as raised:
         SpiRack.connect("socket://127.0.0.1")
     assert raised.value.kind == ErrorKind.CONNECTION
 
 
 def test_a_rack_takes_one_connection_at_a_time(port: str) -> None:
     with SpiRack.connect(port):
-        with pytest.raises(RfqontrolError, match="a rack takes one connection at a time") as raised:
+        with pytest.raises(ControlError, match="a rack takes one connection at a time") as raised:
             SpiRack.connect(port)
 
         assert raised.value.kind == ErrorKind.CONNECTION
@@ -308,7 +308,7 @@ def test_a_set_to_an_address_with_no_module_is_a_protocol_error(port: str) -> No
     with SpiRack.connect(port) as rack:
         rack.add_spi_module(9, SpiModuleType.S4G)
 
-        with pytest.raises(RfqontrolError, match="is an S4g at address 9") as raised:
+        with pytest.raises(ControlError, match="is an S4g at address 9") as raised:
             rack.set_current(9, 0, 1e-3)
 
         assert raised.value.kind == ErrorKind.PROTOCOL
@@ -319,9 +319,9 @@ def test_a_closed_rack_is_refused(port: str) -> None:
     rack.close()
     rack.close()
 
-    with pytest.raises(RfqontrolError, match="the SPI rack is closed") as raised:
+    with pytest.raises(ControlError, match="the SPI rack is closed") as raised:
         rack.get_temperature()
 
     assert raised.value.kind == ErrorKind.INVALID_INPUT
-    with pytest.raises(RfqontrolError, match="not a timeout"):
+    with pytest.raises(ControlError, match="not a timeout"):
         SpiRack.connect(port, timeout=-1.0)

@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,7 +14,7 @@ package twin
 
 /*
 #include <stdlib.h>
-#include "rfqontrol_twin.h"
+#include "qrace_twin.h"
 */
 import "C"
 
@@ -23,7 +23,7 @@ import (
 	"slices"
 	"unsafe"
 
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/input"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/internal/input"
 )
 
 // cMemory is C memory that the values of a call are laid out in: a C struct may not point to Go
@@ -95,45 +95,45 @@ func (m *cMemory) free() {
 	}
 }
 
-// newChip has the library make and check a chip. Free it with rfq_twin_chip_free.
-func newChip(chip Chip) (*C.RfqTwinChip, error) {
+// newChip has the library make and check a chip. Free it with qrace_twin_chip_free.
+func newChip(chip Chip) (*C.QraceTwinChip, error) {
 	memory := &cMemory{}
 	defer memory.free()
 	values, err := memory.chip(chip)
 	if err != nil {
 		return nil, err
 	}
-	var made *C.RfqTwinChip
-	err = call(func() C.RfqTwinStatus { return C.rfq_twin_chip_new(values, &made) })
+	var made *C.QraceTwinChip
+	err = call(func() C.QraceTwinStatus { return C.qrace_twin_chip_new(values, &made) })
 	return made, err
 }
 
-// newWiring has the library make and check a wiring. Free it with rfq_twin_wiring_free.
-func newWiring(wiring Wiring) (*C.RfqTwinWiring, error) {
+// newWiring has the library make and check a wiring. Free it with qrace_twin_wiring_free.
+func newWiring(wiring Wiring) (*C.QraceTwinWiring, error) {
 	memory := &cMemory{}
 	defer memory.free()
 	values, err := memory.wiring(wiring)
 	if err != nil {
 		return nil, err
 	}
-	var made *C.RfqTwinWiring
-	err = call(func() C.RfqTwinStatus { return C.rfq_twin_wiring_new(values, &made) })
+	var made *C.QraceTwinWiring
+	err = call(func() C.QraceTwinStatus { return C.qrace_twin_wiring_new(values, &made) })
 	return made, err
 }
 
 // freeChip and freeWiring are what the tests, which cannot call C, free with.
-func freeChip(chip *C.RfqTwinChip) {
-	C.rfq_twin_chip_free(chip)
+func freeChip(chip *C.QraceTwinChip) {
+	C.qrace_twin_chip_free(chip)
 }
 
-func freeWiring(wiring *C.RfqTwinWiring) {
-	C.rfq_twin_wiring_free(wiring)
+func freeWiring(wiring *C.QraceTwinWiring) {
+	C.qrace_twin_wiring_free(wiring)
 }
 
 // chip lays out the values of a chip, its names in order so that what is refused is the same
 // each time.
-func (m *cMemory) chip(chip Chip) (*C.RfqTwinChipValues, error) {
-	values := (*C.RfqTwinChipValues)(m.allocate(C.sizeof_RfqTwinChipValues))
+func (m *cMemory) chip(chip Chip) (*C.QraceTwinChipValues, error) {
+	values := (*C.QraceTwinChipValues)(m.allocate(C.sizeof_QraceTwinChipValues))
 	transmons, err := m.transmons(chip.Transmons)
 	if err != nil {
 		return nil, err
@@ -156,8 +156,8 @@ func (m *cMemory) chip(chip Chip) (*C.RfqTwinChipValues, error) {
 }
 
 // transmons lays out transmons, in the order of their names.
-func (m *cMemory) transmons(transmons map[string]Transmon) ([]C.RfqTwinTransmon, error) {
-	written := newArray[C.RfqTwinTransmon](m, len(transmons))
+func (m *cMemory) transmons(transmons map[string]Transmon) ([]C.QraceTwinTransmon, error) {
+	written := newArray[C.QraceTwinTransmon](m, len(transmons))
 	for index, name := range slices.Sorted(maps.Keys(transmons)) {
 		var err error
 		if written[index], err = m.transmon(name, transmons[name]); err != nil {
@@ -168,22 +168,22 @@ func (m *cMemory) transmons(transmons map[string]Transmon) ([]C.RfqTwinTransmon,
 }
 
 // transmon lays out one transmon.
-func (m *cMemory) transmon(name string, transmon Transmon) (C.RfqTwinTransmon, error) {
-	var direction C.RfqTwinPhaseDirection
+func (m *cMemory) transmon(name string, transmon Transmon) (C.QraceTwinTransmon, error) {
+	var direction C.QraceTwinPhaseDirection
 	switch transmon.PhaseDirection {
 	case "", PhaseBehind:
-		direction = C.RFQ_TWIN_PHASE_BEHIND
+		direction = C.QRACE_TWIN_PHASE_BEHIND
 	case PhaseAhead:
-		direction = C.RFQ_TWIN_PHASE_AHEAD
+		direction = C.QRACE_TWIN_PHASE_AHEAD
 	default:
-		return C.RfqTwinTransmon{}, input.Invalid("the phase_direction of transmon %s is %q, and must be %q or %q",
+		return C.QraceTwinTransmon{}, input.Invalid("the phase_direction of transmon %s is %q, and must be %q or %q",
 			name, transmon.PhaseDirection, PhaseAhead, PhaseBehind)
 	}
 	cName, err := m.text("name", name)
 	if err != nil {
-		return C.RfqTwinTransmon{}, err
+		return C.QraceTwinTransmon{}, err
 	}
-	return C.RfqTwinTransmon{
+	return C.QraceTwinTransmon{
 		name:            cName,
 		frequency:       C.double(transmon.Frequency),
 		anharmonicity:   C.double(transmon.Anharmonicity),
@@ -198,15 +198,15 @@ func (m *cMemory) transmon(name string, transmon Transmon) (C.RfqTwinTransmon, e
 }
 
 // resonators lays out resonators, in the order of their names.
-func (m *cMemory) resonators(resonators map[string]Resonator) ([]C.RfqTwinResonator, error) {
-	written := newArray[C.RfqTwinResonator](m, len(resonators))
+func (m *cMemory) resonators(resonators map[string]Resonator) ([]C.QraceTwinResonator, error) {
+	written := newArray[C.QraceTwinResonator](m, len(resonators))
 	for index, name := range slices.Sorted(maps.Keys(resonators)) {
 		resonator := resonators[name]
 		cName, err := m.text("name", name)
 		if err != nil {
 			return nil, err
 		}
-		written[index] = C.RfqTwinResonator{
+		written[index] = C.QraceTwinResonator{
 			name:               cName,
 			frequency:          C.double(resonator.Frequency),
 			dispersive_shift:   C.double(resonator.DispersiveShift),
@@ -220,8 +220,8 @@ func (m *cMemory) resonators(resonators map[string]Resonator) ([]C.RfqTwinResona
 }
 
 // couplers lays out couplers, in the order of their names.
-func (m *cMemory) couplers(couplers map[string]Coupler) ([]C.RfqTwinCoupler, error) {
-	written := newArray[C.RfqTwinCoupler](m, len(couplers))
+func (m *cMemory) couplers(couplers map[string]Coupler) ([]C.QraceTwinCoupler, error) {
+	written := newArray[C.QraceTwinCoupler](m, len(couplers))
 	for index, name := range slices.Sorted(maps.Keys(couplers)) {
 		if err := m.coupler(&written[index], name, couplers[name]); err != nil {
 			return nil, err
@@ -231,7 +231,7 @@ func (m *cMemory) couplers(couplers map[string]Coupler) ([]C.RfqTwinCoupler, err
 }
 
 // coupler writes a coupler where target points, in C memory.
-func (m *cMemory) coupler(target *C.RfqTwinCoupler, name string, coupler Coupler) error {
+func (m *cMemory) coupler(target *C.QraceTwinCoupler, name string, coupler Coupler) error {
 	var err error
 	if target.name, err = m.text("name", name); err != nil {
 		return err
@@ -254,12 +254,12 @@ func (m *cMemory) coupler(target *C.RfqTwinCoupler, name string, coupler Coupler
 	return nil
 }
 
-func (m *cMemory) connector(connector Connector) (C.RfqTwinConnector, error) {
+func (m *cMemory) connector(connector Connector) (C.QraceTwinConnector, error) {
 	component, err := m.text("component", connector.Component)
 	if err != nil {
-		return C.RfqTwinConnector{}, err
+		return C.QraceTwinConnector{}, err
 	}
-	return C.RfqTwinConnector{
+	return C.QraceTwinConnector{
 		component: component,
 		slot:      C.uint32_t(connector.Slot),
 		index:     C.uint32_t(connector.Index),
@@ -268,8 +268,8 @@ func (m *cMemory) connector(connector Connector) (C.RfqTwinConnector, error) {
 }
 
 // wiring lays out the values of a wiring, as chip does those of a chip.
-func (m *cMemory) wiring(wiring Wiring) (*C.RfqTwinWiringValues, error) {
-	values := (*C.RfqTwinWiringValues)(m.allocate(C.sizeof_RfqTwinWiringValues))
+func (m *cMemory) wiring(wiring Wiring) (*C.QraceTwinWiringValues, error) {
+	values := (*C.QraceTwinWiringValues)(m.allocate(C.sizeof_QraceTwinWiringValues))
 	drives, err := m.drives(wiring.Drives)
 	if err != nil {
 		return nil, err
@@ -304,8 +304,8 @@ func (m *cMemory) wiring(wiring Wiring) (*C.RfqTwinWiringValues, error) {
 }
 
 // drives lays out drive lines, in the order of their transmons.
-func (m *cMemory) drives(drives map[string]Connector) ([]C.RfqTwinDrive, error) {
-	written := newArray[C.RfqTwinDrive](m, len(drives))
+func (m *cMemory) drives(drives map[string]Connector) ([]C.QraceTwinDrive, error) {
+	written := newArray[C.QraceTwinDrive](m, len(drives))
 	for index, transmon := range slices.Sorted(maps.Keys(drives)) {
 		var err error
 		if written[index].transmon, err = m.text("transmon", transmon); err != nil {
@@ -319,8 +319,8 @@ func (m *cMemory) drives(drives map[string]Connector) ([]C.RfqTwinDrive, error) 
 }
 
 // feedlines lays out feedlines, in their order.
-func (m *cMemory) feedlines(feedlines []Feedline) ([]C.RfqTwinFeedline, error) {
-	written := newArray[C.RfqTwinFeedline](m, len(feedlines))
+func (m *cMemory) feedlines(feedlines []Feedline) ([]C.QraceTwinFeedline, error) {
+	written := newArray[C.QraceTwinFeedline](m, len(feedlines))
 	for index, line := range feedlines {
 		target := &written[index]
 		transmons, err := m.texts("transmons", line.Transmons)
@@ -341,8 +341,8 @@ func (m *cMemory) feedlines(feedlines []Feedline) ([]C.RfqTwinFeedline, error) {
 }
 
 // fluxes lays out flux lines, in the order of their couplers.
-func (m *cMemory) fluxes(fluxes map[string]FluxLine) ([]C.RfqTwinFluxLine, error) {
-	written := newArray[C.RfqTwinFluxLine](m, len(fluxes))
+func (m *cMemory) fluxes(fluxes map[string]FluxLine) ([]C.QraceTwinFluxLine, error) {
+	written := newArray[C.QraceTwinFluxLine](m, len(fluxes))
 	for index, coupler := range slices.Sorted(maps.Keys(fluxes)) {
 		line := fluxes[coupler]
 		var err error
@@ -358,8 +358,8 @@ func (m *cMemory) fluxes(fluxes map[string]FluxLine) ([]C.RfqTwinFluxLine, error
 }
 
 // biases lays out bias lines, in the order of their couplers.
-func (m *cMemory) biases(biases map[string]BiasLine) ([]C.RfqTwinBiasLine, error) {
-	written := newArray[C.RfqTwinBiasLine](m, len(biases))
+func (m *cMemory) biases(biases map[string]BiasLine) ([]C.QraceTwinBiasLine, error) {
+	written := newArray[C.QraceTwinBiasLine](m, len(biases))
 	for index, coupler := range slices.Sorted(maps.Keys(biases)) {
 		line := biases[coupler]
 		var err error
@@ -377,8 +377,8 @@ func (m *cMemory) biases(biases map[string]BiasLine) ([]C.RfqTwinBiasLine, error
 }
 
 // crosstalk lays out crosstalk, in its order.
-func (m *cMemory) crosstalk(crosstalk []Crosstalk) ([]C.RfqTwinCrosstalk, error) {
-	written := newArray[C.RfqTwinCrosstalk](m, len(crosstalk))
+func (m *cMemory) crosstalk(crosstalk []Crosstalk) ([]C.QraceTwinCrosstalk, error) {
+	written := newArray[C.QraceTwinCrosstalk](m, len(crosstalk))
 	for index, value := range crosstalk {
 		var err error
 		if written[index].line, err = m.text("line", value.Line); err != nil {
@@ -406,9 +406,9 @@ func (m *cMemory) texts(name string, values []string) ([]*C.char, error) {
 }
 
 // getChip copies the values of a chip of the library's, which point into it.
-func getChip(chip *C.RfqTwinChip) (Chip, error) {
-	var values C.RfqTwinChipValues
-	if err := call(func() C.RfqTwinStatus { return C.rfq_twin_chip_get_values(chip, &values) }); err != nil {
+func getChip(chip *C.QraceTwinChip) (Chip, error) {
+	var values C.QraceTwinChipValues
+	if err := call(func() C.QraceTwinStatus { return C.qrace_twin_chip_get_values(chip, &values) }); err != nil {
 		return Chip{}, err
 	}
 	copied := Chip{
@@ -432,9 +432,9 @@ func getChip(chip *C.RfqTwinChip) (Chip, error) {
 }
 
 // getTransmon copies a transmon of the library's.
-func getTransmon(transmon C.RfqTwinTransmon) Transmon {
+func getTransmon(transmon C.QraceTwinTransmon) Transmon {
 	direction := PhaseBehind
-	if transmon.phase_direction == C.RFQ_TWIN_PHASE_AHEAD {
+	if transmon.phase_direction == C.QRACE_TWIN_PHASE_AHEAD {
 		direction = PhaseAhead
 	}
 	return Transmon{
@@ -451,7 +451,7 @@ func getTransmon(transmon C.RfqTwinTransmon) Transmon {
 }
 
 // getResonator copies a resonator of the library's.
-func getResonator(resonator C.RfqTwinResonator) Resonator {
+func getResonator(resonator C.QraceTwinResonator) Resonator {
 	return Resonator{
 		Frequency:         float64(resonator.frequency),
 		DispersiveShift:   float64(resonator.dispersive_shift),
@@ -463,7 +463,7 @@ func getResonator(resonator C.RfqTwinResonator) Resonator {
 }
 
 // getCoupler copies a coupler of the library's.
-func getCoupler(coupler C.RfqTwinCoupler) Coupler {
+func getCoupler(coupler C.QraceTwinCoupler) Coupler {
 	return Coupler{
 		Transmons:        [2]string{C.GoString(coupler.transmons[0]), C.GoString(coupler.transmons[1])},
 		MaxFrequency:     float64(coupler.max_frequency),
@@ -479,7 +479,7 @@ func getCoupler(coupler C.RfqTwinCoupler) Coupler {
 	}
 }
 
-func getConnector(connector C.RfqTwinConnector) Connector {
+func getConnector(connector C.QraceTwinConnector) Connector {
 	return Connector{
 		Component: C.GoString(connector.component),
 		Slot:      uint32(connector.slot),
@@ -489,9 +489,9 @@ func getConnector(connector C.RfqTwinConnector) Connector {
 }
 
 // getWiring copies the values of a wiring of the library's, which point into it.
-func getWiring(wiring *C.RfqTwinWiring) (Wiring, error) {
-	var values C.RfqTwinWiringValues
-	if err := call(func() C.RfqTwinStatus { return C.rfq_twin_wiring_get_values(wiring, &values) }); err != nil {
+func getWiring(wiring *C.QraceTwinWiring) (Wiring, error) {
+	var values C.QraceTwinWiringValues
+	if err := call(func() C.QraceTwinStatus { return C.qrace_twin_wiring_get_values(wiring, &values) }); err != nil {
 		return Wiring{}, err
 	}
 	copied := Wiring{
@@ -535,7 +535,7 @@ func getWiring(wiring *C.RfqTwinWiring) (Wiring, error) {
 }
 
 // getFeedline copies a feedline of the library's.
-func getFeedline(line C.RfqTwinFeedline) Feedline {
+func getFeedline(line C.QraceTwinFeedline) Feedline {
 	transmons := []string{}
 	for _, transmon := range unsafe.Slice(line.transmons, line.transmon_count) {
 		transmons = append(transmons, C.GoString(transmon))

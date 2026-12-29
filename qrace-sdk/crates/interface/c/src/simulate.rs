@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,40 +12,40 @@
 
 //! A circuit simulated: what is asked of a run, and what a run gives.
 
-use alqontrol::{SimulationOptions, SimulationResult};
+use qrace_sdk::{SimulationOptions, SimulationResult};
 
-use crate::circuit::AlqQuantumCircuit;
-use crate::counts::AlqCounts;
-use crate::error::{AlqStatus, run};
+use crate::circuit::QraceQuantumCircuit;
+use crate::counts::QraceCounts;
+use crate::error::{QraceStatus, run};
 use crate::handles::{free, get, get_mut, put, set};
-use crate::noise::AlqNoiseModel;
+use crate::noise::QraceNoiseModel;
 
 /// What is asked of a simulation.
 ///
 /// Each option is set by a function of its own, so that an option added later is one more
 /// function, and a caller of the ones there are is not changed.
-pub struct AlqSimulationOptions(SimulationOptions);
+pub struct QraceSimulationOptions(SimulationOptions);
 
 /// What a simulation gives: its counts, and the shots and the seed it ran with.
-pub struct AlqSimulationResult(SimulationResult);
+pub struct QraceSimulationResult(SimulationResult);
 
 /// Makes the options a simulation has unless told otherwise: 1024 shots, a seed of its own for
 /// each run, at most 28 qubits, and no noise.
 ///
-/// On success `*options` is a handle to free with `alq_simulation_options_free`; on failure it
+/// On success `*options` is a handle to free with `qrace_simulation_options_free`; on failure it
 /// is null.
 ///
 /// # Safety
 ///
 /// `options` must point to memory a pointer can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_simulation_options_new(
-    options: *mut *mut AlqSimulationOptions,
-) -> AlqStatus {
+pub unsafe extern "C" fn qrace_simulation_options_new(
+    options: *mut *mut QraceSimulationOptions,
+) -> QraceStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put(options, "options", || {
-            Ok(AlqSimulationOptions(SimulationOptions::default()))
+            Ok(QraceSimulationOptions(SimulationOptions::default()))
         })
     }
 }
@@ -56,10 +56,10 @@ pub unsafe extern "C" fn alq_simulation_options_new(
 ///
 /// `options` must be a handle of simulation options that nothing else is using.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_simulation_options_set_shots(
-    options: *mut AlqSimulationOptions,
+pub unsafe extern "C" fn qrace_simulation_options_set_shots(
+    options: *mut QraceSimulationOptions,
     shots: u64,
-) -> AlqStatus {
+) -> QraceStatus {
     // SAFETY: as the caller guarantees.
     unsafe { change(options, |options| options.shots = shots) }
 }
@@ -71,10 +71,10 @@ pub unsafe extern "C" fn alq_simulation_options_set_shots(
 ///
 /// `options` must be a handle of simulation options that nothing else is using.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_simulation_options_set_seed(
-    options: *mut AlqSimulationOptions,
+pub unsafe extern "C" fn qrace_simulation_options_set_seed(
+    options: *mut QraceSimulationOptions,
     seed: u64,
-) -> AlqStatus {
+) -> QraceStatus {
     // SAFETY: as the caller guarantees.
     unsafe { change(options, |options| options.seed = Some(seed)) }
 }
@@ -87,10 +87,10 @@ pub unsafe extern "C" fn alq_simulation_options_set_seed(
 ///
 /// `options` must be a handle of simulation options that nothing else is using.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_simulation_options_set_max_qubits(
-    options: *mut AlqSimulationOptions,
+pub unsafe extern "C" fn qrace_simulation_options_set_max_qubits(
+    options: *mut QraceSimulationOptions,
     max_qubits: usize,
-) -> AlqStatus {
+) -> QraceStatus {
     // SAFETY: as the caller guarantees.
     unsafe { change(options, |options| options.max_qubits = max_qubits) }
 }
@@ -103,10 +103,10 @@ pub unsafe extern "C" fn alq_simulation_options_set_max_qubits(
 /// `options` must be a handle of simulation options that nothing else is using, and `noise` a
 /// handle of a noise model.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_simulation_options_set_noise(
-    options: *mut AlqSimulationOptions,
-    noise: *const AlqNoiseModel,
-) -> AlqStatus {
+pub unsafe extern "C" fn qrace_simulation_options_set_noise(
+    options: *mut QraceSimulationOptions,
+    noise: *const QraceNoiseModel,
+) -> QraceStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         let options = unsafe { get_mut(options, "options") }?;
@@ -121,34 +121,34 @@ pub unsafe extern "C" fn alq_simulation_options_set_noise(
 /// its bits measured.
 ///
 /// `options` is null, or what is asked of the run. On success `*result` is a handle to free
-/// with `alq_simulation_result_free`; on failure it is null. A circuit of more qubits than the
-/// options allow is `ALQ_UNSUPPORTED`, and noise whose chances are not from 0 to 1, or whose
-/// times are not possible, is `ALQ_INVALID_INPUT`.
+/// with `qrace_simulation_result_free`; on failure it is null. A circuit of more qubits than the
+/// options allow is `QRACE_UNSUPPORTED`, and noise whose chances are not from 0 to 1, or whose
+/// times are not possible, is `QRACE_INVALID_INPUT`.
 ///
 /// # Safety
 ///
 /// `circuit` must be a handle of a circuit, `options` null or a handle of simulation options,
 /// and `result` must point to memory a pointer can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_simulate(
-    circuit: *const AlqQuantumCircuit,
-    options: *const AlqSimulationOptions,
-    result: *mut *mut AlqSimulationResult,
-) -> AlqStatus {
+pub unsafe extern "C" fn qrace_simulate(
+    circuit: *const QraceQuantumCircuit,
+    options: *const QraceSimulationOptions,
+    result: *mut *mut QraceSimulationResult,
+) -> QraceStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put(result, "result", || {
             let handle = get(circuit, "circuit")?;
             let options = get_options(options);
-            let result = alqontrol::simulate(&handle.circuit, &options)?;
-            Ok(AlqSimulationResult(result))
+            let result = qrace_sdk::simulate(&handle.circuit, &options)?;
+            Ok(QraceSimulationResult(result))
         })
     }
 }
 
 /// Gives how many shots measured each value of the bits, as counts of their own.
 ///
-/// On success `*counts` is a handle to free with `alq_counts_free`, which may outlive the
+/// On success `*counts` is a handle to free with `qrace_counts_free`, which may outlive the
 /// result; on failure it is null.
 ///
 /// # Safety
@@ -156,15 +156,15 @@ pub unsafe extern "C" fn alq_simulate(
 /// `result` must be a handle of a simulation result, and `counts` must point to memory a
 /// pointer can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_simulation_result_get_counts(
-    result: *const AlqSimulationResult,
-    counts: *mut *mut AlqCounts,
-) -> AlqStatus {
+pub unsafe extern "C" fn qrace_simulation_result_get_counts(
+    result: *const QraceSimulationResult,
+    counts: *mut *mut QraceCounts,
+) -> QraceStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put(counts, "counts", || {
             let result = get(result, "result")?;
-            AlqCounts::new(result.0.counts.clone())
+            QraceCounts::new(result.0.counts.clone())
         })
     }
 }
@@ -176,10 +176,10 @@ pub unsafe extern "C" fn alq_simulation_result_get_counts(
 /// `result` must be a handle of a simulation result, and `shots` must point to memory a
 /// `uint64_t` can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_simulation_result_get_shots(
-    result: *const AlqSimulationResult,
+pub unsafe extern "C" fn qrace_simulation_result_get_shots(
+    result: *const QraceSimulationResult,
     shots: *mut u64,
-) -> AlqStatus {
+) -> QraceStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         let result = unsafe { get(result, "result") }?;
@@ -195,10 +195,10 @@ pub unsafe extern "C" fn alq_simulation_result_get_shots(
 /// `result` must be a handle of a simulation result, and `seed` must point to memory a
 /// `uint64_t` can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_simulation_result_get_seed(
-    result: *const AlqSimulationResult,
+pub unsafe extern "C" fn qrace_simulation_result_get_seed(
+    result: *const QraceSimulationResult,
     seed: *mut u64,
-) -> AlqStatus {
+) -> QraceStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         let result = unsafe { get(result, "result") }?;
@@ -213,7 +213,7 @@ pub unsafe extern "C" fn alq_simulation_result_get_seed(
 ///
 /// `options` must be null or a handle of simulation options that was not freed before.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_simulation_options_free(options: *mut AlqSimulationOptions) {
+pub unsafe extern "C" fn qrace_simulation_options_free(options: *mut QraceSimulationOptions) {
     // SAFETY: as the caller guarantees.
     unsafe { free(options) }
 }
@@ -224,7 +224,7 @@ pub unsafe extern "C" fn alq_simulation_options_free(options: *mut AlqSimulation
 ///
 /// `result` must be null or a handle of a simulation result that was not freed before.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_simulation_result_free(result: *mut AlqSimulationResult) {
+pub unsafe extern "C" fn qrace_simulation_result_free(result: *mut QraceSimulationResult) {
     // SAFETY: as the caller guarantees.
     unsafe { free(result) }
 }
@@ -235,9 +235,9 @@ pub unsafe extern "C" fn alq_simulation_result_free(result: *mut AlqSimulationRe
 ///
 /// `options` must be null or a handle of simulation options that nothing else is using.
 unsafe fn change(
-    options: *mut AlqSimulationOptions,
+    options: *mut QraceSimulationOptions,
     action: impl FnOnce(&mut SimulationOptions),
-) -> AlqStatus {
+) -> QraceStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         let options = unsafe { get_mut(options, "options") }?;
@@ -252,7 +252,7 @@ unsafe fn change(
 /// # Safety
 ///
 /// `options` must be null or a handle of simulation options.
-pub(crate) unsafe fn get_options(options: *const AlqSimulationOptions) -> SimulationOptions {
+pub(crate) unsafe fn get_options(options: *const QraceSimulationOptions) -> SimulationOptions {
     // SAFETY: as the caller guarantees.
     match unsafe { options.as_ref() } {
         Some(options) => options.0.clone(),

@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,17 +14,17 @@
 //!
 //! The server and the token are read from the environment:
 //!
-//! `ALQONTROL_URL=http://localhost:8002 ALQONTROL_TOKEN=... cargo run -p alqontrol --example run_on_backend sim_2q`
+//! `QRACE_URL=http://localhost:8002 QRACE_TOKEN=... cargo run -p qrace --example run_on_backend sim_2q`
 //!
-//! With `ALQONTROL_CLIENT` and `ALQONTROL_KEY`, the URL is that of a backend itself, which knows
+//! With `QRACE_CLIENT` and `QRACE_KEY`, the URL is that of a backend itself, which knows
 //! the client of that name by the public key of the one in that file:
 //!
-//! `ALQONTROL_URL=http://localhost:8000 ALQONTROL_CLIENT=lab ALQONTROL_KEY=lab.key cargo run ...`
+//! `QRACE_URL=http://localhost:8010 QRACE_CLIENT=lab QRACE_KEY=lab.key cargo run ...`
 
 use std::env;
 
-use alqontrol::{Error, ErrorKind, Provider, QuantumCircuit, Result, RunOptions};
-use alqontrol::{TranspileOptions, transpile};
+use qrace_sdk::{Error, ErrorKind, Provider, QuantumCircuit, Result, RunOptions};
+use qrace_sdk::{TranspileOptions, transpile};
 
 const DEFAULT_URL: &str = "http://localhost:8002";
 const DEFAULT_BACKEND: &str = "sim_2q";
@@ -55,11 +55,11 @@ fn main() -> Result<()> {
 }
 
 fn get_provider() -> Result<Provider> {
-    let url = env::var("ALQONTROL_URL").unwrap_or(DEFAULT_URL.to_owned());
-    if let Ok(client) = env::var("ALQONTROL_CLIENT") {
-        let key_file = env::var("ALQONTROL_KEY").unwrap_or_default();
+    let url = env::var("QRACE_URL").unwrap_or(DEFAULT_URL.to_owned());
+    if let Ok(client) = env::var("QRACE_CLIENT") {
+        let key_file = env::var("QRACE_KEY").unwrap_or_default();
         return Provider::with_key(&url, &client, key_file);
     }
-    let token = env::var("ALQONTROL_TOKEN").ok();
+    let token = env::var("QRACE_TOKEN").ok();
     Provider::new(&url, token.as_deref())
 }

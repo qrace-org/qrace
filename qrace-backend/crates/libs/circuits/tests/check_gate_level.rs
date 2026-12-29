@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -10,15 +10,15 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The check of a device's configs for gate-level jobs; the `bcc check-gate-level` command's
-//! tests are in crates/bcc/tests
+//! The check of a device's configs for gate-level jobs; the `qrace-backend check-gate-level` command's
+//! tests are in crates/backend/tests
 
 mod common;
 
-use bcc_circuits::gate_level::{Finding, check_configs};
-use bcc_config::device_parameters::BackendConfig;
-use bcc_config::hardware::load_hardware_config;
 use common::{config_of, fixture, gate_level_seed, hardware_config, load_toml, save_toml};
+use qrace_backend_circuits::gate_level::{Finding, check_configs};
+use qrace_backend_config::device_parameters::BackendConfig;
+use qrace_backend_config::hardware::load_hardware_config;
 use serde_json::{Value, json};
 
 /// Checks the test backend config with the seed, and the hardware config

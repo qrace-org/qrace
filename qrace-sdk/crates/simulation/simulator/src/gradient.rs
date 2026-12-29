@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -17,14 +17,14 @@
 //! and what the operator makes of the end of the circuit, taken back to the gate. Both are taken
 //! back one gate at a time, so the circuit is gone through once each way for all its parameters.
 
-use alqontrol_evaluator::{
+use qrace_control_error::Result;
+use qrace_control_gates::one_qubit::get_inverse;
+use qrace_control_qasm::ast::Program;
+use qrace_sdk_evaluator::{
     Gate, Instruction, Operation, bind_inputs, evaluate_and_note_roundings, get_input_names,
     get_size,
 };
-use alqontrol_observables::{SparsePauliOp, apply_operator};
-use rfqontrol_error::Result;
-use rfqontrol_gates::one_qubit::get_inverse;
-use rfqontrol_qasm::ast::Program;
+use qrace_sdk_observables::{SparsePauliOp, apply_operator};
 
 use crate::expectation::check_is_on_qubits;
 use crate::shots;

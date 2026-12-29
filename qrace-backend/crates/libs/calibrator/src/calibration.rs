@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -15,13 +15,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use bcc_config::datetime::utc_now_str;
-use bcc_config::device_parameters::{
+use qrace_backend_config::datetime::utc_now_str;
+use qrace_backend_config::device_parameters::{
     BackendConfig, CalibrationValue, CouplerCalibration, DeviceCalibration, QubitCalibration,
     ResonatorCalibration, Scalar,
 };
-use rfqontrol_tuner::DeviceState;
-use rfqontrol_tuner::state::{Record, get_value};
+use qrace_tuner::DeviceState;
+use qrace_tuner::state::{Record, get_value};
 use serde_json::{Map, Value, json};
 
 use crate::CalibratorError;

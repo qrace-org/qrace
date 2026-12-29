@@ -1,22 +1,22 @@
 [package]
-name = "rfqontrol"
+name = "qrace-control"
 description = "Turns OpenQASM 3 programs into instructions for radio frequency controllers, and runs them"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
-rfqontrol-error.workspace = true
-rfqontrol-gates.workspace = true
-rfqontrol-qasm.workspace = true
-rfqontrol-qblox.workspace = true
-rfqontrol-schedule.workspace = true
-rfqontrol-spirack.workspace = true
+qrace-control-error.workspace = true
+qrace-control-gates.workspace = true
+qrace-control-qasm.workspace = true
+qrace-control-qblox.workspace = true
+qrace-control-schedule.workspace = true
+qrace-control-spirack.workspace = true
 
 [dev-dependencies]
 num-complex.workspace = true
-rfqontrol-emulator.workspace = true
-rfqontrol-twin.workspace = true
+qrace-control-emulator.workspace = true
+qrace-twin.workspace = true
 serde_json.workspace = true
 
 [lints]

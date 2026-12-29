@@ -1,11 +1,11 @@
-# What the wrapper generator cannot read from the source of rfqontrol-twin-ffi.
+# What the wrapper generator cannot read from the source of qrace-twin-ffi.
 # See docs/src/reference/bindgen.md.
 
 # What every generated file starts with.
 header = """
-This code is part of rfqontrol.
+This code is part of qrace.
 
-(C) Copyright Chalmers Next Labs 2026
+(C) Copyright Chalmers Next Labs AB 2026
 
 This code is licensed under the Apache License, Version 2.0. You may
 obtain a copy of this license in the LICENSE file in the root directory
@@ -17,24 +17,24 @@ that they have been altered from the originals.
 """
 
 # Starting a twin opens ports and starts threads.
-long = ["rfq_twin_start"]
+long = ["qrace_twin_start"]
 
 # What several threads may read at the same time, as src/lib.rs checks.
-shared = ["RfqTwinChip", "RfqTwinWiring"]
+shared = ["QraceTwinChip", "QraceTwinWiring"]
 
 internal = ["csharp", "java"]
 
 [required]
-rfq_twin_chip_new = ["values"]
-rfq_twin_wiring_new = ["values"]
+qrace_twin_chip_new = ["values"]
+qrace_twin_wiring_new = ["values"]
 
 # The class of each wrapper that a failure is thrown as. That of JavaScript is from where its package has the layer.
 [errors]
-cpp = "rfqontrol/error.hpp#rfqontrol::detail::TwinLibraryError"
-csharp = "Rfqontrol.RfqontrolException"
+cpp = "qrace_control/error.hpp#qrace::control::detail::TwinLibraryError"
+csharp = "Qrace.Control.ControlException"
 dart = "../../errors.dart#makeTwinLibraryError"
-java = "rfqontrol.RfqontrolException"
+java = "qrace.control.ControlException"
 javascript = "../../dist/errors.js#TwinLibraryError"
 r = "twin_library_failure"
-ruby = "Rfqontrol::Error"
+ruby = "Qrace::Control::Error"
 swift = "TwinLibraryFailure"

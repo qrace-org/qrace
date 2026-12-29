@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,7 +14,7 @@
 
 use std::f64::consts::{PI, TAU};
 
-use alqontrol::{
+use qrace_sdk::{
     Complex64, Entanglement, ErrorKind, QuantumCircuit, SparsePauliOp, adder, efficient_su2,
     get_statevector, grover_operator, grover_oracle, multiplier, optimal_num_iterations,
     phase_estimation, prepare_state, qaoa_ansatz, qft, real_amplitudes,
@@ -364,7 +364,7 @@ fn a_qaoa_ansatz_evolves_under_its_cost_and_its_mixer_in_turn() {
 #[test]
 fn an_ansatz_on_no_qubit_or_with_too_many_gates_is_refused() {
     let cost = SparsePauliOp::from_list(&[("ZZ", 1.0)]).unwrap();
-    let get_kind = |ansatz: alqontrol::Result<QuantumCircuit>| ansatz.unwrap_err().kind;
+    let get_kind = |ansatz: qrace_sdk::Result<QuantumCircuit>| ansatz.unwrap_err().kind;
 
     let none = real_amplitudes(0, Entanglement::Linear, 1);
     assert_eq!(get_kind(none), ErrorKind::InvalidInput);

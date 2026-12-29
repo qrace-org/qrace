@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -19,11 +19,11 @@ use std::collections::BTreeMap;
 use std::net::TcpListener;
 use std::time::{Duration, Instant};
 
-use rfqontrol_emulator::spirack::{
+use qrace_control_emulator::spirack::{
     DacState, ModuleType as EmulatedType, RackConfig, TcpRackEmulator,
 };
-use rfqontrol_error::ErrorKind;
-use rfqontrol_spirack::{ModuleType, Ramp, Span, SpiRack};
+use qrace_control_error::ErrorKind;
+use qrace_control_spirack::{ModuleType, Ramp, Span, SpiRack};
 use utils::{D5A, S4G, assert_close};
 
 const TIMEOUT: Duration = Duration::from_secs(5);

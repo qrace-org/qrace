@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -13,8 +13,8 @@
 //! Gates as gates on one qubit with control qubits: what a gate definition, a gate modifier
 //! and a gate on several qubits are worked out as, and how each becomes gates of a schedule.
 
-use rfqontrol_gates::one_qubit::{self, Matrix};
-use rfqontrol_gates::two_qubits::{self, Step, TwoQubitMatrix};
+use qrace_control_gates::one_qubit::{self, Matrix};
+use qrace_control_gates::two_qubits::{self, Step, TwoQubitMatrix};
 
 use crate::convert::gates;
 use crate::convert::power;

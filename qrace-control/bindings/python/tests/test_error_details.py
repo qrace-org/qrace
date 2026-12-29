@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -13,9 +13,9 @@
 """What a refused program is refused for, in parts."""
 
 import pytest
-from rfqontrol import (
+from qrace.control import (
     DeviceConfig,
-    RfqontrolError,
+    ControlError,
     compile_to_device,
     convert_to_schedule,
     errors,
@@ -145,7 +145,7 @@ _PULSE_CASES = [
     "body, expected", _PULSE_CASES, ids=[case[0] for case in _PULSE_CASES]
 )
 def test_a_refusal_on_a_device_says_what_it_is_about(body, expected):
-    with pytest.raises(RfqontrolError) as raised:
+    with pytest.raises(ControlError) as raised:
         convert_to_schedule(_HEADER + body, device=_DEVICES[0])
 
     assert raised.value.detail == expected
@@ -153,7 +153,7 @@ def test_a_refusal_on_a_device_says_what_it_is_about(body, expected):
 
 @pytest.mark.parametrize("body, expected", _CASES, ids=[case[0] for case in _CASES])
 def test_a_refusal_says_what_it_is_about(body, expected):
-    with pytest.raises(RfqontrolError) as raised:
+    with pytest.raises(ControlError) as raised:
         convert_to_schedule(_HEADER + body)
 
     assert raised.value.detail == expected
@@ -167,7 +167,7 @@ def test_an_uncoupled_pair_is_a_detail():
     device = DeviceConfig.from_dict(fields)
     schedule = convert_to_schedule(_HEADER + "cz $12, $13;")
 
-    with pytest.raises(RfqontrolError) as raised:
+    with pytest.raises(ControlError) as raised:
         compile_to_device(schedule, device)
 
     assert raised.value.detail == errors.UncoupledQubits("CZ", ("q12", "q13"))
@@ -176,14 +176,14 @@ def test_an_uncoupled_pair_is_a_detail():
 def test_the_operations_allowed_are_a_detail():
     program = "qubit q; x q; x q;"
 
-    with pytest.raises(RfqontrolError) as raised:
+    with pytest.raises(ControlError) as raised:
         convert_to_schedule(_HEADER + program, max_operations=1)
 
     assert raised.value.detail == errors.TooManyOperations(1)
 
 
 def test_how_deep_a_program_nests_is_a_detail():
-    with pytest.raises(RfqontrolError) as raised:
+    with pytest.raises(ControlError) as raised:
         convert_to_schedule(_HEADER + "def f() { if (true) { f(); } } f();")
 
     assert raised.value.detail == errors.TooDeep(64)
@@ -192,7 +192,7 @@ def test_how_deep_a_program_nests_is_a_detail():
 def test_how_long_a_program_takes_to_convert_is_bounded():
     program = "for int i in [0:999999] { for int j in [0:999999] { break; } }"
 
-    with pytest.raises(RfqontrolError) as raised:
+    with pytest.raises(ControlError) as raised:
         convert_to_schedule(_HEADER + program)
 
     assert raised.value.detail == errors.TooMuchWork(10_000_000)
@@ -209,14 +209,14 @@ def test_how_long_a_program_takes_to_convert_is_bounded():
     ],
 )
 def test_inspecting_refuses_in_parts_too(program, expected):
-    with pytest.raises(RfqontrolError) as raised:
+    with pytest.raises(ControlError) as raised:
         inspect_program(program)
 
     assert raised.value.detail == expected
 
 
 def test_an_error_without_parts_has_no_detail():
-    with pytest.raises(RfqontrolError) as raised:
+    with pytest.raises(ControlError) as raised:
         convert_to_schedule("qubit[")
 
     assert raised.value.detail is None
@@ -225,7 +225,7 @@ def test_an_error_without_parts_has_no_detail():
 
 
 def test_a_qubit_the_device_has_none_of_is_a_detail():
-    with pytest.raises(RfqontrolError) as raised:
+    with pytest.raises(ControlError) as raised:
         convert_to_schedule(_HEADER + "x $7;", device=_DEVICES[0])
 
     assert raised.value.detail == errors.QubitNotOnDevice(7, 2)

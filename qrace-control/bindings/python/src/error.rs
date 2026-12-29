@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -15,18 +15,18 @@
 use pyo3::create_exception;
 use pyo3::exceptions::PyException;
 use pyo3::prelude::*;
-use rfqontrol::{Detail, Error};
+use qrace_control::{Detail, Error};
 
 use crate::enums::{ErrorKind, to_member};
 
 create_exception!(
-    rfqontrol,
-    RfqontrolError,
+    qrace.control,
+    ControlError,
     PyException,
     "Raised by every failing call. `kind` is an `ErrorKind`. `line` and `column` are \
      where in the text of a program the failure is, from 1, or None. `reason` is the message \
      without the kind and the place, and `detail` what a program is refused for in parts, one \
-     of `rfqontrol.errors`, or None."
+     of `qrace.control.errors`, or None."
 );
 
 pub(crate) fn to_py_err(error: &Error) -> PyErr {
@@ -47,12 +47,12 @@ pub(crate) fn get_invalid_input_err(message: &str) -> PyErr {
 }
 
 /// An error of the kind 'invalid_input' of an error of the twin.
-pub(crate) fn get_twin_err(error: rfqontrol_twin::Error) -> PyErr {
+pub(crate) fn get_twin_err(error: qrace_twin::Error) -> PyErr {
     get_invalid_input_err(&error.to_string())
 }
 
 fn get_py_err(kind: ErrorKind, message: &str, place: Option<(u32, u32)>) -> PyErr {
-    let error = RfqontrolError::new_err(message.to_owned());
+    let error = ControlError::new_err(message.to_owned());
     Python::attach(|py| {
         // An exception without its kind or its place is still the right exception.
         let value = error.value(py);
@@ -86,10 +86,10 @@ fn set_reason_and_detail(exception: &PyErr, error: &Error) {
     });
 }
 
-/// The detail as the class of `rfqontrol.errors` that it is.
+/// The detail as the class of `qrace.control.errors` that it is.
 fn get_detail<'py>(py: Python<'py>, detail: &Detail) -> PyResult<Bound<'py, PyAny>> {
     let text =
         serde_json::to_string(detail).map_err(|error| PyException::new_err(error.to_string()))?;
-    let read = py.import("rfqontrol.errors")?.getattr("_read")?;
+    let read = py.import("qrace.control.errors")?.getattr("_read")?;
     read.call1((text,))
 }

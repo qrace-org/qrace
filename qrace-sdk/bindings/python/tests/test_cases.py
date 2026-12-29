@@ -1,6 +1,6 @@
-# This code is part of alqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -17,8 +17,8 @@ import json
 import pytest
 from utils import files
 
-import alqontrol
-from alqontrol import AlqontrolError, NoiseModel, QuantumCircuit, Relaxation, SparsePauliOp, Target
+import qrace
+from qrace import NoiseModel, QraceError, QuantumCircuit, Relaxation, SparsePauliOp, Target
 
 # How far apart two numbers may be that are the same, as their last digits differ between processors.
 TOLERANCE = 1e-9
@@ -31,7 +31,7 @@ EXPECTED = json.loads(files.read(f"{FOLDER}/expected.json"))
 def test_case(case):
     try:
         outcome = get_outcome(case)
-    except AlqontrolError as error:
+    except QraceError as error:
         place = {"line": error.line or 0, "column": error.column or 0}
         outcome = {"error": {"kind": error.kind.value, **place, "message": str(error)}}
     assert_same_values(EXPECTED[case["name"]], outcome, case["name"])
@@ -66,23 +66,23 @@ def get_outcome(case):
     circuit = unassigned.assign_parameters(case.get("values", {}))
     outcome = write_programs(case)
     if "search" in case:
-        outcome["optimal_num_iterations"] = alqontrol.optimal_num_iterations(**case["search"])
+        outcome["optimal_num_iterations"] = qrace.optimal_num_iterations(**case["search"])
     if "calls_on_copy" in case:
         outcome["qasm_of_copy"] = make_calls(unassigned.copy(), case["calls_on_copy"]).to_qasm()
     if "combinations" in case:
         outcome["combinations"] = [combine(unassigned, item).to_qasm() for item in case["combinations"]]
     outcome |= describe_circuit(unassigned)
     if case.get("has_gradient"):
-        outcome["gradient"] = alqontrol.get_gradient(unassigned, case["values"], make_observable(case))
+        outcome["gradient"] = qrace.get_gradient(unassigned, case["values"], make_observable(case))
     outcome |= draw_circuit(circuit, case) | measure_size(circuit)
     if "run" in case:
         outcome |= run_circuit(circuit, case)
     if case.get("has_state"):
         outcome |= describe_state(circuit, case)
     if case.get("has_expectation_value"):
-        outcome["expectation_value"] = alqontrol.get_expectation_value(circuit, make_observable(case))
+        outcome["expectation_value"] = qrace.get_expectation_value(circuit, make_observable(case))
     if "measured" in case:
-        outcome["counts_of_shots"] = list_pairs(alqontrol.get_counts_of_shots(circuit, case["measured"]))
+        outcome["counts_of_shots"] = list_pairs(qrace.get_counts_of_shots(circuit, case["measured"]))
     if "fit" in case:
         outcome["fitted"] = fit_circuit(circuit, case)
     return outcome
@@ -92,9 +92,9 @@ def write_programs(case):
     """Writes the program of the case, formatted and as OpenQASM 3, if it is asked for so."""
     outcome = {}
     if case.get("is_formatted"):
-        outcome["formatted"] = alqontrol.format_qasm(case["qasm"])
+        outcome["formatted"] = qrace.format_qasm(case["qasm"])
     if case.get("is_converted"):
-        outcome["converted"] = alqontrol.convert_qasm2(case["qasm"])
+        outcome["converted"] = qrace.convert_qasm2(case["qasm"])
     return outcome
 
 
@@ -123,7 +123,7 @@ def make_algorithm(algorithm):
         options["cost_operator"] = SparsePauliOp.from_list(options["cost_operator"])
     elif name == "prepare_state":
         options["amplitudes"] = [complex(real, imaginary) for real, imaginary in options["amplitudes"]]
-    return getattr(alqontrol, name)(**options)
+    return getattr(qrace, name)(**options)
 
 
 def make_calls(circuit, calls):
@@ -187,7 +187,7 @@ def run_circuit(circuit, case):
     options = dict(case["run"])
     if "noise" in options:
         options["noise"] = make_noise(options["noise"])
-    result = alqontrol.simulate(circuit, **options)
+    result = qrace.simulate(circuit, **options)
     return {"shots": result.shots, "seed": result.seed, **describe_counts(result.get_counts(), case)}
 
 
@@ -199,12 +199,12 @@ def make_noise(chances):
 
 
 def describe_counts(counts, case):
-    histogram = alqontrol.draw_histogram_svg(counts, **case.get("histogram", {}))
+    histogram = qrace.draw_histogram_svg(counts, **case.get("histogram", {}))
     outcome = {"counts": list_pairs(counts), "histogram": histogram}
     if "observable" in case:
         observable = make_observable(case)
         outcome |= describe_observable(observable)
-        outcome["expectation_value_of_counts"] = alqontrol.get_expectation_value_of_counts(counts, observable)
+        outcome["expectation_value_of_counts"] = qrace.get_expectation_value_of_counts(counts, observable)
     return outcome
 
 
@@ -214,7 +214,7 @@ def describe_observable(observable):
 
 
 def describe_state(circuit, case):
-    state = alqontrol.get_statevector(circuit)
+    state = qrace.get_statevector(circuit)
     outcome = {
         "amplitudes": [[amplitude.real, amplitude.imag] for amplitude in state.amplitudes()],
         "probabilities": state.probabilities(),
@@ -232,7 +232,7 @@ def fit_circuit(circuit, case):
     fit = case["fit"]
     target = make_target(fit)
     names = ["optimization_level", "initial_layout", "should_reset_qubits"]
-    fitted = alqontrol.transpile(circuit, target, **{name: fit[name] for name in names if name in fit})
+    fitted = qrace.transpile(circuit, target, **{name: fit[name] for name in names if name in fit})
     outcome = {
         "qubits": target.qubits,
         "coupling_map": [list(pair) for pair in target.coupling_map],

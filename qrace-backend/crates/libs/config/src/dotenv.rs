@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -283,28 +283,28 @@ mod tests {
     fn reads_quotes_comments_exports_and_interpolation() {
         let text = concat!(
             "# a comment\n",
-            "export BCC_A=1 # trailing\n",
-            "BCC_B='x # y'\n",
-            "BCC_C=\"a\\nb\"\n",
-            "BCC_D=${HOME}/${BCC_A}/${NONE:-z}#not-a-comment\n",
+            "export QRACE_BACKEND_A=1 # trailing\n",
+            "QRACE_BACKEND_B='x # y'\n",
+            "QRACE_BACKEND_C=\"a\\nb\"\n",
+            "QRACE_BACKEND_D=${HOME}/${QRACE_BACKEND_A}/${NONE:-z}#not-a-comment\n",
             "BARE\n",
-            "BCC_E=\n",
-            "BCC_F=\"two\nlines\"\n",
+            "QRACE_BACKEND_E=\n",
+            "QRACE_BACKEND_F=\"two\nlines\"\n",
             "bad line here\n",
-            "BCC_G = spaced value  \n",
+            "QRACE_BACKEND_G = spaced value  \n",
         );
 
         let got: Vec<(String, Option<String>)> = read(text);
 
         let want = [
-            ("BCC_A", Some("1")),
-            ("BCC_B", Some("x # y")),
-            ("BCC_C", Some("a\nb")),
-            ("BCC_D", Some("/home/a/1/z#not-a-comment")),
+            ("QRACE_BACKEND_A", Some("1")),
+            ("QRACE_BACKEND_B", Some("x # y")),
+            ("QRACE_BACKEND_C", Some("a\nb")),
+            ("QRACE_BACKEND_D", Some("/home/a/1/z#not-a-comment")),
             ("BARE", None),
-            ("BCC_E", Some("")),
-            ("BCC_F", Some("two\nlines")),
-            ("BCC_G", Some("spaced value")),
+            ("QRACE_BACKEND_E", Some("")),
+            ("QRACE_BACKEND_F", Some("two\nlines")),
+            ("QRACE_BACKEND_G", Some("spaced value")),
         ]
         .map(|(key, value)| (key.to_owned(), value.map(str::to_owned)));
         assert_eq!(got, want);

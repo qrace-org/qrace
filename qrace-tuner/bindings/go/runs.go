@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -13,7 +13,7 @@
 package tuner
 
 /*
-#include "rfqontrol_tuner.h"
+#include "qrace_tuner.h"
 */
 import "C"
 
@@ -24,34 +24,34 @@ import (
 )
 
 // toRun copies what the library gives of a node's run, while it holds it.
-func toRun(node string, run *C.RfqTunerRun) (*Run, error) {
+func toRun(node string, run *C.QraceTunerRun) (*Run, error) {
 	result := &Run{Node: node, Fits: map[string]Fits{}, Failures: map[string]*Error{}}
 	if err := addOutcomes(result, run); err != nil {
 		return nil, err
 	}
-	var dataset *C.RfqTunerDataset
-	if err := call(func() C.RfqTunerStatus { return C.rfq_tuner_run_get_dataset(run, &dataset) }); err != nil {
+	var dataset *C.QraceTunerDataset
+	if err := call(func() C.QraceTunerStatus { return C.qrace_tuner_run_get_dataset(run, &dataset) }); err != nil {
 		return nil, err
 	}
-	defer C.rfq_tuner_dataset_free(dataset)
+	defer C.qrace_tuner_dataset_free(dataset)
 	var err error
 	result.Dataset, err = toDataset(dataset)
 	return result, err
 }
 
 // addOutcomes adds to result each element's fits, or why it is not calibrated.
-func addOutcomes(result *Run, run *C.RfqTunerRun) error {
+func addOutcomes(result *Run, run *C.QraceTunerRun) error {
 	var count C.size_t
-	if err := call(func() C.RfqTunerStatus { return C.rfq_tuner_run_get_count(run, &count) }); err != nil {
+	if err := call(func() C.QraceTunerStatus { return C.qrace_tuner_run_get_count(run, &count) }); err != nil {
 		return err
 	}
 	for i := C.size_t(0); i < count; i++ {
-		var outcome C.RfqTunerOutcome
-		if err := call(func() C.RfqTunerStatus { return C.rfq_tuner_run_get(run, i, &outcome) }); err != nil {
+		var outcome C.QraceTunerOutcome
+		if err := call(func() C.QraceTunerStatus { return C.qrace_tuner_run_get(run, i, &outcome) }); err != nil {
 			return err
 		}
 		element := C.GoString(outcome.element)
-		if outcome.status != C.RFQ_TUNER_OK {
+		if outcome.status != C.QRACE_TUNER_OK {
 			result.Failures[element] = toError(outcome.status, C.GoString(outcome.message))
 			continue
 		}
@@ -65,25 +65,25 @@ func addOutcomes(result *Run, run *C.RfqTunerRun) error {
 }
 
 // toFitsAt copies the fits of the element at index of a run.
-func toFitsAt(run *C.RfqTunerRun, index C.size_t) (Fits, error) {
-	var fits *C.RfqTunerFits
-	if err := call(func() C.RfqTunerStatus { return C.rfq_tuner_run_get_fits(run, index, &fits) }); err != nil {
+func toFitsAt(run *C.QraceTunerRun, index C.size_t) (Fits, error) {
+	var fits *C.QraceTunerFits
+	if err := call(func() C.QraceTunerStatus { return C.qrace_tuner_run_get_fits(run, index, &fits) }); err != nil {
 		return nil, err
 	}
-	defer C.rfq_tuner_fits_free(fits)
+	defer C.qrace_tuner_fits_free(fits)
 	return toFits(fits)
 }
 
 // toFits copies the fits the library holds.
-func toFits(fits *C.RfqTunerFits) (Fits, error) {
+func toFits(fits *C.QraceTunerFits) (Fits, error) {
 	var count C.size_t
-	if err := call(func() C.RfqTunerStatus { return C.rfq_tuner_fits_get_count(fits, &count) }); err != nil {
+	if err := call(func() C.QraceTunerStatus { return C.qrace_tuner_fits_get_count(fits, &count) }); err != nil {
 		return nil, err
 	}
 	result := make(Fits, int(count))
 	for i := C.size_t(0); i < count; i++ {
-		var fit C.RfqTunerFit
-		if err := call(func() C.RfqTunerStatus { return C.rfq_tuner_fits_get(fits, i, &fit) }); err != nil {
+		var fit C.QraceTunerFit
+		if err := call(func() C.QraceTunerStatus { return C.qrace_tuner_fits_get(fits, i, &fit) }); err != nil {
 			return nil, err
 		}
 		found := Fit{Value: float64(fit.value)}
@@ -97,9 +97,9 @@ func toFits(fits *C.RfqTunerFits) (Fits, error) {
 }
 
 // toDataset copies the dataset the library holds.
-func toDataset(dataset *C.RfqTunerDataset) (*Dataset, error) {
+func toDataset(dataset *C.QraceTunerDataset) (*Dataset, error) {
 	var text *C.char
-	if err := call(func() C.RfqTunerStatus { return C.rfq_tuner_dataset_get_attributes(dataset, &text) }); err != nil {
+	if err := call(func() C.QraceTunerStatus { return C.qrace_tuner_dataset_get_attributes(dataset, &text) }); err != nil {
 		return nil, err
 	}
 	attributes, err := toAttributes(text)
@@ -118,15 +118,15 @@ func toDataset(dataset *C.RfqTunerDataset) (*Dataset, error) {
 }
 
 // toAxes copies a dataset's axes, by name.
-func toAxes(dataset *C.RfqTunerDataset) (map[string]Axis, error) {
+func toAxes(dataset *C.QraceTunerDataset) (map[string]Axis, error) {
 	var count C.size_t
-	if err := call(func() C.RfqTunerStatus { return C.rfq_tuner_dataset_get_axis_count(dataset, &count) }); err != nil {
+	if err := call(func() C.QraceTunerStatus { return C.qrace_tuner_dataset_get_axis_count(dataset, &count) }); err != nil {
 		return nil, err
 	}
 	axes := make(map[string]Axis, int(count))
 	for i := C.size_t(0); i < count; i++ {
-		var axis C.RfqTunerAxis
-		if err := call(func() C.RfqTunerStatus { return C.rfq_tuner_dataset_get_axis(dataset, i, &axis) }); err != nil {
+		var axis C.QraceTunerAxis
+		if err := call(func() C.QraceTunerStatus { return C.qrace_tuner_dataset_get_axis(dataset, i, &axis) }); err != nil {
 			return nil, err
 		}
 		attributes, err := toAttributes(axis.attributes)
@@ -139,15 +139,15 @@ func toAxes(dataset *C.RfqTunerDataset) (map[string]Axis, error) {
 }
 
 // toVariables copies a dataset's variables, by name, shaped by the lengths of its axes.
-func toVariables(dataset *C.RfqTunerDataset, axes map[string]Axis) (map[string]Variable, error) {
+func toVariables(dataset *C.QraceTunerDataset, axes map[string]Axis) (map[string]Variable, error) {
 	var count C.size_t
-	if err := call(func() C.RfqTunerStatus { return C.rfq_tuner_dataset_get_variable_count(dataset, &count) }); err != nil {
+	if err := call(func() C.QraceTunerStatus { return C.qrace_tuner_dataset_get_variable_count(dataset, &count) }); err != nil {
 		return nil, err
 	}
 	variables := make(map[string]Variable, int(count))
 	for i := C.size_t(0); i < count; i++ {
-		var variable C.RfqTunerVariable
-		if err := call(func() C.RfqTunerStatus { return C.rfq_tuner_dataset_get_variable(dataset, i, &variable) }); err != nil {
+		var variable C.QraceTunerVariable
+		if err := call(func() C.QraceTunerStatus { return C.qrace_tuner_dataset_get_variable(dataset, i, &variable) }); err != nil {
 			return nil, err
 		}
 		copied, err := toVariable(&variable, axes)
@@ -160,7 +160,7 @@ func toVariables(dataset *C.RfqTunerDataset, axes map[string]Axis) (map[string]V
 }
 
 // toVariable copies one variable, as real or complex values.
-func toVariable(variable *C.RfqTunerVariable, axes map[string]Axis) (Variable, error) {
+func toVariable(variable *C.QraceTunerVariable, axes map[string]Axis) (Variable, error) {
 	result := Variable{Axes: toStrings(variable.axes, variable.axis_count)}
 	result.Shape = make([]int, len(result.Axes))
 	for i, axis := range result.Axes {

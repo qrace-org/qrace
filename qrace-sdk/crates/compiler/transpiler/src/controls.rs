@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -13,12 +13,12 @@
 //! A gate with any number of controls, as gates on one qubit and `cx`.
 //!
 //! The ways are those of Barenco and others, "Elementary gates for quantum computation" (1995),
-//! as rfqontrol does them.
+//! as qrace-control does them.
 
-use alqontrol_evaluator::Matrix;
-use rfqontrol_error::{Error, ErrorKind, Result};
-use rfqontrol_gates::one_qubit::{X, Z, get_inverse, get_matrix, get_power, is_close};
-use rfqontrol_gates::two_qubits::{self, TwoQubitMatrix};
+use qrace_control_error::{Error, ErrorKind, Result};
+use qrace_control_gates::one_qubit::{X, Z, get_inverse, get_matrix, get_power, is_close};
+use qrace_control_gates::two_qubits::{self, TwoQubitMatrix};
+use qrace_sdk_evaluator::Matrix;
 
 use crate::step::Step;
 

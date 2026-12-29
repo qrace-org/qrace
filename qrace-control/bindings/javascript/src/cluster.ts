@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -11,10 +11,10 @@
 // that they have been altered from the originals.
 
 import type {
-  RfqChannelMap,
-  RfqModuleParameter,
-  RfqQbloxCluster,
-} from '../generated/rfqontrol/index.js';
+  QraceControlChannelMap,
+  QraceControlModuleParameter,
+  QraceControlQbloxCluster,
+} from '../generated/qrace_control/index.js';
 import {
   checkHandle,
   checkInstance,
@@ -95,12 +95,12 @@ export interface Module {
  * declared in with `using`.
  */
 export class Cluster implements Disposable {
-  readonly #handle: RfqQbloxCluster;
+  readonly #handle: QraceControlQbloxCluster;
   /** Fulfilled once every call made so far has ended. */
   #lastCall: Promise<unknown> = Promise.resolve();
 
-  private constructor(handle: RfqQbloxCluster) {
-    this.#handle = checkHandle(handle, native.RfqQbloxCluster, 'Cluster', 'Cluster.connect');
+  private constructor(handle: QraceControlQbloxCluster) {
+    this.#handle = checkHandle(handle, native.QraceControlQbloxCluster, 'Cluster', 'Cluster.connect');
   }
 
   /** Connects to the cluster at an address: `'192.168.0.2'`, or with a port, `'localhost:5025'`. */
@@ -150,7 +150,7 @@ export class Cluster implements Disposable {
 
   /**
    * Waits until every sequencer of the instructions has stopped. One that still runs after
-   * `timeout` seconds, 10 if left out, or that stopped on an error is an `RfqontrolError`.
+   * `timeout` seconds, 10 if left out, or that stopped on an error is a `ControlError`.
    */
   async waitDone(instructions: ClusterInstructions, timeout?: number): Promise<void> {
     const handle = getHandle(instructions);
@@ -246,7 +246,7 @@ export class Cluster implements Disposable {
 
   /**
    * Waits until a sequencer is no longer running, and gives its status then. One that still runs
-   * after `timeout` seconds, 10 if left out, is an `RfqontrolError` of the kind `'timeout'`.
+   * after `timeout` seconds, 10 if left out, is a `ControlError` of the kind `'timeout'`.
    */
   async waitForSequencer(
     slot: number,
@@ -392,7 +392,7 @@ export class Cluster implements Disposable {
     this.close();
   }
 
-  get #openHandle(): RfqQbloxCluster {
+  get #openHandle(): QraceControlQbloxCluster {
     if (this.#handle.isClosed) {
       throw refuse(CLOSED);
     }
@@ -400,7 +400,7 @@ export class Cluster implements Disposable {
   }
 
   /** Makes one call of the library on the cluster, in its turn. */
-  #call<T>(call: (cluster: RfqQbloxCluster) => Promise<T>): Promise<T> {
+  #call<T>(call: (cluster: QraceControlQbloxCluster) => Promise<T>): Promise<T> {
     return this.#enqueue(() => call(this.#openHandle));
   }
 
@@ -419,15 +419,15 @@ function getHandle(instructions: ClusterInstructions) {
   return checkInstance(instructions, ClusterInstructions, 'instructions').handle;
 }
 
-function findParameter(parameter: ModuleParameter): RfqModuleParameter {
+function findParameter(parameter: ModuleParameter): QraceControlModuleParameter {
   return findNumber(MODULE_PARAMETERS, parameter, 'a setting of a module', 1);
 }
 
-function readChannelMap(channels: RfqChannelMap): ChannelMap {
+function readChannelMap(channels: QraceControlChannelMap): ChannelMap {
   return [channels.path0, channels.path1];
 }
 
-function writeChannelMap(map: ChannelMap): RfqChannelMap {
+function writeChannelMap(map: ChannelMap): QraceControlChannelMap {
   const paths = checkList(map, 'a channel map');
   if (paths.length !== 2) {
     throw refuse(`a channel map has the channels of two paths, not of ${paths.length}`);

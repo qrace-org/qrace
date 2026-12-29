@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,9 +10,9 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-using Alqontrol.Generated;
+using Qrace.Generated;
 
-namespace Alqontrol;
+namespace Qrace;
 
 /// <summary>How far a job is.</summary>
 public enum JobStatus
@@ -42,14 +42,14 @@ public static class JobStatusExtensions
         return status is JobStatus.Done or JobStatus.Cancelled or JobStatus.Failed;
     }
 
-    internal static JobStatus ToJobStatus(this AlqJobStatus status)
+    internal static JobStatus ToJobStatus(this QraceJobStatus status)
     {
         return status switch
         {
-            AlqJobStatus.Queued => JobStatus.Queued,
-            AlqJobStatus.Running => JobStatus.Running,
-            AlqJobStatus.Done => JobStatus.Done,
-            AlqJobStatus.Cancelled => JobStatus.Cancelled,
+            QraceJobStatus.Queued => JobStatus.Queued,
+            QraceJobStatus.Running => JobStatus.Running,
+            QraceJobStatus.Done => JobStatus.Done,
+            QraceJobStatus.Cancelled => JobStatus.Cancelled,
             _ => JobStatus.Failed,
         };
     }

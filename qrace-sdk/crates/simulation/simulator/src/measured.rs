@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,8 +14,8 @@
 
 use std::collections::BTreeMap;
 
-use alqontrol_evaluator::{Evaluation, Instruction, get_names, get_size};
-use rfqontrol_error::{Error, ErrorKind, Result};
+use qrace_control_error::{Error, ErrorKind, Result};
+use qrace_sdk_evaluator::{Evaluation, Instruction, get_names, get_size};
 
 use crate::counts::{Counts, add_shot, get_key};
 
@@ -32,7 +32,7 @@ enum Ending {
 /// each.
 ///
 /// `measured` has under the name of a bit, `c[0]`, a 0 or a 1 for every measurement into it,
-/// shot by shot, as rfqontrol gives it. What is under any other name is passed over.
+/// shot by shot, as qrace-control gives it. What is under any other name is passed over.
 pub fn get_counts_of_shots(
     evaluation: &Evaluation,
     measured: &BTreeMap<String, Vec<f64>>,
@@ -150,7 +150,7 @@ fn get_last_values(
     Ok(last_values)
 }
 
-/// A bit as rfqontrol gives it: 0 or 1, or no number if nothing was acquired.
+/// A bit as qrace-control gives it: 0 or 1, or no number if nothing was acquired.
 fn read_bit(name: &str, value: f64) -> Result<bool> {
     if value == 0.0 {
         return Ok(false);

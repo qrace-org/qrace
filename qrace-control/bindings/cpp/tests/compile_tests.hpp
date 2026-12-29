@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -26,9 +26,9 @@
 inline std::string compile_with_input(
     const std::string& declaration,
     const std::string& delay,
-    const rfqontrol::Input& value
+    const qrace::control::Input& value
 ) {
-    rfqontrol::CompileOptions options;
+    qrace::control::CompileOptions options;
     options.inputs["value"] = value;
     const std::string program = "input " + declaration + "; qubit q; delay[" + delay + "] q; bit c = measure q;";
     return two_qubits::compile(program, options).clusters.at("cluster").to_json();
@@ -53,7 +53,7 @@ public:
 };
 
 inline std::vector<Test> compile_tests() {
-    using namespace rfqontrol;
+    using namespace qrace::control;
     return {
         {"a program is compiled for each cluster it runs on", [] {
             CompileOptions options;
@@ -73,7 +73,7 @@ inline std::vector<Test> compile_tests() {
             require_throws<std::invalid_argument>([] { DeviceConfig::from_file("device.txt"); });
         }},
         {"a file that cannot be read is an error that names it", [] {
-            const auto folder = std::filesystem::temp_directory_path() / "rfqontrol-folder.json";
+            const auto folder = std::filesystem::temp_directory_path() / "qrace-control-folder.json";
             std::filesystem::create_directories(folder);
             for (const auto& path : {std::filesystem::path("missing.json"), folder}) {
                 const auto error = require_throws<std::runtime_error>([&] { DeviceConfig::from_file(path); });
@@ -83,13 +83,13 @@ inline std::vector<Test> compile_tests() {
         }},
         {"a file with a zero byte is refused, and not read up to it", [] {
             const auto chip = Chip::from_file(two_qubits::get_path("chip.toml"));
-            const TemporaryFile file("rfqontrol-zero-byte.json", chip.to_json() + std::string("\0garbage", 8));
+            const TemporaryFile file("qrace-control-zero-byte.json", chip.to_json() + std::string("\0garbage", 8));
 
             require_throws<std::invalid_argument>([&] { Chip::from_file(file.path); });
         }},
         {"a file with a byte order mark is read without it", [] {
             const auto device = DeviceConfig::from_file(two_qubits::get_path("device.json"));
-            const TemporaryFile file("rfqontrol-mark.JSON", "\xEF\xBB\xBF" + device.to_json());
+            const TemporaryFile file("qrace-control-mark.JSON", "\xEF\xBB\xBF" + device.to_json());
 
             require_equal(device.to_json(), DeviceConfig::from_file(file.path).to_json());
         }},

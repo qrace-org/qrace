@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -40,11 +40,11 @@
 #include <variant>
 #include <vector>
 
-#include <rfqontrol.hpp>
-#include <rfqontrol/twin.hpp>
-#include <rfqontrol_tuner.hpp>
+#include <qrace_control.hpp>
+#include <qrace_control/twin.hpp>
+#include <qrace_tuner.hpp>
 
-namespace tuner = rfqontrol_tuner;
+namespace tuner = qrace::tuner;
 
 const std::vector<std::string> QUBITS = {"q06", "q07"};
 const std::string CLUSTER = "cluster0";
@@ -87,8 +87,8 @@ bool is_number(const std::string& text) {
 }
 
 /// Gives the middle of the points of all shots.
-std::complex<double> get_mean(const rfqontrol::AcquisitionResult& result) {
-    const auto& points = std::get<rfqontrol::IqResult>(result).values;
+std::complex<double> get_mean(const qrace::control::AcquisitionResult& result) {
+    const auto& points = std::get<qrace::control::IqResult>(result).values;
     std::complex<double> sum = 0;
     for (const auto& point : points) {
         sum += point;
@@ -97,13 +97,13 @@ std::complex<double> get_mean(const rfqontrol::AcquisitionResult& result) {
 }
 
 /// Counts the shots of each outcome, as JSON. Bit 0 is the last character, as in Qiskit.
-std::string count_bits(const std::vector<rfqontrol::AcquisitionResult>& results) {
+std::string count_bits(const std::vector<qrace::control::AcquisitionResult>& results) {
     std::map<std::string, int> counts;
-    const std::size_t shots = std::get<rfqontrol::ThresholdedResult>(results.at(0)).values.size();
+    const std::size_t shots = std::get<qrace::control::ThresholdedResult>(results.at(0)).values.size();
     for (std::size_t shot = 0; shot < shots; shot++) {
         std::string outcome;
         for (const auto& result : results) {
-            outcome += std::get<rfqontrol::ThresholdedResult>(result).values.at(shot) == 1 ? '1' : '0';
+            outcome += std::get<qrace::control::ThresholdedResult>(result).values.at(shot) == 1 ? '1' : '0';
         }
         counts[std::string(outcome.rbegin(), outcome.rend())]++;
     }
@@ -122,7 +122,7 @@ public:
         : address_(std::move(address)),
           device_config_(tuner::DeviceConfig::from_file(folder + "/device_config.toml")),
           tuner_hardware_(tuner::HardwareConfig::from_file(folder + "/hardware.json")),
-          hardware_(rfqontrol::HardwareConfig::from_file(folder + "/hardware.json")) {
+          hardware_(qrace::control::HardwareConfig::from_file(folder + "/hardware.json")) {
         options_.node_config = tuner::NodeConfig::from_file(folder + "/node_config.toml");
     }
 
@@ -136,18 +136,18 @@ public:
     }
 
     /// Runs a program, and gives what it measured into each bit of its register `c`.
-    std::vector<rfqontrol::AcquisitionResult> run(const std::string& program, int shots) const {
-        rfqontrol::CompileOptions options;
+    std::vector<qrace::control::AcquisitionResult> run(const std::string& program, int shots) const {
+        qrace::control::CompileOptions options;
         options.repetitions = shots;
         options.includes = {{"device.inc", calibrations_}};
-        const auto device = rfqontrol::DeviceConfig::from_json(EMPTY_DEVICE);
-        const auto compiled = rfqontrol::compile(program, device, hardware_, options);
-        rfqontrol::Cluster cluster(address_);
+        const auto device = qrace::control::DeviceConfig::from_json(EMPTY_DEVICE);
+        const auto compiled = qrace::control::compile(program, device, hardware_, options);
+        qrace::control::Cluster cluster(address_);
         const auto results = cluster.run(compiled.clusters.at(CLUSTER));
         if (results.empty()) {
             throw std::invalid_argument(UNMEASURED);
         }
-        std::vector<rfqontrol::AcquisitionResult> bits;
+        std::vector<qrace::control::AcquisitionResult> bits;
         for (std::size_t index = 0; index < results.size(); index++) {
             const auto bit = results.find("c[" + std::to_string(index) + "]");
             if (bit == results.end()) {
@@ -183,7 +183,7 @@ private:
     std::string address_;
     tuner::DeviceConfig device_config_;
     tuner::HardwareConfig tuner_hardware_;
-    rfqontrol::HardwareConfig hardware_;
+    qrace::control::HardwareConfig hardware_;
     tuner::SessionOptions options_;
     std::string calibrations_;
 };
@@ -380,13 +380,13 @@ int main(int argument_count, char** arguments) {
     const std::vector<std::string> options(arguments + 1, arguments + argument_count);
     const std::string folder = options.at(0);
     const int port = options.size() > 1 ? std::stoi(options[1]) : 8000;
-    std::optional<rfqontrol::Twin> twin;
+    std::optional<qrace::control::Twin> twin;
     if (options.size() < 3) {
-        rfqontrol::TwinOptions twin_options;
+        qrace::control::TwinOptions twin_options;
         twin_options.cluster = CLUSTER;
         twin.emplace(
-            rfqontrol::Chip::from_file(folder + "/chip.toml"),
-            rfqontrol::Wiring::from_file(folder + "/wiring.toml"),
+            qrace::control::Chip::from_file(folder + "/chip.toml"),
+            qrace::control::Wiring::from_file(folder + "/wiring.toml"),
             twin_options);
     }
     Backend backend(Device(folder, twin ? twin->cluster_address() : options[2]));

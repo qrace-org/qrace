@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -13,8 +13,8 @@
 //! The built-in functions of OpenPulse that are statements: playing on a frame and changing it.
 
 use num_complex::Complex64;
-use rfqontrol_error::{Detail, Error, ErrorKind, Result};
-use rfqontrol_qasm::ast::{Expression, ExpressionKind, Identifier, Span};
+use qrace_control_error::{Detail, Error, ErrorKind, Result};
+use qrace_control_qasm::ast::{Expression, ExpressionKind, Identifier, Span};
 
 use super::captures::{BIT_CAPTURE, IQ_CAPTURE, TRACE_CAPTURE, is_capture};
 use super::{NEW_FRAME, get_argument_count, in_function, with_frequency};

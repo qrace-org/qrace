@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -15,9 +15,9 @@ use std::collections::BTreeMap;
 use std::f64::consts::PI;
 
 use num_complex::Complex64;
-use rfqontrol_tuner::ErrorKind;
-use rfqontrol_tuner::fit::{Axis, Dataset, Values, Variable};
-use rfqontrol_tuner::nodes::cz::{
+use qrace_tuner::ErrorKind;
+use qrace_tuner::fit::{Axis, Dataset, Values, Variable};
+use qrace_tuner::nodes::cz::{
     analyse_calibration, analyse_chevron, analyse_local_phases, analyse_parametrization, analyse_rb,
 };
 use serde_json::{Value, json};
@@ -135,7 +135,7 @@ fn insert_swap(dataset: &mut Dataset, axes: &[(&str, Vec<f64>)], left: &dyn Fn(&
     );
 }
 
-fn get_list(fits: &rfqontrol_tuner::Fits, name: &str) -> Vec<f64> {
+fn get_list(fits: &qrace_tuner::Fits, name: &str) -> Vec<f64> {
     let count = fits[&format!("{name}[]")].value as usize;
     (0..count)
         .map(|index| fits[&format!("{name}[{index}]")].value)

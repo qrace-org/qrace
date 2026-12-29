@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -20,16 +20,16 @@
 #include <thread>
 #include <vector>
 
-#include <rfqontrol.hpp>
-#include <rfqontrol/twin.hpp>
+#include <qrace_control.hpp>
+#include <qrace_control/twin.hpp>
 
 #include "utils/testing.hpp"
 #include "utils/two_qubits.hpp"
 
 /// The generated layer against the library: what the package itself does not use of it.
 inline std::vector<Test> layer_tests() {
-    using namespace rfqontrol::generated;
-    namespace twin = rfqontrol_twin::generated;
+    using namespace qrace_control::generated;
+    namespace twin = qrace_twin::generated;
     return {
         {"the library that is loaded says the version of its source", [] {
             require(get_version() == std::string(version), "the library is of another version");
@@ -39,7 +39,7 @@ inline std::vector<Test> layer_tests() {
             std::atomic<int> misplaced = 0;
             const auto parse = [&](const std::string& program, std::uint32_t line) {
                 for (int round = 0; round < 200; round++) {
-                    const auto error = require_throws<rfqontrol::Error>([&] { qasm_parse(program); });
+                    const auto error = require_throws<qrace::control::Error>([&] { qasm_parse(program); });
                     misplaced += error.line() == line ? 0 : 1;
                 }
             };

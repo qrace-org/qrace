@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,7 +12,7 @@
 
 /** Gates on qubits, which the device configuration says how to play. */
 
-import type { RfqDeviceOverride, RfqGate } from '../../generated/rfqontrol/index.js';
+import type { QraceControlDeviceOverride, QraceControlGate } from '../../generated/qrace_control/index.js';
 import { checkPlainObject, refuse } from '../arguments.js';
 import { native } from '../native.js';
 import { Operation } from '../schedule.js';
@@ -60,33 +60,33 @@ const TWO_QUBIT: GateKind<TwoQubitGate> = {
 };
 
 /** A turn of half a circle around the X axis. */
-export const x = defineGate(native.RfqGate.X, 'x', ONE_QUBIT);
+export const x = defineGate(native.QraceControlGate.X, 'x', ONE_QUBIT);
 /** A turn of half a circle around the Y axis. */
-export const y = defineGate(native.RfqGate.Y, 'y', ONE_QUBIT);
+export const y = defineGate(native.QraceControlGate.Y, 'y', ONE_QUBIT);
 /** A quarter turn around the X axis. */
-export const x90 = defineGate(native.RfqGate.X90, 'x90', ONE_QUBIT);
+export const x90 = defineGate(native.QraceControlGate.X90, 'x90', ONE_QUBIT);
 /** A quarter turn around the Y axis. */
-export const y90 = defineGate(native.RfqGate.Y90, 'y90', ONE_QUBIT);
+export const y90 = defineGate(native.QraceControlGate.Y90, 'y90', ONE_QUBIT);
 /** A turn of half a circle around the Z axis. */
-export const z = defineGate(native.RfqGate.Z, 'z', ONE_QUBIT);
+export const z = defineGate(native.QraceControlGate.Z, 'z', ONE_QUBIT);
 /** A quarter turn around the Z axis. */
-export const z90 = defineGate(native.RfqGate.Z90, 'z90', ONE_QUBIT);
+export const z90 = defineGate(native.QraceControlGate.Z90, 'z90', ONE_QUBIT);
 /** The S gate. */
-export const s = defineGate(native.RfqGate.S, 's', ONE_QUBIT);
+export const s = defineGate(native.QraceControlGate.S, 's', ONE_QUBIT);
 /** The inverse of the S gate. */
-export const sDagger = defineGate(native.RfqGate.S_DAGGER, 'sDagger', ONE_QUBIT);
+export const sDagger = defineGate(native.QraceControlGate.S_DAGGER, 'sDagger', ONE_QUBIT);
 /** The T gate. */
-export const t = defineGate(native.RfqGate.T, 't', ONE_QUBIT);
+export const t = defineGate(native.QraceControlGate.T, 't', ONE_QUBIT);
 /** The inverse of the T gate. */
-export const tDagger = defineGate(native.RfqGate.T_DAGGER, 'tDagger', ONE_QUBIT);
+export const tDagger = defineGate(native.QraceControlGate.T_DAGGER, 'tDagger', ONE_QUBIT);
 /** A Hadamard gate on each qubit. */
-export const h = defineGate(native.RfqGate.H, 'h', QUBITS);
+export const h = defineGate(native.QraceControlGate.H, 'h', QUBITS);
 /** Puts each qubit in 0. */
-export const reset = defineGate(native.RfqGate.RESET, 'reset', QUBITS);
+export const reset = defineGate(native.QraceControlGate.RESET, 'reset', QUBITS);
 /** A controlled Z. */
-export const cz = defineGate(native.RfqGate.CZ, 'cz', TWO_QUBIT);
+export const cz = defineGate(native.QraceControlGate.CZ, 'cz', TWO_QUBIT);
 /** A controlled NOT. */
-export const cnot = defineGate(native.RfqGate.CNOT, 'cnot', TWO_QUBIT);
+export const cnot = defineGate(native.QraceControlGate.CNOT, 'cnot', TWO_QUBIT);
 
 export interface Rxy {
   readonly theta: number;
@@ -184,7 +184,7 @@ export function conditionalReset(options: ConditionalReset): Operation {
 
 /** The function that makes a gate of a kind out of its options. */
 function defineGate<T extends { readonly deviceOverrides?: DeviceOverrides }>(
-  gate: RfqGate,
+  gate: QraceControlGate,
   name: string,
   kind: GateKind<T>,
 ): (options: T) => Operation {
@@ -195,8 +195,8 @@ function defineGate<T extends { readonly deviceOverrides?: DeviceOverrides }>(
 }
 
 /** Each override as the C ABI takes it: a number, a text or a truth value. */
-function writeOverrides(overrides: DeviceOverrides = {}): RfqDeviceOverride[] {
-  const kinds = native.RfqOverrideKind;
+function writeOverrides(overrides: DeviceOverrides = {}): QraceControlDeviceOverride[] {
+  const kinds = native.QraceControlOverrideKind;
   return Object.entries(checkPlainObject(overrides, 'deviceOverrides')).map(([name, value]) => {
     switch (typeof value) {
       case 'number':

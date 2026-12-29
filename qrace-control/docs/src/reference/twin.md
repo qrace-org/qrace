@@ -1,11 +1,11 @@
 # Twin
 
-`rfqontrol-twin` puts a chip behind emulated Qblox clusters and SPI racks, for tests. A program
+`qrace-twin` puts a chip behind emulated Qblox clusters and SPI racks, for tests. A program
 connects to them as to real ones; what it measures is what the chip's physics gives. A calibration can then be
 run against it, and what it finds checked against the values the chip was given.
 
 It is not part of the library, and is built from the same reading of Qblox's documentation as
-rfqontrol: the two can share a misreading. The chip is ported from
+qrace-control: the two can share a misreading. The chip is ported from
 [tergite-twin](https://github.com/tergite/tergite-twin).
 
 ## Start one
@@ -13,7 +13,7 @@ rfqontrol: the two can share a misreading. The chip is ported from
 From a shell, with a chip and its wiring:
 
 ```sh
-cargo run -p rfqontrol-twin -- --chip chip.toml --wiring wiring.toml --port 5025
+cargo run -p qrace-twin -- --chip chip.toml --wiring wiring.toml --port 5025
 ```
 
 | Option | What it is |
@@ -24,7 +24,7 @@ cargo run -p rfqontrol-twin -- --chip chip.toml --wiring wiring.toml --port 5025
 | `--port PORT` | The local port; 0 picks a free one. 5025 if left out. |
 | `--module-ports` | Also listen on port 25000 plus its slot for each module of the first cluster, for [the driver of `qblox-instruments`](./qblox-cluster.md#the-driver-of-qblox-instruments), and [`qblox-scheduler`](./qblox-cluster.md#qblox-scheduler) on top of it. |
 | `--other-cluster NAME=PORT` | Another cluster the wiring names, and its local port; 0 picks a free one. May be repeated. |
-| `--module [NAME:]SLOT=TYPE` | A module, as for `rfqontrol-emulator`, of the cluster NAME, or of `--cluster`'s. Each other slot the wiring names is a QRM-RF if a feedline reaches it, a QCM if a flux line without a mixer does, and a QCM-RF if not. |
+| `--module [NAME:]SLOT=TYPE` | A module, as for `qrace-control-emulator`, of the cluster NAME, or of `--cluster`'s. Each other slot the wiring names is a QRM-RF if a feedline reaches it, a QCM if a flux line without a mixer does, and a QCM-RF if not. |
 | `--rack NAME=PORT` | The local port of an SPI rack the wiring names, which it must name; a free one if not given. May be repeated, once for each rack. |
 
 Each SPI rack the wiring biases a coupler from is emulated on a TCP socket, with an S4g, or a D5a
@@ -50,8 +50,8 @@ a name that is not an attribute, or a value of the wrong type, never gets as far
 replaces the chip's `noise_seed`, and `modules` gives a module by slot, as `--module` does.
 
 ```python
-from rfqontrol.qblox import Cluster
-from rfqontrol.twin import Chip, Twin, Wiring
+from qrace.control.qblox import Cluster
+from qrace.twin import Chip, Twin, Wiring
 
 chip, wiring = Chip.from_file("chip.toml"), Wiring.from_file("wiring.toml")
 with Twin.start(chip, wiring, seed=7) as twin:
@@ -69,10 +69,10 @@ addresses, err := started.Addresses()
 cluster, err := qblox.Connect(addresses.Cluster, 5*time.Second)
 ```
 
-In C, `rfq_twin_chip_new` and `rfq_twin_wiring_new` of `rfqontrol-twin-ffi` make a chip and a
-wiring of structs of their values, and `rfq_twin_chip_read` and `rfq_twin_wiring_read` read them
-from text, each checked, into handles, which `rfq_twin_start` takes with its options in an
-`RfqTwinOptions`; then `rfq_twin_get_addresses` and `rfq_twin_stop`: see
+In C, `qrace_twin_chip_new` and `qrace_twin_wiring_new` of `qrace-twin-ffi` make a chip and a
+wiring of structs of their values, and `qrace_twin_chip_read` and `qrace_twin_wiring_read` read them
+from text, each checked, into handles, which `qrace_twin_start` takes with its options in an
+`QraceTwinOptions`; then `qrace_twin_get_addresses` and `qrace_twin_stop`: see
 [the C ABI](./c-abi.md#the-twin). In Rust, `Twin::start_from_text`, or
 `Twin::start` with a `Chip` and a `Wiring`.
 
@@ -82,7 +82,7 @@ A wiring may put lines on modules of more than one cluster, each by its own name
 is an emulator of its own, on its own port, with its own modules. Besides `cluster`, whose name
 `--cluster` or `Options.cluster` gives, each is named to the twin: `--other-cluster` of the command,
 `other_clusters` of `Twin.start` in Python (`OtherCluster`), `OtherClusters` of the `Options` in Go,
-and of `RfqTwinOptions` in C. A line on a cluster that was not named is refused.
+and of `QraceTwinOptions` in C. A line on a cluster that was not named is refused.
 
 ```toml
 # The clusters daisy-chained with SYNQ cables, with one 10 MHz reference.
@@ -107,14 +107,14 @@ them, with `sync_en` set on every participating sequencer, whose program starts 
 twin models that:
 
 - A cluster is synchronized when `synq` names it and it was told to take its reference from its
-  input: `ref: "external"` in the hardware configuration of rfqontrol, or
-  `Cluster.set_reference_source` with `is_internal` false. rfqontrol's default is internal.
+  input: `ref: "external"` in the hardware configuration of qrace-control, or
+  `Cluster.set_reference_source` with `is_internal` false. qrace-control's default is internal.
 - A sequencer of a synchronized cluster that was started with `sync_en` and whose program has a
   `wait_sync` stays running, without playing, while one with `sync_en` of any of those clusters is armed
   and not yet started, as [within one cluster](./qblox-cluster.md#qblox-scheduler). They then play from one
   start. One that is stopped, or was never armed, holds no one up.
 - So every cluster is armed before any is started: one started while another is not yet armed plays on
-  its own. `Cluster::start` of rfqontrol arms and starts one cluster, so call `arm` with each
+  its own. `Cluster::start` of qrace-control arms and starts one cluster, so call `arm` with each
   cluster's instructions, then `start_all_sequencers` on each.
 - Every other cluster plays on its own, as soon as it is asked anything: one `synq` does not name, one on
   its own clock, or one with no started sequencer that has `sync_en` and a `wait_sync`. Its run is one of its own, which
@@ -342,10 +342,10 @@ oscillator sits. A phase the NCO accumulates by its frequency turns it the same 
 - `tests/reference/twin_chip.py` writes what tergite-twin's chip gives for a resonator's transmission and
   for a transmon's populations after drives and waits; the twin gives the same, to 1e-9.
 - Resonator spectroscopy, qubit spectroscopy, a Rabi oscillation, a Ramsey fringe on a detuned frame, a
-  phase shift under each `phase_direction`, and a T1 decay are OpenQASM 3 programs that rfqontrol compiles
+  phase shift under each `phase_direction`, and a T1 decay are OpenQASM 3 programs that qrace-control compiles
   and runs on the twin; each finds the value the chip was given. They are in
   `crates/twin/twin/tests/measurements.rs`, with the chip, wiring and configurations they use.
-- `tests/reference/twin_cluster.py` runs a Rabi oscillation, a T1 decay and a Ramsey fringe, as rfqontrol
+- `tests/reference/twin_cluster.py` runs a Rabi oscillation, a T1 decay and a Ramsey fringe, as qrace-control
   compiles them, on tergite-twin's own cluster. Read on the twin, every point is the same within the noise of
   its 4000 shots, once one difference is taken out: tergite-twin's readings are about 0.1% lower, as its
   cluster writes them on a scale of 2047 and a driver reads them on one of 2048.

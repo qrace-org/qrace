@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -21,7 +21,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
-use rfqontrol_tuner::DeviceState;
+use qrace_tuner::DeviceState;
 use serde_json::{Map, Value, json};
 
 /// The relative difference of two numbers on the platform the snapshot was taken on
@@ -35,13 +35,13 @@ const VALUE_CHANGE: f64 = 0.05;
 
 /// Checks that a session left the device as it did when the snapshot `name` was taken. After a change
 /// meant to change what a node calibrates, write the snapshots again with
-/// `RFQONTROL_TUNER_UPDATE_SNAPSHOTS=1`, and say what changed in the changelog.
+/// `QRACE_TUNER_UPDATE_SNAPSHOTS=1`, and say what changed in the changelog.
 pub fn check_snapshot(name: &str, state: &DeviceState) {
     let file = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/data/snapshots")
         .join(format!("{name}.json"));
     let now = serde_json::to_value(state).unwrap();
-    if std::env::var_os("RFQONTROL_TUNER_UPDATE_SNAPSHOTS").is_some() {
+    if std::env::var_os("QRACE_TUNER_UPDATE_SNAPSHOTS").is_some() {
         let snapshot = json!({"recorded_on": get_platform(), "state": now});
         fs::create_dir_all(file.parent().unwrap()).unwrap();
         fs::write(
@@ -54,7 +54,7 @@ pub fn check_snapshot(name: &str, state: &DeviceState) {
 
     let text = fs::read_to_string(&file).unwrap_or_else(|error| {
         panic!(
-            "{}: {error}; write it with RFQONTROL_TUNER_UPDATE_SNAPSHOTS=1",
+            "{}: {error}; write it with QRACE_TUNER_UPDATE_SNAPSHOTS=1",
             file.display()
         )
     });

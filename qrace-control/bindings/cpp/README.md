@@ -1,4 +1,4 @@
-# rfqontrol for C++
+# qrace-control for C++
 
 OpenQASM 3 programs and schedules compiled for Qblox clusters and run on them, and SPI racks set, in C++17, with no
 Python. A twin of a chip stands in where there is no hardware.
@@ -9,22 +9,22 @@ Python. A twin of a chip stands in where there is no hardware.
 #include <iostream>
 #include <variant>
 
-#include <rfqontrol.hpp>
-#include <rfqontrol/twin.hpp>
+#include <qrace_control.hpp>
+#include <qrace_control/twin.hpp>
 
 int main() {
-    const auto device = rfqontrol::DeviceConfig::from_file("device.json");
-    const auto hardware = rfqontrol::HardwareConfig::from_file("hardware.json");
-    rfqontrol::CompileOptions options;
+    const auto device = qrace::control::DeviceConfig::from_file("device.json");
+    const auto hardware = qrace::control::HardwareConfig::from_file("hardware.json");
+    qrace::control::CompileOptions options;
     options.repetitions = 100;
-    const auto compiled = rfqontrol::compile_file("bell.qasm", device, hardware, options);
+    const auto compiled = qrace::control::compile_file("bell.qasm", device, hardware, options);
 
-    const auto chip = rfqontrol::Chip::from_file("chip.toml");
-    const auto wiring = rfqontrol::Wiring::from_file("wiring.toml");
-    const rfqontrol::Twin twin(chip, wiring);
-    rfqontrol::Cluster cluster(twin.cluster_address());
+    const auto chip = qrace::control::Chip::from_file("chip.toml");
+    const auto wiring = qrace::control::Wiring::from_file("wiring.toml");
+    const qrace::control::Twin twin(chip, wiring);
+    qrace::control::Cluster cluster(twin.cluster_address());
     const auto results = cluster.run(compiled.clusters.at("cluster"));
-    for (const double bit : std::get<rfqontrol::ThresholdedResult>(results.at("c[0]")).values) {
+    for (const double bit : std::get<qrace::control::ThresholdedResult>(results.at("c[0]")).values) {
         std::cout << bit << " ";  // a 0 or a 1 for each repetition
     }
 }

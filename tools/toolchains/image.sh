@@ -78,7 +78,7 @@ run_in_image() {
         --user "$(id -u):$(id -g)" \
         --volume "$repository_dir:/work" \
         --volume "$passwd_file:/etc/passwd:ro" \
-        --volume rfqontrol-toolchains-cargo:/usr/local/cargo/registry \
+        --volume qrace-toolchains-cargo:/usr/local/cargo/registry \
         --workdir "/work$folder" \
         --env CARGO_TARGET_DIR="$target_dir" \
         --env CARGO_BUILD_BUILD_DIR="$target_dir/build" \

@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -16,12 +16,12 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use num_complex::Complex64;
+use qrace_tuner::fit::models::resonator;
+use qrace_tuner::fit::{Dataset, Values, dataset};
+use qrace_tuner::{ErrorKind, nodes};
 use rand::SeedableRng;
 use rand::rngs::StdRng;
 use rand_distr::{Distribution, Normal};
-use rfqontrol_tuner::fit::models::resonator;
-use rfqontrol_tuner::fit::{Dataset, Values, dataset};
-use rfqontrol_tuner::{ErrorKind, nodes};
 use serde_json::Value;
 
 const NODE: &str = "resonator_spectroscopy";

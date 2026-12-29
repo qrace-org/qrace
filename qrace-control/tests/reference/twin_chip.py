@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -12,7 +12,7 @@
 
 """Writes what tergite-twin's chip does with a transmon and its resonator.
 
-rfqontrol-twin's chip is ported from it, and a test compares the two: the resonator's
+qrace-twin's chip is ported from it, and a test compares the two: the resonator's
 transmission at frequencies, levels and amplitudes, and the populations a transmon is read
 with after drives and idling.
 

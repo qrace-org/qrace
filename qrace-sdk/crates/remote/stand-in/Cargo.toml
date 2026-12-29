@@ -1,5 +1,5 @@
 [package]
-name = "alqontrol-stand-in"
+name = "qrace-sdk-stand-in"
 description = "Stands in for a Tergite server and its backend in the tests of every language"
 version.workspace = true
 edition.workspace = true

@@ -1,7 +1,7 @@
 #!/bin/sh
-# This code is part of rfqontrol-tuner.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -11,7 +11,7 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-# Installs the package in projects as a user does, with rfqontrol's own for its twin, and there runs the tests, the
+# Installs the package in projects as a user does, with qrace-control's own for its twin, and there runs the tests, the
 # example and those of the docs. The package is the one in the folder given, or else one built now.
 #
 #   scripts/test.sh [folder]
@@ -32,18 +32,18 @@ else
     "$java_dir/gradlew" --project-dir "$java_dir" publish
 fi
 
-rfqontrol_dir=$("$java_dir/../scripts/find-rfqontrol.sh")
-rfqontrol_dir=$(cd "$rfqontrol_dir" && pwd)
-"$rfqontrol_dir/bindings/java/scripts/build-libraries.sh"
-"$java_dir/gradlew" --project-dir "$rfqontrol_dir/bindings/java" publish
+control_dir=$("$java_dir/../scripts/find-control.sh")
+control_dir=$(cd "$control_dir" && pwd)
+"$control_dir/bindings/java/scripts/build-libraries.sh"
+"$java_dir/gradlew" --project-dir "$control_dir/bindings/java" publish
 
 echo "The tests:"
 "$java_dir/gradlew" --project-dir "$java_dir/tests" test \
-    -Ppackages="$package_dir" -PrfqontrolPackages="$rfqontrol_dir/bindings/java/packages"
+    -Ppackages="$package_dir" -PcontrolPackages="$control_dir/bindings/java/packages"
 
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' "$java_dir/build.gradle.kts")
-class_path="$package_dir/placeholder/rfqontrol-tuner/$version/rfqontrol-tuner-$version.jar"
-class_path="$class_path:$rfqontrol_dir/bindings/java/packages/placeholder/rfqontrol/$version/rfqontrol-$version.jar"
+class_path="$package_dir/io/github/qrace-org/qrace-tuner/$version/qrace-tuner-$version.jar"
+class_path="$class_path:$control_dir/bindings/java/packages/io/github/qrace-org/qrace-control/$version/qrace-control-$version.jar"
 
 # Runs a program with the two packages, in the folder of the test chip.
 run_program() {

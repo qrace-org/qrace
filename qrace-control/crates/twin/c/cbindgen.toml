@@ -1,14 +1,14 @@
 language = "C"
-include_guard = "RFQONTROL_TWIN_H"
+include_guard = "QRACE_TWIN_H"
 cpp_compat = true
 usize_is_size_t = true
 documentation_style = "c99"
 line_length = 100
 header = """
 /*
- * This code is part of rfqontrol.
+ * This code is part of qrace.
  *
- * (C) Copyright Chalmers Next Labs 2026
+ * (C) Copyright Chalmers Next Labs AB 2026
  *
  * This code is licensed under the Apache License, Version 2.0. You may
  * obtain a copy of this license in the LICENSE file in the root directory
@@ -23,18 +23,18 @@ header = """
 
 after_includes = """
 
-#ifndef RFQ_FORMAT_DEFINED
-#define RFQ_FORMAT_DEFINED
-/* How the text of a document is written. Defined alike in rfqontrol.h and rfqontrol_twin.h. */
-typedef enum RfqFormat {
-  RFQ_FORMAT_JSON = 0,
-  RFQ_FORMAT_YAML = 1,
-  RFQ_FORMAT_TOML = 2,
-} RfqFormat;
+#ifndef QRACE_CONTROL_FORMAT_DEFINED
+#define QRACE_CONTROL_FORMAT_DEFINED
+/* How the text of a document is written. Defined alike in qrace_control.h and qrace_twin.h. */
+typedef enum QraceControlFormat {
+  QRACE_CONTROL_FORMAT_JSON = 0,
+  QRACE_CONTROL_FORMAT_YAML = 1,
+  QRACE_CONTROL_FORMAT_TOML = 2,
+} QraceControlFormat;
 #endif"""
 
 [export]
-exclude = ["RfqFormat"]
+exclude = ["QraceControlFormat"]
 
 [enum]
 prefix_with_name = false

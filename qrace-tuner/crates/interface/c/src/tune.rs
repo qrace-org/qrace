@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -20,16 +20,16 @@ use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 
-use rfqontrol_tuner::{Error, ErrorKind, NodeRun, Progress, Session};
+use qrace_tuner::{Error, ErrorKind, NodeRun, Progress, Session};
 
-use crate::runs::RfqTunerRun;
-use crate::session::{RfqTunerSession, SharedSession};
+use crate::runs::QraceTunerRun;
+use crate::session::{QraceTunerSession, SharedSession};
 use crate::text::{Texts, get_c_string};
-use crate::{RfqTunerStatus, free, get, get_null_error, get_text, get_texts, put, run, write};
+use crate::{QraceTunerStatus, free, get, get_null_error, get_text, get_texts, put, run, write};
 
 /// A tune of a session, or nodes of it run in order, as it goes from event to event. It is used by one thread at a
 /// time.
-pub struct RfqTunerTune {
+pub struct QraceTunerTune {
     session: Arc<SharedSession>,
     /// The thread of the nodes waits for word from this at each event. Dropped with the tune, it tells the thread to
     /// stop.
@@ -45,17 +45,17 @@ pub struct RfqTunerTune {
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[allow(non_camel_case_types)]
-pub enum RfqTunerEventKind {
-    RFQ_TUNER_STARTED = 0,
-    RFQ_TUNER_FINISHED = 1,
+pub enum QraceTunerEventKind {
+    QRACE_TUNER_STARTED = 0,
+    QRACE_TUNER_FINISHED = 1,
 }
 
 /// A node of a tune starting, for its elements, or ending. Its pointers are valid until the tune's next event is
 /// asked for.
 #[repr(C)]
 #[derive(Debug)]
-pub struct RfqTunerEvent {
-    pub kind: RfqTunerEventKind,
+pub struct QraceTunerEvent {
+    pub kind: QraceTunerEventKind,
     pub node: *const c_char,
     /// The qubits or couplers the node runs for, or ran for.
     pub elements: *const *const c_char,
@@ -77,27 +77,27 @@ enum Step {
 
 /// The event a tune is at, with what C is given pointers into.
 struct Event {
-    kind: RfqTunerEventKind,
+    kind: QraceTunerEventKind,
     node: CString,
     elements: Texts,
     /// What the node found and measured, once it has ended.
-    run: Option<RfqTunerRun>,
+    run: Option<QraceTunerRun>,
 }
 
 /// Starts running `target` and the nodes it depends on, for each element not yet calibrated for them. Go through it
-/// with `rfq_tuner_tune_advance`: a node runs only as it is called again after the node's start. Until the tune is at
-/// its end or is freed, the session refuses other calls but `rfq_tuner_stop`. The tune is the
-/// caller's, to free with `rfq_tuner_tune_free`.
+/// with `qrace_tuner_tune_advance`: a node runs only as it is called again after the node's start. Until the tune is at
+/// its end or is freed, the session refuses other calls but `qrace_tuner_stop`. The tune is the
+/// caller's, to free with `qrace_tuner_tune_free`.
 ///
 /// # Safety
 ///
 /// `session` is an open session; `target` is a zero-terminated string; `tune` can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_tuner_start_tune(
-    session: *const RfqTunerSession,
+pub unsafe extern "C" fn qrace_tuner_start_tune(
+    session: *const QraceTunerSession,
     target: *const c_char,
-    tune: *mut *mut RfqTunerTune,
-) -> RfqTunerStatus {
+    tune: *mut *mut QraceTunerTune,
+) -> QraceTunerStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put(tune, "tune", || {
@@ -108,18 +108,18 @@ pub unsafe extern "C" fn rfq_tuner_start_tune(
 }
 
 /// Starts running these nodes, in the order given, each for every qubit or coupler, calibrated or not, whatever they
-/// depend on; one that fails a node is not run for the nodes after it. The tune is as `rfq_tuner_start_tune`'s.
+/// depend on; one that fails a node is not run for the nodes after it. The tune is as `qrace_tuner_start_tune`'s.
 ///
 /// # Safety
 ///
 /// `session` is an open session; `nodes` points to `node_count` zero-terminated strings; `tune` can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_tuner_start_nodes(
-    session: *const RfqTunerSession,
+pub unsafe extern "C" fn qrace_tuner_start_nodes(
+    session: *const QraceTunerSession,
     nodes: *const *const c_char,
     node_count: usize,
-    tune: *mut *mut RfqTunerTune,
-) -> RfqTunerStatus {
+    tune: *mut *mut QraceTunerTune,
+) -> QraceTunerStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put(tune, "tune", || {
@@ -130,17 +130,17 @@ pub unsafe extern "C" fn rfq_tuner_start_nodes(
 }
 
 /// Goes on to the next event of a tune, and waits for it: until a node starts, or until it has run. `*has_event` is
-/// false once every node has run. What ends a tune early, such as `rfq_tuner_stop` or a lost connection, is the
+/// false once every node has run. What ends a tune early, such as `qrace_tuner_stop` or a lost connection, is the
 /// status of the call that would have given the event after it.
 ///
 /// # Safety
 ///
 /// `tune` is a live tune that no other thread uses, and `has_event` can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_tuner_tune_advance(
-    tune: *mut RfqTunerTune,
+pub unsafe extern "C" fn qrace_tuner_tune_advance(
+    tune: *mut QraceTunerTune,
     has_event: *mut bool,
-) -> RfqTunerStatus {
+) -> QraceTunerStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         unsafe { write(has_event, "has_event", false) }?;
@@ -152,21 +152,21 @@ pub unsafe extern "C" fn rfq_tuner_tune_advance(
     })
 }
 
-/// Writes to `*event` the event a tune is at. A tune is at none before `rfq_tuner_tune_advance` gives the first and
-/// after the last, which is `RFQ_TUNER_INVALID_INPUT`.
+/// Writes to `*event` the event a tune is at. A tune is at none before `qrace_tuner_tune_advance` gives the first and
+/// after the last, which is `QRACE_TUNER_INVALID_INPUT`.
 ///
 /// # Safety
 ///
 /// `tune` is a live tune that no other thread uses, and `event` can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_tuner_tune_get_event(
-    tune: *const RfqTunerTune,
-    event: *mut RfqTunerEvent,
-) -> RfqTunerStatus {
+pub unsafe extern "C" fn qrace_tuner_tune_get_event(
+    tune: *const QraceTunerTune,
+    event: *mut QraceTunerEvent,
+) -> QraceTunerStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         let current = unsafe { get(tune, "tune") }?.get_event()?;
-        let written = RfqTunerEvent {
+        let written = QraceTunerEvent {
             kind: current.kind,
             node: current.node.as_ptr(),
             elements: current.elements.as_ptr(),
@@ -177,17 +177,17 @@ pub unsafe extern "C" fn rfq_tuner_tune_get_event(
     })
 }
 
-/// What the node found and measured whose end a tune is at. At the start of one it is `RFQ_TUNER_INVALID_INPUT`. The
-/// run is the caller's, to free with `rfq_tuner_run_free`, and may outlive the tune.
+/// What the node found and measured whose end a tune is at. At the start of one it is `QRACE_TUNER_INVALID_INPUT`. The
+/// run is the caller's, to free with `qrace_tuner_run_free`, and may outlive the tune.
 ///
 /// # Safety
 ///
 /// `tune` is a live tune that no other thread uses, and `run` can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_tuner_tune_get_run(
-    tune: *const RfqTunerTune,
-    run: *mut *mut RfqTunerRun,
-) -> RfqTunerStatus {
+pub unsafe extern "C" fn qrace_tuner_tune_get_run(
+    tune: *const QraceTunerTune,
+    run: *mut *mut QraceTunerRun,
+) -> QraceTunerStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put(run, "run", || {
@@ -197,14 +197,14 @@ pub unsafe extern "C" fn rfq_tuner_tune_get_run(
     }
 }
 
-/// Ends a tune before its last event: stops it, as `rfq_tuner_stop` does, and waits until the node in hand has run.
+/// Ends a tune before its last event: stops it, as `qrace_tuner_stop` does, and waits until the node in hand has run.
 /// The tune is then at no event, and the session takes other calls. A tune at its end is left as it is.
 ///
 /// # Safety
 ///
 /// `tune` is a live tune that no other thread uses.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_tuner_tune_end(tune: *mut RfqTunerTune) -> RfqTunerStatus {
+pub unsafe extern "C" fn qrace_tuner_tune_end(tune: *mut QraceTunerTune) -> QraceTunerStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         let tune = unsafe { tune.as_mut() }.ok_or_else(|| get_null_error("tune"))?;
@@ -213,25 +213,25 @@ pub unsafe extern "C" fn rfq_tuner_tune_end(tune: *mut RfqTunerTune) -> RfqTuner
     })
 }
 
-/// Frees a tune. Null is ignored. One that is not at its end is stopped, as `rfq_tuner_stop` does, and is not waited
-/// for: the node in hand runs on, and the session's next call waits for it. `rfq_tuner_tune_end` waits.
+/// Frees a tune. Null is ignored. One that is not at its end is stopped, as `qrace_tuner_stop` does, and is not waited
+/// for: the node in hand runs on, and the session's next call waits for it. `qrace_tuner_tune_end` waits.
 ///
 /// # Safety
 ///
 /// `tune` is null, or a tune of this library that was not freed before and is not in use.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_tuner_tune_free(tune: *mut RfqTunerTune) {
+pub unsafe extern "C" fn qrace_tuner_tune_free(tune: *mut QraceTunerTune) {
     // SAFETY: as the caller guarantees.
     unsafe { free(tune) }
 }
 
 /// Starts the thread of the nodes, and waits for its first step, so that a stop always finds the nodes running.
-fn start(session: &Arc<SharedSession>, work: Work) -> Result<RfqTunerTune, Error> {
+fn start(session: &Arc<SharedSession>, work: Work) -> Result<QraceTunerTune, Error> {
     session.start_tune()?;
     // From here on, dropping the tune lets the session go.
     let (go_on, word) = mpsc::channel();
     let (tell, steps) = mpsc::channel();
-    let mut tune = RfqTunerTune {
+    let mut tune = QraceTunerTune {
         session: Arc::clone(session),
         go_on,
         steps,
@@ -240,7 +240,7 @@ fn start(session: &Arc<SharedSession>, work: Work) -> Result<RfqTunerTune, Error
         is_over: false,
     };
     let shared = Arc::clone(session);
-    (thread::Builder::new().name("rfqontrol-tuner".to_owned()))
+    (thread::Builder::new().name("qrace-tuner".to_owned()))
         .spawn(move || run_nodes(shared, &work, &tell, &word))
         .map_err(|error| Error::new(ErrorKind::Io, format!("no thread to tune on: {error}")))?;
     match tune.receive() {
@@ -298,7 +298,7 @@ fn copy_step(progress: Progress<'_>) -> Step {
     }
 }
 
-impl RfqTunerTune {
+impl QraceTunerTune {
     /// Goes on to the next event, or to none after the last.
     fn advance(&mut self) -> Result<(), Error> {
         self.event = None;
@@ -350,7 +350,7 @@ impl RfqTunerTune {
     }
 }
 
-impl Drop for RfqTunerTune {
+impl Drop for QraceTunerTune {
     /// Lets the session go, if the tune did not come to its end.
     fn drop(&mut self) {
         if !self.is_over {
@@ -362,7 +362,7 @@ impl Drop for RfqTunerTune {
 impl Event {
     fn new_start(node: &str, elements: &[String]) -> Result<Self, Error> {
         Ok(Self {
-            kind: RfqTunerEventKind::RFQ_TUNER_STARTED,
+            kind: QraceTunerEventKind::QRACE_TUNER_STARTED,
             node: get_c_string(node)?,
             elements: Texts::new(elements)?,
             run: None,
@@ -372,10 +372,10 @@ impl Event {
     fn new_end(node: &str, run: NodeRun) -> Result<Self, Error> {
         let elements: Vec<String> = run.fits.keys().cloned().collect();
         Ok(Self {
-            kind: RfqTunerEventKind::RFQ_TUNER_FINISHED,
+            kind: QraceTunerEventKind::QRACE_TUNER_FINISHED,
             node: get_c_string(node)?,
             elements: Texts::new(&elements)?,
-            run: Some(RfqTunerRun::new(node, run)?),
+            run: Some(QraceTunerRun::new(node, run)?),
         })
     }
 }

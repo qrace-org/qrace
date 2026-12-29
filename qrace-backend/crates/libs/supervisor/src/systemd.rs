@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -31,7 +31,7 @@ pub fn notify_socket(address: &str, message: &str) {
     let Ok(sender) = UnixDatagram::unbound() else {
         return;
     };
-    // Linux queues 10 unread datagrams and blocks the next sender, which would stall bcc
+    // Linux queues 10 unread datagrams and blocks the next sender, which would stall qrace-backend
     // start's watch of its children; the next notification follows anyway
     if sender.set_nonblocking(true).is_err() {
         return;

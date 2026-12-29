@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -16,7 +16,7 @@
 use pyo3::prelude::*;
 use pyo3::sync::PyOnceLock;
 use pyo3::types::{PyDict, PyType};
-use rfqontrol_tuner::{ErrorKind, Status};
+use qrace_tuner::{ErrorKind, Status};
 
 /// An `enum.Enum` of Python: its name, its doc, and its members' names.
 struct Enum {
@@ -111,7 +111,7 @@ fn make_class(py: Python<'_>, definition: &Enum) -> PyResult<Py<PyType>> {
         .map(|name| (*name, name.to_ascii_lowercase()))
         .collect();
     let options = PyDict::new(py);
-    options.set_item("module", "rfqontrol_tuner")?;
+    options.set_item("module", "qrace.tuner")?;
     options.set_item("qualname", definition.name)?;
     let enum_class = py.import("enum")?.getattr("Enum")?;
     let class = enum_class.call((definition.name, members), Some(&options))?;

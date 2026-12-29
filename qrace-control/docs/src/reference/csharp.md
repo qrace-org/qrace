@@ -3,10 +3,10 @@
 The package is in `bindings/csharp`, for .NET 8 or later. It is written by hand over the
 [generated low layer](./bindgen.md#c-1) of the [C ABI](./c-abi.md). It compiles programs and schedules, runs them on
 a cluster, sets SPI racks and starts a [twin](./twin.md).
-The layer is `internal`: a program sees the types of `Rfqontrol` and none of it.
+The layer is `internal`: a program sees the types of `Qrace.Control` and none of it.
 
 ```csharp
-using Rfqontrol;
+using Qrace.Control;
 
 using var device = DeviceConfig.FromFile("device.json");
 using var hardware = HardwareConfig.FromFile("hardware.json");
@@ -30,7 +30,7 @@ connect to the address of the cluster: `Cluster.Connect("192.168.0.2")`.
 
 ## Install
 
-`Placeholder.Rfqontrol` stands for the name of the package, which is not chosen yet, and nothing is published.
+Nothing is published yet.
 Until it is, build it from a checkout, with a Rust toolchain and the .NET 8 SDK:
 
 ```sh
@@ -63,7 +63,7 @@ The `CompileOptions` may each be left out:
 | `LoopStrategy` | `LoopStrategy.Unrolled` writes every `for` out, pass after pass; left out, one the instrument can loop over is a loop. |
 
 ```csharp
-using Rfqontrol;
+using Qrace.Control;
 
 var program = """
     include "stdgates.inc";
@@ -131,7 +131,7 @@ left out of a call is an optional argument of it.
 `Schedule` and `TimedSchedule` have `FromFile(path)`, `FromJson(text)` and `ToJson()`. `schedule.WithRepetitions(n)` is a copy run `n` times.
 
 ```csharp
-using Rfqontrol;
+using Qrace.Control;
 
 using var builder = new ScheduleBuilder();
 builder
@@ -198,13 +198,13 @@ for as long as clusters connect to it.
 
 ## Errors
 
-What the library refuses, and what fails on an instrument, is an `RfqontrolException`. Its `Kind` is an
+What the library refuses, and what fails on an instrument, is a `ControlException`. Its `Kind` is an
 `ErrorKind`: `Connection`, `Timeout`, `Protocol`, `Instrument`, `Unsupported`, `InvalidInput`, `Stopped` or
 `InternalError`. A mistake in a program has the `Line` and the `Column` it is at, from 1, and for many refusals a
 [`Detail`](./errors.md), the text of JSON that says what it is about.
 
 ```csharp
-using Rfqontrol;
+using Qrace.Control;
 
 using var device = DeviceConfig.FromFile("device.json");
 using var hardware = HardwareConfig.FromFile("hardware.json");
@@ -212,7 +212,7 @@ try
 {
     Compiler.Compile("qubit q;\nflip q;", device, hardware);
 }
-catch (RfqontrolException error)
+catch (ControlException error)
 {
     Console.WriteLine($"{error.Kind} at line {error.Line}: {error.Message}");
 }

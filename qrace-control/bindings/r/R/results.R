@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -13,8 +13,8 @@
 # The results of a run, by label.
 read_results <- function(results) {
   read <- list()
-  for (index in seq_len(rfq_results_get_count(results))) {
-    result <- rfq_results_get(results, index - 1)
+  for (index in seq_len(qrace_control_results_get_count(results))) {
+    result <- qrace_control_results_get(results, index - 1)
     read[[result$label]] <- read_result(result)
   }
   read
@@ -29,7 +29,7 @@ acquisition_result <- function(protocol, bin_mode, repetitions, kind, values) {
     kind = kind,
     values = values
   )
-  structure(result, class = "rfqontrol_result")
+  structure(result, class = "qrace_control_result")
 }
 
 read_result <- function(result) {
@@ -58,8 +58,8 @@ cut_traces <- function(times, ends) {
   Map(function(start, end) times[seq_len(end - start) + start], starts, ends)
 }
 
-print.rfqontrol_result <- function(x, ...) {
-  cat("<rfqontrol result: ", x$kind, ", ", x$repetitions, " repetitions>\n", sep = "")
+print.qrace_control_result <- function(x, ...) {
+  cat("<qrace-control result: ", x$kind, ", ", x$repetitions, " repetitions>\n", sep = "")
   print(x$values, ...)
   invisible(x)
 }

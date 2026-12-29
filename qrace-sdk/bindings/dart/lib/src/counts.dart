@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -11,14 +11,14 @@
 // that they have been altered from the originals.
 
 import 'circuit.dart';
-import 'generated/alqontrol/api.dart' as layer;
+import 'generated/qrace/api.dart' as layer;
 import 'observable.dart';
 
 /// Counts what the bits of a circuit were at the end of each shot, where a device ran it. The circuit is the one
 /// that ran, as `transpile` gave it.
 ///
 /// [measured] has what each bit was measured as, by its name, `c[0]`: a 0 or a 1 for every measurement into it,
-/// shot by shot, as rfqontrol gives it.
+/// shot by shot, as control gives it.
 Map<String, int> getCountsOfShots(QuantumCircuit circuit, Map<String, List<double>> measured) {
   final bits = layer.measuredBitsNew();
   measured.forEach((name, values) => layer.measuredBitsSet(bits, name, values));

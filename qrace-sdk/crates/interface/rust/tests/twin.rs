@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,21 +10,21 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! A circuit gives the same counts simulated and on rfqontrol's twin of a chip, from
+//! A circuit gives the same counts simulated and on qrace-control's twin of a chip, from
 //! `examples/twin/`.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use alqontrol::{
+use qrace_control::qblox::{AcquisitionValues, Cluster, HardwareConfig};
+use qrace_control::schedule::QuantumDevice;
+use qrace_control_emulator::qblox::{ClusterConfig, DEFAULT_IDN, ModuleType};
+use qrace_sdk::{
     Counts, QuantumCircuit, SimulationOptions, Target, TranspileOptions, get_counts_of_shots,
     simulate, transpile,
 };
-use rfqontrol::qblox::{AcquisitionValues, Cluster, HardwareConfig};
-use rfqontrol::schedule::QuantumDevice;
-use rfqontrol_emulator::qblox::{ClusterConfig, DEFAULT_IDN, ModuleType};
-use rfqontrol_twin::{Chip, Emulators, Twin, Wiring};
+use qrace_twin::{Chip, Emulators, Twin, Wiring};
 
 const CLUSTER: &str = "cluster";
 const SHOTS: u32 = 500;
@@ -88,7 +88,7 @@ fn run_on_twin(circuit: &QuantumCircuit) -> Counts {
     let device = QuantumDevice::from_json_or_yaml(&device_config).unwrap();
     let hardware = HardwareConfig::from_json_or_yaml(&read("hardware.json")).unwrap();
     let program = fitted.circuit.to_qasm();
-    let compiled = rfqontrol::compile(&program, SHOTS, &device, &hardware).unwrap();
+    let compiled = qrace_control::compile(&program, SHOTS, &device, &hardware).unwrap();
     let instructions = &compiled.clusters[CLUSTER];
 
     let twin = start_twin();

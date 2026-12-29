@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -10,17 +10,19 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! Each circuit of a job, as it was written, compiled by rfqontrol for the device's Qblox
+//! Each circuit of a job, as it was written, compiled by qrace-control for the device's Qblox
 //! clusters
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use bcc_config::device_parameters::{BackendConfig, DeviceCalibration};
 use indexmap::IndexMap;
-use rfqontrol::qasm;
-use rfqontrol::qblox::{self, ClusterInstructions, HardwareConfig};
-use rfqontrol::schedule::{self, ConversionOptions, LoopStrategy, QuantumDevice, TimedSchedule};
+use qrace_backend_config::device_parameters::{BackendConfig, DeviceCalibration};
+use qrace_control::qasm;
+use qrace_control::qblox::{self, ClusterInstructions, HardwareConfig};
+use qrace_control::schedule::{
+    self, ConversionOptions, LoopStrategy, QuantumDevice, TimedSchedule,
+};
 use serde_json::Value;
 
 use crate::circuit::{CircuitExperiment, CircuitJobParams, QasmCircuit, get_experiment_name};
@@ -59,7 +61,7 @@ pub enum SetupError {
     #[error(transparent)]
     Build(#[from] BuildError),
     #[error(transparent)]
-    Rfqontrol(#[from] rfqontrol::Error),
+    QraceControl(#[from] qrace_control::Error),
     #[error(transparent)]
     Device(#[from] DeviceError),
     #[error("{0}")]
@@ -82,9 +84,9 @@ pub struct Compiler {
 
 impl Compiler {
     /// `hardware_config` is the clusters' Qblox hardware compilation config, as
-    /// `bcc_config::hardware::load_hardware_config` reads it
+    /// `qrace_backend_config::hardware::load_hardware_config` reads it
     pub fn new(config: Arc<BackendConfig>, hardware_config: Value) -> Result<Self, SetupError> {
-        let text = bcc_config::pyjson::to_dumps(&hardware_config)
+        let text = qrace_backend_config::pyjson::to_dumps(&hardware_config)
             .map_err(|error| SetupError::Config(error.to_string()))?;
         let hardware = Arc::new(HardwareConfig::from_json(&text)?);
         Self::build(config, Arc::new(hardware_config), hardware)
@@ -104,7 +106,7 @@ impl Compiler {
         &self.config
     }
 
-    /// The hardware config as rfqontrol reads it, for its executor and calibrator
+    /// The hardware config as qrace-control reads it, for its executor and calibrator
     pub fn hardware(&self) -> &Arc<HardwareConfig> {
         &self.hardware
     }
@@ -307,7 +309,7 @@ impl Compiler {
         Ok(())
     }
 
-    /// Refuses waveforms whose samples are not rfqontrol's, which would be played at the wrong
+    /// Refuses waveforms whose samples are not qrace-control's, which would be played at the wrong
     /// rate
     fn check_sample_time(&self, read: &ReadCircuit) -> Result<(), CircuitError> {
         let dt = self.config.general_config.dt;
@@ -319,8 +321,8 @@ impl Compiler {
         });
         if (dt - 1e-9).abs() > 1e-9 * dt.abs().max(1e-9) && plays {
             return Err(CircuitError::unsupported(format!(
-                "a block's samples are {} s apart, but rfqontrol plays one a nanosecond",
-                bcc_config::pyjson::float_repr(dt)
+                "a block's samples are {} s apart, but qrace-control plays one a nanosecond",
+                qrace_backend_config::pyjson::float_repr(dt)
             )));
         }
         Ok(())
@@ -335,8 +337,8 @@ impl Compiler {
     ) -> Result<CompiledProgram, CircuitError> {
         let timed = self
             .compile_timed_schedule(qasm, shots)
-            .map_err(refuse_for_rfqontrol)??;
-        let compiled = qblox::compile(&timed, &self.hardware).map_err(refuse_for_rfqontrol)?;
+            .map_err(refuse_for_control)??;
+        let compiled = qblox::compile(&timed, &self.hardware).map_err(refuse_for_control)?;
         let shot_duration = get_shot_duration(&timed);
         Ok(CompiledProgram {
             qasm: qasm.to_owned(),
@@ -347,17 +349,17 @@ impl Compiler {
     }
 
     /// The circuit's timed schedule, run `shots` times
-    // two layers of `Result`: the outer is rfqontrol's error, for the caller to word, and the
+    // two layers of `Result`: the outer is qrace-control's error, for the caller to word, and the
     // inner one that is worded already
     fn compile_timed_schedule(
         &self,
         qasm: &str,
         shots: u64,
-    ) -> Result<Result<TimedSchedule, CircuitError>, rfqontrol::Error> {
+    ) -> Result<Result<TimedSchedule, CircuitError>, qrace_control::Error> {
         let Ok(repetitions) = u32::try_from(shots) else {
             // as the Python binding refuses them
             return Ok(Err(CircuitError::unsupported(format!(
-                "rfqontrol refuses the circuit: invalid input: 'repetitions' is {shots}, and \
+                "qrace-control refuses the circuit: invalid input: 'repetitions' is {shots}, and \
                  must be from 0 to {}",
                 u32::MAX
             ))));
@@ -399,9 +401,9 @@ fn check_every_circuit_measures(
     )))
 }
 
-/// The refusal of a circuit rfqontrol does not compile
-fn refuse_for_rfqontrol(error: rfqontrol::Error) -> CircuitError {
-    CircuitError::unsupported(format!("rfqontrol refuses the circuit: {error}"))
+/// The refusal of a circuit qrace-control does not compile
+fn refuse_for_control(error: qrace_control::Error) -> CircuitError {
+    CircuitError::unsupported(format!("qrace-control refuses the circuit: {error}"))
 }
 
 /// The seconds a shot takes: to the end of the longest of the operations, as the Python

@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -14,9 +14,9 @@
 
 use std::time::Duration;
 
-use bcc_db::{Db, migrate};
-use bcc_jobs::{Job, JobError, JobStatus, JobsStore, Stage};
 use chrono::Utc;
+use qrace_backend_db::{Db, migrate};
+use qrace_backend_jobs::{Job, JobError, JobStatus, JobsStore, Stage};
 
 const DEVICE: &str = "alpha";
 const TTL: Duration = Duration::from_secs(3600);

@@ -1,7 +1,7 @@
 #!/bin/sh
-# This code is part of rfqontrol-tuner.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -12,7 +12,7 @@
 # that they have been altered from the originals.
 #
 # Unpacks the package beside a new program that depends on it, as a user does, and runs its tests, its example and
-# those of the docs there, on the twin of rfqontrol's own package. The package is the archive given, or else one built
+# those of the docs there, on the twin of qrace-control's own package. The package is the archive given, or else one built
 # now.
 #
 #   scripts/test.sh [archive]
@@ -22,12 +22,12 @@ set -eu
 swift_dir=$(cd "$(dirname "$0")/.." && pwd)
 repository_dir=$(cd "$swift_dir/../.." && pwd)
 archive=${1:-$("$swift_dir/scripts/build-package.sh")}
-rfqontrol_dir=$("$swift_dir/../scripts/find-rfqontrol.sh")
-rfqontrol_archive=$("$rfqontrol_dir/bindings/swift/scripts/build-package.sh")
+control_dir=$("$swift_dir/../scripts/find-control.sh")
+control_archive=$("$control_dir/bindings/swift/scripts/build-package.sh")
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
 tar -xzf "$archive" -C "$work_dir"
-tar -xzf "$rfqontrol_archive" -C "$work_dir"
+tar -xzf "$control_archive" -C "$work_dir"
 
 # Swift runs tests in the folder of their package, so the program is put where the files are that they read.
 mkdir "$work_dir/chips" "$work_dir/data"
@@ -42,13 +42,13 @@ cat > Package.swift <<END
 import PackageDescription
 
 let packages: [Target.Dependency] = [
-    .product(name: "Rfqontrol", package: "rfqontrol"),
-    .product(name: "RfqontrolTuner", package: "rfqontrol-tuner"),
+    .product(name: "QraceControl", package: "qrace-control"),
+    .product(name: "QraceTuner", package: "qrace-tuner"),
 ]
 let package = Package(
     name: "program",
     platforms: [.macOS(.v14)],
-    dependencies: [.package(path: "../../rfqontrol"), .package(path: "../../rfqontrol-tuner")],
+    dependencies: [.package(path: "../../qrace-control"), .package(path: "../../qrace-tuner")],
     targets: [
         .executableTarget(name: "program", dependencies: packages),
         .testTarget(name: "ProgramTests", dependencies: packages),

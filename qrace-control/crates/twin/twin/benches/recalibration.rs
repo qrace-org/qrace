@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -11,7 +11,7 @@
 // that they have been altered from the originals.
 
 //! How long the twin takes to recalibrate a coupled pair: the measurements of each transmon,
-//! then a CZ chevron, each at 1024 shots. Run with `cargo bench -p rfqontrol-twin`.
+//! then a CZ chevron, each at 1024 shots. Run with `cargo bench -p qrace-twin`.
 
 #[path = "../tests/pair/mod.rs"]
 mod pair;
@@ -89,7 +89,7 @@ fn main() {
             ),
         ),
     ];
-    // `cargo bench -p rfqontrol-twin -- NAME` runs the measurements whose names hold NAME, in any
+    // `cargo bench -p qrace-twin -- NAME` runs the measurements whose names hold NAME, in any
     // case.
     let filter = std::env::args()
         .skip(1)

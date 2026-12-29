@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -12,14 +12,14 @@
 
 //! The memory of gate-level jobs, from their acquisitions and readouts
 
-use bcc_circuits::{CircuitReadout, Measurement};
-use bcc_config::device_parameters::DeviceCalibration;
-use bcc_results::{
+use num_complex::Complex64;
+use qrace_backend_circuits::{CircuitReadout, Measurement};
+use qrace_backend_config::device_parameters::DeviceCalibration;
+use qrace_backend_results::{
     Acquisitions, Dataset, MeasLevel, MeasReturn, Memory, QuantumJob, ResultsError,
     apply_linear_discriminator, discriminate_circuit_results, get_circuit_iq_memory,
     get_job_result, read_job_from_hdf5, save_job_in_hdf5,
 };
-use num_complex::Complex64;
 use serde_json::json;
 
 const SHOTS: usize = 3;

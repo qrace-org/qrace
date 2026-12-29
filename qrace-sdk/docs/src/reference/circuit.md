@@ -4,7 +4,7 @@ A `QuantumCircuit` is an OpenQASM 3 program and the methods that add to it. The 
 arguments are Qiskit's.
 
 ```rust
-use alqontrol_circuit::QuantumCircuit;
+use qrace_sdk_circuit::QuantumCircuit;
 
 let mut circuit = QuantumCircuit::new(2, 2)?;
 circuit.h(0)?;
@@ -31,11 +31,11 @@ c[1] = measure q[1];
 |---|---|
 | `QuantumCircuit::new(num_qubits, num_clbits)` | Qubits in a register `q` and bits in a register `c`. A circuit has 65536 of each at most |
 | `QuantumCircuit::from_qasm(text)` | The circuit a program is |
-| `QuantumCircuit::from_program(tree)` | The circuit a syntax tree of rfqontrol's parser is |
+| `QuantumCircuit::from_program(tree)` | The circuit a syntax tree of qrace-control's parser is |
 | `add_quantum_register(size, name)`, `add_classical_register(size, name)` | More qubits or bits, numbered after those there are |
 
 A program that is read is kept whole: its loops, its gate definitions, its `cal` and `defcal` blocks. What is
-added goes at its end, and `to_qasm` writes all of it. Comments are not kept, as the syntax tree has none: [`alq fmt`](cli.md#alq-fmt) keeps them.
+added goes at its end, and `to_qasm` writes all of it. Comments are not kept, as the syntax tree has none: [`qrace fmt`](cli.md#qrace-fmt) keeps them.
 
 A program in a file is read with `QuantumCircuit::from_qasm_file(path)`. A file it includes, other than
 `stdgates.inc`, is read from beside it, and its statements take the place of the `include`: the circuit then

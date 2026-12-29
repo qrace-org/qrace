@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -13,19 +13,19 @@
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
-import rfqontrol.Chip;
-import rfqontrol.Twin;
-import rfqontrol.TwinOptions;
-import rfqontrol.Wiring;
-import rfqontrol.tuner.DeviceConfig;
-import rfqontrol.tuner.HardwareConfig;
-import rfqontrol.tuner.NodeConfig;
-import rfqontrol.tuner.NodeRun;
-import rfqontrol.tuner.Session;
-import rfqontrol.tuner.SessionOptions;
+import qrace.control.Chip;
+import qrace.control.Twin;
+import qrace.control.TwinOptions;
+import qrace.control.Wiring;
+import qrace.tuner.DeviceConfig;
+import qrace.tuner.HardwareConfig;
+import qrace.tuner.NodeConfig;
+import qrace.tuner.NodeRun;
+import qrace.tuner.Session;
+import qrace.tuner.SessionOptions;
 
 /**
- * Tunes a qubit of a chip on rfqontrol's twin, and prints what each node found. It is run in the folder of a test chip,
+ * Tunes a qubit of a chip on qrace-control's twin, and prints what each node found. It is run in the folder of a test chip,
  * crates/tuner/tests/chips/two_transmons.
  */
 public class TuneQubit {

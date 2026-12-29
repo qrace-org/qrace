@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -13,11 +13,11 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
-using Rfqontrol.Generated;
-using Rfqontrol.Tests.Utils;
-using RfqontrolTwin.Generated;
+using QraceControl.Generated;
+using Qrace.Control.Tests.Utils;
+using QraceTwin.Generated;
 
-namespace Rfqontrol.Tests;
+namespace Qrace.Control.Tests;
 
 /// <summary>The generated layers, called as the package's own code calls them.</summary>
 public class LayerTests
@@ -27,7 +27,7 @@ public class LayerTests
     private const string DevicePath = "tests/reference/devices/one_qubit.json";
     private const string ChipPath = "crates/twin/twin/tests/data/pair_chip.toml";
     private const string WiringPath = "crates/twin/twin/tests/data/pair_wiring.toml";
-    private const RfqontrolTwin.Generated.RfqFormat Toml = RfqontrolTwin.Generated.RfqFormat.Toml;
+    private const QraceTwin.Generated.QraceControlFormat Toml = QraceTwin.Generated.QraceControlFormat.Toml;
 
     /// <summary>How long threads that should end are waited for, before the test says they never will.</summary>
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(60);
@@ -39,20 +39,20 @@ public class LayerTests
     public void The_version_is_that_of_the_librarys_source()
     {
         using var abi = JsonDocument.Parse(Repository.ReadFile(AbiPath));
-        Assert.Equal(RfqApi.Version, abi.RootElement.GetProperty("version").GetString());
+        Assert.Equal(QraceControlApi.Version, abi.RootElement.GetProperty("version").GetString());
     }
 
     [Fact]
     public void The_library_that_is_loaded_says_the_version_of_its_source()
     {
-        Assert.Equal(RfqApi.Version, RfqApi.GetVersion());
-        Assert.Equal(RfqTwinApi.Version, RfqTwinApi.GetVersion());
+        Assert.Equal(QraceControlApi.Version, QraceControlApi.GetVersion());
+        Assert.Equal(QraceTwinApi.Version, QraceTwinApi.GetVersion());
     }
 
     [Fact]
     public void A_syntax_error_is_an_exception_with_its_line_and_column()
     {
-        var error = Assert.Throws<RfqontrolException>(() => RfqApi.QasmParse(BrokenProgram));
+        var error = Assert.Throws<ControlException>(() => QraceControlApi.QasmParse(BrokenProgram));
 
         Assert.Equal(ErrorKind.InvalidInput, error.Kind);
         Assert.Equal((3, 3), (error.Line, error.Column));
@@ -68,7 +68,7 @@ public class LayerTests
         {
             for (var round = 0; round < 200; round++)
             {
-                var error = Assert.Throws<RfqontrolException>(() => RfqApi.QasmParse(program));
+                var error = Assert.Throws<ControlException>(() => QraceControlApi.QasmParse(program));
                 Assert.Equal(places[index], (error.Line, error.Column));
             }
         })).ToArray();
@@ -79,15 +79,15 @@ public class LayerTests
     [Fact]
     public void A_handle_is_used_closed_early_and_refused_after()
     {
-        var schedule = RfqApi.ConvertToSchedule(Repository.ReadFile(ProgramPath), null);
-        var json = RfqApi.ScheduleToJson(schedule);
+        var schedule = QraceControlApi.ConvertToSchedule(Repository.ReadFile(ProgramPath), null);
+        var json = QraceControlApi.ScheduleToJson(schedule);
         Assert.True(json is not null && json.StartsWith('{'), json ?? "null");
 
         schedule.Dispose();
         schedule.Dispose();
 
         Assert.True(schedule.IsClosed, "the schedule is still open");
-        Assert.Throws<ObjectDisposedException>(() => RfqApi.ScheduleToJson(schedule));
+        Assert.Throws<ObjectDisposedException>(() => QraceControlApi.ScheduleToJson(schedule));
     }
 
     [Fact]
@@ -109,7 +109,7 @@ public class LayerTests
         var handles = new WeakReference[1000];
         for (var round = 0; round < handles.Length; round++)
         {
-            handles[round] = new WeakReference(RfqApi.ConversionOptionsNew());
+            handles[round] = new WeakReference(QraceControlApi.ConversionOptionsNew());
         }
         return handles;
     }
@@ -118,7 +118,7 @@ public class LayerTests
     public void A_call_waits_for_a_handle_another_thread_is_using()
     {
         var program = "qubit q;\n" + string.Concat(Enumerable.Repeat("x q;\n", 1_000_000));
-        using var options = RfqApi.ConversionOptionsNew();
+        using var options = QraceControlApi.ConversionOptionsNew();
         using var isInspecting = new ManualResetEventSlim();
         var clock = new Stopwatch();
         var inspected = TimeSpan.Zero;
@@ -126,14 +126,14 @@ public class LayerTests
         {
             clock.Start();
             isInspecting.Set();
-            RfqApi.QasmInspect(program, options);
+            QraceControlApi.QasmInspect(program, options);
             inspected = clock.Elapsed;
         });
 
         inspecting.Start();
         isInspecting.Wait(TestContext.Current.CancellationToken);
         Thread.Sleep(50);
-        RfqApi.ConversionOptionsAddInclude(options, "gates.inc", "gate h q { }");
+        QraceControlApi.ConversionOptionsAddInclude(options, "gates.inc", "gate h q { }");
         var changed = clock.Elapsed;
         inspecting.Join();
 
@@ -145,9 +145,9 @@ public class LayerTests
     public void A_call_does_not_wait_for_a_handle_that_several_may_read()
     {
         using var device = ReadDevice();
-        using var uses = new Rfqontrol.Generated.HandleUses(device);
+        using var uses = new QraceControl.Generated.HandleUses(device);
 
-        var haveEnded = RunTogether(() => RfqApi.DeviceConfigToJson(device));
+        var haveEnded = RunTogether(() => QraceControlApi.DeviceConfigToJson(device));
 
         Assert.True(haveEnded, "the call waits for the device");
     }
@@ -157,14 +157,14 @@ public class LayerTests
     {
         const int rounds = 100_000;
         using var device = ReadDevice();
-        using var options = RfqApi.ConversionOptionsNew();
+        using var options = QraceControlApi.ConversionOptionsNew();
 
         var haveEnded = RunTogether(
-            () => Repeat(rounds, () => RfqApi.ConversionOptionsSetDevice(options, device)),
+            () => Repeat(rounds, () => QraceControlApi.ConversionOptionsSetDevice(options, device)),
             // Refused for want of a hardware configuration, once it holds the device and the options.
             () => Repeat(
                 rounds,
-                () => Assert.Throws<RfqontrolException>(() => RfqApi.Compile("", device, null, 1, options))));
+                () => Assert.Throws<ControlException>(() => QraceControlApi.Compile("", device, null, 1, options))));
 
         Assert.True(haveEnded, "the two threads wait for each other");
     }
@@ -173,19 +173,19 @@ public class LayerTests
     public void A_refused_call_lets_go_of_the_handles_it_took()
     {
         using var device = ReadDevice();
-        using var options = RfqApi.ConversionOptionsNew();
-        var closed = RfqApi.ConversionOptionsNew();
+        using var options = QraceControlApi.ConversionOptionsNew();
+        var closed = QraceControlApi.ConversionOptionsNew();
         closed.Dispose();
 
-        Assert.Throws<ObjectDisposedException>(() => RfqApi.Compile("", device, null, 1, closed));
-        var haveEnded = RunTogether(() => RfqApi.ConversionOptionsSetDevice(options, device));
+        Assert.Throws<ObjectDisposedException>(() => QraceControlApi.Compile("", device, null, 1, closed));
+        var haveEnded = RunTogether(() => QraceControlApi.ConversionOptionsSetDevice(options, device));
 
         Assert.True(haveEnded, "the device is still held");
     }
 
-    private static RfqDeviceConfig ReadDevice()
+    private static QraceControlDeviceConfig ReadDevice()
     {
-        return RfqApi.DeviceConfigRead(Repository.ReadFile(DevicePath), Rfqontrol.Generated.RfqFormat.Json);
+        return QraceControlApi.DeviceConfigRead(Repository.ReadFile(DevicePath), QraceControl.Generated.QraceControlFormat.Json);
     }
 
     private static void Repeat(int rounds, Action run)
@@ -213,10 +213,10 @@ public class LayerTests
     [Fact]
     public void A_value_no_enum_has_is_refused()
     {
-        var result = new RfqAcquisitionResult { Label = "c", Protocol = (RfqAcquisitionProtocol)99 };
+        var result = new QraceControlAcquisitionResult { Label = "c", Protocol = (QraceControlAcquisitionProtocol)99 };
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => RfqApi.ScheduleRead("{}", (Rfqontrol.Generated.RfqFormat)99));
-        Assert.Throws<ArgumentOutOfRangeException>(() => RfqApi.QbloxJoinBits([result], "c"));
+        Assert.Throws<ArgumentOutOfRangeException>(() => QraceControlApi.ScheduleRead("{}", (QraceControl.Generated.QraceControlFormat)99));
+        Assert.Throws<ArgumentOutOfRangeException>(() => QraceControlApi.QbloxJoinBits([result], "c"));
     }
 
     [Fact]
@@ -225,99 +225,99 @@ public class LayerTests
         const string program =
             "qubit q; bit c; c = measure q; output int[8] sign; sign = 1 - 2 * int(c); "
             + "output array[bool, 2] flags; flags[0] = bool(c); flags[1] = true;";
-        var result = new RfqAcquisitionResult
+        var result = new QraceControlAcquisitionResult
         {
             Label = "c",
-            Protocol = RfqAcquisitionProtocol.ThresholdedIqIntegration,
-            BinMode = RfqBinMode.Append,
+            Protocol = QraceControlAcquisitionProtocol.ThresholdedIqIntegration,
+            BinMode = QraceControlBinMode.Append,
             Repetitions = 2,
-            Kind = RfqValuesKind.Thresholded,
+            Kind = QraceControlValuesKind.Thresholded,
             Values = [1.0, 0.0],
         };
 
-        using var outputs = RfqApi.ComputeOutputs(program, null, [result], 2);
-        Assert.Equal((nuint)2, RfqApi.OutputsGetCount(outputs));
-        var flags = RfqApi.OutputsGet(outputs, 0);
-        var sign = RfqApi.OutputsGet(outputs, 1);
+        using var outputs = QraceControlApi.ComputeOutputs(program, null, [result], 2);
+        Assert.Equal((nuint)2, QraceControlApi.OutputsGetCount(outputs));
+        var flags = QraceControlApi.OutputsGet(outputs, 0);
+        var sign = QraceControlApi.OutputsGet(outputs, 1);
 
         Assert.Equal("flags", flags.Name);
-        Assert.Equal(RfqOutputType.Bool, flags.OutputType);
+        Assert.Equal(QraceControlOutputType.Bool, flags.OutputType);
         Assert.Equal([2], flags.Shape);
         Assert.Equal([true, true, false, true], flags.Bools);
         Assert.Equal("sign", sign.Name);
-        Assert.Equal(RfqOutputType.Int, sign.OutputType);
+        Assert.Equal(QraceControlOutputType.Int, sign.OutputType);
         Assert.Equal(8u, sign.Width);
         Assert.Equal([-1, 1], sign.Integers);
         Assert.Empty(sign.Bools);
 
-        using var numbers = RfqApi.QbloxJoinBits([result], "c");
-        Assert.Equal([1ul, 0ul], RfqApi.NumbersGet(numbers));
+        using var numbers = QraceControlApi.QbloxJoinBits([result], "c");
+        Assert.Equal([1ul, 0ul], QraceControlApi.NumbersGet(numbers));
     }
 
     [Fact]
     public void Arrays_that_share_a_length_must_be_as_long_as_each_other()
     {
-        using var stretched = RfqApi.OperationStretchDelay(1e-7, ["a", "b"], [0.5, 2.0]);
+        using var stretched = QraceControlApi.OperationStretchDelay(1e-7, ["a", "b"], [0.5, 2.0]);
 
         Assert.True(!stretched.IsInvalid, "no operation was made");
-        Assert.Throws<ArgumentException>(() => RfqApi.OperationStretchDelay(1e-7, ["a", "b"], [0.5]));
+        Assert.Throws<ArgumentException>(() => QraceControlApi.OperationStretchDelay(1e-7, ["a", "b"], [0.5]));
     }
 
     [Fact]
     public void Arrays_in_place_cross_both_ways_and_take_as_many_values_as_they_have_room_for()
     {
-        using var chip = RfqTwinApi.ChipRead(Repository.ReadFile(ChipPath), Toml);
-        var values = RfqTwinApi.ChipGetValues(chip);
+        using var chip = QraceTwinApi.ChipRead(Repository.ReadFile(ChipPath), Toml);
+        var values = QraceTwinApi.ChipGetValues(chip);
         var coupler = values.Couplers[0];
         Assert.Equal(["q0", "q1"], coupler.Transmons);
         Assert.Equal([80e6, 80e6], coupler.Couplings);
 
-        using var copy = RfqTwinApi.ChipNew(values);
-        var copied = RfqTwinApi.ChipGetValues(copy).Couplers[0];
+        using var copy = QraceTwinApi.ChipNew(values);
+        var copied = QraceTwinApi.ChipGetValues(copy).Couplers[0];
         Assert.Equal(coupler.Transmons, copied.Transmons);
         Assert.Equal(coupler.Couplings, copied.Couplings);
 
         var withOneCoupling = values with { Couplers = [coupler with { Couplings = [80e6] }] };
-        Assert.Throws<ArgumentException>(() => RfqTwinApi.ChipNew(withOneCoupling));
+        Assert.Throws<ArgumentException>(() => QraceTwinApi.ChipNew(withOneCoupling));
     }
 
     [Fact]
     public void A_twin_is_started_and_its_rack_answers_with_several_results()
     {
-        using var chip = RfqTwinApi.ChipRead(Repository.ReadFile(ChipPath), Toml);
-        using var wiring = RfqTwinApi.WiringRead(Repository.ReadFile(WiringPath), Toml);
-        using var running = RfqTwinApi.Start(chip, wiring, null);
+        using var chip = QraceTwinApi.ChipRead(Repository.ReadFile(ChipPath), Toml);
+        using var wiring = QraceTwinApi.WiringRead(Repository.ReadFile(WiringPath), Toml);
+        using var running = QraceTwinApi.Start(chip, wiring, null);
 
-        var addresses = RfqTwinApi.GetAddresses(running);
+        var addresses = QraceTwinApi.GetAddresses(running);
         Assert.True(addresses.Cluster is not null, "the twin's cluster has no address");
         Assert.Equal("spi", string.Join(",", addresses.Racks.Select(rack => rack.Name)));
-        using var rack = RfqApi.SpiRackConnect(addresses.Racks[0].Address, 5000);
-        var voltages = RfqApi.SpiRackGetBatteryVoltages(rack);
-        RfqApi.SpiRackAddSpiModule(rack, 1, RfqSpiModuleType.S4g);
-        var modules = RfqApi.SpiRackGetModules(rack).Modules;
+        using var rack = QraceControlApi.SpiRackConnect(addresses.Racks[0].Address, 5000);
+        var voltages = QraceControlApi.SpiRackGetBatteryVoltages(rack);
+        QraceControlApi.SpiRackAddSpiModule(rack, 1, QraceControlSpiModuleType.S4g);
+        var modules = QraceControlApi.SpiRackGetModules(rack).Modules;
 
         Assert.True(voltages.Positive > 0 && voltages.Negative < 0, voltages.ToString());
         Assert.Single(modules);
-        Assert.Equal(((byte)1, RfqSpiModuleType.S4g), (modules[0].Address, modules[0].ModuleType));
+        Assert.Equal(((byte)1, QraceControlSpiModuleType.S4g), (modules[0].Address, modules[0].ModuleType));
     }
 
     [Fact]
     public void A_struct_is_passed_by_value()
     {
-        var amplitude = new RfqComplex { Re = 0.4375, Im = -0.15625 };
-        using var builder = RfqApi.ScheduleBuilderNew("pulse", 1);
-        using var pulse = RfqApi.OperationSquarePulse(amplitude, 2e-8, "q0:mw", null, 0.0);
-        RfqApi.ScheduleBuilderAdd(builder, pulse, null, []);
-        using var schedule = RfqApi.ScheduleBuilderBuild(builder);
+        var amplitude = new QraceControlComplex { Re = 0.4375, Im = -0.15625 };
+        using var builder = QraceControlApi.ScheduleBuilderNew("pulse", 1);
+        using var pulse = QraceControlApi.OperationSquarePulse(amplitude, 2e-8, "q0:mw", null, 0.0);
+        QraceControlApi.ScheduleBuilderAdd(builder, pulse, null, []);
+        using var schedule = QraceControlApi.ScheduleBuilderBuild(builder);
 
-        var json = RfqApi.ScheduleToJson(schedule) ?? "";
+        var json = QraceControlApi.ScheduleToJson(schedule) ?? "";
         Assert.True(json.Contains("0.4375") && json.Contains("-0.15625"), json);
     }
 
     [Fact]
     public void The_twins_chip_is_made_of_values_and_read_back()
     {
-        var transmon = new RfqTwinTransmon
+        var transmon = new QraceTwinTransmon
         {
             Name = "q0",
             Frequency = 4.8e9,
@@ -325,11 +325,11 @@ public class LayerTests
             RabiFrequency = 25e6,
             T1 = 60e-6,
             T2 = 50e-6,
-            PhaseDirection = RfqTwinPhaseDirection.Ahead,
+            PhaseDirection = QraceTwinPhaseDirection.Ahead,
             ResidualPopulation = 0.02,
             FrequencyDrift = 1e3,
         };
-        var resonator = new RfqTwinResonator
+        var resonator = new QraceTwinResonator
         {
             Name = "q0",
             Frequency = 6.5e9,
@@ -339,10 +339,10 @@ public class LayerTests
             InternalQuality = 1e6,
             CouplingQuality = 2e4,
         };
-        var values = new RfqTwinChipValues { Transmons = [transmon], Resonators = [resonator] };
+        var values = new QraceTwinChipValues { Transmons = [transmon], Resonators = [resonator] };
 
-        using var chip = RfqTwinApi.ChipNew(values);
-        var read = RfqTwinApi.ChipGetValues(chip);
+        using var chip = QraceTwinApi.ChipNew(values);
+        var read = QraceTwinApi.ChipGetValues(chip);
 
         Assert.Equal(transmon, read.Transmons.Single());
         Assert.Equal(resonator, read.Resonators.Single());
@@ -351,7 +351,7 @@ public class LayerTests
         Assert.Null(read.NoiseSeed);
 
         var slow = values with { Transmons = [transmon with { T2 = 1.0 }] };
-        var error = Assert.Throws<RfqontrolException>(() => RfqTwinApi.ChipNew(slow));
+        var error = Assert.Throws<ControlException>(() => QraceTwinApi.ChipNew(slow));
         Assert.Equal(ErrorKind.InvalidInput, error.Kind);
         Assert.True(error.Message.Contains("longer than twice its t1"), error.Message);
     }

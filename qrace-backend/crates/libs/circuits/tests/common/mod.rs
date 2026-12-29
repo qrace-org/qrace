@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -20,9 +20,9 @@ pub mod env;
 
 use std::sync::Arc;
 
-use bcc_circuits::{Compiler, QasmCircuit, ReadCircuit, read_circuit};
-use bcc_config::device_parameters::BackendConfig;
-use bcc_config::hardware::load_hardware_config;
+use qrace_backend_circuits::{Compiler, QasmCircuit, ReadCircuit, read_circuit};
+use qrace_backend_config::device_parameters::BackendConfig;
+use qrace_backend_config::hardware::load_hardware_config;
 use serde_json::{Value, json};
 
 pub use env::{fixture, load_toml, save_toml};

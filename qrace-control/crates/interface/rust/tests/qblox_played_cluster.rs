@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -17,12 +17,14 @@ mod utils;
 
 use std::collections::BTreeMap;
 
-use rfqontrol::qblox::{
+use qrace_control::qblox::{
     AcquisitionSpec, AcquisitionValues, Cluster, HardwareConfig, Sequence, SequencerStatuses,
     compile,
 };
-use rfqontrol::schedule::{QuantumDevice, Schedule, compile_to_device};
-use rfqontrol_emulator::qblox::{Cable, Cables, ClusterConfig, ClusterEmulator, ModuleType, Port};
+use qrace_control::schedule::{QuantumDevice, Schedule, compile_to_device};
+use qrace_control_emulator::qblox::{
+    Cable, Cables, ClusterConfig, ClusterEmulator, ModuleType, Port,
+};
 use serde_json::json;
 use utils::{
     QCM_SLOT, QRM_SLOT, SEQUENCER, TIMEOUT, compile_for, get_cluster_config, get_waveform,
@@ -77,7 +79,7 @@ fn get_sequence(program: &str) -> Sequence {
     }
 }
 
-fn run(cluster: &mut Cluster, program: &str) -> rfqontrol::qblox::SequencerStatus {
+fn run(cluster: &mut Cluster, program: &str) -> qrace_control::qblox::SequencerStatus {
     cluster
         .upload_sequence(QRM_SLOT, SEQUENCER, &get_sequence(program))
         .unwrap();
@@ -116,14 +118,14 @@ fn a_played_pulse_is_acquired_through_a_cable() {
 /// A link that cannot play what reaches its inputs.
 struct Failing;
 
-impl rfqontrol_emulator::qblox::Link for Failing {
+impl qrace_control_emulator::qblox::Link for Failing {
     fn get_arriving(
         &mut self,
-        _outputs: &dyn rfqontrol_emulator::qblox::Outputs,
+        _outputs: &dyn qrace_control_emulator::qblox::Outputs,
         _input: Port,
         _start: i64,
         _stop: i64,
-    ) -> Vec<rfqontrol_emulator::qblox::Tone> {
+    ) -> Vec<qrace_control_emulator::qblox::Tone> {
         Vec::new()
     }
 

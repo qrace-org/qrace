@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -13,8 +13,8 @@
 import 'dart:io';
 import 'dart:math';
 
-import 'package:alqontrol/alqontrol.dart';
-import 'package:rfqontrol/rfqontrol.dart';
+import 'package:qrace/qrace.dart';
+import 'package:qrace_control/qrace_control.dart';
 
 const _shots = 500;
 
@@ -28,7 +28,7 @@ const _programs = {
   'gate on a measured bit': 'h q[0]; c[0] = measure q[0]; if (c[0]) { x q[1]; } c[1] = measure q[1];',
 };
 
-/// A circuit gives the same counts simulated and on rfqontrol's twin of a chip.
+/// A circuit gives the same counts simulated and on qrace-control's twin of a chip.
 Future<void> main() async {
   for (final MapEntry(key: name, value: statements) in _programs.entries) {
     final circuit = QuantumCircuit.fromQasm('include "stdgates.inc"; qubit[2] q; bit[2] c; $statements');

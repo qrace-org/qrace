@@ -3,152 +3,6 @@
 version = 4
 
 [[package]]
-name = "alqontrol"
-version = "2026.12.0"
-dependencies = [
- "alqontrol-algorithms",
- "alqontrol-circuit",
- "alqontrol-diagram",
- "alqontrol-evaluator",
- "alqontrol-observables",
- "alqontrol-provider",
- "alqontrol-simulator",
- "alqontrol-transpiler",
- "rfqontrol",
- "rfqontrol-emulator",
- "rfqontrol-error",
- "rfqontrol-qasm",
- "rfqontrol-twin",
-]
-
-[[package]]
-name = "alqontrol-algorithms"
-version = "2026.12.0"
-dependencies = [
- "alqontrol-circuit",
- "alqontrol-evaluator",
- "num-complex",
- "rfqontrol-error",
-]
-
-[[package]]
-name = "alqontrol-circuit"
-version = "2026.12.0"
-dependencies = [
- "alqontrol-evaluator",
- "rfqontrol-error",
- "rfqontrol-gates",
- "rfqontrol-qasm",
-]
-
-[[package]]
-name = "alqontrol-cli"
-version = "2026.12.0"
-dependencies = [
- "alqontrol",
- "clap",
-]
-
-[[package]]
-name = "alqontrol-diagram"
-version = "2026.12.0"
-dependencies = [
- "alqontrol-evaluator",
- "rfqontrol-qasm",
-]
-
-[[package]]
-name = "alqontrol-evaluator"
-version = "2026.12.0"
-dependencies = [
- "num-complex",
- "rfqontrol-error",
- "rfqontrol-gates",
- "rfqontrol-qasm",
-]
-
-[[package]]
-name = "alqontrol-ffi"
-version = "2026.12.0"
-dependencies = [
- "alqontrol",
- "alqontrol-stand-in",
- "cbindgen",
- "rfqontrol-bindgen",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "alqontrol-node"
-version = "2026.12.0"
-dependencies = [
- "alqontrol-ffi",
- "napi",
- "napi-build",
- "napi-derive",
- "serde_json",
-]
-
-[[package]]
-name = "alqontrol-observables"
-version = "2026.12.0"
-dependencies = [
- "num-complex",
- "rfqontrol-error",
-]
-
-[[package]]
-name = "alqontrol-provider"
-version = "2026.12.0"
-dependencies = [
- "alqontrol-circuit",
- "alqontrol-evaluator",
- "alqontrol-simulator",
- "alqontrol-transpiler",
- "aws-lc-rs",
- "base64",
- "rfqontrol-error",
- "rustls-pki-types",
- "serde",
- "serde_json",
- "ureq",
-]
-
-[[package]]
-name = "alqontrol-simulator"
-version = "2026.12.0"
-dependencies = [
- "alqontrol-evaluator",
- "alqontrol-observables",
- "num-complex",
- "rfqontrol-error",
- "rfqontrol-gates",
- "rfqontrol-qasm",
- "serde_json",
-]
-
-[[package]]
-name = "alqontrol-stand-in"
-version = "2026.12.0"
-dependencies = [
- "serde_json",
-]
-
-[[package]]
-name = "alqontrol-transpiler"
-version = "2026.12.0"
-dependencies = [
- "alqontrol-circuit",
- "alqontrol-evaluator",
- "num-complex",
- "rfqontrol-error",
- "rfqontrol-gates",
- "rfqontrol-qasm",
- "rfqontrol-schedule",
-]
-
-[[package]]
 name = "android_system_properties"
 version = "0.1.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1241,6 +1095,264 @@ dependencies = [
 ]
 
 [[package]]
+name = "qrace-control"
+version = "2026.12.0"
+dependencies = [
+ "qrace-control-error",
+ "qrace-control-gates",
+ "qrace-control-qasm",
+ "qrace-control-qblox",
+ "qrace-control-schedule",
+ "qrace-control-spirack",
+]
+
+[[package]]
+name = "qrace-control-bindgen"
+version = "2026.12.0"
+dependencies = [
+ "clap",
+ "serde",
+ "serde_json",
+ "syn 2.0.119",
+ "toml",
+]
+
+[[package]]
+name = "qrace-control-emulator"
+version = "2026.12.0"
+dependencies = [
+ "clap",
+ "num-complex",
+ "rustix",
+ "serde_json",
+]
+
+[[package]]
+name = "qrace-control-error"
+version = "2026.12.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "qrace-control-gates"
+version = "2026.12.0"
+dependencies = [
+ "num-complex",
+]
+
+[[package]]
+name = "qrace-control-qasm"
+version = "2026.12.0"
+dependencies = [
+ "qrace-control-error",
+ "serde",
+]
+
+[[package]]
+name = "qrace-control-qblox"
+version = "2026.12.0"
+dependencies = [
+ "qrace-control-error",
+ "qrace-control-schedule",
+ "qrace-control-timeouts",
+ "serde",
+ "serde_json",
+ "yaml_serde",
+]
+
+[[package]]
+name = "qrace-control-schedule"
+version = "2026.12.0"
+dependencies = [
+ "num-complex",
+ "qrace-control-error",
+ "qrace-control-gates",
+ "qrace-control-qasm",
+ "serde",
+ "serde_json",
+ "yaml_serde",
+]
+
+[[package]]
+name = "qrace-control-spirack"
+version = "2026.12.0"
+dependencies = [
+ "qrace-control-error",
+ "qrace-control-timeouts",
+ "rustix",
+ "serial2",
+]
+
+[[package]]
+name = "qrace-control-timeouts"
+version = "2026.12.0"
+dependencies = [
+ "rustix",
+]
+
+[[package]]
+name = "qrace-ffi"
+version = "2026.12.0"
+dependencies = [
+ "cbindgen",
+ "qrace-control-bindgen",
+ "qrace-sdk",
+ "qrace-sdk-stand-in",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "qrace-node"
+version = "2026.12.0"
+dependencies = [
+ "napi",
+ "napi-build",
+ "napi-derive",
+ "qrace-ffi",
+ "serde_json",
+]
+
+[[package]]
+name = "qrace-sdk"
+version = "2026.12.0"
+dependencies = [
+ "qrace-control",
+ "qrace-control-emulator",
+ "qrace-control-error",
+ "qrace-control-qasm",
+ "qrace-sdk-algorithms",
+ "qrace-sdk-circuit",
+ "qrace-sdk-diagram",
+ "qrace-sdk-evaluator",
+ "qrace-sdk-observables",
+ "qrace-sdk-provider",
+ "qrace-sdk-simulator",
+ "qrace-sdk-transpiler",
+ "qrace-twin",
+]
+
+[[package]]
+name = "qrace-sdk-algorithms"
+version = "2026.12.0"
+dependencies = [
+ "num-complex",
+ "qrace-control-error",
+ "qrace-sdk-circuit",
+ "qrace-sdk-evaluator",
+]
+
+[[package]]
+name = "qrace-sdk-circuit"
+version = "2026.12.0"
+dependencies = [
+ "qrace-control-error",
+ "qrace-control-gates",
+ "qrace-control-qasm",
+ "qrace-sdk-evaluator",
+]
+
+[[package]]
+name = "qrace-sdk-cli"
+version = "2026.12.0"
+dependencies = [
+ "clap",
+ "qrace-sdk",
+]
+
+[[package]]
+name = "qrace-sdk-diagram"
+version = "2026.12.0"
+dependencies = [
+ "qrace-control-qasm",
+ "qrace-sdk-evaluator",
+]
+
+[[package]]
+name = "qrace-sdk-evaluator"
+version = "2026.12.0"
+dependencies = [
+ "num-complex",
+ "qrace-control-error",
+ "qrace-control-gates",
+ "qrace-control-qasm",
+]
+
+[[package]]
+name = "qrace-sdk-observables"
+version = "2026.12.0"
+dependencies = [
+ "num-complex",
+ "qrace-control-error",
+]
+
+[[package]]
+name = "qrace-sdk-provider"
+version = "2026.12.0"
+dependencies = [
+ "aws-lc-rs",
+ "base64",
+ "qrace-control-error",
+ "qrace-sdk-circuit",
+ "qrace-sdk-evaluator",
+ "qrace-sdk-simulator",
+ "qrace-sdk-transpiler",
+ "rustls-pki-types",
+ "serde",
+ "serde_json",
+ "ureq",
+]
+
+[[package]]
+name = "qrace-sdk-simulator"
+version = "2026.12.0"
+dependencies = [
+ "num-complex",
+ "qrace-control-error",
+ "qrace-control-gates",
+ "qrace-control-qasm",
+ "qrace-sdk-evaluator",
+ "qrace-sdk-observables",
+ "serde_json",
+]
+
+[[package]]
+name = "qrace-sdk-stand-in"
+version = "2026.12.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
+name = "qrace-sdk-transpiler"
+version = "2026.12.0"
+dependencies = [
+ "num-complex",
+ "qrace-control-error",
+ "qrace-control-gates",
+ "qrace-control-qasm",
+ "qrace-control-schedule",
+ "qrace-sdk-circuit",
+ "qrace-sdk-evaluator",
+]
+
+[[package]]
+name = "qrace-twin"
+version = "2026.12.0"
+dependencies = [
+ "clap",
+ "nalgebra",
+ "num-complex",
+ "qrace-control-emulator",
+ "rand",
+ "serde",
+ "serde_json",
+ "toml",
+ "yaml_serde",
+]
+
+[[package]]
 name = "quote"
 version = "1.0.47"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1295,118 +1407,6 @@ name = "rawpointer"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "60a357793950651c4ed0f3f52338f53b2f809f32d83a07f72909fa13e4c6c1e3"
-
-[[package]]
-name = "rfqontrol"
-version = "2026.12.0"
-dependencies = [
- "rfqontrol-error",
- "rfqontrol-gates",
- "rfqontrol-qasm",
- "rfqontrol-qblox",
- "rfqontrol-schedule",
- "rfqontrol-spirack",
-]
-
-[[package]]
-name = "rfqontrol-bindgen"
-version = "2026.12.0"
-dependencies = [
- "clap",
- "serde",
- "serde_json",
- "syn 2.0.119",
- "toml",
-]
-
-[[package]]
-name = "rfqontrol-emulator"
-version = "2026.12.0"
-dependencies = [
- "clap",
- "num-complex",
- "rustix",
- "serde_json",
-]
-
-[[package]]
-name = "rfqontrol-error"
-version = "2026.12.0"
-dependencies = [
- "serde",
-]
-
-[[package]]
-name = "rfqontrol-gates"
-version = "2026.12.0"
-dependencies = [
- "num-complex",
-]
-
-[[package]]
-name = "rfqontrol-qasm"
-version = "2026.12.0"
-dependencies = [
- "rfqontrol-error",
- "serde",
-]
-
-[[package]]
-name = "rfqontrol-qblox"
-version = "2026.12.0"
-dependencies = [
- "rfqontrol-error",
- "rfqontrol-schedule",
- "rfqontrol-timeouts",
- "serde",
- "serde_json",
- "yaml_serde",
-]
-
-[[package]]
-name = "rfqontrol-schedule"
-version = "2026.12.0"
-dependencies = [
- "num-complex",
- "rfqontrol-error",
- "rfqontrol-gates",
- "rfqontrol-qasm",
- "serde",
- "serde_json",
- "yaml_serde",
-]
-
-[[package]]
-name = "rfqontrol-spirack"
-version = "2026.12.0"
-dependencies = [
- "rfqontrol-error",
- "rfqontrol-timeouts",
- "rustix",
- "serial2",
-]
-
-[[package]]
-name = "rfqontrol-timeouts"
-version = "2026.12.0"
-dependencies = [
- "rustix",
-]
-
-[[package]]
-name = "rfqontrol-twin"
-version = "2026.12.0"
-dependencies = [
- "clap",
- "nalgebra",
- "num-complex",
- "rand",
- "rfqontrol-emulator",
- "serde",
- "serde_json",
- "toml",
- "yaml_serde",
-]
 
 [[package]]
 name = "ring"

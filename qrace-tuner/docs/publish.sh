@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# This code is part of rfqontrol-tuner.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -71,8 +71,8 @@ write_index() {
   local site_dir="$1" version
   {
     echo '<!doctype html>'
-    echo '<html lang="en"><head><meta charset="utf-8"><title>rfqontrol-tuner documentation</title></head><body>'
-    echo '<h1>rfqontrol-tuner documentation</h1>'
+    echo '<html lang="en"><head><meta charset="utf-8"><title>qrace-tuner documentation</title></head><body>'
+    echo '<h1>qrace-tuner documentation</h1>'
     echo '<ul>'
     for version in $(list_versions "$site_dir"); do
       echo "<li><a href=\"$version/\">$version</a></li>"

@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -20,14 +20,14 @@
 //! [`Runner`] runs a program on a [`Device`], which says what each measurement gave.
 //!
 //! ```
-//! use alqontrol_evaluator::{Instruction, evaluate};
+//! use qrace_sdk_evaluator::{Instruction, evaluate};
 //!
-//! let program = rfqontrol_qasm::parse("qubit[2] q; for int i in [0:1] { h q[i]; }")?;
+//! let program = qrace_control_qasm::parse("qubit[2] q; for int i in [0:1] { h q[i]; }")?;
 //! let evaluation = evaluate(&program)?;
 //!
 //! assert_eq!(evaluation.instructions.len(), 2);
 //! assert!(matches!(&evaluation.instructions[1], Instruction::Gate(gate) if gate.targets == [1]));
-//! # Ok::<(), rfqontrol_error::Error>(())
+//! # Ok::<(), qrace_control_error::Error>(())
 //! ```
 
 mod arrays;
@@ -53,7 +53,7 @@ pub use evaluator::{
     evaluate_moved, evaluate_static, evaluate_within, find_registers, get_registers,
 };
 pub use inputs::{bind_inputs, check_inputs, get_input_names};
-pub use rfqontrol_gates::one_qubit::Matrix;
+pub use qrace_control_gates::one_qubit::Matrix;
 pub use roundings::Roundings;
 pub use standard_gates::{STANDARD_GATES, StandardGate, get_operation, get_standard_gate};
 pub use values::is_constant;

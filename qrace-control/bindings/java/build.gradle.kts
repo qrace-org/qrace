@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -15,8 +15,7 @@ plugins {
     `maven-publish`
 }
 
-// A placeholder: the name of the package is not chosen yet.
-group = "placeholder"
+group = "io.github.qrace-org"
 version = "2026.12.0"
 
 val junitVersion = "6.1.3"
@@ -38,7 +37,7 @@ java {
 }
 
 sourceSets.main {
-    java.srcDirs("generated/rfqontrol", "generated/rfqontrol_twin")
+    java.srcDirs("generated/qrace_control", "generated/qrace_twin")
 }
 
 tasks.withType<JavaCompile>().configureEach {
@@ -49,7 +48,7 @@ tasks.withType<JavaCompile>().configureEach {
 // The libraries that scripts/build-libraries.sh built: native/<system>/<file>.
 tasks.processResources {
     from("native") {
-        into("rfqontrol/native")
+        into("qrace/control/native")
     }
 }
 
@@ -62,7 +61,7 @@ tasks.withType<Jar>().configureEach {
 
 // The generated layer is no part of what a user calls: the docs see its classes, and do not show them.
 tasks.javadoc {
-    exclude("module-info.java", "rfqontrol/RfqontrolLayer.java", "rfqontrol/RfqontrolTwinLayer.java")
+    exclude("module-info.java", "qrace/control/QraceControlLayer.java", "qrace/control/QraceTwinLayer.java")
     classpath += sourceSets.main.get().output
     modularity.inferModulePath = false
     (options as StandardJavadocDocletOptions).addBooleanOption("Xdoclint:all,-missing", true)
@@ -77,7 +76,7 @@ tasks.test {
     dependsOn(buildEmulator)
     useJUnitPlatform()
     jvmArgs("--enable-native-access=ALL-UNNAMED")
-    systemProperty("rfqontrol.version", version)
+    systemProperty("qrace.control.version", version)
     // What the tests read, besides the classes: a change to it runs them again.
     inputs.dir("../../crates/twin/twin/examples/data")
     inputs.dir("../../crates/interface/rust/examples/data")

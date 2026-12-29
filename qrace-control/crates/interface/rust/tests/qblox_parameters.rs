@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -11,12 +11,12 @@
 // that they have been altered from the originals.
 
 //! Settings of a cluster, its modules and their sequencers. These run against the emulator, or
-//! against the cluster `RFQONTROL_TEST_QBLOX_ADDRESS` names.
+//! against the cluster `QRACE_CONTROL_TEST_QBLOX_ADDRESS` names.
 
 mod utils;
 
-use rfqontrol::ErrorKind;
-use rfqontrol::qblox::ModuleParameter;
+use qrace_control::ErrorKind;
+use qrace_control::qblox::ModuleParameter;
 use serde_json::json;
 use utils::{EMPTY_SLOT, QCM_SLOT, QRM_SLOT, SEQUENCER, connect, start_cluster};
 

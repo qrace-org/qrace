@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,10 +12,10 @@
 
 using System.Diagnostics;
 
-namespace Rfqontrol.Tests.Utils;
+namespace Qrace.Control.Tests.Utils;
 
 /// <summary>
-/// An <c>rfqontrol-emulator</c> of the repository, which is killed when this is disposed of.
+/// An <c>qrace-control-emulator</c> of the repository, which is killed when this is disposed of.
 /// <c>scripts/build-libraries.sh</c> builds it.
 /// </summary>
 internal sealed class Emulator : IDisposable
@@ -25,7 +25,7 @@ internal sealed class Emulator : IDisposable
     internal Emulator(params string[] arguments)
     {
         var target = Environment.GetEnvironmentVariable("CARGO_TARGET_DIR") ?? Repository.GetPath("target");
-        var start = new ProcessStartInfo(Path.Combine(target, "release/rfqontrol-emulator"), arguments)
+        var start = new ProcessStartInfo(Path.Combine(target, "release/qrace-control-emulator"), arguments)
         {
             RedirectStandardOutput = true,
         };

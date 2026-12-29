@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -14,10 +14,10 @@
 
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
-use alqontrol_evaluator::{Branch, Gate, Instruction, Matrix, get_operation, get_standard_gate};
 use num_complex::Complex64;
-use rfqontrol_error::{Error, ErrorKind, Result};
-use rfqontrol_gates::one_qubit::{Rotations, get_matrix, get_rotations, multiply};
+use qrace_control_error::{Error, ErrorKind, Result};
+use qrace_control_gates::one_qubit::{Rotations, get_matrix, get_rotations, multiply};
+use qrace_sdk_evaluator::{Branch, Gate, Instruction, Matrix, get_operation, get_standard_gate};
 
 use crate::step::{Step, get_qubits, get_qubits_of_steps};
 

@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -36,7 +36,7 @@ type StandIn struct {
 
 // StartStandIn starts the server, for a test in bindings/go. It runs for as long as its StandIn is referred to.
 func StartStandIn() (*StandIn, error) {
-	command := exec.Command("cargo", "run", "--quiet", "--release", "--locked", "--package", "alqontrol-stand-in")
+	command := exec.Command("cargo", "run", "--quiet", "--release", "--locked", "--package", "qrace-sdk-stand-in")
 	command.Dir = "../.."
 	command.Stderr = os.Stderr
 	input, err := command.StdinPipe()

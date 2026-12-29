@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -21,7 +21,7 @@
 #include <stdexcept>
 #include <string>
 
-/// An `rfqontrol-emulator` of the repository, which is killed when this is destroyed. The scripts that run the
+/// A `qrace-control-emulator` of the repository, which is killed when this is destroyed. The scripts that run the
 /// tests build it first.
 class Emulator {
 public:
@@ -64,7 +64,7 @@ private:
         const std::string folder = this_file.substr(0, this_file.rfind('/'));
         const char* target = std::getenv("CARGO_TARGET_DIR");
         const std::string built = target != nullptr ? target : folder + "/../../../../target";
-        return built + "/release/rfqontrol-emulator";
+        return built + "/release/qrace-control-emulator";
     }
 
     /// Reads one line, or fails if none comes within five seconds.

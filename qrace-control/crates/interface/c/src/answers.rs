@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -16,21 +16,21 @@ use std::collections::BTreeMap;
 use std::ffi::{CString, c_char};
 use std::panic::AssertUnwindSafe;
 
-use rfqontrol::qblox::{
+use qrace_control::qblox::{
     Acquisition, ChannelMap, Identity, Module, ScopePath, SequencerStates, SequencerStatus,
     SequencerStatuses,
 };
-use rfqontrol::{Error, ErrorKind, Result};
+use qrace_control::{Error, ErrorKind, Result};
 
 use crate::documents::{free, get};
-use crate::error::{RfqStatus, run};
+use crate::error::{QraceControlStatus, run};
 use crate::results::get_start;
 use crate::text::{get_c_string, get_null_error, get_pointer};
 
 /// A cluster's answer to `*IDN?`. Its strings are the cluster handle's, valid until it is closed.
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
-pub struct RfqIdentity {
+pub struct QraceControlIdentity {
     pub manufacturer: *const c_char,
     pub model: *const c_char,
     /// Null if the cluster did not report it.
@@ -45,7 +45,7 @@ pub struct RfqIdentity {
 /// A module in one of a cluster's slots.
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
-pub struct RfqModule {
+pub struct QraceControlModule {
     pub slot: u32,
     /// As the cluster names it, e.g. `cluster_qcm`; the cluster handle's, valid until it is closed.
     pub model: *const c_char,
@@ -91,8 +91,8 @@ impl Answers {
     }
 
     /// What the cluster said it is, with pointers into `self`.
-    pub(crate) fn get_identity(&self) -> RfqIdentity {
-        RfqIdentity {
+    pub(crate) fn get_identity(&self) -> QraceControlIdentity {
+        QraceControlIdentity {
             manufacturer: self.manufacturer.as_ptr(),
             model: self.model.as_ptr(),
             serial: get_pointer(&self.serial),
@@ -108,12 +108,12 @@ impl Answers {
     }
 
     /// The module at `index`, in the order of the slots.
-    pub(crate) fn get_module(&self, index: usize) -> Result<RfqModule> {
+    pub(crate) fn get_module(&self, index: usize) -> Result<QraceControlModule> {
         let (slot, model, is_rf) = self
             .modules
             .get(index)
             .ok_or_else(|| get_index_error(index, "cluster has", self.modules.len()))?;
-        Ok(RfqModule {
+        Ok(QraceControlModule {
             slot: *slot,
             model: model.as_ptr(),
             is_rf: *is_rf,
@@ -131,32 +131,32 @@ pub(crate) fn get_index_error(index: usize, what: &str, count: usize) -> Error {
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[allow(non_camel_case_types)]
-pub enum RfqSequencerStatuses {
-    RFQ_SEQUENCER_STATUS_OKAY = 0,
-    RFQ_SEQUENCER_STATUS_WARNING = 1,
-    RFQ_SEQUENCER_STATUS_ERROR = 2,
+pub enum QraceControlSequencerStatuses {
+    QRACE_CONTROL_SEQUENCER_STATUS_OKAY = 0,
+    QRACE_CONTROL_SEQUENCER_STATUS_WARNING = 1,
+    QRACE_CONTROL_SEQUENCER_STATUS_ERROR = 2,
 }
 
 /// Where a sequencer is in a run.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[allow(non_camel_case_types)]
-pub enum RfqSequencerStates {
-    RFQ_SEQUENCER_STATE_IDLE = 0,
-    RFQ_SEQUENCER_STATE_ARMED = 1,
-    RFQ_SEQUENCER_STATE_RUNNING = 2,
+pub enum QraceControlSequencerStates {
+    QRACE_CONTROL_SEQUENCER_STATE_IDLE = 0,
+    QRACE_CONTROL_SEQUENCER_STATE_ARMED = 1,
+    QRACE_CONTROL_SEQUENCER_STATE_RUNNING = 2,
     /// The program has ended; the real-time part is still finishing.
-    RFQ_SEQUENCER_STATE_Q1_STOPPED = 3,
-    RFQ_SEQUENCER_STATE_STOPPED = 4,
+    QRACE_CONTROL_SEQUENCER_STATE_Q1_STOPPED = 3,
+    QRACE_CONTROL_SEQUENCER_STATE_STOPPED = 4,
 }
 
-/// A sequencer's status. Its pointers are into an `RfqSequencerReport`, and valid until that is
+/// A sequencer's status. Its pointers are into an `QraceControlSequencerReport`, and valid until that is
 /// freed; a list of no flags is null, with a count of 0.
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
-pub struct RfqSequencerStatus {
-    pub status: RfqSequencerStatuses,
-    pub state: RfqSequencerStates,
+pub struct QraceControlSequencerStatus {
+    pub status: QraceControlSequencerStatuses,
+    pub state: QraceControlSequencerStates,
     /// Zero on firmware that reports none.
     pub exit_code: i32,
     pub info_flags: *const *const c_char,
@@ -169,10 +169,10 @@ pub struct RfqSequencerStatus {
     pub log: *const c_char,
 }
 
-/// What a sequencer answered, from `rfq_qblox_get_sequencer_status`.
-pub struct RfqSequencerReport {
-    status: RfqSequencerStatuses,
-    state: RfqSequencerStates,
+/// What a sequencer answered, from `qrace_control_qblox_get_sequencer_status`.
+pub struct QraceControlSequencerReport {
+    status: QraceControlSequencerStatuses,
+    state: QraceControlSequencerStates,
     exit_code: i32,
     info_flags: Flags,
     warn_flags: Flags,
@@ -202,7 +202,7 @@ impl Flags {
     }
 }
 
-impl RfqSequencerReport {
+impl QraceControlSequencerReport {
     /// Copies a sequencer's status into the form C reads it in.
     pub(crate) fn new(status: &SequencerStatus) -> Result<Self> {
         Ok(Self {
@@ -217,8 +217,8 @@ impl RfqSequencerReport {
     }
 
     /// The status, with pointers into `self`.
-    fn get_status(&self) -> RfqSequencerStatus {
-        RfqSequencerStatus {
+    fn get_status(&self) -> QraceControlSequencerStatus {
+        QraceControlSequencerStatus {
             status: self.status,
             state: self.state,
             exit_code: self.exit_code,
@@ -239,12 +239,12 @@ impl RfqSequencerReport {
 /// # Safety
 ///
 /// `report` must be a handle of a sequencer's report, and `status` must point to memory an
-/// `RfqSequencerStatus` can be written to.
+/// `QraceControlSequencerStatus` can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_sequencer_report_get(
-    report: *const RfqSequencerReport,
-    status: *mut RfqSequencerStatus,
-) -> RfqStatus {
+pub unsafe extern "C" fn qrace_control_sequencer_report_get(
+    report: *const QraceControlSequencerReport,
+    status: *mut QraceControlSequencerStatus,
+) -> QraceControlStatus {
     run(AssertUnwindSafe(|| {
         // SAFETY: as the caller guarantees.
         let report = unsafe { get(report, "report") }?;
@@ -263,7 +263,9 @@ pub unsafe extern "C" fn rfq_sequencer_report_get(
 ///
 /// `report` must be null or a handle that was not freed before.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_sequencer_report_free(report: *mut RfqSequencerReport) {
+pub unsafe extern "C" fn qrace_control_sequencer_report_free(
+    report: *mut QraceControlSequencerReport,
+) {
     // SAFETY: as the caller guarantees.
     unsafe { free(report) }
 }
@@ -271,7 +273,7 @@ pub unsafe extern "C" fn rfq_sequencer_report_free(report: *mut RfqSequencerRepo
 /// The raw input of one path: samples between -1 and 1, averaged over `avg_cnt` traces.
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
-pub struct RfqScopePath {
+pub struct QraceControlScopePath {
     pub data: *const f64,
     pub length: usize,
     pub is_out_of_range: bool,
@@ -279,16 +281,16 @@ pub struct RfqScopePath {
 }
 
 /// One named acquisition of a sequencer, in the layout qblox-instruments returns. Its pointers are
-/// into an `RfqAcquisitions`, and valid until that is freed; an empty array is null, with a length
+/// into an `QraceControlAcquisitions`, and valid until that is freed; an empty array is null, with a length
 /// of 0. A bin nothing was acquired into is NaN, with an `avg_cnt` of 0.
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
-pub struct RfqAcquisition {
+pub struct QraceControlAcquisition {
     /// Zero-terminated.
     pub name: *const c_char,
     pub index: u32,
-    pub scope_path0: RfqScopePath,
-    pub scope_path1: RfqScopePath,
+    pub scope_path0: QraceControlScopePath,
+    pub scope_path1: QraceControlScopePath,
     /// The integrated input of each path, one value per bin.
     pub integration_path0: *const f64,
     pub integration_path0_length: usize,
@@ -300,10 +302,10 @@ pub struct RfqAcquisition {
     pub avg_cnt_length: usize,
 }
 
-/// What a sequencer acquired, by name, from `rfq_qblox_get_acquisitions`.
-pub struct RfqAcquisitions(Vec<(CString, Acquisition)>);
+/// What a sequencer acquired, by name, from `qrace_control_qblox_get_acquisitions`.
+pub struct QraceControlAcquisitions(Vec<(CString, Acquisition)>);
 
-impl RfqAcquisitions {
+impl QraceControlAcquisitions {
     /// Keeps the acquisitions, each with its name as C reads it.
     pub(crate) fn new(acquisitions: BTreeMap<String, Acquisition>) -> Result<Self> {
         let entries = acquisitions
@@ -318,13 +320,13 @@ impl RfqAcquisitions {
 ///
 /// # Safety
 ///
-/// `acquisitions` must be a handle from `rfq_qblox_get_acquisitions`, and `count` must point to
+/// `acquisitions` must be a handle from `qrace_control_qblox_get_acquisitions`, and `count` must point to
 /// memory a `size_t` can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_acquisitions_get_count(
-    acquisitions: *const RfqAcquisitions,
+pub unsafe extern "C" fn qrace_control_acquisitions_get_count(
+    acquisitions: *const QraceControlAcquisitions,
     count: *mut usize,
-) -> RfqStatus {
+) -> QraceControlStatus {
     run(AssertUnwindSafe(|| {
         // SAFETY: as the caller guarantees.
         let acquisitions = unsafe { get(acquisitions, "acquisitions") }?;
@@ -342,14 +344,14 @@ pub unsafe extern "C" fn rfq_acquisitions_get_count(
 ///
 /// # Safety
 ///
-/// `acquisitions` must be a handle from `rfq_qblox_get_acquisitions`, and `acquisition` must point
-/// to memory an `RfqAcquisition` can be written to.
+/// `acquisitions` must be a handle from `qrace_control_qblox_get_acquisitions`, and `acquisition` must point
+/// to memory an `QraceControlAcquisition` can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_acquisitions_get(
-    acquisitions: *const RfqAcquisitions,
+pub unsafe extern "C" fn qrace_control_acquisitions_get(
+    acquisitions: *const QraceControlAcquisitions,
     index: usize,
-    acquisition: *mut RfqAcquisition,
-) -> RfqStatus {
+    acquisition: *mut QraceControlAcquisition,
+) -> QraceControlStatus {
     run(AssertUnwindSafe(|| {
         // SAFETY: as the caller guarantees.
         let acquisitions = unsafe { get(acquisitions, "acquisitions") }?;
@@ -372,7 +374,9 @@ pub unsafe extern "C" fn rfq_acquisitions_get(
 ///
 /// `acquisitions` must be null or a handle that was not freed before.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_acquisitions_free(acquisitions: *mut RfqAcquisitions) {
+pub unsafe extern "C" fn qrace_control_acquisitions_free(
+    acquisitions: *mut QraceControlAcquisitions,
+) {
     // SAFETY: as the caller guarantees.
     unsafe { free(acquisitions) }
 }
@@ -381,15 +385,15 @@ pub unsafe extern "C" fn rfq_acquisitions_free(acquisitions: *mut RfqAcquisition
 /// those of path 1 (Q). A list of none may be null, with a length of 0.
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
-pub struct RfqChannelMap {
+pub struct QraceControlChannelMap {
     pub path0: *const u32,
     pub path0_length: usize,
     pub path1: *const u32,
     pub path1_length: usize,
 }
 
-/// A channel map a cluster answered with, from `rfq_qblox_get_channel_map`.
-pub struct RfqChannels(pub(crate) ChannelMap);
+/// A channel map a cluster answered with, from `qrace_control_qblox_get_channel_map`.
+pub struct QraceControlChannels(pub(crate) ChannelMap);
 
 /// Writes to `*map` the channel map a handle holds. Its pointers are valid until the handle is
 /// freed.
@@ -397,12 +401,12 @@ pub struct RfqChannels(pub(crate) ChannelMap);
 /// # Safety
 ///
 /// `channels` must be a handle of a channel map, and `map` must point to memory an
-/// `RfqChannelMap` can be written to.
+/// `QraceControlChannelMap` can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_channels_get(
-    channels: *const RfqChannels,
-    map: *mut RfqChannelMap,
-) -> RfqStatus {
+pub unsafe extern "C" fn qrace_control_channels_get(
+    channels: *const QraceControlChannels,
+    map: *mut QraceControlChannelMap,
+) -> QraceControlStatus {
     run(AssertUnwindSafe(|| {
         // SAFETY: as the caller guarantees.
         let channels = unsafe { get(channels, "channels") }?;
@@ -410,7 +414,7 @@ pub unsafe extern "C" fn rfq_channels_get(
             return Err(get_null_error("map"));
         }
         let [path0, path1] = &channels.0;
-        let written = RfqChannelMap {
+        let written = QraceControlChannelMap {
             path0: get_start(path0),
             path0_length: path0.len(),
             path1: get_start(path1),
@@ -428,38 +432,38 @@ pub unsafe extern "C" fn rfq_channels_get(
 ///
 /// `channels` must be null or a handle that was not freed before.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_channels_free(channels: *mut RfqChannels) {
+pub unsafe extern "C" fn qrace_control_channels_free(channels: *mut QraceControlChannels) {
     // SAFETY: as the caller guarantees.
     unsafe { free(channels) }
 }
 
 /// The status of a sequencer as the C ABI numbers it.
-fn get_status_code(status: SequencerStatuses) -> RfqSequencerStatuses {
-    use RfqSequencerStatuses::*;
+fn get_status_code(status: SequencerStatuses) -> QraceControlSequencerStatuses {
+    use QraceControlSequencerStatuses::*;
     match status {
-        SequencerStatuses::Okay => RFQ_SEQUENCER_STATUS_OKAY,
-        SequencerStatuses::Warning => RFQ_SEQUENCER_STATUS_WARNING,
-        SequencerStatuses::Error => RFQ_SEQUENCER_STATUS_ERROR,
+        SequencerStatuses::Okay => QRACE_CONTROL_SEQUENCER_STATUS_OKAY,
+        SequencerStatuses::Warning => QRACE_CONTROL_SEQUENCER_STATUS_WARNING,
+        SequencerStatuses::Error => QRACE_CONTROL_SEQUENCER_STATUS_ERROR,
     }
 }
 
 /// The state of a sequencer as the C ABI numbers it.
-fn get_state_code(state: SequencerStates) -> RfqSequencerStates {
-    use RfqSequencerStates::*;
+fn get_state_code(state: SequencerStates) -> QraceControlSequencerStates {
+    use QraceControlSequencerStates::*;
     match state {
-        SequencerStates::Idle => RFQ_SEQUENCER_STATE_IDLE,
-        SequencerStates::Armed => RFQ_SEQUENCER_STATE_ARMED,
-        SequencerStates::Running => RFQ_SEQUENCER_STATE_RUNNING,
-        SequencerStates::Q1Stopped => RFQ_SEQUENCER_STATE_Q1_STOPPED,
-        SequencerStates::Stopped => RFQ_SEQUENCER_STATE_STOPPED,
+        SequencerStates::Idle => QRACE_CONTROL_SEQUENCER_STATE_IDLE,
+        SequencerStates::Armed => QRACE_CONTROL_SEQUENCER_STATE_ARMED,
+        SequencerStates::Running => QRACE_CONTROL_SEQUENCER_STATE_RUNNING,
+        SequencerStates::Q1Stopped => QRACE_CONTROL_SEQUENCER_STATE_Q1_STOPPED,
+        SequencerStates::Stopped => QRACE_CONTROL_SEQUENCER_STATE_STOPPED,
     }
 }
 
 /// One acquisition as C reads it, with pointers into `name` and `entry`.
-fn get_acquisition(name: &CString, entry: &Acquisition) -> RfqAcquisition {
+fn get_acquisition(name: &CString, entry: &Acquisition) -> QraceControlAcquisition {
     let scope = &entry.acquisition.scope;
     let bins = &entry.acquisition.bins;
-    RfqAcquisition {
+    QraceControlAcquisition {
         name: name.as_ptr(),
         index: entry.index,
         scope_path0: get_scope_path(&scope.path0),
@@ -476,8 +480,8 @@ fn get_acquisition(name: &CString, entry: &Acquisition) -> RfqAcquisition {
 }
 
 /// The trace of one path as C reads it, with a pointer into `path`.
-fn get_scope_path(path: &ScopePath) -> RfqScopePath {
-    RfqScopePath {
+fn get_scope_path(path: &ScopePath) -> QraceControlScopePath {
+    QraceControlScopePath {
         data: get_start(&path.data),
         length: path.data.len(),
         is_out_of_range: path.is_out_of_range,

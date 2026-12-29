@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,17 +10,17 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! What a cluster says it is, and whether rfqontrol can drive it.
+//! What a cluster says it is, and whether qrace-control can drive it.
 
 use std::collections::BTreeMap;
 
-use rfqontrol_error::{Error, ErrorKind, Result};
+use qrace_control_error::{Error, ErrorKind, Result};
 use serde::Serialize;
 use serde_json::Value;
 
 const SUPPORTED_MANUFACTURER: &str = "qblox";
 const SUPPORTED_MODEL: &str = "cluster_mm";
-/// SCPI versions 0.x and 1.x share the commands rfqontrol sends; later ones are unknown.
+/// SCPI versions 0.x and 1.x share the commands qrace-control sends; later ones are unknown.
 const HIGHEST_SCPI_MAJOR: u32 = 1;
 /// Firmware from before SCPI versions were reported speaks this one.
 const LEGACY_SCPI_VERSION: ScpiVersion = ScpiVersion { major: 0, minor: 1 };

@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -17,8 +17,8 @@
 //! that none did, that all did, that not all did, or that two of them differ or are the same.
 //! A condition that is none of these is not played.
 
-use rfqontrol_error::{Detail, ErrorKind, Result};
-use rfqontrol_qasm::ast::{
+use qrace_control_error::{Detail, ErrorKind, Result};
+use qrace_control_qasm::ast::{
     BinaryOperator, ClassicalTypeKind, CompoundStatement, Expression, ExpressionKind, Span,
     Statement, UnaryOperator,
 };
@@ -849,7 +849,7 @@ fn get_wanted(bits: Vec<Held>, number: i64) -> Option<Vec<(String, bool)>> {
 }
 
 /// The error for a condition on what is measured that a cluster does not play on.
-fn get_unplayed(span: Span) -> rfqontrol_error::Error {
+fn get_unplayed(span: Span) -> qrace_control_error::Error {
     let message = "an 'if' on what is measured is converted when a cluster plays on it: when it \
                    holds if all its bits are 1, if all are 0, if any is 1, if any is 0, or if \
                    two bits differ or are the same. This one is none of these";

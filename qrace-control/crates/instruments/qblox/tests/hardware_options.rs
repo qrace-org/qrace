@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,13 +10,13 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The hardware options and descriptions where rfqontrol does not do what qblox-scheduler
+//! The hardware options and descriptions where qrace-control does not do what qblox-scheduler
 //! does, or refuses them. What the two do alike is compared in `compile_fixtures.rs`.
 
-use rfqontrol_error::{ErrorKind, Result};
-use rfqontrol_qblox::compile::{CompiledInstructions, compile};
-use rfqontrol_qblox::config::HardwareConfig;
-use rfqontrol_schedule::TimedSchedule;
+use qrace_control_error::{ErrorKind, Result};
+use qrace_control_qblox::compile::{CompiledInstructions, compile};
+use qrace_control_qblox::config::HardwareConfig;
+use qrace_control_schedule::TimedSchedule;
 use serde_json::{Value, json};
 
 fn compile_on(module: &str, options: Value, operations: &[Value]) -> Result<CompiledInstructions> {

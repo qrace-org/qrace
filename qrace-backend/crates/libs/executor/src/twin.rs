@@ -1,4 +1,4 @@
-// This code is part of Tergite
+// This code is part of qrace
 //
 // (C) Copyright Chalmers Next Labs AB 2026
 //
@@ -10,21 +10,21 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! A simulated device's chip behind rfqontrol's twin of its cluster: the chip of its backend
+//! A simulated device's chip behind qrace-control's twin of its cluster: the chip of its backend
 //! config's simulator section, wired as its hardware config connects the cluster to it
 
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use bcc_circuits::get_default_phase_direction;
-use bcc_config::device_parameters::{ChipConfig, ChipCoupler, PhaseDirection};
-use bcc_config::instruments::ModuleConfig;
 use indexmap::IndexMap;
-use regex::Regex;
-use rfqontrol_twin::{
+use qrace_backend_circuits::get_default_phase_direction;
+use qrace_backend_config::device_parameters::{ChipConfig, ChipCoupler, PhaseDirection};
+use qrace_backend_config::instruments::ModuleConfig;
+use qrace_twin::{
     BiasLine, Chip, Connector, Coupler, Feedline, FluxLine, PhaseDirection as TwinPhaseDirection,
     Resonator, Transmon, Wiring,
 };
+use regex::Regex;
 use serde_json::Value;
 
 use crate::ExecutorError;
@@ -37,7 +37,7 @@ fn get_refusal(message: impl Into<String>) -> ExecutorError {
     ExecutorError::Refused(message.into())
 }
 
-/// The chip as rfqontrol's twin takes it, the hardware config's LOs saying where a phase
+/// The chip as qrace-control's twin takes it, the hardware config's LOs saying where a phase
 /// shift moves the carriers of the qubits that the chip does not say it of
 pub fn get_chip(chip: &ChipConfig, hardware_config: &Value) -> Result<Chip, ExecutorError> {
     let transmons = get_transmons(chip, hardware_config);

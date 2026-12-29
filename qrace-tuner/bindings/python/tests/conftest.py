@@ -1,6 +1,6 @@
-# This code is part of rfqontrol-tuner.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -18,9 +18,9 @@ from collections.abc import Callable, Iterator
 from typing import Any
 
 import pytest
-from rfqontrol.qblox import HardwareConfig
-from rfqontrol.twin import Chip, Twin, Wiring
-from rfqontrol_tuner import DeviceConfig, NodeConfig, Session
+from qrace.control.qblox import HardwareConfig
+from qrace.tuner import DeviceConfig, NodeConfig, Session
+from qrace.twin import Chip, Twin, Wiring
 from utils.files import CHIP
 
 CLUSTER = "cluster0"
@@ -28,7 +28,7 @@ CLUSTER = "cluster0"
 
 @pytest.fixture
 def twin() -> Iterator[Twin]:
-    """rfqontrol's twin of the two-transmon test chip, stopped when the test ends."""
+    """qrace-control's twin of the two-transmon test chip, stopped when the test ends."""
     chip = Chip.from_file(CHIP / "chip.toml")
     wiring = Wiring.from_file(CHIP / "wiring.toml")
     with Twin.start(chip, wiring, cluster=CLUSTER) as started:

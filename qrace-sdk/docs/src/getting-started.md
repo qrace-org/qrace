@@ -19,14 +19,14 @@ cx q[0], q[1];
 c = measure q;
 ```
 
-Install the `alq` command, draw the program and run it:
+Install the `qrace` command, draw the program and run it:
 
 ```bash
 cargo install --path crates/interface/cli
 ```
 
 ```bash
-alq draw examples/bell.qasm
+qrace draw examples/bell.qasm
 ```
 
 ```text
@@ -40,7 +40,7 @@ c: 2/═══════════╩══╩═
 ```
 
 ```bash
-alq run examples/bell.qasm --shots 1000 --seed 7
+qrace run examples/bell.qasm --shots 1000 --seed 7
 ```
 
 ```text
@@ -49,16 +49,16 @@ alq run examples/bell.qasm --shots 1000 --seed 7
 11  494  ███████████████████████████████████████
 ```
 
-Only `00` and `11` are counted, each about half the time. [The alq command](reference/cli.md) has the rest.
+Only `00` and `11` are counted, each about half the time. [The qrace command](reference/cli.md) has the rest.
 
 ## From Rust
 
 The same circuit is built with Qiskit's methods:
 
 ```rust
-use alqontrol::{DrawOptions, QuantumCircuit, SimulationOptions, draw, simulate};
+use qrace_sdk::{DrawOptions, QuantumCircuit, SimulationOptions, draw, simulate};
 
-fn main() -> alqontrol::Result<()> {
+fn main() -> qrace_sdk::Result<()> {
     let mut circuit = QuantumCircuit::new(2, 2)?;
     circuit.h(0)?;
     circuit.cx(0, 1)?;
@@ -79,17 +79,17 @@ fn main() -> alqontrol::Result<()> {
 ```
 
 ```bash
-cargo run -p alqontrol --example bell
+cargo run -p qrace --example bell
 ```
 
 `to_qasm` gives the OpenQASM 3 program the circuit is, which is what
-[rfqontrol](https://github.com/chalmersnextlabs/rfqontrol) runs on a cluster. To run it on a quantum computer that others
+[qrace-control](https://github.com/chalmersnextlabs/qrace-control) runs on a cluster. To run it on a quantum computer that others
 use too, [send it as a job](running-on-a-backend.md).
 
 ## From JavaScript
 
 ```js
-import { QuantumCircuit, simulate } from '@placeholder/alqontrol';
+import { QuantumCircuit, simulate } from 'qrace';
 
 const circuit = new QuantumCircuit(2, 2);
 circuit.h(0);
@@ -107,7 +107,7 @@ what else it has.
 ## From C\#
 
 ```csharp
-using Alqontrol;
+using Qrace;
 
 using var circuit = new QuantumCircuit(2, 2);
 circuit.H(0);
@@ -127,9 +127,9 @@ foreach (var (bits, count) in result.GetCounts())
 ## From Java
 
 ```java
-import alqontrol.QuantumCircuit;
-import alqontrol.SimulationOptions;
-import alqontrol.Simulator;
+import qrace.QuantumCircuit;
+import qrace.SimulationOptions;
+import qrace.Simulator;
 import java.util.List;
 
 public class Bell {
@@ -154,18 +154,18 @@ public class Bell {
 ```cpp
 #include <iostream>
 
-#include <alqontrol.hpp>
+#include <qrace.hpp>
 
 int main() {
-    alqontrol::QuantumCircuit circuit(2, 2);
+    qrace::QuantumCircuit circuit(2, 2);
     circuit.h(0);
     circuit.cx(0, 1);
     circuit.measure({0, 1}, {0, 1});
     std::cout << circuit.draw() << "\n";
 
-    alqontrol::SimulationOptions options;
+    qrace::SimulationOptions options;
     options.shots = 1000;
-    for (const auto& [bits, count] : alqontrol::simulate(circuit, options).get_counts()) {
+    for (const auto& [bits, count] : qrace::simulate(circuit, options).get_counts()) {
         std::cout << bits << ": " << count << "\n";
     }
 }
@@ -176,7 +176,7 @@ int main() {
 ## From Swift
 
 ```swift
-import Alqontrol
+import Qrace
 
 var circuit = try QuantumCircuit(2, 2)
 try circuit.h(0)
@@ -195,7 +195,7 @@ for (bits, count) in result.getCounts().sorted(by: <) {
 ## From Python
 
 ```python
-from alqontrol import QuantumCircuit, simulate
+from qrace import QuantumCircuit, simulate
 
 circuit = QuantumCircuit(2, 2)
 circuit.h(0)
@@ -212,15 +212,15 @@ for bits, count in simulate(circuit, shots=1000).get_counts().items():
 ## From Ruby
 
 ```ruby
-require 'alqontrol'
+require 'qrace'
 
-circuit = Alqontrol::QuantumCircuit.new(2, 2)
+circuit = Qrace::QuantumCircuit.new(2, 2)
 circuit.h(0)
 circuit.cx(0, 1)
 circuit.measure([0, 1], [0, 1])
 puts circuit.draw
 
-Alqontrol.simulate(circuit, shots: 1000).get_counts.each { |bits, count| puts "#{bits}: #{count}" }
+Qrace.simulate(circuit, shots: 1000).get_counts.each { |bits, count| puts "#{bits}: #{count}" }
 ```
 
 [Ruby](reference/ruby.md) says how to make the gem, which is not published yet either, and what else it has.
@@ -228,7 +228,7 @@ Alqontrol.simulate(circuit, shots: 1000).get_counts.each { |bits, count| puts "#
 ## From Dart
 
 ```dart
-import 'package:alqontrol/alqontrol.dart';
+import 'package:qrace/qrace.dart';
 
 Future<void> main() async {
   final circuit = QuantumCircuit(2, 2)
@@ -247,7 +247,7 @@ Future<void> main() async {
 ## From R
 
 ```r
-library(alqontrol)
+library(qrace)
 
 circuit <- quantum_circuit(2, 2)
 circuit$h(0)
@@ -270,11 +270,11 @@ import (
 	"fmt"
 	"log"
 
-	alqontrol "github.com/chalmersnextlabs/alqontrol/bindings/go"
+	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
 )
 
 func main() {
-	circuit, err := alqontrol.NewQuantumCircuit(2, 2)
+	circuit, err := qrace.NewQuantumCircuit(2, 2)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -287,8 +287,8 @@ func main() {
 	}
 	fmt.Println(drawing)
 
-	options := &alqontrol.SimulationOptions{Shots: 1000}
-	result, err := alqontrol.Simulate(context.Background(), circuit, options)
+	options := &qrace.SimulationOptions{Shots: 1000}
+	result, err := qrace.Simulate(context.Background(), circuit, options)
 	if err != nil {
 		log.Fatal(err)
 	}

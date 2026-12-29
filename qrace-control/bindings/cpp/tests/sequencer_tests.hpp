@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -17,7 +17,7 @@
 #include <string>
 #include <vector>
 
-#include <rfqontrol.hpp>
+#include <qrace_control.hpp>
 
 #include "utils/emulator.hpp"
 #include "utils/testing.hpp"
@@ -27,7 +27,7 @@ inline constexpr int qcm_slot = 2;
 inline constexpr int qrm_slot = 4;
 inline constexpr int bin_count = 10;
 
-inline rfqontrol::Sequence make_acquiring() {
+inline qrace::control::Sequence make_acquiring() {
     const std::string program = R"(
             move    0, R0     # bin
             move    10, R1    # bins left
@@ -39,7 +39,7 @@ inline rfqontrol::Sequence make_acquiring() {
             loop    R1, @shot
             stop
     )";
-    return rfqontrol::Sequence(
+    return qrace::control::Sequence(
         program,
         {{"block", {std::vector<double>(4, 0.5), 0}}},
         {{"flat", {std::vector<double>(4, 1.0), 0}}},
@@ -52,11 +52,11 @@ struct EmulatedCluster {
         : emulator("qblox --port 0 " + modules), cluster(emulator.address()) {}
 
     Emulator emulator;
-    rfqontrol::Cluster cluster;
+    qrace::control::Cluster cluster;
 };
 
 inline std::vector<Test> sequencer_tests() {
-    using namespace rfqontrol;
+    using namespace qrace::control;
     return {
         {"a sequence runs and its acquisitions come back", [] {
             EmulatedCluster emulated;

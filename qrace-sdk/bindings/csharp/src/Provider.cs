@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,9 +10,9 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-using Alqontrol.Generated;
+using Qrace.Generated;
 
-namespace Alqontrol;
+namespace Qrace;
 
 /// <summary>
 /// A server that knows some quantum computers. A call that asks it waits for the answer: a program that has
@@ -20,7 +20,7 @@ namespace Alqontrol;
 /// </summary>
 public sealed class Provider : IDisposable
 {
-    private readonly AlqProvider handle;
+    private readonly QraceProvider handle;
 
     /// <summary>Makes a provider of the server at an address. Nothing is sent yet.</summary>
     /// <param name="url">Where the server is, on the internet, on a network or on this computer.</param>
@@ -29,10 +29,10 @@ public sealed class Provider : IDisposable
     {
         var checkedUrl = Arguments.CheckText(url, nameof(url));
         var checkedToken = token is null ? null : Arguments.CheckText(token, nameof(token));
-        handle = AlqApi.ProviderNew(checkedUrl, checkedToken);
+        handle = QraceApi.ProviderNew(checkedUrl, checkedToken);
     }
 
-    private Provider(AlqProvider handle)
+    private Provider(QraceProvider handle)
     {
         this.handle = handle;
     }
@@ -50,10 +50,10 @@ public sealed class Provider : IDisposable
         var checkedUrl = Arguments.CheckText(url, nameof(url));
         var checkedClient = Arguments.CheckText(client, nameof(client));
         var checkedFile = Arguments.CheckText(keyFile, nameof(keyFile));
-        return new Provider(AlqApi.ProviderNewWithKey(checkedUrl, checkedClient, checkedFile));
+        return new Provider(QraceApi.ProviderNewWithKey(checkedUrl, checkedClient, checkedFile));
     }
 
-    private AlqProvider Handle
+    private QraceProvider Handle
     {
         get
         {
@@ -67,18 +67,18 @@ public sealed class Provider : IDisposable
     /// </summary>
     public Provider ForUser(string user)
     {
-        return new Provider(AlqApi.ProviderGetForUser(Handle, Arguments.CheckText(user, nameof(user))));
+        return new Provider(QraceApi.ProviderGetForUser(Handle, Arguments.CheckText(user, nameof(user))));
     }
 
     /// <summary>Asks the server for the quantum computers it knows, those that are offline too.</summary>
     public IReadOnlyList<Backend> Backends()
     {
-        using var list = AlqApi.ProviderGetBackends(Handle);
+        using var list = QraceApi.ProviderGetBackends(Handle);
         var backends = new List<Backend>();
-        var count = AlqApi.BackendsGetCount(list);
+        var count = QraceApi.BackendsGetCount(list);
         for (nuint index = 0; index < count; index++)
         {
-            backends.Add(new Backend(AlqApi.BackendsGetBackend(list, index)));
+            backends.Add(new Backend(QraceApi.BackendsGetBackend(list, index)));
         }
         return backends;
     }
@@ -86,13 +86,13 @@ public sealed class Provider : IDisposable
     /// <summary>Asks the server for the quantum computer of a name.</summary>
     public Backend GetBackend(string name)
     {
-        return new Backend(AlqApi.ProviderGetBackend(Handle, Arguments.CheckText(name, nameof(name))));
+        return new Backend(QraceApi.ProviderGetBackend(Handle, Arguments.CheckText(name, nameof(name))));
     }
 
     /// <summary>Asks the server for a job that was sent before, from this program or another.</summary>
     public Job Job(string jobId)
     {
-        return new Job(AlqApi.ProviderGetJob(Handle, Arguments.CheckText(jobId, nameof(jobId))));
+        return new Job(QraceApi.ProviderGetJob(Handle, Arguments.CheckText(jobId, nameof(jobId))));
     }
 
     /// <summary>Gives the memory of the provider back now.</summary>

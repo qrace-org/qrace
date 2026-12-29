@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -13,7 +13,7 @@
 """Reading what a program declares without converting it."""
 
 import pytest
-from rfqontrol import ErrorKind, RfqontrolError, inspect_program
+from qrace.control import ErrorKind, ControlError, inspect_program
 
 
 def test_it_reports_what_is_declared():
@@ -60,7 +60,7 @@ def test_it_sees_the_hardware_qubits_of_calibrations_and_reports_none_without_an
 
 @pytest.mark.parametrize("program", ["qubit[", "bit[1.5] c;", 'include "none.inc";'])
 def test_what_cannot_be_read_is_refused(program):
-    with pytest.raises(RfqontrolError) as raised:
+    with pytest.raises(ControlError) as raised:
         inspect_program(program)
 
     assert raised.value.kind == ErrorKind.INVALID_INPUT

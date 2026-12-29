@@ -1,5 +1,5 @@
 [package]
-name = "bcc-calibrator"
+name = "qrace-backend-calibrator"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -7,15 +7,15 @@ publish.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-bcc-config.workspace = true
-rfqontrol.workspace = true
-rfqontrol-tuner.workspace = true
+qrace-backend-config.workspace = true
+qrace-control.workspace = true
+qrace-tuner.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 tracing = "0.1"
 
 [dev-dependencies]
-bcc-circuits.workspace = true
+qrace-backend-circuits.workspace = true
 toml.workspace = true
 tempfile.workspace = true
 

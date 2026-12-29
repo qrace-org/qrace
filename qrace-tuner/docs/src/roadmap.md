@@ -9,18 +9,18 @@ prototypes grow into is in [the design](./design.md).
 
 ## Where it stands
 
-The prototypes before 15 are finished. A chip on rfqontrol's twin is tuned from rough values to a CZ from Rust, and its
+The prototypes before 15 are finished. A chip on qrace-control's twin is tuned from rough values to a CZ from Rust, and its
 single qubits from Python, JavaScript and TypeScript, Java, C#, C++, Go, R, Swift, Dart and Ruby too. No real chip has
 been tuned, and no package is published.
 
 - Tune a CZ from each language, in its tests and in the minimal backends. They take couplers and run the same nodes, and
   no test goes that far.
 
-What each prototype needs of rfqontrol, whose roadmap numbers its own:
+What each prototype needs of qrace-control, whose roadmap numbers its own:
 
-| Here | Needs of rfqontrol |
+| Here | Needs of qrace-control |
 | --- | --- |
-| 15 | Its prototype 20: rfqontrol on real hardware. |
+| 15 | Its prototype 20: qrace-control on real hardware. |
 
 A node is finished when it tunes every chip in `tests/chips/` on the twin, and each
 number it takes from tergite-tuner is sorted as [the design](./design.md#a-node) says: a default, worked out
@@ -31,7 +31,7 @@ from the device, or the node configuration's.
 A chip is tuned from rough values to a CZ. This is the first release meant for use.
 
 - Compare each node's values with tergite-tuner's on the same chip, the same day.
-- Time a full tune-up against tergite-tuner's. If programs written out are too slow, ask rfqontrol for a loop
+- Time a full tune-up against tergite-tuner's. If programs written out are too slow, ask qrace-control for a loop
   the instrument runs over a sweep.
 
 ## Open questions
@@ -43,13 +43,13 @@ Answers these prototypes wait on. None is a prototype.
 - Whether a dataset must stay readable by tergite-autocalibration's tools, which read HDF5. Datasets are
   `.npy` files, which need no C library.
 - Whether the device also comes out as a `qblox-scheduler` device configuration, for callers that run gates
-  through rfqontrol's own transmon element.
+  through qrace-control's own transmon element.
 - What `tof`, the time of flight, measures: tergite-tuner names the node and does not implement it.
-- The Go module path, and how the wrappers are packaged: as rfqontrol answers them. Once rfqontrol's Go
+- The Go module path, and how the wrappers are packaged: as qrace-control answers them. Once qrace-control's Go
   module is published and links a library it can find, the tuner's Go takes its `qblox.HardwareConfig`,
-  `twin.Chip` and `twin.Wiring` themselves, as the Python package takes rfqontrol's.
+  `twin.Chip` and `twin.Wiring` themselves, as the Python package takes qrace-control's.
 - How each node's pulses are compared with tergite-tuner's, as timed schedules: its schedules made in Python
-  and rfqontrol's of the same program, as fixtures, made with the quantify-scheduler in tergite-tuner's
+  and qrace-control's of the same program, as fixtures, made with the quantify-scheduler in tergite-tuner's
   environment. Its `drag` gives the DRAG pulse the device file plays; the rest is not compared yet.
 - Whether three states are read out where tergite-tuner's weighing puts them, `(|S0 - S1| + 2 |S1 - S2| +
   |S2 - S0|) / 4`. On a chip whose dispersive shift is wider than its resonator, it can pick the dip in 2,
@@ -57,10 +57,10 @@ Answers these prototypes wait on. None is a prototype.
 
 ## Later
 
-- Repetitions the twin works out once. rfqontrol's twin no longer simulates a stretch whose populations
+- Repetitions the twin works out once. qrace-control's twin no longer simulates a stretch whose populations
   have settled, but each shot still costs the emulator's and the twin's bookkeeping, in proportion to its
   pulses' samples: tergite_v8a's chain to `ramsey_correction` takes 185 s at tergite-tuner's 1024 and 37 s
-  at 200, so the tests take 200. Needs rfqontrol.
+  at 200, so the tests take 200. Needs qrace-control.
 - Port prototype 12's searches to tergite-tuner, whose nodes these follow.
 - A search over `cz_parametrization`'s currents, so that a broad sweep costs little more than one current;
   the leads may be too flat over the currents for one.
@@ -73,4 +73,4 @@ Answers these prototypes wait on. None is a prototype.
 - A plot of each node, as a crate or a wrapper's module of its own, outside the library.
 - A command line.
 - Other elements than a fixed-frequency transmon with a tunable coupler.
-- Other controllers, as rfqontrol gains them.
+- Other controllers, as qrace-control gains them.

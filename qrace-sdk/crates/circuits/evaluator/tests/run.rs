@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -13,8 +13,8 @@
 
 mod utils;
 
-use alqontrol_evaluator::{Device, Gate, Runner, evaluate_static};
-use rfqontrol_error::ErrorKind;
+use qrace_control_error::ErrorKind;
+use qrace_sdk_evaluator::{Device, Gate, Runner, evaluate_static};
 use utils::{get_refusal, run};
 
 /// A device that measures what a test says it does, and notes what it is told to do.
@@ -62,7 +62,7 @@ impl Device for ScriptedDevice {
 /// Runs a program on a device that measures what it is told to. Gives what the device was
 /// asked to do, and the bits of the program at its end.
 fn run_on_device(text: &str, measurements: &[bool]) -> (Vec<String>, Vec<bool>) {
-    let program = rfqontrol_qasm::parse(text).expect("a program that parses");
+    let program = qrace_control_qasm::parse(text).expect("a program that parses");
     let runner = Runner::new(&program).expect("a program that can be run");
     let mut device = ScriptedDevice::new(measurements);
     let bits = runner.run(&mut device).expect("a program that runs");
@@ -202,7 +202,7 @@ fn a_program_that_reads_no_measured_bit_comes_to_one_list() {
 
 #[test]
 fn a_program_that_reads_a_measured_bit_comes_to_no_one_list() {
-    let parse = |text| rfqontrol_qasm::parse(text).expect("a program that parses");
+    let parse = |text| qrace_control_qasm::parse(text).expect("a program that parses");
     let fixed = parse("qubit q; bit c; h q; c = measure q;");
     let dynamic = parse("qubit q; bit c; c = measure q; if (c) { x q; }");
     let wrong = parse("qubit q; bit c; c = measure q; if (c) { x r; }");
@@ -274,7 +274,7 @@ fn measuring_into_a_bit_of_a_block_needs_a_run() {
     let program = "qubit q; if (true) { bit seen = measure q; }";
 
     let refusal = get_refusal(program);
-    let parsed = rfqontrol_qasm::parse(program).expect("a program that parses");
+    let parsed = qrace_control_qasm::parse(program).expect("a program that parses");
 
     assert_eq!(refusal.kind, ErrorKind::Unsupported);
     assert_eq!(

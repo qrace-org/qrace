@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-import type { AlqInstructions } from '../generated/alqontrol/index.js';
+import type { QraceInstructions } from '../generated/qrace/index.js';
 import { native } from './native.js';
 
 /** One thing a circuit does. */
@@ -46,7 +46,7 @@ export interface Condition {
  *
  * @internal
  */
-export function readInstructions(instructions: AlqInstructions): Instruction[] {
+export function readInstructions(instructions: QraceInstructions): Instruction[] {
   const read: Instruction[] = [];
   const count = native.instructionsGetCount(instructions);
   for (let index = 0; index < count; index++) {
@@ -65,7 +65,7 @@ export function readInstructions(instructions: AlqInstructions): Instruction[] {
   return read;
 }
 
-function readCondition(instructions: AlqInstructions, index: number): Condition | null {
+function readCondition(instructions: QraceInstructions, index: number): Condition | null {
   const clbits = native.instructionsGetConditionClbits(instructions, index);
   if (clbits.length === 0) {
     return null;

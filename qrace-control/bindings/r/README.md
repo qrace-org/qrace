@@ -1,4 +1,4 @@
-# rfqontrol for R
+# qrace-control for R
 
 OpenQASM 3 programs compiled for Qblox clusters and run on them, in R 4.3 or later, with no Python. A twin of a chip
 stands in where there is no hardware.
@@ -6,7 +6,7 @@ stands in where there is no hardware.
 > Nothing is published yet: build the package here.
 
 ```r
-library(rfqontrol)
+library(qrace.control)
 
 device <- read_device_config("device.json")
 hardware <- read_hardware_config("hardware.json")
@@ -21,7 +21,7 @@ close(cluster)
 close(twin)
 ```
 
-The files are in rfqontrol's `crates/twin/twin/examples/data`. It runs on Linux with glibc 2.35 or later
+The files are in qrace-control's `crates/twin/twin/examples/data`. It runs on Linux with glibc 2.35 or later
 (x86_64 or arm64). The reference, `docs/src/reference/r.md`, has the rest.
 
 | Folder | What it is |

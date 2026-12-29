@@ -5,10 +5,10 @@ program that a caller may want to word itself also has a **detail**: what it is 
 so that the message need not be read.
 
 - Rust: `Error::detail`, a `Detail`.
-- Python: `RfqontrolError.detail`, an object of a class of `rfqontrol.errors`, or None.
-  `RfqontrolError.reason` is the message without the kind and the place.
-- Go: `Error.Detail`, a `*rfqontrol.Detail` with a `Kind`, or nil.
-- C: `rfq_last_error_detail()`, a JSON object with its `kind` and fields, or null.
+- Python: `QraceControlError.detail`, an object of a class of `qrace.control.errors`, or None.
+  `QraceControlError.reason` is the message without the kind and the place.
+- Go: `Error.Detail`, a `*qrace.control.Detail` with a `Kind`, or nil.
+- C: `qrace_control_last_error_detail()`, a JSON object with its `kind` and fields, or null.
 
 Not every refusal has one. Messages are not an interface; details are.
 

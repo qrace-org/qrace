@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -33,7 +33,7 @@ inline const std::string read_point = R"(
     cal {
       port q0_res;
       frame q0_ro = newframe(q0_res, 6.4995e9, 0.0);
-      @rfqontrol.clock q0.ro
+      @qrace.clock q0.ro
       frame q0_acquire = newframe(q0_res, 6.4995e9, 0.0);
       play(q0_ro, constant(0.05, 1200ns));
       delay[100ns] q0_acquire;
@@ -42,19 +42,19 @@ inline const std::string read_point = R"(
 )";
 
 /// Runs a program on a twin of its own.
-inline std::map<std::string, rfqontrol::AcquisitionResult> run_on_twin(const std::string& program, int repetitions) {
-    rfqontrol::CompileOptions options;
+inline std::map<std::string, qrace::control::AcquisitionResult> run_on_twin(const std::string& program, int repetitions) {
+    qrace::control::CompileOptions options;
     options.repetitions = repetitions;
     const auto compiled = two_qubits::compile(program, options);
-    rfqontrol::TwinOptions twin_options;
+    qrace::control::TwinOptions twin_options;
     twin_options.seed = 7;
     const auto twin = two_qubits::start_twin(twin_options);
-    rfqontrol::Cluster cluster(twin.cluster_address());
+    qrace::control::Cluster cluster(twin.cluster_address());
     return cluster.run(compiled.clusters.at("cluster"));
 }
 
 inline std::vector<Test> cluster_tests() {
-    using namespace rfqontrol;
+    using namespace qrace::control;
     return {
         {"a cluster says what it is and has", [] {
             const auto twin = two_qubits::start_twin();

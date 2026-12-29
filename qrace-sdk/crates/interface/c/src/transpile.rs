@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -12,52 +12,52 @@
 
 //! Circuits fitted to a device.
 
-use alqontrol::{FittedCircuit, TranspileOptions};
+use qrace_sdk::{FittedCircuit, TranspileOptions};
 
 use crate::arrays::{get_array, set_array};
-use crate::circuit::AlqQuantumCircuit;
-use crate::error::{AlqStatus, run};
+use crate::circuit::QraceQuantumCircuit;
+use crate::error::{QraceStatus, run};
 use crate::handles::{free, get, get_mut, put};
-use crate::target::AlqTarget;
+use crate::target::QraceTarget;
 
 /// How a circuit is fitted to a device. Each option is set by a function of its own.
-pub struct AlqTranspileOptions(TranspileOptions);
+pub struct QraceTranspileOptions(TranspileOptions);
 
 /// A circuit fitted to a device, and where its qubits are.
-pub struct AlqFittedCircuit(FittedCircuit);
+pub struct QraceFittedCircuit(FittedCircuit);
 
 /// Makes the options a circuit is fitted with unless told otherwise: optimization level 2, a
 /// layout that is chosen, and a reset of the qubits it uses at its start.
 ///
-/// On success `*options` is a handle to free with `alq_transpile_options_free`; on failure it
+/// On success `*options` is a handle to free with `qrace_transpile_options_free`; on failure it
 /// is null.
 ///
 /// # Safety
 ///
 /// `options` must point to memory a pointer can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_transpile_options_new(
-    options: *mut *mut AlqTranspileOptions,
-) -> AlqStatus {
+pub unsafe extern "C" fn qrace_transpile_options_new(
+    options: *mut *mut QraceTranspileOptions,
+) -> QraceStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put(options, "options", || {
-            Ok(AlqTranspileOptions(TranspileOptions::default()))
+            Ok(QraceTranspileOptions(TranspileOptions::default()))
         })
     }
 }
 
-/// Sets how much is done to make the circuit short, from 0 to 3. `alq_transpile` refuses another
+/// Sets how much is done to make the circuit short, from 0 to 3. `qrace_transpile` refuses another
 /// level.
 ///
 /// # Safety
 ///
 /// `options` must be a handle of transpile options that nothing else is using.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_transpile_options_set_optimization_level(
-    options: *mut AlqTranspileOptions,
+pub unsafe extern "C" fn qrace_transpile_options_set_optimization_level(
+    options: *mut QraceTranspileOptions,
     level: u8,
-) -> AlqStatus {
+) -> QraceStatus {
     // SAFETY: as the caller guarantees.
     unsafe { change(options, |options| options.optimization_level = level) }
 }
@@ -69,11 +69,11 @@ pub unsafe extern "C" fn alq_transpile_options_set_optimization_level(
 /// `options` must be a handle of transpile options that nothing else is using, and
 /// `qubits` must point to `qubit_count` numbers.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_transpile_options_set_initial_layout(
-    options: *mut AlqTranspileOptions,
+pub unsafe extern "C" fn qrace_transpile_options_set_initial_layout(
+    options: *mut QraceTranspileOptions,
     qubits: *const usize,
     qubit_count: usize,
-) -> AlqStatus {
+) -> QraceStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         let options = unsafe { get_mut(options, "options") }?;
@@ -91,10 +91,10 @@ pub unsafe extern "C" fn alq_transpile_options_set_initial_layout(
 ///
 /// `options` must be a handle of transpile options that nothing else is using.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_transpile_options_set_should_reset_qubits(
-    options: *mut AlqTranspileOptions,
+pub unsafe extern "C" fn qrace_transpile_options_set_should_reset_qubits(
+    options: *mut QraceTranspileOptions,
     should_reset_qubits: bool,
-) -> AlqStatus {
+) -> QraceStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         change(options, |options| {
@@ -109,7 +109,7 @@ pub unsafe extern "C" fn alq_transpile_options_set_should_reset_qubits(
 ///
 /// `options` must be null or a handle of transpile options that was not freed before.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_transpile_options_free(options: *mut AlqTranspileOptions) {
+pub unsafe extern "C" fn qrace_transpile_options_free(options: *mut QraceTranspileOptions) {
     // SAFETY: as the caller guarantees.
     unsafe { free(options) }
 }
@@ -118,36 +118,36 @@ pub unsafe extern "C" fn alq_transpile_options_free(options: *mut AlqTranspileOp
 /// with the gates of the device only, on qubits it couples.
 ///
 /// `options` is null, or how it is fitted. On success `*fitted` is a handle to free with
-/// `alq_fitted_circuit_free`; on failure it is null. A circuit the device has no room for is
-/// `ALQ_INVALID_INPUT`.
+/// `qrace_fitted_circuit_free`; on failure it is null. A circuit the device has no room for is
+/// `QRACE_INVALID_INPUT`.
 ///
 /// # Safety
 ///
 /// `circuit` must be a handle of a circuit, `target` one of a target, `options` null or a handle
 /// of transpile options, and `fitted` must point to memory a pointer can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_transpile(
-    circuit: *const AlqQuantumCircuit,
-    target: *const AlqTarget,
-    options: *const AlqTranspileOptions,
-    fitted: *mut *mut AlqFittedCircuit,
-) -> AlqStatus {
+pub unsafe extern "C" fn qrace_transpile(
+    circuit: *const QraceQuantumCircuit,
+    target: *const QraceTarget,
+    options: *const QraceTranspileOptions,
+    fitted: *mut *mut QraceFittedCircuit,
+) -> QraceStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put(fitted, "fitted", || {
             let handle = get(circuit, "circuit")?;
             let target = get(target, "target")?;
-            let default = AlqTranspileOptions(TranspileOptions::default());
+            let default = QraceTranspileOptions(TranspileOptions::default());
             let options = options.as_ref().unwrap_or(&default);
-            let fitted = alqontrol::transpile(&handle.circuit, &target.0, &options.0)?;
-            Ok(AlqFittedCircuit(fitted))
+            let fitted = qrace_sdk::transpile(&handle.circuit, &target.0, &options.0)?;
+            Ok(QraceFittedCircuit(fitted))
         })
     }
 }
 
 /// Gives the circuit on the qubits of the device, which it names as hardware qubits: `$3`.
 ///
-/// On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it
+/// On success `*circuit` is a handle to free with `qrace_quantum_circuit_free`; on failure it
 /// is null. It may outlive the fitted circuit.
 ///
 /// # Safety
@@ -155,15 +155,15 @@ pub unsafe extern "C" fn alq_transpile(
 /// `fitted` must be a handle of a fitted circuit, and `circuit` must point to memory a pointer can
 /// be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_fitted_circuit_get_circuit(
-    fitted: *const AlqFittedCircuit,
-    circuit: *mut *mut AlqQuantumCircuit,
-) -> AlqStatus {
+pub unsafe extern "C" fn qrace_fitted_circuit_get_circuit(
+    fitted: *const QraceFittedCircuit,
+    circuit: *mut *mut QraceQuantumCircuit,
+) -> QraceStatus {
     // SAFETY: as the caller guarantees.
     unsafe {
         put(circuit, "circuit", || {
             let handle = get(fitted, "fitted")?;
-            AlqQuantumCircuit::new(handle.0.circuit.clone())
+            QraceQuantumCircuit::new(handle.0.circuit.clone())
         })
     }
 }
@@ -177,11 +177,11 @@ pub unsafe extern "C" fn alq_fitted_circuit_get_circuit(
 /// `fitted` must be a handle of a fitted circuit, and `qubits` and `qubit_count` must point to
 /// memory a pointer and a `size_t` can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_fitted_circuit_get_initial_layout(
-    fitted: *const AlqFittedCircuit,
+pub unsafe extern "C" fn qrace_fitted_circuit_get_initial_layout(
+    fitted: *const QraceFittedCircuit,
     qubits: *mut *const usize,
     qubit_count: *mut usize,
-) -> AlqStatus {
+) -> QraceStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         let layout = unsafe { &get(fitted, "fitted")?.0.initial_layout };
@@ -200,11 +200,11 @@ pub unsafe extern "C" fn alq_fitted_circuit_get_initial_layout(
 /// `fitted` must be a handle of a fitted circuit, and `qubits` and `qubit_count` must point to
 /// memory a pointer and a `size_t` can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_fitted_circuit_get_final_layout(
-    fitted: *const AlqFittedCircuit,
+pub unsafe extern "C" fn qrace_fitted_circuit_get_final_layout(
+    fitted: *const QraceFittedCircuit,
     qubits: *mut *const usize,
     qubit_count: *mut usize,
-) -> AlqStatus {
+) -> QraceStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         let layout = unsafe { &get(fitted, "fitted")?.0.final_layout };
@@ -220,7 +220,7 @@ pub unsafe extern "C" fn alq_fitted_circuit_get_final_layout(
 ///
 /// `fitted` must be null or a handle of a fitted circuit that was not freed before.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_fitted_circuit_free(fitted: *mut AlqFittedCircuit) {
+pub unsafe extern "C" fn qrace_fitted_circuit_free(fitted: *mut QraceFittedCircuit) {
     // SAFETY: as the caller guarantees.
     unsafe { free(fitted) }
 }
@@ -231,9 +231,9 @@ pub unsafe extern "C" fn alq_fitted_circuit_free(fitted: *mut AlqFittedCircuit) 
 ///
 /// `options` must be null or a handle of transpile options that nothing else is using.
 unsafe fn change(
-    options: *mut AlqTranspileOptions,
+    options: *mut QraceTranspileOptions,
     set: impl FnOnce(&mut TranspileOptions),
-) -> AlqStatus {
+) -> QraceStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
         let options = unsafe { get_mut(options, "options") }?;

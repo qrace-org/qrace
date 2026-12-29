@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -18,15 +18,15 @@
 //! plays the same shots again, each on the state the wait after the reading before it leaves: kept
 //! from the first run when the pulses were played on it then, and played again when not. The second
 //! program has a barrier between the drives of each round. Run with
-//! `cargo bench -p rfqontrol-twin --bench deep -- SHOTS`, 100 shots by default, and `bins=64` to
+//! `cargo bench -p qrace-twin --bench deep -- SHOTS`, 100 shots by default, and `bins=64` to
 //! round the flux pulses' carrier phases, `dump=FILE` to write the readings.
 
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use rfqontrol::qblox::{AcquisitionValues, Cluster, HardwareConfig};
-use rfqontrol::schedule::QuantumDevice;
-use rfqontrol_twin::{Options, Twin};
+use qrace_control::qblox::{AcquisitionValues, Cluster, HardwareConfig};
+use qrace_control::schedule::QuantumDevice;
+use qrace_twin::{Options, Twin};
 
 const DATA: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/deep");
 const SHOTS: u32 = 100;
@@ -59,7 +59,7 @@ fn main() {
     ] {
         let program = read(file);
         for run in ["first run", "second run"] {
-            let compiled = rfqontrol::compile(&program, shots, &device, &hardware).unwrap();
+            let compiled = qrace_control::compile(&program, shots, &device, &hardware).unwrap();
             let instructions = &compiled.clusters["clusterA"];
             let started = Instant::now();
             let mut cluster = Cluster::connect(&emulators.cluster.get_address(), TIMEOUT).unwrap();

@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -10,7 +10,7 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-# Installs the package's own library, and beside it those of rfqontrol for this system.
+# Installs the package's own library, and beside it those of qrace-control for this system.
 native <- file.path("..", "tools", "native", paste0("linux-", Sys.info()[["machine"]]))
 libraries <- c(Sys.glob("*.so"), Sys.glob(file.path(native, "*.so")))
 target <- file.path(R_PACKAGE_DIR, paste0("libs", R_ARCH))

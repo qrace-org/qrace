@@ -1,6 +1,6 @@
-// This code is part of alqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -20,16 +20,16 @@
 //! of a program.
 //!
 //! ```
-//! use alqontrol_simulator::{SimulationOptions, simulate};
+//! use qrace_sdk_simulator::{SimulationOptions, simulate};
 //!
 //! let bell = "qubit[2] q; bit[2] c; h q[0]; cx q[0], q[1]; c = measure q;";
-//! let program = rfqontrol_qasm::parse(bell)?;
+//! let program = qrace_control_qasm::parse(bell)?;
 //! let options = SimulationOptions { shots: 1000, seed: Some(7), ..SimulationOptions::default() };
 //!
 //! let result = simulate(&program, &options)?;
 //!
 //! assert_eq!(result.counts.keys().collect::<Vec<_>>(), ["00", "11"]);
-//! # Ok::<(), rfqontrol_error::Error>(())
+//! # Ok::<(), qrace_control_error::Error>(())
 //! ```
 
 mod counts;

@@ -1,6 +1,6 @@
-// This code is part of rfqontrol-tuner.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -22,9 +22,9 @@ import {
   HardwareConfig,
   NodeConfig,
   readDataset,
-  RfqontrolTunerError,
+  TunerError,
   SpiConfig,
-} from '@placeholder/rfqontrol-tuner';
+} from '@qrace/tuner';
 import { RECORDED } from './utils/two-transmons.mts';
 
 test('each configuration reads its file, and what it writes', () => {
@@ -41,7 +41,7 @@ test('each configuration reads its file, and what it writes', () => {
 
 test('a configuration with a mistake is refused, saying what it is', () => {
   assert.throws(() => DeviceConfig.fromToml("[device]\nnme = 'chip'"), {
-    name: 'RfqontrolTunerError',
+    name: 'TunerError',
     kind: 'invalid input',
     message: /nme/,
   });
@@ -64,7 +64,7 @@ test('a file may start with a byte order mark', () => {
 
 test('a text that is none, and a configuration made with new, are refused by name', () => {
   assert.throws(() => DeviceConfig.fromToml(3 as never), { kind: 'invalid input', message: /text/ });
-  assert.throws(() => Reflect.construct(DeviceConfig, []), RfqontrolTunerError);
+  assert.throws(() => Reflect.construct(DeviceConfig, []), TunerError);
 });
 
 test('a recorded dataset is read, and analysed', async () => {

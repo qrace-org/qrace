@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -16,9 +16,9 @@ import (
 	"encoding/json"
 	"math"
 
-	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/ffi"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/input"
+	control "github.com/qrace-org/qrace/qrace-control/bindings/go"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/internal/ffi"
+	"github.com/qrace-org/qrace/qrace-control/bindings/go/internal/input"
 )
 
 // Identity is a cluster's answer to *IDN?.
@@ -53,7 +53,7 @@ type Sequence struct{ handle *ffi.Sequence }
 // NewSequence makes a sequence of a Q1ASM program, its waveforms and weights by name, and room
 // for what it acquires by name. A map that is nil holds nothing.
 //
-// It fails with rfqontrol.InvalidInput if the program is not ASCII or too long, a name is one a
+// It fails with control.InvalidInput if the program is not ASCII or too long, a name is one a
 // cluster cannot hold, or a sample is outside -1 to 1.
 func NewSequence(
 	program string, waveforms, weights map[string]Waveform, acquisitions map[string]AcquisitionSpec,
@@ -70,9 +70,9 @@ func NewSequence(
 // ParseSequence has the library read and check the text of a sequence file of qblox-instruments,
 // which is JSON.
 //
-// It fails with rfqontrol.InvalidInput for what NewSequence refuses, an attribute a sequence
+// It fails with control.InvalidInput for what NewSequence refuses, an attribute a sequence
 // lacks and a name that is given twice.
-func ParseSequence(text string, format rfqontrol.Format) (Sequence, error) {
+func ParseSequence(text string, format control.Format) (Sequence, error) {
 	handle, err := ffi.ReadSequence(text, format)
 	return Sequence{handle}, err
 }
@@ -141,7 +141,7 @@ type AcquisitionSpec struct {
 }
 
 // SequencerStatuses is how bad a sequencer's flags are. It and SequencerStates are named as in
-// rfqontrol and qblox-instruments.
+// qrace-control and qblox-instruments.
 type SequencerStatuses string
 
 const (

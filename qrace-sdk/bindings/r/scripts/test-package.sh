@@ -1,7 +1,7 @@
 #!/bin/sh
-# This code is part of alqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -36,7 +36,7 @@ Rscript "$r_dir/examples/bell.R" > output.txt
 diff "$r_dir/examples/bell.txt" output.txt
 echo "ok"
 
-if ! tar -xzOf "$archive" alqontrol/DESCRIPTION | grep -q "^Packaged: [^;]*; alqontrol$"; then
+if ! tar -xzOf "$archive" qrace/DESCRIPTION | grep -q "^Packaged: [^;]*; qrace$"; then
     echo "The package names who built it" >&2
     exit 1
 fi
@@ -51,7 +51,7 @@ fi
 tail -n 5 check.txt | grep "^Status"
 # It says nothing of the smaller faults of a page, such as a word in braces with no macro before them.
 tar -xzf "$archive" -C "$work_dir"
-Rscript -e 'for (page in commandArgs(TRUE)) print(tools::checkRd(page))' "$work_dir"/alqontrol/man/*.Rd > pages.txt
+Rscript -e 'for (page in commandArgs(TRUE)) print(tools::checkRd(page))' "$work_dir"/qrace/man/*.Rd > pages.txt
 if [ -s pages.txt ]; then
     cat pages.txt >&2
     exit 1

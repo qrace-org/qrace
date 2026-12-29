@@ -1,4 +1,4 @@
-# Contributing to alqontrol
+# Contributing to qrace
 
 **This project is currently not accepting pull requests from the general public yet.**
 
@@ -29,18 +29,18 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 ```
 
-`crates/interface/c/include/alqontrol.h` is generated. After changing the C ABI, rewrite it with
-`ALQONTROL_UPDATE_HEADER=1 cargo test -p alqontrol-ffi --test header`. The tests of the C ABI compile C programs
+`crates/interface/c/include/qrace.h` is generated. After changing the C ABI, rewrite it with
+`QRACE_UPDATE_HEADER=1 cargo test -p qrace-ffi --test header`. The tests of the C ABI compile C programs
 with `cc`, or with the compiler the variable `CC` names.
 
 `crates/interface/c/abi.json` and what is in `bindings/*/generated` are generated from the C ABI too, by
-rfqontrol's generator of wrappers. After changing the C ABI, rewrite them with
-`ALQONTROL_UPDATE_BINDINGS=1 cargo test -p alqontrol-ffi --test bindings`. A function that may take long is
+qrace-control's generator of wrappers. After changing the C ABI, rewrite them with
+`QRACE_UPDATE_BINDINGS=1 cargo test -p qrace-ffi --test bindings`. A function that may take long is
 listed in `crates/interface/c/bindings.toml`.
 
 Every wrapper runs the cases of `bindings/cases/cases.json`: circuits, and what is asked of them. What each must
 give is what Rust gives, in `expected.json` beside them, which
-`ALQONTROL_UPDATE_CASES=1 cargo test -p alqontrol-ffi --test cases` rewrites. Numbers are the same within 1e-9, as
+`QRACE_UPDATE_CASES=1 cargo test -p qrace-ffi --test cases` rewrites. Numbers are the same within 1e-9, as
 their last digits differ between processors, and what has an order, such as counts, is a list of pairs.
 
 A change to the C ABI or to `bindings/javascript` passes the tests of the JavaScript package too, with Node 24:
@@ -51,7 +51,7 @@ npm ci
 npm run build
 npm test
 npm run test:package   # the example, run from the package installed apart from the checkout
-npm run test:twin      # circuits on rfqontrol's twin, with its package
+npm run test:twin      # circuits on qrace-control's twin, with its package
 ```
 
 A change to the C ABI or to `bindings/csharp` passes those of the C# package, with the .NET 8 SDK:
@@ -63,7 +63,7 @@ dotnet format src --verify-no-changes
 dotnet format tests --verify-no-changes
 dotnet test tests
 scripts/test-package.sh   # the example, run from the package installed in a new project
-scripts/test-on-twin.sh   # circuits on rfqontrol's twin, with its package
+scripts/test-on-twin.sh   # circuits on qrace-control's twin, with its package
 ```
 
 A change to the C ABI or to `bindings/java` passes those of the Java package, with a JDK of version 22 or later:
@@ -73,7 +73,7 @@ cd bindings/java
 scripts/build-library.sh
 ./gradlew test
 scripts/test-package.sh   # the example, run from the package installed in a new project
-scripts/test-on-twin.sh   # circuits on rfqontrol's twin, with its package
+scripts/test-on-twin.sh   # circuits on qrace-control's twin, with its package
 ```
 
 A change to the C ABI or to `bindings/cpp` passes those of the C++ package, with a compiler for C++17 and pkg-config:
@@ -81,7 +81,7 @@ A change to the C ABI or to `bindings/cpp` passes those of the C++ package, with
 ```shell
 cd bindings/cpp
 scripts/test.sh           # builds the package, and runs the tests and the examples with it, unpacked
-scripts/test-on-twin.sh   # circuits on rfqontrol's twin, with its package
+scripts/test-on-twin.sh   # circuits on qrace-control's twin, with its package
 ```
 
 A change to the C ABI or to `bindings/swift` passes those of the Swift package, with Swift 6:
@@ -90,7 +90,7 @@ A change to the C ABI or to `bindings/swift` passes those of the Swift package, 
 cd bindings/swift
 scripts/test.sh           # builds the library, and runs the tests
 scripts/test-package.sh   # the examples, run from the package unpacked beside a new program
-scripts/test-on-twin.sh   # circuits on rfqontrol's twin, with its package
+scripts/test-on-twin.sh   # circuits on qrace-control's twin, with its package
 ```
 
 A change to the C ABI or to `bindings/python` passes those of the Python package, with [uv](https://docs.astral.sh/uv/):
@@ -99,7 +99,7 @@ A change to the C ABI or to `bindings/python` passes those of the Python package
 cd bindings/python
 scripts/test.sh           # builds the library, checks the code and its types, and runs the tests
 scripts/test-package.sh   # the examples, with the wheel installed in a new environment
-scripts/test-on-twin.sh   # circuits on rfqontrol's twin, with its wheel
+scripts/test-on-twin.sh   # circuits on qrace-control's twin, with its wheel
 ```
 
 A change to the C ABI or to `bindings/ruby` passes those of the Ruby package, with Ruby 3.2 or later and minitest:
@@ -108,7 +108,7 @@ A change to the C ABI or to `bindings/ruby` passes those of the Ruby package, wi
 cd bindings/ruby
 scripts/test.sh           # builds the library, and runs the tests
 scripts/test-package.sh   # installs the gem, and runs the examples with it
-scripts/test-on-twin.sh   # circuits on rfqontrol's twin, with its gem
+scripts/test-on-twin.sh   # circuits on qrace-control's twin, with its gem
 ```
 
 A change to the C ABI or to `bindings/dart` passes those of the Dart package, with Dart 3.8 or later:
@@ -117,7 +117,7 @@ A change to the C ABI or to `bindings/dart` passes those of the Dart package, wi
 cd bindings/dart
 scripts/test.sh           # builds the library, checks the code, and runs the tests
 scripts/test-package.sh   # the examples, run from the package unpacked beside a new program
-scripts/test-on-twin.sh   # circuits on rfqontrol's twin, with its package
+scripts/test-on-twin.sh   # circuits on qrace-control's twin, with its package
 ```
 
 A change to the C ABI or to `bindings/r` passes those of the R package, with R 4.3 or later, on Linux:
@@ -126,7 +126,7 @@ A change to the C ABI or to `bindings/r` passes those of the R package, with R 4
 cd bindings/r
 scripts/test.sh           # builds the package, installs it, and runs the tests
 scripts/test-package.sh   # the examples, with the package installed as a user does, and R's own check
-scripts/test-on-twin.sh   # circuits on rfqontrol's twin, with its package
+scripts/test-on-twin.sh   # circuits on qrace-control's twin, with its package
 ```
 
 A change to the C ABI or to `bindings/go` passes those of the Go package, with Go 1.24 or later and a C compiler:
@@ -135,7 +135,7 @@ A change to the C ABI or to `bindings/go` passes those of the Go package, with G
 cd bindings/go
 scripts/test.sh           # builds the library, checks the code, and runs the tests
 scripts/test-package.sh   # the examples, run from the package unpacked beside a new program
-scripts/test-on-twin.sh   # circuits on rfqontrol's twin, with its package
+scripts/test-on-twin.sh   # circuits on qrace-control's twin, with its package
 ```
 
 The simulator is compared with Qiskit on the fixtures in `crates/simulation/simulator/tests/fixtures`: circuits that
@@ -151,7 +151,7 @@ uv run --python 3.13 --with qiskit==2.6.1 tests/reference/qiskit_fixtures.py
 The folders show the architecture, so that the path from a circuit to its counts or its diagram can be read off
 the tree. A crate is added by the prototype that needs it, not before.
 
-1. **Six parts.** `crates/interface` is how a caller reaches the library: the Rust API, the C ABI and the `alq`
+1. **Six parts.** `crates/interface` is how a caller reaches the library: the Rust API, the C ABI and the `qrace`
    command, with the wrappers for other languages in `bindings/`. `crates/circuits` holds what a circuit is,
    what its program comes to, and ready-made circuits. `crates/simulation` runs a circuit. `crates/compiler` fits
    a circuit to a device. `crates/remote` sends circuits to a backend. `crates/drawing` draws circuits and results.
@@ -159,8 +159,8 @@ the tree. A crate is added by the prototype that needs it, not before.
    one of the other five, by what it does.
 3. **Inward only.** The interface calls the rest. Simulation, the compiler and drawing call circuits, and not
    one another. The remote part calls circuits, and has the simulator's counts and the compiler's target.
-   Circuits call rfqontrol's parser and gate maths, and the compiler its reader of device configurations too;
-   nothing calls anything else of rfqontrol.
+   Circuits call qrace-control's parser and gate maths, and the compiler its reader of device configurations too;
+   nothing calls anything else of qrace-control.
 4. **A folder holds one kind of thing, and so does a file.** A module that builds a circuit does not also draw
    it. A file past about a thousand lines of code is usually doing several things: split it along them, into a
    folder of modules named for each.
@@ -178,13 +178,13 @@ the tree. A crate is added by the prototype that needs it, not before.
 | A pass that rewrites a circuit for a device | `crates/compiler/transpiler` |
 | What is asked of a server or a backend | `crates/remote/provider`, then `crates/remote/stand-in` for the tests |
 | How something is drawn | `crates/drawing/diagram` |
-| A command of `alq` | `crates/interface/cli` |
+| A command of `qrace` | `crates/interface/cli` |
 | A function of the C ABI | `crates/interface/c`, then its header and what is generated from it |
 | How a circuit is used from another language | `bindings/<language>`, by hand; never in its `generated` folder |
 
 ### Code structure
 
-The conventions are rfqontrol's, so the two read alike. Code reads like an article: the overview first, the
+The conventions are qrace-control's, so the two read alike. Code reads like an article: the overview first, the
 detail below it.
 
 1. **A function is a composition of functions.** A public function's body is a short sequence of calls, each to a
@@ -200,7 +200,7 @@ detail below it.
 6. **Dependencies arrive as arguments.** A function is given the circuit, the options, the source of random
    numbers or the value it needs.
 7. **A library never takes over its host.** No `std::process::exit`, no printing, no signal handlers, no global
-   mutable state, no write into the working directory. The `alq` command is the one place that prints. No panic
+   mutable state, no write into the working directory. The `qrace` command is the one place that prints. No panic
    is to cross the C ABI: it is caught and returned as an error. Errors are the one error type.
 8. **One home per kind of thing.** Each crate knows only what the design says it knows: the circuit nothing of
    simulating or drawing, the simulator nothing of drawing, and none of them anything of an instrument. `unsafe`
@@ -272,9 +272,9 @@ file that says so at its top. Everything around them follows the rules above.
 - **License header** on every file, with a copyright line per contributing party:
 
   ```rust
-  // This code is part of alqontrol.
+  // This code is part of qrace.
   //
-  // (C) Copyright Chalmers Next Labs 2026
+  // (C) Copyright Chalmers Next Labs AB 2026
   //
   // This code is licensed under the Apache License, Version 2.0. You may
   // obtain a copy of this license in the LICENSE file in the root directory

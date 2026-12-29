@@ -1,7 +1,7 @@
 #!/bin/sh
-# This code is part of alqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -28,22 +28,22 @@ case "$(uname -s) $(uname -m)" in
     ;;
 esac
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' "$repository_dir/Cargo.toml" | head -1)
-package_name="alqontrol-$version-$system"
+package_name="qrace-$version-$system"
 archive="$cpp_dir/packages/$package_name.tar.gz"
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
 package_dir="$work_dir/$package_name"
 
-mkdir -p "$cpp_dir/packages" "$package_dir/lib/pkgconfig" "$package_dir/lib/cmake/alqontrol"
+mkdir -p "$cpp_dir/packages" "$package_dir/lib/pkgconfig" "$package_dir/lib/cmake/qrace"
 cp -R "$cpp_dir/include" "$package_dir/include"
-cp -R "$cpp_dir/generated" "$package_dir/include/alqontrol/generated"
-cp "$repository_dir/crates/interface/c/include/alqontrol.h" "$package_dir/include"
+cp -R "$cpp_dir/generated" "$package_dir/include/qrace/generated"
+cp "$repository_dir/crates/interface/c/include/qrace.h" "$package_dir/include"
 cp "$repository_dir/LICENSE" "$package_dir"
-"$cpp_dir/../scripts/build-library.sh" alqontrol-ffi "$package_dir/lib/libalqontrol_ffi.$extension" >&2
-sed "s/@version@/$version/" "$cpp_dir/pkgconfig/alqontrol.pc.in" > "$package_dir/lib/pkgconfig/alqontrol.pc"
-for file in alqontrol-config.cmake alqontrol-config-version.cmake; do
+"$cpp_dir/../scripts/build-library.sh" qrace-ffi "$package_dir/lib/libqrace_ffi.$extension" >&2
+sed "s/@version@/$version/" "$cpp_dir/pkgconfig/qrace.pc.in" > "$package_dir/lib/pkgconfig/qrace.pc"
+for file in qrace-config.cmake qrace-config-version.cmake; do
     sed -e "s/@version@/$version/" -e "s/@extension@/.$extension/" "$cpp_dir/cmake/$file.in" \
-        > "$package_dir/lib/cmake/alqontrol/$file"
+        > "$package_dir/lib/cmake/qrace/$file"
 done
 "$cpp_dir/../scripts/pack-folder.sh" "$package_dir" "$archive"
 echo "$archive"

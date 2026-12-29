@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -19,14 +19,14 @@ use std::collections::BTreeMap;
 use std::env;
 use std::time::Duration;
 
-use rfqontrol::qblox::{
+use qrace_control::qblox::{
     AcquisitionSpec, Cluster, ClusterInstructions, HardwareConfig, Sequence, Waveform, compile,
 };
-use rfqontrol::schedule::TimedSchedule;
-use rfqontrol_emulator::qblox::{ClusterConfig, ClusterEmulator, ModuleType};
+use qrace_control::schedule::TimedSchedule;
+use qrace_control_emulator::qblox::{ClusterConfig, ClusterEmulator, ModuleType};
 
 /// Set to a `host:port` to run the tests against that cluster instead of the emulator.
-pub const ADDRESS_VARIABLE: &str = "RFQONTROL_TEST_QBLOX_ADDRESS";
+pub const ADDRESS_VARIABLE: &str = "QRACE_CONTROL_TEST_QBLOX_ADDRESS";
 pub const TIMEOUT: Duration = Duration::from_secs(5);
 /// The slots the tests expect a QCM, a QRM and a QTM in.
 pub const QCM_SLOT: u32 = 2;

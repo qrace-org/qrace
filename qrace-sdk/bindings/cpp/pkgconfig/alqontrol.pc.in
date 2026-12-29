@@ -1,8 +1,0 @@
-prefix=${pcfiledir}/../..
-libdir=${prefix}/lib
-
-Name: alqontrol
-Description: Quantum circuits as OpenQASM 3 programs: built, drawn, simulated and fitted to a device
-Version: @version@
-Cflags: -I${prefix}/include
-Libs: -L${libdir} -Wl,-rpath,${libdir} -lalqontrol_ffi

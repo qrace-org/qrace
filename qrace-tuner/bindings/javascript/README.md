@@ -1,14 +1,14 @@
-# rfqontrol-tuner for JavaScript and TypeScript
+# qrace-tuner for JavaScript and TypeScript
 
-Superconducting qubits tuned up through rfqontrol, in Node 22 or later, with no Python: on real instruments, or on the
-twin of rfqontrol's own package.
+Superconducting qubits tuned up through qrace-control, in Node 22 or later, with no Python: on real instruments, or on the
+twin of qrace-control's own package.
 
-> `@placeholder/rfqontrol-tuner` stands for the name of the package, which is not chosen yet. Nothing is published:
+> `@qrace/tuner` stands for the name of the package, which is not chosen yet. Nothing is published:
 > build the package here.
 
 ```js
-import { Chip, Twin, Wiring } from '@placeholder/rfqontrol/twin';
-import { DeviceConfig, HardwareConfig, NodeConfig, Session } from '@placeholder/rfqontrol-tuner';
+import { Chip, Twin, Wiring } from '@qrace/control/twin';
+import { DeviceConfig, HardwareConfig, NodeConfig, Session } from '@qrace/tuner';
 
 const chip = Chip.fromFile('chip.toml');
 const wiring = Wiring.fromFile('wiring.toml');
@@ -26,22 +26,22 @@ for (const { node, fits } of await session.tune('rabi_oscillations')) {
     console.log(`${node}: ${name} = ${fit.value}`);
   }
 }
-console.log(await session.getDeviceFile()); // the calibrated gates, for rfqontrol
+console.log(await session.getDeviceFile()); // the calibrated gates, for qrace-control
 
 session.close();
 twin.stop();
 ```
 
-The files are in `crates/tuner/tests/chips/two_transmons` of rfqontrol-tuner's repository. The reference,
+The files are in `crates/tuner/tests/chips/two_transmons` of qrace-tuner's repository. The reference,
 `docs/src/reference/javascript.md`, has the rest.
 
 | Folder | What it is |
 | --- | --- |
 | `src/`, `examples/` | The package, written by hand over the low layer |
-| `generated/` | The low layer, from rfqontrol's wrapper generator. Do not edit it: `CONTRIBUTING.md` says how it is made |
+| `generated/` | The low layer, from qrace-control's wrapper generator. Do not edit it: `CONTRIBUTING.md` says how it is made |
 | `native/` | The addon built for each system, by `scripts/build-addon.sh` |
 
-Build and test it with a Rust toolchain and Node. The tests build rfqontrol's package too, for its twin:
+Build and test it with a Rust toolchain and Node. The tests build qrace-control's package too, for its twin:
 
 ```sh
 scripts/test.sh

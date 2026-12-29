@@ -1,125 +1,125 @@
 {
-  "name": "rfqontrol_twin",
-  "library": "rfqontrol_twin_ffi",
-  "package": "rfqontrol-twin-ffi",
+  "name": "qrace_twin",
+  "library": "qrace_twin_ffi",
+  "package": "qrace-twin-ffi",
   "version": "2026.12.0",
-  "prefix": "rfq_twin_",
-  "header": "This code is part of rfqontrol.\n\n(C) Copyright Chalmers Next Labs 2026\n\nThis code is licensed under the Apache License, Version 2.0. You may\nobtain a copy of this license in the LICENSE file in the root directory\nof this source tree or at http://www.apache.org/licenses/LICENSE-2.0.\n\nAny modifications or derivative works of this code must retain this\ncopyright notice, and modified files need to carry a notice indicating\nthat they have been altered from the originals.",
-  "status": "RfqTwinStatus",
+  "prefix": "qrace_twin_",
+  "header": "This code is part of qrace.\n\n(C) Copyright Chalmers Next Labs AB 2026\n\nThis code is licensed under the Apache License, Version 2.0. You may\nobtain a copy of this license in the LICENSE file in the root directory\nof this source tree or at http://www.apache.org/licenses/LICENSE-2.0.\n\nAny modifications or derivative works of this code must retain this\ncopyright notice, and modified files need to carry a notice indicating\nthat they have been altered from the originals.",
+  "status": "QraceTwinStatus",
   "errors": {
-    "message": "rfq_twin_last_error_message",
+    "message": "qrace_twin_last_error_message",
     "detail": null,
     "line": null,
     "column": null
   },
   "error_classes": {
-    "cpp": "rfqontrol/error.hpp#rfqontrol::detail::TwinLibraryError",
-    "csharp": "Rfqontrol.RfqontrolException",
+    "cpp": "qrace_control/error.hpp#qrace::control::detail::TwinLibraryError",
+    "csharp": "Qrace.Control.ControlException",
     "dart": "../../errors.dart#makeTwinLibraryError",
     "go": null,
-    "java": "rfqontrol.RfqontrolException",
+    "java": "qrace.control.ControlException",
     "javascript": "../../dist/errors.js#TwinLibraryError",
     "python": null,
     "r": "twin_library_failure",
-    "ruby": "Rfqontrol::Error",
+    "ruby": "Qrace::Control::Error",
     "swift": "TwinLibraryFailure"
   },
   "internal": [
     "csharp",
     "java"
   ],
-  "free_text": "rfq_twin_free_string",
+  "free_text": "qrace_twin_free_string",
   "constants": [],
   "enums": [
     {
-      "name": "RfqFormat",
-      "docs": "How the text of a chip or a wiring is written. Defined alike in `rfqontrol.h`.",
+      "name": "QraceControlFormat",
+      "docs": "How the text of a chip or a wiring is written. Defined alike in `qrace_control.h`.",
       "variants": [
         {
-          "name": "RFQ_FORMAT_JSON",
+          "name": "QRACE_CONTROL_FORMAT_JSON",
           "docs": "",
           "value": 0
         },
         {
-          "name": "RFQ_FORMAT_YAML",
+          "name": "QRACE_CONTROL_FORMAT_YAML",
           "docs": "",
           "value": 1
         },
         {
-          "name": "RFQ_FORMAT_TOML",
+          "name": "QRACE_CONTROL_FORMAT_TOML",
           "docs": "",
           "value": 2
         }
       ]
     },
     {
-      "name": "RfqTwinModuleType",
+      "name": "QraceTwinModuleType",
       "docs": "The type of a module of a twin's cluster.",
       "variants": [
         {
-          "name": "RFQ_TWIN_QCM",
+          "name": "QRACE_TWIN_QCM",
           "docs": "",
           "value": 0
         },
         {
-          "name": "RFQ_TWIN_QCM_RF",
+          "name": "QRACE_TWIN_QCM_RF",
           "docs": "",
           "value": 1
         },
         {
-          "name": "RFQ_TWIN_QRM",
+          "name": "QRACE_TWIN_QRM",
           "docs": "",
           "value": 2
         },
         {
-          "name": "RFQ_TWIN_QRM_RF",
+          "name": "QRACE_TWIN_QRM_RF",
           "docs": "",
           "value": 3
         },
         {
-          "name": "RFQ_TWIN_QTM",
+          "name": "QRACE_TWIN_QTM",
           "docs": "",
           "value": 4
         }
       ]
     },
     {
-      "name": "RfqTwinPhaseDirection",
+      "name": "QraceTwinPhaseDirection",
       "docs": "Where a drive's carrier goes by a positive phase shift.",
       "variants": [
         {
-          "name": "RFQ_TWIN_PHASE_BEHIND",
+          "name": "QRACE_TWIN_PHASE_BEHIND",
           "docs": "Behind, as the `Rz` of `qblox-scheduler` needs. It is the default.",
           "value": 0
         },
         {
-          "name": "RFQ_TWIN_PHASE_AHEAD",
+          "name": "QRACE_TWIN_PHASE_AHEAD",
           "docs": "Ahead, as Qblox documents.",
           "value": 1
         }
       ]
     },
     {
-      "name": "RfqTwinStatus",
-      "docs": "What a call came to. Anything but `RFQ_TWIN_OK` is a failure.",
+      "name": "QraceTwinStatus",
+      "docs": "What a call came to. Anything but `QRACE_TWIN_OK` is a failure.",
       "variants": [
         {
-          "name": "RFQ_TWIN_OK",
+          "name": "QRACE_TWIN_OK",
           "docs": "",
           "value": 0
         },
         {
-          "name": "RFQ_TWIN_INVALID_INPUT",
+          "name": "QRACE_TWIN_INVALID_INPUT",
           "docs": "The caller passed a value that cannot be used: a chip, a wiring or an option the twin\nrefuses, or a null pointer.",
           "value": 1
         },
         {
-          "name": "RFQ_TWIN_LISTEN_ERROR",
+          "name": "QRACE_TWIN_LISTEN_ERROR",
           "docs": "An instrument of the twin could not listen on a port.",
           "value": 2
         },
         {
-          "name": "RFQ_TWIN_INTERNAL_ERROR",
+          "name": "QRACE_TWIN_INTERNAL_ERROR",
           "docs": "A fault in the twin itself.",
           "value": 3
         }
@@ -128,7 +128,7 @@
   ],
   "structs": [
     {
-      "name": "RfqTwinAddresses",
+      "name": "QraceTwinAddresses",
       "docs": "Where a twin's instruments listen, which a program connects to as to real instruments.",
       "is_input": false,
       "is_output": true,
@@ -143,7 +143,7 @@
           "name": "racks",
           "docs": "`rack_count` racks, in the order of their names.",
           "type": {
-            "struct": "RfqTwinRack"
+            "struct": "QraceTwinRack"
           },
           "pass": {
             "array": {
@@ -161,7 +161,7 @@
           "name": "other_clusters",
           "docs": "`other_cluster_count` further clusters, in the order of their names.",
           "type": {
-            "struct": "RfqTwinClusterAddress"
+            "struct": "QraceTwinClusterAddress"
           },
           "pass": {
             "array": {
@@ -178,7 +178,7 @@
       ]
     },
     {
-      "name": "RfqTwinBiasLine",
+      "name": "QraceTwinBiasLine",
       "docs": "A coupler's DC bias: an output of a module of an SPI rack.",
       "is_input": true,
       "is_output": true,
@@ -216,7 +216,7 @@
       ]
     },
     {
-      "name": "RfqTwinChipValues",
+      "name": "QraceTwinChipValues",
       "docs": "A chip: each array holds its count of values, and is null if that is 0. A number that may be\nleft out is null if it is.",
       "is_input": true,
       "is_output": true,
@@ -225,7 +225,7 @@
           "name": "transmons",
           "docs": "",
           "type": {
-            "struct": "RfqTwinTransmon"
+            "struct": "QraceTwinTransmon"
           },
           "pass": {
             "array": {
@@ -243,7 +243,7 @@
           "name": "resonators",
           "docs": "",
           "type": {
-            "struct": "RfqTwinResonator"
+            "struct": "QraceTwinResonator"
           },
           "pass": {
             "array": {
@@ -261,7 +261,7 @@
           "name": "couplers",
           "docs": "",
           "type": {
-            "struct": "RfqTwinCoupler"
+            "struct": "QraceTwinCoupler"
           },
           "pass": {
             "array": {
@@ -296,7 +296,7 @@
       ]
     },
     {
-      "name": "RfqTwinCluster",
+      "name": "QraceTwinCluster",
       "docs": "A further cluster of a twin of several. Zeros and nulls but for `name` are the defaults.",
       "is_input": true,
       "is_output": false,
@@ -315,9 +315,9 @@
         },
         {
           "name": "modules",
-          "docs": "`module_count` modules, as those of `RfqTwinOptions`.",
+          "docs": "`module_count` modules, as those of `QraceTwinOptions`.",
           "type": {
-            "struct": "RfqTwinModule"
+            "struct": "QraceTwinModule"
           },
           "pass": {
             "array": {
@@ -334,7 +334,7 @@
       ]
     },
     {
-      "name": "RfqTwinClusterAddress",
+      "name": "QraceTwinClusterAddress",
       "docs": "Where a further cluster of a twin of several listens.",
       "is_input": false,
       "is_output": true,
@@ -354,7 +354,7 @@
       ]
     },
     {
-      "name": "RfqTwinConnector",
+      "name": "QraceTwinConnector",
       "docs": "An RF output or input of a module of a cluster, and the gain of the cable on it.",
       "is_input": true,
       "is_output": true,
@@ -386,7 +386,7 @@
       ]
     },
     {
-      "name": "RfqTwinCoupler",
+      "name": "QraceTwinCoupler",
       "docs": "A flux-tunable coupler, by its name. A number that may be left out is null if it is.",
       "is_input": true,
       "is_output": true,
@@ -476,7 +476,7 @@
       ]
     },
     {
-      "name": "RfqTwinCrosstalk",
+      "name": "QraceTwinCrosstalk",
       "docs": "What a transmon's drive line plays that also reaches another transmon.",
       "is_input": true,
       "is_output": true,
@@ -508,7 +508,7 @@
       ]
     },
     {
-      "name": "RfqTwinDrive",
+      "name": "QraceTwinDrive",
       "docs": "The drive line of a transmon.",
       "is_input": true,
       "is_output": true,
@@ -523,14 +523,14 @@
           "name": "connector",
           "docs": "",
           "type": {
-            "struct": "RfqTwinConnector"
+            "struct": "QraceTwinConnector"
           },
           "pass": "value"
         }
       ]
     },
     {
-      "name": "RfqTwinFeedline",
+      "name": "QraceTwinFeedline",
       "docs": "A readout feedline: the resonators hanging on it, and where it meets the cluster.",
       "is_input": true,
       "is_output": true,
@@ -555,7 +555,7 @@
           "name": "source",
           "docs": "The output that drives it.",
           "type": {
-            "struct": "RfqTwinConnector"
+            "struct": "QraceTwinConnector"
           },
           "pass": "value"
         },
@@ -563,7 +563,7 @@
           "name": "sink",
           "docs": "The input it reaches.",
           "type": {
-            "struct": "RfqTwinConnector"
+            "struct": "QraceTwinConnector"
           },
           "pass": "value"
         },
@@ -582,7 +582,7 @@
       ]
     },
     {
-      "name": "RfqTwinFluxLine",
+      "name": "QraceTwinFluxLine",
       "docs": "A coupler's flux line.",
       "is_input": true,
       "is_output": true,
@@ -597,7 +597,7 @@
           "name": "port",
           "docs": "",
           "type": {
-            "struct": "RfqTwinConnector"
+            "struct": "QraceTwinConnector"
           },
           "pass": "value"
         },
@@ -610,7 +610,7 @@
       ]
     },
     {
-      "name": "RfqTwinModule",
+      "name": "QraceTwinModule",
       "docs": "A module of a twin's cluster, in a slot.",
       "is_input": true,
       "is_output": false,
@@ -625,14 +625,14 @@
           "name": "module_type",
           "docs": "",
           "type": {
-            "enum": "RfqTwinModuleType"
+            "enum": "QraceTwinModuleType"
           },
           "pass": "value"
         }
       ]
     },
     {
-      "name": "RfqTwinOptions",
+      "name": "QraceTwinOptions",
       "docs": "How a twin is started. Zeros and nulls are the defaults.",
       "is_input": true,
       "is_output": false,
@@ -659,7 +659,7 @@
           "name": "modules",
           "docs": "`module_count` modules, each in a slot the wiring would give another module. Each other\nslot the wiring names gets the module it needs.",
           "type": {
-            "struct": "RfqTwinModule"
+            "struct": "QraceTwinModule"
           },
           "pass": {
             "array": {
@@ -683,7 +683,7 @@
           "name": "other_clusters",
           "docs": "`other_cluster_count` further clusters, besides `cluster`; none if 0.",
           "type": {
-            "struct": "RfqTwinCluster"
+            "struct": "QraceTwinCluster"
           },
           "pass": {
             "array": {
@@ -700,7 +700,7 @@
       ]
     },
     {
-      "name": "RfqTwinRack",
+      "name": "QraceTwinRack",
       "docs": "Where an SPI rack of a twin listens.",
       "is_input": false,
       "is_output": true,
@@ -720,7 +720,7 @@
       ]
     },
     {
-      "name": "RfqTwinResonator",
+      "name": "QraceTwinResonator",
       "docs": "A transmon's readout resonator, by the name of its transmon.",
       "is_input": true,
       "is_output": true,
@@ -770,7 +770,7 @@
       ]
     },
     {
-      "name": "RfqTwinTransmon",
+      "name": "QraceTwinTransmon",
       "docs": "A fixed-frequency transmon of a chip, by its name.",
       "is_input": true,
       "is_output": true,
@@ -815,7 +815,7 @@
           "name": "phase_direction",
           "docs": "",
           "type": {
-            "enum": "RfqTwinPhaseDirection"
+            "enum": "QraceTwinPhaseDirection"
           },
           "pass": "value"
         },
@@ -834,7 +834,7 @@
       ]
     },
     {
-      "name": "RfqTwinWiringValues",
+      "name": "QraceTwinWiringValues",
       "docs": "A wiring: each array holds its count of values, and is null if that is 0.",
       "is_input": true,
       "is_output": true,
@@ -843,7 +843,7 @@
           "name": "drives",
           "docs": "",
           "type": {
-            "struct": "RfqTwinDrive"
+            "struct": "QraceTwinDrive"
           },
           "pass": {
             "array": {
@@ -861,7 +861,7 @@
           "name": "feedlines",
           "docs": "",
           "type": {
-            "struct": "RfqTwinFeedline"
+            "struct": "QraceTwinFeedline"
           },
           "pass": {
             "array": {
@@ -879,7 +879,7 @@
           "name": "fluxes",
           "docs": "",
           "type": {
-            "struct": "RfqTwinFluxLine"
+            "struct": "QraceTwinFluxLine"
           },
           "pass": {
             "array": {
@@ -897,7 +897,7 @@
           "name": "biases",
           "docs": "",
           "type": {
-            "struct": "RfqTwinBiasLine"
+            "struct": "QraceTwinBiasLine"
           },
           "pass": {
             "array": {
@@ -915,7 +915,7 @@
           "name": "crosstalk",
           "docs": "",
           "type": {
-            "struct": "RfqTwinCrosstalk"
+            "struct": "QraceTwinCrosstalk"
           },
           "pass": {
             "array": {
@@ -950,27 +950,27 @@
   ],
   "handles": [
     {
-      "name": "RfqTwin",
-      "docs": "A running twin: its cluster and SPI racks, until `rfq_twin_stop`.",
-      "free": "rfq_twin_stop",
+      "name": "QraceControlTwin",
+      "docs": "A running twin: its cluster and SPI racks, until `qrace_twin_stop`.",
+      "free": "qrace_twin_stop",
       "is_shared": false
     },
     {
-      "name": "RfqTwinChip",
+      "name": "QraceTwinChip",
       "docs": "A chip, checked: each value in its range, and its names matching.",
-      "free": "rfq_twin_chip_free",
+      "free": "qrace_twin_chip_free",
       "is_shared": true
     },
     {
-      "name": "RfqTwinWiring",
+      "name": "QraceTwinWiring",
       "docs": "How the instruments are wired to a chip, checked as far as it can be without the chip and the\ncluster, which starting a twin checks.",
-      "free": "rfq_twin_wiring_free",
+      "free": "qrace_twin_wiring_free",
       "is_shared": true
     }
   ],
   "functions": [
     {
-      "name": "rfq_twin_chip_free",
+      "name": "qrace_twin_chip_free",
       "docs": "Frees a chip. Passing null does nothing.",
       "is_long": false,
       "returns": "nothing",
@@ -978,14 +978,14 @@
         {
           "name": "chip",
           "type": {
-            "handle": "RfqTwinChip"
+            "handle": "QraceTwinChip"
           },
           "pass": "value"
         }
       ]
     },
     {
-      "name": "rfq_twin_chip_get_values",
+      "name": "qrace_twin_chip_get_values",
       "docs": "Writes the values of a chip to `*values`, every one of them set that it has. Its pointers are\nvalid until the chip is freed.",
       "is_long": false,
       "returns": "status",
@@ -993,44 +993,44 @@
         {
           "name": "chip",
           "type": {
-            "handle": "RfqTwinChip"
+            "handle": "QraceTwinChip"
           },
           "pass": "value"
         },
         {
           "name": "values",
           "type": {
-            "struct": "RfqTwinChipValues"
+            "struct": "QraceTwinChipValues"
           },
           "pass": "out"
         }
       ]
     },
     {
-      "name": "rfq_twin_chip_new",
-      "docs": "Makes a chip of values, and checks it as `rfq_twin_chip_read` checks one it reads. A name given\ntwice is refused. The values are copied: they may be freed once it returns.\n\nOn success `*chip` is a handle to free with `rfq_twin_chip_free`; on failure it is null.",
+      "name": "qrace_twin_chip_new",
+      "docs": "Makes a chip of values, and checks it as `qrace_twin_chip_read` checks one it reads. A name given\ntwice is refused. The values are copied: they may be freed once it returns.\n\nOn success `*chip` is a handle to free with `qrace_twin_chip_free`; on failure it is null.",
       "is_long": false,
       "returns": "status",
       "parameters": [
         {
           "name": "values",
           "type": {
-            "struct": "RfqTwinChipValues"
+            "struct": "QraceTwinChipValues"
           },
           "pass": "required"
         },
         {
           "name": "chip",
           "type": {
-            "handle": "RfqTwinChip"
+            "handle": "QraceTwinChip"
           },
           "pass": "out"
         }
       ]
     },
     {
-      "name": "rfq_twin_chip_read",
-      "docs": "Reads a chip from text of a format, and checks it: that it has the attributes of a chip and no\nothers, each of its type and in its range, and that its names match.\n\nOn success `*chip` is a handle to free with `rfq_twin_chip_free`; on failure it is null.",
+      "name": "qrace_twin_chip_read",
+      "docs": "Reads a chip from text of a format, and checks it: that it has the attributes of a chip and no\nothers, each of its type and in its range, and that its names match.\n\nOn success `*chip` is a handle to free with `qrace_twin_chip_free`; on failure it is null.",
       "is_long": false,
       "returns": "status",
       "parameters": [
@@ -1042,29 +1042,29 @@
         {
           "name": "format",
           "type": {
-            "enum": "RfqFormat"
+            "enum": "QraceControlFormat"
           },
           "pass": "value"
         },
         {
           "name": "chip",
           "type": {
-            "handle": "RfqTwinChip"
+            "handle": "QraceTwinChip"
           },
           "pass": "out"
         }
       ]
     },
     {
-      "name": "rfq_twin_chip_to_json",
-      "docs": "Writes a chip to `*json`, every attribute of it set. Free it with `rfq_twin_free_string`.",
+      "name": "qrace_twin_chip_to_json",
+      "docs": "Writes a chip to `*json`, every attribute of it set. Free it with `qrace_twin_free_string`.",
       "is_long": false,
       "returns": "status",
       "parameters": [
         {
           "name": "chip",
           "type": {
-            "handle": "RfqTwinChip"
+            "handle": "QraceTwinChip"
           },
           "pass": "value"
         },
@@ -1076,7 +1076,7 @@
       ]
     },
     {
-      "name": "rfq_twin_free_string",
+      "name": "qrace_twin_free_string",
       "docs": "Frees a string this library returned. Passing null does nothing.",
       "is_long": false,
       "returns": "nothing",
@@ -1089,7 +1089,7 @@
       ]
     },
     {
-      "name": "rfq_twin_get_addresses",
+      "name": "qrace_twin_get_addresses",
       "docs": "Writes the twin's addresses to `*addresses`. Its pointers are valid until the twin is stopped.",
       "is_long": false,
       "returns": "status",
@@ -1097,22 +1097,22 @@
         {
           "name": "twin",
           "type": {
-            "handle": "RfqTwin"
+            "handle": "QraceControlTwin"
           },
           "pass": "value"
         },
         {
           "name": "addresses",
           "type": {
-            "struct": "RfqTwinAddresses"
+            "struct": "QraceTwinAddresses"
           },
           "pass": "out"
         }
       ]
     },
     {
-      "name": "rfq_twin_get_version",
-      "docs": "Writes the version of the library that is loaded to `*version`, as `2026.12.0`. It may be\nanother than the one a program was compiled with. Free it with `rfq_twin_free_string`.",
+      "name": "qrace_twin_get_version",
+      "docs": "Writes the version of the library that is loaded to `*version`, as `2026.12.0`. It may be\nanother than the one a program was compiled with. Free it with `qrace_twin_free_string`.",
       "is_long": false,
       "returns": "status",
       "parameters": [
@@ -1124,7 +1124,7 @@
       ]
     },
     {
-      "name": "rfq_twin_last_error_message",
+      "name": "qrace_twin_last_error_message",
       "docs": "The message of the last failure on the calling thread, or an empty string.\n\nThe library owns the string: do not free it. It is valid until the calling thread next calls a\nfunction of this library. Never null.",
       "is_long": false,
       "returns": {
@@ -1133,43 +1133,43 @@
       "parameters": []
     },
     {
-      "name": "rfq_twin_start",
-      "docs": "Starts a twin of a chip and the wiring of the instruments to it, on free local ports, and\nwrites its handle to `*twin`, or null if it fails. The chip and the wiring are copied: they may\nbe freed once it returns.\n\n`options` is null for the defaults. A chip and a wiring that do not fit each other, or a module\nthat does not fit the wiring, are `RFQ_TWIN_INVALID_INPUT`.",
+      "name": "qrace_twin_start",
+      "docs": "Starts a twin of a chip and the wiring of the instruments to it, on free local ports, and\nwrites its handle to `*twin`, or null if it fails. The chip and the wiring are copied: they may\nbe freed once it returns.\n\n`options` is null for the defaults. A chip and a wiring that do not fit each other, or a module\nthat does not fit the wiring, are `QRACE_TWIN_INVALID_INPUT`.",
       "is_long": true,
       "returns": "status",
       "parameters": [
         {
           "name": "chip",
           "type": {
-            "handle": "RfqTwinChip"
+            "handle": "QraceTwinChip"
           },
           "pass": "value"
         },
         {
           "name": "wiring",
           "type": {
-            "handle": "RfqTwinWiring"
+            "handle": "QraceTwinWiring"
           },
           "pass": "value"
         },
         {
           "name": "options",
           "type": {
-            "struct": "RfqTwinOptions"
+            "struct": "QraceTwinOptions"
           },
           "pass": "optional"
         },
         {
           "name": "twin",
           "type": {
-            "handle": "RfqTwin"
+            "handle": "QraceControlTwin"
           },
           "pass": "out"
         }
       ]
     },
     {
-      "name": "rfq_twin_stop",
+      "name": "qrace_twin_stop",
       "docs": "Stops a twin: its instruments stop listening, and the handle is freed. Passing null does\nnothing.",
       "is_long": false,
       "returns": "nothing",
@@ -1177,14 +1177,14 @@
         {
           "name": "twin",
           "type": {
-            "handle": "RfqTwin"
+            "handle": "QraceControlTwin"
           },
           "pass": "value"
         }
       ]
     },
     {
-      "name": "rfq_twin_wiring_free",
+      "name": "qrace_twin_wiring_free",
       "docs": "Frees a wiring. Passing null does nothing.",
       "is_long": false,
       "returns": "nothing",
@@ -1192,14 +1192,14 @@
         {
           "name": "wiring",
           "type": {
-            "handle": "RfqTwinWiring"
+            "handle": "QraceTwinWiring"
           },
           "pass": "value"
         }
       ]
     },
     {
-      "name": "rfq_twin_wiring_get_values",
+      "name": "qrace_twin_wiring_get_values",
       "docs": "Writes the values of a wiring to `*values`. Its pointers are valid until the wiring is freed.",
       "is_long": false,
       "returns": "status",
@@ -1207,44 +1207,44 @@
         {
           "name": "wiring",
           "type": {
-            "handle": "RfqTwinWiring"
+            "handle": "QraceTwinWiring"
           },
           "pass": "value"
         },
         {
           "name": "values",
           "type": {
-            "struct": "RfqTwinWiringValues"
+            "struct": "QraceTwinWiringValues"
           },
           "pass": "out"
         }
       ]
     },
     {
-      "name": "rfq_twin_wiring_new",
-      "docs": "Makes a wiring of values, and checks it as `rfq_twin_wiring_read` checks one it reads, as\n`rfq_twin_chip_new` makes a chip. Free it with `rfq_twin_wiring_free`.",
+      "name": "qrace_twin_wiring_new",
+      "docs": "Makes a wiring of values, and checks it as `qrace_twin_wiring_read` checks one it reads, as\n`qrace_twin_chip_new` makes a chip. Free it with `qrace_twin_wiring_free`.",
       "is_long": false,
       "returns": "status",
       "parameters": [
         {
           "name": "values",
           "type": {
-            "struct": "RfqTwinWiringValues"
+            "struct": "QraceTwinWiringValues"
           },
           "pass": "required"
         },
         {
           "name": "wiring",
           "type": {
-            "handle": "RfqTwinWiring"
+            "handle": "QraceTwinWiring"
           },
           "pass": "out"
         }
       ]
     },
     {
-      "name": "rfq_twin_wiring_read",
-      "docs": "Reads a wiring from text of a format, as `rfq_twin_chip_read` reads a chip. Its values are\nchecked as far as they can be without the chip and the cluster, which starting a twin checks.\nFree it with `rfq_twin_wiring_free`.",
+      "name": "qrace_twin_wiring_read",
+      "docs": "Reads a wiring from text of a format, as `qrace_twin_chip_read` reads a chip. Its values are\nchecked as far as they can be without the chip and the cluster, which starting a twin checks.\nFree it with `qrace_twin_wiring_free`.",
       "is_long": false,
       "returns": "status",
       "parameters": [
@@ -1256,29 +1256,29 @@
         {
           "name": "format",
           "type": {
-            "enum": "RfqFormat"
+            "enum": "QraceControlFormat"
           },
           "pass": "value"
         },
         {
           "name": "wiring",
           "type": {
-            "handle": "RfqTwinWiring"
+            "handle": "QraceTwinWiring"
           },
           "pass": "out"
         }
       ]
     },
     {
-      "name": "rfq_twin_wiring_to_json",
-      "docs": "Writes a wiring to `*json`. Free it with `rfq_twin_free_string`.",
+      "name": "qrace_twin_wiring_to_json",
+      "docs": "Writes a wiring to `*json`. Free it with `qrace_twin_free_string`.",
       "is_long": false,
       "returns": "status",
       "parameters": [
         {
           "name": "wiring",
           "type": {
-            "handle": "RfqTwinWiring"
+            "handle": "QraceTwinWiring"
           },
           "pass": "value"
         },

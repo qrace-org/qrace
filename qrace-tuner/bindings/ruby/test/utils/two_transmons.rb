@@ -1,6 +1,6 @@
-# This code is part of rfqontrol-tuner.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -11,8 +11,8 @@
 # that they have been altered from the originals.
 
 require 'minitest/autorun'
-require 'rfqontrol'
-require 'rfqontrol_tuner'
+require 'qrace/control'
+require 'qrace/tuner'
 
 # The test chip, whose folder the tests run in.
 module TwoTransmons
@@ -21,9 +21,9 @@ module TwoTransmons
 
   # Opens a session on a twin of the chip, until the block is done, and gives the block both.
   def self.open_session(qubits: ['q06'], **options)
-    chip = Rfqontrol::Chip.from_file('chip.toml')
-    wiring = Rfqontrol::Wiring.from_file('wiring.toml')
-    Rfqontrol::Twin.start(chip, wiring, cluster: 'cluster0') do |twin|
+    chip = Qrace::Control::Chip.from_file('chip.toml')
+    wiring = Qrace::Control::Wiring.from_file('wiring.toml')
+    Qrace::Control::Twin.start(chip, wiring, cluster: 'cluster0') do |twin|
       # What a test says of the twin, as the port of its rack, is known once it runs.
       options = options.transform_values { |value| value.is_a?(Proc) ? value.call(twin) : value }
       open_on(twin.cluster_address, qubits: qubits, **options) { |session| yield session, twin }
@@ -32,11 +32,11 @@ module TwoTransmons
 
   # Opens a session on a cluster at an address.
   def self.open_on(address, qubits: ['q06'], **options, &)
-    RfqontrolTuner::Session.open(
+    Qrace::Tuner::Session.open(
       qubits: qubits,
-      device_config: RfqontrolTuner::DeviceConfig.from_file('device_config.toml'),
-      node_config: RfqontrolTuner::NodeConfig.from_file('node_config.toml'),
-      hardware_config: RfqontrolTuner::HardwareConfig.from_file('hardware.json'),
+      device_config: Qrace::Tuner::DeviceConfig.from_file('device_config.toml'),
+      node_config: Qrace::Tuner::NodeConfig.from_file('node_config.toml'),
+      hardware_config: Qrace::Tuner::HardwareConfig.from_file('hardware.json'),
       clusters: { 'cluster0' => address },
       **options,
       &

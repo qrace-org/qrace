@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -12,4 +12,4 @@
 
 # The libraries are beside the package's own once it is installed, where src/install.libs.R puts them.
 NATIVE = ../tools/native/linux-`uname -m`
-PKG_LIBS = -L$(NATIVE) -lrfqontrol_ffi -lrfqontrol_twin_ffi -Wl,-rpath,'$$ORIGIN'
+PKG_LIBS = -L$(NATIVE) -lqrace_control_ffi -lqrace_twin_ffi -Wl,-rpath,'$$ORIGIN'

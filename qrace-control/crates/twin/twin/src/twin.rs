@@ -1,6 +1,6 @@
-// This code is part of rfqontrol.
+// This code is part of qrace.
 //
-// (C) Copyright Chalmers Next Labs 2026
+// (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE file in the root directory
@@ -25,12 +25,12 @@ use std::sync::Arc;
 
 use nalgebra::DMatrix;
 use num_complex::Complex64;
-use rand::rngs::SmallRng;
-use rand::{Rng, SeedableRng};
-use rfqontrol_emulator::qblox::{ClusterConfig, ClusterEmulator, Link, Outputs, Port, Tone};
-use rfqontrol_emulator::spirack::{
+use qrace_control_emulator::qblox::{ClusterConfig, ClusterEmulator, Link, Outputs, Port, Tone};
+use qrace_control_emulator::spirack::{
     DacState, ModuleType as RackModuleType, RackConfig, TcpRackEmulator,
 };
+use rand::rngs::SmallRng;
+use rand::{Rng, SeedableRng};
 
 use crate::chip::TwinChip;
 use crate::config::Chip;
@@ -77,9 +77,9 @@ impl Dacs for TcpRackEmulator {
 }
 
 #[cfg(unix)]
-impl Dacs for rfqontrol_emulator::spirack::RackEmulator {
+impl Dacs for qrace_control_emulator::spirack::RackEmulator {
     fn get_dac(&self, module: u8, dac: u8) -> Option<DacState> {
-        rfqontrol_emulator::spirack::RackEmulator::get_dac(self, module, dac)
+        qrace_control_emulator::spirack::RackEmulator::get_dac(self, module, dac)
     }
 }
 
@@ -139,7 +139,7 @@ struct Run {
 
 impl Run {
     fn add_error(&mut self, error: &Error) {
-        let message = format!("rfqontrol-twin: {error}");
+        let message = format!("qrace-twin: {error}");
         if !self.errors.contains(&message) {
             self.errors.push(message);
         }
@@ -705,7 +705,7 @@ pub(crate) mod tests {
     use std::path::Path;
 
     use num_complex::Complex64;
-    use rfqontrol_emulator::qblox::{ClusterConfig, ModuleType, Tone};
+    use qrace_control_emulator::qblox::{ClusterConfig, ModuleType, Tone};
 
     use super::play::{Cut, get_cut, get_played, get_pulses, play_stretch, play_through};
     use super::readout::{condition, keep_coherent};

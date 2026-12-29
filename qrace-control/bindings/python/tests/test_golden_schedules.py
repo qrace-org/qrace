@@ -1,6 +1,6 @@
-# This code is part of rfqontrol.
+# This code is part of qrace.
 #
-# (C) Copyright Chalmers Next Labs 2026
+# (C) Copyright Chalmers Next Labs AB 2026
 #
 # This code is licensed under the Apache License, Version 2.0. You may
 # obtain a copy of this license in the LICENSE file in the root directory
@@ -16,13 +16,13 @@ import os
 from pathlib import Path
 
 import pytest
-from rfqontrol import (
+from qrace.control import (
     ReferencePoint,
     Schedule,
     ScheduleBuilder,
     TimingConstraint,
 )
-from rfqontrol.operations import (
+from qrace.control.operations import (
     CNOT,
     CZ,
     ConditionalOperation,
@@ -293,7 +293,7 @@ def build_full() -> Schedule:
 def test_a_schedule_of_every_operation_is_the_one_in_the_fixture(name, build):
     path = FIXTURES / f"{name}.json"
     schedule = build()
-    if os.environ.get("RFQONTROL_UPDATE_FIXTURES"):
+    if os.environ.get("QRACE_CONTROL_UPDATE_FIXTURES"):
         path.write_text(schedule.to_json() + "\n")
 
     assert Schedule.from_file(path).to_json() == schedule.to_json()
