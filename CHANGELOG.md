@@ -27,3 +27,5 @@ The first release, 2027.1.0. It has been tried on simulated instruments only.
 - The command `qrace` draws, runs and formats circuits and starts the other components, with help, a manual and
   completions for bash, zsh and fish.
 - Python: `pip install "qrace[all]"` installs everything, and `qrace[control]`, `qrace[tuner]` and `qrace[backend]` a part.
+- [Packages of every language](./docs/src/installing.md), and installers of `qrace-backend`, for Linux with glibc 2.34 or
+  later on x86_64 and arm64, and for macOS on Apple silicon (R: Linux only).

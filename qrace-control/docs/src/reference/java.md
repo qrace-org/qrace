@@ -66,7 +66,7 @@ dependencies {
 }
 ```
 
-It runs on Linux with glibc 2.35 or later (x86_64 or arm64) and on macOS (arm64). Java asks that a program allows its
+It runs on Linux with glibc 2.34 or later (x86_64 or arm64) and on macOS (arm64). Java asks that a program allows its
 packages to call a library of C, and warns of it from version 24 on, unless it is run with
 `--enable-native-access=ALL-UNNAMED`. A program that is a module writes `requires qrace.control;` and is run with
 `--enable-native-access=qrace.control`.

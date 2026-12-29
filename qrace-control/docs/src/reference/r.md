@@ -38,7 +38,7 @@ Then install the archive, which needs a C compiler, as any package of R with C i
 install.packages("qrace.control_2027.1.0.tar.gz", repos = NULL)
 ```
 
-It runs on Linux with glibc 2.35 or later (x86_64 or arm64). `?compile_program`, `?cluster`, `?schedules`, `?operations`,
+It runs on Linux with glibc 2.34 or later (x86_64 or arm64). `?compile_program`, `?cluster`, `?schedules`, `?operations`,
 `?sequencers`, `?spi_racks`, `?outputs`, `?twin_start` and `?twin_values` are its manual.
 
 ## Compile a program

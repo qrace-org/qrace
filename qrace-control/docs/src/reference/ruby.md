@@ -33,7 +33,7 @@ cd bindings/ruby
 gem install --local "$(scripts/build-package.sh)"   # with the libraries for this system
 ```
 
-It runs on Linux with glibc 2.35 or later (x86_64 or arm64).
+It runs on Linux with glibc 2.34 or later (x86_64 or arm64) and on macOS (arm64).
 
 ## Compile a program
 

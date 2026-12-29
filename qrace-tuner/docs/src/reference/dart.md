@@ -53,7 +53,7 @@ dependencies:
 A program that `dart compile exe` makes does not know where its packages were: copy the library from
 `lib/src/native/<system>` to beside it.
 
-It is built for Linux (x86_64 or arm64).
+It is built for Linux (x86_64 or arm64) and macOS (arm64).
 
 ## Open a session
 

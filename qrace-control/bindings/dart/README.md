@@ -27,8 +27,8 @@ Future<void> main() async {
 }
 ```
 
-The files are in qrace-control's `crates/twin/twin/examples/data`. It runs on Linux with glibc 2.35 or later
-(x86_64 or arm64). The reference, `docs/src/reference/dart.md`, has the rest.
+The files are in qrace-control's `crates/twin/twin/examples/data`. It runs on Linux with glibc 2.34 or later
+(x86_64 or arm64) and on macOS (arm64). The reference, `docs/src/reference/dart.md`, has the rest.
 
 | Folder | What it is |
 | --- | --- |

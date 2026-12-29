@@ -25,7 +25,7 @@ twin.stop();
 ```
 
 The files are in [`crates/twin/twin/examples/data`](../../crates/twin/twin/examples/data). It needs Node 22 or
-later, or Bun or Deno, on Linux with glibc 2.35 or later (x86_64 or arm64) or on macOS (arm64).
+later, or Bun or Deno, on Linux with glibc 2.34 or later (x86_64 or arm64) or on macOS (arm64).
 [The reference](../../docs/src/reference/javascript.md) has the rest.
 
 | Folder | What it is |

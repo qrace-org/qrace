@@ -55,7 +55,7 @@ let package = Package(
 )
 ```
 
-It runs on Linux with glibc 2.35 or later (x86_64 or arm64) and on macOS 14 or later (arm64).
+It runs on Linux with glibc 2.34 or later (x86_64 or arm64) and on macOS 14 or later (arm64).
 
 ## Compile a program
 

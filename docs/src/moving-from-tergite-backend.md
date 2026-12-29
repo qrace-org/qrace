@@ -122,4 +122,4 @@ The old instance stays as it was. The way back is to disable the new service and
 A job runs on the instruments for as long as it did. Before you depend on it, note that it has been compared on simulated
 instruments only: [the roadmap](roadmap.md) begins with the first real device.
 
-The package for Debian and Ubuntu, and the Python one for Linux, need glibc 2.39 or newer (Ubuntu 24.04, Debian 13).
+The package for Debian and Ubuntu runs on Ubuntu 22.04, Debian 12 and later.

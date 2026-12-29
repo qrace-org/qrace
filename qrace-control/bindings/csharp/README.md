@@ -26,7 +26,7 @@ if (results["c[0]"] is ThresholdedResult bits)
 ```
 
 The files are in [`crates/twin/twin/examples/data`](../../crates/twin/twin/examples/data). It needs .NET 8 or
-later, on Linux with glibc 2.35 or later (x86_64 or arm64) or on macOS (arm64).
+later, on Linux with glibc 2.34 or later (x86_64 or arm64) or on macOS (arm64).
 [The reference](../../docs/src/reference/csharp.md) has the rest.
 
 | Folder | What it is |

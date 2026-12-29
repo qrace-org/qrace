@@ -39,7 +39,7 @@ npm run build   # the addons of this system, and the package
 npm pack        # a file for `npm install` in another project
 ```
 
-It runs on Linux with glibc 2.35 or later (x86_64 or arm64) and on macOS (arm64). Bun and Deno run it as Node
+It runs on Linux with glibc 2.34 or later (x86_64 or arm64) and on macOS (arm64). Bun and Deno run it as Node
 does. Deno asks to be allowed to load the library, with `--allow-ffi`, and to read the files and the environment,
 with `--allow-read` and `--allow-env`.
 

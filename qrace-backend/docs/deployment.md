@@ -5,7 +5,7 @@ while developing, follow the [README's quick start](../README.md#quick-start) in
 
 ## Install as a service
 
-Each release ships a deb (Linux amd64) and a macOS installer (arm64). Both run devices on
+Each release ships a deb (Linux amd64 and arm64) and a macOS installer (arm64). Both run devices on
 Qblox clusters and simulated devices.
 
 1. Install the package. The deb asks for a first instance: its name (which becomes its
@@ -27,8 +27,7 @@ Qblox clusters and simulated devices.
    `--folder` makes an instance of your own in a folder in place of a service, with no need of root:
    see the [README's quick start](../README.md#quick-start).
 
-   `pip install qrace-backend` installs the same program without root, for instances in folders: `pkg/wheel.sh`
-   builds its wheel until it is published.
+   `pip install "qrace[backend]"` installs the same program without root, for instances in folders.
 
 3. Configure the instance:
    - edit its configs in `/etc/qrace-backend/<name>/`. Provisioning set `name` in its
@@ -61,7 +60,7 @@ Qblox clusters and simulated devices.
 
 On macOS the same folders are under `/usr/local/`, and a LaunchDaemon runs each instance.
 
-The deb and the Python wheel need glibc 2.39 or newer (Ubuntu 24.04, Debian 13).
+The deb runs on Ubuntu 22.04, Debian 12 and later.
 
 ## Build from source
 

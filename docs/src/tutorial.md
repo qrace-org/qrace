@@ -2,7 +2,7 @@
 
 In a quarter of an hour you draw a circuit, simulate it, start a backend with a simulated chip, send the circuit there as a
 job, and calibrate a chip yourself. It takes no knowledge of physics, but `git`, Python 3.12 or later, and either a Mac with Apple
-silicon or Linux with glibc 2.39 or newer, as Ubuntu 24.04 and Debian 13 have.
+silicon or Linux with glibc 2.34 or later, as Ubuntu 22.04 and Debian 12 have.
 
 ## 1. Install
 

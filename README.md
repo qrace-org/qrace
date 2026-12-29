@@ -30,6 +30,7 @@ print(simulate(circuit, shots=1000).get_counts())
 
 ## Documentation
 
+- [Installing](./docs/src/installing.md)
 - [How it works together](./docs/src/how-it-works.md), with drawings
 - [A quantum computer on your laptop](./docs/src/tutorial.md), a tutorial through all of it
 - [What each language can do](./docs/src/languages.md)

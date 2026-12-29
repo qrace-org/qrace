@@ -20,4 +20,5 @@ cd "$javascript_dir"
 npm ci --silent --no-audit --no-fund >&2
 npm run --silent build >&2
 mkdir -p packages
-echo "$javascript_dir/packages/$(npm pack --silent --pack-destination packages)"
+archive=$(npm pack --silent --pack-destination packages)
+echo "$javascript_dir/packages/$archive"

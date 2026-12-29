@@ -23,5 +23,6 @@ format=$1
 }
 
 mkdir -p dist
+sed "s/@glibc@/$(cat build/glibc)/" pkg/nfpm.yaml >build/nfpm.yaml
 docker run --rm -e VERSION -e ARCH -v "$PWD":/src -w /src goreleaser/nfpm:v2.48.0 \
-	package -f pkg/nfpm.yaml -p "$format" -t dist/
+	package -f build/nfpm.yaml -p "$format" -t dist/

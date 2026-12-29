@@ -40,7 +40,7 @@ cd bindings/ruby
 gem install --local "$(scripts/build-package.sh)"   # with the library for this system
 ```
 
-It is built for Linux (x86_64 or arm64).
+It is built for Linux (x86_64 or arm64) and macOS (arm64).
 
 ## Open a session
 

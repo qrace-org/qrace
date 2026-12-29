@@ -49,7 +49,7 @@ dependencies:
 A program that `dart compile exe` makes does not know where its packages were: copy the two libraries from
 `lib/src/native/<system>` to beside it.
 
-It runs on Linux with glibc 2.35 or later (x86_64 or arm64).
+It runs on Linux with glibc 2.34 or later (x86_64 or arm64) and on macOS (arm64).
 
 ## Compile a program
 

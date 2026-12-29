@@ -2,6 +2,7 @@
 
 [What qrace is](README.md)
 
+- [Installing](installing.md)
 - [How it works together](how-it-works.md)
 - [A quantum computer on your laptop](tutorial.md)
 - [What each language can do](languages.md)

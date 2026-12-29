@@ -39,7 +39,7 @@ scripts/build-libraries.sh   # the library and its twin, for this system
 dotnet pack src              # a package in packages/, for `dotnet add package --source`
 ```
 
-It runs on Linux with glibc 2.35 or later (x86_64 or arm64) and on macOS (arm64).
+It runs on Linux with glibc 2.34 or later (x86_64 or arm64) and on macOS (arm64).
 
 ## Compile a program
 

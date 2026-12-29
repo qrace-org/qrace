@@ -38,6 +38,15 @@ cargo build --release --locked -p qrace-backend
 rm -rf "$out"
 mkdir -p "$out"
 install -m 0755 "${CARGO_TARGET_DIR:-target}/release/qrace-backend" "$out/qrace-backend"
+if [ "$(uname -s)" = Linux ]; then
+	# the oldest glibc that has all the binary calls, which the packages ask for
+	glibc=$(objdump -T "$out/qrace-backend" | grep -o 'GLIBC_[0-9.]*' | cut -d_ -f2 | sort -V | tail -1)
+	[ -n "$glibc" ] || {
+		echo "objdump does not say which glibc the binary needs" >&2
+		exit 1
+	}
+	echo "$glibc" >build/glibc
+fi
 
 pkg/share.sh build/share
 

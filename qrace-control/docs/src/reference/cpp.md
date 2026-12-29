@@ -54,7 +54,7 @@ c++ -std=c++17 bell.cpp $(pkg-config --cflags --libs qrace-twin) -o bell
 
 A program without the twin needs only `qrace-control` there. The program looks for the libraries in that folder when it
 runs. The path of the folder must have no space in it: the shell would split what pkg-config gives there. It runs on
-Linux with glibc 2.35 or later (x86_64 or arm64) and on macOS (arm64).
+Linux with glibc 2.34 or later (x86_64 or arm64) and on macOS (arm64).
 
 With CMake 3.16 or later, name the folder in `CMAKE_PREFIX_PATH` and link the target `qrace::twin`, or
 `qrace::control` for a program without the twin:

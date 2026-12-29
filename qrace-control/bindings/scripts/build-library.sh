@@ -20,6 +20,11 @@ set -eu
 
 crate=$1
 library_file=$2
+# A release packs libraries that other computers built, some of them for this system.
+if [ -n "${QRACE_KEEPS_LIBRARIES:-}" ]; then
+    [ -e "$library_file" ] || { echo "$library_file is missing" >&2; exit 1; }
+    exit 0
+fi
 repository_dir=$(cd "$(dirname "$0")/../.." && pwd)
 built_name="lib$(printf '%s' "$crate" | tr - _)"
 

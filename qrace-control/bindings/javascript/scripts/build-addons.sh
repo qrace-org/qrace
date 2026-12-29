@@ -17,7 +17,15 @@
 set -eu
 
 javascript_dir=$(cd "$(dirname "$0")/.." && pwd)
-system=$(node --print '`${process.platform}-${process.arch}`')
+case "$(uname -s) $(uname -m)" in
+"Darwin arm64") system=darwin-arm64 ;;
+"Linux aarch64") system=linux-arm64 ;;
+"Linux x86_64") system=linux-x64 ;;
+*)
+    echo "The package is not built for $(uname -s) on $(uname -m)" >&2
+    exit 1
+    ;;
+esac
 native_dir="$javascript_dir/native/$system"
 
 for library in qrace_control qrace_twin; do

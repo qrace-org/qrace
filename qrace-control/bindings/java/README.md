@@ -40,7 +40,7 @@ public class Bell {
 ```
 
 The files are in [`crates/twin/twin/examples/data`](../../crates/twin/twin/examples/data). It needs Java 22 or later,
-on Linux with glibc 2.35 or later (x86_64 or arm64) or on macOS (arm64). Run a program with
+on Linux with glibc 2.34 or later (x86_64 or arm64) or on macOS (arm64). Run a program with
 `--enable-native-access=ALL-UNNAMED`, as Java warns of a package that calls a library of C.
 [The reference](../../docs/src/reference/java.md) has the rest.
 

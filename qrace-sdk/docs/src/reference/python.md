@@ -43,9 +43,6 @@ the other components, all of the same version:
 | `qrace[backend]` | `qrace backend`, the server that runs jobs on a chip |
 | `qrace[all]` | All of them |
 
-`qrace[backend]`, and `qrace[all]` with it, needs a later Linux than the rest: glibc 2.39, as Ubuntu 24.04 and Debian 13
-have.
-
 ## Circuits
 
 [Circuits](circuit.md) says what each method does. In Python they are:

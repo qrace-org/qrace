@@ -22,6 +22,11 @@ set -eu
 
 crate=$1
 library_file=$2
+# A release packs libraries that other computers built, some of them for this system.
+if [ -n "${QRACE_KEEPS_LIBRARIES:-}" ]; then
+    [ -e "$library_file" ] || { echo "$library_file is missing" >&2; exit 1; }
+    exit 0
+fi
 built_file="$release_dir/lib$(printf '%s' "$crate" | tr - _)"
 
 # The arguments of the linker, if the system needs any.

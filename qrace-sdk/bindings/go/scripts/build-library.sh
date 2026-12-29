@@ -17,12 +17,12 @@ set -eu
 
 go_dir=$(cd "$(dirname "$0")/.." && pwd)
 repository_dir=$(cd "$go_dir/../.." && pwd)
-system="$(go env GOOS)_$(go env GOARCH)"
-case "$system" in
-darwin_arm64) extension=dylib ;;
-linux_amd64 | linux_arm64) extension=so ;;
+case "$(uname -s) $(uname -m)" in
+"Darwin arm64") system=darwin_arm64 extension=dylib ;;
+"Linux aarch64") system=linux_arm64 extension=so ;;
+"Linux x86_64") system=linux_amd64 extension=so ;;
 *)
-    echo "The package is not built for $system" >&2
+    echo "The package is not built for $(uname -s) on $(uname -m)" >&2
     exit 1
     ;;
 esac

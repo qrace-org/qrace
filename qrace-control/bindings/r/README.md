@@ -21,7 +21,7 @@ close(cluster)
 close(twin)
 ```
 
-The files are in qrace-control's `crates/twin/twin/examples/data`. It runs on Linux with glibc 2.35 or later
+The files are in qrace-control's `crates/twin/twin/examples/data`. It runs on Linux with glibc 2.34 or later
 (x86_64 or arm64). The reference, `docs/src/reference/r.md`, has the rest.
 
 | Folder | What it is |

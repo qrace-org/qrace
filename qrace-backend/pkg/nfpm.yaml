@@ -25,10 +25,10 @@ depends:
 
 overrides:
   deb:
-    # openssl for the keys that provisioning makes; the binary is built on Ubuntu 24.04's glibc
+    # openssl for the keys that provisioning makes; pkg/package.sh writes the glibc that the binary needs
     depends:
       - openssl
-      - libc6 (>= 2.39)
+      - libc6 (>= @glibc@)
 
 contents:
   # the qrace-backend binary, which finds its folder through the link
