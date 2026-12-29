@@ -12,9 +12,9 @@
 
 // A minimal quantum backend: calibrates a chip, and runs OpenQASM 3 programs sent to it over HTTP.
 //
-//     dotnet run -- CHIP_FOLDER [PORT] [CLUSTER_ADDRESS]
+//     dotnet run -- CHIP_FOLDER [PORT] [CLUSTER_ADDRESS SPI_PORT]
 //
-// Without the address of a cluster, it starts a twin of the chip.
+// Without the address of a cluster and the port of the SPI rack that biases the coupler, it starts a twin of the chip.
 
 using System.Collections.Concurrent;
 using System.Globalization;
@@ -29,7 +29,9 @@ using Tuner = Qrace.Tuner;
 var folder = args[0];
 var port = args.Length > 1 ? int.Parse(args[1]) : 8000;
 using var twin = args.Length > 2 ? null : StartTwin(folder);
-Serve(new Backend(new Device(folder, twin?.ClusterAddress ?? args[2])), port);
+var clusterAddress = twin?.ClusterAddress ?? args[2];
+var spiPort = twin?.RackAddresses["spi"] ?? args[3];
+Serve(new Backend(new Device(folder, clusterAddress, spiPort)), port);
 
 // Starts a twin of the chip.
 static Twin StartTwin(string folder)
@@ -181,12 +183,12 @@ class Backend
 }
 
 /// <summary>The chip: its calibrations, as OpenPulse, and the cluster that plays them.</summary>
-class Device(string folder, string address)
+class Device(string folder, string address, string spiPort)
 {
     /// <summary>What the hardware configuration calls the cluster.</summary>
     public const string ClusterName = "cluster0";
 
-    private const string LastNode = "ramsey_correction";
+    private const string LastNode = "cz_local_phases";
     private const int ReadoutShots = 200;
     private const string Unmeasured = "a program must measure each bit of c";
     private const string EmptyDevice = """{"name": "chip", "elements": {}, "edges": {}}""";
@@ -197,10 +199,13 @@ class Device(string folder, string address)
         Header + "bit[2] c; reset $0; reset $1; x $0; x $1; c[0] = measure $0; c[1] = measure $1;";
     private static readonly string[] Qubits = ["q06", "q07"];
 
+    private static readonly string[] Couplers = ["q06_q07"];
+
     private readonly Tuner.DeviceConfig deviceConfig =
         Tuner.DeviceConfig.FromFile(Path.Combine(folder, "device_config.toml"));
     private readonly Tuner.NodeConfig nodeConfig =
         Tuner.NodeConfig.FromFile(Path.Combine(folder, "node_config.toml"));
+    private readonly Tuner.SpiConfig spiConfig = Tuner.SpiConfig.FromFile(Path.Combine(folder, "spi_config.toml"));
     private readonly Tuner.HardwareConfig tunerHardware =
         Tuner.HardwareConfig.FromFile(Path.Combine(folder, "hardware.json"));
     private readonly HardwareConfig hardware = HardwareConfig.FromFile(Path.Combine(folder, "hardware.json"));
@@ -209,14 +214,17 @@ class Device(string folder, string address)
     /// <summary>What the tuner found, as JSON.</summary>
     public string Properties { get; private set; } = "{}";
 
-    /// <summary>Tunes the qubits, then the readout that tells a 0 from a 1.</summary>
+    /// <summary>Tunes the qubits and their CZ, then the readout that tells a 0 from a 1.</summary>
     public void Calibrate()
     {
         using (var session = Tuner.Session.Open(new Tuner.SessionOptions
         {
             Qubits = Qubits,
+            Couplers = Couplers,
             DeviceConfig = deviceConfig,
             NodeConfig = nodeConfig,
+            SpiConfig = spiConfig,
+            SpiPort = spiPort,
             HardwareConfig = tunerHardware,
             Clusters = new Dictionary<string, string> { [ClusterName] = address },
         }))

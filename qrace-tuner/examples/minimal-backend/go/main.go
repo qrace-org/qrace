@@ -13,9 +13,9 @@
 // Command backend is a minimal quantum backend: it calibrates a chip, and runs OpenQASM 3 programs
 // sent to it over HTTP.
 //
-//	backend CHIP_FOLDER [PORT] [CLUSTER_ADDRESS]
+//	backend CHIP_FOLDER [PORT] [CLUSTER_ADDRESS SPI_PORT]
 //
-// Without the address of a cluster, it starts a twin of the chip.
+// Without the address of a cluster and the port of the SPI rack that biases the coupler, it starts a twin of the chip.
 package main
 
 import (
@@ -33,16 +33,16 @@ import (
 	"sync"
 	"time"
 
-	tuner "github.com/qrace-org/qrace/qrace-tuner/bindings/go"
-	"github.com/qrace-org/qrace/qrace-tuner/bindings/go/twin"
 	"github.com/qrace-org/qrace/qrace-control/bindings/go/qasm"
 	"github.com/qrace-org/qrace/qrace-control/bindings/go/qblox"
 	"github.com/qrace-org/qrace/qrace-control/bindings/go/schedule"
+	tuner "github.com/qrace-org/qrace/qrace-tuner/bindings/go"
+	"github.com/qrace-org/qrace/qrace-tuner/bindings/go/twin"
 )
 
 const (
 	clusterName  = "cluster0"
-	lastNode     = "ramsey_correction"
+	lastNode     = "cz_local_phases"
 	readoutShots = 200
 	timeout      = 10 * time.Second
 	queueLength  = 1000
@@ -51,7 +51,10 @@ const (
 	readOnes     = header + "bit[2] c; reset $0; reset $1; x $0; x $1; c[0] = measure $0; c[1] = measure $1;"
 )
 
-var qubits = []string{"q06", "q07"}
+var (
+	qubits   = []string{"q06", "q07"}
+	couplers = []string{"q06_q07"}
+)
 
 var errUnmeasured = errors.New("a program must measure each bit of c")
 
@@ -64,15 +67,15 @@ func main() {
 
 // run serves the chip that the arguments name, until it fails.
 func run(arguments []string) error {
-	if len(arguments) == 0 {
-		return errors.New("usage: backend CHIP_FOLDER [PORT] [CLUSTER_ADDRESS]")
+	if len(arguments) == 0 || len(arguments) == 3 {
+		return errors.New("usage: backend CHIP_FOLDER [PORT] [CLUSTER_ADDRESS SPI_PORT]")
 	}
-	folder, port, address := arguments[0], "8000", ""
+	folder, port, address, spiPort := arguments[0], "8000", "", ""
 	if len(arguments) > 1 {
 		port = arguments[1]
 	}
-	if len(arguments) > 2 {
-		address = arguments[2]
+	if len(arguments) > 3 {
+		address, spiPort = arguments[2], arguments[3]
 	} else {
 		started, err := startTwin(folder)
 		if err != nil {
@@ -83,9 +86,9 @@ func run(arguments []string) error {
 		if err != nil {
 			return err
 		}
-		address = addresses.Cluster
+		address, spiPort = addresses.Cluster, addresses.Racks["spi"]
 	}
-	device, err := newDevice(folder, address)
+	device, err := newDevice(folder, address, spiPort)
 	if err != nil {
 		return err
 	}
@@ -234,12 +237,16 @@ type device struct {
 }
 
 // newDevice reads what is known of the chip before it is calibrated.
-func newDevice(folder, address string) (*device, error) {
+func newDevice(folder, address, spiPort string) (*device, error) {
 	deviceConfig, err := tuner.ReadDeviceConfig(filepath.Join(folder, "device_config.toml"))
 	if err != nil {
 		return nil, err
 	}
 	nodeConfig, err := tuner.ReadNodeConfig(filepath.Join(folder, "node_config.toml"))
+	if err != nil {
+		return nil, err
+	}
+	spiConfig, err := tuner.ReadSPIConfig(filepath.Join(folder, "spi_config.toml"))
 	if err != nil {
 		return nil, err
 	}
@@ -257,15 +264,18 @@ func newDevice(folder, address string) (*device, error) {
 	}
 	config := tuner.Config{
 		Qubits:         qubits,
+		Couplers:       couplers,
 		DeviceConfig:   deviceConfig,
 		NodeConfig:     nodeConfig,
+		SPIConfig:      spiConfig,
+		SPIPort:        spiPort,
 		HardwareConfig: tunerHardware,
 		Clusters:       map[string]string{clusterName: address},
 	}
 	return &device{tunerConfig: config, empty: empty, hardware: hardware}, nil
 }
 
-// calibrate tunes the qubits, then the readout that tells a 0 from a 1. It returns what the tuner
+// calibrate tunes the qubits and their CZ, then the readout that tells a 0 from a 1. It returns what the tuner
 // found, as JSON.
 func (d *device) calibrate() (json.RawMessage, error) {
 	session, err := tuner.Open(d.tunerConfig)

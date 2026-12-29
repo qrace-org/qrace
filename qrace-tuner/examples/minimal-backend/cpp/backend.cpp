@@ -12,9 +12,9 @@
 
 // A minimal quantum backend: calibrates a chip, and runs OpenQASM 3 programs sent to it over HTTP.
 //
-//     backend CHIP_FOLDER [PORT] [CLUSTER_ADDRESS]
+//     backend CHIP_FOLDER [PORT] [CLUSTER_ADDRESS SPI_PORT]
 //
-// Without the address of a cluster, it starts a twin of the chip.
+// Without the address of a cluster and the port of the SPI rack that biases the coupler, it starts a twin of the chip.
 
 #include <netinet/in.h>
 #include <sys/socket.h>
@@ -47,8 +47,9 @@
 namespace tuner = qrace::tuner;
 
 const std::vector<std::string> QUBITS = {"q06", "q07"};
+const std::vector<std::string> COUPLERS = {"q06_q07"};
 const std::string CLUSTER = "cluster0";
-const std::string LAST_NODE = "ramsey_correction";
+const std::string LAST_NODE = "cz_local_phases";
 const int READOUT_SHOTS = 200;
 const std::string UNMEASURED = "a program must measure each bit of c";
 const std::string EMPTY_DEVICE = R"({"name": "chip", "elements": {}, "edges": {}})";
@@ -118,15 +119,18 @@ std::string count_bits(const std::vector<qrace::control::AcquisitionResult>& res
 class Device {
 public:
     /// Reads what is known of the chip before it is calibrated.
-    Device(const std::string& folder, std::string address)
+    Device(const std::string& folder, std::string address, const std::string& spi_port)
         : address_(std::move(address)),
           device_config_(tuner::DeviceConfig::from_file(folder + "/device_config.toml")),
           tuner_hardware_(tuner::HardwareConfig::from_file(folder + "/hardware.json")),
           hardware_(qrace::control::HardwareConfig::from_file(folder + "/hardware.json")) {
         options_.node_config = tuner::NodeConfig::from_file(folder + "/node_config.toml");
+        options_.couplers = COUPLERS;
+        options_.spi_config = tuner::SpiConfig::from_file(folder + "/spi_config.toml");
+        options_.spi_port = spi_port;
     }
 
-    /// Tunes the qubits, then the readout that tells a 0 from a 1. Gives what the tuner found, as JSON.
+    /// Tunes the qubits and their CZ, then the readout that tells a 0 from a 1. Gives what the tuner found, as JSON.
     std::string calibrate() {
         tuner::Session session(QUBITS, device_config_, tuner_hardware_, {{CLUSTER, address_}}, options_);
         session.tune(LAST_NODE);
@@ -389,6 +393,8 @@ int main(int argument_count, char** arguments) {
             qrace::control::Wiring::from_file(folder + "/wiring.toml"),
             twin_options);
     }
-    Backend backend(Device(folder, twin ? twin->cluster_address() : options[2]));
+    const std::string address = twin ? twin->cluster_address() : options.at(2);
+    const std::string spi_port = twin ? twin->rack_addresses().at("spi") : options.at(3);
+    Backend backend(Device(folder, address, spi_port));
     serve(backend, static_cast<std::uint16_t>(port));
 }

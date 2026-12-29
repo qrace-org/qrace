@@ -33,7 +33,8 @@ from urllib.request import Request, urlopen
 FOLDER = Path(__file__).resolve().parent
 CHIP = FOLDER.parents[1] / "crates/tuner/tests/chips/two_transmons"
 SHOTS = 500
-TIMEOUT = 60.0
+# A calibration to a CZ takes the longest.
+TIMEOUT = 300.0
 BROKEN_REQUESTS = [
     b"\r\n\r\n",
     b"GET\r\n\r\n",
@@ -72,6 +73,12 @@ def check(url: str) -> None:
     assert get_share(one["counts"], 1) < 0.15, one
     print("ok      a calibrated gate")
 
+    for name in ("bell.qasm", "bell-turned.qasm"):
+        bell = run_job(url, name)["counts"]
+        assert bell.get("00", 0) + bell.get("11", 0) > 0.75 * SHOTS, (name, bell)
+        assert min(bell.get("00", 0), bell.get("11", 0)) > 0.25 * SHOTS, (name, bell)
+    print("ok      two qubits entangled by a calibrated CZ")
+
     rabi = [get_share(run_job(url, "pulse.qasm")["counts"], bit) for bit in range(10)]
     assert rabi[0] < 0.15 and rabi[5] > 0.85 and rabi[9] < 0.4, rabi
     print("ok      pulses of a program's own:", " ".join(f"{share:.2f}" for share in rabi))
@@ -87,6 +94,7 @@ def check(url: str) -> None:
 
     properties = send(url, "GET", "/dynamic-properties")
     assert set(properties["transmons"]) == {"q06", "q07"}, properties
+    assert set(properties["couplers"]) == {"q06_q07"}, properties
     assert send(url, "POST", "/recalibration/init") == {"status": "pending"}
     assert get_share(run_job(url, "one.qasm")["counts"], 0) > 0.85
     assert send(url, "GET", "/dynamic-properties") != properties, "nothing was calibrated again"

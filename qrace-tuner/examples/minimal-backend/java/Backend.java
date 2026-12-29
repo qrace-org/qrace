@@ -38,18 +38,20 @@ import qrace.tuner.HardwareConfig;
 import qrace.tuner.NodeConfig;
 import qrace.tuner.Session;
 import qrace.tuner.SessionOptions;
+import qrace.tuner.SpiConfig;
 
 /**
  * A minimal quantum backend: calibrates a chip, and runs OpenQASM 3 programs sent to it over HTTP.
  *
- * <pre>java --enable-native-access=ALL-UNNAMED Backend.java CHIP_FOLDER [PORT] [CLUSTER_ADDRESS]</pre>
+ * <pre>java --enable-native-access=ALL-UNNAMED Backend.java CHIP_FOLDER [PORT] [CLUSTER_ADDRESS SPI_PORT]</pre>
  *
- * Without the address of a cluster, it starts a twin of the chip.
+ * Without the address of a cluster and the port of the SPI rack that biases the coupler, it starts a twin of the chip.
  */
 public class Backend {
     private static final List<String> QUBITS = List.of("q06", "q07");
+    private static final List<String> COUPLERS = List.of("q06_q07");
     private static final String CLUSTER = "cluster0";
-    private static final String LAST_NODE = "ramsey_correction";
+    private static final String LAST_NODE = "cz_local_phases";
     private static final int READOUT_SHOTS = 200;
     private static final String UNMEASURED = "a program must measure each bit of c";
     private static final String EMPTY_DEVICE = "{\"name\": \"chip\", \"elements\": {}, \"edges\": {}}";
@@ -75,14 +77,14 @@ public class Backend {
         var folder = Path.of(args[0]);
         int port = args.length > 1 ? Integer.parseInt(args[1]) : 8000;
         if (args.length > 2) {
-            new Backend(new Device(folder, args[2])).serve(port);
+            new Backend(new Device(folder, args[2], args[3])).serve(port);
             return;
         }
         try (var chip = Chip.fromFile(folder.resolve("chip.toml"));
                 var wiring = Wiring.fromFile(folder.resolve("wiring.toml"))) {
             var twin = Twin.start(chip, wiring, new TwinOptions().withCluster(CLUSTER));
             Runtime.getRuntime().addShutdownHook(new Thread(twin::close));
-            new Backend(new Device(folder, twin.clusterAddress())).serve(port);
+            new Backend(new Device(folder, twin.clusterAddress(), twin.rackAddresses().get("spi"))).serve(port);
         }
     }
 
@@ -197,8 +199,10 @@ public class Backend {
     /** The chip: its calibrations, as OpenPulse, and the cluster that plays them. */
     private static class Device {
         private final String address;
+        private final String spiPort;
         private final DeviceConfig deviceConfig;
         private final NodeConfig nodeConfig;
+        private final SpiConfig spiConfig;
         private final HardwareConfig tunerHardware;
         private final qrace.control.HardwareConfig hardware;
         private String calibrations = "";
@@ -206,18 +210,22 @@ public class Backend {
         private volatile String properties = "{}";
 
         /** Reads what is known of the chip before it is calibrated. */
-        Device(Path folder, String address) throws IOException {
+        Device(Path folder, String address, String spiPort) throws IOException {
             this.address = address;
+            this.spiPort = spiPort;
             deviceConfig = DeviceConfig.fromFile(folder.resolve("device_config.toml"));
             nodeConfig = NodeConfig.fromFile(folder.resolve("node_config.toml"));
+            spiConfig = SpiConfig.fromFile(folder.resolve("spi_config.toml"));
             tunerHardware = HardwareConfig.fromFile(folder.resolve("hardware.json"));
             hardware = qrace.control.HardwareConfig.fromFile(folder.resolve("hardware.json"));
         }
 
-        /** Tunes the qubits, then the readout that tells a 0 from a 1. */
+        /** Tunes the qubits and their CZ, then the readout that tells a 0 from a 1. */
         void calibrate() {
-            var options = new SessionOptions(QUBITS, deviceConfig, tunerHardware, Map.of(CLUSTER, address));
-            try (var session = Session.open(options.withNodeConfig(nodeConfig))) {
+            var options = new SessionOptions(QUBITS, deviceConfig, tunerHardware, Map.of(CLUSTER, address))
+                .withNodeConfig(nodeConfig)
+                .withCouplers(COUPLERS, spiConfig, spiPort);
+            try (var session = Session.open(options)) {
                 session.tune(LAST_NODE);
                 calibrations = session.getDeviceFile();
                 try (var state = session.getDeviceState()) {

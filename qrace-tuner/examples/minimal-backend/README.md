@@ -33,8 +33,9 @@ cd bindings/python
 uv run python ../../examples/minimal-backend/python/backend.py ../../crates/tuner/tests/chips/two_transmons
 ```
 
-The arguments are the folder of a chip, then a port, 8000 if left out, then the address of a cluster. Without an
-address the backend starts a twin of the chip. In another terminal, from the root again:
+The arguments are the folder of a chip, then a port, 8000 if left out, then the address of a cluster and the port
+of the SPI rack that biases the coupler. Without those two the backend starts a twin of the chip. In another terminal,
+from the root again:
 
 ```shell
 curl --data-binary @examples/minimal-backend/jobs/one.qasm "localhost:8000/jobs?shots=1000"
@@ -51,7 +52,7 @@ The second answers, once the job is done:
 | --- | --- |
 | `POST /jobs?shots=1000` | Puts the program in the body in the queue, and gives the job. `shots`, 1000 if left out, is the only parameter. |
 | `GET /jobs/{job_id}` | Gives the job: its `status`, which is `pending`, `executing`, `successful` or `failed`, and its `counts` or its `error`. |
-| `GET /dynamic-properties` | Gives what the calibration found of each qubit. |
+| `GET /dynamic-properties` | Gives what the calibration found of each qubit and coupler. |
 | `POST /recalibration/init` | Calibrates the chip again, after the jobs that wait. |
 | `GET /health` | Says that the backend is up. |
 
@@ -62,9 +63,9 @@ stalls holds up the others. All but R's can be reached from their own computer a
 
 ## Programs
 
-[jobs](./jobs) has a program with a calibrated gate, one with pulses of its own, and three that are refused. A program
-includes `device.inc`, which has the calibrations, and measures into each bit of its one register, `bit[n] c`. Bits
-after the last one that is measured are left out of the counts.
+[jobs](./jobs) has a program with a calibrated gate, one that entangles two qubits with a CZ, one with pulses of its
+own, and three that are refused. A program includes `device.inc`, which has the calibrations, and measures into each bit
+of its one register, `bit[n] c`. Bits after the last one that is measured are left out of the counts.
 
 ```openqasm
 OPENQASM 3;
@@ -79,7 +80,8 @@ c[0] = measure $0;
 
 ## How it works
 
-1. A `Session` of the tuner finds each qubit's frequencies and pulses, and writes them as `defcal`s.
+1. A `Session` of the tuner finds each qubit's frequencies and pulses, and the CZ of their coupler, and writes them as
+   `defcal`s.
 2. The backend measures each qubit in 0 and in 1. The line halfway between the two is written into the `defcal` of
    `measure`, so that the cluster itself gives a 0 or a 1.
 3. A job's program is compiled with those calibrations as `device.inc`, and run on the cluster.

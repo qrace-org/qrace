@@ -12,17 +12,18 @@
 
 // A minimal quantum backend: calibrates a chip, and runs OpenQASM 3 programs sent to it over HTTP.
 //
-//     swift run backend CHIP_FOLDER [PORT] [CLUSTER_ADDRESS]
+//     swift run backend CHIP_FOLDER [PORT] [CLUSTER_ADDRESS SPI_PORT]
 //
-// Without the address of a cluster, it starts a twin of the chip.
+// Without the address of a cluster and the port of the SPI rack that biases the coupler, it starts a twin of the chip.
 
 import Foundation
 import QraceControl
 import QraceTuner
 
 let qubits = ["q06", "q07"]
+let couplers = ["q06_q07"]
 let clusterName = "cluster0"
-let lastNode = "ramsey_correction"
+let lastNode = "cz_local_phases"
 let readoutShots = 200
 let emptyDevice = #"{"name": "chip", "elements": {}, "edges": {}}"#
 let header = #"OPENQASM 3; defcalgrammar "openpulse"; include "device.inc";"#
@@ -63,30 +64,37 @@ struct UnmeasuredError: Error, CustomStringConvertible {
 /// The chip: its calibrations, as OpenPulse, and the cluster that plays them.
 actor Device {
     private let address: String
+    private let spiPort: String
     private let deviceConfig: QraceTuner.DeviceConfig
     private let nodeConfig: NodeConfig
+    private let spiConfig: SpiConfig
     private let tunerHardware: QraceTuner.HardwareConfig
     private let hardware: QraceControl.HardwareConfig
     private var calibrations = ""
     private(set) var properties = "{}"
 
     /// Reads what is known of the chip before it is calibrated.
-    init(folder: String, address: String) throws {
+    init(folder: String, address: String, spiPort: String) throws {
         self.address = address
+        self.spiPort = spiPort
         deviceConfig = try .init(contentsOfFile: folder + "/device_config.toml")
         nodeConfig = try .init(contentsOfFile: folder + "/node_config.toml")
+        spiConfig = try .init(contentsOfFile: folder + "/spi_config.toml")
         tunerHardware = try .init(contentsOfFile: folder + "/hardware.json")
         hardware = try .init(contentsOfFile: folder + "/hardware.json")
     }
 
-    /// Tunes the qubits, then the readout that tells a 0 from a 1.
+    /// Tunes the qubits and their CZ, then the readout that tells a 0 from a 1.
     func calibrate() async throws {
         let session = try await Session(
             qubits: qubits,
             deviceConfig: deviceConfig,
             hardwareConfig: tunerHardware,
             clusters: [clusterName: address],
-            nodeConfig: nodeConfig
+            nodeConfig: nodeConfig,
+            couplers: couplers,
+            spiConfig: spiConfig,
+            spiPort: spiPort
         )
         defer { session.close() }
         _ = try await session.tune(lastNode)
@@ -318,7 +326,8 @@ let arguments = CommandLine.arguments
 let folder = arguments[1]
 let port = arguments.count > 2 ? UInt16(arguments[2])! : 8000
 if arguments.count > 3 {
-    try await serve(Backend(device: Device(folder: folder, address: arguments[3])), port: port)
+    let device = try Device(folder: folder, address: arguments[3], spiPort: arguments[4])
+    try await serve(Backend(device: device), port: port)
 } else {
     let twin = try Twin(
         chip: Chip(contentsOfFile: folder + "/chip.toml"),
@@ -326,5 +335,6 @@ if arguments.count > 3 {
         options: TwinOptions(cluster: clusterName)
     )
     defer { twin.stop() }
-    try await serve(Backend(device: Device(folder: folder, address: twin.clusterAddress)), port: port)
+    let device = try Device(folder: folder, address: twin.clusterAddress, spiPort: twin.rackAddresses["spi"]!)
+    try await serve(Backend(device: device), port: port)
 }

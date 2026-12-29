@@ -12,9 +12,9 @@
 
 """A minimal quantum backend: calibrates a chip, and runs OpenQASM 3 programs sent to it over HTTP.
 
-    python backend.py CHIP_FOLDER [PORT] [CLUSTER_ADDRESS]
+    python backend.py CHIP_FOLDER [PORT] [CLUSTER_ADDRESS SPI_PORT]
 
-Without the address of a cluster, it starts a twin of the chip.
+Without the address of a cluster and the port of the SPI rack that biases the coupler, it starts a twin of the chip.
 """
 
 import cmath
@@ -29,12 +29,13 @@ from urllib.parse import parse_qs, urlsplit
 
 from qrace import control
 from qrace.control.qblox import Cluster, HardwareConfig
+from qrace.tuner import DeviceConfig, NodeConfig, Session, SpiConfig
 from qrace.twin import Chip, Twin, Wiring
-from qrace.tuner import DeviceConfig, NodeConfig, Session
 
 QUBITS = ["q06", "q07"]
+COUPLERS = ["q06_q07"]
 CLUSTER = "cluster0"
-LAST_NODE = "ramsey_correction"
+LAST_NODE = "cz_local_phases"
 READOUT_SHOTS = 200
 UNMEASURED = "a program must measure each bit of c"
 HEADER = 'OPENQASM 3;\ndefcalgrammar "openpulse";\ninclude "device.inc";\n'
@@ -45,21 +46,26 @@ READ_ONES = "bit[2] c; reset $0; reset $1; x $0; x $1; c[0] = measure $0; c[1] =
 class Device:
     """The chip: its calibrations, as OpenPulse, and the cluster that plays them."""
 
-    def __init__(self, folder: Path, address: str) -> None:
+    def __init__(self, folder: Path, address: str, spi_port: str) -> None:
         """Reads what is known of the chip before it is calibrated."""
         self.address = address
+        self.spi_port = spi_port
         self.device_config = DeviceConfig.from_file(folder / "device_config.toml")
         self.node_config = NodeConfig.from_file(folder / "node_config.toml")
+        self.spi_config = SpiConfig.from_file(folder / "spi_config.toml")
         self.hardware_config = HardwareConfig.from_file(folder / "hardware.json")
         self.properties = "{}"
         self.calibrations = ""
 
     def calibrate(self) -> None:
-        """Tunes the qubits, then the readout that tells a 0 from a 1."""
+        """Tunes the qubits and their CZ, then the readout that tells a 0 from a 1."""
         with Session.open(
             qubits=QUBITS,
+            couplers=COUPLERS,
             device_config=self.device_config,
             node_config=self.node_config,
+            spi_config=self.spi_config,
+            spi_port=self.spi_port,
             hardware_config=self.hardware_config,
             clusters={CLUSTER: self.address},
         ) as session:
@@ -186,11 +192,11 @@ def main() -> None:
     folder = Path(sys.argv[1])
     port = int(sys.argv[2]) if len(sys.argv) > 2 else 8000
     if len(sys.argv) > 3:
-        serve(Device(folder, sys.argv[3]), port)
+        serve(Device(folder, sys.argv[3], sys.argv[4]), port)
         return
     chip, wiring = Chip.from_file(folder / "chip.toml"), Wiring.from_file(folder / "wiring.toml")
     with Twin.start(chip, wiring, cluster=CLUSTER) as twin:
-        serve(Device(folder, twin.cluster_address), port)
+        serve(Device(folder, twin.cluster_address, twin.rack_addresses["spi"]), port)
 
 
 def serve(device: Device, port: int) -> None:

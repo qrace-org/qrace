@@ -12,16 +12,18 @@
 
 # A minimal quantum backend: calibrates a chip, and runs OpenQASM 3 programs sent to it over HTTP.
 #
-#     Rscript backend.R CHIP_FOLDER [PORT] [CLUSTER_ADDRESS]
+#     Rscript backend.R CHIP_FOLDER [PORT] [CLUSTER_ADDRESS SPI_PORT]
 #
-# Without the address of a cluster, it starts a twin of the chip. R does one thing at a time, so a job is done before
-# the request for it is answered. Its server can be reached from the network, as R cannot listen on this computer alone.
+# Without the address of a cluster and the port of the SPI rack that biases the coupler, it starts a twin of the chip.
+# R does one thing at a time, so a job is done before the request for it is answered. Its server can be reached from the
+# network, as R cannot listen on this computer alone.
 
 library(qrace.tuner)
 
 QUBITS <- c("q06", "q07")
+COUPLERS <- "q06_q07"
 CLUSTER <- "cluster0"
-LAST_NODE <- "ramsey_correction"
+LAST_NODE <- "cz_local_phases"
 READOUT_SHOTS <- 200
 UNMEASURED <- "a program must measure each bit of c"
 MONTH <- 30 * 24 * 3600
@@ -33,11 +35,13 @@ READ_ONES <- "bit[2] c; reset $0; reset $1; x $0; x $1; c[0] = measure $0; c[1] 
 REASONS <- c("200" = "OK", "201" = "Created", "202" = "Accepted", "400" = "Bad Request", "404" = "Not Found")
 
 # Reads what is known of the chip before it is calibrated.
-new_device <- function(folder, address) {
+new_device <- function(folder, address, spi_port) {
   list(
     address = address,
+    spi_port = spi_port,
     device_config = read_device_config(file.path(folder, "device_config.toml")),
     node_config = read_node_config(file.path(folder, "node_config.toml")),
+    spi_config = read_spi_config(file.path(folder, "spi_config.toml")),
     tuner_hardware = read_hardware_config(file.path(folder, "hardware.json")),
     hardware = qrace.control::read_hardware_config(file.path(folder, "hardware.json")),
     properties = "{}",
@@ -45,14 +49,17 @@ new_device <- function(folder, address) {
   )
 }
 
-# Tunes the qubits, then the readout that tells a 0 from a 1, and gives the device with what was found.
+# Tunes the qubits and their CZ, then the readout that tells a 0 from a 1, and gives the device with what was found.
 calibrate <- function(device) {
   session <- session_open(
     qubits = QUBITS,
+    couplers = COUPLERS,
     device_config = device$device_config,
     hardware_config = device$tuner_hardware,
     clusters = setNames(device$address, CLUSTER),
-    node_config = device$node_config
+    node_config = device$node_config,
+    spi_config = device$spi_config,
+    spi_port = device$spi_port
   )
   on.exit(close(session))
   session_tune(session, LAST_NODE)
@@ -103,15 +110,16 @@ run_program <- function(device, program, shots) {
 }
 
 # Serves the chip that the command line names.
-main <- function(folder, port = "8000", address = NULL) {
+main <- function(folder, port = "8000", address = NULL, spi_port = NULL) {
   if (is.null(address)) {
     chip <- qrace.control::read_chip(file.path(folder, "chip.toml"))
     wiring <- qrace.control::read_wiring(file.path(folder, "wiring.toml"))
     twin <- qrace.control::twin_start(chip, wiring, cluster = CLUSTER)
     on.exit(close(twin))
     address <- twin$cluster_address
+    spi_port <- twin$rack_addresses[["spi"]]
   }
-  serve(try_calibrate(new_device(folder, address)), as.integer(port))
+  serve(try_calibrate(new_device(folder, address, spi_port)), as.integer(port))
 }
 
 # Answers requests until the program is stopped.

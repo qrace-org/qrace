@@ -18,8 +18,9 @@ import 'package:qrace_control/qrace_control.dart' as control;
 import 'package:qrace_tuner/qrace_tuner.dart';
 
 const qubits = ['q06', 'q07'];
+const couplers = ['q06_q07'];
 const clusterName = 'cluster0';
-const lastNode = 'ramsey_correction';
+const lastNode = 'cz_local_phases';
 const readoutShots = 200;
 const unmeasured = 'a program must measure each bit of c';
 const emptyDevice = '{"name": "chip", "elements": {}, "edges": {}}';
@@ -32,14 +33,14 @@ const readOnes =
 
 /// A minimal quantum backend: calibrates a chip, and runs OpenQASM 3 programs sent to it over HTTP.
 ///
-///     dart run backend.dart CHIP_FOLDER [PORT] [CLUSTER_ADDRESS]
+///     dart run backend.dart CHIP_FOLDER [PORT] [CLUSTER_ADDRESS SPI_PORT]
 ///
-/// Without the address of a cluster, it starts a twin of the chip.
+/// Without the address of a cluster and the port of the SPI rack that biases the coupler, it starts a twin of the chip.
 Future<void> main(List<String> arguments) async {
   final folder = arguments[0];
   final port = arguments.length > 1 ? int.parse(arguments[1]) : 8000;
   if (arguments.length > 2) {
-    return serve(Device(folder, arguments[2]), port);
+    return serve(Device(folder, arguments[2], arguments[3]), port);
   }
   final twin = await control.Twin.start(
     control.Chip.fromFile('$folder/chip.toml'),
@@ -47,7 +48,10 @@ Future<void> main(List<String> arguments) async {
     cluster: clusterName,
   );
   try {
-    await serve(Device(folder, twin.clusterAddress), port);
+    await serve(
+      Device(folder, twin.clusterAddress, twin.rackAddresses['spi']!),
+      port,
+    );
   } finally {
     await twin.stop();
   }
@@ -56,26 +60,32 @@ Future<void> main(List<String> arguments) async {
 /// The chip: its calibrations, as OpenPulse, and the cluster that plays them.
 class Device {
   /// Reads what is known of the chip before it is calibrated.
-  Device(String folder, this.address)
+  Device(String folder, this.address, this.spiPort)
     : deviceConfig = DeviceConfig.fromFile('$folder/device_config.toml'),
       nodeConfig = NodeConfig.fromFile('$folder/node_config.toml'),
+      spiConfig = SpiConfig.fromFile('$folder/spi_config.toml'),
       tunerHardware = HardwareConfig.fromFile('$folder/hardware.json'),
       hardware = control.HardwareConfig.fromFile('$folder/hardware.json');
 
   final String address;
+  final String spiPort;
   final DeviceConfig deviceConfig;
   final NodeConfig nodeConfig;
+  final SpiConfig spiConfig;
   final HardwareConfig tunerHardware;
   final control.HardwareConfig hardware;
   String properties = '{}';
   String calibrations = '';
 
-  /// Tunes the qubits, then the readout that tells a 0 from a 1.
+  /// Tunes the qubits and their CZ, then the readout that tells a 0 from a 1.
   Future<void> calibrate() async {
     final session = await Session.open(
       qubits: qubits,
+      couplers: couplers,
       deviceConfig: deviceConfig,
       nodeConfig: nodeConfig,
+      spiConfig: spiConfig,
+      spiPort: spiPort,
       hardwareConfig: tunerHardware,
       clusters: {clusterName: address},
     );

@@ -12,9 +12,9 @@
 
 // A minimal quantum backend: calibrates a chip, and runs OpenQASM 3 programs sent to it over HTTP.
 //
-//     node backend.mjs CHIP_FOLDER [PORT] [CLUSTER_ADDRESS]
+//     node backend.mjs CHIP_FOLDER [PORT] [CLUSTER_ADDRESS SPI_PORT]
 //
-// Without the address of a cluster, it starts a twin of the chip.
+// Without the address of a cluster and the port of the SPI rack that biases the coupler, it starts a twin of the chip.
 
 import { createServer } from 'node:http';
 import { join } from 'node:path';
@@ -22,11 +22,12 @@ import { text } from 'node:stream/consumers';
 
 import * as control from '@qrace/control';
 import { Chip, Twin, Wiring } from '@qrace/control/twin';
-import { DeviceConfig, HardwareConfig, NodeConfig, Session } from '@qrace/tuner';
+import { DeviceConfig, HardwareConfig, NodeConfig, Session, SpiConfig } from '@qrace/tuner';
 
 const QUBITS = ['q06', 'q07'];
+const COUPLERS = ['q06_q07'];
 const CLUSTER = 'cluster0';
-const LAST_NODE = 'ramsey_correction';
+const LAST_NODE = 'cz_local_phases';
 const READOUT_SHOTS = 200;
 const UNMEASURED = 'a program must measure each bit of c';
 const EMPTY_DEVICE = '{"name": "chip", "elements": {}, "edges": {}}';
@@ -40,20 +41,25 @@ class Device {
   calibrations = '';
 
   /** Reads what is known of the chip before it is calibrated. */
-  constructor(folder, address) {
+  constructor(folder, address, spiPort) {
     this.address = address;
+    this.spiPort = spiPort;
     this.deviceConfig = DeviceConfig.fromFile(join(folder, 'device_config.toml'));
     this.nodeConfig = NodeConfig.fromFile(join(folder, 'node_config.toml'));
+    this.spiConfig = SpiConfig.fromFile(join(folder, 'spi_config.toml'));
     this.tunerHardware = HardwareConfig.fromFile(join(folder, 'hardware.json'));
     this.hardware = control.HardwareConfig.fromFile(join(folder, 'hardware.json'));
   }
 
-  /** Tunes the qubits, then the readout that tells a 0 from a 1. */
+  /** Tunes the qubits and their CZ, then the readout that tells a 0 from a 1. */
   async calibrate() {
     const session = await Session.open({
       qubits: QUBITS,
+      couplers: COUPLERS,
       deviceConfig: this.deviceConfig,
       nodeConfig: this.nodeConfig,
+      spiConfig: this.spiConfig,
+      spiPort: this.spiPort,
       hardwareConfig: this.tunerHardware,
       clusters: { [CLUSTER]: this.address },
     });
@@ -141,15 +147,16 @@ class Backend {
 
 /** Serves the chip that the command line names. */
 async function main() {
-  const [folder, port = '8000', address] = process.argv.slice(2);
+  const [folder, port = '8000', address, spiPort] = process.argv.slice(2);
   if (address) {
-    serve(new Device(folder, address), Number(port));
+    serve(new Device(folder, address, spiPort), Number(port));
     return;
   }
   const chip = Chip.fromFile(join(folder, 'chip.toml'));
   const wiring = Wiring.fromFile(join(folder, 'wiring.toml'));
   const twin = await Twin.start(chip, wiring, { cluster: CLUSTER });
-  serve(new Device(folder, twin.clusterAddress), Number(port)).on('close', () => twin.stop());
+  const device = new Device(folder, twin.clusterAddress, twin.rackAddresses.get('spi'));
+  serve(device, Number(port)).on('close', () => twin.stop());
 }
 
 /** Answers requests until the program is stopped. */

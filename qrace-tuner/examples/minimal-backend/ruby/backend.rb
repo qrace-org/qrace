@@ -12,9 +12,9 @@
 
 # A minimal quantum backend: calibrates a chip, and runs OpenQASM 3 programs sent to it over HTTP.
 #
-#     ruby backend.rb CHIP_FOLDER [PORT] [CLUSTER_ADDRESS]
+#     ruby backend.rb CHIP_FOLDER [PORT] [CLUSTER_ADDRESS SPI_PORT]
 #
-# Without the address of a cluster, it starts a twin of the chip.
+# Without the address of a cluster and the port of the SPI rack that biases the coupler, it starts a twin of the chip.
 
 require 'json'
 require 'socket'
@@ -24,8 +24,9 @@ require 'qrace/control'
 require 'qrace/tuner'
 
 QUBITS = %w[q06 q07].freeze
+COUPLERS = ['q06_q07'].freeze
 CLUSTER = 'cluster0'
-LAST_NODE = 'ramsey_correction'
+LAST_NODE = 'cz_local_phases'
 READOUT_SHOTS = 200
 UNMEASURED = 'a program must measure each bit of c'
 EMPTY_DEVICE = '{"name": "chip", "elements": {}, "edges": {}}'
@@ -39,22 +40,27 @@ class Device
   attr_reader :properties
 
   # Reads what is known of the chip before it is calibrated.
-  def initialize(folder, address)
+  def initialize(folder, address, spi_port)
     @address = address
+    @spi_port = spi_port
     @device_config = Qrace::Tuner::DeviceConfig.from_file("#{folder}/device_config.toml")
     @node_config = Qrace::Tuner::NodeConfig.from_file("#{folder}/node_config.toml")
+    @spi_config = Qrace::Tuner::SpiConfig.from_file("#{folder}/spi_config.toml")
     @tuner_hardware = Qrace::Tuner::HardwareConfig.from_file("#{folder}/hardware.json")
     @hardware = Qrace::Control::HardwareConfig.from_file("#{folder}/hardware.json")
     @properties = '{}'
     @calibrations = ''
   end
 
-  # Tunes the qubits, then the readout that tells a 0 from a 1.
+  # Tunes the qubits and their CZ, then the readout that tells a 0 from a 1.
   def calibrate
     Qrace::Tuner::Session.open(
       qubits: QUBITS,
+      couplers: COUPLERS,
       device_config: @device_config,
       node_config: @node_config,
+      spi_config: @spi_config,
+      spi_port: @spi_port,
       hardware_config: @tuner_hardware,
       clusters: { CLUSTER => @address }
     ) do |session|
@@ -136,14 +142,14 @@ end
 
 # Serves the chip that the command line names.
 def main
-  folder, port, address = ARGV
+  folder, port, address, spi_port = ARGV
   port = Integer(port || 8000)
-  return serve(Device.new(folder, address), port) if address
+  return serve(Device.new(folder, address, spi_port), port) if address
 
   chip = Qrace::Control::Chip.from_file("#{folder}/chip.toml")
   wiring = Qrace::Control::Wiring.from_file("#{folder}/wiring.toml")
   Qrace::Control::Twin.start(chip, wiring, cluster: CLUSTER) do |twin|
-    serve(Device.new(folder, twin.cluster_address), port)
+    serve(Device.new(folder, twin.cluster_address, twin.rack_addresses.fetch('spi')), port)
   end
 end
 
