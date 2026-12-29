@@ -309,7 +309,7 @@ export class Job {
 
   /**
    * Waits until the job has ended, and gives what its circuits measured. A job that failed or
-   * was cancelled is rejected with an `QraceError` that says why.
+   * was cancelled is rejected with a `QraceError` that says why.
    */
   async result(options: ResultOptions = {}): Promise<JobResult> {
     checkOptions(options, 'options', ['signal']);

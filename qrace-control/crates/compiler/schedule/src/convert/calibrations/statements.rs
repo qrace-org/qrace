@@ -461,7 +461,7 @@ fn get_given_name<'a>(
 /// An annotation of this library: itself, its keyword in full, and what follows the keyword.
 ///
 /// In a calibration the keyword of an annotation ends at its first dot, so that
-/// `@qrace.port q0:res` has the keyword `qrace-control` and the command `.port q0:res`.
+/// `@qrace.port q0:res` has the keyword `qrace` and the command `.port q0:res`.
 fn get_annotation(annotation: &Annotation) -> Option<(&Annotation, String, &str)> {
     let command = annotation.command.as_deref().unwrap_or_default();
     if annotation.keyword == ANNOTATIONS && command.starts_with('.') {

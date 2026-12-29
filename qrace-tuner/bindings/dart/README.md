@@ -31,7 +31,7 @@ Future<void> main() async {
 }
 ```
 
-The files are in `crates/tuner/tests/chips/two_transmons` of qrace-tuner's repository. The reference,
+The files are in `crates/tuner/tests/chips/two_transmons` of qrace-tuner. The reference,
 `docs/src/reference/dart.md`, has the rest.
 
 | Folder | What it is |

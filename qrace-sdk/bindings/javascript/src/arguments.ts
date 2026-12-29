@@ -14,7 +14,7 @@
 /**
  * What an argument must be, checked before it reaches the library: JavaScript would turn a value
  * of another type into a number, and run something else than was asked. Each check gives the
- * value back, or throws an `QraceError` that names the argument.
+ * value back, or throws a `QraceError` that names the argument.
  */
 
 import { QraceError } from './errors.js';

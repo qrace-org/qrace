@@ -105,7 +105,7 @@ pub unsafe extern "C" fn qrace_control_qblox_close(cluster: *mut QraceControlQbl
 ///
 /// # Safety
 ///
-/// `cluster` must be an open handle. `identity` must point to memory an `QraceControlIdentity` can be
+/// `cluster` must be an open handle. `identity` must point to memory a `QraceControlIdentity` can be
 /// written to.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn qrace_control_qblox_get_identity(
@@ -151,7 +151,7 @@ pub unsafe extern "C" fn qrace_control_qblox_get_module_count(
 ///
 /// # Safety
 ///
-/// `cluster` must be an open handle. `module` must point to memory an `QraceControlModule` can be written
+/// `cluster` must be an open handle. `module` must point to memory a `QraceControlModule` can be written
 /// to.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn qrace_control_qblox_get_module(
@@ -592,7 +592,7 @@ pub unsafe extern "C" fn qrace_control_qblox_get_module_parameter(
     }))
 }
 
-/// The parameter an `QraceControlModuleParameter` names, of the output, input or oscillator at `index`.
+/// The parameter a `QraceControlModuleParameter` names, of the output, input or oscillator at `index`.
 fn get_parameter(parameter: QraceControlModuleParameter, index: u32) -> ModuleParameter {
     use QraceControlModuleParameter::*;
     match parameter {

@@ -165,7 +165,7 @@ and the transport knows nothing of schedules.
 - **Stateful things are opaque handles**: a connection to an instrument is created, used and closed through
   functions.
 - **Documents are opaque handles too**: a configuration, a schedule or instructions is read from text once,
-  with its format given as an `QraceControlFormat`, and checked fully there; what compiles or runs takes the handles.
+  with its format given as a `QraceControlFormat`, and checked fully there; what compiles or runs takes the handles.
 - **Every function returns a status code.** The message for the last error on the calling thread is read with a
   separate function.
 - **qrace-control frees what qrace-control allocates.** Every buffer it returns has a matching free function.

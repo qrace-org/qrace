@@ -41,7 +41,7 @@ pub enum QraceControlOutputType {
     QRACE_CONTROL_OUTPUT_BIT = 5,
 }
 
-/// What one `output` is in each repetition. Its pointers are into an `QraceControlOutputs`, and valid
+/// What one `output` is in each repetition. Its pointers are into a `QraceControlOutputs`, and valid
 /// until that is freed.
 #[repr(C)]
 #[derive(Debug)]
@@ -141,7 +141,7 @@ pub unsafe extern "C" fn qrace_control_outputs_get_count(
 ///
 /// # Safety
 ///
-/// `outputs` must be a handle from `qrace_control_compute_outputs`, and `output` must point to memory an
+/// `outputs` must be a handle from `qrace_control_compute_outputs`, and `output` must point to memory a
 /// `QraceControlOutput` can be written to.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn qrace_control_outputs_get(

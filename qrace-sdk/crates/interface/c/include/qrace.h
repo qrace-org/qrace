@@ -389,7 +389,7 @@ QraceStatus qrace_prepare_state(const struct QraceComplex *amplitudes,
 
 // Writes to *info what the server said of the backend when it was asked for it.
 //
-// backend must be a handle of a backend, and info must point to memory an QraceBackendInfo can
+// backend must be a handle of a backend, and info must point to memory a QraceBackendInfo can
 // be written to.
 QraceStatus qrace_backend_get_info(const struct QraceBackend *backend,
                                    struct QraceBackendInfo *info);
@@ -696,7 +696,7 @@ QraceStatus qrace_counts_get_count(const struct QraceCounts *counts, size_t *cou
 // Writes to *entry the key at index, from 0, and its count. The keys are in their order
 // as text: 00 before 01.
 //
-// counts must be a handle of counts, and entry must point to memory an QraceCount can be
+// counts must be a handle of counts, and entry must point to memory a QraceCount can be
 // written to.
 QraceStatus qrace_counts_get(const struct QraceCounts *counts,
                              size_t index,
@@ -919,14 +919,14 @@ QraceStatus qrace_job_get_id(const struct QraceJob *job, const char **job_id);
 
 // Asks the server how far the job is, and writes it to *job_status.
 //
-// job must be a handle of a job, and job_status must point to memory an QraceJobStatus can be
+// job must be a handle of a job, and job_status must point to memory a QraceJobStatus can be
 // written to.
 QraceStatus qrace_job_get_status(const struct QraceJob *job, enum QraceJobStatus *job_status);
 
 // Waits until the job has ended, or for timeout seconds, and writes to *job_status how far it
 // is then. A job that has not ended is no failure: it may be waited for again.
 //
-// job must be a handle of a job, and job_status must point to memory an QraceJobStatus can be
+// job must be a handle of a job, and job_status must point to memory a QraceJobStatus can be
 // written to.
 QraceStatus qrace_job_wait(const struct QraceJob *job,
                            double timeout,
@@ -1167,7 +1167,7 @@ QraceStatus qrace_sparse_pauli_op_get_term_count(const struct QraceSparsePauliOp
 // Writes to *term the Pauli string at index, from 0, and its number. They are in the order
 // they were given in.
 //
-// observable must be a handle of an observable, and term must point to memory an
+// observable must be a handle of an observable, and term must point to memory a
 // QracePauliTerm can be written to.
 QraceStatus qrace_sparse_pauli_op_get_term(const struct QraceSparsePauliOp *observable,
                                            size_t index,
@@ -1388,7 +1388,7 @@ QraceStatus qrace_quantum_circuit_get_qreg_count(const struct QraceQuantumCircui
 // Writes to *qreg the quantum register at index, from 0. The registers are in the order
 // of their qubits: those of a program that names hardware qubits come first, $0 and up.
 //
-// circuit must be a handle of a circuit, and qreg must point to memory an QraceRegister
+// circuit must be a handle of a circuit, and qreg must point to memory a QraceRegister
 // can be written to.
 QraceStatus qrace_quantum_circuit_get_qreg(const struct QraceQuantumCircuit *circuit,
                                            size_t index,
@@ -1404,7 +1404,7 @@ QraceStatus qrace_quantum_circuit_get_creg_count(const struct QraceQuantumCircui
 // Writes to *creg the classical register at index, from 0. The registers are in the order
 // of their bits.
 //
-// circuit must be a handle of a circuit, and creg must point to memory an QraceRegister
+// circuit must be a handle of a circuit, and creg must point to memory a QraceRegister
 // can be written to.
 QraceStatus qrace_quantum_circuit_get_creg(const struct QraceQuantumCircuit *circuit,
                                            size_t index,
@@ -1635,7 +1635,7 @@ QraceStatus qrace_statevector_get_amplitudes(const struct QraceStatevector *stat
 //
 // An index past the last amplitude is QRACE_INVALID_INPUT.
 //
-// statevector must be a handle of a state, and amplitude must point to memory an
+// statevector must be a handle of a state, and amplitude must point to memory a
 // QraceComplex can be written to.
 QraceStatus qrace_statevector_get_amplitude(const struct QraceStatevector *statevector,
                                             size_t index,
@@ -1799,7 +1799,7 @@ QraceStatus qrace_target_get_coupling_count(const struct QraceTarget *target, si
 
 // Writes to *coupling the coupling at an index.
 //
-// target must be a handle of a target, and coupling must point to memory an QraceCoupling can
+// target must be a handle of a target, and coupling must point to memory a QraceCoupling can
 // be written to.
 QraceStatus qrace_target_get_coupling(const struct QraceTarget *target,
                                       size_t index,

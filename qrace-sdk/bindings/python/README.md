@@ -19,7 +19,7 @@ It runs on Linux with glibc 2.34 or later (x86_64 or arm64), and on macOS (arm64
 | Folder | What it is |
 | --- | --- |
 | `src/`, `examples/` | The package, written by hand over the low layer |
-| `generated/` | The low layer, from qrace.control's wrapper generator. Do not edit it: change the C ABI, or the generator |
+| `generated/` | The low layer, from qrace-control's wrapper generator. Do not edit it: change the C ABI, or the generator |
 | `src/qrace/_native/` | The library, built by `scripts/build-library.sh` |
 
 Build and test it here, with Rust and [uv](https://docs.astral.sh/uv/):

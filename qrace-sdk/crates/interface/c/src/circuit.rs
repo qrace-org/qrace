@@ -28,7 +28,7 @@ use crate::text::{get_c_string, get_text, get_texts, put_text};
 /// of its place among the bits.
 pub struct QraceQuantumCircuit {
     pub(crate) circuit: QuantumCircuit,
-    /// The names of the registers as C reads text, which an `QraceRegister` points to.
+    /// The names of the registers as C reads text, which a `QraceRegister` points to.
     pub(crate) qreg_names: Vec<CString>,
     pub(crate) creg_names: Vec<CString>,
     /// The names of the parameters, which a caller is given as they are here.

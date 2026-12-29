@@ -6,21 +6,21 @@ to understand the authentication flow.
 
 ## Authentication between backend and frontend
 
-### How MSS authenticates the backend's
+### How MSS authenticates backends
 
-the backend should be able to send events like 'initialized', 'recalibrated', 'job_updated', along with fresh data like
+The backend should be able to send events like 'initialized', 'recalibrated', 'job_updated', along with fresh data like
 device parameters, calibration data and job results.
 
 - In order for only authentic backends to send data to MSS, we use the backend's `QRACE_BACKEND_PRIVATE_KEY_FILE` (RSA) PEM file to sign
   websocket connections to MSS.
-- MSS on the other end has the public key of each the backend, at its `[[backends]]` entry's `public_key_path`, and a list of
-  all allowed the backend's in its config file.
+- MSS on the other end has the public key of each backend, at its `[[backends]]` entry's `public_key_path`, and a list of
+  all allowed backends in its config file.
 - Each websocket connection to the `/devices/ws/{device-name}` must have a number of custom headers and a signature
     - `x-id` (contains name of device)
     - `x-request-id` (contains random secret that is always different for each request)
     - `x-signature` (contains the signed `<x-id>-<x-request-id>-<x-timestamp>`)
     - `x-timestamp` (contains the timestamp when the signature was made. the signature is valid for only a given time-to-live)
-- MSS checks this signature using that the backend's public key.  
+- MSS checks this signature using that backend's public key.  
   It must have been generated with the private key of the device of the given `{device-name}` and it must not be expired.  
   Otherwise, the connection is rejected.
 
@@ -37,9 +37,9 @@ MSS should be able to send data and request for other data from the backend.
     - `x-mss-is-admin` (contains the 'True' if the user, from whom the original request in MSS came)
 - The signed secret is `<x-mss-user-id>|<x-mss-request-id>|<x-mss-timestamp>|<x-mss-is-admin, or empty>|<HTTP method>|<URL path>`,
   so the headers cannot be given admin or moved to another route
-- the backend validates this signature using MSS's public key at `QRACE_BACKEND_MSS_PUBLIC_KEY_PATH`. It rejects requests with invalid
+- The backend validates this signature using MSS's public key at `QRACE_BACKEND_MSS_PUBLIC_KEY_PATH`. It rejects requests with invalid
   signatures, and those whose timestamp is in the future or older than `QRACE_BACKEND_MSS_NONCE_TTL` seconds.
-- the backend accepts each `x-mss-request-id` once: it claims the nonce in its SQL database, for `QRACE_BACKEND_MSS_NONCE_TTL` seconds,
+- The backend accepts each `x-mss-request-id` once: it claims the nonce in its SQL database, for `QRACE_BACKEND_MSS_NONCE_TTL` seconds,
   before the route runs, so a request cannot be replayed while it is in flight, nor after the backend restarts.
 
 ## Job tokens
@@ -47,7 +47,7 @@ MSS should be able to send data and request for other data from the backend.
 A user's SDK uploads a job to the backend directly, not through MSS, so it needs a credential of its own.
 
 - MSS asks for one with `POST /token`, signed as above, naming the user and the job's id.
-- the backend creates the user if it does not know them, and returns a JWT for that job alone: its `sub` is the user's id, its
+- The backend creates the user if it does not know them, and returns a JWT for that job alone: its `sub` is the user's id, its
   `job` the job's id, and it expires after `QRACE_BACKEND_JWT_TTL` seconds. It is signed with `QRACE_BACKEND_JWT_SECRET` and encrypted with
   MSS's public key, so that only MSS can read it.
 - MSS decrypts the token and hands it to the user, whose SDK sends it as `Authorization: Bearer <token>` with the job

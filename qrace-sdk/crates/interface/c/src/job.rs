@@ -77,7 +77,7 @@ pub unsafe extern "C" fn qrace_job_get_id(
 ///
 /// # Safety
 ///
-/// `job` must be a handle of a job, and `job_status` must point to memory an `QraceJobStatus` can be
+/// `job` must be a handle of a job, and `job_status` must point to memory a `QraceJobStatus` can be
 /// written to.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn qrace_job_get_status(
@@ -98,7 +98,7 @@ pub unsafe extern "C" fn qrace_job_get_status(
 ///
 /// # Safety
 ///
-/// `job` must be a handle of a job, and `job_status` must point to memory an `QraceJobStatus` can be
+/// `job` must be a handle of a job, and `job_status` must point to memory a `QraceJobStatus` can be
 /// written to.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn qrace_job_wait(

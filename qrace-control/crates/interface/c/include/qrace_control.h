@@ -126,7 +126,7 @@ typedef enum QraceControlBinMode {
   QRACE_CONTROL_BIN_MODE_DISTRIBUTION = 2,
 } QraceControlBinMode;
 
-// Which arrays of an `QraceControlAcquisitionResult` hold its values.
+// Which arrays of a `QraceControlAcquisitionResult` hold its values.
 typedef enum QraceControlValuesKind {
   // Points in the IQ plane: `values` is I and `imaginary` is Q.
   QRACE_CONTROL_VALUES_IQ = 0,
@@ -334,7 +334,7 @@ typedef struct QraceControlSpiRack QraceControlSpiRack;
 // A schedule whose operations each have a time, checked.
 typedef struct QraceControlTimedSchedule QraceControlTimedSchedule;
 
-// A sequencer's status. Its pointers are into an `QraceControlSequencerReport`, and valid until that is
+// A sequencer's status. Its pointers are into a `QraceControlSequencerReport`, and valid until that is
 // freed; a list of no flags is null, with a count of 0.
 typedef struct QraceControlSequencerStatus {
   enum QraceControlSequencerStatuses status;
@@ -360,7 +360,7 @@ typedef struct QraceControlScopePath {
 } QraceControlScopePath;
 
 // One named acquisition of a sequencer, in the layout qblox-instruments returns. Its pointers are
-// into an `QraceControlAcquisitions`, and valid until that is freed; an empty array is null, with a length
+// into a `QraceControlAcquisitions`, and valid until that is freed; an empty array is null, with a length
 // of 0. A bin nothing was acquired into is NaN, with an `avg_cnt` of 0.
 typedef struct QraceControlAcquisition {
   // Zero-terminated.
@@ -397,9 +397,9 @@ typedef struct QraceControlPlacement {
   double rel_time;
   // The label of the operation it is placed against, or null for the one before it.
   const char *ref_op;
-  // An `QraceControlReferencePoint`, or 0 for the end.
+  // A `QraceControlReferencePoint`, or 0 for the end.
   uint32_t ref_pt;
-  // An `QraceControlReferencePoint`, or 0 for the start.
+  // A `QraceControlReferencePoint`, or 0 for the start.
   uint32_t ref_pt_new;
 } QraceControlPlacement;
 
@@ -414,7 +414,7 @@ typedef struct QraceControlTimingConstraint {
 } QraceControlTimingConstraint;
 
 // A value that replaces the device configuration's for one gate, by qblox-scheduler's name,
-// such as `amp180`. `kind`, an `QraceControlOverrideKind`, says which of the values it is.
+// such as `amp180`. `kind`, a `QraceControlOverrideKind`, says which of the values it is.
 typedef struct QraceControlDeviceOverride {
   // Zero-terminated.
   const char *name;
@@ -431,7 +431,7 @@ typedef struct QraceControlComplex {
   double im;
 } QraceControlComplex;
 
-// What one acquisition label measured. Its pointers are into an `QraceControlResults`, and valid until
+// What one acquisition label measured. Its pointers are into a `QraceControlResults`, and valid until
 // that is freed; those of arrays a kind of values does not use are null, with a length of 0. A
 // value nothing was acquired for is NaN.
 typedef struct QraceControlAcquisitionResult {
@@ -456,7 +456,7 @@ typedef struct QraceControlAcquisitionResult {
   size_t trace_count;
 } QraceControlAcquisitionResult;
 
-// What one `output` is in each repetition. Its pointers are into an `QraceControlOutputs`, and valid
+// What one `output` is in each repetition. Its pointers are into a `QraceControlOutputs`, and valid
 // until that is freed.
 typedef struct QraceControlOutput {
   // The name of the variable, zero-terminated.
@@ -540,7 +540,7 @@ extern "C" {
 //
 // # Safety
 //
-// `report` must be a handle of a sequencer's report, and `status` must point to memory an
+// `report` must be a handle of a sequencer's report, and `status` must point to memory a
 // `QraceControlSequencerStatus` can be written to.
 QraceControlStatus qrace_control_sequencer_report_get(const struct QraceControlSequencerReport *report,
                                                       struct QraceControlSequencerStatus *status);
@@ -567,7 +567,7 @@ QraceControlStatus qrace_control_acquisitions_get_count(const struct QraceContro
 // # Safety
 //
 // `acquisitions` must be a handle from `qrace_control_qblox_get_acquisitions`, and `acquisition` must point
-// to memory an `QraceControlAcquisition` can be written to.
+// to memory a `QraceControlAcquisition` can be written to.
 QraceControlStatus qrace_control_acquisitions_get(const struct QraceControlAcquisitions *acquisitions,
                                                   size_t index,
                                                   struct QraceControlAcquisition *acquisition);
@@ -584,7 +584,7 @@ void qrace_control_acquisitions_free(struct QraceControlAcquisitions *acquisitio
 //
 // # Safety
 //
-// `channels` must be a handle of a channel map, and `map` must point to memory an
+// `channels` must be a handle of a channel map, and `map` must point to memory a
 // `QraceControlChannelMap` can be written to.
 QraceControlStatus qrace_control_channels_get(const struct QraceControlChannels *channels,
                                               struct QraceControlChannelMap *map);
@@ -1001,7 +1001,7 @@ QraceControlStatus qrace_control_operation_trigger_count_distribution(const char
                                                                       struct QraceControlOperation **operation);
 
 // Makes a count of the triggers on an input compared with `threshold`: 1 for the counts
-// `feedback_trigger_condition`, an `QraceControlTriggerCondition`, names.
+// `feedback_trigger_condition`, a `QraceControlTriggerCondition`, names.
 //
 // # Safety
 //
@@ -1016,8 +1016,8 @@ QraceControlStatus qrace_control_operation_thresholded_trigger_count(const char 
                                                                      const char *feedback_trigger_label,
                                                                      struct QraceControlOperation **operation);
 
-// Makes a record of the time of one trigger on an input: the one `time_source`, an
-// `QraceControlTimeSource`, names, counted from what `time_ref`, an `QraceControlTimeRef`, names. A null clock is
+// Makes a record of the time of one trigger on an input: the one `time_source`, a
+// `QraceControlTimeSource`, names, counted from what `time_ref`, a `QraceControlTimeRef`, names. A null clock is
 // `digital`, as for each operation on a digital port. `time_ref_port` is the port whose first
 // trigger the time is counted from with `QRACE_CONTROL_TIME_REF_PORT`, and null otherwise.
 //
@@ -1180,7 +1180,7 @@ QraceControlStatus qrace_control_operation_stepped(const struct QraceControlOper
                                                    struct QraceControlOperation **stepped);
 
 // Makes an operation that does `body` `repetitions` times, one after the other, as `strategy`,
-// an `QraceControlLoopStrategy`, says. The body is copied.
+// a `QraceControlLoopStrategy`, says. The body is copied.
 //
 // # Safety
 //
@@ -1192,7 +1192,7 @@ QraceControlStatus qrace_control_operation_loop(const struct QraceControlOperati
                                                 struct QraceControlOperation **operation);
 
 // Makes an operation that does `body` only if the measurements with the `labels`, one at least,
-// came to 1 as `operator`, an `QraceControlTriggerOperator`, says: with one label, if its last
+// came to 1 as `operator`, a `QraceControlTriggerOperator`, says: with one label, if its last
 // measurement came to 1. The body is copied.
 //
 // # Safety
@@ -1358,7 +1358,7 @@ QraceControlStatus qrace_control_operation_soft_square_pulse(double amplitude,
                                                              struct QraceControlOperation **operation);
 
 // Makes a pulse of `count` samples, each at its time in `t_samples` from the start of the
-// pulse, interpolated onto the instrument's time grid as `interpolation`, an
+// pulse, interpolated onto the instrument's time grid as `interpolation`, a
 // `QraceControlInterpolation`, says. `amplitude` scales them; null is 1.
 //
 // # Safety
@@ -1431,7 +1431,7 @@ QraceControlStatus qrace_control_outputs_get_count(const struct QraceControlOutp
 //
 // # Safety
 //
-// `outputs` must be a handle from `qrace_control_compute_outputs`, and `output` must point to memory an
+// `outputs` must be a handle from `qrace_control_compute_outputs`, and `output` must point to memory a
 // `QraceControlOutput` can be written to.
 QraceControlStatus qrace_control_outputs_get(const struct QraceControlOutputs *outputs,
                                              size_t index,
@@ -1599,7 +1599,7 @@ QraceControlStatus qrace_control_conversion_options_set_device(struct QraceContr
                                                                const struct QraceControlDeviceConfig *device);
 
 // Says how a `for` over a range is converted whose passes differ only in what a loop of the
-// instrument can step: `strategy` is an `QraceControlLoopStrategy`. It is such a loop unless the
+// instrument can step: `strategy` is a `QraceControlLoopStrategy`. It is such a loop unless the
 // strategy is `QRACE_CONTROL_LOOP_STRATEGY_UNROLLED`, which writes every loop out, pass after pass.
 //
 // # Safety
@@ -1640,7 +1640,7 @@ void qrace_control_qblox_close(struct QraceControlQbloxCluster *cluster);
 //
 // # Safety
 //
-// `cluster` must be an open handle. `identity` must point to memory an `QraceControlIdentity` can be
+// `cluster` must be an open handle. `identity` must point to memory a `QraceControlIdentity` can be
 // written to.
 QraceControlStatus qrace_control_qblox_get_identity(const struct QraceControlQbloxCluster *cluster,
                                                     struct QraceControlIdentity *identity);
@@ -1658,7 +1658,7 @@ QraceControlStatus qrace_control_qblox_get_module_count(const struct QraceContro
 //
 // # Safety
 //
-// `cluster` must be an open handle. `module` must point to memory an `QraceControlModule` can be written
+// `cluster` must be an open handle. `module` must point to memory a `QraceControlModule` can be written
 // to.
 QraceControlStatus qrace_control_qblox_get_module(const struct QraceControlQbloxCluster *cluster,
                                                   size_t index,
@@ -2015,7 +2015,7 @@ QraceControlStatus qrace_control_results_get_count(const struct QraceControlResu
 //
 // # Safety
 //
-// `results` must be a handle from `qrace_control_qblox_get_results`, and `result` must point to memory an
+// `results` must be a handle from `qrace_control_qblox_get_results`, and `result` must point to memory a
 // `QraceControlAcquisitionResult` can be written to.
 QraceControlStatus qrace_control_results_get(const struct QraceControlResults *results,
                                              size_t index,
@@ -2174,7 +2174,7 @@ QraceControlStatus qrace_control_spi_rack_add_spi_module(struct QraceControlSpiR
 //
 // # Safety
 //
-// `rack` must be an open handle. `modules` must point to memory an `QraceControlSpiModules` can be
+// `rack` must be an open handle. `modules` must point to memory a `QraceControlSpiModules` can be
 // written to.
 QraceControlStatus qrace_control_spi_rack_get_modules(struct QraceControlSpiRack *rack,
                                                       struct QraceControlSpiModules *modules);
@@ -2237,7 +2237,7 @@ QraceControlStatus qrace_control_spi_rack_set_span(struct QraceControlSpiRack *r
 //
 // # Safety
 //
-// `rack` must be an open handle. `span` must point to memory an `QraceControlSpan` can be written to.
+// `rack` must be an open handle. `span` must point to memory a `QraceControlSpan` can be written to.
 QraceControlStatus qrace_control_spi_rack_get_span(struct QraceControlSpiRack *rack,
                                                    uint8_t module,
                                                    uint8_t dac,

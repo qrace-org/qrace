@@ -2611,7 +2611,7 @@ final class QraceControlLayer {
 
         /**
          * Says how a `for` over a range is converted whose passes differ only in what a loop of the
-         * instrument can step: `strategy` is an `QraceControlLoopStrategy`. It is such a loop unless the
+         * instrument can step: `strategy` is a `QraceControlLoopStrategy`. It is such a loop unless the
          * strategy is `QRACE_CONTROL_LOOP_STRATEGY_UNROLLED`, which writes every loop out, pass after pass.
          */
         public static void conversionOptionsSetLoopStrategy(QraceControlConversionOptions options, long strategy) {
@@ -2743,7 +2743,7 @@ final class QraceControlLayer {
 
         /**
          * Makes an operation that does `body` only if the measurements with the `labels`, one at least,
-         * came to 1 as `operator`, an `QraceControlTriggerOperator`, says: with one label, if its last
+         * came to 1 as `operator`, a `QraceControlTriggerOperator`, says: with one label, if its last
          * measurement came to 1. The body is copied.
          */
         public static QraceControlOperation operationConditional(QraceControlOperation body, String[] labels, long operator) {
@@ -2883,7 +2883,7 @@ final class QraceControlLayer {
 
         /**
          * Makes an operation that does `body` `repetitions` times, one after the other, as `strategy`,
-         * an `QraceControlLoopStrategy`, says. The body is copied.
+         * a `QraceControlLoopStrategy`, says. The body is copied.
          */
         public static QraceControlOperation operationLoop(QraceControlOperation body, long repetitions, long strategy) {
             try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(body)) {
@@ -2937,7 +2937,7 @@ final class QraceControlLayer {
 
         /**
          * Makes a pulse of `count` samples, each at its time in `t_samples` from the start of the
-         * pulse, interpolated onto the instrument's time grid as `interpolation`, an
+         * pulse, interpolated onto the instrument's time grid as `interpolation`, a
          * `QraceControlInterpolation`, says. `amplitude` scales them; null is 1.
          */
         public static QraceControlOperation operationNumericalPulse(QraceControlComplex[] samples, double[] tSamples, String port, String clock, QraceControlComplex amplitude, long interpolation, double phase) {
@@ -3212,7 +3212,7 @@ final class QraceControlLayer {
 
         /**
          * Makes a count of the triggers on an input compared with `threshold`: 1 for the counts
-         * `feedback_trigger_condition`, an `QraceControlTriggerCondition`, names.
+         * `feedback_trigger_condition`, a `QraceControlTriggerCondition`, names.
          */
         public static QraceControlOperation operationThresholdedTriggerCount(String port, String clock, double duration, long threshold, long feedbackTriggerCondition, String acqLabel, Boolean averageSegmentRepetitions, String feedbackTriggerLabel) {
             try (Arena arena = Arena.ofConfined()) {
@@ -3239,8 +3239,8 @@ final class QraceControlLayer {
         }
 
         /**
-         * Makes a record of the time of one trigger on an input: the one `time_source`, an
-         * `QraceControlTimeSource`, names, counted from what `time_ref`, an `QraceControlTimeRef`, names. A null clock is
+         * Makes a record of the time of one trigger on an input: the one `time_source`, a
+         * `QraceControlTimeSource`, names, counted from what `time_ref`, a `QraceControlTimeRef`, names. A null clock is
          * `digital`, as for each operation on a digital port. `time_ref_port` is the port whose first
          * trigger the time is counted from with `QRACE_CONTROL_TIME_REF_PORT`, and null otherwise.
          */
@@ -4993,7 +4993,7 @@ final class QraceControlLayer {
     }
 
     /**
-     * Which arrays of an `QraceControlAcquisitionResult` hold its values.
+     * Which arrays of a `QraceControlAcquisitionResult` hold its values.
      */
     public enum QraceControlValuesKind {
         /**
@@ -5215,7 +5215,7 @@ final class QraceControlLayer {
 
     /**
      * One named acquisition of a sequencer, in the layout qblox-instruments returns. Its pointers are
-     * into an `QraceControlAcquisitions`, and valid until that is freed; an empty array is null, with a length
+     * into a `QraceControlAcquisitions`, and valid until that is freed; an empty array is null, with a length
      * of 0. A bin nothing was acquired into is NaN, with an `avg_cnt` of 0.
      * @param name Zero-terminated.
      * @param integrationPath0 The integrated input of each path, one value per bin.
@@ -5269,7 +5269,7 @@ final class QraceControlLayer {
     }
 
     /**
-     * What one acquisition label measured. Its pointers are into an `QraceControlResults`, and valid until
+     * What one acquisition label measured. Its pointers are into a `QraceControlResults`, and valid until
      * that is freed; those of arrays a kind of values does not use are null, with a length of 0. A
      * value nothing was acquired for is NaN.
      * @param label The acquisition label, zero-terminated.
@@ -5461,7 +5461,7 @@ final class QraceControlLayer {
 
     /**
      * A value that replaces the device configuration's for one gate, by qblox-scheduler's name,
-     * such as `amp180`. `kind`, an `QraceControlOverrideKind`, says which of the values it is.
+     * such as `amp180`. `kind`, a `QraceControlOverrideKind`, says which of the values it is.
      * @param name Zero-terminated.
      * @param text Zero-terminated, or null if `kind` is not `QRACE_CONTROL_OVERRIDE_TEXT`.
      */
@@ -5540,7 +5540,7 @@ final class QraceControlLayer {
     }
 
     /**
-     * What one `output` is in each repetition. Its pointers are into an `QraceControlOutputs`, and valid
+     * What one `output` is in each repetition. Its pointers are into a `QraceControlOutputs`, and valid
      * until that is freed.
      * @param name The name of the variable, zero-terminated.
      * @param width The width in bits an int or a uint is declared with; 0 if none.
@@ -5596,8 +5596,8 @@ final class QraceControlLayer {
      * before it ends, or at the start of the schedule for the first.
      * @param label The name others refer to it by, or null.
      * @param refOp The label of the operation it is placed against, or null for the one before it.
-     * @param refPt An `QraceControlReferencePoint`, or 0 for the end.
-     * @param refPtNew An `QraceControlReferencePoint`, or 0 for the start.
+     * @param refPt A `QraceControlReferencePoint`, or 0 for the end.
+     * @param refPtNew A `QraceControlReferencePoint`, or 0 for the start.
      */
     public record QraceControlPlacement(String label, double relTime, String refOp, long refPt, long refPtNew) {
         static final MemoryLayout LAYOUT = MemoryLayout.structLayout(
@@ -5646,7 +5646,7 @@ final class QraceControlLayer {
     }
 
     /**
-     * A sequencer's status. Its pointers are into an `QraceControlSequencerReport`, and valid until that is
+     * A sequencer's status. Its pointers are into a `QraceControlSequencerReport`, and valid until that is
      * freed; a list of no flags is null, with a count of 0.
      * @param exitCode Zero on firmware that reports none.
      * @param log Zero-terminated, and empty if there is nothing in it.

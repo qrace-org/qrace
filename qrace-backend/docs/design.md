@@ -7,7 +7,7 @@ details. How to set up, test and follow the code conventions is in
 
 ## What it is
 
-`qrace-backend`, the Backend Control Computer (the backend), is the device-facing half of the
+`qrace-backend` is the device-facing half of the
 [Tergite stack](https://tergite.github.io/). It runs the jobs of one or more quantum devices:
 real ones on Qblox clusters through qrace-control, or simulated ones.
 Users reach it only to upload a job; everything else goes through MSS, the Main Service
@@ -52,10 +52,10 @@ flowchart LR
     Heavy --> Cluster
 ```
 
-the backend and MSS meet in three places:
+The backend and MSS meet in three places:
 
 1. **MSS calls the backend** over HTTP, signed with MSS's key. See [auth.md](./auth.md).
-2. **the backend tells MSS** what happened (a device started, recalibrated, a job ended) with events on
+2. **The backend tells MSS** what happened (a device started, recalibrated, a job ended) with events on
    a websocket. See [mss_events.md](./mss_events.md).
 3. **Job tokens.** MSS gets a token from the backend for each job and hands it to the user's SDK,
    which uploads the job to the backend directly with it.
@@ -109,12 +109,12 @@ The code is in three parts, so that a request can be followed down the tree:
 ```
 .
 ├── crates/
-│   ├── qrace-backend/                    # the interface
+│   ├── backend/                # the interface
 │   │   ├── openapi/            # the OpenAPI schema and its pages
 │   │   └── src/
 │   │       ├── http/           # the API: server, router, middleware, request, reply
 │   │       │   └── routes/     # a file a resource, each opening with its table of routes
-│   │       └── cli/            # the commands: start, serve, worker, check-gate-level
+│   │       └── cli/            # the commands: start, serve, worker, provision and others
 │   │           └── worker/     # the dispatcher, which hands the services to the scheduler
 │   ├── services/
 │   │   ├── access/             # users, request signatures and nonces, job tokens, registered clients

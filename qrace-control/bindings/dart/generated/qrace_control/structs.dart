@@ -19,7 +19,7 @@ import 'native.dart' as native;
 import 'runtime.dart';
 
 /// One named acquisition of a sequencer, in the layout qblox-instruments returns. Its pointers are
-/// into an `QraceControlAcquisitions`, and valid until that is freed; an empty array is null, with a length
+/// into a `QraceControlAcquisitions`, and valid until that is freed; an empty array is null, with a length
 /// of 0. A bin nothing was acquired into is NaN, with an `avg_cnt` of 0.
 final class Acquisition {
   const Acquisition({
@@ -58,7 +58,7 @@ final class Acquisition {
   }
 }
 
-/// What one acquisition label measured. Its pointers are into an `QraceControlResults`, and valid until
+/// What one acquisition label measured. Its pointers are into a `QraceControlResults`, and valid until
 /// that is freed; those of arrays a kind of values does not use are null, with a length of 0. A
 /// value nothing was acquired for is NaN.
 final class AcquisitionResult {
@@ -234,7 +234,7 @@ final class Complex {
 }
 
 /// A value that replaces the device configuration's for one gate, by qblox-scheduler's name,
-/// such as `amp180`. `kind`, an `QraceControlOverrideKind`, says which of the values it is.
+/// such as `amp180`. `kind`, a `QraceControlOverrideKind`, says which of the values it is.
 final class DeviceOverride {
   const DeviceOverride({
     this.name,
@@ -328,7 +328,7 @@ final class Module {
   }
 }
 
-/// What one `output` is in each repetition. Its pointers are into an `QraceControlOutputs`, and valid
+/// What one `output` is in each repetition. Its pointers are into a `QraceControlOutputs`, and valid
 /// until that is freed.
 final class Output {
   const Output({
@@ -385,9 +385,9 @@ final class Placement {
   final double relTime;
   /// The label of the operation it is placed against, or null for the one before it.
   final String? refOp;
-  /// An `QraceControlReferencePoint`, or 0 for the end.
+  /// A `QraceControlReferencePoint`, or 0 for the end.
   final int refPt;
-  /// An `QraceControlReferencePoint`, or 0 for the start.
+  /// A `QraceControlReferencePoint`, or 0 for the start.
   final int refPtNew;
 
   void copyTo(native.Placement target, Arena arena) {
@@ -432,7 +432,7 @@ final class ScopePath {
   }
 }
 
-/// A sequencer's status. Its pointers are into an `QraceControlSequencerReport`, and valid until that is
+/// A sequencer's status. Its pointers are into a `QraceControlSequencerReport`, and valid until that is
 /// freed; a list of no flags is null, with a count of 0.
 final class SequencerStatus {
   const SequencerStatus({

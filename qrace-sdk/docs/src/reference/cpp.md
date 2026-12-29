@@ -3,7 +3,7 @@
 The package builds, draws and simulates circuits in C++17, and fits them to a device. Its names are
 Qiskit's, spelled as they are in Python: `measure_all`, `QuantumCircuit`.
 
-> The package has no name in any registry yet. Nothing is published.
+> Nothing is published yet: build the package here.
 
 ```cpp
 #include <iostream>

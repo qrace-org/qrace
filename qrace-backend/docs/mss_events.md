@@ -1,9 +1,9 @@
 # Talking to MSS
 
-the backend and MSS talk over two channels, one in each direction:
+The backend and MSS talk over two channels, one in each direction:
 
 - **MSS → the backend**: signed HTTP calls. See [auth.md](auth.md).
-- **the backend → MSS**: events over a websocket of MSS's, `/devices/ws/{device}`. This page
+- **The backend → MSS**: events over a websocket of MSS's, `/devices/ws/{device}`. This page
   describes them. The code is in `crates/libs/mss`.
 
 MSS keeps users, projects, QPU seconds and the job's record. The backend keeps the bookings, its own
@@ -40,7 +40,7 @@ MSS never sends requests on the socket. It only answers the backend's events.
 
 ```mermaid
 flowchart LR
-    subgraph qrace-backend ["one the backend process tree serving device loke"]
+    subgraph qrace-backend ["one backend process tree serving device loke"]
       API["API<br/>MssClient for loke"]
       Heavy["heavy worker<br/>MssClient for loke"]
       Light1["light worker 1<br/>MssClient for loke"]
@@ -163,7 +163,7 @@ contract:
 - **Nothing undeclared is sent.** The device, calibration and job models declare every field
   they send and drop any other.
 - **Changes are additive.** A new field is optional with a default, so an MSS without it
-  ignores it and an older the backend without it is still read. A field is never renamed, retyped or
+  ignores it and an older backend without it is still read. A field is never renamed, retyped or
   removed in one release: it is deprecated for one release first.
 - **In order**: add the field here and in the spec; then MSS copies the spec
   (its `dev/openapi/sync.sh`), regenerates its models and stores the field; then the SDK

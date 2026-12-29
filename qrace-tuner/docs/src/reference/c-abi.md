@@ -82,7 +82,7 @@ int main(void) {
 
 They are qrace-control's.
 
-- **Every function returns an `QraceTunerStatus`**, but those that cannot fail. `QRACE_TUNER_OK` is 0. On
+- **Every function returns a `QraceTunerStatus`**, but those that cannot fail. `QRACE_TUNER_OK` is 0. On
   anything else, `qrace_tuner_last_error_message()` returns the reason: a string the library owns, never null,
   valid until the calling thread next calls the library. Do not free it. A call that succeeds leaves it as
   it was.
@@ -121,7 +121,7 @@ or `QRACE_CONTROL_FORMAT_TOML`, defined alike in qrace-control's headers; a form
 
 ## The session's configuration
 
-`qrace_tuner_session_config_new(qubits, qubit_count, device_config, hardware_config, &config)` makes an
+`qrace_tuner_session_config_new(qubits, qubit_count, device_config, hardware_config, &config)` makes a
 `QraceTunerSessionConfig` of what every session needs: the qubits to tune, numbered from 0 in this order in the
 device file, and the two configurations. Each of these says one thing more, its name after
 `qrace_tuner_session_config_`:
@@ -167,7 +167,7 @@ A tune, `QraceTunerTune`, is gone through event by event. `qrace_tuner_tune_adva
 next, and waits for it: a node starts, or has run. `has_event` is false once every node has run. A failure that ends
 the tune early is the status of the call that would have given the next event.
 
-`qrace_tuner_tune_get_event(tune, &event)` fills an `QraceTunerEvent`: `kind` is `QRACE_TUNER_STARTED` or
+`qrace_tuner_tune_get_event(tune, &event)` fills a `QraceTunerEvent`: `kind` is `QRACE_TUNER_STARTED` or
 `QRACE_TUNER_FINISHED`, and `node` and `elements` name the node and what it runs for, valid until the next
 `qrace_tuner_tune_advance`. `qrace_tuner_tune_get_run(tune, &run)` gives the run of a node that has finished.
 
@@ -180,12 +180,12 @@ has been told is in hand, and runs.
 ### Runs and fits
 
 A run, `QraceTunerRun`, is a node's outcome for each element: `qrace_tuner_run_get_count` and
-`qrace_tuner_run_get(run, index, &outcome)` fill an `QraceTunerOutcome`. Its `status` is `QRACE_TUNER_OK`, or that of why
+`qrace_tuner_run_get(run, index, &outcome)` fill a `QraceTunerOutcome`. Its `status` is `QRACE_TUNER_OK`, or that of why
 the element is not calibrated, with its `message`. `qrace_tuner_run_get_fits(run, index, &fits)` gives what the analysis
 of a calibrated element found, and `qrace_tuner_run_get_dataset(run, &dataset)` what the node measured. A run is freed
 with `qrace_tuner_run_free`.
 
-`qrace_tuner_fits_get_count` and `qrace_tuner_fits_get(fits, index, &fit)` fill an `QraceTunerFit`: its `name`, its
+`qrace_tuner_fits_get_count` and `qrace_tuner_fits_get(fits, index, &fit)` fill a `QraceTunerFit`: its `name`, its
 `value`, and its standard `error` where `has_error` is true. Fits are freed with `qrace_tuner_fits_free`. A
 list, such as a coupler's crossings, is a fit `name[]`, its length, and a fit `name[i]` of each item:
 `control_qubit_crossing_points[]`, `control_qubit_crossing_points[0]`.
@@ -194,8 +194,8 @@ list, such as a coupler's crossings, is a fit `name[]`, its length, and a fit `n
 
 A dataset, `QraceTunerDataset`, is what a node measured, from a run or read from the folder a session with an
 `output` recorded it in. `qrace_tuner_dataset_get_attributes` gives its attributes as a JSON object;
-`qrace_tuner_dataset_get_axis_count` and `qrace_tuner_dataset_get_axis` fill an `QraceTunerAxis`, its name, values
-and attributes; `qrace_tuner_dataset_get_variable_count` and `qrace_tuner_dataset_get_variable` fill an
+`qrace_tuner_dataset_get_axis_count` and `qrace_tuner_dataset_get_axis` fill a `QraceTunerAxis`, its name, values
+and attributes; `qrace_tuner_dataset_get_variable_count` and `qrace_tuner_dataset_get_variable` fill a
 `QraceTunerVariable`, its name, the names of its axes, its values and attributes. A variable's values are in C
 order over its axes, the last varying fastest: `length` is the product of the axes' lengths. A complex
 variable, of I and Q, has `real` and `imaginary`; a real one has `imaginary` null. The numbers are the
@@ -211,13 +211,13 @@ defined.
 | --- | --- |
 | `qrace_tuner_twin_chip_read(text, format, &chip)` | Reads and checks qrace-control's chip of a twin, JSON, YAML or TOML; `_to_json` and `_free` as a document's. |
 | `qrace_tuner_twin_wiring_read(text, format, &wiring)` | The same of its wiring, whose values are checked too. |
-| `qrace_tuner_twin_start(chip, wiring, options, &twin)` | Starts a twin on free local ports; `options` is an `QraceTunerTwinOptions` or null for the defaults. |
+| `qrace_tuner_twin_start(chip, wiring, options, &twin)` | Starts a twin on free local ports; `options` is a `QraceTunerTwinOptions` or null for the defaults. |
 | `qrace_tuner_twin_get_cluster_address(twin, &address)` | The cluster's `HOST:PORT`, for the session's configuration. |
 | `qrace_tuner_twin_get_rack_count(twin, &count)`, `qrace_tuner_twin_get_rack(twin, index, &rack)` | Each SPI rack's name and `socket://HOST:PORT`, for the session's `spi_port`. |
 | `qrace_tuner_twin_stop(twin)` | Stops the twin and frees it. Null is ignored. |
 
 `QraceTunerTwinOptions` holds the cluster's name in the wiring, `cluster` if null; its port, 0 for a free one;
-a `seed` of the noise, the chip's if null; `modules`, an `QraceTunerModule` type by slot; and the `idn` it
+a `seed` of the noise, the chip's if null; `modules`, a `QraceTunerModule` type by slot; and the `idn` it
 answers. The twin holds copies of the chip and the wiring.
 
 ### Stopping

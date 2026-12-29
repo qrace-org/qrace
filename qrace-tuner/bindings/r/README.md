@@ -26,7 +26,7 @@ close(session)
 close(twin)
 ```
 
-The files are in `crates/tuner/tests/chips/two_transmons` of qrace-tuner's repository. The reference,
+The files are in `crates/tuner/tests/chips/two_transmons` of qrace-tuner. The reference,
 `docs/src/reference/r.md`, has the rest.
 
 | Folder | What it is |

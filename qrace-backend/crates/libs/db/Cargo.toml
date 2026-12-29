@@ -1,6 +1,6 @@
 [package]
 name = "qrace-backend-db"
-description = "The SQL database of the Backend Control Computer"
+description = "The SQL database of the backend"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

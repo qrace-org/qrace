@@ -270,7 +270,7 @@ An `AbortSignal` as `signal` ends a wait, and the job goes on. All that asks the
 
 ## Errors
 
-What the library refuses is thrown as an `QraceError`:
+What the library refuses is thrown as a `QraceError`:
 
 ```js
 import { QraceError, QuantumCircuit } from 'qrace';

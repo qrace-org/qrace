@@ -56,7 +56,7 @@ pub unsafe extern "C" fn qrace_quantum_circuit_get_qreg_count(
 ///
 /// # Safety
 ///
-/// `circuit` must be a handle of a circuit, and `qreg` must point to memory an `QraceRegister`
+/// `circuit` must be a handle of a circuit, and `qreg` must point to memory a `QraceRegister`
 /// can be written to.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn qrace_quantum_circuit_get_qreg(
@@ -97,7 +97,7 @@ pub unsafe extern "C" fn qrace_quantum_circuit_get_creg_count(
 ///
 /// # Safety
 ///
-/// `circuit` must be a handle of a circuit, and `creg` must point to memory an `QraceRegister`
+/// `circuit` must be a handle of a circuit, and `creg` must point to memory a `QraceRegister`
 /// can be written to.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn qrace_quantum_circuit_get_creg(

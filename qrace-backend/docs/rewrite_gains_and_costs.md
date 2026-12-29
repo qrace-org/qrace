@@ -5,7 +5,7 @@ gained, in numbers where they were measured, and what it cost. The behaviour of 
 compared before the Python was removed; that record is [python_parity.md](./python_parity.md).
 
 All figures are from an Apple M1 Pro (8 cores, 16 GB) with macOS 27.3. Speed and memory were
-compared at commit 5b8b69d, the last to hold both backends; size, build and test times compare
+compared at commit 9326f4aa, the last to hold both backends; size, build and test times compare
 the last release in Python with the first in Rust.
 
 ## In short
@@ -56,7 +56,7 @@ a tenth, both are given.
 | `POST /jobs` of 10 circuits, a second | 261 | 1,280–1,950 | 5 to 7 times |
 
 `dev/perf/` went with the Python, as it runs both backends. To measure again, from a checkout
-of commit 5b8b69d, the last to hold both:
+of commit 9326f4aa, the last to hold both:
 
     cargo build --release -p qrace-backend
     uv run --frozen python -m dev.perf.rust_api target/release/qrace-backend
@@ -92,7 +92,7 @@ change.
 
 The comparisons in [python_parity.md](./python_parity.md) ran the two backends side by side.
 With the Python removed, they, and `dev/perf/`, can only be run again from a checkout of commit
-5b8b69d. What keeps the behaviour fixed from now on are the references recorded from Python in
+9326f4aa. What keeps the behaviour fixed from now on are the references recorded from Python in
 `tests/fixtures/reference`, the schedule snapshot in `tests/fixtures/schedule_snapshots` and the
 Rust tests, 423 against Python's 1172. What keeps speed and memory from slipping is the
 performance suite, `crates/backend/tests/performance.rs`: it takes the measures above of the Rust

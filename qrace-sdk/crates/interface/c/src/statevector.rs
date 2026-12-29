@@ -288,7 +288,7 @@ pub unsafe extern "C" fn qrace_statevector_get_amplitudes(
         let handle = unsafe { get(statevector, "statevector") }?;
         let values = handle.statevector.amplitudes();
         // A `Complex64` is laid out as C lays out a struct of a real and an imaginary double,
-        // which is what an `QraceComplex` is: the amplitudes are read where they are, not copied.
+        // which is what a `QraceComplex` is: the amplitudes are read where they are, not copied.
         let first = values.as_ptr().cast::<QraceComplex>();
         let names = ["amplitudes", "amplitude_count"];
         // SAFETY: as the caller guarantees.
@@ -303,7 +303,7 @@ pub unsafe extern "C" fn qrace_statevector_get_amplitudes(
 ///
 /// # Safety
 ///
-/// `statevector` must be a handle of a state, and `amplitude` must point to memory an
+/// `statevector` must be a handle of a state, and `amplitude` must point to memory a
 /// `QraceComplex` can be written to.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn qrace_statevector_get_amplitude(

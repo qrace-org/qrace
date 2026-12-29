@@ -648,7 +648,7 @@
     },
     {
       "name": "QraceControlValuesKind",
-      "docs": "Which arrays of an `QraceControlAcquisitionResult` hold its values.",
+      "docs": "Which arrays of a `QraceControlAcquisitionResult` hold its values.",
       "variants": [
         {
           "name": "QRACE_CONTROL_VALUES_IQ",
@@ -686,7 +686,7 @@
   "structs": [
     {
       "name": "QraceControlAcquisition",
-      "docs": "One named acquisition of a sequencer, in the layout qblox-instruments returns. Its pointers are\ninto an `QraceControlAcquisitions`, and valid until that is freed; an empty array is null, with a length\nof 0. A bin nothing was acquired into is NaN, with an `avg_cnt` of 0.",
+      "docs": "One named acquisition of a sequencer, in the layout qblox-instruments returns. Its pointers are\ninto a `QraceControlAcquisitions`, and valid until that is freed; an empty array is null, with a length\nof 0. A bin nothing was acquired into is NaN, with an `avg_cnt` of 0.",
       "is_input": false,
       "is_output": true,
       "fields": [
@@ -786,7 +786,7 @@
     },
     {
       "name": "QraceControlAcquisitionResult",
-      "docs": "What one acquisition label measured. Its pointers are into an `QraceControlResults`, and valid until\nthat is freed; those of arrays a kind of values does not use are null, with a length of 0. A\nvalue nothing was acquired for is NaN.",
+      "docs": "What one acquisition label measured. Its pointers are into a `QraceControlResults`, and valid until\nthat is freed; those of arrays a kind of values does not use are null, with a length of 0. A\nvalue nothing was acquired for is NaN.",
       "is_input": true,
       "is_output": true,
       "fields": [
@@ -984,7 +984,7 @@
     },
     {
       "name": "QraceControlDeviceOverride",
-      "docs": "A value that replaces the device configuration's for one gate, by qblox-scheduler's name,\nsuch as `amp180`. `kind`, an `QraceControlOverrideKind`, says which of the values it is.",
+      "docs": "A value that replaces the device configuration's for one gate, by qblox-scheduler's name,\nsuch as `amp180`. `kind`, a `QraceControlOverrideKind`, says which of the values it is.",
       "is_input": true,
       "is_output": false,
       "fields": [
@@ -1092,7 +1092,7 @@
     },
     {
       "name": "QraceControlOutput",
-      "docs": "What one `output` is in each repetition. Its pointers are into an `QraceControlOutputs`, and valid\nuntil that is freed.",
+      "docs": "What one `output` is in each repetition. Its pointers are into a `QraceControlOutputs`, and valid\nuntil that is freed.",
       "is_input": false,
       "is_output": true,
       "fields": [
@@ -1196,13 +1196,13 @@
         },
         {
           "name": "ref_pt",
-          "docs": "An `QraceControlReferencePoint`, or 0 for the end.",
+          "docs": "A `QraceControlReferencePoint`, or 0 for the end.",
           "type": "u32",
           "pass": "value"
         },
         {
           "name": "ref_pt_new",
-          "docs": "An `QraceControlReferencePoint`, or 0 for the start.",
+          "docs": "A `QraceControlReferencePoint`, or 0 for the start.",
           "type": "u32",
           "pass": "value"
         }
@@ -1246,7 +1246,7 @@
     },
     {
       "name": "QraceControlSequencerStatus",
-      "docs": "A sequencer's status. Its pointers are into an `QraceControlSequencerReport`, and valid until that is\nfreed; a list of no flags is null, with a count of 0.",
+      "docs": "A sequencer's status. Its pointers are into a `QraceControlSequencerReport`, and valid until that is\nfreed; a list of no flags is null, with a count of 0.",
       "is_input": false,
       "is_output": true,
       "fields": [
@@ -2227,7 +2227,7 @@
     },
     {
       "name": "qrace_control_conversion_options_set_loop_strategy",
-      "docs": "Says how a `for` over a range is converted whose passes differ only in what a loop of the\ninstrument can step: `strategy` is an `QraceControlLoopStrategy`. It is such a loop unless the\nstrategy is `QRACE_CONTROL_LOOP_STRATEGY_UNROLLED`, which writes every loop out, pass after pass.",
+      "docs": "Says how a `for` over a range is converted whose passes differ only in what a loop of the\ninstrument can step: `strategy` is a `QraceControlLoopStrategy`. It is such a loop unless the\nstrategy is `QRACE_CONTROL_LOOP_STRATEGY_UNROLLED`, which writes every loop out, pass after pass.",
       "is_long": false,
       "returns": "status",
       "parameters": [
@@ -2544,7 +2544,7 @@
     },
     {
       "name": "qrace_control_operation_conditional",
-      "docs": "Makes an operation that does `body` only if the measurements with the `labels`, one at least,\ncame to 1 as `operator`, an `QraceControlTriggerOperator`, says: with one label, if its last\nmeasurement came to 1. The body is copied.",
+      "docs": "Makes an operation that does `body` only if the measurements with the `labels`, one at least,\ncame to 1 as `operator`, a `QraceControlTriggerOperator`, says: with one label, if its last\nmeasurement came to 1. The body is copied.",
       "is_long": false,
       "returns": "status",
       "parameters": [
@@ -2860,7 +2860,7 @@
     },
     {
       "name": "qrace_control_operation_loop",
-      "docs": "Makes an operation that does `body` `repetitions` times, one after the other, as `strategy`,\nan `QraceControlLoopStrategy`, says. The body is copied.",
+      "docs": "Makes an operation that does `body` `repetitions` times, one after the other, as `strategy`,\na `QraceControlLoopStrategy`, says. The body is copied.",
       "is_long": false,
       "returns": "status",
       "parameters": [
@@ -2997,7 +2997,7 @@
     },
     {
       "name": "qrace_control_operation_numerical_pulse",
-      "docs": "Makes a pulse of `count` samples, each at its time in `t_samples` from the start of the\npulse, interpolated onto the instrument's time grid as `interpolation`, an\n`QraceControlInterpolation`, says. `amplitude` scales them; null is 1.",
+      "docs": "Makes a pulse of `count` samples, each at its time in `t_samples` from the start of the\npulse, interpolated onto the instrument's time grid as `interpolation`, a\n`QraceControlInterpolation`, says. `amplitude` scales them; null is 1.",
       "is_long": false,
       "returns": "status",
       "parameters": [
@@ -3651,7 +3651,7 @@
     },
     {
       "name": "qrace_control_operation_thresholded_trigger_count",
-      "docs": "Makes a count of the triggers on an input compared with `threshold`: 1 for the counts\n`feedback_trigger_condition`, an `QraceControlTriggerCondition`, names.",
+      "docs": "Makes a count of the triggers on an input compared with `threshold`: 1 for the counts\n`feedback_trigger_condition`, a `QraceControlTriggerCondition`, names.",
       "is_long": false,
       "returns": "status",
       "parameters": [
@@ -3731,7 +3731,7 @@
     },
     {
       "name": "qrace_control_operation_timetag",
-      "docs": "Makes a record of the time of one trigger on an input: the one `time_source`, an\n`QraceControlTimeSource`, names, counted from what `time_ref`, an `QraceControlTimeRef`, names. A null clock is\n`digital`, as for each operation on a digital port. `time_ref_port` is the port whose first\ntrigger the time is counted from with `QRACE_CONTROL_TIME_REF_PORT`, and null otherwise.",
+      "docs": "Makes a record of the time of one trigger on an input: the one `time_source`, a\n`QraceControlTimeSource`, names, counted from what `time_ref`, a `QraceControlTimeRef`, names. A null clock is\n`digital`, as for each operation on a digital port. `time_ref_port` is the port whose first\ntrigger the time is counted from with `QRACE_CONTROL_TIME_REF_PORT`, and null otherwise.",
       "is_long": false,
       "returns": "status",
       "parameters": [

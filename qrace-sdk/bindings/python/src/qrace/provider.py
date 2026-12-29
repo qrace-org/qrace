@@ -190,7 +190,7 @@ class Job(Held[api.Job]):
     def result(self) -> JobResult:
         """Waits until the job has ended, and gives what its circuits measured.
 
-        A job that failed or was cancelled raises an `QraceError` that says why.
+        A job that failed or was cancelled raises a `QraceError` that says why.
         """
         self.wait()
         with api.job_get_result(self._handle) as result:

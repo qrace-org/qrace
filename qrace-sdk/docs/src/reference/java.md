@@ -45,7 +45,7 @@ That makes `bindings/java/packages`, a Maven repository. A project of yours take
 
 ```kotlin
 repositories {
-    maven { url = uri("<path of the repository>/bindings/java/packages") }
+    maven { url = uri("<path of the repository>/qrace-sdk/bindings/java/packages") }
 }
 
 dependencies {
@@ -312,7 +312,7 @@ slow to answer is waited for first.
 
 ## Errors
 
-What the library refuses is thrown as an `QraceException`, which is unchecked:
+What the library refuses is thrown as a `QraceException`, which is unchecked:
 
 ```java
 try (QuantumCircuit circuit = QuantumCircuit.fromQasm("qubit q;\nh q")) {

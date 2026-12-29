@@ -1,6 +1,6 @@
 [package]
 name = "qrace-backend-circuits"
-description = "A device's circuits, as the Backend Control Computer reads and compiles them"
+description = "A device's circuits, as the backend reads and compiles them"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

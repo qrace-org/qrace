@@ -211,7 +211,7 @@ never reads a file the caller did not name. tergite-tuner's `.env` has no counte
   while the node runs.
 - **SPI configuration**: tergite-tuner's `spi_config.toml`. Which module and output of a rack biases which
   coupler.
-- **Hardware configuration**: `qblox-scheduler`'s, handed to qrace_control as it is.
+- **Hardware configuration**: `qblox-scheduler`'s, handed to qrace-control as it is.
 - **The session**: which qubits and couplers, the target node, the addresses of the instruments, an earlier
   run's results to start from, and where to write.
 
@@ -282,7 +282,7 @@ Wrappers follow qrace-control's: Python with PyO3, Go with cgo, adding their lan
 Python's binds the Rust crate, Go's the C ABI. A configuration is a type of each language, which Rust reads
 and checks as it is made; a dataset is numpy arrays in Python and slices in Go, a fit a value and its error.
 Python's takes qrace-control's own hardware configuration and uses qrace-control's own twin, from qrace-control's Python
-package. Go's cannot import qrace-control's Go module, whose packages link libraries inside qrace-control's checkout,
+package. Go's cannot import qrace-control's Go module, whose packages link libraries inside this repository,
 so the C ABI reads the hardware configuration, and a twin's chip and wiring behind its `twin` feature, itself;
 qrace-control's Go values marshal to what it reads.
 

@@ -388,7 +388,7 @@ QraceTwinStatus qrace_twin_start(const struct QraceTwinChip *chip,
 //
 // # Safety
 //
-// `twin` must be a handle of a running twin. `addresses` must point to memory an
+// `twin` must be a handle of a running twin. `addresses` must point to memory a
 // `QraceTwinAddresses` can be written to.
 QraceTwinStatus qrace_twin_get_addresses(const struct QraceControlTwin *twin,
                                          struct QraceTwinAddresses *addresses);
@@ -442,7 +442,7 @@ QraceTwinStatus qrace_twin_chip_new(const struct QraceTwinChipValues *values,
 //
 // # Safety
 //
-// `chip` must be a handle of a chip, and `values` must point to memory an `QraceTwinChipValues` can
+// `chip` must be a handle of a chip, and `values` must point to memory a `QraceTwinChipValues` can
 // be written to.
 QraceTwinStatus qrace_twin_chip_get_values(const struct QraceTwinChip *chip,
                                            struct QraceTwinChipValues *values);
@@ -462,7 +462,7 @@ QraceTwinStatus qrace_twin_wiring_new(const struct QraceTwinWiringValues *values
 //
 // # Safety
 //
-// `wiring` must be a handle of a wiring, and `values` must point to memory an
+// `wiring` must be a handle of a wiring, and `values` must point to memory a
 // `QraceTwinWiringValues` can be written to.
 QraceTwinStatus qrace_twin_wiring_get_values(const struct QraceTwinWiring *wiring,
                                              struct QraceTwinWiringValues *values);

@@ -723,7 +723,7 @@ struct Convert<TriggerOperator> {
     }
 };
 
-/// Which arrays of an `QraceControlAcquisitionResult` hold its values.
+/// Which arrays of a `QraceControlAcquisitionResult` hold its values.
 enum class ValuesKind {
     /// Points in the IQ plane: `values` is I and `imaginary` is Q.
     iq = 0,

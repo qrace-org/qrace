@@ -197,7 +197,7 @@ pub unsafe extern "C" fn qrace_control_operation_soft_square_pulse(
 }
 
 /// Makes a pulse of `count` samples, each at its time in `t_samples` from the start of the
-/// pulse, interpolated onto the instrument's time grid as `interpolation`, an
+/// pulse, interpolated onto the instrument's time grid as `interpolation`, a
 /// `QraceControlInterpolation`, says. `amplitude` scales them; null is 1.
 ///
 /// # Safety

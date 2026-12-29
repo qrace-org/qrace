@@ -32,7 +32,7 @@ use crate::text::{get_c_string, get_texts};
 /// count's key are and as Qiskit writes one.
 pub struct QraceSparsePauliOp {
     pub(crate) operator: SparsePauliOp,
-    /// Each string as C reads text, which an `QracePauliTerm` points to, and its number.
+    /// Each string as C reads text, which a `QracePauliTerm` points to, and its number.
     terms: Vec<(CString, f64)>,
 }
 
@@ -140,7 +140,7 @@ pub unsafe extern "C" fn qrace_sparse_pauli_op_get_term_count(
 ///
 /// # Safety
 ///
-/// `observable` must be a handle of an observable, and `term` must point to memory an
+/// `observable` must be a handle of an observable, and `term` must point to memory a
 /// `QracePauliTerm` can be written to.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn qrace_sparse_pauli_op_get_term(

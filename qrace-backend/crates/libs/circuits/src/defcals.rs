@@ -50,7 +50,7 @@ pub fn add_pulse_calibration(
 }
 
 /// The frames a device's pulse-level jobs may play on, and the defcals of its x, sx, rz and cz,
-/// each playing what a job's gate of that name plays on qrace_control; none of either for a device
+/// each playing what a job's gate of that name plays on qrace-control; none of either for a device
 /// without a calibration
 pub fn get_pulse_calibration(
     config: &BackendConfig,

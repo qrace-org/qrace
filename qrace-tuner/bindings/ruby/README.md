@@ -27,7 +27,7 @@ Qrace::Control::Twin.start(chip, wiring, cluster: 'cluster0') do |twin|
 end
 ```
 
-The files are in `crates/tuner/tests/chips/two_transmons` of qrace-tuner's repository. The reference,
+The files are in `crates/tuner/tests/chips/two_transmons` of qrace-tuner. The reference,
 `docs/src/reference/ruby.md`, has the rest.
 
 | Folder | What it is |

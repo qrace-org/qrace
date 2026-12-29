@@ -3,7 +3,7 @@
 The package builds, draws and simulates circuits in Ruby, and fits them to a device. Its names are Qiskit's, as they are
 in Python.
 
-> The gem has no name in any registry yet. Nothing is published.
+> Nothing is published yet: build the package here.
 
 ```ruby
 require 'qrace'

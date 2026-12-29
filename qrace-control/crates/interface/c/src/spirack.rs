@@ -223,7 +223,7 @@ pub unsafe extern "C" fn qrace_control_spi_rack_add_spi_module(
 ///
 /// # Safety
 ///
-/// `rack` must be an open handle. `modules` must point to memory an `QraceControlSpiModules` can be
+/// `rack` must be an open handle. `modules` must point to memory a `QraceControlSpiModules` can be
 /// written to.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn qrace_control_spi_rack_get_modules(
@@ -348,7 +348,7 @@ pub unsafe extern "C" fn qrace_control_spi_rack_set_span(
 ///
 /// # Safety
 ///
-/// `rack` must be an open handle. `span` must point to memory an `QraceControlSpan` can be written to.
+/// `rack` must be an open handle. `span` must point to memory a `QraceControlSpan` can be written to.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn qrace_control_spi_rack_get_span(
     rack: *mut QraceControlSpiRack,

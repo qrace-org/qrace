@@ -1,6 +1,6 @@
 [package]
 name = "qrace-backend-supervisor"
-description = "The supervisor that runs the Backend Control Computer's API and workers"
+description = "The supervisor that runs the backend's API and workers"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

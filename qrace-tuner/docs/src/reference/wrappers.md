@@ -9,7 +9,7 @@ and slices in Go; what it found is a value and its standard error.
 
 ## Python
 
-`bindings/python` is the package `qrace_tuner`, which needs Python 3.10, numpy and qrace-control's own
+`bindings/python` is the package `qrace-tuner`, imported as `qrace.tuner`, which needs Python 3.10, numpy and qrace-control's own
 Python package, `qrace-control`, of the same version. uv builds both with maturin:
 
 ```shell
@@ -109,7 +109,7 @@ The tuner's Python package depends on qrace-control's, of the same version. A se
 takes `qrace.control.qblox.HardwareConfig`, which a caller already has from qrace-control, rather than a hardware
 configuration of its own; the twin is qrace-control's, already typed, rather than a second one. The two are
 separate extension modules, so one cannot reach into the other's Rust value: the session checks that the
-hardware configuration is an `qrace.control.qblox.HardwareConfig`, has it write its JSON, and reads that again as
+hardware configuration is a `qrace.control.qblox.HardwareConfig`, has it write its JSON, and reads that again as
 qrace-control reads it. The JSON is the value qrace-control checked, crossing between two Rust libraries; no caller
 writes it.
 
@@ -194,9 +194,9 @@ NaN and the infinities included.
 ### Why not qrace-control's Go module
 
 qrace-control's Go module has `qblox.HardwareConfig`, `twin.Chip` and `twin.Wiring` of its own, but the tuner's
-module does not import it. Its packages link qrace-control's libraries by their paths in qrace-control's checkout,
+module does not import it. Its packages link qrace-control's libraries by their paths in this repository,
 which a copy in the module cache does not have, and the module is not published at its path; the tuner's
-would only build with a `replace` to a checkout of qrace-control at a commit nothing pins. So the tuner's library
+would only build with a `replace` to a checkout of this repository. So the tuner's library
 reads the hardware configuration, the chip and the wiring itself, as qrace-control does, and its Go packages
 hold them as handles. `NewHardwareConfig`, `twin.NewChip` and `twin.NewWiring` take qrace-control's Go values, as
 the `json.Marshaler`s they are, so a program that has them passes them on, and the library checks them again.

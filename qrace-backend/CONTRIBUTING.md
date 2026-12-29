@@ -109,8 +109,8 @@ the reference data the crates share.
 
 - the full test suite;
 - tergite-frontend's [`dev/e2e_native_test.sh`](https://github.com/tergite/tergite-frontend/blob/main/dev/e2e_native_test.sh)
-  against this checkout: `BACKEND_PATH=../qrace-backend ./dev/e2e_native_test.sh`;
-- the change tried on a running the backend with a simulated device and MSS.
+  against this checkout: `BACKEND_PATH=../qrace/qrace-backend ./dev/e2e_native_test.sh`;
+- the change tried on a running backend with a simulated device and MSS.
 - for a change that may touch speed or memory, the performance suite, on the machine its
   baseline was recorded on, which fails if any measure is more than a tenth worse:
   `cargo test --release -p qrace-backend --test performance -- --ignored --nocapture`. A baseline

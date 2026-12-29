@@ -331,7 +331,7 @@ inline void conversion_options_set_device(const ConversionOptions& options, cons
 }
 
 /// Says how a `for` over a range is converted whose passes differ only in what a loop of the
-/// instrument can step: `strategy` is an `QraceControlLoopStrategy`. It is such a loop unless the
+/// instrument can step: `strategy` is a `QraceControlLoopStrategy`. It is such a loop unless the
 /// strategy is `QRACE_CONTROL_LOOP_STRATEGY_UNROLLED`, which writes every loop out, pass after pass.
 inline void conversion_options_set_loop_strategy(const ConversionOptions& options, std::uint32_t strategy) {
     Arena arena;
@@ -432,7 +432,7 @@ inline std::vector<std::uint64_t> numbers_get(const Numbers& numbers) {
 }
 
 /// Makes an operation that does `body` only if the measurements with the `labels`, one at least,
-/// came to 1 as `operator`, an `QraceControlTriggerOperator`, says: with one label, if its last
+/// came to 1 as `operator`, a `QraceControlTriggerOperator`, says: with one label, if its last
 /// measurement came to 1. The body is copied.
 inline Operation operation_conditional(
     const Operation& body,
@@ -570,7 +570,7 @@ inline Operation operation_iq_integration(
 }
 
 /// Makes an operation that does `body` `repetitions` times, one after the other, as `strategy`,
-/// an `QraceControlLoopStrategy`, says. The body is copied.
+/// a `QraceControlLoopStrategy`, says. The body is copied.
 inline Operation operation_loop(const Operation& body, std::uint32_t repetitions, std::uint32_t strategy) {
     Arena arena;
     auto* body_native = body.get();
@@ -628,7 +628,7 @@ inline Operation operation_measure(
 }
 
 /// Makes a pulse of `count` samples, each at its time in `t_samples` from the start of the
-/// pulse, interpolated onto the instrument's time grid as `interpolation`, an
+/// pulse, interpolated onto the instrument's time grid as `interpolation`, a
 /// `QraceControlInterpolation`, says. `amplitude` scales them; null is 1.
 inline Operation operation_numerical_pulse(
     const std::vector<Complex>& samples,
@@ -912,7 +912,7 @@ inline Operation operation_thresholded_iq_integration(
 }
 
 /// Makes a count of the triggers on an input compared with `threshold`: 1 for the counts
-/// `feedback_trigger_condition`, an `QraceControlTriggerCondition`, names.
+/// `feedback_trigger_condition`, a `QraceControlTriggerCondition`, names.
 inline Operation operation_thresholded_trigger_count(
     const std::optional<std::string>& port,
     const std::optional<std::string>& clock,
@@ -947,8 +947,8 @@ inline Operation operation_timestamp(const std::optional<std::string>& port, con
     return Operation(operation_native);
 }
 
-/// Makes a record of the time of one trigger on an input: the one `time_source`, an
-/// `QraceControlTimeSource`, names, counted from what `time_ref`, an `QraceControlTimeRef`, names. A null clock is
+/// Makes a record of the time of one trigger on an input: the one `time_source`, a
+/// `QraceControlTimeSource`, names, counted from what `time_ref`, a `QraceControlTimeRef`, names. A null clock is
 /// `digital`, as for each operation on a digital port. `time_ref_port` is the port whose first
 /// trigger the time is counted from with `QRACE_CONTROL_TIME_REF_PORT`, and null otherwise.
 inline Operation operation_timetag(

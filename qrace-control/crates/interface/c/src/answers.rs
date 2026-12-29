@@ -150,7 +150,7 @@ pub enum QraceControlSequencerStates {
     QRACE_CONTROL_SEQUENCER_STATE_STOPPED = 4,
 }
 
-/// A sequencer's status. Its pointers are into an `QraceControlSequencerReport`, and valid until that is
+/// A sequencer's status. Its pointers are into a `QraceControlSequencerReport`, and valid until that is
 /// freed; a list of no flags is null, with a count of 0.
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
@@ -238,7 +238,7 @@ impl QraceControlSequencerReport {
 ///
 /// # Safety
 ///
-/// `report` must be a handle of a sequencer's report, and `status` must point to memory an
+/// `report` must be a handle of a sequencer's report, and `status` must point to memory a
 /// `QraceControlSequencerStatus` can be written to.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn qrace_control_sequencer_report_get(
@@ -281,7 +281,7 @@ pub struct QraceControlScopePath {
 }
 
 /// One named acquisition of a sequencer, in the layout qblox-instruments returns. Its pointers are
-/// into an `QraceControlAcquisitions`, and valid until that is freed; an empty array is null, with a length
+/// into a `QraceControlAcquisitions`, and valid until that is freed; an empty array is null, with a length
 /// of 0. A bin nothing was acquired into is NaN, with an `avg_cnt` of 0.
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
@@ -345,7 +345,7 @@ pub unsafe extern "C" fn qrace_control_acquisitions_get_count(
 /// # Safety
 ///
 /// `acquisitions` must be a handle from `qrace_control_qblox_get_acquisitions`, and `acquisition` must point
-/// to memory an `QraceControlAcquisition` can be written to.
+/// to memory a `QraceControlAcquisition` can be written to.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn qrace_control_acquisitions_get(
     acquisitions: *const QraceControlAcquisitions,
@@ -400,7 +400,7 @@ pub struct QraceControlChannels(pub(crate) ChannelMap);
 ///
 /// # Safety
 ///
-/// `channels` must be a handle of a channel map, and `map` must point to memory an
+/// `channels` must be a handle of a channel map, and `map` must point to memory a
 /// `QraceControlChannelMap` can be written to.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn qrace_control_channels_get(

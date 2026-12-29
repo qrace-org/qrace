@@ -67,7 +67,7 @@ impl QraceBackend {
 ///
 /// # Safety
 ///
-/// `backend` must be a handle of a backend, and `info` must point to memory an `QraceBackendInfo` can
+/// `backend` must be a handle of a backend, and `info` must point to memory a `QraceBackendInfo` can
 /// be written to.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn qrace_backend_get_info(

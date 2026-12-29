@@ -312,7 +312,7 @@ module QraceControlLayer
   end
 
   # Says how a `for` over a range is converted whose passes differ only in what a loop of the
-  # instrument can step: `strategy` is an `QraceControlLoopStrategy`. It is such a loop unless the
+  # instrument can step: `strategy` is a `QraceControlLoopStrategy`. It is such a loop unless the
   # strategy is `QRACE_CONTROL_LOOP_STRATEGY_UNROLLED`, which writes every loop out, pass after pass.
   def self.conversion_options_set_loop_strategy(options, strategy)
     call([check_handle(options, ConversionOptions)]) do
@@ -430,7 +430,7 @@ module QraceControlLayer
   end
 
   # Makes an operation that does `body` only if the measurements with the `labels`, one at least,
-  # came to 1 as `operator`, an `QraceControlTriggerOperator`, says: with one label, if its last
+  # came to 1 as `operator`, a `QraceControlTriggerOperator`, says: with one label, if its last
   # measurement came to 1. The body is copied.
   def self.operation_conditional(body, labels, operator)
     call([check_handle(body, Operation)]) do |arena|
@@ -540,7 +540,7 @@ module QraceControlLayer
   end
 
   # Makes an operation that does `body` `repetitions` times, one after the other, as `strategy`,
-  # an `QraceControlLoopStrategy`, says. The body is copied.
+  # a `QraceControlLoopStrategy`, says. The body is copied.
   def self.operation_loop(body, repetitions, strategy)
     call([check_handle(body, Operation)]) do |arena|
       body_native = (body&.address || 0)
@@ -588,7 +588,7 @@ module QraceControlLayer
   end
 
   # Makes a pulse of `count` samples, each at its time in `t_samples` from the start of the
-  # pulse, interpolated onto the instrument's time grid as `interpolation`, an
+  # pulse, interpolated onto the instrument's time grid as `interpolation`, a
   # `QraceControlInterpolation`, says. `amplitude` scales them; null is 1.
   def self.operation_numerical_pulse(samples, t_samples, port, clock, amplitude, interpolation, phase)
     call([]) do |arena|
@@ -827,7 +827,7 @@ module QraceControlLayer
   end
 
   # Makes a count of the triggers on an input compared with `threshold`: 1 for the counts
-  # `feedback_trigger_condition`, an `QraceControlTriggerCondition`, names.
+  # `feedback_trigger_condition`, a `QraceControlTriggerCondition`, names.
   def self.operation_thresholded_trigger_count(port, clock, duration, threshold, feedback_trigger_condition, acq_label, average_segment_repetitions, feedback_trigger_label)
     call([]) do |arena|
       port_native = arena.copy_text(port)
@@ -855,8 +855,8 @@ module QraceControlLayer
     end
   end
 
-  # Makes a record of the time of one trigger on an input: the one `time_source`, an
-  # `QraceControlTimeSource`, names, counted from what `time_ref`, an `QraceControlTimeRef`, names. A null clock is
+  # Makes a record of the time of one trigger on an input: the one `time_source`, a
+  # `QraceControlTimeSource`, names, counted from what `time_ref`, a `QraceControlTimeRef`, names. A null clock is
   # `digital`, as for each operation on a digital port. `time_ref_port` is the port whose first
   # trigger the time is counted from with `QRACE_CONTROL_TIME_REF_PORT`, and null otherwise.
   def self.operation_timetag(duration, port, clock, acq_label, average_segment_repetitions, time_source, time_ref, time_ref_port, fine_start_delay, fine_end_delay)

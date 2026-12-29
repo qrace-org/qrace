@@ -83,7 +83,7 @@ cargo run -p qrace-sdk --example bell
 ```
 
 `to_qasm` gives the OpenQASM 3 program the circuit is, which is what
-[qrace-control](https://github.com/chalmersnextlabs/qrace-control) runs on a cluster. To run it on a quantum computer that others
+[qrace-control](https://github.com/qrace-org/qrace/tree/main/qrace-control) runs on a cluster. To run it on a quantum computer that others
 use too, [send it as a job](running-on-a-backend.md).
 
 ## From JavaScript

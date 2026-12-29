@@ -4,7 +4,7 @@ A quantum computer's backend in one file, in ten languages. It calibrates a chip
 OpenQASM 3 programs over HTTP and runs them with qrace-control on the calibrated gates. The calibrations are OpenPulse,
 so a program may call them, change them, or play pulses of its own.
 
-It is a picture of what tergite-backend does, to read and to start from. It has no users, no database and no
+It is a picture of what qrace-backend does, to read and to start from. It has no users, no database and no
 bookings, and forgets its jobs when it stops. It has run on the twin, qrace-control's simulated chip, and not yet on a
 cluster.
 
@@ -22,7 +22,7 @@ cluster.
 | Swift | [main.swift](./swift/main.swift) |
 
 Each uses the packages of qrace-control and qrace-tuner and its language's standard library, and nothing else. For
-Rust there is tergite-backend itself.
+Rust there is qrace-backend itself.
 
 ## Run it
 

@@ -53,7 +53,7 @@ pub enum QraceControlBinMode {
     QRACE_CONTROL_BIN_MODE_DISTRIBUTION = 2,
 }
 
-/// Which arrays of an `QraceControlAcquisitionResult` hold its values.
+/// Which arrays of a `QraceControlAcquisitionResult` hold its values.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[allow(non_camel_case_types)]
@@ -73,7 +73,7 @@ pub enum QraceControlValuesKind {
     QRACE_CONTROL_VALUES_TIME_TRACES = 5,
 }
 
-/// What one acquisition label measured. Its pointers are into an `QraceControlResults`, and valid until
+/// What one acquisition label measured. Its pointers are into a `QraceControlResults`, and valid until
 /// that is freed; those of arrays a kind of values does not use are null, with a length of 0. A
 /// value nothing was acquired for is NaN.
 #[repr(C)]
@@ -158,7 +158,7 @@ pub unsafe extern "C" fn qrace_control_results_get_count(
 ///
 /// # Safety
 ///
-/// `results` must be a handle from `qrace_control_qblox_get_results`, and `result` must point to memory an
+/// `results` must be a handle from `qrace_control_qblox_get_results`, and `result` must point to memory a
 /// `QraceControlAcquisitionResult` can be written to.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn qrace_control_results_get(
@@ -390,7 +390,7 @@ pub(crate) fn get_start<T>(values: &[T]) -> *const T {
     }
 }
 
-/// An `QraceControlAcquisitionResult` as a caller wrote it: its enums are read as numbers, so that one
+/// A `QraceControlAcquisitionResult` as a caller wrote it: its enums are read as numbers, so that one
 /// that is none of theirs is refused.
 #[repr(C)]
 struct GivenResult {

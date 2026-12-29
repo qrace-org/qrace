@@ -16,7 +16,7 @@ import CQraceControl
 
 extension QraceControlLayer {
     /// One named acquisition of a sequencer, in the layout qblox-instruments returns. Its pointers are
-    /// into an `QraceControlAcquisitions`, and valid until that is freed; an empty array is null, with a length
+    /// into a `QraceControlAcquisitions`, and valid until that is freed; an empty array is null, with a length
     /// of 0. A bin nothing was acquired into is NaN, with an `avg_cnt` of 0.
     struct Acquisition: Equatable {
         /// Zero-terminated.
@@ -44,7 +44,7 @@ extension QraceControlLayer {
         }
     }
 
-    /// What one acquisition label measured. Its pointers are into an `QraceControlResults`, and valid until
+    /// What one acquisition label measured. Its pointers are into a `QraceControlResults`, and valid until
     /// that is freed; those of arrays a kind of values does not use are null, with a length of 0. A
     /// value nothing was acquired for is NaN.
     struct AcquisitionResult: Equatable {
@@ -153,7 +153,7 @@ extension QraceControlLayer {
     }
 
     /// A value that replaces the device configuration's for one gate, by qblox-scheduler's name,
-    /// such as `amp180`. `kind`, an `QraceControlOverrideKind`, says which of the values it is.
+    /// such as `amp180`. `kind`, a `QraceControlOverrideKind`, says which of the values it is.
     struct DeviceOverride: Equatable {
         /// Zero-terminated.
         var name: String? = nil
@@ -214,7 +214,7 @@ extension QraceControlLayer {
         }
     }
 
-    /// What one `output` is in each repetition. Its pointers are into an `QraceControlOutputs`, and valid
+    /// What one `output` is in each repetition. Its pointers are into a `QraceControlOutputs`, and valid
     /// until that is freed.
     struct Output: Equatable {
         /// The name of the variable, zero-terminated.
@@ -253,9 +253,9 @@ extension QraceControlLayer {
         var relTime: Double = 0
         /// The label of the operation it is placed against, or null for the one before it.
         var refOp: String? = nil
-        /// An `QraceControlReferencePoint`, or 0 for the end.
+        /// A `QraceControlReferencePoint`, or 0 for the end.
         var refPt: UInt32 = 0
-        /// An `QraceControlReferencePoint`, or 0 for the start.
+        /// A `QraceControlReferencePoint`, or 0 for the start.
         var refPtNew: UInt32 = 0
 
         func makeNative(_ arena: Arena) throws -> CQraceControl.QraceControlPlacement {
@@ -284,7 +284,7 @@ extension QraceControlLayer {
         }
     }
 
-    /// A sequencer's status. Its pointers are into an `QraceControlSequencerReport`, and valid until that is
+    /// A sequencer's status. Its pointers are into a `QraceControlSequencerReport`, and valid until that is
     /// freed; a list of no flags is null, with a count of 0.
     struct SequencerStatus: Equatable {
         var status: SequencerStatuses = .okay

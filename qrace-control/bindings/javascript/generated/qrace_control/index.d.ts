@@ -384,7 +384,7 @@ export declare const QraceControlTriggerOperator: {
 export type QraceControlTriggerOperator = (typeof QraceControlTriggerOperator)[keyof typeof QraceControlTriggerOperator];
 
 /**
- * Which arrays of an `QraceControlAcquisitionResult` hold its values.
+ * Which arrays of a `QraceControlAcquisitionResult` hold its values.
  */
 export declare const QraceControlValuesKind: {
   /**
@@ -552,7 +552,7 @@ export declare class QraceControlTimedSchedule extends QraceControlHandle {
 
 /**
  * One named acquisition of a sequencer, in the layout qblox-instruments returns. Its pointers are
- * into an `QraceControlAcquisitions`, and valid until that is freed; an empty array is null, with a length
+ * into a `QraceControlAcquisitions`, and valid until that is freed; an empty array is null, with a length
  * of 0. A bin nothing was acquired into is NaN, with an `avg_cnt` of 0.
  */
 export interface QraceControlAcquisition {
@@ -573,7 +573,7 @@ export interface QraceControlAcquisition {
 }
 
 /**
- * What one acquisition label measured. Its pointers are into an `QraceControlResults`, and valid until
+ * What one acquisition label measured. Its pointers are into a `QraceControlResults`, and valid until
  * that is freed; those of arrays a kind of values does not use are null, with a length of 0. A
  * value nothing was acquired for is NaN.
  */
@@ -642,7 +642,7 @@ export interface QraceControlComplex {
 
 /**
  * A value that replaces the device configuration's for one gate, by qblox-scheduler's name,
- * such as `amp180`. `kind`, an `QraceControlOverrideKind`, says which of the values it is.
+ * such as `amp180`. `kind`, a `QraceControlOverrideKind`, says which of the values it is.
  */
 export interface QraceControlDeviceOverride {
   /**
@@ -692,7 +692,7 @@ export interface QraceControlModule {
 }
 
 /**
- * What one `output` is in each repetition. Its pointers are into an `QraceControlOutputs`, and valid
+ * What one `output` is in each repetition. Its pointers are into a `QraceControlOutputs`, and valid
  * until that is freed.
  */
 export interface QraceControlOutput {
@@ -735,11 +735,11 @@ export interface QraceControlPlacement {
    */
   refOp?: string;
   /**
-   * An `QraceControlReferencePoint`, or 0 for the end.
+   * A `QraceControlReferencePoint`, or 0 for the end.
    */
   refPt: number;
   /**
-   * An `QraceControlReferencePoint`, or 0 for the start.
+   * A `QraceControlReferencePoint`, or 0 for the start.
    */
   refPtNew: number;
 }
@@ -754,7 +754,7 @@ export interface QraceControlScopePath {
 }
 
 /**
- * A sequencer's status. Its pointers are into an `QraceControlSequencerReport`, and valid until that is
+ * A sequencer's status. Its pointers are into a `QraceControlSequencerReport`, and valid until that is
  * freed; a list of no flags is null, with a count of 0.
  */
 export interface QraceControlSequencerStatus {
@@ -957,7 +957,7 @@ export declare function conversionOptionsSetDevice(options: QraceControlConversi
 
 /**
  * Says how a `for` over a range is converted whose passes differ only in what a loop of the
- * instrument can step: `strategy` is an `QraceControlLoopStrategy`. It is such a loop unless the
+ * instrument can step: `strategy` is a `QraceControlLoopStrategy`. It is such a loop unless the
  * strategy is `QRACE_CONTROL_LOOP_STRATEGY_UNROLLED`, which writes every loop out, pass after pass.
  */
 export declare function conversionOptionsSetLoopStrategy(options: QraceControlConversionOptions | null, strategy: number): void;
@@ -1022,7 +1022,7 @@ export declare function numbersGet(numbers: QraceControlNumbers | null): bigint[
 
 /**
  * Makes an operation that does `body` only if the measurements with the `labels`, one at least,
- * came to 1 as `operator`, an `QraceControlTriggerOperator`, says: with one label, if its last
+ * came to 1 as `operator`, a `QraceControlTriggerOperator`, says: with one label, if its last
  * measurement came to 1. The body is copied.
  */
 export declare function operationConditional(body: QraceControlOperation | null, labels: (string | null)[], operator: number): QraceControlOperation;
@@ -1070,7 +1070,7 @@ export declare function operationIqIntegration(port: string | null, clock: strin
 
 /**
  * Makes an operation that does `body` `repetitions` times, one after the other, as `strategy`,
- * an `QraceControlLoopStrategy`, says. The body is copied.
+ * a `QraceControlLoopStrategy`, says. The body is copied.
  */
 export declare function operationLoop(body: QraceControlOperation | null, repetitions: number, strategy: number): QraceControlOperation;
 
@@ -1090,7 +1090,7 @@ export declare function operationMeasure(qubits: (string | null)[], acqLabel: st
 
 /**
  * Makes a pulse of `count` samples, each at its time in `t_samples` from the start of the
- * pulse, interpolated onto the instrument's time grid as `interpolation`, an
+ * pulse, interpolated onto the instrument's time grid as `interpolation`, a
  * `QraceControlInterpolation`, says. `amplitude` scales them; null is 1.
  */
 export declare function operationNumericalPulse(samples: QraceControlComplex[], tSamples: number[], port: string | null, clock: string | null, amplitude: QraceControlComplex | null, interpolation: number, phase: number): QraceControlOperation;
@@ -1192,7 +1192,7 @@ export declare function operationThresholdedIqIntegration(port: string | null, c
 
 /**
  * Makes a count of the triggers on an input compared with `threshold`: 1 for the counts
- * `feedback_trigger_condition`, an `QraceControlTriggerCondition`, names.
+ * `feedback_trigger_condition`, a `QraceControlTriggerCondition`, names.
  */
 export declare function operationThresholdedTriggerCount(port: string | null, clock: string | null, duration: number, threshold: number, feedbackTriggerCondition: number, acqLabel: string | null, averageSegmentRepetitions: boolean | null, feedbackTriggerLabel: string | null): QraceControlOperation;
 
@@ -1202,8 +1202,8 @@ export declare function operationThresholdedTriggerCount(port: string | null, cl
 export declare function operationTimestamp(port: string | null, clock: string | null): QraceControlOperation;
 
 /**
- * Makes a record of the time of one trigger on an input: the one `time_source`, an
- * `QraceControlTimeSource`, names, counted from what `time_ref`, an `QraceControlTimeRef`, names. A null clock is
+ * Makes a record of the time of one trigger on an input: the one `time_source`, a
+ * `QraceControlTimeSource`, names, counted from what `time_ref`, a `QraceControlTimeRef`, names. A null clock is
  * `digital`, as for each operation on a digital port. `time_ref_port` is the port whose first
  * trigger the time is counted from with `QRACE_CONTROL_TIME_REF_PORT`, and null otherwise.
  */

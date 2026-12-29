@@ -14,7 +14,7 @@
 //! v2026.11
 //!
 //! The snapshots are of the schedules the backend at e9f2dea1 compiled with quantify-scheduler
-//! from the PulseQobjs of the SDK of v2026.06.0. That backend delayed each instruction by a
+//! from the PulseQobjs of the SDK of June 2026. That backend delayed each instruction by a
 //! grid interval per instruction before it on its channel, so what is compared is what each
 //! qubit gets, and how long it idles, not exactly when.
 

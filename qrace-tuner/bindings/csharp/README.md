@@ -3,8 +3,7 @@
 Superconducting qubits tuned up through qrace-control, in .NET 8 or later, with no Python: on real instruments, or on the
 twin of qrace-control's own package.
 
-> `Qrace.Tuner` stands for the name of the package, which is not chosen yet. Nothing is published: build
-> the package here.
+> Nothing is published yet: build the package here.
 
 ```csharp
 using Qrace.Tuner;
@@ -35,7 +34,7 @@ foreach (var run in session.Tune("rabi_oscillations"))
 Console.WriteLine(session.GetDeviceFile()); // the calibrated gates, for qrace-control
 ```
 
-The files are in `crates/tuner/tests/chips/two_transmons` of qrace-tuner's repository. The reference,
+The files are in `crates/tuner/tests/chips/two_transmons` of qrace-tuner. The reference,
 `docs/src/reference/csharp.md`, has the rest.
 
 | Folder | What it is |

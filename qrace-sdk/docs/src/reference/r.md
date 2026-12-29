@@ -3,7 +3,7 @@
 The package builds, draws and simulates circuits in R, and fits them to a device. Its names are Qiskit's, as they are in
 Python.
 
-> The package has no name in any registry yet. Nothing is published.
+> Nothing is published yet: build the package here.
 
 ```r
 library(qrace)

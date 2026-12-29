@@ -17,7 +17,7 @@ require_relative 'runtime'
 
 module QraceControlLayer
   # One named acquisition of a sequencer, in the layout qblox-instruments returns. Its pointers are
-  # into an `QraceControlAcquisitions`, and valid until that is freed; an empty array is null, with a length
+  # into a `QraceControlAcquisitions`, and valid until that is freed; an empty array is null, with a length
   # of 0. A bin nothing was acquired into is NaN, with an `avg_cnt` of 0.
   Acquisition = Struct.new(
     # Zero-terminated.
@@ -48,7 +48,7 @@ module QraceControlLayer
     )
   end
 
-  # What one acquisition label measured. Its pointers are into an `QraceControlResults`, and valid until
+  # What one acquisition label measured. Its pointers are into a `QraceControlResults`, and valid until
   # that is freed; those of arrays a kind of values does not use are null, with a length of 0. A
   # value nothing was acquired for is NaN.
   AcquisitionResult = Struct.new(
@@ -181,7 +181,7 @@ module QraceControlLayer
   end
 
   # A value that replaces the device configuration's for one gate, by qblox-scheduler's name,
-  # such as `amp180`. `kind`, an `QraceControlOverrideKind`, says which of the values it is.
+  # such as `amp180`. `kind`, a `QraceControlOverrideKind`, says which of the values it is.
   DeviceOverride = Struct.new(
     # Zero-terminated.
     :name,
@@ -253,7 +253,7 @@ module QraceControlLayer
     )
   end
 
-  # What one `output` is in each repetition. Its pointers are into an `QraceControlOutputs`, and valid
+  # What one `output` is in each repetition. Its pointers are into a `QraceControlOutputs`, and valid
   # until that is freed.
   Output = Struct.new(
     # The name of the variable, zero-terminated.
@@ -295,9 +295,9 @@ module QraceControlLayer
     :rel_time,
     # The label of the operation it is placed against, or null for the one before it.
     :ref_op,
-    # An `QraceControlReferencePoint`, or 0 for the end.
+    # A `QraceControlReferencePoint`, or 0 for the end.
     :ref_pt,
-    # An `QraceControlReferencePoint`, or 0 for the start.
+    # A `QraceControlReferencePoint`, or 0 for the start.
     :ref_pt_new,
     keyword_init: true
   )
@@ -334,7 +334,7 @@ module QraceControlLayer
     )
   end
 
-  # A sequencer's status. Its pointers are into an `QraceControlSequencerReport`, and valid until that is
+  # A sequencer's status. Its pointers are into a `QraceControlSequencerReport`, and valid until that is
   # freed; a list of no flags is null, with a count of 0.
   SequencerStatus = Struct.new(
     :status,

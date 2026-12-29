@@ -319,7 +319,7 @@ A task that is cancelled waits no longer, and the job goes on.
 
 ## Errors
 
-What the library refuses is thrown as an `QraceError`:
+What the library refuses is thrown as a `QraceError`:
 
 ```swift
 import Qrace
@@ -335,5 +335,5 @@ do {
 `.unsupported` or `.internalError`, a fault of qrace's own. A provider and what comes from it also have
 `.connectionError`, `.timeout` and `.backendError`, for a [job that failed](provider.md#what-goes-wrong) too.
 
-An argument that is a mistake in the program that calls, such as a qubit or a number of shots below 0, is an
+An argument that is a mistake in the program that calls, such as a qubit or a number of shots below 0, is a
 `QraceError` of the kind `.invalidInput` too, whose message names it.

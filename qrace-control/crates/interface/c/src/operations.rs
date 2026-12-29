@@ -187,7 +187,7 @@ pub enum QraceControlOverrideKind {
 }
 
 /// A value that replaces the device configuration's for one gate, by qblox-scheduler's name,
-/// such as `amp180`. `kind`, an `QraceControlOverrideKind`, says which of the values it is.
+/// such as `amp180`. `kind`, a `QraceControlOverrideKind`, says which of the values it is.
 #[repr(C)]
 #[derive(Debug)]
 pub struct QraceControlDeviceOverride {
@@ -211,9 +211,9 @@ pub struct QraceControlPlacement {
     pub rel_time: f64,
     /// The label of the operation it is placed against, or null for the one before it.
     pub ref_op: *const c_char,
-    /// An `QraceControlReferencePoint`, or 0 for the end.
+    /// A `QraceControlReferencePoint`, or 0 for the end.
     pub ref_pt: u32,
-    /// An `QraceControlReferencePoint`, or 0 for the start.
+    /// A `QraceControlReferencePoint`, or 0 for the start.
     pub ref_pt_new: u32,
 }
 
@@ -433,7 +433,7 @@ fn get_complex(value: QraceControlComplex) -> Complex64 {
     Complex64::new(value.re, value.im)
 }
 
-/// What an `QraceControlTimeRef` names; 0 is the default.
+/// What a `QraceControlTimeRef` names; 0 is the default.
 fn get_time_ref(time_ref: u32) -> Result<TimeRef> {
     Ok(get_variant(time_ref, "time_ref", &TIME_REFS)?.unwrap_or_default())
 }

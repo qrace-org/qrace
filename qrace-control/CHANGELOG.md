@@ -229,7 +229,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - JavaScript: long calls run on threads of their own, max(4, processors) of them at once, and a handle is freed off the
   event loop. They ran on Node's pool, where one that waited for a handle held a thread, so `UV_THREADPOOL_SIZE` no
   longer matters.
-- `qrace-control-ffi`: `qrace_control_operation_gate` takes an `QraceControlGate`, and the two functions of a module parameter an
+- `qrace-control-ffi`: `qrace_control_operation_gate` takes a `QraceControlGate`, and the two functions of a module parameter a
   `QraceControlModuleParameter`, where they took a `uint32_t` and refused a number that names none: a caller must now give a
   value of the enum. C compiles as before; C++ and cgo need a cast from a number, and Rust the variant itself.
 - C#: the generated layers, `QraceControl.Generated` and `QraceTwin.Generated`, are internal. A program could build on
@@ -342,14 +342,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `PhaseDirection`, `ModuleType` and `SchedulingStrategy`.
 - C ABI and Go: configurations, schedules, instructions, chips and wirings are handles, not text. Each
   is read once by `qrace_control_X_read(text, QraceControlFormat, &handle)`, checked fully there, and freed by
-  `qrace_control_X_free`; compile functions take and return handles, the cluster's run functions take an
-  `QraceControlClusterInstructions`, and `qrace_twin_start` takes chip and wiring handles and an `QraceTwinOptions`.
+  `qrace_control_X_free`; compile functions take and return handles, the cluster's run functions take a
+  `QraceControlClusterInstructions`, and `qrace_twin_start` takes chip and wiring handles and a `QraceTwinOptions`.
   `QraceControlFormat` is one enum in both headers. Go's documents hold the library's handle, and its
   `ClusterInstructions` is passed to `Prepare`, `Start`, `WaitDone` and `GetResults` as it is; the typed
   struct is `ClusterView`, from `View()`, and `NewClusterInstructions(view)` makes checked instructions
   of one. New in C: `qrace_control_compiled_instructions_get_cluster`, `_get_names` and `_get_generic`.
-- C ABI and Go: `qrace_control_qblox_get_results` returns an `QraceControlResults`, read as arrays with
-  `qrace_control_results_get_count` and `qrace_control_results_get` (an `QraceControlAcquisitionResult` each, with
+- C ABI and Go: `qrace_control_qblox_get_results` returns a `QraceControlResults`, read as arrays with
+  `qrace_control_results_get_count` and `qrace_control_results_get` (a `QraceControlAcquisitionResult` each, with
   `QraceControlAcquisitionProtocol`, `QraceControlBinMode` and `QraceControlValuesKind`), and as JSON with `qrace_control_results_to_json`.
   Getting 30,000 bins and a trace in Go takes 5.5 ms where its JSON took 97.
 - Go: compiled-instruction fields that take a few names are typed (`ReferenceSource`, `ModuleType`,
@@ -615,7 +615,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Breaking: Python and Go take and return the types above, not dicts, JSON or YAML text: `compile`,
   `compile_to_device`, `compile_program`, `convert_to_schedule`, the twin's `start` (Python:
   `Twin.start(chip, wiring, ...)`; Go: `twin.Start(chip, wiring, Options)`), and a cluster's calls,
-  whose `Cluster.connect` is the only constructor. Go's `Parse...` functions take an
+  whose `Cluster.connect` is the only constructor. Go's `Parse...` functions take a
   `qrace.control.Format`. Python's `QraceControlError.kind` is an `ErrorKind`, `Cluster.set_module_parameter`
   takes a `ModuleParameter`, and `SpiRack.set_ramp(module, dac, Ramp(rate=..., max_step=...))` takes a
   `Ramp`. What stays a dict is the instrument's own open-ended JSON: the sequencer, scope and IO

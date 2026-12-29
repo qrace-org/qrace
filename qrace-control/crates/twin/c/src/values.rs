@@ -256,7 +256,7 @@ pub unsafe extern "C" fn qrace_twin_chip_new(
 ///
 /// # Safety
 ///
-/// `chip` must be a handle of a chip, and `values` must point to memory an `QraceTwinChipValues` can
+/// `chip` must be a handle of a chip, and `values` must point to memory a `QraceTwinChipValues` can
 /// be written to.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn qrace_twin_chip_get_values(
@@ -314,7 +314,7 @@ pub unsafe extern "C" fn qrace_twin_wiring_new(
 ///
 /// # Safety
 ///
-/// `wiring` must be a handle of a wiring, and `values` must point to memory an
+/// `wiring` must be a handle of a wiring, and `values` must point to memory a
 /// `QraceTwinWiringValues` can be written to.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn qrace_twin_wiring_get_values(

@@ -31,7 +31,7 @@ The same circuit, target and options always give the same one.
 `Target::new(num_qubits, coupling_map, basis_gates)` has its qubits numbered from 0.
 
 `Target::from_device_config(text)` reads a [device configuration of
-qrace-control](https://github.com/chalmersnextlabs/qrace-control/blob/main/docs/src/reference/device-configuration.md), in
+qrace-control](https://github.com/qrace-org/qrace/blob/main/qrace-control/docs/src/reference/device-configuration.md), in
 JSON or YAML:
 
 - Qubit `n` is the element qrace-control plays `$n` on: `q<n>`, or the one `program_rules.qubits` names.

@@ -354,7 +354,7 @@ pub unsafe extern "C" fn qrace_control_conversion_options_set_device(
 }
 
 /// Says how a `for` over a range is converted whose passes differ only in what a loop of the
-/// instrument can step: `strategy` is an `QraceControlLoopStrategy`. It is such a loop unless the
+/// instrument can step: `strategy` is a `QraceControlLoopStrategy`. It is such a loop unless the
 /// strategy is `QRACE_CONTROL_LOOP_STRATEGY_UNROLLED`, which writes every loop out, pass after pass.
 ///
 /// # Safety

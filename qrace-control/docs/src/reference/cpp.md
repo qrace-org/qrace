@@ -33,7 +33,7 @@ The files are in `crates/twin/twin/examples/data`. For a cluster in the laborato
 connect to the address of the cluster: `qrace::control::Cluster cluster("192.168.0.2")`.
 
 `qrace_control.hpp` has everything but the twin, which is in `qrace_control/twin.hpp`. All names below are in the namespace
-`qrace-control`. What is in `qrace::control::detail` and `qrace_control::generated` is not for a program to use, and may change.
+`qrace::control`. What is in `qrace::control::detail` and `qrace_control::generated` is not for a program to use, and may change.
 
 ## Install
 

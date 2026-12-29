@@ -16,7 +16,7 @@
 //! It follows the rules of `qrace-control-ffi`: a chip and a wiring cross the boundary as opaque
 //! handles, each made of values or read from text and checked as it is, and their values and the
 //! options of a twin as structs.
-//! Every function returns an [`QraceTwinStatus`]; when it is not `QRACE_TWIN_OK`,
+//! Every function returns a [`QraceTwinStatus`]; when it is not `QRACE_TWIN_OK`,
 //! [`qrace_twin_last_error_message`] says why. No panic leaves the library. It is a library of its
 //! own, with names of its own, so that a program can link it beside `qrace-control-ffi`.
 
@@ -383,7 +383,7 @@ pub unsafe extern "C" fn qrace_twin_start(
 ///
 /// # Safety
 ///
-/// `twin` must be a handle of a running twin. `addresses` must point to memory an
+/// `twin` must be a handle of a running twin. `addresses` must point to memory a
 /// `QraceTwinAddresses` can be written to.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn qrace_twin_get_addresses(

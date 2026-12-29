@@ -71,7 +71,7 @@ cluster, err := qblox.Connect(addresses.Cluster, 5*time.Second)
 
 In C, `qrace_twin_chip_new` and `qrace_twin_wiring_new` of `qrace-twin-ffi` make a chip and a
 wiring of structs of their values, and `qrace_twin_chip_read` and `qrace_twin_wiring_read` read them
-from text, each checked, into handles, which `qrace_twin_start` takes with its options in an
+from text, each checked, into handles, which `qrace_twin_start` takes with its options in a
 `QraceTwinOptions`; then `qrace_twin_get_addresses` and `qrace_twin_stop`: see
 [the C ABI](./c-abi.md#the-twin). In Rust, `Twin::start_from_text`, or
 `Twin::start` with a `Chip` and a `Wiring`.

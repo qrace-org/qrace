@@ -8,7 +8,7 @@ It is for the programmer who does not work in Python. Qiskit has a C API, but on
 circuits only: it reads and writes no OpenQASM 3, draws nothing and simulates nothing.
 
 To run on hardware, a circuit is sent as a job to a server, whose backend runs it, as the tergite SDK does for Python.
-What is sent is the OpenQASM 3 the circuit is, and [qrace-control](https://github.com/chalmersnextlabs/qrace-control) turns
+What is sent is the OpenQASM 3 the circuit is, and [qrace-control](https://github.com/qrace-org/qrace/tree/main/qrace-control) turns
 it into what a controller plays. qrace knows no instrument.
 
 What is left to build, and in what order, is in [the roadmap](./roadmap.md).
@@ -172,9 +172,9 @@ that needs it:
 
 | Folder | Crate | Does |
 |---|---|---|
-| `interface/rust` | `qrace` | The public Rust API |
+| `interface/rust` | `qrace-sdk` | The public Rust API |
 | `interface/c` | `qrace-ffi` | The C ABI and its generated header |
-| `interface/cli` | `qrace-sdk-cli` | The `qrace` command: draw, run and format a program |
+| `interface/cli` | `qrace-sdk-cli` | The `qrace` command: draw, run, fit and format a program, and start the other components |
 | `circuits/circuit` | `qrace-sdk-circuit` | A circuit, its registers and parameters, and the methods that build it |
 | `circuits/evaluator` | `qrace-sdk-evaluator` | What a program comes to: its instructions on numbered qubits |
 | `circuits/algorithms` | `qrace-sdk-algorithms` | Ready-made circuits |

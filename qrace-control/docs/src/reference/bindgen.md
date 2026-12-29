@@ -373,7 +373,7 @@ try (QraceControlSchedule schedule = QraceControlApi.convertToSchedule(program, 
 ```
 
 The library is the one of its name that the system finds, or the file the system property
-`<name>.library` names: `-Dqrace-control.library=/opt/lib/libqrace_control_ffi.so`. Java asks that
+`<name>.library` names: `-Dqrace.control.library=/opt/lib/libqrace_control_ffi.so`. Java asks that
 native access be allowed, with `--enable-native-access`. Its test is `LayerTests.java`, in the package of the wrapper, among those of
 [the package](./java.md), which compile the layer with every warning an error:
 

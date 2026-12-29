@@ -1229,8 +1229,8 @@ assert_eq!(tree.to_string(), "qubit q;\nh q;\n");
 ```
 
 In a calibration the keyword of an annotation ends at its first dot, as the reference has it:
-`@qrace.clock q0.ro` is the keyword `qrace-control` and the command `.clock q0.ro` there, and the
-keyword `qrace.control.clock` and the command `q0.ro` anywhere else.
+`@qrace.clock q0.ro` is the keyword `qrace` and the command `.clock q0.ro` there, and the
+keyword `qrace.clock` and the command `q0.ro` anywhere else.
 
 - A whole number is at most 2^64 - 1, and a float is 64 bits.
 - Statements and expressions nest at most 64 deep. Every operator in a row of them is a level, as

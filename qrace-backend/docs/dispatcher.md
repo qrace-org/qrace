@@ -6,7 +6,7 @@ scheduler lib, `crates/libs/scheduler`; what it runs for each device, and in wha
 `crates/backend/src/cli/worker/dispatcher.rs`; the steps themselves and the queries that claim
 jobs are in the jobs service, `crates/services/jobs/src/steps.rs` and `queue.rs`.
 
-the backend has no queue. Each job is a row in the SQL `job` table. When a worker is free, it queries
+The backend has no queue. Each job is a row in the SQL `job` table. When a worker is free, it queries
 that table to decide what to run next, with the booking rules written into the query. A
 first-in-first-out queue cannot express a rule like "the booker's oldest job that fits in what
 is left of their booking".

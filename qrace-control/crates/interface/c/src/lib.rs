@@ -17,7 +17,7 @@
 //! builds (sequences, conversion options) and what an instrument answers cross it as handles and
 //! `#[repr(C)]` values, checked here. Only what has no fixed shape is JSON text: the syntax tree
 //! of a program, the configurations a cluster keeps, and the scope of a channel of a QTM. Every
-//! function returns an [`QraceControlStatus`]; when it is not `QRACE_CONTROL_OK`, [`qrace_control_last_error_message`] says
+//! function returns a [`QraceControlStatus`]; when it is not `QRACE_CONTROL_OK`, [`qrace_control_last_error_message`] says
 //! why. No panic leaves the library.
 
 mod answers;

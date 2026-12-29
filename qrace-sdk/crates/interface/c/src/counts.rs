@@ -26,7 +26,7 @@ use crate::text::{get_c_string, get_texts};
 /// of the bits, or how many of each operation a circuit has.
 pub struct QraceCounts {
     pub(crate) counts: Counts,
-    /// Each key as C reads text, which an `QraceCount` points to, and its count.
+    /// Each key as C reads text, which a `QraceCount` points to, and its count.
     entries: Vec<(CString, u64)>,
 }
 
@@ -96,7 +96,7 @@ pub unsafe extern "C" fn qrace_counts_get_count(
 ///
 /// # Safety
 ///
-/// `counts` must be a handle of counts, and `entry` must point to memory an `QraceCount` can be
+/// `counts` must be a handle of counts, and `entry` must point to memory a `QraceCount` can be
 /// written to.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn qrace_counts_get(

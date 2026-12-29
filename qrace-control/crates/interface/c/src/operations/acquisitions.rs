@@ -197,7 +197,7 @@ pub unsafe extern "C" fn qrace_control_operation_trigger_count_distribution(
 }
 
 /// Makes a count of the triggers on an input compared with `threshold`: 1 for the counts
-/// `feedback_trigger_condition`, an `QraceControlTriggerCondition`, names.
+/// `feedback_trigger_condition`, a `QraceControlTriggerCondition`, names.
 ///
 /// # Safety
 ///
@@ -244,8 +244,8 @@ pub unsafe extern "C" fn qrace_control_operation_thresholded_trigger_count(
     }
 }
 
-/// Makes a record of the time of one trigger on an input: the one `time_source`, an
-/// `QraceControlTimeSource`, names, counted from what `time_ref`, an `QraceControlTimeRef`, names. A null clock is
+/// Makes a record of the time of one trigger on an input: the one `time_source`, a
+/// `QraceControlTimeSource`, names, counted from what `time_ref`, a `QraceControlTimeRef`, names. A null clock is
 /// `digital`, as for each operation on a digital port. `time_ref_port` is the port whose first
 /// trigger the time is counted from with `QRACE_CONTROL_TIME_REF_PORT`, and null otherwise.
 ///

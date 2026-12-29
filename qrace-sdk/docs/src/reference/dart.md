@@ -277,7 +277,7 @@ A `timeout` ends a wait, and the job goes on.
 
 ## Errors
 
-What the library refuses is thrown as an `QraceException`:
+What the library refuses is thrown as a `QraceException`:
 
 ```dart
 import 'package:qrace/qrace.dart';

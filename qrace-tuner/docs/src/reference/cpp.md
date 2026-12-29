@@ -36,7 +36,7 @@ int main() {
 The files are in `crates/tuner/tests/chips/two_transmons`. The twin is that of qrace-control's C++ package. With real
 instruments, leave it out and give the session the address of each cluster: `{{"cluster0", "192.168.0.2"}}`.
 
-`qrace_tuner.hpp` has everything. All names below are in the namespace `qrace_tuner`. What is in its `detail`
+`qrace_tuner.hpp` has everything. All names below are in the namespace `qrace::tuner`. What is in its `detail`
 and `generated` is not for a program to use, and may change.
 
 ## Install

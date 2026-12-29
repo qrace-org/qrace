@@ -24,7 +24,7 @@ use sqlx::{Postgres, Sqlite, Transaction};
 use crate::DbError;
 
 /// the key of the PostgreSQL advisory lock that immediate transactions take, "qrb_imme" in
-/// ASCII, the one the Python backend takes
+/// ASCII
 const IMMEDIATE_LOCK_KEY: i64 = 0x7172_625F_696D_6D65;
 /// how long a SQLite statement waits for another to finish writing
 const BUSY_TIMEOUT: Duration = Duration::from_secs(5);

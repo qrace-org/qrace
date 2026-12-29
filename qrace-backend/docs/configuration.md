@@ -94,8 +94,8 @@ rack sets their currents: a simulated chip's twin emulates the rack the instrume
 its DACs those of the SPI config. Without one, the couplers keep their calibration. A
 calibrator is `QraceTunerCalibrator`, in `crates/libs/calibrator`.
 
-qrace-control and qrace-tuner are built into the `qrace-backend` binary. Building it needs access to Next
-Labs' copies of them ([deployment.md](deployment.md#build-from-source)).
+qrace-control and qrace-tuner are built into the `qrace-backend` binary. Building it builds them
+too, from the folders beside this one ([deployment.md](deployment.md#build-from-source)).
 
 #### Recalibration Recipes
 

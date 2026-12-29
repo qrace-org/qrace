@@ -12,8 +12,8 @@
 # that they have been altered from the originals.
 
 # Builds build/qrace-backend for Linux in a Debian or Ubuntu container, installing curl, git, a C and C++
-# compiler, cmake and Rust where missing: from the repo root, on Linux,
-# `docker run --rm -v "$PWD":/src -w /src ubuntu:24.04 pkg/build-linux.sh`. The binary needs
+# compiler, cmake and Rust where missing: from qrace's root, on Linux,
+# `docker run --rm -v "$PWD":/src -w /src/qrace-backend ubuntu:24.04 pkg/build-linux.sh`. The binary needs
 # the glibc of the image it is built in, or a later one.
 
 set -e

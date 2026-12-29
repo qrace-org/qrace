@@ -12,7 +12,7 @@
 
 //! What a schedule leaves for compiling it for a device to work out: how long a delay with a
 //! stretch in it is, and a phase that depends on what gates of the device shift a clock by.
-//! These are extensions of qrace_control; qblox-scheduler has none of them, and a timed schedule
+//! These are extensions of qrace-control; qblox-scheduler has none of them, and a timed schedule
 //! has none left.
 
 use std::collections::BTreeMap;

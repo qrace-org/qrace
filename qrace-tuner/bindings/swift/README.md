@@ -34,7 +34,7 @@ for run in try await session.tune("rabi_oscillations") {
 print(try await session.getDeviceFile())  // the calibrated gates, for qrace-control
 ```
 
-The files are in `crates/tuner/tests/chips/two_transmons` of qrace-tuner's repository. The reference,
+The files are in `crates/tuner/tests/chips/two_transmons` of qrace-tuner. The reference,
 `docs/src/reference/swift.md`, has the rest.
 
 | Folder | What it is |

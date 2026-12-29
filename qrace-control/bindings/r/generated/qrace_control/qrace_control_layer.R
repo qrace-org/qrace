@@ -26,7 +26,7 @@ qrace_control_check <- function(result) {
   result
 }
 
-# What one acquisition label measured. Its pointers are into an `QraceControlResults`, and valid until
+# What one acquisition label measured. Its pointers are into a `QraceControlResults`, and valid until
 # that is freed; those of arrays a kind of values does not use are null, with a length of 0. A
 # value nothing was acquired for is NaN.
 # label: The acquisition label, zero-terminated.
@@ -80,7 +80,7 @@ QraceControlComplex <- function(re = NULL, im = NULL) {
 }
 
 # A value that replaces the device configuration's for one gate, by qblox-scheduler's name,
-# such as `amp180`. `kind`, an `QraceControlOverrideKind`, says which of the values it is.
+# such as `amp180`. `kind`, a `QraceControlOverrideKind`, says which of the values it is.
 # name: Zero-terminated.
 # text: Zero-terminated, or null if `kind` is not `QRACE_CONTROL_OVERRIDE_TEXT`.
 QraceControlDeviceOverride <- function(name = NULL, kind = NULL, number = NULL, text = NULL, flag = NULL) {
@@ -92,8 +92,8 @@ QraceControlDeviceOverride <- function(name = NULL, kind = NULL, number = NULL, 
 # before it ends, or at the start of the schedule for the first.
 # label: The name others refer to it by, or null.
 # ref_op: The label of the operation it is placed against, or null for the one before it.
-# ref_pt: An `QraceControlReferencePoint`, or 0 for the end.
-# ref_pt_new: An `QraceControlReferencePoint`, or 0 for the start.
+# ref_pt: A `QraceControlReferencePoint`, or 0 for the end.
+# ref_pt_new: A `QraceControlReferencePoint`, or 0 for the start.
 QraceControlPlacement <- function(
   label = NULL,
   rel_time = NULL,
@@ -356,7 +356,7 @@ qrace_control_conversion_options_set_device <- function(options, device) {
 }
 
 # Says how a `for` over a range is converted whose passes differ only in what a loop of the
-# instrument can step: `strategy` is an `QraceControlLoopStrategy`. It is such a loop unless the
+# instrument can step: `strategy` is a `QraceControlLoopStrategy`. It is such a loop unless the
 # strategy is `QRACE_CONTROL_LOOP_STRATEGY_UNROLLED`, which writes every loop out, pass after pass.
 qrace_control_conversion_options_set_loop_strategy <- function(options, strategy) {
   qrace_control_check(.Call(C_qrace_control_conversion_options_set_loop_strategy, options, strategy))
@@ -421,7 +421,7 @@ qrace_control_numbers_get <- function(numbers) {
 }
 
 # Makes an operation that does `body` only if the measurements with the `labels`, one at least,
-# came to 1 as `operator`, an `QraceControlTriggerOperator`, says: with one label, if its last
+# came to 1 as `operator`, a `QraceControlTriggerOperator`, says: with one label, if its last
 # measurement came to 1. The body is copied.
 qrace_control_operation_conditional <- function(body, labels, operator) {
   qrace_control_check(.Call(C_qrace_control_operation_conditional, body, labels, operator))
@@ -508,7 +508,7 @@ qrace_control_operation_iq_integration <- function(
 }
 
 # Makes an operation that does `body` `repetitions` times, one after the other, as `strategy`,
-# an `QraceControlLoopStrategy`, says. The body is copied.
+# a `QraceControlLoopStrategy`, says. The body is copied.
 qrace_control_operation_loop <- function(body, repetitions, strategy) {
   qrace_control_check(.Call(C_qrace_control_operation_loop, body, repetitions, strategy))
 }
@@ -550,7 +550,7 @@ qrace_control_operation_measure <- function(
 }
 
 # Makes a pulse of `count` samples, each at its time in `t_samples` from the start of the
-# pulse, interpolated onto the instrument's time grid as `interpolation`, an
+# pulse, interpolated onto the instrument's time grid as `interpolation`, a
 # `QraceControlInterpolation`, says. `amplitude` scales them; null is 1.
 qrace_control_operation_numerical_pulse <- function(
   samples,
@@ -707,7 +707,7 @@ qrace_control_operation_thresholded_iq_integration <- function(
 }
 
 # Makes a count of the triggers on an input compared with `threshold`: 1 for the counts
-# `feedback_trigger_condition`, an `QraceControlTriggerCondition`, names.
+# `feedback_trigger_condition`, a `QraceControlTriggerCondition`, names.
 qrace_control_operation_thresholded_trigger_count <- function(
   port,
   clock,
@@ -736,8 +736,8 @@ qrace_control_operation_timestamp <- function(port, clock) {
   qrace_control_check(.Call(C_qrace_control_operation_timestamp, port, clock))
 }
 
-# Makes a record of the time of one trigger on an input: the one `time_source`, an
-# `QraceControlTimeSource`, names, counted from what `time_ref`, an `QraceControlTimeRef`, names. A null clock is
+# Makes a record of the time of one trigger on an input: the one `time_source`, a
+# `QraceControlTimeSource`, names, counted from what `time_ref`, a `QraceControlTimeRef`, names. A null clock is
 # `digital`, as for each operation on a digital port. `time_ref_port` is the port whose first
 # trigger the time is counted from with `QRACE_CONTROL_TIME_REF_PORT`, and null otherwise.
 qrace_control_operation_timetag <- function(

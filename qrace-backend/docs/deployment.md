@@ -64,7 +64,7 @@ Without the packages, build the `qrace-backend` binary with [Rust](https://rustu
 This runs the backend in the foreground, not as a service.
 
 ```shell
-CARGO_NET_GIT_FETCH_WITH_CLI=true cargo install --locked \
+cargo install --locked \
   --git https://github.com/qrace-org/qrace --tag v<version> qrace-backend
 qrace-backend start --env-file backend.env
 ```

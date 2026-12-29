@@ -22,12 +22,12 @@ trap 'rm -rf "$work_dir"' EXIT
 "$ruby_dir/scripts/build-library.sh" >&2
 mkdir -p "$ruby_dir/packages" "$work_dir/native"
 cd "$ruby_dir"
-cp -R README.md qrace_tuner.gemspec lib generated examples ../../LICENSE "$work_dir"
+cp -R README.md qrace-tuner.gemspec lib generated examples ../../LICENSE "$work_dir"
 case "$(uname -s)" in
 Darwin) cp -R native/macos-* "$work_dir/native" ;;
 *) cp -R "native/linux-$(uname -m)" "$work_dir/native" ;;
 esac
 cd "$work_dir"
-gem build qrace_tuner.gemspec >&2
+gem build qrace-tuner.gemspec >&2
 cp ./*.gem "$ruby_dir/packages"
 echo "$ruby_dir/packages/$(ls ./*.gem | sed 's|^./||')"

@@ -328,7 +328,7 @@ extension QraceControlLayer {
     }
 
     /// Says how a `for` over a range is converted whose passes differ only in what a loop of the
-    /// instrument can step: `strategy` is an `QraceControlLoopStrategy`. It is such a loop unless the
+    /// instrument can step: `strategy` is a `QraceControlLoopStrategy`. It is such a loop unless the
     /// strategy is `QRACE_CONTROL_LOOP_STRATEGY_UNROLLED`, which writes every loop out, pass after pass.
     static func conversionOptionsSetLoopStrategy(options: ConversionOptions?, strategy: UInt32) throws {
         defer { withExtendedLifetime(options) {} }
@@ -436,7 +436,7 @@ extension QraceControlLayer {
     }
 
     /// Makes an operation that does `body` only if the measurements with the `labels`, one at least,
-    /// came to 1 as `operator`, an `QraceControlTriggerOperator`, says: with one label, if its last
+    /// came to 1 as `operator`, a `QraceControlTriggerOperator`, says: with one label, if its last
     /// measurement came to 1. The body is copied.
     static func operationConditional(body: Operation?, labels: [String?], operator_: UInt32) throws -> Operation {
         let arena = Arena()
@@ -572,7 +572,7 @@ extension QraceControlLayer {
     }
 
     /// Makes an operation that does `body` `repetitions` times, one after the other, as `strategy`,
-    /// an `QraceControlLoopStrategy`, says. The body is copied.
+    /// a `QraceControlLoopStrategy`, says. The body is copied.
     static func operationLoop(body: Operation?, repetitions: UInt32, strategy: UInt32) throws -> Operation {
         defer { withExtendedLifetime(body) {} }
         let bodyNative = body?.pointer
@@ -632,7 +632,7 @@ extension QraceControlLayer {
     }
 
     /// Makes a pulse of `count` samples, each at its time in `t_samples` from the start of the
-    /// pulse, interpolated onto the instrument's time grid as `interpolation`, an
+    /// pulse, interpolated onto the instrument's time grid as `interpolation`, a
     /// `QraceControlInterpolation`, says. `amplitude` scales them; null is 1.
     static func operationNumericalPulse(
         samples: [Complex],
@@ -918,7 +918,7 @@ extension QraceControlLayer {
     }
 
     /// Makes a count of the triggers on an input compared with `threshold`: 1 for the counts
-    /// `feedback_trigger_condition`, an `QraceControlTriggerCondition`, names.
+    /// `feedback_trigger_condition`, a `QraceControlTriggerCondition`, names.
     static func operationThresholdedTriggerCount(
         port: String?,
         clock: String?,
@@ -955,8 +955,8 @@ extension QraceControlLayer {
         return Operation(operationNative)
     }
 
-    /// Makes a record of the time of one trigger on an input: the one `time_source`, an
-    /// `QraceControlTimeSource`, names, counted from what `time_ref`, an `QraceControlTimeRef`, names. A null clock is
+    /// Makes a record of the time of one trigger on an input: the one `time_source`, a
+    /// `QraceControlTimeSource`, names, counted from what `time_ref`, a `QraceControlTimeRef`, names. A null clock is
     /// `digital`, as for each operation on a digital port. `time_ref_port` is the port whose first
     /// trigger the time is counted from with `QRACE_CONTROL_TIME_REF_PORT`, and null otherwise.
     static func operationTimetag(

@@ -22,7 +22,7 @@ const SYSTEMS = ['darwin-arm64', 'linux-arm64', 'linux-x64'];
 
 /**
  * Each function of the C ABI, as the generated `index.d.ts` declares it. What the library
- * refuses is thrown as an `QraceError`.
+ * refuses is thrown as a `QraceError`.
  *
  * @internal
  */

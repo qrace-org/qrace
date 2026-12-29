@@ -15,7 +15,7 @@
 //!
 //! A circuit, options and results cross the boundary as handles: pointers to values the
 //! library keeps, each of which the caller frees with the `_free` of its type. Every function
-//! that can fail returns an [`QraceStatus`] and gives its result through its last argument. When
+//! that can fail returns a [`QraceStatus`] and gives its result through its last argument. When
 //! the status is not `QRACE_OK`, [`qrace_last_error_message`] says why, on the thread that made
 //! the call. Text the library gives is freed with [`qrace_free_string`]. No panic leaves the
 //! library.

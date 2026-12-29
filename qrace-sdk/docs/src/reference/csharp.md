@@ -40,7 +40,7 @@ dotnet pack bindings/csharp/src
 That puts a `.nupkg` file in `bindings/csharp/packages`. A project of yours takes it from there:
 
 ```bash
-dotnet add package Qrace --source <path of the repository>/bindings/csharp/packages
+dotnet add package Qrace --source <path of the repository>/qrace-sdk/bindings/csharp/packages
 ```
 
 The program above is `bindings/csharp/examples/Bell.cs`.
@@ -316,7 +316,7 @@ for first.
 
 ## Errors
 
-What the library refuses is thrown as an `QraceException`:
+What the library refuses is thrown as a `QraceException`:
 
 ```csharp
 using Qrace;

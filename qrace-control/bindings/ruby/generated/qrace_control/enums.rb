@@ -231,7 +231,7 @@ module QraceControlLayer
     xnor: 6,
   }.freeze
 
-  # Which arrays of an `QraceControlAcquisitionResult` hold its values.
+  # Which arrays of a `QraceControlAcquisitionResult` hold its values.
   VALUES_KIND = {
     # Points in the IQ plane: `values` is I and `imaginary` is Q.
     iq: 0,

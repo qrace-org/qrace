@@ -42,7 +42,7 @@ circuits, with `shots`, `meas_level` (1 or 2) and `meas_return`. Each circuit ha
 `qasm` and, optionally, `num_clbits`: if given, it must match the classical bits the OpenQASM
 declares; if not, the circuit has those.
 
-Each circuit goes to qrace_control as it was written, with a device configuration built from the
+Each circuit goes to qrace-control as it was written, with a device configuration built from the
 device's calibration (`configuration.rs`). Circuit qubit `i` is the device's `i`-th
 qubit, by the number in its id. See [how_circuits_run.md](how_circuits_run.md) for the timing
 rules, and [below](#compiling-and-running) for compilation.

@@ -164,7 +164,7 @@ pub unsafe extern "C" fn qrace_target_get_coupling_count(
 ///
 /// # Safety
 ///
-/// `target` must be a handle of a target, and `coupling` must point to memory an `QraceCoupling` can
+/// `target` must be a handle of a target, and `coupling` must point to memory a `QraceCoupling` can
 /// be written to.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn qrace_target_get_coupling(

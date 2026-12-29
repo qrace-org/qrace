@@ -11,7 +11,7 @@
 // that they have been altered from the originals.
 
 //! The circuits tergite-backend sends, each with the device it is compiled for, and the
-//! hardware they run on: the corpus of `tests/reference/backend_corpus.py`.
+//! hardware they run on: the corpus in `tests/reference/backend_corpus`.
 
 #![allow(dead_code)] // not every test uses every part
 

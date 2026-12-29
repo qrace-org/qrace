@@ -10,7 +10,7 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 """A circuit compiled as written, by a device's `program_rules`, plays what tergite-backend's
-program of `defcal`s for it plays: the corpus of `tests/reference/backend_corpus.py`."""
+program of `defcal`s for it plays: the corpus in `tests/reference/backend_corpus`."""
 
 import json
 import lzma

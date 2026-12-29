@@ -58,7 +58,7 @@ impl ExecutorError {
         match self {
             // the backend's own, whose repr is its name and message
             Self::Circuit(_) => format!("UnsupportedCircuitError: {message}"),
-            Self::QraceControl(_) => repr_of("QraceControlError", &message),
+            Self::QraceControl(_) => repr_of("ControlError", &message),
             Self::Calibrator(_) => repr_of("TunerError", &message),
             _ => repr_of("RuntimeError", &message),
         }

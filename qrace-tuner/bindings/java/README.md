@@ -3,8 +3,7 @@
 Superconducting qubits tuned up through qrace-control, in Java 22 or later, with no Python: on real instruments, or on the
 twin of qrace-control's own package.
 
-> `io.github.qrace-org:qrace-tuner` stands for the name of the package, which is not chosen yet. Nothing is published:
-> build the package here.
+> Nothing is published yet: build the package here.
 
 ```java
 import java.nio.file.Path;
@@ -43,7 +42,7 @@ public class TuneQubit {
 }
 ```
 
-The files are in `crates/tuner/tests/chips/two_transmons` of qrace-tuner's repository. Run a program with
+The files are in `crates/tuner/tests/chips/two_transmons` of qrace-tuner. Run a program with
 `--enable-native-access=ALL-UNNAMED`, as Java warns of a package that calls a library of C. The reference,
 `docs/src/reference/java.md`, has the rest.
 

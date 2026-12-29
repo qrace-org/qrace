@@ -3,8 +3,8 @@
 This page is for a program on the computer that has the instruments. A quantum computer behind a server is sent
 [a job](running-on-a-backend.md).
 
-A circuit is an OpenQASM 3 program, and [qrace-control](https://github.com/chalmersnextlabs/qrace-control) runs one on a
-Qblox cluster, or on its [twin](https://github.com/chalmersnextlabs/qrace-control/blob/main/docs/src/reference/twin.md),
+A circuit is an OpenQASM 3 program, and [qrace-control](https://github.com/qrace-org/qrace/tree/main/qrace-control) runs one on a
+Qblox cluster, or on its [twin](https://github.com/qrace-org/qrace/blob/main/qrace-control/docs/src/reference/twin.md),
 which simulates the chip and the instruments on this computer. Four steps take a circuit there and back, in Rust:
 
 ```rust
@@ -395,7 +395,7 @@ counts <- get_counts_of_shots(fitted, measured)
 cat(paste0(names(counts), ": ", counts, "\n"), sep = "")
 ```
 
-And in Go, whose package of qrace-control is in its repository only, as [its reference][qrace-control-go] says:
+And in Go, whose package of qrace-control is not published yet, as [its reference][qrace-control-go] says:
 
 ```go
 package main
@@ -534,7 +534,7 @@ func run(address string, instructions qblox.ClusterInstructions) (map[string]qbl
 }
 ```
 
-[qrace-control-go]: https://github.com/chalmersnextlabs/qrace-control/blob/main/docs/src/reference/go.md
+[qrace-control-go]: https://github.com/qrace-org/qrace/blob/main/qrace-control/docs/src/reference/go.md
 
 The counts have the keys that [a simulation](reference/simulator.md#counts) has, so the two are compared as they are.
 
@@ -550,4 +550,4 @@ but for a few shots, in about a second.
 - **Readout needs a threshold.** A measurement is a 0 or a 1 by `measure.acq_rotation` and `measure.acq_threshold`
   of the device configuration.
 - **A cluster has limits a simulation has not.** qrace-control's reference says which programs it
-  [does not run](https://github.com/chalmersnextlabs/qrace-control/blob/main/docs/src/reference/openqasm.md).
+  [does not run](https://github.com/qrace-org/qrace/blob/main/qrace-control/docs/src/reference/openqasm.md).

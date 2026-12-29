@@ -372,7 +372,7 @@ internal enum QraceControlTriggerOperator
 }
 
 /// <summary>
-/// Which arrays of an `QraceControlAcquisitionResult` hold its values.
+/// Which arrays of a `QraceControlAcquisitionResult` hold its values.
 /// </summary>
 internal enum QraceControlValuesKind
 {

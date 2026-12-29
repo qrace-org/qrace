@@ -78,7 +78,7 @@ pub unsafe extern "C" fn qrace_control_operation_stepped(
 }
 
 /// Makes an operation that does `body` `repetitions` times, one after the other, as `strategy`,
-/// an `QraceControlLoopStrategy`, says. The body is copied.
+/// a `QraceControlLoopStrategy`, says. The body is copied.
 ///
 /// # Safety
 ///
@@ -107,7 +107,7 @@ pub unsafe extern "C" fn qrace_control_operation_loop(
 }
 
 /// Makes an operation that does `body` only if the measurements with the `labels`, one at least,
-/// came to 1 as `operator`, an `QraceControlTriggerOperator`, says: with one label, if its last
+/// came to 1 as `operator`, a `QraceControlTriggerOperator`, says: with one label, if its last
 /// measurement came to 1. The body is copied.
 ///
 /// # Safety

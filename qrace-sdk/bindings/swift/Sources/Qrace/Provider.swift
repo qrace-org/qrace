@@ -228,7 +228,7 @@ public struct Job: @unchecked Sendable {
     }
 
     /// Waits until the job has ended, and gives what its circuits measured. A job that failed or was cancelled
-    /// throws an ``QraceError`` that says why.
+    /// throws a ``QraceError`` that says why.
     public func result() async throws -> JobResult {
         _ = try await wait()
         return try await Background.run(taking: serverTurns) {

@@ -69,7 +69,7 @@ func (r *SpiRack) GetBatteryVoltages() (float64, float64, error) {
 	return float64(positive), float64(negative), err
 }
 
-// SpiModuleType is an QraceControlSpiModuleType.
+// SpiModuleType is a QraceControlSpiModuleType.
 type SpiModuleType uint32
 
 const (
@@ -77,7 +77,7 @@ const (
 	SpiD5a SpiModuleType = C.QRACE_CONTROL_SPI_D5A
 )
 
-// Span is an QraceControlSpan.
+// Span is a QraceControlSpan.
 type Span uint32
 
 const (

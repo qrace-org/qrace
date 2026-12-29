@@ -3,7 +3,7 @@
 The package builds, draws and simulates circuits in Python, and fits them to a device. Its names are Qiskit's, and it
 needs neither Qiskit nor any other package.
 
-> The package has no name in any registry yet. Nothing is published.
+> Nothing is published yet: build the package here.
 
 ```python
 from qrace import QuantumCircuit, simulate
@@ -239,7 +239,7 @@ Ctrl-C ends a wait within a second or so, and the job goes on. A server that is 
 
 ## Errors
 
-What the library refuses is raised as an `QraceError`:
+What the library refuses is raised as a `QraceError`:
 
 ```python
 from qrace import QraceError, QuantumCircuit

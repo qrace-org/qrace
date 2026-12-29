@@ -233,9 +233,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   or a file, and refused there; a session takes them, qrace-control's hardware configuration, and its other
   fields typed. `SessionConfig::from_json` is gone, and `SpiConfig`'s port is the session's `spi_port`.
 - The C ABI reads each document into a handle, `qrace_tuner_X_read(text, format, &handle)`, opens a session
-  from an `QraceTunerSessionConfig`, names `qrace_tuner_run_nodes`' nodes as an array, and gives a run, its
+  from a `QraceTunerSessionConfig`, names `qrace_tuner_run_nodes`' nodes as an array, and gives a run, its
   fits, its dataset and the device state as handles read through getters that fill C structs and arrays,
-  NaN and the infinities as they are. A progress callback gets an `QraceTunerEvent` with the finished node's
+  NaN and the infinities as they are. A progress callback gets a `QraceTunerEvent` with the finished node's
   run. The twin's chip and wiring are handles, its options a struct, and its addresses read by getters.
   `qrace_tuner_get_results`, `qrace_tuner_get_dataset`, `qrace_tuner_read_dataset` and
   `qrace_tuner_twin_get_addresses` are gone: `qrace_tuner_get_device_state`, a run's dataset,

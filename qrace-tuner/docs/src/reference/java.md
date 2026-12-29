@@ -58,7 +58,7 @@ It is built for Linux (x86_64 or arm64) and macOS (arm64). A project takes it fr
 
 ```kotlin
 repositories {
-    maven { url = uri("<path of the checkout>/bindings/java/packages") }
+    maven { url = uri("<path of the checkout>/qrace-tuner/bindings/java/packages") }
 }
 
 dependencies {

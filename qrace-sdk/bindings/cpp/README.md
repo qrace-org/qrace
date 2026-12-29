@@ -3,7 +3,7 @@
 Quantum circuits as OpenQASM 3 programs: built with Qiskit's names, drawn, simulated and fitted to a device in C++,
 with no Python.
 
-> The package has no name in any registry yet. Nothing is published.
+> Nothing is published yet: build the package here.
 
 ```cpp
 #include <iostream>

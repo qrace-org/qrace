@@ -8,7 +8,7 @@ Ruby, Dart, R, Go, or any language that can call C. No Python is needed at runti
 [Qiskit](https://www.ibm.com/quantum/qiskit)'s wherever Qiskit has one, so what is known from there carries
 over. A circuit runs on hardware as a job: it is sent to a [Tergite](https://github.com/tergite) server, on the
 internet or on the same computer, whose backend runs it with
-[qrace-control](https://github.com/chalmersnextlabs/qrace-control).
+[qrace-control](https://github.com/qrace-org/qrace/tree/main/qrace-control).
 
 ## Status
 

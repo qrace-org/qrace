@@ -58,7 +58,7 @@ A project takes the package from there, with Gradle:
 
 ```kotlin
 repositories {
-    maven { url = uri("<path of the checkout>/bindings/java/packages") }
+    maven { url = uri("<path of the checkout>/qrace-control/bindings/java/packages") }
 }
 
 dependencies {
@@ -69,10 +69,10 @@ dependencies {
 It runs on Linux with glibc 2.35 or later (x86_64 or arm64) and on macOS (arm64). Java asks that a program allows its
 packages to call a library of C, and warns of it from version 24 on, unless it is run with
 `--enable-native-access=ALL-UNNAMED`. A program that is a module writes `requires qrace.control;` and is run with
-`--enable-native-access=qrace-control`.
+`--enable-native-access=qrace.control`.
 
 The package copies its libraries to a temporary file to open them. Where programs may not run from the folder of those,
-give it the files themselves: `-Dqrace-control.library=` and `-Dqrace-control.twin.library=`, each with a path.
+give it the files themselves: `-Dqrace.control.library=` and `-Dqrace.twin.library=`, each with a path.
 
 What holds memory of the library is `AutoCloseable`: a `try` closes it as above, and Java does if nothing holds it any
 more. The other examples of this page are the body of a `main`, and start with these lines:

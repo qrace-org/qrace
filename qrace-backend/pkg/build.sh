@@ -14,7 +14,7 @@
 # Builds build/qrace-backend, the folder the packages install as /usr/lib/<package>, or
 # /usr/local/lib/<package> on macOS: the qrace-backend binary, built for this machine's OS and
 # architecture, with HDF5 built into it from its source, which takes cmake and a C compiler.
-# Cargo reads qrace-control and qrace-tuner from their git repositories. From the repo root:
+# Cargo builds qrace-control and qrace-tuner from the folders beside this one. From `qrace-backend`:
 # `pkg/build.sh`
 
 set -e
