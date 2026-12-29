@@ -1,6 +1,6 @@
 [package]
 name = "qrace-sdk-cli"
-description = "The qrace command: draws, runs and formats an OpenQASM 3 program"
+description = "The qrace command: draws, runs and formats an OpenQASM 3 program, and starts the components of qrace"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -12,6 +12,8 @@ path = "src/main.rs"
 [dependencies]
 qrace-sdk.workspace = true
 clap.workspace = true
+clap_complete.workspace = true
+clap_mangen.workspace = true
 
 [lints]
 workspace = true

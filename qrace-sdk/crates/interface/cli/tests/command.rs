@@ -13,6 +13,7 @@
 //! The `qrace` command is run as a user runs it, on the Bell pair of the examples.
 
 use std::io::Write;
+use std::os::unix::fs::PermissionsExt;
 use std::process::{Command, Output, Stdio};
 
 const BELL: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../examples/bell.qasm");
@@ -453,4 +454,97 @@ fn transpile_says_which_file_it_cannot_use() {
     assert!(get_stderr(&wrong).starts_with(&format!("error: {BELL}:")));
     let expected = "error: <stdin>: the circuit has 3 qubits, and the target 2\n";
     assert_eq!(get_stderr(&too_large), expected);
+}
+
+/// Writes a component `qrace-lab` into a folder: a script that says what it was given.
+fn write_lab(folder: &std::path::Path) {
+    let program = folder.join("qrace-lab");
+    std::fs::write(&program, "#!/bin/sh\necho \"lab got: $*\"\nexit 7\n").expect("a script");
+    std::fs::set_permissions(&program, PermissionsExt::from_mode(0o755)).expect("permissions");
+}
+
+/// Runs `qrace` where `qrace-lab` is installed.
+fn run_beside_lab(folder: &str, arguments: &[&str]) -> Output {
+    let folder = make_folder(folder);
+    write_lab(&folder);
+    let output = Command::new(env!("CARGO_BIN_EXE_qrace"))
+        .args(arguments)
+        .env("PATH", format!("{}:/usr/bin:/bin", folder.display()))
+        .output()
+        .expect("qrace to run");
+    std::fs::remove_dir_all(&folder).expect("the folder to go");
+    output
+}
+
+#[test]
+fn a_component_is_started_with_its_arguments_and_ends_with_its_own_status() {
+    let output = run_beside_lab("component", &["lab", "start", "--port", "1"]);
+
+    assert_eq!(get_stdout(&output), "lab got: start --port 1\n");
+    assert_eq!(output.status.code(), Some(7));
+}
+
+/// An installer such as pipx puts a link to `qrace` on the `PATH`, and to no component.
+#[test]
+fn a_component_beside_the_program_is_found_through_a_link_to_it() {
+    let folder = make_folder("link");
+    let program = folder.join("qrace");
+    std::fs::copy(env!("CARGO_BIN_EXE_qrace"), &program).expect("a copy of the program");
+    write_lab(&folder);
+    let link = folder.join("linked");
+    std::os::unix::fs::symlink(&program, &link).expect("a link");
+
+    let output = Command::new(&link)
+        .arg("lab")
+        .env("PATH", "/usr/bin:/bin")
+        .output()
+        .expect("qrace to run");
+    std::fs::remove_dir_all(&folder).expect("the folder to go");
+
+    assert_eq!(output.status.code(), Some(7), "{}", get_stderr(&output));
+}
+
+#[test]
+fn help_of_a_component_is_its_own_and_help_of_a_command_is_that_of_qrace() {
+    let component = run_beside_lab("help", &["help", "lab"]);
+    let command = run_qrace(&["help", "draw"]);
+
+    assert_eq!(get_stdout(&component), "lab got: --help\n");
+    assert_eq!(
+        get_stdout(&command),
+        get_stdout(&run_qrace(&["draw", "--help"]))
+    );
+}
+
+#[test]
+fn a_component_that_is_missing_is_told_from_a_command_that_does_not_exist() {
+    let missing = run_beside_lab("missing", &["backend", "start"]);
+    let unknown = run_beside_lab("unknown", &["drw", BELL]);
+
+    assert_eq!(missing.status.code(), Some(2));
+    assert!(get_stderr(&missing).contains("pip install \"qrace[backend]\""));
+    assert_eq!(unknown.status.code(), Some(2));
+    assert!(get_stderr(&unknown).contains("there is no command 'drw'"));
+}
+
+#[test]
+fn every_command_has_a_page_of_the_manual_and_an_example() {
+    let folder = make_folder("manual");
+    let written = run_qrace(&["manual", folder.to_str().expect("text")]);
+    assert!(written.status.success());
+
+    for command in ["draw", "run", "transpile", "fmt", "help", "completions"] {
+        let page = std::fs::read_to_string(folder.join(format!("qrace-{command}.1")));
+        assert!(page.expect("a page").contains("Example:"), "{command}");
+    }
+    assert!(folder.join("qrace.1").exists());
+    std::fs::remove_dir_all(&folder).expect("the folder to go");
+}
+
+#[test]
+fn completions_know_the_commands() {
+    for shell in ["bash", "zsh", "fish"] {
+        let output = run_qrace(&["completions", shell]);
+        assert!(get_stdout(&output).contains("transpile"), "{shell}");
+    }
 }

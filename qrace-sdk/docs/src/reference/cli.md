@@ -1,6 +1,7 @@
 # The qrace command
 
-`qrace` draws, runs, fits to a device and formats an OpenQASM 3 program from a terminal.
+`qrace` draws, runs, fits to a device and formats an OpenQASM 3 program from a terminal. It also starts the other
+[components](#components).
 
 ```bash
 cargo install --path crates/interface/cli
@@ -135,6 +136,35 @@ qrace fmt examples/bell.qasm
 
 Several files may be given. If one has a mistake, none is written, and each that has one is named. An OpenQASM 2 program is written back as OpenQASM 3.
 Lines end as on Linux and macOS, also where they ended as on Windows.
+
+## Components
+
+The other components of qrace are programs of their own, installed apart, which `qrace` starts by their names:
+
+```bash
+qrace backend start
+```
+
+runs `qrace-backend start`. The program is looked for beside `qrace` first and then on the `PATH`, and what it ends
+with is what `qrace` ends with. A program `qrace-lab` that you write is started by `qrace lab` in the same way.
+
+## Help
+
+`qrace help run`, or `qrace run --help`, prints the options of a command with an example, and `qrace help backend`
+those of a component.
+
+`qrace completions bash` prints a script that completes the commands as you type them. There is one for `zsh` and
+`fish` too:
+
+```bash
+source <(qrace completions bash)
+```
+
+`qrace manual <FOLDER>` writes the pages of the manual, `qrace.1`, `qrace-run.1` and so on, for a package to install:
+
+```bash
+mkdir -p ~/.local/share/man/man1 && qrace manual ~/.local/share/man/man1 && man qrace-run
+```
 
 ## Errors
 

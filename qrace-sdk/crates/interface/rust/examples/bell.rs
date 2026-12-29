@@ -12,7 +12,7 @@
 
 //! Builds a Bell pair, draws it, runs it and writes it as OpenQASM 3.
 //!
-//! `cargo run -p qrace --example bell`
+//! `cargo run -p qrace-sdk --example bell`
 
 use qrace_sdk::{DrawOptions, QuantumCircuit, SimulationOptions, draw, simulate};
 

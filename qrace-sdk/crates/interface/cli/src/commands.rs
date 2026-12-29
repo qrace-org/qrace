@@ -12,7 +12,9 @@
 
 //! What each command does: it reads a program, and gives the text to print.
 
+mod component;
 mod format;
+mod help;
 
 use std::io::Read;
 use std::path::Path;
@@ -39,6 +41,10 @@ pub(crate) fn run(command: &Command) -> Result<String, String> {
         Command::Run(arguments) => simulate(arguments),
         Command::Transpile(arguments) => transpile(arguments),
         Command::Fmt(arguments) => format::format(arguments),
+        Command::Help { name } => help::get_help(name.as_deref()),
+        Command::Completions { shell } => Ok(help::get_completions(*shell)),
+        Command::Manual { folder } => help::write_manual(folder),
+        Command::Component(words) => component::start(words),
     }
 }
 

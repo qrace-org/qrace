@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `qrace <component>` starts another component of qrace, as `qrace backend` does `qrace-backend`, and `qrace help`,
+  `qrace completions` and `qrace manual` print or write the help, a shell's completions and the pages of the manual.
 - `qrace` and every language: circuits are sent as jobs to the backends of a Tergite server at any URL, this
   computer's too, with `Provider`, `Backend` and `Job`. A circuit left the library only as text.
 - `qrace` and every language: `Provider::with_key` sends jobs straight to a backend that has the caller's public

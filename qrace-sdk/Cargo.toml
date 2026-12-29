@@ -35,6 +35,8 @@ qrace-control-schedule = { path = "../qrace-control/crates/compiler/schedule", v
 # The generator of wrappers, which only a test uses.
 qrace-control-bindgen = { path = "../qrace-control/crates/tools/bindgen", version = "2026.12.0" }
 clap = { version = "4", features = ["derive"] }
+clap_complete = "4"
+clap_mangen = "0.3"
 # Node-API, with the BigInt of its version 6: the generated addon for JavaScript.
 napi = { version = "3", features = ["napi6"] }
 napi-build = "2"

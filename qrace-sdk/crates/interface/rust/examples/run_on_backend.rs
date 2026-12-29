@@ -14,7 +14,7 @@
 //!
 //! The server and the token are read from the environment:
 //!
-//! `QRACE_URL=http://localhost:8002 QRACE_TOKEN=... cargo run -p qrace --example run_on_backend sim_2q`
+//! `QRACE_URL=http://localhost:8002 QRACE_TOKEN=... cargo run -p qrace-sdk --example run_on_backend sim_2q`
 //!
 //! With `QRACE_CLIENT` and `QRACE_KEY`, the URL is that of a backend itself, which knows
 //! the client of that name by the public key of the one in that file:

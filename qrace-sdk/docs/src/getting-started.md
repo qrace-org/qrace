@@ -79,7 +79,7 @@ fn main() -> qrace_sdk::Result<()> {
 ```
 
 ```bash
-cargo run -p qrace --example bell
+cargo run -p qrace-sdk --example bell
 ```
 
 `to_qasm` gives the OpenQASM 3 program the circuit is, which is what
