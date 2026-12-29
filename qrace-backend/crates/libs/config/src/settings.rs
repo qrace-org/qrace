@@ -32,17 +32,6 @@ pub type Environment = BTreeMap<String, String>;
 
 const SQLITE_URL_PREFIX: &str = "sqlite:///";
 const TITLE: &str = "DeviceSettings";
-/// the settings renamed with the quantify executor's removal, by their old keys
-const RENAMED_KEYS: [(&str, &str); 2] = [
-    (
-        "QRACE_BACKEND_QUANTIFY_CONFIG_FILE",
-        "QRACE_BACKEND_HARDWARE_CONFIG_FILE",
-    ),
-    (
-        "QRACE_BACKEND_QUANTIFY_METADATA_FILE",
-        "QRACE_BACKEND_INSTRUMENTS_FILE",
-    ),
-];
 
 /// Where settings are read from
 #[derive(Debug, Clone)]
@@ -300,8 +289,7 @@ impl Devices {
 /// Reads a device's settings: its own `QRACE_BACKEND_<PREFIX>_<NAME>` env variables over `QRACE_BACKEND_<NAME>`,
 /// over the env file's `QRACE_BACKEND_<NAME>`
 ///
-/// Refuses a file with a key without the `QRACE_BACKEND_` prefix, which would be ignored, and the keys
-/// of settings that were renamed or removed.
+/// Refuses a file with a key without the `QRACE_BACKEND_` prefix, which would be ignored.
 pub fn read_device_settings(
     env_file: &Path,
     context: &SettingsContext,
@@ -310,12 +298,6 @@ pub fn read_device_settings(
     check_keys_are_prefixed(env_file, &file_values)?;
     let default_prefix = find_default_prefix(&file_values, &context.environment);
     let device_env_prefix = default_prefix.map(get_device_env_prefix);
-    check_no_removed_keys(
-        env_file,
-        &file_values,
-        &context.environment,
-        device_env_prefix.as_deref(),
-    )?;
     let source = Source::new(device_env_prefix, &context.environment, &file_values);
     source.read_settings(context)
 }
@@ -448,68 +430,6 @@ fn get_device_env_prefix(default_prefix: &str) -> String {
         .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
         .collect();
     format!("QRACE_BACKEND_{prefix}_")
-}
-
-/// Refuses the keys of settings that were renamed or removed
-fn check_no_removed_keys(
-    env_file: &Path,
-    file_values: &[(String, Option<String>)],
-    environment: &Environment,
-    device_env_prefix: Option<&str>,
-) -> Result<(), ConfigError> {
-    let values = collect_set_values(file_values, environment, device_env_prefix);
-    let mut problems = Vec::new();
-    for (key, replacement) in RENAMED_KEYS {
-        if values.contains_key(key) {
-            problems.push(format!("{key} is now {replacement}"));
-        }
-    }
-    if let Some(executor) = values.get("QRACE_BACKEND_EXECUTOR_TYPE")
-        && *executor != "qrace-control"
-    {
-        problems.push(format!(
-            "QRACE_BACKEND_EXECUTOR_TYPE={executor} is gone: qrace-control is the one executor"
-        ));
-    }
-    if problems.is_empty() {
-        return Ok(());
-    }
-    Err(ConfigError::Refused(format!(
-        "{} or the environment: {}",
-        env_file.display(),
-        problems.join("; ")
-    )))
-}
-
-/// Every setting that is set, by its `QRACE_BACKEND_<NAME>` key, from the env file and the environment
-fn collect_set_values<'v>(
-    file_values: &'v [(String, Option<String>)],
-    environment: &'v Environment,
-    device_env_prefix: Option<&str>,
-) -> BTreeMap<String, &'v str> {
-    // `'v`: the values are borrowed from the file's and the environment's, not copied
-    let mut values = BTreeMap::new();
-    for (key, value) in file_values {
-        if let Some(value) = get_non_empty(value.as_ref()) {
-            values.insert(key.clone(), value);
-        }
-    }
-    for (key, value) in environment {
-        if !value.is_empty() {
-            values.insert(key.clone(), value.as_str());
-        }
-    }
-    // the device's own variables last, as they override the others
-    if let Some(prefix) = device_env_prefix {
-        for (key, value) in environment {
-            if let Some(name) = key.strip_prefix(prefix)
-                && !value.is_empty()
-            {
-                values.insert(format!("QRACE_BACKEND_{name}"), value.as_str());
-            }
-        }
-    }
-    values
 }
 
 impl<'a> Source<'a> {

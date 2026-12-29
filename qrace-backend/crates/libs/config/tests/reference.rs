@@ -282,17 +282,6 @@ fn settings_are_read_as_python_reads_them() {
                 ("QRACE_BACKEND_JWT_SECRET", ""),
             ],
         ),
-        with(
-            &base,
-            &[
-                ("QRACE_BACKEND_QUANTIFY_CONFIG_FILE", "q"),
-                ("QRACE_BACKEND_EXECUTOR_TYPE", "quantify"),
-            ],
-        ),
-        with(
-            &base,
-            &[("QRACE_BACKEND_SYSTEM_TEST_EXECUTOR_TYPE", "quantify")],
-        ),
     ];
     let expected = python("settings-8", &cwd.display().to_string());
     for (environment, expected) in environments.into_iter().zip(expected) {

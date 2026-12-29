@@ -363,11 +363,5 @@
         "Field required"
       ]
     ]
-  },
-  {
-    "refused": "{cwd}/device.env or the environment: QRACE_BACKEND_QUANTIFY_CONFIG_FILE is now QRACE_BACKEND_HARDWARE_CONFIG_FILE; QRACE_BACKEND_EXECUTOR_TYPE=quantify is gone: qrace-control is the one executor"
-  },
-  {
-    "refused": "{cwd}/device.env or the environment: QRACE_BACKEND_EXECUTOR_TYPE=quantify is gone: qrace-control is the one executor"
   }
 ]

@@ -138,51 +138,10 @@ fn env_file_keys_are_backend_prefixed() {
 }
 
 #[test]
-fn keys_of_the_quantify_executor_are_refused() {
-    let folder = tempfile::tempdir().unwrap();
-    for (key, value, message) in [
-        (
-            "QRACE_BACKEND_QUANTIFY_CONFIG_FILE",
-            "q.json",
-            "QRACE_BACKEND_QUANTIFY_CONFIG_FILE is now QRACE_BACKEND_HARDWARE_CONFIG_FILE",
-        ),
-        (
-            "QRACE_BACKEND_QUANTIFY_METADATA_FILE",
-            "q.yml",
-            "QRACE_BACKEND_QUANTIFY_METADATA_FILE is now QRACE_BACKEND_INSTRUMENTS_FILE",
-        ),
-        (
-            "QRACE_BACKEND_EXECUTOR_TYPE",
-            "quantify",
-            "qrace-control is the one executor",
-        ),
-    ] {
-        let error = load_test_devices(folder.path(), &["sim"], &[(key, value)], &[]).unwrap_err();
-
-        assert!(error.to_string().contains(message), "{error}");
-    }
-}
-
-#[test]
-fn an_env_file_that_chose_control_still_loads() {
-    let folder = tempfile::tempdir().unwrap();
-
-    let devices = load_test_devices(
-        folder.path(),
-        &["sim"],
-        &[("QRACE_BACKEND_EXECUTOR_TYPE", "qrace-control")],
-        &[],
-    )
-    .unwrap();
-
-    assert_eq!(devices.get(Some("sim")).unwrap().default_prefix, "sim");
-}
-
-#[test]
-fn an_env_file_from_before_redis_was_dropped_still_loads() {
+fn settings_of_other_programs_are_left_alone() {
     let folder = tempfile::tempdir().unwrap();
     let file_values = [
-        ("QRACE_BACKEND_TUNER_REDIS_URL", "redis://old:1/0"),
+        ("QRACE_BACKEND_NAME_OF_ANOTHER_PROGRAM", "x"),
         ("QRACE_BACKEND_REDIS_PORT", "6379"),
     ];
 
