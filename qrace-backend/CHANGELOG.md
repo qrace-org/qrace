@@ -65,6 +65,9 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 
 - Fixed two uploads of one job id at the same moment: the one that was refused could leave its circuits to be run as
   the other's job
+- Fixed a wait for a cluster or an SPI rack that never timed out in a process sent signals over and over, as one that is
+  profiled
+- Fixed an SPI rack's serial port that stayed in use on Linux after a recalibration if another program had it open too
 
 ## [2027.02.0-rc.0] - 2026-12-23
 

@@ -56,6 +56,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- An SPI rack's serial port is free again once a session is closed. On Linux it stayed in use for as long as another
+  program had it open, as the emulated rack does.
 - `bindings/r`: the package names nobody but its authors. It had the login name of whoever built it.
 - `bindings/cpp`, `bindings/dart`, `bindings/swift`: the archive of the package names no user or group, and one packed on
   macOS has the files of the package alone. It had the login name of whoever built it, and a file `._name` beside each.
