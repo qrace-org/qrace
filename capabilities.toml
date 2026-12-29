@@ -1,0 +1,212 @@
+# What each component does in every language, and the test that shows it.
+#
+# The test has the same name in each language, as that language writes names. A language that names it otherwise is listed
+# under `named`. `tools/check_capabilities.py` fails when a language has no such test, so what a component learns to do in
+# one language it does in all.
+
+[[qrace-control]]
+does = "Compile an OpenQASM 3 program for the clusters it runs on"
+test = "a program is compiled for each cluster it runs on"
+named = { go = "a program is compiled in one call", python = "a program is compiled in one call as in its stages" }
+
+[[qrace-control]]
+does = "Convert an OpenQASM 3 program to a schedule"
+test = "a program is converted to a schedule that runs as often as said"
+[qrace-control.named]
+java = "a program converted to a schedule compiles as the program does"
+javascript = "a program converted to a schedule compiles as the program does"
+python = "a program is converted to a schedule"
+
+[[qrace-control]]
+does = "Build a schedule in code"
+test = "a schedule built in code is the one read from JSON"
+[qrace-control.named]
+cpp = "a schedule built in code is compiled and runs on a cluster"
+csharp = "a schedule built in code is compiled and runs on a cluster"
+go = "a built schedule is the one read from JSON"
+
+[[qrace-control]]
+does = "Say where a mistake in a program is"
+test = "a mistake in a program is an error with where it is"
+[qrace-control.named]
+csharp = "a mistake in a program is an exception with where it is"
+go = "a program that is refused says where"
+java = "a mistake in a program is an exception with where it is"
+python = "a program that is refused says where"
+
+[[qrace-control]]
+does = "Run a program on a cluster, and get its results"
+test = "a program runs from its start to its bits"
+[qrace-control.named]
+go = "results come back by acquisition label"
+python = "a program runs and its outputs are worked out from the bits of each shot"
+
+[[qrace-control]]
+does = "Work out a program's outputs from what was measured"
+test = "the outputs are worked out from the bits of each shot"
+[qrace-control.named]
+go = "outputs are worked out from the bits of each repetition"
+java = "a program runs and its outputs are worked out from the bits of each shot"
+javascript = "a program runs and its outputs are worked out from the bits of each shot"
+python = "a program runs and its outputs are worked out from the bits of each shot"
+
+[[qrace-control]]
+does = "Upload a sequence to one sequencer and run it"
+test = "a sequence runs and its acquisitions come back"
+
+[[qrace-control]]
+does = "Change a sequencer's settings"
+test = "a sequencer configuration is updated in part"
+
+[[qrace-control]]
+does = "Set currents and voltages on an SPI rack"
+test = "a current and a voltage are set and read back"
+
+[[qrace-control]]
+does = "Start a simulated chip behind emulated instruments"
+test = "a twin of two clusters listens on each"
+
+[[qrace-tuner]]
+does = "Tune a qubit, and follow each step as it runs"
+test = "a qubit is tuned and each node is told as it starts and ends"
+[qrace-tuner.named]
+csharp = "a qubit is tuned and each node is told as it starts and as it ends"
+java = "a qubit is tuned and each node is told as it starts and as it ends"
+javascript = "a qubit is tuned and each node is told as it starts and as it ends"
+
+[[qrace-tuner]]
+does = "Tune the CZ gate of two qubits, and write the seed file that qrace-backend starts from"
+test = "a CZ is tuned and the seed file of the backend holds it"
+
+[[qrace-tuner]]
+does = "Run chosen steps in a chosen order"
+test = "nodes run in the order given"
+[qrace-tuner.named]
+go = "nodes given run in their order calibrated or not"
+python = "nodes given run in their order calibrated or not"
+
+[[qrace-tuner]]
+does = "Go on from what an earlier session found"
+test = "a session starts from what an earlier one found"
+[qrace-tuner.named]
+go = "a session starts from an earlier one's device state"
+python = "a session starts from an earlier one's device state"
+
+[[qrace-tuner]]
+does = "Analyse a recorded dataset without an instrument"
+test = "a recorded dataset is read and analysed"
+[qrace-tuner.named]
+cpp = "a recorded dataset is read and analysed to the same fits"
+python = "a recorded dataset is analysed with no instrument"
+
+[[qrace-sdk]]
+does = "Build a circuit, and look at what it does"
+test = "a circuit lists what it does"
+
+[[qrace-sdk]]
+does = "Read a circuit from an OpenQASM file"
+test = "a circuit is read from a file"
+named = { r = "a circuit is read from a file and one that is none is refused" }
+
+[[qrace-sdk]]
+does = "Leave angles open, and give them values later"
+test = "a parameter is given a value in a new circuit"
+named = { r = "a parameter is given a value in a new circuit by a vector or by a list" }
+
+[[qrace-sdk]]
+does = "Format a program"
+test = "a program is formatted and one of OpenQASM 2 converted"
+[qrace-sdk.named]
+csharp = "a program is formatted"
+dart = "a program is formatted and converted"
+java = "a program is formatted"
+javascript = "a program is formatted"
+python = "a program is formatted and converted"
+ruby = "a program is formatted and converted"
+
+[[qrace-sdk]]
+does = "Convert OpenQASM 2 to 3"
+test = "a program is formatted and one of OpenQASM 2 converted"
+[qrace-sdk.named]
+csharp = "an OpenQASM 2 program is written as OpenQASM 3"
+dart = "a program is formatted and converted"
+java = "an OpenQASM 2 program is written as OpenQASM 3"
+javascript = "an OpenQASM 2 program is written as OpenQASM 3"
+python = "a program is formatted and converted"
+ruby = "a program is formatted and converted"
+
+[[qrace-sdk]]
+does = "Draw a circuit as text"
+test = "a circuit is drawn as text"
+[qrace-sdk.named]
+dart = "a circuit is drawn as text as SVG and as LaTeX"
+go = "a long circuit is folded or not"
+javascript = "a circuit is drawn as text unless told otherwise"
+r = "a circuit is printed as it is drawn"
+
+[[qrace-sdk]]
+does = "Draw a circuit as SVG"
+test = "a circuit is drawn as SVG in a size and for a page"
+named = { dart = "a circuit is drawn as text as SVG and as LaTeX" }
+
+[[qrace-sdk]]
+does = "Draw a circuit as LaTeX"
+test = "a circuit is drawn as LaTeX in rows of as many columns as asked for"
+named = { dart = "a circuit is drawn as text as SVG and as LaTeX" }
+
+[[qrace-sdk]]
+does = "Draw counts as a histogram"
+test = "counts are drawn as SVG"
+named = { r = "counts are drawn as SVG those of a table too" }
+
+[[qrace-sdk]]
+does = "Simulate a circuit, with the same counts for the same seed"
+test = "a Bell pair is measured alike and a seed gives the same counts again"
+
+[[qrace-sdk]]
+does = "Simulate noise on chosen gates and qubits"
+test = "some gates and qubits have noise of their own"
+
+[[qrace-sdk]]
+does = "Compute a circuit's state"
+test = "a state gives its amplitudes and probabilities"
+
+[[qrace-sdk]]
+does = "Find an observable's value in a state or in counts"
+test = "an observable is asked of a state and of counts"
+
+[[qrace-sdk]]
+does = "Estimate an observable on noisy qubits"
+test = "an observable is estimated on noisy qubits"
+
+[[qrace-sdk]]
+does = "Compute gradients of a circuit's angles"
+test = "a gradient has a number a parameter in the order of the circuit"
+[qrace-sdk.named]
+go = "a gradient is in the order of the parameters of the circuit"
+r = "a gradient has a number a parameter by its name"
+
+[[qrace-sdk]]
+does = "Estimate a phase"
+test = "a phase is estimated"
+
+[[qrace-sdk]]
+does = "Search with Grover's algorithm"
+test = "a search finds the value that is marked from either start"
+
+[[qrace-sdk]]
+does = "Add and multiply numbers"
+test = "numbers are added and multiplied"
+
+[[qrace-sdk]]
+does = "Fit a circuit to a backend, run it there and count"
+test = "a circuit is fitted to a backend run and counted"
+[qrace-sdk.named]
+cpp = "a circuit fitted to a backend is run on it"
+go = "a circuit fitted to a backend is run on it"
+r = "a circuit fitted to a backend is run on it"
+ruby = "a circuit fitted to a backend is run on it"
+
+[[qrace-sdk]]
+does = "Send jobs with a key of one's own"
+test = "a client with a key sends jobs for its users"

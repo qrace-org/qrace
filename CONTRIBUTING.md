@@ -36,6 +36,16 @@ names a path into another's folder. These are the dependencies there may be:
 
 The backend and the SDK meet over HTTP only. `uv run --project tools tools/check_boundaries.py` checks all this.
 
+## Languages
+
+What a component learns to do, it learns in all ten languages. [`capabilities.toml`](./capabilities.toml) lists what each
+does and the test that shows it, by the same name in every language; add to it what a user would miss. This fails when a
+language lacks the test:
+
+```shell
+uv run --project tools tools/check_capabilities.py
+```
+
 ## Versions
 
 All components have one version, `{year}.{month}.{patch}` without leading zeros. A script checks that every manifest and

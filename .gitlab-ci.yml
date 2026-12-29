@@ -31,6 +31,7 @@ plan:
     - uv run --project tools tools/affected $choice
     - uv run --project tools tools/affected $choice --gitlab > tests.yml
     - uv run --project tools tools/check_boundaries.py
+    - uv run --project tools tools/check_capabilities.py
     - uv run --project tools tools/check_licences.py
     - uv run --project tools tools/version.py
   artifacts:

@@ -10,6 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
+using System.Text.Json.Nodes;
 using Qrace.Control.Tests.Utils;
 
 namespace Qrace.Control.Tests;
@@ -56,6 +57,23 @@ public class SequencerTests
         Assert.Equal(Enumerable.Repeat(1, Bins), bins.AvgCnt);
         Assert.True(double.IsNaN(acquisitions["single"].Bins.Path0[0]));
         Assert.Equal(1, acquisitions["single"].Index);
+    }
+
+    [Fact]
+    public void A_sequencer_configuration_is_updated_in_part()
+    {
+        using var emulator = new Emulator("qblox", "--port", "0");
+        using var cluster = Cluster.Connect(emulator.Address);
+        var before = JsonNode.Parse(cluster.GetSequencerConfig(QcmSlot, 0))!;
+
+        cluster.UpdateSequencerConfig(QcmSlot, 0, """{"/seq_proc/sync_en": true, "/awg/0/nco/freq_hz": 50e6}""");
+
+        var after = JsonNode.Parse(cluster.GetSequencerConfig(QcmSlot, 0))!;
+        Assert.True((bool)after["seq_proc"]!["sync_en"]!);
+        Assert.Equal(50e6, (double)after["awg"]![0]!["nco"]!["freq_hz"]!);
+        Assert.Equal(before["awg"]![0]!["gain_path"]!.ToJsonString(), after["awg"]![0]!["gain_path"]!.ToJsonString());
+        Assert.Throws<ControlException>(
+            () => cluster.UpdateSequencerConfig(QcmSlot, 0, """{"/awg/0/nco/x": 1}"""));
     }
 
     /// <summary>

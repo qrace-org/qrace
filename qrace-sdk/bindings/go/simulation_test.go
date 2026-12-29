@@ -148,6 +148,19 @@ func TestACircuitOf500QubitsHasAnExpectationValueThoughNoState(t *testing.T) {
 	RequireRefused(t, err, qrace.Unsupported, "qubits")
 }
 
+func TestAnObservableIsAskedOfAStateAndOfCounts(t *testing.T) {
+	circuit := Must(qrace.NewQuantumCircuit(2, 0))
+	circuit.H(0)
+	circuit.CX(0, 1)
+	state := Must(qrace.GetStatevector(t.Context(), circuit))
+	observable := Must(qrace.NewSparsePauliOp([]string{"ZZ", "XX"}, []float64{1, 0.5}))
+	parity := Must(qrace.NewSparsePauliOp([]string{"ZZ"}, []float64{1}))
+	counts := map[string]int{"00": 60, "01": 10, "11": 30}
+
+	RequireEqual(t, IsNear(Must(state.ExpectationValue(observable)), 1.5), true)
+	RequireEqual(t, IsNear(Must(qrace.GetExpectationValueOfCounts(counts, parity)), 0.8), true)
+}
+
 func TestAnObservableIsEstimatedOnNoisyQubits(t *testing.T) {
 	circuit := Must(qrace.NewQuantumCircuit(1, 0))
 	circuit.H(0)

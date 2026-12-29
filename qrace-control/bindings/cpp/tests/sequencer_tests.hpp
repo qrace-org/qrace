@@ -79,6 +79,20 @@ inline std::vector<Test> sequencer_tests() {
             require(std::isnan(acquisitions.at("single").bins.path0.at(0)), "an unused bin holds a number");
             require_equal(1, acquisitions.at("single").index);
         }},
+        {"a sequencer configuration is updated in part", [] {
+            EmulatedCluster emulated;
+            Cluster& cluster = emulated.cluster;
+            const std::string before = cluster.get_sequencer_config(qcm_slot, 0);
+
+            cluster.update_sequencer_config(qcm_slot, 0, R"({"/awg/0/nco/freq_hz": 50e6})");
+            const std::string after = cluster.get_sequencer_config(qcm_slot, 0);
+            cluster.update_sequencer_config(qcm_slot, 0, R"({"/awg/0/nco/freq_hz": 0.0})");
+
+            require(after != before, "nothing was changed");
+            require_equal(before, cluster.get_sequencer_config(qcm_slot, 0));
+            require_throws<qrace::control::Error>(
+                [&] { cluster.update_sequencer_config(qcm_slot, 0, R"({"/awg/0/nco/x": 1})"); });
+        }},
         // The numbers are those of the Python wrapper: a waveform, a weight or a path in the place of another
         // changes them.
         {"each path plays its waveform and is weighed by its weight", [] {
