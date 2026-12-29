@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # The version of qrace is the one that this manifest states.
 MANIFEST = "qrace-sdk/Cargo.toml"
 
-VERSION = re.compile(r"\b20\d\d\.\d{1,2}\.\d+(?:-rc\.\d+)?\b")
+VERSION = re.compile(r"(?<!\d)20\d\d\.\d{1,2}\.\d+(?:-rc\.\d+)?\b")
 
 # Changelogs tell of other versions, locks of other programs', and what was recorded keeps what it had.
 IGNORED = re.compile(r"CHANGELOG\.md$|(^|/)fixtures/|^tools/|\.lock$|NOTICE$")
