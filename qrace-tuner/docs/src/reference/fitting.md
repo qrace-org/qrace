@@ -34,7 +34,8 @@ offset.vary = false;
   covariance of the parameters themselves, not of the change of variables, which has no slope on a bound: a
   parameter the data hardly know, which the fit leaves on its bound, then still has an error, and so do the
   others. A parameter's error is `None` where the covariance is singular, and for a parameter that does not
-  vary.
+  vary. `unscaled_errors` has them before the reduced chi-square, for residuals in units of their own noise: a
+  fit that is exact leaves the scaled ones 0.
 - **Restarts**, which lmfit does not do: a fit that converges is started again from where it stopped,
   until its chi-square stops falling. In a flat valley MINPACK stops short of the minimum, and the restarts
   find a lower one. The restarts together evaluate the residuals about as often as one fit may.

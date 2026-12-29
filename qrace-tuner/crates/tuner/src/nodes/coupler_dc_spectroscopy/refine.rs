@@ -428,14 +428,10 @@ fn get_pull_start(pull: &Pull, median: f64, start: &Curve) -> (f64, f64) {
 /// scatter more: a fit through exact crossings knows its curve no better than the sweep that found them, and
 /// one through peaks that jitter or a curve that is not quite the coupler's no better than they miss it.
 fn get_error(fitted: &Fitted, name: &str) -> Result<f64, Error> {
-    let scale = fitted.reduced_chi_square.sqrt().max(f64::MIN_POSITIVE);
-    if let Some(error) = fitted.parameters[name].error {
-        let error = error / scale * scale.max(1.0);
-        if error.is_finite() {
-            return Ok(error);
-        }
+    match fitted.unscaled_errors.get(name) {
+        Some(error) => Ok(error * fitted.reduced_chi_square.sqrt().max(1.0)),
+        None => Err(Error::analysis_failed(format!(
+            "the fit does not know the curve's {name}"
+        ))),
     }
-    Err(Error::analysis_failed(format!(
-        "the fit does not know the curve's {name}"
-    )))
 }

@@ -39,6 +39,19 @@ fn a_line_is_fitted_with_the_errors_of_linear_regression() {
 }
 
 #[test]
+fn an_exact_fit_keeps_its_errors_before_they_are_scaled() {
+    let x = [0.0, 1.0, 2.0, 3.0];
+    let parameters = [Parameter::new("a", 0.0), Parameter::new("b", 0.0)];
+
+    let fitted = least_squares::fit(&parameters, |p| get_line_residuals(p, &x, &[0.0; 4])).unwrap();
+
+    assert_eq!(fitted.chi_square, 0.0);
+    assert_eq!(fitted.parameters["b"].error, Some(0.0));
+    // A slope's variance is that of a point over the sum of the squares of the points' distances from their mean.
+    assert!((fitted.unscaled_errors["b"] - 1.0 / 5f64.sqrt()).abs() < 1e-6);
+}
+
+#[test]
 fn a_bound_holds_the_fit_and_the_error_is_carried_out_of_it() {
     let (x, y) = get_noisy_line(50);
     let (_, b, _, _) = get_linear_regression(&x, &y);

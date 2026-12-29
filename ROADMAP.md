@@ -130,9 +130,8 @@ Everything so far has run against emulators. This is what a real cluster, SPI ra
 - A search over `cz_parametrization`'s currents, so that a broad sweep costs little more than one current.
 - `coupler_dc_spectroscopy` stores no curve for about one coupler in nine swept over ±3 mA with its qubits' pull, and one in
   six if their peaks are off by up to two steps. A sweep that follows the qubit would pull more and keep to the crossings.
-- `coupler_dc_spectroscopy` stores a wrong curve for about one coupler in 150 swept over ±1.5 mA, even with exact peaks: a
-  curve that fits its crossings exactly is given errors of 0. Where the qubits' peaks are off by up to two steps, it stores
-  a wrong one for about one in 3000 over ±3 mA, and for more in narrower sweeps.
+- `coupler_dc_spectroscopy` stores a wrong curve for a few couplers whose qubits' peaks are off by up to two steps: about
+  one in 3000 swept over ±3 mA, and one in 200 over ±1.5 mA. Where its junctions are unequal by 0.3, about one in 60.
 - A node that measures how far the currents of couplers reach each other's SQUIDs.
 - What `tof`, the time of flight, measures: tergite-tuner names the node and does not implement it.
 - The faster searches in tergite-tuner itself, whose nodes these follow.

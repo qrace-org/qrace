@@ -237,6 +237,18 @@ fn peaks_that_only_noise_spreads_do_not_move_the_curve() {
     assert!(is_right(&found, truth), "{found:?}");
 }
 
+/// A curve can go exactly through these four crossings, which still know it only to the sweep's steps.
+#[test]
+fn a_curve_that_fits_exactly_keeps_its_errors() {
+    let (truth, range) = ([5.5, -0.7, 3.333], [-1.5, 1.5]);
+    let (crossings, sweeps) = get_sweeps(&TWO_TRANSMONS, truth, range, 61);
+    let pulls = get_pulls(&TWO_TRANSMONS, truth, range, 61, 0, SEED);
+
+    let found = fit_curve(&crossings, &sweeps, &pulls, MAX_ASYMMETRY).unwrap();
+
+    assert!(is_right(&found, truth), "{found:?}");
+}
+
 /// Four crossings fit the qubits below a top of 5.5 GHz and the resonators below one of 7.4 GHz, and the noise of the
 /// peaks makes the wrong one fit slightly better.
 #[test]

@@ -83,6 +83,9 @@ pub struct Fit {
 pub struct Fitted {
     /// Each parameter's fit, a fixed one with no error.
     pub parameters: BTreeMap<String, Fit>,
+    /// Each varying parameter's error before the reduced chi-square scales it, for residuals in units of their own
+    /// noise: known even where they are all 0. Empty where the covariance is singular.
+    pub unscaled_errors: BTreeMap<String, f64>,
     /// The sum of the squared residuals.
     pub chi_square: f64,
     /// `chi_square` over the number of residuals less the number of varying parameters.
@@ -387,10 +390,14 @@ fn get_fitted<F: Fn(&[f64]) -> Vec<f64>>(
     let chi_square = residuals.norm_squared();
     let degrees_of_freedom = residuals.len().saturating_sub(problem.varying.len()).max(1);
     let reduced_chi_square = chi_square / degrees_of_freedom as f64;
-    let errors = get_errors(problem, reduced_chi_square);
+    let variances = get_variances(problem);
+    let errors =
+        (variances.as_ref()).and_then(|variances| get_errors(variances, reduced_chi_square));
+    let unscaled = variances.and_then(|variances| get_errors(&variances, 1.0));
     let parameters = get_parameter_fits(problem, &values, errors);
     Ok(Fitted {
         parameters,
+        unscaled_errors: name_errors(problem, unscaled),
         chi_square,
         reduced_chi_square,
         evaluations,
@@ -416,14 +423,26 @@ fn get_parameter_fits<F>(
     fits
 }
 
-/// Each varying parameter's standard error, or `None` where the covariance is singular.
-fn get_errors<F: Fn(&[f64]) -> Vec<f64>>(
-    problem: &Problem<F>,
-    reduced_chi_square: f64,
-) -> Option<Vec<f64>> {
+/// Each varying parameter's error by its name, none where they are not known.
+fn name_errors<F>(problem: &Problem<F>, errors: Option<Vec<f64>>) -> BTreeMap<String, f64> {
+    let mut named = BTreeMap::new();
+    for (position, error) in errors.unwrap_or_default().into_iter().enumerate() {
+        let parameter = &problem.parameters[problem.varying[position]];
+        named.insert(parameter.name.clone(), error);
+    }
+    named
+}
+
+/// Each varying parameter's variance for residuals that scatter by 1, or `None` where the covariance is singular.
+fn get_variances<F: Fn(&[f64]) -> Vec<f64>>(problem: &Problem<F>) -> Option<Vec<f64>> {
     let covariance = invert_normal_matrix(problem.get_external_jacobian())?;
-    let errors: Vec<f64> = (0..covariance.nrows())
-        .map(|position| (covariance[(position, position)] * reduced_chi_square).sqrt())
+    Some(covariance.diagonal().iter().copied().collect())
+}
+
+/// Each varying parameter's standard error, or `None` where one is not finite.
+fn get_errors(variances: &[f64], reduced_chi_square: f64) -> Option<Vec<f64>> {
+    let errors: Vec<f64> = (variances.iter())
+        .map(|variance| (variance * reduced_chi_square).sqrt())
         .collect();
     if errors.iter().all(|error| error.is_finite()) {
         Some(errors)
@@ -516,7 +535,8 @@ mod tests {
         problem.internal[2] = std::f64::consts::FRAC_PI_2;
         assert_eq!(problem.get_values(&problem.internal)[2], 1.0);
 
-        let errors = get_errors(&problem, 1e-6).expect("errors");
+        let variances = get_variances(&problem).expect("variances");
+        let errors = get_errors(&variances, 1e-6).expect("errors");
 
         assert!(errors[0] > 0.0 && errors[0] < 1e-2, "{errors:?}");
         assert!(errors[1] > 0.0 && errors[1] < 1e-1, "{errors:?}");
