@@ -46,6 +46,11 @@ LONG_JOBS = (
         "qrace-backend-executor",
         "cargo test --release --locked -p qrace-backend-executor --test recalibration -- --ignored",
     ),
+    (
+        "qrace installed",
+        "qrace-backend",
+        "../tools/installed/build-wheels.sh target/wheels && ../tools/installed/check.sh target/wheels",
+    ),
 )
 
 NOTHING = {"nothing to test": {"extends": ".check", "script": ["echo 'Nothing was changed'"]}}
