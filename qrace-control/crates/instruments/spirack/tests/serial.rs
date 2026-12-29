@@ -17,12 +17,16 @@
 mod utils;
 
 use std::collections::BTreeMap;
+use std::fs::File;
+use std::io::Write;
+use std::thread;
 use std::time::{Duration, Instant};
 
 use rfqontrol_emulator::spirack::{DacState, ModuleType as EmulatedType, RackConfig, RackEmulator};
 use rfqontrol_error::ErrorKind;
 use rfqontrol_spirack::{ModuleType, Span, SpiRack};
 use rustix::pty::{OpenptFlags, grantpt, openpt, ptsname, unlockpt};
+use rustix::termios::ioctl_tiocexcl;
 use utils::{D5A, S4G, assert_close};
 
 const TIMEOUT: Duration = Duration::from_secs(5);
@@ -100,6 +104,25 @@ fn a_rack_takes_one_connection_at_a_time() {
     let mut rack = SpiRack::connect(emulator.get_port(), TIMEOUT).expect("the rack");
     rack.add_spi_module(S4G, ModuleType::S4g).expect("an S4g");
     assert_eq!(rack.get_current(S4G, 0), Ok(0.0));
+}
+
+#[test]
+fn an_emulated_rack_is_free_after_a_client_that_was_killed() {
+    let emulator = start_emulator();
+    let mut killed = File::options()
+        .read(true)
+        .write(true)
+        .open(emulator.get_port())
+        .expect("the port");
+    ioctl_tiocexcl(&killed).expect("exclusive mode");
+    killed.write_all(b"u").expect("a command");
+    let deadline = Instant::now() + TIMEOUT;
+    while emulator.is_locked() && Instant::now() < deadline {
+        thread::sleep(Duration::from_millis(1));
+    }
+    drop(killed);
+
+    SpiRack::connect(emulator.get_port(), TIMEOUT).expect("the rack");
 }
 
 #[test]

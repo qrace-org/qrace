@@ -263,6 +263,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - SPI rack: a serial port is free again once its connection is closed. On Linux it stayed in use for as long as another
   program had it open, as the emulated rack does, and a second connection said only that the port could not be opened.
+- `rfqontrol-emulator`: an emulated SPI rack takes a new client on Linux after one that was killed. It had to be started
+  again.
 - Python: `Sequence.from_json` and `from_file` refuse a name that is given twice. The last one was taken without a word,
   so that another waveform could play.
 - `rfqontrol`: `qasm::format` keeps an `else` whose braces hold only a comment, with the comment in it. It left the

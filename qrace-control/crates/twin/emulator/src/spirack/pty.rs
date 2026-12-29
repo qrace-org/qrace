@@ -19,7 +19,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::{self, JoinHandle};
 
 use rustix::pty::{OpenptFlags, grantpt, openpt, ptsname, unlockpt};
-use rustix::termios::{OptionalActions, tcgetattr, tcsetattr};
+use rustix::termios::{OptionalActions, ioctl_tiocnxcl, tcgetattr, tcsetattr};
 
 use super::{DacState, Rack, RackConfig};
 
@@ -46,9 +46,10 @@ impl RackEmulator {
         // `Arc` shares the rack and the flag with the thread; the clones below are of the
         // pointers, not of what they point to.
         let is_stopping = Arc::new(AtomicBool::new(false));
+        let shared_end = client_end.try_clone()?;
         let thread = thread::spawn({
             let (rack, is_stopping) = (Arc::clone(&rack), Arc::clone(&is_stopping));
-            move || serve(controller_end, &rack, &is_stopping)
+            move || serve(controller_end, &shared_end, &rack, &is_stopping)
         });
         Ok(Self {
             port,
@@ -108,7 +109,12 @@ fn open_terminal() -> io::Result<(File, File, String)> {
 }
 
 /// Answers what the client writes, until the emulator stops.
-fn serve(mut controller_end: File, rack: &Mutex<Rack>, is_stopping: &AtomicBool) {
+fn serve(
+    mut controller_end: File,
+    client_end: &File,
+    rack: &Mutex<Rack>,
+    is_stopping: &AtomicBool,
+) {
     let mut buffer = [0; BUFFER_LENGTH];
     loop {
         let count = match controller_end.read(&mut buffer) {
@@ -119,6 +125,8 @@ fn serve(mut controller_end: File, rack: &Mutex<Rack>, is_stopping: &AtomicBool)
         if is_stopping.load(Ordering::SeqCst) {
             return;
         }
+        // Linux would keep the port to a client that was killed for as long as this holds it open.
+        let _ = ioctl_tiocnxcl(client_end);
         let answer = lock(rack).receive(&buffer[..count]);
         if !answer.is_empty() && controller_end.write_all(&answer).is_err() {
             return;
