@@ -30,6 +30,12 @@ classifiers = [
     "Typing :: Typed",
 ]
 
+[project.urls]
+Documentation = "https://qrace-org.github.io/qrace/"
+Source = "https://github.com/qrace-org/qrace"
+Issues = "https://github.com/qrace-org/qrace/issues"
+Changelog = "https://github.com/qrace-org/qrace/blob/main/CHANGELOG.md"
+
 # The components are of one version, which tools/version.py keeps the same here.
 [project.optional-dependencies]
 control = ["qrace-control==2027.1.0"]

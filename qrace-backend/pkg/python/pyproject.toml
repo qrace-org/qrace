@@ -16,6 +16,12 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Physics",
 ]
 
+[project.urls]
+Documentation = "https://qrace-org.github.io/qrace/"
+Source = "https://github.com/qrace-org/qrace"
+Issues = "https://github.com/qrace-org/qrace/issues"
+Changelog = "https://github.com/qrace-org/qrace/blob/main/CHANGELOG.md"
+
 [tool.maturin]
 bindings = "bin"
 manifest-path = "../../crates/backend/Cargo.toml"

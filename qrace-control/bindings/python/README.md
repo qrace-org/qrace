@@ -1,6 +1,6 @@
 # qrace-control for Python
 
-The Python wrapper of [qrace-control](../../README.md). It compiles OpenQASM 3 programs and schedules
+The Python wrapper of [qrace-control](https://qrace-org.github.io/qrace/). It compiles OpenQASM 3 programs and schedules
 for a Qblox cluster and runs them, runs hand-written sequences, sets SPI racks and starts the twin.
 
 ```python
@@ -26,7 +26,7 @@ with Cluster.connect("192.168.0.2", timeout=10.0) as cluster:
 ```
 
 Every type is qrace-control's own Rust one, checked where it is made or read: see
-[the reference](../../docs/src/reference/python.md).
+[the documentation](https://qrace-org.github.io/qrace/).
 
 ## Develop
 

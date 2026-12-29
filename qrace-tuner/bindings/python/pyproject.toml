@@ -8,6 +8,7 @@ description = "Tunes superconducting qubits through qrace-control"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"
+authors = [{ name = "Chalmers Next Labs AB" }]
 dynamic = ["version"]
 dependencies = ["numpy>=1.24", "qrace-control==2027.1.0"]
 classifiers = [
@@ -15,6 +16,12 @@ classifiers = [
     "Programming Language :: Python :: 3",
     "Topic :: Scientific/Engineering :: Physics",
 ]
+
+[project.urls]
+Documentation = "https://qrace-org.github.io/qrace/"
+Source = "https://github.com/qrace-org/qrace"
+Issues = "https://github.com/qrace-org/qrace/issues"
+Changelog = "https://github.com/qrace-org/qrace/blob/main/CHANGELOG.md"
 
 [dependency-groups]
 dev = ["pytest>=8"]
