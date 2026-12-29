@@ -1,6 +1,7 @@
 # Builds and tries the packages of a release, and publishes them when a tag v<version> is pushed and all tests have passed.
 #
-# "Run workflow" builds and tries them too, and leaves them as the run's artifacts: it publishes nothing, not even on a tag.
+# "Run workflow" builds and tries them too, for macOS only if that is ticked, and leaves them as the run's artifacts: it
+# publishes nothing, not even on a tag.
 #
 # Python's packages go to TestPyPI if the variable SHOULD_PUBLISH_TO_STAGING is "true", and to PyPI if
 # SHOULD_PUBLISH_TO_PROD is. A candidate, v<version>-rc.<number>, never goes to PyPI. The other packages and the installers are
@@ -11,6 +12,11 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      macos:
+        description: Build and try the packages for macOS too, on one of GitHub's few Macs
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -62,13 +68,14 @@ jobs:
       system: linux-arm64
       runner: ubuntu-24.04-arm
 
-  # GitHub has few Macs: ask for one only once all that needs none has passed. Without a tag the tests are left out, and so
-  # would macos, pack and notices be, if they did not say themselves what they wait for.
+  # GitHub has few Macs: a release asks for one once all that needs none has passed, and a run by hand only if it is told to.
+  # macos, pack and notices say themselves what they wait for, or a job left out before them would leave them out too.
   macos:
     name: Build on macos-arm64
     needs: [version, tests, linux-x86_64, linux-arm64]
     if: >-
-      ${{ !cancelled() && needs.linux-x86_64.result == 'success' && needs.linux-arm64.result == 'success' &&
+      ${{ !cancelled() && (github.event_name == 'push' || inputs.macos) &&
+      needs.linux-x86_64.result == 'success' && needs.linux-arm64.result == 'success' &&
       contains(fromJSON('["success", "skipped"]'), needs.tests.result) }}
     uses: ./.github/workflows/build.yml
     with:
@@ -78,7 +85,9 @@ jobs:
   pack:
     name: Pack for ${{ matrix.language }}
     needs: [version, linux-x86_64, linux-arm64, macos]
-    if: ${{ !cancelled() && needs.macos.result == 'success' }}
+    if: >-
+      ${{ !cancelled() && needs.linux-x86_64.result == 'success' && needs.linux-arm64.result == 'success' &&
+      (needs.macos.result == 'success' || (github.event_name != 'push' && !inputs.macos)) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     container: tergite/qrace-toolchains:${{ matrix.language }}-${{ needs.version.outputs.images }}
