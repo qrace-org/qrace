@@ -35,6 +35,7 @@ cache-keys = [
     { file = "src/**/*.rs" },
     { file = "../../Cargo.lock" },
     { file = "../../crates/**/*.rs" },
+    { file = "../../../qrace-control/crates/**/*.rs" },
 ]
 
 [tool.pytest.ini_options]

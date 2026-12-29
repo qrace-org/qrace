@@ -43,6 +43,7 @@ rust_dir=$(rustc --print sysroot)
 separator=$(printf '\037')
 given_flags=$(printf '%s' "${RUSTFLAGS:-}" | tr -s ' ' "$separator")
 export CARGO_ENCODED_RUSTFLAGS="${given_flags:+$given_flags$separator}\
+--remap-path-prefix=$(dirname "$repository_dir")=qrace$separator\
 --remap-path-prefix=$repository_dir=rfqontrol-tuner$separator\
 --remap-path-prefix=$cargo_dir=cargo$separator\
 --remap-path-prefix=$rust_dir=rust"

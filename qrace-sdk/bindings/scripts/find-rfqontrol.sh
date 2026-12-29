@@ -16,6 +16,9 @@
 set -eu
 
 cd "$(dirname "$0")/../.."
-cargo metadata --locked --format-version 1 --filter-platform "$(rustc --print host-tuple)" |
+metadata=$(cargo metadata --locked --format-version 1 --filter-platform "$(rustc --print host-tuple)")
+folder=$(printf '%s' "$metadata" |
     grep -o '"manifest_path":"[^"]*/crates/twin/twin/Cargo.toml"' |
-    sed 's|^"manifest_path":"\(.*\)/crates/twin/twin/Cargo.toml"$|\1|'
+    sed 's|^"manifest_path":"\(.*\)/crates/twin/twin/Cargo.toml"$|\1|')
+[ -n "$folder" ] || { echo "Cargo.toml names no rfqontrol" >&2; exit 1; }
+echo "$folder"
