@@ -1,5 +1,4 @@
-# Rendered by pkg/render.sh, which replaces @PACKAGE@ and @BINARY@
-name: @PACKAGE@
+name: qrace-backend
 arch: ${ARCH}
 platform: linux
 version: ${VERSION}
@@ -11,15 +10,15 @@ license: Apache-2.0
 description: The backend of qrace, between MSS and a quantum computer or its simulator.
 
 scripts:
-  preinstall: build/pkg-@BINARY@/preinstall.sh
-  postinstall: build/pkg-@BINARY@/postinstall.sh
-  preremove: build/pkg-@BINARY@/preremove.sh
-  postremove: build/pkg-@BINARY@/postremove.sh
+  preinstall: pkg/preinstall.sh
+  postinstall: pkg/postinstall.sh
+  preremove: pkg/preremove.sh
+  postremove: pkg/postremove.sh
 
 deb:
   scripts:
-    templates: build/pkg-@BINARY@/debian/templates
-    config: build/pkg-@BINARY@/debian/config
+    templates: pkg/debian/templates
+    config: pkg/debian/config
 
 depends:
   - openssl
@@ -34,72 +33,36 @@ overrides:
 contents:
   # the qrace-backend binary, which finds its folder through the link
   - src: build/qrace-backend/
-    dst: /usr/lib/@PACKAGE@/
+    dst: /usr/lib/qrace-backend/
     type: tree
-  - src: /usr/lib/@PACKAGE@/@BINARY@
-    dst: /usr/bin/@BINARY@
+  - src: /usr/lib/qrace-backend/qrace-backend
+    dst: /usr/bin/qrace-backend
     type: symlink
 
-  # one instance a DEFAULT_PREFIX, e.g. @BINARY@@lab1 reads /etc/qrace-backend/lab1/backend.env
+  # one instance a DEFAULT_PREFIX, e.g. qrace-backend@lab1 reads /etc/qrace-backend/lab1/backend.env
   - src: pkg/qrace-backend@.service
-    dst: /lib/systemd/system/@BINARY@@.service
+    dst: /lib/systemd/system/qrace-backend@.service
     packager: deb
   - src: pkg/qrace-backend@.service
-    dst: /lib/systemd/system/@BINARY@@.service
+    dst: /lib/systemd/system/qrace-backend@.service
     packager: rpm
-
-  - src: build/pkg-@BINARY@/provision.sh
-    dst: /usr/lib/@PACKAGE@/provision.sh
-    file_info:
-      mode: 0755
 
   - src: build/manual/
     dst: /usr/share/man/man1/
     type: tree
   - src: build/completions/bash
-    dst: /usr/share/bash-completion/completions/@BINARY@
+    dst: /usr/share/bash-completion/completions/qrace-backend
   - src: build/completions/zsh
-    dst: /usr/share/zsh/vendor-completions/_@BINARY@
+    dst: /usr/share/zsh/vendor-completions/_qrace-backend
   - src: build/completions/fish
-    dst: /usr/share/fish/vendor_completions.d/@BINARY@.fish
+    dst: /usr/share/fish/vendor_completions.d/qrace-backend.fish
 
-  - src: examples/env.example
-    dst: /usr/share/@PACKAGE@/env.example
-  # what provisioning copies into an instance, for its device
-  - src: examples/backend_config.example.toml
-    dst: /usr/share/@PACKAGE@/examples/backend_config.example.toml
-  - src: examples/calibration.seed.example.toml
-    dst: /usr/share/@PACKAGE@/examples/calibration.seed.example.toml
-  - src: examples/hardware-config.example.json
-    dst: /usr/share/@PACKAGE@/examples/hardware-config.example.json
-  - src: examples/instruments.example.yml
-    dst: /usr/share/@PACKAGE@/examples/instruments.example.yml
-  - src: examples/calib_device_config.example.toml
-    dst: /usr/share/@PACKAGE@/examples/calib_device_config.example.toml
-  - src: examples/node_config.example.toml
-    dst: /usr/share/@PACKAGE@/examples/node_config.example.toml
-  - src: examples/spi_config.example.toml
-    dst: /usr/share/@PACKAGE@/examples/spi_config.example.toml
-  - src: tests/fixtures/backend_config.simq1.toml
-    dst: /usr/share/@PACKAGE@/examples/backend_config.simq1.toml
-  - src: tests/fixtures/backend_config.simq2.toml
-    dst: /usr/share/@PACKAGE@/examples/backend_config.simq2.toml
-  - src: tests/fixtures/sim_1q.seed.toml
-    dst: /usr/share/@PACKAGE@/examples/sim_1q.seed.toml
-  - src: tests/fixtures/sim_2q.seed.toml
-    dst: /usr/share/@PACKAGE@/examples/sim_2q.seed.toml
-  - src: tests/fixtures/dummy-hardware-config.json
-    dst: /usr/share/@PACKAGE@/examples/dummy-hardware-config.json
-  - src: tests/fixtures/dummy-instruments.yml
-    dst: /usr/share/@PACKAGE@/examples/dummy-instruments.yml
-  - src: tests/fixtures/chip_calib_device_config.toml
-    dst: /usr/share/@PACKAGE@/examples/chip_calib_device_config.toml
-  - src: tests/fixtures/chip_node_config.toml
-    dst: /usr/share/@PACKAGE@/examples/chip_node_config.toml
-  - src: tests/fixtures/dummy_spi_config.calib.toml
-    dst: /usr/share/@PACKAGE@/examples/dummy_spi_config.calib.toml
+  # what `qrace-backend provision` runs, and copies into an instance
+  - src: build/share/
+    dst: /usr/share/qrace-backend/
+    type: tree
   - src: LICENSE.txt
-    dst: /usr/share/doc/@PACKAGE@/LICENSE.txt
+    dst: /usr/share/doc/qrace-backend/LICENSE.txt
 
   # each instance's folder in it holds the only copy of its secrets
   - dst: /etc/qrace-backend

@@ -143,9 +143,12 @@ fn arguments_argparse_refuses_exit_with_2() {
 }
 
 #[test]
-fn provision_is_for_an_installed_program_and_gives_the_script_what_it_was_given() {
+fn provision_gives_the_script_of_the_package_what_it_was_given() {
     let folder = tempfile::tempdir().unwrap();
-    let program = folder.path().join("qrace-backend");
+    let program = folder.path().join("bin/qrace-backend");
+    let share = folder.path().join("share/qrace-backend");
+    std::fs::create_dir_all(folder.path().join("bin")).unwrap();
+    std::fs::create_dir_all(&share).unwrap();
     std::fs::copy(env!("CARGO_BIN_EXE_qrace-backend"), &program).unwrap();
     let provision = || {
         Process::new(&program)
@@ -155,13 +158,13 @@ fn provision_is_for_an_installed_program_and_gives_the_script_what_it_was_given(
     };
 
     let refused = provision();
-    let script = folder.path().join("provision.sh");
+    let script = share.join("provision.sh");
     std::fs::write(&script, "#!/bin/sh\necho \"$*\"\n").unwrap();
     std::fs::set_permissions(&script, PermissionsExt::from_mode(0o755)).unwrap();
     let provisioned = provision();
 
     assert_eq!(refused.status.code(), Some(1));
-    assert!(String::from_utf8_lossy(&refused.stderr).contains("only an installed qrace-backend"));
+    assert!(String::from_utf8_lossy(&refused.stderr).contains("install a package"));
     assert_eq!(
         String::from_utf8_lossy(&provisioned.stdout),
         "sim1 --device sim_2q --port 8011\n"

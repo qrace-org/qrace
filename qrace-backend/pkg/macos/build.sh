@@ -22,37 +22,24 @@ set -e
 	exit 1
 }
 
-binary=qrace-backend
-package=$(pkg/render.sh)
-rendered=build/pkg-$binary
+package=qrace-backend
 output=dist/$package-$VERSION-macos-$(uname -m).pkg
 root=$(mktemp -d)
 scripts=$(mktemp -d)
 trap 'rm -rf "$root" "$scripts"' EXIT
 
-share=$root/usr/local/share/$package
-install -d "$root/usr/local/bin" "$root/usr/local/lib" "$share/examples" \
-	"$root/usr/local/share/man/man1" "$root/usr/local/share/zsh/site-functions"
-# the qrace-backend binary, which finds its folder through the link
+install -d "$root/usr/local/bin" "$root/usr/local/lib" "$root/usr/local/share/man/man1" \
+	"$root/usr/local/share/zsh/site-functions"
 cp -R build/qrace-backend "$root/usr/local/lib/$package"
-ln -s "../lib/$package/$binary" "$root/usr/local/bin/$binary"
-install -m 0755 "$rendered/provision.sh" "$root/usr/local/lib/$package/"
+ln -s "../lib/$package/$package" "$root/usr/local/bin/$package"
+cp -R build/share "$root/usr/local/share/$package"
+install -m 0755 pkg/macos/uninstall.sh "$root/usr/local/share/$package/"
 install -m 0644 build/manual/*.1 "$root/usr/local/share/man/man1/"
-install -m 0644 build/completions/zsh "$root/usr/local/share/zsh/site-functions/_$binary"
-install -m 0755 "$rendered/macos/uninstall.sh" "$share/"
-install -m 0644 "$rendered/macos/launchd.plist" "$share/"
-install -m 0644 examples/env.example "$share/env.example"
-install -m 0644 examples/*.example.* \
-	tests/fixtures/backend_config.simq1.toml tests/fixtures/backend_config.simq2.toml \
-	tests/fixtures/sim_1q.seed.toml tests/fixtures/sim_2q.seed.toml \
-	tests/fixtures/dummy-hardware-config.json tests/fixtures/dummy-instruments.yml \
-	tests/fixtures/chip_calib_device_config.toml tests/fixtures/chip_node_config.toml \
-	tests/fixtures/dummy_spi_config.calib.toml \
-	"$share/examples/"
+install -m 0644 build/completions/zsh "$root/usr/local/share/zsh/site-functions/_$package"
 # extended attributes, like a download's quarantine, ship as ._ entries that Installer
 # reapplies; com.apple.provenance cannot be removed and stays
 xattr -cr "$root"
-install -m 0755 "$rendered/macos/preinstall" "$rendered/macos/postinstall" "$scripts/"
+install -m 0755 pkg/macos/preinstall pkg/macos/postinstall "$scripts/"
 
 mkdir -p dist
 pkgbuild --root "$root" \

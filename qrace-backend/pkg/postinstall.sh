@@ -33,17 +33,17 @@ chmod 0750 /var/lib/qrace-backend
 if [ "$1" = configure ] && [ -e /usr/share/debconf/confmodule ] &&
 	{ [ "$is_fresh" = yes ] || [ "$DEBCONF_RECONFIGURE" = 1 ]; }; then
 	. /usr/share/debconf/confmodule
-	db_get @PACKAGE@/name
+	db_get qrace-backend/name
 	name=$RET
 	if [ -n "$name" ]; then
-		db_get @PACKAGE@/device
+		db_get qrace-backend/device
 		device=$RET
-		db_get @PACKAGE@/port
+		db_get qrace-backend/port
 		port=$RET
-		db_get @PACKAGE@/mss_url
+		db_get qrace-backend/mss_url
 		mss_url=$RET
 		# stdout is debconf's until db_stop
-		/usr/bin/@BINARY@ provision "$name" --device "$device" \
+		/usr/bin/qrace-backend provision "$name" --device "$device" \
 			--port "$port" --mss-url "$mss_url" >&2
 	fi
 	db_stop
@@ -52,6 +52,6 @@ fi
 if [ -d /run/systemd/system ]; then
 	systemctl daemon-reload
 	if [ "$is_fresh" = no ]; then
-		systemctl try-restart --no-block '@BINARY@@*.service'
+		systemctl try-restart --no-block 'qrace-backend@*.service'
 	fi
 fi

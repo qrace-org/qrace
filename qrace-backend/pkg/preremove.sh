@@ -22,9 +22,9 @@ case "$1" in
 esac
 
 if [ -d /run/systemd/system ]; then
-	for link in /etc/systemd/system/*.wants/@BINARY@@*.service; do
+	for link in /etc/systemd/system/*.wants/qrace-backend@*.service; do
 		[ -e "$link" ] || continue
 		systemctl disable "${link##*/}" || true
 	done
-	systemctl stop '@BINARY@@*.service' || true
+	systemctl stop 'qrace-backend@*.service' || true
 fi

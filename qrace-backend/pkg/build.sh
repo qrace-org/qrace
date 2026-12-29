@@ -39,6 +39,8 @@ rm -rf "$out"
 mkdir -p "$out"
 install -m 0755 "${CARGO_TARGET_DIR:-target}/release/qrace-backend" "$out/qrace-backend"
 
+pkg/share.sh build/share
+
 # the pages of the manual, and what shells complete the commands with
 rm -rf build/manual build/completions
 mkdir -p build/manual build/completions

@@ -19,8 +19,7 @@ To build it from a checkout:
 This starts the backend from a checkout with a simulated two-qubit device, `sim_2q`, so it needs
 no hardware. To install it as a service instead, see [docs/deployment.md](./docs/deployment.md).
 
-- Clone the repo, beside [tergite-frontend](https://github.com/tergite/tergite-frontend) if you
-  run MSS from its Quick Start
+- Clone the repo
 
 ```shell
 git clone https://github.com/qrace-org/qrace.git
@@ -31,66 +30,31 @@ cd qrace/qrace-backend
 
 ```shell
 cargo build --release --locked -p qrace-backend
+pkg/share.sh target/share/qrace-backend
 ```
 
-- Generate the backend's key pair. MSS checks the backend's events with its public key.
+- Make an instance in this folder: its settings, its keys, the configs of the simulated device, and a key for you
 
 ```shell
-openssl genpkey -algorithm RSA -out private-backend-key.pem -pkeyopt rsa_keygen_bits:4096
-openssl rsa -pubout -in private-backend-key.pem -out public-backend-key.pem
+target/release/qrace-backend provision sim_2q --device sim_2q --folder .
 ```
 
-- Put MSS's public key, `public-mss-key.pem`, in this folder. For an MSS run from
-  tergite-frontend's Quick Start, beside qrace's folder, make it from MSS's private key:
+- Start it, for this computer alone: without `--host 127.0.0.1` it answers other computers too
 
 ```shell
-openssl rsa -pubout -in ../../tergite-frontend/private-mss-key.pem -out public-mss-key.pem
-```
-
-  For an MSS elsewhere, copy its `public-mss-key.pem` from that machine. Without any MSS,
-  generate a throwaway pair:
-
-```shell
-openssl genpkey -algorithm RSA -out private-mss-key.pem -pkeyopt rsa_keygen_bits:4096
-openssl rsa -pubout -in private-mss-key.pem -out public-mss-key.pem
-```
-
-- Create the `.env` file. `QRACE_BACKEND_DEFAULT_PREFIX` is the name MSS knows the backend by, and the
-  backend expects MSS at `http://localhost:8002`; set `QRACE_BACKEND_MSS_MACHINE_ROOT_URL` if yours is
-  elsewhere. Every other setting, its default and what it does, is in `examples/env.example`.
-
-```shell
-cat > .env <<EOF
-QRACE_BACKEND_DEFAULT_PREFIX=sim_2q
-QRACE_BACKEND_JWT_SECRET=$(openssl rand -hex 32)
-QRACE_BACKEND_CALIBRATOR=qrace-tuner
-EOF
-```
-
-- Copy the configs of the simulated device
-
-```shell
-cp tests/fixtures/backend_config.simq2.toml backend_config.toml
-cp tests/fixtures/sim_2q.seed.toml calibration.seed.toml
-cp tests/fixtures/dummy-hardware-config.json hardware-config.json
-cp tests/fixtures/dummy-instruments.yml instruments.yml
-cp tests/fixtures/chip_calib_device_config.toml device_config.calib.toml
-cp tests/fixtures/chip_node_config.toml node_config.calib.toml
-cp tests/fixtures/dummy_spi_config.calib.toml spi_config.calib.toml
-```
-
-- Start the backend
-
-```shell
-./dev/start_backend.sh
+target/release/qrace-backend start --host 127.0.0.1 --env-file sim_2q/backend.env
 ```
 
 - Open [http://localhost:8010/docs](http://localhost:8010/docs) to see the interactive API docs.
 
-Without MSS running, the backend still starts; it keeps its events and sends them once MSS is up.
-MSS needs the backend's public key, `public-backend-key.pem`, and a `[[backends]]` entry named
-`sim_2q` at `http://127.0.0.1:8010`, where tergite-frontend's example config has port 8000: see its
-[Quick Start](https://github.com/tergite/tergite-frontend#quick-start).
+You can send it circuits from this computer as [the client](./docs/auth.md#registered-clients) `me`, with the key
+`sim_2q/client.key`.
+
+To use it with an MSS on this computer, copy MSS's `public-mss-key.pem` into `sim_2q`, and give MSS
+`sim_2q/public-backend-key.pem` and a `[[backends]]` entry named `sim_2q` at `http://127.0.0.1:8010`, where
+tergite-frontend's example config has port 8000: see its
+[Quick Start](https://github.com/tergite/tergite-frontend#quick-start). Without MSS the backend keeps its events, and
+sends them once MSS is up.
 To run a real device on Qblox clusters, see [docs/configuration.md](./docs/configuration.md).
 
 ## Documentation

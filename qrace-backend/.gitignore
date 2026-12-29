@@ -19,6 +19,10 @@ tmp/
 !tests/fixtures/*.pem
 !tests/fixtures/reference/mss/*.pem
 
+# the keys and the file of registered clients
+*.key
+clients.toml
+
 # the device's configs and calibration, which are each installation's own
 backend_config.toml
 backend_config.**.toml

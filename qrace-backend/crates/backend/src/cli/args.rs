@@ -58,10 +58,10 @@ pub enum Command {
     Worker(WorkerArgs),
     /// Check that devices' configs can run gate-level jobs, without their instruments
     CheckGateLevel(CheckArgs),
-    /// Create an instance of the installed backend: its settings, its keys and its service. As root
-    #[command(
-        after_help = "Example:\n  sudo qrace backend provision sim1 --device sim_2q --port 8011"
-    )]
+    /// Create an instance of the backend: its settings and its keys, and a service if you are root
+    #[command(after_help = "Examples:
+  qrace backend provision sim1 --device sim_2q --folder .
+  sudo qrace backend provision lab1 --port 8011")]
     Provision(ProvisionArgs),
     /// Print what lets a shell complete these commands as they are typed
     #[command(after_help = "Example:\n  source <(qrace-backend completions zsh)")]
@@ -105,6 +105,10 @@ pub struct ProvisionArgs {
     /// Where MSS is; default: http://localhost:8002.
     #[arg(long)]
     pub mss_url: Option<String>,
+    /// Make an instance of your own in this folder, with a key for you, and no service. Needs no
+    /// root.
+    #[arg(long)]
+    pub folder: Option<String>,
 }
 
 /// The arguments of `check-gate-level`

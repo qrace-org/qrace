@@ -9,8 +9,10 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 
 ### Added
 
-- Added `qrace-backend provision`, `completions` and `manual`, which create an instance and write a shell's completions
-  and the pages of the manual; the packages install both
+- Added `qrace-backend provision`, which creates an instance as a service, or with `--folder` one of your own without
+  root
+- Added `qrace-backend completions` and `manual`, which write a shell's completions and the pages of the manual; the
+  packages install both
 - Added recalibration recipes, `[recalibration.recipes.<name>]` in `backend_config.toml`: named
   lists of calibrator nodes that run by hand or on a schedule
 - Added `GET /recalibration/recipes`, `POST /recalibration/recipes/{name}/run`,

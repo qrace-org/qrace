@@ -24,6 +24,9 @@ Qblox clusters and simulated devices.
    sudo qrace-backend provision sim1 --device sim_2q --port 8001
    ```
 
+   `--folder` makes an instance of your own in a folder in place of a service, with no need of root:
+   see the [README's quick start](../README.md#quick-start).
+
 3. Configure the instance:
    - edit its configs in `/etc/qrace-backend/<name>/`. Provisioning set `name` in its
      `backend_config.toml` to the instance's name; keep it so, as MSS refuses the events of a
@@ -86,7 +89,7 @@ file must give each of them as an absolute path, as `qrace-backend provision` wr
 | `qrace-backend serve` | the API alone |
 | `qrace-backend worker --kind heavy` / `--kind light` | one worker alone |
 | `qrace-backend check-gate-level <env files>` | a check of devices' configs for gate-level jobs, without their instruments |
-| `qrace-backend provision <name>` | the creation of an instance of an installed backend, as root |
+| `qrace-backend provision <name>` | the creation of an instance: a service as root, or one of your own in `--folder` |
 
 `start` and `serve` take `--port`, `--host` and `--forwarded-allow-ips`. The API is one process
 that serves requests on every processor. Restart it to read a changed config.

@@ -19,23 +19,25 @@ use clap::ValueEnum;
 
 use super::args::ProvisionArgs;
 
-/// The script, in the folder of the installed program
-const SCRIPT: &str = "provision.sh";
+/// The script, below the folder that the program's own is in, or one further up
+const SCRIPT: &str = "share/qrace-backend/provision.sh";
 
 /// Creates an instance. The script takes this process's place, so it returns only an error
 pub fn run(args: &ProvisionArgs) -> Result<ExitCode, String> {
     let script = find_script().ok_or(
-        "only an installed qrace-backend can be provisioned, and this one was not installed by a package",
+        "share/qrace-backend is missing: install a package, or run `pkg/share.sh target/share/qrace-backend` in a checkout",
     )?;
     let error = Command::new(&script).args(list_arguments(args)).exec();
     Err(format!("cannot run {}: {error}", script.display()))
 }
 
-/// The script beside the program, which the packages reach through a link
 fn find_script() -> Option<PathBuf> {
     let program = std::env::current_exe().ok()?.canonicalize().ok()?;
-    let script = program.parent()?.join(SCRIPT);
-    script.is_file().then_some(script)
+    program
+        .ancestors()
+        .skip(1)
+        .map(|folder| folder.join(SCRIPT))
+        .find(|script| script.is_file())
 }
 
 /// The arguments as the script takes them; it knows the defaults of those not given
@@ -54,6 +56,9 @@ fn list_arguments(args: &ProvisionArgs) -> Vec<String> {
     }
     if let Some(mss_url) = &args.mss_url {
         arguments.extend(["--mss-url".to_owned(), mss_url.clone()]);
+    }
+    if let Some(folder) = &args.folder {
+        arguments.extend(["--folder".to_owned(), folder.clone()]);
     }
     arguments
 }
