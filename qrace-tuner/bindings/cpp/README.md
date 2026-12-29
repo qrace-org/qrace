@@ -1,7 +1,7 @@
 # rfqontrol-tuner for C++
 
 Superconducting qubits tuned up through rfqontrol, in C++17, with no Python: on real instruments, or on the twin of
-[rfqontrol's own package](https://gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol).
+[rfqontrol's own package](../../../qrace-control/bindings/cpp/README.md).
 
 > Nothing is published yet: build the package here.
 

@@ -67,8 +67,7 @@ The deb needs glibc 2.39 or newer (Ubuntu 24.04, Debian 13).
 
 Without the packages, build the `bcc` binary with [Rust](https://rustup.rs) (the version
 `Cargo.toml` names, or newer), a C compiler and [cmake](https://cmake.org), which builds HDF5.
-git needs access to Next Labs' copies of rfqontrol and rfqontrol-tuner. This runs BCC in the
-foreground, not as a service.
+This runs BCC in the foreground, not as a service.
 
 ```shell
 CARGO_NET_GIT_FETCH_WITH_CLI=true cargo install --locked \

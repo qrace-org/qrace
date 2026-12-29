@@ -18,8 +18,6 @@ What the software is and how its parts fit is in [the design](./docs/src/design.
   working notes, kept out of the repository. `main` is then pushed to GitLab.
 - **Commit often.** Each logical change is committed as soon as it works, with its changelog entry.
 - **Document as you go.** A change and the documentation it affects go in the same commit.
-- **Two remotes.** Development happens on CNL's internal GitLab. GitHub is the public repository: releases are
-  pushed there, and its CI publishes the documentation.
 
 ### Checks
 
@@ -317,8 +315,7 @@ A rewrite for readability keeps behaviour and speed: the snapshots and the perfo
   `mdbook serve docs`.
 - The documents at the root of the repository are included in the site, not copied into it.
 - What a prototype learns from a reference library is written as a page under `docs/src/`.
-- CI publishes the site to GitHub Pages: `main` as `dev`, and each release tag under its own version. Earlier
-  versions stay online.
+- `docs/publish.sh` adds a version of the site to those online, which stay.
 - Write for a reader new to the project: short sentences, present tense, one idea per paragraph, and an example
   where it helps.
 

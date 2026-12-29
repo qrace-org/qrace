@@ -10,8 +10,7 @@ and slices in Go; what it found is a value and its standard error.
 ## Python
 
 `bindings/python` is the package `rfqontrol_tuner`, which needs Python 3.10, numpy and rfqontrol's own
-Python package, `rfqontrol`, at the commit the Rust crates are built with. uv builds both with maturin;
-building them from source fetches rfqontrol from CNL's GitLab over SSH:
+Python package, `rfqontrol`, of the same version. uv builds both with maturin:
 
 ```shell
 cd bindings/python
@@ -106,7 +105,7 @@ their arrays, so NaN and the infinities are kept.
 
 ### Why rfqontrol's package
 
-The tuner's Python package depends on rfqontrol's, at the commit its Rust crates are built with. A session
+The tuner's Python package depends on rfqontrol's, of the same version. A session
 takes `rfqontrol.qblox.HardwareConfig`, which a caller already has from rfqontrol, rather than a hardware
 configuration of its own; the twin is rfqontrol's, already typed, rather than a second one. The two are
 separate extension modules, so one cannot reach into the other's Rust value: the session checks that the

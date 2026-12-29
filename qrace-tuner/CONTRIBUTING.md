@@ -19,10 +19,8 @@ rfqontrol's, so the two read alike.
   working notes, kept out of the repository. `main` is then pushed to GitLab.
 - **Commit often.** Each logical change is committed as soon as it works, with its changelog entry.
 - **Document as you go.** A change and the documentation it affects go in the same commit.
-- **Two remotes.** Development happens on CNL's internal GitLab. GitHub is the public repository: releases are
-  pushed there, and its CI publishes the documentation.
 - **rfqontrol is used as any caller uses it.** What this library needs and rfqontrol lacks is added to
-  rfqontrol, in its repository, as a feature for every caller. Nothing here reaches into its internals.
+  rfqontrol, as a feature for every caller. Nothing here reaches into its internals.
 
 ### Checks
 
@@ -42,7 +40,7 @@ RFQONTROL_TUNER_UPDATE_HEADER=1 cargo test -p rfqontrol-tuner-ffi --test header
 ```
 
 `crates/interface/c/abi.json` and what is in `bindings/*/generated` are generated from the C ABI too, by rfqontrol's
-[wrapper generator](https://gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol/-/blob/main/docs/src/reference/bindgen.md),
+[wrapper generator](../qrace-control/docs/src/reference/bindgen.md),
 and written again with `RFQONTROL_TUNER_UPDATE_BINDINGS=1 cargo test -p rfqontrol-tuner-ffi --test bindings`. What the
 source does not say is in `crates/interface/c/bindings.toml`, as which calls take long.
 
@@ -248,8 +246,7 @@ A rewrite for readability keeps behaviour and speed: the snapshots and the perfo
   `mdbook serve docs`.
 - The documents at the root of the repository are included in the site, not copied into it.
 - Each node has a page: what it measures, its sweeps, its settings, what it stores, and how it fails.
-- CI publishes the site to GitHub Pages: `main` as `dev`, and each release tag under its own version. Earlier
-  versions stay online.
+- `docs/publish.sh` adds a version of the site to those online, which stay.
 - Write for a reader new to the project: short sentences, present tense, one idea per paragraph, and an example
   where it helps.
 

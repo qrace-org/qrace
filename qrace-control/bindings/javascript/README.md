@@ -53,7 +53,8 @@ and the emulator. The toolchain image has neither: their own images do, with the
 emulator where the toolchain image built it:
 
 ```sh
+repository=$(git rev-parse --show-toplevel)
 emulator=/work/target/toolchains/release/rfqontrol-emulator
-docker run --rm -v "$PWD/../..:/work:ro" -w /work/bindings/javascript -e RFQONTROL_EMULATOR=$emulator oven/bun bun run test:bun
-docker run --rm -v "$PWD/../..:/work:ro" -w /work/bindings/javascript -e RFQONTROL_EMULATOR=$emulator denoland/deno task test:deno
+docker run --rm -v "$repository:/work:ro" -w /work/qrace-control/bindings/javascript -e RFQONTROL_EMULATOR=$emulator oven/bun bun run test:bun
+docker run --rm -v "$repository:/work:ro" -w /work/qrace-control/bindings/javascript -e RFQONTROL_EMULATOR=$emulator denoland/deno task test:deno
 ```

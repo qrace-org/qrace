@@ -40,6 +40,5 @@ uv run pytest
 uv run examples/tune_qubit.py
 ```
 
-`uv run` builds the extension module with maturin, and rfqontrol's Python package at the commit the Rust
-crates are built with. The tests start rfqontrol's twin themselves. Building from source fetches rfqontrol
-from CNL's GitLab over SSH.
+`uv run` builds the extension module with maturin, and rfqontrol's Python package from the folder
+beside this component. The tests start rfqontrol's twin themselves.

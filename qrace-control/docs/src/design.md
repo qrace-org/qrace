@@ -15,7 +15,7 @@ Two things are built on it:
 
 - **A digital twin**, in this repository: a chip behind emulated instruments, for tests. See
   [The twin](#the-twin).
-- **`rfqontrol-tuner`**, a repository of its own: a calibration toolkit, a level above. See
+- **`rfqontrol-tuner`**, a component of its own: a calibration toolkit, a level above. See
   [rfqontrol-tuner](#rfqontrol-tuner).
 
 What is left to build, and in what order, is in [the roadmap](./roadmap.md).
@@ -341,15 +341,15 @@ a misreading.
 
 ## rfqontrol-tuner
 
-A repository of its own: a Rust library with a C ABI that tunes up a chip. Its calibration nodes are OpenQASM 3
+A component of its own: a Rust library with a C ABI that tunes up a chip. Its calibration nodes are OpenQASM 3
 programs with OpenPulse calibrations, run through rfqontrol, and its analysis is in Rust. Its design and its
-roadmap are in that repository.
+roadmap are in its folder.
 
 - **It depends on rfqontrol, never the reverse.** Nothing here names it in code.
 - **It uses the public API only**: what any caller of the `rfqontrol` crate has. A thing it needs is added
   here as a feature for every caller, with its tests and documentation, and never as a back door.
 - **It is tested on the twin**, which it depends on for tests only.
-- **It pins one version** of rfqontrol, so a change here does not break it unseen.
+- **Its tests run with each change here** that can break it.
 
 ## What it is built from
 

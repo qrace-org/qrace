@@ -21,8 +21,7 @@ R, Swift, Dart and Ruby. No package is published.
 
 ## Prototype 3: JavaScript, C# and Java
 
-- The packages built in CI on all three systems: the jobs are there, and need runners for Linux on arm64 and for
-  macOS.
+- The packages built in CI on all three systems, which needs machines with Linux on arm64 and with macOS.
 - The packages on Linux with musl, as Alpine has.
 
 ## Prototype 6: a public release
@@ -35,8 +34,8 @@ R, Swift, Dart and Ruby. No package is published.
 - The Ruby and Dart packages on macOS, whose scripts build them there and which no test has run on.
 - The R package on macOS, which it is not built for.
 - The Dart package in a Flutter app, whose build has to bundle the library: none has been tried.
-- The C++, Swift, Python, Ruby, Dart, R and Go packages built in CI on all their systems: the jobs are there, and need
-  what those of prototype 3 do, and Swift 6 on the Mac.
+- The C++, Swift, Python, Ruby, Dart, R and Go packages built in CI on all their systems, which needs what those of
+  prototype 3 do, and Swift 6 on the Mac.
 - The Go package fetched by its address: the module has to have the library in it, which a repository does not.
 - The Swift package named by an address and a version: a package so named may not have the unsafe flags that say where
   its library is, so it is only taken from a folder.
