@@ -109,9 +109,18 @@ def test_the_layers_are_compared_when_they_or_their_functions_change(path, tmp_p
     assert "tuner-ffi" in plan.crates or plan.tests == {"tuner-ffi": {"bindings"}}
 
 
-def test_the_kinds_of_jobs_need_every_job(tmp_path):
+@pytest.mark.parametrize("paths", [[".gitlab/checks.yml"], [f"qrace-sdk/{number}.json" for number in range(101)]])
+def test_the_kinds_of_jobs_and_a_large_change_need_every_job(paths, tmp_path):
     crates = make_crates()
-    assert plan_tests([".gitlab/checks.yml"], crates, tmp_path) == plan_everything(crates)
+    assert plan_tests(paths, crates, tmp_path) == plan_everything(crates)
+
+
+def test_a_folder_that_all_have_is_only_named_in_its_own_crate(tmp_path):
+    fixture = "qrace-control/crates/qasm/tests/fixtures/gap.json"
+    code = 'root.join("tests/fixtures").join(name)'
+    readers = ("qrace-control/crates/qasm/tests/parse.rs", "qrace-control/crates/rust/tests/run.rs")
+    write_files(tmp_path, {fixture: "", **dict.fromkeys(readers, code)})
+    assert plan_tests([fixture], make_crates(), tmp_path).crates == {"qasm"}
 
 
 @pytest.mark.parametrize(

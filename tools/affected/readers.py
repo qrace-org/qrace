@@ -49,6 +49,9 @@ CODE = (
 # Names that so many files have that one alone says nothing.
 COMMON_NAMES = ("README.md", "Cargo.toml", "package.json", "LICENSE", "NOTICE", ".gitignore")
 
+# Folders that many crates have, which say nothing outside of their own.
+COMMON_FOLDERS = {"data", "examples", "fixtures", "tests"}
+
 # Files that name others without reading them.
 SILENT = ("Cargo.lock", "uv.lock", "package-lock.json", "CHANGELOG.md", "CONTRIBUTING.md")
 
@@ -87,19 +90,22 @@ class Sources:
             The files that name it, from the root of the repository.
         """
         component = path.split("/")[0]
-        mention = re.compile(_write_mention(path, folder))
+        inside = re.compile(_write_mention(path, folder, set()))
+        outside = re.compile(_write_mention(path, folder, COMMON_FOLDERS))
         return {
             name
             for name, text in self._texts.items()
-            if name != path and name.split("/")[0] in READERS[component] and mention.search(text)
+            if name != path
+            and name.split("/")[0] in READERS[component]
+            and (inside if name.startswith(f"{folder}/") else outside).search(text)
         }
 
 
-def _write_mention(path: str, folder: str) -> str:
-    """Writes the pattern of what code says to name a file."""
+def _write_mention(path: str, folder: str, ignored: set[str]) -> str:
+    """Writes the pattern of what code says to name a file, but for a folder in a folder that are both ignored."""
     file = Path(path)
     parts = [Path(folder).name, *file.relative_to(folder).parts]
-    pairs = list(pairwise(parts))
+    pairs = [pair for pair in pairwise(parts) if not ignored.issuperset(pair)]
     is_data = file.suffix not in CODE and "docs" not in parts
     names = [BETWEEN.join(map(re.escape, pair)) for pair in (pairs if is_data else pairs[-1:])]
     if file.suffix not in CODE and file.name not in COMMON_NAMES:

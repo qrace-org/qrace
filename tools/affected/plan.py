@@ -29,6 +29,9 @@ C_CRATES = ("crates/interface/c/", "crates/twin/c/")
 # The tests that the generated layers of the languages are what the generator writes for those functions.
 LAYER_TESTS = {"generated", "bindings"}
 
+# More changed files than this are tested as if all had changed, which takes less than to look for who reads each.
+LARGE_CHANGE = 100
+
 # The folders and files of a component that hold nothing a test reads.
 UNTESTED = ("CHANGELOG.md", "CONTRIBUTING.md", "AGENTS.md", "CREDITS.md", "LICENSE", "NOTICE", ".gitignore")
 
@@ -75,7 +78,7 @@ def plan_tests(paths: list[str], crates: dict[str, Crate], root: Path) -> Plan:
     Returns:
         The plan.
     """
-    if any(path.startswith(".gitlab/") for path in paths):
+    if len(paths) > LARGE_CHANGE or any(path.startswith(".gitlab/") for path in paths):
         return plan_everything(crates)
     plan = Plan()
     sources = Sources(root)
