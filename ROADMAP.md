@@ -128,8 +128,11 @@ Everything so far has run against emulators. This is what a real cluster, SPI ra
 ### The tuner
 
 - A search over `cz_parametrization`'s currents, so that a broad sweep costs little more than one current.
-- `coupler_dc_spectroscopy` stores no curve for about one coupler in seven swept over ±3 mA with its qubits' pull. A sweep
-  that follows the qubit would pull more and keep to the crossings.
+- `coupler_dc_spectroscopy` stores no curve for about one coupler in nine swept over ±3 mA with its qubits' pull, and one in
+  seven if their peaks are off by up to two steps. A sweep that follows the qubit would pull more and keep to the crossings.
+- `coupler_dc_spectroscopy` stores a wrong curve for about one coupler in a thousand swept over ±3 mA whose qubits' peaks
+  are off by up to two steps, and for more in narrower sweeps: about one in 150 over ±1.5 mA, even with exact peaks. A rival
+  that scores too far behind the best on the grid is not fitted. Fitting more of them refuses good curves too.
 - A node that measures how far the currents of couplers reach each other's SQUIDs.
 - What `tof`, the time of flight, measures: tergite-tuner names the node and does not implement it.
 - The faster searches in tergite-tuner itself, whose nodes these follow.

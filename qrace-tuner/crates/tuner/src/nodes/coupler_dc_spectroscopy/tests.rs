@@ -223,6 +223,18 @@ fn the_test_chips_couplers_are_found() {
     }
 }
 
+/// The target's peaks are all where the coupler is as far from it, so only their noise spreads them.
+#[test]
+fn peaks_that_only_noise_spreads_do_not_move_the_curve() {
+    let (truth, range) = ([6.7, -0.7, 2.5], [-3.0, 3.0]);
+    let (crossings, sweeps) = get_sweeps(&TERGITE_V8A, truth, range, 61);
+    let pulls = get_pulls(&TERGITE_V8A, truth, range, 61, 2);
+
+    let found = fit_curve(&crossings, &sweeps, &pulls, MAX_ASYMMETRY).unwrap();
+
+    assert!(is_right(&found, truth), "{found:?}");
+}
+
 /// two_transmons' resonators jump where its coupler crosses their qubits, a pair on either side of its
 /// top. Taken for the resonators' own crossings, they fit as well, but the curve then crosses the qubits
 /// within the sweep, where their resonators did not jump: they are the qubits'. The crossings alone do

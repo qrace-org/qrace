@@ -55,8 +55,9 @@ const MAX_RIVALS: usize = 40;
 const START_WINDOW: f64 = 4.0 * MARGIN;
 const MAX_STARTS: usize = 10;
 /// The least a qubit's peaks must spread over, in steps of its spectroscopy, to show the coupler's pull: flat
-/// ones, of a coupler far from the qubit wherever the peak was found, tell nothing of the curve's shape.
-const MIN_SPREAD: f64 = 3.0;
+/// ones, of a coupler far from the qubit wherever the peak was found, tell nothing of the curve's shape. Noise of two
+/// steps either way spreads flat ones over four, and a wrong curve that crosses the qubit right at a peak fits it.
+const MIN_SPREAD: f64 = 4.5;
 const MIN_PULLED: usize = 8;
 const MIN_CROSSINGS_PULLED: usize = 2;
 

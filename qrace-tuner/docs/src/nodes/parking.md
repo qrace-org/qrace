@@ -59,8 +59,9 @@ Far from a crossing the coupler pulls each qubit by their coupling squared over 
 qubit's frequency against the current follows the curve's shape, `sqrt(|cos(π (I - Ic) / I0)|)`, whatever
 its top and offset: the pull fixes the curve's current and period, and the crossings its top. Where a
 qubit's spectroscopy against the current stored its peaks, eight or more over both qubits, four or more of
-each, spread over three or more of its steps, the fit uses them too; flatter ones, of a coupler far from
-the qubit wherever its peak was found, tell nothing of the shape:
+each, spread over five or more of its steps, the fit uses them too; flatter ones, of a coupler far from
+the qubit wherever its peak was found, tell nothing of the shape, and noise of two steps either way spreads
+them over four:
 
 - The grid adds to each cell's score how badly the cell's shape explains each qubit's peaks, a tenth of
   their chi-square in steps of the qubit's spectroscopy, which a peak is known to, as a crossing is to the
@@ -98,7 +99,8 @@ errors.
 It fails with fewer than 4 crossings, or 2 with the pulls. Given each crossing to its sweep's step, over
 couplers of many tops, periods and currents, swept over ±3 mA, it stores each one's curve, or none: from
 the crossings alone, 100 of 150; with the qubits' peaks, within tergite-tuner's 6 MHz around their `f01`
-at 0 A, 127, and 127 with the peaks moved by up to two steps, none wrong. On the twin, a coupler of a
+at 0 A, 133, and 128 with the peaks moved by up to two steps, none wrong: a curve is right within two of its
+errors, or four with the moved peaks. On the twin, a coupler of a
 period of 2.5 mA, whose crossings near each top are a few steps apart, and one whose junctions are unequal
 by 0.3, fitted with a `max_asymmetry` of 0.6, swept over ±3 mA, store their curve or none. tergite_v8a's resonators swept over
 tergite-tuner's -1 to 0.95 mA jump at four currents through which two curves fit; its qubits' spectroscopy
