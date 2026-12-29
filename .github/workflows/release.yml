@@ -15,9 +15,6 @@ on:
 permissions:
   contents: read
 
-env:
-  CARGO_TERM_COLOR: always
-
 jobs:
   version:
     runs-on: ubuntu-24.04
@@ -48,67 +45,40 @@ jobs:
     needs: version
     uses: ./.github/workflows/tests.yml
 
-  build:
-    name: Build on ${{ matrix.system }}
+  # Not a matrix: when GitHub runs a failed job of one again, it may leave out the jobs that wait for it.
+  linux-x86_64:
+    name: Build on linux-x86_64
     needs: version
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 120
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { system: linux-x86_64, runner: ubuntu-24.04 }
-          - { system: linux-arm64, runner: ubuntu-24.04-arm }
-          - { system: macos-arm64, runner: macos-15 }
-    steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v7
-      # On Linux the build's image has its own, and only the tests need this one.
-      - name: Install Rust
-        run: |
-          command -v rustup || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
-          export PATH="$HOME/.cargo/bin:$PATH"
-          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
-          version=$(sed -n 's/^ARG RUST_VERSION=//p' tools/toolchains/Dockerfile)
-          rustup toolchain install "$version" --profile minimal
-          rustup default "$version"
-      - name: Build
-        run: |
-          case "$RUNNER_OS" in
-            Linux) tools/release/build-linux.sh dist ;;
-            macOS) tools/release/build-macos.sh dist ;;
-          esac
-      - name: Try the Python packages and the tutorial
-        run: tools/installed/check.sh dist/packages
-      - name: Try the C++ packages
-        run: |
-          command -v pkg-config || sudo apt-get install -y pkg-config
-          tools/release/check-cpp.sh dist/packages
-      - name: Try the backend's installer
-        run: |
-          case "$RUNNER_OS" in
-            Linux) tools/release/check-deb.sh dist/packages/*.deb ;;
-            macOS) tools/release/check-pkg.sh dist/packages/*.pkg ;;
-          esac
-      - uses: ruby/setup-ruby@v1
-        with:
-          ruby-version: "3.3"
-      - name: Pack and try the Ruby packages
-        run: tools/release/pack.sh ruby dist
-      - uses: actions/upload-artifact@v7
-        with:
-          name: packages-${{ matrix.system }}
-          path: dist/packages
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v7
-        with:
-          name: libraries-${{ matrix.system }}
-          path: dist/libraries-*.tar.gz
-          if-no-files-found: error
+    uses: ./.github/workflows/build.yml
+    with:
+      system: linux-x86_64
+      runner: ubuntu-24.04
+
+  linux-arm64:
+    name: Build on linux-arm64
+    needs: version
+    uses: ./.github/workflows/build.yml
+    with:
+      system: linux-arm64
+      runner: ubuntu-24.04-arm
+
+  # GitHub has few Macs: ask for one only once all that needs none has passed. Without a tag the tests are left out, and so
+  # would macos, pack and notices be, if they did not say themselves what they wait for.
+  macos:
+    name: Build on macos-arm64
+    needs: [version, tests, linux-x86_64, linux-arm64]
+    if: >-
+      ${{ !cancelled() && needs.linux-x86_64.result == 'success' && needs.linux-arm64.result == 'success' &&
+      contains(fromJSON('["success", "skipped"]'), needs.tests.result) }}
+    uses: ./.github/workflows/build.yml
+    with:
+      system: macos-arm64
+      runner: macos-15
 
   pack:
     name: Pack for ${{ matrix.language }}
-    needs: [version, build]
+    needs: [version, linux-x86_64, linux-arm64, macos]
+    if: ${{ !cancelled() && needs.macos.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     container: tergite/qrace-toolchains:${{ matrix.language }}-${{ needs.version.outputs.images }}
@@ -138,7 +108,8 @@ jobs:
 
   notices:
     name: Check the packages' notices
-    needs: [build, pack]
+    needs: [linux-x86_64, linux-arm64, macos, pack]
+    if: ${{ !cancelled() && needs.pack.result == 'success' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -154,7 +125,7 @@ jobs:
   python:
     name: Publish to PyPI
     if: github.event_name == 'push' && github.ref_type == 'tag'
-    needs: [tests, build, pack, notices]
+    needs: [tests, linux-x86_64, linux-arm64, macos, pack, notices]
     runs-on: ubuntu-24.04
     steps:
       - uses: astral-sh/setup-uv@v7

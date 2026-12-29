@@ -78,7 +78,8 @@ write those again.
 
 1. Give all components the version with `tools/version.py`, and its changes a section in the changelog. Merge that to `main`.
 2. On GitHub, "Run workflow" builds the packages, and publishes nothing. It tries those for one system on that system, and
-   those for several on Linux x86_64.
+   those for several on Linux x86_64. GitHub has few Macs, so macOS is built only once the
+   Linux builds, and on a tag the tests, have passed. If no Mac is free, choose "Re-run failed jobs".
 3. Push the tag. After all tests, the Python packages go to TestPyPI if the repository's variable
    `SHOULD_PUBLISH_TO_STAGING` is `true`, and to PyPI if `SHOULD_PUBLISH_TO_PROD` is, which a release needs. Their tokens
    are the secrets `TEST_PYPI_API_TOKEN` and `PYPI_API_TOKEN`. The other packages and the installers are attached to the
