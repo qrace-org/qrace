@@ -19,7 +19,7 @@ from plan import Plan
 
 # Test programs that take minutes. They run in jobs of their own, beside the rest of their component.
 SLOW_TESTS = {
-    "rfqontrol-tuner": ("parking", "searches"),
+    "rfqontrol-tuner": ("cz", "parking", "searches", "tune"),
 }
 
 # The image that each language's makers publish. Rust and a C compiler are added to it.
