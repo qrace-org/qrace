@@ -4,7 +4,7 @@
 # publishes nothing, not even on a tag.
 #
 # Python's packages go to TestPyPI if the variable SHOULD_PUBLISH_TO_STAGING is "true", and to PyPI if
-# SHOULD_PUBLISH_TO_PROD is. A candidate, v<version>-rc.<number>, never goes to PyPI. The other packages and the installers are
+# SHOULD_PUBLISH_TO_PROD is, also those of a candidate, v<version>-rc.<number>. The other packages and the installers are
 # attached to the release on GitHub.
 name: Release
 
@@ -39,7 +39,7 @@ jobs:
       - name: Check that a release goes to PyPI, where its documentation says it is
         if: github.event_name == 'push' && !contains(github.ref_name, '-rc.') && vars.SHOULD_PUBLISH_TO_PROD != 'true'
         run: |
-          echo "SHOULD_PUBLISH_TO_PROD is not true. To try a release, push the tag of a candidate." >&2
+          echo "SHOULD_PUBLISH_TO_PROD is not true. To try a release on GitHub only, push the tag of a candidate." >&2
           exit 1
       - id: images
         run: |
@@ -149,7 +149,7 @@ jobs:
           UV_PUBLISH_TOKEN: ${{ secrets.TEST_PYPI_API_TOKEN }}
         run: uv publish --publish-url https://test.pypi.org/legacy/ --check-url https://test.pypi.org/simple/ dist/*.whl
       - name: Publish to PyPI
-        if: vars.SHOULD_PUBLISH_TO_PROD == 'true' && !contains(github.ref_name, '-rc.')
+        if: vars.SHOULD_PUBLISH_TO_PROD == 'true'
         env:
           UV_PUBLISH_TOKEN: ${{ secrets.PYPI_API_TOKEN }}
         run: uv publish --check-url https://pypi.org/simple/ dist/*.whl

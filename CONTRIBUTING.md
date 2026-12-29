@@ -89,7 +89,9 @@ write those again.
 4. If a job fails, choose "Re-run failed jobs". "Re-run all jobs" would build other files under the same version, which PyPI
    refuses once it has the first.
 
-The tag `v<version>-rc.<number>` makes a candidate: it goes to TestPyPI at most, and the documentation leaves it out.
+The tag `v<version>-rc.<number>` makes a candidate, in the same way: the packages have its version too, and go where a
+release's go. (R knows no candidates: its packages have the version without `-rc`.) It is a pre-release on GitHub and
+PyPI, its section in the changelog needs no date, and the documentation leaves it out.
 
 The scripts in `tools/release` do the work, so that it can be tried without GitHub:
 
