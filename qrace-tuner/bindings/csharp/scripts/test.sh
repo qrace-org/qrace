@@ -46,8 +46,8 @@ dotnet test "$csharp_dir/tests" --logger "console;verbosity=normal"
 dotnet format "$csharp_dir/tests" --no-restore --verify-no-changes
 
 dotnet new console --framework net8.0 --no-restore --output "$work_dir/program"
-dotnet add "$work_dir/program" package Qrace.Tuner --version 2027.1.0-rc.1
-dotnet add "$work_dir/program" package Qrace.Control --version 2027.1.0-rc.1
+dotnet add "$work_dir/program" package Qrace.Tuner --version 2027.1.0-rc.2
+dotnet add "$work_dir/program" package Qrace.Control --version 2027.1.0-rc.2
 
 # Builds a program with the installed packages.
 build_program() {

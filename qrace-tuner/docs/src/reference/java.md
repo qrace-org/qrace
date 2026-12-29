@@ -62,7 +62,7 @@ repositories {
 }
 
 dependencies {
-    implementation("io.github.qrace-org:qrace-tuner:2027.1.0-rc.1")
+    implementation("io.github.qrace-org:qrace-tuner:2027.1.0-rc.2")
 }
 ```
 

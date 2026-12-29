@@ -20,11 +20,11 @@ namespace Qrace.Generated;
 using System;
 using System.Runtime.InteropServices;
 
-/// <summary>The functions of qrace_ffi, version 2027.1.0-rc.1.</summary>
+/// <summary>The functions of qrace_ffi, version 2027.1.0-rc.2.</summary>
 internal static unsafe class QraceApi
 {
     /// <summary>The version of the library this was generated from.</summary>
-    public const string Version = "2027.1.0-rc.1";
+    public const string Version = "2027.1.0-rc.2";
 
     /// <summary>
     /// Makes the circuit that adds a number to another: `b` becomes `a + b`, and `a` stays. Its
@@ -478,7 +478,7 @@ internal static unsafe class QraceApi
     }
 
     /// <summary>
-    /// The version of the library that is loaded, as `2027.1.0-rc.1`. It may be another than the one a
+    /// The version of the library that is loaded, as `2027.1.0-rc.2`. It may be another than the one a
     /// program was compiled with.
     ///
     /// On success `*version` is text to free with `qrace_free_string`; on failure it is null.

@@ -41,6 +41,6 @@ Their packages are files of [the same releases](https://github.com/qrace-org/qra
 | Dart | `qrace-dart-<version>.tar.gz`, `qrace-control-dart-…`, `qrace-tuner-dart-…` | `path: <its folder>` in `pubspec.yaml` |
 | Ruby | `qrace-<version>-<system>.gem`, `qrace-control-…`, `qrace-tuner-…` | `gem install --local <file>` |
 | Go | `qrace-go-<version>.tar.gz`; the other two are [built from the repository](control/reference/go.md) | a `replace` directive to its folder |
-| Rust | [the repository](https://github.com/qrace-org/qrace) | `cargo add --git https://github.com/qrace-org/qrace --tag v2027.1.0-rc.1 qrace` |
+| Rust | [the repository](https://github.com/qrace-org/qrace) | `cargo add --git https://github.com/qrace-org/qrace --tag v2027.1.0-rc.2 qrace` |
 
 The reference of each language, under each component in the menu, shows a first program.

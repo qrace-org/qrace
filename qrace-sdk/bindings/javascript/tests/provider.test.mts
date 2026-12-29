@@ -47,7 +47,7 @@ test('the backends of a server are listed', async () => {
   assert.deepEqual([simulator!.isOnline, offline!.isOnline], [true, false]);
   assert.equal(simulator!.numQubits, 3);
   assert.equal(simulator!.isSimulator, true);
-  assert.equal(simulator!.version, '2027.1.0-rc.1');
+  assert.equal(simulator!.version, '2027.1.0-rc.2');
   assert.equal(simulator!.description, 'Three qubits in a row');
 });
 
