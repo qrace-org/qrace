@@ -49,10 +49,12 @@ const PULL_SOFTEN: f64 = 10.0;
 /// The most curves unlike the best that are fitted in full, with the pulls, to tell whether they explain
 /// the crossings and the pulls as well.
 const MAX_RIVALS: usize = 40;
-/// How far behind the grid's best a cell may score, and how many unlike ones are fitted in full, for the
-/// pulls' fit to start from the one that fits best: the grid counts the pulls too coarsely to tell their
-/// basins apart.
-const START_WINDOW: f64 = 4.0 * MARGIN;
+/// How far behind the grid's best a cell may score, where there are pulls, to be fitted in full as a start or a far
+/// rival: the grid counts the pulls too coarsely to tell their basins apart.
+const PULLED_WINDOW: f64 = 4.0 * MARGIN;
+/// The most far rivals that are fitted in full, the best-scoring first.
+const MAX_FAR_RIVALS: usize = 200;
+/// How many unlike cells are fitted in full, for the pulls' fit to start from the one that fits best.
 const MAX_STARTS: usize = 10;
 /// The least a qubit's peaks must spread over, in steps of its spectroscopy, to show the coupler's pull: flat
 /// ones, of a coupler far from the qubit wherever the peak was found, tell nothing of the curve's shape. Noise of two
@@ -86,6 +88,9 @@ pub(super) fn fit_curve(
     let found = fit_asymmetries(crossings, &pulls, start, step, max_asymmetry)?;
     check_explains(crossings, sweeps, &found, step)?;
     check_no_rival(crossings, &pulls, &cells, best.score, &found, step)?;
+    if !pulls.is_empty() {
+        check_no_far_rival(crossings, sweeps, &pulls, &cells, best.score, &found, step)?;
+    }
     check_errors(&found)?;
     Ok(found)
 }
@@ -385,7 +390,7 @@ fn get_best_start(
     step: f64,
 ) -> Curve {
     let mut near: Vec<&Cell> = (cells.iter())
-        .filter(|cell| cell.score <= best.score + START_WINDOW)
+        .filter(|cell| cell.score <= best.score + PULLED_WINDOW)
         .collect();
     near.sort_by(|a, b| a.score.total_cmp(&b.score));
     let mut tried: Vec<Curve> = Vec::new();
@@ -489,35 +494,80 @@ fn check_no_rival(
     found: &Found,
     step: f64,
 ) -> Result<(), Error> {
-    let curve = found.curve;
-    let spreads = Spreads::new(&curve, &found.own);
-    let mut tried: Vec<Curve> = Vec::new();
-    for cell in cells {
-        let other = cell.curve;
-        if cell.score > least + MARGIN || !spreads.is_unlike(&other, &curve) {
-            continue;
-        }
-        if tried.iter().any(|tried| !spreads.is_unlike(&other, tried)) {
-            continue;
-        }
-        if tried.len() == MAX_RIVALS {
-            return Err(Error::analysis_failed(format!(
-                "more than {MAX_RIVALS} curves unlike the best, of {}, fit the crossings and the pulls \
-                 about as well",
-                describe(&curve)
-            )));
-        }
-        tried.push(other);
+    let spreads = Spreads::new(&found.curve, &found.own);
+    let near: Vec<Cell> = (cells.iter().copied())
+        .filter(|cell| cell.score <= least + MARGIN)
+        .collect();
+    let others = get_unlike_curves(&near, found, &spreads);
+    if others.len() > MAX_RIVALS {
+        return Err(Error::analysis_failed(format!(
+            "more than {MAX_RIVALS} curves unlike the best, of {}, fit the crossings and the pulls about as well",
+            describe(&found.curve)
+        )));
+    }
+    for other in others {
         if let Some(rival) = fit_rival(crossings, pulls, found, &spreads, other, step) {
-            return Err(Error::analysis_failed(format!(
-                "the crossings fit a curve of {} and one of {} as well: sweep the resonators over more of \
-                 the coupler's period, or measure its qubits over the currents",
-                describe(&curve),
-                describe(&rival)
-            )));
+            return Err(get_rival_error(&found.curve, &rival));
         }
     }
     Ok(())
+}
+
+/// That no curve the grid puts further behind the best explains the crossings and the pulls as well once fitted in full:
+/// noise in the peaks can put the coupler's own there. One that cannot be fitted is no rival, so far behind.
+fn check_no_far_rival(
+    crossings: &[Crossing],
+    sweeps: &[Sweep],
+    pulls: &[(Pull, f64)],
+    cells: &[Cell],
+    least: f64,
+    found: &Found,
+    step: f64,
+) -> Result<(), Error> {
+    let spreads = Spreads::new(&found.curve, &found.own);
+    let mut far: Vec<Cell> = (cells.iter().copied())
+        .filter(|cell| cell.score > least + MARGIN && cell.score <= least + PULLED_WINDOW)
+        .collect();
+    far.sort_by(|a, b| a.score.total_cmp(&b.score));
+    let others = get_unlike_curves(&far, found, &spreads);
+    for other in others.into_iter().take(MAX_FAR_RIVALS) {
+        let Ok(rival) = fit_assigned(crossings, pulls, other, step) else {
+            continue;
+        };
+        if rival.own_cost <= found.own_cost + MARGIN * found.scatter
+            && spreads.is_unlike(&rival.curve, &found.curve)
+            && check_explains(crossings, sweeps, &rival, step).is_ok()
+        {
+            return Err(get_rival_error(&found.curve, &rival.curve));
+        }
+    }
+    Ok(())
+}
+
+/// The cells' curves that are unlike the best and each other, at the best's asymmetry.
+fn get_unlike_curves(cells: &[Cell], found: &Found, spreads: &Spreads) -> Vec<Curve> {
+    let mut unlike: Vec<Curve> = Vec::new();
+    for cell in cells {
+        let curve = Curve {
+            asymmetry: found.curve.asymmetry,
+            ..cell.curve
+        };
+        let is_tried = unlike.iter().any(|other| !spreads.is_unlike(&curve, other));
+        if spreads.is_unlike(&curve, &found.curve) && !is_tried {
+            unlike.push(curve);
+        }
+    }
+    unlike
+}
+
+/// The error of a curve that `rival` fits as well as.
+fn get_rival_error(curve: &Curve, rival: &Curve) -> Error {
+    Error::analysis_failed(format!(
+        "the crossings fit a curve of {} and one of {} as well: sweep the resonators over more of the coupler's \
+         period, or measure its qubits over the currents",
+        describe(curve),
+        describe(rival)
+    ))
 }
 
 /// The curve `other` fits to in full, if it rivals the best: explains the crossings, and the pulls, which the
@@ -530,15 +580,11 @@ fn fit_rival(
     other: Curve,
     step: f64,
 ) -> Option<Curve> {
-    let start = Curve {
-        asymmetry: found.curve.asymmetry,
-        ..other
-    };
-    match fit_assigned(crossings, pulls, start, step) {
+    match fit_assigned(crossings, pulls, other, step) {
         Ok(fitted) if fitted.cost > found.cost + MARGIN => None,
         Ok(fitted) if !spreads.is_unlike(&fitted.curve, &found.curve) => None,
         Ok(fitted) => Some(fitted.curve),
-        Err(_) => Some(start),
+        Err(_) => Some(other),
     }
 }
 

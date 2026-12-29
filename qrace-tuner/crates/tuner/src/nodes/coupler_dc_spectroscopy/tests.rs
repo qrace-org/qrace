@@ -22,6 +22,8 @@ use super::{Crossing, MAX_ASYMMETRY, Sweep};
 /// A chip's qubits and resonators, in GHz.
 const TWO_TRANSMONS: [(f64, f64); 2] = [(4.8, 6.5), (5.1, 6.81)];
 const TERGITE_V8A: [(f64, f64); 2] = [(4.6362, 6.8323), (5.0655, 7.0805)];
+/// What the peaks' noise is drawn from.
+const SEED: u64 = 0x2545_f491_4f6c_dd1d;
 
 /// The twin's coupler, a symmetric SQUID: `(top + ec) sqrt|cos φ| - ec`, in GHz and mA.
 fn get_frequency(top: f64, centre: f64, period: f64, current: f64) -> f64 {
@@ -86,18 +88,18 @@ fn get_sweeps(
 
 /// What each qubit's spectroscopy finds at `points` currents over `range`: its peak, the qubit's branch of
 /// its avoided crossing with the coupler, coupled by 70 MHz, to tergite-tuner's step of 6 MHz over 71,
-/// where it is within the 6 MHz around the qubit's `f01` as calibrated at 0 A; each moved by up to `jitter` steps either way, as noise
-/// or drift would.
+/// where it is within the 6 MHz around the qubit's `f01` as calibrated at 0 A; each moved by up to `jitter`
+/// steps either way, as noise or drift would, drawn from `seed`.
 fn get_pulls(
     chip: &[(f64, f64)],
     truth: [f64; 3],
     range: [f64; 2],
     points: usize,
     jitter: i64,
+    mut seed: u64,
 ) -> Vec<Pull> {
     let [top, centre, period] = truth;
     // A draw of whole steps, the same each run.
-    let mut seed: u64 = 0x2545_f491_4f6c_dd1d;
     let mut draw = move || {
         seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
         ((seed >> 33) % (2 * jitter as u64 + 1)) as i64 - jitter
@@ -157,8 +159,8 @@ fn the_fit_gives_the_coupler_s_curve_or_none() {
                 for centre in [-2.0, -0.7, 0.5] {
                     let truth = [top, centre, period];
                     let (crossings, sweeps) = get_sweeps(&chip, truth, [-3.0, 3.0], 61);
-                    let pulls = get_pulls(&chip, truth, [-3.0, 3.0], 61, 0);
-                    let jittered = get_pulls(&chip, truth, [-3.0, 3.0], 61, 2);
+                    let pulls = get_pulls(&chip, truth, [-3.0, 3.0], 61, 0, SEED);
+                    let jittered = get_pulls(&chip, truth, [-3.0, 3.0], 61, 2, SEED);
                     for (case, (pulls, counts)) in [&[][..], &pulls[..], &jittered[..]]
                         .iter()
                         .zip(&mut counts)
@@ -214,7 +216,7 @@ fn the_test_chips_couplers_are_found() {
         (TERGITE_V8A, [7.3, -0.833, 3.333], [-3.0, 3.0], 61),
     ] {
         let (crossings, sweeps) = get_sweeps(&chip, truth, range, points);
-        let pulls = get_pulls(&chip, truth, range, points, 0);
+        let pulls = get_pulls(&chip, truth, range, points, 0, SEED);
         let found = fit_curve(&crossings, &sweeps, &pulls, MAX_ASYMMETRY).unwrap();
         assert!(
             is_right(&found, truth),
@@ -228,11 +230,24 @@ fn the_test_chips_couplers_are_found() {
 fn peaks_that_only_noise_spreads_do_not_move_the_curve() {
     let (truth, range) = ([6.7, -0.7, 2.5], [-3.0, 3.0]);
     let (crossings, sweeps) = get_sweeps(&TERGITE_V8A, truth, range, 61);
-    let pulls = get_pulls(&TERGITE_V8A, truth, range, 61, 2);
+    let pulls = get_pulls(&TERGITE_V8A, truth, range, 61, 2, SEED);
 
     let found = fit_curve(&crossings, &sweeps, &pulls, MAX_ASYMMETRY).unwrap();
 
     assert!(is_right(&found, truth), "{found:?}");
+}
+
+/// Four crossings fit the qubits below a top of 5.5 GHz and the resonators below one of 7.4 GHz, and the noise of the
+/// peaks makes the wrong one fit slightly better.
+#[test]
+fn a_curve_that_only_noise_tells_from_another_fails() {
+    let (truth, range) = ([5.5, 0.5, 10.0], [-3.0, 3.0]);
+    let (crossings, sweeps) = get_sweeps(&TERGITE_V8A, truth, range, 61);
+    let pulls = get_pulls(&TERGITE_V8A, truth, range, 61, 2, 87);
+
+    let error = fit_curve(&crossings, &sweeps, &pulls, MAX_ASYMMETRY).unwrap_err();
+
+    assert!(error.message.contains("as well"), "{}", error.message);
 }
 
 /// two_transmons' resonators jump where its coupler crosses their qubits, a pair on either side of its
@@ -258,7 +273,14 @@ fn crossings_that_fit_either_way_are_those_the_sweep_agrees_with() {
         });
     }
 
-    let pulls = get_pulls(&TWO_TRANSMONS, [6.2, -0.667, 6.667], [-2.2, 2.0], 43, 0);
+    let pulls = get_pulls(
+        &TWO_TRANSMONS,
+        [6.2, -0.667, 6.667],
+        [-2.2, 2.0],
+        43,
+        0,
+        SEED,
+    );
 
     let curve = fit_curve(&crossings, &sweeps, &pulls, MAX_ASYMMETRY)
         .unwrap()

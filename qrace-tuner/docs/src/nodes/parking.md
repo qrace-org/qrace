@@ -38,6 +38,9 @@ the curve only if:
 - it makes no crossing within the sweep, beyond its errors from the ends, that the sweep did not find;
 - no curve of the grid that scores within 4 of the best, fitted in full, fits within 4 of its chi-square
   beyond two of its errors, nor fails to be fitted;
+- where there are pulls, none of the 200 best that score from 4 to 16 behind it, fitted in full, passes the first
+  two checks and fits within 4 of its chi-square, times its reduced chi-square where that is more than 1, beyond
+  two of its errors. One of these that cannot be fitted is no rival;
 - its top is known within 1 GHz, its current within 0.1 mA and its period within a quarter.
 
 The grid is of equal junctions; the least squares fit the curve at each asymmetry from 0 to
@@ -75,7 +78,7 @@ them over four:
   The offset is then fitted at 0, -0.15 and -0.3 GHz, as above.
 - The grid counts the pulls too coarsely to tell their curves apart: of its cells within 16 of its best,
   the 10 least alike are fitted in full, and the fit starts from the one that fits best.
-- Rivals are fitted with the pulls too. More than 40 of them fail the fit.
+- Rivals are fitted with the pulls too. More than 40 of them within 4 of the best fail the fit.
 - Two crossings are enough.
 
 | Setting | Is | Default |
@@ -99,7 +102,7 @@ errors.
 It fails with fewer than 4 crossings, or 2 with the pulls. Given each crossing to its sweep's step, over
 couplers of many tops, periods and currents, swept over ±3 mA, it stores each one's curve, or none: from
 the crossings alone, 100 of 150; with the qubits' peaks, within tergite-tuner's 6 MHz around their `f01`
-at 0 A, 133, and 128 with the peaks moved by up to two steps, none wrong: a curve is right within two of its
+at 0 A, 133, and 126 with the peaks moved by up to two steps, none wrong: a curve is right within two of its
 errors, or four with the moved peaks. On the twin, a coupler of a
 period of 2.5 mA, whose crossings near each top are a few steps apart, and one whose junctions are unequal
 by 0.3, fitted with a `max_asymmetry` of 0.6, swept over ±3 mA, store their curve or none. tergite_v8a's resonators swept over

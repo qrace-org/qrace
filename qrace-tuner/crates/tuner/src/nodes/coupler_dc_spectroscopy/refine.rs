@@ -40,7 +40,10 @@ pub(super) struct Found {
     pub(super) curve: Curve,
     pub(super) errors: Curve,
     /// The fit's chi-square: of the crossings in steps of the sweep, and of the pulls in steps of theirs.
+    /// Fitted at each of [`OFFSETS`], the least of theirs.
     pub(super) cost: f64,
+    /// The chi-square of `curve` itself.
+    pub(super) own_cost: f64,
     /// Its reduced chi-square, or 1 where it is less: how much more than their steps the residuals scatter.
     pub(super) scatter: f64,
     /// Its errors at its asymmetry alone, which rivals are told apart by: `errors` holds the other
@@ -116,6 +119,7 @@ fn widen(best: &Found, near: &[Found]) -> Found {
             asymmetry: spreads.asymmetry.max(ASYMMETRIES[1] / 2.0),
         },
         cost: best.cost,
+        own_cost: best.own_cost,
         scatter: best.scatter,
         own: best.errors,
     }
@@ -232,6 +236,7 @@ impl Refinement {
                 asymmetry: 0.0,
             },
             cost,
+            own_cost: middle.own_cost,
             scatter: middle.scatter,
             own: Curve::default(),
         })
@@ -252,6 +257,7 @@ impl Refinement {
         let dropped = next.iter().flatten().filter(|kept| !**kept).count();
         let mut found = self.fit(offset, &next)?.0;
         found.cost += PULL_OUTLIER * PULL_OUTLIER * dropped as f64;
+        found.own_cost = found.cost;
         Ok(found)
     }
 
@@ -380,6 +386,7 @@ impl Refinement {
                 asymmetry: 0.0,
             },
             cost: fitted.chi_square,
+            own_cost: fitted.chi_square,
             scatter: fitted.reduced_chi_square.max(1.0),
             own: Curve::default(),
         })
