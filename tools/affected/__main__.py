@@ -24,7 +24,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from commands import write_language_commands, write_pipeline, write_rust_commands
+from commands import write_language_commands, write_long_commands, write_pipeline, write_rust_commands
 from crates import read_crates
 from plan import Plan, plan_everything, plan_tests
 
@@ -37,16 +37,23 @@ def main() -> int:
     crates = read_crates(ROOT)
     if arguments.everything:
         plan = plan_everything(crates)
+        plan.is_everything_asked_for = True
     else:
         plan = plan_tests(find_changes(ROOT, arguments.since), crates, ROOT)
     if arguments.gitlab:
         print(write_pipeline(plan, crates), end="")
         return 0
     rust_commands = write_rust_commands(plan, crates)
+    long_commands = write_long_commands(plan)
     language_commands = write_language_commands(plan)
     if arguments.run:
+        if arguments.everything:
+            rust_commands |= {name: [command] for name, command in long_commands.items()}
+        else:
+            for command in long_commands.values():
+                print(f"Left out, as it takes long: {command}")
         return _run(rust_commands, language_commands if arguments.languages else {})
-    _show(plan, rust_commands, language_commands)
+    _show(plan, rust_commands, long_commands, language_commands)
     return 0
 
 
@@ -82,18 +89,23 @@ def _read_git(root: Path, *arguments: str) -> str:
     return subprocess.run(["git", *arguments], cwd=root, check=True, capture_output=True, text=True).stdout
 
 
-def _show(plan: Plan, rust_commands: dict[str, list[str]], language_commands: dict[str, str]) -> None:
-    for name, commands in rust_commands.items():
+def _show(
+    plan: Plan,
+    rust_commands: dict[str, list[str]],
+    long_commands: dict[str, str],
+    language_commands: dict[str, list[str]],
+) -> None:
+    for name, commands in (rust_commands | language_commands).items():
         print(name, *commands, sep="\n    ")
-    for name, command in language_commands.items():
-        print(name, command, sep="\n    ")
+    for name, command in long_commands.items():
+        print(f"{name}, which takes long", command, sep="\n    ")
     if plan.is_docs_changed:
         print("documentation")
     if plan.are_tools_changed:
         print("tools")
 
 
-def _run(rust_commands: dict[str, list[str]], language_commands: dict[str, str]) -> int:
+def _run(rust_commands: dict[str, list[str]], language_commands: dict[str, list[str]]) -> int:
     """Runs all commands, also after one fails, and says which did."""
     failed = []
     for name, commands in rust_commands.items():
@@ -101,11 +113,12 @@ def _run(rust_commands: dict[str, list[str]], language_commands: dict[str, str])
             print(f"== {name}: {command}", flush=True)
             if subprocess.run(command.split(), cwd=ROOT / name.split()[0], check=False).returncode != 0:
                 failed.append(f"{name}: {command}")
-    for name, command in language_commands.items():
-        print(f"== {name}", flush=True)
-        image = [ROOT / "tools/toolchains/image.sh", "run", command]
-        if subprocess.run(image, cwd=ROOT / name.split()[0], check=False).returncode != 0:
-            failed.append(name)
+    for language, commands in language_commands.items():
+        for command in commands:
+            print(f"== {command}", flush=True)
+            image = [ROOT / "tools/toolchains/image.sh", "run", language, command]
+            if subprocess.run(image, cwd=ROOT, check=False).returncode != 0:
+                failed.append(command)
     print(*[f"FAILED {name}" for name in failed] or ["All passed."], sep="\n")
     return 1 if failed else 0
 

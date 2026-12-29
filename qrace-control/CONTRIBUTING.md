@@ -37,11 +37,11 @@ cargo build --release -p rfqontrol-ffi -p rfqontrol-twin-ffi -p rfqontrol-emulat
 (cd bindings/go && gofmt -l . && go vet ./... && go test -race ./...)
 ```
 
-The other languages are tested in one image, which `../tools/toolchains/image.sh` builds and runs, as
+Each other language is tested in an image of its own, which `../tools/toolchains/image.sh` builds and runs, as
 `CONTRIBUTING.md` at the root says. Each has one script for all its tests:
 
 ```shell
-../tools/toolchains/image.sh run bindings/cpp/scripts/check.sh
+../tools/toolchains/image.sh run cpp bindings/cpp/scripts/check.sh
 ```
 
 What rfqontrol sends to an instrument is guarded by a snapshot: each circuit of tergite-backend's corpus

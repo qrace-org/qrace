@@ -13,12 +13,16 @@
 """Tests of which tests a change needs."""
 
 import json
+import re
+from pathlib import Path
 
 import pytest
 
-from commands import write_pipeline, write_rust_commands
+from commands import name_image, write_pipeline, write_rust_commands
 from plan import LANGUAGES, WRAPPED, plan_everything, plan_tests
 from tests.utils.repository import make_crates, write_files
+
+ROOT = Path(__file__).resolve().parents[2]
 
 
 @pytest.mark.parametrize(
@@ -145,12 +149,34 @@ def test_languages_run_where_their_functions_or_files_change(path, languages, tm
     assert plan_tests([path], make_crates(), tmp_path).languages == languages
 
 
-def test_slow_programs_get_jobs_of_their_own(monkeypatch, tmp_path):
+def test_slow_programs_are_left_out_of_the_other_tests(monkeypatch):
     monkeypatch.setattr("commands.SLOW_TESTS", {"qasm": ("print",)})
     crates = make_crates()
     jobs = write_rust_commands(plan_everything(crates), crates)
-    assert jobs["qrace-control print"] == ["cargo test --locked -p qasm --test print"]
     assert "cargo test --locked -p qasm --lib --test parse" in jobs["qrace-control"]
+
+
+@pytest.mark.parametrize("is_everything_asked_for", [False, True])
+def test_what_takes_long_waits_unless_everything_is_asked_for(is_everything_asked_for, monkeypatch):
+    monkeypatch.setattr("commands.LONG_JOBS", (("qrace-control long", "qasm", "cargo test -- --ignored"),))
+    crates = make_crates()
+    plan = plan_everything(crates)
+    plan.is_everything_asked_for = is_everything_asked_for
+    jobs = json.loads(write_pipeline(plan, crates))
+    waiting = {name for name, job in jobs.items() if name != "include" and job.get("when") == "manual"}
+    assert waiting == (set() if is_everything_asked_for else {"qrace-control long", *LANGUAGES} - {"python"})
+
+
+def test_the_pipeline_starts_in_the_image_that_is_built_now():
+    text = "".join((ROOT / name).read_text() for name in (".gitlab-ci.yml", ".gitlab/checks.yml"))
+    assert set(re.findall(r"(?m)^ *image: (.+)$", text)) == {name_image("base")}
+
+
+def test_a_language_that_changed_alone_waits_for_no_one(tmp_path):
+    write_files(tmp_path, {})
+    crates = make_crates()
+    jobs = json.loads(write_pipeline(plan_tests(["qrace-sdk/bindings/ruby/lib/circuit.rb"], crates, tmp_path), crates))
+    assert "when" not in jobs["ruby"]
 
 
 def test_a_pipeline_is_never_empty(tmp_path):

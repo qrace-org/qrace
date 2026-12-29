@@ -48,25 +48,29 @@ uv run --project tools tools/affected --run --languages   # and those of the oth
 - A test program that changes runs alone.
 - A file that is not code runs the tests that name it or its folder, in its component and in those built on it.
 - All ten languages of a component run when its C functions change. When only the Rust behind them does, Python runs.
-- Everything runs in a pipeline started by hand, on a tag and with `--everything`, also the few tests that are ignored for their length.
+- Whole tune-ups, and the few tests that are ignored for their length, run with `--everything`.
 
-GitLab runs the same: `tools/affected` writes its pipeline.
+GitLab runs the same: `tools/affected` writes its pipeline. What takes long waits there for someone to press its
+button, and so do the languages other than Python when all ten are due. A pipeline started by hand, or by a tag, runs everything. Nothing runs on a
+schedule.
 
-Rust, [uv](https://docs.astral.sh/uv/) and Docker are all it takes. The backend's HDF5 also needs CMake. The other
-languages are in one image, built once:
-
-```shell
-tools/toolchains/image.sh build
-tools/toolchains/image.sh run toolchain-versions
-```
-
-`image.sh run` runs a command in the folder it is called from. Each language of a component has one script that checks
-all of it:
+Rust, [uv](https://docs.astral.sh/uv/) and Docker are all it takes. The backend's HDF5 also needs CMake. Each other
+language has an image, built once on one that they share, and one script in each component that checks all of it:
 
 ```shell
-cd qrace-sdk
-../tools/toolchains/image.sh run bindings/ruby/scripts/check.sh
+tools/toolchains/image.sh build ruby
+tools/toolchains/image.sh run ruby qrace-sdk/bindings/ruby/scripts/check.sh
 ```
 
-Finished libraries are in the `target` folder of a component, or in `target/toolchains` when the image builds them.
+`image.sh run` runs a command in the folder it is called from.
+
+GitLab's jobs start in the same images, so that they download no tools. After a change to `tools/toolchains/Dockerfile`,
+write the new name of the shared image, which `image.sh name base` prints, in `.gitlab-ci.yml` and `.gitlab/checks.yml`,
+and publish the images before you push, on a computer with an x86_64 processor, as the runners have:
+
+```shell
+tools/toolchains/image.sh push
+```
+
+Finished libraries are in the `target` folder of a component, or in `target/toolchains` when an image builds them.
 What Cargo makes on the way is in `target/build`, shared by all.

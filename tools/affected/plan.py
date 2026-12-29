@@ -46,7 +46,7 @@ class Plan:
         languages: The languages to test, by component.
         is_docs_changed: Whether the documentation has to be built.
         are_tools_changed: Whether the tests of `tools` have to run.
-        are_long_tests_due: Whether to run the tests that are left out for the time they take.
+        is_everything_asked_for: Whether someone asked for all tests, and not a change.
     """
 
     crates: set[str] = field(default_factory=set)
@@ -54,7 +54,7 @@ class Plan:
     languages: dict[str, set[str]] = field(default_factory=dict)
     is_docs_changed: bool = False
     are_tools_changed: bool = False
-    are_long_tests_due: bool = False
+    is_everything_asked_for: bool = False
 
     def add_languages(self, component: str, languages: set[str]) -> None:
         """Adds languages to those tested of a component."""
@@ -64,7 +64,7 @@ class Plan:
 def plan_everything(crates: dict[str, Crate]) -> Plan:
     """Plans every test of the repository."""
     languages = {component: set(LANGUAGES) for component in WRAPPED}
-    return Plan(set(crates), {}, languages, is_docs_changed=True, are_tools_changed=True, are_long_tests_due=True)
+    return Plan(set(crates), {}, languages, is_docs_changed=True, are_tools_changed=True)
 
 
 def plan_tests(paths: list[str], crates: dict[str, Crate], root: Path) -> Plan:

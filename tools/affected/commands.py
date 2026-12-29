@@ -13,47 +13,50 @@
 """The commands that run a plan's tests, for a developer and for GitLab."""
 
 import json
+import subprocess
+from pathlib import Path
 
 from crates import COMPONENTS, Crate
-from plan import Plan
+from plan import LANGUAGES, Plan
 
-# Test programs that take minutes. They run in jobs of their own, beside the rest of their component.
+IMAGE_SCRIPT = Path(__file__).resolve().parents[1] / "toolchains/image.sh"
+
+# Test programs that take minutes each. They are left out of a component's other tests.
 SLOW_TESTS = {
     "rfqontrol-tuner": ("cz", "parking", "searches", "tune"),
 }
 
-# The tests that are left out for the time they take, even in a release build. A run of everything has them.
-LONG_TESTS = {
-    "qrace-tuner long": "cargo test --release --locked -p rfqontrol-tuner --lib --test searches -- --ignored",
-    "qrace-backend long": "cargo test --release --locked -p bcc-executor --test recalibration -- --ignored",
-}
+# What takes so long that it is started by hand: the job's name, the crate it tests and the command.
+LONG_JOBS = (
+    (
+        "qrace-tuner tune-ups",
+        "rfqontrol-tuner",
+        "cargo test --locked -p rfqontrol-tuner --test cz --test parking --test searches --test tune",
+    ),
+    (
+        "qrace-tuner long",
+        "rfqontrol-tuner",
+        "cargo test --release --locked -p rfqontrol-tuner --lib --test searches -- --ignored",
+    ),
+    (
+        "qrace-backend long",
+        "bcc-executor",
+        "cargo test --release --locked -p bcc-executor --test recalibration -- --ignored",
+    ),
+)
 
-# The image that each language's makers publish. Rust and a C compiler are added to it.
-IMAGES = {
-    "cpp": "buildpack-deps:bookworm",
-    "csharp": "mcr.microsoft.com/dotnet/sdk:8.0.428-jammy",
-    "dart": "dart:3.14.5",
-    "go": "golang:1.27.5-bookworm",
-    "java": "eclipse-temurin:25.0.5_8-jdk-jammy",
-    "javascript": "node:26.15.1-bookworm",
-    "python": "ghcr.io/astral-sh/uv:0.14.0-debian",
-    "r": "rocker/r-ver:4.3.3",
-    "ruby": "ruby:3.2-bookworm",
-    "swift": "swift:6.4.4-jammy",
-}
-
-NOTHING = {"nothing to test": {"extends": ".check", "image": "alpine:3.25", "script": ["echo 'Nothing was changed'"]}}
+NOTHING = {"nothing to test": {"extends": ".check", "script": ["echo 'Nothing was changed'"]}}
 
 
 def write_rust_commands(plan: Plan, crates: dict[str, Crate]) -> dict[str, list[str]]:
-    """Writes the cargo commands of a plan.
+    """Writes the cargo commands of a plan, without those that take long.
 
     Args:
         plan: The plan.
         crates: All crates.
 
     Returns:
-        The commands by the name of their job, each to be run in the folder of the component that starts the name.
+        The commands by component, to be run in its folder.
     """
     jobs: dict[str, list[str]] = {}
     for component in COMPONENTS:
@@ -72,49 +75,55 @@ def write_rust_commands(plan: Plan, crates: dict[str, Crate]) -> dict[str, list[
         for name, tests in sorted(parts.items()):
             commands.append(f"cargo test --locked -p {name} {_select(tests)}")
         jobs[component] = commands
-        for name in whole:
-            for test in SLOW_TESTS.get(name, ()):
-                jobs[f"{component} {test}"] = [f"cargo test --locked -p {name} {_select({test})}"]
-    if plan.are_long_tests_due:
-        jobs.update({name: [command] for name, command in LONG_TESTS.items()})
     return jobs
 
 
-def write_language_commands(plan: Plan) -> dict[str, str]:
-    """Writes the command of each language of a plan, by the component and the language."""
-    commands = {}
+def write_long_commands(plan: Plan) -> dict[str, str]:
+    """Writes the commands that take long, of the crates that a plan tests whole.
+
+    Returns:
+        The command by the name of its job, to be run in the folder of the component that starts the name.
+    """
+    return {job: command for job, crate, command in LONG_JOBS if crate in plan.crates}
+
+
+def write_language_commands(plan: Plan) -> dict[str, list[str]]:
+    """Writes the commands of each language of a plan, one for each component, to be run in the repository's folder."""
+    commands: dict[str, list[str]] = {}
     for component, languages in sorted(plan.languages.items()):
         for language in sorted(languages):
-            commands[f"{component} {language}"] = f"bindings/{language}/scripts/check.sh"
+            commands.setdefault(language, []).append(f"{component}/bindings/{language}/scripts/check.sh")
     return commands
 
 
 def write_pipeline(plan: Plan, crates: dict[str, Crate]) -> str:
-    """Writes a plan as a pipeline of GitLab, whose templates are in `.gitlab/checks.yml`."""
+    """Writes a plan as a pipeline of GitLab, whose templates are in `.gitlab/checks.yml`.
+
+    What takes long waits for someone to start it, and so do the languages but Python when all are due, unless
+    everything was asked for.
+    """
+    waiting = {} if plan.is_everything_asked_for else {"when": "manual", "allow_failure": True}
     jobs: dict[str, dict] = {}
-    for name, commands in write_rust_commands(plan, crates).items():
-        component = name.split()[0]
-        jobs[name] = {
-            "extends": ".rust",
-            "variables": {"COMPONENT": component},
-            "script": [f"cd {component}", *commands],
-        }
-        if name in LONG_TESTS:
-            jobs[name]["timeout"] = "3h"
-    for name, command in write_language_commands(plan).items():
-        component, language = name.split()
-        jobs[name] = {
-            "extends": ".language",
-            "image": IMAGES[language],
-            "variables": {"COMPONENT": component},
-            "script": [f"{component}/{command}"],
-        }
+    for component, commands in write_rust_commands(plan, crates).items():
+        jobs[component] = {"extends": ".heavy", "script": [f"cd {component}", *commands]}
+    for name, command in write_long_commands(plan).items():
+        jobs[name] = {"extends": ".heavy", "timeout": "3h", **waiting, "script": [f"cd {name.split()[0]}", command]}
+    language_commands = write_language_commands(plan)
+    are_all_languages_due = set(language_commands) == set(LANGUAGES)
+    for language, commands in sorted(language_commands.items()):
+        choice = waiting if are_all_languages_due and language != "python" else {}
+        jobs[language] = {"extends": ".heavy", "image": name_image(language), **choice, "script": commands}
     if plan.is_docs_changed:
         jobs["docs"] = {"extends": ".docs"}
     if plan.are_tools_changed:
         jobs["tools"] = {"extends": ".tools"}
     # GitLab reads JSON as the YAML it is.
     return json.dumps({"include": [{"local": ".gitlab/checks.yml"}], **(jobs or NOTHING)}, indent=2) + "\n"
+
+
+def name_image(language: str) -> str:
+    """Names the image that has a language's tools, or `base` for what all have in common."""
+    return subprocess.run([IMAGE_SCRIPT, "name", language], check=True, capture_output=True, text=True).stdout.strip()
 
 
 def _write_quick_tests(crate: Crate) -> list[str]:

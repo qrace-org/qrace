@@ -53,7 +53,7 @@ scripts build. Each language has one script for all its tests, which also checks
 [minimal backend](./examples/minimal-backend/README.md):
 
 ```shell
-../tools/toolchains/image.sh run bindings/java/scripts/check.sh
+../tools/toolchains/image.sh run java bindings/java/scripts/check.sh
 ```
 
 What the nodes calibrate is guarded by snapshots: the tests that tune each test chip to a pi pulse, and a

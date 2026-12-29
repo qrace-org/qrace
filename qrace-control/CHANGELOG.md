@@ -113,7 +113,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   array, which for the state of 27 qubits filled Node's heap.
 - `rfqontrol-bindgen generate` removes only files that say at their top that they are generated. Before, it
   deleted every file in the folder that it had not written.
-- An image with the compiler and package tool of every language a wrapper is written in, each at one version:
+- An image for each language a wrapper is written in, with its compiler and package tool, each at one version:
   `tools/toolchains/Dockerfile`, built and used with `tools/toolchains/image.sh`. Before, testing a wrapper
   meant installing its language by hand, and .NET, R and a JDK of 22 or later were on no developer's machine.
 - The matrices of gates on one and two qubits, and the gates a matrix is taken apart into, are public, in Rust:

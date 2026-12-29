@@ -12,7 +12,7 @@
 # that they have been altered from the originals.
 #
 # Tests that CMake finds the package as a program has it, unpacked: the archive given, or else
-# one built now. It needs CMake 3.16 or later, which the toolchain image does not have.
+# one built now. It needs CMake 3.16 or later.
 #
 #   scripts/test-cmake.sh [archive]
 

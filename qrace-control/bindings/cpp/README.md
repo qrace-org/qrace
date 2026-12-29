@@ -50,5 +50,5 @@ scripts/build-package.sh
 scripts/test.sh
 ```
 
-`scripts/test-cmake.sh` builds the tests and the examples with CMake against the package it finds. The toolchain
-image has no CMake: run it where there is one, with the archive that `build-package.sh` named.
+`scripts/test-cmake.sh` builds the tests and the examples with CMake against the package it finds. It takes
+the archive that `build-package.sh` named, or builds one.
