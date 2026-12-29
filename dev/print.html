@@ -39,7 +39,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-68b699cf.js";
+            window.path_to_searchindex_js = "searchindex-e02bfc53.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-3f7a1497.js"></script>
@@ -23449,7 +23449,8 @@ write those again.</p>
 <ol>
 <li>Give all components the version with <code>tools/version.py</code>, and its changes a section in the changelog. Merge that to <code>main</code>.</li>
 <li>On GitHub, “Run workflow” builds the packages, and publishes nothing. It tries those for one system on that system, and
-those for several on Linux x86_64.</li>
+those for several on Linux x86_64. GitHub has few Macs, so macOS is built only once the
+Linux builds, and on a tag the tests, have passed. If no Mac is free, choose “Re-run failed jobs”.</li>
 <li>Push the tag. After all tests, the Python packages go to TestPyPI if the repository’s variable
 <code>SHOULD_PUBLISH_TO_STAGING</code> is <code>true</code>, and to PyPI if <code>SHOULD_PUBLISH_TO_PROD</code> is, which a release needs. Their tokens
 are the secrets <code>TEST_PYPI_API_TOKEN</code> and <code>PYPI_API_TOKEN</code>. The other packages and the installers are attached to the
