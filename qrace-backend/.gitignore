@@ -56,3 +56,7 @@ Labber/
 __pycache__/
 .venv/
 *.egg-info/
+
+# what pkg/wheel.sh gathers
+/pkg/python/data/
+/pkg/python/LICENSE

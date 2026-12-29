@@ -11,6 +11,7 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 
 - Added `qrace-backend provision`, which creates an instance as a service, or with `--folder` one of your own without
   root
+- Added a Python wheel, `qrace-backend`, which installs the program for anyone, with `pip` and without root
 - Added `qrace-backend completions` and `manual`, which write a shell's completions and the pages of the manual; the
   packages install both
 - Added recalibration recipes, `[recalibration.recipes.<name>]` in `backend_config.toml`: named

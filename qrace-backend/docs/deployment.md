@@ -27,6 +27,9 @@ Qblox clusters and simulated devices.
    `--folder` makes an instance of your own in a folder in place of a service, with no need of root:
    see the [README's quick start](../README.md#quick-start).
 
+   `pip install qrace-backend` installs the same program without root, for instances in folders: `pkg/wheel.sh`
+   builds its wheel until it is published.
+
 3. Configure the instance:
    - edit its configs in `/etc/qrace-backend/<name>/`. Provisioning set `name` in its
      `backend_config.toml` to the instance's name; keep it so, as MSS refuses the events of a
@@ -58,7 +61,7 @@ Qblox clusters and simulated devices.
 
 On macOS the same folders are under `/usr/local/`, and a LaunchDaemon runs each instance.
 
-The deb needs glibc 2.39 or newer (Ubuntu 24.04, Debian 13).
+The deb and the Python wheel need glibc 2.39 or newer (Ubuntu 24.04, Debian 13).
 
 ## Build from source
 
