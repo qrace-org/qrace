@@ -89,34 +89,6 @@ def find_users(names: set[str], crates: dict[str, Crate]) -> set[str]:
     return built | {crate.name for crate in crates.values() if crate.tested_with & built}
 
 
-def find_readers(path: str, crates: dict[str, Crate], root: Path) -> set[str]:
-    """Finds the crates that read a file which is not theirs, as a test that shares its data with another does.
-
-    The paths in a crate's source are matched by the last folder of the file's crate, or by its first folder in
-    the component if it is in no crate. That finds too many crates rather than too few.
-
-    Args:
-        path: The file, from the root of the repository.
-        crates: All crates.
-        root: The root of the repository.
-
-    Returns:
-        The names of the crates.
-    """
-    owner = find_crate_of(path, crates)
-    component = path.split("/")[0]
-    if owner is None:
-        mention = path.split("/")[1] + "/"
-    else:
-        folder_in_crate = path[len(owner.folder) + 1 :].split("/")[0]
-        mention = f"{Path(owner.folder).name}/{folder_in_crate}/"
-    readers = set()
-    for crate in crates.values():
-        if crate.component == component and crate is not owner and _mentions(root / crate.folder, mention):
-            readers.add(crate.name)
-    return readers
-
-
 def _read_packages(folder: Path) -> list[dict]:
     command = ["cargo", "metadata", "--no-deps", "--format-version", "1"]
     output = subprocess.run(command, cwd=folder, check=True, capture_output=True, text=True).stdout
@@ -140,7 +112,3 @@ def _to_crate(package: dict, component: str, root: Path) -> Crate:
             used = crate.tested_with if dependency["kind"] == "dev" else crate.uses
             used.add(dependency["name"])
     return crate
-
-
-def _mentions(folder: Path, text: str) -> bool:
-    return any(text in file.read_text(encoding="utf-8") for file in folder.rglob("*.rs"))

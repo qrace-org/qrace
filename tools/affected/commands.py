@@ -22,6 +22,12 @@ SLOW_TESTS = {
     "rfqontrol-tuner": ("cz", "parking", "searches", "tune"),
 }
 
+# The tests that are left out for the time they take, even in a release build. Each night runs them.
+LONG_TESTS = {
+    "qrace-tuner long": "cargo test --release --locked -p rfqontrol-tuner --lib --test searches -- --ignored",
+    "qrace-backend long": "cargo test --release --locked -p bcc-executor --test recalibration -- --ignored",
+}
+
 # The image that each language's makers publish. Rust and a C compiler are added to it.
 IMAGES = {
     "cpp": "buildpack-deps:bookworm",
@@ -69,6 +75,8 @@ def write_rust_commands(plan: Plan, crates: dict[str, Crate]) -> dict[str, list[
         for name in whole:
             for test in SLOW_TESTS.get(name, ()):
                 jobs[f"{component} {test}"] = [f"cargo test --locked -p {name} {_select({test})}"]
+    if plan.are_long_tests_due:
+        jobs.update({name: [command] for name, command in LONG_TESTS.items()})
     return jobs
 
 
@@ -91,6 +99,8 @@ def write_pipeline(plan: Plan, crates: dict[str, Crate]) -> str:
             "variables": {"COMPONENT": component},
             "script": [f"cd {component}", *commands],
         }
+        if name in LONG_TESTS:
+            jobs[name]["timeout"] = "3h"
     for name, command in write_language_commands(plan).items():
         component, language = name.split()
         jobs[name] = {

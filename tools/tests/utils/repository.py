@@ -27,7 +27,7 @@ def make_crates() -> dict[str, Crate]:
         Crate("twin", "qrace-control", "qrace-control/crates/twin", True),
         Crate("fit", "qrace-tuner", "qrace-tuner/crates/fit", True),
         Crate("tuner", "qrace-tuner", "qrace-tuner/crates/tuner", True, uses={"control", "fit"}, tested_with={"twin"}),
-        Crate("tuner-ffi", "qrace-tuner", "qrace-tuner/crates/interface/c", True, uses={"tuner"}),
+        Crate("tuner-ffi", "qrace-tuner", "qrace-tuner/crates/interface/c", True, tests=["bindings"], uses={"tuner"}),
         Crate("jobs", "qrace-backend", "qrace-backend/crates/jobs", True, uses={"tuner"}),
         Crate("users", "qrace-backend", "qrace-backend/crates/users", True, tests=["tokens"]),
     ]

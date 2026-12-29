@@ -46,8 +46,9 @@ uv run --project tools tools/affected --run --languages   # and those of the oth
 
 - A crate's tests run when its code changes, or the code of a crate it is built on, in any component.
 - A test program that changes runs alone.
+- A file that is not code runs the tests that name it or its folder, in its component and in those built on it.
 - All ten languages of a component run when its C functions change. When only the Rust behind them does, Python runs.
-- Everything runs each night, and with `--everything`.
+- Everything runs each night, on a tag and with `--everything`, also the few tests that are ignored for their length.
 
 GitLab runs the same: `tools/affected` writes its pipeline.
 

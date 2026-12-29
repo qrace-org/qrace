@@ -33,25 +33,85 @@ from tests.utils.repository import make_crates, write_files
     ],
 )
 def test_code_needs_the_tests_of_all_that_is_built_on_it(path, crates, tmp_path):
+    write_files(tmp_path, {})
     assert plan_tests([path], make_crates(), tmp_path).crates == crates
 
 
 def test_a_changed_test_program_runs_alone(tmp_path):
+    write_files(tmp_path, {})
     plan = plan_tests(["qrace-control/crates/qasm/tests/parse.rs"], make_crates(), tmp_path)
     assert (plan.crates, plan.tests, plan.languages) == (set(), {"qasm": {"parse"}}, {})
 
 
-def test_data_needs_the_crates_that_read_it(tmp_path):
+@pytest.mark.parametrize(
+    ("path", "reader", "text", "crates"),
+    [
+        # A program of tests that takes in the tests of another crate.
+        (
+            "qrace-backend/crates/jobs/tests/common/mod.rs",
+            "qrace-backend/crates/users/tests/tokens.rs",
+            '#[path = "../../jobs/tests/common/mod.rs"]',
+            {"jobs"},
+        ),
+        (
+            "qrace-control/tests/reference/bell.qasm",
+            "qrace-control/crates/qasm/tests/parse.rs",
+            'include_str!("../../../tests/reference/bell.qasm")',
+            set(),
+        ),
+        # Only the folder is named, in parts.
+        (
+            "qrace-control/tests/reference/bell.qasm",
+            "qrace-control/crates/qasm/tests/parse.rs",
+            'root.join("tests").join("reference").read_dir()',
+            set(),
+        ),
+    ],
+)
+def test_a_file_needs_the_tests_that_read_it(path, reader, text, crates, tmp_path):
+    write_files(tmp_path, {path: "", reader: text})
+    plan = plan_tests([path], make_crates(), tmp_path)
+    crate = {"tokens.rs": "users", "parse.rs": "qasm"}[reader.split("/")[-1]]
+    assert (plan.crates, plan.tests) == (crates, {crate: {reader.split("/")[-1][:-3]}})
+
+
+def test_a_page_that_is_a_test_needs_its_crate(tmp_path):
+    page = "qrace-tuner/docs/src/tutorial.md"
+    source = '#[doc = include_str!("../../../docs/src/tutorial.md")]'
+    write_files(tmp_path, {page: "", "qrace-tuner/crates/fit/src/lib.rs": source})
+    plan = plan_tests([page], make_crates(), tmp_path)
+    assert plan.is_docs_changed
+    assert "fit" in plan.crates
+
+
+def test_data_needs_the_languages_that_read_it_in_all_components(tmp_path):
+    chip = "qrace-control/crates/twin/examples/data/chip.toml"
     write_files(
         tmp_path,
         {
-            "qrace-backend/crates/users/tests/tokens.rs": '#[path = "../../jobs/tests/common/mod.rs"]',
-            "qrace-control/crates/rust/tests/run.rs": 'include_str!("../../../tests/reference/bell.qasm")',
+            chip: "",
+            "qrace-control/bindings/ruby/test/twin_test.rb": "File.join(ROOT, 'crates', 'twin', 'examples', 'data')",
+            "qrace-sdk/bindings/scripts/test.sh": 'cp "$control_dir/crates/twin/examples/data/chip.toml" .',
         },
     )
+    languages = plan_tests([chip], make_crates(), tmp_path).languages
+    assert languages["qrace-control"] == {"ruby"}
+    assert languages["qrace-sdk"] == set(LANGUAGES)
+
+
+@pytest.mark.parametrize(
+    "path",
+    ["qrace-tuner/bindings/ruby/generated/tuner/layer.rb", "qrace-tuner/crates/interface/c/include/tuner.h"],
+)
+def test_the_layers_are_compared_when_they_or_their_functions_change(path, tmp_path):
+    write_files(tmp_path, {})
+    plan = plan_tests([path], make_crates(), tmp_path)
+    assert "tuner-ffi" in plan.crates or plan.tests == {"tuner-ffi": {"bindings"}}
+
+
+def test_the_kinds_of_jobs_need_every_job(tmp_path):
     crates = make_crates()
-    assert plan_tests(["qrace-backend/crates/jobs/tests/common/mod.rs"], crates, tmp_path).crates == {"jobs", "users"}
-    assert plan_tests(["qrace-control/tests/reference/bell.qasm"], crates, tmp_path).crates == {"control"}
+    assert plan_tests([".gitlab/checks.yml"], crates, tmp_path) == plan_everything(crates)
 
 
 @pytest.mark.parametrize(
@@ -60,6 +120,8 @@ def test_data_needs_the_crates_that_read_it(tmp_path):
         ("qrace-tuner/crates/tuner/src/lib.rs", {"qrace-tuner": {"python"}}),
         ("qrace-tuner/crates/interface/c/src/lib.rs", {"qrace-tuner": set(LANGUAGES)}),
         ("qrace-tuner/bindings/scripts/build-library.sh", {"qrace-tuner": set(LANGUAGES)}),
+        ("qrace-control/bindings/scripts/build-library.sh", {wrapped: set(LANGUAGES) for wrapped in WRAPPED}),
+        ("qrace-control/crates/qasm/src/lib.rs", {wrapped: {"python"} for wrapped in WRAPPED}),
         ("qrace-sdk/bindings/ruby/lib/circuit.rb", {"qrace-sdk": {"ruby"}}),
         ("qrace-sdk/docs/src/reference/go.md", {"qrace-sdk": {"go"}}),
         (
@@ -70,6 +132,7 @@ def test_data_needs_the_crates_that_read_it(tmp_path):
     ],
 )
 def test_languages_run_where_their_functions_or_files_change(path, languages, tmp_path):
+    write_files(tmp_path, {})
     assert plan_tests([path], make_crates(), tmp_path).languages == languages
 
 

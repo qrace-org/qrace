@@ -87,8 +87,7 @@ cargo test --workspace --locked
 
 - `cargo fmt --all` fixes the formatting.
 - The two-qubit simulated device's full recalibration test, from rough guesses through every
-  node, takes minutes, so it is ignored unless asked for. In CI, start the `full-recalibration`
-  job by hand, such as after upgrading rfqontrol or rfqontrol-tuner:
+  node, takes minutes, so it is ignored unless asked for. CI runs it each night. By hand:
 
   ```shell
   cargo test --release --locked -p bcc-executor --test recalibration -- --ignored
