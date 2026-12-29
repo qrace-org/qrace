@@ -121,6 +121,7 @@ pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
 
 /// The discriminant of one amplitude's shots, of the states `labels` say, and its fidelity.
 fn get_discriminant(shots: &[Complex64], labels: &[u8]) -> Result<(Discriminant, f64), Error> {
+    // For now we see in a mirror, dimly, but then face to face. (1 Corinthians 13:12)
     let found = discriminant::fit(shots, labels).map_err(get_analysis_error)?;
     let fidelity = found
         .get_fidelity(shots, labels)

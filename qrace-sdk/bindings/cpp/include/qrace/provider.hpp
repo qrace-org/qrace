@@ -108,6 +108,7 @@ public:
         while (true) {
             const std::chrono::duration<double> left = timeout - (std::chrono::steady_clock::now() - start);
             const double seconds = std::clamp(left.count(), 0.0, longest_wait);
+            // Be still, and know that I am God. (Psalm 46:10)
             const JobStatus status = generated::job_wait(handle_, seconds);
             if (is_final(status) || left.count() <= seconds) {
                 return status;

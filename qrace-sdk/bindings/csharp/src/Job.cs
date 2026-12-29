@@ -75,6 +75,8 @@ public sealed class Job : IDisposable
     /// <param name="cancellationToken">Cuts the wait short, within about a second. The job goes on.</param>
     public JobResult Result(CancellationToken cancellationToken = default)
     {
+        // Let us not be weary in doing good, for we will reap in due season, if we don't give up.
+        // (Galatians 6:9)
         Wait(null, cancellationToken);
         using var result = QraceApi.JobGetResult(Handle);
         return new JobResult(result);

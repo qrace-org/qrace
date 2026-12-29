@@ -370,6 +370,7 @@ fn get_phase_flip_chance(relaxation: &Relaxation, seconds: f64) -> f64 {
 /// Whether something with a chance happens this time. Nothing random is drawn for what never
 /// happens, so a simulation without noise counts the same with this code as without it.
 fn should_happen(chance: f64, random: &mut Random) -> bool {
+    // The lot is cast into the lap, but its every decision is from Yahweh. (Proverbs 16:33)
     chance > 0.0 && random.get_fraction() < chance
 }
 

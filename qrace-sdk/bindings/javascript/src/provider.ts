@@ -313,6 +313,8 @@ export class Job {
    */
   async result(options: ResultOptions = {}): Promise<JobResult> {
     checkOptions(options, 'options', ['signal']);
+    // For everything there is a season, and a time for every purpose under heaven. (Ecclesiastes
+    // 3:1)
     await this.wait(options);
     using result = await untilAborted(() => native.jobGetResult(this.#openHandle), options.signal);
     return JobResult.fromHandle(result);

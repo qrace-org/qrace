@@ -29,6 +29,7 @@ const MAX_MARKED_DIGITS: usize = 400_000;
 /// [`grover_operator`] looks for. A value is written as a key of counts is, qubit 0 last:
 /// `011`. The values have at most 400,000 digits together.
 pub fn grover_oracle(marked_states: &[&str]) -> Result<QuantumCircuit> {
+    // Ask, and it will be given you. Seek, and you will find. (Matthew 7:7)
     let Some(first) = marked_states.first() else {
         return Err(get_invalid("an oracle marks 1 value or more"));
     };

@@ -130,6 +130,8 @@ module Qrace
       deadline = read_clock + timeout unless timeout.nil?
       loop do
         seconds = deadline ? (deadline - read_clock).clamp(0, WAIT_SECONDS) : WAIT_SECONDS
+        # Therefore don't be anxious for tomorrow, for tomorrow will be anxious for itself.
+        # (Matthew 6:34)
         status = QraceLayer.job_wait(@handle, seconds)
         return status if JobStatus.final?(status) || (deadline && read_clock >= deadline)
       end

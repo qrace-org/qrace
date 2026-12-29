@@ -71,6 +71,7 @@ pub async fn claim_next_execution(
     // before the transaction, as it reads through a connection of its own
     let booker_active_at = find_booker_active_at(db, device_name, active.as_ref(), now).await?;
     let mut transaction = db.begin_immediate().await?;
+    // So the last will be first, and the first last. (Matthew 20:16)
     if let (Some(booking), Some(active_at)) = (&active, booker_active_at) {
         let rows = fetch_booker_rows(db, &mut transaction, device_name, booking, now).await?;
         if !rows.is_empty() {

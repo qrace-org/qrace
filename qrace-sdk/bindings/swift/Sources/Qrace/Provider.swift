@@ -230,6 +230,8 @@ public struct Job: @unchecked Sendable {
     /// Waits until the job has ended, and gives what its circuits measured. A job that failed or was cancelled
     /// throws a ``QraceError`` that says why.
     public func result() async throws -> JobResult {
+        // For everything there is a season, and a time for every purpose under heaven.
+        // (Ecclesiastes 3:1)
         _ = try await wait()
         return try await Background.run(taking: serverTurns) {
             try JobResult(try QraceLayer.jobGetResult(job: handle))

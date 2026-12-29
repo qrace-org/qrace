@@ -520,6 +520,7 @@ impl Link for Twin {
     }
 
     fn get_noise(&self, input: Port) -> f64 {
+        // The light shines in the darkness, and the darkness hasn't overcome it. (John 1:5)
         if self.run.silenced.contains(&input) {
             return 0.0;
         }

@@ -232,6 +232,7 @@ func (j *Job) Wait(ctx context.Context, options *WaitOptions) (JobStatus, error)
 // Result waits until the job has ended, and gives what its circuits measured. A job that failed or was cancelled is an
 // error with the reason. If ctx is done first, Result returns its error.
 func (j *Job) Result(ctx context.Context) (*JobResult, error) {
+	// Knock, and it will be opened for you. (Matthew 7:7)
 	if _, err := j.Wait(ctx, nil); err != nil {
 		return nil, err
 	}

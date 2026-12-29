@@ -254,6 +254,7 @@ fn describe_overrun(seconds: i64) -> String {
 async fn mark_postprocessed(device: &DeviceResources, job_id: &str) -> Result<(), TaskError> {
     let mut job = update_job_stage(&store_of(device), job_id, Stage::FinalQ).await?;
     if job.status == JobStatus::Successful {
+        // "It is finished." (John 19:30)
         job = update_job_stage(&store_of(device), job_id, Stage::FinalW).await?;
     }
     updates::send(&device.db, &device.mss, &job).await?;

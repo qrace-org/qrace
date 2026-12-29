@@ -34,6 +34,7 @@ pub fn parse_qasm(text: &str) -> Result<Program> {
 /// A program written the one way the library writes OpenQASM 3, with its comments. One in
 /// OpenQASM 2 is written as OpenQASM 3.
 pub fn format_qasm(text: &str) -> Result<String> {
+    // Let all things be done decently and in order. (1 Corinthians 14:40)
     if !is_of_version_2(text) {
         return qrace_control_qasm::format(text);
     }

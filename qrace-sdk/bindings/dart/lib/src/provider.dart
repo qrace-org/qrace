@@ -155,6 +155,7 @@ final class Job {
   /// Waits until the job has ended, and gives what its circuits measured. A job that failed or was cancelled
   /// throws a `QraceException` that says why.
   Future<JobResult> result() async {
+    // Knock, and it will be opened for you. (Matthew 7:7)
     await wait();
     return JobResult._(await layer.jobGetResult(_handle));
   }

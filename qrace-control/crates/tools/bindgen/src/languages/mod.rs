@@ -51,6 +51,7 @@ pub enum Language {
     Swift,
 }
 
+// How do we hear, everyone in our own native language? (Acts 2:8)
 /// Every language, with the name its folder under `bindings/` has.
 pub const LANGUAGES: [(Language, &str); 10] = [
     (Language::Cpp, "cpp"),

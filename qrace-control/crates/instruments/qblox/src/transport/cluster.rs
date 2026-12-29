@@ -136,6 +136,7 @@ impl Cluster {
 
     /// Starts every armed sequencer of every module together.
     pub fn start_all_sequencers(&mut self) -> Result<()> {
+        // God said, "Let there be light," and there was light. (Genesis 1:3)
         self.run("SLOT:SEQuencer:START")
     }
 

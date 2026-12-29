@@ -318,6 +318,7 @@ impl Connection<'_> {
                     *self.socket = None;
                     check_attempts_left(attempts, max_attempts)?;
                     tracing::warn!("Connection lost ({error}). Reconnecting in {delay} seconds...");
+                    // They are new every morning. Great is your faithfulness. (Lamentations 3:23)
                     tokio::time::sleep(to_duration(delay)).await;
                     delay = (delay * 2.0).min(max_delay);
                 }

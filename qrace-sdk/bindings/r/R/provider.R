@@ -140,6 +140,8 @@ job_methods <- list(
     wait_for_job(self[["handle"]], timeout)
   },
   result = function(self) {
+    # Let us not be weary in doing good, for we will reap in due season, if we don't give up.
+    # (Galatians 6:9)
     wait_for_job(self[["handle"]], NULL)
     read_job_result(qrace_job_get_result(self[["handle"]]))
   },

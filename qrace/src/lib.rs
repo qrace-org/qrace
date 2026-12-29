@@ -35,3 +35,6 @@ pub use qrace_sdk::*;
 pub use qrace_tuner as tuner;
 #[cfg(feature = "twin")]
 pub use qrace_twin as twin;
+
+// for by grace you have been saved through faith, and that not of yourselves; it is the gift of
+// God (Ephesians 2:8)

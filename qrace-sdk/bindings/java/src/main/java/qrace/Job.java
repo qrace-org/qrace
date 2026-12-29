@@ -47,6 +47,8 @@ public final class Job implements AutoCloseable {
      * @throws InterruptedException about a second after an interrupt, or once a slow server has answered. The job goes on.
      */
     public JobStatus waitFor() throws InterruptedException {
+        // Therefore don't be anxious for tomorrow, for tomorrow will be anxious for itself.
+        // (Matthew 6:34)
         JobStatus status = waitForSlice(SLICE);
         while (!status.isFinal()) {
             status = waitForSlice(SLICE);

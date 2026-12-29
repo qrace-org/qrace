@@ -380,6 +380,7 @@ fn find_held_best(grid: &LeadGrid) -> (f64, Best) {
 /// The point of a current's grid of leads, `rows` of `columns`, whose lead smoothed by its neighbours' is
 /// highest.
 fn get_best_smoothed(leads: &[f64], rows: usize, columns: usize) -> Best {
+    // Every valley shall be exalted, and every mountain and hill shall be made low. (Isaiah 40:4)
     let total = 1.0 + 8.0 * NEIGHBOUR_WEIGHT;
     let get = |row: isize, column: isize| -> f64 {
         if row < 0 || column < 0 || row >= rows as isize || column >= columns as isize {

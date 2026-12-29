@@ -96,6 +96,8 @@ impl QuantumCircuit {
 
     /// X on the target if the control is 1: the CNOT gate.
     pub fn cx(&mut self, control: usize, target: usize) -> Result<()> {
+        // Two are better than one, because they have a good reward for their labor. (Ecclesiastes
+        // 4:9)
         self.append("cx", &[], &[control, target])
     }
 

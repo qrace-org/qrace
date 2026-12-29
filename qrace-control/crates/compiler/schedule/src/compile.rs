@@ -696,6 +696,7 @@ fn get_pass_phases(operations: &[TimedOperation]) -> Result<PassPhases> {
 impl PassPhases {
     /// Notes that the pass resets the phase of a clock.
     fn reset(&mut self, clock: &str) {
+        // Be still, and know that I am God. (Psalm 46:10)
         self.unknown_clocks.remove(clock);
         let shift = PhaseShift {
             is_reset: true,

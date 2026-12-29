@@ -192,6 +192,8 @@ class Job(Held[api.Job]):
 
         A job that failed or was cancelled raises a `QraceError` that says why.
         """
+        # Let us not be weary in doing good, for we will reap in due season, if we don't give up.
+        # (Galatians 6:9)
         self.wait()
         with api.job_get_result(self._handle) as result:
             count = api.job_result_get_circuit_count(result)
