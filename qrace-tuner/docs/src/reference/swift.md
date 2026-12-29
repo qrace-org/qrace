@@ -38,7 +38,8 @@ out and give the session the address of each cluster: `["cluster0": "192.168.0.2
 
 ## Install
 
-Nothing is published yet. Build the package from a checkout, with a Rust toolchain:
+Every release has the package: [Installing](../../../../docs/src/installing.md) says how to get it.
+To build the package from a checkout, use a Rust toolchain:
 
 ```sh
 cd bindings/swift

@@ -3,7 +3,7 @@
 The package builds, draws and simulates circuits in Ruby, and fits them to a device. Its names are Qiskit's, as they are
 in Python.
 
-> Nothing is published yet: build the package here.
+> Every release has this package: [Installing](../../../../docs/src/installing.md) says how to get it.
 
 ```ruby
 require 'qrace'
@@ -23,7 +23,7 @@ puts circuit.to_qasm
 It needs Ruby 3.2 or later, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9 has, or on macOS
 (arm64).
 
-Until it is published, a gem is made from the repository, for the system it is made on, with Rust:
+A gem can be made from the repository too, for the system it is made on, with Rust:
 
 ```bash
 gem install --local "$(bindings/ruby/scripts/build-package.sh)"

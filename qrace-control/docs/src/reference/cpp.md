@@ -37,7 +37,8 @@ connect to the address of the cluster: `qrace::control::Cluster cluster("192.168
 
 ## Install
 
-Nothing is published yet. Build the package from a checkout, with a Rust toolchain:
+Every release has the package: [Installing](../../../../docs/src/installing.md) says how to get it.
+To build the package from a checkout, use a Rust toolchain:
 
 ```sh
 bindings/cpp/scripts/build-package.sh

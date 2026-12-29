@@ -29,8 +29,8 @@ connect to the address of the cluster: `Cluster.connect('192.168.0.2')`.
 
 ## Install
 
-Nothing is published yet.
-Until it is, build it from a checkout, with a Rust toolchain and Node 22 or later:
+Every release has the package: [Installing](../../../../docs/src/installing.md) says how to get it.
+To build it from a checkout, use a Rust toolchain and Node 22 or later:
 
 ```sh
 cd bindings/javascript

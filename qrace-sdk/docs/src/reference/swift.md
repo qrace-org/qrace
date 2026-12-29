@@ -3,7 +3,7 @@
 The package builds, draws and simulates circuits in Swift, and fits them to a device. Its names are Qiskit's in Swift's
 casing: `measure_all` is `measureAll`.
 
-> The package has no address to be fetched from yet. Nothing is published.
+> Every release has this package: [Installing](../../../../docs/src/installing.md) says how to get it.
 
 ```swift
 import Qrace
@@ -25,7 +25,7 @@ print(circuit.toQASM())
 It needs Swift 6 or later, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9 has, or on macOS 14 or
 later (arm64).
 
-Until it is published, a package is made from the repository, for the system it is made on, with Rust:
+A package can be made from the repository too, for the system it is made on, with Rust:
 
 ```bash
 bindings/swift/scripts/build-library.sh

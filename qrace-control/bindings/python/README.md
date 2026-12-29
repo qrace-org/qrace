@@ -3,6 +3,8 @@
 The Python wrapper of [qrace-control](https://qrace-org.github.io/qrace/). It compiles OpenQASM 3 programs and schedules
 for a Qblox cluster and runs them, runs hand-written sequences, sets SPI racks and starts the twin.
 
+> Install it with `pip install "qrace[control]"`.
+
 ```python
 from pathlib import Path
 
@@ -26,6 +28,6 @@ with Cluster.connect("192.168.0.2", timeout=10.0) as cluster:
 ```
 
 Every type is qrace-control's own Rust one, checked where it is made or read: see
-[the documentation](https://qrace-org.github.io/qrace/).
+[the reference](https://qrace-org.github.io/qrace/latest/control/reference/python.html).
 
 How to build and test it is in [the repository](https://github.com/qrace-org/qrace).

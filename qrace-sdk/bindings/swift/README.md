@@ -3,7 +3,7 @@
 Quantum circuits as OpenQASM 3 programs: built with Qiskit's names, drawn, simulated and fitted to a device in Swift,
 with no Python.
 
-> The package has no address to be fetched from yet. Nothing is published.
+> Every release has this package: [Installing](https://qrace-org.github.io/qrace/latest/installing.html) says how to get it.
 
 ```swift
 import Qrace

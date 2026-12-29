@@ -3,7 +3,7 @@
 The package builds, draws and simulates circuits in Python, and fits them to a device. Its names are Qiskit's, and it
 needs neither Qiskit nor any other package.
 
-> Nothing is published yet: build the package here.
+> Install it with `pip install qrace`.
 
 ```python
 from qrace import QuantumCircuit, simulate
@@ -24,7 +24,7 @@ print(circuit.to_qasm())
 It needs Python 3.10 or later, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9 has, or on macOS
 (arm64). It has type hints for editors and for mypy.
 
-Until it is published, a wheel is made from the repository, for the system it is made on, with Rust and
+A wheel can be made from the repository too, for the system it is made on, with Rust and
 [uv](https://docs.astral.sh/uv/):
 
 ```bash

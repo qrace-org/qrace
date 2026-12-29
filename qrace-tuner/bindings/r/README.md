@@ -3,7 +3,7 @@
 Superconducting qubits tuned up through qrace-control, in R 4.3 or later, with no Python: on real instruments, or on the twin
 of qrace-control's own package.
 
-> Nothing is published yet: build the package here.
+> Every release has this package: [Installing](https://qrace-org.github.io/qrace/latest/installing.html) says how to get it.
 
 ```r
 library(qrace.tuner)

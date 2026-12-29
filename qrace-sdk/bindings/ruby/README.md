@@ -3,7 +3,7 @@
 Quantum circuits on OpenQASM 3: built with Qiskit's names, drawn, simulated and fitted to a device, in Ruby 3.2 or
 later.
 
-> Nothing is published yet: build the gem here.
+> Every release has this package: [Installing](https://qrace-org.github.io/qrace/latest/installing.html) says how to get it.
 
 ```ruby
 require 'qrace'

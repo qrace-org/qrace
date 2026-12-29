@@ -26,7 +26,8 @@ the address of the cluster: `Qrace::Control::Cluster.connect('192.168.0.2')`.
 
 ## Install
 
-Nothing is published yet. Build the gem from a checkout, with a Rust toolchain:
+Every release has the package: [Installing](../../../../docs/src/installing.md) says how to get it.
+To build the gem from a checkout, use a Rust toolchain:
 
 ```sh
 cd bindings/ruby

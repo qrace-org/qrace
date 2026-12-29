@@ -2,7 +2,7 @@
 
 Quantum circuits on OpenQASM 3: built with Qiskit's names, drawn, simulated and fitted to a device, in R 4.3 or later.
 
-> Nothing is published yet: build the package here.
+> Every release has this package: [Installing](https://qrace-org.github.io/qrace/latest/installing.html) says how to get it.
 
 ```r
 library(qrace)

@@ -25,7 +25,11 @@ print(circuit.draw())
 print(simulate(circuit, shots=1000).get_counts())
 ```
 
-**No package is published yet, and nothing has run on a real chip.** All of it works on simulated ones, on one computer:
+```bash
+pip install "qrace[all]"
+```
+
+**Nothing has run on a real chip yet.** All of it works on simulated ones, on one computer:
 [the tutorial](./docs/src/tutorial.md) shows how.
 
 ## Documentation

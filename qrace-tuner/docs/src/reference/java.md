@@ -45,8 +45,8 @@ instruments, leave it out and give the session the address of each cluster: `Map
 
 ## Install
 
-Nothing is published yet.
-Build it from a checkout, with a Rust toolchain and a JDK:
+Every release has the package: [Installing](../../../../docs/src/installing.md) says how to get it.
+To build it from a checkout, use a Rust toolchain and a JDK:
 
 ```sh
 cd bindings/java

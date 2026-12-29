@@ -30,7 +30,8 @@ instruments, leave the twin out and give the session the address of each cluster
 
 ## Install
 
-Nothing is published yet. Build the package from a checkout, with a Rust toolchain and a C compiler:
+Every release has the package: [Installing](../../../../docs/src/installing.md) says how to get it.
+To build the package from a checkout, use a Rust toolchain and a C compiler:
 
 ```sh
 cd bindings/r

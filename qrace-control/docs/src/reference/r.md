@@ -25,7 +25,8 @@ the address of the cluster: `cluster_connect("192.168.0.2")`.
 
 ## Install
 
-Nothing is published yet. Build the package from a checkout, with a Rust toolchain:
+Every release has the package: [Installing](../../../../docs/src/installing.md) says how to get it.
+To build the package from a checkout, use a Rust toolchain:
 
 ```sh
 cd bindings/r
@@ -35,7 +36,7 @@ scripts/build-package.sh   # an archive in packages/, with the libraries for thi
 Then install the archive, which needs a C compiler, as any package of R with C in it does:
 
 ```text
-install.packages("qrace.control_2027.1.0.tar.gz", repos = NULL)
+install.packages("qrace.control_<version>.tar.gz", repos = NULL)
 ```
 
 It runs on Linux with glibc 2.34 or later (x86_64 or arm64). `?compile_program`, `?cluster`, `?schedules`, `?operations`,

@@ -3,7 +3,7 @@
 OpenQASM 3 programs compiled for Qblox clusters and run on them, in Ruby 3.2 or later, with no Python. A twin of a chip
 stands in where there is no hardware.
 
-> Nothing is published yet: build the gem here.
+> Every release has this package: [Installing](https://qrace-org.github.io/qrace/latest/installing.html) says how to get it.
 
 ```ruby
 require 'qrace/control'

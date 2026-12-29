@@ -3,7 +3,7 @@
 The package builds, draws and simulates circuits in .NET, and fits them to a device. Its names are Qiskit's in C#'s
 casing: `measure_all` is `MeasureAll`.
 
-> Nothing is published yet.
+> Every release has this package: [Installing](../../../../docs/src/installing.md) says how to get it.
 
 ```csharp
 using Qrace;
@@ -26,7 +26,7 @@ Console.WriteLine(circuit.ToQasm());
 It needs .NET 8 or later, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9 has, or on macOS
 (arm64).
 
-Until it is published, a package is made from the repository, for the system it is made on, with Rust and the .NET 8
+A package can be made from the repository too, for the system it is made on, with Rust and the .NET 8
 SDK:
 
 ```bash

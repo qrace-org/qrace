@@ -3,7 +3,7 @@
 OpenQASM 3 programs and schedules compiled for Qblox clusters and run on them, and SPI racks set, in C++17, with no
 Python. A twin of a chip stands in where there is no hardware.
 
-> Nothing is published yet: build the package here.
+> Every release has this package: [Installing](https://qrace-org.github.io/qrace/latest/installing.html) says how to get it.
 
 ```cpp
 #include <iostream>

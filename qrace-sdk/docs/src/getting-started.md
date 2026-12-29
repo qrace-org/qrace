@@ -101,7 +101,7 @@ const result = await simulate(circuit, { shots: 1000 });
 console.log(result.getCounts());
 ```
 
-[JavaScript and TypeScript](reference/javascript.md) says how to make the package, which is not published yet, and
+[JavaScript and TypeScript](reference/javascript.md) says how to get the package and
 what else it has.
 
 ## From C\#
@@ -122,7 +122,7 @@ foreach (var (bits, count) in result.GetCounts())
 }
 ```
 
-[C#](reference/csharp.md) says how to make the package, which is not published yet either, and what else it has.
+[C#](reference/csharp.md) says how to get the package and what else it has.
 
 ## From Java
 
@@ -147,7 +147,7 @@ public class Bell {
 }
 ```
 
-[Java](reference/java.md) says how to make the package, which is not published yet either, and what else it has.
+[Java](reference/java.md) says how to get the package and what else it has.
 
 ## From C++
 
@@ -171,7 +171,7 @@ int main() {
 }
 ```
 
-[C++](reference/cpp.md) says how to make the package, which is not published yet either, and what else it has.
+[C++](reference/cpp.md) says how to get the package and what else it has.
 
 ## From Swift
 
@@ -190,7 +190,7 @@ for (bits, count) in result.getCounts().sorted(by: <) {
 }
 ```
 
-[Swift](reference/swift.md) says how to make the package, which is not published yet either, and what else it has.
+[Swift](reference/swift.md) says how to get the package and what else it has.
 
 ## From Python
 
@@ -207,7 +207,7 @@ for bits, count in simulate(circuit, shots=1000).get_counts().items():
     print(f"{bits}: {count}")
 ```
 
-[Python](reference/python.md) says how to make the wheel, which is not published yet either, and what else it has.
+[Python](reference/python.md) says how to get the wheel and what else it has.
 
 ## From Ruby
 
@@ -223,7 +223,7 @@ puts circuit.draw
 Qrace.simulate(circuit, shots: 1000).get_counts.each { |bits, count| puts "#{bits}: #{count}" }
 ```
 
-[Ruby](reference/ruby.md) says how to make the gem, which is not published yet either, and what else it has.
+[Ruby](reference/ruby.md) says how to get the gem and what else it has.
 
 ## From Dart
 
@@ -242,7 +242,7 @@ Future<void> main() async {
 }
 ```
 
-[Dart](reference/dart.md) says how to make the package, which is not published yet either, and what else it has.
+[Dart](reference/dart.md) says how to get the package and what else it has.
 
 ## From R
 
@@ -258,7 +258,7 @@ print(circuit)
 simulate(circuit, shots = 1000)$counts
 ```
 
-[R](reference/r.md) says how to make the package, which is not published yet either, and what else it has.
+[R](reference/r.md) says how to get the package and what else it has.
 
 ## From Go
 
@@ -296,7 +296,7 @@ func main() {
 }
 ```
 
-[Go](reference/go.md) says how to make the package, which is not published yet either, and what else it has.
+[Go](reference/go.md) says how to get the package and what else it has.
 
 ## Next
 

@@ -3,7 +3,8 @@
 Quantum circuits as OpenQASM 3 programs: built with Qiskit's names, drawn, simulated and fitted to a device in Go,
 with no Python.
 
-> Nothing is published yet, and `go get` does not find it.
+> `go get` does not find it yet. Every release has this package:
+> [Installing](https://qrace-org.github.io/qrace/latest/installing.html) says how to get it.
 
 ```go
 package main

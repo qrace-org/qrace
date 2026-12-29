@@ -33,7 +33,8 @@ may change.
 
 ## Install
 
-Nothing is published yet. Build the gem from a checkout, with a Rust toolchain:
+Every release has the package: [Installing](../../../../docs/src/installing.md) says how to get it.
+To build the gem from a checkout, use a Rust toolchain:
 
 ```sh
 cd bindings/ruby

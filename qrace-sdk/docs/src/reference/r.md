@@ -3,7 +3,7 @@
 The package builds, draws and simulates circuits in R, and fits them to a device. Its names are Qiskit's, as they are in
 Python.
 
-> Nothing is published yet: build the package here.
+> Every release has this package: [Installing](../../../../docs/src/installing.md) says how to get it.
 
 ```r
 library(qrace)
@@ -23,7 +23,7 @@ cat(circuit$to_qasm())
 It needs R 4.3 or later and a C compiler, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9 has. R
 writes the lines of a drawing as codes, such as `<U+2500>`, where the locale is not one of UTF-8: `LC_ALL=C.UTF-8` is.
 
-Until it is published, a package is made from the repository, for the system it is made on, with Rust:
+A package can be made from the repository too, for the system it is made on, with Rust:
 
 ```bash
 R CMD INSTALL "$(bindings/r/scripts/build-package.sh)"

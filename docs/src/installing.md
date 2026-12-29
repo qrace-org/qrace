@@ -1,8 +1,5 @@
 # Installing
 
-> **There is no release yet.** Until there is one, build what you need from a copy of the repository: each language's
-> reference says how.
-
 All parts of a release have the same version. They run on Linux (x86_64 and arm64) with glibc 2.34 or later, as Ubuntu 22.04,
 Debian 12 and RHEL 9 have, and on macOS 13 or later on Apple silicon (Swift: macOS 14).
 

@@ -45,8 +45,8 @@ connect to the address of the cluster: `Cluster.connect("192.168.0.2")`.
 
 ## Install
 
-Nothing is published yet.
-Until it is, build it from a checkout, for the system it is built on, with a Rust toolchain and a JDK:
+Every release has the package: [Installing](../../../../docs/src/installing.md) says how to get it.
+To build it from a checkout, for the system it is built on, use a Rust toolchain and a JDK:
 
 ```sh
 cd bindings/java

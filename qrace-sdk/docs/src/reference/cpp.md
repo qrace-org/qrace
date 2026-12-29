@@ -3,7 +3,7 @@
 The package builds, draws and simulates circuits in C++17, and fits them to a device. Its names are
 Qiskit's, spelled as they are in Python: `measure_all`, `QuantumCircuit`.
 
-> Nothing is published yet: build the package here.
+> Every release has this package: [Installing](../../../../docs/src/installing.md) says how to get it.
 
 ```cpp
 #include <iostream>
@@ -30,7 +30,7 @@ int main() {
 It needs a compiler for C++17, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9 has, or on macOS
 (arm64).
 
-Until it is published, a package is made from the repository, for the system it is made on, with Rust:
+A package can be made from the repository too, for the system it is made on, with Rust:
 
 ```bash
 bindings/cpp/scripts/build-package.sh

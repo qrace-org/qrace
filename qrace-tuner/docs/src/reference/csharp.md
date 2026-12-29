@@ -38,8 +38,8 @@ address of each cluster: `["cluster0"] = "192.168.0.2"`.
 
 ## Install
 
-Nothing is published yet.
-Build it from a checkout, with a Rust toolchain:
+Every release has the package: [Installing](../../../../docs/src/installing.md) says how to get it.
+To build it from a checkout, use a Rust toolchain:
 
 ```sh
 cd bindings/csharp

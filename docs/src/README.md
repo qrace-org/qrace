@@ -29,8 +29,8 @@ the rest.
 
 ## Where it stands
 
-All of it works on simulated instruments and a simulated chip. **It has not run on a real chip yet, and no package is
-published.** [The roadmap](roadmap.md) has what comes next.
+All of it works on simulated instruments and a simulated chip. **It has not run on a real chip yet.**
+[The roadmap](roadmap.md) has what comes next.
 
 qrace is made by Chalmers Next Labs AB, with [the work of many others](credits.md) in it, under the Apache License 2.0.
 Write to contact@quantum.chalmersnextlabs.se.

@@ -17,17 +17,15 @@ it. How the parts work today is in the design of each: [SDK](./qrace-sdk/docs/sr
 
 | Packages | Made and tested | Not yet |
 | --- | --- | --- |
-| Every language | Linux on x86_64 | Published anywhere |
+| Every language | Linux on x86_64 | On its language's registry, but for Python |
 | Python, JavaScript, Java, C#, C++, Go | macOS on Apple silicon, by hand | Tested there by CI |
 | Swift, Ruby, Dart | Scripts that build them on macOS | Tested there |
 | R | Linux | macOS |
 
-## 1. The first release
+## 1. After the first release
 
-- Version 2027.1.0: PyPI first, then each language's registry as its account exists.
-- A trial of `.github/workflows/release.yml` on GitHub's machines, which has only been rehearsed on arm64 so far.
+- The packages of each language on its registry, as its account exists. Python's are on PyPI.
 - A certificate of Apple's, without which macOS refuses the backend's installer until its user allows it.
-- The documentation online, with a menu of versions.
 
 ## 2. Real hardware
 

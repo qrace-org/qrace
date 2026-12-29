@@ -3,7 +3,7 @@
 The package builds, draws and simulates circuits in Go, and fits them to a device. Its names are Qiskit's in Go's
 casing: `measure_all` is `MeasureAll`.
 
-> Nothing is published yet, and `go get` does not find it.
+> `go get` does not find it yet. Every release has this package: [Installing](../../../../docs/src/installing.md) says how to get it.
 
 ```go
 package main
@@ -42,7 +42,7 @@ func main() {
 It needs Go 1.24 or later with cgo and a C compiler, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9
 has, or on macOS (arm64).
 
-Until it is published, a package is made from the repository, for the system it is made on, with Rust:
+A package can be made from the repository too, for the system it is made on, with Rust:
 
 ```shell
 bindings/go/scripts/build-library.sh

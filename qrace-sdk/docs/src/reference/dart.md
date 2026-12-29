@@ -3,7 +3,7 @@
 The package builds, draws and simulates circuits in Dart, and fits them to a device. Its names are Qiskit's, in Dart's
 own casing.
 
-> The package has no name on pub.dev yet. Nothing is published.
+> Every release has this package: [Installing](../../../../docs/src/installing.md) says how to get it.
 
 ```dart
 import 'package:qrace/qrace.dart';
@@ -25,7 +25,7 @@ Future<void> main() async {
 It needs Dart 3.8 or later, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9 has, or on macOS
 (arm64). It has no library for Android, iOS or the web.
 
-Until it is published, a package is made from the repository, for the system it is made on, with Rust:
+A package can be made from the repository too, for the system it is made on, with Rust:
 
 ```bash
 tar -xzf "$(bindings/dart/scripts/build-package.sh)" -C ..

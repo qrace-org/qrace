@@ -2,7 +2,7 @@
 
 Quantum circuits as OpenQASM 3 programs: built with Qiskit's names, drawn, and simulated on the JVM, with no Python.
 
-> Nothing is published yet.
+> Every release has this package: [Installing](https://qrace-org.github.io/qrace/latest/installing.html) says how to get it.
 
 ```java
 import qrace.QuantumCircuit;

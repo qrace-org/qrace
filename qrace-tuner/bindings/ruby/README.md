@@ -3,7 +3,7 @@
 Superconducting qubits tuned up through qrace-control, in Ruby 3.2 or later, with no Python: on real instruments, or on the
 twin of qrace-control's own gem.
 
-> Nothing is published yet: build the gem here.
+> Every release has this package: [Installing](https://qrace-org.github.io/qrace/latest/installing.html) says how to get it.
 
 ```ruby
 require 'qrace/control'

@@ -25,7 +25,11 @@ except ControlError as error:
 
 ## Install
 
-Until wheels are published, build it from a checkout. It needs a Rust toolchain and
+```sh
+pip install "qrace[control]"
+```
+
+To build it from a checkout takes a Rust toolchain and
 [uv](https://docs.astral.sh/uv/):
 
 ```sh

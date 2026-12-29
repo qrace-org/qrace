@@ -6,16 +6,6 @@ silicon or Linux with glibc 2.34 or later, as Ubuntu 22.04 and Debian 12 have.
 
 ## 1. Install
 
-**The packages are not published yet.** Until they are, build them from a copy of the repository, which takes
-[Rust](https://rustup.rs), [CMake](https://cmake.org), a C compiler and [uv](https://docs.astral.sh/uv/), and add
-`--find-links wheels` to the last line of the next block:
-
-```text
-tools/installed/build-wheels.sh wheels
-```
-
-Then:
-
 ```shell
 python3 -m venv qrace-tutorial
 . qrace-tutorial/bin/activate
