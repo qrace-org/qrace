@@ -19,6 +19,7 @@ from pathlib import Path
 import pytest
 
 from commands import name_image, write_matrix, write_pipeline, write_rust_commands
+from crates import COMPONENTS
 from plan import LANGUAGES, WRAPPED, plan_everything, plan_tests
 from tests.utils.repository import make_crates, write_files
 
@@ -77,6 +78,12 @@ def test_a_file_needs_the_tests_that_read_it(path, reader, text, crates, tmp_pat
     plan = plan_tests([path], make_crates(), tmp_path)
     crate = {"tokens.rs": "users", "parse.rs": "qasm"}[reader.split("/")[-1]]
     assert (plan.crates, plan.tests) == (crates, {crate: {reader.split("/")[-1][:-3]}})
+
+
+@pytest.mark.parametrize("component", COMPONENTS)
+def test_the_page_of_every_component_needs_the_documentations_checks(component, tmp_path):
+    write_files(tmp_path, {f"{component}/README.md": "# A page", "docs/src/index.md": "# Another"})
+    assert plan_tests([f"{component}/README.md"], make_crates(), tmp_path).is_docs_changed
 
 
 def test_a_page_that_is_a_test_needs_its_crate(tmp_path):
