@@ -10,6 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
+using System.Reflection;
 using Qrace.Generated;
 
 namespace Qrace.Tests;
@@ -33,8 +34,9 @@ public class QasmTests
     [Fact]
     public void The_package_has_the_version_of_the_library()
     {
-        var version = typeof(QuantumCircuit).Assembly.GetName().Version!;
+        // The version of an assembly is only numbers, and leaves out that a package is a candidate.
+        var package = typeof(QuantumCircuit).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!;
 
-        Assert.Equal(QraceApi.Version, version.ToString(fieldCount: 3));
+        Assert.Equal(QraceApi.Version, package.InformationalVersion.Split('+')[0]);
     }
 }
