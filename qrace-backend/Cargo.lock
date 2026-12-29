@@ -1864,7 +1864,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-backend"
-version = "2027.1.0"
+version = "2027.1.0-rc.1"
 dependencies = [
  "axum",
  "base64",
@@ -1910,7 +1910,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-backend-access"
-version = "2027.1.0"
+version = "2027.1.0-rc.1"
 dependencies = [
  "base64",
  "chrono",
@@ -1930,7 +1930,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-backend-bookings"
-version = "2027.1.0"
+version = "2027.1.0-rc.1"
 dependencies = [
  "chrono",
  "qrace-backend-config",
@@ -1943,7 +1943,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-backend-calibrator"
-version = "2027.1.0"
+version = "2027.1.0-rc.1"
 dependencies = [
  "qrace-backend-circuits",
  "qrace-backend-config",
@@ -1958,7 +1958,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-backend-circuits"
-version = "2027.1.0"
+version = "2027.1.0-rc.1"
 dependencies = [
  "indexmap",
  "qrace-backend-config",
@@ -1974,7 +1974,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-backend-config"
-version = "2027.1.0"
+version = "2027.1.0-rc.1"
 dependencies = [
  "chrono",
  "indexmap",
@@ -1988,7 +1988,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-backend-db"
-version = "2027.1.0"
+version = "2027.1.0-rc.1"
 dependencies = [
  "chrono",
  "indexmap",
@@ -2002,7 +2002,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-backend-devices"
-version = "2027.1.0"
+version = "2027.1.0-rc.1"
 dependencies = [
  "qrace-backend-circuits",
  "qrace-backend-config",
@@ -2018,7 +2018,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-backend-executor"
-version = "2027.1.0"
+version = "2027.1.0-rc.1"
 dependencies = [
  "chrono",
  "indexmap",
@@ -2041,7 +2041,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-backend-jobs"
-version = "2027.1.0"
+version = "2027.1.0-rc.1"
 dependencies = [
  "chrono",
  "indexmap",
@@ -2068,7 +2068,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-backend-mss"
-version = "2027.1.0"
+version = "2027.1.0-rc.1"
 dependencies = [
  "aes",
  "base64",
@@ -2097,7 +2097,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-backend-recalibration"
-version = "2027.1.0"
+version = "2027.1.0-rc.1"
 dependencies = [
  "chrono",
  "qrace-backend-circuits",
@@ -2114,7 +2114,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-backend-results"
-version = "2027.1.0"
+version = "2027.1.0-rc.1"
 dependencies = [
  "hdf5-metno",
  "indexmap",
@@ -2130,7 +2130,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-backend-scheduler"
-version = "2027.1.0"
+version = "2027.1.0-rc.1"
 dependencies = [
  "rustix",
  "tempfile",
@@ -2140,7 +2140,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-backend-supervisor"
-version = "2027.1.0"
+version = "2027.1.0-rc.1"
 dependencies = [
  "qrace-backend-scheduler",
  "rustix",
@@ -2150,7 +2150,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-backend-validation"
-version = "2027.1.0"
+version = "2027.1.0-rc.1"
 dependencies = [
  "chrono",
  "indexmap",
@@ -2159,7 +2159,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-control"
-version = "2027.1.0"
+version = "2027.1.0-rc.1"
 dependencies = [
  "qrace-control-error",
  "qrace-control-gates",
@@ -2171,7 +2171,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-control-emulator"
-version = "2027.1.0"
+version = "2027.1.0-rc.1"
 dependencies = [
  "clap",
  "num-complex",
@@ -2181,21 +2181,21 @@ dependencies = [
 
 [[package]]
 name = "qrace-control-error"
-version = "2027.1.0"
+version = "2027.1.0-rc.1"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "qrace-control-gates"
-version = "2027.1.0"
+version = "2027.1.0-rc.1"
 dependencies = [
  "num-complex",
 ]
 
 [[package]]
 name = "qrace-control-qasm"
-version = "2027.1.0"
+version = "2027.1.0-rc.1"
 dependencies = [
  "qrace-control-error",
  "serde",
@@ -2203,7 +2203,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-control-qblox"
-version = "2027.1.0"
+version = "2027.1.0-rc.1"
 dependencies = [
  "qrace-control-error",
  "qrace-control-schedule",
@@ -2215,7 +2215,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-control-schedule"
-version = "2027.1.0"
+version = "2027.1.0-rc.1"
 dependencies = [
  "num-complex",
  "qrace-control-error",
@@ -2228,7 +2228,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-control-spirack"
-version = "2027.1.0"
+version = "2027.1.0-rc.1"
 dependencies = [
  "qrace-control-error",
  "qrace-control-timeouts",
@@ -2238,14 +2238,14 @@ dependencies = [
 
 [[package]]
 name = "qrace-control-timeouts"
-version = "2027.1.0"
+version = "2027.1.0-rc.1"
 dependencies = [
  "rustix",
 ]
 
 [[package]]
 name = "qrace-tuner"
-version = "2027.1.0"
+version = "2027.1.0-rc.1"
 dependencies = [
  "num-complex",
  "qrace-control",
@@ -2257,7 +2257,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-tuner-fit"
-version = "2027.1.0"
+version = "2027.1.0-rc.1"
 dependencies = [
  "levenberg-marquardt",
  "nalgebra",
@@ -2269,7 +2269,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-twin"
-version = "2027.1.0"
+version = "2027.1.0-rc.1"
 dependencies = [
  "clap",
  "nalgebra",

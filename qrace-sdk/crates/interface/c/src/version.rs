@@ -17,7 +17,7 @@ use std::ffi::c_char;
 use crate::error::QraceStatus;
 use crate::text::put_text;
 
-/// The version of the library that is loaded, as `2027.1.0`. It may be another than the one a
+/// The version of the library that is loaded, as `2027.1.0-rc.1`. It may be another than the one a
 /// program was compiled with.
 ///
 /// On success `*version` is text to free with `qrace_free_string`; on failure it is null.

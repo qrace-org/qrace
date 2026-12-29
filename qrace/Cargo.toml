@@ -4,7 +4,7 @@ resolver = "2"
 [package]
 name = "qrace"
 description = "Quantum circuits, and what runs them: the SDK of qrace with its control library and tuner"
-version = "2027.1.0"
+version = "2027.1.0-rc.1"
 edition = "2024"
 license = "Apache-2.0"
 readme = "README.md"
@@ -18,10 +18,10 @@ twin = ["control", "dep:qrace-twin"]
 tuner = ["control", "dep:qrace-tuner"]
 
 [dependencies]
-qrace-sdk = { path = "../qrace-sdk/crates/interface/rust", version = "2027.1.0" }
-qrace-control = { path = "../qrace-control/crates/interface/rust", version = "2027.1.0", optional = true }
-qrace-tuner = { path = "../qrace-tuner/crates/tuner", version = "2027.1.0", optional = true }
-qrace-twin = { path = "../qrace-control/crates/twin/twin", version = "2027.1.0", optional = true }
+qrace-sdk = { path = "../qrace-sdk/crates/interface/rust", version = "2027.1.0-rc.1" }
+qrace-control = { path = "../qrace-control/crates/interface/rust", version = "2027.1.0-rc.1", optional = true }
+qrace-tuner = { path = "../qrace-tuner/crates/tuner", version = "2027.1.0-rc.1", optional = true }
+qrace-twin = { path = "../qrace-control/crates/twin/twin", version = "2027.1.0-rc.1", optional = true }
 
 [package.metadata.docs.rs]
 all-features = true
