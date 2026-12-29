@@ -38,5 +38,12 @@ cargo build --release --locked -p qrace-backend
 rm -rf "$out"
 mkdir -p "$out"
 install -m 0755 "${CARGO_TARGET_DIR:-target}/release/qrace-backend" "$out/qrace-backend"
-"$out/qrace-backend" --help >/dev/null
+
+# the pages of the manual, and what shells complete the commands with
+rm -rf build/manual build/completions
+mkdir -p build/manual build/completions
+"$out/qrace-backend" manual build/manual
+for shell in bash zsh fish; do
+	"$out/qrace-backend" completions "$shell" >"build/completions/$shell"
+done
 echo "$out"

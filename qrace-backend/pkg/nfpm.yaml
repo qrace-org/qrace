@@ -26,7 +26,7 @@ depends:
 
 overrides:
   deb:
-    # openssl for qrace-backend-provision's keys; the binary is built on Ubuntu 24.04's glibc
+    # openssl for the keys that provisioning makes; the binary is built on Ubuntu 24.04's glibc
     depends:
       - openssl
       - libc6 (>= 2.39)
@@ -49,9 +49,19 @@ contents:
     packager: rpm
 
   - src: build/pkg-@BINARY@/provision.sh
-    dst: /usr/sbin/@BINARY@-provision
+    dst: /usr/lib/@PACKAGE@/provision.sh
     file_info:
       mode: 0755
+
+  - src: build/manual/
+    dst: /usr/share/man/man1/
+    type: tree
+  - src: build/completions/bash
+    dst: /usr/share/bash-completion/completions/@BINARY@
+  - src: build/completions/zsh
+    dst: /usr/share/zsh/vendor-completions/_@BINARY@
+  - src: build/completions/fish
+    dst: /usr/share/fish/vendor_completions.d/@BINARY@.fish
 
   - src: examples/env.example
     dst: /usr/share/@PACKAGE@/env.example

@@ -18,11 +18,20 @@ use std::path::PathBuf;
 
 use clap::error::ErrorKind;
 use clap::{ArgAction, Args, CommandFactory, Parser, Subcommand, ValueEnum};
+use clap_complete::Shell;
 
 /// The names of the commands
-const COMMANDS: [&str; 4] = ["start", "serve", "worker", "check-gate-level"];
+const COMMANDS: [&str; 7] = [
+    "start",
+    "serve",
+    "worker",
+    "check-gate-level",
+    "provision",
+    "completions",
+    "manual",
+];
 
-/// Manage the Backend Control Computer (the backend); start is the default command.
+/// Runs circuits on a quantum computer, or on a simulated one. `start` is the default command.
 #[derive(Debug, Parser)]
 #[command(
     name = "qrace-backend",
@@ -49,6 +58,53 @@ pub enum Command {
     Worker(WorkerArgs),
     /// Check that devices' configs can run gate-level jobs, without their instruments
     CheckGateLevel(CheckArgs),
+    /// Create an instance of the installed backend: its settings, its keys and its service. As root
+    #[command(
+        after_help = "Example:\n  sudo qrace backend provision sim1 --device sim_2q --port 8011"
+    )]
+    Provision(ProvisionArgs),
+    /// Print what lets a shell complete these commands as they are typed
+    #[command(after_help = "Example:\n  source <(qrace-backend completions zsh)")]
+    Completions {
+        /// The shell they are for
+        shell: Shell,
+    },
+    /// Write the pages of the manual to a folder, for an installer to put in place
+    #[command(hide = true)]
+    Manual {
+        /// The folder, which must exist
+        folder: PathBuf,
+    },
+}
+
+/// The devices an instance can be created for
+#[derive(Debug, Clone, Copy, ValueEnum)]
+#[value(rename_all = "snake_case")]
+pub enum ProvisionedDevice {
+    /// A device on Qblox clusters
+    Cluster,
+    /// A simulated transmon
+    #[value(name = "sim_1q")]
+    Sim1q,
+    /// Two simulated transmons and their coupler
+    #[value(name = "sim_2q")]
+    Sim2q,
+}
+
+/// The arguments of `provision`
+#[derive(Debug, Args)]
+pub struct ProvisionArgs {
+    /// The instance's name, by which MSS knows it: letters, digits, _ and -.
+    pub name: String,
+    /// The device it is for.
+    #[arg(long, value_enum, default_value = "cluster")]
+    pub device: ProvisionedDevice,
+    /// The port its API listens on; default: 8010.
+    #[arg(long)]
+    pub port: Option<u16>,
+    /// Where MSS is; default: http://localhost:8002.
+    #[arg(long)]
+    pub mss_url: Option<String>,
 }
 
 /// The arguments of `check-gate-level`
@@ -80,10 +136,6 @@ pub struct ApiArgs {
     /// Allow forwarding of IPS only if done by the given IP.
     #[arg(long)]
     pub forwarded_allow_ips: Option<String>,
-    /// Accepted for compatibility; has no effect, the API is one process serving requests
-    /// on every processor.
-    #[arg(long, value_parser = parse_python_int, allow_negative_numbers = true)]
-    pub workers: Option<i64>,
 }
 
 /// The arguments of `start`
@@ -105,9 +157,6 @@ pub struct ServeArgs {
     pub env: EnvFiles,
     #[command(flatten)]
     pub api: ApiArgs,
-    /// Accepted for compatibility; has no effect.
-    #[arg(long = "reload")]
-    pub should_reload: bool,
 }
 
 /// Which work a worker does
@@ -132,27 +181,6 @@ pub struct WorkerArgs {
 }
 
 impl Command {
-    /// What to tell the operator of the flags given that have no effect, as the API is one
-    /// process whose requests run on as many threads as there are processors
-    pub fn notices(&self) -> Vec<&'static str> {
-        let (api, should_reload) = match self {
-            Self::Start(args) => (&args.api, false),
-            Self::Serve(args) => (&args.api, args.should_reload),
-            Self::Worker(_) | Self::CheckGateLevel(_) => return Vec::new(),
-        };
-        let mut notices = Vec::new();
-        if api.workers.is_some() {
-            notices.push(
-                "--workers has no effect: the API is one process that serves requests on \
-                 every processor",
-            );
-        }
-        if should_reload {
-            notices.push("--reload has no effect: restart qrace-backend to read a changed config");
-        }
-        notices
-    }
-
     /// The env files the command was given
     pub fn env_files(&self) -> &[PathBuf] {
         match self {
@@ -160,16 +188,7 @@ impl Command {
             Self::Serve(args) => &args.env.env_files,
             Self::Worker(args) => &args.env.env_files,
             Self::CheckGateLevel(args) => &args.env_files,
-        }
-    }
-
-    /// The command as it is typed
-    pub fn name(&self) -> &'static str {
-        match self {
-            Self::Start(_) => "start",
-            Self::Serve(_) => "serve",
-            Self::Worker(_) => "worker",
-            Self::CheckGateLevel(_) => "check-gate-level",
+            Self::Provision(_) | Self::Completions { .. } | Self::Manual { .. } => &[],
         }
     }
 }

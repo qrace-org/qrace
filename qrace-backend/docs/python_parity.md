@@ -67,5 +67,5 @@ What the comparisons do not count, and the [changelog](../CHANGELOG.md) lists:
   logs and in a recalibration's `error`.
 - A worker stuck past a stage's time limit exits and is restarted at once, as Rust cannot
   interrupt it.
-- `--workers` and `--reload` have no effect.
+- There is no `--workers` and no `--reload`.
 - The proxy to MSS comes from the environment only, not the macOS system settings.

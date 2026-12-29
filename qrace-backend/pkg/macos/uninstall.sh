@@ -27,7 +27,8 @@ for plist in /Library/LaunchDaemons/se.chalmersnextlabs.@BINARY@.*.plist; do
 	launchctl bootout "system/$(basename "$plist" .plist)" 2>/dev/null || true
 	rm -f "$plist"
 done
-rm -f /usr/local/bin/@BINARY@ /usr/local/sbin/@BINARY@-provision
+rm -f /usr/local/bin/@BINARY@ /usr/local/share/man/man1/@BINARY@.1 /usr/local/share/man/man1/@BINARY@-*.1 \
+	/usr/local/share/zsh/site-functions/_@BINARY@
 rm -rf /usr/local/lib/@PACKAGE@
 rm -rf /usr/local/share/@PACKAGE@
 pkgutil --forget se.chalmersnextlabs.@PACKAGE@ >/dev/null 2>&1 || true

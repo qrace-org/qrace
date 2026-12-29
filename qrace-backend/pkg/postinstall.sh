@@ -43,7 +43,7 @@ if [ "$1" = configure ] && [ -e /usr/share/debconf/confmodule ] &&
 		db_get @PACKAGE@/mss_url
 		mss_url=$RET
 		# stdout is debconf's until db_stop
-		/usr/sbin/@BINARY@-provision "$name" --device "$device" \
+		/usr/bin/@BINARY@ provision "$name" --device "$device" \
 			--port "$port" --mss-url "$mss_url" >&2
 	fi
 	db_stop

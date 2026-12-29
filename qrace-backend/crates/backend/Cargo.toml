@@ -1,6 +1,6 @@
 [package]
 name = "qrace-backend"
-description = "The Backend Control Computer: its REST API and its commands"
+description = "The backend of qrace: its REST API and its commands"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -24,6 +24,8 @@ qrace-backend-supervisor.workspace = true
 qrace-backend-validation.workspace = true
 chrono.workspace = true
 clap.workspace = true
+clap_complete = "4"
+clap_mangen = "0.3"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 httpdate = "1"
 indexmap.workspace = true

@@ -191,299 +191,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2af50177e190e07a26ab74f8b1efbfe2ef87da2116221318cb1c2e82baf7de06"
 
 [[package]]
-name = "qrace-backend"
-version = "2027.2.0-rc.0"
-dependencies = [
- "axum",
- "base64",
- "qrace-backend-access",
- "qrace-backend-bookings",
- "qrace-backend-circuits",
- "qrace-backend-config",
- "qrace-backend-db",
- "qrace-backend-devices",
- "qrace-backend-executor",
- "qrace-backend-jobs",
- "qrace-backend-mss",
- "qrace-backend-recalibration",
- "qrace-backend-results",
- "qrace-backend-scheduler",
- "qrace-backend-supervisor",
- "qrace-backend-validation",
- "chrono",
- "clap",
- "futures-util",
- "httpdate",
- "indexmap",
- "md-5 0.10.6",
- "num-complex",
- "rand 0.8.8",
- "rsa",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "sqlx",
- "tempfile",
- "thiserror",
- "tokio",
- "tokio-tungstenite",
- "toml 1.2.3+spec-1.1.0",
- "tower",
- "tracing",
- "tracing-subscriber",
- "uuid",
-]
-
-[[package]]
-name = "qrace-backend-access"
-version = "2027.2.0-rc.0"
-dependencies = [
- "base64",
- "qrace-backend-db",
- "qrace-backend-mss",
- "chrono",
- "hmac 0.12.1",
- "ipnet",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "tempfile",
- "thiserror",
- "tokio",
- "toml 1.2.3+spec-1.1.0",
- "tracing",
-]
-
-[[package]]
-name = "qrace-backend-bookings"
-version = "2027.2.0-rc.0"
-dependencies = [
- "qrace-backend-config",
- "qrace-backend-db",
- "qrace-backend-validation",
- "chrono",
- "serde",
- "thiserror",
- "uuid",
-]
-
-[[package]]
-name = "qrace-backend-calibrator"
-version = "2027.2.0-rc.0"
-dependencies = [
- "qrace-backend-circuits",
- "qrace-backend-config",
- "qrace-control",
- "qrace-tuner",
- "serde_json",
- "tempfile",
- "thiserror",
- "toml 1.2.3+spec-1.1.0",
- "tracing",
-]
-
-[[package]]
-name = "qrace-backend-circuits"
-version = "2027.2.0-rc.0"
-dependencies = [
- "qrace-backend-config",
- "indexmap",
- "regex",
- "qrace-control",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror",
- "tokio",
- "toml 1.2.3+spec-1.1.0",
-]
-
-[[package]]
-name = "qrace-backend-config"
-version = "2027.2.0-rc.0"
-dependencies = [
- "chrono",
- "indexmap",
- "serde",
- "serde_json",
- "serde_yaml_ng",
- "tempfile",
- "thiserror",
- "toml 1.2.3+spec-1.1.0",
-]
-
-[[package]]
-name = "qrace-backend-db"
-version = "2027.2.0-rc.0"
-dependencies = [
- "chrono",
- "indexmap",
- "serde",
- "serde_json",
- "sqlx",
- "tempfile",
- "thiserror",
- "tokio",
-]
-
-[[package]]
-name = "qrace-backend-devices"
-version = "2027.2.0-rc.0"
-dependencies = [
- "qrace-backend-circuits",
- "qrace-backend-config",
- "qrace-backend-db",
- "qrace-backend-executor",
- "qrace-backend-mss",
- "qrace-backend-results",
- "serde_json",
- "thiserror",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "qrace-backend-executor"
-version = "2027.2.0-rc.0"
-dependencies = [
- "qrace-backend-calibrator",
- "qrace-backend-circuits",
- "qrace-backend-config",
- "qrace-backend-results",
- "chrono",
- "indexmap",
- "num-complex",
- "regex",
- "qrace-control",
- "qrace-twin",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror",
- "toml 1.2.3+spec-1.1.0",
- "tracing",
- "uuid",
-]
-
-[[package]]
-name = "qrace-backend-jobs"
-version = "2027.2.0-rc.0"
-dependencies = [
- "qrace-backend-access",
- "qrace-backend-bookings",
- "qrace-backend-circuits",
- "qrace-backend-config",
- "qrace-backend-db",
- "qrace-backend-devices",
- "qrace-backend-executor",
- "qrace-backend-mss",
- "qrace-backend-results",
- "qrace-backend-scheduler",
- "qrace-backend-validation",
- "chrono",
- "indexmap",
- "serde",
- "serde_json",
- "sqlx",
- "tempfile",
- "thiserror",
- "tokio",
- "tracing",
- "uuid",
-]
-
-[[package]]
-name = "qrace-backend-mss"
-version = "2027.2.0-rc.0"
-dependencies = [
- "aes",
- "base64",
- "qrace-backend-config",
- "qrace-backend-db",
- "cbc",
- "chrono",
- "des",
- "futures-util",
- "md-5 0.10.6",
- "pkcs8",
- "rand 0.8.8",
- "rsa",
- "rustls-native-certs",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "tempfile",
- "thiserror",
- "tokio",
- "tokio-rustls",
- "tokio-tungstenite",
- "tracing",
- "uuid",
-]
-
-[[package]]
-name = "qrace-backend-recalibration"
-version = "2027.2.0-rc.0"
-dependencies = [
- "qrace-backend-circuits",
- "qrace-backend-config",
- "qrace-backend-db",
- "qrace-backend-devices",
- "qrace-backend-executor",
- "qrace-backend-scheduler",
- "chrono",
- "thiserror",
- "tokio",
- "tracing",
- "uuid",
-]
-
-[[package]]
-name = "qrace-backend-results"
-version = "2027.2.0-rc.0"
-dependencies = [
- "qrace-backend-circuits",
- "qrace-backend-config",
- "hdf5-metno",
- "indexmap",
- "ndarray",
- "num-complex",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror",
-]
-
-[[package]]
-name = "qrace-backend-scheduler"
-version = "2027.2.0-rc.0"
-dependencies = [
- "rustix",
- "tempfile",
- "thiserror",
- "tokio",
-]
-
-[[package]]
-name = "qrace-backend-supervisor"
-version = "2027.2.0-rc.0"
-dependencies = [
- "qrace-backend-scheduler",
- "rustix",
- "tempfile",
- "tracing",
-]
-
-[[package]]
-name = "qrace-backend-validation"
-version = "2027.2.0-rc.0"
-dependencies = [
- "chrono",
- "indexmap",
- "serde",
-]
-
-[[package]]
 name = "bitflags"
 version = "2.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -624,6 +331,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "clap_complete"
+version = "4.6.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6a35200383f20018d41c14d1ab19c1727c697f544492143f7d93aa39f0187848"
+dependencies = [
+ "clap",
+]
+
+[[package]]
 name = "clap_derive"
 version = "4.6.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -640,6 +356,16 @@ name = "clap_lex"
 version = "1.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e0921b3876b3a1df8a1c9f912e7f94342458022c2e84288015893d83c4d62a79"
+
+[[package]]
+name = "clap_mangen"
+version = "0.3.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a3b6a8907b1723f211693e27b9af5899b86a9512ef5b08bd4a15b6bceb30da6d"
+dependencies = [
+ "clap",
+ "roff",
+]
 
 [[package]]
 name = "cmake"
@@ -2137,6 +1863,426 @@ dependencies = [
 ]
 
 [[package]]
+name = "qrace-backend"
+version = "2027.2.0-rc.0"
+dependencies = [
+ "axum",
+ "base64",
+ "chrono",
+ "clap",
+ "clap_complete",
+ "clap_mangen",
+ "futures-util",
+ "httpdate",
+ "indexmap",
+ "md-5 0.10.6",
+ "num-complex",
+ "qrace-backend-access",
+ "qrace-backend-bookings",
+ "qrace-backend-circuits",
+ "qrace-backend-config",
+ "qrace-backend-db",
+ "qrace-backend-devices",
+ "qrace-backend-executor",
+ "qrace-backend-jobs",
+ "qrace-backend-mss",
+ "qrace-backend-recalibration",
+ "qrace-backend-results",
+ "qrace-backend-scheduler",
+ "qrace-backend-supervisor",
+ "qrace-backend-validation",
+ "rand 0.8.8",
+ "rsa",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "sqlx",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "tokio-tungstenite",
+ "toml 1.2.3+spec-1.1.0",
+ "tower",
+ "tracing",
+ "tracing-subscriber",
+ "uuid",
+]
+
+[[package]]
+name = "qrace-backend-access"
+version = "2027.2.0-rc.0"
+dependencies = [
+ "base64",
+ "chrono",
+ "hmac 0.12.1",
+ "ipnet",
+ "qrace-backend-db",
+ "qrace-backend-mss",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "toml 1.2.3+spec-1.1.0",
+ "tracing",
+]
+
+[[package]]
+name = "qrace-backend-bookings"
+version = "2027.2.0-rc.0"
+dependencies = [
+ "chrono",
+ "qrace-backend-config",
+ "qrace-backend-db",
+ "qrace-backend-validation",
+ "serde",
+ "thiserror",
+ "uuid",
+]
+
+[[package]]
+name = "qrace-backend-calibrator"
+version = "2027.2.0-rc.0"
+dependencies = [
+ "qrace-backend-circuits",
+ "qrace-backend-config",
+ "qrace-control",
+ "qrace-tuner",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "toml 1.2.3+spec-1.1.0",
+ "tracing",
+]
+
+[[package]]
+name = "qrace-backend-circuits"
+version = "2027.2.0-rc.0"
+dependencies = [
+ "indexmap",
+ "qrace-backend-config",
+ "qrace-control",
+ "regex",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "toml 1.2.3+spec-1.1.0",
+]
+
+[[package]]
+name = "qrace-backend-config"
+version = "2027.2.0-rc.0"
+dependencies = [
+ "chrono",
+ "indexmap",
+ "serde",
+ "serde_json",
+ "serde_yaml_ng",
+ "tempfile",
+ "thiserror",
+ "toml 1.2.3+spec-1.1.0",
+]
+
+[[package]]
+name = "qrace-backend-db"
+version = "2027.2.0-rc.0"
+dependencies = [
+ "chrono",
+ "indexmap",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tempfile",
+ "thiserror",
+ "tokio",
+]
+
+[[package]]
+name = "qrace-backend-devices"
+version = "2027.2.0-rc.0"
+dependencies = [
+ "qrace-backend-circuits",
+ "qrace-backend-config",
+ "qrace-backend-db",
+ "qrace-backend-executor",
+ "qrace-backend-mss",
+ "qrace-backend-results",
+ "serde_json",
+ "thiserror",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "qrace-backend-executor"
+version = "2027.2.0-rc.0"
+dependencies = [
+ "chrono",
+ "indexmap",
+ "num-complex",
+ "qrace-backend-calibrator",
+ "qrace-backend-circuits",
+ "qrace-backend-config",
+ "qrace-backend-results",
+ "qrace-control",
+ "qrace-twin",
+ "regex",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "toml 1.2.3+spec-1.1.0",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "qrace-backend-jobs"
+version = "2027.2.0-rc.0"
+dependencies = [
+ "chrono",
+ "indexmap",
+ "qrace-backend-access",
+ "qrace-backend-bookings",
+ "qrace-backend-circuits",
+ "qrace-backend-config",
+ "qrace-backend-db",
+ "qrace-backend-devices",
+ "qrace-backend-executor",
+ "qrace-backend-mss",
+ "qrace-backend-results",
+ "qrace-backend-scheduler",
+ "qrace-backend-validation",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "qrace-backend-mss"
+version = "2027.2.0-rc.0"
+dependencies = [
+ "aes",
+ "base64",
+ "cbc",
+ "chrono",
+ "des",
+ "futures-util",
+ "md-5 0.10.6",
+ "pkcs8",
+ "qrace-backend-config",
+ "qrace-backend-db",
+ "rand 0.8.8",
+ "rsa",
+ "rustls-native-certs",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "tokio-rustls",
+ "tokio-tungstenite",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "qrace-backend-recalibration"
+version = "2027.2.0-rc.0"
+dependencies = [
+ "chrono",
+ "qrace-backend-circuits",
+ "qrace-backend-config",
+ "qrace-backend-db",
+ "qrace-backend-devices",
+ "qrace-backend-executor",
+ "qrace-backend-scheduler",
+ "thiserror",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "qrace-backend-results"
+version = "2027.2.0-rc.0"
+dependencies = [
+ "hdf5-metno",
+ "indexmap",
+ "ndarray",
+ "num-complex",
+ "qrace-backend-circuits",
+ "qrace-backend-config",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+]
+
+[[package]]
+name = "qrace-backend-scheduler"
+version = "2027.2.0-rc.0"
+dependencies = [
+ "rustix",
+ "tempfile",
+ "thiserror",
+ "tokio",
+]
+
+[[package]]
+name = "qrace-backend-supervisor"
+version = "2027.2.0-rc.0"
+dependencies = [
+ "qrace-backend-scheduler",
+ "rustix",
+ "tempfile",
+ "tracing",
+]
+
+[[package]]
+name = "qrace-backend-validation"
+version = "2027.2.0-rc.0"
+dependencies = [
+ "chrono",
+ "indexmap",
+ "serde",
+]
+
+[[package]]
+name = "qrace-control"
+version = "2026.12.0"
+dependencies = [
+ "qrace-control-error",
+ "qrace-control-gates",
+ "qrace-control-qasm",
+ "qrace-control-qblox",
+ "qrace-control-schedule",
+ "qrace-control-spirack",
+]
+
+[[package]]
+name = "qrace-control-emulator"
+version = "2026.12.0"
+dependencies = [
+ "clap",
+ "num-complex",
+ "rustix",
+ "serde_json",
+]
+
+[[package]]
+name = "qrace-control-error"
+version = "2026.12.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "qrace-control-gates"
+version = "2026.12.0"
+dependencies = [
+ "num-complex",
+]
+
+[[package]]
+name = "qrace-control-qasm"
+version = "2026.12.0"
+dependencies = [
+ "qrace-control-error",
+ "serde",
+]
+
+[[package]]
+name = "qrace-control-qblox"
+version = "2026.12.0"
+dependencies = [
+ "qrace-control-error",
+ "qrace-control-schedule",
+ "qrace-control-timeouts",
+ "serde",
+ "serde_json",
+ "yaml_serde",
+]
+
+[[package]]
+name = "qrace-control-schedule"
+version = "2026.12.0"
+dependencies = [
+ "num-complex",
+ "qrace-control-error",
+ "qrace-control-gates",
+ "qrace-control-qasm",
+ "serde",
+ "serde_json",
+ "yaml_serde",
+]
+
+[[package]]
+name = "qrace-control-spirack"
+version = "2026.12.0"
+dependencies = [
+ "qrace-control-error",
+ "qrace-control-timeouts",
+ "rustix",
+ "serial2",
+]
+
+[[package]]
+name = "qrace-control-timeouts"
+version = "2026.12.0"
+dependencies = [
+ "rustix",
+]
+
+[[package]]
+name = "qrace-tuner"
+version = "2026.12.0"
+dependencies = [
+ "num-complex",
+ "qrace-control",
+ "qrace-tuner-fit",
+ "serde",
+ "serde_json",
+ "toml 1.2.3+spec-1.1.0",
+]
+
+[[package]]
+name = "qrace-tuner-fit"
+version = "2026.12.0"
+dependencies = [
+ "levenberg-marquardt",
+ "nalgebra",
+ "npyz",
+ "num-complex",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "qrace-twin"
+version = "2026.12.0"
+dependencies = [
+ "clap",
+ "nalgebra",
+ "num-complex",
+ "qrace-control-emulator",
+ "rand 0.9.5",
+ "serde",
+ "serde_json",
+ "toml 0.9.12+spec-1.1.0",
+ "yaml_serde",
+]
+
+[[package]]
 name = "quote"
 version = "1.0.47"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2278,131 +2424,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
-name = "qrace-control"
-version = "2026.12.0"
-dependencies = [
- "qrace-control-error",
- "qrace-control-gates",
- "qrace-control-qasm",
- "qrace-control-qblox",
- "qrace-control-schedule",
- "qrace-control-spirack",
-]
-
-[[package]]
-name = "qrace-control-emulator"
-version = "2026.12.0"
-dependencies = [
- "clap",
- "num-complex",
- "rustix",
- "serde_json",
-]
-
-[[package]]
-name = "qrace-control-error"
-version = "2026.12.0"
-dependencies = [
- "serde",
-]
-
-[[package]]
-name = "qrace-control-gates"
-version = "2026.12.0"
-dependencies = [
- "num-complex",
-]
-
-[[package]]
-name = "qrace-control-qasm"
-version = "2026.12.0"
-dependencies = [
- "qrace-control-error",
- "serde",
-]
-
-[[package]]
-name = "qrace-control-qblox"
-version = "2026.12.0"
-dependencies = [
- "qrace-control-error",
- "qrace-control-schedule",
- "qrace-control-timeouts",
- "serde",
- "serde_json",
- "yaml_serde",
-]
-
-[[package]]
-name = "qrace-control-schedule"
-version = "2026.12.0"
-dependencies = [
- "num-complex",
- "qrace-control-error",
- "qrace-control-gates",
- "qrace-control-qasm",
- "serde",
- "serde_json",
- "yaml_serde",
-]
-
-[[package]]
-name = "qrace-control-spirack"
-version = "2026.12.0"
-dependencies = [
- "qrace-control-error",
- "qrace-control-timeouts",
- "rustix",
- "serial2",
-]
-
-[[package]]
-name = "qrace-control-timeouts"
-version = "2026.12.0"
-dependencies = [
- "rustix",
-]
-
-[[package]]
-name = "qrace-tuner"
-version = "2026.12.0"
-dependencies = [
- "num-complex",
- "qrace-control",
- "qrace-tuner-fit",
- "serde",
- "serde_json",
- "toml 1.2.3+spec-1.1.0",
-]
-
-[[package]]
-name = "qrace-tuner-fit"
-version = "2026.12.0"
-dependencies = [
- "levenberg-marquardt",
- "nalgebra",
- "npyz",
- "num-complex",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "qrace-twin"
-version = "2026.12.0"
-dependencies = [
- "clap",
- "nalgebra",
- "num-complex",
- "rand 0.9.5",
- "qrace-control-emulator",
- "serde",
- "serde_json",
- "toml 0.9.12+spec-1.1.0",
- "yaml_serde",
-]
-
-[[package]]
 name = "ring"
 version = "0.17.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2415,6 +2436,12 @@ dependencies = [
  "untrusted",
  "windows-sys 0.52.0",
 ]
+
+[[package]]
+name = "roff"
+version = "1.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "323c417e1d9665a65b263ec744ba09030cfb277e9daa0b018a4ab62e57bc8189"
 
 [[package]]
 name = "rsa"

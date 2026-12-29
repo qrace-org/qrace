@@ -21,14 +21,14 @@ set -e
 
 if [ "$(uname -s)" = Darwin ]; then
 	etc_dir=/usr/local/etc/qrace-backend
-	PATH="/usr/local/bin:/usr/local/sbin:$PATH"
+	PATH="/usr/local/bin:$PATH"
 else
 	etc_dir=/etc/qrace-backend
 fi
 
 for device in cluster sim_1q sim_2q; do
 	name=smoke_$device
-	qrace-backend-provision "$name" --device "$device" >/dev/null
+	qrace-backend provision "$name" --device "$device" >/dev/null
 	cp tests/fixtures/mss_public_key.pem "$etc_dir/$name/public-mss-key.pem"
 	QRACE_BACKEND_ENV_FILE="$etc_dir/$name/backend.env" qrace-backend --help
 	log=$(mktemp)

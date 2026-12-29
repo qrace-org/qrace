@@ -16,4 +16,4 @@ for plist in /Library/LaunchDaemons/se.chalmersnextlabs.@BINARY@.*.plist; do
 	launchctl kickstart -k "system/$label" 2>/dev/null || true
 done
 
-echo "@BINARY@: create an instance with: sudo @BINARY@-provision <name>"
+echo "@BINARY@: create an instance with: sudo @BINARY@ provision <name>"

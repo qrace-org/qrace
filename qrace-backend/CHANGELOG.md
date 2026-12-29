@@ -9,6 +9,8 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 
 ### Added
 
+- Added `qrace-backend provision`, `completions` and `manual`, which create an instance and write a shell's completions
+  and the pages of the manual; the packages install both
 - Added recalibration recipes, `[recalibration.recipes.<name>]` in `backend_config.toml`: named
   lists of calibrator nodes that run by hand or on a schedule
 - Added `GET /recalibration/recipes`, `POST /recalibration/recipes/{name}/run`,
@@ -35,6 +37,8 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 - Changed `/recalibration/init` and `/recalibration/cancel` to touch only the full
   recalibration's schedule, not recipes', and `/recalibration/info` to show only it
 - Changed a recalibration's status, `RecalibrationStatus`, to take `cancelled`
+- Changed `--workers` and `serve --reload`, which had no effect, to be refused, and the program that creates an instance
+  to be `qrace-backend provision`
 - Moved `docs/rust/parity.md` to `docs/python_parity.md`
 - Moved the example configs into `examples/`, `.env.example` to `examples/env.example`,
   `DESIGN.md` and `ROADMAP.md` to `docs/design.md` and `docs/roadmap.md`, and `renovate.json`

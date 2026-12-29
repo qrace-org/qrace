@@ -15,6 +15,7 @@
 use std::ffi::OsString;
 use std::io::{Read, Write};
 use std::net::TcpListener;
+use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::UnixDatagram;
 use std::path::PathBuf;
 use std::process::Command as Process;
@@ -70,10 +71,7 @@ fn start_runs_one_light_worker_unless_told() {
         panic!("start");
     };
 
-    assert_eq!(
-        (args.light_workers, args.api.port, args.api.workers),
-        (1, None, None)
-    );
+    assert_eq!((args.light_workers, args.api.port), (1, None));
     assert_eq!(args.api.host, "0.0.0.0");
 }
 
@@ -96,7 +94,6 @@ fn arguments_are_read_as_argparse_reads_them() {
     let Command::Start(args) = parse(&[
         "--port",
         " 8_010 ",
-        "--workers=-1",
         "--light-w",
         "2",
         "--host",
@@ -109,29 +106,14 @@ fn arguments_are_read_as_argparse_reads_them() {
         panic!("start");
     };
     assert_eq!(args.api.port, Some(8010));
-    assert_eq!(args.api.workers, Some(-1));
     assert_eq!(args.light_workers, 2);
     assert_eq!(args.api.host, "b");
     assert_eq!(args.api.forwarded_allow_ips.as_deref(), Some("*"));
 
-    let Command::Serve(args) = parse(&["serve", "--reload", "--port", "-1"]) else {
+    let Command::Serve(args) = parse(&["serve", "--port", "-1"]) else {
         panic!("serve");
     };
-    assert!(args.should_reload);
     assert_eq!(args.api.port, Some(-1));
-}
-
-#[test]
-fn flags_without_effect_are_named() {
-    let notices = |line: &[&str]| parse(line).notices();
-
-    assert!(notices(&["start"]).is_empty());
-    assert!(notices(&["serve", "--port", "1"]).is_empty());
-    let both = notices(&["serve", "--workers", "4", "--reload"]);
-    assert_eq!(both.len(), 2);
-    assert!(both[0].starts_with("--workers has no effect"));
-    assert!(both[1].starts_with("--reload has no effect"));
-    assert_eq!(notices(&["--workers=2"]).len(), 1);
 }
 
 #[test]
@@ -145,6 +127,8 @@ fn arguments_argparse_refuses_exit_with_2() {
         &["worker"],
         &["worker", "--kind", "medium"],
         &["help"],
+        &["provision"],
+        &["provision", "lab1", "--device", "other"],
     ] {
         let error = cli::parse(arguments(line)).expect_err("refused");
 
@@ -156,6 +140,70 @@ fn arguments_argparse_refuses_exit_with_2() {
             .to_string()
             .contains("--light-workers must be at least 1")
     );
+}
+
+#[test]
+fn provision_is_for_an_installed_program_and_gives_the_script_what_it_was_given() {
+    let folder = tempfile::tempdir().unwrap();
+    let program = folder.path().join("qrace-backend");
+    std::fs::copy(env!("CARGO_BIN_EXE_qrace-backend"), &program).unwrap();
+    let provision = || {
+        Process::new(&program)
+            .args(["provision", "sim1", "--device", "sim_2q", "--port", "8011"])
+            .output()
+            .unwrap()
+    };
+
+    let refused = provision();
+    let script = folder.path().join("provision.sh");
+    std::fs::write(&script, "#!/bin/sh\necho \"$*\"\n").unwrap();
+    std::fs::set_permissions(&script, PermissionsExt::from_mode(0o755)).unwrap();
+    let provisioned = provision();
+
+    assert_eq!(refused.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&refused.stderr).contains("only an installed qrace-backend"));
+    assert_eq!(
+        String::from_utf8_lossy(&provisioned.stdout),
+        "sim1 --device sim_2q --port 8011\n"
+    );
+}
+
+#[test]
+fn every_command_has_a_page_of_the_manual() {
+    let folder = tempfile::tempdir().unwrap();
+
+    let status = Process::new(env!("CARGO_BIN_EXE_qrace-backend"))
+        .arg("manual")
+        .arg(folder.path())
+        .status()
+        .unwrap();
+
+    assert!(status.success());
+    for page in [
+        "qrace-backend",
+        "qrace-backend-check-gate-level",
+        "qrace-backend-completions",
+        "qrace-backend-provision",
+        "qrace-backend-serve",
+        "qrace-backend-start",
+        "qrace-backend-worker",
+    ] {
+        assert!(folder.path().join(format!("{page}.1")).exists(), "{page}");
+    }
+}
+
+#[test]
+fn every_shell_completes_the_commands() {
+    for shell in ["bash", "zsh", "fish"] {
+        let output = Process::new(env!("CARGO_BIN_EXE_qrace-backend"))
+            .args(["completions", shell])
+            .output()
+            .unwrap();
+
+        assert!(output.status.success(), "{shell}");
+        let script = String::from_utf8(output.stdout).unwrap();
+        assert!(script.contains("provision"), "{shell}");
+    }
 }
 
 #[test]

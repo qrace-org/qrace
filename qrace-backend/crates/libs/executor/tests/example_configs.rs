@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The example configs, which qrace-backend-provision installs for a device on clusters, start an
+//! The example configs, which provisioning installs for a device on clusters, start an
 //! executor as they are
 
 mod common;

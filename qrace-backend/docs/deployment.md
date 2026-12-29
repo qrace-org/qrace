@@ -20,14 +20,8 @@ Qblox clusters and simulated devices.
    and their coupler). `--port` and `--mss-url` override the defaults.
 
    ```shell
-   sudo qrace-backend-provision lab1
-   sudo qrace-backend-provision sim1 --device sim_2q --port 8001
-   ```
-
-   On macOS, `/usr/local/sbin` is not on the `PATH`, so give the full path:
-
-   ```shell
-   sudo /usr/local/sbin/qrace-backend-provision sim1 --device sim_2q --port 8001
+   sudo qrace-backend provision lab1
+   sudo qrace-backend provision sim1 --device sim_2q --port 8001
    ```
 
 3. Configure the instance:
@@ -79,7 +73,7 @@ qrace-backend start --env-file backend.env
 `target/release/qrace-backend`.
 
 Installed outside a checkout, the default paths of the other files do not exist, so the env
-file must give each of them as an absolute path, as `qrace-backend-provision` writes them:
+file must give each of them as an absolute path, as `qrace-backend provision` writes them:
 `QRACE_BACKEND_STORAGE_ROOT`, `QRACE_BACKEND_BOOKING_DB_URL`, `QRACE_BACKEND_PRIVATE_KEY_FILE`, `QRACE_BACKEND_MSS_PUBLIC_KEY_PATH`,
 `QRACE_BACKEND_CONFIG`, `QRACE_BACKEND_CALIBRATION_SEED`, `QRACE_BACKEND_HARDWARE_CONFIG_FILE`,
 `QRACE_BACKEND_INSTRUMENTS_FILE` and the three `QRACE_BACKEND_CALIBRATION_*_CONFIG_FILE`s.
@@ -92,11 +86,14 @@ file must give each of them as an absolute path, as `qrace-backend-provision` wr
 | `qrace-backend serve` | the API alone |
 | `qrace-backend worker --kind heavy` / `--kind light` | one worker alone |
 | `qrace-backend check-gate-level <env files>` | a check of devices' configs for gate-level jobs, without their instruments |
+| `qrace-backend provision <name>` | the creation of an instance of an installed backend, as root |
 
 `start` and `serve` take `--port`, `--host` and `--forwarded-allow-ips`. The API is one process
-that serves requests on every processor: `--workers`, and `serve`'s `--reload`, are still
-accepted, but have no effect, and `qrace-backend` says so as it starts. Restart it to read a changed
-config.
+that serves requests on every processor. Restart it to read a changed config.
+
+`qrace backend <command>` does the same where `qrace` is installed. `qrace-backend <command> --help`
+and `man qrace-backend` tell each command's options, and `qrace-backend completions <shell>` prints
+what completes them in bash, zsh or fish; the packages install the manual and the completions.
 
 `qrace-backend` reads the env file named by `--env-file` or `QRACE_BACKEND_ENV_FILE`, or else the `.env` in the
 folder it starts in.

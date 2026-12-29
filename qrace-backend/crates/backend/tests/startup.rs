@@ -57,7 +57,7 @@ async fn hardware_config_is_broken() {
     assert!(error.is_some());
 }
 
-/// As a worker of a device on clusters does after qrace-backend-provision, its clusters dummies
+/// As a worker of a device on clusters does after provisioning, its clusters dummies
 #[tokio::test]
 async fn a_worker_starts_on_the_examples_as_they_are() {
     let folder = tempfile::tempdir().unwrap();

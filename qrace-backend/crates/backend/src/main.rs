@@ -15,7 +15,9 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use qrace_backend::cli::{self, Command, check_gate_level, serve, start, worker};
+use qrace_backend::cli::{
+    self, Command, check_gate_level, manual, provision, serve, start, worker,
+};
 use qrace_backend_config::{Devices, SettingsContext};
 
 /// Runs the command that the arguments name, and reports why it failed
@@ -24,11 +26,11 @@ fn main() -> ExitCode {
         Ok(cli) => cli,
         Err(error) => error.exit(),
     };
-    for notice in cli.command.notices() {
-        eprintln!("qrace-backend: {notice}");
-    }
     let outcome = match &cli.command {
         Command::CheckGateLevel(args) => check_gate_level::run(&args.env_files),
+        Command::Provision(args) => provision::run(args),
+        Command::Completions { shell } => manual::print_completions(*shell),
+        Command::Manual { folder } => manual::write_manual(folder),
         command => run_command(command).map(|()| ExitCode::SUCCESS),
     };
     match outcome {
@@ -49,7 +51,7 @@ fn run_command(command: &Command) -> Result<(), String> {
         Command::Serve(args) => serve::run(&devices, args),
         Command::Worker(args) => worker::run(&devices, args),
         Command::Start(args) => start::run(&devices, args),
-        Command::CheckGateLevel(_) => unreachable!("checked before"),
+        _ => unreachable!("run without devices"),
     }
 }
 

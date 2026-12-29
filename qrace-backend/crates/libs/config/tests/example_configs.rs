@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The example configs, which qrace-backend-provision installs, describe one device
+//! The example configs, which provisioning installs, describe one device
 
 mod common;
 

@@ -11,7 +11,7 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-# Creates a backend instance: `sudo @BINARY@-provision <name> [--device D] [--port P]
+# Creates a backend instance: `sudo @BINARY@ provision <name> [--device D] [--port P]
 # [--mss-url URL]`, D being cluster, a device on Qblox clusters, or sim_1q or sim_2q, a
 # simulated one with one transmon, or two and their coupler.
 # <name> is its DEFAULT_PREFIX, which names /etc/qrace-backend/<name>, /var/lib/qrace-backend/<name> and the
@@ -38,7 +38,7 @@ examples=$share_dir/examples
 
 main() {
 	name=$1
-	[ -n "$name" ] || fail "usage: @BINARY@-provision <name> [--device D] [--port P] [--mss-url URL]"
+	[ -n "$name" ] || fail "usage: @BINARY@ provision <name> [--device D] [--port P] [--mss-url URL]"
 	shift
 	case $name in
 		*[!A-Za-z0-9_-]*) fail "the name '$name' may only have letters, digits, _ and -" ;;
@@ -96,7 +96,7 @@ main() {
 
 	# written last and whole: its existence is what says the instance is provisioned
 	cat >"$dir/backend.env.new" <<-EOF
-		# Written by @BINARY@-provision. Every other setting, and what it does, is in
+		# Written by @BINARY@ provision. Every other setting, and what it does, is in
 		# $share_dir/env.example.
 		QRACE_BACKEND_DEFAULT_PREFIX=$name
 		QRACE_BACKEND_APP_SETTINGS=production
