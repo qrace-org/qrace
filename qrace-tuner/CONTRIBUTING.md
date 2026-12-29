@@ -40,7 +40,7 @@ RFQONTROL_TUNER_UPDATE_HEADER=1 cargo test -p rfqontrol-tuner-ffi --test header
 ```
 
 `crates/interface/c/abi.json` and what is in `bindings/*/generated` are generated from the C ABI too, by rfqontrol's
-[wrapper generator](../qrace-control/docs/src/reference/bindgen.md),
+wrapper generator, `qrace-control/docs/src/reference/bindgen.md`,
 and written again with `RFQONTROL_TUNER_UPDATE_BINDINGS=1 cargo test -p rfqontrol-tuner-ffi --test bindings`. What the
 source does not say is in `crates/interface/c/bindings.toml`, as which calls take long.
 

@@ -201,7 +201,7 @@ is for tests and examples only.
   [its reference](./reference/c.md).
 - **Options are handles, with a function an option.** An option added later is one more function, so a
   program built against an older library goes on working.
-- **Wrappers are generated, then finished by hand.** A generator in rfqontrol's repository reads a C ABI and
+- **Wrappers are generated, then finished by hand.** rfqontrol's generator reads a C ABI and
   writes each language's low layer. A thin layer in the language's own idiom is written on top of it. A function
   added to the C ABI then reaches every language.
 - **A wrapper runs what it was asked, or refuses.** An argument of another type, or an option there is none of, is an

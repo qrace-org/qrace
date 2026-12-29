@@ -38,7 +38,7 @@ cargo build --release -p rfqontrol-ffi -p rfqontrol-twin-ffi -p rfqontrol-emulat
 ```
 
 The other languages are tested in one image, which `../tools/toolchains/image.sh` builds and runs, as
-[the page for all components](../CONTRIBUTING.md#tests) says. Each has one script for all its tests:
+`CONTRIBUTING.md` at the root says. Each has one script for all its tests:
 
 ```shell
 ../tools/toolchains/image.sh run bindings/cpp/scripts/check.sh

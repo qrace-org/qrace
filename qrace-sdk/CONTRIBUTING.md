@@ -33,8 +33,8 @@ cargo test --workspace --locked
 `ALQONTROL_UPDATE_HEADER=1 cargo test -p alqontrol-ffi --test header`. The tests of the C ABI compile C programs
 with `cc`, or with the compiler the variable `CC` names.
 
-`crates/interface/c/abi.json` and what is in `bindings/*/generated` are generated from the C ABI too, by the
-generator of wrappers in rfqontrol's repository. After changing the C ABI, rewrite them with
+`crates/interface/c/abi.json` and what is in `bindings/*/generated` are generated from the C ABI too, by
+rfqontrol's generator of wrappers. After changing the C ABI, rewrite them with
 `ALQONTROL_UPDATE_BINDINGS=1 cargo test -p alqontrol-ffi --test bindings`. A function that may take long is
 listed in `crates/interface/c/bindings.toml`.
 
