@@ -43,8 +43,8 @@ Unpack the archive, and name the folder in the `pubspec.yaml` of your program:
 
 ```yaml
 dependencies:
-  qrace-control:
-    path: ../qrace-control
+  qrace_control:
+    path: ../qrace_control
 ```
 
 A program that `dart compile exe` makes does not know where its packages were: copy the two libraries from
