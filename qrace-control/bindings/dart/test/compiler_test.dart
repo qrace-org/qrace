@@ -136,14 +136,16 @@ Future<void> main() async {
   });
 
   await test('Several programs compile at one time, and hold up nothing else', () async {
-    var tickCount = 0;
-    final timer = Timer.periodic(const Duration(milliseconds: 1), (_) => tickCount++);
+    var isCompiled = false;
+    final compiling = Future.wait([
+      for (var index = 0; index < 8; index++) compileTwoQubits(one),
+    ]).whenComplete(() => isCompiled = true);
 
-    final compiled = await Future.wait([for (var index = 0; index < 8; index++) compileTwoQubits(one)]);
+    await Future<void>.delayed(Duration.zero);
+    expect(!isCompiled);
 
-    timer.cancel();
+    final compiled = await compiling;
     expect({for (final instructions in compiled) instructions.toJson()}.length == 1);
-    expect(tickCount > 1, tickCount);
   });
 }
 
