@@ -124,7 +124,7 @@ If you would like to contribute, please have a look at our
 This project is a work of
 [many contributors](https://github.com/tergite/tergite-backend/graphs/contributors).
 
-Special credit goes to the authors of this project as seen in the [CREDITS](./CREDITS.md) file.
+Special credit goes to the authors of this project as seen in the [CREDITS](../CREDITS.md) file.
 
 ## ChangeLog
 
