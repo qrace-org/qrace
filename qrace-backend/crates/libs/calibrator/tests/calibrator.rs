@@ -92,6 +92,7 @@ fn the_tuners_state_is_the_devices_calibration() {
         },
         "couplers": {
             "q12_q13": {
+                "cz_mixer_frequency": 5e9,
                 "cz_pulse_frequency": 489.6e6,
                 "cz_pulse_amplitude": 0.4,
                 "cz_pulse_duration": 3e-7,
@@ -133,7 +134,7 @@ fn the_tuners_state_is_the_devices_calibration() {
     // the CZ's clock, below the mixer, as tergite-tuner's
     assert!(close(
         coupler.frequency.as_ref().unwrap().value,
-        4.4e9 - 489.6e6
+        5e9 - 489.6e6
     ));
     assert_eq!(coupler.cz_pulse_dc_bias.as_ref().unwrap().value, 1e-5);
     let phase = |value: &Scalar| match value {
@@ -170,6 +171,19 @@ fn a_coupler_the_tuner_did_not_calibrate_keeps_its_calibration() {
         json!(amplitude)
     );
     assert_ne!(amplitude, 0.9);
+}
+
+#[test]
+fn a_qubit_whose_states_were_not_told_apart_is_refused() {
+    let state = state(&json!({"transmons": {"q12": {"lda_coef_0": 1.0}}}));
+
+    let error = get_calibration(&state, &gate_level_config(), &BTreeMap::new(), None).unwrap_err();
+
+    let message = error.to_string();
+    assert!(
+        message.contains("the states of q12 were not told apart"),
+        "{message}"
+    );
 }
 
 #[test]

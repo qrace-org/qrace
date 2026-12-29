@@ -12,11 +12,11 @@ qrace-control.workspace = true
 qrace-tuner.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
+toml.workspace = true
 tracing = "0.1"
 
 [dev-dependencies]
 qrace-backend-circuits.workspace = true
-toml.workspace = true
 tempfile.workspace = true
 
 [lints]

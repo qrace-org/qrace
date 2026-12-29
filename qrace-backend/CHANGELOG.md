@@ -70,6 +70,8 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 
 ### Fixed
 
+- Fixed the frequency of a recalibrated CZ whose coupler has another `cz_mixer_frequency` than 4.4 GHz, or none: it was
+  worked out as if it were 4.4 GHz
 - Fixed two uploads of one job id at the same moment: the one that was refused could leave its circuits to be run as
   the other's job
 - Fixed a wait for a cluster or an SPI rack that never timed out in a process sent signals over and over, as one that is
