@@ -26,4 +26,5 @@ mkdir -p "$data/data/share/man/man1"
 cp -R build/share "$data/data/share/qrace-backend"
 cp build/manual/*.1 "$data/data/share/man/man1/"
 cp LICENSE.txt pkg/python/LICENSE
+cp NOTICE pkg/python/NOTICE
 uv build --wheel --out-dir "${1:-dist}" pkg/python

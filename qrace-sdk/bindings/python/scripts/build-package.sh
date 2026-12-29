@@ -28,7 +28,7 @@ esac
 "$python_dir/../scripts/build-command.sh" "$work_dir/command" >&2
 cd "$python_dir"
 # The low layer is a link in `src`, and a folder like any other in the wheel.
-cp -RL README.md pyproject.toml src ../../LICENSE "$work_dir"
+cp -RL README.md pyproject.toml src ../../LICENSE ../../NOTICE "$work_dir"
 uv build --wheel --out-dir "$work_dir/packages" -C--build-option=--plat-name="$system" "$work_dir" >&2
 mkdir -p packages
 cp "$work_dir"/packages/*.whl packages

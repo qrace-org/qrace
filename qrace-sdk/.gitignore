@@ -5,6 +5,7 @@
 /bindings/javascript/node_modules/
 /bindings/javascript/*.tgz
 /bindings/javascript/LICENSE
+/bindings/javascript/NOTICE
 /bindings/cpp/packages/
 /bindings/r/native/
 /bindings/r/packages/

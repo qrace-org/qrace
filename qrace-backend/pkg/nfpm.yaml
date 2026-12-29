@@ -61,8 +61,10 @@ contents:
   - src: build/share/
     dst: /usr/share/qrace-backend/
     type: tree
-  - src: LICENSE.txt
+  - src: build/LICENSE.txt
     dst: /usr/share/doc/qrace-backend/LICENSE.txt
+  - src: build/NOTICE
+    dst: /usr/share/doc/qrace-backend/NOTICE
 
   # each instance's folder in it holds the only copy of its secrets
   - dst: /etc/qrace-backend

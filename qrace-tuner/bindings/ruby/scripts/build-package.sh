@@ -22,7 +22,8 @@ trap 'rm -rf "$work_dir"' EXIT
 "$ruby_dir/scripts/build-library.sh" >&2
 mkdir -p "$ruby_dir/packages" "$work_dir/native"
 cd "$ruby_dir"
-cp -R README.md qrace-tuner.gemspec lib generated examples ../../LICENSE "$work_dir"
+cp -R README.md qrace-tuner.gemspec lib generated examples "$work_dir"
+cp ../../LICENSE ../../NOTICE "$work_dir"
 case "$(uname -s)" in
 Darwin) cp -R native/macos-* "$work_dir/native" ;;
 *) cp -R "native/linux-$(uname -m)" "$work_dir/native" ;;

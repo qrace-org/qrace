@@ -28,7 +28,7 @@ mkdir -p "$swift_dir/packages" "$package_dir"
 cd "$swift_dir"
 cp "$repository_dir/crates/interface/c/include/qrace.h" Sources/CQrace
 cp -R README.md Sources generated lib "$package_dir"
-cp "$repository_dir/LICENSE" "$package_dir"
+cp "$repository_dir/LICENSE" "$repository_dir/NOTICE" "$package_dir"
 # The tests need the repository, and stay in it.
 sed '/testTarget/d' Package.swift > "$package_dir/Package.swift"
 "$swift_dir/../scripts/pack-folder.sh" "$package_dir" "$archive"

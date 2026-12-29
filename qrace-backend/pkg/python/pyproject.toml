@@ -8,7 +8,7 @@ description = "Runs quantum circuits on a quantum computer, or on a simulated on
 readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "NOTICE"]
 authors = [{ name = "Chalmers Next Labs AB" }]
 dynamic = ["version"]
 classifiers = [

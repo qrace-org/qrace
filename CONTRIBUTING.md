@@ -47,6 +47,18 @@ language lacks the test:
 uv run --project tools tools/check_capabilities.py
 ```
 
+## Notices
+
+Every package has the licence and [NOTICE](./NOTICE), which holds the notices of the code that qrace is derived from and of
+the libraries it is built with. Write it again when a `Cargo.lock` changes, or its CI fails:
+
+```shell
+uv run --project tools tools/notices/write_notice.py
+```
+
+The notices of code that you port go in `tools/notices/own.txt`. `tools/release/check_notices.py` looks into the packages of
+a release.
+
 ## Versions
 
 All components have one version, `{year}.{month}.{patch}` without leading zeros. A script checks that every manifest and

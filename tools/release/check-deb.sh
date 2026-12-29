@@ -19,10 +19,15 @@ set -eu
 
 package=$(realpath "$1")
 backend_dir=$(cd "$(dirname "$0")/../../qrace-backend" && pwd)
-docker run --rm --volume "$backend_dir:/work:ro" --volume "$package:/tmp/qrace-backend.deb:ro" --workdir /work \
+docker run --rm --volume "$backend_dir:/work:ro" --volume "$package:/tmp/qrace-backend.deb:ro" \
+    --volume "$backend_dir/../NOTICE:/tmp/NOTICE:ro" --workdir /work \
     --env DEBIAN_FRONTEND=noninteractive ubuntu:22.04 sh -euc '
         apt-get update -qq
         apt-get install -y -qq --no-install-recommends /tmp/qrace-backend.deb >/dev/null
         pkg/smoke-test.sh >/dev/null
+        # The image leaves out what a package has for share/doc.
+        dpkg-deb --extract /tmp/qrace-backend.deb /tmp/package
+        cmp /tmp/package/usr/share/doc/qrace-backend/NOTICE /tmp/NOTICE
+        cmp /tmp/package/usr/share/doc/qrace-backend/LICENSE.txt LICENSE.txt
     '
 echo "The package installs, and its instances start."

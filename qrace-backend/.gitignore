@@ -60,3 +60,4 @@ __pycache__/
 # what pkg/wheel.sh gathers
 /pkg/python/data/
 /pkg/python/LICENSE
+/pkg/python/NOTICE

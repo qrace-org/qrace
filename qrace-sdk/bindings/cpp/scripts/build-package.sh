@@ -38,7 +38,7 @@ mkdir -p "$cpp_dir/packages" "$package_dir/lib/pkgconfig" "$package_dir/lib/cmak
 cp -R "$cpp_dir/include" "$package_dir/include"
 cp -R "$cpp_dir/generated" "$package_dir/include/qrace/generated"
 cp "$repository_dir/crates/interface/c/include/qrace.h" "$package_dir/include"
-cp "$repository_dir/LICENSE" "$package_dir"
+cp "$repository_dir/LICENSE" "$repository_dir/NOTICE" "$package_dir"
 "$cpp_dir/../scripts/build-library.sh" qrace-ffi "$package_dir/lib/libqrace_ffi.$extension" >&2
 sed "s/@version@/$version/" "$cpp_dir/pkgconfig/qrace.pc.in" > "$package_dir/lib/pkgconfig/qrace.pc"
 for file in qrace-config.cmake qrace-config-version.cmake; do

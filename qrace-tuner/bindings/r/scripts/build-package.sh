@@ -32,7 +32,7 @@ cp -R native "$package_dir/tools/native"
 cp generated/qrace_tuner/*.R "$package_dir/R"
 cp generated/qrace_tuner/*.c "$package_dir/src"
 cp "$repository_dir/crates/interface/c/include/qrace_tuner.h" "$package_dir/src"
-cp "$repository_dir/LICENSE" "$package_dir/inst"
+cp "$repository_dir/LICENSE" "$repository_dir/NOTICE" "$package_dir/inst"
 sed "s/@version@/$version/" DESCRIPTION.in > "$package_dir/DESCRIPTION"
 (cd "$work_dir" && R CMD build "$package_dir") >&2
 built_dir="$work_dir/built"

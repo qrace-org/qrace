@@ -25,12 +25,13 @@
   },
   "files": [
     "dist",
-    "native"
+    "native",
+    "NOTICE"
   ],
   "scripts": {
     "build": "scripts/build-addon.sh && npm run build:package",
     "build:package": "tsc --project tsconfig.build.json",
-    "prepack": "cp ../../LICENSE LICENSE",
+    "prepack": "cp ../../LICENSE ../../NOTICE .",
     "test": "scripts/test.sh"
   },
   "devDependencies": {

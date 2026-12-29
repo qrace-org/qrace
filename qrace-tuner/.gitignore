@@ -16,6 +16,7 @@
 /bindings/java/tests/.gradle/
 /bindings/java/tests/build/
 /bindings/javascript/LICENSE
+/bindings/javascript/NOTICE
 /bindings/javascript/dist/
 /bindings/javascript/native/
 /bindings/javascript/node_modules/

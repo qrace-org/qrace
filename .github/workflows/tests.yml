@@ -46,6 +46,7 @@ jobs:
       - run: uv run --project tools tools/check_boundaries.py
       - run: uv run --project tools tools/check_capabilities.py
       - run: uv run --project tools tools/check_licences.py
+      - run: uv run --project tools tools/notices/write_notice.py --check
       - run: uv run --project tools tools/version.py
 
   test:

@@ -136,11 +136,25 @@ jobs:
           path: dist/packages
           if-no-files-found: error
 
+  notices:
+    name: Check the packages' notices
+    needs: [build, pack]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: packages-*
+          path: dist
+          merge-multiple: true
+      - run: uv run --project tools tools/release/check_notices.py dist
+
   # The jobs that publish on GitHub wait for this one, and are left out with it.
   python:
     name: Publish to PyPI
     if: github.event_name == 'push' && github.ref_type == 'tag'
-    needs: [tests, build, pack]
+    needs: [tests, build, pack, notices]
     runs-on: ubuntu-24.04
     steps:
       - uses: astral-sh/setup-uv@v7

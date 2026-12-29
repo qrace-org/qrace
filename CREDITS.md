@@ -109,7 +109,7 @@ Its twin of a chip is a port of [tergite-twin](https://github.com/tergite/tergit
 
 - Architect of tergite-autocalibration, which tergite-chipcal was developed with a lot of help from
 
-What it takes from qblox-scheduler is in its [NOTICE](./qrace-control/NOTICE).
+What it takes from qblox-scheduler is in its [NOTICE](./NOTICE).
 
 ## qrace-backend
 

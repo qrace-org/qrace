@@ -19,7 +19,7 @@ Gem::Specification.new do |spec|
   spec.required_ruby_version = '>= 3.2'
   # The library inside is built for each system, and on macOS for more than the version it is built on.
   spec.platform = Gem::Platform.local.dup.tap { |platform| platform.version = nil if platform.os == 'darwin' }
-  spec.files = Dir.chdir(__dir__) { Dir['{lib,generated,native,examples}/**/*', 'README.md', 'LICENSE'] }
+  spec.files = Dir.chdir(__dir__) { Dir['{lib,generated,native,examples}/**/*', 'README.md', 'LICENSE', 'NOTICE'] }
   # It comes with Ruby up to 3.4, and is a gem of its own after that.
   spec.add_dependency 'fiddle', '~> 1.1'
 end

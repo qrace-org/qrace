@@ -38,7 +38,7 @@ mkdir -p "$cpp_dir/packages" "$package_dir/lib/pkgconfig"
 cp -R "$cpp_dir/include" "$package_dir/include"
 cp -R "$cpp_dir/generated" "$package_dir/include/qrace_tuner/generated"
 cp "$repository_dir/crates/interface/c/include/qrace_tuner.h" "$package_dir/include"
-cp "$repository_dir/LICENSE" "$package_dir"
+cp "$repository_dir/LICENSE" "$repository_dir/NOTICE" "$package_dir"
 "$cpp_dir/../scripts/build-library.sh" qrace-tuner-ffi "$package_dir/lib/libqrace_tuner_ffi.$extension" >&2
 sed "s/@version@/$version/" "$cpp_dir/pkgconfig/qrace-tuner.pc.in" > "$package_dir/lib/pkgconfig/qrace-tuner.pc"
 "$cpp_dir/../scripts/pack-folder.sh" "$package_dir" "$archive"

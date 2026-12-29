@@ -49,6 +49,8 @@ if [ "$(uname -s)" = Linux ]; then
 fi
 
 pkg/share.sh build/share
+# package.sh packs in a container that has this folder only, where NOTICE leads out of it.
+cp LICENSE.txt NOTICE build/
 
 # the pages of the manual, and what shells complete the commands with
 rm -rf build/manual build/completions

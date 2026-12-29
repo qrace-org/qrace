@@ -34,6 +34,7 @@ cp -R build/qrace-backend "$root/usr/local/lib/$package"
 ln -s "../lib/$package/$package" "$root/usr/local/bin/$package"
 cp -R build/share "$root/usr/local/share/$package"
 install -m 0755 pkg/macos/uninstall.sh "$root/usr/local/share/$package/"
+install -m 0644 build/LICENSE.txt build/NOTICE "$root/usr/local/share/$package/"
 install -m 0644 build/manual/*.1 "$root/usr/local/share/man/man1/"
 install -m 0644 build/completions/zsh "$root/usr/local/share/zsh/site-functions/_$package"
 # extended attributes, like a download's quarantine, ship as ._ entries that Installer

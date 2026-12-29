@@ -34,7 +34,7 @@ cp generated/*/*.R "$package_dir/R"
 cp generated/*/*.c "$package_dir/src"
 cp "$repository_dir/crates/interface/c/include/qrace.h" "$package_dir/src"
 # R installs what is in inst/ as it is.
-cp "$repository_dir/LICENSE" "$package_dir/inst"
+cp "$repository_dir/LICENSE" "$repository_dir/NOTICE" "$package_dir/inst"
 sed "s/@version@/$version/" DESCRIPTION.in > "$package_dir/DESCRIPTION"
 # R writes the author and the maintainer that its own check asks for, out of `Authors@R`.
 (cd "$work_dir" && R CMD build "$package_dir") >&2

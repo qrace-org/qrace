@@ -26,7 +26,7 @@ package_dir="$work_dir/qrace"
 
 mkdir -p "$go_dir/packages" "$package_dir/internal"
 cd "$go_dir"
-cp go.mod README.md "$repository_dir/LICENSE" "$package_dir"
+cp go.mod README.md "$repository_dir/LICENSE" "$repository_dir/NOTICE" "$package_dir"
 # The tests need the repository, and stay in it.
 find . -maxdepth 1 -name '*.go' ! -name '*_test.go' -exec cp {} "$package_dir" \;
 cp -R internal/failure internal/generated internal/native "$package_dir/internal"

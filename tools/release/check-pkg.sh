@@ -21,5 +21,7 @@ set -eu
 sudo installer -pkg "$1" -target /
 cd "$(dirname "$0")/../../qrace-backend"
 sudo pkg/smoke-test.sh > /dev/null
+cmp /usr/local/share/qrace-backend/NOTICE NOTICE
+cmp /usr/local/share/qrace-backend/LICENSE.txt LICENSE.txt
 sudo /usr/local/share/qrace-backend/uninstall.sh
 echo "The package installs, and its instances start."
