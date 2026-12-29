@@ -17,6 +17,7 @@ uv run --project tools tools/affected --run                runs its Rust tests
 uv run --project tools tools/affected --run --languages    and those of the other languages, in the toolchain image
 uv run --project tools tools/affected --everything --run   all tests
 uv run --project tools tools/affected --gitlab             writes them as a pipeline of GitLab
+uv run --project tools tools/affected --github             writes them as a matrix of jobs of GitHub
 """
 
 import argparse
@@ -24,7 +25,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from commands import write_language_commands, write_long_commands, write_pipeline, write_rust_commands
+from commands import write_language_commands, write_long_commands, write_matrix, write_pipeline, write_rust_commands
 from crates import read_crates
 from plan import Plan, plan_everything, plan_tests
 
@@ -42,6 +43,9 @@ def main() -> int:
         plan = plan_tests(find_changes(ROOT, arguments.since), crates, ROOT)
     if arguments.gitlab:
         print(write_pipeline(plan, crates), end="")
+        return 0
+    if arguments.github:
+        print(write_matrix(plan, crates), end="")
         return 0
     rust_commands = write_rust_commands(plan, crates)
     long_commands = write_long_commands(plan)
@@ -82,6 +86,7 @@ def _read_arguments() -> argparse.Namespace:
     parser.add_argument("--run", action="store_true", help="run the tests of Rust")
     parser.add_argument("--languages", action="store_true", help="with --run: the other languages too")
     parser.add_argument("--gitlab", action="store_true", help="write a pipeline of GitLab")
+    parser.add_argument("--github", action="store_true", help="write the tests as a matrix of jobs of GitHub")
     return parser.parse_args()
 
 

@@ -1,0 +1,76 @@
+# Runs the tests that a change can break: `tools/affected` writes them as jobs, as it does for GitLab. "Run workflow" runs
+# everything, and so does a release. Nothing runs on a schedule.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+# A push to a pull request stops the tests of the one before it. Each push to main is tested, for each has its own changes.
+concurrency:
+  group: tests-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      jobs: ${{ steps.plan.outputs.jobs }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The commits back to where a branch left main.
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v7
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}:${{ github.ref_type }}
+          BEFORE: ${{ github.event.before }}
+          TARGET: ${{ github.base_ref }}
+        run: |
+          case "$EVENT" in
+            pull_request:*) set -- --since "origin/$TARGET" ;;
+            # The first push to a new repository has no commit before it.
+            push:branch)
+              if git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then set -- --since "$BEFORE"; else set -- --everything; fi ;;
+            *) set -- --everything ;;
+          esac
+          uv run --project tools tools/affected "$@"
+          echo "jobs=$(uv run --project tools tools/affected "$@" --github)" >> "$GITHUB_OUTPUT"
+      - run: uv run --project tools tools/check_boundaries.py
+      - run: uv run --project tools tools/check_capabilities.py
+      - run: uv run --project tools tools/check_licences.py
+      - run: uv run --project tools tools/version.py
+
+  test:
+    name: ${{ matrix.name }}
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    container: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.jobs) }}
+    env:
+      CARGO_TERM_COLOR: always
+      # Smaller and faster to build, for code that is built once and that no one debugs.
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_DEV_STRIP: symbols
+    steps:
+      - uses: actions/checkout@v7
+      # The folder belongs to another user than the container's.
+      - run: git config --system --add safe.directory '*'
+      - name: Test
+        shell: bash
+        env:
+          COMMANDS: ${{ matrix.commands }}
+          # GitHub gives a container another home than the image's, which has the tools' downloads.
+          HOME: /home/toolchains
+        run: bash -euxo pipefail -c "$COMMANDS"

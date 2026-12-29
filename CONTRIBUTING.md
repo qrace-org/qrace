@@ -108,9 +108,9 @@ uv run --project tools tools/affected --run --languages   # and those of the oth
 - All ten languages of a component run when its C functions change. When only the Rust behind them does, Python runs.
 - Whole tune-ups, and the few tests that are ignored for their length, run with `--everything`.
 
-GitLab runs the same: `tools/affected` writes its pipeline. What takes long waits there for someone to press its
-button, and so do the languages other than Python when all ten are due. A pipeline started by hand, or by a tag, runs everything. Nothing runs on a
-schedule.
+GitLab and GitHub run the same: `tools/affected` writes their jobs. What takes long, and the languages other than Python
+when all ten are due, wait in GitLab for someone to press their button, and on GitHub for "Run workflow". A pipeline started
+by hand, or by a tag, runs everything. Nothing runs on a schedule.
 
 Rust, [uv](https://docs.astral.sh/uv/) and Docker are all it takes. The backend's HDF5 also needs CMake. Each other
 language has an image, built once on one that they share, and one script in each component that checks all of it:

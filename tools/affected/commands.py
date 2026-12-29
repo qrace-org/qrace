@@ -10,7 +10,7 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-"""The commands that run a plan's tests, for a developer and for GitLab."""
+"""The commands that run a plan's tests, for a developer, for GitLab and for GitHub."""
 
 import json
 import subprocess
@@ -56,7 +56,16 @@ LONG_JOBS = (
     ),
 )
 
-NOTHING = {"nothing to test": {"extends": ".check", "script": ["echo 'Nothing was changed'"]}}
+DOCS_COMMANDS = [
+    # mdBook goes on without a file it cannot include, and says so.
+    "mdbook build docs 2>&1 | tee mdbook.log",
+    "if grep -E '^ *(WARN|ERROR)' mdbook.log; then exit 1; fi",
+    "python3 tools/book/check_links.py",
+]
+
+TOOLS_COMMANDS = ["cd tools", "uv run ruff check .", "uv run ruff format --check .", "uv run pytest"]
+
+NOTHING_COMMANDS = ["echo 'Nothing was changed'"]
 
 
 def write_rust_commands(plan: Plan, crates: dict[str, Crate]) -> dict[str, list[str]]:
@@ -91,7 +100,7 @@ def write_rust_commands(plan: Plan, crates: dict[str, Crate]) -> dict[str, list[
 
 
 def write_long_commands(plan: Plan) -> dict[str, str]:
-    """Writes the commands that take long: of the crates that a plan tests whole, and of the packages if their use changed.
+    """Writes the commands that take long, for the crates that a plan tests whole and the packages whose use changed.
 
     Returns:
         The command by the name of its job, to be run in the folder of the component that starts the name.
@@ -130,11 +139,40 @@ def write_pipeline(plan: Plan, crates: dict[str, Crate]) -> str:
         choice = waiting if are_all_languages_due and language != "python" else {}
         jobs[language] = {"extends": ".heavy", "image": name_image(language), **choice, "script": commands}
     if plan.is_docs_changed:
-        jobs["docs"] = {"extends": ".docs"}
+        jobs["docs"] = {"extends": ".docs", "script": DOCS_COMMANDS}
     if plan.are_tools_changed:
-        jobs["tools"] = {"extends": ".tools"}
+        jobs["tools"] = {"extends": ".check", "script": TOOLS_COMMANDS}
+    nothing = {"nothing to test": {"extends": ".check", "script": NOTHING_COMMANDS}}
     # GitLab reads JSON as the YAML it is.
-    return json.dumps({"include": [{"local": ".gitlab/checks.yml"}], **(jobs or NOTHING)}, indent=2) + "\n"
+    return json.dumps({"include": [{"local": ".gitlab/checks.yml"}], **(jobs or nothing)}, indent=2) + "\n"
+
+
+def write_matrix(plan: Plan, crates: dict[str, Crate]) -> str:
+    """Writes a plan as a matrix of jobs of GitHub, for `.github/workflows/tests.yml`.
+
+    No job of GitHub can wait for someone to start it: what waits in GitLab is left out, unless all was asked for.
+    """
+    jobs: dict[str, tuple[str, list[str]]] = {}
+    for component, commands in write_rust_commands(plan, crates).items():
+        jobs[component] = ("base", [f"cd {component}", *commands])
+    if plan.is_everything_asked_for:
+        for name, command in write_long_commands(plan).items():
+            jobs[name] = ("base", [f"cd {name.split()[0]}", command])
+    language_commands = write_language_commands(plan)
+    are_all_languages_due = set(language_commands) == set(LANGUAGES)
+    for language, commands in sorted(language_commands.items()):
+        if plan.is_everything_asked_for or not are_all_languages_due or language == "python":
+            jobs[language] = (language, commands)
+    if plan.is_docs_changed:
+        jobs["docs"] = ("base", DOCS_COMMANDS)
+    if plan.are_tools_changed:
+        jobs["tools"] = ("base", TOOLS_COMMANDS)
+    jobs = jobs or {"nothing to test": ("base", NOTHING_COMMANDS)}
+    rows = [
+        {"name": name, "image": name_image(language), "commands": "\n".join(commands)}
+        for name, (language, commands) in jobs.items()
+    ]
+    return json.dumps({"include": rows}) + "\n"
 
 
 def name_image(language: str) -> str:

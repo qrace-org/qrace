@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from commands import name_image, write_pipeline, write_rust_commands
+from commands import name_image, write_matrix, write_pipeline, write_rust_commands
 from plan import LANGUAGES, WRAPPED, plan_everything, plan_tests
 from tests.utils.repository import make_crates, write_files
 
@@ -181,6 +181,19 @@ def test_what_takes_long_waits_unless_everything_is_asked_for(is_everything_aske
     jobs = json.loads(write_pipeline(plan, crates))
     waiting = {name for name, job in jobs.items() if name != "include" and job.get("when") == "manual"}
     assert waiting == (set() if is_everything_asked_for else {"qrace-control long", *LANGUAGES} - {"python"})
+
+
+@pytest.mark.parametrize("is_everything_asked_for", [False, True])
+def test_github_runs_what_does_not_wait_in_gitlab(is_everything_asked_for, monkeypatch):
+    monkeypatch.setattr("commands.LONG_JOBS", (("qrace-control long", "qasm", "cargo test -- --ignored"),))
+    crates = make_crates()
+    plan = plan_everything(crates)
+    plan.is_everything_asked_for = is_everything_asked_for
+    rows = json.loads(write_matrix(plan, crates))["include"]
+    pipeline = json.loads(write_pipeline(plan, crates))
+    started = {name for name, job in pipeline.items() if name != "include" and "when" not in job}
+    assert {row["name"] for row in rows} == started
+    assert all(row["commands"] == "\n".join(pipeline[row["name"]]["script"]) for row in rows)
 
 
 def test_the_pipeline_starts_in_the_image_that_is_built_now():
