@@ -56,7 +56,7 @@ performance:
     - git fetch --quiet origin "$CI_DEFAULT_BRANCH"
     - qrace-backend/dev/compare_performance.sh "$(git merge-base FETCH_HEAD HEAD)"
   after_script:
-    - rm -rf target qrace-*/target
+    - rm -rf target qrace/target qrace-*/target
   rules:
     - if: $CI_COMMIT_BRANCH != $CI_DEFAULT_BRANCH
       when: manual

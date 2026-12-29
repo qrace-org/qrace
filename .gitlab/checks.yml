@@ -23,7 +23,7 @@ workflow:
   after_script:
     - df -h / "$CI_PROJECT_DIR"
     # The runner keeps the project's folder when a job ends.
-    - rm -rf target qrace-*/target
+    - rm -rf target qrace/target qrace-*/target
   cache:
     key: cargo
     paths: [.cargo-home/registry/cache, .cargo-home/registry/index]

@@ -22,6 +22,7 @@ from tests.utils.repository import write_files
     ("name", "text"),
     [
         ("qrace-tuner/Cargo.toml", '[dependencies]\ncontrol = { path = "../qrace-control/crates/rust" }'),
+        ("qrace/Cargo.toml", '[dependencies]\nqrace-tuner = { path = "../qrace-tuner/crates/tuner" }'),
         ("qrace-sdk/crates/circuit/src/lib.rs", 'include_str!("../examples/bell.qasm")'),
         ("qrace-sdk/Cargo.toml", '[workspace]\nmembers = ["crates/*"]\n[dependencies]\nqrace-control-qasm = "2027.1"'),
         ("qrace-tuner/bindings/go/go.go", 'import "github.com/qrace-org/qrace/qrace-control/bindings/go"'),
@@ -47,6 +48,11 @@ def test_what_is_allowed_passes(name, text, tmp_path):
             "qrace-sdk/crates/provider/Cargo.toml",
             '[workspace.dependencies.jobs]\npath = "../../../qrace-backend/crates/jobs"',
             "qrace-sdk may not depend on qrace-backend",
+        ),
+        (
+            "qrace-sdk/crates/cli/Cargo.toml",
+            '[dependencies]\nqrace = { path = "../../../qrace" }',
+            "qrace-sdk may not depend on qrace",
         ),
         ("qrace-tuner/Cargo.toml", '[dependencies]\nother = { path = "../../other" }', "outside the repository"),
         (

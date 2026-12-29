@@ -17,7 +17,7 @@ import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
-COMPONENTS = ("qrace-control", "qrace-tuner", "qrace-backend", "qrace-sdk")
+COMPONENTS = ("qrace-control", "qrace-tuner", "qrace-backend", "qrace-sdk", "qrace")
 
 
 @dataclass

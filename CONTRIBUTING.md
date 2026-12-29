@@ -17,6 +17,7 @@ Each component has a page of its own, for what differs there: [the control libra
 | `qrace-tuner` | The tuner: calibrates qubits and couplers through the control library |
 | `qrace-backend` | The backend: takes jobs over HTTP and runs them on a chip |
 | `qrace-sdk` | The SDK: builds, draws, simulates and sends circuits |
+| `qrace` | The Rust crate that gathers the libraries, each behind a feature |
 | `tools` | What checks all of them |
 
 ## The components stay apart
@@ -31,6 +32,7 @@ names a path into another's folder. These are the dependencies there may be:
 | `qrace-tuner` | `qrace-control` |
 | `qrace-backend` | `qrace-control`, `qrace-tuner` |
 | `qrace-sdk` | `qrace-control` |
+| `qrace` | `qrace-control`, `qrace-tuner`, `qrace-sdk` |
 
 The backend and the SDK meet over HTTP only. `uv run --project tools tools/check_boundaries.py` checks all this.
 

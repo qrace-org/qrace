@@ -23,8 +23,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
+# The component that gathers the others for the users of Rust. The crates of all start with its name.
+GATHERER = "qrace"
+
 # The components that each may depend on. The backend and the SDK meet over HTTP only.
 ALLOWED = {
+    GATHERER: {"qrace-control", "qrace-tuner", "qrace-sdk"},
     "qrace-control": set(),
     "qrace-tuner": {"qrace-control"},
     "qrace-backend": {"qrace-control", "qrace-tuner"},
@@ -99,7 +103,7 @@ def _check_manifest(file: Path, component: str, root: Path) -> list[str]:
     for address in _find_dependencies(manifest, "git"):
         problems.append(f"{file.relative_to(root)}: depends on {address} by git")
     for name in _find_dependency_names(manifest):
-        used = next((other for other in ALLOWED if f"{name}-".startswith(f"{other}-")), component)
+        used = next((other for other in ALLOWED if other != GATHERER and f"{name}-".startswith(f"{other}-")), component)
         if used != component and used not in ALLOWED[component]:
             problems.append(f"{file.relative_to(root)}: {component} may not depend on {name}")
     for path in _find_own_paths(manifest):

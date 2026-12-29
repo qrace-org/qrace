@@ -26,6 +26,9 @@ SLOW_TESTS = {
     "qrace-tuner": ("cz", "parking", "searches", "tune"),
 }
 
+# The component whose features are tested too: each adds a library to it.
+WITH_FEATURES = "qrace"
+
 # What takes so long that it is started by hand: the job's name, the crate it tests and the command.
 LONG_JOBS = (
     (
@@ -64,16 +67,17 @@ def write_rust_commands(plan: Plan, crates: dict[str, Crate]) -> dict[str, list[
         parts = {name: tests for name, tests in plan.tests.items() if crates[name].component == component}
         if not whole and not parts:
             continue
+        features = " --all-features" if component == WITH_FEATURES else ""
         lints = " ".join(f"-p {name}" for name in sorted({*whole, *parts}))
-        commands = ["cargo fmt --all --check", f"cargo clippy {lints} --all-targets --locked -- -D warnings"]
+        commands = ["cargo fmt --all --check", f"cargo clippy {lints}{features} --all-targets --locked -- -D warnings"]
         quick = [name for name in whole if name not in SLOW_TESTS]
         if quick:
-            commands.append(f"cargo test --locked {' '.join(f'-p {name}' for name in quick)}")
+            commands.append(f"cargo test --locked{features} {' '.join(f'-p {name}' for name in quick)}")
         for name in whole:
             if name in SLOW_TESTS:
                 commands.extend(_write_quick_tests(crates[name]))
         for name, tests in sorted(parts.items()):
-            commands.append(f"cargo test --locked -p {name} {_select(tests)}")
+            commands.append(f"cargo test --locked{features} -p {name} {_select(tests)}")
         jobs[component] = commands
     return jobs
 
