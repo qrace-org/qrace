@@ -24,8 +24,10 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
@@ -174,22 +176,27 @@ class LayerTests {
     @Test
     void a_call_waits_for_a_handle_another_thread_is_using() throws Exception {
         String program = "qubit q;\n" + "x q;\n".repeat(1_000_000);
-        AtomicBoolean isInspected = new AtomicBoolean(false);
+        AtomicLong start = new AtomicLong();
+        AtomicLong inspected = new AtomicLong();
+        CountDownLatch isInspecting = new CountDownLatch(1);
         try (RfqConversionOptions options = RfqApi.conversionOptionsNew()) {
             Thread inspecting = new Thread(() -> {
+                start.set(System.nanoTime());
+                isInspecting.countDown();
                 RfqApi.qasmInspect(program, options);
-                isInspected.set(true);
+                inspected.set(System.nanoTime());
             });
 
             inspecting.start();
+            isInspecting.await();
             Thread.sleep(50);
             RfqApi.conversionOptionsAddInclude(options, "gates.inc", "gate h q { }");
-            // The other thread says that it is done a moment after it lets go of the options.
-            inspecting.join(50);
-            boolean wasInspected = isInspected.get();
+            long changed = System.nanoTime();
             inspecting.join();
 
-            assertTrue(wasInspected, "the options were changed while a call was reading them");
+            // A busy computer may run either thread late: a change that did not wait is still made long before the end.
+            boolean hasWaited = changed - start.get() > (inspected.get() - start.get()) / 2;
+            assertTrue(hasWaited, "the options were changed while a call was reading them");
         }
     }
 

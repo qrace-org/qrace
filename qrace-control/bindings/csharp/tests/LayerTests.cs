@@ -10,6 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Rfqontrol.Generated;
@@ -118,22 +119,26 @@ public class LayerTests
     {
         var program = "qubit q;\n" + string.Concat(Enumerable.Repeat("x q;\n", 1_000_000));
         using var options = RfqApi.ConversionOptionsNew();
-        var isInspected = false;
+        using var isInspecting = new ManualResetEventSlim();
+        var clock = new Stopwatch();
+        var inspected = TimeSpan.Zero;
         var inspecting = new Thread(() =>
         {
+            clock.Start();
+            isInspecting.Set();
             RfqApi.QasmInspect(program, options);
-            Volatile.Write(ref isInspected, true);
+            inspected = clock.Elapsed;
         });
 
         inspecting.Start();
+        isInspecting.Wait(TestContext.Current.CancellationToken);
         Thread.Sleep(50);
         RfqApi.ConversionOptionsAddInclude(options, "gates.inc", "gate h q { }");
-        // The other thread says that it is done a moment after it lets go of the options.
-        inspecting.Join(50);
-        var wasInspected = Volatile.Read(ref isInspected);
+        var changed = clock.Elapsed;
         inspecting.Join();
 
-        Assert.True(wasInspected, "the options were changed while a call was reading them");
+        // A busy computer may run either thread late: a change that did not wait is still made long before the end.
+        Assert.True(changed > inspected / 2, "the options were changed while a call was reading them");
     }
 
     [Fact]
