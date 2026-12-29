@@ -180,7 +180,7 @@ address reads back.
 - **Each call reads the DAC.** Nothing is kept between calls but the ramps and the modules' types.
 
 These are checked against an emulated rack only. Running on a real rack is
-[prototype 20](../roadmap.md).
+[the roadmap](../../../../ROADMAP.md#2-real-hardware).
 
 ## The emulator
 

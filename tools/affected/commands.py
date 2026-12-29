@@ -29,6 +29,9 @@ SLOW_TESTS = {
 # The component whose features are tested too: each adds a library to it.
 WITH_FEATURES = "qrace"
 
+# The job that installs the packages as a user does, and does what the tutorial says.
+INSTALLED_JOB = "qrace installed"
+
 # What takes so long that it is started by hand: the job's name, the crate it tests and the command.
 LONG_JOBS = (
     (
@@ -47,7 +50,7 @@ LONG_JOBS = (
         "cargo test --release --locked -p qrace-backend-executor --test recalibration -- --ignored",
     ),
     (
-        "qrace installed",
+        INSTALLED_JOB,
         "qrace-backend",
         "../tools/installed/build-wheels.sh target/wheels && ../tools/installed/check.sh target/wheels",
     ),
@@ -88,12 +91,16 @@ def write_rust_commands(plan: Plan, crates: dict[str, Crate]) -> dict[str, list[
 
 
 def write_long_commands(plan: Plan) -> dict[str, str]:
-    """Writes the commands that take long, of the crates that a plan tests whole.
+    """Writes the commands that take long: of the crates that a plan tests whole, and of the packages if their use changed.
 
     Returns:
         The command by the name of its job, to be run in the folder of the component that starts the name.
     """
-    return {job: command for job, crate, command in LONG_JOBS if crate in plan.crates}
+    return {
+        job: command
+        for job, crate, command in LONG_JOBS
+        if crate in plan.crates or (job == INSTALLED_JOB and plan.is_installation_changed)
+    }
 
 
 def write_language_commands(plan: Plan) -> dict[str, list[str]]:

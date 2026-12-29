@@ -18,7 +18,8 @@ Each component has a page of its own, for what differs there: [the control libra
 | `qrace-backend` | The backend: takes jobs over HTTP and runs them on a chip |
 | `qrace-sdk` | The SDK: builds, draws, simulates and sends circuits |
 | `qrace` | The Rust crate that gathers the libraries, each behind a feature |
-| `tools` | What checks all of them |
+| `docs` | The documentation's site, with a link to each component's own pages |
+| `tools` | What checks all of them, and what draws the documentation's drawings |
 
 ## The components stay apart
 
@@ -58,6 +59,38 @@ uv run --project tools tools/version.py <new version>
 
 After that, `cargo check` in each component updates its `Cargo.lock`, and the tests of the generated layers say how to
 write those again.
+
+## Commits, changelog and roadmap
+
+- One logical change per commit, with its tests, its documentation and its entry in the changelog.
+- A commit message has a subject in the imperative, 72 characters at most, and, when the reason is not obvious, a body that
+  says why. No attribution footers.
+- Every change that a user or an operator notices gets an entry in [CHANGELOG.md](./CHANGELOG.md) under `[Unreleased]`, in
+  `Added`, `Changed` or `Fixed`. It starts with the component, and says in one or two sentences what changed and what one
+  would have hit before. The reasoning goes in the commit's body.
+- [ROADMAP.md](./ROADMAP.md) lists only what is left to do. The commit that finishes an item deletes it there, and one that
+  finds or leaves a gap adds it.
+
+## Documentation
+
+One [mdBook](https://rust-lang.github.io/mdBook/) in `docs` holds all pages. Those of a component are in its own folder, and
+`docs/src` has a link to each. Write for a reader who is new to it: short sentences, one idea in a paragraph, and an example
+where it helps.
+
+```shell
+mdbook serve docs                                    # shows it while you write
+mdbook build docs && python3 tools/book/check_links.py
+uv run --project tools tools/drawings                # draws the drawings again
+uv run --project tools tools/check_capabilities.py --write   # and lists again what each language does
+```
+
+- **Links** name the file they lead to, as GitHub follows them. `tools/book/prepare.py` makes them links of the site.
+- **Drawings** are written in Python, in `tools/drawings`, and never by hand. Show one with
+  `![what it shows](drawings/name.svg)` on a line of its own.
+- **The tutorial's commands are run by a test**, `tools/installed/check.sh`: the blocks marked `shell` are run, and those
+  marked `text` are only shown.
+- **`docs/publish.sh <version>`** adds the built book to the site as a version. Those before it stay, and the menu leads to
+  each. Build a release with `QRACE_DOCS_REVISION=v<version>`, so that its links to the repository lead to that release.
 
 ## Tests
 

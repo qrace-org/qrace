@@ -11,7 +11,9 @@ To run on hardware, a circuit is sent as a job to a server, whose backend runs i
 What is sent is the OpenQASM 3 the circuit is, and [qrace-control](https://github.com/qrace-org/qrace/tree/main/qrace-control) turns
 it into what a controller plays. qrace knows no instrument.
 
-What is left to build, and in what order, is in [the roadmap](./roadmap.md).
+![The parts of qrace-sdk](drawings/sdk.svg)
+
+What is left to build is in [the roadmap](../../../ROADMAP.md).
 
 ## Scope
 
@@ -167,8 +169,8 @@ is run on it to see what a device would give, and on qrace's simulator to see wh
 
 ## Crates
 
-One Cargo workspace. The folders of `crates/` say what each crate is for, and a crate is added by the prototype
-that needs it:
+One Cargo workspace. The folders of `crates/` say what each crate is for, and a crate is added when
+something needs it:
 
 | Folder | Crate | Does |
 |---|---|---|
@@ -253,7 +255,7 @@ qrace is Apache-2.0.
 
 ## Risks
 
-- **Size**: Qiskit is the work of many people over many years. The prototypes take its most used parts first.
+- **Size**: Qiskit is the work of many people over many years. Its most used parts come first.
 - **Two evaluators**: qrace-control converts a program to a schedule, and qrace evaluates it to instructions.
   They can come to differ on what a program means. Tests run both on the same programs.
 - **Speed**: a simulator written to be read is slower than one written to be fast. Its inner loops are the one

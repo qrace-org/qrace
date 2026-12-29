@@ -11,9 +11,9 @@ what it measures is analysed in Rust.
 It replaces `tergite-tuner`, which does the same in Python on `qblox-scheduler`, and starts from its nodes,
 its graph, its analyses and its files. Applications such as tergite-backend call it; it knows nothing of them.
 
-What is left to build, and in what order, is in [the roadmap](./roadmap.md). This is the design the prototypes
-grow into: the datasets, the fitting layer, the session and its graph, the device state and file, the C ABI,
-and the single-qubit nodes through a DRAG pulse, its coherence and a two-state readout are built.
+![A session of qrace-tuner](drawings/tuner.svg)
+
+What is left to build is in [the roadmap](../../../ROADMAP.md).
 
 ## Scope
 

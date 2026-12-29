@@ -736,4 +736,4 @@ its own does.
 `crates/instruments/qblox/tests/fixtures` holds schedules with what `qblox-scheduler` compiled them
 to, or the fact that it refused them. The tests compare programs line by line, waveforms and
 weights sample by sample, and the settings. `tests/reference/qblox_compile_fixtures.py`
-regenerates the fixtures; see [Contributing](../CONTRIBUTING.md).
+regenerates the fixtures; see [Contributing](../../../CONTRIBUTING.md).

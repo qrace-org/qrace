@@ -38,20 +38,7 @@ MSS never sends requests on the socket. It only answers the backend's events.
 
 ## The connections
 
-```mermaid
-flowchart LR
-    subgraph qrace-backend ["one backend process tree serving device loke"]
-      API["API<br/>MssClient for loke"]
-      Heavy["heavy worker<br/>MssClient for loke"]
-      Light1["light worker 1<br/>MssClient for loke"]
-      Light2["light worker 2<br/>MssClient for loke"]
-    end
-    MSS["MSS<br/>/devices/ws/loke"]
-    API -. "socket, opened on a switch" .-> MSS
-    Heavy -- "socket, opened at start, kept open" --> MSS
-    Light1 -- "socket, opened at first results" --> MSS
-    Light2 -- "socket" --> MSS
-```
+![The connections to MSS](drawings/connections.svg)
 
 - **One socket per device per process.** The API, the heavy worker
   and every light worker each hold their own `MssClient` and socket for a device. MSS keeps
@@ -76,22 +63,7 @@ flowchart LR
 `MssClient::send_event_json` sends an event and waits for its reply as one operation. If the
 connection drops before the reply, it reconnects and sends the same event again.
 
-```mermaid
-sequenceDiagram
-    participant W as the backend process
-    participant M as MSS
-
-    Note over W: deadline = now + QRACE_BACKEND_MSS_RESPONSE_TIMEOUT
-    W->>M: connect, if not connected (signed handshake)
-    W->>M: event {id: E1, ...}
-    M-->>W: other frames, skipped
-    Note over W,M: the connection drops before the reply
-    W->>W: sleep 1 s, then 2, 4, … up to QRACE_BACKEND_MSS_MAX_RECONNECTION_DELAY
-    W->>M: connect again
-    W->>M: event {id: E1, ...} again
-    M-->>W: {id: E1, status: "success"}
-    Note over W: returns the reply
-```
+![An event that is sent again after its connection dropped](drawings/event.svg)
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
@@ -135,24 +107,7 @@ Neither a job nor a worker depends on MSS answering (`send_mss_event`, in
 - A **switch** is the exception. The API sends it directly, since it is answering MSS's own
   call. The switch is still recorded, and the route answers 504.
 
-```mermaid
-sequenceDiagram
-    participant W as worker
-    participant D as mss_event
-    participant M as MSS
-
-    W-xM: job_updated (results): no connection
-    W->>D: keep it
-    W->>D: keep job_updated (final), behind it
-    Note over W: next pass
-    W->>D: claim the oldest
-    W->>M: job_updated (results), one connection attempt
-    M-->>W: success
-    W->>D: delete it, claim the next
-    W->>M: job_updated (final)
-    M-->>W: success
-    W->>D: delete it
-```
+![Events kept until MSS answers](drawings/kept-events.svg)
 
 ## Changing an event's schema
 

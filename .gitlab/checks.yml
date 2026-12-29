@@ -38,13 +38,11 @@ workflow:
   script:
     # mdBook goes on without a file it cannot include, and says so.
     - |
-      for component in qrace-control qrace-tuner qrace-sdk; do
-        mdbook build "$component/docs" 2>&1 | tee mdbook.log
-        if grep -E '^ *(WARN|ERROR)' mdbook.log; then exit 1; fi
-      done
-    - (cd qrace-sdk && python3 docs/check_links.py)
+      mdbook build docs 2>&1 | tee mdbook.log
+      if grep -E '^ *(WARN|ERROR)' mdbook.log; then exit 1; fi
+    - python3 tools/book/check_links.py
   artifacts:
-    paths: [qrace-*/docs/book]
+    paths: [docs/book]
 
 .tools:
   extends: .check

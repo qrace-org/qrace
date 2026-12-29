@@ -186,7 +186,7 @@ A program is `InvalidInput` for what the language does not allow, such as a gate
 A gate the program defines, a subroutine and what is declared outside every block share their names: one of
 them named as another is refused. The gates of `stdgates.inc` are not among them: a variable may be named `x`.
 
-Not evaluated yet, and listed in [the roadmap](../roadmap.md):
+Not evaluated yet, and listed in [the roadmap](../../../../ROADMAP.md):
 
 - An alias (`let`) that joins bits a block declares with bits declared outside every block.
 - A duration in `dt`, a `stretch`, `durationof`, and a gate with a duration.

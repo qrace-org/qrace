@@ -33,7 +33,7 @@ ROOT = Path(__file__).resolve().parents[2]
         ("qrace-tuner/crates/fit/Cargo.toml", {"fit", "tuner", "tuner-ffi", "jobs"}),
         ("qrace-backend/crates/users/src/lib.rs", {"users"}),
         ("qrace-backend/Cargo.lock", {"jobs", "users"}),
-        ("qrace-control/CHANGELOG.md", set()),
+        ("CHANGELOG.md", set()),
     ],
 )
 def test_code_needs_the_tests_of_all_that_is_built_on_it(path, crates, tmp_path):
@@ -154,6 +154,22 @@ def test_slow_programs_are_left_out_of_the_other_tests(monkeypatch):
     crates = make_crates()
     jobs = write_rust_commands(plan_everything(crates), crates)
     assert "cargo test --locked -p qasm --lib --test parse" in jobs["qrace-control"]
+
+
+@pytest.mark.parametrize(
+    ("path", "needed"),
+    [
+        ("tools/book/prepare.py", {"docs", "tools"}),
+        ("docs/src/drawings/system.svg", {"docs", "tools"}),
+        ("qrace-backend/docs/drawings/job.svg", {"docs", "tools"}),
+        ("docs/src/tutorial.md", {"docs", "qrace installed"}),
+        ("tools/installed/check.sh", {"tools", "qrace installed"}),
+    ],
+)
+def test_what_the_documentation_is_made_of_needs_its_checks(path, needed, tmp_path):
+    write_files(tmp_path, {})
+    plan = plan_tests([path], make_crates(), tmp_path)
+    assert json.loads(write_pipeline(plan, make_crates())).keys() - {"include"} == needed
 
 
 @pytest.mark.parametrize("is_everything_asked_for", [False, True])

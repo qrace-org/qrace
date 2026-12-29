@@ -16,23 +16,7 @@ is left of their booking".
 Each stage has a queued step (`_Q`) and a working step (`_W`). A worker *claims* a job by
 moving it from the queued step to the working step.
 
-```mermaid
-stateDiagram-v2
-    direction LR
-    [*] --> PRE_PROC_Q: API, POST /jobs
-    PRE_PROC_Q --> PRE_PROC_W: heavy worker claims
-    PRE_PROC_W --> EXEC_Q: compiled, duration estimated
-    PRE_PROC_W --> failed: a booker's job longer than their booking's time left
-    EXEC_Q --> EXEC_W: heavy worker claims, by the booking rule
-    EXEC_W --> PST_PROC_Q: executed, results file written
-    PST_PROC_Q --> PST_PROC_W: light worker claims
-    PST_PROC_W --> FINAL_W: memory computed, sent to MSS
-    FINAL_W --> [*]
-    PRE_PROC_W --> failed: error or timeout
-    EXEC_W --> failed: error or timeout
-    PST_PROC_W --> failed: error or timeout
-    failed --> [*]
-```
+![The stages of a job](drawings/stages.svg)
 
 | Stage | Status MSS sees | What happens |
 | --- | --- | --- |
@@ -60,30 +44,7 @@ device in turn, and starts the next pass from the device after the last one that
 something, so a light worker serves every device fairly. It waits only when no device had
 anything to do.
 
-```mermaid
-flowchart TD
-    start([next pass]) --> dev{{for each device, from the one after<br/>the last that ran something}}
-    dev --> kept[send MSS the device's kept events; a heavy worker<br/>reconnects its device if MSS dropped it]
-    kept --> overdue[fail the device's jobs whose working stage<br/>is older than its timeout: their worker died]
-    overdue --> light{light worker?}
-    light -- yes --> post[claim the oldest PST_PROC_Q job<br/>and postprocess it]
-    post -- claimed --> start
-    post -- none --> heavy
-    light -- no --> heavy{heavy worker?}
-    heavy -- no --> nextdev[next device]
-    heavy -- yes --> off{device switched off?}
-    off -- yes --> nextdev
-    off -- no --> exec[claim the EXEC_Q job the booking rule picks<br/>and execute it]
-    exec -- claimed --> start
-    exec -- none --> pre[claim the oldest PRE_PROC_Q job<br/>and preprocess it]
-    pre -- claimed --> start
-    pre -- none --> recal[start the earliest due recalibration]
-    recal -- due --> start
-    recal -- none --> nextdev
-    nextdev --> dev
-    dev -- no device had work --> wait[wait for a wake-up,<br/>or the timeout]
-    wait --> start
-```
+![A worker's loop](drawings/worker-loop.svg)
 
 A heavy worker's priorities are: execute, then preprocess, then recalibrate. A recalibration
 runs only when the device has nothing to execute or preprocess. While a device is switched
@@ -108,18 +69,7 @@ Two workers never claim the same row:
 The claim of an execution chooses among the device's `EXEC_Q` jobs that are not cancelled or
 failed, oldest first. Every one of them has an `estimated_duration` from preprocessing.
 
-```mermaid
-flowchart TD
-    q([a heavy worker looks for a job to execute]) --> active{is a booking active now?}
-    active -- yes --> fits{does the booker have a job<br/>not marked force_normal_queue,<br/>with duration ≤ time left in the booking?}
-    fits -- yes --> booker[run the booker's oldest such job]
-    fits -- no --> idle{has the booker been idle for<br/>QRACE_BACKEND_MAX_IDLE_TIME?}
-    idle -- no --> none[run nothing]
-    idle -- yes --> next
-    active -- no --> next{is a booking coming?}
-    next -- yes --> before[run the oldest job of anyone<br/>with duration ≤ time to that booking's start]
-    next -- no --> oldest[run the oldest job of anyone]
-```
+![Which job may run now](drawings/booking-rule.svg)
 
 - **Idle** counts from the later of the booking's start and the end of the booker's last
   execution in it (`executed_at`, or, for one that failed or was cancelled, when it ended).
@@ -146,24 +96,7 @@ socket bound to a free loopback port. The worker writes that port to
 and sends each worker an empty datagram, always after committing the change. The worker
 drains every datagram that arrived, so a burst of wake-ups costs one pass.
 
-```mermaid
-sequenceDiagram
-    participant A as API
-    participant F as wakeups/ folder
-    participant H as heavy worker
-    participant L as light worker
-
-    H->>F: write heavy-PID.port
-    L->>F: write light-PID.port
-    H->>H: nothing to claim: wait(timeout)
-    A->>A: commit the new job
-    A->>F: read heavy-*.port
-    A-)H: empty datagram
-    H->>H: claim, preprocess, claim, execute
-    H->>F: read light-*.port
-    H-)L: empty datagram
-    L->>L: claim, postprocess
-```
+![How a worker is woken](drawings/wakeup.svg)
 
 | Event | Sender | Wakes |
 | --- | --- | --- |

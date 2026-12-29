@@ -118,7 +118,7 @@ A program that does not assemble fails with the assembler's log, which runs over
   or weights. QRC modules are listed but cannot be used.
 - Cluster firmware 0.13.0 up to, not including, 3.0.0: the range `qblox-instruments` states for
   its releases from 1.1.0 up. A cluster is taken or refused by the SCPI version it reports, 0.x or
-  1.x, and has not been run on real hardware yet: see the [roadmap](../roadmap.md).
+  1.x, and has not been run on real hardware yet: see the [roadmap](../../../../ROADMAP.md#2-real-hardware).
 - `upload_sequence` changes no setting: a sequencer runs a hand-written sequence with the
   settings it already has. `prepare` sets what was compiled.
 
@@ -198,7 +198,7 @@ A sequencer plays on what others measured through the cluster's trigger network:
 - What `set_next_bins` sets is not what a condition plays on: that is what was measured.
 
 These follow the documentation of Qblox and `qblox-scheduler`, and wait for a real cluster to
-confirm them: see the [roadmap](../roadmap.md).
+confirm them: see the [roadmap](../../../../ROADMAP.md#2-real-hardware).
 
 A wait shorter than 4 ns, a waveform, a weight, an acquisition or a bin that was not uploaded, and a
 program that never stops, stop the run of that sequencer with the status `ERROR` and the flag a

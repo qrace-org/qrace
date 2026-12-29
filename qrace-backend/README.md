@@ -4,7 +4,7 @@ Runs quantum jobs on devices controlled by Qblox clusters, or on simulated devic
 [qrace-control](../qrace-control), keeps the devices calibrated with [qrace-tuner](../qrace-tuner), and answers to
 MSS, the server of [tergite-frontend](https://github.com/tergite/tergite-frontend), or to its clients directly.
 
-It is developed and maintained by Chalmers Next Labs AB and a core group of collaborators.
+![The processes of qrace-backend and what they talk to](docs/drawings/backend.svg)
 
 ## Dependencies
 
@@ -62,7 +62,6 @@ To run a real device on Qblox clusters, see [docs/configuration.md](./docs/confi
 | Document | Read it to |
 | --- | --- |
 | [docs/design.md](./docs/design.md) | understand how the backend is built, before changing it |
-| [docs/roadmap.md](./docs/roadmap.md) | see what is planned |
 | [CONTRIBUTING.md](./CONTRIBUTING.md) | run the tests and follow the code conventions |
 | [docs/configuration.md](./docs/configuration.md) | configure a device, real or simulated |
 | [docs/deployment.md](./docs/deployment.md) | install and run the backend as a service |
@@ -71,32 +70,4 @@ To run a real device on Qblox clusters, see [docs/configuration.md](./docs/confi
 | [docs/rewrite_gains_and_costs.md](./docs/rewrite_gains_and_costs.md) | know what rewriting the backend in Rust gained and cost |
 | [docs/](./docs) | dig into the internals: the dispatcher, MSS events, auth, executors |
 
-## Contribution Guidelines
-
-If you would like to contribute, please have a look at our
-[contribution guidelines](./CONTRIBUTING.md)
-
-## Authors
-
-This project is a work of
-[many contributors](../CREDITS.md).
-
-Special credit goes to the authors of this project as seen in the [CREDITS](../CREDITS.md) file.
-
-## ChangeLog
-
-To view the changelog for each version, have a look at
-the [CHANGELOG.md](./CHANGELOG.md) file.
-
-## License
-
-[Apache 2.0 License](./LICENSE.txt)
-
-## Acknowledgements
-
-This project was sponsored by:
-
--   [Knut and Alice Wallenberg Foundation](https://kaw.wallenberg.org/en) under the [Wallenberg Center for Quantum Technology (WACQT)](https://www.chalmers.se/en/centres/wacqt/) project at [Chalmers University of Technology](https://www.chalmers.se)
--   [Nordic e-Infrastructure Collaboration (NeIC)](https://neic.no) and [NordForsk](https://www.nordforsk.org/sv) under the [NordIQuEst](https://neic.no/nordiquest/) project
--   [European Union's Horizon Europe](https://research-and-innovation.ec.europa.eu/funding/funding-opportunities/funding-programmes-and-open-calls/horizon-europe_en) under the [OpenSuperQ](https://cordis.europa.eu/project/id/820363) project
--   [European Union's Horizon Europe](https://research-and-innovation.ec.europa.eu/funding/funding-opportunities/funding-programmes-and-open-calls/horizon-europe_en) under the [OpenSuperQPlus](https://opensuperqplus.eu/) project
+It is a part of [qrace](../README.md), under the [Apache License 2.0](./LICENSE.txt).

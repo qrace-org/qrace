@@ -9,7 +9,7 @@ and compilation side in `crates/libs/circuits`). It
 compiles each circuit as an OpenQASM 3 program with qrace-control and runs it with qrace-control's own
 driver on Qblox clusters, or on qrace-control's twin of a simulated chip (see
 [below](#simulated-devices)). It recalibrates with qrace-tuner; what is left of it is in
-[roadmap.md](./roadmap.md).
+[the roadmap](../../ROADMAP.md).
 
 ## What an executor does
 

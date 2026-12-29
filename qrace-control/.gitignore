@@ -1,5 +1,4 @@
 /target/
-/docs/book/
 /.claude/
 .venv/
 __pycache__/

@@ -58,7 +58,7 @@ a circuit, medians:
 
 ## Where they differ
 
-What the comparisons do not count, and the [changelog](../CHANGELOG.md) lists:
+What the comparisons do not count:
 
 - A preprocessed job's metadata is JSON, not a pickle.
 - A shot's memory holds registers of 64 or more classical bits whole, where the Python

@@ -12,7 +12,8 @@
 
 """Checks that every language does what capabilities.toml says a component does: that it has the test that shows it.
 
-uv run --project tools tools/check_capabilities.py
+uv run --project tools tools/check_capabilities.py            checks the tests, and the documentation's list
+uv run --project tools tools/check_capabilities.py --write    writes that list again
 """
 
 import re
@@ -22,6 +23,15 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+
+# The list of capabilities in the documentation, which docs/src/languages.md includes.
+PAGE = "docs/src/capabilities.md"
+
+COMPONENT_NAMES = {
+    "qrace-sdk": "qrace-sdk: circuits",
+    "qrace-control": "qrace-control and qrace-twin: pulses",
+    "qrace-tuner": "qrace-tuner: calibration",
+}
 
 # How each language writes a test: the first group that matches is its name.
 TEST_PATTERNS = {
@@ -39,7 +49,17 @@ TEST_PATTERNS = {
 
 
 def main() -> int:
-    """Prints which language lacks the test of what, and fails if any does."""
+    """Prints which language lacks the test of what, and fails if any does or if the documentation's list is another."""
+    components = tomllib.loads((ROOT / "capabilities.toml").read_text())
+    if components.keys() != COMPONENT_NAMES.keys():
+        print(f"capabilities.toml has {sorted(components)}, and the documentation {sorted(COMPONENT_NAMES)}")
+        return 1
+    page = write_page(components)
+    if "--write" in sys.argv[1:]:
+        (ROOT / PAGE).write_text(page)
+    if (ROOT / PAGE).read_text() != page:
+        print(f"{PAGE} is out of date: write it again with --write")
+        return 1
     problems = check_capabilities(ROOT)
     for problem in problems:
         print(problem)
@@ -71,6 +91,26 @@ def check_capabilities(root: Path) -> list[str]:
                 if _simplify(name) not in tests:
                     problems.append(f'{component}: {language} has no test "{name}", of: {capability["does"]}')
     return problems
+
+
+def write_page(components: dict[str, list[dict]]) -> str:
+    """Lists what each component does, for the documentation.
+
+    Args:
+        components: The capabilities of each component, as capabilities.toml has them.
+
+    Returns:
+        The list, in Markdown.
+    """
+    lines = [
+        "<!-- Written by tools/check_capabilities.py from capabilities.toml: do not change it here. -->",
+        "",
+        "Each of the ten languages does all of the following, and a test in each language shows it.",
+    ]
+    for component, name in COMPONENT_NAMES.items():
+        lines += ["", f"## {name}", ""]
+        lines += [f"- {capability['does']}" for capability in components[component]]
+    return "\n".join(lines) + "\n"
 
 
 def _collect_tests(root: Path, component: str, language: str) -> set[str]:

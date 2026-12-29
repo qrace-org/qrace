@@ -247,18 +247,14 @@ it.
 
 ### Commits and changelog
 
-- One logical change per commit. A change to a file that a doc names updates that doc in the
-  same commit.
-- Every change users or operators notice gets a [CHANGELOG.md](./CHANGELOG.md) entry under
-  `[Unreleased]`, in `Added`/`Changed`/`Fixed`: one or two sentences on what changed and what
-  an operator would have hit before. The reasoning goes in the commit body.
+- [qrace's page](../CONTRIBUTING.md#commits-changelog-and-roadmap) says how a change is committed. A change to a file that a doc
+  names updates that doc in the same commit.
 - A change to how circuits play is also recorded in [docs/how_circuits_run.md](./docs/how_circuits_run.md).
 
 ### Releases
 
-Versions are `{year}.{month}.{patch}`, without leading zeros. A release bumps the version of every
-component, as [qrace's page](../CONTRIBUTING.md#versions) says, updates `Cargo.lock` and the `info.version` of `crates/backend/openapi/openapi.json`, and dates the `[Unreleased]`
-section of the changelog.
+A release bumps the version of every component, as [qrace's page](../CONTRIBUTING.md#versions) says, and the
+`info.version` of `crates/backend/openapi/openapi.json`.
 
 ## References
 

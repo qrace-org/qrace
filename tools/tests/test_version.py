@@ -20,7 +20,7 @@ from version import find_others, set_version
 FILES = {
     "qrace-sdk/Cargo.toml": '[workspace.package]\nversion = "2027.1.0"',
     "qrace-control/package.json": '{"version": "2027.1.0"}',
-    "qrace-control/CHANGELOG.md": "## 2026.12.0",
+    "CHANGELOG.md": "## 2026.12.0",
 }
 
 
@@ -37,7 +37,7 @@ def test_all_get_the_next_version_but_the_changelog(tmp_path):
 
     assert find_others(tmp_path) == []
     assert '"2027.2.0-rc.1"' in (tmp_path / "qrace-control/package.json").read_text()
-    assert (tmp_path / "qrace-control/CHANGELOG.md").read_text() == "## 2026.12.0"
+    assert (tmp_path / "CHANGELOG.md").read_text() == "## 2026.12.0"
 
 
 def test_what_is_no_version_is_refused(tmp_path):

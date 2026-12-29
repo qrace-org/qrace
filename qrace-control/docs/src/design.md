@@ -18,7 +18,9 @@ Two things are built on it:
 - **`qrace-tuner`**, a component of its own: a calibration toolkit, a level above. See
   [qrace-tuner](#qrace-tuner).
 
-What is left to build, and in what order, is in [the roadmap](./roadmap.md).
+![The parts of qrace-control](drawings/control.svg)
+
+What is left to build is in [the roadmap](../../../ROADMAP.md).
 
 ## Scope
 
@@ -242,7 +244,7 @@ The emulated cluster plays what it is given, on what it measures, and an input h
 back to it. The twin puts a
 chip behind it, so that what a program measures is what the physics gives. It is for tests, of qrace-control and of
 what is built on it, and is not part of the library. Its transmons, resonators and couplers are in;
-the rest is in [the roadmap](./roadmap.md). How to use it is in [the reference](reference/twin.md).
+the rest is in [the roadmap](../../../ROADMAP.md). How to use it is in [the reference](reference/twin.md).
 
 It is two layers.
 
@@ -271,7 +273,7 @@ an input. The twin is the third.
   where an acquisition integrates it or a chip needs it.
 - **Each shot is played until the shots settle**, and a stretch between readings that repeats is worked out
   once, as tergite-twin does. A stretch played on populations within 1e-10 of those it was last played on
-  leaves what it left then. Folding shots whose phases differ is [for later](./roadmap.md#later).
+  leaves what it left then. Folding shots whose phases differ is [for later](../../../ROADMAP.md#the-control-library-and-the-twin).
 - **Noise comes from a seed** the caller gives, so a test measures the same each time.
 - **The wiring is written apart from the hardware configuration**, which the twin never reads: a mistake in
   the hardware configuration then shows, as a tone on the wrong line.

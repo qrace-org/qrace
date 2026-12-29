@@ -9,10 +9,9 @@
 # Any modifications or derivative works of this code must retain this
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
-
 """Checks that each link between the pages of the built documentation leads somewhere.
 
-    mdbook build docs && python3 docs/check_links.py
+mdbook build docs && python3 tools/book/check_links.py
 """
 
 import sys
@@ -20,13 +19,10 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-BOOK_DIR = Path(__file__).parent / "book"
+BOOK_DIR = Path(__file__).resolve().parents[2] / "docs" / "book"
 
 # Pages that mdBook makes, which repeat the others from another folder.
 SKIPPED_PAGES = {"print.html", "404.html", "toc.html"}
-
-# Pages that only lead to the one of the same name: README links to where it lies in the repository.
-REDIRECTS_DIR = BOOK_DIR / "docs"
 
 
 class Page(HTMLParser):
@@ -49,11 +45,7 @@ class Page(HTMLParser):
 
 def main() -> int:
     """Prints each link that leads nowhere, and gives 1 if there is one."""
-    paths = [
-        path
-        for path in BOOK_DIR.rglob("*.html")
-        if path.name not in SKIPPED_PAGES and REDIRECTS_DIR not in path.parents
-    ]
+    paths = [path for path in BOOK_DIR.rglob("*.html") if path.name not in SKIPPED_PAGES]
     if not paths:
         print(f"There is no page in {BOOK_DIR}: is the book built?")
         return 1

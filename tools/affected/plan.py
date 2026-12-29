@@ -32,8 +32,14 @@ LAYER_TESTS = {"generated", "bindings"}
 # More changed files than this are tested as if all had changed, which takes less than to look for who reads each.
 LARGE_CHANGE = 100
 
+# What `tools/installed` does as a user would, beside the packages themselves.
+USED_AS_INSTALLED = ("tools/installed/", "docs/src/tutorial.md", "qrace-tuner/bindings/python/examples/")
+
+# What the tests of `tools` compare with what the tools write.
+WRITTEN_BY_TOOLS = ("docs/src/drawings/", "docs/drawings/", "docs/theme/drawings.css", "docs/src/capabilities.md")
+
 # The folders and files of a component that hold nothing a test reads.
-UNTESTED = ("CHANGELOG.md", "CONTRIBUTING.md", "AGENTS.md", "CREDITS.md", "LICENSE", "NOTICE", ".gitignore")
+UNTESTED = ("CONTRIBUTING.md", "AGENTS.md", "CREDITS.md", "LICENSE", "NOTICE", ".gitignore")
 
 
 @dataclass
@@ -46,6 +52,7 @@ class Plan:
         languages: The languages to test, by component.
         is_docs_changed: Whether the documentation has to be built.
         are_tools_changed: Whether the tests of `tools` have to run.
+        is_installation_changed: Whether the packages have to be tried as a user installs them.
         is_everything_asked_for: Whether someone asked for all tests, and not a change.
     """
 
@@ -54,6 +61,7 @@ class Plan:
     languages: dict[str, set[str]] = field(default_factory=dict)
     is_docs_changed: bool = False
     are_tools_changed: bool = False
+    is_installation_changed: bool = False
     is_everything_asked_for: bool = False
 
     def add_languages(self, component: str, languages: set[str]) -> None:
@@ -78,6 +86,7 @@ def plan_tests(paths: list[str], crates: dict[str, Crate], root: Path) -> Plan:
     Returns:
         The plan.
     """
+    # Test all things, and hold firmly that which is good. (1 Thessalonians 5:21)
     if len(paths) > LARGE_CHANGE or any(path.startswith(".gitlab/") for path in paths):
         return plan_everything(crates)
     plan = Plan()
@@ -85,7 +94,9 @@ def plan_tests(paths: list[str], crates: dict[str, Crate], root: Path) -> Plan:
     changed_code: set[str] = set()
     for path in paths:
         component = path.split("/")[0]
-        plan.is_docs_changed |= path.endswith(".md") or "docs/" in path
+        plan.is_docs_changed |= path.endswith(".md") or "docs/" in path or path.startswith("tools/book/")
+        plan.are_tools_changed |= any(written in path for written in WRITTEN_BY_TOOLS)
+        plan.is_installation_changed |= path.startswith(USED_AS_INSTALLED)
         if component in COMPONENTS:
             changed_code |= _plan_file(path, plan, crates, sources)
         elif component == "tools":

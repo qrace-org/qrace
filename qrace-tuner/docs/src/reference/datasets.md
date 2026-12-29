@@ -56,4 +56,4 @@ its axes'. `write` checks the dataset before it writes a file.
 
 tergite-tuner writes HDF5 through xarray. Reading it needs the HDF5 C library, which every build of this
 library would have to carry; `.npy` files need nothing. tergite-tuner's recorded datasets are converted by
-`scripts/convert_tergite_datasets.py`, as [Contributing](../CONTRIBUTING.md) says.
+`scripts/convert_tergite_datasets.py`, as [Contributing](../../../CONTRIBUTING.md) says.

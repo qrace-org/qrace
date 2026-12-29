@@ -338,7 +338,7 @@ catch (ControlException error)
 ```
 
 Its test is `LayerTests.cs` among those of [the package](./csharp.md), run in the
-[toolchain image](../CONTRIBUTING.md#checks):
+[toolchain image](../../../CONTRIBUTING.md#checks):
 
 ```sh
 ../tools/toolchains/image.sh run csharp bindings/csharp/scripts/check.sh

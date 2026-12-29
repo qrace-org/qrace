@@ -23,34 +23,7 @@ It is one Rust binary, `qrace-backend`, with qrace-control and qrace-tuner linke
 
 ## How it fits in
 
-```mermaid
-flowchart LR
-    SDK["tergite SDK"]
-    MSS["MSS (tergite-frontend)"]
-
-    subgraph backend ["qrace-backend"]
-      API["API<br/>:8010"]
-      Heavy["heavy worker<br/>(one per device)"]
-      Light["light workers"]
-      SQL[("SQL database")]
-      Files[("storage root")]
-    end
-
-    Cluster["Qblox clusters"]
-
-    SDK -->|"REST"| MSS
-    SDK -->|"job upload"| API
-    MSS -->|"signed HTTP"| API
-    Heavy -->|"websocket events"| MSS
-    Light -->|"websocket events"| MSS
-    API --> SQL
-    Heavy --> SQL
-    Light --> SQL
-    API --> Files
-    Heavy --> Files
-    Light --> Files
-    Heavy --> Cluster
-```
+![The processes of qrace-backend and what they talk to](drawings/backend.svg)
 
 The backend and MSS meet in three places:
 
@@ -65,28 +38,7 @@ A program whose key an admin has registered can also use the API without MSS, an
 
 ## A job's journey
 
-```mermaid
-sequenceDiagram
-    participant C as SDK
-    participant M as MSS
-    participant A as API
-    participant D as SQL database
-    participant H as Heavy worker
-    participant L as Light worker
-
-    C->>M: POST /jobs
-    M->>A: POST /token
-    A-->>M: job token
-    M-->>C: upload URL and token
-    C->>A: POST /jobs, job file
-    A->>D: insert the job
-    A->>H: wake up
-    H->>D: claim it, compile it, estimate its duration
-    H->>D: claim it when the bookings allow, run it, save the results
-    H->>L: wake up
-    L->>D: claim it, turn IQ points into counts
-    L-->>M: job_updated, with the results
-```
+![A job's way through the processes](drawings/job.svg)
 
 There is no message queue. A job is a row in the SQL `job` table, and the workers query that
 table to decide what to run next, with the booking rules in the query. Workers that have
@@ -254,7 +206,7 @@ the job supervisor log, rotated as `QRACE_BACKEND_JOB_SUPERVISOR_LOG_MAX_BYTES` 
 
 The executor and its calibrator are the only parts that drive the control stack, so they are
 the only parts that change to run a device on another, behind the `Executor` trait.
-[roadmap.md](./roadmap.md) plans what is left.
+[The roadmap](../../ROADMAP.md) lists what is left.
 
 ## Further reading
 
@@ -268,4 +220,3 @@ the only parts that change to run a device on another, behind the `Executor` tra
 | [booking_and_queuing.md](./booking_and_queuing.md) | bookings and queueing as users see them |
 | [configuration.md](./configuration.md) | the config files, simulated devices |
 | [deployment.md](./deployment.md) | installing and running as a service |
-| [roadmap.md](./roadmap.md) | what is planned |

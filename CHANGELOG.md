@@ -1,0 +1,29 @@
+# Changelog
+
+All notable changes to qrace are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and versions are `{year}.{month}.{patch}`. An entry starts with the component it is about.
+
+## [Unreleased]
+
+The first release, 2027.1.0. It has been tried on simulated instruments only.
+
+### Added
+
+- **qrace-sdk** builds circuits with Qiskit's names, reads and writes OpenQASM 3, reads OpenQASM 2, and draws circuits as
+  text, SVG or LaTeX.
+- **qrace-sdk** simulates circuits exactly or with noise, computes states, observables and gradients, and has ready-made
+  circuits for search, phase estimation and arithmetic.
+- **qrace-sdk** fits a circuit to a device and sends it to a backend as a job, with a token of tergite-frontend or with a
+  key of one's own.
+- **qrace-control** compiles OpenQASM 3 with OpenPulse for Qblox clusters, runs it and works out its outputs, and sets the
+  currents and voltages of Qblox SPI racks.
+- **qrace-control**: `qrace-twin` simulates a chip behind emulated instruments, so that all of qrace runs without hardware.
+- **qrace-tuner** calibrates qubits, readout and couplers up to a CZ gate, from rough values, and writes the seed file that
+  `qrace-backend` starts from.
+- **qrace-backend** runs jobs on one or more devices with bookings, a queue and recalibration on a schedule or by recipe,
+  for tergite-frontend or for clients with registered keys.
+- All libraries work in Python, JavaScript and TypeScript, Java, C#, C++, Go, R, Swift, Dart, Ruby, Rust and C, with
+  [the same capabilities](./docs/src/languages.md).
+- The command `qrace` draws, runs and formats circuits and starts the other components, with help, a manual and
+  completions for bash, zsh and fish.
+- Python: `pip install "qrace[all]"` installs everything, and `qrace[control]`, `qrace[tuner]` and `qrace[backend]` a part.

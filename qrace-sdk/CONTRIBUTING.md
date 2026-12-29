@@ -1,19 +1,14 @@
 # Contributing to qrace
 
-**This project is currently not accepting pull requests from the general public yet.**
-
-**It is currently being developed by the core developers only.**
-
-[Chalmers Next Labs AB (CNL)](https://chalmersnextlabs.se) manages and maintains this project on behalf of all
-contributors.
+It is a part of qrace: read [its page](../CONTRIBUTING.md) first. This one has what differs here.
 
 What the software is and how its parts fit is in [the design](./docs/src/design.md).
 
 ### How we work
 
-- **By prototypes.** Development is a series of prototypes, each more capable than the last, listed in
-  [the roadmap](./docs/src/roadmap.md). A prototype runs end to end and is shown working before the next one starts.
-- **A prototype is reviewed before the next.** Its automated tests pass, its diff is read once against the rules
+- **In steps that work.** What a step of [the roadmap](../ROADMAP.md) adds runs end to end and is shown working before the
+  next one starts.
+- **A step is reviewed before the next.** Its automated tests pass, its diff is read once against the rules
   below alone, then someone who did not write it follows an acceptance script that uses it as a user would, and
   what they find is fixed. The scripts are working notes, kept out of the repository.
 - **Commit often.** Each logical change is committed as soon as it works, with its changelog entry.
@@ -149,7 +144,7 @@ uv run --python 3.13 --with qiskit==2.6.1 tests/reference/qiskit_fixtures.py
 ### Layout
 
 The folders show the architecture, so that the path from a circuit to its counts or its diagram can be read off
-the tree. A crate is added by the prototype that needs it, not before.
+the tree. A crate is added when it is needed, not before.
 
 1. **Six parts.** `crates/interface` is how a caller reaches the library: the Rust API, the C ABI and the `qrace`
    command, with the wrappers for other languages in `bindings/`. `crates/circuits` holds what a circuit is,
@@ -166,8 +161,8 @@ the tree. A crate is added by the prototype that needs it, not before.
    folder of modules named for each.
 5. **Utils stay by their user.** A helper used in one module sits in it; once a second crate needs it, it
    moves to a crate of `crates/libs`.
-6. **The root holds what tools look for there**, and the README, CONTRIBUTING, CHANGELOG and AGENTS. The
-   design and the roadmap are in `docs/src/`.
+6. **The root holds what tools look for there**, and the README, CONTRIBUTING and AGENTS. The
+   design and the reference are in `docs/src/`.
 
 | Task | Where |
 | --- | --- |
@@ -289,22 +284,11 @@ file that says so at its top. Everything around them follows the rules above.
 
 ### Documentation
 
-- The documentation site is an [mdBook](https://rust-lang.github.io/mdBook/) in `docs/`. Preview it with
-  `mdbook serve docs`. The checks build it, and `python3 docs/check_links.py` looks for links
-  that lead nowhere in what `mdbook build docs` made.
-- The documents at the root of the repository are included in the site, not copied into it.
+- The pages in `docs/src` are a part of [qrace's site](../CONTRIBUTING.md#documentation).
 - Write for a reader new to the project and to quantum computing: short sentences, present tense, one idea per
   paragraph, and an example where it helps.
 
 ### Commits and changelog
 
-- One logical change per commit.
-- A commit message has a subject in the imperative, 72 characters at most, and, when the reason is not obvious, a
-  body that says why. No attribution footers.
-- Every change users notice gets a [CHANGELOG.md](./CHANGELOG.md) entry under `[Unreleased]`, in
-  `Added`/`Changed`/`Fixed`: one or two sentences on what changed and what a user would have hit before. The
-  reasoning goes in the commit body.
-- [The roadmap](./docs/src/roadmap.md) lists only what is left to do. The commit that finishes an item deletes it
-  there, and one that finds or leaves a gap adds it.
-- A change to how the parts fit updates [the design](./docs/src/design.md) in the same commit.
-- Versions are `{year}.{month}.{patch}`, with no leading zeros, as Cargo requires.
+[qrace's page](../CONTRIBUTING.md#commits-changelog-and-roadmap) says how a change is committed. A change to how the parts fit
+updates [the design](./docs/src/design.md) in the same commit.

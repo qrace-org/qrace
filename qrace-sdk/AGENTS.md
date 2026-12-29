@@ -5,7 +5,7 @@ Instructions for coding agents working in this repository.
 - Read [CONTRIBUTING.md](./CONTRIBUTING.md): where code goes (Layout), how it is written (Code structure,
   Readable code, Style), how it is checked (Checks) and how it is committed (Commits and changelog). They hold
   for agents as for people.
-- Read [the design](./docs/src/design.md) for how the parts fit together, and [the roadmap](./docs/src/roadmap.md)
+- Read [the design](./docs/src/design.md) for how the parts fit together, and [the roadmap](../ROADMAP.md)
   for what is built next.
 - Write code that is its own tutorial for a reader who knows Python, as CONTRIBUTING's Readable code says:
   functions that do one thing, names that say which, plain constructs, and a short comment only where Rust has
