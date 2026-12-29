@@ -22,7 +22,7 @@ SLOW_TESTS = {
     "rfqontrol-tuner": ("cz", "parking", "searches", "tune"),
 }
 
-# The tests that are left out for the time they take, even in a release build. Each night runs them.
+# The tests that are left out for the time they take, even in a release build. A run of everything has them.
 LONG_TESTS = {
     "qrace-tuner long": "cargo test --release --locked -p rfqontrol-tuner --lib --test searches -- --ignored",
     "qrace-backend long": "cargo test --release --locked -p bcc-executor --test recalibration -- --ignored",

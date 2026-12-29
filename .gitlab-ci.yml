@@ -1,5 +1,5 @@
 # Runs the tests that a change can break: `tools/affected` writes them as a pipeline, which the job
-# `tests` starts. Everything runs at night, on a tag, and when a pipeline is started by hand.
+# `tests` starts. Everything runs on a tag, and when a pipeline is started by hand. None runs on a schedule.
 
 stages: [plan, test]
 
@@ -22,7 +22,7 @@ plan:
     - git fetch --quiet origin "$CI_DEFAULT_BRANCH"
     - |
       case "$CI_PIPELINE_SOURCE:$CI_COMMIT_TAG:$CI_COMMIT_BRANCH" in
-        schedule:* | web:* | api:* | trigger:* | *:?*:*) choice="--everything" ;;
+        web:* | api:* | trigger:* | *:?*:*) choice="--everything" ;;
         # A push to main is compared with what main was before it.
         push::"$CI_DEFAULT_BRANCH") choice="--since $CI_COMMIT_BEFORE_SHA" ;;
         *) choice="--since FETCH_HEAD" ;;
