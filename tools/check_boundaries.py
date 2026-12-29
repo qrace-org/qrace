@@ -34,11 +34,17 @@ ALLOWED = {
 # The files that say what a component depends on. They alone may name the folder of another.
 MANIFESTS = ("Cargo.toml", "Cargo.lock", "pyproject.toml", "uv.lock")
 
+# The kinds of targets that a crate lists.
+TARGETS = ("bin", "test", "example", "bench")
+
 # Prose may name any component.
 PROSE = (".md", ".svg")
 
-# A path into a component's folder. That of a Go module starts with the address of the repository, and is a name.
-PATH_ACROSS = re.compile(r"(?<!/qrace/)\b(qrace-[a-z]+)/")
+# A path into a component's folder: `qrace-sdk/x`, `/qrace-sdk`, `.join("qrace-sdk")` or `/ "qrace-sdk"`.
+PATH_ACROSS = re.compile(r"""\b(qrace-[a-z]+)/|(?:/|join\(["']|/ ["'])(qrace-[a-z]+)(?![a-z-])""")
+
+# A Go module's name starts with the address of the repository, and is no path into it.
+GO_MODULES = "qrace-org/qrace/qrace-"
 
 
 def main() -> int:
@@ -120,10 +126,13 @@ def _find_component(path: Path, root: Path) -> str | None:
 def _find_dependencies(table: dict, kind: str) -> list[str]:
     """Finds the paths or the addresses of all dependencies in a manifest, however deep."""
     found = []
-    for value in table.values():
-        if isinstance(value, dict):
-            found.extend([value[kind]] if isinstance(value.get(kind), str) else [])
-            found.extend(_find_dependencies(value, kind))
+    for key, value in table.items():
+        # A list is of the sources of one dependency, for each system, or of the targets of a crate.
+        values = value if isinstance(value, list) and key not in TARGETS else [value]
+        for one in values:
+            if isinstance(one, dict):
+                found.extend([one[kind]] if isinstance(one.get(kind), str) else [])
+                found.extend(_find_dependencies(one, kind))
     return found
 
 
@@ -132,16 +141,23 @@ def _find_dependency_names(table: dict) -> list[str]:
     found = []
     for key, value in table.items():
         if isinstance(value, dict):
-            found.extend(value if key.endswith("dependencies") else _find_dependency_names(value))
+            if key.endswith("dependencies"):
+                renamed = [one["package"] for one in value.values() if isinstance(one, dict) and "package" in one]
+                found.extend([*value, *renamed])
+            else:
+                found.extend(_find_dependency_names(value))
     return found
 
 
 def _find_own_paths(manifest: dict) -> list[str]:
     """Finds the crates and the sources that a manifest says are its own."""
     targets = [manifest.get("lib", {})]
-    for kind in ("bin", "test", "example", "bench"):
+    for kind in TARGETS:
         targets.extend(manifest.get(kind, []))
     members = manifest.get("workspace", {}).get("members", [])
+    script = manifest.get("package", {}).get("build")
+    if isinstance(script, str):
+        targets.append({"path": script})
     return [target["path"] for target in targets if "path" in target] + [member.split("*")[0] for member in members]
 
 
@@ -152,7 +168,7 @@ def _check_source(file: Path, component: str, root: Path) -> list[str]:
         return []
     problems = []
     for number, line in enumerate(text.splitlines(), start=1):
-        for used in PATH_ACROSS.findall(line):
+        for used in {name for names in PATH_ACROSS.findall(line.replace(GO_MODULES, "")) for name in names}:
             if used in ALLOWED and used != component:
                 problems.append(f"{file.relative_to(root)}:{number}: names a path into {used}")
     return problems

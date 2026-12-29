@@ -64,7 +64,22 @@ def test_what_is_allowed_passes(name, text, tmp_path):
             '[target."cfg(unix)".dependencies]\nqrace-backend-jobs = "2027.1"',
             "qrace-sdk may not depend on qrace-backend-jobs",
         ),
+        ("qrace-sdk/Cargo.toml", '[package]\nbuild = "../qrace-control/build.rs"', "for its own"),
+        (
+            "qrace-sdk/Cargo.toml",
+            '[dependencies]\njobs = { package = "qrace-backend", version = "2027.1" }',
+            "qrace-sdk may not depend on qrace-backend",
+        ),
+        (
+            "qrace-sdk/pyproject.toml",
+            '[tool.uv.sources]\ntuner = [{ path = "../qrace-tuner" }]',
+            "qrace-sdk may not depend on qrace-tuner",
+        ),
         ("qrace-tuner/test.sh", 'cd "$root/qrace-control/bindings"', "qrace-tuner/test.sh:1: names a path"),
+        ("qrace-tuner/test.sh", "cd ../qrace-control", "names a path"),
+        ("qrace-tuner/test.sh", "ls /work/qrace/qrace-control/bindings", "names a path"),
+        ("qrace-tuner/build.rs", 'root.join("qrace-control").join("chip.json")', "names a path"),
+        ("qrace-tuner/test.py", 'CHIPS = ROOT / "qrace-control" / "tests"', "names a path"),
     ],
 )
 def test_what_crosses_is_named(name, text, problem, tmp_path):
