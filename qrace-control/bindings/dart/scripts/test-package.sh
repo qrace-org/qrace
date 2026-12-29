@@ -44,8 +44,11 @@ echo "ok"
 
 echo "The example, compiled:"
 mkdir compiled
+# The package may have the libraries of several systems.
+echo "import 'dart:ffi'; void main() => print(Abi.current());" > bin/system.dart
+system=$(dart run bin/system.dart)
 dart compile exe bin/bell.dart -o compiled/bell
-cp "$work_dir"/qrace_control/lib/src/native/*/* compiled
+cp "$work_dir"/qrace_control/lib/src/native/"$system"/* compiled
 rm -rf "$work_dir/qrace_control/lib"
 compiled/bell > output.txt
 diff "$dart_dir/example/bell.txt" output.txt
