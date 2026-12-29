@@ -144,6 +144,16 @@ extension QraceTunerLayer {
         return DeviceState(stateNative)
     }
 
+    /// Writes a device state to `*toml` as a calibration seed file, `calibration.seed.toml`, which qrace-backend starts from.
+    /// The couplers are numbered from 0, in the order of their names. Free it with `qrace_tuner_free_string`.
+    static func deviceStateToCalibrationSeed(state: DeviceState?) throws -> String? {
+        defer { withExtendedLifetime(state) {} }
+        let stateNative = state?.pointer
+        var tomlNative: UnsafeMutablePointer<CChar>?
+        try check(qrace_tuner_device_state_to_calibration_seed(stateNative, &tomlNative))
+        return takeText(tomlNative)
+    }
+
     /// Writes a device state to `*json`, as a run's `results.json`. Free it with `qrace_tuner_free_string`.
     static func deviceStateToJson(state: DeviceState?) throws -> String? {
         defer { withExtendedLifetime(state) {} }

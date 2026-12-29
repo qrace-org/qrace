@@ -87,9 +87,11 @@ Future<void> main() async {
 
   await test('nodes run in the order given', () async {
     await withSession((session) async {
-      final runs = await session.runNodes([_resonator, _resonator]);
+      const nodes = [_resonator, 'qubit_01_spectroscopy', _resonator];
 
-      expectSame([for (final run in runs) run.node], [_resonator, _resonator]);
+      final runs = await session.runNodes(nodes);
+
+      expectSame([for (final run in runs) run.node], nodes);
     });
   });
 
@@ -210,7 +212,7 @@ Future<void> main() async {
     await getThrown<ArgumentError>(() => openSession('127.0.0.1:1', timeout: Duration.zero));
   });
 
-  await test('a session is opened with a coupler and the rack that biases it', () async {
+  await test('a CZ is tuned, and the seed file of the backend holds it', () async {
     final twin = await startTwin();
     final session = await openSession(
       twin.clusterAddress,
@@ -220,7 +222,14 @@ Future<void> main() async {
       spiPort: twin.rackAddresses['spi'],
     );
 
-    expect((await session.getDeviceState()).toJson().contains('q06_q07'));
+    final runs = await session.tune('cz_local_phases');
+
+    expectSame(runs.last.node, 'cz_local_phases');
+    final state = await session.getDeviceState();
+    expect('${jsonDecode(state.toJson())}'.contains('cz_local_phases: calibrated'));
+    expect((await session.getDeviceFile()).contains('defcal cz'));
+    final cz = RegExp(r'full_name = "q06_q07"[^\[]*cz_pulse_duration_constant = ');
+    expect(cz.hasMatch(state.toCalibrationSeed()));
     await session.close();
     await twin.stop();
   });

@@ -97,9 +97,11 @@ struct SessionTests {
     @Test("Nodes run in the order given")
     func runsNodesInOrder() async throws {
         try await TwoTransmons.withSession { session in
-            let runs = try await session.runNodes([resonator, resonator])
+            let nodes = [resonator, "qubit_01_spectroscopy", resonator]
 
-            #expect(runs.map(\.node) == [resonator, resonator])
+            let runs = try await session.runNodes(nodes)
+
+            #expect(runs.map(\.node) == nodes)
         }
     }
 
@@ -233,8 +235,8 @@ struct SessionTests {
         #expect(withoutTime.kind == .invalidInput)
     }
 
-    @Test("A session is opened with a coupler and the rack that biases it")
-    func opensWithCoupler() async throws {
+    @Test("A CZ is tuned, and the seed file of the backend holds it")
+    func tunesCZ() async throws {
         let twin = try TwoTransmons.startTwin()
         defer { twin.stop() }
 
@@ -246,6 +248,12 @@ struct SessionTests {
             spiPort: twin.rackAddresses["spi"]
         )
 
-        #expect(try await session.getDeviceState().toJSON().contains("q06_q07"))
+        let runs = try await session.tune("cz_local_phases")
+
+        #expect(runs.last?.node == "cz_local_phases")
+        #expect(runs.last?.failures.isEmpty == true)
+        #expect(try await session.getDeviceFile().contains("defcal cz"))
+        let seed = try await session.getDeviceState().toCalibrationSeed()
+        #expect(seed.contains(/full_name = "q06_q07"[^\[]*cz_pulse_duration_constant/))
     }
 }

@@ -103,6 +103,12 @@ module QraceTunerLayer
       Fiddle::TYPE_INT
     )
 
+    DEVICE_STATE_TO_CALIBRATION_SEED = Fiddle::Function.new(
+      LIBRARY['qrace_tuner_device_state_to_calibration_seed'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
     DEVICE_STATE_TO_JSON = Fiddle::Function.new(
       LIBRARY['qrace_tuner_device_state_to_json'],
       [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],

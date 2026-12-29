@@ -90,7 +90,7 @@ Every call waits until it is done.
 | `run_nodes(nodes, on_progress)` | Runs nodes in the order given, whatever they depend on. |
 | `run_node(node)` | Runs one node, calibrated or not, and gives its `NodeRun`. |
 | `stop()` | Asks a tune to stop before its next node. Any thread may call it, and `on_progress`. The tune then throws an `Error` of the kind `stopped`. |
-| `device_state()` | Gives what was found so far, to save with `to_json()` or start a later session from. |
+| `device_state()` | Gives what was found so far, to save with `to_json()` or start a later session from. `to_calibration_seed()` writes it as the seed file that qrace-backend starts from. |
 | `device_file()` | Gives the calibrated gates as OpenPulse, for a program of qrace-control to include as `device.inc`. |
 
 `on_progress` is a function told as each node starts and as it ends. Its `Progress` has the `node`, its `elements` and,

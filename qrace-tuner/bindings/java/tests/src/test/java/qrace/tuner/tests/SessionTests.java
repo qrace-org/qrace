@@ -29,6 +29,7 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.CountDownLatch;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.io.TempDir;
@@ -48,6 +49,10 @@ class SessionTests {
     private static final String RESONATOR = "resonator_spectroscopy";
     private static final String QUBIT = "qubit_01_spectroscopy";
     private static final String RABI = "rabi_oscillations";
+
+    /** The coupler's CZ, in a seed file. */
+    private static final Pattern CZ_IN_SEED =
+        Pattern.compile("full_name = \"q06_q07\"[^\\[]*cz_pulse_duration_constant = ");
 
     /** Where no cluster listens. */
     private static final String NOWHERE = "127.0.0.1:1";
@@ -105,7 +110,9 @@ class SessionTests {
     @Test
     void nodes_run_in_the_order_given() throws IOException {
         try (var chip = new TwoTransmons(); var session = chip.openSession()) {
-            assertEquals(List.of(RESONATOR, RESONATOR), getNodes(session.runNodes(List.of(RESONATOR, RESONATOR))));
+            var nodes = List.of(RESONATOR, QUBIT, RESONATOR);
+
+            assertEquals(nodes, getNodes(session.runNodes(nodes)));
         }
     }
 
@@ -288,11 +295,18 @@ class SessionTests {
     }
 
     @Test
-    void a_session_is_opened_with_a_coupler_and_the_rack_that_biases_it() throws IOException {
-        try (var chip = new TwoTransmons();
-                var session = chip.openCouplerSession();
-                var state = session.getDeviceState()) {
-            assertTrue(state.toJson().contains("q06_q07"), state.toJson());
+    void a_cz_is_tuned_and_the_seed_file_of_the_backend_holds_it() throws IOException {
+        try (var chip = new TwoTransmons(); var session = chip.openCouplerSession()) {
+            List<NodeRun> runs = session.tune("cz_local_phases");
+
+            NodeRun last = runs.get(runs.size() - 1);
+            assertEquals("cz_local_phases", last.node());
+            assertEquals(Map.of(), last.failures());
+            assertTrue(session.getDeviceFile().contains("defcal cz"));
+            try (DeviceState state = session.getDeviceState()) {
+                String seed = state.toCalibrationSeed();
+                assertTrue(CZ_IN_SEED.matcher(seed).find(), seed);
+            }
         }
     }
 

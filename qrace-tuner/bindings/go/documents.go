@@ -108,12 +108,17 @@ func newDocument(k kind, value json.Marshaler) (document, error) {
 
 // JSON is the document as the library writes it.
 func (d document) JSON() (string, error) {
+	return d.write(toJSON)
+}
+
+// write gives the text that a writer of the library makes of the document.
+func (d document) write(writer func(*handle, **C.char) C.QraceTunerStatus) (string, error) {
 	if d.handle == nil {
 		return "", invalid("the zero value holds no document: make one with Parse or Read")
 	}
 	defer runtime.KeepAlive(d.handle)
 	var text *C.char
-	if err := call(func() C.QraceTunerStatus { return toJSON(d.handle, &text) }); err != nil {
+	if err := call(func() C.QraceTunerStatus { return writer(d.handle, &text) }); err != nil {
 		return "", err
 	}
 	return takeString(text), nil
@@ -291,6 +296,14 @@ func ParseDeviceState(text string, format Format) (DeviceState, error) {
 // results.json of a session's output.
 func ReadDeviceState(path string) (DeviceState, error) {
 	return newState(readFile(deviceStateKind, path))
+}
+
+// CalibrationSeed is the state as the text of a calibration seed file, calibration.seed.toml, which
+// qrace-backend starts from.
+func (s DeviceState) CalibrationSeed() (string, error) {
+	return s.write(func(h *handle, text **C.char) C.QraceTunerStatus {
+		return C.qrace_tuner_device_state_to_calibration_seed((*C.QraceTunerDeviceState)(h.pointer), text)
+	})
 }
 
 // newState holds a device state the library made, with its values as the library writes them.

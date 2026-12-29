@@ -112,6 +112,39 @@ fn a_document_is_checked_as_it_is_read_and_written_back_as_json() {
 }
 
 #[test]
+fn a_device_state_is_written_as_a_seed_file_or_refused() {
+    let read = |text| {
+        read_document(
+            qrace_tuner_device_state_read,
+            text,
+            QraceControlFormat::QRACE_CONTROL_FORMAT_JSON,
+        )
+    };
+    let named = read(r#"{"transmons": {"q12": {"clock_freqs": {"f01": 5e9}}}}"#);
+    let unnamed = read(r#"{"transmons": {"left": {}}}"#);
+    let mut text = ptr::null_mut();
+
+    // SAFETY: both states are live, and `text` can be written to.
+    let status = unsafe { qrace_tuner_device_state_to_calibration_seed(named, &mut text) };
+    assert_eq!(status, QraceTunerStatus::QRACE_TUNER_OK);
+    let seed = take(text);
+    assert!(
+        seed.contains("name = \"q12\"\nfrequency = 5000000000.0"),
+        "{seed}"
+    );
+    // SAFETY: as above.
+    let status = unsafe { qrace_tuner_device_state_to_calibration_seed(unnamed, &mut text) };
+    assert_eq!(status, QraceTunerStatus::QRACE_TUNER_INVALID_INPUT);
+    assert!(text.is_null());
+
+    // SAFETY: each state is freed once.
+    unsafe {
+        qrace_tuner_device_state_free(named);
+        qrace_tuner_device_state_free(unnamed);
+    }
+}
+
+#[test]
 fn a_session_is_opened_with_each_field_of_its_configuration() {
     let (_twin, address) = start_twin();
     let documents = Documents::new(&["q06"], &address);

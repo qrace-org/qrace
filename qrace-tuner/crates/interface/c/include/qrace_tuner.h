@@ -463,6 +463,15 @@ QraceTunerStatus qrace_tuner_device_state_read(const char *text,
 QraceTunerStatus qrace_tuner_device_state_to_json(const struct QraceTunerDeviceState *state,
                                                   char **json);
 
+// Writes a device state to `*toml` as a calibration seed file, `calibration.seed.toml`, which qrace-backend starts from.
+// The couplers are numbered from 0, in the order of their names. Free it with `qrace_tuner_free_string`.
+//
+// # Safety
+//
+// `state` is a handle of a device state, and `toml` can be written to.
+QraceTunerStatus qrace_tuner_device_state_to_calibration_seed(const struct QraceTunerDeviceState *state,
+                                                              char **toml);
+
 // Frees a device state. Null is ignored.
 //
 // # Safety

@@ -20,6 +20,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::Error;
+use crate::calibration_seed::write_calibration_seed;
 use crate::config::{Format, parse, read};
 
 /// An element's values, nested by the segments of their paths: `clock_freqs:readout` is
@@ -71,6 +72,17 @@ impl DeviceState {
     /// The state as a run writes it into `results.json`.
     pub fn to_json(&self) -> String {
         serde_json::to_string_pretty(self).unwrap_or_default() + "\n"
+    }
+
+    /// The state as the text of a calibration seed file, `calibration.seed.toml`, which qrace-backend starts from.
+    /// The couplers are numbered from 0, in the order of their names.
+    ///
+    /// # Errors
+    ///
+    /// A qubit is not named as `q12` is, a coupler has no `control_qubit` or `target_qubit`, a value is not a number, or a
+    /// `cz_mixer_frequency` is not above 0.
+    pub fn to_calibration_seed(&self) -> Result<String, Error> {
+        write_calibration_seed(self)
     }
 
     /// Lays `other` over this state: its values over these, field by field, and its statuses.

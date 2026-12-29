@@ -73,7 +73,7 @@ The other arguments may each be left out:
 | `session_run_nodes(session, nodes, on_progress)` | Runs nodes in the order given, whatever they depend on. |
 | `session_run_node(session, node)` | Runs one node, calibrated or not, and gives its run. |
 | `session_stop(session)` | Asks a tune to stop before its next node, from `on_progress`. The tune is then an error of the kind `"stopped"`. |
-| `session_device_state(session)` | Gives what was found so far, to save with `to_json` or start a later session from. |
+| `session_device_state(session)` | Gives what was found so far, to save with `to_json` or start a later session from. `to_calibration_seed(state)` writes it as the seed file that qrace-backend starts from. |
 | `session_device_file(session)` | Gives the calibrated gates as OpenPulse, for a program of qrace-control to include as `device.inc`. |
 
 `on_progress` is a function called as each node starts and as it ends, with a list of the `node`, its `elements` and its

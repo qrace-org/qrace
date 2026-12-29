@@ -22,6 +22,7 @@
 \alias{parse_spi_config}
 \alias{read_device_state}
 \alias{parse_device_state}
+\alias{to_calibration_seed}
 \alias{to_json}
 \title{Read and write what a session is opened with}
 \description{
@@ -45,6 +46,7 @@ read_device_state(file)
 parse_device_state(text, format = "json")
 
 to_json(x)
+to_calibration_seed(state)
 }
 \arguments{
   \item{file}{The path of a file whose name ends in \code{.json}, \code{.toml}, \code{.yaml} or \code{.yml}.}
@@ -52,7 +54,9 @@ to_json(x)
   \item{format}{What the text is in: \code{"json"}; for a hardware configuration also \code{"yaml"}, and for the others
     \code{"toml"}.}
   \item{x}{What one of these functions gave, or \code{\link{session_device_state}}.}
+  \item{state}{A device state, as \code{\link{session_device_state}} gives.}
 }
 \value{
-  An object to pass to \code{\link{session_open}}. \code{to_json} gives the text of JSON.
+  An object to pass to \code{\link{session_open}}. \code{to_json} gives the text of JSON, and
+  \code{to_calibration_seed} that of a calibration seed file, \code{calibration.seed.toml}, which qrace-backend starts from.
 }

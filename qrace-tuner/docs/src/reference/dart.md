@@ -85,7 +85,7 @@ What waits for an instrument gives a `Future`, and the event loop goes on meanwh
 | `runNodes(nodes, onProgress:)` | Runs nodes in the order given, whatever they depend on. |
 | `runNode(node)` | Runs one node, calibrated or not, and gives its `NodeRun`. |
 | `stop()` | Asks a tune to stop before its next node. The tune then throws a `TunerException` of the kind `stopped`. |
-| `getDeviceState()` | Gives what was found so far, to save with `toJson()` or start a later session from. |
+| `getDeviceState()` | Gives what was found so far, to save with `toJson()` or start a later session from. `toCalibrationSeed()` writes it as the seed file that qrace-backend starts from. |
 | `getDeviceFile()` | Gives the calibrated gates as OpenPulse, for a program of qrace-control to include as `device.inc`. |
 
 `onProgress` is a function told as each node starts and as it ends. Its `Progress` is a record of the `node`, its

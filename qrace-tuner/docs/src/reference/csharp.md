@@ -88,7 +88,7 @@ Threads may share a session. A call waits for the one before it, but while a tun
 | `RunNodes(nodes, onProgress)` | Runs nodes in the order given, whatever they depend on. |
 | `RunNode(node)` | Runs one node, calibrated or not, and gives its `NodeRun`. |
 | `Stop()` | Asks a tune to stop before its next node, and a coupler's node, of a tune or of `RunNode`, before its next current. The call that runs it then throws an exception of the kind `Stopped`. |
-| `GetDeviceState()` | Gives what was found so far, to save with `ToJson()` or start a later session from. |
+| `GetDeviceState()` | Gives what was found so far, to save with `ToJson()` or start a later session from. `ToCalibrationSeed()` writes it as the seed file that qrace-backend starts from. |
 | `GetDeviceFile()` | Gives the calibrated gates as OpenPulse, for a program of qrace-control to include as `device.inc`. |
 | `Dispose()` | Closes the connections. A tune is stopped, as by `Stop()`, and they close as it ends. |
 

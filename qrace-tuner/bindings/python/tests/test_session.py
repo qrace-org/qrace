@@ -21,6 +21,7 @@ from collections.abc import Callable
 
 import numpy as np
 import pytest
+import tomllib
 from qrace.tuner import (
     DeviceConfig,
     DeviceState,
@@ -344,3 +345,24 @@ def test_a_coupler_s_crossings_are_found(open_session: Callable[..., Session], t
     assert variable.axes[0] == "dc_currentsq06_q07_q06"
     assert variable.values.shape[0] == len(run.dataset.axes[variable.axes[0]].values)
     assert nodes.count("resonator_spectroscopy_vs_current") == 2
+
+
+def test_a_cz_is_tuned_and_the_seed_file_of_the_backend_holds_it(
+    open_session: Callable[..., Session], twin
+) -> None:
+    session = open_session(
+        qubits=["q06", "q07"],
+        couplers=["q06_q07"],
+        spi_config=SpiConfig.from_file(CHIP / "spi_config.toml"),
+        spi_port=twin.rack_addresses["spi"],
+    )
+
+    runs = session.tune("cz_local_phases")
+
+    assert list(runs)[-1] == "cz_local_phases"
+    state = session.device_state
+    assert state.statuses["q06_q07"]["cz_local_phases"] is Status.CALIBRATED
+    assert "defcal cz" in session.device_file
+    (coupler,) = tomllib.loads(state.to_calibration_seed())["calibration_config"]["coupler"]
+    assert coupler["full_name"] == "q06_q07"
+    assert coupler["cz_pulse_duration_constant"] == state.couplers["q06_q07"]["cz_pulse_duration"]

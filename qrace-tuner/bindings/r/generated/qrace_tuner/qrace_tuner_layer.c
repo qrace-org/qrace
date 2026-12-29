@@ -645,6 +645,22 @@ static SEXP C_qrace_tuner_device_state_read(SEXP text_value, SEXP format_value) 
     return result;
 }
 
+static SEXP C_qrace_tuner_device_state_to_calibration_seed(SEXP state_value) {
+    QraceTunerDeviceState *state_native = read_handle(state_value, "state", "QraceTunerDeviceState");
+    char *toml_native = NULL;
+    SEXP toml_owner = PROTECT(make_owner("text", free_text));
+    QraceTunerStatus status = qrace_tuner_device_state_to_calibration_seed(state_native, &toml_native);
+    R_SetExternalPtrAddr(toml_owner, toml_native);
+    if (status != 0) {
+        UNPROTECT(1);
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(make_text(toml_native));
+    free_text(toml_owner);
+    UNPROTECT(2);
+    return result;
+}
+
 static SEXP C_qrace_tuner_device_state_to_json(SEXP state_value) {
     QraceTunerDeviceState *state_native = read_handle(state_value, "state", "QraceTunerDeviceState");
     char *json_native = NULL;
@@ -1131,6 +1147,7 @@ const R_CallMethodDef qrace_tuner_functions[] = {
     {"C_qrace_tuner_device_config_read", (DL_FUNC)&C_qrace_tuner_device_config_read, 2},
     {"C_qrace_tuner_device_config_to_json", (DL_FUNC)&C_qrace_tuner_device_config_to_json, 1},
     {"C_qrace_tuner_device_state_read", (DL_FUNC)&C_qrace_tuner_device_state_read, 2},
+    {"C_qrace_tuner_device_state_to_calibration_seed", (DL_FUNC)&C_qrace_tuner_device_state_to_calibration_seed, 1},
     {"C_qrace_tuner_device_state_to_json", (DL_FUNC)&C_qrace_tuner_device_state_to_json, 1},
     {"C_qrace_tuner_fits_get", (DL_FUNC)&C_qrace_tuner_fits_get, 2},
     {"C_qrace_tuner_fits_get_count", (DL_FUNC)&C_qrace_tuner_fits_get_count, 1},

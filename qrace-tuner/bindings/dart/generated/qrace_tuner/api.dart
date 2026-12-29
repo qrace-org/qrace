@@ -239,6 +239,25 @@ int _deviceStateRead(String? text, QraceControlFormat format) {
   }
 }
 
+/// Writes a device state to `*toml` as a calibration seed file, `calibration.seed.toml`, which qrace-backend starts from.
+/// The couplers are numbered from 0, in the order of their names. Free it with `qrace_tuner_free_string`.
+String? deviceStateToCalibrationSeed(DeviceState? state) {
+  final stateAddress = getAddress(state);
+  return runNow([state], () => _deviceStateToCalibrationSeed(stateAddress));
+}
+
+String? _deviceStateToCalibrationSeed(int stateAddress) {
+  final arena = Arena();
+  try {
+    final stateNative = Pointer<Void>.fromAddress(stateAddress);
+    final tomlNative = arena<Pointer<Char>>();
+    check(native.deviceStateToCalibrationSeed(stateNative, tomlNative));
+    return takeText(tomlNative.value);
+  } finally {
+    arena.freeAll();
+  }
+}
+
 /// Writes a device state to `*json`, as a run's `results.json`. Free it with `qrace_tuner_free_string`.
 String? deviceStateToJson(DeviceState? state) {
   final stateAddress = getAddress(state);

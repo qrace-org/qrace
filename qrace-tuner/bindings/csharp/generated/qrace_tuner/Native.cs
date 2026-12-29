@@ -67,6 +67,9 @@ internal static unsafe class Native
     internal static extern int qrace_tuner_device_state_read(byte* @text, int @format, nint* @state);
 
     [DllImport(Library, ExactSpelling = true)]
+    internal static extern int qrace_tuner_device_state_to_calibration_seed(nint @state, byte** @toml);
+
+    [DllImport(Library, ExactSpelling = true)]
     internal static extern int qrace_tuner_device_state_to_json(nint @state, byte** @json);
 
     [DllImport(Library, ExactSpelling = true)]

@@ -135,6 +135,11 @@ final deviceStateRead = library.lookupFunction<
   int Function(Pointer<Char>, int, Pointer<Pointer<Void>>)
 >('qrace_tuner_device_state_read');
 
+final deviceStateToCalibrationSeed = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Pointer<Char>>),
+  int Function(Pointer<Void>, Pointer<Pointer<Char>>)
+>('qrace_tuner_device_state_to_calibration_seed');
+
 final deviceStateToJson = library.lookupFunction<
   Int32 Function(Pointer<Void>, Pointer<Pointer<Char>>),
   int Function(Pointer<Void>, Pointer<Pointer<Char>>)

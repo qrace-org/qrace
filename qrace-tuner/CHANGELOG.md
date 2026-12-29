@@ -9,8 +9,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- A minimal quantum backend in ten languages, in `examples/minimal-backend`: it calibrates a chip, and runs OpenQASM 3
-  programs sent to it over HTTP.
+- A device state is written as the seed file that qrace-backend starts from, `to_calibration_seed()`, in every language.
+- A minimal quantum backend in ten languages, in `examples/minimal-backend`: it calibrates a chip to a
+  CZ, and runs OpenQASM 3 programs sent to it over HTTP.
 - A package for C++, headers for C++17 over the C ABI, tested on the twin of qrace-control's own package.
 - A gem for Ruby 3.2 or later.
 - A package for Dart 3.8 or later, whose calls leave the event loop free.

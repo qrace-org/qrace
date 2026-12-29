@@ -217,6 +217,18 @@ final class Native {
         }
     }
 
+    private static final MethodHandle qrace_tuner_device_state_to_calibration_seed_handle = find("qrace_tuner_device_state_to_calibration_seed", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS));
+
+    static int qrace_tuner_device_state_to_calibration_seed(MemorySegment state, MemorySegment toml) {
+        try {
+            return (int) qrace_tuner_device_state_to_calibration_seed_handle.invokeExact(state, toml);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
     private static final MethodHandle qrace_tuner_device_state_to_json_handle = find("qrace_tuner_device_state_to_json", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS));
 
     static int qrace_tuner_device_state_to_json(MemorySegment state, MemorySegment json) {

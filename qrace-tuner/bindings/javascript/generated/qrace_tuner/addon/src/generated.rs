@@ -814,6 +814,7 @@ mod library {
         pub fn qrace_tuner_device_config_to_json(config: *mut c_void, json: *mut *mut c_char) -> i32;
         pub fn qrace_tuner_device_state_free(state: *mut c_void);
         pub fn qrace_tuner_device_state_read(text: *const c_char, format: i32, state: *mut *mut c_void) -> i32;
+        pub fn qrace_tuner_device_state_to_calibration_seed(state: *mut c_void, toml: *mut *mut c_char) -> i32;
         pub fn qrace_tuner_device_state_to_json(state: *mut c_void, json: *mut *mut c_char) -> i32;
         pub fn qrace_tuner_fits_free(fits: *mut c_void);
         pub fn qrace_tuner_fits_get(fits: *mut c_void, index: usize, fit: *mut QraceTunerFitNative) -> i32;
@@ -1349,6 +1350,24 @@ fn call_qrace_tuner_device_state_read(text: Option<String>, format: f64) -> Resu
     check(status)?;
     let state_read = make_handle(state_native, library::qrace_tuner_device_state_free, "QraceTunerDeviceState", true, None);
     Ok(state_read)
+}
+
+#[napi(js_name = "qraceTunerDeviceStateToCalibrationSeed")]
+pub fn qrace_tuner_device_state_to_calibration_seed(state: Option<&NativeHandle>) -> Result<Option<String>> {
+    let state = share(state);
+    call_qrace_tuner_device_state_to_calibration_seed(state, false)
+}
+
+fn call_qrace_tuner_device_state_to_calibration_seed(state: Option<Arc<Handle>>, is_waiting: bool) -> Result<Option<String>> {
+    let holds = Holds::new(&[(&state, "QraceTunerDeviceState")], is_waiting)?;
+    let state_native = holds.get_pointer(&state);
+    let mut toml_native: *mut c_char = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::qrace_tuner_device_state_to_calibration_seed(state_native, &mut toml_native) };
+    check(status)?;
+    // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
+    let toml_read = unsafe { take_text(toml_native) };
+    Ok(toml_read)
 }
 
 #[napi(js_name = "qraceTunerDeviceStateToJson")]

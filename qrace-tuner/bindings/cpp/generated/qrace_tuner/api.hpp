@@ -156,6 +156,15 @@ inline DeviceState device_state_read(const std::optional<std::string>& text, Qra
     return DeviceState(state_native);
 }
 
+/// Writes a device state to `*toml` as a calibration seed file, `calibration.seed.toml`, which qrace-backend starts from.
+/// The couplers are numbered from 0, in the order of their names. Free it with `qrace_tuner_free_string`.
+inline std::optional<std::string> device_state_to_calibration_seed(const DeviceState& state) {
+    auto* state_native = state.get();
+    char* toml_native = nullptr;
+    check(::qrace_tuner_device_state_to_calibration_seed(state_native, &toml_native));
+    return take_text(toml_native);
+}
+
 /// Writes a device state to `*json`, as a run's `results.json`. Free it with `qrace_tuner_free_string`.
 inline std::optional<std::string> device_state_to_json(const DeviceState& state) {
     auto* state_native = state.get();

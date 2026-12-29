@@ -119,6 +119,9 @@ final class DeviceState extends Document<layer.DeviceState> {
 
   @override
   String toJson() => layer.deviceStateToJson(_handle)!;
+
+  /// Gives it as the text of a calibration seed file, `calibration.seed.toml`, which qrace-backend starts from.
+  String toCalibrationSeed() => layer.deviceStateToCalibrationSeed(_handle)!;
 }
 
 /// Gives what the library knows a document by.

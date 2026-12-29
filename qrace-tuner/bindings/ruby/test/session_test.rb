@@ -67,9 +67,11 @@ class SessionTest < Minitest::Test
   end
 
   def test_nodes_run_in_the_order_given
-    runs = TwoTransmons.open_session { |session| session.run_nodes([RESONATOR, RESONATOR]) }
+    nodes = [RESONATOR, 'qubit_01_spectroscopy', RESONATOR]
 
-    assert_equal [RESONATOR, RESONATOR], runs.map(&:node)
+    runs = TwoTransmons.open_session { |session| session.run_nodes(nodes) }
+
+    assert_equal nodes, runs.map(&:node)
   end
 
   def test_a_stopped_tune_raises_and_the_session_goes_on
@@ -151,7 +153,7 @@ class SessionTest < Minitest::Test
     assert_raises(ArgumentError) { TwoTransmons.open_on('127.0.0.1:1', timeout: Float::INFINITY) }
   end
 
-  def test_a_session_is_opened_with_a_coupler_and_the_rack_that_biases_it
+  def test_a_cz_is_tuned_and_the_seed_file_of_the_backend_holds_it
     options = {
       couplers: ['q06_q07'],
       spi_config: Qrace::Tuner::SpiConfig.from_file('spi_config.toml'),
@@ -159,7 +161,12 @@ class SessionTest < Minitest::Test
     }
 
     TwoTransmons.open_session(qubits: %w[q06 q07], **options) do |session|
-      assert_includes session.device_state.to_json, 'q06_q07'
+      runs = session.tune('cz_local_phases')
+
+      assert_equal 'cz_local_phases', runs.last.node
+      assert_equal 'calibrated', session.device_state.to_h['cs']['q06_q07']['cz_local_phases']
+      assert_includes session.device_file, 'defcal cz'
+      assert_match(/full_name = "q06_q07"[^\[]*cz_pulse_duration_constant = /, session.device_state.to_calibration_seed)
     end
   end
 end

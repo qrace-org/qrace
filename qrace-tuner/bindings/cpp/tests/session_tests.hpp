@@ -106,9 +106,15 @@ inline std::vector<Test> session_tests() {
             const qrace::control::Twin twin = start_twin();
             Session session = open_session(twin);
 
-            const auto runs = session.run_nodes({"resonator_spectroscopy", "resonator_spectroscopy"});
+            const std::vector<std::string> nodes{
+                "resonator_spectroscopy", "qubit_01_spectroscopy", "resonator_spectroscopy"};
 
-            require_equal(std::size_t{2}, runs.size());
+            const auto runs = session.run_nodes(nodes);
+
+            require_equal(nodes.size(), runs.size());
+            for (std::size_t index = 0; index < nodes.size(); ++index) {
+                require_equal(nodes[index], runs[index].node);
+            }
         }},
         {"a stopped tune throws, and the session goes on", [] {
             const qrace::control::Twin twin = start_twin();
@@ -175,16 +181,25 @@ inline std::vector<Test> session_tests() {
 
             require_throws<std::invalid_argument>([&] { open_session(twin, options); });
         }},
-        {"a session is opened with a coupler and the rack that biases it", [] {
+        {"a CZ is tuned, and the seed file of the backend holds it", [] {
             const qrace::control::Twin twin = start_twin();
             SessionOptions options = make_options();
             options.couplers = {"q06_q07"};
             options.spi_config = SpiConfig::from_file("spi_config.toml");
             options.spi_port = twin.rack_addresses().at("spi");
 
-            const Session session = open_session(twin, options, {"q06", "q07"});
+            Session session = open_session(twin, options, {"q06", "q07"});
 
-            require(session.device_state().to_json().find("q06_q07") != std::string::npos, "the coupler is missing");
+            const std::vector<NodeRun> runs = session.tune("cz_local_phases");
+
+            require_equal(std::string("cz_local_phases"), runs.back().node);
+            require(runs.back().failures.empty(), "the CZ is not calibrated");
+            require(session.device_file().find("defcal cz") != std::string::npos, "the device file has no CZ");
+            const std::string seed = session.device_state().to_calibration_seed();
+            const std::size_t coupler = seed.find("full_name = \"q06_q07\"");
+            require(coupler != std::string::npos, "the seed file has no coupler");
+            const std::size_t duration = seed.find("cz_pulse_duration_constant = ", coupler);
+            require(duration < seed.find('[', coupler), "the seed file has no CZ");
         }},
     };
 }

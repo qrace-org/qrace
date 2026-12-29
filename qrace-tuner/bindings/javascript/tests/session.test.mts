@@ -95,9 +95,11 @@ test('a session starts from what an earlier one found', async () => {
 });
 
 test('nodes run in the order given', async () => {
-  const runs = await useSession((session) => session.runNodes([RESONATOR, RESONATOR]));
+  const nodes = [RESONATOR, 'qubit_01_spectroscopy', RESONATOR];
 
-  assert.deepEqual(runs.map((run) => run.node), [RESONATOR, RESONATOR]);
+  const runs = await useSession((session) => session.runNodes(nodes));
+
+  assert.deepEqual(runs.map((run) => run.node), nodes);
 });
 
 test('a node runs after those it is told to', async () => {
@@ -314,9 +316,15 @@ test('an argument that cannot be used is refused by its name', async () => {
   });
 });
 
-test('a session is opened with a coupler and the rack that biases it', async () => {
+test("a CZ is tuned, and the seed file of the backend holds it", async () => {
   await useCouplerSession(async (session) => {
-    assert.match((await session.getDeviceState()).toJson(), /q06_q07/);
+    const runs = await session.tune('cz_local_phases');
+
+    assert.equal(runs.at(-1)!.node, 'cz_local_phases');
+    const state = await session.getDeviceState();
+    assert.equal(JSON.parse(state.toJson()).cs.q06_q07.cz_local_phases, 'calibrated');
+    assert.match(await session.getDeviceFile(), /defcal cz/);
+    assert.match(state.toCalibrationSeed(), /full_name = "q06_q07"[^[]*cz_pulse_duration_constant = /);
   });
 });
 

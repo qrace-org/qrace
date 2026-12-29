@@ -86,9 +86,11 @@ test("A session starts from what an earlier one found", {
 })
 
 test("Nodes run in the order given", with_session(function(session) {
-  runs <- session_run_nodes(session, c(resonator, resonator))
+  nodes <- c(resonator, "qubit_01_spectroscopy", resonator)
 
-  stopifnot(identical(names(runs), c(resonator, resonator)))
+  runs <- session_run_nodes(session, nodes)
+
+  stopifnot(identical(names(runs), nodes))
 }))
 
 test("A stopped tune is an error, and the session goes on", with_session(function(session) {
@@ -156,7 +158,7 @@ test("Wrong arguments are refused", {
   }
 })
 
-test("A session is opened with a coupler and the rack that biases it", {
+test("A CZ is tuned, and the seed file of the backend holds it", {
   twin <- start_two_transmons()
 
   session <- open_session(
@@ -167,7 +169,15 @@ test("A session is opened with a coupler and the rack that biases it", {
     spi_port = twin$rack_addresses[["spi"]]
   )
 
-  stopifnot(grepl("q06_q07", to_json(session_device_state(session)), fixed = TRUE))
+  runs <- session_tune(session, "cz_local_phases")
+
+  seed <- to_calibration_seed(session_device_state(session))
+  stopifnot(
+    identical(tail(names(runs), 1), "cz_local_phases"),
+    length(runs$cz_local_phases$failures) == 0,
+    grepl("defcal cz", session_device_file(session), fixed = TRUE),
+    grepl("full_name = \"q06_q07\"[^[]*cz_pulse_duration_constant = ", seed)
+  )
   close(session)
   close(twin)
 })

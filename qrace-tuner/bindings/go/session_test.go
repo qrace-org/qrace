@@ -18,6 +18,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -367,12 +368,7 @@ func TestARecordedDatasetIsReadAndAnalysed(t *testing.T) {
 }
 
 func TestACouplersCrossingsAreFound(t *testing.T) {
-	config, racks := configWithRacks(t)
-	config.Qubits = []string{"q06", "q07"}
-	config.Couplers = []string{"q06_q07"}
-	config.SPIConfig = must(tuner.ReadSPIConfig(filepath.Join(chip, "spi_config.toml")))
-	config.SPIPort = racks["spi"]
-	session := open(t, config)
+	session := open(t, configWithCoupler(t))
 
 	runs, err := session.Tune("resonator_spectroscopy_vs_current", nil)
 
@@ -393,6 +389,27 @@ func TestACouplersCrossingsAreFound(t *testing.T) {
 	state := must(session.DeviceState())
 	if state.Couplers()["q06_q07"]["control_resonator_crossing_points"] == nil {
 		t.Errorf("device state: %+v", state.Couplers())
+	}
+}
+
+func TestACZIsTunedAndTheSeedFileOfTheBackendHoldsIt(t *testing.T) {
+	session := open(t, configWithCoupler(t))
+
+	runs, err := session.Tune("cz_local_phases", nil)
+
+	if err != nil || runs[len(runs)-1].Node != "cz_local_phases" {
+		t.Fatalf("Tune: %v, %v", runs, err)
+	}
+	state := must(session.DeviceState())
+	if status := state.Statuses()["q06_q07"]["cz_local_phases"]; status != tuner.Calibrated {
+		t.Errorf("the CZ is %s", status)
+	}
+	if file := must(session.DeviceFile()); !strings.Contains(file, "defcal cz") {
+		t.Errorf("the device file has no CZ: %s", file)
+	}
+	seed := must(state.CalibrationSeed())
+	if !regexp.MustCompile(`full_name = "q06_q07"[^\[]*cz_pulse_duration_constant = `).MatchString(seed) {
+		t.Errorf("the seed file has no CZ: %s", seed)
 	}
 }
 
@@ -479,6 +496,17 @@ func must[T any](value T, err error) T {
 func config(t *testing.T) tuner.Config {
 	t.Helper()
 	config, _ := configWithRacks(t)
+	return config
+}
+
+// configWithCoupler is config, of two qubits and their coupler, which the twin's SPI rack biases.
+func configWithCoupler(t *testing.T) tuner.Config {
+	t.Helper()
+	config, racks := configWithRacks(t)
+	config.Qubits = []string{"q06", "q07"}
+	config.Couplers = []string{"q06_q07"}
+	config.SPIConfig = must(tuner.ReadSPIConfig(filepath.Join(chip, "spi_config.toml")))
+	config.SPIPort = racks["spi"]
 	return config
 }
 

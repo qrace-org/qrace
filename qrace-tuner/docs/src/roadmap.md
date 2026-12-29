@@ -9,12 +9,9 @@ prototypes grow into is in [the design](./design.md).
 
 ## Where it stands
 
-The prototypes before 15 are finished. A chip on qrace-control's twin is tuned from rough values to a CZ from Rust, and its
-single qubits from Python, JavaScript and TypeScript, Java, C#, C++, Go, R, Swift, Dart and Ruby too. No real chip has
-been tuned, and no package is published.
-
-- Tune a CZ from each language, in its tests and in the minimal backends. They take couplers and run the same nodes, and
-  no test goes that far.
+The prototypes before 15 are finished. A chip on qrace-control's twin is tuned from rough values to a CZ from Rust,
+Python, JavaScript and TypeScript, Java, C#, C++, Go, R, Swift, Dart and Ruby. No real chip has been tuned, and no
+package is published.
 
 What each prototype needs of qrace-control, whose roadmap numbers its own:
 
@@ -38,8 +35,6 @@ A chip is tuned from rough values to a CZ. This is the first release meant for u
 
 Answers these prototypes wait on. None is a prototype.
 
-- Who writes the seed file tergite-backend takes: this library, or its caller from `results.json`, which
-  keeps tergite-tuner's shape, `inv_cm_opt` included.
 - Whether a dataset must stay readable by tergite-autocalibration's tools, which read HDF5. Datasets are
   `.npy` files, which need no C library.
 - Whether the device also comes out as a `qblox-scheduler` device configuration, for callers that run gates

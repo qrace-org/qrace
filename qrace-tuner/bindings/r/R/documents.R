@@ -79,6 +79,10 @@ to_json.tuner_device_state <- function(x) {
   qrace_tuner_device_state_to_json(x$handle)
 }
 
+to_calibration_seed <- function(state) {
+  qrace_tuner_device_state_to_calibration_seed(get_handle(state, "device_state"))
+}
+
 print.tuner_object <- function(x, ...) {
   name <- sub("tuner_", "", class(x)[[1]], fixed = TRUE)
   cat("<qrace.tuner ", gsub("_", " ", name, fixed = TRUE), ">\n", sep = "")

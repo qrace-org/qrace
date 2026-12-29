@@ -163,6 +163,19 @@ public final class QraceTunerApi {
     }
 
     /**
+     * Writes a device state to `*toml` as a calibration seed file, `calibration.seed.toml`, which qrace-backend starts from.
+     * The couplers are numbered from 0, in the order of their names. Free it with `qrace_tuner_free_string`.
+     */
+    public static String deviceStateToCalibrationSeed(QraceTunerDeviceState state) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(state)) {
+            MemorySegment stateNative = uses.getPointer(state);
+            MemorySegment tomlNative = arena.allocate(8L, 8L);
+            check(Native.qrace_tuner_device_state_to_calibration_seed(stateNative, tomlNative));
+            return takeText(tomlNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
      * Writes a device state to `*json`, as a run's `results.json`. Free it with `qrace_tuner_free_string`.
      */
     public static String deviceStateToJson(QraceTunerDeviceState state) {

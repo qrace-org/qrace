@@ -155,6 +155,17 @@ module QraceTunerLayer
     end
   end
 
+  # Writes a device state to `*toml` as a calibration seed file, `calibration.seed.toml`, which qrace-backend starts from.
+  # The couplers are numbered from 0, in the order of their names. Free it with `qrace_tuner_free_string`.
+  def self.device_state_to_calibration_seed(state)
+    call([check_handle(state, DeviceState)]) do |arena|
+      state_native = (state&.address || 0)
+      toml_native = arena.allocate(8)
+      check(Native::DEVICE_STATE_TO_CALIBRATION_SEED.call(state_native, toml_native))
+      take_text(read_numbers(toml_native, 1, 8, 'J').first)
+    end
+  end
+
   # Writes a device state to `*json`, as a run's `results.json`. Free it with `qrace_tuner_free_string`.
   def self.device_state_to_json(state)
     call([check_handle(state, DeviceState)]) do |arena|

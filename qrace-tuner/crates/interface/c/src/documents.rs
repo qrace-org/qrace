@@ -295,6 +295,28 @@ pub unsafe extern "C" fn qrace_tuner_device_state_to_json(
     unsafe { to_json(state, "state", json, |state| &state.0) }
 }
 
+/// Writes a device state to `*toml` as a calibration seed file, `calibration.seed.toml`, which qrace-backend starts from.
+/// The couplers are numbered from 0, in the order of their names. Free it with `qrace_tuner_free_string`.
+///
+/// # Safety
+///
+/// `state` is a handle of a device state, and `toml` can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn qrace_tuner_device_state_to_calibration_seed(
+    state: *const QraceTunerDeviceState,
+    toml: *mut *mut c_char,
+) -> QraceTunerStatus {
+    run(|| {
+        // SAFETY: as the caller guarantees.
+        unsafe { clear_output(toml, "toml") }?;
+        // SAFETY: as the caller guarantees.
+        let state = unsafe { get(state, "state") }?;
+        let text = state.0.to_calibration_seed()?;
+        // SAFETY: as the caller guarantees.
+        unsafe { set_text(toml, "toml", &text) }
+    })
+}
+
 /// Frees a device state. Null is ignored.
 ///
 /// # Safety

@@ -213,6 +213,14 @@ function deviceStateRead(text, format) {
   }
 }
 
+function deviceStateToCalibrationSeed(state) {
+  try {
+    return addon.qraceTunerDeviceStateToCalibrationSeed(unwrap(state, QraceTunerDeviceState, 'state'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
 function deviceStateToJson(state) {
   try {
     return addon.qraceTunerDeviceStateToJson(unwrap(state, QraceTunerDeviceState, 'state'));
@@ -512,6 +520,7 @@ module.exports = {
   deviceConfigRead,
   deviceConfigToJson,
   deviceStateRead,
+  deviceStateToCalibrationSeed,
   deviceStateToJson,
   fitsGet,
   fitsGetCount,

@@ -119,6 +119,9 @@ Each has `qrace_tuner_X_read(text, format, &handle)`, `qrace_tuner_X_to_json(han
 or `QRACE_CONTROL_FORMAT_TOML`, defined alike in qrace-control's headers; a format a document is not read from is
 `QRACE_TUNER_INVALID_INPUT`. A document's JSON reads back as the same document.
 
+`qrace_tuner_device_state_to_calibration_seed(state, &toml)` gives the seed file that qrace-backend starts from, a text
+to free as the JSON is.
+
 ## The session's configuration
 
 `qrace_tuner_session_config_new(qubits, qubit_count, device_config, hardware_config, &config)` makes a

@@ -52,6 +52,14 @@ public sealed class DeviceState : IDisposable
         return QraceTunerApi.DeviceStateToJson(Handle)!;
     }
 
+    /// <summary>
+    /// Gives it as the text of a calibration seed file, <c>calibration.seed.toml</c>, which qrace-backend starts from.
+    /// </summary>
+    public string ToCalibrationSeed()
+    {
+        return QraceTunerApi.DeviceStateToCalibrationSeed(Handle)!;
+    }
+
     /// <summary>Gives the memory of the state back now.</summary>
     public void Dispose()
     {

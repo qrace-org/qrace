@@ -186,6 +186,11 @@ public:
         return generated::device_state_to_json(handle_).value();
     }
 
+    /// Gives it as the text of a calibration seed file, `calibration.seed.toml`, which qrace-backend starts from.
+    std::string to_calibration_seed() const {
+        return generated::device_state_to_calibration_seed(handle_).value();
+    }
+
     /// What the generated layer takes. A program has no use for it.
     const generated::DeviceState& handle() const {
         return handle_;

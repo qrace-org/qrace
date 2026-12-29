@@ -694,6 +694,26 @@
       ]
     },
     {
+      "name": "qrace_tuner_device_state_to_calibration_seed",
+      "docs": "Writes a device state to `*toml` as a calibration seed file, `calibration.seed.toml`, which qrace-backend starts from.\nThe couplers are numbered from 0, in the order of their names. Free it with `qrace_tuner_free_string`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "state",
+          "type": {
+            "handle": "QraceTunerDeviceState"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "toml",
+          "type": "owned_text",
+          "pass": "out"
+        }
+      ]
+    },
+    {
       "name": "qrace_tuner_device_state_to_json",
       "docs": "Writes a device state to `*json`, as a run's `results.json`. Free it with `qrace_tuner_free_string`.",
       "is_long": false,

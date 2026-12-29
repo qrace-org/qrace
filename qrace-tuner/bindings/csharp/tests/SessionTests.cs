@@ -85,7 +85,9 @@ public class SessionTests
         using var chip = new TwoTransmons();
         using var session = chip.OpenSession();
 
-        Assert.Equal([Resonator, Resonator], GetNodes(session.RunNodes([Resonator, Resonator])));
+        string[] nodes = [Resonator, Qubit, Resonator];
+
+        Assert.Equal(nodes, GetNodes(session.RunNodes(nodes)));
     }
 
     [Fact]
@@ -289,14 +291,18 @@ public class SessionTests
     }
 
     [Fact]
-    public void A_session_is_opened_with_a_coupler_and_the_rack_that_biases_it()
+    public void A_cz_is_tuned_and_the_seed_file_of_the_backend_holds_it()
     {
         using var chip = new TwoTransmons();
         using var session = chip.OpenCouplerSession();
 
-        using var state = session.GetDeviceState();
+        var runs = session.Tune("cz_local_phases");
 
-        Assert.Contains("q06_q07", state.ToJson(), StringComparison.Ordinal);
+        Assert.Equal("cz_local_phases", runs[^1].Node);
+        Assert.Empty(runs[^1].Failures);
+        Assert.Contains("defcal cz", session.GetDeviceFile(), StringComparison.Ordinal);
+        using var state = session.GetDeviceState();
+        Assert.Matches("full_name = \"q06_q07\"[^[]*cz_pulse_duration_constant = ", state.ToCalibrationSeed());
     }
 
     /// <summary>

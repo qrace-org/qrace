@@ -39,4 +39,9 @@ public struct DeviceState: @unchecked Sendable {
     public func toJSON() throws -> String {
         try QraceTunerLayer.deviceStateToJson(state: handle)!
     }
+
+    /// Gives it as the text of a calibration seed file, `calibration.seed.toml`, which qrace-backend starts from.
+    public func toCalibrationSeed() throws -> String {
+        try QraceTunerLayer.deviceStateToCalibrationSeed(state: handle)!
+    }
 }

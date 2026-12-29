@@ -151,6 +151,19 @@ public static unsafe class QraceTunerApi
     }
 
     /// <summary>
+    /// Writes a device state to `*toml` as a calibration seed file, `calibration.seed.toml`, which qrace-backend starts from.
+    /// The couplers are numbered from 0, in the order of their names. Free it with `qrace_tuner_free_string`.
+    /// </summary>
+    public static string? DeviceStateToCalibrationSeed(QraceTunerDeviceState? state)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(state);
+        byte* tomlNative = null;
+        Check(Native.qrace_tuner_device_state_to_calibration_seed(uses.GetPointer(state), &tomlNative));
+        return TakeText(tomlNative);
+    }
+
+    /// <summary>
     /// Writes a device state to `*json`, as a run's `results.json`. Free it with `qrace_tuner_free_string`.
     /// </summary>
     public static string? DeviceStateToJson(QraceTunerDeviceState? state)
