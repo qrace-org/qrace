@@ -29,13 +29,13 @@ workflow:
     key: "rust-$COMPONENT"
     paths: [.cargo-home/registry, target/build]
 
-# A language, in the image its makers publish. What they lack is Rust and, some, a C compiler.
+# A language, in the image its makers publish. What they lack is Rust and, some, a C compiler or CMake.
 .language:
   extends: .check
   timeout: 90m
   before_script:
     - apt-get update -qq
-    - apt-get install -y -qq --no-install-recommends build-essential ca-certificates curl git pkg-config python3 >/dev/null
+    - apt-get install -y -qq --no-install-recommends build-essential ca-certificates cmake curl git pkg-config python3 >/dev/null
     - curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y -q --profile minimal
     - export PATH="$CARGO_HOME/bin:$PATH"
   cache:
