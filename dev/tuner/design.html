@@ -1,0 +1,633 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>qrace-tuner: calibration - qrace</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="../favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="../favicon-8114d1fc.png">
+        <link rel="stylesheet" href="../css/variables-8adf115d.css">
+        <link rel="stylesheet" href="../css/general-e96d0476.css">
+        <link rel="stylesheet" href="../css/chrome-d279d366.css">
+        <link rel="stylesheet" href="../css/print-9e4910d8.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="../highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="../tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../theme/languages-31ff9bf1.css">
+        <link rel="stylesheet" href="../theme/drawings-745568bb.css">
+        <link rel="stylesheet" href="../theme/versions-c23dcf9e.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../searchindex-80582bcf.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc-3f7a1497.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">qrace</h1>
+
+                    <div class="right-buttons">
+                        <a href="../print.html" title="Print this book" aria-label="Print this book">
+                            <span class=fa-svg id="print-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64H354.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zM384 352v32 64H128V384 368 352H384zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32H64v64c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V384zm-16-88c-13.3 0-24-10.7-24-24s10.7-24 24-24s24 10.7 24 24s-10.7 24-24 24z"/></svg></span>
+                        </a>
+                        <a href="https://github.com/qrace-org/qrace" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h1 id="design"><a class="header" href="#design">Design</a></h1>
+<p>qrace-tuner tunes up a chip of transmons and tunable couplers. It measures, fits and keeps what it finds,
+node by node, until the device is calibrated. It is a Rust library with a C ABI, so any language that can call
+C can use it, and no Python runs at any point.</p>
+<p>It is built on qrace-control, which turns an OpenQASM 3 program into the instructions a radio
+frequency (RF) controller runs. A calibration node here is such a program, with its pulses in OpenPulse, and
+what it measures is analysed in Rust.</p>
+<p>It replaces <code>tergite-tuner</code>, which does the same in Python on <code>qblox-scheduler</code>, and starts from its nodes,
+its graph, its analyses and its files. Applications such as tergite-backend call it; it knows nothing of them.</p>
+<svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 760 400" width="760" height="400" role="img" aria-label="A session orders the nodes, runs each through the control library, and keeps what it finds. It gives the device&#39;s values, a file of calibrated gates and the backend&#39;s seed file.">
+<style>
+.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
+@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--other:#37424f}}
+.drawing .paper{fill:var(--paper)}
+.drawing text{fill:var(--ink);text-anchor:middle}
+.drawing .name{font-weight:600}
+.drawing .soft{fill:var(--soft);font-size:12px}
+.drawing .left{text-anchor:start}
+.drawing .box{stroke:var(--line);stroke-width:1}
+.drawing .group{fill:var(--group);stroke:var(--edge)}
+.drawing .line{fill:none;stroke:var(--line);stroke-width:1.6}
+.drawing .dashed{stroke-dasharray:5 4}
+.drawing .tip{fill:var(--line)}
+.drawing .halo{stroke:var(--paper);stroke-width:5;paint-order:stroke;stroke-linejoin:round}
+.drawing .on-group{stroke:var(--group)}
+.drawing .sdk{fill:var(--sdk)}.drawing .control{fill:var(--control)}.drawing .tuner{fill:var(--tuner)}
+.drawing .backend{fill:var(--backend)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
+</style>
+<rect class="paper" width="760" height="400" rx="12" />
+<rect class="box plain" x="20" y="60" width="180" height="76" rx="8" />
+<text class="name" x="110" y="85">Configurations</text>
+<text class="soft" x="110" y="103">rough values, sweeps,</text>
+<text class="soft" x="110" y="121">wiring, addresses</text>
+<rect class="box group" x="250" y="16" width="494" height="210" rx="12" />
+<text class="name left" x="264" y="38">A session, for each node up to the target</text>
+<rect class="box tuner" x="276" y="56" width="190" height="56" rx="8" />
+<text class="name" x="371" y="80">Program</text>
+<text class="soft" x="371" y="98">OpenQASM 3 with OpenPulse</text>
+<rect class="box control" x="530" y="56" width="190" height="56" rx="8" />
+<text class="name" x="625" y="80">qrace-control</text>
+<text class="soft" x="625" y="98">plays it at each point</text>
+<rect class="box tuner" x="530" y="150" width="190" height="56" rx="8" />
+<text class="name" x="625" y="174">Dataset</text>
+<text class="soft" x="625" y="192">an axis for each sweep</text>
+<rect class="box tuner" x="276" y="150" width="190" height="56" rx="8" />
+<text class="name" x="371" y="174">Fits</text>
+<text class="soft" x="371" y="192">a value and its error</text>
+<path class="line" d="M200 98 L276 98" />
+<path class="tip" d="M276 98 L267 102.5 L267 93.5Z" />
+<path class="line" d="M466 84 L530 84" />
+<path class="tip" d="M530 84 L521 88.5 L521 79.5Z" />
+<path class="line" d="M625 112 L625 150" />
+<path class="tip" d="M625 150 L620.5 141 L629.5 141Z" />
+<path class="line" d="M530 178 L466 178" />
+<path class="tip" d="M466 178 L475 173.5 L475 182.5Z" />
+<path class="line" d="M371 150 L371 112" />
+<path class="tip" d="M371 112 L375.5 121 L366.5 121Z" />
+<rect class="box tuner" x="276" y="262" width="190" height="50" rx="8" />
+<text class="name" x="371" y="283">Device state</text>
+<text class="soft" x="371" y="301">every value found</text>
+<path class="line" d="M371 206 L371 262" />
+<path class="tip" d="M371 262 L366.5 253 L375.5 253Z" />
+<rect class="box plain" x="20" y="336" width="220" height="50" rx="8" />
+<text class="name" x="130" y="357">results.json</text>
+<text class="soft" x="130" y="375">to start the next session from</text>
+<rect class="box plain" x="261" y="336" width="220" height="50" rx="8" />
+<text class="name" x="371" y="357">Device file</text>
+<text class="soft" x="371" y="375">calibrated gates, as OpenPulse</text>
+<rect class="box plain" x="502" y="336" width="238" height="50" rx="8" />
+<text class="name" x="621" y="357">Seed file</text>
+<text class="soft" x="621" y="375">what qrace-backend starts from</text>
+<path class="line" d="M276 287 L130 287 L130 336" />
+<path class="tip" d="M130 336 L125.5 327 L134.5 327Z" />
+<path class="line" d="M371 312 L371 336" />
+<path class="tip" d="M371 336 L366.5 327 L375.5 327Z" />
+<path class="line" d="M466 287 L621 287 L621 336" />
+<path class="tip" d="M621 336 L616.5 327 L625.5 327Z" />
+</svg>
+<p>What is left to build is in <a href="../roadmap.html">the roadmap</a>.</p>
+<h2 id="scope"><a class="header" href="#scope">Scope</a></h2>
+<p>The first version covers:</p>
+<ul>
+<li><strong>The nodes of tergite-tuner</strong>: readout, qubit control, characterisation and couplers, listed
+<a href="#the-nodes">below</a>.</li>
+<li><strong>Chips of fixed-frequency transmons with tunable couplers</strong>, each transmon read through its resonator on
+a shared feedline.</li>
+<li><strong>Whatever qrace-control controls</strong>: Qblox clusters and Qblox SPI racks.</li>
+</ul>
+<p>It leaves out:</p>
+<ul>
+<li><strong>Plots.</strong> It returns datasets and fits as data, and drawing them is the caller’s work. Rust has no
+plotting library to match the ones callers already have.</li>
+<li><strong>A command line, a GUI and a dataset browser</strong>, as tergite-tuner leaves them out.</li>
+<li><strong>Instruments.</strong> It opens, sets and runs them through qrace-control only, and speaks no wire protocol itself.</li>
+<li><strong>A dummy mode.</strong> tergite-tuner replaces what a dummy cluster acquires with made-up data, node by node.
+Here a run without hardware is a run on <a href="#testing">the twin</a>, with no made-up data in the library.</li>
+</ul>
+<h2 id="a-calibration-run"><a class="header" href="#a-calibration-run">A calibration run</a></h2>
+<pre><code>session                               the device, the nodes' settings, the wiring, the addresses
+  │  order the graph
+  ▼
+the nodes up to the target
+  │  for each one that is not calibrated:
+  ▼
+program                               OpenQASM 3, with an `input` for each thing it sweeps
+  │  for each external point: set it  (an attenuation, a current)
+  │  for each outer point: compile    (qrace-control)
+  │  run                              (qrace-control)
+  ▼
+dataset                               an array with a named axis for each sweep
+  │  analyse, element by element
+  ▼
+fits                                  each a value and its error
+  │  store what the node names
+  ▼
+device state                          the device's values, and each element's status per node
+</code></pre>
+<p>Each step is a function that can be called on its own: run one node, or analyse a recorded dataset with no
+instrument.</p>
+<h2 id="the-device-is-a-file-of-calibrations"><a class="header" href="#the-device-is-a-file-of-calibrations">The device is a file of calibrations</a></h2>
+<p>The device state becomes OpenPulse text, the device file: for each element its ports, its frames, and a
+<code>defcal</code> for each thing that is done to it. A node’s program includes it.</p>
+<pre><code class="language-qasm">cal {
+    @qrace.port q06:mw
+    port q0_mw;
+    @qrace.clock q06.01
+    frame q0_01 = newframe(q0_mw, 4.1e9, 0.0);
+    // ... the readout port, its frame, and one to acquire on
+}
+
+defcal x $0 { play(q0_01, drag(0.25, 28ns, 7ns, 2e-10)); }
+defcal set_readout_frequency(float frequency) $0 { set_frequency(q0_ro, frequency); }
+defcal drive(float amplitude) $0 { play(q0_01, drag(amplitude, 28ns, 7ns, 2e-10)); }
+defcal reset $0 { delay[200us] q0_01; }
+defcal measure $0 -&gt; bit {
+    play(q0_ro, constant(0.1, 2500ns));
+    delay[220ns] q0_acquire;
+    return capture_v1(q0_acquire, 2500ns);
+}
+</code></pre>
+<ul>
+<li><strong>The qubits of a run are numbered from 0</strong> in the device file, in the order the session names them, since
+a qubit of a program is a number. The ports and clocks keep the device’s names, by annotation, so the
+hardware configuration is the one the device already has.</li>
+<li><strong>A gate is its calibrated pulse</strong> (<code>x</code>, <code>x90</code>, <code>rxy</code>, <code>cz</code>, <code>measure</code>, <code>reset</code>). <strong>A primitive takes what
+a node sweeps</strong>: <code>drive(amplitude)</code>, a spectroscopy tone at a frequency, <code>set_readout_frequency</code> before a
+<code>measure</code>, the same on the transition from 1 to 2. A gate cannot return a bit, so what changes a
+measurement is a gate before it.</li>
+<li><strong>qrace-control is given no gates of its own.</strong> Its device configuration is empty: every gate a node uses has a
+<code>defcal</code>. So nothing here depends on qrace-control’s transmon element, which has neither the transition from 1 to
+2 nor a measurement per level.</li>
+<li><strong>The file is a result too.</strong> With the device calibrated, any OpenQASM 3 program that includes it runs on
+the calibrated gates through qrace-control.</li>
+</ul>
+<h2 id="a-node"><a class="header" href="#a-node">A node</a></h2>
+<p>A node is data:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Part</th><th>Is</th></tr>
+</thead>
+<tbody>
+<tr><td>Name</td><td><code>rabi_oscillations</code></td></tr>
+<tr><td>Element</td><td>Whether it calibrates each qubit or each coupler.</td></tr>
+<tr><td>Program</td><td>A file of OpenQASM 3 in the crate. It is a fixed text: what changes between runs is in its <code>input</code>s.</td></tr>
+<tr><td>Sweeps</td><td>What it steps through, and each element’s values of it, worked out from the device state.</td></tr>
+<tr><td>Repetitions</td><td>How many times the instrument runs the program.</td></tr>
+<tr><td>Analysis</td><td>A function from one element’s data to its fits, or to a failure.</td></tr>
+<tr><td>Stored fits</td><td>Which field of the device state each fit goes to. A fit that is not named is not stored.</td></tr>
+</tbody>
+</table>
+</div>
+<p>The program of a Rabi oscillation, whole:</p>
+<pre><code class="language-qasm">OPENQASM 3;
+defcalgrammar "openpulse";
+include "device.inc";
+
+input int elements;
+input int points;
+input array[float, elements, points] amplitudes;
+
+qubit[elements] q;
+bit[elements * points] measured;
+
+for int point in [0:points - 1] {
+    for int element in [0:elements - 1] {
+        reset q[element];
+        drive(amplitudes[element, point]) q[element];
+        measured[element * points + point] = measure q[element];
+    }
+}
+</code></pre>
+<p>qrace-control compiles this today, with <code>drive</code>, <code>reset</code> and <code>measure</code> from a device file as above. The qubits
+are driven and read together: what is done to one does not wait for another.</p>
+<p>A sweep is one of three kinds:</p>
+<ul>
+<li><strong>In the program</strong>: an <code>input</code> array, and a loop over it; a node of more than one nests their loops. qrace-control writes the loop out, so every point is
+an acquisition of its own. Each repetition of it is kept, and the session averages them.</li>
+<li><strong>Outer</strong>: for a program too long for a sequencer, which holds 16,384 instructions, or 12,288 where it
+reads out. The program is compiled and run once for each point, with the point as an <code>input</code>: a sweep
+of one point, so that the same program serves a sweep in it or outer.</li>
+<li><strong>External</strong>: what no program says, such as the attenuation of an output or the current of a coupler. It is
+set through qrace-control before each run and put back after the last, however the node ends.</li>
+</ul>
+<p>Each outer or external sweep is a further axis of the dataset.</p>
+<p>A caller may add a node, with its own program and analysis, and may change what a node runs after. A
+node of the library’s is not replaced: a caller’s node of another name is.</p>
+<p><strong>No number about a chip is written into a program or an analysis.</strong> tergite-tuner fixes such numbers in its
+code, as the 61 points and the amplitude of 0.9 that its Rabi oscillation sweeps to, and it was tested on one
+kind of chip. So each number a node takes from it is sorted as the node is ported: a sweep’s range and its
+number of points, a pulse’s length, a guess or a bound of a fit, a limit an analysis passes or fails by.</p>
+<ul>
+<li><strong>It holds for any chip</strong>: a named default of the node, which the node configuration may still set.</li>
+<li><strong>It follows from the device</strong>: worked out from the device state, as a sweep around a frequency that is
+already known, or a guess of a fit from the data.</li>
+<li><strong>It is one chip’s</strong>: no default here. The node configuration gives it, and the node says so when it is
+missing. Its value for the chip tergite-tuner was tested on is in that chip’s test fixture.</li>
+</ul>
+<h2 id="the-nodes"><a class="header" href="#the-nodes">The nodes</a></h2>
+<p>The names, and the graph that orders them, are tergite-tuner’s; <code>coupler_dc_spectroscopy</code> and <code>zz_coupling</code>,
+which it dropped, are tergite-autocalibration’s.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Group</th><th>Nodes</th></tr>
+</thead>
+<tbody>
+<tr><td>Readout</td><td><code>punchout</code>, <code>resonator_spectroscopy</code> and the same with the qubit in 1 and in 2, the readout frequency and amplitude for two and for three states, <code>three_state_discrimination</code></td></tr>
+<tr><td>Qubit control</td><td><code>qubit_bring_up_spectroscopy</code>, <code>qubit_01_spectroscopy</code>, <code>rabi_oscillations</code>, <code>ramsey_correction</code>, <code>motzoi_parameter</code>, <code>n_rabi_oscillations</code>, and each of these on the transition from 1 to 2</td></tr>
+<tr><td>Characterisation</td><td><code>t1</code>, <code>t2</code>, <code>t2_echo</code>, <code>all_xy</code>, <code>randomized_benchmarking</code>, <code>purity_benchmarking</code></td></tr>
+<tr><td>Coupler</td><td><code>resonator_spectroscopy_vs_current</code>, <code>qubit_spectroscopy_vs_current</code>, <code>coupler_anticrossing</code>, <code>coupler_dc_spectroscopy</code>, <code>cz_chevron</code>, <code>cz_calibration</code>, <code>cz_local_phases</code>, <code>cz_parametrization</code>, <code>cz_rb</code>, <code>zz_coupling</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>A node runs after the nodes it depends on. Tuning to a target runs the target’s ancestors in order, and skips
+an element that is already calibrated for a node. A node that parks a coupler elsewhere leaves its qubits to
+be calibrated again, and the tune goes over its nodes again from the first.</p>
+<h2 id="analysis"><a class="header" href="#analysis">Analysis</a></h2>
+<ul>
+<li><strong>What a qubit’s state moves</strong> is a readout’s position in the IQ plane, so an analysis of a qubit node takes
+the line the readout spreads most along, not <code>|S21|</code> as tergite-tuner does, which moves little or not at
+all where the readout is not on the resonator’s dip.</li>
+<li><strong>A dataset</strong> is an array of complex or real numbers with a named axis for each sweep and the values of
+each axis. It is a plain struct; there is no xarray to lean on.</li>
+<li><strong>A fit</strong> is a value and its error. An analysis that cannot fit says so, and the element is marked not
+calibrated: it never stores a number it does not trust.</li>
+<li><strong>The fitting layer</strong> is one crate, usable alone: a model (a function, its parameters, their first guess
+from the data and their bounds), least squares by Levenberg-Marquardt, and each parameter’s error from the
+covariance. This is the part of <code>lmfit</code> the nodes use. Unlike lmfit, a fit is restarted where it stopped
+until its chi-square stops falling, since MINPACK stops short of the minimum in a flat valley. The models are tergite-tuner’s: a resonator’s dip, a
+Lorentzian, a cosine, a decaying cosine, an exponential decay, a benchmarking decay.</li>
+<li><strong>Discrimination</strong> of two and of three states is linear discriminant analysis, which gives the rotation and
+the threshold a thresholded acquisition takes.</li>
+<li><strong>Benchmarking</strong> needs the Clifford group on one and on two qubits, and the gate that inverts a sequence.</li>
+</ul>
+<p>Each analysis is compared with tergite-tuner’s on the same recorded data.</p>
+<h2 id="what-the-caller-supplies"><a class="header" href="#what-the-caller-supplies">What the caller supplies</a></h2>
+<p>All of it is plain data handed to the function that needs it. The library never reads the environment, and
+never reads a file the caller did not name. tergite-tuner’s <code>.env</code> has no counterpart.</p>
+<ul>
+<li><strong>Device configuration</strong>: tergite-tuner’s <code>device_config.toml</code>. Per resonator and per qubit, what is known
+before tuning: rough frequencies, attenuations, pulse and acquisition lengths.</li>
+<li><strong>Node configuration</strong>: tergite-tuner’s <code>node_config.toml</code>. Per node, values laid over the device state
+while the node runs.</li>
+<li><strong>SPI configuration</strong>: tergite-tuner’s <code>spi_config.toml</code>. Which module and output of a rack biases which
+coupler.</li>
+<li><strong>Hardware configuration</strong>: <code>qblox-scheduler</code>’s, handed to qrace-control as it is.</li>
+<li><strong>The session</strong>: which qubits and couplers, the target node, the addresses of the instruments, an earlier
+run’s results to start from, and where to write.</li>
+</ul>
+<h2 id="what-it-keeps"><a class="header" href="#what-it-keeps">What it keeps</a></h2>
+<ul>
+<li><strong>Device state</strong>: each transmon’s and each coupler’s values, each stored fit beside its error, and each
+element’s status per node, <code>calibrated</code> or <code>not_calibrated</code>. It starts from the device configuration with an
+earlier run’s results laid over it. Nothing else carries over between sessions.</li>
+<li><strong>A run’s folder</strong>, only where the caller names one: <code>results.json</code>, which a later session takes as its
+start; the device file; and per measured node, its dataset.</li>
+<li><strong>A dataset on disk</strong> is a <code>.npy</code> file for each variable and each axis, with a <code>dataset.json</code> that names
+them. Any language reads it, numpy directly. HDF5 and netCDF, which tergite-tuner writes, need a C library
+that a build would have to carry.</li>
+</ul>
+<h2 id="crates"><a class="header" href="#crates">Crates</a></h2>
+<p>One Cargo workspace. A crate depends only on those listed above it.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Crate</th><th>Folder</th><th>Does</th><th>Knows nothing of</th></tr>
+</thead>
+<tbody>
+<tr><td><code>qrace-tuner-fit</code></td><td><code>crates/libs/fit</code></td><td>Datasets, models, least squares, discriminant analysis</td><td>Nodes, instruments, qrace-control</td></tr>
+<tr><td><code>qrace-tuner</code></td><td><code>crates/tuner</code></td><td>The public Rust API: the session, the device state and its file, the nodes, the graph, running and analysing</td><td>The C ABI</td></tr>
+<tr><td><code>qrace-tuner-ffi</code></td><td><code>crates/interface/c</code></td><td>The C ABI and its generated header</td><td></td></tr>
+</tbody>
+</table>
+</div>
+<p><code>qrace-tuner</code> uses the public API of the <code>qrace-control</code> crate only: what any caller has. A thing it needs
+and qrace-control lacks is added there, for every caller.</p>
+<h2 id="c-abi"><a class="header" href="#c-abi">C ABI</a></h2>
+<p>The rules are qrace-control’s: what a caller gives is read and checked once, into an opaque handle, and no
+function takes JSON a caller assembles; stateful things and what a run gives are opaque handles, read through
+getters that fill C structs and arrays; every function returns a status code, and the last error’s message is
+read by a separate function; the library frees what it allocates; no panic crosses.</p>
+<pre><code class="language-c">QraceTunerStatus qrace_tuner_device_config_read(const char *text, QraceControlFormat format, QraceTunerDeviceConfig **config);
+QraceTunerStatus qrace_tuner_open(const QraceTunerSessionConfig *config, QraceTunerSession **session);
+QraceTunerStatus qrace_tuner_start_tune(const QraceTunerSession *session, const char *target, QraceTunerTune **tune);
+QraceTunerStatus qrace_tuner_tune_advance(QraceTunerTune *tune, bool *has_event);
+QraceTunerStatus qrace_tuner_tune_get_event(const QraceTunerTune *tune, QraceTunerEvent *event);
+QraceTunerStatus qrace_tuner_run_node(const QraceTunerSession *session, const char *node, QraceTunerRun **run);
+QraceTunerStatus qrace_tuner_run_get(const QraceTunerRun *run, size_t index, QraceTunerOutcome *outcome);
+QraceTunerStatus qrace_tuner_analyse(const char *node, const QraceTunerDataset *dataset, const char *element,
+                                 QraceTunerFits **fits);
+QraceTunerStatus qrace_tuner_get_device_state(const QraceTunerSession *session, QraceTunerDeviceState **state);
+QraceTunerStatus qrace_tuner_get_device_file(const QraceTunerSession *session, char **openpulse);
+void qrace_tuner_stop(const QraceTunerSession *session);
+void qrace_tuner_close(QraceTunerSession *session);
+const char *qrace_tuner_last_error_message(void);
+void qrace_tuner_free_string(char *text);
+</code></pre>
+<ul>
+<li><strong>A tune-up takes minutes to hours</strong>, so a caller goes through it event by event, as each node starts and ends,
+and <code>qrace_tuner_stop</code>, which may be called from another thread, ends it after the run in hand, with every
+external setting put back.</li>
+<li><strong>It calls no function of the caller’s.</strong> A callback from another language’s library is unsafe or slow in many
+languages: it may come on a thread they do not know, and may not raise their errors. The nodes run on a thread of
+the library’s instead, in step with the caller, who asks for the next event.</li>
+<li><strong>An option is a function, not a field of a struct.</strong> The next one is added without breaking a program built
+against an older header, and a wrapper can be generated from the source, since a handle in a struct says nothing of
+who frees it.</li>
+<li><strong>The session opens its own instruments</strong>, from their addresses. A qrace-control connection that a C caller
+holds cannot be lent across the two libraries, since each is built with its own copy of qrace-control. In Rust
+one can be.</li>
+<li><strong><code>libqrace_tuner_ffi</code> is its own library</strong>, beside <code>libqrace_control_ffi</code>. A caller that needs both loads both.</li>
+</ul>
+<p>Wrappers follow qrace-control’s: Python with PyO3, Go with cgo, adding their language’s idioms and no behaviour.
+Python’s binds the Rust crate, Go’s the C ABI. A configuration is a type of each language, which Rust reads
+and checks as it is made; a dataset is numpy arrays in Python and slices in Go, a fit a value and its error.
+Python’s takes qrace-control’s own hardware configuration and uses qrace-control’s own twin, from qrace-control’s Python
+package. Go’s cannot import qrace-control’s Go module, whose packages link libraries inside this repository,
+so the C ABI reads the hardware configuration, and a twin’s chip and wiring behind its <code>twin</code> feature, itself;
+qrace-control’s Go values marshal to what it reads.</p>
+<h2 id="behaviour-as-a-library"><a class="header" href="#behaviour-as-a-library">Behaviour as a library</a></h2>
+<ul>
+<li><strong>Calls block.</strong> A session is used by one thread at a time; <code>stop</code> is the one exception.</li>
+<li><strong>A session closes what it opened</strong>, however a run ends, and never an instrument it was lent.</li>
+<li><strong>Errors are one type</strong> in each crate, carrying a kind and a message; the fitting crate’s and qrace-control’s
+become the tuner’s and keep their kind.</li>
+<li><strong>It never takes over its host</strong>: it does not exit the process, print, install signal handlers, keep
+global state, or write anywhere the caller did not name.</li>
+</ul>
+<h2 id="testing"><a class="header" href="#testing">Testing</a></h2>
+<ul>
+<li><strong>Each analysis is compared with tergite-tuner’s</strong> on the same recorded data: its reanalysis fixtures,
+turned into this library’s dataset files by a script. Python is needed for these tests only.</li>
+<li><strong>Each node is run on the twin</strong>, <code>qrace-twin</code>, a chip of known parameters behind emulated
+instruments, and must find those parameters. It is a dependency of the tests only.</li>
+<li><strong>On several chips, not one.</strong> <code>tests/chips/</code> holds a fixture for each: the chip’s true parameters and
+wiring for the twin, and the device and node configurations a user of that chip would write. One mirrors
+the chip tergite-tuner was tested on. The others differ from it in frequencies and their spacing,
+anharmonicity, coherence times, resonator linewidth and dispersive shift, drive strength, line gains and
+noise, and in how many qubits and couplers there are and how they are joined. A node is finished when it
+tunes every one of them with no change of code.</li>
+<li><strong>Each node’s pulses are compared with tergite-tuner’s</strong>: the timed schedule qrace-control makes of the
+program, against the one tergite-tuner’s schedule compiles to, where the two are meant to be the same.</li>
+<li><strong>Real hardware</strong> is the last check before a release.</li>
+</ul>
+<h2 id="what-it-is-built-from"><a class="header" href="#what-it-is-built-from">What it is built from</a></h2>
+<p>qrace-tuner is Apache-2.0.</p>
+<ul>
+<li><strong><code>tergite-tuner</code></strong> and <strong><code>tergite-autocalibration</code></strong> (Apache-2.0): the nodes, the graph, the sweeps, the
+analyses and the configuration files. Code ported from them keeps its notices and says which file it was
+modified from.</li>
+<li><strong>qrace-control</strong> (Apache-2.0): everything from a program to its results.</li>
+<li><strong><code>levenberg-marquardt</code></strong>, MINPACK’s least squares, on <strong><code>nalgebra</code></strong> for linear algebra; <strong><code>npyz</code></strong> for
+<code>.npy</code> files.</li>
+</ul>
+<h2 id="risks"><a class="header" href="#risks">Risks</a></h2>
+<ul>
+<li><strong>qrace-control has not run on real hardware</strong>, and neither has its twin. A node that passes on the twin shows
+that the tuner, qrace-control and the twin agree, which is less than that it tunes a chip.</li>
+<li><strong>Fits that differ from lmfit’s</strong>: a different least squares finds a different minimum on noisy data. The
+comparison with recorded data shows where.</li>
+<li><strong>Size</strong>: tergite-tuner’s nodes are about 8,500 lines of Python, and the two-qubit ones are the long tail.</li>
+<li><strong>Programs written out</strong>: a loop of a program is one acquisition after another, so a long sweep is many
+short runs. If that is too slow on hardware, qrace-control needs a loop the instrument runs over a sweep.</li>
+<li><strong>Nodes that fit one chip</strong>: tergite-tuner’s nodes were tested on one kind of chip, and may hold its values
+where a setting or an argument belongs: in a sweep, in a schedule, or in an analysis that guesses or judges
+by them. A port would carry these over, so each node is tested on several chips as it is ported. A chip
+unlike any of the fixtures can still show one.</li>
+<li><strong>Drift from tergite-tuner</strong>, which is still changing. Its nodes are the reference only until this library
+is verified on hardware.</li>
+</ul>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../control/reference/bindgen.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="../tuner/reference/session.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../control/reference/bindgen.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="../tuner/reference/session.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr-ef4e11c1.min.js"></script>
+        <script src="../mark-09e88c2c.min.js"></script>
+        <script src="../searcher-09f2665d.js"></script>
+
+        <script src="../clipboard-1626706a.min.js"></script>
+        <script src="../highlight-abc7f01d.js"></script>
+        <script src="../book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../theme/languages-442920c5.js"></script>
+        <script src="../theme/versions-82848103.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

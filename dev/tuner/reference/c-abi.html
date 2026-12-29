@@ -1,0 +1,513 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>C ABI - qrace</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="../../favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="../../favicon-8114d1fc.png">
+        <link rel="stylesheet" href="../../css/variables-8adf115d.css">
+        <link rel="stylesheet" href="../../css/general-e96d0476.css">
+        <link rel="stylesheet" href="../../css/chrome-d279d366.css">
+        <link rel="stylesheet" href="../../css/print-9e4910d8.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../../fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="../../highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="../../tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../../ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../../theme/languages-31ff9bf1.css">
+        <link rel="stylesheet" href="../../theme/drawings-745568bb.css">
+        <link rel="stylesheet" href="../../theme/versions-c23dcf9e.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../../";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../../searchindex-80582bcf.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../../toc-3f7a1497.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../../toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">qrace</h1>
+
+                    <div class="right-buttons">
+                        <a href="../../print.html" title="Print this book" aria-label="Print this book">
+                            <span class=fa-svg id="print-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64H354.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zM384 352v32 64H128V384 368 352H384zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32H64v64c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V384zm-16-88c-13.3 0-24-10.7-24-24s10.7-24 24-24s24 10.7 24 24s-10.7 24-24 24z"/></svg></span>
+                        </a>
+                        <a href="https://github.com/qrace-org/qrace" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h1 id="c-abi"><a class="header" href="#c-abi">C ABI</a></h1>
+<p><code>qrace-tuner-ffi</code> builds a static and a shared library, <code>libqrace_tuner_ffi</code>, with the header
+<code>crates/interface/c/include/qrace_tuner.h</code>. Any language that can call C can use it. It is its
+own library, beside qrace-control’s: a caller that needs both loads both.</p>
+<pre><code class="language-sh">cargo build --release -p qrace-tuner-ffi   # target/release/libqrace_tuner_ffi.{a,so,dylib}
+</code></pre>
+<p>On macOS the shared library is named <code>@rpath/libqrace_tuner_ffi.dylib</code>: a program finds it through its
+run path, as on Linux.</p>
+<pre><code class="language-c">#include &lt;stdio.h&gt;
+#include "qrace_tuner.h"
+
+/* Opens a session for one qubit on one cluster. */
+static QraceTunerStatus open_session(const QraceTunerDeviceConfig *device, const QraceTunerHardwareConfig *hardware,
+                                   QraceTunerSession **session) {
+    const char *qubits[] = {"q06"};
+    QraceTunerSessionConfig *config = NULL;
+    QraceTunerStatus status = qrace_tuner_session_config_new(qubits, 1, device, hardware, &amp;config);
+    if (status == QRACE_TUNER_OK) {
+        status = qrace_tuner_session_config_add_cluster(config, "cluster0", "192.0.2.10");
+    }
+    if (status == QRACE_TUNER_OK) {
+        status = qrace_tuner_open(config, session);
+    }
+    qrace_tuner_session_config_free(config); /* the session holds its own copy */
+    return status;
+}
+
+/* Tunes to a node, saying as each node starts and ends. */
+static QraceTunerStatus tune(const QraceTunerSession *session, const char *target) {
+    QraceTunerTune *tune = NULL;
+    bool has_event = false;
+    QraceTunerStatus status = qrace_tuner_start_tune(session, target, &amp;tune);
+    while (status == QRACE_TUNER_OK) {
+        status = qrace_tuner_tune_advance(tune, &amp;has_event);
+        if (!has_event) {
+            break;
+        }
+        QraceTunerEvent event;
+        qrace_tuner_tune_get_event(tune, &amp;event);
+        printf("%s %s\n", event.kind == QRACE_TUNER_STARTED ? "started" : "finished", event.node);
+    }
+    qrace_tuner_tune_free(tune);
+    return status;
+}
+
+int main(void) {
+    QraceTunerDeviceConfig *device = NULL;
+    QraceTunerHardwareConfig *hardware = NULL;
+    if (qrace_tuner_device_config_read(device_toml, QRACE_CONTROL_FORMAT_TOML, &amp;device) != QRACE_TUNER_OK ||
+        qrace_tuner_hardware_config_read(hardware_json, QRACE_CONTROL_FORMAT_JSON, &amp;hardware) != QRACE_TUNER_OK) {
+        fprintf(stderr, "%s\n", qrace_tuner_last_error_message());
+        return 1;
+    }
+    QraceTunerSession *session = NULL;
+    QraceTunerStatus status = open_session(device, hardware, &amp;session);
+    qrace_tuner_device_config_free(device);
+    qrace_tuner_hardware_config_free(hardware);
+    char *device_file = NULL;
+    if (status != QRACE_TUNER_OK ||
+        tune(session, "ramsey_correction") != QRACE_TUNER_OK ||
+        qrace_tuner_get_device_file(session, &amp;device_file) != QRACE_TUNER_OK) {
+        fprintf(stderr, "%s\n", qrace_tuner_last_error_message());
+        qrace_tuner_close(session);
+        return 1;
+    }
+    printf("%s", device_file); /* OpenPulse */
+    qrace_tuner_free_string(device_file);
+    qrace_tuner_close(session);
+    return 0;
+}
+</code></pre>
+<p><code>crates/interface/c/examples/tune.c</code> is a whole program, which the tests build and run on the twin.</p>
+<h2 id="rules"><a class="header" href="#rules">Rules</a></h2>
+<p>They are qrace-control’s.</p>
+<ul>
+<li><strong>Every function returns a <code>QraceTunerStatus</code></strong>, but those that cannot fail. <code>QRACE_TUNER_OK</code> is 0. On
+anything else, <code>qrace_tuner_last_error_message()</code> returns the reason: a string the library owns, never null,
+valid until the calling thread next calls the library. Do not free it. A call that succeeds leaves it as
+it was.</li>
+<li><strong>What a caller gives is read and checked once.</strong> A configuration or a device state is read from its text
+into an opaque handle, <code>qrace_tuner_X_read(text, format, &amp;handle)</code>, which refuses anything wrong in it with
+<code>QRACE_TUNER_INVALID_INPUT</code>; the session’s configuration is a handle too, which takes them. No function takes
+JSON a caller assembles.</li>
+<li><strong>What the library gives is C.</strong> A run, its fits and its dataset are handles read through getters that
+fill C structs and arrays; the device file is OpenPulse. Attributes, which are free-form, are JSON objects.</li>
+<li><strong>Free what the library returns.</strong> A <code>char **</code> output is yours to free with <code>qrace_tuner_free_string</code>, a
+handle with its own <code>_free</code>, and a session with <code>qrace_tuner_close</code>. Each accepts null. An output is null
+after a call that fails, so freeing it then is safe. A text or an array a getter writes is the handle’s, valid
+until the handle is freed; a handle a getter gives is yours, and may outlive the one it came from.</li>
+<li><strong>One call at a time per session</strong>, but <code>qrace_tuner_stop</code>, which may be called from any thread. A call from
+another thread waits for the one in hand. While a tune is in hand, a call is <code>QRACE_TUNER_INVALID_INPUT</code>: take
+the tune’s events to the last, or free it, first. Any other handle is used by one thread at a time.</li>
+<li><strong>The library calls no function of yours.</strong> What takes long is asked for, step by step.</li>
+<li><strong>Null is an error, not a crash.</strong> A null argument gives <code>QRACE_TUNER_INVALID_INPUT</code>, but where null means
+none.</li>
+<li><strong>No panic crosses.</strong> A fault of the library’s gives <code>QRACE_TUNER_INTERNAL_ERROR</code>.</li>
+</ul>
+<h2 id="documents"><a class="header" href="#documents">Documents</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Handle</th><th>Read from</th><th>Is</th></tr>
+</thead>
+<tbody>
+<tr><td><code>QraceTunerDeviceConfig</code></td><td>TOML, JSON</td><td>tergite-tuner’s <code>device_config.toml</code>.</td></tr>
+<tr><td><code>QraceTunerNodeConfig</code></td><td>TOML, JSON</td><td>Its <code>node_config.toml</code>.</td></tr>
+<tr><td><code>QraceTunerSpiConfig</code></td><td>TOML, JSON</td><td>Its <code>spi_config.toml</code>: the DAC biasing each coupler, its ramp and its limit.</td></tr>
+<tr><td><code>QraceTunerHardwareConfig</code></td><td>JSON, YAML</td><td>qblox-scheduler’s hardware configuration, as qrace-control reads it.</td></tr>
+<tr><td><code>QraceTunerDeviceState</code></td><td>JSON, TOML</td><td>The device state, as tergite-tuner’s <code>results.json</code>.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Each has <code>qrace_tuner_X_read(text, format, &amp;handle)</code>, <code>qrace_tuner_X_to_json(handle, &amp;json)</code> and
+<code>qrace_tuner_X_free(handle)</code>, <code>X</code> its name in snake case. <code>QraceControlFormat</code> is <code>QRACE_CONTROL_FORMAT_JSON</code>, <code>QRACE_CONTROL_FORMAT_YAML</code>
+or <code>QRACE_CONTROL_FORMAT_TOML</code>, defined alike in qrace-control’s headers; a format a document is not read from is
+<code>QRACE_TUNER_INVALID_INPUT</code>. A document’s JSON reads back as the same document.</p>
+<p><code>qrace_tuner_device_state_to_calibration_seed(state, &amp;toml)</code> gives the seed file that qrace-backend starts from, a text
+to free as the JSON is.</p>
+<h2 id="the-sessions-configuration"><a class="header" href="#the-sessions-configuration">The session’s configuration</a></h2>
+<p><code>qrace_tuner_session_config_new(qubits, qubit_count, device_config, hardware_config, &amp;config)</code> makes a
+<code>QraceTunerSessionConfig</code> of what every session needs: the qubits to tune, numbered from 0 in this order in the
+device file, and the two configurations. Each of these says one thing more, its name after
+<code>qrace_tuner_session_config_</code>:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Function</th><th>Says</th></tr>
+</thead>
+<tbody>
+<tr><td><code>add_cluster(config, name, address)</code></td><td>A cluster’s address, by its name in the hardware configuration. Each needs one.</td></tr>
+<tr><td><code>set_node_config(config, node_config)</code></td><td>The node configuration.</td></tr>
+<tr><td><code>set_couplers(config, couplers, coupler_count)</code></td><td>The couplers to tune. They need <code>set_spi</code>.</td></tr>
+<tr><td><code>set_spi(config, spi_config, spi_port)</code></td><td>The SPI configuration, and the SPI rack’s port: a serial port, or <code>socket://HOST:PORT</code>.</td></tr>
+<tr><td><code>set_start(config, start)</code></td><td>An earlier session’s device state, to start from.</td></tr>
+<tr><td><code>set_output(config, output)</code></td><td>The run’s folder. Nothing is written without one.</td></tr>
+<tr><td><code>set_timeout(config, timeout_ms)</code></td><td>How long a cluster may take to answer, and to run a program beyond how long it plays: from 1, and 60,000 if this is not called.</td></tr>
+<tr><td><code>add_dependency(config, node, nodes, node_count)</code></td><td>The nodes that a node runs after, in place of its own.</td></tr>
+</tbody>
+</table>
+</div>
+<p>A configuration holds copies of the documents, and a session one of its configuration, so each may be freed once
+the call that takes it returns; <code>qrace_tuner_session_config_free</code> frees the configuration, which can open more
+sessions than one before. What cannot be used by itself, such as a cluster added twice or a timeout of 0, is
+<code>QRACE_TUNER_INVALID_INPUT</code> as it is said. What does not fit the rest is as the session opens: a qubit that the device
+configuration lacks, a cluster of the hardware configuration with no address, couplers without <code>set_spi</code>, or an
+empty output. In Rust the same is <code>SessionConfig</code>.</p>
+<h2 id="functions"><a class="header" href="#functions">Functions</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Function</th><th>Does</th></tr>
+</thead>
+<tbody>
+<tr><td><code>qrace_tuner_open(config, &amp;session)</code></td><td>Checks the configuration, connects to each cluster, and opens a session.</td></tr>
+<tr><td><code>qrace_tuner_close(session)</code></td><td>Frees the session and its connections, and stops a tune of it.</td></tr>
+<tr><td><code>qrace_tuner_start_tune(session, target, &amp;tune)</code></td><td>Starts running <code>target</code> and the nodes it depends on, for each element not calibrated for them.</td></tr>
+<tr><td><code>qrace_tuner_start_nodes(session, nodes, node_count, &amp;tune)</code></td><td>Starts running the nodes named, in that order, for every element, whatever they depend on: one that fails a node is not run for the nodes after it.</td></tr>
+<tr><td><code>qrace_tuner_stop(session)</code></td><td>Ends a tune before its next node, and a coupler node before its next current.</td></tr>
+<tr><td><code>qrace_tuner_run_node(session, node, &amp;run)</code></td><td>Runs one node for every qubit, or every coupler, and gives its run.</td></tr>
+<tr><td><code>qrace_tuner_get_device_state(session, &amp;state)</code></td><td>The device state.</td></tr>
+<tr><td><code>qrace_tuner_get_device_file(session, &amp;openpulse)</code></td><td>The device file of the device as calibrated.</td></tr>
+<tr><td><code>qrace_tuner_dataset_read(dataset_path, &amp;dataset)</code></td><td>A recorded dataset.</td></tr>
+<tr><td><code>qrace_tuner_analyse(node, dataset, element, &amp;fits)</code></td><td>Analyses one element of a dataset, with no instrument.</td></tr>
+<tr><td><code>qrace_tuner_last_error_message()</code></td><td>Why the calling thread’s last call failed.</td></tr>
+<tr><td><code>qrace_tuner_free_string(text)</code></td><td>Frees a string the library returned.</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="tunes"><a class="header" href="#tunes">Tunes</a></h3>
+<p>A tune, <code>QraceTunerTune</code>, is gone through event by event. <code>qrace_tuner_tune_advance(tune, &amp;has_event)</code> goes on to the
+next, and waits for it: a node starts, or has run. <code>has_event</code> is false once every node has run. A failure that ends
+the tune early is the status of the call that would have given the next event.</p>
+<p><code>qrace_tuner_tune_get_event(tune, &amp;event)</code> fills a <code>QraceTunerEvent</code>: <code>kind</code> is <code>QRACE_TUNER_STARTED</code> or
+<code>QRACE_TUNER_FINISHED</code>, and <code>node</code> and <code>elements</code> name the node and what it runs for, valid until the next
+<code>qrace_tuner_tune_advance</code>. <code>qrace_tuner_tune_get_run(tune, &amp;run)</code> gives the run of a node that has finished.</p>
+<p>The nodes run on a thread of the library’s, which goes on only as the next event is asked for. To leave a tune before
+its last event, call <code>qrace_tuner_tune_end(tune)</code>: it stops the tune, as <code>qrace_tuner_stop</code> does, and returns once the
+node in hand has run. <code>qrace_tuner_tune_free(tune)</code> frees a tune. It stops one that is not at its end too, and does not
+wait: the node in hand runs on after it, and the session’s next call waits for that node. A node whose start
+has been told is in hand, and runs.</p>
+<h3 id="runs-and-fits"><a class="header" href="#runs-and-fits">Runs and fits</a></h3>
+<p>A run, <code>QraceTunerRun</code>, is a node’s outcome for each element: <code>qrace_tuner_run_get_count</code> and
+<code>qrace_tuner_run_get(run, index, &amp;outcome)</code> fill a <code>QraceTunerOutcome</code>. Its <code>status</code> is <code>QRACE_TUNER_OK</code>, or that of why
+the element is not calibrated, with its <code>message</code>. <code>qrace_tuner_run_get_fits(run, index, &amp;fits)</code> gives what the analysis
+of a calibrated element found, and <code>qrace_tuner_run_get_dataset(run, &amp;dataset)</code> what the node measured. A run is freed
+with <code>qrace_tuner_run_free</code>.</p>
+<p><code>qrace_tuner_fits_get_count</code> and <code>qrace_tuner_fits_get(fits, index, &amp;fit)</code> fill a <code>QraceTunerFit</code>: its <code>name</code>, its
+<code>value</code>, and its standard <code>error</code> where <code>has_error</code> is true. Fits are freed with <code>qrace_tuner_fits_free</code>. A
+list, such as a coupler’s crossings, is a fit <code>name[]</code>, its length, and a fit <code>name[i]</code> of each item:
+<code>control_qubit_crossing_points[]</code>, <code>control_qubit_crossing_points[0]</code>.</p>
+<h3 id="datasets"><a class="header" href="#datasets">Datasets</a></h3>
+<p>A dataset, <code>QraceTunerDataset</code>, is what a node measured, from a run or read from the folder a session with an
+<code>output</code> recorded it in. <code>qrace_tuner_dataset_get_attributes</code> gives its attributes as a JSON object;
+<code>qrace_tuner_dataset_get_axis_count</code> and <code>qrace_tuner_dataset_get_axis</code> fill a <code>QraceTunerAxis</code>, its name, values
+and attributes; <code>qrace_tuner_dataset_get_variable_count</code> and <code>qrace_tuner_dataset_get_variable</code> fill a
+<code>QraceTunerVariable</code>, its name, the names of its axes, its values and attributes. A variable’s values are in C
+order over its axes, the last varying fastest: <code>length</code> is the product of the axes’ lengths. A complex
+variable, of I and Q, has <code>real</code> and <code>imaginary</code>; a real one has <code>imaginary</code> null. The numbers are the
+library’s doubles, NaN and the infinities as they are. A dataset is freed with <code>qrace_tuner_dataset_free</code>.</p>
+<h3 id="the-twin"><a class="header" href="#the-twin">The twin</a></h3>
+<p>Built with the <code>twin</code> feature, the library starts qrace-control’s twin, a chip behind an emulated cluster and SPI
+racks, for a caller to tune with no instrument. The header declares its functions when <code>QRACE_TUNER_TWIN</code> is
+defined.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Function</th><th>Does</th></tr>
+</thead>
+<tbody>
+<tr><td><code>qrace_tuner_twin_chip_read(text, format, &amp;chip)</code></td><td>Reads and checks qrace-control’s chip of a twin, JSON, YAML or TOML; <code>_to_json</code> and <code>_free</code> as a document’s.</td></tr>
+<tr><td><code>qrace_tuner_twin_wiring_read(text, format, &amp;wiring)</code></td><td>The same of its wiring, whose values are checked too.</td></tr>
+<tr><td><code>qrace_tuner_twin_start(chip, wiring, options, &amp;twin)</code></td><td>Starts a twin on free local ports; <code>options</code> is a <code>QraceTunerTwinOptions</code> or null for the defaults.</td></tr>
+<tr><td><code>qrace_tuner_twin_get_cluster_address(twin, &amp;address)</code></td><td>The cluster’s <code>HOST:PORT</code>, for the session’s configuration.</td></tr>
+<tr><td><code>qrace_tuner_twin_get_rack_count(twin, &amp;count)</code>, <code>qrace_tuner_twin_get_rack(twin, index, &amp;rack)</code></td><td>Each SPI rack’s name and <code>socket://HOST:PORT</code>, for the session’s <code>spi_port</code>.</td></tr>
+<tr><td><code>qrace_tuner_twin_stop(twin)</code></td><td>Stops the twin and frees it. Null is ignored.</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>QraceTunerTwinOptions</code> holds the cluster’s name in the wiring, <code>cluster</code> if null; its port, 0 for a free one;
+a <code>seed</code> of the noise, the chip’s if null; <code>modules</code>, a <code>QraceTunerModule</code> type by slot; and the <code>idn</code> it
+answers. The twin holds copies of the chip and the wiring.</p>
+<h3 id="stopping"><a class="header" href="#stopping">Stopping</a></h3>
+<p><code>qrace_tuner_stop</code> asks the tune to stop before its next node: a qubit’s node in hand runs to its end, what it
+found is stored, and <code>qrace_tuner_tune_advance</code> returns <code>QRACE_TUNER_STOPPED</code> after its last event. A coupler’s
+node, of a tune or of <code>qrace_tuner_run_node</code>, stops before its next current, a ramp under way where it is, and
+each coupler’s current is put back. A stop asked for while neither runs does nothing.</p>
+<h3 id="a-qubit-that-fails"><a class="header" href="#a-qubit-that-fails">A qubit that fails</a></h3>
+<p>A qubit that a node cannot calibrate is not an error of the call: <code>qrace_tuner_tune_advance</code> and <code>qrace_tuner_run_node</code>
+return <code>QRACE_TUNER_OK</code>, the qubit’s outcome in the run has the status of its failure, its status in the device state is
+<code>not_calibrated</code>, and the nodes after it are not run for it. A call fails only when nothing could be
+measured. The device file holds what the device state has: for a qubit that failed, its values from the
+configuration.</p>
+<h3 id="the-device-file"><a class="header" href="#the-device-file">The device file</a></h3>
+<p>The device file is OpenPulse: a <code>cal</code> block of ports and frames, and a <code>defcal</code> for each gate, each qubit as
+<code>$0</code>, <code>$1</code>, … in the session’s order. An OpenQASM 3 program that includes it as <code>device.inc</code> runs the
+calibrated gates through qrace-control. Its <code>measure</code> returns a bit for a qubit whose two-state readout is
+calibrated, and I and Q for any other:</p>
+<pre><code class="language-qasm">OPENQASM 3;
+defcalgrammar "openpulse";
+include "device.inc";
+
+qubit[1] q;
+bit[1] measured;
+
+reset q[0];
+x q[0];
+measured[0] = measure q[0];
+</code></pre>
+<p>Give its text to qrace-control’s compiler as the include <code>device.inc</code>. <a href="session.html#the-device-file">The session</a>
+lists its gates.</p>
+<h2 id="statuses"><a class="header" href="#statuses">Statuses</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Status</th><th>Value</th><th>Means</th></tr>
+</thead>
+<tbody>
+<tr><td><code>QRACE_TUNER_OK</code></td><td>0</td><td>It was done.</td></tr>
+<tr><td><code>QRACE_TUNER_CONNECTION_ERROR</code></td><td>1</td><td>An instrument could not be reached, or the connection broke.</td></tr>
+<tr><td><code>QRACE_TUNER_TIMEOUT</code></td><td>2</td><td>An instrument did not answer in time.</td></tr>
+<tr><td><code>QRACE_TUNER_PROTOCOL_ERROR</code></td><td>3</td><td>An instrument answered with something its protocol does not allow.</td></tr>
+<tr><td><code>QRACE_TUNER_INSTRUMENT_ERROR</code></td><td>4</td><td>An instrument reported an error of its own.</td></tr>
+<tr><td><code>QRACE_TUNER_UNSUPPORTED</code></td><td>5</td><td>An instrument, or something asked of it, is not supported.</td></tr>
+<tr><td><code>QRACE_TUNER_INVALID_INPUT</code></td><td>6</td><td>A value that cannot be used.</td></tr>
+<tr><td><code>QRACE_TUNER_INTERNAL_ERROR</code></td><td>7</td><td>A fault in qrace-tuner.</td></tr>
+<tr><td><code>QRACE_TUNER_STOPPED</code></td><td>8</td><td>The caller stopped it.</td></tr>
+<tr><td><code>QRACE_TUNER_IO_ERROR</code></td><td>9</td><td>A file could not be read or written.</td></tr>
+<tr><td><code>QRACE_TUNER_ANALYSIS_FAILED</code></td><td>10</td><td>An analysis did not find what it looks for.</td></tr>
+</tbody>
+</table>
+</div>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../../tuner/reference/session.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="../../tuner/reference/wrappers.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../../tuner/reference/session.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="../../tuner/reference/wrappers.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../../elasticlunr-ef4e11c1.min.js"></script>
+        <script src="../../mark-09e88c2c.min.js"></script>
+        <script src="../../searcher-09f2665d.js"></script>
+
+        <script src="../../clipboard-1626706a.min.js"></script>
+        <script src="../../highlight-abc7f01d.js"></script>
+        <script src="../../book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../../theme/languages-442920c5.js"></script>
+        <script src="../../theme/versions-82848103.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

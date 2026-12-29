@@ -1,0 +1,531 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>qrace-sdk: circuits - qrace</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="../favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="../favicon-8114d1fc.png">
+        <link rel="stylesheet" href="../css/variables-8adf115d.css">
+        <link rel="stylesheet" href="../css/general-e96d0476.css">
+        <link rel="stylesheet" href="../css/chrome-d279d366.css">
+        <link rel="stylesheet" href="../css/print-9e4910d8.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="../highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="../tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../theme/languages-31ff9bf1.css">
+        <link rel="stylesheet" href="../theme/drawings-745568bb.css">
+        <link rel="stylesheet" href="../theme/versions-c23dcf9e.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../searchindex-80582bcf.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc-3f7a1497.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">qrace</h1>
+
+                    <div class="right-buttons">
+                        <a href="../print.html" title="Print this book" aria-label="Print this book">
+                            <span class=fa-svg id="print-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64H354.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zM384 352v32 64H128V384 368 352H384zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32H64v64c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V384zm-16-88c-13.3 0-24-10.7-24-24s10.7-24 24-24s24 10.7 24 24s-10.7 24-24 24z"/></svg></span>
+                        </a>
+                        <a href="https://github.com/qrace-org/qrace" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h1 id="design"><a class="header" href="#design">Design</a></h1>
+<p>qrace builds quantum circuits, draws them and simulates them. What it builds is an
+<a href="https://openqasm.com">OpenQASM 3</a> program, so a circuit goes to any tool that reads one. It is a Rust library
+that exposes a C ABI, so any language that can call C can use it, and no Python runs at any point.</p>
+<p>It is for the programmer who does not work in Python. Qiskit has a C API, but one that builds and transpiles
+circuits only: it reads and writes no OpenQASM 3, draws nothing and simulates nothing.</p>
+<p>To run on hardware, a circuit is sent as a job to a server, whose backend runs it, as the tergite SDK does for Python.
+What is sent is the OpenQASM 3 the circuit is, and <a href="https://github.com/qrace-org/qrace/tree/main/qrace-control">qrace-control</a> turns
+it into what a controller plays. qrace knows no instrument.</p>
+<svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 760 300" width="760" height="300" role="img" aria-label="A circuit is built or read from OpenQASM 3. It is drawn, simulated, or fitted to a device and sent to a backend.">
+<style>
+.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
+@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--other:#37424f}}
+.drawing .paper{fill:var(--paper)}
+.drawing text{fill:var(--ink);text-anchor:middle}
+.drawing .name{font-weight:600}
+.drawing .soft{fill:var(--soft);font-size:12px}
+.drawing .left{text-anchor:start}
+.drawing .box{stroke:var(--line);stroke-width:1}
+.drawing .group{fill:var(--group);stroke:var(--edge)}
+.drawing .line{fill:none;stroke:var(--line);stroke-width:1.6}
+.drawing .dashed{stroke-dasharray:5 4}
+.drawing .tip{fill:var(--line)}
+.drawing .halo{stroke:var(--paper);stroke-width:5;paint-order:stroke;stroke-linejoin:round}
+.drawing .on-group{stroke:var(--group)}
+.drawing .sdk{fill:var(--sdk)}.drawing .control{fill:var(--control)}.drawing .tuner{fill:var(--tuner)}
+.drawing .backend{fill:var(--backend)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
+</style>
+<rect class="paper" width="760" height="300" rx="12" />
+<rect class="box sdk" x="20" y="40" width="180" height="60" rx="8" />
+<text class="name" x="110" y="66">Built in code</text>
+<text class="soft" x="110" y="84">h, cx, measure</text>
+<rect class="box sdk" x="20" y="196" width="180" height="60" rx="8" />
+<text class="name" x="110" y="222">Read from a file</text>
+<text class="soft" x="110" y="240">OpenQASM 3 or 2</text>
+<rect class="box sdk" x="270" y="110" width="190" height="76" rx="8" />
+<text class="name" x="365" y="135">QuantumCircuit</text>
+<text class="soft" x="365" y="153">is an OpenQASM 3</text>
+<text class="soft" x="365" y="171">program, kept whole</text>
+<rect class="box sdk" x="540" y="20" width="200" height="56" rx="8" />
+<text class="name" x="640" y="44">Drawn</text>
+<text class="soft" x="640" y="62">text, SVG, LaTeX</text>
+<rect class="box sdk" x="540" y="120" width="200" height="56" rx="8" />
+<text class="name" x="640" y="144">Simulated</text>
+<text class="soft" x="640" y="162">exactly, or with noise</text>
+<rect class="box sdk" x="540" y="220" width="200" height="56" rx="8" />
+<text class="name" x="640" y="244">Fitted, and sent</text>
+<text class="soft" x="640" y="262">to a backend, as a job</text>
+<path class="line" d="M200 70 L365 70 L365 110" />
+<path class="tip" d="M365 110 L360.5 101 L369.5 101Z" />
+<path class="line" d="M200 226 L365 226 L365 186" />
+<path class="tip" d="M365 186 L369.5 195 L360.5 195Z" />
+<path class="tip" d="M200 226 L209 221.5 L209 230.5Z" />
+<path class="line" d="M460 148 L540 148" />
+<path class="tip" d="M540 148 L531 152.5 L531 143.5Z" />
+<path class="line" d="M460 148 L500 148 L500 48 L540 48" />
+<path class="tip" d="M540 48 L531 52.5 L531 43.5Z" />
+<path class="line" d="M460 148 L500 148 L500 248 L540 248" />
+<path class="tip" d="M540 248 L531 252.5 L531 243.5Z" />
+</svg>
+<p>What is left to build is in <a href="../roadmap.html">the roadmap</a>.</p>
+<h2 id="scope"><a class="header" href="#scope">Scope</a></h2>
+<p>The first version covers:</p>
+<ul>
+<li><strong>Building a circuit</strong>: registers, the gates of OpenQASM’s <code>stdgates.inc</code>, <code>measure</code>, <code>reset</code>, <code>barrier</code> and
+<code>delay</code>, parameters, and circuits made from circuits.</li>
+<li><strong>Reading and writing OpenQASM 3</strong>, with nothing lost on the way: <code>cal</code> and <code>defcal</code> blocks in OpenPulse are
+kept as they are.</li>
+<li><strong>Simulating</strong>: every shot of a program, with what it measures mid-circuit and branches on, exactly or with
+noise.</li>
+<li><strong>Drawing</strong>: a circuit, and what a run counted, as text for a terminal and as SVG for a page. A circuit also
+as LaTeX for a paper.</li>
+<li><strong>Fitting a circuit to a device</strong>: its gates, and which qubits are coupled.</li>
+<li><strong>Sending circuits to a backend</strong> as jobs, through a <a href="https://github.com/tergite">Tergite</a> server, and reading
+what they measured.</li>
+</ul>
+<p>It leaves out:</p>
+<ul>
+<li><strong>Driving instruments.</strong> qrace-control does that, on a backend or in the program itself, and qrace gives it the
+circuit.</li>
+<li><strong>Pulses.</strong> A calibration is carried through and never simulated: the twin of qrace-control simulates pulses on a
+chip.</li>
+<li><strong>Accounts and queues.</strong> The server has those: qrace sends the token it is given.</li>
+</ul>
+<h2 id="how-a-circuit-travels"><a class="header" href="#how-a-circuit-travels">How a circuit travels</a></h2>
+<pre><code> your language ──► qrace: build, draw, simulate, fit to a device
+                       │  a job: OpenQASM 3 text
+                       ▼
+                   a server and its backend, qrace-backend, which has
+                   qrace-control: compile, run on a cluster or its twin ──► bits ──► qrace: counts, drawings
+</code></pre>
+<p>A program on the computer that has the instruments can also <a href="running-on-hardware.html">give qrace-control the circuit</a>
+itself, with no server between.</p>
+<p>Inside qrace:</p>
+<pre><code>QuantumCircuit ◄──── OpenQASM 3 text       read and written without loss
+  │
+  ├─ evaluate ──► instructions             gates, measurements, resets and delays on numbered qubits: what is
+  │                                        drawn and fitted, and an `if` on what is measured with both its sides
+  └─ simulate ──► counts                   the program run shot by shot, with what it measures and branches on
+                                           (uses: shots, a seed, a noise model)
+</code></pre>
+<p>Each arrow is a function that can be called on its own. A circuit with parameters is given their values first.</p>
+<h2 id="a-circuit-is-an-openqasm-3-program"><a class="header" href="#a-circuit-is-an-openqasm-3-program">A circuit is an OpenQASM 3 program</a></h2>
+<p>A <code>QuantumCircuit</code> holds the syntax tree of a program, the one qrace-control’s parser gives. A method that adds a
+gate adds a statement to the tree. Reading a program is parsing it, and writing one is printing the tree.</p>
+<ul>
+<li><strong>Nothing is lost.</strong> A program that was read is written back with every statement it had: loops, subroutines,
+calibrations and what qrace does not simulate among them.</li>
+<li><strong>There is one model.</strong> What is drawn and simulated is what is written, so the three cannot disagree.</li>
+<li><strong>It costs a step.</strong> Before a circuit is simulated or drawn its program is evaluated: loops are run, gate
+definitions and subroutines are opened, and constants are worked out.</li>
+</ul>
+<h2 id="names"><a class="header" href="#names">Names</a></h2>
+<p>Classes, methods and gates carry Qiskit’s names and the order of its arguments, in the casing of each language:
+<code>QuantumCircuit</code>, <code>QuantumRegister</code>, <code>ClassicalRegister</code>, <code>Parameter</code>, <code>h</code>, <code>cx</code>, <code>rz(theta, qubit)</code>, <code>measure</code>,
+<code>measure_all</code>, <code>barrier</code>, <code>compose</code>, <code>inverse</code>, <code>control</code>, <code>power</code>, <code>assign_parameters</code>, <code>depth</code>, <code>count_ops</code>,
+<code>draw</code>, <code>transpile</code>, <code>get_counts</code>, <code>Statevector</code>, <code>SparsePauliOp</code>.</p>
+<p>Bits are ordered as in Qiskit and in OpenQASM: qubit 0 is the lowest bit of a state’s number, and bit 0 is the
+rightmost character of a count’s key. A circuit that flips qubit 0 of two and measures both counts <code>01</code>.</p>
+<p>A drawing looks as Qiskit’s does: a wire a qubit, a double wire for the bits, and the same boxes.</p>
+<p>Where qrace departs:</p>
+<ul>
+<li><strong>A circuit is a program.</strong> It can hold what Qiskit’s cannot write to OpenQASM 3, and holds nothing else.</li>
+<li><strong>A gate is named as <code>stdgates.inc</code> names it</strong> where Qiskit’s name differs.</li>
+<li><strong>There are no primitives.</strong> A circuit is simulated by one function, and a backend runs circuits and counts what
+they measure. <code>Provider</code>, <code>Backend</code> and <code>Job</code> are named as Qiskit’s, and a provider is given the URL of any server.</li>
+<li><strong><code>u</code> is OpenQASM’s <code>U</code></strong>, which has a phase of half its first angle more than Qiskit’s. No measurement
+shows it; a controlled <code>U</code> does, and <code>cu</code> is Qiskit’s.</li>
+<li><strong>A qubit is a number.</strong> A circuit read from a program numbers its qubits in the order they are declared,
+its hardware qubits first. Registers are added by <code>add_quantum_register</code> and <code>add_classical_register</code> in
+Rust, which has one function a name.</li>
+<li><strong>A kind of drawing is a function</strong>: <code>draw</code> for text, <code>draw_svg</code> for SVG, <code>draw_latex</code> for LaTeX and
+<code>draw_histogram_svg</code> for counts, where Qiskit’s <code>draw</code> takes an <code>output</code> and its histogram is <code>plot_histogram</code>. In
+JavaScript <code>draw</code> takes an <code>output</code> too: <code>'text'</code>, <code>'svg'</code> or <code>'latex'</code>. In C# they are the methods <code>Draw</code>,
+<code>DrawSvg</code> and <code>DrawLatex</code> of a circuit, and in Java <code>draw</code>, <code>drawSvg</code> and <code>drawLatex</code>. In C++ they
+are methods named as in Rust, in Swift <code>draw</code>, <code>drawSVG</code> and <code>drawLaTeX</code>, in Dart as in Java, and in Go <code>Draw</code>,
+<code>DrawSVG</code> and <code>DrawLaTeX</code>.</li>
+<li><strong>LaTeX is drawn by the package quantikz</strong>, where Qiskit writes qcircuit: its source is short enough to edit by hand
+in a paper.</li>
+<li><strong>A ready-made circuit is a function</strong>, <code>prepare_state</code>, <code>adder</code> and <code>multiplier</code> among them, where Qiskit has classes
+and methods. How an ansatz ties its qubits is an <code>Entanglement</code>, not a text, except in JavaScript and Python, where
+it is Qiskit’s: <code>'reverse_linear'</code>.</li>
+<li><strong>The parameters of an ansatz are <code>theta_0</code>, <code>beta_0</code> and <code>gamma_0</code></strong>, as an input of a program is named, where
+Qiskit’s are <code>θ[0]</code>.</li>
+<li><strong>What may take long gives a promise in JavaScript</strong>: <code>simulate</code>, <code>getStatevector</code>, <code>getExpectationValue</code>,
+<code>estimateExpectationValue</code>, <code>getGradient</code> and <code>transpile</code>. Each works on the circuit as it was when it was called. The
+ready-made circuits are the exception: the call itself makes them, though a large one takes seconds.</li>
+<li><strong>C# and Java have no function outside a class</strong>, so each is in one named for its topic. In C# they are
+<code>Simulator.Simulate</code>, <code>Simulator.GetStatevector</code>, <code>Simulator.GetExpectationValue</code>,
+<code>Simulator.EstimateExpectationValue</code>, <code>Simulator.GetGradient</code>, <code>Transpiler.Transpile</code>, <code>Algorithms.Qft</code>, <code>Qasm.Format</code>,
+<code>Counts.FromShots</code> and <code>Counts.GetExpectationValue</code>, and in Java the same with a small first letter. None in C# has an
+<code>Async</code> form, which <a href="https://learn.microsoft.com/en-us/dotnet/standard/asynchronous-programming-patterns/implementing-the-task-based-asynchronous-pattern">.NET’s guidance</a> keeps for what waits, not for what computes: <code>Task.Run</code> puts a call on
+another thread, as <code>CompletableFuture</code> does in Java.</li>
+<li><strong>Swift has initializers where others have <code>from_qasm</code></strong>: <code>QuantumCircuit(qasm:)</code>, <code>QuantumCircuit(contentsOfFile:)</code>,
+<code>SparsePauliOp([("ZZ", 1)])</code> and <code>Target(deviceConfig:)</code>. A circuit is a value, so it has no <code>copy</code>: <code>var other = circuit</code> is one. What may take long is <code>async</code>, the same functions as in JavaScript, and runs on a thread of its own.</li>
+<li><strong>C++ has the functions of Rust</strong>, in the namespace <code>qrace</code>, with options that are plain structs. A circuit is
+copied when it is assigned or given by value, as a <code>std::vector</code> is, where Python’s names share one.</li>
+<li><strong>Python has the functions of Rust</strong>, with options as keywords, and names such as <code>"svg"</code> and <code>"linear"</code> as texts, as
+Qiskit has them. What adds to a circuit gives the circuit back, where Qiskit gives what was added, and a noise model
+is a dataclass, <code>NoiseModel(bit_flip=0.01)</code>.</li>
+<li><strong>Ruby has the functions of Rust as methods of the module <code>Qrace</code></strong>, with options as keywords, and names such as
+<code>:svg</code> and <code>:linear</code> as symbols. What adds to a circuit gives the circuit back, so that calls can follow one another,
+where Qiskit gives what was added.</li>
+<li><strong>Dart has the functions of Rust</strong>, with options as named arguments. What adds to a circuit gives nothing back, as
+Dart’s cascades add one thing after another. Dart has one method a name, so <code>measure</code> takes lists only. What may take
+long gives a future, the same functions as in JavaScript, and runs in an isolate of its own.</li>
+<li><strong>R has functions in place of classes</strong>: <code>quantum_circuit(2)</code>, <code>sparse_pauli_op(c(ZZ = 1))</code> and <code>target(...)</code> make
+what Qiskit’s classes of those names do, and <code>circuit$h(0)</code> is a method. A circuit is not copied when it is assigned,
+as most of R is, but shared, as in Python: <code>circuit$copy()</code> makes one that is apart. <code>simulate</code> is a method of R’s own
+function of that name, so <code>shots</code> may be given as R’s <code>nsim</code> too. Qubits are numbered from 0, as in Qiskit, though R
+counts from 1.</li>
+<li><strong>Go has the functions of Rust</strong>, with options as a struct that comes last, or <code>nil</code>. A constructor is
+<code>NewQuantumCircuit</code>, <code>NewSparsePauliOp</code> or <code>NewTarget</code>, or says what it reads, as <code>QuantumCircuitFromQASM</code> does.
+<code>Measure</code> takes lists only, as in Dart. What adds to a circuit returns no error, but the circuit keeps the first one,
+and gives it wherever it is used: a check after every gate would hide the circuit, and one left out would run another
+circuit than was written. What may take long takes a <code>context.Context</code>, the same functions as in JavaScript.</li>
+</ul>
+<h2 id="the-simulator"><a class="header" href="#the-simulator">The simulator</a></h2>
+<p>The simulator runs a program on a state of its qubits, shot by shot: the evaluator walks the program, and
+each gate, measurement and reset is done on the state as the program reaches it.</p>
+<ul>
+<li><strong>It is exact unless told otherwise.</strong> Gates are their matrices. Noise is asked for, with a model.</li>
+<li><strong>It runs the whole language</strong>, a loop on what is measured among it, which a controller cannot: a controller
+plays what its sequencers can, and a simulator has no such limit.</li>
+<li><strong>A state is a vector of 2ⁿ complex numbers</strong>, 16 bytes each: 28 qubits take 4 GiB. A circuit that would not
+fit in memory is refused before it is run. Qubits that <code>simulate</code> finds unused are left out.</li>
+<li><strong>A Clifford circuit too large for a vector is kept as its stabilizers</strong>, with no option to ask for it: what it counts
+is the same, and only the memory differs.</li>
+<li><strong>Random numbers come from a seed</strong> the caller gives, so a test counts the same each time.</li>
+<li><strong>A circuit that measures only at its end is played once</strong>, and every shot is drawn from the state it leaves.</li>
+</ul>
+<p>qrace-control has a twin, and it is no replacement for this: it simulates pulses on a chip of transmons behind
+emulated instruments, and needs a chip, a wiring, a device configuration and a hardware configuration. A circuit
+is run on it to see what a device would give, and on qrace’s simulator to see what the circuit is.</p>
+<h2 id="crates"><a class="header" href="#crates">Crates</a></h2>
+<p>One Cargo workspace. The folders of <code>crates/</code> say what each crate is for, and a crate is added when
+something needs it:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Folder</th><th>Crate</th><th>Does</th></tr>
+</thead>
+<tbody>
+<tr><td><code>interface/rust</code></td><td><code>qrace-sdk</code></td><td>The public Rust API</td></tr>
+<tr><td><code>interface/c</code></td><td><code>qrace-ffi</code></td><td>The C ABI and its generated header</td></tr>
+<tr><td><code>interface/cli</code></td><td><code>qrace-sdk-cli</code></td><td>The <code>qrace</code> command: draw, run, fit and format a program, and start the other components</td></tr>
+<tr><td><code>circuits/circuit</code></td><td><code>qrace-sdk-circuit</code></td><td>A circuit, its registers and parameters, and the methods that build it</td></tr>
+<tr><td><code>circuits/evaluator</code></td><td><code>qrace-sdk-evaluator</code></td><td>What a program comes to: its instructions on numbered qubits</td></tr>
+<tr><td><code>circuits/algorithms</code></td><td><code>qrace-sdk-algorithms</code></td><td>Ready-made circuits</td></tr>
+<tr><td><code>simulation/simulator</code></td><td><code>qrace-sdk-simulator</code></td><td>States as vectors and as stabilizers, gates on them, noise, counts, and gradients</td></tr>
+<tr><td><code>simulation/observables</code></td><td><code>qrace-sdk-observables</code></td><td>Pauli operators and what they are expected to measure</td></tr>
+<tr><td><code>compiler/transpiler</code></td><td><code>qrace-sdk-transpiler</code></td><td>A circuit fitted to a device</td></tr>
+<tr><td><code>remote/provider</code></td><td><code>qrace-sdk-provider</code></td><td>Circuits sent to a backend as jobs, and what they measured</td></tr>
+<tr><td><code>remote/stand-in</code></td><td><code>qrace-sdk-stand-in</code></td><td>A stand-in for a server and its backend, for the tests of every language</td></tr>
+<tr><td><code>drawing/diagram</code></td><td><code>qrace-sdk-diagram</code></td><td>Circuits and results as text, SVG and LaTeX</td></tr>
+</tbody>
+</table>
+</div>
+<p>The interface calls the rest. Simulation, the compiler and drawing call circuits, and not one another. The remote
+part calls circuits, and has the counts of a simulation and the target of the compiler, so that what a backend
+measured and what it is are the same types.</p>
+<p>From qrace-control it uses the parser (<code>qrace-control-qasm</code>), the matrices and decompositions of gates
+(<code>qrace-control-gates</code>) and the error type (<code>qrace-control-error</code>). The compiler also uses its
+reader of device configurations (<code>qrace-control-schedule</code>), so that the two read a file alike. The rest of qrace-control
+is for tests and examples only.</p>
+<h2 id="other-languages"><a class="header" href="#other-languages">Other languages</a></h2>
+<ul>
+<li><strong>A C ABI</strong>, by qrace-control’s rules: text, numbers and handles cross the boundary, every function returns a
+status code, the library frees what it allocates, and no panic crosses. Its functions are in
+<a href="reference/c.html">its reference</a>.</li>
+<li><strong>Options are handles, with a function an option.</strong> An option added later is one more function, so a
+program built against an older library goes on working.</li>
+<li><strong>Wrappers are generated, then finished by hand.</strong> qrace-control’s generator reads a C ABI and
+writes each language’s low layer. A thin layer in the language’s own idiom is written on top of it. A function
+added to the C ABI then reaches every language.</li>
+<li><strong>A wrapper runs what it was asked, or refuses.</strong> An argument of another type, or an option there is none of, is an
+error that names it, and is never made into a number or left out. It is the error the language has for that, if it
+has one: C#’s <code>ArgumentOutOfRangeException</code>, Java’s
+<code>IllegalArgumentException</code>, C++’s <code>std::invalid_argument</code> or the
+<code>RangeError</code> of Ruby and Dart, or Python’s <code>OverflowError</code>, for a qubit below 0. R and Go have none: R stops with a
+plain error, and Go returns the one it has for what the library refuses.</li>
+<li><strong>A state is not listed as objects past 20 qubits</strong> in a language that makes an object for each value: a million
+fit in its memory, and many more do not. The probabilities are an array of numbers for a state of any size, and one
+amplitude is asked for by its index.</li>
+<li><strong>The languages are chosen by how widely they are used</strong>: first JavaScript and TypeScript, Java, and C#; then
+Python, C++, R, Go, Dart, Swift and Ruby. Kotlin and Scala use the Java package, and F# the C# one.</li>
+</ul>
+<h2 id="behaviour-as-a-library"><a class="header" href="#behaviour-as-a-library">Behaviour as a library</a></h2>
+<ul>
+<li><strong>Calls block.</strong> A long simulation is the caller’s to put on a thread.</li>
+<li><strong>Only a provider uses the network</strong>, and only with the server it is given and the backend that server names, through
+the proxy that the environment names, if any. It follows no redirect. The backend is sent the token of the job, and
+never that of the account. No token or key is printed.</li>
+<li><strong>A key signs and is never sent.</strong> A provider of a backend itself signs each request with the caller’s private key, as
+qrace-backend’s <code>docs/auth.md</code> says. The key stays in the library, so a frontend written in any language can
+leave the signing to it.</li>
+<li><strong>A circuit is changed by one thread at a time</strong>, and read by any number of them while none changes it. Simulating
+holds no state between calls.</li>
+<li><strong>Errors are one type</strong>, qrace-control’s: a kind, a message, and the line and column of what a program is refused
+for.</li>
+<li><strong>qrace never takes over its host</strong>: the library does not exit the process, print, install signal
+handlers, or keep global state. Only the <code>qrace</code> command prints.</li>
+</ul>
+<h2 id="testing"><a class="header" href="#testing">Testing</a></h2>
+<ul>
+<li><strong>A program written is a program read</strong>: what a circuit writes parses back to the same tree.</li>
+<li><strong>The simulator is checked two ways</strong>: against matrices worked out apart from it for every gate, and against
+Qiskit Aer on fixtures. Python is needed to write the fixtures only.</li>
+<li><strong>What is written is what qrace-control converts</strong>: its gates give the same unitary, up to a global phase.</li>
+<li><strong>Drawings are compared with text kept in the repository.</strong></li>
+<li><strong>Jobs are sent to a stand-in</strong> for the server and its backend, over HTTP on the computer of the tests. Its private
+key, <code>crates/remote/stand-in/client_key.pem</code>, was made for the tests and opens nothing else.</li>
+</ul>
+<h2 id="what-it-is-built-from"><a class="header" href="#what-it-is-built-from">What it is built from</a></h2>
+<p>qrace is Apache-2.0.</p>
+<ul>
+<li><strong>qrace-control</strong> (Apache-2.0): the OpenQASM 3 parser and printer, the gate maths and the error type.</li>
+<li><strong>ureq</strong> (MIT or Apache-2.0) and <strong>rustls</strong> (Apache-2.0, ISC or MIT): HTTP and its encryption. Both are Rust, so a
+package needs no OpenSSL. <strong>AWS-LC</strong> (Apache-2.0 or ISC, and others), which rustls encrypts with, also signs.</li>
+<li><strong>Qiskit</strong> (Apache-2.0): its names and the look of its drawings. No code is derived from it.</li>
+</ul>
+<h2 id="risks"><a class="header" href="#risks">Risks</a></h2>
+<ul>
+<li><strong>Size</strong>: Qiskit is the work of many people over many years. Its most used parts come first.</li>
+<li><strong>Two evaluators</strong>: qrace-control converts a program to a schedule, and qrace evaluates it to instructions.
+They can come to differ on what a program means. Tests run both on the same programs.</li>
+<li><strong>Speed</strong>: a simulator written to be read is slower than one written to be fast. Its inner loops are the one
+place where speed comes first.</li>
+</ul>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../moving-from-tergite-backend.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="../sdk/getting-started.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../moving-from-tergite-backend.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="../sdk/getting-started.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr-ef4e11c1.min.js"></script>
+        <script src="../mark-09e88c2c.min.js"></script>
+        <script src="../searcher-09f2665d.js"></script>
+
+        <script src="../clipboard-1626706a.min.js"></script>
+        <script src="../highlight-abc7f01d.js"></script>
+        <script src="../book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../theme/languages-442920c5.js"></script>
+        <script src="../theme/versions-82848103.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

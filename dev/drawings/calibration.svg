@@ -1,0 +1,65 @@
+<svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 424" width="760" height="424" role="img" aria-label="The tuner goes from node to node: it writes a program, plays it, fits what was measured and keeps the value. The values become the backend&#x27;s seed file, with which it runs jobs until the next recalibration.">
+<style>
+.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
+@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--other:#37424f}}
+.drawing .paper{fill:var(--paper)}
+.drawing text{fill:var(--ink);text-anchor:middle}
+.drawing .name{font-weight:600}
+.drawing .soft{fill:var(--soft);font-size:12px}
+.drawing .left{text-anchor:start}
+.drawing .box{stroke:var(--line);stroke-width:1}
+.drawing .group{fill:var(--group);stroke:var(--edge)}
+.drawing .line{fill:none;stroke:var(--line);stroke-width:1.6}
+.drawing .dashed{stroke-dasharray:5 4}
+.drawing .tip{fill:var(--line)}
+.drawing .halo{stroke:var(--paper);stroke-width:5;paint-order:stroke;stroke-linejoin:round}
+.drawing .on-group{stroke:var(--group)}
+.drawing .sdk{fill:var(--sdk)}.drawing .control{fill:var(--control)}.drawing .tuner{fill:var(--tuner)}
+.drawing .backend{fill:var(--backend)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
+</style>
+<rect class="paper" width="760" height="424" rx="12"/>
+<rect class="box group" x="16" y="16" width="728" height="250" rx="12"/>
+<text class="name left" x="30" y="38">qrace-tuner, for one node after another</text>
+<rect class="box plain" x="36" y="62" width="170" height="60" rx="8"/>
+<text class="name" x="121" y="88">Rough values</text>
+<text class="soft" x="121" y="106">of whoever made the chip</text>
+<rect class="box tuner" x="276" y="62" width="200" height="60" rx="8"/>
+<text class="name" x="376" y="88">A program</text>
+<text class="soft" x="376" y="106">that sweeps what is sought</text>
+<rect class="box tuner" x="546" y="126" width="178" height="60" rx="8"/>
+<text class="name" x="635" y="152">A dataset</text>
+<text class="soft" x="635" y="170">what was read back</text>
+<rect class="box tuner" x="276" y="190" width="200" height="60" rx="8"/>
+<text class="name" x="376" y="216">A fit</text>
+<text class="soft" x="376" y="234">a value and its error</text>
+<rect class="box tuner" x="36" y="190" width="170" height="60" rx="8"/>
+<text class="name" x="121" y="216">The device&#x27;s values</text>
+<text class="soft" x="121" y="234">better than before</text>
+<path class="line" d="M206 92 L276 92"/>
+<path class="tip" d="M276 92 L267 96.5 L267 87.5Z"/>
+<path class="line" d="M476 92 L635 92 L635 126"/>
+<path class="tip" d="M635 126 L630.5 117 L639.5 117Z"/>
+<text class="soft halo on-group" x="610" y="82">played by qrace-control</text>
+<path class="line" d="M635 186 L635 220 L476 220"/>
+<path class="tip" d="M476 220 L485 215.5 L485 224.5Z"/>
+<path class="line" d="M276 220 L206 220"/>
+<path class="tip" d="M206 220 L215 215.5 L215 224.5Z"/>
+<path class="line" d="M121 190 L121 156 L376 156 L376 122"/>
+<path class="tip" d="M376 122 L380.5 131 L371.5 131Z"/>
+<text class="soft halo on-group" x="248.5" y="160">the next node</text>
+<rect class="box plain" x="36" y="336" width="170" height="60" rx="8"/>
+<text class="name" x="121" y="362">The seed file</text>
+<text class="soft" x="121" y="380">gates and readout</text>
+<rect class="box backend" x="300" y="336" width="200" height="60" rx="8"/>
+<text class="name" x="400" y="362">qrace-backend</text>
+<text class="soft" x="400" y="380">runs jobs with them</text>
+<path class="line" d="M121 250 L121 336"/>
+<path class="tip" d="M121 336 L116.5 327 L125.5 327Z"/>
+<text class="soft halo" x="121" y="306">once all are done</text>
+<path class="line" d="M206 366 L300 366"/>
+<path class="tip" d="M300 366 L291 370.5 L291 361.5Z"/>
+<path class="line" d="M500 366 L732 366 L732 266"/>
+<path class="tip" d="M732 266 L736.5 275 L727.5 275Z"/>
+<text class="soft halo" x="616" y="335">recalibrates when due, or when</text>
+<text class="soft halo" x="616" y="353">an administrator asks</text>
+</svg>
