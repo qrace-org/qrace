@@ -37,8 +37,8 @@ MANIFESTS = ("Cargo.toml", "Cargo.lock", "pyproject.toml", "uv.lock")
 # Prose may name any component.
 PROSE = (".md", ".svg")
 
-# A path that leaves a component's folder for another's.
-PATH_ACROSS = re.compile(r"\.\./(qrace-[a-z]+)\b")
+# A path into a component's folder. That of a Go module starts with the address of the repository, and is a name.
+PATH_ACROSS = re.compile(r"(?<!/qrace/)\b(qrace-[a-z]+)/")
 
 
 def main() -> int:
@@ -70,7 +70,9 @@ def check_boundaries(root: Path) -> list[str]:
         ).stdout
         for name in listed.splitlines():
             file = root / name
-            if file.name in ("Cargo.toml", "pyproject.toml") and file.is_file():
+            if file.is_symlink():
+                problems.extend(_check_link(file, component, root))
+            elif file.name in ("Cargo.toml", "pyproject.toml") and file.is_file():
                 problems.extend(_check_manifest(file, component, root))
             elif file.name not in MANIFESTS and file.suffix not in PROSE and file.is_file():
                 problems.extend(_check_source(file, component, root))
@@ -80,26 +82,67 @@ def check_boundaries(root: Path) -> list[str]:
 def _check_manifest(file: Path, component: str, root: Path) -> list[str]:
     """Finds the dependencies of a manifest on a component that its own may not use."""
     problems = []
-    for path in _find_paths(tomllib.loads(file.read_text(encoding="utf-8"))):
-        target = (file.parent / path).resolve()
-        if not target.is_relative_to(root):
+    manifest = tomllib.loads(file.read_text(encoding="utf-8"))
+    for path in _find_dependencies(manifest, "path"):
+        used = _find_component(file.parent / path, root)
+        if used is None:
             problems.append(f"{file.relative_to(root)}: depends on {path}, outside the repository")
-            continue
-        used = target.relative_to(root).parts[0] if target != root else ""
-        if used in ALLOWED and used != component and used not in ALLOWED[component]:
+        elif used in ALLOWED and used != component and used not in ALLOWED[component]:
             problems.append(f"{file.relative_to(root)}: {component} may not depend on {used}")
+    for address in _find_dependencies(manifest, "git"):
+        problems.append(f"{file.relative_to(root)}: depends on {address} by git")
+    for name in _find_dependency_names(manifest):
+        used = next((other for other in ALLOWED if f"{name}-".startswith(f"{other}-")), component)
+        if used != component and used not in ALLOWED[component]:
+            problems.append(f"{file.relative_to(root)}: {component} may not depend on {name}")
+    for path in _find_own_paths(manifest):
+        if _find_component(file.parent / path, root) != component:
+            problems.append(f"{file.relative_to(root)}: takes {path} for its own")
     return problems
 
 
-def _find_paths(table: dict) -> list[str]:
-    """Finds the paths of all dependencies in a manifest, however deep."""
-    paths = []
+def _check_link(file: Path, component: str, root: Path) -> list[str]:
+    target = _find_component(file, root)
+    if target == component or file.name in ("LICENSE", "NOTICE"):
+        return []
+    return [f"{file.relative_to(root)}: links to {file.readlink()}, outside its component"]
+
+
+def _find_component(path: Path, root: Path) -> str | None:
+    """Finds the folder at the root that a path leads into: none if it leads out of the repository."""
+    target = path.resolve()
+    if not target.is_relative_to(root.resolve()):
+        return None
+    parts = target.relative_to(root.resolve()).parts
+    return parts[0] if parts else ""
+
+
+def _find_dependencies(table: dict, kind: str) -> list[str]:
+    """Finds the paths or the addresses of all dependencies in a manifest, however deep."""
+    found = []
+    for value in table.values():
+        if isinstance(value, dict):
+            found.extend([value[kind]] if isinstance(value.get(kind), str) else [])
+            found.extend(_find_dependencies(value, kind))
+    return found
+
+
+def _find_dependency_names(table: dict) -> list[str]:
+    """Finds the names of all dependencies in a manifest, however deep."""
+    found = []
     for key, value in table.items():
-        if key == "path" and isinstance(value, str):
-            paths.append(value)
-        elif isinstance(value, dict):
-            paths.extend(_find_paths(value))
-    return paths
+        if isinstance(value, dict):
+            found.extend(value if key.endswith("dependencies") else _find_dependency_names(value))
+    return found
+
+
+def _find_own_paths(manifest: dict) -> list[str]:
+    """Finds the crates and the sources that a manifest says are its own."""
+    targets = [manifest.get("lib", {})]
+    for kind in ("bin", "test", "example", "bench"):
+        targets.extend(manifest.get(kind, []))
+    members = manifest.get("workspace", {}).get("members", [])
+    return [target["path"] for target in targets if "path" in target] + [member.split("*")[0] for member in members]
 
 
 def _check_source(file: Path, component: str, root: Path) -> list[str]:

@@ -23,6 +23,8 @@ from tests.utils.repository import write_files
     [
         ("qrace-tuner/Cargo.toml", '[dependencies]\ncontrol = { path = "../qrace-control/crates/rust" }'),
         ("qrace-sdk/crates/circuit/src/lib.rs", 'include_str!("../examples/bell.qasm")'),
+        ("qrace-sdk/Cargo.toml", '[workspace]\nmembers = ["crates/*"]\n[dependencies]\nqrace-control-qasm = "2027.1"'),
+        ("qrace-tuner/bindings/go/go.go", 'import "github.com/qrace-org/qrace/qrace-control/bindings/go"'),
         ("qrace-sdk/docs/design.md", "See [the backend](../../qrace-backend/README.md)."),
     ],
 )
@@ -50,6 +52,19 @@ def test_what_is_allowed_passes(name, text, tmp_path):
             '\ninclude_str!("../../qrace-control/tests/chip.json")',
             "qrace-tuner/tests/chip.rs:2: names a path into qrace-control",
         ),
+        (
+            "qrace-sdk/Cargo.toml",
+            '[[test]]\nname = "run"\npath = "../qrace-backend/tests/run.rs"',
+            "takes ../qrace-backend/tests/run.rs for its own",
+        ),
+        ("qrace-control/Cargo.toml", '[workspace]\nmembers = ["../qrace-tuner/crates/*"]', "for its own"),
+        ("qrace-sdk/Cargo.toml", '[dependencies]\njobs = { git = "https://example.org/jobs" }', "by git"),
+        (
+            "qrace-sdk/Cargo.toml",
+            '[target."cfg(unix)".dependencies]\nqrace-backend-jobs = "2027.1"',
+            "qrace-sdk may not depend on qrace-backend-jobs",
+        ),
+        ("qrace-tuner/test.sh", 'cd "$root/qrace-control/bindings"', "qrace-tuner/test.sh:1: names a path"),
     ],
 )
 def test_what_crosses_is_named(name, text, problem, tmp_path):
@@ -57,3 +72,11 @@ def test_what_crosses_is_named(name, text, problem, tmp_path):
     problems = check_boundaries(tmp_path)
     assert len(problems) == 1
     assert problem in problems[0]
+
+
+def test_a_link_into_another_component_is_named(tmp_path):
+    write_files(tmp_path, {"qrace-control/chip.json": "{}", "qrace-tuner/README.md": ""})
+    (tmp_path / "qrace-tuner/chip.json").symlink_to("../qrace-control/chip.json")
+    assert check_boundaries(tmp_path) == [
+        "qrace-tuner/chip.json: links to ../qrace-control/chip.json, outside its component"
+    ]
