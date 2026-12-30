@@ -37,16 +37,20 @@ gem install --local --no-document "$gem" "$control_gem"
 # The files that the tests and the examples read.
 cd "$repository_dir/crates/tuner/tests/chips/two_transmons"
 
-echo "The tests:"
-ruby -w -I"$ruby_dir/test" -e 'Dir["#{ARGV.shift}/*_test.rb"].each { |file| require file }' "$ruby_dir/test" --verbose
+if [ -z "${QRACE_SKIPS_TESTS:-}" ]; then
+    echo "The tests:"
+    ruby -w -I"$ruby_dir/test" -e 'Dir["#{ARGV.shift}/*_test.rb"].each { |file| require file }' "$ruby_dir/test" --verbose
+fi
 
 echo "The example:"
 ruby -w "$ruby_dir/examples/tune_qubit.rb" > "$work_dir/output.txt"
 grep -q '^rabi_oscillations: amp180 = ' "$work_dir/output.txt"
 echo "ok"
 
-echo "The minimal backend:"
-python3 "$repository_dir/examples/minimal-backend/check.py" ruby -w "$repository_dir/examples/minimal-backend/ruby/backend.rb"
+if [ -z "${QRACE_SKIPS_TESTS:-}" ]; then
+    echo "The minimal backend:"
+    python3 "$repository_dir/examples/minimal-backend/check.py" ruby -w "$repository_dir/examples/minimal-backend/ruby/backend.rb"
+fi
 
 echo "The examples of the docs:"
 for page in "$ruby_dir/README.md" "$repository_dir/docs/src/reference/ruby.md"; do

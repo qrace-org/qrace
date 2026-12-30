@@ -47,9 +47,11 @@ compile() {
 # The files that the tests and the examples read.
 cd "$repository_dir/crates/tuner/tests/chips/two_transmons"
 
-echo "The tests:"
-compile tests "$cpp_dir/tests/main.cpp" "$cpp_dir/tests/second_unit.cpp"
-"$work_dir/tests"
+if [ -z "${QRACE_SKIPS_TESTS:-}" ]; then
+    echo "The tests:"
+    compile tests "$cpp_dir/tests/main.cpp" "$cpp_dir/tests/second_unit.cpp"
+    "$work_dir/tests"
+fi
 
 echo "The example:"
 compile tune_qubit "$cpp_dir/examples/tune_qubit.cpp"
@@ -57,9 +59,11 @@ compile tune_qubit "$cpp_dir/examples/tune_qubit.cpp"
 grep -q '^rabi_oscillations: amp180 = ' "$work_dir/tune_qubit.txt"
 echo "ok"
 
-echo "The minimal backend:"
-compile backend "$repository_dir/examples/minimal-backend/cpp/backend.cpp"
-python3 "$repository_dir/examples/minimal-backend/check.py" "$work_dir/backend"
+if [ -z "${QRACE_SKIPS_TESTS:-}" ]; then
+    echo "The minimal backend:"
+    compile backend "$repository_dir/examples/minimal-backend/cpp/backend.cpp"
+    python3 "$repository_dir/examples/minimal-backend/check.py" "$work_dir/backend"
+fi
 
 echo "The examples of the docs:"
 for page in "$cpp_dir/README.md" "$repository_dir/docs/src/reference/cpp.md"; do

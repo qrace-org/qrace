@@ -30,8 +30,10 @@ else
     "$java_dir/gradlew" --project-dir "$java_dir" publish
 fi
 
-echo "The tests:"
-"$java_dir/gradlew" --project-dir "$java_dir/tests" test -Ppackages="$package_dir"
+if [ -z "${QRACE_SKIPS_TESTS:-}" ]; then
+    echo "The tests:"
+    "$java_dir/gradlew" --project-dir "$java_dir/tests" test -Ppackages="$package_dir"
+fi
 
 echo "The examples of the README:"
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' "$java_dir/build.gradle.kts")

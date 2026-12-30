@@ -39,9 +39,11 @@ compile() {
         "$@" -o "$work_dir/$program" $flags -pthread
 }
 
-echo "The tests:"
-compile tests "$cpp_dir/tests/main.cpp" "$cpp_dir/tests/second_unit.cpp"
-"$work_dir/tests"
+if [ -z "${QRACE_SKIPS_TESTS:-}" ]; then
+    echo "The tests:"
+    compile tests "$cpp_dir/tests/main.cpp" "$cpp_dir/tests/second_unit.cpp"
+    "$work_dir/tests"
+fi
 
 echo "The example:"
 compile share_time "$cpp_dir/examples/share_time.cpp"

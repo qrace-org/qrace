@@ -72,10 +72,12 @@ cp -R "$repository_dir/crates/tuner/tests/data/resonator_spectroscopy" data
 program_dir=$PWD
 cd chips/two_transmons
 
-for test in "$program_dir"/test/*_test.dart; do
-    echo "$(basename "$test"):"
-    dart run "$test"
-done
+if [ -z "${QRACE_SKIPS_TESTS:-}" ]; then
+    for test in "$program_dir"/test/*_test.dart; do
+        echo "$(basename "$test"):"
+        dart run "$test"
+    done
+fi
 
 echo "The example, compiled:"
 mkdir "$program_dir/compiled"
@@ -88,8 +90,10 @@ cp "$work_dir"/qrace_control*/lib/src/native/"$system"/* "$program_dir/compiled"
 grep -q '^rabi_oscillations: amp180 = ' "$work_dir/output.txt"
 echo "ok"
 
-echo "The minimal backend:"
-python3 "$repository_dir/examples/minimal-backend/check.py" dart run "$program_dir/bin/backend.dart"
+if [ -z "${QRACE_SKIPS_TESTS:-}" ]; then
+    echo "The minimal backend:"
+    python3 "$repository_dir/examples/minimal-backend/check.py" dart run "$program_dir/bin/backend.dart"
+fi
 
 echo "The examples of the docs:"
 for example in "$program_dir"/bin/readme*.dart "$program_dir"/bin/reference*.dart; do

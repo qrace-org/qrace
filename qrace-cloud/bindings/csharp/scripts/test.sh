@@ -45,10 +45,12 @@ build_program() {
         { cat "$work_dir/build.txt" >&2; return 1; }
 }
 
-echo "The tests:"
-build_program "$csharp_dir/examples/ShareTime.cs" "$work_dir/example"
-EXAMPLE="$work_dir/example/program.dll" dotnet test "$csharp_dir/tests" --logger "console;verbosity=normal"
-dotnet format "$csharp_dir/tests" --no-restore --verify-no-changes
+if [ -z "${QRACE_SKIPS_TESTS:-}" ]; then
+    echo "The tests:"
+    build_program "$csharp_dir/examples/ShareTime.cs" "$work_dir/example"
+    EXAMPLE="$work_dir/example/program.dll" dotnet test "$csharp_dir/tests" --logger "console;verbosity=normal"
+    dotnet format "$csharp_dir/tests" --no-restore --verify-no-changes
+fi
 
 echo "The examples of the README:"
 awk -v folder="$work_dir" '

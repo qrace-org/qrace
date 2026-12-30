@@ -48,10 +48,12 @@ if [ -s "$work_dir/pages.txt" ]; then
 fi
 echo "ok"
 
-for test in "$r_dir"/tests/*.R; do
-    echo "$(basename "$test"):"
-    TESTS_DIR="$r_dir/tests" Rscript "$test"
-done
+if [ -z "${QRACE_SKIPS_TESTS:-}" ]; then
+    for test in "$r_dir"/tests/*.R; do
+        echo "$(basename "$test"):"
+        TESTS_DIR="$r_dir/tests" Rscript "$test"
+    done
+fi
 
 echo "The cloud of the README:"
 cd "$work_dir"

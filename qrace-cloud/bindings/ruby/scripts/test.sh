@@ -31,7 +31,9 @@ trap 'rm -rf "$work_dir"' EXIT
 export GEM_HOME="$work_dir/gems"
 gem install --local --no-document "$gem"
 
-ruby -w -Itest -e 'Dir["./test/*_test.rb"].each { |file| require file }' -- --verbose
+if [ -z "${QRACE_SKIPS_TESTS:-}" ]; then
+    ruby -w -Itest -e 'Dir["./test/*_test.rb"].each { |file| require file }' -- --verbose
+fi
 
 echo "The cloud of the README:"
 cd "$work_dir"

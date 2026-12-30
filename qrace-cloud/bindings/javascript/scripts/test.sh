@@ -36,8 +36,10 @@ types="$javascript_dir/node_modules/@types"
     --types node --typeRoots "$types" examples/share-time.mjs
 echo "ok"
 
-echo "The tests:"
-node --test "$work_dir/tests/*.test.mts"
+if [ -z "${QRACE_SKIPS_TESTS:-}" ]; then
+    echo "The tests:"
+    node --test "$work_dir/tests/*.test.mts"
+fi
 
 echo "The example:"
 mkdir files

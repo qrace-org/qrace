@@ -50,14 +50,16 @@ awk '
 dart pub get --offline
 dart analyze --fatal-infos
 
-# The package may have the library of several systems.
-echo "import 'dart:ffi'; void main() => print(Abi.current());" > bin/system.dart
-system=$(dart run bin/system.dart)
-dart compile exe bin/share_time.dart -o compiled/share_time
-cp "$work_dir/qrace_cloud/lib/src/native/$system"/* compiled
+if [ -z "${QRACE_SKIPS_TESTS:-}" ]; then
+    # The package may have the library of several systems.
+    echo "import 'dart:ffi'; void main() => print(Abi.current());" > bin/system.dart
+    system=$(dart run bin/system.dart)
+    dart compile exe bin/share_time.dart -o compiled/share_time
+    cp "$work_dir/qrace_cloud/lib/src/native/$system"/* compiled
 
-echo "The tests:"
-EXAMPLE="$PWD/compiled/share_time" dart run test/cloud_test.dart
+    echo "The tests:"
+    EXAMPLE="$PWD/compiled/share_time" dart run test/cloud_test.dart
+fi
 
 echo "The cloud of the README:"
 dart run bin/readme2.dart | grep "ada@example.com"

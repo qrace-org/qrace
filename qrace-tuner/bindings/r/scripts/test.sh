@@ -56,18 +56,22 @@ echo "ok"
 # The files that the tests and the examples read.
 cd "$repository_dir/crates/tuner/tests/chips/two_transmons"
 
-for test in "$r_dir"/tests/*.R; do
-    echo "$(basename "$test"):"
-    TESTS_DIR="$r_dir/tests" Rscript "$test"
-done
+if [ -z "${QRACE_SKIPS_TESTS:-}" ]; then
+    for test in "$r_dir"/tests/*.R; do
+        echo "$(basename "$test"):"
+        TESTS_DIR="$r_dir/tests" Rscript "$test"
+    done
+fi
 
 echo "The example:"
 Rscript "$r_dir/examples/tune_qubit.R" > "$work_dir/output.txt"
 grep -q '^rabi_oscillations: amp180 = ' "$work_dir/output.txt"
 echo "ok"
 
-echo "The minimal backend:"
-python3 "$repository_dir/examples/minimal-backend/check.py" Rscript "$repository_dir/examples/minimal-backend/r/backend.R"
+if [ -z "${QRACE_SKIPS_TESTS:-}" ]; then
+    echo "The minimal backend:"
+    python3 "$repository_dir/examples/minimal-backend/check.py" Rscript "$repository_dir/examples/minimal-backend/r/backend.R"
+fi
 
 echo "The examples of the docs:"
 for page in "$r_dir/README.md" "$repository_dir/docs/src/reference/r.md"; do

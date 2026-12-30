@@ -56,18 +56,22 @@ let package = Package(
 )
 END
 
-echo "The tests:"
-swift test -Xswiftc -warnings-as-errors
+if [ -z "${QRACE_SKIPS_TESTS:-}" ]; then
+    echo "The tests:"
+    swift test -Xswiftc -warnings-as-errors
+fi
 
 echo "The example:"
 swift run --quiet program > "$work_dir/output.txt"
 grep -q '^rabi_oscillations: amp180 = ' "$work_dir/output.txt"
 echo "ok"
 
-echo "The minimal backend:"
-cp "$repository_dir/examples/minimal-backend/swift/main.swift" Sources/program/main.swift
-swift build --product program -Xswiftc -warnings-as-errors
-python3 "$repository_dir/examples/minimal-backend/check.py" "$(swift build --show-bin-path)/program"
+if [ -z "${QRACE_SKIPS_TESTS:-}" ]; then
+    echo "The minimal backend:"
+    cp "$repository_dir/examples/minimal-backend/swift/main.swift" Sources/program/main.swift
+    swift build --product program -Xswiftc -warnings-as-errors
+    python3 "$repository_dir/examples/minimal-backend/check.py" "$(swift build --show-bin-path)/program"
+fi
 
 echo "The examples of the docs, with their Package.swift:"
 awk '/^```text$/ { is_text = 1; next } /^```$/ { is_text = 0 } is_text' "$repository_dir/docs/src/reference/swift.md" |

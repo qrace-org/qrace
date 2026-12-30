@@ -42,27 +42,30 @@ compile() {
         "$@" -o "$work_dir/$program" $flags -pthread
 }
 
-echo "The tests:"
-compile tests "$cpp_dir/tests/main.cpp" "$cpp_dir/tests/second_unit.cpp"
-"$work_dir/tests" "$repository_dir"
+if [ -z "${QRACE_SKIPS_TESTS:-}" ]; then
+    echo "The tests:"
+    compile tests "$cpp_dir/tests/main.cpp" "$cpp_dir/tests/second_unit.cpp"
+    "$work_dir/tests" "$repository_dir"
 
-echo "What is to be refused by the compiler:"
-# C++20 has a character type that C++17 does not.
-for standard in c++17 c++20; do
-    printf '#include <qrace.hpp>\nint main() { qrace::QuantumCircuit circuit(1); circuit.%s; }\n' \
-        'rz(0.5, 0)' > "$work_dir/right.cpp"
-    compile right "$work_dir/right.cpp"
-    for call in 'rz(0, 0.5)' 'h(true)' "h('1')" "h(L'1')" "h(u8'1')" 'barrier(std::string("01"))' 'power(0.5)' \
-        'measure(0.5, 0)' 'append("rz", {0}, {0.5})'; do
+    echo "What is to be refused by the compiler:"
+    # C++20 has a character type that C++17 does not.
+    for standard in c++17 c++20; do
         printf '#include <qrace.hpp>\nint main() { qrace::QuantumCircuit circuit(1); circuit.%s; }\n' \
-            "$call" > "$work_dir/wrong.cpp"
-        if compile wrong "$work_dir/wrong.cpp" 2> /dev/null; then
-            echo "circuit.$call compiles in $standard" >&2
-            exit 1
-        fi
-        echo "ok      $standard: circuit.$call"
+            'rz(0.5, 0)' > "$work_dir/right.cpp"
+        compile right "$work_dir/right.cpp"
+        for call in 'rz(0, 0.5)' 'h(true)' "h('1')" "h(L'1')" "h(u8'1')" 'barrier(std::string("01"))' 'power(0.5)' \
+            'measure(0.5, 0)' 'append("rz", {0}, {0.5})'; do
+            printf '#include <qrace.hpp>\nint main() { qrace::QuantumCircuit circuit(1); circuit.%s; }\n' \
+                "$call" > "$work_dir/wrong.cpp"
+            if compile wrong "$work_dir/wrong.cpp" 2> /dev/null; then
+                echo "circuit.$call compiles in $standard" >&2
+                exit 1
+            fi
+            echo "ok      $standard: circuit.$call"
+        done
     done
-done
+fi
+
 standard=c++17
 
 echo "The example:"

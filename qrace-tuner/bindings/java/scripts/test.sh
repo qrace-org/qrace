@@ -37,9 +37,11 @@ control_dir=$(cd "$control_dir" && pwd)
 "$control_dir/bindings/java/scripts/build-libraries.sh"
 "$java_dir/gradlew" --project-dir "$control_dir/bindings/java" publish
 
-echo "The tests:"
-"$java_dir/gradlew" --project-dir "$java_dir/tests" test \
-    -Ppackages="$package_dir" -PcontrolPackages="$control_dir/bindings/java/packages"
+if [ -z "${QRACE_SKIPS_TESTS:-}" ]; then
+    echo "The tests:"
+    "$java_dir/gradlew" --project-dir "$java_dir/tests" test \
+        -Ppackages="$package_dir" -PcontrolPackages="$control_dir/bindings/java/packages"
+fi
 
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' "$java_dir/build.gradle.kts")
 class_path="$package_dir/io/github/qrace-org/qrace-tuner/$version/qrace-tuner-$version.jar"
@@ -55,9 +57,11 @@ run_program "$java_dir/examples/TuneQubit.java" > "$work_dir/output.txt"
 grep -q '^rabi_oscillations: amp180 = ' "$work_dir/output.txt"
 echo "ok"
 
-echo "The minimal backend:"
-python3 "$repository_dir/examples/minimal-backend/check.py" \
-    java --enable-native-access=ALL-UNNAMED --class-path "$class_path" "$repository_dir/examples/minimal-backend/java/Backend.java"
+if [ -z "${QRACE_SKIPS_TESTS:-}" ]; then
+    echo "The minimal backend:"
+    python3 "$repository_dir/examples/minimal-backend/check.py" \
+        java --enable-native-access=ALL-UNNAMED --class-path "$class_path" "$repository_dir/examples/minimal-backend/java/Backend.java"
+fi
 
 echo "The examples of the docs:"
 for page in "$java_dir/README.md" "$repository_dir/docs/src/reference/java.md"; do

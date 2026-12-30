@@ -41,9 +41,11 @@ dotnet pack "$control_dir/bindings/csharp/src" --output "$work_dir/control"
 export NUGET_PACKAGES="$work_dir/installed"
 export RestoreAdditionalProjectSources="$package_dir;$work_dir/control"
 
-echo "The tests:"
-dotnet test "$csharp_dir/tests" --logger "console;verbosity=normal"
-dotnet format "$csharp_dir/tests" --no-restore --verify-no-changes
+if [ -z "${QRACE_SKIPS_TESTS:-}" ]; then
+    echo "The tests:"
+    dotnet test "$csharp_dir/tests" --logger "console;verbosity=normal"
+    dotnet format "$csharp_dir/tests" --no-restore --verify-no-changes
+fi
 
 dotnet new console --framework net8.0 --no-restore --output "$work_dir/program"
 dotnet add "$work_dir/program" package Qrace.Tuner --version 2027.1.0-rc.4
@@ -67,9 +69,11 @@ run_program "$csharp_dir/examples/TuneQubit.cs" > "$work_dir/output.txt"
 grep -q '^rabi_oscillations: amp180 = ' "$work_dir/output.txt"
 echo "ok"
 
-echo "The minimal backend:"
-build_program "$repository_dir/examples/minimal-backend/csharp/Backend.cs"
-python3 "$repository_dir/examples/minimal-backend/check.py" dotnet "$work_dir/built/program.dll"
+if [ -z "${QRACE_SKIPS_TESTS:-}" ]; then
+    echo "The minimal backend:"
+    build_program "$repository_dir/examples/minimal-backend/csharp/Backend.cs"
+    python3 "$repository_dir/examples/minimal-backend/check.py" dotnet "$work_dir/built/program.dll"
+fi
 
 echo "The examples of the docs:"
 for page in "$csharp_dir/README.md" "$repository_dir/docs/src/reference/csharp.md"; do

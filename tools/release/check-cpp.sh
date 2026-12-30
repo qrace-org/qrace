@@ -11,11 +11,14 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-# Tests the C++ packages of this system as programs have them.
+# Runs the examples with the C++ packages of this system, as programs have them.
 #
 #   tools/release/check-cpp.sh <folder of the packages>
 
 set -eu
+
+# A release runs all tests in a job of their own.
+export QRACE_SKIPS_TESTS=1
 
 folder=$(cd "$1" && pwd)
 cd "$(dirname "$0")/../.."

@@ -49,17 +49,21 @@ cp -R "$repository_dir/crates/tuner/tests/chips/two_transmons" chips
 cp -R "$repository_dir/crates/tuner/tests/data/resonator_spectroscopy" data
 cd chips/two_transmons
 
-echo "The tests:"
-node --test "$work_dir/tests/*.test.mts"
+if [ -z "${QRACE_SKIPS_TESTS:-}" ]; then
+    echo "The tests:"
+    node --test "$work_dir/tests/*.test.mts"
+fi
 
 echo "The example:"
 node "$work_dir/examples/tune-qubit.mjs" > "$work_dir/output.txt"
 grep -q '^rabi_oscillations: amp180 = ' "$work_dir/output.txt"
 echo "ok"
 
-echo "The minimal backend:"
-cp "$repository_dir/examples/minimal-backend/javascript/backend.mjs" "$work_dir"
-python3 "$repository_dir/examples/minimal-backend/check.py" node "$work_dir/backend.mjs"
+if [ -z "${QRACE_SKIPS_TESTS:-}" ]; then
+    echo "The minimal backend:"
+    cp "$repository_dir/examples/minimal-backend/javascript/backend.mjs" "$work_dir"
+    python3 "$repository_dir/examples/minimal-backend/check.py" node "$work_dir/backend.mjs"
+fi
 
 echo "The examples of the docs:"
 for page in "$javascript_dir/README.md" "$repository_dir/docs/src/reference/javascript.md"; do

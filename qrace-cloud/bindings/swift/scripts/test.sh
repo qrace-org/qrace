@@ -44,8 +44,10 @@ let package = Package(
 )
 END
 
-echo "The tests:"
-swift test -Xswiftc -warnings-as-errors
+if [ -z "${QRACE_SKIPS_TESTS:-}" ]; then
+    echo "The tests:"
+    swift test -Xswiftc -warnings-as-errors
+fi
 
 echo "The example:"
 swift run --quiet program "$work_dir/files" 8011 > "$work_dir/share_time.txt"

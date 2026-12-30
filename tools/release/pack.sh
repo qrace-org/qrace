@@ -11,7 +11,7 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-# Puts together and tests a language's packages for a release, from the libraries that build.sh built on each system.
+# Puts together and tries a language's packages for a release, from the libraries that build.sh built on each system.
 #
 #   tools/release/pack.sh <language> <folder>
 #
@@ -46,8 +46,8 @@ build_package() {
     esac
 }
 
-# Installs a component's package as a user does, and runs programs with it.
-test_package() {
+# Installs a component's package as a user does, and runs the examples with it.
+try_package() {
     scripts_dir="$root_dir/qrace-$1/bindings/$language/scripts"
     if [ -e "$scripts_dir/test-package.sh" ]; then
         "$scripts_dir/test-package.sh" "$2"
@@ -79,13 +79,15 @@ for archive in "$folder"/libraries-*.tar.gz; do
     tar -xzf "$archive" -C "$root_dir"
 done
 export QRACE_KEEPS_LIBRARIES=1
+# A release runs all tests in a job of their own.
+export QRACE_SKIPS_TESTS=1
 
 components="sdk control tuner cloud"
 # The other modules of Go have no package yet.
 [ "$language" != go ] || components=sdk
 for component in $components; do
     package=$(build_package "$component")
-    test_package "$component" "$package"
+    try_package "$component" "$package"
     collect_package "$package"
 done
 if [ "$language" = java ]; then
