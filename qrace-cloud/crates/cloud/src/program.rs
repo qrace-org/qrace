@@ -13,9 +13,11 @@
 //! The command line of the program `qrace-cloud`, which `qrace cloud` runs.
 
 use std::ffi::OsString;
+use std::io::stdout;
 use std::path::{Path, PathBuf};
 
-use clap::{Parser, Subcommand};
+use clap::{CommandFactory, Parser, Subcommand};
+use clap_complete::Shell;
 use tokio::runtime::Runtime;
 use tracing_subscriber::EnvFilter;
 
@@ -60,6 +62,18 @@ enum Command {
     /// Print the OpenAPI description of the API.
     #[command(after_help = "Example:\n  qrace cloud openapi > openapi.json")]
     Openapi,
+    /// Print what lets a shell complete these commands as they are typed.
+    #[command(after_help = "Example:\n  source <(qrace-cloud completions zsh)")]
+    Completions {
+        /// The shell they are for.
+        shell: Shell,
+    },
+    /// Write the pages of the manual to a folder, for an installer to put in place.
+    #[command(hide = true)]
+    Manual {
+        /// The folder, which must exist.
+        folder: PathBuf,
+    },
 }
 
 /// Does what a command line says, of which the first word is the program, and gives the status to exit with.
@@ -104,6 +118,12 @@ async fn run_command(command: Command) -> Result<(), Box<dyn std::error::Error>>
             println!("{}", write_openapi());
             Ok(())
         }
+        Command::Completions { shell } => {
+            let mut arguments = Arguments::command();
+            clap_complete::generate(shell, &mut arguments, "qrace-cloud", &mut stdout());
+            Ok(())
+        }
+        Command::Manual { folder } => Ok(clap_mangen::generate_to(Arguments::command(), folder)?),
     }
 }
 

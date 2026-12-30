@@ -12,6 +12,8 @@ publish.workspace = true
 axum = { workspace = true, features = ["multipart", "ws"] }
 chrono.workspace = true
 clap = { version = "4", features = ["derive", "env"] }
+clap_complete = "4"
+clap_mangen = "0.3"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 qrace-cloud-accounts.workspace = true
 qrace-cloud-db.workspace = true
