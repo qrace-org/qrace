@@ -101,7 +101,7 @@ def draw_cloud() -> Drawing:
     """Draws who connects to a cloud, and what it keeps."""
     drawing = Drawing(
         "cloud",
-        "People in browsers, their programs and the backends of the devices all connect to the cloud. It keeps people, "
+        "People in browsers, their programs and the backends of the chips all connect to the cloud. It keeps people, "
         "projects and jobs in a database, and circuits and results in files.",
         760,
         330,
@@ -114,10 +114,10 @@ def draw_cloud() -> Drawing:
     )
     database = drawing.box(290, 206, 180, 44, "The database", "people, projects, jobs")
     drawing.box(290, 258, 180, 44, "Files", "circuits and results")
-    drawing.group(550, 16, 194, 104, "A laboratory")
-    first = drawing.box(566, 48, 162, 56, "qrace-backend", "and its devices", kind="backend")
-    drawing.group(550, 134, 194, 104, "Another")
-    second = drawing.box(566, 166, 162, 56, "qrace-backend", "and its devices", kind="backend")
+    drawing.group(550, 16, 194, 104, "Beside one chip")
+    first = drawing.box(566, 48, 162, 56, "qrace-backend", "and its chip", kind="backend")
+    drawing.group(550, 134, 194, 104, "Beside another")
+    second = drawing.box(566, 166, 162, 56, "qrace-backend", "and its chip", kind="backend")
     drawing.arrow([browser.point("right"), (290, 58)])
     drawing.arrow([program.point("right"), (290, 158)])
     drawing.arrow([first.point("left"), (470, 76)])

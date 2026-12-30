@@ -158,14 +158,14 @@ def draw_machines() -> Drawing:
     drawing.text(20, 334, "A cloud, with accounts and several chips", "name left")
     sdk = drawing.box(36, 410, 160, 60, "Their computers", "with qrace-sdk", kind="sdk")
     cloud = drawing.box(276, 410, 190, 60, "qrace-cloud", "on the internet", kind="cloud")
-    drawing.group(520, 346, 224, 90, "One laboratory")
+    drawing.group(520, 346, 224, 90, "Beside one chip")
     first = drawing.box(536, 374, 190, 50, "qrace-backend", "and its chip", kind="backend")
-    drawing.group(520, 450, 224, 90, "Another")
+    drawing.group(520, 450, 224, 90, "Beside another")
     second = drawing.box(536, 478, 190, 50, "qrace-backend", "and its chip", kind="backend")
     drawing.arrow([sdk.point("right"), cloud.point("left")], "tokens")
     drawing.arrow([first.point("left"), (494, 399), (494, 430), cloud.point("right", 0.33)])
     drawing.arrow([second.point("left"), (494, 503), (494, 450), cloud.point("right", 0.67)])
-    drawing.text(320, 500, "The laboratories connect to it, and open no port")
+    drawing.text(320, 500, "The backends connect to it, and open no port")
     return drawing
 
 

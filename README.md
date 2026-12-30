@@ -10,7 +10,7 @@ Software for running a quantum computer, from a circuit in your program to the p
 | [`qrace-control`](./qrace-control) | A library that plays circuits on Qblox instruments, or on `qrace-twin`, a simulated chip |
 | [`qrace-tuner`](./qrace-tuner) | A library that calibrates a chip |
 | [`qrace-backend`](./qrace-backend) | A server that takes circuits as jobs and runs them |
-| [`qrace-cloud`](./qrace-cloud) | A server through which people send jobs over the internet, to the chips of one laboratory or several |
+| [`qrace-cloud`](./qrace-cloud) | A server that puts many chips behind one interface, to which people send jobs over the internet |
 
 The libraries work in Python, JavaScript and TypeScript, Java, C#, C++, Go, R, Swift, Dart, Ruby, Rust and C.
 

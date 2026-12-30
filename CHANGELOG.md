@@ -26,9 +26,9 @@ The first release, 2027.1.0. It has been tried on simulated instruments only.
   for tergite-frontend or for clients with registered keys.
 - **qrace-backend** runs jobs at `meas_level` 0, 1 and 2, and keeps all that a job measured in a `.npz` file, which numpy
   opens.
-- **qrace-cloud** takes jobs over the internet, for the chips of one laboratory or several, from people who sign in with their
-  organization: with projects, time on the chips, bookings, requests and notices, over a documented HTTP API. The backends
-  connect to it, so a laboratory opens no port.
+- **qrace-cloud** puts many chips behind one interface on the internet, for people who sign in with their organization: with
+  projects, time on the chips, bookings, requests and notices, over a documented HTTP API. The backends connect to it, and open
+  no port.
 - All libraries work in Python, JavaScript and TypeScript, Java, C#, C++, Go, R, Swift, Dart, Ruby, Rust and C, with
   [the same capabilities](./docs/src/languages.md).
 - The command `qrace` draws, runs and formats circuits and starts the other components, with help, a manual and

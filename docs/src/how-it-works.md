@@ -15,7 +15,7 @@ that comes back are weak microwaves. qrace is what stands between that chip and 
 - **qrace-twin** stands in for the instruments and the chip. The programs above cannot tell the difference, so all of
   qrace runs on a laptop.
 - **qrace-cloud** is a server on the internet. It gives people accounts and projects, and passes their circuits on to the
-  backends of several laboratories.
+  backends of many chips.
 
 Each part knows only those below it. The SDK does not know the instruments, and the control library does not know who
 sent a circuit. What the SDK and the backend say to each other is [OpenQASM 3](https://openqasm.com), the common language
