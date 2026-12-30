@@ -92,6 +92,7 @@ pub struct Links {
     open: Mutex<HashMap<String, Vec<Arc<Link>>>>,
 }
 
+/// A WebSocket to a backend, as those who ask something use it.
 #[derive(Debug)]
 struct Link {
     messages: mpsc::Sender<Message>,
@@ -99,6 +100,7 @@ struct Link {
     waiting: Mutex<Option<HashMap<Uuid, mpsc::Sender<Part>>>>,
 }
 
+/// A part of an answer.
 #[derive(Debug)]
 enum Part {
     Head(AnswerHead),
@@ -106,6 +108,7 @@ enum Part {
     End,
 }
 
+/// What goes before the body of a request.
 #[derive(Debug, Serialize)]
 struct RequestHead {
     id: Uuid,
@@ -114,6 +117,7 @@ struct RequestHead {
     headers: BTreeMap<String, String>,
 }
 
+/// What comes before the body of an answer.
 #[derive(Debug, Deserialize)]
 struct AnswerHead {
     id: Uuid,
@@ -301,12 +305,14 @@ impl Links {
         reason
     }
 
+    /// The newest link of a device.
     fn find(&self, device: &str) -> Option<Arc<Link>> {
         lock(&self.open).get(device)?.last().cloned()
     }
 }
 
 impl Link {
+    /// Gives where the parts of an answer will come out.
     fn expect_answer(&self, id: Uuid) -> Result<mpsc::Receiver<Part>, DeviceError> {
         let (sender, parts) = mpsc::channel(WAITING_MESSAGES);
         lock(&self.waiting)
@@ -332,6 +338,7 @@ impl Link {
     }
 }
 
+/// Sends messages in their order, until the link is lost, and gives why it was.
 async fn send_messages(
     mut sink: SplitSink<WebSocket, Message>,
     mut messages: mpsc::Receiver<Message>,
@@ -344,6 +351,7 @@ async fn send_messages(
     "it was closed here".to_owned()
 }
 
+/// Hands answers to those who wait for them, until the link is lost, and gives why it was.
 async fn take_answers(mut stream: SplitStream<WebSocket>, link: &Link) -> String {
     loop {
         let message = match tokio::time::timeout(MAX_SILENCE, stream.next()).await {
@@ -427,6 +435,7 @@ fn read_detail(body: &[u8]) -> String {
     }
 }
 
+/// Takes a lock that nobody holds for long.
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().expect("no holder of the lock panics")
 }

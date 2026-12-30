@@ -62,6 +62,7 @@ pub struct UserPatch {
     is_active: Option<bool>,
 }
 
+/// Which users to list.
 #[derive(Debug, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
 pub struct Search {

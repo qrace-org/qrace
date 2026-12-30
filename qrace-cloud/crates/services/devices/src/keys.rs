@@ -160,6 +160,7 @@ fn make_key(file: &Path) -> Result<RsaPrivateKey, KeyError> {
     Ok(key)
 }
 
+/// Refuses a key that is too short to be safe.
 fn check_size<K: PublicKeyParts>(key: Result<K, String>) -> Result<K, String> {
     let key = key?;
     let bits = key.n().bits();

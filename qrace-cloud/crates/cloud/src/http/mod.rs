@@ -152,6 +152,7 @@ pub enum StartError {
     Listen(SocketAddr, std::io::Error),
 }
 
+/// The description of the API, but for its paths.
 #[derive(OpenApi)]
 #[openapi(
     info(title = "qrace-cloud", description = "Shares quantum devices over the internet"),
@@ -382,6 +383,7 @@ fn list_file_routes() -> OpenApiRouter<Arc<Shared>> {
         .routes(routes!(uploads::get_circuits))
 }
 
+/// Ends a request that takes longer than this.
 fn limit_time(seconds: u64) -> TimeoutLayer {
     TimeoutLayer::with_status_code(StatusCode::REQUEST_TIMEOUT, Duration::from_secs(seconds))
 }

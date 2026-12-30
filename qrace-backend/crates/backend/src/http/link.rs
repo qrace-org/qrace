@@ -55,6 +55,7 @@ pub struct Link {
     max_delay: Duration,
 }
 
+/// What comes before the body of a request.
 #[derive(Debug, Deserialize)]
 struct RequestHead {
     id: Uuid,
@@ -65,6 +66,7 @@ struct RequestHead {
     headers: BTreeMap<String, String>,
 }
 
+/// What goes before the body of an answer.
 #[derive(Debug, Serialize)]
 struct AnswerHead {
     id: Uuid,
@@ -193,6 +195,7 @@ async fn answer(api: Router, head: RequestHead, body: Vec<u8>, answers: mpsc::Se
     let _ = send_answer(id, response, &answers).await;
 }
 
+/// The request, as if it had come over HTTP.
 fn build_request(head: RequestHead, body: Vec<u8>) -> Result<Request<Body>, axum::http::Error> {
     let mut request = Request::builder()
         .method(head.method.as_str())
@@ -235,10 +238,12 @@ async fn send_answer(
     answers.send(join_piece(id, &[])).await
 }
 
+/// The message with a piece of a body.
 fn join_piece(id: Uuid, piece: &[u8]) -> Message {
     Message::binary([id.as_bytes(), piece].concat())
 }
 
+/// The id and the piece in a message, or none if it is too short for an id.
 fn split_piece(message: &[u8]) -> Option<(Uuid, &[u8])> {
     let (id, piece) = message.split_at_checked(ID_LENGTH)?;
     Some((Uuid::from_slice(id).ok()?, piece))

@@ -65,6 +65,7 @@ pub struct Devices {
 }
 
 impl Devices {
+    /// The devices in a database, of which those that are configured are there.
     #[must_use]
     pub fn new(db: Db, configs: &[DeviceConfig]) -> Self {
         let mut names: Vec<String> = configs.iter().map(|config| config.name.clone()).collect();
@@ -240,12 +241,14 @@ impl Devices {
         Ok(())
     }
 
+    /// Tells those who watch that a device has changed.
     fn tell_of(&self, name: &str) {
         // It fails if nobody watches.
         let _ = self.news.send(name.to_owned());
     }
 }
 
+/// A device from its row.
 fn read_device(row: &AnyRow, is_linked: impl Fn(&str) -> bool) -> Result<Device, DeviceError> {
     let mut properties: Properties = read_json(row.try_get("properties")?)?;
     for name in OWN_FIELDS {
@@ -262,10 +265,12 @@ fn read_device(row: &AnyRow, is_linked: impl Fn(&str) -> bool) -> Result<Device,
     })
 }
 
+/// Reads the JSON of a column.
 fn read_json<T: serde::de::DeserializeOwned>(text: &str) -> Result<T, DeviceError> {
     serde_json::from_str(text).map_err(|error| DeviceError::Unreadable(error.to_string()))
 }
 
+/// The JSON for a column.
 fn write_json(value: &impl Serialize) -> String {
     serde_json::to_string(value).expect("what a device tells is plain data")
 }

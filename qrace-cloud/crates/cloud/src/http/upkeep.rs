@@ -286,6 +286,7 @@ impl Shared {
         Ok(StatusCode::NO_CONTENT)
     }
 
+    /// Asks a device for its recipes.
     async fn find_recipes(&self, device: &str, admin: &Admin) -> Result<Vec<Recipe>, ApiError> {
         let request = Request::new("GET", "/recalibration/recipes");
         let answer = self

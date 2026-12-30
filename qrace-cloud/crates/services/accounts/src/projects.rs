@@ -63,6 +63,7 @@ pub struct Projects {
 }
 
 impl Projects {
+    /// The projects in a database.
     #[must_use]
     pub fn new(db: Db) -> Self {
         Self { db }
@@ -405,6 +406,7 @@ impl Projects {
         Ok(())
     }
 
+    /// Creates a project in a transaction of its own.
     async fn insert(
         &self,
         name: &str,
@@ -483,6 +485,7 @@ pub(crate) async fn insert_member(
     Ok(())
 }
 
+/// A project from its row.
 fn read_project(row: &AnyRow) -> Result<Project, sqlx::Error> {
     Ok(Project {
         id: row.try_get("id")?,
@@ -506,6 +509,7 @@ pub(crate) fn to_microseconds(seconds: f64) -> i64 {
     (seconds * MICROSECONDS).round() as i64
 }
 
+/// Seconds, as the API has them.
 #[expect(
     clippy::cast_precision_loss,
     reason = "no project has so much time that a microsecond is lost"

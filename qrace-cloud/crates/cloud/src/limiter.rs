@@ -26,6 +26,7 @@ pub struct Limiter<Key> {
     minute: Mutex<Minute<Key>>,
 }
 
+/// What was asked for in one minute.
 #[derive(Debug)]
 struct Minute<Key> {
     began: Instant,
@@ -33,6 +34,7 @@ struct Minute<Key> {
 }
 
 impl<Key: Eq + Hash> Limiter<Key> {
+    /// A limiter that lets each one ask this often in a minute.
     pub fn new(max_per_minute: u32) -> Self {
         let minute = Minute {
             began: Instant::now(),

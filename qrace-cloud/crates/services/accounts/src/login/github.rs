@@ -45,11 +45,13 @@ struct TokenAnswer {
     error_description: Option<String>,
 }
 
+/// What GitHub tells of an account.
 #[derive(Deserialize)]
 struct Account {
     id: u64,
 }
 
+/// An email of an account.
 #[derive(Deserialize)]
 struct Email {
     email: String,
@@ -58,6 +60,7 @@ struct Email {
 }
 
 impl GitHub {
+    /// A client of GitHub, or of a server of the same kind.
     pub(super) fn new(
         config: &ProviderConfig,
         url: &Url,
@@ -122,12 +125,14 @@ impl GitHub {
         })
     }
 
+    /// Asks GitHub's API for something of the one whom the token is for.
     async fn get<T: DeserializeOwned>(&self, url: &Url, token: &str) -> Result<T, String> {
         let request =
             http::Request::get(url.as_str()).header("authorization", format!("Bearer {token}"));
         self.ask(request.body(Vec::new())).await
     }
 
+    /// Sends a request, and reads the JSON of its answer.
     async fn ask<T: DeserializeOwned>(
         &self,
         request: http::Result<HttpRequest>,

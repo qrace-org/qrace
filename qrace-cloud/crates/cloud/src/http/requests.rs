@@ -100,6 +100,7 @@ pub struct Decision {
     answer: String,
 }
 
+/// Which requests to list.
 #[derive(Debug, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
 pub struct RequestQuery {

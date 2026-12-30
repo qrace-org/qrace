@@ -68,6 +68,7 @@ pub struct TestProvider {
     server: JoinHandle<()>,
 }
 
+/// A provider of logins, as its routes share it.
 #[derive(Debug)]
 struct Provider {
     url: String,
@@ -76,6 +77,7 @@ struct Provider {
     codes: Mutex<HashMap<String, HashMap<String, String>>>,
 }
 
+/// The fields of a form, or of a query.
 type Fields = HashMap<String, String>;
 
 impl TestProvider {
@@ -127,6 +129,7 @@ impl Drop for TestProvider {
     }
 }
 
+/// The description that OpenID clients ask for first.
 async fn describe(State(provider): State<Arc<Provider>>) -> Json<Value> {
     let url = &provider.url;
     Json(json!({
@@ -140,6 +143,7 @@ async fn describe(State(provider): State<Arc<Provider>>) -> Json<Value> {
     }))
 }
 
+/// The public keys, by which its tokens are verified.
 async fn list_keys() -> Json<Value> {
     let public = SigningKey::from_bytes(&KEY).verifying_key();
     let x = URL_SAFE_NO_PAD.encode(public.as_bytes());
@@ -194,6 +198,7 @@ async fn give_token(
     Json(answer).into_response()
 }
 
+/// Whether a client shows its secret, in either of the ways that are allowed.
 fn shows_secret(headers: &HeaderMap, form: &Fields) -> bool {
     let encode =
         |text: &str| url::form_urlencoded::byte_serialize(text.as_bytes()).collect::<String>();
@@ -211,6 +216,7 @@ fn shows_secret(headers: &HeaderMap, form: &Fields) -> bool {
             .is_some_and(|secret| secret == CLIENT_SECRET)
 }
 
+/// The token that says who signed in, with a fault if the test wants one.
 fn sign_claims(url: &str, person: &Person, nonce: &str, fault: Fault) -> String {
     let now = Utc::now().timestamp();
     let mut claims = json!({
@@ -242,10 +248,12 @@ fn sign_claims(url: &str, person: &Person, nonce: &str, fault: Fault) -> String 
     )
 }
 
+/// The account, as GitHub tells it.
 async fn get_account(State(provider): State<Arc<Provider>>) -> Json<Value> {
     Json(json!({"id": provider.now.lock().expect("no panic").0.subject, "login": "someone"}))
 }
 
+/// The emails of the account, as GitHub lists them.
 async fn list_emails(State(provider): State<Arc<Provider>>) -> Json<Value> {
     let person = provider.now.lock().expect("no panic").0.clone();
     let is_checked = person.is_email_checked == Some(true);

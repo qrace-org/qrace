@@ -79,6 +79,7 @@ struct Settings {
     api_url: Option<Url>,
 }
 
+/// The kinds of providers, as a configuration names them.
 #[derive(Deserialize)]
 #[serde(rename_all = "lowercase")]
 enum KindName {
@@ -97,6 +98,7 @@ pub(super) struct Provider {
     kind: Kind,
 }
 
+/// What talks to a provider of each kind.
 #[derive(Debug)]
 #[expect(clippy::large_enum_variant, reason = "a cloud has a few of them")]
 enum Kind {
@@ -105,11 +107,13 @@ enum Kind {
 }
 
 impl Secret {
+    /// Hides a text.
     #[must_use]
     pub fn new(text: impl Into<String>) -> Self {
         Self(text.into())
     }
 
+    /// The text itself, for the provider that it is for.
     pub(super) fn reveal(&self) -> &str {
         &self.0
     }
@@ -199,10 +203,12 @@ impl Provider {
         Ok(Self { config, kind })
     }
 
+    /// What people know the provider by.
     pub(super) fn title(&self) -> &str {
         &self.config.title
     }
 
+    /// Whether a login of this provider is that of the user who has its email.
     pub(super) fn is_linked_by_email(&self) -> bool {
         self.config.is_linked_by_email
     }
@@ -249,6 +255,7 @@ impl Provider {
         })
     }
 
+    /// Whether someone with this email may sign in.
     fn lets_in(&self, email: &str) -> bool {
         let domains = &self.config.email_domains;
         let own = email.rsplit_once('@').map(|(_, domain)| domain);
@@ -260,6 +267,7 @@ impl Provider {
             })
     }
 
+    /// The error of a login that the provider did not carry out.
     fn fail(&self, reason: String) -> AccountError {
         AccountError::Provider {
             provider: self.config.title.clone(),
@@ -291,10 +299,12 @@ fn check_encrypted(url: &Url) -> Result<(), String> {
     }
 }
 
+/// Where GitHub is.
 fn get_github_url() -> Url {
     "https://github.com".parse().expect("an address")
 }
 
+/// Where the API of GitHub is.
 fn get_github_api_url() -> Url {
     "https://api.github.com".parse().expect("an address")
 }

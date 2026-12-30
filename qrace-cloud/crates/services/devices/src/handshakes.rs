@@ -34,6 +34,7 @@ pub struct Handshakes {
 }
 
 impl Handshakes {
+    /// Verifies with these keys, by the names of the devices.
     #[must_use]
     pub fn new(keys: HashMap<String, DeviceKey>) -> Self {
         Self {
@@ -64,6 +65,7 @@ impl Handshakes {
             && self.use_once(&format!("{name}-{id}"), signed_at, now)
     }
 
+    /// Whether a signed id is new, which is noted until its signature is too old to be of use.
     fn use_once(&self, id: &str, signed_at: f64, now: f64) -> bool {
         let mut used = self.used.lock().expect("no holder of the lock panics");
         used.retain(|_, signed_at| now - *signed_at < MAX_AGE);

@@ -98,6 +98,7 @@ pub struct Cancellation {
     reason: Option<String>,
 }
 
+/// Which jobs to list.
 #[derive(Debug, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
 pub struct Which {

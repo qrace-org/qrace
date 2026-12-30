@@ -38,6 +38,7 @@ pub(super) enum HttpError {
 }
 
 impl Client {
+    /// A client for the servers of providers.
     pub(super) fn new() -> Result<Self, String> {
         let client = reqwest::Client::builder()
             // A provider that sends the cloud elsewhere could have it ask a server that only the cloud reaches.

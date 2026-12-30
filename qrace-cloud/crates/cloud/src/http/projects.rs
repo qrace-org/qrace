@@ -121,6 +121,7 @@ pub struct NewMember {
     email: String,
 }
 
+/// Whose projects to list.
 #[derive(Debug, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
 pub struct Whose {
@@ -363,6 +364,7 @@ pub async fn remove_member(
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// Refuses a name or a description that is too long, or no name.
 pub(super) fn check_texts(name: Option<&str>, description: Option<&str>) -> Result<(), ApiError> {
     if let Some(name) = name {
         check_length("name", name, MAX_NAME)?;
@@ -374,6 +376,7 @@ pub(super) fn check_texts(name: Option<&str>, description: Option<&str>) -> Resu
     )
 }
 
+/// Refuses what is no time that a project can get.
 pub(super) fn check_time(seconds: f64) -> Result<(), ApiError> {
     if (0.0..=MAX_QPU_SECONDS).contains(&seconds) {
         return Ok(());

@@ -70,6 +70,7 @@ pub struct Jobs {
 }
 
 impl Jobs {
+    /// The jobs in a database.
     #[must_use]
     pub fn new(db: Db) -> Self {
         Self {
@@ -84,6 +85,7 @@ impl Jobs {
         self.news.subscribe()
     }
 
+    /// Tells those who watch that a job of a user has come further.
     fn tell_of(&self, job_id: &str, user_id: Option<String>) {
         if let Some(user_id) = user_id {
             let job_id = job_id.to_owned();
@@ -371,6 +373,7 @@ impl Jobs {
             .await
     }
 
+    /// The ids of the jobs of a device that meet a condition and have not changed since a time, the oldest first.
     async fn find_ids(
         &self,
         device: &str,
@@ -422,6 +425,7 @@ impl Jobs {
     }
 }
 
+/// A job from its row.
 fn read_job(row: &AnyRow) -> Result<Job, JobError> {
     let status: String = row.try_get("status")?;
     let delivery: String = row.try_get("delivery")?;
@@ -467,6 +471,7 @@ fn spoiled(column: &str) -> JobError {
     .into()
 }
 
+/// Whole microseconds, as the database has them.
 #[expect(
     clippy::cast_possible_truncation,
     reason = "a number that is too large becomes the largest"
@@ -475,6 +480,7 @@ fn to_microseconds(seconds: f64) -> i64 {
     (seconds * MICROSECONDS).round() as i64
 }
 
+/// Seconds, as the API has them.
 #[expect(
     clippy::cast_precision_loss,
     reason = "no job runs so long that a microsecond is lost"

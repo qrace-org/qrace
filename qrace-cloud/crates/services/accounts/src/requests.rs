@@ -50,6 +50,7 @@ pub enum Wish {
     Membership { project_id: String },
 }
 
+/// What has become of a request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RequestStatus {
     Pending,
@@ -94,6 +95,7 @@ pub struct Requests {
 }
 
 impl RequestStatus {
+    /// The word for it, in the database and in the API.
     #[must_use]
     pub fn name(self) -> &'static str {
         match self {
@@ -104,6 +106,7 @@ impl RequestStatus {
         }
     }
 
+    /// The status that a word is for, if there is one.
     fn from_name(name: &str) -> Option<Self> {
         [
             Self::Pending,
@@ -117,6 +120,7 @@ impl RequestStatus {
 }
 
 impl Wish {
+    /// The word for its kind, in the database and in the API.
     #[must_use]
     pub fn kind(&self) -> &'static str {
         match self {
@@ -138,6 +142,7 @@ impl Wish {
         }
     }
 
+    /// The time that it asks for, if it does.
     fn qpu_seconds(&self) -> Option<f64> {
         match self {
             Self::NewProject { qpu_seconds, .. } | Self::Time { qpu_seconds, .. } => {
@@ -149,6 +154,7 @@ impl Wish {
 }
 
 impl Requests {
+    /// The requests in a database.
     #[must_use]
     pub fn new(db: Db) -> Self {
         Self {
@@ -459,6 +465,7 @@ async fn grant(
     Ok(())
 }
 
+/// A request from its row.
 fn read_request(row: &AnyRow) -> Result<Request, sqlx::Error> {
     let kind: String = row.try_get("kind")?;
     let status: String = row.try_get("status")?;
@@ -479,6 +486,7 @@ fn read_request(row: &AnyRow) -> Result<Request, sqlx::Error> {
     })
 }
 
+/// What a row asks for, whose kind is known.
 fn read_wish(row: &AnyRow, kind: &str) -> Result<Wish, sqlx::Error> {
     let get_seconds = || row.try_get("qpu_us").map(to_seconds);
     match kind {

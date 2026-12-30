@@ -40,6 +40,7 @@ const MAX_LINK_MESSAGE: usize = 1024 * 1024;
 /// The longest event: one of a job, and what is around it.
 const MAX_EVENT: usize = MAX_UPDATE + 1024;
 
+/// Something that a backend tells.
 #[derive(Debug, Deserialize)]
 struct Event {
     id: String,
@@ -48,6 +49,7 @@ struct Event {
     data: Box<RawValue>,
 }
 
+/// What a backend is told of its event.
 #[derive(Debug, Serialize)]
 struct Reply {
     id: String,
@@ -96,6 +98,7 @@ pub async fn keep_link(
     }))
 }
 
+/// Refuses a connection that the backend of the device has not signed.
 fn check_backend(shared: &Shared, device: &str, headers: &HeaderMap) -> Result<(), ApiError> {
     if shared.handshakes.is_from(device, headers) {
         return Ok(());
@@ -106,6 +109,7 @@ fn check_backend(shared: &Shared, device: &str, headers: &HeaderMap) -> Result<(
     ))
 }
 
+/// Keeps when a device was online last. A fault is logged, as the link does not depend on it.
 async fn note_online(shared: &Shared, device: &str) {
     if let Err(error) = shared.devices.note_online(device).await {
         tracing::error!("when {device} was online is not kept: {error}");
@@ -157,6 +161,7 @@ async fn answer_event(shared: &Shared, device: &str, text: &str) -> Result<Reply
     }
 }
 
+/// Keeps what an event says.
 async fn handle_event(shared: &Shared, device: &str, event: &Event) -> Result<(), JobError> {
     let devices = &shared.devices;
     match event.name.as_str() {
@@ -180,6 +185,7 @@ async fn handle_event(shared: &Shared, device: &str, event: &Event) -> Result<()
     }
 }
 
+/// Reads the data of an event.
 fn read_data<T: DeserializeOwned>(data: &RawValue) -> Result<T, DeviceError> {
     serde_json::from_str(data.get()).map_err(|error| DeviceError::Unreadable(error.to_string()))
 }
@@ -195,6 +201,7 @@ fn check_name(device: &str, name: &str) -> Result<(), DeviceError> {
 }
 
 impl Reply {
+    /// The reply to an event that is not kept, with the reason.
     fn refuse(id: String, detail: String) -> Self {
         Self {
             id,

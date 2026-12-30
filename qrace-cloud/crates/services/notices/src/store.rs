@@ -65,6 +65,7 @@ impl From<sqlx::Error> for NoticeError {
 }
 
 impl Notices {
+    /// The notices in a database.
     #[must_use]
     pub fn new(db: Db) -> Self {
         Self {
@@ -328,6 +329,7 @@ impl Notices {
         Ok(())
     }
 
+    /// Gets a notice.
     async fn get(&self, id: &str) -> Result<Notice, NoticeError> {
         let row = sqlx::query("SELECT notices.*, 0 AS is_read FROM notices WHERE id = $1")
             .bind(id)
@@ -336,6 +338,7 @@ impl Notices {
         Ok(read_notice(&row.ok_or(NoticeError::NotFound)?)?)
     }
 
+    /// Keeps a notice.
     async fn insert(
         &self,
         user_id: Option<&str>,
@@ -367,11 +370,13 @@ impl Notices {
         Ok(id)
     }
 
+    /// Whether a user gets notices of a kind by mail.
     async fn wants_mail(&self, user_id: &str, kind: NoticeKind) -> Result<bool, NoticeError> {
         Ok(kind == NoticeKind::Account || !self.get_mail_refusals(user_id).await?.contains(&kind))
     }
 }
 
+/// A notice from its row.
 fn read_notice(row: &AnyRow) -> Result<Notice, sqlx::Error> {
     let kind: String = row.try_get("kind")?;
     let severity: String = row.try_get("severity")?;

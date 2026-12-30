@@ -80,6 +80,7 @@ impl<S: Send + Sync> FromRequestParts<S> for Part {
     }
 }
 
+/// How many a page has if nobody says.
 fn get_default_limit() -> i64 {
     50
 }

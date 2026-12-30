@@ -171,10 +171,12 @@ impl Default for Limits {
     }
 }
 
+/// The folder of the cloud's files, if none is named.
 fn get_default_folder() -> PathBuf {
     PathBuf::from("qrace-cloud")
 }
 
+/// Where the cloud listens, if nothing else is said: on this computer only.
 fn get_default_address() -> SocketAddr {
     SocketAddr::from((Ipv4Addr::LOCALHOST, 8012))
 }

@@ -52,6 +52,7 @@ impl TestDatabase {
     }
 }
 
+/// Creates an empty database on a PostgreSQL server, and gives its URL.
 async fn create_on_server(server: &str, name: Option<&str>) -> String {
     let name = format!("test{}", name.expect("a name in letters").replace('.', "_"));
     let options: PgConnectOptions = server.parse().expect("the URL of a server");

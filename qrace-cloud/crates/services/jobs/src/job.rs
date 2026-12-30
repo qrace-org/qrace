@@ -159,6 +159,7 @@ impl JobStatus {
         }
     }
 
+    /// The one that a word is for, if there is any.
     pub(crate) fn from_name(name: &str) -> Option<Self> {
         let all = [
             Self::Pending,
@@ -177,6 +178,7 @@ impl Delivery {
         matches!(self, Self::Sent | Self::Delivered)
     }
 
+    /// The word for it in the database.
     pub(crate) fn name(self) -> &'static str {
         match self {
             Self::Awaited => "awaited",
@@ -186,6 +188,7 @@ impl Delivery {
         }
     }
 
+    /// The one that a word is for, if there is any.
     pub(crate) fn from_name(name: &str) -> Option<Self> {
         let all = [Self::Awaited, Self::Waiting, Self::Sent, Self::Delivered];
         all.into_iter().find(|delivery| delivery.name() == name)
@@ -193,6 +196,7 @@ impl Delivery {
 }
 
 impl Data {
+    /// The word for it in the database.
     pub(crate) fn name(self) -> &'static str {
         match self {
             Self::None => "none",
@@ -202,6 +206,7 @@ impl Data {
         }
     }
 
+    /// The one that a word is for, if there is any.
     pub(crate) fn from_name(name: &str) -> Option<Self> {
         let all = [Self::None, Self::Remote, Self::Kept, Self::Missing];
         all.into_iter().find(|data| data.name() == name)

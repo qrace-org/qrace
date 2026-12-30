@@ -63,6 +63,7 @@ pub struct Users {
 }
 
 impl Users {
+    /// The users in a database.
     #[must_use]
     pub fn new(db: Db) -> Self {
         Self { db }

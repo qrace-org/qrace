@@ -106,6 +106,7 @@ impl Shared {
         Ok(())
     }
 
+    /// Tells a user of a change to their place in a project.
     async fn tell_of_membership(
         &self,
         user_id: &str,

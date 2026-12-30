@@ -27,6 +27,7 @@ struct Arguments {
     command: Command,
 }
 
+/// What the program does.
 #[derive(Subcommand)]
 enum Command {
     /// Start a cloud, and serve it until it is told to stop.
@@ -56,6 +57,7 @@ enum Command {
     Openapi,
 }
 
+/// Does what the command line says, and gives 1 if that fails.
 #[tokio::main]
 async fn main() -> ExitCode {
     let result = match Arguments::parse().command {
@@ -79,6 +81,7 @@ async fn main() -> ExitCode {
     }
 }
 
+/// Starts a cloud, and runs it until it is told to stop.
 async fn start(config: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
     let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
     tracing_subscriber::fmt().with_env_filter(filter).init();
@@ -87,6 +90,7 @@ async fn start(config: &std::path::Path) -> Result<(), Box<dyn std::error::Error
     Ok(())
 }
 
+/// Prints a new token for an operator, whose user is created if there is none.
 async fn print_token(
     config: &std::path::Path,
     email: &str,

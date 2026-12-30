@@ -31,6 +31,7 @@ pub enum NoticeKind {
     Announcement,
 }
 
+/// How much a notice matters.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Severity {
     Info,
@@ -78,6 +79,7 @@ impl NoticeKind {
         Self::Announcement,
     ];
 
+    /// The word for it in the database.
     #[must_use]
     pub fn name(self) -> &'static str {
         match self {
@@ -90,6 +92,7 @@ impl NoticeKind {
         }
     }
 
+    /// The one that a word is for, if there is any.
     #[must_use]
     pub fn from_name(name: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|kind| kind.name() == name)
@@ -97,6 +100,7 @@ impl NoticeKind {
 }
 
 impl Severity {
+    /// The word for it in the database.
     #[must_use]
     pub fn name(self) -> &'static str {
         match self {
@@ -106,6 +110,7 @@ impl Severity {
         }
     }
 
+    /// The one that a word is for, if there is any.
     #[must_use]
     pub fn from_name(name: &str) -> Option<Self> {
         [Self::Info, Self::Warning, Self::Critical]

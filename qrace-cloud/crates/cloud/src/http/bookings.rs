@@ -62,6 +62,7 @@ pub struct BookingRules {
     max_idle_time: u64,
 }
 
+/// Which bookings to list.
 #[derive(Debug, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
 pub struct Which {
@@ -83,11 +84,13 @@ struct BackendBooking {
     end_utc: DateTime<Utc>,
 }
 
+/// The bookings of a device, as its backend lists them.
 #[derive(Debug, Deserialize)]
 struct BackendPage {
     data: Vec<BackendBooking>,
 }
 
+/// What a backend says of how its device is booked.
 #[derive(Debug, Deserialize)]
 struct BackendRules {
     min_time_slot_length: f64,
@@ -258,6 +261,7 @@ fn write_query(which: &Which, part: Part, asker: &SignedIn) -> String {
     query.finish()
 }
 
+/// A time as backends read it.
 fn write_time(time: DateTime<Utc>) -> String {
     time.to_rfc3339_opts(SecondsFormat::Millis, true)
 }

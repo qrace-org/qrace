@@ -178,6 +178,7 @@ impl Logins {
         Ok((user, row.try_get("return_to")?))
     }
 
+    /// Finds a provider by its name.
     fn get(&self, provider: &str) -> Result<&Provider, AccountError> {
         self.providers
             .get(provider)
@@ -185,6 +186,7 @@ impl Logins {
     }
 }
 
+/// The answer to a login that was not begun here, or too long ago.
 fn refuse_login() -> AccountError {
     AccountError::Refused(
         "this login was begun elsewhere or too long ago: sign in again".to_owned(),

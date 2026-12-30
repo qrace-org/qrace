@@ -52,6 +52,7 @@ pub struct Tokens {
 }
 
 impl Tokens {
+    /// The tokens in a database.
     #[must_use]
     pub fn new(db: Db) -> Self {
         Self { db }
@@ -157,6 +158,7 @@ impl Tokens {
         Ok(())
     }
 
+    /// Gets a token of a user.
     async fn get(&self, user: &User, id: &str) -> Result<Token, AccountError> {
         let row = sqlx::query("SELECT * FROM tokens WHERE id = $1 AND user_id = $2")
             .bind(id)
@@ -167,6 +169,7 @@ impl Tokens {
     }
 }
 
+/// A token from its row.
 fn read_token(row: &AnyRow) -> Result<Token, sqlx::Error> {
     Ok(Token {
         id: row.try_get("id")?,

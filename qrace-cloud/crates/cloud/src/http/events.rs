@@ -114,6 +114,7 @@ pub async fn watch_changes(
 }
 
 impl Watchers {
+    /// Takes one of the places that a user has for watching.
     fn take_place(&self, user_id: &str) -> Result<Place, ApiError> {
         let mut counts = self.counts.lock().expect("no holder of the lock panics");
         let count = counts.entry(user_id.to_owned()).or_default();

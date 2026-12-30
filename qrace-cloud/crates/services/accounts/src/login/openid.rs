@@ -55,6 +55,7 @@ pub(super) struct OpenId {
 }
 
 impl OpenId {
+    /// A client of an OpenID provider, which is asked for its description at the first login.
     pub(super) fn new(
         config: &ProviderConfig,
         issuer: &Url,
@@ -145,6 +146,7 @@ impl OpenId {
         })
     }
 
+    /// The client, once the provider has described itself.
     async fn get_client(&self) -> Result<ReadyClient, String> {
         let description = self.get_description().await?;
         let client = CoreClient::from_provider_metadata(

@@ -40,6 +40,7 @@ pub struct Provider {
     title: String,
 }
 
+/// What a login is begun with.
 #[derive(Debug, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
 pub struct LoginQuery {
@@ -195,6 +196,7 @@ fn check_own_address(shared: &Shared, address: &str) -> Result<(), ApiError> {
     }
 }
 
+/// Where a login leads if it names no page.
 fn get_home() -> String {
     "/".to_owned()
 }

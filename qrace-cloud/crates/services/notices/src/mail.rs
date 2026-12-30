@@ -140,6 +140,7 @@ impl Mailer {
         Ok(())
     }
 
+    /// Hands one mail to the server.
     async fn send(&self, mail: &Mail) -> Result<(), Failure> {
         let to = mail.email.parse().map_err(|_| Failure {
             // Without the address, which is personal and would stay in the log.

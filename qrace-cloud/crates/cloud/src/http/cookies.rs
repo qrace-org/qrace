@@ -28,6 +28,7 @@ pub struct Cookies {
 }
 
 impl Cookies {
+    /// The cookies of a cloud at this address.
     pub fn new(url: &Url) -> Self {
         Self {
             is_encrypted: url.scheme() == "https",

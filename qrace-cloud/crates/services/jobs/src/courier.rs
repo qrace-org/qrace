@@ -65,6 +65,7 @@ struct TokenAnswer {
 }
 
 impl Courier {
+    /// A courier for these jobs, between their files and the links of the devices.
     #[must_use]
     pub fn new(jobs: Jobs, files: JobFiles, links: Arc<Links>) -> Self {
         Self {
@@ -200,6 +201,7 @@ impl Courier {
         self.files.remove(&job.id).await
     }
 
+    /// Sends what waits for a device, asks after what it is silent about, and fetches what it measured.
     async fn do_round(&self, device: &str) -> Result<(), JobError> {
         for job_id in self.jobs.find_waiting(device).await? {
             let turn = self.take_turn(device, Way::ToDevice).await;
@@ -302,6 +304,7 @@ impl Courier {
         Ok((asker, format!("Bearer {token}")))
     }
 
+    /// Waits for one's turn with a device, and holds it until what this gives is dropped.
     async fn take_turn(&self, device: &str, way: Way) -> tokio::sync::OwnedMutexGuard<()> {
         let turn = {
             let mut turns = self.turns.lock().expect("no holder of the lock panics");
