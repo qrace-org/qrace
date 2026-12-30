@@ -123,6 +123,33 @@ async fn a_user_who_deletes_themselves_is_forgotten_here_and_at_the_device() {
 }
 
 #[tokio::test]
+async fn a_user_whom_a_device_cannot_forget_holds_up_no_other() {
+    let (shared, _events, mut link) = start("").await;
+    let mut paths = Vec::new();
+    for name in ["ada", "eve"] {
+        let user = shared.sign_in(name).await;
+        let id = user.get(ME).await.json()["id"].as_str().unwrap().to_owned();
+        assert_eq!(erase(&user, ME).await, StatusCode::NO_CONTENT);
+        // Whoever was not forgotten yet is asked for again.
+        for _ in 0..=paths.len() {
+            let asked = link.read_request().await;
+            link.answer(&asked, 500, b"{}").await;
+        }
+        paths.push(format!("DELETE /loke/users/{id}"));
+    }
+
+    let (_, asked) = tokio::join!(shared.cloud.cloud.clean_up(), async {
+        let first = link.read_request().await;
+        link.answer(&first, 500, b"{}").await;
+        let second = link.read_request().await;
+        link.answer(&second, 200, b"{}").await;
+        [first.what(), second.what()]
+    });
+
+    assert_eq!(asked, paths.as_slice());
+}
+
+#[tokio::test]
 async fn nobody_leaves_a_project_or_the_cloud_without_an_owner() {
     let shared = SharedCloud::start().await;
     let root = shared.sign_in("root").await;

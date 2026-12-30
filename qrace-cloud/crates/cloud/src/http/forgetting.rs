@@ -56,7 +56,9 @@ impl Shared {
         let retention = &self.config.retention;
         if let Some(before) = find_start(retention.job_days) {
             for job_id in self.jobs.find_ended(before).await? {
-                self.courier.forget(&job_id).await?;
+                if let Err(error) = self.courier.forget(&job_id).await {
+                    tracing::error!("the job {job_id} is not forgotten yet: {error}");
+                }
             }
         }
         if let Some(before) = find_start(retention.request_days) {
@@ -105,6 +107,11 @@ impl Shared {
             let answer = self.links.ask(device, &asker, request).await?;
             match answer.read_success().await {
                 Ok(_) | Err(DeviceError::Refused { status: 404, .. }) => {}
+                // It may forget the next one all the same.
+                Err(error @ DeviceError::Refused { .. }) => {
+                    tracing::warn!("{device} has not forgotten the user {user_id} yet: {error}");
+                    continue;
+                }
                 Err(error) => return Err(error.into()),
             }
             self.erasures.note_forgotten(device, &user_id).await?;
@@ -125,11 +132,16 @@ impl Shared {
                 .notices
                 .find_last(&user.id, NoticeKind::Account, user.last_active_at)
                 .await?;
-            match warning {
-                Some((warning, _)) if warning.ends_at.is_some_and(|ends_at| ends_at > now) => {}
-                Some((_, true)) => self.erase_unused(&user).await?,
+            let done = match warning {
+                Some((warning, _)) if warning.ends_at.is_some_and(|ends_at| ends_at > now) => {
+                    Ok(())
+                }
+                Some((_, true)) => self.erase_unused(&user).await,
                 // The mail did not go out, so they do not know.
-                Some((_, false)) | None => self.warn_of_erasure(&user, now + notice).await?,
+                Some((_, false)) | None => self.warn_of_erasure(&user, now + notice).await,
+            };
+            if let Err(error) = done {
+                tracing::error!("the unused account {} is there yet: {error}", user.id);
             }
         }
         Ok(())
