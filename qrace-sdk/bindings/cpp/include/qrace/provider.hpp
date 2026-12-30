@@ -270,7 +270,7 @@ public:
     }
 
     /// Waits until the job has ended, and gets all that it measured: also at `MeasLevel::classified`, the points behind
-    /// the bits. A job that a frontend knows gives it only to the program that sent it.
+    /// the bits.
     JobData data() const {
         wait();
         return JobData(generated::job_get_data(handle_));
@@ -283,7 +283,7 @@ public:
         generated::job_save_data(handle_, path.string());
     }
 
-    /// Asks the backend to cancel the job. At a frontend, only the program that sent a job can.
+    /// Asks the backend to cancel the job.
     void cancel() const {
         generated::job_cancel(handle_);
     }

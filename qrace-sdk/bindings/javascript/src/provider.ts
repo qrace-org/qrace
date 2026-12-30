@@ -469,7 +469,7 @@ export class Job {
 
   /**
    * Waits until the job has ended, and gets all that it measured: also at level 2, the points
-   * behind the bits. A job that a frontend knows gives it only to the program that sent it.
+   * behind the bits.
    */
   async data(options: ResultOptions = {}): Promise<JobData> {
     checkOptions(options, 'options', ['signal']);
@@ -489,7 +489,7 @@ export class Job {
     await untilAborted(() => native.jobSaveData(this.#openHandle, checkedPath), options.signal);
   }
 
-  /** Asks the backend to cancel the job. At a frontend, only the program that sent a job can. */
+  /** Asks the backend to cancel the job. */
   async cancel(): Promise<void> {
     await native.jobCancel(this.#openHandle);
   }

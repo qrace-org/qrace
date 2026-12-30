@@ -106,6 +106,8 @@ impl Server {
             ("GET", ["calibrations", "sim_3q"]) => reply(200, get_calibration()),
             ("POST", ["jobs"]) => self.make_job(),
             ("GET", ["jobs", job_id]) => self.get_job(job_id),
+            ("GET", ["jobs", job_id, "data"]) => self.get_file(job_id),
+            ("POST", ["jobs", job_id, "cancel"]) => self.cancel_job(job_id),
             ("DELETE", ["jobs", job_id]) => self.delete_job(job_id),
             ("POST", ["backend", "jobs"]) => self.upload_job(&request.body),
             ("POST", ["backend", "jobs", job_id, "cancel"]) => self.cancel_job(job_id),

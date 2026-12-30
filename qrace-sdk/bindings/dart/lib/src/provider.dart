@@ -180,8 +180,6 @@ final class Job {
   }
 
   /// Waits until the job has ended, and gets all that it measured: also of bits, the points behind them.
-  ///
-  /// A job that a frontend knows gives it only to the program that sent it.
   Future<JobData> data() async {
     await wait();
     return JobData._(await layer.jobGetData(_handle));
@@ -195,7 +193,7 @@ final class Job {
     await layer.jobSaveData(_handle, path);
   }
 
-  /// Asks the backend to cancel the job. At a frontend, only the program that sent a job can.
+  /// Asks the backend to cancel the job.
   Future<void> cancel() => layer.jobCancel(_handle);
 
   /// Gives the memory of the job back now. The job itself goes on.

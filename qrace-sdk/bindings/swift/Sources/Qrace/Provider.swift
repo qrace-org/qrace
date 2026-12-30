@@ -300,7 +300,7 @@ public struct Job: @unchecked Sendable {
     }
 
     /// Waits until the job has ended, and gets all that it measured: also at ``MeasLevel/classified``, the points
-    /// behind the bits. A job that a frontend knows gives it only to the program that sent it.
+    /// behind the bits.
     public func data() async throws -> JobData {
         _ = try await wait()
         return try await Background.run(taking: serverTurns) {
@@ -317,7 +317,7 @@ public struct Job: @unchecked Sendable {
         }
     }
 
-    /// Asks the backend to cancel the job. At a frontend, only the program that sent a job can.
+    /// Asks the backend to cancel the job.
     public func cancel() async throws {
         try await Background.run(taking: serverTurns) {
             try QraceLayer.jobCancel(job: handle)

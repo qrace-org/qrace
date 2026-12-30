@@ -170,8 +170,7 @@ module Qrace
       JobResult.new(QraceLayer.job_get_result(@handle))
     end
 
-    # Waits until the job has ended, and gets all that it measured: also at level 2, the points behind the bits. A job
-    # that a frontend knows gives it only to the program that sent it.
+    # Waits until the job has ended, and gets all that it measured: also at level 2, the points behind the bits.
     def data
       wait
       JobData.new(QraceLayer.job_get_data(@handle))
@@ -184,7 +183,7 @@ module Qrace
       QraceLayer.job_save_data(@handle, path.to_s)
     end
 
-    # Asks the backend to cancel the job. At a frontend, only the program that sent a job can.
+    # Asks the backend to cancel the job.
     def cancel = QraceLayer.job_cancel(@handle)
 
     # Gives the memory of the job back now, and not once nothing holds it. The job itself goes on.

@@ -56,8 +56,8 @@ pub(crate) enum Account {
 pub(crate) enum JobRoute {
     /// The URL that a frontend named, with the token it gave for this job alone.
     Token { url: String, token: String },
-    /// A path of the backend itself, asked with the account's key.
-    Key { path: String },
+    /// A path of the server itself, asked with the account.
+    Account { path: String },
 }
 
 /// What a request carries.
@@ -82,7 +82,7 @@ impl fmt::Debug for JobRoute {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Token { url, .. } => write!(formatter, "JobRoute({url})"),
-            Self::Key { path } => write!(formatter, "JobRoute({path})"),
+            Self::Account { path } => write!(formatter, "JobRoute({path})"),
         }
     }
 }
@@ -188,7 +188,7 @@ impl Connection {
                 let headers = vec![get_authorization(token)];
                 self.send("POST", &address, headers, Some(content), action)?;
             }
-            JobRoute::Key { path: root } => {
+            JobRoute::Account { path: root } => {
                 self.ask("POST", &format!("{root}{path}"), Some(content), action)?;
             }
         }

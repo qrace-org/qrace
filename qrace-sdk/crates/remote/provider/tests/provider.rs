@@ -209,6 +209,24 @@ fn a_job_is_cancelled_at_the_backend_with_its_own_token() {
 }
 
 #[test]
+fn a_job_found_by_its_id_is_cancelled_and_gives_its_data_with_the_users_token() {
+    let cancelled = ("POST /jobs/job-1/cancel", 200, "{}");
+    let no_data = ("GET /jobs/job-1/data", 409, r#"{"detail": "not yet"}"#);
+    let server = StandIn::start(&[DONE, cancelled, no_data]);
+    let job = get_provider(&server).job("job-1").unwrap();
+
+    job.cancel().unwrap();
+    let refused = job.data().unwrap_err();
+
+    assert!(refused.message.ends_with(": not yet"), "{refused}");
+    let asked = server.get_requests();
+    for line in ["POST /jobs/job-1/cancel", "GET /jobs/job-1/data"] {
+        let request = asked.iter().find(|request| request.line == line).unwrap();
+        assert_eq!(request.authorization, "Bearer app-token");
+    }
+}
+
+#[test]
 fn a_backend_that_is_not_there_is_refused_with_those_that_are() {
     let server = StandIn::start(&[DEVICES]);
 

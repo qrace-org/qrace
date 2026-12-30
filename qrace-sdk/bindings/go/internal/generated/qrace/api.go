@@ -887,7 +887,7 @@ func InstructionsGetQubits(instructions *Instructions, index_ int) (qubits []int
 	return readAll(qubitsNative, qubitCountNative, func(item C.size_t) int { return int(item) }), nil
 }
 
-// Asks the backend to cancel the job. At a frontend, only the program that sent a job can.
+// Asks the backend to cancel the job.
 func JobCancel(job *Job) (err error) {
 	call := newCall((*handle)(job))
 	defer call.end()
@@ -969,8 +969,7 @@ func JobDataRead(path *string) (data *JobData, err error) {
 }
 
 // Waits until the job has ended, and gets all that it measured: also at `QRACE_MEAS_CLASSIFIED`,
-// the points that the bits were worked out from. A job that a frontend knows gives it only to the
-// program that sent it.
+// the points that the bits were worked out from.
 //
 // On success `*data` is a handle to free with `qrace_job_data_free`; on failure it is null.
 func JobGetData(job *Job) (data *JobData, err error) {

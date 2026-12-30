@@ -46,8 +46,8 @@ pub struct Job {
     cregs: Option<Vec<Vec<Register>>>,
     /// The path of the server's jobs, below which this one is.
     jobs_path: String,
-    /// How the backend is asked about this job, if this program may.
-    route: Option<JobRoute>,
+    /// Where the job is sent, cancelled and read, and what proves whose it is.
+    route: JobRoute,
     /// When this program sent the job or found it.
     known_since: Instant,
     connection: Connection,
@@ -109,32 +109,27 @@ impl Job {
             token: created.access_token,
         };
         Self {
-            route: Some(route),
+            route,
             ..Self::found_at_frontend(created.job_id, connection)
         }
     }
 
     /// A job of a frontend that is only known by its id.
     pub(crate) fn found_at_frontend(job_id: String, connection: Connection) -> Self {
-        Self {
-            job_id,
-            cregs: None,
-            jobs_path: JOBS_PATH.to_owned(),
-            route: None,
-            known_since: Instant::now(),
-            connection,
-        }
+        Self::at_backend(job_id, JOBS_PATH.to_owned(), connection)
     }
 
     /// A job of a backend that is asked directly, new or known by its id.
     pub(crate) fn at_backend(job_id: String, jobs_path: String, connection: Connection) -> Self {
-        let route = JobRoute::Key {
-            path: jobs_path.clone(),
-        };
         Self {
+            job_id,
+            cregs: None,
+            route: JobRoute::Account {
+                path: jobs_path.clone(),
+            },
             jobs_path,
-            route: Some(route),
-            ..Self::found_at_frontend(job_id, connection)
+            known_since: Instant::now(),
+            connection,
         }
     }
 
@@ -152,7 +147,7 @@ impl Job {
             job_id: &self.job_id,
             params,
         };
-        let sent = self.connection.upload(self.get_route()?, &file);
+        let sent = self.connection.upload(&self.route, &file);
         if sent.is_err() {
             // The server would wait for this job for good. What went wrong with sending it is
             // what the caller needs to know, so a failure of the deletion is not reported.
@@ -203,8 +198,7 @@ impl Job {
     }
 
     /// Waits until the job has ended, and gets the file of all that it measured: also at level 2,
-    /// the points that the bits were worked out from. A job that a frontend knows gives it only to
-    /// the program that sent it.
+    /// the points that the bits were worked out from.
     pub fn data(&self) -> Result<JobData> {
         JobData::from_bytes(&self.get_data_file()?)
     }
@@ -219,10 +213,9 @@ impl Job {
         })
     }
 
-    /// Asks the backend to cancel the job. One that a frontend knows can only be cancelled by the
-    /// program that sent it.
+    /// Asks the backend to cancel the job.
     pub fn cancel(&self) -> Result<()> {
-        self.connection.cancel(self.get_route()?, &self.job_id)
+        self.connection.cancel(&self.route, &self.job_id)
     }
 
     /// The result of a job whose bits were worked out.
@@ -256,22 +249,21 @@ impl Job {
         self.check_done(&state)?;
         let action = "what the job measured could not be read";
         match &self.route {
-            Some(JobRoute::Key { path }) => {
+            JobRoute::Account { path } if self.connection.is_to_backend() => {
                 // The files are beside the jobs: /device/jobs and /device/logfiles.
                 let folder = path.trim_end_matches(JOBS_PATH);
                 let path = format!("{folder}/logfiles/{}", self.job_id);
                 self.connection.get_file(&path, action)
             }
-            Some(JobRoute::Token { token, .. }) => {
+            JobRoute::Account { .. } => {
+                let path = format!("{}/data", self.get_path());
+                self.connection.get_file(&path, action)
+            }
+            JobRoute::Token { token, .. } => {
                 let address = state.download_url.ok_or_else(|| {
                     get_unreadable("a job that is done, without where its data are")
                 })?;
                 self.connection.get_file_at(&address, token, action)
-            }
-            None => {
-                let message =
-                    "a frontend gives the data of a job only to the program that sent the job";
-                Err(Error::new(ErrorKind::Unsupported, message))
             }
         }
     }
@@ -290,13 +282,6 @@ impl Job {
             let pause = pause.clamp(SHORTEST_PAUSE, LONGEST_PAUSE);
             thread::sleep(pause.min(left.unwrap_or(pause)));
         }
-    }
-
-    fn get_route(&self) -> Result<&JobRoute> {
-        self.route.as_ref().ok_or_else(|| {
-            let message = "a job can only be cancelled by the program that sent it";
-            Error::new(ErrorKind::Unsupported, message)
-        })
     }
 
     fn get_path(&self) -> String {

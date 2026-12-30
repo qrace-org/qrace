@@ -329,10 +329,7 @@ class Job(Held[api.Job]):
         return JobResult._hold(api.job_get_result(self._handle))
 
     def data(self) -> JobData:
-        """Waits until the job has ended, and gets all that it measured: also at level 2, the points behind the bits.
-
-        A job that a frontend knows gives it only to the program that sent it.
-        """
+        """Waits until the job has ended, and gets all that it measured: also at level 2, the points behind the bits."""
         self.wait()
         return JobData._hold(api.job_get_data(self._handle))
 
@@ -345,7 +342,7 @@ class Job(Held[api.Job]):
         api.job_save_data(self._handle, os.fspath(path))
 
     def cancel(self) -> None:
-        """Asks the backend to cancel the job. At a frontend, only the program that sent a job can."""
+        """Asks the backend to cancel the job."""
         api.job_cancel(self._handle)
 
     def __repr__(self) -> str:

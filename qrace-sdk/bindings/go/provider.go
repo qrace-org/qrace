@@ -271,8 +271,7 @@ func (j *Job) Result(ctx context.Context) (*JobResult, error) {
 }
 
 // Data waits until the job has ended, and gets all that it measured: also at MeasLevelClassified, the points behind the
-// bits. A job that a frontend knows gives it only to the program that sent it. If ctx is done first, Data returns its
-// error.
+// bits. If ctx is done first, Data returns its error.
 func (j *Job) Data(ctx context.Context) (*JobData, error) {
 	if _, err := j.Wait(ctx, nil); err != nil {
 		return nil, err
@@ -296,7 +295,7 @@ func (j *Job) SaveData(ctx context.Context, path string) error {
 	return err
 }
 
-// Cancel asks the backend to cancel the job. At a frontend, only the program that sent a job can.
+// Cancel asks the backend to cancel the job.
 func (j *Job) Cancel() error {
 	return layer.JobCancel(j.handle)
 }

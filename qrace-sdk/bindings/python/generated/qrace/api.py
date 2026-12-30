@@ -662,7 +662,7 @@ def instructions_get_qubits(instructions: Instructions | None, index: int) -> li
 
 
 def job_cancel(job: Job | None) -> None:
-    """Asks the backend to cancel the job. At a frontend, only the program that sent a job can."""
+    """Asks the backend to cancel the job."""
     with runtime.use_handles((job, Job)) as (job_native,):
         check(native.qrace_job_cancel(job_native))
 
@@ -714,8 +714,7 @@ def job_data_read(path: str | None) -> JobData:
 
 def job_get_data(job: Job | None) -> JobData:
     """Waits until the job has ended, and gets all that it measured: also at `QRACE_MEAS_CLASSIFIED`,
-    the points that the bits were worked out from. A job that a frontend knows gives it only to the
-    program that sent it.
+    the points that the bits were worked out from.
 
     On success `*data` is a handle to free with `qrace_job_data_free`; on failure it is null.
     """

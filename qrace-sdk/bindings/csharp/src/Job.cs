@@ -82,8 +82,7 @@ public sealed class Job : IDisposable
     }
 
     /// <summary>
-    /// Waits until the job has ended, and gets all that it measured: also of bits, the points behind them. A job
-    /// that a frontend knows gives it only to the program that sent it.
+    /// Waits until the job has ended, and gets all that it measured: also of bits, the points behind them.
     /// </summary>
     /// <param name="cancellationToken">Cuts the wait short, within about a second. The job goes on.</param>
     public JobData Data(CancellationToken cancellationToken = default)
@@ -105,7 +104,7 @@ public sealed class Job : IDisposable
         QraceApi.JobSaveData(Handle, checkedPath);
     }
 
-    /// <summary>Asks the backend to cancel the job. At a frontend, only the program that sent a job can.</summary>
+    /// <summary>Asks the backend to cancel the job.</summary>
     public void Cancel()
     {
         QraceApi.JobCancel(Handle);

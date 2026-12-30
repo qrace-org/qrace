@@ -633,7 +633,7 @@ inline std::vector<std::size_t> instructions_get_qubits(const Instructions& inst
     return read_array<std::size_t>(qubits_native, qubit_count_native);
 }
 
-/// Asks the backend to cancel the job. At a frontend, only the program that sent a job can.
+/// Asks the backend to cancel the job.
 inline void job_cancel(const Job& job) {
     auto* job_native = job.get();
     check(::qrace_job_cancel(job_native));
@@ -685,8 +685,7 @@ inline JobData job_data_read(const std::optional<std::string>& path) {
 }
 
 /// Waits until the job has ended, and gets all that it measured: also at `QRACE_MEAS_CLASSIFIED`,
-/// the points that the bits were worked out from. A job that a frontend knows gives it only to the
-/// program that sent it.
+/// the points that the bits were worked out from.
 ///
 /// On success `*data` is a handle to free with `qrace_job_data_free`; on failure it is null.
 inline JobData job_get_data(const Job& job) {

@@ -63,8 +63,7 @@ pub struct QraceMeasurement {
 }
 
 /// Waits until the job has ended, and gets all that it measured: also at `QRACE_MEAS_CLASSIFIED`,
-/// the points that the bits were worked out from. A job that a frontend knows gives it only to the
-/// program that sent it.
+/// the points that the bits were worked out from.
 ///
 /// On success `*data` is a handle to free with `qrace_job_data_free`; on failure it is null.
 ///

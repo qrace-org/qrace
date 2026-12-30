@@ -110,7 +110,7 @@ circuit whose [parameters](circuit.md#parameters) have no values is refused befo
 | `job.wait(timeout)` | The same, once the job has ended or the time is over |
 | `job.result()` | What was measured. It waits for the end of the job |
 | `job.data()`, `job.save_data(path)` | [All that was measured](#the-data-of-a-job), to read here or to keep in a file |
-| `job.cancel()` | Asks the backend to cancel it. At a frontend, only the program that sent a job can |
+| `job.cancel()` | Asks the backend to cancel it |
 
 A result has the `shots`, and the `counts` of each circuit in the order they were sent, with the keys that
 [a simulation](simulator.md#counts) has. Its `memory` has the key of each shot, in the order the shots were run.
@@ -149,8 +149,8 @@ of the languages.
 | `measurement.points` | A point for each shot, or only their mean, or the signal |
 | `measurement.frequency`, `start` | Of a signal, what makes it a point: see below |
 
-- **At a frontend, only the program that sent a job gets its data**, as the backend asks for the job's own token. With
-  [a key](#straight-to-a-backend), a program gets the data of every job of its user.
+- **A program gets the data of every job of its user**, and cancels it, also of one that another program sent. A
+  tergite-frontend lets only the program that sent the job do so.
 - **The file is a `.npz` file**, as numpy writes them, laid out as
   [qrace-control's datasets](https://github.com/qrace-org/qrace/blob/main/qrace-control/docs/src/reference/datasets.md) are. A tergite-backend keeps HDF5
   files instead: `save_data` saves one as it is, and `data` refuses it.

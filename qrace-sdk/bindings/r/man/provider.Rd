@@ -62,7 +62,7 @@ A job has its \code{job_id} and the methods
   \item{\code{result()}}{Waits until it has ended, and gives its result. A job that failed or was cancelled is an error
     with the reason.}
   \item{\code{data()}}{Waits until it has ended, and gets all that it measured: also at level 2, the points behind the
-    bits. A job that a frontend knows gives it only to the program that sent it.}
+    bits.}
   \item{\code{save_data(file)}}{Waits until it has ended, and saves the same to a \code{.npz} file, over any file
     there.}
   \item{\code{cancel()}}{Asks the backend to cancel it.}

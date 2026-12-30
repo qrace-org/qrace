@@ -771,8 +771,7 @@ QraceStatus qrace_counts_get(const struct QraceCounts *counts,
 void qrace_counts_free(struct QraceCounts *counts);
 
 // Waits until the job has ended, and gets all that it measured: also at QRACE_MEAS_CLASSIFIED,
-// the points that the bits were worked out from. A job that a frontend knows gives it only to the
-// program that sent it.
+// the points that the bits were worked out from.
 //
 // On success *data is a handle to free with qrace_job_data_free; on failure it is null.
 //
@@ -1059,7 +1058,7 @@ QraceStatus qrace_job_wait(const struct QraceJob *job,
 // job must be a handle of a job, and result must point to memory a pointer can be written to.
 QraceStatus qrace_job_get_result(const struct QraceJob *job, struct QraceJobResult **result);
 
-// Asks the backend to cancel the job. At a frontend, only the program that sent a job can.
+// Asks the backend to cancel the job.
 //
 // job must be a handle of a job.
 QraceStatus qrace_job_cancel(const struct QraceJob *job);

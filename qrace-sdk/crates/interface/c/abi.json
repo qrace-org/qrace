@@ -1911,7 +1911,7 @@
     },
     {
       "name": "qrace_job_cancel",
-      "docs": "Asks the backend to cancel the job. At a frontend, only the program that sent a job can.",
+      "docs": "Asks the backend to cancel the job.",
       "is_long": true,
       "returns": "status",
       "parameters": [
@@ -2061,7 +2061,7 @@
     },
     {
       "name": "qrace_job_get_data",
-      "docs": "Waits until the job has ended, and gets all that it measured: also at `QRACE_MEAS_CLASSIFIED`,\nthe points that the bits were worked out from. A job that a frontend knows gives it only to the\nprogram that sent it.\n\nOn success `*data` is a handle to free with `qrace_job_data_free`; on failure it is null.",
+      "docs": "Waits until the job has ended, and gets all that it measured: also at `QRACE_MEAS_CLASSIFIED`,\nthe points that the bits were worked out from.\n\nOn success `*data` is a handle to free with `qrace_job_data_free`; on failure it is null.",
       "is_long": true,
       "returns": "status",
       "parameters": [

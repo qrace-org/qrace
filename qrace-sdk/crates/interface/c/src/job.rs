@@ -144,7 +144,7 @@ pub unsafe extern "C" fn qrace_job_get_result(
     }
 }
 
-/// Asks the backend to cancel the job. At a frontend, only the program that sent a job can.
+/// Asks the backend to cancel the job.
 ///
 /// # Safety
 ///

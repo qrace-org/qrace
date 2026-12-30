@@ -89,8 +89,7 @@ public final class Job implements AutoCloseable {
     }
 
     /**
-     * Waits until the job has ended, and gets all that it measured: also of bits, the points behind them. A job that
-     * a frontend knows gives it only to the program that sent it.
+     * Waits until the job has ended, and gets all that it measured: also of bits, the points behind them.
      *
      * @throws InterruptedException about a second after an interrupt, or once a slow server has answered. The job goes on.
      */
@@ -111,7 +110,7 @@ public final class Job implements AutoCloseable {
         QraceApi.jobSaveData(getHandle(), path.toString());
     }
 
-    /** Asks the backend to cancel the job. At a frontend, only the program that sent a job can. */
+    /** Asks the backend to cancel the job. */
     public void cancel() {
         QraceApi.jobCancel(getHandle());
     }

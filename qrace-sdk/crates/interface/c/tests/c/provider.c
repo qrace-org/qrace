@@ -219,12 +219,18 @@ static void a_job_is_found_by_its_id(const char *url) {
     QraceJob *sent = send_job(url, 1, 10);
     QraceJob *found = NULL;
     QraceJobResult *result = NULL;
+    QraceJobData *data = NULL;
+    QraceJobStatus status = QRACE_JOB_FAILED;
     const char *job_id = NULL;
 
     CHECK(qrace_job_get_id(sent, &job_id) == QRACE_OK);
     CHECK(qrace_provider_get_job(provider, job_id, &found) == QRACE_OK);
-    CHECK(qrace_job_cancel(found) == QRACE_UNSUPPORTED);
     CHECK(qrace_job_get_result(found, &result) == QRACE_OK);
+    CHECK(qrace_job_get_data(found, &data) == QRACE_OK);
+    CHECK(qrace_job_cancel(found) == QRACE_OK);
+    CHECK(qrace_job_get_status(sent, &status) == QRACE_OK);
+    CHECK(status == QRACE_JOB_CANCELLED);
+    qrace_job_data_free(data);
     qrace_job_result_free(result);
     qrace_job_free(found);
     qrace_job_free(sent);
