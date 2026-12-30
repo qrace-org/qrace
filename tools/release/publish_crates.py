@@ -15,8 +15,8 @@
 uv run --project tools tools/release/publish_crates.py [<checkout> [<component>...]]
 
 It needs a token in CARGO_REGISTRY_TOKEN, and publishes this checkout unless it is given another one, such as that of a
-tag, and all components unless it is given some, such as qrace-tuner. If crates.io says that it has had enough for now, this
-waits as long as it says. If it is stopped, run it again.
+tag, and all components unless it is given some, such as qrace-tuner. If crates.io says that it has had enough for now,
+this waits as long as it says. If it is stopped, run it again.
 See https://crates.io/docs/rate-limits.
 """
 

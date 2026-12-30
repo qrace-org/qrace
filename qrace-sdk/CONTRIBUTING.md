@@ -200,7 +200,7 @@ detail below it.
 7. **A library never takes over its host.** No `std::process::exit`, no printing, no signal handlers, no global
    mutable state, no write into the working directory. The `qrace` command is the one place that prints. No panic
    is to cross the C ABI: it is caught and returned as an error. Errors are the one error type.
-8. **One home per kind of thing.** Each crate knows only what the design says it knows: the circuit nothing of
+8. **One home per kind of thing.** Each part knows only what the design says it knows: the circuit nothing of
    simulating or drawing, the simulator nothing of drawing, and none of them anything of an instrument. `unsafe`
    is for the C ABI's crate only. Shared test helpers live in `tests/utils/`.
 9. **Names are Qiskit's** wherever it has one: classes, methods, gates and the order of their arguments, in Rust's

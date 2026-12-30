@@ -29,8 +29,8 @@ use crate::simulator::stabilizers::{PauliString, StabilizerState};
 /// What an operator is expected to measure of the state a program leaves: its mean over many
 /// shots, exactly.
 ///
-/// The program is one that [`get_statevector`](crate::simulator::get_statevector) takes, or one of Clifford
-/// gates alone on up to 10,000 qubits.
+/// The program is one that [`get_statevector`](crate::simulator::get_statevector) takes, or one of
+/// Clifford gates alone on up to 10,000 qubits.
 pub(crate) fn get_expectation_value(program: &Program, operator: &SparsePauliOp) -> Result<f64> {
     let evaluation = evaluate(program)?;
     check_is_on_qubits(operator, get_size(&evaluation.qregs))?;

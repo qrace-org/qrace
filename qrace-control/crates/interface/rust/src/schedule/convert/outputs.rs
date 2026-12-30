@@ -37,7 +37,8 @@ const MAX_BITS: usize = 63;
 const MAX_VALUES: usize = 1 << 28;
 
 /// How the `output` variables of a program are worked out from the bits a run of it
-/// measures, from [`convert_to_schedule_with_outputs`](crate::schedule::convert_to_schedule_with_outputs).
+/// measures, from
+/// [`convert_to_schedule_with_outputs`](crate::schedule::convert_to_schedule_with_outputs).
 #[derive(Debug, Clone, Default)]
 pub struct Outputs {
     nodes: Vec<(Node, Span)>,

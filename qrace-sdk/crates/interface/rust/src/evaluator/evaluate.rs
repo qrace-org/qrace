@@ -58,8 +58,8 @@ const STANDARD_LIBRARY: &str = "stdgates.inc";
 ///
 /// Its loops are run, its gate definitions are opened down to the gates of `stdgates.inc`, and
 /// its constants and variables are worked out. An `if` or a `switch` on what it measures comes to
-/// a [`Branch`](crate::evaluator::Branch). What else depends on a measurement, as a `while` or an angle, is
-/// `Unsupported`: such a program is run with a [`Runner`].
+/// a [`Branch`](crate::evaluator::Branch). What else depends on a measurement, as a `while` or an
+/// angle, is `Unsupported`: such a program is run with a [`Runner`].
 pub fn evaluate(program: &Program) -> Result<Evaluation> {
     evaluate_with_limits(program, Limits::default())
 }

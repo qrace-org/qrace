@@ -82,8 +82,8 @@ impl QuantumCircuit {
 
     /// The circuit an OpenQASM 3 program is. All of the program is kept.
     ///
-    /// An OpenQASM 2 program is read too: it is converted first, as [`convert_qasm2`](crate::convert_qasm2)
-    /// does.
+    /// An OpenQASM 2 program is read too: it is converted first, as
+    /// [`convert_qasm2`](crate::convert_qasm2) does.
     pub fn from_qasm(text: &str) -> Result<Self> {
         let (program, sources) = parse_with_sources(text)?;
         Self::from_read(program, sources)

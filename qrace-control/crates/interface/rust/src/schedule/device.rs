@@ -137,8 +137,8 @@ pub enum SchedulingStrategy {
     /// Each operation as late as what is placed after it allows, read one of two ways for
     /// each schedule, nested ones included.
     ///
-    /// In order, as a [converted](crate::schedule::convert_to_schedule) program places its operations:
-    /// some operation is placed against one before it. A placement then says what an operation
+    /// In order, as a [converted](crate::schedule::convert_to_schedule) program places its
+    /// operations: some operation is placed against one before it. A placement then says what an operation
     /// follows, by at least its `rel_time`. The schedule is timed as soon as possible, and each
     /// operation then moved as late as those placed after it allow; one that nothing is placed
     /// after ends with the schedule, which is as long as it is as soon as possible. So a gate

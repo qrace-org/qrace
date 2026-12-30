@@ -109,8 +109,8 @@ const MAX_LEVELS: usize = 64;
 /// them at once. A measurement into a bit is kept for each repetition, under the bit's name:
 /// `c`, or `c[0]` in a register.
 ///
-/// Compiled as late as possible, the schedule is [in order](crate::schedule::device::SchedulingStrategy::Alap):
-/// each gate ends as the next on any of its qubits starts, and each qubit's last with the
+/// Compiled as late as possible, the schedule is
+/// [in order](crate::schedule::device::SchedulingStrategy::Alap): each gate ends as the next on any of its qubits starts, and each qubit's last with the
 /// circuit. The pulses of a `cal` or of the body of a `defcal`, and the measurements of a
 /// register, are placed so that they keep their times against each other.
 ///
