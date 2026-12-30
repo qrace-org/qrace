@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-ea72f1dc.js";
+            window.path_to_searchindex_js = "../searchindex-8bba5290.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-c58c7cde.js"></script>
@@ -185,14 +185,14 @@
 connects to it, and it never connects to the backend, so the laboratory opens no port.</p>
 <pre><code>  the laboratory                                     the internet
   qrace-backend ──── events ──────────────────────►  qrace-cloud
-                ──── the link, opened from here ──►
+                ──── opens the link ─────────────►
                 ◄─── requests, over the link ─────
 </code></pre>
 <ul>
 <li><strong>Events</strong> say what the device is and how its jobs go, as <a href="mss_events.html">they do to MSS</a>.</li>
-<li><strong>The link</strong> is one more websocket, on which the cloud sends requests: a job, a booking, a cancellation. They are the
-requests that MSS makes over HTTP, <a href="auth.html">signed in the same way</a>, and the same API answers them by the same rules. A
-request that the cloud did not sign gets nothing.</li>
+<li><strong>The link</strong> is a connection that the backend opens and keeps open, a websocket. On it the cloud sends requests: a job, a
+booking, a cancellation. They are the requests that MSS makes over HTTP, <a href="auth.html">signed in the same way</a>, and the same
+API answers them by the same rules. A request that the cloud did not sign gets nothing.</li>
 </ul>
 <h2 id="set-it-up"><a class="header" href="#set-it-up">Set it up</a></h2>
 <ol>

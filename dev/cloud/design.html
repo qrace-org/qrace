@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-ea72f1dc.js";
+            window.path_to_searchindex_js = "../searchindex-8bba5290.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-c58c7cde.js"></script>
@@ -275,8 +275,9 @@ may do, for scripts; but neither makes other tokens.</li>
 <li><strong>Its events</strong>, at <code>/api/v1/devices/ws/&lt;device&gt;</code>. They say what the device is, what its last calibration found, whether it is
 switched off, and how its jobs go. The cloud answers each. A backend sends one again until it is answered, so one that comes
 twice does nothing the second time.</li>
-<li><strong>Its link</strong>, at <code>/api/v1/devices/links/&lt;device&gt;</code>. On it the cloud sends requests, which the backend answers as if they had
-come over HTTP. The cloud signs each with its own key, so a backend does nothing that its cloud did not ask.</li>
+<li><strong>Its link</strong>, a connection that it opens and keeps open, at <code>/api/v1/devices/links/&lt;device&gt;</code>. On it the cloud sends
+requests, which the backend answers as if they had come over HTTP. The cloud signs each with its own key, so a backend does
+nothing that its cloud did not ask.</li>
 </ul>
 <p>A device is <strong>online</strong> while it has a link and is not switched off. A link on which nothing was heard for a minute is lost, and
 the backend opens another. What was asked meanwhile may or may not have been done, so whoever asked must be able to ask again.</p>

@@ -50,11 +50,14 @@
 <path class="line" d="M330 112 L330 230 L266 230"/>
 <path class="tip" d="M266 230 L275 225.5 L275 234.5Z"/>
 <path class="tip" d="M330 112 L334.5 121 L325.5 121Z"/>
-<text class="soft halo" x="330" y="176">with a token</text>
-<path class="line" d="M286 376 L230 376 L230 260"/>
-<path class="tip" d="M230 260 L234.5 269 L225.5 269Z"/>
-<text class="soft halo" x="230" y="287">a link that the</text>
-<text class="soft halo" x="230" y="305">backend opens</text>
+<text class="soft halo" x="330" y="157">circuits, counts,</text>
+<text class="soft halo" x="330" y="175">with a token</text>
+<path class="line" d="M208 260 L208 388 L286 388"/>
+<path class="tip" d="M286 388 L277 392.5 L277 383.5Z"/>
+<text class="soft halo" x="206" y="298">jobs</text>
+<path class="line" d="M286 364 L254 364 L254 260"/>
+<path class="tip" d="M254 260 L258.5 269 L249.5 269Z"/>
+<text class="soft halo" x="254" y="298">results</text>
 <path class="line" d="M430 112 L430 350"/>
 <path class="tip" d="M430 350 L425.5 341 L434.5 341Z"/>
 <text class="soft halo" x="430" y="226">circuits, as</text>

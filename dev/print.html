@@ -39,7 +39,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ea72f1dc.js";
+            window.path_to_searchindex_js = "searchindex-8bba5290.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-c58c7cde.js"></script>
@@ -236,11 +236,14 @@ the counts. It is one system in parts, and each part can be used without the oth
 <path class="line" d="M330 112 L330 230 L266 230" />
 <path class="tip" d="M266 230 L275 225.5 L275 234.5Z" />
 <path class="tip" d="M330 112 L334.5 121 L325.5 121Z" />
-<text class="soft halo" x="330" y="176">with a token</text>
-<path class="line" d="M286 376 L230 376 L230 260" />
-<path class="tip" d="M230 260 L234.5 269 L225.5 269Z" />
-<text class="soft halo" x="230" y="287">a link that the</text>
-<text class="soft halo" x="230" y="305">backend opens</text>
+<text class="soft halo" x="330" y="157">circuits, counts,</text>
+<text class="soft halo" x="330" y="175">with a token</text>
+<path class="line" d="M208 260 L208 388 L286 388" />
+<path class="tip" d="M286 388 L277 392.5 L277 383.5Z" />
+<text class="soft halo" x="206" y="298">jobs</text>
+<path class="line" d="M286 364 L254 364 L254 260" />
+<path class="tip" d="M254 260 L258.5 269 L249.5 269Z" />
+<text class="soft halo" x="254" y="298">results</text>
 <path class="line" d="M430 112 L430 350" />
 <path class="tip" d="M430 350 L425.5 341 L434.5 341Z" />
 <text class="soft halo" x="430" y="226">circuits, as</text>
@@ -408,11 +411,14 @@ that comes back are weak microwaves. qrace is what stands between that chip and 
 <path class="line" d="M330 112 L330 230 L266 230" />
 <path class="tip" d="M266 230 L275 225.5 L275 234.5Z" />
 <path class="tip" d="M330 112 L334.5 121 L325.5 121Z" />
-<text class="soft halo" x="330" y="176">with a token</text>
-<path class="line" d="M286 376 L230 376 L230 260" />
-<path class="tip" d="M230 260 L234.5 269 L225.5 269Z" />
-<text class="soft halo" x="230" y="287">a link that the</text>
-<text class="soft halo" x="230" y="305">backend opens</text>
+<text class="soft halo" x="330" y="157">circuits, counts,</text>
+<text class="soft halo" x="330" y="175">with a token</text>
+<path class="line" d="M208 260 L208 388 L286 388" />
+<path class="tip" d="M286 388 L277 392.5 L277 383.5Z" />
+<text class="soft halo" x="206" y="298">jobs</text>
+<path class="line" d="M286 364 L254 364 L254 260" />
+<path class="tip" d="M254 260 L258.5 269 L249.5 269Z" />
+<text class="soft halo" x="254" y="298">results</text>
 <path class="line" d="M430 112 L430 350" />
 <path class="tip" d="M430 350 L425.5 341 L434.5 341Z" />
 <text class="soft halo" x="430" y="226">circuits, as</text>
@@ -736,7 +742,7 @@ Each backend connects to the cloud, so a laboratory opens no port to the interne
 <text class="name" x="632.5" y="34">qrace-backend</text>
 <path class="line" d="M632.5 88.8 L379.5 88.8" />
 <path class="tip" d="M379.5 88.8 L388.5 84.3 L388.5 93.3Z" />
-<text class="soft halo" x="506" y="81.8">a link, opened with my key</text>
+<text class="soft halo" x="506" y="81.8">I connect, with my key</text>
 <path class="line" d="M126.5 126.8 L379.5 126.8" />
 <path class="tip" d="M379.5 126.8 L370.5 131.3 L370.5 122.3Z" />
 <text class="soft halo" x="253" y="119.8">a new job, with my token</text>
@@ -759,8 +765,8 @@ Each backend connects to the cloud, so a laboratory opens no port to the interne
 <path class="tip" d="M126.5 354.8 L135.5 350.3 L135.5 359.3Z" />
 <text class="soft halo" x="253" y="347.8">the results</text>
 </svg>
-<p>The cloud knows the people, and the backend knows its cloud. Circuits and results pass through the cloud, on a link that the
-backend has opened. The backend does only what its cloud has signed.</p>
+<p>The cloud knows the people, and the backend knows its cloud. Circuits and results pass through the cloud, over a connection
+that the backend has opened. The backend does only what its cloud has signed.</p>
 <h3 id="with-a-key"><a class="header" href="#with-a-key">With a key</a></h3>
 <svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 760 310" width="760" height="310" role="img" aria-label="How a job is let in with a registered key">
 <style>
@@ -23287,14 +23293,14 @@ regenerates its models.</li>
 connects to it, and it never connects to the backend, so the laboratory opens no port.</p>
 <pre><code>  the laboratory                                     the internet
   qrace-backend ──── events ──────────────────────►  qrace-cloud
-                ──── the link, opened from here ──►
+                ──── opens the link ─────────────►
                 ◄─── requests, over the link ─────
 </code></pre>
 <ul>
 <li><strong>Events</strong> say what the device is and how its jobs go, as <a href="#talking-to-mss">they do to MSS</a>.</li>
-<li><strong>The link</strong> is one more websocket, on which the cloud sends requests: a job, a booking, a cancellation. They are the
-requests that MSS makes over HTTP, <a href="#authentication-and-authorization">signed in the same way</a>, and the same API answers them by the same rules. A
-request that the cloud did not sign gets nothing.</li>
+<li><strong>The link</strong> is a connection that the backend opens and keeps open, a websocket. On it the cloud sends requests: a job, a
+booking, a cancellation. They are the requests that MSS makes over HTTP, <a href="#authentication-and-authorization">signed in the same way</a>, and the same
+API answers them by the same rules. A request that the cloud did not sign gets nothing.</li>
 </ul>
 <h2 id="set-it-up"><a class="header" href="#set-it-up">Set it up</a></h2>
 <ol>
@@ -23664,8 +23670,9 @@ may do, for scripts; but neither makes other tokens.</li>
 <li><strong>Its events</strong>, at <code>/api/v1/devices/ws/&lt;device&gt;</code>. They say what the device is, what its last calibration found, whether it is
 switched off, and how its jobs go. The cloud answers each. A backend sends one again until it is answered, so one that comes
 twice does nothing the second time.</li>
-<li><strong>Its link</strong>, at <code>/api/v1/devices/links/&lt;device&gt;</code>. On it the cloud sends requests, which the backend answers as if they had
-come over HTTP. The cloud signs each with its own key, so a backend does nothing that its cloud did not ask.</li>
+<li><strong>Its link</strong>, a connection that it opens and keeps open, at <code>/api/v1/devices/links/&lt;device&gt;</code>. On it the cloud sends
+requests, which the backend answers as if they had come over HTTP. The cloud signs each with its own key, so a backend does
+nothing that its cloud did not ask.</li>
 </ul>
 <p>A device is <strong>online</strong> while it has a link and is not switched off. A link on which nothing was heard for a minute is lost, and
 the backend opens another. What was asked meanwhile may or may not have been done, so whoever asked must be able to ask again.</p>
