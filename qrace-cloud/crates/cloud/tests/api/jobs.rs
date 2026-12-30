@@ -416,6 +416,42 @@ async fn a_backend_tells_only_of_the_jobs_of_its_device() {
 }
 
 #[tokio::test]
+async fn a_device_that_may_have_a_job_is_told_that_it_is_cancelled() {
+    let lab = Lab::start("").await;
+    let mut link = lab.open_link().await;
+    let job = lab.create_job().await;
+    let path = format!("/api/v1/uploads/{}/cancel", job.id);
+    let nothing = json!({});
+    let cloud = &lab.shared.cloud;
+
+    // The link is lost before the device has said that it took the job.
+    let (uploaded, ()) = tokio::join!(lab.upload(&job), async {
+        give_token(&mut link).await;
+        link.read_request().await;
+        link.close().await;
+    });
+    while lab.get("/api/v1/devices/loke").await["is_online"] == true {
+        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+    }
+    let offline = cloud.send_with(&job.token, POST, &path, &nothing).await;
+    let mut link = Socket::open(lab.address, "links", "loke").await.unwrap();
+    // It is sent again, as the cloud cannot know.
+    let (_, again) = take_job(&mut link, 409, b"{}").await;
+    let (cancelled, asked) =
+        tokio::join!(cloud.send_with(&job.token, POST, &path, &nothing), async {
+            let asked = link.read_request().await;
+            link.answer(&asked, 200, b"{}").await;
+            asked
+        });
+
+    assert_eq!(uploaded.status, StatusCode::OK, "{}", uploaded.body);
+    assert_eq!(offline.status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(again.what(), "POST /loke/jobs");
+    assert_eq!(cancelled.status, StatusCode::OK, "{}", cancelled.body);
+    assert_eq!(asked.what(), format!("POST /loke/jobs/{}/cancel", job.id));
+}
+
+#[tokio::test]
 async fn a_text_that_no_database_keeps_harms_nothing() {
     let mut lab = Lab::start("").await;
     let job = lab.create_job().await;

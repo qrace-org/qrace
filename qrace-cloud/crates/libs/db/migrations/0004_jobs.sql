@@ -18,7 +18,7 @@ CREATE TABLE jobs (
     timestamps TEXT,
     -- The time it took of its project, in microseconds. Empty until it is known.
     qpu_us BIGINT,
-    -- Where the file with its circuits is: awaited, waiting for the device, or delivered.
+    -- Where the file with its circuits is: awaited, waiting for the device, sent, or delivered.
     delivery TEXT NOT NULL,
     -- Where the file of what it measured is: none, remote, kept, or missing.
     data TEXT NOT NULL,

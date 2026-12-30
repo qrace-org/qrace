@@ -321,10 +321,10 @@ impl Jobs {
         Ok(())
     }
 
-    /// The jobs whose circuits wait for a device, the oldest first.
+    /// The jobs that a device has not said it has, the oldest first.
     pub(crate) async fn find_waiting(&self, device: &str) -> Result<Vec<String>, JobError> {
-        self.find_ids(device, "delivery = 'waiting'", true, Utc::now())
-            .await
+        let condition = "delivery IN ('waiting', 'sent')";
+        self.find_ids(device, condition, true, Utc::now()).await
     }
 
     /// The jobs that a device has measured, whose data it still has, the oldest first.

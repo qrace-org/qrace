@@ -18,7 +18,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use chrono::TimeDelta;
-use qrace_cloud_devices::{Answer, Asker, DeviceError, Links, Request};
+use qrace_cloud_devices::{Asker, DeviceError, Links, Request};
 use serde::Deserialize;
 use serde_json::json;
 use uuid::Uuid;
@@ -119,8 +119,10 @@ impl Courier {
         if job.data != Data::Remote {
             return Ok(());
         }
-        let request = Request::new("GET", format!("/logfiles/{job_id}"));
-        let answer = self.ask_with_token(&job, request).await?;
+        let (asker, token) = self.get_token(&job).await?;
+        let request =
+            Request::new("GET", format!("/logfiles/{job_id}")).with_header("authorization", token);
+        let answer = self.links.ask(device, &asker, request).await?;
         match answer.status {
             200 => {
                 self.files.write_data(job_id, answer).await?;
@@ -146,12 +148,13 @@ impl Courier {
             let message = format!("the job has ended: it is {}", job.status.name());
             return Err(JobError::Conflict(message));
         }
-        if job.delivery == Delivery::Delivered {
+        if job.delivery.is_begun() {
             let request = Request::new("POST", format!("/jobs/{}/cancel", job.id))
                 .with_json(&json!({"reason": reason}));
             let answer = self.links.ask(&job.device, asker, request).await?;
             match answer.read_success().await {
-                Ok(_) => {}
+                // It never came, or was lost there.
+                Ok(_) | Err(DeviceError::Refused { status: 404, .. }) => {}
                 // The device is yet to tell how.
                 Err(DeviceError::Refused { status: 406, .. }) => {
                     return Err(JobError::Conflict("the job has ended".to_owned()));
@@ -172,7 +175,7 @@ impl Courier {
         let _turn = self.take_turn(&job.device, Way::ToDevice).await;
         let _turn_back = self.take_turn(&job.device, Way::Back).await;
         let job = self.jobs.get(&job.id).await?;
-        if job.delivery == Delivery::Delivered {
+        if job.delivery.is_begun() {
             if !job.status.has_ended() {
                 return Err(JobError::Conflict(
                     "the job has not ended: cancel it first".to_owned(),
@@ -207,17 +210,22 @@ impl Courier {
     /// Delivers the circuits of a job, in the turn of its device, if they still wait.
     async fn deliver(&self, job_id: &str) -> Result<(), JobError> {
         let job = self.jobs.get(job_id).await?;
-        if job.delivery != Delivery::Waiting || job.status.has_ended() {
+        if !matches!(job.delivery, Delivery::Waiting | Delivery::Sent) || job.status.has_ended() {
             return Ok(());
         }
         let content = tokio::fs::read(self.files.circuits_of(job_id)).await?;
-        let request = write_form(&content);
-        let answer = self.ask_with_token(&job, request).await?;
+        let (asker, token) = self.get_token(&job).await?;
+        // From here on the device may have it, whatever becomes of the answer.
+        self.jobs
+            .set_delivery(job_id, job.delivery, Delivery::Sent)
+            .await?;
+        let request = write_form(&content).with_header("authorization", token);
+        let answer = self.links.ask(&job.device, &asker, request).await?;
         match answer.read_success().await {
             // It came before, and the answer was lost.
             Ok(_) | Err(DeviceError::Refused { status: 409, .. }) => {
                 self.jobs
-                    .set_delivery(job_id, Delivery::Waiting, Delivery::Delivered)
+                    .set_delivery(job_id, Delivery::Sent, Delivery::Delivered)
                     .await
             }
             // What is wrong is the job, and trying again does not help.
@@ -250,8 +258,8 @@ impl Courier {
         }
     }
 
-    /// Asks something that a backend does only for one who shows its own token for the job.
-    async fn ask_with_token(&self, job: &Job, request: Request) -> Result<Answer, JobError> {
+    /// Gets the token of the backend itself for a job, which some of its answers need, and the user that it is for.
+    async fn get_token(&self, job: &Job) -> Result<(Asker, String), JobError> {
         let Some(user_id) = &job.user_id else {
             return Err(JobError::NotFound("user"));
         };
@@ -271,8 +279,7 @@ impl Courier {
         let token = key.decrypt(&answer.access_token).ok_or_else(|| {
             DeviceError::Unreadable("its token is not encrypted for this cloud".to_owned())
         })?;
-        let request = request.with_header("authorization", format!("Bearer {token}"));
-        Ok(self.links.ask(&job.device, &asker, request).await?)
+        Ok((asker, format!("Bearer {token}")))
     }
 
     async fn take_turn(&self, device: &str, way: Way) -> tokio::sync::OwnedMutexGuard<()> {

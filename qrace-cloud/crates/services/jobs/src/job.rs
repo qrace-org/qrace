@@ -36,6 +36,8 @@ pub enum Delivery {
     Awaited,
     /// It waits for the device to be online.
     Waiting,
+    /// It was sent, and the device has yet to say that it has it.
+    Sent,
     /// The device has it.
     Delivered,
 }
@@ -170,16 +172,22 @@ impl JobStatus {
 }
 
 impl Delivery {
+    /// Whether the device may have the job.
+    pub(crate) fn is_begun(self) -> bool {
+        matches!(self, Self::Sent | Self::Delivered)
+    }
+
     pub(crate) fn name(self) -> &'static str {
         match self {
             Self::Awaited => "awaited",
             Self::Waiting => "waiting",
+            Self::Sent => "sent",
             Self::Delivered => "delivered",
         }
     }
 
     pub(crate) fn from_name(name: &str) -> Option<Self> {
-        let all = [Self::Awaited, Self::Waiting, Self::Delivered];
+        let all = [Self::Awaited, Self::Waiting, Self::Sent, Self::Delivered];
         all.into_iter().find(|delivery| delivery.name() == name)
     }
 }
