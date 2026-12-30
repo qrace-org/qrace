@@ -53,6 +53,7 @@ Each of the ten languages does all of the following, and a test in each language
 ## qrace-cloud: devices shared over the internet
 
 - Ask a cloud for anything that its API does
+- Have a device check circuits before there is a job of them
 - Write what a cloud gives into a file, such as all that a job measured
 - Say what a cloud refuses, and why
 - List what a cloud can be asked

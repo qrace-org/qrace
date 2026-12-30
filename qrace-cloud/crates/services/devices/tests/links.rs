@@ -188,7 +188,7 @@ async fn what_a_device_refuses_is_told_with_its_reason() {
 
     let error = answer.unwrap().read_success().await.unwrap_err();
     assert!(
-        matches!(&error, DeviceError::Refused { status: 409, detail } if detail == "it is taken")
+        matches!(&error, DeviceError::Refused { status: 409, fault } if fault.message == "it is taken")
     );
 }
 
@@ -211,7 +211,7 @@ async fn an_answer_that_breaks_off_is_not_taken_for_whole() {
         tokio::time::sleep(Duration::from_millis(1)).await;
     }
     let error = links.ask("loke", &asker, Request::new("GET", "/")).await;
-    assert!(matches!(error.unwrap_err(), DeviceError::Offline));
+    assert_eq!(error.unwrap_err().to_string(), "loke is not available now");
 }
 
 #[tokio::test]

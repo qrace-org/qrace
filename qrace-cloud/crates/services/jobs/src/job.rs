@@ -34,8 +34,8 @@ pub enum JobStatus {
 pub enum Delivery {
     /// Its program has yet to send it.
     Awaited,
-    /// It waits for the device to be online.
-    Waiting,
+    /// The cloud has it, and the device never got it or refused it. Such a job has ended.
+    Kept,
     /// It was sent, and the device has yet to say that it has it.
     Sent,
     /// The device has it.
@@ -191,7 +191,7 @@ impl Delivery {
     pub(crate) fn name(self) -> &'static str {
         match self {
             Self::Awaited => "awaited",
-            Self::Waiting => "waiting",
+            Self::Kept => "kept",
             Self::Sent => "sent",
             Self::Delivered => "delivered",
         }
@@ -199,7 +199,7 @@ impl Delivery {
 
     /// The one that a word is for, if there is any.
     pub(crate) fn from_name(name: &str) -> Option<Self> {
-        let all = [Self::Awaited, Self::Waiting, Self::Sent, Self::Delivered];
+        let all = [Self::Awaited, Self::Kept, Self::Sent, Self::Delivered];
         all.into_iter().find(|delivery| delivery.name() == name)
     }
 }

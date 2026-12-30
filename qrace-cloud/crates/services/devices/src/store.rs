@@ -152,6 +152,23 @@ impl Devices {
         }
     }
 
+    /// Finds a device that takes jobs now.
+    ///
+    /// # Errors
+    ///
+    /// Fails if there is none of that name, or if it is not online.
+    pub async fn get_available(
+        &self,
+        name: &str,
+        is_linked: impl Fn(&str) -> bool,
+    ) -> Result<Device, DeviceError> {
+        let device = self.get(name, is_linked).await?;
+        match device.is_online {
+            true => Ok(device),
+            false => Err(DeviceError::Unavailable(name.to_owned())),
+        }
+    }
+
     /// Finds the last calibration of a device.
     ///
     /// # Errors

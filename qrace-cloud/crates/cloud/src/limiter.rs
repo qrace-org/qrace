@@ -12,9 +12,9 @@
 
 //! How often one may ask.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::hash::Hash;
-use std::sync::Mutex;
+use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 const MINUTE: Duration = Duration::from_secs(60);
@@ -24,6 +24,19 @@ const MINUTE: Duration = Duration::from_secs(60);
 pub struct Limiter<Key> {
     max_per_minute: u32,
     minute: Mutex<Minute<Key>>,
+}
+
+/// Lets each one do something once at a time.
+#[derive(Debug, Default)]
+pub struct Turns {
+    taken: Mutex<HashSet<String>>,
+}
+
+/// The turn of one, which ends when it is dropped.
+#[derive(Debug)]
+pub struct Turn<'a> {
+    turns: &'a Turns,
+    who: String,
 }
 
 /// What was asked for in one minute.
@@ -53,10 +66,7 @@ impl<Key: Eq + Hash> Limiter<Key> {
     /// Gives how long to wait, if that is more than the limit.
     pub fn count(&self, key: Key, now: Instant) -> Result<(), Duration> {
         // A thread that panicked while it counted has left a count that is still right.
-        let mut minute = self
-            .minute
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut minute = self.minute.lock().unwrap_or_else(PoisonError::into_inner);
         let age = now.saturating_duration_since(minute.began);
         if age >= MINUTE {
             // Forgets everyone, so that the counts of those who have gone take no memory.
@@ -71,6 +81,26 @@ impl<Key: Eq + Hash> Limiter<Key> {
         }
         *count += 1;
         Ok(())
+    }
+}
+
+impl Turns {
+    /// Takes the turn of one. There is none if they have it already.
+    pub fn take(&self, who: &str) -> Option<Turn<'_>> {
+        let mut taken = self.taken.lock().unwrap_or_else(PoisonError::into_inner);
+        taken.insert(who.to_owned()).then(|| Turn {
+            turns: self,
+            who: who.to_owned(),
+        })
+    }
+}
+
+impl Drop for Turn<'_> {
+    fn drop(&mut self) {
+        let taken = self.turns.taken.lock();
+        taken
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(&self.who);
     }
 }
 
@@ -89,5 +119,17 @@ mod tests {
         assert!(limiter.count("a", later).unwrap_err() <= Duration::from_secs(15));
         assert!(limiter.count("b", later).is_ok());
         assert!(limiter.count("a", start + MINUTE * 2).is_ok());
+    }
+
+    #[test]
+    fn one_has_one_turn_at_a_time() {
+        let turns = Turns::default();
+
+        let first = turns.take("a");
+        assert!(first.is_some());
+        assert!(turns.take("a").is_none());
+        assert!(turns.take("b").is_some());
+        drop(first);
+        assert!(turns.take("a").is_some());
     }
 }

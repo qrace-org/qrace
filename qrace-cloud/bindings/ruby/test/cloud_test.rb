@@ -34,6 +34,17 @@ class CloudTest < Minitest::Test
     end
   end
 
+  def test_circuits_are_checked_before_there_is_a_job
+    ask_as_admin do |cloud|
+      project = cloud.call('create_project', name: 'Bell pairs', owner_email: OwnCloud::ADMIN, qpu_seconds: 60)
+      params = { circuits: [{ name: 'bell', qasm: 'h $0' }], shots: 1 }
+
+      assert_refused(:not_found, 'there is no device') do
+        cloud.call('check_circuits', name: 'loke', project_id: project['id'], params: params)
+      end
+    end
+  end
+
   def test_what_a_cloud_gives_goes_into_a_file
     ask_as_admin do |cloud, own|
       file = "#{own.folder}/me.json"

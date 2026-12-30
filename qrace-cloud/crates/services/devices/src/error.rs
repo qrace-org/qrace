@@ -14,6 +14,8 @@
 
 use qrace_cloud_db::DbError;
 
+use crate::fault::Fault;
+
 /// The most characters of a backend's words that go into a line.
 const MAX_LINE_LENGTH: usize = 2000;
 
@@ -22,9 +24,9 @@ const MAX_LINE_LENGTH: usize = 2000;
 pub enum DeviceError {
     #[error("there is no such {0}")]
     NotFound(&'static str),
-    /// Its backend has no link to the cloud now.
-    #[error("the device is offline")]
-    Offline,
+    /// The device of this name has no link to the cloud now, or is switched off. Nothing was asked of it.
+    #[error("{0} is not available now")]
+    Unavailable(String),
     /// The link was lost before the answer was whole. The backend may have done what was asked.
     #[error("the connection to the device was lost")]
     Lost,
@@ -32,8 +34,14 @@ pub enum DeviceError {
     #[error("the device does not answer")]
     Silent,
     /// The backend does not do it, and says why.
-    #[error("{detail}")]
-    Refused { status: u16, detail: String },
+    #[error("{}", fault.message)]
+    Refused { status: u16, fault: Fault },
+    /// The backend is of a version that does not know what was asked for.
+    #[error("the backend of {device} is too old to {action}")]
+    TooOld {
+        device: String,
+        action: &'static str,
+    },
     /// The backend answered what makes no sense.
     #[error("the device's answer cannot be read: {0}")]
     Unreadable(String),

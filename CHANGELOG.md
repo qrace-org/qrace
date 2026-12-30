@@ -26,9 +26,16 @@ The first release, 2027.1.0.
   for tergite-frontend or for clients with registered keys.
 - **qrace-backend** runs jobs at `meas_level` 0, 1 and 2, and keeps all that a job measured in a `.npz` file, which numpy
   opens.
+- **qrace-backend** says what is wrong with circuits before there is a job of them, at `POST /jobs/check`.
 - **qrace-cloud** puts many chips behind one interface on the internet, for people who sign in with their organization: with
   projects, time on the chips, bookings, requests and notices, over a documented HTTP API. The backends connect to it, and open
   no port.
+- **qrace-sdk** says in the message of a refused job which circuit is at fault, and in which line and column.
+- **qrace-control** says in which line and column of a program that it compiles a gate is on two qubits that the device does not join.
+- **qrace-backend** gives the line and the column of an unknown gate, wrong parameters, a wrong qubit or an uncoupled pair, and
+  not of faults of syntax alone.
+- **qrace-cloud** says which of one's circuits a chip would not run, in which line and why, before there is a job of them.
+- **qrace-cloud** takes jobs only for chips that are online, and says of another that it is not available now.
 - All libraries work in Python, JavaScript and TypeScript, Java, C#, C++, Go, R, Swift, Dart, Ruby, Rust and C, with
   [the same capabilities](./docs/src/languages.md).
 - The command `qrace` draws, runs and formats circuits and starts the other components, with help, a manual and

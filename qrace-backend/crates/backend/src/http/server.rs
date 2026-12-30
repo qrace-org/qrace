@@ -13,6 +13,7 @@
 //! The API of the devices, and the server that serves it
 
 use std::net::{IpAddr, SocketAddr};
+use std::num::NonZero;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -26,6 +27,7 @@ use indexmap::IndexMap;
 use qrace_backend_circuits::CircuitPool;
 use qrace_backend_config::Devices;
 use tokio::net::TcpListener;
+use tokio::sync::Semaphore;
 use tokio::task::JoinSet;
 
 use crate::http::device::{Device, StartError};
@@ -41,6 +43,9 @@ pub const ACCESS_LOG: &str = "uvicorn.access";
 
 /// The target of the lines that log what each registered client asked for
 pub const CLIENTS_LOG: &str = "qrace-backend.clients";
+
+/// How many checks of circuits may be made or wait at once
+const MAX_CHECKS: usize = 8;
 
 /// Why the API could not be served
 #[derive(Debug, thiserror::Error)]
@@ -67,8 +72,12 @@ pub struct Api {
     cors: Option<Cors>,
     forwarded_allow_ips: String,
     pub(crate) openapi: Openapi,
-    /// the threads that read the circuits of uploads
+    /// the threads that read the circuits of uploads, one for each processor
     pub(crate) circuits: CircuitPool,
+    /// the one thread that reads circuits only to check them, so that uploads do not wait for it
+    pub(crate) checks: CircuitPool,
+    /// a place for each check that is made or waits, so that few do
+    pub(crate) check_places: Arc<Semaphore>,
 }
 
 impl Api {
@@ -80,6 +89,7 @@ impl Api {
             let name = settings.default_prefix.clone();
             started.insert(name, Device::start(settings.clone()).await?);
         }
+        let processors = std::thread::available_parallelism().map_or(1, NonZero::get);
         let forwarded_allow_ips =
             std::env::var("FORWARDED_ALLOW_IPS").unwrap_or_else(|_| "127.0.0.1".to_owned());
         Ok(Self {
@@ -87,7 +97,9 @@ impl Api {
             cors,
             forwarded_allow_ips,
             openapi: Openapi::read(),
-            circuits: start_circuit_threads()?,
+            circuits: start_circuit_threads(processors)?,
+            checks: start_circuit_threads(1)?,
+            check_places: Arc::new(Semaphore::new(MAX_CHECKS)),
         })
     }
 
@@ -271,14 +283,9 @@ fn get_cors(devices: &Devices) -> Option<Cors> {
     Cors::new(origins)
 }
 
-/// The threads that read the circuits of uploads, one for each processor
-fn start_circuit_threads() -> Result<CircuitPool, StartError> {
-    let processors = match std::thread::available_parallelism() {
-        Ok(processors) => processors.get(),
-        Err(_) => 1,
-    };
-    CircuitPool::new(processors)
-        .map_err(|error| StartError::Io("circuit threads".to_owned(), error))
+/// So many threads that read circuits
+fn start_circuit_threads(count: usize) -> Result<CircuitPool, StartError> {
+    CircuitPool::new(count).map_err(|error| StartError::Io("circuit threads".to_owned(), error))
 }
 
 /// Answers every request the server gets, and logs it

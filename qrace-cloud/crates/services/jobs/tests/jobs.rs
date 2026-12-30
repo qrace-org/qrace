@@ -95,34 +95,56 @@ async fn a_job_that_has_ended_takes_no_circuits() {
 }
 
 #[tokio::test]
-async fn a_job_does_not_wait_for_ever() {
+async fn a_job_does_not_wait_for_its_circuits_for_ever() {
     let (_database, jobs, project) = start().await;
     let without_circuits = create(&jobs, &project).await;
-    let waiting = create(&jobs, &project).await;
+    let sent = create(&jobs, &project).await;
+    let is_changed = jobs.set_delivery(&sent.id, Delivery::Awaited, Delivery::Sent);
+    assert!(is_changed.await.unwrap());
+
+    let early = jobs.delete_awaited(DAY).await.unwrap();
+    let late = jobs.delete_awaited(PASSED).await.unwrap();
+
+    assert!(early.is_empty());
+    assert_eq!(late, [without_circuits.id.as_str()]);
+    let gone = jobs.get(&without_circuits.id).await;
+    assert!(matches!(gone, Err(JobError::NotFound("job"))), "{gone:?}");
+    let status = jobs.get(&sent.id).await.unwrap().status;
+    assert_eq!(status, JobStatus::Pending);
+}
+
+#[tokio::test]
+async fn a_job_that_may_have_reached_its_device_ends_and_still_costs_its_time() {
+    let (_database, jobs, project) = start().await;
     let sent = create(&jobs, &project).await;
     let delivered = create(&jobs, &project).await;
-    for (job, delivery) in [
-        (&waiting, Delivery::Waiting),
-        (&sent, Delivery::Sent),
-        (&delivered, Delivery::Delivered),
-    ] {
+    for (job, delivery) in [(&sent, Delivery::Sent), (&delivered, Delivery::Delivered)] {
         let is_changed = jobs.set_delivery(&job.id, Delivery::Awaited, delivery);
         assert!(is_changed.await.unwrap());
     }
 
-    jobs.give_up_on_old(DAY, DAY).await.unwrap();
-    let is_there = jobs.get(&without_circuits.id).await.is_ok();
-    jobs.give_up_on_old(PASSED, PASSED).await.unwrap();
+    jobs.give_up_on_sent(DAY).await.unwrap();
+    let early = jobs.get(&sent.id).await.unwrap();
+    jobs.give_up_on_sent(PASSED).await.unwrap();
+    let late = jobs.get(&sent.id).await.unwrap();
+    let kept = jobs.get(&delivered.id).await.unwrap();
+    tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+    let update = format!(
+        r#"{{"job_id": "{}", "status": "successful", "actual_duration": 0.001}}"#,
+        sent.id
+    );
+    let update = serde_json::from_str(&update).unwrap();
+    jobs.apply("loke", &update).await.unwrap();
+    let charged = jobs.get(&sent.id).await.unwrap();
 
-    assert!(is_there);
-    let gone = jobs.get(&without_circuits.id).await;
-    assert!(matches!(gone, Err(JobError::NotFound("job"))), "{gone:?}");
-    for job in [waiting, sent] {
-        let status = jobs.get(&job.id).await.unwrap().status;
-        assert_eq!(status, JobStatus::Failed);
-    }
-    let status = jobs.get(&delivered.id).await.unwrap().status;
-    assert_eq!(status, JobStatus::Pending);
+    assert_eq!(early.status, JobStatus::Pending);
+    assert_eq!(late.status, JobStatus::Failed);
+    let reason = "whether the device got it is not known";
+    assert_eq!(late.reason.as_deref(), Some(reason));
+    assert_eq!(late.delivery, Delivery::Sent);
+    assert_eq!(kept.status, JobStatus::Pending);
+    assert_eq!(charged.status, JobStatus::Failed);
+    assert_eq!(charged.qpu_seconds, Some(0.001));
 }
 
 #[tokio::test]

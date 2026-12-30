@@ -45,6 +45,19 @@ func TestAProgramAsksACloud(t *testing.T) {
 	}
 }
 
+func TestCircuitsAreCheckedBeforeThereIsAJob(t *testing.T) {
+	own := startCloud(t)
+	project := ask(t, own.cloud, "create_project",
+		cloud.Arguments{"name": "Bell pairs", "owner_email": "root@example.com", "qpu_seconds": 60})
+	circuits := []map[string]string{{"name": "bell", "qasm": "h $0"}}
+	params := map[string]any{"circuits": circuits, "shots": 1}
+
+	_, err := own.cloud.Call("check_circuits",
+		cloud.Arguments{"name": "loke", "project_id": project["id"], "params": params})
+
+	expectError(t, err, cloud.NotFound, "there is no device")
+}
+
 func TestSeveralGoroutinesAskWithOneClient(t *testing.T) {
 	own := startCloud(t)
 	var asking sync.WaitGroup

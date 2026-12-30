@@ -40,8 +40,7 @@ pub(super) fn get_controlled_z(
     gate: &TwoQubitGate,
     device: &QuantumDevice,
 ) -> Result<Node> {
-    check_qubits(name, gate, device)?;
-    let (edge_name, edge) = get_edge(name, &gate.control, &gate.target, device)?;
+    let (edge_name, edge) = get_edge(name, gate, device)?;
     let parent = &edge.parent_element_name;
     // The edge stands in for a qubit: what the gate overrides is checked against it, and
     // errors name it. Its ports and `rz` are the parent's.
@@ -61,15 +60,16 @@ pub(super) fn get_controlled_z(
     get_square_controlled_z(&edge_target, edge)
 }
 
-/// The edge that joins two elements, whichever of them is its parent.
+/// The edge that joins the two elements of a gate, whichever of them is its parent.
 ///
 /// `'a`: the name and the edge returned are borrowed from the device.
 pub(super) fn get_edge<'a>(
-    gate: &str,
-    control: &str,
-    target: &str,
+    name: &'static str,
+    gate: &TwoQubitGate,
     device: &'a QuantumDevice,
 ) -> Result<(&'a str, &'a CompositeSquareEdge)> {
+    check_qubits(name, gate, device)?;
+    let (control, target) = (gate.control.as_str(), gate.target.as_str());
     // The control as the parent first, and only without such an edge the target.
     for (parent, child) in [(control, target), (target, control)] {
         let joining = get_joining_edges(parent, child, device);
@@ -80,19 +80,19 @@ pub(super) fn get_edge<'a>(
                 // qblox-scheduler names the edge of a gate `<parent>_<child>`, so of several
                 // that one is it.
                 let usual = format!("{parent}_{child}");
-                if let Some(named) = several.iter().find(|(name, _)| *name == usual) {
+                if let Some(named) = several.iter().find(|(edge, _)| *edge == usual) {
                     return Ok(*named);
                 }
-                let names: Vec<&str> = several.iter().map(|(name, _)| *name).collect();
+                let names: Vec<&str> = several.iter().map(|(edge, _)| *edge).collect();
                 return Err(get_error(format!(
-                    "{gate} is on '{control}' and '{target}', which the edges {} join; \
+                    "{name} is on '{control}' and '{target}', which the edges {} join; \
                      name the one to use '{usual}'",
                     get_list(&names)
                 )));
             }
         }
     }
-    Err(get_uncoupled_error(gate, control, target, device))
+    Err(get_uncoupled_error(name, control, target, device))
 }
 
 /// A controlled-Z of a [`FluxPulse`]: the pulse between its waits, the phase corrections,

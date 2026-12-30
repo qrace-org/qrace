@@ -14,7 +14,7 @@
 
 use qrace_cloud_accounts::AccountError;
 use qrace_cloud_db::DbError;
-use qrace_cloud_devices::DeviceError;
+use qrace_cloud_devices::{DeviceError, Fault};
 
 /// Why something about a job is not done. Its text is for the one who asked.
 #[derive(Debug, thiserror::Error)]
@@ -25,8 +25,8 @@ pub enum JobError {
     #[error("{0}")]
     Conflict(String),
     /// The device does not run such a job.
-    #[error("{0}")]
-    Rejected(String),
+    #[error("{}", .0.message)]
+    Rejected(Fault),
     #[error(transparent)]
     Device(DeviceError),
     #[error("the files of the jobs: {0}")]

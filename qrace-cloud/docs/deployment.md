@@ -94,5 +94,5 @@ After that, [connect the devices](configuration.md#devices).
 - **Update** by installing the package of the next version. It changes the database when it starts, and an older version does
   not start with that database again, so back up first.
 - **Its log** has people's addresses. The journal keeps it as long as `MaxRetentionSec` in `/etc/systemd/journald.conf` says.
-- **A change of `cloud.toml`** counts after `sudo systemctl restart qrace-cloud`. Backends connect again by themselves, and
-  jobs that wait are sent then.
+- **A change of `cloud.toml`** counts after `sudo systemctl restart qrace-cloud`. Backends connect again by themselves.
+  Jobs that they have go on meanwhile.

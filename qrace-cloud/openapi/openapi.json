@@ -662,6 +662,120 @@
         }
       }
     },
+    "/devices/{name}/check": {
+      "post": {
+        "tags": [
+          "jobs"
+        ],
+        "summary": "Finds what is wrong with circuits, before there is a job of them. It takes no time from the project.",
+        "description": "`faults` is empty if the device would take them. If not, it has the first fault of each circuit, or what is wrong with them\ntogether, and tells of ten circuits at most. A user has one check at a time, of at most 1 MiB.",
+        "operationId": "check_circuits",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "description": "The name of the device",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Faults"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/devices/{name}/recalibration-schedule": {
       "put": {
         "tags": [
@@ -1353,7 +1467,7 @@
           "jobs"
         ],
         "summary": "Creates a job, whose circuits are to be sent to the address that is given for it.",
-        "description": "It takes its time from the project that the token is for, or that the body names. The device may be offline: the job waits\nfor it.",
+        "description": "It takes its time from the project that the token is for, or that the body names. A device that is not online takes none.",
         "operationId": "create_job",
         "requestBody": {
           "content": {
@@ -1403,6 +1517,15 @@
             }
           },
           "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
             "content": {
               "application/json": {
                 "schema": {
@@ -3126,7 +3249,7 @@
           "jobs"
         ],
         "summary": "Sends the circuits of a job, with the job's own token.",
-        "description": "If the device is online, it says at once whether it runs them. If not, they wait for it.",
+        "description": "The device says at once whether it runs them. If it does not, or is not available any more, the job has failed.",
         "operationId": "upload_circuits",
         "requestBody": {
           "content": {
@@ -3176,6 +3299,15 @@
             }
           },
           "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
             "content": {
               "application/json": {
                 "schema": {
@@ -3653,6 +3785,27 @@
         ],
         "description": "Something that changed, to be asked for again."
       },
+      "CheckBody": {
+        "type": "object",
+        "description": "Circuits that are to be checked.",
+        "required": [
+          "params"
+        ],
+        "properties": {
+          "params": {
+            "type": "object",
+            "description": "The `params` of the file that a job of them would have: `{\"circuits\": [{\"name\": \"…\", \"qasm\": \"…\"}], \"shots\": 1024}`"
+          },
+          "project_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The project that a job of them would be for. A token that is for a project says it already."
+          }
+        },
+        "additionalProperties": false
+      },
       "CreatedJob": {
         "type": "object",
         "description": "A job that waits for its circuits.",
@@ -3764,9 +3917,91 @@
           "detail"
         ],
         "properties": {
+          "circuit_index": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The place of the circuit that is at fault among those of its job, from 0, if one is.",
+            "minimum": 0
+          },
+          "column": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The column of that line, from 0.",
+            "minimum": 0
+          },
           "detail": {
             "type": "string",
             "description": "What is wrong, for a person to read."
+          },
+          "line": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The line of its program, from 1, if it is known.",
+            "minimum": 0
+          }
+        }
+      },
+      "Fault": {
+        "type": "object",
+        "description": "One thing wrong with circuits, and where in them it is as far as that is known.",
+        "required": [
+          "message"
+        ],
+        "properties": {
+          "circuit_index": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The place of the circuit among those of the job, from 0. Left out if no single one is at fault.",
+            "minimum": 0
+          },
+          "column": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The column of that line, from 0.",
+            "minimum": 0
+          },
+          "line": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The line of its program, from 1, if it is known.",
+            "minimum": 0
+          },
+          "message": {
+            "type": "string",
+            "description": "What is wrong, for a person to read."
+          }
+        }
+      },
+      "Faults": {
+        "type": "object",
+        "description": "What is wrong with circuits.",
+        "required": [
+          "faults"
+        ],
+        "properties": {
+          "faults": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Fault"
+            }
           }
         }
       },

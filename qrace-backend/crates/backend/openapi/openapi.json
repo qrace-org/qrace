@@ -241,6 +241,91 @@
         "title": "CancellationDetails",
         "type": "object"
       },
+      "CheckFile": {
+        "description": "Circuits to check and not to run\n\nAttributes:\n    params: the params of a job file\n    is_pulse_allowed: whether the circuits may be pulse-level; default = False. What a registered client\n        may do is known by its name, and this is ignored.",
+        "properties": {
+          "is_pulse_allowed": {
+            "default": false,
+            "title": "Is Pulse Allowed",
+            "type": "boolean"
+          },
+          "params": {
+            "$ref": "#/components/schemas/CircuitJobParams"
+          }
+        },
+        "required": [
+          "params"
+        ],
+        "title": "CheckFile",
+        "type": "object"
+      },
+      "CircuitFault": {
+        "description": "What an upload of the circuits would be refused for\n\ncircuit_index is None for what is wrong with the circuits together. line, from 1, and\ncolumn, from 0, are those of a syntax error, and None for any other.",
+        "properties": {
+          "circuit_index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Circuit Index"
+          },
+          "column": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Column"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "circuit_index",
+          "line",
+          "column"
+        ],
+        "title": "CircuitFault",
+        "type": "object"
+      },
+      "CircuitFaults": {
+        "description": "All that is wrong with the circuits, at most one fault of each; none if the device takes them",
+        "properties": {
+          "faults": {
+            "items": {
+              "$ref": "#/components/schemas/CircuitFault"
+            },
+            "title": "Faults",
+            "type": "array"
+          }
+        },
+        "required": [
+          "faults"
+        ],
+        "title": "CircuitFaults",
+        "type": "object"
+      },
       "CircuitJobParams": {
         "additionalProperties": false,
         "description": "The params of a gate-level job: its circuits and how to measure them\n\nmeas_return applies to meas_level 1 only; meas_level 2 returns every shot, and meas_level 0 their mean, which is then the default.",
@@ -3034,6 +3119,35 @@
           }
         },
         "summary": "Submit Job"
+      }
+    },
+    "/jobs/check": {
+      "post": {
+        "description": "Checks circuits as an upload does, and makes no job of them\n\nArgs:\n    device: what the device runs on\n    body: the circuits, as in a job file\n\nReturns:\n    what the upload would be refused for",
+        "operationId": "check_job_jobs_check_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckFile"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CircuitFaults"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Check Job"
       }
     },
     "/jobs/{job_id}": {

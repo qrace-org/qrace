@@ -88,8 +88,9 @@ OpenQASM's, more qubits than the device has, more classical bits than its `max_c
 unless its backend config sets it), or a CZ on qubits no coupler couples. The qubits and
 classical bits are counted from the registers' declared sizes before the program is
 converted, so a huge one, as `qubit[100000000] q;`, is refused at once. The `detail` gives the
-reason, the circuit's index in the job file and, for a syntax error, its line (from 1) and
-column (from 0); they are `null` for any other error:
+reason, the circuit's index in the job file and the line (from 1) and column (from 0) of what is
+wrong. These two are `null` where no one place is at fault or qrace-control does not say it, as for a measurement
+that keeps no result:
 
 ```json
 {
@@ -101,6 +102,22 @@ column (from 0); they are `null` for any other error:
   }
 }
 ```
+
+`POST /jobs/check` checks circuits the same way and makes no job. It takes the `params` of a job file, and
+MSS says whether they may be pulse-level; for a registered client its entry says that:
+
+```json
+{"params": {"circuits": [{"name": "bell", "qasm": "…"}], "shots": 1024}, "is_pulse_allowed": false}
+```
+
+The answer is 200 with `{"faults": [...]}`, empty if an upload of the circuits would be taken. Each fault has the fields of
+the `detail` above. There is at most one for each circuit; if every circuit is fine and the job is not, as for its
+pulses, there is one whose `circuit_index` is `null`.
+
+Checks are done one after the other on a thread of their own, so uploads do not wait for them. Up to 8 are made or wait, and
+one takes 15 seconds at most, its wait included; beyond that the answer is 429. A check that nobody waits for is given up. It
+ends after 1,000,000 operations, loops written out: with the faults found until then, or with 400 if there are none. A
+faulty circuit counts as 100,000 of them, so at most ten are told of.
 
 What depends on the calibration, as a gate on an uncalibrated qubit or a CZ whose coupler is
 not calibrated, is checked in preprocessing only: a job may wait in the queue, as behind a

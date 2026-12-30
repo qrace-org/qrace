@@ -93,6 +93,7 @@ pub fn compile_with(
     // What a gate takes, for a `durationof` or a `stretch`, is what this device makes of it.
     let mut options = options.clone();
     options.device = Some(device.clone());
+    options.should_check_edges = true;
 
     let converted = schedule::convert_to_schedule_with(&tree, &options)?;
     let has_loop = is_looping(&converted);

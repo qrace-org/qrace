@@ -13,9 +13,10 @@
 //! The jobs of a cloud.
 //!
 //! A program asks for a [`Job`], and then uploads the file with its circuits. A [`Courier`] takes the file to the device
-//! over its link, at once or when it next has one, and fetches the file of what was measured. In between, the device tells
-//! how the job goes, in a [`JobUpdate`].
+//! over its link, and fetches the file of what was measured. In between, the device tells how the job goes, in a
+//! [`JobUpdate`].
 
+mod check;
 mod courier;
 mod error;
 mod files;
@@ -23,6 +24,7 @@ mod job;
 mod statistics;
 mod store;
 
+pub use check::find_faults;
 pub use courier::{Courier, MAX_UPDATE};
 pub use error::JobError;
 pub use files::JobFiles;

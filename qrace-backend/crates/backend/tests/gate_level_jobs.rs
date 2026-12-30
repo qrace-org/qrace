@@ -71,14 +71,16 @@ fn refusal(message: &str, index: usize, line: Option<u32>, column: Option<u32>) 
 #[tokio::test]
 async fn a_circuit_that_does_not_fit_the_device_is_refused_at_upload() {
     let fine = circuit("fine", "cz $0, $1;\nc[0] = measure $0;", 1);
-    for (body, message) in [
+    for (body, message, column) in [
         (
             "x $3;\nc[0] = measure $0;",
             "circuit bad has 4 qubits, but the device has 3",
+            2,
         ),
         (
             "cz $1, $2;\nc[0] = measure $1;",
             "qubits q13 and q14 have no coupler",
+            0,
         ),
     ] {
         let api = TestApi::of(SYSTEM).await;
@@ -86,27 +88,133 @@ async fn a_circuit_that_does_not_fit_the_device_is_refused_at_upload() {
         let circuits = [fine.clone(), circuit("bad", body, 1)];
         let response = upload(&api, params(&circuits), false).await;
 
-        assert_eq!(response.both(), (422, refusal(message, 1, None, None)));
+        let refused = refusal(message, 1, Some(4), Some(column));
+        assert_eq!(response.both(), (422, refused));
         assert_nothing_stored(&api).await;
     }
+}
+
+#[tokio::test]
+async fn a_check_tells_what_is_wrong_with_each_circuit_and_makes_no_job() {
+    let api = TestApi::of(SYSTEM).await;
+    api.publish().await;
+    let user = api.new_user().await;
+    let circuits = [
+        circuit("fine", "x $0;\nc[0] = measure $0;", 1),
+        circuit("broken", "h $0\nx $0;\nc[0] = measure $0;", 1),
+        circuit("wide", "x $3;\nc[0] = measure $0;", 1),
+    ];
+
+    let faulty = json!({"params": params(&circuits)});
+    let faulty = api.json("/jobs/check", &mss_user(&user), &faulty).await;
+    let fine = json!({"params": params(&circuits[..1])});
+    let fine = api.json("/jobs/check", &mss_user(&user), &fine).await;
+
+    let syntax = "circuit broken is not valid OpenQASM 3: \
+                  line 5, column 0: expected ';' after a gate, found 'x'";
+    let width = "circuit wide has 4 qubits, but the device has 3";
+    let faults = [
+        refusal(syntax, 1, Some(5), Some(0))["detail"].clone(),
+        refusal(width, 2, Some(4), Some(2))["detail"].clone(),
+    ];
+    assert_eq!(faulty.both(), (200, json!({"faults": faults})));
+    assert_eq!(fine.both(), (200, json!({"faults": []})));
+    assert_nothing_stored(&api).await;
+}
+
+#[tokio::test]
+async fn a_check_refuses_what_an_upload_does_of_pulses() {
+    let api = TestApi::of(SYSTEM).await;
+    api.publish().await;
+    let user = api.new_user().await;
+    let mut messages = Vec::new();
+    for (amplitude, is_pulse_allowed) in [(0.1, false), (0.9, true), (0.1, true)] {
+        let circuits = params(&[pulse_circuit(amplitude)]);
+        let file = json!({"params": circuits, "is_pulse_allowed": is_pulse_allowed});
+        let response = api.json("/jobs/check", &mss_user(&user), &file).await;
+        let fault = &response.json()["faults"][0];
+        assert_eq!(fault["circuit_index"], Value::Null);
+        messages.push(fault["message"].clone());
+    }
+
+    let project = "the job's project may not send pulse-level jobs";
+    let limit = "the amplitude of a waveform on q12_drive, 0.9, is beyond the device's \
+                 limit of 0.8";
+    assert_eq!(messages, [json!(project), json!(limit), Value::Null]);
+}
+
+#[tokio::test]
+async fn few_checks_wait_for_another() {
+    let api = TestApi::of(SYSTEM).await;
+    api.publish().await;
+    let user = api.new_user().await;
+    let long = "for int i in [1:30000] { rz(1.0) $0; }\nc[0] = measure $0;";
+    let file = json!({"params": params(&[circuit("long", long, 1)])});
+
+    let users: Vec<_> = (0..20).map(|_| mss_user(&user)).collect();
+    let checks = users
+        .iter()
+        .map(|from| api.json("/jobs/check", from, &file));
+    let answers = futures_util::future::join_all(checks).await;
+    let after = api.json("/jobs/check", &mss_user(&user), &file).await;
+
+    let count = |status: u16| answers.iter().filter(|one| one.status == status).count();
+    let (taken, refused) = (count(200), count(429));
+    assert!(taken >= 8 && refused > 0, "{taken} and {refused}");
+    assert_eq!(taken + refused, 20);
+    assert_eq!(after.status, 200);
+}
+
+#[tokio::test]
+async fn a_check_is_refused_to_a_stranger_without_circuits_and_while_the_device_is_off() {
+    let api = TestApi::of(SYSTEM).await;
+    api.publish().await;
+    let user = api.new_user().await;
+    let circuits = params(&[circuit("fine", "c[0] = measure $0;", 1)]);
+    let file = json!({"params": circuits});
+
+    let stranger = api.anonymous("POST", "/jobs/check").await;
+    let empty = api.json("/jobs/check", &mss_user(&user), &json!({})).await;
+    api.switch_off().await;
+    let off = api.json("/jobs/check", &mss_user(&user), &file).await;
+
+    assert_eq!(stranger.status, 401);
+    assert_eq!(empty.status, 400);
+    let detail = empty.detail().as_str().unwrap().to_owned();
+    assert!(detail.starts_with("Invalid file: 1 validation error for CheckFile\nparams"));
+    assert_eq!(off.status, 503);
 }
 
 #[tokio::test]
 async fn a_huge_register_is_refused_at_upload_without_being_made() {
     let qubits = "circuit huge has 100000000 qubits, but the device has 3";
     let clbits = "circuit huge has 100000001 classical bits, but the device takes at most 1024";
-    for (body, message) in [
-        ("qubit[100000000] q;\nc[0] = measure q[0];", qubits),
-        ("qreg q[100000000];\nc[0] = measure q[0];", qubits),
-        ("x $99999999;\nbarrier;\nc[0] = measure $0;", qubits),
-        ("bit[100000000] d;\nc[0] = measure $0;", clbits),
-        ("creg d[100000000];\nc[0] = measure $0;", clbits),
+    for (body, message, place) in [
+        (
+            "qubit[100000000] q;\nc[0] = measure q[0];",
+            qubits,
+            Some((4, 0)),
+        ),
+        (
+            "qreg q[100000000];\nc[0] = measure q[0];",
+            qubits,
+            Some((4, 0)),
+        ),
+        (
+            "x $99999999;\nbarrier;\nc[0] = measure $0;",
+            qubits,
+            Some((4, 2)),
+        ),
+        ("bit[100000000] d;\nc[0] = measure $0;", clbits, None),
+        ("creg d[100000000];\nc[0] = measure $0;", clbits, None),
     ] {
         let api = TestApi::of(SYSTEM).await;
 
         let response = upload(&api, params(&[circuit("huge", body, 1)]), false).await;
 
-        assert_eq!(response.both(), (422, refusal(message, 0, None, None)));
+        let (line, column) = place.unzip();
+        let refused = refusal(message, 0, line, column);
+        assert_eq!(response.both(), (422, refused));
         assert_nothing_stored(&api).await;
     }
 }
@@ -167,54 +275,75 @@ async fn a_syntax_error_is_refused_at_upload_saying_where_it_is() {
 async fn a_circuit_that_does_not_translate_is_refused_at_upload_with_the_reason() {
     let fine = circuit("fine", "x $0;\nc[0] = measure $0;", 1);
     let api = TestApi::of(SYSTEM).await;
-    for (body, message) in [
+    for (body, message, line, column) in [
         (
             "rx $0;\nc[0] = measure $0;",
             "gate rx takes 1 parameter and 1 qubit, but got 0 parameters",
+            4,
+            0,
         ),
         (
             "cx $0;\nc[0] = measure $0;",
             "gate cx takes 0 parameters and 2 qubits, but got 1 qubit",
+            4,
+            0,
         ),
         (
             "U(0.1, 0.2) $0;\nc[0] = measure $0;",
             "gate U takes 3 parameters and 1 qubit, but got 2 parameters",
+            4,
+            0,
         ),
         (
             "c[0] = measure $0;\nif (c[0]) { x $0; }",
             "qrace-control refuses the circuit: an 'if' on 'c[0]' needs the measurement to \
              be thresholded into a 0 or a 1, and this device integrates every \
              measurement: its 'program_rules.acquisitions' is 'numbered'",
+            5,
+            4,
         ),
         (
             "rx(1/0) $0;\nc[0] = measure $0;",
             "gate rx has a parameter that cannot be computed: division by zero",
+            4,
+            3,
         ),
         (
             "rz(10**400) $0;\nc[0] = measure $0;",
             "gate rz has a parameter that cannot be computed: overflow",
+            4,
+            3,
         ),
         (
             "ry(log(0)) $0;\nc[0] = measure $0;",
             "gate ry has a parameter that cannot be computed: math domain error",
+            4,
+            3,
         ),
         (
             "qubit[1/0] q;\nc[0] = measure $0;",
             "an expression cannot be computed: division by zero",
+            4,
+            5,
         ),
         (
             "qubit[-2] q;\nc[0] = measure $0;",
             "a register's size must be a whole number, not -2",
+            4,
+            5,
         ),
         (
             "bit[2.5] d;\nc[0] = measure $0;",
             "a register's size must be a whole number, not 2.5",
+            4,
+            3,
         ),
     ] {
         let circuits = [fine.clone(), circuit("bad", body, 1)];
         let response = upload(&api, params(&circuits), false).await;
 
-        assert_eq!(response.both(), (422, refusal(message, 1, None, None)));
+        let refused = refusal(message, 1, Some(line), Some(column));
+        assert_eq!(response.both(), (422, refused), "{body}");
     }
     assert_nothing_stored(&api).await;
 }

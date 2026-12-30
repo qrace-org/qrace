@@ -314,6 +314,26 @@ impl Jobs {
         Ok(())
     }
 
+    /// Fails a job that its device does not have.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the database does.
+    pub(crate) async fn refuse(&self, id: &str, reason: &str) -> Result<(), JobError> {
+        let statement = format!(
+            "UPDATE jobs SET status = 'failed', reason = $1, delivery = 'kept', updated_at = $2 \
+             WHERE id = $3 AND {HAS_NOT_ENDED} RETURNING user_id"
+        );
+        let user_id: Option<Option<String>> = sqlx::query_scalar(sqlx::AssertSqlSafe(statement))
+            .bind(drop_nul(reason))
+            .bind(to_millis(Utc::now()))
+            .bind(id)
+            .fetch_optional(self.db.pool())
+            .await?;
+        self.tell_of(id, user_id.flatten());
+        Ok(())
+    }
+
     /// Notes where the file of a job's circuits is now. Gives whether it was where it was thought to be, and the job has
     /// not ended. Otherwise nothing changes.
     ///
@@ -389,10 +409,10 @@ impl Jobs {
         Ok(())
     }
 
-    /// The jobs that a device has not said it has, the oldest first.
-    pub(crate) async fn find_waiting(&self, device: &str) -> Result<Vec<String>, JobError> {
-        let condition = "delivery IN ('waiting', 'sent')";
-        self.find_ids(device, condition, true, Utc::now()).await
+    /// The jobs that a device has not said it has, though they were sent to it, the oldest first.
+    pub(crate) async fn find_sent(&self, device: &str) -> Result<Vec<String>, JobError> {
+        self.find_ids(device, "delivery = 'sent'", true, Utc::now())
+            .await
     }
 
     /// The jobs that a device has measured, whose data it still has, the oldest first.
@@ -459,29 +479,36 @@ impl Jobs {
             .await?)
     }
 
-    /// Deletes the jobs whose circuits never came, and fails those that their device never said it has.
+    /// Deletes the jobs whose circuits have not come for this long, and gives their ids.
     ///
     /// # Errors
     ///
     /// Fails if the database does.
-    pub async fn give_up_on_old(
-        &self,
-        awaited: TimeDelta,
-        waiting: TimeDelta,
-    ) -> Result<(), JobError> {
+    pub async fn delete_awaited(&self, age: TimeDelta) -> Result<Vec<String>, JobError> {
+        let statement =
+            "DELETE FROM jobs WHERE delivery = 'awaited' AND created_at <= $1 RETURNING id";
+        Ok(sqlx::query_scalar(statement)
+            .bind(to_millis(Utc::now() - age))
+            .fetch_all(self.db.pool())
+            .await?)
+    }
+
+    /// Fails the jobs that were sent to their device this long ago, if it is still not known whether it got them. What a
+    /// device tells of one later still takes its time.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the database does.
+    pub async fn give_up_on_sent(&self, age: TimeDelta) -> Result<(), JobError> {
         let now = Utc::now();
-        sqlx::query("DELETE FROM jobs WHERE delivery = 'awaited' AND created_at <= $1")
-            .bind(to_millis(now - awaited))
-            .execute(self.db.pool())
-            .await?;
         let statement = format!(
             "UPDATE jobs SET status = 'failed', reason = $1, updated_at = $2 \
-             WHERE delivery IN ('waiting', 'sent') AND created_at <= $3 AND {HAS_NOT_ENDED} RETURNING id, user_id"
+             WHERE delivery = 'sent' AND updated_at <= $3 AND {HAS_NOT_ENDED} RETURNING id, user_id"
         );
         let failed = sqlx::query(sqlx::AssertSqlSafe(statement))
-            .bind("the device was not online in time")
+            .bind("whether the device got it is not known")
             .bind(to_millis(now))
-            .bind(to_millis(now - waiting))
+            .bind(to_millis(now - age))
             .fetch_all(self.db.pool())
             .await?;
         for row in failed {

@@ -37,6 +37,7 @@ use tokio::sync::mpsc;
 use uuid::Uuid;
 
 use crate::error::{DeviceError, make_line};
+use crate::fault::Fault;
 use crate::keys::CloudKey;
 
 /// How long a backend may say nothing: it sends a ping every 20 seconds.
@@ -202,7 +203,7 @@ impl Answer {
         }
         Err(DeviceError::Refused {
             status: self.status,
-            detail: make_line(&read_detail(&body)),
+            fault: read_fault(&body),
         })
     }
 }
@@ -242,10 +243,12 @@ impl Links {
         request: Request,
     ) -> Result<Answer, DeviceError> {
         let (Some(key), Some(link)) = (&self.key, self.find(device)) else {
-            return Err(DeviceError::Offline);
+            return Err(DeviceError::Unavailable(device.to_owned()));
         };
         let id = Uuid::new_v4();
-        let mut parts = link.expect_answer(id)?;
+        let Some(mut parts) = link.expect_answer(id) else {
+            return Err(DeviceError::Unavailable(device.to_owned()));
+        };
         let path = format!("/{device}{}", request.path);
         let mut headers = request.headers;
         headers.extend(sign(key, asker, request.method, &path));
@@ -312,14 +315,11 @@ impl Links {
 }
 
 impl Link {
-    /// Gives where the parts of an answer will come out.
-    fn expect_answer(&self, id: Uuid) -> Result<mpsc::Receiver<Part>, DeviceError> {
+    /// Gives where the parts of an answer will come out, unless the link is lost.
+    fn expect_answer(&self, id: Uuid) -> Option<mpsc::Receiver<Part>> {
         let (sender, parts) = mpsc::channel(WAITING_MESSAGES);
-        lock(&self.waiting)
-            .as_mut()
-            .ok_or(DeviceError::Lost)?
-            .insert(id, sender);
-        Ok(parts)
+        lock(&self.waiting).as_mut()?.insert(id, sender);
+        Some(parts)
     }
 
     /// Hands a part to the one who waits for it. One who has gone is forgotten.
@@ -422,17 +422,18 @@ fn sign(key: &CloudKey, asker: &Asker, method: &str, path: &str) -> BTreeMap<Str
 }
 
 /// What a backend says is wrong, as its errors do in `detail`.
-fn read_detail(body: &[u8]) -> String {
-    let body: serde_json::Value = serde_json::from_slice(body).unwrap_or_default();
-    match body.get("detail") {
-        Some(serde_json::Value::String(detail)) => detail.clone(),
-        // One about a circuit says where in it, too.
-        Some(serde_json::Value::Object(detail)) if detail["message"].is_string() => {
-            detail["message"].as_str().unwrap_or_default().to_owned()
+fn read_fault(body: &[u8]) -> Fault {
+    let mut body: serde_json::Value = serde_json::from_slice(body).unwrap_or_default();
+    let mut fault = match body.get_mut("detail").map(serde_json::Value::take) {
+        Some(serde_json::Value::String(detail)) => Fault::from(detail),
+        // One about a circuit is an object, and says where in it.
+        Some(detail) => {
+            Fault::deserialize(&detail).unwrap_or_else(|_| Fault::from(detail.to_string()))
         }
-        Some(detail) => detail.to_string(),
-        None => "the device refused it".to_owned(),
-    }
+        None => Fault::from("the device refused it".to_owned()),
+    };
+    fault.message = make_line(&fault.message);
+    fault
 }
 
 /// Takes a lock that nobody holds for long.

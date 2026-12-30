@@ -42,6 +42,18 @@ def test_a_program_asks_a_cloud(cloud: Cloud) -> None:
     assert deleted is None
 
 
+def test_circuits_are_checked_before_there_is_a_job(cloud: Cloud) -> None:
+    project = cloud.call(
+        "create_project", name="Bell pairs", owner_email="root@example.com", qpu_seconds=60
+    )
+    params = {"circuits": [{"name": "bell", "qasm": "h $0"}], "shots": 1}
+
+    with pytest.raises(CloudError, match="there is no device") as raised:
+        cloud.call("check_circuits", name="loke", project_id=project["id"], params=params)
+
+    assert raised.value.kind is ErrorKind.NOT_FOUND
+
+
 def test_what_a_cloud_gives_goes_into_a_file(cloud: Cloud, tmp_path: Path) -> None:
     file = tmp_path / "me.json"
 

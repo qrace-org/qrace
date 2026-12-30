@@ -25,7 +25,7 @@ pub mod tasks;
 pub mod updates;
 pub mod upkeep;
 
-pub use file::JobFile;
+pub use file::{CheckFile, JobFile};
 pub use job::{
     Job, JobResult, JobResultCircuit, JobStatus, Memory, Stage, TimestampPair, Timestamps,
 };

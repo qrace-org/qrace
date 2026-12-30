@@ -36,6 +36,7 @@ async fn start(more: &str) -> (SharedCloud, Socket, Socket) {
 
 /// Has a user ask for a job in their own project, and gives its id.
 async fn create_job(user: &Browser<'_>) -> String {
+    user.wait_for_loke(true).await;
     let project = user.get("/api/v1/projects").await.json()["data"][0].clone();
     let new = json!({"device": "loke", "project_id": project["id"]});
     let answer = user.change(POST, "/api/v1/jobs", &new).await;

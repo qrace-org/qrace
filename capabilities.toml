@@ -232,6 +232,10 @@ does = "Ask a cloud for anything that its API does"
 test = "a program asks a cloud"
 
 [[qrace-cloud]]
+does = "Have a device check circuits before there is a job of them"
+test = "circuits are checked before there is a job"
+
+[[qrace-cloud]]
 does = "Write what a cloud gives into a file, such as all that a job measured"
 test = "what a cloud gives goes into a file"
 

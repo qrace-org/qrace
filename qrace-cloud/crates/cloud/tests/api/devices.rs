@@ -12,28 +12,14 @@
 
 //! Devices, as their backends tell of them and people see them.
 
-use std::time::Duration;
-
 use axum::http::StatusCode;
 use serde_json::{Value, json};
 use tokio_tungstenite::tungstenite::Error;
 
 use crate::utils::backend::{SETTINGS, Socket, describe_device};
-use crate::utils::browser::{Browser, SharedCloud};
+use crate::utils::browser::SharedCloud;
 
 const LOKE: &str = "/api/v1/devices/loke";
-
-/// Waits until a device is, or is not, online, and gives it.
-async fn wait_for(ada: &Browser<'_>, is_online: bool) -> Value {
-    for _ in 0..200 {
-        let device = ada.get(LOKE).await.json();
-        if device["is_online"] == is_online {
-            return device;
-        }
-        tokio::time::sleep(Duration::from_millis(10)).await;
-    }
-    panic!("the device is still not {is_online}");
-}
 
 #[tokio::test]
 async fn a_device_is_what_its_backend_tells_and_online_while_it_has_a_link() {
@@ -50,9 +36,9 @@ async fn a_device_is_what_its_backend_tells_and_online_while_it_has_a_link() {
     assert_eq!(before.body.matches("\"is_online\"").count(), 1);
     let before = before.json();
     let link = Socket::open(address, "links", "loke").await.unwrap();
-    let linked = wait_for(&ada, true).await;
+    let linked = ada.wait_for_loke(true).await;
     link.close().await;
-    let after = wait_for(&ada, false).await;
+    let after = ada.wait_for_loke(false).await;
 
     assert_eq!(
         (&before["is_online"], &before["last_online"]),

@@ -32,6 +32,18 @@ test('a program asks a cloud', async () => {
   });
 });
 
+test('circuits are checked before there is a job', async () => {
+  await useCloud(async ({ cloud }) => {
+    const project = { name: 'Bell pairs', owner_email: 'root@example.com', qpu_seconds: 60 };
+    const { id: project_id } = await cloud.call('create_project', project);
+    const params = { circuits: [{ name: 'bell', qasm: 'h $0' }], shots: 1 };
+
+    const checked = cloud.call('check_circuits', { name: 'loke', project_id, params });
+
+    await assertRefused(checked, 'not found', /there is no device/);
+  });
+});
+
 test('several calls ask with one client at once', async () => {
   await useCloud(async ({ cloud }) => {
     const users = await Promise.all(Array.from({ length: 4 }, () => cloud.call('get_me')));

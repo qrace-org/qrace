@@ -74,20 +74,22 @@ use uuid::Uuid;
 use crate::addresses::{find_client, get_network};
 use crate::config::Config;
 use crate::error::ApiError;
-use crate::limiter::Limiter;
+use crate::limiter::{Limiter, Turns};
 
 /// Where the API is, below the address of a cloud. What changes in a way that breaks a program gets another number.
 pub const API_PATH: &str = "/api/v1";
 
 /// The private key of a cloud, in its folder.
 const KEY_FILE: &str = "private-key.pem";
+/// The largest body with circuits to check, in bytes. It is less than a job may have, as a check costs nobody any time.
+const MAX_CHECK_BYTES: usize = 1 << 20;
 const CLEANING_INTERVAL: Duration = Duration::from_secs(3600);
 /// How often to look for projects with little time left.
 const TIME_INTERVAL: Duration = Duration::from_secs(60);
 /// How long a job waits for the circuits that its program is to send.
 const MAX_AWAITED: TimeDelta = TimeDelta::days(1);
-/// How long a job waits for its device to be online.
-const MAX_WAITING: TimeDelta = TimeDelta::days(7);
+/// How long a job goes on that was sent to its device, if nobody knows whether it got there.
+const MAX_SENT: TimeDelta = TimeDelta::days(7);
 
 /// What a browser is told of every answer: to guess no type, show it in no frame, and tell no other site where it was.
 const SAFE_HEADERS: [(HeaderName, &str); 4] = [
@@ -112,6 +114,8 @@ struct Shared {
     config: Config,
     db: Db,
     limiter: Limiter<IpAddr>,
+    /// Of the users who have circuits checked.
+    checks: Turns,
     cookies: Cookies,
     logins: Logins,
     sessions: Sessions,
@@ -174,6 +178,14 @@ impl Shared {
         self.note_of(&user.id, action, subject).await
     }
 
+    /// Deletes the jobs whose circuits never came. What broke off while they came may have left a file.
+    async fn forget_awaited(&self) -> Result<(), JobError> {
+        for job_id in self.jobs.delete_awaited(MAX_AWAITED).await? {
+            self.job_files.remove(&job_id).await?;
+        }
+        Ok(())
+    }
+
     /// Writes down who did what, by the id of a user or as the cloud itself.
     async fn note_of(&self, actor: &str, action: &str, subject: &str) -> Result<(), DbError> {
         sqlx::query("INSERT INTO audit (id, happened_at, actor, action, subject) VALUES ($1, $2, $3, $4, $5)")
@@ -223,6 +235,7 @@ impl Cloud {
         };
         let shared = Shared {
             limiter: Limiter::new(config.limits.requests_per_minute),
+            checks: Turns::default(),
             cookies: Cookies::new(&config.server.url),
             logins,
             sessions: Sessions::new(
@@ -428,6 +441,9 @@ fn list_routes() -> OpenApiRouter<Arc<Shared>> {
 /// The routes of files, which may be large and take their time.
 fn list_file_routes() -> OpenApiRouter<Arc<Shared>> {
     OpenApiRouter::new()
+        .routes(routes!(jobs::check_circuits))
+        // Of the route above alone.
+        .layer(DefaultBodyLimit::max(MAX_CHECK_BYTES))
         .routes(routes!(uploads::upload_circuits))
         .routes(routes!(uploads::get_data))
         .routes(routes!(uploads::get_circuits))
@@ -452,8 +468,11 @@ async fn clean_up(shared: &Arc<Shared>) {
     if let Err(error) = shared.sessions.forget_ended().await {
         tracing::error!("what has ended is not cleaned up: {error}");
     }
-    if let Err(error) = shared.jobs.give_up_on_old(MAX_AWAITED, MAX_WAITING).await {
-        tracing::error!("old jobs are not cleaned up: {error}");
+    if let Err(error) = shared.forget_awaited().await {
+        tracing::error!("jobs whose circuits never came are not cleaned up: {error}");
+    }
+    if let Err(error) = shared.jobs.give_up_on_sent(MAX_SENT).await {
+        tracing::error!("jobs that may not have reached their device are not ended: {error}");
     }
     if let Err(error) = shared.forget_old().await {
         tracing::error!("what is too old is not forgotten: {error}");

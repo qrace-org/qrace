@@ -458,11 +458,11 @@ fn a_program_is_refused_at_the_stage_that_cannot_take_it() {
             ErrorKind::InvalidInput,
             "line 3, column 8: 'n' has no value yet",
         ),
-        // The compilation to device: the device configuration has one qubit and no edge.
+        // The same, for this device: its configuration has one qubit and no edge.
         (
             "qubit[2] q;\ncx q[0], q[1];",
             ErrorKind::InvalidInput,
-            "CNOT is on 'q1', which is not an element",
+            "line 2, column 1: CNOT is on 'q1', which is not an element",
         ),
         // The compilation to device: the device configuration has one qubit.
         ("qubit[2] q;\nx q[1];", ErrorKind::InvalidInput, "'q1'"),

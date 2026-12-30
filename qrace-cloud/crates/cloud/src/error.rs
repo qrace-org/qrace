@@ -19,7 +19,7 @@ use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use qrace_cloud_accounts::AccountError;
 use qrace_cloud_db::DbError;
-use qrace_cloud_devices::DeviceError;
+use qrace_cloud_devices::{DeviceError, Fault};
 use qrace_cloud_jobs::JobError;
 use qrace_cloud_notices::NoticeError;
 use serde::Serialize;
@@ -45,6 +45,9 @@ pub enum ApiError {
     /// Its body could not be read.
     #[error("{1}")]
     Rejected(StatusCode, String),
+    /// A device does not do it, and says what is wrong with it.
+    #[error("{}", .1.message)]
+    Faulty(StatusCode, Fault),
     /// A server that the cloud needs did not do its part.
     #[error("{0}")]
     BadGateway(String),
@@ -66,6 +69,15 @@ pub enum ApiError {
 pub struct ErrorBody {
     /// What is wrong, for a person to read.
     pub detail: String,
+    /// The place of the circuit that is at fault among those of its job, from 0, if one is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub circuit_index: Option<u64>,
+    /// The line of its program, from 1, if it is known.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub line: Option<u64>,
+    /// The column of that line, from 0.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub column: Option<u64>,
 }
 
 impl From<DbError> for ApiError {
@@ -99,19 +111,23 @@ impl From<DeviceError> for ApiError {
     fn from(error: DeviceError) -> Self {
         match error {
             DeviceError::NotFound(what) => Self::NotFound(what),
-            DeviceError::Offline | DeviceError::Lost | DeviceError::Silent => {
+            DeviceError::Unavailable(_) | DeviceError::Lost | DeviceError::Silent => {
                 Self::Unavailable(error.to_string())
             }
-            DeviceError::Refused { status, detail } => match StatusCode::from_u16(status) {
+            DeviceError::Refused { status, fault } => match StatusCode::from_u16(status) {
                 // What the user asked for is wrong, and the device says how.
-                Ok(status) if matches!(status.as_u16(), 400 | 404 | 409 | 422 | 503) => {
-                    Self::Rejected(status, detail)
+                Ok(status) if matches!(status.as_u16(), 400 | 404 | 409 | 422 | 429 | 503) => {
+                    Self::Faulty(status, fault)
                 }
                 _ => {
-                    tracing::error!("a device refused the cloud with {status}: {detail}");
+                    tracing::error!(
+                        "a device refused the cloud with {status}: {}",
+                        fault.message
+                    );
                     Self::BadGateway("the device does not do that now".to_owned())
                 }
             },
+            DeviceError::TooOld { .. } => Self::BadGateway(error.to_string()),
             DeviceError::Unreadable(_) => {
                 tracing::error!("{error}");
                 Self::BadGateway("the device's answer cannot be read".to_owned())
@@ -127,7 +143,7 @@ impl From<JobError> for ApiError {
             JobError::NotFound("job") => Self::NotFound("such job"),
             JobError::NotFound(what) => Self::NotFound(what),
             JobError::Conflict(reason) => Self::Conflict(reason),
-            JobError::Rejected(reason) => Self::Rejected(StatusCode::BAD_REQUEST, reason),
+            JobError::Rejected(fault) => Self::Faulty(StatusCode::BAD_REQUEST, fault),
             JobError::Device(error) => error.into(),
             JobError::File(error) => Self::Files(error.to_string()),
             JobError::Database(error) => error.into(),
@@ -152,7 +168,7 @@ impl IntoResponse for ApiError {
             Self::Forbidden(_) => StatusCode::FORBIDDEN,
             Self::Conflict(_) => StatusCode::CONFLICT,
             Self::Invalid(_) => StatusCode::UNPROCESSABLE_ENTITY,
-            Self::Rejected(status, _) => status,
+            Self::Rejected(status, _) | Self::Faulty(status, _) => status,
             Self::BadGateway(_) => StatusCode::BAD_GATEWAY,
             Self::Unavailable(_) => StatusCode::SERVICE_UNAVAILABLE,
             Self::TooMany(_) => StatusCode::TOO_MANY_REQUESTS,
@@ -164,8 +180,19 @@ impl IntoResponse for ApiError {
         } else {
             self.to_string()
         };
-        let mut response = (status, Json(ErrorBody { detail })).into_response();
-        if let Self::TooMany(wait) = self {
+        let (fault, wait) = match self {
+            Self::Faulty(_, fault) => (fault, None),
+            Self::TooMany(wait) => (Fault::default(), Some(wait)),
+            _ => (Fault::default(), None),
+        };
+        let body = ErrorBody {
+            detail,
+            circuit_index: fault.circuit_index,
+            line: fault.line,
+            column: fault.column,
+        };
+        let mut response = (status, Json(body)).into_response();
+        if let Some(wait) = wait {
             response
                 .headers_mut()
                 .insert(header::RETRY_AFTER, HeaderValue::from(wait.as_secs() + 1));

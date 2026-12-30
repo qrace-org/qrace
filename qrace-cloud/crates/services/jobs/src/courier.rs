@@ -30,14 +30,14 @@ use crate::store::Jobs;
 
 /// How often a device with a link is looked after.
 const ROUND: Duration = Duration::from_secs(30);
-/// How long a device may say nothing of a job before it is asked. Its word may have been lost.
+/// How long a device may say nothing of a job before it is asked, as its word may have been lost. A job that was sent
+/// does not arrive later than that.
 const MAX_SILENCE: TimeDelta = TimeDelta::minutes(10);
 
 /// The longest that a device tells of a job, in bytes: it has every shot of every circuit.
 pub const MAX_UPDATE: usize = 256 * 1024 * 1024;
 
-/// Takes the circuits of jobs to their devices, and fetches what they measured. All of it can be done twice without harm,
-/// so whatever breaks off is done again.
+/// Takes the circuits of jobs to their devices, once, and fetches what they measured, which is done again if it breaks off.
 #[derive(Debug)]
 pub struct Courier {
     jobs: Jobs,
@@ -87,12 +87,13 @@ impl Courier {
         }
     }
 
-    /// Keeps the circuits of a job and delivers them. If the device cannot be reached they wait for it, and that is no
-    /// error.
+    /// Keeps the circuits of a job and delivers them. If the answer of the device is lost, the job may be there, and the
+    /// device is asked after it as soon as it can be. That is no error.
     ///
     /// # Errors
     ///
-    /// Fails if the job has its circuits already, or if the device does not run such a job, which has then failed.
+    /// Fails if the job has its circuits already, or if the device is not available or does not run such a job, which has
+    /// then failed.
     pub async fn accept(
         &self,
         job: &Job,
@@ -100,20 +101,17 @@ impl Courier {
         shape: &JobShape,
     ) -> Result<(), JobError> {
         let _turn = self.take_turn(&job.device, Way::ToDevice).await;
-        if self.jobs.get(&job.id).await?.delivery != Delivery::Awaited {
-            let message = "the job has its circuits already";
+        let now = self.jobs.get(&job.id).await?;
+        if now.delivery != Delivery::Awaited || now.status.has_ended() {
+            let message = "the job has its circuits already, or has ended";
             return Err(JobError::Conflict(message.to_owned()));
         }
         self.jobs.set_shape(&job.id, shape, circuits.len()).await?;
         self.files.write_circuits(&job.id, circuits).await?;
-        let (from, to) = (Delivery::Awaited, Delivery::Waiting);
-        if !self.jobs.set_delivery(&job.id, from, to).await? {
-            return Err(JobError::Conflict("the job has ended".to_owned()));
-        }
-        match self.deliver(&job.id).await {
-            Err(JobError::Device(error)) => {
-                tracing::info!("the job {} waits for {}: {error}", job.id, job.device);
-                Ok(())
+        match self.deliver(job, circuits).await {
+            Err(error @ (JobError::Rejected(_) | JobError::Device(_))) => {
+                self.jobs.refuse(&job.id, &error.to_string()).await?;
+                Err(error)
             }
             other => other,
         }
@@ -198,10 +196,8 @@ impl Courier {
             }
             let request = Request::new("DELETE", format!("/jobs/{}", job.id));
             let answer = self.links.ask(&job.device, asker, request).await?;
-            let may_arrive =
-                job.delivery == Delivery::Sent && Utc::now() - job.updated_at < MAX_SILENCE;
             match answer.read_success().await {
-                Err(DeviceError::Refused { status: 404, .. }) if may_arrive => {
+                Err(DeviceError::Refused { status: 404, .. }) if may_arrive(&job) => {
                     return Err(JobError::Conflict(
                         "the job may be on its way to the device: delete it in ten minutes"
                             .to_owned(),
@@ -232,14 +228,11 @@ impl Courier {
         self.jobs.delete(job_id).await
     }
 
-    /// Sends what waits for a device, asks after what it is silent about, and fetches what it measured.
+    /// Asks a device after what it is silent about, and fetches what it measured.
     async fn do_round(&self, device: &str) -> Result<(), JobError> {
-        for job_id in self.jobs.find_waiting(device).await? {
-            let turn = self.take_turn(device, Way::ToDevice).await;
-            pass_over_refusal(&job_id, self.deliver(&job_id).await)?;
-            drop(turn);
-        }
-        for job_id in self.jobs.find_silent(device, MAX_SILENCE).await? {
+        let sent = self.jobs.find_sent(device).await?;
+        let silent = self.jobs.find_silent(device, MAX_SILENCE).await?;
+        for job_id in sent.into_iter().chain(silent) {
             pass_over_refusal(&job_id, self.ask_after(device, &job_id).await)?;
         }
         for job_id in self.jobs.find_remote(device).await? {
@@ -248,80 +241,77 @@ impl Courier {
         Ok(())
     }
 
-    /// Delivers the circuits of a job, in the turn of its device, if it does not have them.
-    async fn deliver(&self, job_id: &str) -> Result<(), JobError> {
-        let job = self.jobs.get(job_id).await?;
-        if job.status.has_ended() {
-            return Ok(());
+    /// Delivers the circuits of a job, in the turn of its device. An error of the device, or that the job is rejected,
+    /// means that the device does not have it.
+    async fn deliver(&self, job: &Job, circuits: &[u8]) -> Result<(), JobError> {
+        if let Err(error) = self.jobs.check_may_run(job).await {
+            return Err(match error {
+                JobError::Database(_) => error,
+                error => JobError::Rejected(error.to_string().into()),
+            });
         }
-        match job.delivery {
-            Delivery::Waiting => {}
-            Delivery::Sent => {
-                if let Some(update) = self.read_update(&job.device, job_id).await? {
-                    return self.jobs.apply(&job.device, &update).await;
-                }
+        let unavailable = || DeviceError::Unavailable(job.device.clone());
+        let (asker, token) = self.get_token(job).await.map_err(|error| match error {
+            JobError::Device(error) => {
+                tracing::warn!("{} gives no token for {}: {error}", job.device, job.id);
+                unavailable().into()
             }
-            Delivery::Awaited | Delivery::Delivered => return Ok(()),
-        }
-        if let Err(error) = self.jobs.check_may_run(&job).await {
-            return match error {
-                JobError::Database(_) => Err(error),
-                error => self.fail(job_id, error.to_string()).await,
-            };
-        }
-        let content = tokio::fs::read(self.files.circuits_of(job_id)).await?;
-        let (asker, token) = self.get_token(&job).await?;
+            error => error,
+        })?;
         // From here on the device may have it, whatever becomes of the answer.
-        if !self
-            .jobs
-            .set_delivery(job_id, job.delivery, Delivery::Sent)
-            .await?
-        {
+        let (from, to) = (Delivery::Awaited, Delivery::Sent);
+        if !self.jobs.set_delivery(&job.id, from, to).await? {
             return Err(JobError::Conflict("the job has ended".to_owned()));
         }
-        let request = write_form(&content).with_header("authorization", token);
+        let request = write_form(circuits).with_header("authorization", token);
         let answer = match self.links.ask(&job.device, &asker, request).await {
-            Ok(answer) => answer.read_success().await.map(|_| ()),
+            Ok(answer) => answer.read_success().await,
             Err(error) => Err(error),
         };
         match answer {
-            // It came before, and the answer was lost.
-            Ok(()) | Err(DeviceError::Refused { status: 409, .. }) => {
-                self.jobs
-                    .set_delivery(job_id, Delivery::Sent, Delivery::Delivered)
-                    .await?;
+            // One of its id is there already.
+            Ok(_) | Err(DeviceError::Refused { status: 409, .. }) => {
+                let (from, to) = (Delivery::Sent, Delivery::Delivered);
+                self.jobs.set_delivery(&job.id, from, to).await?;
                 Ok(())
             }
-            // What is wrong is the job, and trying again does not help.
             Err(DeviceError::Refused {
                 status: 400 | 403 | 413 | 422,
-                detail,
-            }) => self.fail(job_id, detail).await,
+                fault,
+            }) => Err(JobError::Rejected(fault)),
+            Err(error) if is_not_taken(&error) => {
+                tracing::warn!("{} did not take {}: {error}", job.device, job.id);
+                Err(unavailable().into())
+            }
             Err(error) => {
-                if is_not_taken(&error) {
-                    self.jobs
-                        .set_delivery(job_id, Delivery::Sent, job.delivery)
-                        .await?;
-                }
-                Err(error.into())
+                tracing::warn!(
+                    "whether {} has {} is not known: {error}",
+                    job.device,
+                    job.id
+                );
+                // It was changed now, as it may have taken long to send and still arrive.
+                self.jobs.set_delivery(&job.id, to, to).await?;
+                Ok(())
             }
         }
     }
 
-    /// Ends a job that its device does not have and will never run, and gives why as the error for its program.
-    async fn fail(&self, job_id: &str, reason: String) -> Result<(), JobError> {
-        self.jobs
-            .set_delivery(job_id, Delivery::Sent, Delivery::Waiting)
-            .await?;
-        self.jobs.end(job_id, JobStatus::Failed, &reason).await?;
-        Err(JobError::Rejected(reason))
-    }
-
-    /// Asks a device how a job goes that it has said nothing of for long.
+    /// Asks a device how a job goes that it has said nothing of, or none at all.
     async fn ask_after(&self, device: &str, job_id: &str) -> Result<(), JobError> {
-        match self.read_update(device, job_id).await? {
-            Some(update) => self.jobs.apply(device, &update).await,
-            None => {
+        let _turn = self.take_turn(device, Way::ToDevice).await;
+        if let Some(update) = self.read_update(device, job_id).await? {
+            return self.jobs.apply(device, &update).await;
+        }
+        let job = self.jobs.get(job_id).await?;
+        match job.delivery {
+            Delivery::Sent if may_arrive(&job) => Ok(()),
+            // Not sent again: the device may have run it and deleted it since.
+            Delivery::Sent => {
+                self.jobs
+                    .refuse(job_id, "it did not reach the device")
+                    .await
+            }
+            _ => {
                 let reason = "the device has lost it";
                 self.jobs.end(job_id, JobStatus::Failed, reason).await
             }
@@ -361,7 +351,8 @@ impl Courier {
         let token_request = Request::new("POST", "/token").with_json(&claims);
         let answer = self.links.ask(&job.device, &asker, token_request).await?;
         let answer: TokenAnswer = answer.read_json().await?;
-        let key = self.links.key().ok_or(DeviceError::Offline)?;
+        let key = self.links.key();
+        let key = key.ok_or_else(|| DeviceError::Unavailable(job.device.clone()))?;
         let token = key.decrypt(&answer.access_token).ok_or_else(|| {
             DeviceError::Unreadable("its token is not encrypted for this cloud".to_owned())
         })?;
@@ -378,10 +369,15 @@ impl Courier {
     }
 }
 
+/// Whether a job that was sent to its device, which does not know of it, may still arrive there.
+fn may_arrive(job: &Job) -> bool {
+    job.delivery == Delivery::Sent && Utc::now() - job.updated_at < MAX_SILENCE
+}
+
 /// Whether an error says that a device has not taken what was sent to it. A device with a fault of its own may have.
 fn is_not_taken(error: &DeviceError) -> bool {
     match error {
-        DeviceError::Offline => true,
+        DeviceError::Unavailable(_) => true,
         DeviceError::Refused { status, .. } => *status != 500,
         _ => false,
     }

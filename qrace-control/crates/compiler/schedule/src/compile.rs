@@ -20,6 +20,7 @@ mod timing;
 
 use std::collections::{BTreeMap, BTreeSet};
 
+pub(crate) use gates::check_coupling;
 use qrace_control_error::{Error, ErrorKind, Result};
 
 use crate::deferred::DeferredOperation;

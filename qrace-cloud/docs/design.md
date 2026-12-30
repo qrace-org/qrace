@@ -54,15 +54,29 @@ A job is some circuits for one device, and what they measured.
    project's, once. The last job of a project may take more than is left.
 4. The cloud fetches the file with every shot and signal from the backend, and keeps it.
 
+A program can hear sooner what is wrong with its circuits: `POST /api/v1/devices/<device>/check` takes the `params` of a job's
+file and answers with `{"faults": [...]}`, empty if the device would take them. Each fault has a `message` and, as far as
+they are known, the `circuit_index` from 0, the `line` from 1 and the `column` from 0. The backend looks, as it does at an
+upload. There is no job then, and no time is taken. An upload that is refused has the same fields beside its `detail`.
+
+A check costs nothing, so a user has one at a time, with a body of at most 1 MiB. Another one gets the status 429 until
+the device is done with the first, even if nobody waits for that one any more. So does one that comes while the device has
+too many of others to do. A check tells of ten faulty circuits at most, and is refused if its circuits are too long together.
+
 Nobody knows beforehand how long a job runs. So a project has at most one job that has not ended, and one more for every ten
 seconds that it has left. Nor does a device charge for more time than has passed: all that it ran since a job was sent to it
 took no longer than that. What it may do is looked at again when a job is sent to its device: if its time has run out or its
 user is no member any more, the job fails.
 
-Any step may break off, so each may be done twice without harm:
+A device that is not online takes no jobs: whoever asks for one is told that the device is not available now, and there is no
+job. Any step may break off, and no job is sent twice:
 
-- **The device is offline**: the job waits, for a week at most, and is sent when the device has a link again.
-- **The answer to a delivery is lost**: the cloud sends the job again, and the backend says that it has it.
+- **The device goes away before the circuits come**: the upload is told the same, and the job has failed.
+- **The answer to a delivery is lost**: the device may have the job, so it goes on as pending. The cloud asks after it as soon as
+  there is a link. If the device does not have it ten minutes after it was sent, the job has failed. If the device is not back
+  within a week, the job has failed too, and what the device tells of it later still takes its time from the project,
+  unless its owner has deleted it by then.
+- **The device goes away while it has a job**: the job goes on, and the backend tells of it when there is a link again.
 - **A backend says nothing of a job for ten minutes**: the cloud asks after it.
 - **A job has ended**: it stays as it ended, whatever its device tells later.
 

@@ -18,7 +18,7 @@ use qrace_backend_circuits::{CircuitJobParams, QasmCircuit};
 use serde_json::{Map, Value};
 
 use qrace_backend_validation::json::{self, Dialect, Json};
-use qrace_backend_validation::values::{Coerced, Refusal, to_int, to_str};
+use qrace_backend_validation::values::{Coerced, Refusal, to_bool, to_int, to_str};
 
 const QOBJ_REFUSAL: &str = "the backend takes OpenQASM 3 circuits only, not a qobj; \
                             upgrade the tergite SDK to send them";
@@ -29,6 +29,15 @@ pub struct JobFile {
     pub job_id: String,
     /// its `shots` are at least 1; a number beyond 64 bits is the largest that fits
     pub params: CircuitJobParams,
+}
+
+/// Circuits that are to be checked and not run
+#[derive(Debug, Clone, PartialEq)]
+pub struct CheckFile {
+    /// as those of a job file
+    pub params: CircuitJobParams,
+    /// whether they may be pulse-level, false if the file does not say it
+    pub is_pulse_allowed: bool,
 }
 
 /// One thing wrong with a job file, as pydantic lists it
@@ -46,21 +55,14 @@ struct Errors(Vec<Error>);
 impl JobFile {
     /// Reads a job file, or gives pydantic's message of what is wrong with it
     pub fn from_json(bytes: &[u8]) -> Result<Self, String> {
-        let value = json::parse(bytes, Dialect::Pydantic).map_err(|error| {
-            let (line, column) = error.line_and_column(bytes);
-            format!(
-                "1 validation error for JobFile\n  Invalid JSON: {} at line {line} column \
-                 {column} [type=json_invalid, input_value={}, input_type=bytes]\n    For \
-                 further information visit https://errors.pydantic.dev/2.14/v/json_invalid",
-                error.message,
-                truncate_repr(format_bytes_repr(bytes))
-            )
-        })?;
-        let mut errors = Errors::default();
-        match errors.read_job_file(&value) {
-            Some(job) if errors.0.is_empty() => Ok(job),
-            _ => Err(errors.format_errors()),
-        }
+        read_file(bytes, "JobFile", Errors::read_job_file)
+    }
+}
+
+impl CheckFile {
+    /// Reads the circuits to check, or gives pydantic's message of what is wrong with the file
+    pub fn from_json(bytes: &[u8]) -> Result<Self, String> {
+        read_file(bytes, "CheckFile", Errors::read_check_file)
     }
 }
 
@@ -74,6 +76,19 @@ impl Errors {
         Some(JobFile {
             job_id: job_id?,
             params: params?,
+        })
+    }
+
+    /// The whole file of circuits to check
+    fn read_check_file(&mut self, value: &Json) -> Option<CheckFile> {
+        let object = self.read_object(&[], value)?;
+        let params = self.read_required(object, &[], "params", Self::read_params);
+        let is_pulse_allowed =
+            self.read_optional(object, &[], "is_pulse_allowed", false, Self::read_flag);
+        self.refuse_extra(object, &[], &["params", "is_pulse_allowed"]);
+        Some(CheckFile {
+            params: params?,
+            is_pulse_allowed: is_pulse_allowed?,
         })
     }
 
@@ -271,6 +286,11 @@ impl Errors {
         self.take_coerced(loc, value, to_str(value))
     }
 
+    /// A yes or a no
+    fn read_flag(&mut self, loc: &[String], value: &Json) -> Option<bool> {
+        self.take_coerced(loc, value, to_bool(value))
+    }
+
     /// What a value was coerced to, noting why if it could not be
     fn take_coerced<T>(&mut self, loc: &[String], value: &Json, result: Coerced<T>) -> Option<T> {
         match result {
@@ -318,10 +338,10 @@ impl Errors {
     }
 
     /// The errors as pydantic writes them
-    fn format_errors(&self) -> String {
+    fn format_errors(&self, model: &str) -> String {
         let count = self.0.len();
         let plural = if count == 1 { "" } else { "s" };
-        let mut text = format!("{count} validation error{plural} for JobFile");
+        let mut text = format!("{count} validation error{plural} for {model}");
         for error in &self.0 {
             if !error.loc.is_empty() {
                 text += &format!("\n{}", error.loc.join("."));
@@ -334,6 +354,30 @@ impl Errors {
             );
         }
         text
+    }
+}
+
+/// Reads a file of JSON with the reader of its model, or gives pydantic's message of what is
+/// wrong with it
+fn read_file<T>(
+    bytes: &[u8],
+    model: &str,
+    read: impl FnOnce(&mut Errors, &Json) -> Option<T>,
+) -> Result<T, String> {
+    let value = json::parse(bytes, Dialect::Pydantic).map_err(|error| {
+        let (line, column) = error.line_and_column(bytes);
+        format!(
+            "1 validation error for {model}\n  Invalid JSON: {} at line {line} column \
+             {column} [type=json_invalid, input_value={}, input_type=bytes]\n    For \
+             further information visit https://errors.pydantic.dev/2.14/v/json_invalid",
+            error.message,
+            truncate_repr(format_bytes_repr(bytes))
+        )
+    })?;
+    let mut errors = Errors::default();
+    match read(&mut errors, &value) {
+        Some(file) if errors.0.is_empty() => Ok(file),
+        _ => Err(errors.format_errors(model)),
     }
 }
 

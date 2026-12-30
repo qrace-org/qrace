@@ -13,13 +13,14 @@
 //! The jobs: their upload, status, cancellation and removal
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use qrace_backend_access::Claims;
 use qrace_backend_access::clients::Client;
-use qrace_backend_circuits::check_upload;
+use qrace_backend_circuits::{UploadError, check_upload, find_faults};
 use qrace_backend_config::pyjson::to_model_json;
 use qrace_backend_jobs::actions::{self, Upload};
-use qrace_backend_jobs::{Job, JobFile, JobStatus};
+use qrace_backend_jobs::{CheckFile, Job, JobFile, JobStatus};
 use qrace_backend_validation::json::{self, Dialect, Json};
 use qrace_backend_validation::values::{Detail, to_bool, to_int, to_str};
 use serde::Serialize;
@@ -27,9 +28,11 @@ use serde::Serialize;
 use crate::http::device::Device;
 use crate::http::middleware::auth::{
     Caller, check_online, decode_token_claims, get_accessible_job, is_from_client,
-    read_bearer_token, verify_caller, verify_client, verify_job_claims,
+    read_bearer_token, verify_caller, verify_client, verify_job_claims, verify_mss_user,
 };
-use crate::http::reply::{ApiError, Reply, bad_request, forbidden, model, success};
+use crate::http::reply::{
+    ApiError, Reply, bad_request, forbidden, model, success, too_many_requests,
+};
 use crate::http::request::Request;
 use crate::http::request::body::{self, Fields, Query};
 use crate::http::request::multipart::{FormValue, read_form};
@@ -39,6 +42,7 @@ use crate::http::server::Api;
 
 pub(super) const ROUTES: &[Route] = routes![
     POST "/jobs" => submit_job(api, device, request),
+    POST "/jobs/check" => check_job(api, device, request),
     GET "/jobs/{job_id}" => view_job(device, request, job_id),
     POST "/jobs/{job_id}/cancel" => cancel_job(device, request, job_id),
     DELETE "/jobs/{job_id}" => remove_job(device, request, job_id),
@@ -47,6 +51,8 @@ pub(super) const ROUTES: &[Route] = routes![
 
 const PAGE_SIZE: i64 = 100;
 const MAX_PAGE_SIZE: i64 = 1000;
+/// How long a check may take, its wait included: a cloud waits for 20 seconds
+const MAX_CHECK_TIME: Duration = Duration::from_secs(15);
 const STATUSES: &str = "'pending', 'executing', 'failed', 'successful' or 'cancelled'";
 
 /// A page of the user's jobs
@@ -55,6 +61,21 @@ struct Jobs {
     skip: i64,
     limit: i64,
     data: Vec<Json>,
+}
+
+/// What an upload of the circuits would be refused for
+#[derive(Serialize)]
+struct Faults {
+    faults: Vec<Fault>,
+}
+
+/// One thing wrong with the circuits, and where in them it is as far as that is known
+#[derive(Serialize)]
+struct Fault {
+    message: String,
+    circuit_index: Option<usize>,
+    line: Option<u32>,
+    column: Option<u32>,
 }
 
 /// Queues the job of an uploaded file
@@ -73,6 +94,40 @@ async fn submit_job(api: &Api, device: &Device, request: &Request) -> Result<Rep
     check_circuits(api, device, job_file, claims.is_pulse_allowed).await?;
     let job = queue_job(device, &content, claims, is_booking_excluded).await?;
     model(&job)
+}
+
+/// Finds what is wrong with circuits, as an upload does, and makes no job of them. Once nobody waits
+/// for the answer, the check ends too
+async fn check_job(api: &Api, device: &Device, request: &Request) -> Result<Reply, ApiError> {
+    let client = find_client(device, request).await?;
+    if client.is_none() {
+        verify_mss_user(device, request).await?;
+    }
+    check_online(device).await?;
+    let file = CheckFile::from_json(&request.body).map_err(refuse_file)?;
+    let is_pulse_allowed =
+        client.map_or(file.is_pulse_allowed, |(client, _)| client.is_pulse_allowed);
+    let config = Arc::clone(&device.backend_config);
+    let refuse_check =
+        || too_many_requests("the device has too many circuits to check now: try again soon");
+    let place = Arc::clone(&api.check_places).try_acquire_owned();
+    let place = place.map_err(|_| refuse_check())?;
+    let waiting = Arc::new(());
+    let waiter = Arc::downgrade(&waiting);
+    let check = api.checks.run(move || {
+        let _place = place;
+        let is_wanted = || waiter.strong_count() > 0;
+        find_faults(&config, &file.params, is_pulse_allowed, is_wanted)
+    });
+    let checked = tokio::time::timeout(MAX_CHECK_TIME, check).await;
+    drop(waiting);
+    let errors = checked
+        .map_err(|_| refuse_check())?
+        .map_err(|error| ApiError::Internal(error.to_string()))??;
+    let faults = errors.into_iter().map(Fault::from_error);
+    model(&Faults {
+        faults: faults.collect::<Result<_, _>>()?,
+    })
 }
 
 /// One job of the user's, or anyone's for an admin
@@ -136,6 +191,32 @@ async fn view_jobs(device: &Device, request: &Request) -> Result<Reply, ApiError
     model(&Jobs { skip, limit, data })
 }
 
+impl Fault {
+    /// The fault that an upload is refused for, unless the server is what is at fault
+    fn from_error(error: UploadError) -> Result<Self, ApiError> {
+        match error {
+            UploadError::Internal(_) => Err(error.into()),
+            UploadError::InvalidCircuit {
+                message,
+                circuit_index,
+                line,
+                column,
+            } => Ok(Self {
+                message,
+                circuit_index: Some(circuit_index),
+                line,
+                column,
+            }),
+            error => Ok(Self {
+                message: error.to_string(),
+                circuit_index: None,
+                line: None,
+                column: None,
+            }),
+        }
+    }
+}
+
 /// The bytes of the uploaded file
 fn read_file_content(upload: Option<FormValue>) -> Result<Vec<u8>, ApiError> {
     match upload {
@@ -148,12 +229,16 @@ fn read_file_content(upload: Option<FormValue>) -> Result<Vec<u8>, ApiError> {
 
 /// The job of the uploaded file, whose id has to be a UUID4
 fn read_job_file(content: &[u8]) -> Result<JobFile, ApiError> {
-    let job_file = JobFile::from_json(content)
-        .map_err(|error| bad_request(format!("Invalid file: {error}")))?;
+    let job_file = JobFile::from_json(content).map_err(refuse_file)?;
     if !is_uuid4(&job_file.job_id) {
         return Err(get_job_id_error());
     }
     Ok(job_file)
+}
+
+/// The answer to a file that is not what it is to be
+fn refuse_file(error: String) -> ApiError {
+    bad_request(format!("Invalid file: {error}"))
 }
 
 /// The answer to an upload with no id to know its job by
