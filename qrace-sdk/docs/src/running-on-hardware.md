@@ -395,7 +395,7 @@ counts <- get_counts_of_shots(fitted, measured)
 cat(paste0(names(counts), ": ", counts, "\n"), sep = "")
 ```
 
-And in Go, whose package of qrace-control is not published yet, as [its reference][qrace-control-go] says:
+And in Go, where [qrace-control][qrace-control-go] is in the same module:
 
 ```go
 package main

@@ -47,25 +47,21 @@ func main() {
 }
 ```
 
-## Build
+## Install
 
-The module holds the shared libraries that it links, one for `qblox` and the others and one for `twin`. In a checkout,
-build them for the system that you are on first. That needs a Rust toolchain, Go 1.24 or later and a C compiler:
+```sh
+go get github.com/qrace-org/qrace-go@v0.2701.0-rc.4
+```
+
+All components are packages of that module, which holds their libraries. The SDK's page says
+[what its versions mean](../../../../qrace-sdk/docs/src/reference/go.md).
+
+In a checkout, build the libraries for the system that you are on first. That needs a Rust toolchain, Go 1.24 or later and a C compiler:
 
 ```sh
 cd bindings/go
 scripts/build-library.sh
 go run ./examples/run_sequence <address> <slot> <sequencer> <sequence file>
-```
-
-The module path, `github.com/qrace-org/qrace-go/control`, is provisional. Until the
-module is published, use it from another module with a `replace` directive that points at the
-checkout:
-
-```
-require github.com/qrace-org/qrace-go/control v0.0.0
-
-replace github.com/qrace-org/qrace-go/control => /path/to/qrace-control/bindings/go
 ```
 
 ## The API

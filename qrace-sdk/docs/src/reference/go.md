@@ -3,8 +3,6 @@
 The package builds, draws and simulates circuits in Go, and fits them to a device. Its names are Qiskit's in Go's
 casing: `measure_all` is `MeasureAll`.
 
-> `go get` does not find it yet. Every release has this package: [Installing](../../../../docs/src/installing.md) says how to get it.
-
 ```go
 package main
 
@@ -42,19 +40,30 @@ func main() {
 It needs Go 1.24 or later with cgo and a C compiler, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9
 has, or on macOS (arm64).
 
-A package can be made from the repository too, for the system it is made on, with Rust:
+`go get` fetches it, with [control](../../../../qrace-control/docs/src/reference/go.md),
+[tuner](../../../../qrace-tuner/docs/src/reference/wrappers.md#go) and
+[cloud](../../../../qrace-cloud/bindings/go/README.md), which are packages of the same module:
+
+```bash
+go mod init program
+go get github.com/qrace-org/qrace-go@v0.2701.0-rc.4
+```
+
+Go writes qrace's versions in its own way: `v0`, then two digits for the year and two for the release in it, then the
+fix. So qrace 2027.1.0-rc.4 is `v0.2701.0-rc.4` there.
+
+A package of this component alone can be made from the repository, for the system it is made on, with Rust:
 
 ```shell
 bindings/go/scripts/build-library.sh
 bindings/go/scripts/build-package.sh
 ```
 
-That puts an archive in `bindings/go/packages`, and says its name. In it is one folder, `qrace`, with the module and
+That puts an archive in `bindings/go/packages`, and says its name. In it is one folder, `qrace-go`, with the module and
 the library. Unpack it, and name the folder in the module of your program, which is beside it here:
 
 ```bash
-go mod init program
-go mod edit -replace github.com/qrace-org/qrace-go=../qrace
+go mod edit -replace github.com/qrace-org/qrace-go=../qrace-go
 go mod tidy
 ```
 
@@ -65,8 +74,10 @@ The program above, with a seed, is `bindings/go/examples/bell`.
 A program looks for the library in the folder that the package was in when the program was built, so it runs where it
 was built with nothing to set. `go mod vendor` copies the library too.
 
-To take a program to another computer, put the library beside it. It is the file in `qrace/internal/native` whose
-name ends in the system, as `libqrace_ffi_linux_amd64.so`. On macOS, the program has to be built to look there:
+To take a program to another computer, put the library beside it. It is in the folder of the module, which
+`go list -m -f '{{.Dir}}' github.com/qrace-org/qrace-go` prints: the file in `internal/native` whose name ends in the system,
+as `libqrace_ffi_linux_amd64.so`. Those of the other packages are in `tuner/internal/native`, `cloud/internal/native`,
+`control/internal/native/control` and `control/internal/native/twin`. On macOS, the program has to be built to look there:
 
 ```shell
 go build -ldflags '-extldflags=-Wl,-rpath,@executable_path'

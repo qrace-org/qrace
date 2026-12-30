@@ -67,7 +67,7 @@ Darwin) go build -ldflags '-extldflags=-Wl,-rpath,@executable_path' -o "$work_di
 *) go build -o "$work_dir/elsewhere/bell" . ;;
 esac
 go mod vendor
-mv ../qrace "$work_dir/moved"
+mv ../qrace-go "$work_dir/moved"
 cp "$work_dir/moved/internal/native/libqrace_ffi_$(go env GOOS)_$(go env GOARCH)".* "$work_dir/elsewhere"
 "$work_dir/elsewhere/bell" > "$work_dir/output.txt"
 diff "$go_dir/examples/bell/bell.txt" "$work_dir/output.txt"

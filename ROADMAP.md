@@ -25,8 +25,7 @@ it. How the parts work today is in the design of each: [SDK](./qrace-sdk/docs/sr
 - Test every language's packages on macOS and on Linux on arm64 in CI. Swift needs Swift 6 on the Mac.
 - `inspect_program` in C++, Java and R, and stopping a ramp in R, as Python has them.
 - Every language downloads the result of a finished job twice.
-- Go: calls take no `context` but for the two that wait for a job; the module needs the library in it to be fetched by its
-  address; and the tuner's module should take the control library's own types once that is so.
+- Go: calls take no `context` but for the two that wait for a job.
 - Swift: a package named by its address and a version, with the libraries inside it. Swift takes one that says where its
   libraries are from a folder only.
 - R: a package on macOS, and a maintainer's address, which R demands; it has one of `example.org`.

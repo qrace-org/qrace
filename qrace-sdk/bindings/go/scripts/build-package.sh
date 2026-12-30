@@ -12,7 +12,8 @@
 # that they have been altered from the originals.
 
 # Puts the package together: an archive in packages/ of the module that a program depends on, with the library of each
-# system in internal/native/, where scripts/build-library.sh puts it. Says where the archive is.
+# system in internal/native/, where scripts/build-library.sh puts it. Says where the archive is. In a release, the other
+# components are added to it as folders.
 
 set -eu
 
@@ -22,7 +23,7 @@ version=$(sed -n 's/^version = "\(.*\)"/\1/p' "$repository_dir/Cargo.toml" | hea
 archive="$go_dir/packages/qrace-go-$version.tar.gz"
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
-package_dir="$work_dir/qrace"
+package_dir="$work_dir/qrace-go"
 
 mkdir -p "$go_dir/packages" "$package_dir/internal"
 cd "$go_dir"

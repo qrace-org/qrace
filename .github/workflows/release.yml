@@ -110,6 +110,8 @@ jobs:
         env:
           # GitHub gives a container another home than the image's, which has the tools' downloads.
           HOME: /home/toolchains
+          # A run by hand may leave macOS out.
+          QRACE_IS_PARTIAL: ${{ needs.macos.result != 'success' && '1' || '' }}
         run: tools/release/pack.sh ${{ matrix.language }} dist
       - uses: actions/upload-artifact@v7
         with:

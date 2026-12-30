@@ -11,7 +11,7 @@ asked, and [every release](../../docs/src/installing.md) has them.
 | Java | `qrace.cloud` | [Its page](../bindings/java/README.md) |
 | C# | `Qrace.Cloud` | [Its page](../bindings/csharp/README.md) |
 | C++ | `qrace_cloud.hpp` | [Its page](../bindings/cpp/README.md) |
-| Go | `qrace-cloud/bindings/go`, built from the repository | [Its page](../bindings/go/README.md) |
+| Go | `go get github.com/qrace-org/qrace-go`, package `cloud` | [Its page](../bindings/go/README.md) |
 | R | `qrace.cloud` | [Its page](../bindings/r/README.md) |
 | Swift | `QraceCloud` | [Its page](../bindings/swift/README.md) |
 | Dart | `qrace_cloud` | [Its page](../bindings/dart/README.md) |

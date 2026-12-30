@@ -119,7 +119,19 @@ and the workflow `release.yml`: it then takes packages from that workflow, and t
 | crates.io | `SHOULD_PUBLISH_TO_CRATES` | Publish the first version with a token of the account in `CARGO_REGISTRY_TOKEN`, from a checkout of the tag: `uv run --project tools tools/release/publish_crates.py <checkout>`. It takes hours, as crates.io takes one new crate every ten minutes; if it stops, run it again. Then add a publisher to each crate |
 | pub.dev | `SHOULD_PUBLISH_TO_PUB_DEV` | Publish the first version of each package with `dart pub publish`, from the release's files, and give it to the publisher `tergite.se`. Then allow the workflow, with the tag pattern `v{{version}}` |
 
-npm has no job yet, and Go and Swift need [repositories of their own](./ROADMAP.md).
+npm has no job yet, and Swift needs a [repository of its own](./ROADMAP.md).
+
+`go get` fetches the Go module from [qrace-go](https://github.com/qrace-org/qrace-go), a repository that holds what is in a
+release's `qrace-go-<version>.tar.gz` and nothing else. After a release or a candidate, download that file, and put it into a
+clone:
+
+```bash
+uv run --project tools tools/release/publish_go.py qrace-go-<version>.tar.gz <clone>
+```
+
+That commits and tags it, and says how to push it. Look at it first: once a tag is pushed it can never be moved, as Go's
+servers keep what they were asked for. The tag of 2027.1.0-rc.4 is `v0.2701.0-rc.4`: from 2 on, Go wants the first number of a
+version in every import, and with a year there they would all change each January.
 
 ## Commits, changelog and roadmap
 

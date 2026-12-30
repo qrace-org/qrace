@@ -1,7 +1,11 @@
 # qrace-cloud for Go
 
-The Go module of qrace-cloud. It asks a cloud for its devices, bookings, projects and jobs, and runs a cloud of one's own.
-Circuits are sent with qrace's own module.
+The package `cloud` of qrace's Go module. It asks a cloud for its devices, bookings, projects and jobs, and runs a cloud of
+one's own. Circuits are sent with the package `qrace` of the same module.
+
+```sh
+go get github.com/qrace-org/qrace-go@v0.2701.0-rc.4
+```
 
 ```go,ignore
 asked, err := cloud.Connect("https://cloud.example.com", "qrace_...")
@@ -75,7 +79,7 @@ func main() {
 One that is to stay is run by `qrace cloud start`.
 [Its configuration](https://github.com/qrace-org/qrace/blob/main/qrace-cloud/docs/configuration.md) has all there is to set.
 
-In a checkout, build its library with a Rust toolchain, and test it with Go:
+In [qrace's repository](https://github.com/qrace-org/qrace), build its library with a Rust toolchain, and test it with Go:
 
 ```sh
 scripts/build-library.sh

@@ -43,7 +43,7 @@ can be asked.
 | Swift | `qrace-swift-<version>.tar.gz`, `qrace-control-swift-…`, `qrace-tuner-swift-…`, `qrace-cloud-swift-…` | `.package(path: "<its folder>")` |
 | Dart | `qrace-dart-<version>.tar.gz`, `qrace-control-dart-…`, `qrace-tuner-dart-…`, `qrace-cloud-dart-…` | `path: <its folder>` in `pubspec.yaml` |
 | Ruby | `qrace-<version>-<system>.gem`, `qrace-control-…`, `qrace-tuner-…`, `qrace-cloud-…` | `gem install --local <file>` |
-| Go | `qrace-go-<version>.tar.gz`; the others are [built from the repository](control/reference/go.md) | a `replace` directive to its folder |
+| Go | none: Go fetches [the repository with all four](https://github.com/qrace-org/qrace-go) | `go get github.com/qrace-org/qrace-go@v0.2701.0-rc.4`, which is [Go's form of 2027.1.0-rc.4](sdk/reference/go.md) |
 | Rust | [the repository](https://github.com/qrace-org/qrace) | `cargo add --git https://github.com/qrace-org/qrace --tag v2027.1.0-rc.4 qrace` |
 
 The reference of each language, under each component in the menu, shows a first program.

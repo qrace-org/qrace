@@ -17,6 +17,7 @@
 #
 # The folder is the one that build.sh wrote, with the libraries-*.tar.gz of every system in it. The packages go to
 # packages/ in it. A gem holds the library of the system this runs on, and the other packages those of all.
+# Go has one package for all components, which is refused if a system is missing, unless QRACE_IS_PARTIAL is 1.
 
 set -eu
 
@@ -82,10 +83,13 @@ export QRACE_KEEPS_LIBRARIES=1
 # A release runs all tests in a job of their own.
 export QRACE_SKIPS_TESTS=1
 
-components="sdk control tuner cloud"
-# The other modules of Go have no package yet.
-[ "$language" != go ] || components=sdk
-for component in $components; do
+if [ "$language" = go ]; then
+    package=$("$root_dir/tools/release/pack-go.sh")
+    "$root_dir/tools/release/check-go.sh" "$package"
+    collect_package "$package"
+    exit
+fi
+for component in sdk control tuner cloud; do
     package=$(build_package "$component")
     try_package "$component" "$package"
     collect_package "$package"
