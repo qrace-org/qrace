@@ -211,6 +211,8 @@ pub(crate) async fn verify_mss_user(
     let key = &device.mss_public_key;
     let ttl = device.settings.mss_nonce_ttl;
     match signatures::verify(&device.db, device.name(), key, ttl, &signed).await {
+        // a client shows its own key
+        Ok(()) if is_client_user(&user_id) => Err(refused()),
         Ok(()) => Ok(user_id),
         Err(SignatureError::Refused) => Err(refused()),
         Err(SignatureError::Db(error)) => Err(error.into()),

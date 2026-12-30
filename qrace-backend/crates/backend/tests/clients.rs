@@ -377,6 +377,20 @@ async fn a_client_whose_user_mss_made_an_admin_is_none() {
 }
 
 #[tokio::test]
+async fn mss_does_not_ask_as_the_user_of_a_client() {
+    let api = ready().await;
+    let user = json!({
+        "id": "client:lab", "name": "lab", "email": "lab@example.com", "is_admin": false
+    });
+    let created = api.json("/users", &mss_admin(), &user).await;
+
+    let asked = api.mss("GET", "/me", &mss_user("client:lab")).await;
+
+    assert_eq!(created.status, 200, "{}", created.json());
+    assert_eq!(asked.status, 401);
+}
+
+#[tokio::test]
 async fn an_upload_is_not_read_before_its_signature_is_checked() {
     let api = ready().await;
     let mut unreadable = Signed::new("POST", "/jobs");
