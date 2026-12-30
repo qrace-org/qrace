@@ -18,7 +18,7 @@
 set -eu
 
 name="qrace-cloud-test-$$"
-docker run --detach --rm --name "$name" --env POSTGRES_PASSWORD=test --publish 127.0.0.1::5432 \
+docker run --detach --rm --name "$name" --env POSTGRES_HOST_AUTH_METHOD=trust --publish 127.0.0.1::5432 \
     --tmpfs /var/lib/postgresql/data postgres:17 -c max_connections=500 > /dev/null
 trap 'docker stop "$name" > /dev/null' EXIT
 # Over the network, as the image starts a server for itself first that only listens on a file.
@@ -26,4 +26,4 @@ until docker exec "$name" pg_isready --quiet --host 127.0.0.1; do sleep 1; done
 address=$(docker port "$name" 5432/tcp | head -1)
 
 cd "$(dirname "$0")/.."
-QRACE_CLOUD_TEST_POSTGRES="postgresql://postgres:test@$address" cargo test --locked "$@"
+QRACE_CLOUD_TEST_POSTGRES="postgresql://postgres@$address" cargo test --locked "$@"

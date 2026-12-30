@@ -60,7 +60,7 @@ jobs:
       postgres:
         image: ${{ matrix.postgres }}
         env:
-          POSTGRES_PASSWORD: test
+          POSTGRES_HOST_AUTH_METHOD: trust
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.jobs) }}

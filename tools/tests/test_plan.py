@@ -218,6 +218,7 @@ def test_the_cloud_is_tested_on_postgres_too_and_nothing_else_is():
     assert not rows["qrace-backend"]["postgres"]
     *_, on_sqlite, on_postgres = pipeline["qrace-cloud"]["script"]
     assert on_postgres.endswith(f"@postgres:5432 {on_sqlite}")
+    assert not re.search(r"://[^/@ ]*:[^/@ ]*@", on_postgres), "GitHub drops a list of jobs that has a password in it"
 
 
 def test_the_pipeline_starts_in_the_image_that_is_built_now():

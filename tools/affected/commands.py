@@ -33,8 +33,9 @@ WITH_FEATURES = "qrace"
 # job, whose tests find it under this address. On a developer's machine, `scripts/test-postgres.sh` does so.
 WITH_POSTGRES = "qrace-cloud"
 POSTGRES_IMAGE = "postgres:17"
-POSTGRES_PASSWORD = "test"
-POSTGRES_ADDRESS = f"postgresql://postgres:{POSTGRES_PASSWORD}@postgres:5432"
+# It asks for no password: GitHub hands no list of jobs on that has an address with one.
+POSTGRES_VARIABLES = {"POSTGRES_HOST_AUTH_METHOD": "trust"}
+POSTGRES_ADDRESS = "postgresql://postgres@postgres:5432"
 # The server takes 100 connections, which the tests of a computer with many processors go beyond.
 POSTGRES_SETTINGS = f"RUST_TEST_THREADS=4 QRACE_CLOUD_TEST_POSTGRES={POSTGRES_ADDRESS}"
 
@@ -142,7 +143,7 @@ def write_pipeline(plan: Plan, crates: dict[str, Crate]) -> str:
         jobs[component] = {"extends": ".heavy", "script": commands}
         if component == WITH_POSTGRES:
             jobs[component]["services"] = [POSTGRES_IMAGE]
-            jobs[component]["variables"] = {"POSTGRES_PASSWORD": POSTGRES_PASSWORD}
+            jobs[component]["variables"] = POSTGRES_VARIABLES
     for name, command in write_long_commands(plan).items():
         jobs[name] = {"extends": ".heavy", "timeout": "3h", **waiting, "script": [f"cd {name.split()[0]}", command]}
     language_commands = write_language_commands(plan)
