@@ -20,8 +20,11 @@ from readers import Sources
 
 LANGUAGES = ("cpp", "csharp", "dart", "go", "java", "javascript", "python", "r", "ruby", "swift")
 
-# The components with a package in each language. The packages of the others are tested with the first's.
-WRAPPED = ("qrace-control", "qrace-tuner", "qrace-sdk")
+# The components with a package in each language.
+WRAPPED = ("qrace-control", "qrace-tuner", "qrace-cloud", "qrace-sdk")
+
+# Those whose packages are tested with the control library's, which their scripts build, and on its twin.
+TESTED_WITH_CONTROL = ("qrace-tuner", "qrace-sdk")
 
 # The crates whose functions the packages of each component call.
 C_CRATES = ("crates/interface/c/", "crates/twin/c/")
@@ -191,8 +194,7 @@ def _plan_languages_of_file(component: str, folders: list[str], plan: Plan) -> N
         return
     plan.add_languages(component, languages)
     if folders[0] == "bindings" and component == "qrace-control":
-        # The packages of the others are tested with those of the control library, which their scripts build.
-        for user in ("qrace-tuner", "qrace-sdk"):
+        for user in TESTED_WITH_CONTROL:
             plan.add_languages(user, languages)
 
 
@@ -207,15 +209,12 @@ def _plan_layer_tests(component: str, folders: list[str], plan: Plan, crates: di
 
 
 def _plan_languages_of_code(plan: Plan, crates: dict[str, Crate]) -> None:
-    """Adds Python where C functions run changed code: one language finds what Rust's tests miss.
-
-    The packages of the tuner and the SDK are tested on the twin of the control library's.
-    """
+    """Adds Python where C functions run changed code: one language finds what Rust's tests miss."""
     for name in plan.crates:
         crate = crates[name]
         if crate.component in WRAPPED and f"{crate.folder}/".endswith(C_CRATES):
-            users = WRAPPED if crate.component == "qrace-control" else (crate.component,)
-            for component in users:
+            users = TESTED_WITH_CONTROL if crate.component == "qrace-control" else ()
+            for component in (crate.component, *users):
                 plan.add_languages(component, {"python"})
 
 

@@ -29,6 +29,15 @@ SLOW_TESTS = {
 # The component whose features are tested too: each adds a library to it.
 WITH_FEATURES = "qrace"
 
+# The component that keeps its data in SQLite or PostgreSQL. The CI runs its tests on both: it starts this image beside the
+# job, whose tests find it under this address. On a developer's machine, `scripts/test-postgres.sh` does so.
+WITH_POSTGRES = "qrace-cloud"
+POSTGRES_IMAGE = "postgres:17"
+POSTGRES_PASSWORD = "test"
+POSTGRES_ADDRESS = f"postgresql://postgres:{POSTGRES_PASSWORD}@postgres:5432"
+# The server takes 100 connections, which the tests of a computer with many processors go beyond.
+POSTGRES_SETTINGS = f"RUST_TEST_THREADS=4 QRACE_CLOUD_TEST_POSTGRES={POSTGRES_ADDRESS}"
+
 # The job that installs the packages as a user does, and does what the tutorial says.
 INSTALLED_JOB = "qrace installed"
 
@@ -129,8 +138,11 @@ def write_pipeline(plan: Plan, crates: dict[str, Crate]) -> str:
     """
     waiting = {} if plan.is_everything_asked_for else {"when": "manual", "allow_failure": True}
     jobs: dict[str, dict] = {}
-    for component, commands in write_rust_commands(plan, crates).items():
-        jobs[component] = {"extends": ".heavy", "script": [f"cd {component}", *commands]}
+    for component, commands in _write_rust_scripts(plan, crates).items():
+        jobs[component] = {"extends": ".heavy", "script": commands}
+        if component == WITH_POSTGRES:
+            jobs[component]["services"] = [POSTGRES_IMAGE]
+            jobs[component]["variables"] = {"POSTGRES_PASSWORD": POSTGRES_PASSWORD}
     for name, command in write_long_commands(plan).items():
         jobs[name] = {"extends": ".heavy", "timeout": "3h", **waiting, "script": [f"cd {name.split()[0]}", command]}
     language_commands = write_language_commands(plan)
@@ -153,8 +165,8 @@ def write_matrix(plan: Plan, crates: dict[str, Crate]) -> str:
     No job of GitHub can wait for someone to start it: what waits in GitLab is left out, unless all was asked for.
     """
     jobs: dict[str, tuple[str, list[str]]] = {}
-    for component, commands in write_rust_commands(plan, crates).items():
-        jobs[component] = ("base", [f"cd {component}", *commands])
+    for component, commands in _write_rust_scripts(plan, crates).items():
+        jobs[component] = ("base", commands)
     if plan.is_everything_asked_for:
         for name, command in write_long_commands(plan).items():
             jobs[name] = ("base", [f"cd {name.split()[0]}", command])
@@ -169,7 +181,13 @@ def write_matrix(plan: Plan, crates: dict[str, Crate]) -> str:
         jobs["tools"] = ("base", TOOLS_COMMANDS)
     jobs = jobs or {"nothing to test": ("base", NOTHING_COMMANDS)}
     rows = [
-        {"name": name, "image": name_image(language), "commands": "\n".join(commands)}
+        {
+            "name": name,
+            "image": name_image(language),
+            "commands": "\n".join(commands),
+            # GitHub starts no service without a name of an image.
+            "postgres": POSTGRES_IMAGE if name == WITH_POSTGRES else "",
+        }
         for name, (language, commands) in jobs.items()
     ]
     return json.dumps({"include": rows}) + "\n"
@@ -178,6 +196,17 @@ def write_matrix(plan: Plan, crates: dict[str, Crate]) -> str:
 def name_image(language: str) -> str:
     """Names the image that has a language's tools, or `base` for what all have in common."""
     return subprocess.run([IMAGE_SCRIPT, "name", language], check=True, capture_output=True, text=True).stdout.strip()
+
+
+def _write_rust_scripts(plan: Plan, crates: dict[str, Crate]) -> dict[str, list[str]]:
+    """Writes the cargo commands of each component as the CI runs them, from the root of the repository."""
+    scripts = {}
+    for component, commands in write_rust_commands(plan, crates).items():
+        scripts[component] = [f"cd {component}", *commands]
+        if component == WITH_POSTGRES:
+            tests = [command for command in commands if command.startswith("cargo test")]
+            scripts[component] += [f"{POSTGRES_SETTINGS} {command}" for command in tests]
+    return scripts
 
 
 def _write_quick_tests(crate: Crate) -> list[str]:

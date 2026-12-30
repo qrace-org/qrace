@@ -19,11 +19,12 @@ from pathlib import Path
 import pytest
 
 from commands import name_image, write_matrix, write_pipeline, write_rust_commands
-from crates import COMPONENTS
-from plan import LANGUAGES, WRAPPED, plan_everything, plan_tests
+from crates import COMPONENTS, Crate
+from plan import LANGUAGES, TESTED_WITH_CONTROL, WRAPPED, Plan, plan_everything, plan_tests
 from tests.utils.repository import make_crates, write_files
 
 ROOT = Path(__file__).resolve().parents[2]
+WITH_CONTROL = ("qrace-control", *TESTED_WITH_CONTROL)
 
 
 @pytest.mark.parametrize(
@@ -140,8 +141,8 @@ def test_a_folder_that_all_have_is_only_named_in_its_own_crate(tmp_path):
         ("qrace-tuner/crates/tuner/src/lib.rs", {"qrace-tuner": {"python"}}),
         ("qrace-tuner/crates/interface/c/src/lib.rs", {"qrace-tuner": set(LANGUAGES)}),
         ("qrace-tuner/bindings/scripts/build-library.sh", {"qrace-tuner": set(LANGUAGES)}),
-        ("qrace-control/bindings/scripts/build-library.sh", {wrapped: set(LANGUAGES) for wrapped in WRAPPED}),
-        ("qrace-control/crates/qasm/src/lib.rs", {wrapped: {"python"} for wrapped in WRAPPED}),
+        ("qrace-control/bindings/scripts/build-library.sh", {name: set(LANGUAGES) for name in WITH_CONTROL}),
+        ("qrace-control/crates/qasm/src/lib.rs", {name: {"python"} for name in WITH_CONTROL}),
         ("qrace-sdk/bindings/ruby/lib/circuit.rb", {"qrace-sdk": {"ruby"}}),
         ("qrace-sdk/docs/src/reference/go.md", {"qrace-sdk": {"go"}}),
         (
@@ -201,6 +202,22 @@ def test_github_runs_what_does_not_wait_in_gitlab(is_everything_asked_for, monke
     started = {name for name, job in pipeline.items() if name != "include" and "when" not in job}
     assert {row["name"] for row in rows} == started
     assert all(row["commands"] == "\n".join(pipeline[row["name"]]["script"]) for row in rows)
+
+
+def test_the_cloud_is_tested_on_postgres_too_and_nothing_else_is():
+    crates = {
+        "cloud": Crate("cloud", "qrace-cloud", "qrace-cloud/crates/cloud", True),
+        "users": Crate("users", "qrace-backend", "qrace-backend/crates/users", True),
+    }
+    plan = Plan(set(crates))
+    pipeline = json.loads(write_pipeline(plan, crates))
+    rows = {row["name"]: row for row in json.loads(write_matrix(plan, crates))["include"]}
+
+    assert pipeline["qrace-cloud"]["services"] == [rows["qrace-cloud"]["postgres"]]
+    assert "services" not in pipeline["qrace-backend"]
+    assert not rows["qrace-backend"]["postgres"]
+    *_, on_sqlite, on_postgres = pipeline["qrace-cloud"]["script"]
+    assert on_postgres.endswith(f"@postgres:5432 {on_sqlite}")
 
 
 def test_the_pipeline_starts_in_the_image_that_is_built_now():
