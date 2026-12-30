@@ -75,14 +75,15 @@ async fn a_job_does_not_wait_for_ever() {
     let jobs = Jobs::new(db);
     let without_circuits = create(&jobs, &project).await;
     let waiting = create(&jobs, &project).await;
+    let sent = create(&jobs, &project).await;
     let delivered = create(&jobs, &project).await;
     for (job, delivery) in [
         (&waiting, Delivery::Waiting),
+        (&sent, Delivery::Sent),
         (&delivered, Delivery::Delivered),
     ] {
-        jobs.set_delivery(&job.id, Delivery::Awaited, delivery)
-            .await
-            .unwrap();
+        let is_changed = jobs.set_delivery(&job.id, Delivery::Awaited, delivery);
+        assert!(is_changed.await.unwrap());
     }
 
     jobs.give_up_on_old(DAY, DAY).await.unwrap();
@@ -92,8 +93,10 @@ async fn a_job_does_not_wait_for_ever() {
     assert!(is_there);
     let gone = jobs.get(&without_circuits.id).await;
     assert!(matches!(gone, Err(JobError::NotFound("job"))), "{gone:?}");
-    let failed = jobs.get(&waiting.id).await.unwrap();
-    assert_eq!(failed.status, JobStatus::Failed);
+    for job in [waiting, sent] {
+        let status = jobs.get(&job.id).await.unwrap().status;
+        assert_eq!(status, JobStatus::Failed);
+    }
     let status = jobs.get(&delivered.id).await.unwrap().status;
     assert_eq!(status, JobStatus::Pending);
 }

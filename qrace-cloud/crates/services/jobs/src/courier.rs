@@ -17,7 +17,7 @@ use std::convert::Infallible;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use chrono::TimeDelta;
+use chrono::{TimeDelta, Utc};
 use qrace_cloud_devices::{Asker, DeviceError, Links, Request};
 use serde::Deserialize;
 use serde_json::json;
@@ -100,9 +100,10 @@ impl Courier {
             return Err(JobError::Conflict(message.to_owned()));
         }
         self.files.write_circuits(&job.id, circuits).await?;
-        self.jobs
-            .set_delivery(&job.id, Delivery::Awaited, Delivery::Waiting)
-            .await?;
+        let (from, to) = (Delivery::Awaited, Delivery::Waiting);
+        if !self.jobs.set_delivery(&job.id, from, to).await? {
+            return Err(JobError::Conflict("the job has ended".to_owned()));
+        }
         match self.deliver(&job.id).await {
             Err(JobError::Device(error)) => {
                 tracing::info!("the job {} waits for {}: {error}", job.id, job.device);
@@ -178,8 +179,8 @@ impl Courier {
     ///
     /// # Errors
     ///
-    /// Fails if a device has it and it has not ended, as the time that it takes would be nobody's, or if the device cannot
-    /// be reached.
+    /// Fails if a device has it and it has not ended, as the time that it takes would be nobody's, if it may still arrive
+    /// there, or if the device cannot be reached.
     pub async fn delete(&self, job: &Job, asker: &Asker) -> Result<(), JobError> {
         let _turn = self.take_turn(&job.device, Way::ToDevice).await;
         let _turn_back = self.take_turn(&job.device, Way::Back).await;
@@ -192,7 +193,15 @@ impl Courier {
             }
             let request = Request::new("DELETE", format!("/jobs/{}", job.id));
             let answer = self.links.ask(&job.device, asker, request).await?;
+            let may_arrive =
+                job.delivery == Delivery::Sent && Utc::now() - job.updated_at < MAX_SILENCE;
             match answer.read_success().await {
+                Err(DeviceError::Refused { status: 404, .. }) if may_arrive => {
+                    return Err(JobError::Conflict(
+                        "the job may be on its way to the device: delete it in ten minutes"
+                            .to_owned(),
+                    ));
+                }
                 Ok(_) | Err(DeviceError::Refused { status: 404, .. }) => {}
                 Err(error) => return Err(error.into()),
             }
@@ -227,15 +236,22 @@ impl Courier {
         Ok(())
     }
 
-    /// Delivers the circuits of a job, in the turn of its device, if they still wait.
+    /// Delivers the circuits of a job, in the turn of its device, if it does not have them.
     async fn deliver(&self, job_id: &str) -> Result<(), JobError> {
         let job = self.jobs.get(job_id).await?;
-        if !matches!(job.delivery, Delivery::Waiting | Delivery::Sent) || job.status.has_ended() {
+        if job.status.has_ended() {
             return Ok(());
         }
-        if job.delivery == Delivery::Waiting
-            && let Err(error) = self.jobs.check_may_run(&job).await
-        {
+        match job.delivery {
+            Delivery::Waiting => {}
+            Delivery::Sent => {
+                if let Some(update) = self.read_update(&job.device, job_id).await? {
+                    return self.jobs.apply(&job.device, &update).await;
+                }
+            }
+            Delivery::Awaited | Delivery::Delivered => return Ok(()),
+        }
+        if let Err(error) = self.jobs.check_may_run(&job).await {
             return match error {
                 JobError::Database(_) => Err(error),
                 error => self.fail(job_id, error.to_string()).await,
@@ -248,20 +264,31 @@ impl Courier {
             .set_delivery(job_id, job.delivery, Delivery::Sent)
             .await?;
         let request = write_form(&content).with_header("authorization", token);
-        let answer = self.links.ask(&job.device, &asker, request).await?;
-        match answer.read_success().await {
+        let answer = match self.links.ask(&job.device, &asker, request).await {
+            Ok(answer) => answer.read_success().await.map(|_| ()),
+            Err(error) => Err(error),
+        };
+        match answer {
             // It came before, and the answer was lost.
-            Ok(_) | Err(DeviceError::Refused { status: 409, .. }) => {
+            Ok(()) | Err(DeviceError::Refused { status: 409, .. }) => {
                 self.jobs
                     .set_delivery(job_id, Delivery::Sent, Delivery::Delivered)
-                    .await
+                    .await?;
+                Ok(())
             }
             // What is wrong is the job, and trying again does not help.
             Err(DeviceError::Refused {
                 status: 400 | 403 | 413 | 422,
                 detail,
             }) => self.fail(job_id, detail).await,
-            Err(error) => Err(error.into()),
+            Err(error) => {
+                if is_not_taken(&error) {
+                    self.jobs
+                        .set_delivery(job_id, Delivery::Sent, job.delivery)
+                        .await?;
+                }
+                Err(error.into())
+            }
         }
     }
 
@@ -273,6 +300,17 @@ impl Courier {
 
     /// Asks a device how a job goes that it has said nothing of for long.
     async fn ask_after(&self, device: &str, job_id: &str) -> Result<(), JobError> {
+        match self.read_update(device, job_id).await? {
+            Some(update) => self.jobs.apply(device, &update).await,
+            None => {
+                let reason = "the device has lost it";
+                self.jobs.end(job_id, JobStatus::Failed, reason).await
+            }
+        }
+    }
+
+    /// Reads how a job goes from its device, if it has the job.
+    async fn read_update(&self, device: &str, job_id: &str) -> Result<Option<JobUpdate>, JobError> {
         let asker = Asker {
             is_admin: true,
             ..Asker::default()
@@ -281,11 +319,8 @@ impl Courier {
         let answer = self.links.ask(device, &asker, request).await?;
         let answer = answer.with_max_length(MAX_UPDATE);
         match answer.read_json::<JobUpdate>().await {
-            Ok(update) => self.jobs.apply(device, &update).await,
-            Err(DeviceError::Refused { status: 404, .. }) => {
-                let reason = "the device has lost it";
-                self.jobs.end(job_id, JobStatus::Failed, reason).await
-            }
+            Ok(update) => Ok(Some(update)),
+            Err(DeviceError::Refused { status: 404, .. }) => Ok(None),
             Err(error) => Err(error.into()),
         }
     }
@@ -321,6 +356,15 @@ impl Courier {
             turns.entry((device.to_owned(), way)).or_default().clone()
         };
         turn.lock_owned().await
+    }
+}
+
+/// Whether an error says that a device has not taken what was sent to it. A device with a fault of its own may have.
+fn is_not_taken(error: &DeviceError) -> bool {
+    match error {
+        DeviceError::Offline => true,
+        DeviceError::Refused { status, .. } => *status != 500,
+        _ => false,
     }
 }
 

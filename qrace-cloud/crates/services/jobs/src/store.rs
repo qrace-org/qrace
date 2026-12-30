@@ -295,17 +295,18 @@ impl Jobs {
         Ok(())
     }
 
-    /// Notes that the file of a job's circuits has come further.
+    /// Notes where the file of a job's circuits is now. Gives whether it was where it was thought to be, and the job has
+    /// not ended. Otherwise nothing changes.
     ///
     /// # Errors
     ///
-    /// Fails if the job is gone, or is not where it was thought to be.
+    /// Fails if the database does.
     pub async fn set_delivery(
         &self,
         id: &str,
         from: Delivery,
         to: Delivery,
-    ) -> Result<(), JobError> {
+    ) -> Result<bool, JobError> {
         let statement = format!(
             "UPDATE jobs SET delivery = $1, updated_at = $2 WHERE id = $3 AND delivery = $4 AND {HAS_NOT_ENDED}"
         );
@@ -316,12 +317,7 @@ impl Jobs {
             .bind(from.name())
             .execute(self.db.pool())
             .await?;
-        if updated.rows_affected() == 0 {
-            return Err(JobError::Conflict(
-                "the job has its circuits already, or has ended".to_owned(),
-            ));
-        }
-        Ok(())
+        Ok(updated.rows_affected() > 0)
     }
 
     /// Notes where the file of what a job measured is.
@@ -421,7 +417,7 @@ impl Jobs {
             .await?)
     }
 
-    /// Deletes the jobs whose circuits never came, and fails those whose device never did.
+    /// Deletes the jobs whose circuits never came, and fails those that their device never said it has.
     ///
     /// # Errors
     ///
@@ -438,7 +434,7 @@ impl Jobs {
             .await?;
         let statement = format!(
             "UPDATE jobs SET status = 'failed', reason = $1, updated_at = $2 \
-             WHERE delivery = 'waiting' AND created_at <= $3 AND {HAS_NOT_ENDED} RETURNING id, user_id"
+             WHERE delivery IN ('waiting', 'sent') AND created_at <= $3 AND {HAS_NOT_ENDED} RETURNING id, user_id"
         );
         let failed = sqlx::query(sqlx::AssertSqlSafe(statement))
             .bind("the device was not online in time")
