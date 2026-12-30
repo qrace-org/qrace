@@ -21,5 +21,5 @@ mod error;
 mod http;
 mod limiter;
 
-pub use config::{Config, ConfigError, Database, Limits, Server};
+pub use config::{Accounts, Config, ConfigError, Database, Limits, Server};
 pub use http::{API_PATH, Cloud, StartError, write_openapi};

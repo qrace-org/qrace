@@ -35,6 +35,7 @@ pub struct Health {
 #[utoipa::path(
     get,
     path = "/health",
+    tag = "health",
     responses((status = 200, body = Health), (status = 500, body = ErrorBody))
 )]
 pub async fn get_health(State(shared): State<Arc<Shared>>) -> Result<Json<Health>, ApiError> {

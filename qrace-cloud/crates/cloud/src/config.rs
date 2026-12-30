@@ -15,6 +15,7 @@
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
 
+use qrace_cloud_accounts::login::ProviderConfig;
 use serde::Deserialize;
 use url::Url;
 
@@ -24,6 +25,11 @@ use url::Url;
 pub struct Config {
     pub server: Server,
     pub database: Database,
+    /// The providers that people sign in with. Without one, nobody can.
+    #[serde(default)]
+    pub logins: Vec<ProviderConfig>,
+    #[serde(default)]
+    pub accounts: Accounts,
     #[serde(default)]
     pub limits: Limits,
 }
@@ -50,6 +56,20 @@ pub struct Server {
 pub struct Database {
     /// `sqlite://<file>`, or `postgresql://<user>:<password>@<host>/<name>`.
     pub url: String,
+}
+
+/// What users get, and who has every right.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct Accounts {
+    /// The emails of those who may do everything. Taking one out takes the right from no one: an administrator does that.
+    pub admins: Vec<String>,
+    /// The seconds on the devices that a new user gets, in a project of their own.
+    pub qpu_seconds: f64,
+    /// How long a browser stays signed in, in hours.
+    pub session_hours: u32,
+    /// The longest that a token may live, in days.
+    pub max_token_days: u32,
 }
 
 /// How much one may ask of a cloud.
@@ -105,6 +125,17 @@ impl Config {
     }
 }
 
+impl Default for Accounts {
+    fn default() -> Self {
+        Self {
+            admins: Vec::new(),
+            qpu_seconds: 0.0,
+            session_hours: 24 * 7,
+            max_token_days: 365,
+        }
+    }
+}
+
 impl Default for Limits {
     fn default() -> Self {
         Self {
@@ -145,5 +176,51 @@ mod tests {
         let error = parse("url = \"http://127.0.0.1\"\ntrusted_proxy = []").unwrap_err();
 
         assert!(error.to_string().contains("trusted_proxy"), "{error}");
+    }
+
+    #[test]
+    fn the_example_has_the_defaults() {
+        let config = Config::parse(include_str!("../../../examples/cloud.toml")).unwrap();
+
+        assert_eq!(config.logins.len(), 2);
+        assert_eq!(
+            format!("{:?}", config.limits),
+            format!("{:?}", Limits::default())
+        );
+        let accounts = Accounts {
+            admins: Vec::new(),
+            ..config.accounts
+        };
+        assert_eq!(
+            format!("{accounts:?}"),
+            format!("{:?}", Accounts::default())
+        );
+        assert_eq!(config.server.address, get_default_address());
+    }
+
+    #[test]
+    fn a_misspelt_setting_of_a_login_is_an_error() {
+        let login = "name = \"a\"\ntitle = \"A\"\nclient_id = \"b\"\nclient_secret = \"c\"\n";
+        let read = |settings: &str| {
+            Config::parse(&format!(
+                "server.url = \"http://127.0.0.1\"\ndatabase.url = \"sqlite://a\"\n[[logins]]\n{login}{settings}"
+            ))
+        };
+
+        assert!(read("kind = \"github\"").is_ok());
+        for (settings, word) in [
+            (
+                "kind = \"github\"\nemail_domain = [\"example.com\"]",
+                "email_domain",
+            ),
+            (
+                "kind = \"github\"\nissuer = \"https://example.com\"",
+                "issuer",
+            ),
+            ("kind = \"openid\"", "issuer"),
+        ] {
+            let error = read(settings).unwrap_err();
+            assert!(error.to_string().contains(word), "{settings}: {error}");
+        }
     }
 }

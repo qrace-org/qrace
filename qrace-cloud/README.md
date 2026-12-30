@@ -6,6 +6,7 @@ to it.
 **It is being built, and is of no use yet.** [The roadmap](../ROADMAP.md) says what comes next.
 
 - [Design](./docs/design.md): what it is to do, and how its parts fit
+- [Configuration](./docs/configuration.md)
 - [How to contribute](./CONTRIBUTING.md)
 
 It began as [tergite-frontend](https://github.com/tergite/tergite-frontend), whose history is in this repository, and is

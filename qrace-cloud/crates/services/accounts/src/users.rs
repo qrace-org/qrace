@@ -1,0 +1,263 @@
+// This code is part of qrace.
+//
+// (C) Copyright Chalmers Next Labs AB 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! The people who use a cloud.
+
+use chrono::{DateTime, TimeDelta, Utc};
+use qrace_cloud_db::Db;
+use qrace_cloud_db::time::{from_millis, to_millis};
+use sqlx::Row;
+use sqlx::any::AnyRow;
+use uuid::Uuid;
+
+use crate::error::AccountError;
+
+/// How often the time a user was last active is written down.
+const ACTIVITY_STEP: TimeDelta = TimeDelta::hours(1);
+
+/// A person who uses a cloud.
+#[derive(Debug, Clone, PartialEq)]
+pub struct User {
+    pub id: String,
+    /// In lower case.
+    pub email: String,
+    /// Whether they may do everything.
+    pub is_admin: bool,
+    /// Whether they may do anything.
+    pub is_active: bool,
+    pub created_at: DateTime<Utc>,
+    pub last_active_at: DateTime<Utc>,
+}
+
+/// Who someone is, as a provider says after they signed in with it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Identity {
+    /// The provider's name in the configuration.
+    pub provider: String,
+    /// The provider's name for them, which never changes.
+    pub subject: String,
+    /// An email that the provider has checked to be theirs.
+    pub email: String,
+}
+
+/// What an administrator changes of a user. What is `None` stays.
+#[derive(Debug, Clone, Default)]
+pub struct UserChange {
+    pub is_admin: Option<bool>,
+    pub is_active: Option<bool>,
+}
+
+/// The users that a database holds.
+#[derive(Debug, Clone)]
+pub struct Users {
+    db: Db,
+}
+
+impl Users {
+    #[must_use]
+    pub fn new(db: Db) -> Self {
+        Self { db }
+    }
+
+    /// Finds the user who signed in, who is new if neither the provider's name for them nor their email is known.
+    ///
+    /// Someone known by email only is taken for the same person if `is_linked_by_email`, for a provider that is trusted as
+    /// much as the one they came with.
+    ///
+    /// # Errors
+    ///
+    /// Refuses a user who is shut out, and one whose email belongs to a user of another provider.
+    pub async fn sign_in(
+        &self,
+        identity: &Identity,
+        is_linked_by_email: bool,
+    ) -> Result<User, AccountError> {
+        let email = identity.email.trim().to_lowercase();
+        let now = Utc::now();
+        let mut transaction = self.db.begin().await?;
+        let known: Option<String> =
+            sqlx::query_scalar("SELECT user_id FROM logins WHERE provider = $1 AND subject = $2")
+                .bind(&identity.provider)
+                .bind(&identity.subject)
+                .fetch_optional(&mut *transaction)
+                .await?;
+        let id = if let Some(id) = known {
+            id
+        } else {
+            let same_email: Option<String> =
+                sqlx::query_scalar("SELECT id FROM users WHERE email = $1")
+                    .bind(&email)
+                    .fetch_optional(&mut *transaction)
+                    .await?;
+            let id = match same_email {
+                Some(id) if is_linked_by_email => id,
+                Some(_) => {
+                    let message = "your email is that of a user who signs in another way: sign in as you did before";
+                    return Err(AccountError::Refused(message.to_owned()));
+                }
+                None => {
+                    let id = Uuid::new_v4().to_string();
+                    sqlx::query(
+                        "INSERT INTO users (id, email, is_admin, is_active, created_at, last_active_at) \
+                         VALUES ($1, $2, 0, 1, $3, $3)",
+                    )
+                    .bind(&id)
+                    .bind(&email)
+                    .bind(to_millis(now))
+                    .execute(&mut *transaction)
+                    .await?;
+                    id
+                }
+            };
+            sqlx::query("INSERT INTO logins (provider, subject, user_id) VALUES ($1, $2, $3)")
+                .bind(&identity.provider)
+                .bind(&identity.subject)
+                .bind(&id)
+                .execute(&mut *transaction)
+                .await?;
+            id
+        };
+        transaction.commit().await?;
+        let user = self.get(&id).await?;
+        if !user.is_active {
+            return Err(AccountError::Refused(
+                "your account is closed: ask an administrator".to_owned(),
+            ));
+        }
+        self.note_activity(&user, now).await?;
+        Ok(user)
+    }
+
+    /// Gets a user by id.
+    ///
+    /// # Errors
+    ///
+    /// Fails if there is none.
+    pub async fn get(&self, id: &str) -> Result<User, AccountError> {
+        let row = sqlx::query("SELECT * FROM users WHERE id = $1")
+            .bind(id)
+            .fetch_optional(self.db.pool())
+            .await?;
+        Ok(read_user(&row.ok_or(AccountError::NotFound("user"))?)?)
+    }
+
+    /// Gets a user by email, whatever its case.
+    ///
+    /// # Errors
+    ///
+    /// Fails if there is none.
+    pub async fn get_by_email(&self, email: &str) -> Result<User, AccountError> {
+        let row = sqlx::query("SELECT * FROM users WHERE email = $1")
+            .bind(email.trim().to_lowercase())
+            .fetch_optional(self.db.pool())
+            .await?;
+        Ok(read_user(&row.ok_or(AccountError::NotFound("user"))?)?)
+    }
+
+    /// Lists the users whose email has a text in it, by email.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the database does.
+    pub async fn list(
+        &self,
+        search: &str,
+        skip: i64,
+        limit: i64,
+    ) -> Result<Vec<User>, AccountError> {
+        let rows = sqlx::query(
+            // Not LIKE, to which `_` and `%` in an email mean something else.
+            "SELECT * FROM users WHERE $1 = '' OR REPLACE(email, $1, '') <> email ORDER BY email LIMIT $2 OFFSET $3",
+        )
+        .bind(search.trim().to_lowercase())
+        .bind(limit)
+        .bind(skip)
+        .fetch_all(self.db.pool())
+        .await?;
+        Ok(rows.iter().map(read_user).collect::<Result<_, _>>()?)
+    }
+
+    /// Changes what a user may do.
+    ///
+    /// # Errors
+    ///
+    /// Fails if there is no such user, or if no active administrator would be left.
+    pub async fn change(&self, id: &str, change: &UserChange) -> Result<User, AccountError> {
+        let mut transaction = self.db.begin().await?;
+        let changed = sqlx::query(
+            "UPDATE users SET is_admin = COALESCE($1, is_admin), is_active = COALESCE($2, is_active) WHERE id = $3",
+        )
+        .bind(change.is_admin.map(i64::from))
+        .bind(change.is_active.map(i64::from))
+        .bind(id)
+        .execute(&mut *transaction)
+        .await?;
+        if changed.rows_affected() == 0 {
+            return Err(AccountError::NotFound("user"));
+        }
+        let admins: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM users WHERE is_admin = 1 AND is_active = 1")
+                .fetch_one(&mut *transaction)
+                .await?;
+        if admins == 0 {
+            return Err(AccountError::Conflict(
+                "a cloud needs an administrator, and this is its last".to_owned(),
+            ));
+        }
+        transaction.commit().await?;
+        self.get(id).await
+    }
+
+    /// Makes administrators of the users with these emails who have signed in. It takes the right from no one.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the database does.
+    pub async fn make_admins(&self, emails: &[String]) -> Result<(), AccountError> {
+        for email in emails {
+            sqlx::query("UPDATE users SET is_admin = 1 WHERE email = $1")
+                .bind(email.trim().to_lowercase())
+                .execute(self.db.pool())
+                .await?;
+        }
+        Ok(())
+    }
+
+    /// Writes down that a user is active, unless that was done lately.
+    pub(crate) async fn note_activity(
+        &self,
+        user: &User,
+        now: DateTime<Utc>,
+    ) -> Result<(), AccountError> {
+        if now - user.last_active_at < ACTIVITY_STEP {
+            return Ok(());
+        }
+        sqlx::query("UPDATE users SET last_active_at = $1 WHERE id = $2")
+            .bind(to_millis(now))
+            .bind(&user.id)
+            .execute(self.db.pool())
+            .await?;
+        Ok(())
+    }
+}
+
+/// Reads a user from a row of `users`.
+pub(crate) fn read_user(row: &AnyRow) -> Result<User, sqlx::Error> {
+    Ok(User {
+        id: row.try_get("id")?,
+        email: row.try_get("email")?,
+        is_admin: row.try_get::<i64, _>("is_admin")? != 0,
+        is_active: row.try_get::<i64, _>("is_active")? != 0,
+        created_at: from_millis(row.try_get("created_at")?),
+        last_active_at: from_millis(row.try_get("last_active_at")?),
+    })
+}

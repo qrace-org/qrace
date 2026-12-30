@@ -98,8 +98,8 @@ Everything so far has run against emulators. This is what a real cluster, SPI ra
 
 - Windows, then phones. Nothing is built for either.
 - `qrace-cloud`, which shares the devices of several backends over the internet. It is being built, as
-  [its design](./qrace-cloud/docs/design.md) says. Next: logins, projects and their tokens; the link that backends open to
-  it; jobs and results through it; bookings; notices; the ten languages; installers. Its web pages are to be a project of
+  [its design](./qrace-cloud/docs/design.md) says. Next: the link that backends open to it; jobs and results through
+  it; requests for projects and time; bookings; notices; the ten languages; installers. Its web pages are to be a project of
   their own, `qrace-ui`, on its public API.
 - `qrace tuner`, a command that calibrates a chip from a terminal.
 

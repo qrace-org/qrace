@@ -12,6 +12,8 @@
 
 //! A cloud for one test, and what is asked of it.
 
+pub mod browser;
+
 use std::net::SocketAddr;
 
 use axum::Router;
@@ -38,6 +40,12 @@ pub struct Answer {
     pub status: StatusCode,
     pub headers: HeaderMap,
     pub body: String,
+}
+
+impl Answer {
+    pub fn json(&self) -> serde_json::Value {
+        serde_json::from_str(&self.body).unwrap()
+    }
 }
 
 impl TestCloud {
@@ -83,5 +91,11 @@ impl TestCloud {
     pub async fn get(&self, path: &str) -> Answer {
         self.send(Request::get(path).body(Body::empty()).unwrap())
             .await
+    }
+
+    /// Asks as a program does, with a token.
+    pub async fn get_with(&self, token: &str, path: &str) -> Answer {
+        let request = Request::get(path).header("authorization", format!("Bearer {token}"));
+        self.send(request.body(Body::empty()).unwrap()).await
     }
 }

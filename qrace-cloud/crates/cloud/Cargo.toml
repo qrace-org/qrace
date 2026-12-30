@@ -9,24 +9,30 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
-axum = { version = "0.8", default-features = false, features = ["http1", "http2", "json", "query", "tokio"] }
+axum.workspace = true
+chrono.workspace = true
 clap = { version = "4", features = ["derive", "env"] }
+qrace-cloud-accounts.workspace = true
 qrace-cloud-db.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sqlx.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 toml = "1"
 tower-http = { version = "0.7", features = ["catch-panic", "fs", "limit", "set-header", "timeout"] }
-tracing = "0.1"
+tracing.workspace = true
 tracing-subscriber = { version = "0.3", default-features = false, features = ["ansi", "env-filter", "fmt"] }
-url = { version = "2", features = ["serde"] }
-utoipa = "6"
+url.workspace = true
+utoipa.workspace = true
 utoipa-axum = "0.3"
+uuid.workspace = true
 
 [dev-dependencies]
 http-body-util = "0.1"
 qrace-cloud-test-db.workspace = true
+qrace-cloud-test-login.workspace = true
+reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
 tempfile.workspace = true
 tower = { version = "0.5", features = ["util"] }
 

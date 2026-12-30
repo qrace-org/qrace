@@ -12,7 +12,15 @@
 
 //! The API, and the server that serves it.
 
+mod auth;
+mod body;
+mod caller;
+mod cookies;
 mod health;
+mod page;
+mod projects;
+mod tokens;
+mod users;
 
 use std::future::Future;
 use std::net::{IpAddr, SocketAddr};
@@ -25,6 +33,11 @@ use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
+use chrono::{TimeDelta, Utc};
+use cookies::Cookies;
+use qrace_cloud_accounts::login::Logins;
+use qrace_cloud_accounts::{AccountError, Projects, Sessions, Tokens, User, Users};
+use qrace_cloud_db::time::to_millis;
 use qrace_cloud_db::{Db, DbError};
 use tokio::net::TcpListener;
 use tower_http::catch_panic::CatchPanicLayer;
@@ -35,6 +48,7 @@ use tower_http::timeout::TimeoutLayer;
 use utoipa::OpenApi;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
+use uuid::Uuid;
 
 use crate::addresses::find_client;
 use crate::config::Config;
@@ -43,6 +57,8 @@ use crate::limiter::Limiter;
 
 /// Where the API is, below the address of a cloud. What changes in a way that breaks a program gets another number.
 pub const API_PATH: &str = "/api/v1";
+
+const CLEANING_INTERVAL: Duration = Duration::from_secs(3600);
 
 /// What a browser is told of every answer: to guess no type, show it in no frame, and tell no other site where it was.
 const SAFE_HEADERS: [(HeaderName, &str); 4] = [
@@ -67,6 +83,12 @@ struct Shared {
     config: Config,
     db: Db,
     requests: Limiter<IpAddr>,
+    cookies: Cookies,
+    logins: Logins,
+    sessions: Sessions,
+    users: Users,
+    projects: Projects,
+    tokens: Tokens,
 }
 
 /// Why a cloud does not start, or stopped.
@@ -74,6 +96,12 @@ struct Shared {
 pub enum StartError {
     #[error(transparent)]
     Database(#[from] DbError),
+    /// Its users cannot be prepared.
+    #[error(transparent)]
+    Accounts(#[from] AccountError),
+    /// A login cannot be used as it is configured.
+    #[error("the logins: {0}")]
+    Logins(String),
     #[error("cannot serve on {0}: {1}")]
     Listen(SocketAddr, std::io::Error),
 }
@@ -85,6 +113,21 @@ pub enum StartError {
 )]
 struct Description;
 
+impl Shared {
+    /// Writes down who did what.
+    async fn note(&self, user: &User, action: &str, subject: &str) -> Result<(), DbError> {
+        sqlx::query("INSERT INTO audit (id, happened_at, actor, action, subject) VALUES ($1, $2, $3, $4, $5)")
+            .bind(Uuid::new_v4().to_string())
+            .bind(to_millis(Utc::now()))
+            .bind(&user.id)
+            .bind(action)
+            .bind(subject)
+            .execute(self.db.pool())
+            .await?;
+        Ok(())
+    }
+}
+
 impl Cloud {
     /// Connects to the database of a cloud, and makes ready to serve.
     ///
@@ -93,13 +136,31 @@ impl Cloud {
     /// Fails if the database cannot be used.
     pub async fn start(config: Config) -> Result<Self, StartError> {
         let db = Db::connect(&config.database.url).await?;
-        let requests = Limiter::new(config.limits.requests_per_minute);
+        let users = Users::new(db.clone());
+        users.make_admins(&config.accounts.admins).await?;
+        let get_callback = |provider: &str| {
+            let mut url = config.server.url.clone();
+            url.set_path(&format!("{API_PATH}/auth/{provider}/callback"));
+            url
+        };
+        let logins = Logins::new(db.clone(), config.logins.clone(), get_callback)
+            .map_err(StartError::Logins)?;
+        let shared = Shared {
+            requests: Limiter::new(config.limits.requests_per_minute),
+            cookies: Cookies::new(&config.server.url),
+            logins,
+            sessions: Sessions::new(
+                db.clone(),
+                TimeDelta::hours(config.accounts.session_hours.into()),
+            ),
+            users,
+            projects: Projects::new(db.clone()),
+            tokens: Tokens::new(db.clone()),
+            config,
+            db,
+        };
         Ok(Self {
-            shared: Arc::new(Shared {
-                config,
-                db,
-                requests,
-            }),
+            shared: Arc::new(shared),
         })
     }
 
@@ -150,10 +211,12 @@ impl Cloud {
         let service = self
             .router()
             .into_make_service_with_connect_info::<SocketAddr>();
-        axum::serve(listener, service)
+        let cleaner = tokio::spawn(clean_up(self.shared.clone()));
+        let served = axum::serve(listener, service)
             .with_graceful_shutdown(stop)
-            .await
-            .map_err(to_error)?;
+            .await;
+        cleaner.abort();
+        served.map_err(to_error)?;
         self.shared.db.close().await;
         Ok(())
     }
@@ -170,7 +233,36 @@ pub fn write_openapi() -> String {
 
 /// The routes of the API, each with its description.
 fn list_routes() -> OpenApiRouter<Arc<Shared>> {
-    OpenApiRouter::with_openapi(Description::openapi()).routes(routes!(health::get_health))
+    OpenApiRouter::with_openapi(Description::openapi())
+        .routes(routes!(health::get_health))
+        .routes(routes!(auth::list_providers))
+        .routes(routes!(auth::begin_login))
+        .routes(routes!(auth::finish_login))
+        .routes(routes!(auth::log_out))
+        .routes(routes!(users::get_me))
+        .routes(routes!(users::list_users))
+        .routes(routes!(users::change_user))
+        .routes(routes!(projects::list_projects, projects::create_project))
+        .routes(routes!(
+            projects::get_project,
+            projects::change_project,
+            projects::delete_project
+        ))
+        .routes(routes!(projects::list_members, projects::add_member))
+        .routes(routes!(projects::remove_member))
+        .routes(routes!(tokens::list_tokens, tokens::create_token))
+        .routes(routes!(tokens::delete_token))
+}
+
+/// Forgets what has ended, from time to time.
+async fn clean_up(shared: Arc<Shared>) {
+    let mut times = tokio::time::interval(CLEANING_INTERVAL);
+    loop {
+        times.tick().await;
+        if let Err(error) = shared.sessions.forget_ended().await {
+            tracing::error!("what has ended is not cleaned up: {error}");
+        }
+    }
 }
 
 /// Lets a request in, unless too many came from where it is from, and logs it.

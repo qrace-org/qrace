@@ -17,6 +17,7 @@ use std::time::Duration;
 use axum::Json;
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
+use qrace_cloud_accounts::AccountError;
 use qrace_cloud_db::DbError;
 use serde::Serialize;
 use utoipa::ToSchema;
@@ -26,6 +27,24 @@ use utoipa::ToSchema;
 pub enum ApiError {
     #[error("there is no {0}")]
     NotFound(&'static str),
+    /// It does not say who it is from, or what it shows is of no use, or no longer.
+    #[error("sign in, or show a token that has not ended")]
+    Unknown,
+    /// The one who asks may not do it.
+    #[error("{0}")]
+    Forbidden(String),
+    /// It cannot be done as things are.
+    #[error("{0}")]
+    Conflict(String),
+    /// What it asks for makes no sense.
+    #[error("{0}")]
+    Invalid(String),
+    /// Its body could not be read.
+    #[error("{1}")]
+    Rejected(StatusCode, String),
+    /// A server that the cloud needs did not do its part.
+    #[error("{0}")]
+    BadGateway(String),
     #[error("too many requests")]
     TooMany(Duration),
     /// A fault of the cloud, which is logged and not told.
@@ -40,10 +59,34 @@ pub struct ErrorBody {
     pub detail: String,
 }
 
+impl From<AccountError> for ApiError {
+    fn from(error: AccountError) -> Self {
+        match error {
+            AccountError::NotFound(what) => Self::NotFound(what),
+            AccountError::Refused(reason) => Self::Forbidden(reason),
+            AccountError::Conflict(reason) => Self::Conflict(reason),
+            AccountError::Provider { provider, reason } => {
+                // The reason is for the operator, who can do something about it.
+                tracing::error!("signing in with {provider} failed: {reason}");
+                Self::BadGateway(format!(
+                    "signing in with {provider} does not work now: try again later"
+                ))
+            }
+            AccountError::Database(error) => Self::Internal(error),
+        }
+    }
+}
+
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
         let status = match self {
             Self::NotFound(_) => StatusCode::NOT_FOUND,
+            Self::Unknown => StatusCode::UNAUTHORIZED,
+            Self::Forbidden(_) => StatusCode::FORBIDDEN,
+            Self::Conflict(_) => StatusCode::CONFLICT,
+            Self::Invalid(_) => StatusCode::UNPROCESSABLE_ENTITY,
+            Self::Rejected(status, _) => status,
+            Self::BadGateway(_) => StatusCode::BAD_GATEWAY,
             Self::TooMany(_) => StatusCode::TOO_MANY_REQUESTS,
             Self::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
         };

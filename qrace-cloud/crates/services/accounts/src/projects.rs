@@ -1,0 +1,385 @@
+// This code is part of qrace.
+//
+// (C) Copyright Chalmers Next Labs AB 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! Projects, which have time on the devices.
+
+use chrono::{DateTime, Utc};
+use qrace_cloud_db::Db;
+use qrace_cloud_db::time::{from_millis, to_millis};
+use sqlx::Row;
+use sqlx::any::AnyRow;
+use uuid::Uuid;
+
+use crate::error::AccountError;
+use crate::users::{User, read_user};
+
+const MICROSECONDS: f64 = 1e6;
+
+/// A group of users with time on the devices.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Project {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    /// The user who may change it, and its members.
+    pub owner_id: String,
+    /// Whether it is the one that a user has to themselves.
+    pub is_personal: bool,
+    /// Whether it may run jobs.
+    pub is_active: bool,
+    /// Whether its jobs may have pulses of their own.
+    pub is_pulse_allowed: bool,
+    /// The time left on the devices, which its last job may have made negative.
+    pub qpu_seconds: f64,
+    pub created_at: DateTime<Utc>,
+}
+
+/// What is changed of a project. What is `None` stays.
+#[derive(Debug, Clone, Default)]
+pub struct ProjectChange {
+    pub name: Option<String>,
+    pub description: Option<String>,
+    /// The user who becomes the owner, and a member if they are none.
+    pub owner_id: Option<String>,
+    pub is_active: Option<bool>,
+    pub is_pulse_allowed: Option<bool>,
+    /// The time added to what is left, or taken from it.
+    pub added_qpu_seconds: Option<f64>,
+}
+
+/// The projects that a database holds.
+#[derive(Debug, Clone)]
+pub struct Projects {
+    db: Db,
+}
+
+impl Projects {
+    #[must_use]
+    pub fn new(db: Db) -> Self {
+        Self { db }
+    }
+
+    /// Creates a project with one member, its owner.
+    ///
+    /// # Errors
+    ///
+    /// Fails if another project has the name, or if there is no such user.
+    pub async fn create(
+        &self,
+        name: &str,
+        description: &str,
+        owner_id: &str,
+        qpu_seconds: f64,
+    ) -> Result<Project, AccountError> {
+        self.insert(name, description, owner_id, qpu_seconds, false)
+            .await
+    }
+
+    /// Gives a user the project that is theirs alone, if they have none yet.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the database does.
+    pub async fn ensure_personal(&self, user: &User, qpu_seconds: f64) -> Result<(), AccountError> {
+        let count: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM projects WHERE owner_id = $1 AND is_personal = 1",
+        )
+        .bind(&user.id)
+        .fetch_one(self.db.pool())
+        .await?;
+        if count == 0 {
+            // The email, as no two users have the same.
+            self.insert(&user.email, "", &user.id, qpu_seconds, true)
+                .await?;
+        }
+        Ok(())
+    }
+
+    /// Gets a project by id.
+    ///
+    /// # Errors
+    ///
+    /// Fails if there is none.
+    pub async fn get(&self, id: &str) -> Result<Project, AccountError> {
+        let row = sqlx::query("SELECT * FROM projects WHERE id = $1")
+            .bind(id)
+            .fetch_optional(self.db.pool())
+            .await?;
+        Ok(read_project(
+            &row.ok_or(AccountError::NotFound("project"))?,
+        )?)
+    }
+
+    /// Gets a project that a user may see: their own, those they are a member of, and all for an administrator.
+    ///
+    /// # Errors
+    ///
+    /// Fails if there is none, and in the same way if they may not see it.
+    pub async fn get_for(&self, user: &User, id: &str) -> Result<Project, AccountError> {
+        if !user.is_admin && !self.is_member(id, &user.id).await? {
+            return Err(AccountError::NotFound("project"));
+        }
+        self.get(id).await
+    }
+
+    /// Gets a project that a user may change: the owner, or an administrator.
+    ///
+    /// # Errors
+    ///
+    /// Fails if there is none that they may see, and refuses a member who is not its owner.
+    pub async fn get_to_change(&self, user: &User, id: &str) -> Result<Project, AccountError> {
+        let project = self.get_for(user, id).await?;
+        if !user.is_admin && project.owner_id != user.id {
+            return Err(AccountError::Refused(
+                "only the owner of the project may do that".to_owned(),
+            ));
+        }
+        Ok(project)
+    }
+
+    /// Lists the projects of a member, or all for `None`, by name.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the database does.
+    pub async fn list(
+        &self,
+        member_id: Option<&str>,
+        skip: i64,
+        limit: i64,
+    ) -> Result<Vec<Project>, AccountError> {
+        let rows = sqlx::query(
+            "SELECT * FROM projects WHERE $1 = '' \
+             OR id IN (SELECT project_id FROM project_members WHERE user_id = $1) \
+             ORDER BY name LIMIT $2 OFFSET $3",
+        )
+        .bind(member_id.unwrap_or_default())
+        .bind(limit)
+        .bind(skip)
+        .fetch_all(self.db.pool())
+        .await?;
+        Ok(rows.iter().map(read_project).collect::<Result<_, _>>()?)
+    }
+
+    /// Changes a project.
+    ///
+    /// # Errors
+    ///
+    /// Fails if there is no such project or new owner, if another project has the new name, or if a personal project would
+    /// get another owner.
+    pub async fn change(&self, id: &str, change: &ProjectChange) -> Result<Project, AccountError> {
+        let project = self.get(id).await?;
+        if project.is_personal
+            && change
+                .owner_id
+                .as_ref()
+                .is_some_and(|owner| *owner != project.owner_id)
+        {
+            return Err(AccountError::Conflict(
+                "a personal project keeps its owner".to_owned(),
+            ));
+        }
+        if let Some(owner_id) = &change.owner_id {
+            self.add_member(id, owner_id).await?;
+        }
+        sqlx::query(
+            "UPDATE projects SET name = COALESCE($1, name), description = COALESCE($2, description), \
+             owner_id = COALESCE($3, owner_id), is_active = COALESCE($4, is_active), \
+             is_pulse_allowed = COALESCE($5, is_pulse_allowed), qpu_us = qpu_us + $6 WHERE id = $7",
+        )
+        .bind(change.name.as_deref())
+        .bind(change.description.as_deref())
+        .bind(change.owner_id.as_deref())
+        .bind(change.is_active.map(i64::from))
+        .bind(change.is_pulse_allowed.map(i64::from))
+        .bind(to_microseconds(change.added_qpu_seconds.unwrap_or_default()))
+        .bind(id)
+        .execute(self.db.pool())
+        .await
+        .map_err(name_conflict)?;
+        self.get(id).await
+    }
+
+    /// Deletes a project, with its tokens.
+    ///
+    /// # Errors
+    ///
+    /// Fails if there is none, or if it is a personal one, which goes with its user.
+    pub async fn delete(&self, id: &str) -> Result<(), AccountError> {
+        if self.get(id).await?.is_personal {
+            return Err(AccountError::Conflict(
+                "a personal project goes with its user".to_owned(),
+            ));
+        }
+        sqlx::query("DELETE FROM projects WHERE id = $1")
+            .bind(id)
+            .execute(self.db.pool())
+            .await?;
+        Ok(())
+    }
+
+    /// Lists the members of a project, by email.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the database does.
+    pub async fn list_members(&self, id: &str) -> Result<Vec<User>, AccountError> {
+        let rows = sqlx::query(
+            "SELECT users.* FROM project_members JOIN users ON users.id = project_members.user_id \
+             WHERE project_id = $1 ORDER BY email",
+        )
+        .bind(id)
+        .fetch_all(self.db.pool())
+        .await?;
+        Ok(rows.iter().map(read_user).collect::<Result<_, _>>()?)
+    }
+
+    /// Whether a user is a member of a project.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the database does.
+    pub async fn is_member(&self, id: &str, user_id: &str) -> Result<bool, AccountError> {
+        let count: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM project_members WHERE project_id = $1 AND user_id = $2",
+        )
+        .bind(id)
+        .bind(user_id)
+        .fetch_one(self.db.pool())
+        .await?;
+        Ok(count > 0)
+    }
+
+    /// Makes a user a member of a project, if they are none.
+    ///
+    /// # Errors
+    ///
+    /// Fails if there is no such user or project.
+    pub async fn add_member(&self, id: &str, user_id: &str) -> Result<(), AccountError> {
+        sqlx::query("INSERT INTO project_members (project_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING")
+            .bind(id)
+            .bind(user_id)
+            .execute(self.db.pool())
+            .await
+            .map_err(|error| {
+                if error.as_database_error().is_some_and(|error| error.is_foreign_key_violation()) {
+                    AccountError::NotFound("user or project")
+                } else {
+                    error.into()
+                }
+            })?;
+        Ok(())
+    }
+
+    /// Takes a member out of a project, with their tokens for it.
+    ///
+    /// # Errors
+    ///
+    /// Fails if they are its owner.
+    pub async fn remove_member(&self, id: &str, user_id: &str) -> Result<(), AccountError> {
+        if self.get(id).await?.owner_id == user_id {
+            return Err(AccountError::Conflict(
+                "the owner of a project is a member of it".to_owned(),
+            ));
+        }
+        let mut transaction = self.db.begin().await?;
+        for statement in [
+            "DELETE FROM tokens WHERE project_id = $1 AND user_id = $2",
+            "DELETE FROM project_members WHERE project_id = $1 AND user_id = $2",
+        ] {
+            sqlx::query(statement)
+                .bind(id)
+                .bind(user_id)
+                .execute(&mut *transaction)
+                .await?;
+        }
+        transaction.commit().await?;
+        Ok(())
+    }
+
+    async fn insert(
+        &self,
+        name: &str,
+        description: &str,
+        owner_id: &str,
+        qpu_seconds: f64,
+        is_personal: bool,
+    ) -> Result<Project, AccountError> {
+        let id = Uuid::new_v4().to_string();
+        let mut transaction = self.db.begin().await?;
+        sqlx::query(
+            "INSERT INTO projects \
+             (id, name, description, owner_id, is_personal, is_active, is_pulse_allowed, qpu_us, created_at) \
+             VALUES ($1, $2, $3, $4, $5, 1, 0, $6, $7)",
+        )
+        .bind(&id)
+        .bind(name)
+        .bind(description)
+        .bind(owner_id)
+        .bind(i64::from(is_personal))
+        .bind(to_microseconds(qpu_seconds))
+        .bind(to_millis(Utc::now()))
+        .execute(&mut *transaction)
+        .await
+        .map_err(name_conflict)?;
+        sqlx::query("INSERT INTO project_members (project_id, user_id) VALUES ($1, $2)")
+            .bind(&id)
+            .bind(owner_id)
+            .execute(&mut *transaction)
+            .await?;
+        transaction.commit().await?;
+        self.get(&id).await
+    }
+}
+
+fn read_project(row: &AnyRow) -> Result<Project, sqlx::Error> {
+    Ok(Project {
+        id: row.try_get("id")?,
+        name: row.try_get("name")?,
+        description: row.try_get("description")?,
+        owner_id: row.try_get("owner_id")?,
+        is_personal: row.try_get::<i64, _>("is_personal")? != 0,
+        is_active: row.try_get::<i64, _>("is_active")? != 0,
+        is_pulse_allowed: row.try_get::<i64, _>("is_pulse_allowed")? != 0,
+        qpu_seconds: to_seconds(row.try_get("qpu_us")?),
+        created_at: from_millis(row.try_get("created_at")?),
+    })
+}
+
+/// Whole microseconds. More than 290 thousand years become that many.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "a number that is too large becomes the largest"
+)]
+fn to_microseconds(seconds: f64) -> i64 {
+    (seconds * MICROSECONDS).round() as i64
+}
+
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "no project has so much time that a microsecond is lost"
+)]
+fn to_seconds(microseconds: i64) -> f64 {
+    microseconds as f64 / MICROSECONDS
+}
+
+/// What a refused name means to the one who chose it.
+fn name_conflict(error: sqlx::Error) -> AccountError {
+    let kind = error.as_database_error();
+    if kind.is_some_and(|error| error.is_unique_violation()) {
+        AccountError::Conflict("another project has that name".to_owned())
+    } else if kind.is_some_and(|error| error.is_foreign_key_violation()) {
+        AccountError::NotFound("user")
+    } else {
+        error.into()
+    }
+}

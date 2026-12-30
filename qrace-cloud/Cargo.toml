@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/cloud", "crates/libs/*"]
+members = ["crates/cloud", "crates/libs/*", "crates/services/*"]
 
 [workspace.package]
 version = "2027.1.0-rc.3"
@@ -11,7 +11,11 @@ rust-version = "1.94"
 publish = false
 
 [workspace.dependencies]
+axum = { version = "0.8", default-features = false, features = ["form", "http1", "http2", "json", "query", "tokio"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }
+qrace-cloud-accounts = { path = "crates/services/accounts" }
 qrace-cloud-db = { path = "crates/libs/db" }
+qrace-cloud-test-login = { path = "crates/libs/test-login" }
 qrace-cloud-test-db = { path = "crates/libs/test-db" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -19,7 +23,11 @@ serde_json = "1"
 sqlx = { version = "0.9", default-features = false, features = ["any", "macros", "migrate", "postgres", "runtime-tokio", "sqlite", "tls-rustls-ring-native-roots"] }
 tempfile = "3"
 thiserror = "2"
-tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "time"] }
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tracing = "0.1"
+url = { version = "2", features = ["serde"] }
+utoipa = { version = "6", features = ["chrono"] }
+uuid = { version = "1", features = ["v4"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

@@ -119,6 +119,7 @@
   - [Compared with tergite-backend](backend/rewrite_gains_and_costs.md)
     - [In behaviour](backend/python_parity.md)
 - [qrace-cloud: devices shared over the internet](cloud/design.md)
+  - [Configuration](cloud/configuration.md)
 
 # The project
 

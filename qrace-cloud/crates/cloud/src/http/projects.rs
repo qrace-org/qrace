@@ -1,0 +1,370 @@
+// This code is part of qrace.
+//
+// (C) Copyright Chalmers Next Labs AB 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! Projects and their members.
+
+use std::sync::Arc;
+
+use axum::Json;
+use axum::extract::{Path, Query, State};
+use axum::http::StatusCode;
+use chrono::{DateTime, Utc};
+use qrace_cloud_accounts::ProjectChange;
+use serde::{Deserialize, Serialize};
+use utoipa::{IntoParams, ToSchema};
+
+use super::Shared;
+use super::body::{Body, check_length};
+use super::caller::{Admin, Caller};
+use super::page::{Page, Part};
+use crate::error::{ApiError, ErrorBody};
+
+const MAX_NAME: usize = 100;
+const MAX_DESCRIPTION: usize = 2000;
+/// Some thirty years, which nobody means to give.
+const MAX_QPU_SECONDS: f64 = 1e9;
+
+/// A group of users with time on the devices.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct Project {
+    id: String,
+    name: String,
+    description: String,
+    /// The user who may change it, and its members.
+    owner_id: String,
+    /// Whether it is the one that a user has to themselves.
+    is_personal: bool,
+    /// Whether it may run jobs.
+    is_active: bool,
+    /// Whether its jobs may have pulses of their own.
+    is_pulse_allowed: bool,
+    /// The time left on the devices, which its last job may have made negative.
+    qpu_seconds: f64,
+    created_at: DateTime<Utc>,
+}
+
+impl From<qrace_cloud_accounts::Project> for Project {
+    fn from(project: qrace_cloud_accounts::Project) -> Self {
+        Self {
+            id: project.id,
+            name: project.name,
+            description: project.description,
+            owner_id: project.owner_id,
+            is_personal: project.is_personal,
+            is_active: project.is_active,
+            is_pulse_allowed: project.is_pulse_allowed,
+            qpu_seconds: project.qpu_seconds,
+            created_at: project.created_at,
+        }
+    }
+}
+
+/// A user in a project.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct Member {
+    user_id: String,
+    email: String,
+}
+
+impl From<qrace_cloud_accounts::User> for Member {
+    fn from(user: qrace_cloud_accounts::User) -> Self {
+        Self {
+            user_id: user.id,
+            email: user.email,
+        }
+    }
+}
+
+/// A project to be.
+#[derive(Debug, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct NewProject {
+    name: String,
+    #[serde(default)]
+    description: String,
+    /// The email of a user who has signed in before.
+    owner_email: String,
+    #[serde(default)]
+    qpu_seconds: f64,
+}
+
+/// What to change of a project. What is left out stays.
+#[derive(Debug, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ProjectPatch {
+    name: Option<String>,
+    description: Option<String>,
+    /// The user who becomes the owner.
+    owner_id: Option<String>,
+    /// For administrators.
+    is_active: Option<bool>,
+    /// For administrators.
+    is_pulse_allowed: Option<bool>,
+    /// The time to add to what is left, or to take from it if negative. For administrators.
+    added_qpu_seconds: Option<f64>,
+}
+
+/// A member to be.
+#[derive(Debug, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct NewMember {
+    /// The email of a user who has signed in before.
+    email: String,
+}
+
+#[derive(Debug, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct Whose {
+    /// All projects, for administrators, and not only one's own.
+    #[serde(default)]
+    all: bool,
+}
+
+/// Lists one's projects, by name.
+#[utoipa::path(
+    get,
+    path = "/projects",
+    tag = "projects",
+    params(Whose, Part),
+    responses((status = 200, body = Page<Project>), (status = 401, body = ErrorBody))
+)]
+pub async fn list_projects(
+    State(shared): State<Arc<Shared>>,
+    caller: Caller,
+    Query(whose): Query<Whose>,
+    part: Part,
+) -> Result<Json<Page<Project>>, ApiError> {
+    if whose.all && !caller.user.is_admin {
+        return Err(ApiError::Forbidden(
+            "only an administrator may list all projects".to_owned(),
+        ));
+    }
+    let member = (!whose.all).then_some(caller.user.id.as_str());
+    Ok(Json(part.hold(
+        shared.projects.list(member, part.skip, part.limit).await?,
+    )))
+}
+
+/// Creates a project. For administrators.
+#[utoipa::path(
+    post,
+    path = "/projects",
+    tag = "projects",
+    request_body = NewProject,
+    responses(
+        (status = 201, body = Project),
+        (status = 403, body = ErrorBody),
+        (status = 404, body = ErrorBody),
+        (status = 409, body = ErrorBody),
+    )
+)]
+pub async fn create_project(
+    State(shared): State<Arc<Shared>>,
+    Admin(admin): Admin,
+    Body(new): Body<NewProject>,
+) -> Result<(StatusCode, Json<Project>), ApiError> {
+    check_texts(Some(&new.name), Some(&new.description))?;
+    check_time(new.qpu_seconds)?;
+    let owner = shared.users.get_by_email(&new.owner_email).await?;
+    let project = shared
+        .projects
+        .create(
+            new.name.trim(),
+            &new.description,
+            &owner.id,
+            new.qpu_seconds,
+        )
+        .await?;
+    shared.note(&admin, "create-project", &project.id).await?;
+    Ok((StatusCode::CREATED, Json(project.into())))
+}
+
+/// Gets a project that one is a member of.
+#[utoipa::path(
+    get,
+    path = "/projects/{id}",
+    tag = "projects",
+    params(("id" = String, Path)),
+    responses((status = 200, body = Project), (status = 404, body = ErrorBody))
+)]
+pub async fn get_project(
+    State(shared): State<Arc<Shared>>,
+    caller: Caller,
+    Path(id): Path<String>,
+) -> Result<Json<Project>, ApiError> {
+    Ok(Json(
+        shared.projects.get_for(&caller.user, &id).await?.into(),
+    ))
+}
+
+/// Changes a project. For its owner, but for what only administrators may.
+#[utoipa::path(
+    patch,
+    path = "/projects/{id}",
+    tag = "projects",
+    params(("id" = String, Path)),
+    request_body = ProjectPatch,
+    responses(
+        (status = 200, body = Project),
+        (status = 403, body = ErrorBody),
+        (status = 404, body = ErrorBody),
+        (status = 409, body = ErrorBody),
+    )
+)]
+pub async fn change_project(
+    State(shared): State<Arc<Shared>>,
+    caller: Caller,
+    Path(id): Path<String>,
+    Body(patch): Body<ProjectPatch>,
+) -> Result<Json<Project>, ApiError> {
+    shared.projects.get_to_change(&caller.user, &id).await?;
+    let is_for_admins = patch.is_active.is_some()
+        || patch.is_pulse_allowed.is_some()
+        || patch.added_qpu_seconds.is_some();
+    if is_for_admins && !caller.user.is_admin {
+        let message =
+            "only an administrator may change its time, its pulses or whether it is active";
+        return Err(ApiError::Forbidden(message.to_owned()));
+    }
+    check_texts(patch.name.as_deref(), patch.description.as_deref())?;
+    check_time(patch.added_qpu_seconds.unwrap_or_default().abs())?;
+    let change = ProjectChange {
+        name: patch.name.map(|name| name.trim().to_owned()),
+        description: patch.description,
+        owner_id: patch.owner_id,
+        is_active: patch.is_active,
+        is_pulse_allowed: patch.is_pulse_allowed,
+        added_qpu_seconds: patch.added_qpu_seconds,
+    };
+    let project = shared.projects.change(&id, &change).await?;
+    shared
+        .note(&caller.user, "change-project", &format!("{id} {change:?}"))
+        .await?;
+    Ok(Json(project.into()))
+}
+
+/// Deletes a project, with its tokens. For its owner.
+#[utoipa::path(
+    delete,
+    path = "/projects/{id}",
+    tag = "projects",
+    params(("id" = String, Path)),
+    responses(
+        (status = 204, description = "Deleted"),
+        (status = 403, body = ErrorBody),
+        (status = 404, body = ErrorBody),
+        (status = 409, body = ErrorBody),
+    )
+)]
+pub async fn delete_project(
+    State(shared): State<Arc<Shared>>,
+    caller: Caller,
+    Path(id): Path<String>,
+) -> Result<StatusCode, ApiError> {
+    shared.projects.get_to_change(&caller.user, &id).await?;
+    shared.projects.delete(&id).await?;
+    shared.note(&caller.user, "delete-project", &id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Lists the members of a project that one is a member of, by email.
+#[utoipa::path(
+    get,
+    path = "/projects/{id}/members",
+    tag = "projects",
+    params(("id" = String, Path)),
+    responses((status = 200, body = Vec<Member>), (status = 404, body = ErrorBody))
+)]
+pub async fn list_members(
+    State(shared): State<Arc<Shared>>,
+    caller: Caller,
+    Path(id): Path<String>,
+) -> Result<Json<Vec<Member>>, ApiError> {
+    shared.projects.get_for(&caller.user, &id).await?;
+    let members = shared.projects.list_members(&id).await?;
+    Ok(Json(members.into_iter().map(Member::from).collect()))
+}
+
+/// Adds a member to a project. For its owner.
+#[utoipa::path(
+    post,
+    path = "/projects/{id}/members",
+    tag = "projects",
+    params(("id" = String, Path)),
+    request_body = NewMember,
+    responses((status = 201, body = Member), (status = 403, body = ErrorBody), (status = 404, body = ErrorBody))
+)]
+pub async fn add_member(
+    State(shared): State<Arc<Shared>>,
+    caller: Caller,
+    Path(id): Path<String>,
+    Body(new): Body<NewMember>,
+) -> Result<(StatusCode, Json<Member>), ApiError> {
+    shared.projects.get_to_change(&caller.user, &id).await?;
+    let user = shared.users.get_by_email(&new.email).await?;
+    shared.projects.add_member(&id, &user.id).await?;
+    shared
+        .note(&caller.user, "add-member", &format!("{id} {}", user.id))
+        .await?;
+    Ok((StatusCode::CREATED, Json(user.into())))
+}
+
+/// Takes a member out of a project, with their tokens for it. For its owner, and for the member.
+#[utoipa::path(
+    delete,
+    path = "/projects/{id}/members/{user_id}",
+    tag = "projects",
+    params(("id" = String, Path), ("user_id" = String, Path)),
+    responses(
+        (status = 204, description = "Taken out"),
+        (status = 403, body = ErrorBody),
+        (status = 404, body = ErrorBody),
+        (status = 409, body = ErrorBody),
+    )
+)]
+pub async fn remove_member(
+    State(shared): State<Arc<Shared>>,
+    caller: Caller,
+    Path((id, user_id)): Path<(String, String)>,
+) -> Result<StatusCode, ApiError> {
+    if caller.user.id == user_id {
+        shared.projects.get_for(&caller.user, &id).await?;
+    } else {
+        shared.projects.get_to_change(&caller.user, &id).await?;
+    }
+    shared.projects.remove_member(&id, &user_id).await?;
+    shared
+        .note(&caller.user, "remove-member", &format!("{id} {user_id}"))
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+fn check_texts(name: Option<&str>, description: Option<&str>) -> Result<(), ApiError> {
+    if let Some(name) = name {
+        check_length("name", name, MAX_NAME)?;
+    }
+    if description.is_some_and(|text| text.chars().count() > MAX_DESCRIPTION) {
+        return Err(ApiError::Invalid(format!(
+            "description has at most {MAX_DESCRIPTION} letters"
+        )));
+    }
+    Ok(())
+}
+
+fn check_time(seconds: f64) -> Result<(), ApiError> {
+    if (0.0..=MAX_QPU_SECONDS).contains(&seconds) {
+        return Ok(());
+    }
+    Err(ApiError::Invalid(format!(
+        "a project gets from 0 to {MAX_QPU_SECONDS} seconds at a time"
+    )))
+}

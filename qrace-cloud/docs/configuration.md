@@ -1,0 +1,34 @@
+# Configuration
+
+A cloud reads one file, `cloud.toml` in the folder it is started in, or the one that `--config` or `QRACE_CLOUD_CONFIG` names:
+
+```shell
+qrace cloud start --config /etc/qrace-cloud/cloud.toml
+```
+
+[`examples/cloud.toml`](../examples/cloud.toml) has every setting, with what it does. A setting that a cloud does not know is
+an error, so a misspelt one is not passed over. Let nobody but the cloud read the file: it holds secrets.
+
+## Signing in
+
+People sign in with a provider: their university, their company, Google, Microsoft or GitHub. A cloud keeps no passwords. Each
+`[[logins]]` is one provider. Register the cloud with it first, with this address for it to send people back to:
+
+```
+https://cloud.example.com/api/v1/auth/<name of the login>/callback
+```
+
+| `kind` | For | It needs |
+| --- | --- | --- |
+| `openid` | a provider that speaks OpenID Connect, as most do | `issuer`: the address before `/.well-known/openid-configuration` |
+| `github` | GitHub. With `url` and `api_url`, a GitHub Enterprise | |
+
+An email counts only if the provider has checked that it is the person's:
+
+- **`is_email_trusted`** believes an `openid` provider that does not say whether it has, as Microsoft's does not. Set it only if
+  its people cannot choose their own email. One that says it has *not* checked is never believed.
+- **`email_domains`** lets in only the emails of these domains. Name them for GitHub and Google, where anyone has an account.
+- **`is_linked_by_email`** makes someone with the email of a user who came with another provider that same user. Whoever has the
+  email there gets the account here, so set it only for a provider you trust as much as the others.
+
+`accounts.admins` names the first administrators. They make others, over the API.

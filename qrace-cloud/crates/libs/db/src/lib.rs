@@ -15,6 +15,8 @@
 //! The same statements run on both. So a table has columns of `TEXT`, `BIGINT`, `DOUBLE PRECISION` and `BLOB`/`BYTEA` only:
 //! a time is a `BIGINT` of milliseconds since 1970, and what is true or false is a `BIGINT` of 1 or 0.
 
+pub mod time;
+
 use sqlx::any::{AnyPoolOptions, install_default_drivers};
 use sqlx::migrate::{MigrateError, Migrator};
 use sqlx::{Any, AnyPool, Transaction};
