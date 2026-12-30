@@ -68,6 +68,13 @@ impl From<qrace_cloud_accounts::Project> for Project {
     }
 }
 
+/// What someone who has the id of a project learns of it.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct ProjectName {
+    id: String,
+    name: String,
+}
+
 /// A user in a project.
 #[derive(Debug, Serialize, ToSchema)]
 pub struct Member {
@@ -209,6 +216,25 @@ pub async fn get_project(
     Ok(Json(
         shared.projects.get_for(&caller.user, &id).await?.into(),
     ))
+}
+
+/// Gets the name of a project by its id, for whoever was given the id to ask to join it.
+///
+/// One that is closed, or that is a user's alone, is not found.
+#[utoipa::path(
+    get,
+    path = "/projects/{id}/name",
+    tag = "projects",
+    params(("id" = String, Path)),
+    responses((status = 200, body = ProjectName), (status = 401, body = ErrorBody), (status = 404, body = ErrorBody))
+)]
+pub async fn get_project_name(
+    State(shared): State<Arc<Shared>>,
+    _: Caller,
+    Path(id): Path<String>,
+) -> Result<Json<ProjectName>, ApiError> {
+    let name = shared.projects.get_name(&id).await?;
+    Ok(Json(ProjectName { id, name }))
 }
 
 /// Changes a project. For its owner, but for what only administrators may.

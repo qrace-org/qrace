@@ -97,8 +97,9 @@ All of this needs the device to have a link: what cannot be asked now is refused
 ## Requests and notices
 
 Who has no right to something asks for it: a project, more time, leave to send pulses, or a place in a project. An
-administrator decides, or for a place the owner of the project. To grant a request does what it asks for, in the same step, so a
-granted project is there. A user asks for at most 20 things a day, as each is a mail to someone.
+administrator decides, or for a place the owner of the project. Whoever has the id of a project, which nobody can guess, can
+ask for a place in it, and see its name before that: not its owner, members or time. To grant a request does what it asks for,
+in the same step, so a granted project is there. A user asks for at most 20 things a day, as each is a mail to someone.
 
 People are told what concerns them: a request that waits for them, what became of their own, that they are in a project now or
 no longer, that a project of theirs has little time left, and what an administrator announces. They read it at

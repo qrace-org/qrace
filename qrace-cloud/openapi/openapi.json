@@ -2748,6 +2748,55 @@
         }
       }
     },
+    "/projects/{id}/name": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Gets the name of a project by its id, for whoever was given the id to ask to join it.",
+        "description": "One that is closed, or that is a user's alone, is not found.",
+        "operationId": "get_project_name",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectName"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/public-key": {
       "get": {
         "tags": [
@@ -5548,6 +5597,22 @@
             "type": "number",
             "format": "double",
             "description": "The time left on the devices, which its last job may have made negative."
+          }
+        }
+      },
+      "ProjectName": {
+        "type": "object",
+        "description": "What someone who has the id of a project learns of it.",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
           }
         }
       },

@@ -274,3 +274,34 @@ async fn one_chooses_which_mail_one_gets_but_for_that_of_ones_account() {
         json!({"refused": ["time"]})
     );
 }
+
+#[tokio::test]
+async fn whoever_has_the_id_of_a_project_learns_its_name_and_no_more() {
+    let shared = SharedCloud::start().await;
+    let root = shared.sign_in("root").await;
+    let ada = shared.sign_in("ada").await;
+    let eve = shared.sign_in("eve").await;
+    let own = ada.get("/api/v1/projects").await.json()["data"][0]["id"].clone();
+    let new = json!({"name": "Qubits", "owner_email": "ada@example.com"});
+    let project = root.change(POST, "/api/v1/projects", &new).await;
+    let id = project.json()["id"].as_str().unwrap().to_owned();
+    let path = format!("/api/v1/projects/{id}");
+    let ask = async |id: &str| eve.get(&format!("/api/v1/projects/{id}/name")).await;
+
+    let open = ask(&id).await;
+    // Its name is Ada's email.
+    let personal = ask(own.as_str().unwrap()).await;
+    let absent = ask("00000000-0000-4000-8000-000000000000").await;
+    let close = json!({"is_active": false});
+    root.change(Method::PATCH, &path, &close).await;
+    let closed = ask(&id).await;
+
+    assert_eq!(open.json(), json!({"id": id, "name": "Qubits"}));
+    assert_eq!(absent.status, StatusCode::NOT_FOUND);
+    for refused in [personal, closed] {
+        assert_eq!(
+            (refused.status, &refused.body),
+            (absent.status, &absent.body)
+        );
+    }
+}

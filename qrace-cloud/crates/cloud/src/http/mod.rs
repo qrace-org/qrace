@@ -404,6 +404,7 @@ fn list_routes() -> OpenApiRouter<Arc<Shared>> {
             projects::change_project,
             projects::delete_project
         ))
+        .routes(routes!(projects::get_project_name))
         .routes(routes!(projects::list_members, projects::add_member))
         .routes(routes!(projects::remove_member))
         .routes(routes!(tokens::list_tokens, tokens::create_token))
