@@ -391,7 +391,7 @@ async fn circuits_are_checked_without_a_job() {
 
 #[tokio::test]
 async fn circuits_are_checked_for_those_who_may_run_them() {
-    let lab = Lab::start("limits.max_job_bytes = 200\n").await;
+    let lab = Lab::start("").await;
     let _link = lab.open_link().await;
     let ada = lab.shared.sign_in("ada").await;
     let eve = lab.shared.sign_in("eve").await;
@@ -404,7 +404,9 @@ async fn circuits_are_checked_for_those_who_may_run_them() {
     let foreign = lab
         .check(&token, &json!({"params": {}, "project_id": project}))
         .await;
-    let large = lab.check(&token, &json!({"params": "a".repeat(200)})).await;
+    let large = lab
+        .check(&token, &json!({"params": "a".repeat(1 << 20)}))
+        .await;
     let cloud = &lab.shared.cloud;
     cloud.run_sql("UPDATE projects SET qpu_us = 0").await;
     let poor = lab.check(&lab.token, &body).await;
@@ -414,6 +416,30 @@ async fn circuits_are_checked_for_those_who_may_run_them() {
     assert_eq!(foreign.status, StatusCode::NOT_FOUND, "{}", foreign.body);
     assert_eq!(large.status, StatusCode::PAYLOAD_TOO_LARGE);
     assert_eq!(poor.status, StatusCode::FORBIDDEN, "{}", poor.body);
+}
+
+#[tokio::test]
+async fn a_user_has_one_check_of_circuits_at_a_time() {
+    let lab = Lab::start("").await;
+    let mut link = lab.open_link().await;
+    let body = json!({"params": {}});
+    let nothing = json!({"faults": []});
+
+    let (first, second) = tokio::join!(lab.check(&lab.token, &body), async {
+        let asked = link.read_request().await;
+        let second = lab.check(&lab.token, &body).await;
+        link.answer(&asked, 200, nothing.to_string().as_bytes())
+            .await;
+        second
+    });
+    let (third, _) = tokio::join!(
+        lab.check(&lab.token, &body),
+        answer(&mut link, 200, &nothing)
+    );
+
+    assert_eq!(first.status, StatusCode::OK, "{}", first.body);
+    assert_eq!(second.status, StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(third.status, StatusCode::OK, "{}", third.body);
 }
 
 #[tokio::test]

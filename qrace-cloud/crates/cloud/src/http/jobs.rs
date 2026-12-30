@@ -13,6 +13,7 @@
 //! Jobs, for the people who send them.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use axum::Json;
 use axum::extract::{Path, Query, State};
@@ -288,7 +289,7 @@ pub async fn create_job(
 /// Finds what is wrong with circuits, before there is a job of them. It takes no time from the project.
 ///
 /// `faults` is empty if the device would take them. If not, it has the first fault of each circuit, or what is wrong with them
-/// together.
+/// together. A user has one check at a time, of at most 1 MiB.
 #[utoipa::path(
     post,
     path = "/devices/{name}/check",
@@ -302,6 +303,7 @@ pub async fn create_job(
         (status = 403, body = ErrorBody),
         (status = 404, body = ErrorBody),
         (status = 413, body = ErrorBody),
+        (status = 429, body = ErrorBody),
         (status = 503, body = ErrorBody),
     )
 )]
@@ -311,6 +313,10 @@ pub async fn check_circuits(
     Path(name): Path<String>,
     Body(check): Body<CheckBody>,
 ) -> Result<Json<Faults>, ApiError> {
+    let _turn = shared
+        .checks
+        .take(&signed_in.user.id)
+        .ok_or(ApiError::TooMany(Duration::ZERO))?;
     let project = shared
         .find_project_to_run(&signed_in, check.project_id.as_deref(), &name)
         .await?;

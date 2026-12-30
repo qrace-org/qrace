@@ -59,6 +59,9 @@ file and answers with `{"faults": [...]}`, empty if the device would take them. 
 they are known, the `circuit_index` from 0, the `line` from 1 and the `column` from 0. The backend looks, as it does at an
 upload. There is no job then, and no time is taken. An upload that is refused has the same fields beside its `detail`.
 
+A check costs nothing, so a user has one at a time, with a body of at most 1 MiB. Another one gets the status 429 until
+the first is answered.
+
 Nobody knows beforehand how long a job runs. So a project has at most one job that has not ended, and one more for every ten
 seconds that it has left. Nor does a device charge for more time than has passed: all that it ran since a job was sent to it
 took no longer than that. What it may do is looked at again when a job is sent to its device: if its time has run out or its

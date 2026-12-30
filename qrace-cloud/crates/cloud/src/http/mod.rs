@@ -74,13 +74,15 @@ use uuid::Uuid;
 use crate::addresses::{find_client, get_network};
 use crate::config::Config;
 use crate::error::ApiError;
-use crate::limiter::Limiter;
+use crate::limiter::{Limiter, Turns};
 
 /// Where the API is, below the address of a cloud. What changes in a way that breaks a program gets another number.
 pub const API_PATH: &str = "/api/v1";
 
 /// The private key of a cloud, in its folder.
 const KEY_FILE: &str = "private-key.pem";
+/// The largest body with circuits to check, in bytes. It is less than a job may have, as a check costs nobody any time.
+const MAX_CHECK_BYTES: usize = 1 << 20;
 const CLEANING_INTERVAL: Duration = Duration::from_secs(3600);
 /// How often to look for projects with little time left.
 const TIME_INTERVAL: Duration = Duration::from_secs(60);
@@ -112,6 +114,8 @@ struct Shared {
     config: Config,
     db: Db,
     limiter: Limiter<IpAddr>,
+    /// Of the users who have circuits checked.
+    checks: Turns,
     cookies: Cookies,
     logins: Logins,
     sessions: Sessions,
@@ -231,6 +235,7 @@ impl Cloud {
         };
         let shared = Shared {
             limiter: Limiter::new(config.limits.requests_per_minute),
+            checks: Turns::default(),
             cookies: Cookies::new(&config.server.url),
             logins,
             sessions: Sessions::new(
@@ -437,6 +442,8 @@ fn list_routes() -> OpenApiRouter<Arc<Shared>> {
 fn list_file_routes() -> OpenApiRouter<Arc<Shared>> {
     OpenApiRouter::new()
         .routes(routes!(jobs::check_circuits))
+        // Of the route above alone.
+        .layer(DefaultBodyLimit::max(MAX_CHECK_BYTES))
         .routes(routes!(uploads::upload_circuits))
         .routes(routes!(uploads::get_data))
         .routes(routes!(uploads::get_circuits))
