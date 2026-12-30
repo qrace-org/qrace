@@ -1,0 +1,34 @@
+[
+  {
+    "admin_email": "david.doe@example.com",
+    "user_emails": [],
+    "is_active": true,
+    "name": "fooo bar",
+    "description": "fancy description",
+    "qpu_seconds": 36000
+  },
+  {
+    "admin_email": "david.doe@example.com",
+    "user_emails": ["tom.doe@example.com", "jane.doe@example.com"],
+    "is_active": true,
+    "name": "fenecansi owenyini",
+    "description": "Musa yateeza amajju",
+    "qpu_seconds": 340000000,
+    "is_pulse_allowed": true
+  },
+  {
+    "admin_email": "john.doe@example.com",
+    "user_emails": ["paul.doe@example.com"],
+    "is_active": false,
+    "name": "30/10/2024 project",
+    "description": "Bulyomu akajunwa hwabwembazi za Ruhanga"
+  },
+  {
+    "admin_email": "new.user@xample.com",
+    "user_emails": [],
+    "is_active": false,
+    "name": "Mukama ahaisibwe",
+    "description": "Project created on 30/10/2024",
+    "qpu_seconds": 1000
+  }
+]

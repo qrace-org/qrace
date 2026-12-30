@@ -1,0 +1,22 @@
+#!/bin/sh
+# Builds build/mss for Linux in a container of the libc it targets, installing curl and uv where
+# missing: from the repository root, on Linux,
+# `docker run --rm -e UV_PYTHON=3.13 -v "$PWD":/src -w /src debian:trixie pkg/build-linux.sh`
+# for deb and rpm, or alpine for apk. Not from a macOS checkout mounted so, as its disk folds
+# case, which Python's terminfo files differ by. ui/ must hold the dashboard's build first, as
+# CONTRIBUTING.md describes.
+
+set -e
+
+if command -v apk >/dev/null 2>&1; then
+	apk add --no-cache curl
+elif ! command -v curl >/dev/null 2>&1; then
+	apt-get update -qq
+	apt-get install -y -qq curl ca-certificates >/dev/null
+fi
+if ! command -v uv >/dev/null 2>&1; then
+	curl -LsSf https://astral.sh/uv/install.sh | sh
+fi
+export PATH="$HOME/.local/bin:$PATH"
+
+pkg/build.sh
