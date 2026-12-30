@@ -9,6 +9,9 @@
 /bindings/dart/lib/src/native/
 /bindings/dart/packages/
 /bindings/dart/pubspec.lock
+/bindings/go/go.work*
+/bindings/go/internal/native/*.dylib
+/bindings/go/internal/native/*.h
 /bindings/java/.gradle/
 /bindings/java/build/
 /bindings/java/native/

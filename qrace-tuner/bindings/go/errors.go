@@ -10,11 +10,8 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-// Package tuner tunes superconducting qubits through qrace-control, on real instruments or on
-// qrace-control's twin, which the twin package starts. It wraps qrace-tuner through its C ABI,
-// and links its shared library; build it first:
-//
-//	cargo build --release -p qrace-tuner-ffi --features twin
+// Package tuner tunes superconducting qubits through qrace-control, on instruments or on the
+// chip that qrace-control's twin package simulates. It wraps qrace-tuner through its C ABI.
 package tuner
 
 import "fmt"

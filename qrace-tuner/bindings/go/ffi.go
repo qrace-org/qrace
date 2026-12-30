@@ -13,11 +13,16 @@
 package tuner
 
 /*
+#cgo CFLAGS: -I${SRCDIR}/internal/native
 #include "qrace_tuner.h"
 */
 import "C"
 
-import "runtime"
+import (
+	"runtime"
+
+	_ "github.com/qrace-org/qrace-go/tuner/internal/native"
+)
 
 // call runs a function of the C ABI and turns its failure into an *Error.
 func call(action func() C.QraceTunerStatus) error {

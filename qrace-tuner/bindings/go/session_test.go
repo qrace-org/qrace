@@ -24,8 +24,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/qrace-org/qrace-go/control"
+	"github.com/qrace-org/qrace-go/control/qblox"
+	"github.com/qrace-org/qrace-go/control/twin"
 	"github.com/qrace-org/qrace-go/tuner"
-	"github.com/qrace-org/qrace-go/tuner/twin"
 )
 
 const cluster = "cluster0"
@@ -132,7 +134,7 @@ func TestAnElementThatIsNotCalibratedGivesWhy(t *testing.T) {
 	config.Qubits = []string{"q06", "q07"}
 	device := strings.Replace(read(t, "device_config.toml"),
 		"q06 = { VNA_frequency = 6.5006e9 }", "q06 = { VNA_frequency = 6.52e9 }", 1)
-	config.DeviceConfig = must(tuner.ParseDeviceConfig(device, tuner.TOML))
+	config.DeviceConfig = must(tuner.ParseDeviceConfig(device, control.TOML))
 
 	run, err := open(t, config).RunNode("resonator_spectroscopy")
 
@@ -233,7 +235,7 @@ func TestAConfigurationThatCannotBeUsedIsInvalidInput(t *testing.T) {
 		"unknown qubit":      func(c *tuner.Config) { c.Qubits = []string{"q99"} },
 		"no qubit":           func(c *tuner.Config) { c.Qubits = nil },
 		"negative timeout":   func(c *tuner.Config) { c.Timeout = -time.Second },
-		"no hardware":        func(c *tuner.Config) { c.HardwareConfig = tuner.HardwareConfig{} },
+		"no hardware":        func(c *tuner.Config) { c.HardwareConfig = qblox.HardwareConfig{} },
 		"no device":          func(c *tuner.Config) { c.DeviceConfig = tuner.DeviceConfig{} },
 		"zero byte":          func(c *tuner.Config) { c.Qubits = []string{"q06\x00"} },
 		"no cluster":         func(c *tuner.Config) { c.Clusters = nil },
@@ -244,6 +246,9 @@ func TestAConfigurationThatCannotBeUsedIsInvalidInput(t *testing.T) {
 		change(&config)
 		session, err := tuner.Open(config)
 		if !errors.Is(err, &tuner.Error{Kind: tuner.InvalidInput}) {
+			t.Errorf("%s: %v", name, err)
+		}
+		if name == "no hardware" && err.Error() != "invalid input: there is no HardwareConfig: read one with qblox.ReadHardwareConfig" {
 			t.Errorf("%s: %v", name, err)
 		}
 		session.Close()
@@ -421,7 +426,7 @@ func TestASessionStartsFromAnEarlierOnesDeviceState(t *testing.T) {
 	}
 	state := must(first.DeviceState())
 	text := must(state.JSON())
-	config.Start = must(tuner.ParseDeviceState(text, tuner.JSON))
+	config.Start = must(tuner.ParseDeviceState(text, control.JSON))
 
 	second := open(t, config)
 	runs, err := second.Tune("resonator_spectroscopy", nil)
@@ -442,26 +447,25 @@ func TestADocumentIsCheckedAsItIsMadeAndWrittenAsJSON(t *testing.T) {
 		t.Fatalf("Unmarshal: %v", err)
 	}
 	var written any
-	if err := json.Unmarshal([]byte(must(must(tuner.ParseDeviceConfig(text, tuner.JSON)).JSON())), &written); err != nil || !reflect.DeepEqual(written, any(value)) {
+	if err := json.Unmarshal([]byte(must(must(tuner.ParseDeviceConfig(text, control.JSON)).JSON())), &written); err != nil || !reflect.DeepEqual(written, any(value)) {
 		t.Errorf("a device configuration is not written as it was read: %v, %v", written, err)
 	}
 	marshalled, err := json.Marshal(struct{ Device tuner.DeviceConfig }{device})
 	if err != nil || !strings.Contains(string(marshalled), "two_transmons") {
 		t.Errorf("Marshal: %s, %v", marshalled, err)
 	}
-	state := must(tuner.ParseDeviceState(`{"cs": {"q06": {"t1": "not_calibrated"}}}`, tuner.JSON))
+	state := must(tuner.ParseDeviceState(`{"cs": {"q06": {"t1": "not_calibrated"}}}`, control.JSON))
 	if state.Statuses()["q06"]["t1"] != tuner.NotCalibrated {
 		t.Errorf("statuses: %v", state.Statuses())
 	}
 
 	for name, err := range map[string]error{
-		"device":    second(tuner.ParseDeviceConfig("[device]\nname = 5", tuner.TOML)),
-		"YAML":      second(tuner.ParseDeviceConfig("device: {}", tuner.YAML)),
-		"node":      second(tuner.ParseNodeConfig("t1 = 5", tuner.TOML)),
-		"SPI":       second(tuner.ParseSPIConfig("[c]\nspi_module_number = 16\ndac_name = \"dac0\"", tuner.TOML)),
-		"hardware":  second(tuner.ParseHardwareConfig("{}", tuner.TOML)),
-		"state":     second(tuner.ParseDeviceState(`{"cs": {"q06": {"t1": "done"}}}`, tuner.JSON)),
-		"format":    second(tuner.ParseNodeConfig("", tuner.Format(7))),
+		"device":    second(tuner.ParseDeviceConfig("[device]\nname = 5", control.TOML)),
+		"YAML":      second(tuner.ParseDeviceConfig("device: {}", control.YAML)),
+		"node":      second(tuner.ParseNodeConfig("t1 = 5", control.TOML)),
+		"SPI":       second(tuner.ParseSPIConfig("[c]\nspi_module_number = 16\ndac_name = \"dac0\"", control.TOML)),
+		"state":     second(tuner.ParseDeviceState(`{"cs": {"q06": {"t1": "done"}}}`, control.JSON)),
+		"format":    second(tuner.ParseNodeConfig("", control.Format(7))),
 		"extension": second(tuner.ReadNodeConfig("node_config.ini")),
 	} {
 		if !errors.Is(err, &tuner.Error{Kind: tuner.InvalidInput}) {
@@ -522,7 +526,7 @@ func configWithRacks(t *testing.T) (tuner.Config, map[string]string) {
 		Qubits:         []string{"q06"},
 		DeviceConfig:   must(tuner.ReadDeviceConfig(filepath.Join(chip, "device_config.toml"))),
 		NodeConfig:     must(tuner.ReadNodeConfig(filepath.Join(chip, "node_config.toml"))),
-		HardwareConfig: must(tuner.ReadHardwareConfig(filepath.Join(chip, "hardware.json"))),
+		HardwareConfig: must(qblox.ReadHardwareConfig(filepath.Join(chip, "hardware.json"))),
 		Clusters:       map[string]string{cluster: addresses.Cluster},
 	}, addresses.Racks
 }

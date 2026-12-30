@@ -23,9 +23,8 @@ control_dir=$("$go_dir/../scripts/find-control.sh")
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
 
-# The modules look for the libraries here.
-(cd "$repository_dir" && cargo build --release -p qrace-tuner-ffi --features twin --target-dir target)
-(cd "$control_dir" && cargo build --release -p qrace-control-ffi --target-dir target)
+"$go_dir/scripts/build-library.sh"
+"$control_dir/bindings/go/scripts/build-library.sh"
 
 cp "$repository_dir"/examples/minimal-backend/go/* "$work_dir"
 cd "$work_dir"

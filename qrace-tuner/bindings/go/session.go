@@ -13,8 +13,6 @@
 package tuner
 
 /*
-#cgo CFLAGS: -I${SRCDIR}/../../crates/interface/c/include
-#cgo LDFLAGS: -L${SRCDIR}/../../target/release -lqrace_tuner_ffi -Wl,-rpath,${SRCDIR}/../../target/release
 #include <pthread.h>
 #include <stdlib.h>
 #include "qrace_tuner.h"

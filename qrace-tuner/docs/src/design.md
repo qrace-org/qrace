@@ -281,10 +281,8 @@ void qrace_tuner_free_string(char *text);
 Wrappers follow qrace-control's: Python with PyO3, Go with cgo, adding their language's idioms and no behaviour.
 Python's binds the Rust crate, Go's the C ABI. A configuration is a type of each language, which Rust reads
 and checks as it is made; a dataset is numpy arrays in Python and slices in Go, a fit a value and its error.
-Python's takes qrace-control's own hardware configuration and uses qrace-control's own twin, from qrace-control's Python
-package. Go's cannot import qrace-control's Go module, whose packages link libraries inside this repository,
-so the C ABI reads the hardware configuration, and a twin's chip and wiring behind its `twin` feature, itself;
-qrace-control's Go values marshal to what it reads.
+Both take qrace-control's own hardware configuration and use qrace-control's own twin, from its package for the language.
+In Go it reaches the tuner's library as JSON, since the two libraries share no memory.
 
 ## Behaviour as a library
 

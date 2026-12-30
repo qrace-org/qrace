@@ -26,6 +26,8 @@ import (
 	"runtime"
 	"strings"
 	"unsafe"
+
+	"github.com/qrace-org/qrace-go/control"
 )
 
 // kind is a type of document the library reads.
@@ -43,10 +45,14 @@ const (
 var names = [...]string{"DeviceConfig", "NodeConfig", "SPIConfig", "HardwareConfig", "DeviceState"}
 
 // cFormats are the formats as the library names them.
-var cFormats = map[Format]C.QraceControlFormat{JSON: C.QRACE_CONTROL_FORMAT_JSON, YAML: C.QRACE_CONTROL_FORMAT_YAML, TOML: C.QRACE_CONTROL_FORMAT_TOML}
+var cFormats = map[control.Format]C.QraceControlFormat{
+	control.JSON: C.QRACE_CONTROL_FORMAT_JSON, control.YAML: C.QRACE_CONTROL_FORMAT_YAML, control.TOML: C.QRACE_CONTROL_FORMAT_TOML,
+}
 
 // extensionFormats are the formats of files by their extensions.
-var extensionFormats = map[string]Format{".json": JSON, ".yaml": YAML, ".yml": YAML, ".toml": TOML}
+var extensionFormats = map[string]control.Format{
+	".json": control.JSON, ".yaml": control.YAML, ".yml": control.YAML, ".toml": control.TOML,
+}
 
 // document is a document the library has read and checked, which cannot change. Its zero value
 // holds none. Copies share the library's handle, which is freed once no copy is left.
@@ -59,10 +65,10 @@ type handle struct {
 }
 
 // parse has the library read and check the text of a document.
-func parse(k kind, text string, format Format) (document, error) {
+func parse(k kind, text string, format control.Format) (document, error) {
 	cFormat, ok := cFormats[format]
 	if !ok {
-		return document{}, invalid("the format is %d, and must be tuner.JSON, YAML or TOML", int(format))
+		return document{}, invalid("the format is %d, and must be control.JSON, YAML or TOML", int(format))
 	}
 	cText, err := toCString(text, "the "+names[k])
 	if err != nil {
@@ -103,7 +109,7 @@ func newDocument(k kind, value json.Marshaler) (document, error) {
 	if err != nil {
 		return document{}, invalid("the %s cannot be written as JSON: %v", names[k], err)
 	}
-	return parse(k, string(text), JSON)
+	return parse(k, string(text), control.JSON)
 }
 
 // JSON is the document as the library writes it.
@@ -193,7 +199,7 @@ func free(h handle) {
 type DeviceConfig struct{ document }
 
 // ParseDeviceConfig reads the text of a device configuration, TOML or JSON.
-func ParseDeviceConfig(text string, format Format) (DeviceConfig, error) {
+func ParseDeviceConfig(text string, format control.Format) (DeviceConfig, error) {
 	parsed, err := parse(deviceConfigKind, text, format)
 	return DeviceConfig{parsed}, err
 }
@@ -210,7 +216,7 @@ func ReadDeviceConfig(path string) (DeviceConfig, error) {
 type NodeConfig struct{ document }
 
 // ParseNodeConfig reads the text of a node configuration, TOML or JSON.
-func ParseNodeConfig(text string, format Format) (NodeConfig, error) {
+func ParseNodeConfig(text string, format control.Format) (NodeConfig, error) {
 	parsed, err := parse(nodeConfigKind, text, format)
 	return NodeConfig{parsed}, err
 }
@@ -227,7 +233,7 @@ func ReadNodeConfig(path string) (NodeConfig, error) {
 type SPIConfig struct{ document }
 
 // ParseSPIConfig reads the text of an SPI configuration, TOML or JSON.
-func ParseSPIConfig(text string, format Format) (SPIConfig, error) {
+func ParseSPIConfig(text string, format control.Format) (SPIConfig, error) {
 	parsed, err := parse(spiConfigKind, text, format)
 	return SPIConfig{parsed}, err
 }
@@ -236,31 +242,6 @@ func ParseSPIConfig(text string, format Format) (SPIConfig, error) {
 func ReadSPIConfig(path string) (SPIConfig, error) {
 	parsed, err := readFile(spiConfigKind, path)
 	return SPIConfig{parsed}, err
-}
-
-// HardwareConfig is qblox-scheduler's hardware configuration, as qrace-control reads and checks it.
-// It is checked and held as DeviceConfig is; the zero value holds none, and Open refuses it.
-//
-// NewHardwareConfig takes qrace-control's own qblox.HardwareConfig.
-type HardwareConfig struct{ document }
-
-// ParseHardwareConfig reads the text of a hardware configuration, JSON or YAML.
-func ParseHardwareConfig(text string, format Format) (HardwareConfig, error) {
-	parsed, err := parse(hardwareConfigKind, text, format)
-	return HardwareConfig{parsed}, err
-}
-
-// ReadHardwareConfig reads a hardware configuration from a file ending in .json, .yaml or .yml.
-func ReadHardwareConfig(path string) (HardwareConfig, error) {
-	parsed, err := readFile(hardwareConfigKind, path)
-	return HardwareConfig{parsed}, err
-}
-
-// NewHardwareConfig makes a hardware configuration of qrace-control's own, such as its Go module's
-// qblox.HardwareConfig, which the library reads and checks again.
-func NewHardwareConfig(config json.Marshaler) (HardwareConfig, error) {
-	parsed, err := newDocument(hardwareConfigKind, config)
-	return HardwareConfig{parsed}, err
 }
 
 // Status is whether an element is calibrated for a node.
@@ -288,7 +269,7 @@ type stateValues struct {
 }
 
 // ParseDeviceState reads the text of a device state, JSON or TOML.
-func ParseDeviceState(text string, format Format) (DeviceState, error) {
+func ParseDeviceState(text string, format control.Format) (DeviceState, error) {
 	return newState(parse(deviceStateKind, text, format))
 }
 

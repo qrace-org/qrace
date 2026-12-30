@@ -9,30 +9,17 @@
 // Any modifications or derivative works of this code must retain this
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
+//
 
-package tuner
+// Package native links the library, which scripts/build-library.sh puts in this folder with its header. A program
+// finds it here when it runs, or else, on Linux, beside the program itself.
+package native
 
-// Format is how the text of a document is written.
-type Format int
-
-// The formats of documents. A configuration of tergite-tuner and a device state are TOML or JSON,
-// and a hardware configuration of qblox-scheduler JSON or YAML.
-const (
-	JSON Format = iota
-	YAML
-	TOML
-)
-
-// String names the format, as in "JSON".
-func (f Format) String() string {
-	switch f {
-	case JSON:
-		return "JSON"
-	case YAML:
-		return "YAML"
-	case TOML:
-		return "TOML"
-	default:
-		return "unknown"
-	}
-}
+/*
+#cgo LDFLAGS: -L${SRCDIR} -Wl,-rpath,${SRCDIR}
+#cgo linux LDFLAGS: -Wl,-rpath,$ORIGIN
+#cgo darwin,arm64 LDFLAGS: -lqrace_tuner_ffi_darwin_arm64
+#cgo linux,amd64 LDFLAGS: -lqrace_tuner_ffi_linux_amd64
+#cgo linux,arm64 LDFLAGS: -lqrace_tuner_ffi_linux_arm64
+*/
+import "C"

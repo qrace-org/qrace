@@ -20,10 +20,12 @@ import "C"
 import (
 	"runtime"
 	"time"
+
+	"github.com/qrace-org/qrace-go/control/qblox"
 )
 
-// Config is how a session is opened. Its configurations are the library's own types, read and
-// checked where they are made; Open checks the rest.
+// Config is how a session is opened. Its configurations are read and checked where they are made;
+// Open checks the rest.
 type Config struct {
 	// Qubits to tune, numbered from 0 in this order in the device file.
 	Qubits []string
@@ -33,8 +35,8 @@ type Config struct {
 	DeviceConfig DeviceConfig
 	// NodeConfig is its node_config.toml; the zero value is none.
 	NodeConfig NodeConfig
-	// HardwareConfig is qblox-scheduler's hardware configuration.
-	HardwareConfig HardwareConfig
+	// HardwareConfig is qblox-scheduler's hardware configuration, as the control library reads it.
+	HardwareConfig qblox.HardwareConfig
 	// Clusters are each cluster's address, by its name in the hardware configuration.
 	Clusters map[string]string
 	// SPIConfig is tergite-tuner's spi_config.toml; the zero value is none. It is given with
@@ -63,8 +65,17 @@ func newConfig(config Config) (*C.QraceTunerSessionConfig, error) {
 	if err != nil {
 		return nil, err
 	}
+	if config.HardwareConfig == (qblox.HardwareConfig{}) {
+		return nil, invalid("there is no HardwareConfig: read one with qblox.ReadHardwareConfig")
+	}
+	// The two libraries share no memory, so what one checked reaches the other as JSON.
+	hardwareConfig, err := newDocument(hardwareConfigKind, config.HardwareConfig)
+	if err != nil {
+		return nil, err
+	}
+	defer runtime.KeepAlive(hardwareConfig.handle)
 	device := (*C.QraceTunerDeviceConfig)(config.DeviceConfig.pointer())
-	hardware := (*C.QraceTunerHardwareConfig)(config.HardwareConfig.pointer())
+	hardware := (*C.QraceTunerHardwareConfig)(hardwareConfig.pointer())
 	var made *C.QraceTunerSessionConfig
 	err = call(func() C.QraceTunerStatus {
 		return C.qrace_tuner_session_config_new(qubits, count, device, hardware, &made)

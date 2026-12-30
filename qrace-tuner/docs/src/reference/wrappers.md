@@ -115,13 +115,14 @@ writes it.
 
 ## Go
 
-`bindings/go` is the module `github.com/qrace-org/qrace-go/tuner`: the package `tuner`,
-and `twin` beside it. Both link the shared library in `target/release`, which `twin` needs built with its
-feature:
+`bindings/go` is the package `github.com/qrace-org/qrace-go/tuner`. The hardware configuration, the formats of files
+and the twin are those of qrace-control's packages, `control/qblox`, `control` and `control/twin` of the same module.
+In a checkout, build the libraries of both first:
 
 ```shell
-cargo build --release -p qrace-tuner-ffi --features twin
 cd bindings/go
+scripts/build-library.sh
+scripts/use-control.sh
 go test ./...
 go run ./examples/tune_qubit
 ```
@@ -139,7 +140,7 @@ if err != nil {
 	return err
 }
 deviceConfig, err := tuner.ReadDeviceConfig("device_config.toml")
-// ... nodeConfig, hardwareConfig with ReadNodeConfig and ReadHardwareConfig
+// ... nodeConfig with tuner.ReadNodeConfig, and hardwareConfig with qblox.ReadHardwareConfig
 session, err := tuner.Open(tuner.Config{
 	Qubits:         []string{"q06"},
 	DeviceConfig:   deviceConfig,
@@ -168,7 +169,7 @@ A coupler takes `Config.Couplers`, `SPIConfig` and `SPIPort`, the twin's being `
 
 | Name | Is |
 | --- | --- |
-| `DeviceConfig`, `NodeConfig`, `SPIConfig`, `HardwareConfig`, `DeviceState` | The documents, held by the library, which checked them as they were made: `ParseX(text, format)` and `ReadX(path)` by its extension; `NewHardwareConfig` takes qrace-control's own `qblox.HardwareConfig`. They cannot change; `JSON()` and `MarshalJSON` write them, and `DeviceState.CalibrationSeed()` the seed file that qrace-backend starts from. A zero value is none, which `Open` refuses where one is needed. |
+| `DeviceConfig`, `NodeConfig`, `SPIConfig`, `DeviceState` | The documents, held by the library, which checked them as they were made: `ParseX(text, format)` and `ReadX(path)` by its extension. They cannot change; `JSON()` and `MarshalJSON` write them, and `DeviceState.CalibrationSeed()` the seed file that qrace-backend starts from. A zero value is none, which `Open` refuses where one is needed. |
 | `(DeviceState).Transmons()`, `Couplers()`, `Statuses()` | Each qubit's and coupler's values, and each element's `Status` by node, `Calibrated` or `NotCalibrated`. |
 | `Open(Config)` | Opens a session. `Config`'s fields are those of [the session's configuration](c-abi.md#the-sessions-configuration); `Timeout` is a `time.Duration`. |
 | `(*Session).Tune(target, onProgress)` | Runs `target` and the nodes before it: each node's `*Run`, in the order they ran. On failure, those that ended before it. |
@@ -181,8 +182,6 @@ A coupler takes `Config.Couplers`, `SPIConfig` and `SPIPort`, the twin's being `
 | `Progress` | `Event`, `Started` or `Finished`, `Node`, `Elements`, and the `Run`, with its dataset, once finished. |
 | `Dataset` | `Axes` and `Variables` by name, and `Attributes`. A `Variable` has its `Axes`, their `Shape`, and its values in C order: `Real`, or `Complex` for I and Q. |
 | `ReadDataset(path)`, `Analyse(node, path, element)` | A recorded dataset, and one element's fits of it. |
-| `twin.ReadChip`, `twin.ReadWiring` (and `Parse`, `New`) | qrace-control's chip and wiring of a twin, checked by the library. |
-| `twin.Start(chip, wiring, twin.Options)` | Starts qrace-control's twin: `Addresses()`, `Stop()`. `Options.Modules` is a `twin.ModuleType` by slot. |
 | `*Error` | Returned by every failing call; `errors.Is(err, &tuner.Error{Kind: tuner.Stopped})` tests its kind. |
 
 A session's calls run one at a time; `onProgress` runs on the goroutine that called `Tune`. A panic in it
@@ -191,26 +190,8 @@ stops the tune after the node in hand, and goes on once `Tune` has stopped. A ca
 returns. A nil `*Session` is closed. Datasets and fits are copied out of the library's arrays as they are,
 NaN and the infinities included.
 
-### Why not qrace-control's Go module
-
-qrace-control's Go module has `qblox.HardwareConfig`, `twin.Chip` and `twin.Wiring` of its own, but the tuner's
-module does not import it. Its packages link qrace-control's libraries by their paths in this repository,
-which a copy in the module cache does not have, and the module is not published at its path; the tuner's
-would only build with a `replace` to a checkout of this repository. So the tuner's library
-reads the hardware configuration, the chip and the wiring itself, as qrace-control does, and its Go packages
-hold them as handles. `NewHardwareConfig`, `twin.NewChip` and `twin.NewWiring` take qrace-control's Go values, as
-the `json.Marshaler`s they are, so a program that has them passes them on, and the library checks them again.
-
 ### The shared library
 
-The packages link `libqrace_tuner_ffi` in `target/release`, with that folder as the program's run path,
-so a program built in the repository finds it there. Rebuild it after changing the Rust code: `go build`
-does not. A program run elsewhere needs the library beside it and a run path to it, given when building:
-
-```shell
-CGO_LDFLAGS="-Wl,-rpath,@executable_path" go build ./...   # macOS; $ORIGIN on Linux
-```
-
-or a library path when running (`DYLD_LIBRARY_PATH` on macOS, `LD_LIBRARY_PATH` on Linux). The module
-reaches the header and the library by their paths in this repository, so another module uses it with a
-`replace` directive to a checkout, not with `go get`, until it is published.
+The package holds `libqrace_tuner_ffi`, and a program finds it there. The SDK's page says
+[how to take a program to another computer](../../../../qrace-sdk/docs/src/reference/go.md#where-a-program-finds-the-library).
+In a checkout, run `scripts/build-library.sh` again after changing the Rust code: `go build` does not.

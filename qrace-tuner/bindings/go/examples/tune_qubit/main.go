@@ -25,8 +25,9 @@ import (
 	"path/filepath"
 	"sort"
 
+	"github.com/qrace-org/qrace-go/control/qblox"
+	"github.com/qrace-org/qrace-go/control/twin"
 	"github.com/qrace-org/qrace-go/tuner"
-	"github.com/qrace-org/qrace-go/tuner/twin"
 )
 
 const cluster = "cluster0"
@@ -91,7 +92,7 @@ func readConfig(folder, qubit string) (tuner.Config, error) {
 	if err != nil {
 		return none, err
 	}
-	hardwareConfig, err := tuner.ReadHardwareConfig(filepath.Join(folder, "hardware.json"))
+	hardwareConfig, err := qblox.ReadHardwareConfig(filepath.Join(folder, "hardware.json"))
 	if err != nil {
 		return none, err
 	}

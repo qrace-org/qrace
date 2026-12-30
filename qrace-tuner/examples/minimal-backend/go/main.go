@@ -36,8 +36,8 @@ import (
 	"github.com/qrace-org/qrace-go/control/qasm"
 	"github.com/qrace-org/qrace-go/control/qblox"
 	"github.com/qrace-org/qrace-go/control/schedule"
+	"github.com/qrace-org/qrace-go/control/twin"
 	"github.com/qrace-org/qrace-go/tuner"
-	"github.com/qrace-org/qrace-go/tuner/twin"
 )
 
 const (
@@ -250,10 +250,6 @@ func newDevice(folder, address, spiPort string) (*device, error) {
 	if err != nil {
 		return nil, err
 	}
-	tunerHardware, err := tuner.ReadHardwareConfig(filepath.Join(folder, "hardware.json"))
-	if err != nil {
-		return nil, err
-	}
 	hardware, err := qblox.ReadHardwareConfig(filepath.Join(folder, "hardware.json"))
 	if err != nil {
 		return nil, err
@@ -269,7 +265,7 @@ func newDevice(folder, address, spiPort string) (*device, error) {
 		NodeConfig:     nodeConfig,
 		SPIConfig:      spiConfig,
 		SPIPort:        spiPort,
-		HardwareConfig: tunerHardware,
+		HardwareConfig: hardware,
 		Clusters:       map[string]string{clusterName: address},
 	}
 	return &device{tunerConfig: config, empty: empty, hardware: hardware}, nil
