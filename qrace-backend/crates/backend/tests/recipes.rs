@@ -468,7 +468,17 @@ async fn a_run_under_way_is_stopped_between_nodes_and_nothing_of_it_saved() {
     let id = id.as_str().unwrap();
     let (events, seed_before) = (recalibrated(&api), seed(&api));
 
-    let ((), response) = tokio::join!(worker.run_one(), cancel_under_way(&api, id));
+    let cancel_in_first_node = async {
+        // the run is marked started a moment before its first node is
+        while *ran.lock().unwrap() == 0 {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        cancel_under_way(&api, id).await
+    };
+    let cancel_in_time = tokio::time::timeout(Duration::from_secs(20), cancel_in_first_node);
+
+    let ((), response) = tokio::join!(worker.run_one(), cancel_in_time);
+    let response = response.expect("a first node");
 
     assert_eq!(response.status, 200, "{}", response.json());
     assert_eq!(response.json()["status"], "started");
