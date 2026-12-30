@@ -28,6 +28,9 @@ MANIFEST = "qrace-sdk/Cargo.toml"
 
 VERSION = re.compile(r"(?<!\d)20\d\d\.\d{1,2}\.\d+(?:-rc\.\d+)?\b")
 
+# What make_go_version makes of one.
+GO_VERSION = re.compile(r"\bv0\.\d{4}\.\d+(?:-rc\.\d+)?\b")
+
 # Changelogs tell of other versions, locks of other programs', and what was recorded keeps what it had.
 IGNORED = re.compile(r"CHANGELOG\.md$|(^|/)fixtures/|^tools/|\.lock$|NOTICE$")
 
@@ -46,13 +49,25 @@ def read_version(root: Path) -> str:
     return tomllib.loads((root / MANIFEST).read_text())["workspace"]["package"]["version"]
 
 
+def make_go_version(version: str) -> str:
+    """Makes the version that the Go module has: v0.2701.0 for 2027.1.0.
+
+    Go wants the first number of a version in the path of a module, from 2 on, so every import would change each January.
+    """
+    release, dash, candidate = version.partition("-")
+    year, number, fix = release.split(".")
+    return f"v0.{year[2:]}{number:0>2}.{fix}{dash}{candidate}"
+
+
 def set_version(version: str, root: Path) -> None:
     """Writes a version wherever the one before it stands, but for the locks, which their tools write."""
     if not VERSION.fullmatch(version):
         raise SystemExit(f"{version} is no version: write it as 2027.1.0 or 2027.1.0-rc.1")
     before = read_version(root)
+    go_before, go_version = make_go_version(before), make_go_version(version)
     for file, text in _read_files(root):
         after = VERSION.sub(lambda found: version if found[0] == before else found[0], text)
+        after = GO_VERSION.sub(lambda found: go_version if found[0] == go_before else found[0], after)
         if after != text:
             file.write_text(after)
 
@@ -60,12 +75,13 @@ def set_version(version: str, root: Path) -> None:
 def find_others(root: Path) -> list[str]:
     """Finds the lines that state another version than that of qrace."""
     version = read_version(root)
+    own = (version, make_go_version(version))
     return [
         f"{file.relative_to(root)}:{number}: {found}"
         for file, text in _read_files(root)
         for number, line in enumerate(text.splitlines(), start=1)
-        for found in VERSION.findall(line)
-        if found != version
+        for found in VERSION.findall(line) + GO_VERSION.findall(line)
+        if found not in own
     ]
 
 
