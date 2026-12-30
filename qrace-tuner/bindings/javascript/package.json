@@ -1,9 +1,17 @@
 {
   "name": "@qrace/tuner",
   "version": "2027.1.0-rc.3",
-  "private": true,
+  "publishConfig": {
+    "access": "public"
+  },
   "description": "Superconducting qubits tuned up through qrace-control.",
   "license": "Apache-2.0",
+  "homepage": "https://qrace-org.github.io/qrace",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/qrace-org/qrace.git",
+    "directory": "qrace-tuner/bindings/javascript"
+  },
   "engines": {
     "node": ">=22"
   },

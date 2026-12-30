@@ -4,6 +4,7 @@ description = "What an OpenQASM 3 program comes to: its gates and measurements o
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 
 [dependencies]
 num-complex.workspace = true

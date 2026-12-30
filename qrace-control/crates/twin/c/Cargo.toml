@@ -4,6 +4,8 @@ description = "The C ABI of the twin of qrace-control, for tests in other langua
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+publish = false
 
 [lib]
 crate-type = ["cdylib", "staticlib", "rlib"]

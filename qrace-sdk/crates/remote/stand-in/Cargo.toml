@@ -4,6 +4,7 @@ description = "Stands in for a Tergite server and its backend in the tests of ev
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 publish = false
 
 [dependencies]

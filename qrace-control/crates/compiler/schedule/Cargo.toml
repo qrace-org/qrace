@@ -4,6 +4,7 @@ description = "Schedules of gates, pulses and acquisitions, as qrace-control pas
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 
 [dependencies]
 num-complex.workspace = true

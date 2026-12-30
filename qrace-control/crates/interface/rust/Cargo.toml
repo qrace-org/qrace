@@ -4,6 +4,7 @@ description = "Turns OpenQASM 3 programs into instructions for radio frequency c
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 
 [dependencies]
 qrace-control-dataset.workspace = true

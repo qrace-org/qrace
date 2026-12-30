@@ -4,6 +4,7 @@ description = "Ready-made quantum circuits, such as the Fourier transform, Grove
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 
 [dependencies]
 qrace-sdk-circuit.workspace = true

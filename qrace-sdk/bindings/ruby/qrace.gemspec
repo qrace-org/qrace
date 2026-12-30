@@ -16,6 +16,8 @@ Gem::Specification.new do |spec|
   spec.summary = 'Quantum circuits on OpenQASM 3: built, drawn, simulated and fitted to a device.'
   spec.authors = ['Chalmers Next Labs AB']
   spec.license = 'Apache-2.0'
+  spec.homepage = 'https://qrace-org.github.io/qrace'
+  spec.metadata = { 'source_code_uri' => 'https://github.com/qrace-org/qrace', 'rubygems_mfa_required' => 'true' }
   spec.required_ruby_version = '>= 3.2'
   # The library inside is built for each system, and on macOS for more than the version it is built on.
   spec.platform = Gem::Platform.local.dup.tap { |platform| platform.version = nil if platform.os == 'darwin' }

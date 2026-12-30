@@ -62,12 +62,26 @@ publishing {
         create<MavenPublication>("package") {
             from(components["java"])
             pom {
+                name = "qrace tuner"
+                url = "https://qrace-org.github.io/qrace"
                 description = "Superconducting qubits tuned up through qrace-control, node by node."
                 licenses {
                     license {
                         name = "Apache-2.0"
                         url = "https://www.apache.org/licenses/LICENSE-2.0"
                     }
+                }
+                developers {
+                    developer {
+                        name = "Chalmers Next Labs AB"
+                        organization = "Chalmers Next Labs AB"
+                        email = "contact@quantum.chalmersnextlabs.se"
+                    }
+                }
+                scm {
+                    url = "https://github.com/qrace-org/qrace"
+                    connection = "scm:git:https://github.com/qrace-org/qrace.git"
+                    developerConnection = "scm:git:ssh://git@github.com/qrace-org/qrace.git"
                 }
             }
         }

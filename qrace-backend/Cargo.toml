@@ -6,6 +6,7 @@ members = ["crates/backend", "crates/libs/*", "crates/services/*"]
 version = "2027.1.0-rc.3"
 edition = "2024"
 license = "Apache-2.0"
+repository = "https://github.com/qrace-org/qrace"
 rust-version = "1.94"
 publish = false
 

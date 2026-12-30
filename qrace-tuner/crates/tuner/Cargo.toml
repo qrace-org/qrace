@@ -4,6 +4,7 @@ description = "Tunes up a chip of transmons and tunable couplers through qrace-c
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 
 [dependencies]
 qrace-control.workspace = true

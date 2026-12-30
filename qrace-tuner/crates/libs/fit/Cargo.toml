@@ -4,6 +4,7 @@ description = "Datasets, models and least squares for calibrating a quantum chip
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 
 [dependencies]
 levenberg-marquardt.workspace = true

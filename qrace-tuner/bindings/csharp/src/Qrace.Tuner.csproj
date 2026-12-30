@@ -17,6 +17,8 @@
     <Authors>Chalmers Next Labs AB</Authors>
     <Description>Superconducting qubits tuned up through qrace-control, node by node.</Description>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <PackageProjectUrl>https://qrace-org.github.io/qrace</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/qrace-org/qrace</RepositoryUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageOutputPath>../packages</PackageOutputPath>
     <!-- Without this, a package made in a git checkout names a repository that has no address. -->

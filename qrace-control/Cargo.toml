@@ -6,6 +6,7 @@ members = ["crates/*/*", "bindings/python", "bindings/javascript/generated/*/add
 version = "2027.1.0-rc.3"
 edition = "2024"
 license = "Apache-2.0"
+repository = "https://github.com/qrace-org/qrace"
 
 [workspace.dependencies]
 qrace-control-dataset = { path = "crates/libs/dataset", version = "2027.1.0-rc.3" }

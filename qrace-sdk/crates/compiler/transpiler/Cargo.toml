@@ -4,6 +4,7 @@ description = "Fits a quantum circuit to a device: its gates, and which of its q
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 
 [dependencies]
 qrace-sdk-circuit.workspace = true

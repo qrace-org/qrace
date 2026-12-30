@@ -7,6 +7,7 @@ description = "Quantum circuits, and what runs them: the SDK of qrace with its c
 version = "2027.1.0-rc.3"
 edition = "2024"
 license = "Apache-2.0"
+repository = "https://github.com/qrace-org/qrace"
 readme = "README.md"
 
 [features]

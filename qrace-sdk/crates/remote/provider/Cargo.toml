@@ -4,6 +4,7 @@ description = "Sends circuits as jobs to the backends of a Tergite server, and r
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 
 [dependencies]
 qrace-sdk-circuit.workspace = true
@@ -21,7 +22,8 @@ serde_json = { workspace = true, features = ["raw_value"] }
 ureq.workspace = true
 
 [dev-dependencies]
-qrace-sdk-stand-in.workspace = true
+# By its folder alone: crates.io takes no version that is not there yet, and leaves out what has none.
+qrace-sdk-stand-in = { path = "../stand-in" }
 tempfile.workspace = true
 
 [lints]

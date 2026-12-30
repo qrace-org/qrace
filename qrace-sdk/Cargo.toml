@@ -6,6 +6,7 @@ members = ["crates/*/*", "bindings/javascript/generated/*/addon"]
 version = "2027.1.0-rc.3"
 edition = "2024"
 license = "Apache-2.0"
+repository = "https://github.com/qrace-org/qrace"
 
 [workspace.dependencies]
 qrace-sdk = { path = "crates/interface/rust", version = "2027.1.0-rc.3" }

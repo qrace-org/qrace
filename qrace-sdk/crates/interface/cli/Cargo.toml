@@ -4,6 +4,8 @@ description = "The qrace command: draws, runs and formats an OpenQASM 3 program,
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+publish = false
 
 [[bin]]
 name = "qrace"

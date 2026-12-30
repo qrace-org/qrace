@@ -4,6 +4,7 @@ description = "Qblox SPI rack support for qrace-control"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 
 [dependencies]
 qrace-control-error.workspace = true

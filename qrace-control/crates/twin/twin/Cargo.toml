@@ -4,6 +4,7 @@ description = "A twin of a chip behind the emulated instruments of qrace-control
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 
 [dependencies]
 clap.workspace = true
@@ -17,7 +18,8 @@ toml.workspace = true
 yaml_serde.workspace = true
 
 [dev-dependencies]
-qrace-control.workspace = true
+# By its folder alone: crates.io takes no version that is not there yet, and leaves out what has none.
+qrace-control = { path = "../../interface/rust" }
 
 [lints]
 workspace = true

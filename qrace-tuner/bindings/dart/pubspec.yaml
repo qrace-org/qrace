@@ -13,7 +13,8 @@
 name: qrace_tuner
 description: Tunes up superconducting qubits through qrace-control, on real instruments or on its twin.
 version: 2027.1.0-rc.3
-publish_to: none
+homepage: https://qrace-org.github.io/qrace
+repository: https://github.com/qrace-org/qrace
 
 environment:
   sdk: ^3.8.0

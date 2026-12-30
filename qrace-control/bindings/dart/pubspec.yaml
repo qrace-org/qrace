@@ -13,7 +13,8 @@
 name: qrace_control
 description: Compiles OpenQASM 3 programs for Qblox clusters and runs them there. A twin stands in for the hardware.
 version: 2027.1.0-rc.3
-publish_to: none
+homepage: https://qrace-org.github.io/qrace
+repository: https://github.com/qrace-org/qrace
 
 environment:
   sdk: ^3.8.0

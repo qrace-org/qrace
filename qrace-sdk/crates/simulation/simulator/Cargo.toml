@@ -4,6 +4,7 @@ description = "Runs what an OpenQASM 3 program comes to on a state vector, and c
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 
 [dependencies]
 qrace-sdk-evaluator.workspace = true

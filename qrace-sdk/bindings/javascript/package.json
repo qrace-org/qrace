@@ -1,9 +1,17 @@
 {
   "name": "qrace",
   "version": "2027.1.0-rc.3",
-  "private": true,
+  "publishConfig": {
+    "access": "public"
+  },
   "description": "Quantum circuits as OpenQASM 3 programs: built, drawn, simulated and run on backends.",
   "license": "Apache-2.0",
+  "homepage": "https://qrace-org.github.io/qrace",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/qrace-org/qrace.git",
+    "directory": "qrace-sdk/bindings/javascript"
+  },
   "engines": {
     "node": ">=22"
   },

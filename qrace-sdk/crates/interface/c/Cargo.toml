@@ -4,6 +4,8 @@ description = "The C ABI of qrace-sdk"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+publish = false
 
 # The shared and the static library are what other languages load. The Rust library is for
 # the tests of this crate.

@@ -4,6 +4,7 @@ description = "Emulators of the instruments qrace-control controls, speaking the
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 
 [dependencies]
 clap.workspace = true

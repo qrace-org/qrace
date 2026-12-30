@@ -4,6 +4,7 @@ description = "A device's circuits, as the backend reads and compiles them"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
