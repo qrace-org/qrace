@@ -254,6 +254,9 @@ pub async fn decide_request(
         "decline-request"
     };
     shared.note(&caller.user, action, &id).await?;
+    if let Some(project_id) = request.wish.project_id().filter(|_| is_granted) {
+        Shared::log_untold(shared.tell_members(project_id).await);
+    }
     Shared::log_untold(shared.tell_of_decision(&request).await);
     Ok(Json(request.into()))
 }

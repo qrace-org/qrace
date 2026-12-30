@@ -186,6 +186,7 @@ pub async fn create_project(
         )
         .await?;
     shared.note(&admin, "create-project", &project.id).await?;
+    Shared::log_untold(shared.tell_members(&project.id).await);
     if owner.id != admin.id {
         Shared::log_untold(shared.tell_of_owning(&project).await);
     }
@@ -253,6 +254,7 @@ pub async fn change_project(
     shared
         .note(&caller.user, "change-project", &format!("{id} {change:?}"))
         .await?;
+    Shared::log_untold(shared.tell_members(&id).await);
     if project.owner_id != before.owner_id {
         Shared::log_untold(shared.tell_of_owning(&project).await);
     }
@@ -278,7 +280,10 @@ pub async fn delete_project(
     Path(id): Path<String>,
 ) -> Result<StatusCode, ApiError> {
     shared.projects.get_to_change(&caller.user, &id).await?;
+    let members = shared.projects.list_members(&id).await?;
     shared.projects.delete(&id).await?;
+    let member_ids = members.into_iter().map(|user| user.id).collect();
+    shared.watchers.tell_of_project(&id, member_ids);
     shared.note(&caller.user, "delete-project", &id).await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -324,6 +329,7 @@ pub async fn add_member(
         .note(&caller.user, "add-member", &format!("{id} {}", user.id))
         .await?;
     if is_new {
+        Shared::log_untold(shared.tell_members(&id).await);
         Shared::log_untold(shared.tell_of_joining(&user.id, &project).await);
     }
     Ok((StatusCode::CREATED, Json(user.into())))
@@ -358,6 +364,10 @@ pub async fn remove_member(
     shared
         .note(&caller.user, "remove-member", &format!("{id} {user_id}"))
         .await?;
+    if was_member {
+        Shared::log_untold(shared.tell_members(&id).await);
+        shared.watchers.tell_of_project(&id, vec![user_id.clone()]);
+    }
     if was_member && !is_leaving {
         Shared::log_untold(shared.tell_of_leaving(&user_id, &project).await);
     }

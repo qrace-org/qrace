@@ -107,7 +107,15 @@ no longer, that a project of theirs has little time left, and what an administra
 A mail waits in the database until the server takes it. One that it does not take is tried five times within half an hour.
 
 A page that is open need not ask again and again: `/api/v1/events` tells what has changed, as server-sent events. An event says
-only what to ask for again, so nothing is shown there that the one who listens may not see.
+only what to ask for again, so nothing is shown there that the one who listens may not see. Each has a `kind`:
+
+| `kind` | What has changed | Who hears of it |
+| --- | --- | --- |
+| `job` | The job `id` | The one whose it is |
+| `notice` | There is a new notice | The one it is for |
+| `device` | The device `name`, or its calibration | Everyone |
+| `project` | The project `id`, such as its name, its time or who is in it. Not that a job took time from it | Its members, and one who was until now |
+| `everything` | So much at once that some of it is not told | |
 
 ## Privacy
 

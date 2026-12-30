@@ -12,12 +12,27 @@
 
 //! Changes, told while someone looks.
 
+use std::net::SocketAddr;
+use std::time::Duration;
+
 use axum::http::{Method, StatusCode};
 use futures_util::StreamExt;
 use serde_json::{Value, json};
-use std::time::Duration;
 
 use crate::utils::browser::SharedCloud;
+
+/// Opens a connection that tells of changes.
+async fn watch(address: SocketAddr, cookie: &str) -> reqwest::Response {
+    let url = format!("http://{address}/api/v1/events");
+    let request = reqwest::Client::new().get(url).header("cookie", cookie);
+    request.send().await.unwrap()
+}
+
+/// Reads the change that an event has.
+fn read_change(event: &[u8]) -> Value {
+    let text = std::str::from_utf8(event).unwrap();
+    serde_json::from_str(text.trim().strip_prefix("data: ").unwrap()).unwrap()
+}
 
 #[tokio::test]
 async fn someone_who_looks_is_told_of_their_own_changes_only() {
@@ -25,23 +40,18 @@ async fn someone_who_looks_is_told_of_their_own_changes_only() {
     let root = shared.sign_in("root").await;
     let ada = shared.sign_in("ada").await;
     let address = shared.cloud.serve().await;
-    let watch = async |cookie: &str| {
-        let request = reqwest::Client::new()
-            .get(format!("http://{address}/api/v1/events"))
-            .header("cookie", cookie);
-        request.send().await.unwrap()
-    };
 
-    assert_eq!(watch("none").await.status(), StatusCode::UNAUTHORIZED);
-    let mut of_ada = watch(&ada.cookie).await.bytes_stream();
-    let mut of_root = watch(&root.cookie).await.bytes_stream();
+    assert_eq!(
+        watch(address, "none").await.status(),
+        StatusCode::UNAUTHORIZED
+    );
+    let mut of_ada = watch(address, &ada.cookie).await.bytes_stream();
+    let mut of_root = watch(address, &root.cookie).await.bytes_stream();
     let new = json!({"title": "Hello", "body": "Ada", "emails": ["ada@example.com"]});
     root.change(Method::POST, "/api/v1/notices", &new).await;
 
     let heard = of_ada.next().await.unwrap().unwrap();
-    let text = std::str::from_utf8(&heard).unwrap();
-    let change: Value = serde_json::from_str(text.trim().strip_prefix("data: ").unwrap()).unwrap();
-    assert_eq!(change, json!({"kind": "notice"}));
+    assert_eq!(read_change(&heard), json!({"kind": "notice"}));
     let nothing = tokio::time::timeout(Duration::from_millis(200), of_root.next()).await;
     assert!(nothing.is_err(), "{nothing:?}");
 }
@@ -52,18 +62,54 @@ async fn nobody_holds_all_connections() {
     let ada = shared.sign_in("ada").await;
     let eve = shared.sign_in("eve").await;
     let address = shared.cloud.serve().await;
-    let client = reqwest::Client::new();
-    let watch = async |cookie: &str| {
-        let request = client.get(format!("http://{address}/api/v1/events"));
-        request.header("cookie", cookie).send().await.unwrap()
-    };
     let mut open = Vec::new();
     for _ in 0..20 {
-        let answer = watch(&ada.cookie).await;
+        let answer = watch(address, &ada.cookie).await;
         assert_eq!(answer.status(), StatusCode::OK);
         open.push(answer);
     }
 
-    assert_eq!(watch(&ada.cookie).await.status(), StatusCode::CONFLICT);
-    assert_eq!(watch(&eve.cookie).await.status(), StatusCode::OK);
+    assert_eq!(
+        watch(address, &ada.cookie).await.status(),
+        StatusCode::CONFLICT
+    );
+    assert_eq!(watch(address, &eve.cookie).await.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn the_members_of_a_project_hear_of_its_changes_and_others_do_not() {
+    let shared = SharedCloud::start().await;
+    let root = shared.sign_in("root").await;
+    let ada = shared.sign_in("ada").await;
+    let eve = shared.sign_in("eve").await;
+    let eve_id = eve.get("/api/v1/me").await.json()["id"].clone();
+    let new = json!({"name": "Qubits", "owner_email": "ada@example.com"});
+    let project = root.change(Method::POST, "/api/v1/projects", &new).await;
+    let id = project.json()["id"].as_str().unwrap().to_owned();
+    let path = format!("/api/v1/projects/{id}");
+    let member = format!("{path}/members/{}", eve_id.as_str().unwrap());
+    let address = shared.cloud.serve().await;
+    let mut of_ada = watch(address, &ada.cookie).await.bytes_stream();
+    let mut of_eve = watch(address, &eve.cookie).await.bytes_stream();
+
+    let time = json!({"added_qpu_seconds": 5.0});
+    let nothing = json!({});
+    root.change(Method::PATCH, &path, &time).await;
+    let email = json!({"email": "eve@example.com"});
+    ada.change(Method::POST, &format!("{path}/members"), &email)
+        .await;
+    ada.change(Method::DELETE, &member, &nothing).await;
+    root.change(Method::DELETE, &path, &nothing).await;
+
+    let told = json!({"kind": "project", "id": id});
+    for _ in 0..4 {
+        assert_eq!(read_change(&of_ada.next().await.unwrap().unwrap()), told);
+    }
+    // Eve has a notice too of each change to her place, but hears nothing of the time and of the end.
+    let mut heard = Vec::new();
+    while let Ok(event) = tokio::time::timeout(Duration::from_millis(200), of_eve.next()).await {
+        heard.push(read_change(&event.unwrap().unwrap()));
+    }
+    let count = heard.iter().filter(|change| **change == told).count();
+    assert_eq!((count, heard.len()), (2, 4), "{heard:?}");
 }

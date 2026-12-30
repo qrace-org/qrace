@@ -3771,6 +3771,25 @@
           },
           {
             "type": "object",
+            "description": "A project that one is a member of, or was until now: what it is, or who is in it.",
+            "required": [
+              "id",
+              "kind"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "project"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
             "description": "So much changed at once that some of it is not told: ask for everything again.",
             "required": [
               "kind"
