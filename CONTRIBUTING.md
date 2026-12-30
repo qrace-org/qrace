@@ -16,7 +16,7 @@ Each component has a page of its own, for what differs there: [the control libra
 | `qrace-control` | The control library: compiles OpenQASM 3 and plays it on instruments. The twin, a simulated chip |
 | `qrace-tuner` | The tuner: calibrates qubits and couplers through the control library |
 | `qrace-backend` | The backend: takes jobs over HTTP and runs them on a chip |
-| `qrace-cloud` | The cloud: shares the devices of several backends over the internet |
+| `qrace-cloud` | The cloud: takes jobs over the internet, for the chips of one laboratory or several |
 | `qrace-sdk` | The SDK: builds, draws, simulates and sends circuits |
 | `qrace` | The Rust crate that gathers the libraries, each behind a feature |
 | `docs` | The documentation's site, with a link to each component's own pages |

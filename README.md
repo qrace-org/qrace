@@ -10,7 +10,7 @@ Software for running a quantum computer, from a circuit in your program to the p
 | [`qrace-control`](./qrace-control) | A library that plays circuits on Qblox instruments, or on `qrace-twin`, a simulated chip |
 | [`qrace-tuner`](./qrace-tuner) | A library that calibrates a chip |
 | [`qrace-backend`](./qrace-backend) | A server that takes circuits as jobs and runs them |
-| [`qrace-cloud`](./qrace-cloud) | A server that shares the devices of several backends over the internet |
+| [`qrace-cloud`](./qrace-cloud) | A server through which people send jobs over the internet, to the chips of one laboratory or several |
 
 The libraries work in Python, JavaScript and TypeScript, Java, C#, C++, Go, R, Swift, Dart, Ruby, Rust and C.
 
@@ -38,7 +38,7 @@ pip install "qrace[all]"
 - [Installing](./docs/src/installing.md)
 - [How it works together](./docs/src/how-it-works.md), with drawings
 - [A quantum computer on your laptop](./docs/src/tutorial.md), a tutorial through all of it
-- [A device for others to use](./qrace-cloud/docs/getting-started.md), a tutorial of the cloud
+- [A chip for others to use](./qrace-cloud/docs/getting-started.md), a tutorial of the cloud
 - [What each language can do](./docs/src/languages.md)
 - [Moving from tergite-backend](./docs/src/moving-from-tergite-backend.md)
 - [The roadmap](./ROADMAP.md) and [the changelog](./CHANGELOG.md)

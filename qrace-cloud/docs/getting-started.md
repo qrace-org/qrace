@@ -1,4 +1,4 @@
-# A device for others to use
+# A chip for others to use
 
 In ten minutes you start a cloud and a backend with a simulated chip on your own computer, connect the two, and send a circuit
 through the cloud as someone who has only a token. A real cloud is set up in the same steps, on a server of its own.

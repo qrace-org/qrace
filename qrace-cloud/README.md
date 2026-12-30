@@ -1,12 +1,12 @@
 # qrace-cloud
 
-A server that shares the devices of several [`qrace-backend`](../qrace-backend)s over the internet, among people who sign in
-to it.
+A server through which people send jobs over the internet, to the chips of one laboratory or several. They sign in to it, and
+send their circuits from [`qrace-sdk`](../qrace-sdk), or from any program through [its API](./docs/languages.md).
 
-The laboratories open no port: their backends connect to the cloud, and it never connects to them. People use the devices from
-[`qrace-sdk`](../qrace-sdk), or from any program through [its API](./docs/languages.md).
+Each chip has a [`qrace-backend`](../qrace-backend) that runs its jobs. A chip with its backend is a **device** in these pages.
+The laboratories open no port: their backends connect to the cloud, and it never connects to them.
 
-- [A device for others to use](./docs/getting-started.md): a tutorial, on one computer
+- [A chip for others to use](./docs/getting-started.md): a tutorial, on one computer
 - [Deployment](./docs/deployment.md): on the internet, as a service
 - [Configuration](./docs/configuration.md)
 - [Design](./docs/design.md): what it does, and how its parts fit

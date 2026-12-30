@@ -1,7 +1,8 @@
 # Design
 
-`qrace-cloud` shares the devices of several `qrace-backend`s over the internet. People sign in to it, and send it circuits
-from their programs. It gives each circuit to the backend of the device it is for, and keeps the results.
+Through `qrace-cloud`, people send jobs over the internet to the chips of one laboratory or several. They sign in to it, and
+send it circuits from their programs. It gives each to the `qrace-backend` of the chip it is for, and keeps the results. A
+chip with its backend is a **device** here.
 
 ![Who connects to a cloud, and what it keeps](drawings/cloud.svg)
 
