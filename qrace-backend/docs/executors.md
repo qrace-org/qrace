@@ -114,10 +114,11 @@ The answer is 200 with `{"faults": [...]}`, empty if an upload of the circuits w
 the `detail` above. There is at most one for each circuit; if every circuit is fine and the job is not, as for its
 pulses, there is one whose `circuit_index` is `null`.
 
-Checks are done one after the other on a thread of their own, so uploads do not wait for them. Up to 8 are made or wait, and
-one takes 15 seconds at most, its wait included; beyond that the answer is 429. A check that nobody waits for is given up. It
-ends after 1,000,000 operations, loops written out: with the faults found until then, or with 400 if there are none. A
-faulty circuit counts as 100,000 of them, so at most ten are told of.
+Checks are done one after the other on a thread of their own, so uploads do not wait for them. Up to 8 are made or wait; the
+answer to another one, or to one that waits too long, is 429. A check ends after 1,000,000 operations, loops written out, or
+10 seconds: with the faults found until then, or with 400 if there are none, as its circuits are too large to check
+together. A faulty circuit counts as 100,000 operations, so at most ten are told of. A check that nobody waits for is given
+up.
 
 What depends on the calibration, as a gate on an uncalibrated qubit or a CZ whose coupler is
 not calibrated, is checked in preprocessing only: a job may wait in the queue, as behind a

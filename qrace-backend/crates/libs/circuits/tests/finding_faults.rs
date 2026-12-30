@@ -68,8 +68,7 @@ fn a_check_of_too_many_operations_is_refused() {
     let refused = find_faults(&gate_level_config(), &get_params(30, &long), false, || true);
 
     assert_eq!(fine.unwrap(), []);
-    let message = "the circuits have more than 1000000 operations together, which is too many \
-                   for one check: check fewer at a time";
+    let message = "the circuits are too large to check together: check fewer at a time";
     assert_eq!(refused.unwrap_err().to_string(), message);
 }
 

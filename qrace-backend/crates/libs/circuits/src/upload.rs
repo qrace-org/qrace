@@ -132,10 +132,9 @@ pub fn find_faults(
     match check_job(config, params, circuits, is_pulse_allowed) {
         Err(fault) => Ok(vec![fault]),
         Ok(()) if is_whole => Ok(faults),
-        Ok(()) => Err(UploadError::BeyondLimit(format!(
-            "the circuits have more than {MAX_CHECK_OPERATIONS} operations together, which is too \
-             many for one check: check fewer at a time"
-        ))),
+        Ok(()) => Err(UploadError::BeyondLimit(
+            "the circuits are too large to check together: check fewer at a time".to_owned(),
+        )),
     }
 }
 

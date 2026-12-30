@@ -27,9 +27,9 @@ use indexmap::IndexMap;
 use qrace_backend_circuits::CircuitPool;
 use qrace_backend_config::Devices;
 use tokio::net::TcpListener;
-use tokio::sync::Semaphore;
 use tokio::task::JoinSet;
 
+use crate::http::checks::Checks;
 use crate::http::device::{Device, StartError};
 use crate::http::link::Link;
 use crate::http::middleware::cors::Cors;
@@ -43,9 +43,6 @@ pub const ACCESS_LOG: &str = "uvicorn.access";
 
 /// The target of the lines that log what each registered client asked for
 pub const CLIENTS_LOG: &str = "qrace-backend.clients";
-
-/// How many checks of circuits may be made or wait at once
-const MAX_CHECKS: usize = 8;
 
 /// Why the API could not be served
 #[derive(Debug, thiserror::Error)]
@@ -74,10 +71,7 @@ pub struct Api {
     pub(crate) openapi: Openapi,
     /// the threads that read the circuits of uploads, one for each processor
     pub(crate) circuits: CircuitPool,
-    /// the one thread that reads circuits only to check them, so that uploads do not wait for it
-    pub(crate) checks: CircuitPool,
-    /// a place for each check that is made or waits, so that few do
-    pub(crate) check_places: Arc<Semaphore>,
+    pub(crate) checks: Checks,
 }
 
 impl Api {
@@ -97,9 +91,8 @@ impl Api {
             cors,
             forwarded_allow_ips,
             openapi: Openapi::read(),
-            circuits: start_circuit_threads(processors)?,
-            checks: start_circuit_threads(1)?,
-            check_places: Arc::new(Semaphore::new(MAX_CHECKS)),
+            circuits: CircuitPool::new(processors).map_err(refuse_threads)?,
+            checks: Checks::start().map_err(refuse_threads)?,
         })
     }
 
@@ -283,9 +276,9 @@ fn get_cors(devices: &Devices) -> Option<Cors> {
     Cors::new(origins)
 }
 
-/// So many threads that read circuits
-fn start_circuit_threads(count: usize) -> Result<CircuitPool, StartError> {
-    CircuitPool::new(count).map_err(|error| StartError::Io("circuit threads".to_owned(), error))
+/// The error of threads for circuits that do not start
+fn refuse_threads(error: std::io::Error) -> StartError {
+    StartError::Io("circuit threads".to_owned(), error)
 }
 
 /// Answers every request the server gets, and logs it
