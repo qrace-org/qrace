@@ -67,6 +67,8 @@ pub struct Request {
     /// The email of the user.
     pub email: String,
     pub wish: Wish,
+    /// The project it is about, or the one that was made when a new project was granted.
+    pub project_id: Option<String>,
     /// The name of the project it is about.
     pub project_name: String,
     /// Why they ask.
@@ -487,6 +489,7 @@ fn read_request(row: &AnyRow) -> Result<Request, sqlx::Error> {
         user_id: row.try_get("user_id")?,
         email: row.try_get("email")?,
         wish: read_wish(row, &kind)?,
+        project_id: row.try_get("project_id")?,
         project_name: project_name.or(name).unwrap_or_default(),
         reason: row.try_get("reason")?,
         status: RequestStatus::from_name(&status).ok_or_else(|| spoiled("status"))?,

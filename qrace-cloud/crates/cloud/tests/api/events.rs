@@ -129,3 +129,26 @@ async fn the_members_of_a_project_hear_that_one_leaves_by_themselves() {
         assert_eq!(read_change(&of_ada.next().await.unwrap().unwrap()), told);
     }
 }
+
+#[tokio::test]
+async fn one_who_is_granted_a_project_hears_of_it() {
+    let shared = SharedCloud::start().await;
+    let root = shared.sign_in("root").await;
+    let ada = shared.sign_in("ada").await;
+    let wish = json!({"kind": "new-project", "name": "Notes", "qpu_seconds": 1.0});
+    let new = json!({"wish": wish, "reason": "For the thesis."});
+    let request = ada.change(Method::POST, "/api/v1/requests", &new).await;
+    let id = request.json()["id"].as_str().unwrap().to_owned();
+    let address = shared.cloud.serve().await;
+    let mut of_ada = watch(address, &ada.cookie).await.bytes_stream();
+
+    let path = format!("/api/v1/requests/{id}/decision");
+    let grant = json!({"is_granted": true});
+    root.change(Method::POST, &path, &grant).await;
+
+    let heard = read_change(&of_ada.next().await.unwrap().unwrap());
+    let projects = ada.get("/api/v1/projects").await.json();
+    let projects = projects["data"].as_array().unwrap();
+    let made = projects.iter().find(|project| project["name"] == "Notes");
+    assert_eq!(heard, json!({"kind": "project", "id": made.unwrap()["id"]}));
+}
