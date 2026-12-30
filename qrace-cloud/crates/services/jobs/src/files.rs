@@ -26,18 +26,21 @@ use crate::error::JobError;
 pub struct JobFiles {
     circuits: PathBuf,
     data: PathBuf,
+    /// The longest file of what a job measured, in bytes.
+    max_data_bytes: usize,
 }
 
 impl JobFiles {
-    /// Makes the folder ready.
+    /// Makes the folder ready, for files of what jobs measured that have at most `max_data_bytes`.
     ///
     /// # Errors
     ///
     /// Fails if it cannot be made.
-    pub async fn open(folder: &Path) -> Result<Self, JobError> {
+    pub async fn open(folder: &Path, max_data_bytes: usize) -> Result<Self, JobError> {
         let files = Self {
             circuits: folder.join("circuits"),
             data: folder.join("data"),
+            max_data_bytes,
         };
         let mut folders = DirBuilder::new();
         // What people measure is theirs.
@@ -72,19 +75,22 @@ impl JobFiles {
         finish(file, &part, &path).await
     }
 
-    /// Keeps what a job measured, piece by piece as its device sends it.
+    /// Keeps what a job measured, piece by piece as its device sends it, and gives whether it was short enough.
     ///
     /// # Errors
     ///
     /// Fails if it cannot be written, or if the answer breaks off, which leaves no file.
-    pub async fn write_data(&self, job_id: &str, mut answer: Answer) -> Result<(), JobError> {
+    pub async fn write_data(&self, job_id: &str, answer: Answer) -> Result<bool, JobError> {
         let path = self.data_of(job_id);
         let part = path.with_extension("part");
         let mut file = File::create(&part).await?;
-        while let Some(piece) = answer.read_piece().await? {
-            file.write_all(&piece).await?;
+        let written = write_pieces(&mut file, answer, self.max_data_bytes).await;
+        if !matches!(written, Ok(true)) {
+            fs::remove_file(&part).await?;
+            return written;
         }
-        finish(file, &part, &path).await
+        finish(file, &part, &path).await?;
+        Ok(true)
     }
 
     /// Removes the files of a job, as far as it has any.
@@ -101,6 +107,23 @@ impl JobFiles {
         }
         Ok(())
     }
+}
+
+/// Writes the body of an answer as it comes, and gives whether it had at most `max_bytes`.
+async fn write_pieces(
+    file: &mut File,
+    mut answer: Answer,
+    max_bytes: usize,
+) -> Result<bool, JobError> {
+    let mut length = 0;
+    while let Some(piece) = answer.read_piece().await? {
+        length += piece.len();
+        if length > max_bytes {
+            return Ok(false);
+        }
+        file.write_all(&piece).await?;
+    }
+    Ok(true)
 }
 
 /// Gives a file its name once it is whole and on the disk.

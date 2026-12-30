@@ -51,7 +51,7 @@ pub enum Data {
     Remote,
     /// The cloud has it.
     Kept,
-    /// The backend had it no more.
+    /// The backend had it no more, or it is longer than what is kept.
     Missing,
 }
 

@@ -88,12 +88,14 @@ pub struct Accounts {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct Limits {
-    /// The requests a minute from one address.
+    /// The requests a minute from one address, or from one network with IPv6.
     pub requests_per_minute: u32,
     /// The largest body of a request, in bytes, but for the file of a job.
     pub max_body_bytes: usize,
     /// The largest file of a job, in bytes.
     pub max_job_bytes: usize,
+    /// The largest file of what a job measured, in bytes. The cloud keeps none that is larger.
+    pub max_data_bytes: usize,
     /// How long a request may take, in seconds, but for one that sends or gets a file.
     pub request_seconds: u64,
     /// How long one that sends or gets a file may take, in seconds.
@@ -161,6 +163,7 @@ impl Default for Limits {
             requests_per_minute: 600,
             max_body_bytes: 1024 * 1024,
             max_job_bytes: 32 * 1024 * 1024,
+            max_data_bytes: 1024 * 1024 * 1024,
             request_seconds: 60,
             file_seconds: 600,
             open_jobs_per_project: 100,

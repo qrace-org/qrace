@@ -128,8 +128,13 @@ impl Courier {
         let answer = self.links.ask(device, &asker, request).await?;
         match answer.status {
             200 => {
-                self.files.write_data(job_id, answer).await?;
-                self.jobs.set_data(job_id, Data::Kept).await
+                let data = if self.files.write_data(job_id, answer).await? {
+                    Data::Kept
+                } else {
+                    tracing::warn!("the job {job_id} measured more than is kept");
+                    Data::Missing
+                };
+                self.jobs.set_data(job_id, data).await
             }
             404 => self.jobs.set_data(job_id, Data::Missing).await,
             _ => {

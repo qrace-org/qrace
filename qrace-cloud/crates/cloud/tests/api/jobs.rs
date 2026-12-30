@@ -120,6 +120,12 @@ impl Lab {
         job
     }
 
+    /// Has the jobs be there for long, so that they can have run for long.
+    async fn grow_old(&self) {
+        let cloud = &self.shared.cloud;
+        cloud.run_sql("UPDATE jobs SET created_at = 0").await;
+    }
+
     async fn get_job(&self, job: &Ticket) -> Value {
         self.get(&format!("{JOBS}/{}", job.id)).await
     }
@@ -174,6 +180,7 @@ async fn a_job_goes_to_its_device_and_what_it_measured_comes_back() {
         "timestamps": {"execution": {"started": "2027-01-01T00:00:00Z", "finished": "2027-01-01T00:00:02Z"}},
         "actual_duration": 2.0,
     });
+    lab.grow_old().await;
     let reply = lab.tell(&job, "successful", done.clone()).await;
     // The answer may be lost, and then it comes again.
     lab.tell(&job, "successful", done.clone()).await;
@@ -274,6 +281,7 @@ async fn a_job_is_cancelled_here_or_by_the_device_that_has_it() {
         }
     );
     // The device had begun it, and measured on while it was told.
+    lab.grow_old().await;
     let late = json!({"actual_duration": 0.5, "result": {"memory": []}});
     lab.tell(&job, "successful", late).await;
     let ended = lab.get_job(&job).await;
@@ -395,6 +403,37 @@ async fn a_job_needs_a_project_with_time_and_a_place() {
     assert_eq!(second.status, StatusCode::CONFLICT, "{}", second.body);
     assert_eq!(poor.status, StatusCode::FORBIDDEN);
     assert!(poor.body.contains("no time left"), "{}", poor.body);
+}
+
+#[tokio::test]
+async fn a_job_costs_no_more_time_than_has_passed() {
+    let mut lab = Lab::start("").await;
+    let job = lab.create_job().await;
+
+    lab.tell(&job, "failed", json!({"actual_duration": 1e300}))
+        .await;
+
+    let cost = lab.get_job(&job).await["qpu_seconds"].as_f64().unwrap();
+    assert!((0.0..60.0).contains(&cost), "{cost}");
+}
+
+#[tokio::test]
+async fn a_file_that_is_too_large_is_not_kept() {
+    let mut lab = Lab::start("limits.max_data_bytes = 5\n").await;
+    let mut link = lab.open_link().await;
+    let job = lab.deliver_job(&mut link).await;
+    lab.tell(&job, "successful", json!({})).await;
+    let path = format!("{JOBS}/{}/data", job.id);
+
+    let (answer, ()) = tokio::join!(lab.shared.cloud.get_with(&job.token, &path), async {
+        give_token(&mut link).await;
+        let asked = link.read_request().await;
+        link.answer(&asked, 200, b"six...").await;
+    });
+
+    assert_eq!(answer.status, StatusCode::NOT_FOUND, "{}", answer.body);
+    // The circuits alone.
+    assert_eq!(lab.shared.cloud.count_files("jobs"), 1);
 }
 
 #[tokio::test]

@@ -40,7 +40,7 @@ async fn nobody_else_on_the_machine_reads_the_files() {
     let folder = tempfile::tempdir().unwrap();
     let jobs = folder.path().join("cloud/jobs");
 
-    JobFiles::open(&jobs).await.unwrap();
+    JobFiles::open(&jobs, 1).await.unwrap();
 
     for made in [
         "cloud",

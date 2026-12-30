@@ -212,7 +212,7 @@ impl Jobs {
     }
 
     /// Keeps what a device tells of one of its jobs, and takes the time that it ran from its project, once. A job that has
-    /// ended stays as it ended.
+    /// ended stays as it ended, and none ran for longer than it is there.
     ///
     /// # Errors
     ///
@@ -245,14 +245,18 @@ impl Jobs {
             .bind(device)
             .execute(&mut *transaction)
             .await?;
-        let row = sqlx::query("SELECT project_id, user_id FROM jobs WHERE id = $1 AND device = $2")
-            .bind(&update.job_id)
-            .bind(device)
-            .fetch_optional(&mut *transaction)
-            .await?
-            .ok_or(JobError::NotFound("job"))?;
+        let row = sqlx::query(
+            "SELECT project_id, user_id, created_at FROM jobs WHERE id = $1 AND device = $2",
+        )
+        .bind(&update.job_id)
+        .bind(device)
+        .fetch_optional(&mut *transaction)
+        .await?
+        .ok_or(JobError::NotFound("job"))?;
         let project_id: Option<String> = row.try_get("project_id")?;
         if let Some(seconds) = update.actual_duration.filter(|seconds| *seconds >= 0.0) {
+            let age = Utc::now() - from_millis(row.try_get("created_at")?);
+            let seconds = seconds.min(age.as_seconds_f64());
             let charged =
                 sqlx::query("UPDATE jobs SET qpu_us = $1 WHERE id = $2 AND qpu_us IS NULL")
                     .bind(to_microseconds(seconds))

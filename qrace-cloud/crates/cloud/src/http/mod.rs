@@ -66,7 +66,7 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 use uuid::Uuid;
 
-use crate::addresses::find_client;
+use crate::addresses::{find_client, get_network};
 use crate::config::Config;
 use crate::error::ApiError;
 use crate::limiter::Limiter;
@@ -193,7 +193,7 @@ impl Cloud {
             .map_err(StartError::Logins)?;
         let device_keys = Devices::read_keys(&config.devices).map_err(StartError::Devices)?;
         let folder = &config.server.folder;
-        let job_files = JobFiles::open(&folder.join("jobs"))
+        let job_files = JobFiles::open(&folder.join("jobs"), config.limits.max_data_bytes)
             .await
             .map_err(StartError::Files)?;
         // A cloud without devices signs nothing.
@@ -434,7 +434,7 @@ async fn let_in(
     let method = request.method().clone();
     // Without what follows the `?`, which may be a secret.
     let path = request.uri().path().to_owned();
-    let response = match shared.limiter.count(client, began) {
+    let response = match shared.limiter.count(get_network(client), began) {
         Ok(()) => next.run(request).await,
         Err(wait) => ApiError::TooMany(wait).into_response(),
     };
