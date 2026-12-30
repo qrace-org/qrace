@@ -40,7 +40,8 @@ hide_symbols() {
     work_dir=$(mktemp -d)
     trap 'rm -rf "$work_dir"' EXIT
     # Some of the header is for libraries with a feature that this one is built without.
-    functions=$(cc -E "$header" | grep -o '\bqrace_[a-z0-9_]*(' | tr -d '(' | sort -u)
+    cc -E "$header" > "$work_dir/header.txt"
+    functions=$(grep -o '\bqrace_[a-z0-9_]*(' "$work_dir/header.txt" | tr -d '(' | sort -u)
     # What none of the functions needs is left out.
     if [ "$(uname -s)" = Darwin ]; then
         # A program on macOS can have few routines that clean up after a panic: all libraries are to share one.
