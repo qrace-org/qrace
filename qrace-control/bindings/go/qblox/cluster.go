@@ -18,8 +18,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/internal/ffi"
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/internal/input"
+	"github.com/qrace-org/qrace-go/control/internal/ffi"
+	"github.com/qrace-org/qrace-go/control/internal/input"
 )
 
 // Cluster is an open connection to a cluster. It is safe for use by several goroutines; calls

@@ -14,7 +14,7 @@
 package qrace
 
 import (
-	layer "github.com/qrace-org/qrace/qrace-sdk/bindings/go/internal/generated/qrace"
+	layer "github.com/qrace-org/qrace-go/internal/generated/qrace"
 )
 
 // Theme is the page a drawing is made for.

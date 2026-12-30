@@ -19,9 +19,9 @@ import (
 	"strings"
 	"testing"
 
-	control "github.com/qrace-org/qrace/qrace-control/bindings/go"
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/qblox"
-	sched "github.com/qrace-org/qrace/qrace-control/bindings/go/schedule"
+	"github.com/qrace-org/qrace-go/control"
+	"github.com/qrace-org/qrace-go/control/qblox"
+	sched "github.com/qrace-org/qrace-go/control/schedule"
 )
 
 func jsonOf(t *testing.T, document interface{ JSON() (string, error) }) string {

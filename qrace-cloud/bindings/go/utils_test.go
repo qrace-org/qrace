@@ -19,7 +19,7 @@ import (
 	"strings"
 	"testing"
 
-	cloud "github.com/qrace-org/qrace/qrace-cloud/bindings/go"
+	"github.com/qrace-org/qrace-go/cloud"
 )
 
 const configFormat = `

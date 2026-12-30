@@ -21,7 +21,7 @@ import (
 	"strings"
 	"testing"
 
-	control "github.com/qrace-org/qrace/qrace-control/bindings/go"
+	"github.com/qrace-org/qrace-go/control"
 )
 
 const dataFolder = "../../../crates/interface/rust/examples/data/"

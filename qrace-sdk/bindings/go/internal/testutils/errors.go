@@ -18,7 +18,7 @@ import (
 	"strings"
 	"testing"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	qrace "github.com/qrace-org/qrace-go"
 )
 
 // Must gives the value of a call that does not fail in this test: if it does, the test ends where it was.

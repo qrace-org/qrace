@@ -22,10 +22,10 @@ import (
 	"testing"
 	"time"
 
-	control "github.com/qrace-org/qrace/qrace-control/bindings/go"
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/qblox"
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/spirack"
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/twin"
+	"github.com/qrace-org/qrace-go/control"
+	"github.com/qrace-org/qrace-go/control/qblox"
+	"github.com/qrace-org/qrace-go/control/spirack"
+	"github.com/qrace-org/qrace-go/control/twin"
 )
 
 const (

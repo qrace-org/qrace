@@ -19,8 +19,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/internal/testutils"
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/qblox"
+	"github.com/qrace-org/qrace-go/control/internal/testutils"
+	"github.com/qrace-org/qrace-go/control/qblox"
 )
 
 const (

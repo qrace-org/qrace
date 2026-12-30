@@ -17,7 +17,7 @@ import (
 	"maps"
 	"slices"
 
-	layer "github.com/qrace-org/qrace/qrace-sdk/bindings/go/internal/generated/qrace"
+	layer "github.com/qrace-org/qrace-go/internal/generated/qrace"
 )
 
 // Register is some qubits, or some bits, under one name.

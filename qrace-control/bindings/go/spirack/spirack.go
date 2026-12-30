@@ -20,8 +20,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/internal/ffi"
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/internal/input"
+	"github.com/qrace-org/qrace-go/control/internal/ffi"
+	"github.com/qrace-org/qrace-go/control/internal/input"
 )
 
 // ModuleType is the kind of a module in a rack.

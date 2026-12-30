@@ -17,9 +17,9 @@ package qrace
 import (
 	"fmt"
 
-	"github.com/qrace-org/qrace/qrace-sdk/bindings/go/internal/failure"
-	layer "github.com/qrace-org/qrace/qrace-sdk/bindings/go/internal/generated/qrace"
-	_ "github.com/qrace-org/qrace/qrace-sdk/bindings/go/internal/native"
+	"github.com/qrace-org/qrace-go/internal/failure"
+	layer "github.com/qrace-org/qrace-go/internal/generated/qrace"
+	_ "github.com/qrace-org/qrace-go/internal/native"
 )
 
 // Version is the version of qrace that this package is of.

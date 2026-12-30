@@ -410,10 +410,10 @@ import (
 	"slices"
 	"time"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/qblox"
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/schedule"
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/twin"
+	qrace "github.com/qrace-org/qrace-go"
+	"github.com/qrace-org/qrace-go/control/qblox"
+	"github.com/qrace-org/qrace-go/control/schedule"
+	"github.com/qrace-org/qrace-go/control/twin"
 )
 
 const (

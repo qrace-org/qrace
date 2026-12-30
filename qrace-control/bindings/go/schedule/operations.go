@@ -16,8 +16,8 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/internal/ffi"
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/internal/input"
+	"github.com/qrace-org/qrace-go/control/internal/ffi"
+	"github.com/qrace-org/qrace-go/control/internal/input"
 )
 
 // A schedule is built in code with a Builder: each operation is a struct of this package, which

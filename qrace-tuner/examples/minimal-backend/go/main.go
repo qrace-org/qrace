@@ -33,11 +33,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/qasm"
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/qblox"
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/schedule"
-	tuner "github.com/qrace-org/qrace/qrace-tuner/bindings/go"
-	"github.com/qrace-org/qrace/qrace-tuner/bindings/go/twin"
+	"github.com/qrace-org/qrace-go/control/qasm"
+	"github.com/qrace-org/qrace-go/control/qblox"
+	"github.com/qrace-org/qrace-go/control/schedule"
+	"github.com/qrace-org/qrace-go/tuner"
+	"github.com/qrace-org/qrace-go/tuner/twin"
 )
 
 const (

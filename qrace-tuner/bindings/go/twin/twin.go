@@ -37,7 +37,7 @@ import (
 	"sync"
 	"unsafe"
 
-	tuner "github.com/qrace-org/qrace/qrace-tuner/bindings/go"
+	"github.com/qrace-org/qrace-go/tuner"
 )
 
 // ModuleType is the type of a module of the twin's cluster.

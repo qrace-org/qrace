@@ -115,7 +115,7 @@ writes it.
 
 ## Go
 
-`bindings/go` is the module `github.com/qrace-org/qrace/qrace-tuner/bindings/go`: the package `tuner`,
+`bindings/go` is the module `github.com/qrace-org/qrace-go/tuner`: the package `tuner`,
 and `twin` beside it. Both link the shared library in `target/release`, which `twin` needs built with its
 feature:
 

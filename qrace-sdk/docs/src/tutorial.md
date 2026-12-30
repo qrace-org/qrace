@@ -98,7 +98,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	qrace "github.com/qrace-org/qrace-go"
 )
 
 func main() {
@@ -308,7 +308,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	qrace "github.com/qrace-org/qrace-go"
 )
 
 func main() {
@@ -505,7 +505,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	qrace "github.com/qrace-org/qrace-go"
 )
 
 func main() {
@@ -742,7 +742,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	qrace "github.com/qrace-org/qrace-go"
 )
 
 func main() {
@@ -1033,7 +1033,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	qrace "github.com/qrace-org/qrace-go"
 )
 
 func main() {

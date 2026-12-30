@@ -34,7 +34,7 @@ import (
 	"encoding/json"
 	"runtime"
 
-	control "github.com/qrace-org/qrace/qrace-control/bindings/go"
+	"github.com/qrace-org/qrace-go/control"
 )
 
 // call runs a call and turns a failing status into an error.

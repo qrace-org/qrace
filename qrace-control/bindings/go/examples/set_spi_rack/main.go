@@ -26,7 +26,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/spirack"
+	"github.com/qrace-org/qrace-go/control/spirack"
 )
 
 const (

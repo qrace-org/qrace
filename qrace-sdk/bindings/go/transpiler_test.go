@@ -17,8 +17,8 @@ import (
 	"math"
 	"testing"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
-	. "github.com/qrace-org/qrace/qrace-sdk/bindings/go/internal/testutils"
+	qrace "github.com/qrace-org/qrace-go"
+	. "github.com/qrace-org/qrace-go/internal/testutils"
 )
 
 func TestAFittedCircuitHasTheGatesOfTheTargetOnly(t *testing.T) {

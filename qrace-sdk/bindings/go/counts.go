@@ -14,7 +14,7 @@
 package qrace
 
 import (
-	layer "github.com/qrace-org/qrace/qrace-sdk/bindings/go/internal/generated/qrace"
+	layer "github.com/qrace-org/qrace-go/internal/generated/qrace"
 )
 
 // GetCountsOfShots counts what a circuit was measured as on hardware. For each bit, by its name, measured has a 0 or a

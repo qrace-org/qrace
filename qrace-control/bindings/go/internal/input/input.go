@@ -22,7 +22,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	control "github.com/qrace-org/qrace/qrace-control/bindings/go"
+	"github.com/qrace-org/qrace-go/control"
 )
 
 // Invalid is a control.InvalidInput, whose message starts with its kind as the library's do.

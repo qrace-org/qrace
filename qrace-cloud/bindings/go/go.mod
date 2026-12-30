@@ -1,3 +1,3 @@
-module github.com/qrace-org/qrace/qrace-cloud/bindings/go
+module github.com/qrace-org/qrace-go/cloud
 
 go 1.24

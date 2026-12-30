@@ -25,7 +25,7 @@ from tests.utils.repository import write_files
         ("qrace/Cargo.toml", '[dependencies]\nqrace-tuner = { path = "../qrace-tuner/crates/tuner" }'),
         ("qrace-sdk/crates/circuit/src/lib.rs", 'include_str!("../examples/bell.qasm")'),
         ("qrace-sdk/Cargo.toml", '[workspace]\nmembers = ["crates/*"]\n[dependencies]\nqrace-control-qasm = "2027.1"'),
-        ("qrace-tuner/bindings/go/go.go", 'import "github.com/qrace-org/qrace/qrace-control/bindings/go"'),
+        ("qrace-tuner/bindings/go/go.go", 'import "github.com/qrace-org/qrace-go/control"'),
         ("qrace-tuner/bindings/java/test.sh", "packages/io/github/qrace-org/qrace-control/$version/x.jar"),
         ("qrace-sdk/bindings/swift/Package.swift", 'dependencies: [.package(path: "../qrace-control")],'),
         (
@@ -59,6 +59,16 @@ def test_what_is_allowed_passes(name, text, tmp_path):
             "qrace-sdk may not depend on qrace",
         ),
         ("qrace-tuner/Cargo.toml", '[dependencies]\nother = { path = "../../other" }', "outside the repository"),
+        (
+            "qrace-cloud/bindings/go/cloud.go",
+            'import "github.com/qrace-org/qrace-go/control/qblox"',
+            "qrace-cloud may not depend on qrace-control",
+        ),
+        (
+            "qrace-tuner/bindings/go/go.go",
+            'import qrace "github.com/qrace-org/qrace-go"',
+            "qrace-tuner may not depend on qrace-sdk",
+        ),
         (
             "qrace-tuner/tests/chip.rs",
             '\ninclude_str!("../../qrace-control/tests/chip.json")',

@@ -37,8 +37,8 @@ awk '/^```go$/ { is_code = 1; next } /^```$/ { is_code = 0 } is_code' \
     "$repository_dir/docs/src/running-on-hardware.md" > "$work_dir/program/example/main.go"
 cd "$work_dir/program"
 export GOPROXY=off
-go mod edit -replace "github.com/qrace-org/qrace/qrace-sdk/bindings/go=$work_dir/qrace"
-go mod edit -replace "github.com/qrace-org/qrace/qrace-control/bindings/go=$control_dir/bindings/go"
+go mod edit -replace "github.com/qrace-org/qrace-go=$work_dir/qrace"
+go mod edit -replace "github.com/qrace-org/qrace-go/control=$control_dir/bindings/go"
 go mod tidy
 go vet ./...
 go build -o "$work_dir/example" ./example

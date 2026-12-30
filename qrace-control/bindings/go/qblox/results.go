@@ -18,8 +18,8 @@ import (
 	"math"
 	"slices"
 
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/internal/ffi"
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/internal/input"
+	"github.com/qrace-org/qrace-go/control/internal/ffi"
+	"github.com/qrace-org/qrace-go/control/internal/input"
 )
 
 // AcquisitionProtocol is how an acquisition is made, as qblox-scheduler names it.

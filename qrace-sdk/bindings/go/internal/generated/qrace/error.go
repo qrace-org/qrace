@@ -15,7 +15,7 @@
 
 package layer
 
-import failure "github.com/qrace-org/qrace/qrace-sdk/bindings/go/internal/failure"
+import failure "github.com/qrace-org/qrace-go/internal/failure"
 
 func makeError(status Status, message string, line, column uint32, detail *string) error {
 	return failure.Make(int32(status), message, line, column, detail)

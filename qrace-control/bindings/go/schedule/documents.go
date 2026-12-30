@@ -15,8 +15,8 @@ package schedule
 import (
 	"fmt"
 
-	control "github.com/qrace-org/qrace/qrace-control/bindings/go"
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/internal/ffi"
+	"github.com/qrace-org/qrace-go/control"
+	"github.com/qrace-org/qrace-go/control/internal/ffi"
 )
 
 // The documents of this package are held by the library, and checked where they are made, so

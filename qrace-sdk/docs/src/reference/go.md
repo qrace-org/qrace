@@ -13,7 +13,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	qrace "github.com/qrace-org/qrace-go"
 )
 
 func main() {
@@ -54,7 +54,7 @@ the library. Unpack it, and name the folder in the module of your program, which
 
 ```bash
 go mod init program
-go mod edit -replace github.com/qrace-org/qrace/qrace-sdk/bindings/go=../qrace
+go mod edit -replace github.com/qrace-org/qrace-go=../qrace
 go mod tidy
 ```
 
@@ -112,7 +112,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	qrace "github.com/qrace-org/qrace-go"
 )
 
 func main() {
@@ -138,7 +138,7 @@ import (
 	"log"
 	"math"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	qrace "github.com/qrace-org/qrace-go"
 )
 
 func main() {
@@ -170,7 +170,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	qrace "github.com/qrace-org/qrace-go"
 )
 
 func main() {
@@ -229,7 +229,7 @@ import (
 	"sync"
 	"time"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	qrace "github.com/qrace-org/qrace-go"
 )
 
 func main() {
@@ -272,7 +272,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	qrace "github.com/qrace-org/qrace-go"
 )
 
 func main() {
@@ -334,7 +334,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	qrace "github.com/qrace-org/qrace-go"
 )
 
 func main() {
@@ -388,7 +388,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	qrace "github.com/qrace-org/qrace-go"
 )
 
 func main() {
@@ -458,7 +458,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	qrace "github.com/qrace-org/qrace-go"
 )
 
 func main() {
@@ -512,7 +512,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	qrace "github.com/qrace-org/qrace-go"
 )
 
 func main() {
@@ -603,7 +603,7 @@ import (
 	"errors"
 	"fmt"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	qrace "github.com/qrace-org/qrace-go"
 )
 
 func main() {

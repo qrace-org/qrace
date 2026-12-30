@@ -25,8 +25,8 @@ import (
 	"path/filepath"
 	"sort"
 
-	tuner "github.com/qrace-org/qrace/qrace-tuner/bindings/go"
-	"github.com/qrace-org/qrace/qrace-tuner/bindings/go/twin"
+	"github.com/qrace-org/qrace-go/tuner"
+	"github.com/qrace-org/qrace-go/tuner/twin"
 )
 
 const cluster = "cluster0"

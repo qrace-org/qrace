@@ -23,9 +23,9 @@ import (
 
 	"maps"
 
-	control "github.com/qrace-org/qrace/qrace-control/bindings/go"
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/qblox"
-	sched "github.com/qrace-org/qrace/qrace-control/bindings/go/schedule"
+	"github.com/qrace-org/qrace-go/control"
+	"github.com/qrace-org/qrace-go/control/qblox"
+	sched "github.com/qrace-org/qrace-go/control/schedule"
 )
 
 const examples = "../../../crates/interface/rust/examples/data/"

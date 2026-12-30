@@ -13,9 +13,9 @@
 package qblox
 
 import (
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/internal/ffi"
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/qasm"
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/schedule"
+	"github.com/qrace-org/qrace-go/control/internal/ffi"
+	"github.com/qrace-org/qrace-go/control/qasm"
+	"github.com/qrace-org/qrace-go/control/schedule"
 )
 
 // CompileJSON compiles as Compile does, and returns the JSON the library wrote before it is read

@@ -23,7 +23,7 @@ import (
 	"slices"
 	"unsafe"
 
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/internal/input"
+	"github.com/qrace-org/qrace-go/control/internal/input"
 )
 
 // cMemory is C memory that the values of a call are laid out in: a C struct may not point to Go

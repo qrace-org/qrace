@@ -13,8 +13,8 @@
 package qblox
 
 import (
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/internal/ffi"
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/qasm"
+	"github.com/qrace-org/qrace-go/control/internal/ffi"
+	"github.com/qrace-org/qrace-go/control/qasm"
 )
 
 // OutputType is the type an output of a program is declared with, or the type of its

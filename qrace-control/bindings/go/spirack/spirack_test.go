@@ -19,9 +19,9 @@ import (
 	"testing"
 	"time"
 
-	control "github.com/qrace-org/qrace/qrace-control/bindings/go"
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/internal/testutils"
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/spirack"
+	"github.com/qrace-org/qrace-go/control"
+	"github.com/qrace-org/qrace-go/control/internal/testutils"
+	"github.com/qrace-org/qrace-go/control/spirack"
 )
 
 const (

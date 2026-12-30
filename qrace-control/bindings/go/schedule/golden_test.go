@@ -15,7 +15,7 @@ package schedule_test
 import (
 	"testing"
 
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/schedule"
+	"github.com/qrace-org/qrace-go/control/schedule"
 )
 
 // The schedules of bindings/python/tests/test_golden_schedules.py are written there.

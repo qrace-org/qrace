@@ -22,7 +22,7 @@ import (
 	"slices"
 	"unsafe"
 
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/internal/input"
+	"github.com/qrace-org/qrace-go/control/internal/input"
 )
 
 // ValuesKind is which of a Result's slices hold its values.

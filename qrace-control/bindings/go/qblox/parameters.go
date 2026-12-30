@@ -13,8 +13,8 @@
 package qblox
 
 import (
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/internal/ffi"
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/internal/input"
+	"github.com/qrace-org/qrace-go/control/internal/ffi"
+	"github.com/qrace-org/qrace-go/control/internal/input"
 )
 
 // ModuleParameter is a setting of a module that is one number. The zero value is none, and is

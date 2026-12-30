@@ -17,9 +17,9 @@ import (
 	"reflect"
 	"testing"
 
-	control "github.com/qrace-org/qrace/qrace-control/bindings/go"
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/qasm"
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/qblox"
+	"github.com/qrace-org/qrace-go/control"
+	"github.com/qrace-org/qrace-go/control/qasm"
+	"github.com/qrace-org/qrace-go/control/qblox"
 )
 
 func TestOutputsAreWorkedOutFromTheBitsOfEachRepetition(t *testing.T) {

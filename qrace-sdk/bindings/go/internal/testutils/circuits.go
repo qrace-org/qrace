@@ -14,7 +14,7 @@
 // Package testutils has what the tests share.
 package testutils
 
-import qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+import qrace "github.com/qrace-org/qrace-go"
 
 // MakeBellPair makes a circuit whose two qubits are measured alike.
 func MakeBellPair() *qrace.QuantumCircuit {

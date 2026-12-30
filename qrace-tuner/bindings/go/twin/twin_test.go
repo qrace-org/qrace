@@ -19,8 +19,8 @@ import (
 	"strings"
 	"testing"
 
-	tuner "github.com/qrace-org/qrace/qrace-tuner/bindings/go"
-	"github.com/qrace-org/qrace/qrace-tuner/bindings/go/twin"
+	"github.com/qrace-org/qrace-go/tuner"
+	"github.com/qrace-org/qrace-go/tuner/twin"
 )
 
 var chip = filepath.Join("..", "..", "..", "crates", "tuner", "tests", "chips", "two_transmons")

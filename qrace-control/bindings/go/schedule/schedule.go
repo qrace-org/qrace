@@ -14,7 +14,7 @@
 package schedule
 
 import (
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/internal/ffi"
+	"github.com/qrace-org/qrace-go/control/internal/ffi"
 )
 
 // CompileToDevice compiles a schedule of gates and pulse-level operations to a timed

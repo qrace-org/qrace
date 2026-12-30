@@ -10,7 +10,7 @@ import (
 	"log"
 	"time"
 
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/qblox"
+	"github.com/qrace-org/qrace-go/control/qblox"
 )
 
 func main() {
@@ -59,14 +59,14 @@ cd bindings/go
 go run ./examples/run_sequence <address> <slot> <sequencer> <sequence file>
 ```
 
-The module path, `github.com/qrace-org/qrace/qrace-control/bindings/go`, is provisional. Until the
+The module path, `github.com/qrace-org/qrace-go/control`, is provisional. Until the
 module is published, use it from another module with a `replace` directive that points at the
 checkout:
 
 ```
-require github.com/qrace-org/qrace/qrace-control/bindings/go v0.0.0
+require github.com/qrace-org/qrace-go/control v0.0.0
 
-replace github.com/qrace-org/qrace/qrace-control/bindings/go => /path/to/qrace-control/bindings/go
+replace github.com/qrace-org/qrace-go/control => /path/to/qrace-control/bindings/go
 ```
 
 ## The API
@@ -161,7 +161,7 @@ and an array with `qasm.Bools`, `qasm.Ints` or `qasm.Floats`, given its values w
 dimension varying fastest, and its dimensions if it has more than one:
 `"places": qasm.Ints([]int64{0, 1, 3, 2}, 2, 2)`. The zero `qasm.Input` holds none, and is refused.
 
-In the package `github.com/qrace-org/qrace/qrace-control/bindings/go/qasm`, `qasm.Parse(program)`
+In the package `github.com/qrace-org/qrace-go/control/qasm`, `qasm.Parse(program)`
 returns the [syntax tree](./openqasm.md#the-syntax-tree), as JSON text, and
 `qasm.ConvertToSchedule(program)` the [`schedule.Schedule`](./schedule.md) the program is, to be run
 once: `Repetitions` of the options, or `schedule.WithRepetitions(n)`, says how many times it is
@@ -171,7 +171,7 @@ run otherwise.
 
 ## Set an SPI rack
 
-The package `github.com/qrace-org/qrace/qrace-control/bindings/go/spirack` sets and reads the currents
+The package `github.com/qrace-org/qrace-go/control/spirack` sets and reads the currents
 and voltages of a [Qblox SPI rack](./spi-rack.md).
 
 ```go
@@ -346,7 +346,7 @@ each, named as in qrace-control: `ReferenceSource` (`ReferenceInternal`, `Refere
 none of the constants.
 
 `schedule.CompileToDevice(schedule, deviceConfig)`, in the package
-`github.com/qrace-org/qrace/qrace-control/bindings/go/schedule`, compiles a [`Schedule`](./schedule.md) of
+`github.com/qrace-org/qrace-go/control/schedule`, compiles a [`Schedule`](./schedule.md) of
 gates to a `TimedSchedule` with a [`DeviceConfig`](./device-configuration.md), which `qblox.Compile`
 takes.
 
@@ -375,7 +375,7 @@ Package `twin` starts the [twin](./twin.md), a chip behind an emulated cluster a
 tests:
 
 ```go
-import "github.com/qrace-org/qrace/qrace-control/bindings/go/twin"
+import "github.com/qrace-org/qrace-go/control/twin"
 
 chip, err := twin.ReadChip("chip.toml") // or ParseChip(text, control.TOML), or a twin.Chip of its own
 if err != nil {
@@ -412,7 +412,7 @@ Every failure is a `*control.Error` with a `Kind` and a `Message`, and with the 
 the `Column` of a program it is at, from 1, or 0. Package `qrace-control` is the module's root:
 
 ```go
-import control "github.com/qrace-org/qrace/qrace-control/bindings/go"
+import "github.com/qrace-org/qrace-go/control"
 
 var controlError *control.Error
 if errors.As(err, &controlError) && controlError.Kind == control.Timeout {

@@ -41,7 +41,7 @@ import (
 	"fmt"
 	"log"
 
-	cloud "github.com/qrace-org/qrace/qrace-cloud/bindings/go"
+	"github.com/qrace-org/qrace-go/cloud"
 )
 
 const config = `

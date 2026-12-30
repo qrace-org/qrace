@@ -19,8 +19,8 @@ import (
 	"sync"
 	"testing"
 
-	control "github.com/qrace-org/qrace/qrace-control/bindings/go"
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/schedule"
+	"github.com/qrace-org/qrace-go/control"
+	"github.com/qrace-org/qrace-go/control/schedule"
 )
 
 func newBuilder(t *testing.T, name string, repetitions uint32) *schedule.Builder {

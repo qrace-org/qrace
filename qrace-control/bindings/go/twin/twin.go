@@ -33,8 +33,8 @@ import (
 	"sync"
 	"unsafe"
 
-	control "github.com/qrace-org/qrace/qrace-control/bindings/go"
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/internal/input"
+	"github.com/qrace-org/qrace-go/control"
+	"github.com/qrace-org/qrace-go/control/internal/input"
 )
 
 var moduleTypes = map[ModuleType]C.QraceTwinModuleType{

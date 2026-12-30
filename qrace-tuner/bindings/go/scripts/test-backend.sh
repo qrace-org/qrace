@@ -30,8 +30,8 @@ trap 'rm -rf "$work_dir"' EXIT
 cp "$repository_dir"/examples/minimal-backend/go/* "$work_dir"
 cd "$work_dir"
 go mod edit \
-    -replace "github.com/qrace-org/qrace/qrace-tuner/bindings/go=$go_dir" \
-    -replace "github.com/qrace-org/qrace/qrace-control/bindings/go=$control_dir/bindings/go"
+    -replace "github.com/qrace-org/qrace-go/tuner=$go_dir" \
+    -replace "github.com/qrace-org/qrace-go/control=$control_dir/bindings/go"
 go mod tidy
 go vet .
 go build -o backend .

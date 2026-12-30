@@ -51,8 +51,11 @@ PROSE = (".md", ".svg")
 # A path into a component's folder: `qrace-sdk/x`, `/qrace-sdk`, `.join("qrace-sdk")` or `/ "qrace-sdk"`.
 PATH_ACROSS = re.compile(r"""\b(qrace-[a-z]+)/|(?:/|join\(["']|/ ["'])(qrace-[a-z]+)(?![a-z-])""")
 
-# Names that only look like a path: a Go module's and a Java package's, which start with the owner's address, and the
-# folder a Swift package was unpacked into, which is the package's name.
+# A package of the one Go module: `qrace-go/control/qblox` is in the folder of a component, and `qrace-go` is the SDK.
+GO_PACKAGE = re.compile(r"/qrace-go(?![\w-])(?:/(control|tuner|cloud)\b)?")
+
+# Names that only look like a path: a Java package's, which starts with the owner's address, and the folder a Swift package
+# was unpacked into, which is the package's name.
 NAMES = re.compile(r"""qrace-org/(?:qrace/)?qrace-|\.package\(path: "[./]*qrace-""")
 
 
@@ -183,6 +186,9 @@ def _check_source(file: Path, component: str, root: Path) -> list[str]:
         for used in {name for names in PATH_ACROSS.findall(NAMES.sub("", line)) for name in names}:
             if used in ALLOWED and used != component:
                 problems.append(f"{file.relative_to(root)}:{number}: names a path into {used}")
+        for used in {f"qrace-{name or 'sdk'}" for name in GO_PACKAGE.findall(line)}:
+            if used != component and used not in ALLOWED[component]:
+                problems.append(f"{file.relative_to(root)}:{number}: {component} may not depend on {used}")
     return problems
 
 

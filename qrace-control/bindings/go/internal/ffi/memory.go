@@ -23,7 +23,7 @@ import (
 	"strings"
 	"unsafe"
 
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/internal/input"
+	"github.com/qrace-org/qrace-go/control/internal/input"
 )
 
 // arena is C memory for what a call takes that holds pointers of its own, which C cannot be
