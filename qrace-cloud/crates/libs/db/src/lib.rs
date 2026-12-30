@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The database of a cloud: SQLite for a small one, PostgreSQL for one that runs on several machines.
+//! The database of a cloud: SQLite for a small one, PostgreSQL for a busy one.
 //!
 //! The same statements run on both. So a table has columns of `TEXT`, `BIGINT`, `DOUBLE PRECISION` and `BLOB`/`BYTEA` only:
 //! a time is a `BIGINT` of milliseconds since 1970, and what is true or false is a `BIGINT` of 1 or 0.

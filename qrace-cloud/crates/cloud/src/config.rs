@@ -16,6 +16,7 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
 
 use qrace_cloud_accounts::login::ProviderConfig;
+use qrace_cloud_devices::DeviceConfig;
 use serde::Deserialize;
 use url::Url;
 
@@ -28,6 +29,9 @@ pub struct Config {
     /// The providers that people sign in with. Without one, nobody can.
     #[serde(default)]
     pub logins: Vec<ProviderConfig>,
+    /// The devices whose backends may connect to it.
+    #[serde(default)]
+    pub devices: Vec<DeviceConfig>,
     #[serde(default)]
     pub accounts: Accounts,
     #[serde(default)]
@@ -48,6 +52,8 @@ pub struct Server {
     pub trusted_proxies: Vec<IpAddr>,
     /// The folder of the web pages it serves beside the API, if any.
     pub pages: Option<PathBuf>,
+    /// The file of its private key, which signs what it asks of the devices. If there is no such file, it makes one.
+    pub private_key: Option<PathBuf>,
 }
 
 /// Where a cloud keeps what it knows.
@@ -96,6 +102,10 @@ pub enum ConfigError {
          let server.address be one of this machine only, or put a proxy with a certificate in front and name its URL"
     )]
     Unencrypted(Url),
+    #[error(
+        "a cloud with devices needs a key to sign what it asks of them: name its file in server.private_key"
+    )]
+    NoKey,
 }
 
 impl Config {
@@ -120,6 +130,9 @@ impl Config {
         let server = &config.server;
         if server.url.scheme() != "https" && !server.address.ip().is_loopback() {
             return Err(ConfigError::Unencrypted(server.url.clone()));
+        }
+        if !config.devices.is_empty() && server.private_key.is_none() {
+            return Err(ConfigError::NoKey);
         }
         Ok(config)
     }
@@ -182,7 +195,7 @@ mod tests {
     fn the_example_has_the_defaults() {
         let config = Config::parse(include_str!("../../../examples/cloud.toml")).unwrap();
 
-        assert_eq!(config.logins.len(), 2);
+        assert_eq!((config.logins.len(), config.devices.len()), (2, 1));
         assert_eq!(
             format!("{:?}", config.limits),
             format!("{:?}", Limits::default())

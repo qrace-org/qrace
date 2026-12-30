@@ -12,6 +12,7 @@
 
 //! A cloud for one test, and what is asked of it.
 
+pub mod backend;
 pub mod browser;
 
 use std::net::SocketAddr;
@@ -24,6 +25,7 @@ use http_body_util::BodyExt;
 use qrace_cloud::{Cloud, Config};
 use qrace_cloud_test_db::TestDatabase;
 use tempfile::TempDir;
+use tokio::net::TcpListener;
 use tower::ServiceExt;
 
 const CLIENT: ([u8; 4], u16) = ([203, 0, 113, 7], 50000);
@@ -74,6 +76,15 @@ impl TestCloud {
         let file = self.folder.path().join(name);
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
         std::fs::write(file, text).unwrap();
+    }
+
+    /// Serves the cloud on a port too, as a WebSocket needs, and gives its address.
+    pub async fn serve(&self) -> SocketAddr {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let router = self.router.clone();
+        tokio::spawn(async move { axum::serve(listener, router).await });
+        address
     }
 
     pub async fn send(&self, request: Request<Body>) -> Answer {

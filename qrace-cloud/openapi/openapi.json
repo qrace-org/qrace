@@ -180,6 +180,159 @@
         }
       }
     },
+    "/calibrations/{name}": {
+      "get": {
+        "tags": [
+          "devices"
+        ],
+        "summary": "Gets what the last calibration of a device found.",
+        "operationId": "get_calibration",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "description": "The name of the device",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Calibration"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/devices": {
+      "get": {
+        "tags": [
+          "devices"
+        ],
+        "summary": "Lists the devices, by name.",
+        "operationId": "list_devices",
+        "parameters": [
+          {
+            "name": "skip",
+            "in": "query",
+            "description": "How many to leave out at the start.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "default": 0,
+              "minimum": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many to give.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_Device"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/devices/{name}": {
+      "get": {
+        "tags": [
+          "devices"
+        ],
+        "summary": "Gets a device.",
+        "operationId": "get_device",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Device"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": [
@@ -668,6 +821,35 @@
         }
       }
     },
+    "/public-key": {
+      "get": {
+        "tags": [
+          "devices"
+        ],
+        "summary": "Gets the public key of the cloud, which a backend needs to know that a request is from it.",
+        "operationId": "get_public_key",
+        "responses": {
+          "200": {
+            "content": {
+              "application/x-pem-file": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/tokens": {
       "get": {
         "tags": [
@@ -947,6 +1129,57 @@
   },
   "components": {
     "schemas": {
+      "Calibration": {
+        "type": "object",
+        "description": "What the last calibration of a device found. Each value is an object with `value`, `unit` and `date`.",
+        "required": [
+          "name",
+          "version",
+          "last_calibrated",
+          "qubits"
+        ],
+        "properties": {
+          "couplers": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object"
+            },
+            "description": "The values of each coupler, by name."
+          },
+          "last_calibrated": {
+            "type": "string",
+            "description": "When it was calibrated, in ISO 8601."
+          },
+          "name": {
+            "type": "string",
+            "description": "The name of the device."
+          },
+          "qubits": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "The values of each qubit, by name."
+          },
+          "resonators": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object"
+            },
+            "description": "The values of each readout resonator, by name."
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": {}
+      },
       "CreatedToken": {
         "allOf": [
           {
@@ -966,6 +1199,39 @@
           }
         ],
         "description": "A token, with the secret that is shown this once."
+      },
+      "Device": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Properties"
+          },
+          {
+            "type": "object",
+            "required": [
+              "is_online",
+              "is_switched_off"
+            ],
+            "properties": {
+              "is_online": {
+                "type": "boolean",
+                "description": "Whether it takes jobs now."
+              },
+              "is_switched_off": {
+                "type": "boolean",
+                "description": "Whether its operators have switched it off."
+              },
+              "last_online": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time",
+                "description": "When it last did, if it does not now."
+              }
+            }
+          }
+        ],
+        "description": "A device."
       },
       "ErrorBody": {
         "type": "object",
@@ -1080,6 +1346,62 @@
           }
         },
         "additionalProperties": false
+      },
+      "Page_Device": {
+        "type": "object",
+        "description": "A part of a list.",
+        "required": [
+          "skip",
+          "limit",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Properties"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "is_online",
+                    "is_switched_off"
+                  ],
+                  "properties": {
+                    "is_online": {
+                      "type": "boolean",
+                      "description": "Whether it takes jobs now."
+                    },
+                    "is_switched_off": {
+                      "type": "boolean",
+                      "description": "Whether its operators have switched it off."
+                    },
+                    "last_online": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time",
+                      "description": "When it last did, if it does not now."
+                    }
+                  }
+                }
+              ],
+              "description": "A device."
+            },
+            "description": "Fewer than `limit` at the end of the list."
+          },
+          "limit": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "skip": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
       },
       "Page_Project": {
         "type": "object",
@@ -1370,6 +1692,103 @@
         },
         "additionalProperties": false
       },
+      "Properties": {
+        "type": "object",
+        "description": "What a device is, as its backend tells. What this version of the cloud does not know is passed on as it came.",
+        "required": [
+          "name",
+          "version",
+          "number_of_qubits",
+          "is_simulator",
+          "basis_gates",
+          "coupling_map",
+          "coordinates",
+          "open_pulse"
+        ],
+        "properties": {
+          "basis_gates": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The names of its gates."
+          },
+          "coordinates": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": false,
+              "prefixItems": [
+                {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                {
+                  "type": "integer",
+                  "format": "int64"
+                }
+              ]
+            },
+            "description": "Where each qubit is on the chip."
+          },
+          "coupling_map": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": false,
+              "prefixItems": [
+                {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                },
+                {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                }
+              ]
+            },
+            "description": "The pairs of qubits that have a gate, by their indices."
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_simulator": {
+            "type": "boolean",
+            "description": "Whether it simulates a chip."
+          },
+          "name": {
+            "type": "string"
+          },
+          "number_of_qubits": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "open_pulse": {
+            "type": "boolean",
+            "description": "Whether its jobs may have pulses of their own."
+          },
+          "pulse_limits": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PulseLimits"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": {}
+      },
       "Provider": {
         "type": "object",
         "description": "A way to sign in.",
@@ -1385,6 +1804,74 @@
           "title": {
             "type": "string",
             "description": "What people know it as."
+          }
+        }
+      },
+      "PulseLimits": {
+        "type": "object",
+        "description": "What the pulses of a job may be. A kind of frame that is left out of a limit by kind may not be played on.",
+        "required": [
+          "max_amplitude",
+          "max_frequency_offset",
+          "max_energy_per_shot",
+          "max_energy_per_job",
+          "max_pulse_duration",
+          "max_samples_per_waveform",
+          "max_capture_duration"
+        ],
+        "properties": {
+          "max_amplitude": {
+            "type": "object",
+            "description": "The largest amplitude by kind of frame, as a fraction of full scale.",
+            "additionalProperties": {
+              "type": "number",
+              "format": "double"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "max_capture_duration": {
+            "type": "number",
+            "format": "double",
+            "description": "The seconds of one capture."
+          },
+          "max_energy_per_job": {
+            "type": "object",
+            "description": "The energy on one frame in the whole job, by kind of frame, in seconds at full scale squared.",
+            "additionalProperties": {
+              "type": "number",
+              "format": "double"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "max_energy_per_shot": {
+            "type": "object",
+            "description": "The energy on one frame in one shot, by kind of frame, in seconds at full scale squared.",
+            "additionalProperties": {
+              "type": "number",
+              "format": "double"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "max_frequency_offset": {
+            "type": "number",
+            "format": "double",
+            "description": "How far a frame may move from its calibrated frequency, in hertz."
+          },
+          "max_pulse_duration": {
+            "type": "number",
+            "format": "double",
+            "description": "The seconds of a circuit's pulses in one shot."
+          },
+          "max_samples_per_waveform": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
           }
         }
       },

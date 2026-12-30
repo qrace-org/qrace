@@ -37,9 +37,14 @@ pub struct Browser<'a> {
 
 impl SharedCloud {
     pub async fn start() -> Self {
+        Self::start_with("").await
+    }
+
+    /// Starts a cloud with more settings.
+    pub async fn start_with(more: &str) -> Self {
         let provider = TestProvider::start(get_person("nobody")).await;
         let settings = format!(
-            "accounts.admins = [\"Root@example.com\"]\naccounts.qpu_seconds = 60\n[[logins]]\nname = \"university\"\n\
+            "accounts.admins = [\"Root@example.com\"]\naccounts.qpu_seconds = 60\n{more}[[logins]]\nname = \"university\"\n\
              title = \"The University\"\nkind = \"openid\"\nissuer = \"{}\"\nclient_id = \"{CLIENT_ID}\"\n\
              client_secret = \"{CLIENT_SECRET}\"",
             provider.url

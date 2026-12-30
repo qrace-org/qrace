@@ -14,6 +14,7 @@ publish = false
 axum = { version = "0.8", default-features = false, features = ["form", "http1", "http2", "json", "query", "tokio"] }
 chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }
 qrace-cloud-accounts = { path = "crates/services/accounts" }
+qrace-cloud-devices = { path = "crates/services/devices" }
 qrace-cloud-db = { path = "crates/libs/db" }
 qrace-cloud-test-login = { path = "crates/libs/test-login" }
 qrace-cloud-test-db = { path = "crates/libs/test-db" }
@@ -28,6 +29,10 @@ tracing = "0.1"
 url = { version = "2", features = ["serde"] }
 utoipa = { version = "6", features = ["chrono"] }
 uuid = { version = "1", features = ["v4"] }
+
+# Without it, a test that makes a key takes most of a minute.
+[profile.dev.package.num-bigint-dig]
+opt-level = 3
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

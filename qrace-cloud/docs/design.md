@@ -7,14 +7,14 @@ from their programs. It gives each circuit to the backend of the device it is fo
 
 ## Who opens a connection to whom
 
-Everyone connects to the cloud, and the cloud to no one. A laboratory's backend connects out to it (*to come*), so the
-laboratory opens no port and its network stays closed. Circuits and results pass through the cloud.
+Everyone connects to the cloud, and the cloud to no one. A laboratory's backend connects out to it, so the laboratory opens
+no port and its network stays closed. Circuits and results pass through the cloud (*to come*).
 
 | Who | Shows who they are with |
 | --- | --- |
 | A person in a browser | a login with their organization, over OAuth2 or OpenID. The cloud keeps no password |
 | A person's program | a token, which they made in their browser, for one project |
-| A backend | a signature with its own key (*to come*) |
+| A backend | a signature with its device's key, which is taken once, for five minutes |
 
 ## People, projects and tokens
 
@@ -23,6 +23,22 @@ laboratory opens no port and its network stays closed. Circuits and results pass
   its members, and an administrator on its time. Each user has a project of their own as well.
 - A **token** of a user is for one project, and does nothing but run its jobs. One that is for no project does what its user
   may do, for scripts; but neither makes other tokens.
+
+## Devices
+
+The backend of a device opens two kinds of WebSockets:
+
+- **Its events**, at `/api/v1/devices/ws/<device>`. They say what the device is, what its last calibration found, whether it is
+  switched off, and how its jobs go. The cloud answers each. A backend sends one again until it is answered, so one that comes
+  twice does nothing the second time.
+- **Its link**, at `/api/v1/devices/links/<device>`. On it the cloud sends requests, which the backend answers as if they had
+  come over HTTP. The cloud signs each with its own key, so a backend does nothing that its cloud did not ask.
+
+A device is **online** while it has a link and is not switched off. A link on which nothing was heard for a minute is lost, and
+the backend opens another. What was asked meanwhile may or may not have been done, so whoever asked must be able to ask again.
+
+What goes over them is described [with the backend](../../qrace-backend/docs/cloud.md). A cloud is one process, since a link
+belongs to the process it was opened to.
 
 ## Safe on the open internet
 
@@ -33,7 +49,8 @@ laboratory opens no port and its network stays closed. Circuits and results pass
 - **Whom a request is from** is believed of the proxies in `server.trusted_proxies` only.
 - **The log** has each request's address, method and path, but not what follows the `?`, which may be a secret. An address is
   personal data: keep the log no longer than you need it.
-- **A stolen database opens nothing.** Of tokens and sessions it has only hashes.
+- **A stolen database opens nothing.** Of tokens and sessions it has only hashes, and the cloud's key is a file beside it.
+- **A laboratory that is taken over speaks for its own devices only.** Each has a key of its own.
 - **Other sites cannot act for a user.** A change that a browser asks for has to come from the cloud's own address, and a login
   has to end in the browser where it began.
 - **What one may not see is not there.** The answer is that of something that does not exist. A test asks every route as a
@@ -55,6 +72,7 @@ to come in the repository `qrace-ui`.
 | --- | --- | --- |
 | `crates/cloud` | `qrace-cloud` | The library and the program: configuration, limits, the API |
 | `crates/services/accounts` | `qrace-cloud-accounts` | Users, logins, projects and tokens |
+| `crates/services/devices` | `qrace-cloud-devices` | Devices, calibrations and the links to their backends |
 | `crates/libs/db` | `qrace-cloud-db` | The database and its tables, in SQLite or PostgreSQL |
 | `crates/libs/test-db` | `qrace-cloud-test-db` | A database for each test |
 | `crates/libs/test-login` | `qrace-cloud-test-login` | A provider that signs in whom a test says |

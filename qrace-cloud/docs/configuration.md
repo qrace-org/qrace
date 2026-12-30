@@ -32,3 +32,22 @@ An email counts only if the provider has checked that it is the person's:
   email there gets the account here, so set it only for a provider you trust as much as the others.
 
 `accounts.admins` names the first administrators. They make others, over the API.
+
+## Devices
+
+Each `[[devices]]` is a device whose backend may connect:
+
+1. Name a file in `server.private_key`. The cloud makes its key there when it starts for the first time. Keep a copy: with
+   another key, every backend has to be told.
+2. Get the public key of the device from its operators, in a way that lets you know it is theirs, and name its file:
+
+   ```toml
+   [[devices]]
+   name = "loke"
+   public_key = "/etc/qrace-cloud/loke.pem"
+   ```
+
+3. Restart the cloud. Its operators get the cloud's public key from `https://cloud.example.com/api/v1/public-key`, and
+   [set up their backend](../../qrace-backend/docs/cloud.md).
+
+A device that is taken out of the file is not shown any more, and its backend is refused.

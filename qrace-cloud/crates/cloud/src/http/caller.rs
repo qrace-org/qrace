@@ -25,6 +25,16 @@ use crate::error::ApiError;
 
 const SAFE_METHODS: [Method; 3] = [Method::GET, Method::HEAD, Method::OPTIONS];
 
+/// A user, in their browser or by a program with any of their tokens.
+#[derive(Debug, Clone)]
+pub struct SignedIn {
+    pub user: User,
+    /// The project that their token is for, if it is for one.
+    pub project_id: Option<String>,
+    /// Whether they are in a browser that is signed in.
+    pub is_browser: bool,
+}
+
 /// A user, in their browser or by a program with a token that is for no project.
 #[derive(Debug, Clone)]
 pub struct Caller {
@@ -41,7 +51,7 @@ pub struct Admin(pub User);
 #[derive(Debug, Clone)]
 pub struct Browser(pub User);
 
-impl FromRequestParts<Arc<Shared>> for Caller {
+impl FromRequestParts<Arc<Shared>> for SignedIn {
     type Rejection = ApiError;
 
     async fn from_request_parts(parts: &mut Parts, shared: &Arc<Shared>) -> Result<Self, ApiError> {
@@ -51,13 +61,9 @@ impl FromRequestParts<Arc<Shared>> for Caller {
                 .find_owner(secret)
                 .await?
                 .ok_or(ApiError::Unknown)?;
-            if owner.project_id.is_some() {
-                let message =
-                    "this token is for the jobs of a project: ask with one that is for no project";
-                return Err(ApiError::Forbidden(message.to_owned()));
-            }
             return Ok(Self {
                 user: owner.user,
+                project_id: owner.project_id,
                 is_browser: false,
             });
         }
@@ -71,7 +77,25 @@ impl FromRequestParts<Arc<Shared>> for Caller {
             .ok_or(ApiError::Unknown)?;
         Ok(Self {
             user,
+            project_id: None,
             is_browser: true,
+        })
+    }
+}
+
+impl FromRequestParts<Arc<Shared>> for Caller {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, shared: &Arc<Shared>) -> Result<Self, ApiError> {
+        let signed_in = SignedIn::from_request_parts(parts, shared).await?;
+        if signed_in.project_id.is_some() {
+            let message =
+                "this token is for the jobs of a project: ask with one that is for no project";
+            return Err(ApiError::Forbidden(message.to_owned()));
+        }
+        Ok(Self {
+            user: signed_in.user,
+            is_browser: signed_in.is_browser,
         })
     }
 }

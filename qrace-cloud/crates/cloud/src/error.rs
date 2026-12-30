@@ -19,6 +19,7 @@ use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use qrace_cloud_accounts::AccountError;
 use qrace_cloud_db::DbError;
+use qrace_cloud_devices::DeviceError;
 use serde::Serialize;
 use utoipa::ToSchema;
 
@@ -45,6 +46,9 @@ pub enum ApiError {
     /// A server that the cloud needs did not do its part.
     #[error("{0}")]
     BadGateway(String),
+    /// A device cannot be reached now.
+    #[error("{0}")]
+    Unavailable(String),
     #[error("too many requests")]
     TooMany(Duration),
     /// A fault of the cloud, which is logged and not told.
@@ -77,6 +81,32 @@ impl From<AccountError> for ApiError {
     }
 }
 
+impl From<DeviceError> for ApiError {
+    fn from(error: DeviceError) -> Self {
+        match error {
+            DeviceError::NotFound(what) => Self::NotFound(what),
+            DeviceError::Offline | DeviceError::Lost | DeviceError::Silent => {
+                Self::Unavailable(error.to_string())
+            }
+            DeviceError::Refused { status, detail } => match StatusCode::from_u16(status) {
+                // What the user asked for is wrong, and the device says how.
+                Ok(status) if matches!(status.as_u16(), 400 | 404 | 409 | 422 | 503) => {
+                    Self::Rejected(status, detail)
+                }
+                _ => {
+                    tracing::error!("a device refused the cloud with {status}: {detail}");
+                    Self::BadGateway("the device does not do that now".to_owned())
+                }
+            },
+            DeviceError::Unreadable(_) => {
+                tracing::error!("{error}");
+                Self::BadGateway("the device's answer cannot be read".to_owned())
+            }
+            DeviceError::Database(error) => Self::Internal(error),
+        }
+    }
+}
+
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
         let status = match self {
@@ -87,6 +117,7 @@ impl IntoResponse for ApiError {
             Self::Invalid(_) => StatusCode::UNPROCESSABLE_ENTITY,
             Self::Rejected(status, _) => status,
             Self::BadGateway(_) => StatusCode::BAD_GATEWAY,
+            Self::Unavailable(_) => StatusCode::SERVICE_UNAVAILABLE,
             Self::TooMany(_) => StatusCode::TOO_MANY_REQUESTS,
             Self::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
         };

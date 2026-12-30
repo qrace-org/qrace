@@ -55,6 +55,15 @@ impl Part {
     }
 }
 
+impl Part {
+    /// The page of a list that is held whole.
+    pub fn cut<T>(self, all: Vec<T>) -> Page<T> {
+        let skip = usize::try_from(self.skip).unwrap_or(usize::MAX);
+        let limit = usize::try_from(self.limit).unwrap_or_default();
+        self.hold(all.into_iter().skip(skip).take(limit).collect())
+    }
+}
+
 impl<S: Send + Sync> FromRequestParts<S> for Part {
     type Rejection = ApiError;
 

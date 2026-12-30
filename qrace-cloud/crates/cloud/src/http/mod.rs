@@ -13,9 +13,11 @@
 //! The API, and the server that serves it.
 
 mod auth;
+mod backends;
 mod body;
 mod caller;
 mod cookies;
+mod devices;
 mod health;
 mod page;
 mod projects;
@@ -39,9 +41,11 @@ use qrace_cloud_accounts::login::Logins;
 use qrace_cloud_accounts::{AccountError, Projects, Sessions, Tokens, User, Users};
 use qrace_cloud_db::time::to_millis;
 use qrace_cloud_db::{Db, DbError};
+use qrace_cloud_devices::{CloudKey, Devices, Handshakes, KeyError, Links};
 use tokio::net::TcpListener;
 use tower_http::catch_panic::CatchPanicLayer;
 use tower_http::limit::RequestBodyLimitLayer;
+use tower_http::normalize_path::NormalizePath;
 use tower_http::services::{ServeDir, ServeFile};
 use tower_http::set_header::SetResponseHeaderLayer;
 use tower_http::timeout::TimeoutLayer;
@@ -89,6 +93,9 @@ struct Shared {
     users: Users,
     projects: Projects,
     tokens: Tokens,
+    devices: Devices,
+    handshakes: Handshakes,
+    links: Links,
 }
 
 /// Why a cloud does not start, or stopped.
@@ -102,6 +109,11 @@ pub enum StartError {
     /// A login cannot be used as it is configured.
     #[error("the logins: {0}")]
     Logins(String),
+    /// A device cannot be used as it is configured.
+    #[error("the devices: {0}")]
+    Devices(String),
+    #[error("the key of the cloud: {0}")]
+    Key(#[from] KeyError),
     #[error("cannot serve on {0}: {1}")]
     Listen(SocketAddr, std::io::Error),
 }
@@ -145,6 +157,9 @@ impl Cloud {
         };
         let logins = Logins::new(db.clone(), config.logins.clone(), get_callback)
             .map_err(StartError::Logins)?;
+        let device_keys = Devices::read_keys(&config.devices).map_err(StartError::Devices)?;
+        let key = config.server.private_key.as_deref();
+        let key = key.map(CloudKey::read_or_make).transpose()?;
         let shared = Shared {
             requests: Limiter::new(config.limits.requests_per_minute),
             cookies: Cookies::new(&config.server.url),
@@ -156,6 +171,9 @@ impl Cloud {
             users,
             projects: Projects::new(db.clone()),
             tokens: Tokens::new(db.clone()),
+            devices: Devices::new(db.clone(), &config.devices),
+            handshakes: Handshakes::new(device_keys),
+            links: Links::new(key),
             config,
             db,
         };
@@ -171,6 +189,8 @@ impl Cloud {
         let (api, description) = list_routes().split_for_parts();
         let api = api
             .route("/openapi.json", get(async move || Json(description)))
+            .route("/devices/ws/{device}", get(backends::take_events))
+            .route("/devices/links/{device}", get(backends::keep_link))
             .fallback(async || ApiError::NotFound("such path"))
             .layer(RequestBodyLimitLayer::new(limits.max_body_bytes))
             .layer(TimeoutLayer::with_status_code(
@@ -189,10 +209,12 @@ impl Cloud {
             let value = HeaderValue::from_static(value);
             router = router.layer(SetResponseHeaderLayer::if_not_present(name, value));
         }
-        router
+        let router = router
             .layer(CatchPanicLayer::new())
             .layer(middleware::from_fn_with_state(self.shared.clone(), let_in))
-            .with_state(self.shared.clone())
+            .with_state(self.shared.clone());
+        // Around the routes and not on them, as it has to be done before a route is chosen: programs ask for `/devices/`.
+        Router::new().fallback_service(NormalizePath::trim_trailing_slash(router))
     }
 
     /// Serves until `stop` ends, and then answers what it has begun.
@@ -252,6 +274,10 @@ fn list_routes() -> OpenApiRouter<Arc<Shared>> {
         .routes(routes!(projects::remove_member))
         .routes(routes!(tokens::list_tokens, tokens::create_token))
         .routes(routes!(tokens::delete_token))
+        .routes(routes!(devices::list_devices))
+        .routes(routes!(devices::get_device))
+        .routes(routes!(devices::get_calibration))
+        .routes(routes!(devices::get_public_key))
 }
 
 /// Forgets what has ended, from time to time.
