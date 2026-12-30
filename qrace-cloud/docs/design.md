@@ -163,6 +163,19 @@ in `openapi/openapi.json`, where a test keeps it right.
 `server.pages` may name a folder of web pages, which are served beside the API and use nothing else. The official ones will
 be a project of their own, `qrace-ui`.
 
+Such pages have one at `/login`, on which people choose how to sign in. A login that fails leads there, with a code of the
+reason in the address, as `/login?error=expired`. Nothing that the provider wrote goes into the address. The codes are:
+
+| `error` | Why nobody was signed in |
+| --- | --- |
+| `given-up` | The provider sent them back without signing them in, as when they gave up |
+| `expired` | The login was begun in another browser, or more than ten minutes ago |
+| `other-way` | Their email is that of a user who signs in with another provider |
+| `not-allowed` | The cloud does not let them in: their account is closed, their email is not of the `email_domains`, or their provider has not checked it |
+| `provider-failed` | The provider does not answer, or not as it should. The log of the cloud says more |
+
+Without `server.pages`, the answer is an error like that of every other route.
+
 ## Its parts
 
 | Folder | Crate | What it does |

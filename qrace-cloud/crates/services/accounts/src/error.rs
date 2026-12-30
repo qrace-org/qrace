@@ -23,6 +23,12 @@ pub enum AccountError {
     /// The one who asks is known, and may not do it.
     #[error("{0}")]
     Refused(String),
+    /// The login was begun in another browser, or too long ago.
+    #[error("this login was begun elsewhere or too long ago: sign in again")]
+    OldLogin,
+    /// Their email is that of a user who came with another provider.
+    #[error("your email is that of a user who signs in another way: sign in as you did before")]
+    OtherLogin,
     /// It cannot be done as things are.
     #[error("{0}")]
     Conflict(String),

@@ -35,6 +35,7 @@ The first release, 2027.1.0.
 - **qrace-backend** gives the line and the column of an unknown gate, wrong parameters, a wrong qubit or an uncoupled pair, and
   not of faults of syntax alone.
 - **qrace-cloud** says which of one's circuits a chip would not run, in which line and why, before there is a job of them.
+- **qrace-cloud** leads someone whose sign-in failed back to the sign-in page, with the reason, if it serves web pages.
 - **qrace-cloud** takes jobs only for chips that are online, and says of another that it is not available now.
 - All libraries work in Python, JavaScript and TypeScript, Java, C#, C++, Go, R, Swift, Dart, Ruby, Rust and C, with
   [the same capabilities](./docs/src/languages.md).

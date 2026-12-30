@@ -153,7 +153,7 @@ impl Logins {
         let known = self.get(provider)?;
         // Else someone could be made to sign in as another, and send their jobs from that account.
         if back.state != back.kept_state {
-            return Err(refuse_login());
+            return Err(AccountError::OldLogin);
         }
         // Deleted as it is read, so that it is good for once.
         let row = sqlx::query(
@@ -165,7 +165,7 @@ impl Logins {
         .bind(to_millis(Utc::now()))
         .fetch_optional(self.db.pool())
         .await?
-        .ok_or_else(refuse_login)?;
+        .ok_or(AccountError::OldLogin)?;
         let attempt = Attempt {
             state: back.state.to_owned(),
             nonce: row.try_get("nonce")?,
@@ -184,11 +184,4 @@ impl Logins {
             .get(provider)
             .ok_or(AccountError::NotFound("way to sign in"))
     }
-}
-
-/// The answer to a login that was not begun here, or too long ago.
-fn refuse_login() -> AccountError {
-    AccountError::Refused(
-        "this login was begun elsewhere or too long ago: sign in again".to_owned(),
-    )
 }

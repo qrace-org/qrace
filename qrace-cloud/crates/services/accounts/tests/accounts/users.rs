@@ -37,7 +37,7 @@ async fn an_email_opens_an_account_only_for_a_provider_that_is_trusted_with_it()
     let refused = accounts.users.sign_in(&from_elsewhere, false).await;
     let linked = accounts.users.sign_in(&from_elsewhere, true).await.unwrap();
 
-    assert!(matches!(refused, Err(AccountError::Refused(_))));
+    assert!(matches!(refused, Err(AccountError::OtherLogin)));
     assert_eq!(linked.id, ada.id);
 }
 
@@ -54,7 +54,7 @@ async fn an_account_that_an_operator_made_is_that_of_whoever_first_shows_its_ema
 
     assert_eq!(same.id, made.id);
     assert_eq!(first.id, made.id);
-    assert!(matches!(second, Err(AccountError::Refused(_))));
+    assert!(matches!(second, Err(AccountError::OtherLogin)));
 }
 
 #[tokio::test]

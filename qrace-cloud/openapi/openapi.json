@@ -67,6 +67,7 @@
           "auth"
         ],
         "summary": "Takes a browser back from a provider, and signs it in.",
+        "description": "If that fails, a cloud that serves pages sends the browser to `/login?error=<code>`, and one without answers with an\nerror. The code is `given-up`, `expired`, `other-way`, `not-allowed` or `provider-failed`.",
         "operationId": "finish_login",
         "parameters": [
           {
@@ -105,7 +106,7 @@
         ],
         "responses": {
           "303": {
-            "description": "To where the login was to lead"
+            "description": "To where the login was to lead, or back to the sign-in page"
           },
           "403": {
             "content": {
@@ -134,6 +135,7 @@
           "auth"
         ],
         "summary": "Sends a browser to a provider, to sign in.",
+        "description": "If the provider does not answer, a cloud that serves pages sends the browser to `/login?error=provider-failed`, and one\nwithout answers with 502.",
         "operationId": "begin_login",
         "parameters": [
           {
@@ -157,7 +159,7 @@
         ],
         "responses": {
           "303": {
-            "description": "To the provider"
+            "description": "To the provider, or back to the sign-in page"
           },
           "404": {
             "content": {
