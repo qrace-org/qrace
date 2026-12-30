@@ -134,7 +134,11 @@ pub async fn list_bookings(
     Query(which): Query<Which>,
     part: Part,
 ) -> Result<Json<Page<Booking>>, ApiError> {
-    let query = write_query(&which, part, &signed_in);
+    let earliest = match which.since {
+        Some(since) => shared.find_earliest_start(&name, &signed_in, since).await?,
+        None => None,
+    };
+    let query = write_query(&which, earliest, part, &signed_in);
     let request = Request::new("GET", format!("/bookings?{query}"));
     let answer = shared.ask_device(&name, &signed_in, request).await?;
     let page: BackendPage = answer.read_json().await?;
@@ -238,9 +242,7 @@ pub async fn get_booking_rules(
     signed_in: SignedIn,
     Path(name): Path<String>,
 ) -> Result<Json<BookingRules>, ApiError> {
-    let request = Request::new("GET", "/bookings/config");
-    let answer = shared.ask_device(&name, &signed_in, request).await?;
-    let rules: BackendRules = answer.read_json().await?;
+    let rules = shared.get_rules(&name, &signed_in).await?;
     Ok(Json(BookingRules {
         min_length: rules.min_time_slot_length,
         max_length: rules.max_time_slot_length,
@@ -250,14 +252,46 @@ pub async fn get_booking_rules(
     }))
 }
 
-/// The query of a backend's bookings.
-fn write_query(which: &Which, part: Part, asker: &SignedIn) -> String {
+impl Shared {
+    /// Asks a device for its rules of bookings.
+    async fn get_rules(&self, name: &str, asker: &SignedIn) -> Result<BackendRules, ApiError> {
+        let request = Request::new("GET", "/bookings/config");
+        let answer = self.ask_device(name, asker, request).await?;
+        Ok(answer.read_json().await?)
+    }
+
+    /// When a booking that ends at a time or later started at the earliest, if the rules of the device bound it.
+    ///
+    /// A backend of 2027.1.0-rc.5 or before knows no bound of the end, and would list its oldest bookings first.
+    async fn find_earliest_start(
+        &self,
+        name: &str,
+        asker: &SignedIn,
+        end: DateTime<Utc>,
+    ) -> Result<Option<DateTime<Utc>>, ApiError> {
+        let max_length = self.get_rules(name, asker).await?.max_time_slot_length;
+        let max_length = TimeDelta::try_milliseconds((max_length * 1000.0).ceil() as i64);
+        Ok(max_length.and_then(|length| end.checked_sub_signed(length)))
+    }
+}
+
+/// The query of a backend's bookings, of which none starts before the earliest.
+fn write_query(
+    which: &Which,
+    earliest: Option<DateTime<Utc>>,
+    part: Part,
+    asker: &SignedIn,
+) -> String {
     let mut query = Serializer::new(String::new());
     query
         .append_pair("sort", "start_utc")
         .append_pair("skip", &part.skip.to_string())
         .append_pair("limit", &part.limit.to_string());
-    for (field, time) in [("min_end_utc", which.since), ("max_start_utc", which.until)] {
+    for (field, time) in [
+        ("min_start_utc", earliest),
+        ("min_end_utc", which.since),
+        ("max_start_utc", which.until),
+    ] {
         if let Some(time) = time {
             query.append_pair(field, &write_time(time));
         }
