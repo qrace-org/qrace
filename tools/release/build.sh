@@ -66,6 +66,7 @@ pack_libraries() {
 mkdir -p "$1/packages"
 folder=$(cd "$1" && pwd)
 cd "$(dirname "$0")/../.."
+. tools/installed/rust-flags.sh
 build_wheels
 build_cpp_packages
 build_libraries

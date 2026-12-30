@@ -20,8 +20,7 @@ set -eu
 mkdir -p "$1"
 folder=$(cd "$1" && pwd)
 cd "$(dirname "$0")/../.."
-# The programs name their source files without the folders of whoever builds them.
-export RUSTFLAGS="--remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=cargo --remap-path-prefix=$PWD=qrace"
+. tools/installed/rust-flags.sh
 
 cp "$(qrace-sdk/bindings/python/scripts/build-package.sh)" "$folder"
 for component in control tuner; do
