@@ -57,6 +57,16 @@ inline std::vector<Test> cloud_tests() {
             require_equal(1, count_parts(listed, "\"id\":"));
             require_equal(std::string("null"), deleted);
         }},
+        {"circuits are checked before there is a job", [] {
+            const OwnCloud own;
+            const std::string id = get_id(own.cloud.call(
+                "create_project", R"({"name": "Bell pairs", "owner_email": "root@example.com", "qpu_seconds": 60})"));
+            const std::string check = R"({"name": "loke", "project_id": ")" + id +
+                                      R"(", "params": {"circuits": [{"name": "bell", "qasm": "h $0"}], "shots": 1}})";
+
+            require_refused(
+                [&] { own.cloud.call("check_circuits", check); }, ErrorKind::not_found, "there is no device");
+        }},
         {"several threads ask with one client", [] {
             const OwnCloud own;
             std::vector<std::string> answers(4);

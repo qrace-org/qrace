@@ -36,6 +36,23 @@ struct CloudTests {
         }
     }
 
+    @Test("Circuits are checked before there is a job")
+    func checksCircuits() async throws {
+        try await OwnCloud.use { own in
+            let project = try #require(
+                try await own.cloud.call(
+                    "create_project",
+                    ["name": "Bell pairs", "owner_email": "root@example.com", "qpu_seconds": 60]) as? [String: Any])
+            let id = try #require(project["id"] as? String)
+
+            await expectRefused(.notFound, "there is no device") {
+                let params: [String: any Sendable] = ["circuits": [["name": "bell", "qasm": "h $0"]], "shots": 1]
+                _ = try await own.cloud.call(
+                    "check_circuits", ["name": "loke", "project_id": id, "params": params])
+            }
+        }
+    }
+
     @Test("Several tasks ask with one client")
     func asksAtOnce() async throws {
         try await OwnCloud.use { own in

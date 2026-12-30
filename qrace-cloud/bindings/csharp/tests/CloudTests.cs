@@ -39,6 +39,21 @@ public sealed class CloudTests : IDisposable
     }
 
     [Fact]
+    public void Circuits_are_checked_before_there_is_a_job()
+    {
+        using var cloud = own.ConnectAsAdmin();
+        var project = cloud.Call(
+            "create_project", new { name = "Bell pairs", owner_email = OwnCloud.Admin, qpu_seconds = 60 })!;
+        var project_id = (string)project["id"]!;
+        var @params = new { circuits = new[] { new { name = "bell", qasm = "h $0" } }, shots = 1 };
+
+        AssertRefused(
+            ErrorKind.NotFound,
+            "there is no device",
+            () => cloud.Call("check_circuits", new { name = "loke", project_id, @params }));
+    }
+
+    [Fact]
     public void What_a_cloud_gives_goes_into_a_file()
     {
         using var cloud = own.ConnectAsAdmin();

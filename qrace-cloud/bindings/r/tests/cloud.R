@@ -37,6 +37,16 @@ test("a program asks a cloud", with_cloud(function(cloud, own) {
   )
 }))
 
+test("circuits are checked before there is a job", with_cloud(function(cloud, own) {
+  project <- cloud_call(cloud, "create_project", name = "Bell pairs", owner_email = ADMIN, qpu_seconds = 60)
+  params <- list(circuits = list(list(name = "bell", qasm = "h $0")), shots = 1)
+
+  stopifnot(is_refused(
+    cloud_call(cloud, "check_circuits", name = "loke", project_id = project$id, params = params),
+    "not_found", "there is no device"
+  ))
+}))
+
 test("what a cloud gives goes into a file", with_cloud(function(cloud, own) {
   file <- file.path(own$folder, "me.json")
 

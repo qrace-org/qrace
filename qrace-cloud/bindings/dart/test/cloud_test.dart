@@ -47,6 +47,28 @@ Future<void> main() async {
     });
   });
 
+  await test('circuits are checked before there is a job', () {
+    return withCloud((cloud, own) async {
+      final project = await cloud.call('create_project', {
+        'name': 'Bell pairs',
+        'owner_email': admin,
+        'qpu_seconds': 60,
+      });
+      final params = {
+        'circuits': [
+          {'name': 'bell', 'qasm': r'h $0'},
+        ],
+        'shots': 1,
+      };
+
+      await expectRefused(
+        ErrorKind.notFound,
+        () => cloud.call('check_circuits', {'name': 'loke', 'project_id': project['id'], 'params': params}),
+        'there is no device',
+      );
+    });
+  });
+
   await test('what a cloud gives goes into a file', () {
     return withCloud((cloud, own) async {
       final file = File('${own.folder}/me.json');

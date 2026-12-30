@@ -69,6 +69,18 @@ class CloudTests {
     }
 
     @Test
+    void circuits_are_checked_before_there_is_a_job() {
+        try (var server = own.serve(); var cloud = own.connectAsAdmin(server)) {
+            var project = askForMap(cloud, "create_project",
+                Map.of("name", "Bell pairs", "owner_email", OwnCloud.ADMIN, "qpu_seconds", 60));
+            var params = Map.of("circuits", List.of(Map.of("name", "bell", "qasm", "h $0")), "shots", 1);
+            var check = Map.of("name", "loke", "project_id", project.get("id"), "params", params);
+
+            assertRefused(ErrorKind.NOT_FOUND, "there is no device", () -> cloud.call("check_circuits", check));
+        }
+    }
+
+    @Test
     void what_a_cloud_gives_goes_into_a_file() throws IOException {
         try (var server = own.serve(); var cloud = own.connectAsAdmin(server)) {
             Path file = folder.resolve("me.json");
