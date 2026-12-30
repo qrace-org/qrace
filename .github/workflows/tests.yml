@@ -1,5 +1,5 @@
-# Runs the tests that a change can break: `tools/affected` writes them as jobs, as it does for GitLab. "Run workflow" runs
-# everything, and so does a release. Nothing runs on a schedule.
+# Runs the tests that a change can break: `tools/affected` writes them as jobs, as it does for GitLab. For a release the
+# change is what came after the last commit that a release tested. "Run workflow" runs everything. Nothing runs on a schedule.
 name: Tests
 
 on:
@@ -11,6 +11,8 @@ on:
 
 permissions:
   contents: read
+  # To see what a release has tested.
+  actions: read
 
 # A push to a pull request stops the tests of the one before it. Each push to main is tested, for each has its own changes.
 concurrency:
@@ -33,12 +35,16 @@ jobs:
           EVENT: ${{ github.event_name }}:${{ github.ref_type }}
           BEFORE: ${{ github.event.before }}
           TARGET: ${{ github.base_ref }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           case "$EVENT" in
             pull_request:*) set -- --since "origin/$TARGET" ;;
             # The first push to a new repository has no commit before it.
             push:branch)
               if git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then set -- --since "$BEFORE"; else set -- --everything; fi ;;
+            push:tag)
+              tested=$(uv run --project tools tools/release/find_tested.py "$GITHUB_REPOSITORY")
+              if [ -n "$tested" ]; then set -- --since "$tested"; else set -- --everything; fi ;;
             *) set -- --everything ;;
           esac
           uv run --project tools tools/affected "$@"

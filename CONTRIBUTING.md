@@ -84,7 +84,8 @@ write those again.
    the packages for several systems then lack its libraries. Try macOS on a Mac before you push a tag:
    `tools/release/build-macos.sh dist`, then the scripts that `.github/workflows/build.yml` runs after it, except
    `check-pkg.sh`, which adds a user to the system.
-3. Push the tag. After all tests and the builds on Linux it builds for macOS; if no Mac is free, choose "Re-run failed jobs".
+3. Push the tag. It tests what changed since the last commit that a release tested, and builds for all systems at the same
+   time. If no Mac is free, choose "Re-run failed jobs".
    Then the Python packages go to TestPyPI if the repository's variable `SHOULD_PUBLISH_TO_STAGING` is `true`, and to PyPI if
    `SHOULD_PUBLISH_TO_PROD` is, which a release needs. Their tokens are the secrets `TEST_PYPI_API_TOKEN` and
    `PYPI_API_TOKEN`. The other packages and the installers are attached to the release, and
