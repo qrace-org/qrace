@@ -52,8 +52,9 @@ pub struct Server {
     pub trusted_proxies: Vec<IpAddr>,
     /// The folder of the web pages it serves beside the API, if any.
     pub pages: Option<PathBuf>,
-    /// The file of its private key, which signs what it asks of the devices. If there is no such file, it makes one.
-    pub private_key: Option<PathBuf>,
+    /// The folder of what it keeps beside the database: its private key, which it makes, and the files of the jobs.
+    #[serde(default = "get_default_folder")]
+    pub folder: PathBuf,
 }
 
 /// Where a cloud keeps what it knows.
@@ -86,8 +87,14 @@ pub struct Limits {
     pub requests_per_minute: u32,
     /// The largest body of a request, in bytes, but for the file of a job.
     pub max_body_bytes: usize,
-    /// How long a request may take, in seconds.
+    /// The largest file of a job, in bytes.
+    pub max_job_bytes: usize,
+    /// How long a request may take, in seconds, but for one that sends or gets a file.
     pub request_seconds: u64,
+    /// How long one that sends or gets a file may take, in seconds.
+    pub file_seconds: u64,
+    /// The jobs of a project that may wait or run at once.
+    pub open_jobs_per_project: u32,
 }
 
 /// Why a configuration cannot be used.
@@ -102,10 +109,6 @@ pub enum ConfigError {
          let server.address be one of this machine only, or put a proxy with a certificate in front and name its URL"
     )]
     Unencrypted(Url),
-    #[error(
-        "a cloud with devices needs a key to sign what it asks of them: name its file in server.private_key"
-    )]
-    NoKey,
 }
 
 impl Config {
@@ -131,9 +134,6 @@ impl Config {
         if server.url.scheme() != "https" && !server.address.ip().is_loopback() {
             return Err(ConfigError::Unencrypted(server.url.clone()));
         }
-        if !config.devices.is_empty() && server.private_key.is_none() {
-            return Err(ConfigError::NoKey);
-        }
         Ok(config)
     }
 }
@@ -154,9 +154,16 @@ impl Default for Limits {
         Self {
             requests_per_minute: 600,
             max_body_bytes: 1024 * 1024,
-            request_seconds: 30,
+            max_job_bytes: 32 * 1024 * 1024,
+            request_seconds: 60,
+            file_seconds: 600,
+            open_jobs_per_project: 100,
         }
     }
+}
+
+fn get_default_folder() -> PathBuf {
+    PathBuf::from("qrace-cloud")
 }
 
 fn get_default_address() -> SocketAddr {

@@ -1,0 +1,99 @@
+// This code is part of qrace.
+//
+// (C) Copyright Chalmers Next Labs AB 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! The jobs of a database, as time goes by.
+
+use std::os::unix::fs::PermissionsExt;
+
+use chrono::TimeDelta;
+use qrace_cloud_accounts::Projects;
+use qrace_cloud_db::Db;
+use qrace_cloud_jobs::{Delivery, Job, JobError, JobFiles, JobStatus, Jobs, NewJob};
+use qrace_cloud_test_db::TestDatabase;
+
+/// A day less than nothing, so that what was done just now is long ago.
+const PASSED: TimeDelta = TimeDelta::days(-1);
+const DAY: TimeDelta = TimeDelta::days(1);
+
+async fn create(jobs: &Jobs, project_id: &str) -> Job {
+    let new = NewJob {
+        device: "loke",
+        project_id,
+        user_id: "ada",
+        calibration_date: None,
+        is_pulse_allowed: false,
+    };
+    jobs.create(&new, 10).await.unwrap().0
+}
+
+#[tokio::test]
+async fn nobody_else_on_the_machine_reads_the_files() {
+    let folder = tempfile::tempdir().unwrap();
+    let jobs = folder.path().join("cloud/jobs");
+
+    JobFiles::open(&jobs).await.unwrap();
+
+    for made in [
+        "cloud",
+        "cloud/jobs",
+        "cloud/jobs/circuits",
+        "cloud/jobs/data",
+    ] {
+        let mode = folder
+            .path()
+            .join(made)
+            .metadata()
+            .unwrap()
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o777, 0o700, "{made}");
+    }
+}
+
+#[tokio::test]
+async fn a_job_does_not_wait_for_ever() {
+    let database = TestDatabase::create().await;
+    let db = Db::connect(&database.url).await.unwrap();
+    sqlx::query(
+        "INSERT INTO users (id, email, is_admin, is_active, created_at, last_active_at) \
+         VALUES ('ada', 'ada@example.com', 0, 1, 0, 0)",
+    )
+    .execute(db.pool())
+    .await
+    .unwrap();
+    let project = Projects::new(db.clone()).create("p", "", "ada", 1.0).await;
+    let project = project.unwrap().id;
+    let jobs = Jobs::new(db);
+    let without_circuits = create(&jobs, &project).await;
+    let waiting = create(&jobs, &project).await;
+    let delivered = create(&jobs, &project).await;
+    for (job, delivery) in [
+        (&waiting, Delivery::Waiting),
+        (&delivered, Delivery::Delivered),
+    ] {
+        jobs.set_delivery(&job.id, Delivery::Awaited, delivery)
+            .await
+            .unwrap();
+    }
+
+    jobs.give_up_on_old(DAY, DAY).await.unwrap();
+    let is_there = jobs.get(&without_circuits.id).await.is_ok();
+    jobs.give_up_on_old(PASSED, PASSED).await.unwrap();
+
+    assert!(is_there);
+    let gone = jobs.get(&without_circuits.id).await;
+    assert!(matches!(gone, Err(JobError::NotFound("job"))), "{gone:?}");
+    let failed = jobs.get(&waiting.id).await.unwrap();
+    assert_eq!(failed.status, JobStatus::Failed);
+    let status = jobs.get(&delivered.id).await.unwrap().status;
+    assert_eq!(status, JobStatus::Pending);
+}

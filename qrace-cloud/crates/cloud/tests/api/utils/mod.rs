@@ -16,25 +16,32 @@ pub mod backend;
 pub mod browser;
 
 use std::net::SocketAddr;
+use std::path::PathBuf;
 
 use axum::Router;
 use axum::body::Body;
 use axum::extract::connect_info::MockConnectInfo;
-use axum::http::{HeaderMap, Request, StatusCode};
+use axum::http::{HeaderMap, Method, Request, StatusCode};
 use http_body_util::BodyExt;
 use qrace_cloud::{Cloud, Config};
+use qrace_cloud_db::Db;
 use qrace_cloud_test_db::TestDatabase;
+use serde_json::Value;
 use tempfile::TempDir;
 use tokio::net::TcpListener;
 use tower::ServiceExt;
 
+const CLOUD_KEY: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/tests/api/fixtures/cloud-key.pem"
+);
 const CLIENT: ([u8; 4], u16) = ([203, 0, 113, 7], 50000);
 
 /// A cloud with a database of its own, which goes with it.
 pub struct TestCloud {
     router: Router,
     folder: TempDir,
-    _database: TestDatabase,
+    database: TestDatabase,
 }
 
 /// What a cloud answered.
@@ -57,9 +64,11 @@ impl TestCloud {
         let settings = settings.replace("{folder}", folder.path().to_str().unwrap());
         let database = TestDatabase::create().await;
         let config = format!(
-            "database.url = \"{}\"\nserver.url = \"http://127.0.0.1:8012\"\n{settings}",
-            database.url
+            "database.url = \"{}\"\nserver.url = \"http://127.0.0.1:8012\"\nserver.folder = \"{}\"\n{settings}",
+            database.url,
+            folder.path().display()
         );
+        std::fs::copy(CLOUD_KEY, folder.path().join("private-key.pem")).unwrap();
         let cloud = Cloud::start(Config::parse(&config).unwrap()).await.unwrap();
         let router = cloud
             .router()
@@ -67,7 +76,7 @@ impl TestCloud {
         Self {
             router,
             folder,
-            _database: database,
+            database,
         }
     }
 
@@ -102,6 +111,31 @@ impl TestCloud {
     pub async fn get(&self, path: &str) -> Answer {
         self.send(Request::get(path).body(Body::empty()).unwrap())
             .await
+    }
+
+    /// How many files there are below a folder of the cloud's own.
+    pub fn count_files(&self, name: &str) -> usize {
+        let kinds = std::fs::read_dir(self.folder.path().join(name)).unwrap();
+        let count = |kind: PathBuf| std::fs::read_dir(kind).unwrap().count();
+        kinds.map(|kind| count(kind.unwrap().path())).sum()
+    }
+
+    /// Changes the database behind the back of the cloud, as time would.
+    pub async fn run_sql(&self, statement: &'static str) {
+        let db = Db::connect(&self.database.url).await.unwrap();
+        sqlx::query(statement).execute(db.pool()).await.unwrap();
+        db.close().await;
+    }
+
+    /// Asks as a program does, with a token, and sends JSON.
+    pub async fn send_with(&self, token: &str, method: Method, path: &str, body: &Value) -> Answer {
+        let request = Request::builder()
+            .method(method)
+            .uri(path)
+            .header("authorization", format!("Bearer {token}"))
+            .header("content-type", "application/json");
+        let request = request.body(Body::from(body.to_string())).unwrap();
+        self.send(request).await
     }
 
     /// Asks as a program does, with a token.

@@ -16,10 +16,12 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "serd
 qrace-cloud-accounts = { path = "crates/services/accounts" }
 qrace-cloud-devices = { path = "crates/services/devices" }
 qrace-cloud-db = { path = "crates/libs/db" }
+qrace-cloud-jobs = { path = "crates/services/jobs" }
 qrace-cloud-test-login = { path = "crates/libs/test-login" }
 qrace-cloud-test-db = { path = "crates/libs/test-db" }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+# float_roundtrip: what a device measured is given to the last digit.
+serde_json = { version = "1", features = ["float_roundtrip"] }
 # Any: one set of statements for SQLite and PostgreSQL.
 sqlx = { version = "0.9", default-features = false, features = ["any", "macros", "migrate", "postgres", "runtime-tokio", "sqlite", "tls-rustls-ring-native-roots"] }
 tempfile = "3"

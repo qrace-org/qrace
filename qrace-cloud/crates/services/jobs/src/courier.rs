@@ -1,0 +1,318 @@
+// This code is part of qrace.
+//
+// (C) Copyright Chalmers Next Labs AB 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! The way of a job to its device, and of what it measured back.
+
+use std::collections::HashMap;
+use std::convert::Infallible;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use chrono::TimeDelta;
+use qrace_cloud_devices::{Answer, Asker, DeviceError, Links, Request};
+use serde::Deserialize;
+use serde_json::json;
+use uuid::Uuid;
+
+use crate::error::JobError;
+use crate::files::JobFiles;
+use crate::job::{Data, Delivery, Job, JobStatus, JobUpdate};
+use crate::store::Jobs;
+
+/// How often a device with a link is looked after.
+const ROUND: Duration = Duration::from_secs(30);
+/// How long a device may say nothing of a job before it is asked. Its word may have been lost.
+const MAX_SILENCE: TimeDelta = TimeDelta::minutes(10);
+
+/// Takes the circuits of jobs to their devices, and fetches what they measured. All of it can be done twice without harm,
+/// so whatever breaks off is done again.
+#[derive(Debug)]
+pub struct Courier {
+    jobs: Jobs,
+    files: JobFiles,
+    links: Arc<Links>,
+    /// One errand at a time each way for each device, so that its jobs arrive in order and nothing goes twice at once.
+    turns: Mutex<HashMap<(String, Way), Turn>>,
+}
+
+/// Held by the errand whose turn it is.
+type Turn = Arc<tokio::sync::Mutex<()>>;
+
+/// Which way something goes. A large file on its way back holds up no job.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum Way {
+    ToDevice,
+    Back,
+}
+
+/// The answer to `POST /token`.
+#[derive(Deserialize)]
+struct TokenAnswer {
+    /// Encrypted for the cloud.
+    access_token: String,
+}
+
+impl Courier {
+    #[must_use]
+    pub fn new(jobs: Jobs, files: JobFiles, links: Arc<Links>) -> Self {
+        Self {
+            jobs,
+            files,
+            links,
+            turns: Mutex::default(),
+        }
+    }
+
+    /// Looks after a device for as long as this is awaited: while it has a link.
+    pub async fn attend(&self, device: &str) -> Infallible {
+        let mut rounds = tokio::time::interval(ROUND);
+        loop {
+            rounds.tick().await;
+            if let Err(error) = self.do_round(device).await {
+                tracing::warn!("the jobs of {device} wait: {error}");
+            }
+        }
+    }
+
+    /// Keeps the circuits of a job and delivers them. If the device cannot be reached they wait for it, and that is no
+    /// error.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the job has its circuits already, or if the device does not run such a job, which has then failed.
+    pub async fn accept(&self, job: &Job, circuits: &[u8]) -> Result<(), JobError> {
+        let _turn = self.take_turn(&job.device, Way::ToDevice).await;
+        if self.jobs.get(&job.id).await?.delivery != Delivery::Awaited {
+            let message = "the job has its circuits already";
+            return Err(JobError::Conflict(message.to_owned()));
+        }
+        self.files.write_circuits(&job.id, circuits).await?;
+        self.jobs
+            .set_delivery(&job.id, Delivery::Awaited, Delivery::Waiting)
+            .await?;
+        match self.deliver(&job.id).await {
+            Err(JobError::Device(error)) => {
+                tracing::info!("the job {} waits for {}: {error}", job.id, job.device);
+                Ok(())
+            }
+            other => other,
+        }
+    }
+
+    /// Fetches the file of what a job measured, if the device still has it.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the device cannot be reached.
+    pub async fn fetch_data(&self, device: &str, job_id: &str) -> Result<(), JobError> {
+        let _turn = self.take_turn(device, Way::Back).await;
+        let job = self.jobs.get(job_id).await?;
+        if job.data != Data::Remote {
+            return Ok(());
+        }
+        let request = Request::new("GET", format!("/logfiles/{job_id}"));
+        let answer = self.ask_with_token(&job, request).await?;
+        match answer.status {
+            200 => {
+                self.files.write_data(job_id, answer).await?;
+                self.jobs.set_data(job_id, Data::Kept).await
+            }
+            404 => self.jobs.set_data(job_id, Data::Missing).await,
+            _ => {
+                answer.read_success().await?;
+                Err(DeviceError::Unreadable("it is no file".to_owned()).into())
+            }
+        }
+    }
+
+    /// Cancels a job for the one who asks.
+    ///
+    /// # Errors
+    ///
+    /// Fails if it has ended, or if the device has it and cannot be reached.
+    pub async fn cancel(&self, job: &Job, asker: &Asker, reason: &str) -> Result<(), JobError> {
+        let _turn = self.take_turn(&job.device, Way::ToDevice).await;
+        let job = self.jobs.get(&job.id).await?;
+        if job.status.has_ended() {
+            let message = format!("the job has ended: it is {}", job.status.name());
+            return Err(JobError::Conflict(message));
+        }
+        if job.delivery == Delivery::Delivered {
+            let request = Request::new("POST", format!("/jobs/{}/cancel", job.id))
+                .with_json(&json!({"reason": reason}));
+            let answer = self.links.ask(&job.device, asker, request).await?;
+            match answer.read_success().await {
+                Ok(_) => {}
+                // The device is yet to tell how.
+                Err(DeviceError::Refused { status: 406, .. }) => {
+                    return Err(JobError::Conflict("the job has ended".to_owned()));
+                }
+                Err(error) => return Err(error.into()),
+            }
+        }
+        self.jobs.end(&job.id, JobStatus::Cancelled, reason).await
+    }
+
+    /// Deletes a job, its files, and what its device has of it.
+    ///
+    /// # Errors
+    ///
+    /// Fails if a device has it and it has not ended, as the time that it takes would be nobody's, or if the device cannot
+    /// be reached.
+    pub async fn delete(&self, job: &Job, asker: &Asker) -> Result<(), JobError> {
+        let _turn = self.take_turn(&job.device, Way::ToDevice).await;
+        let _turn_back = self.take_turn(&job.device, Way::Back).await;
+        let job = self.jobs.get(&job.id).await?;
+        if job.delivery == Delivery::Delivered {
+            if !job.status.has_ended() {
+                return Err(JobError::Conflict(
+                    "the job has not ended: cancel it first".to_owned(),
+                ));
+            }
+            let request = Request::new("DELETE", format!("/jobs/{}", job.id));
+            let answer = self.links.ask(&job.device, asker, request).await?;
+            match answer.read_success().await {
+                Ok(_) | Err(DeviceError::Refused { status: 404, .. }) => {}
+                Err(error) => return Err(error.into()),
+            }
+        }
+        self.jobs.delete(&job.id).await?;
+        self.files.remove(&job.id).await
+    }
+
+    async fn do_round(&self, device: &str) -> Result<(), JobError> {
+        for job_id in self.jobs.find_waiting(device).await? {
+            let turn = self.take_turn(device, Way::ToDevice).await;
+            pass_over_refusal(&job_id, self.deliver(&job_id).await)?;
+            drop(turn);
+        }
+        for job_id in self.jobs.find_silent(device, MAX_SILENCE).await? {
+            pass_over_refusal(&job_id, self.ask_after(device, &job_id).await)?;
+        }
+        for job_id in self.jobs.find_remote(device).await? {
+            pass_over_refusal(&job_id, self.fetch_data(device, &job_id).await)?;
+        }
+        Ok(())
+    }
+
+    /// Delivers the circuits of a job, in the turn of its device, if they still wait.
+    async fn deliver(&self, job_id: &str) -> Result<(), JobError> {
+        let job = self.jobs.get(job_id).await?;
+        if job.delivery != Delivery::Waiting || job.status.has_ended() {
+            return Ok(());
+        }
+        let content = tokio::fs::read(self.files.circuits_of(job_id)).await?;
+        let request = write_form(&content);
+        let answer = self.ask_with_token(&job, request).await?;
+        match answer.read_success().await {
+            // It came before, and the answer was lost.
+            Ok(_) | Err(DeviceError::Refused { status: 409, .. }) => {
+                self.jobs
+                    .set_delivery(job_id, Delivery::Waiting, Delivery::Delivered)
+                    .await
+            }
+            // What is wrong is the job, and trying again does not help.
+            Err(DeviceError::Refused {
+                status: 400 | 403 | 413 | 422,
+                detail,
+            }) => {
+                self.jobs.end(job_id, JobStatus::Failed, &detail).await?;
+                Err(JobError::Rejected(detail))
+            }
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    /// Asks a device how a job goes that it has said nothing of for long.
+    async fn ask_after(&self, device: &str, job_id: &str) -> Result<(), JobError> {
+        let asker = Asker {
+            is_admin: true,
+            ..Asker::default()
+        };
+        let request = Request::new("GET", format!("/jobs/{job_id}"));
+        let answer = self.links.ask(device, &asker, request).await?;
+        match answer.read_json::<JobUpdate>().await {
+            Ok(update) => self.jobs.apply(device, &update).await,
+            Err(DeviceError::Refused { status: 404, .. }) => {
+                let reason = "the device has lost it";
+                self.jobs.end(job_id, JobStatus::Failed, reason).await
+            }
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    /// Asks something that a backend does only for one who shows its own token for the job.
+    async fn ask_with_token(&self, job: &Job, request: Request) -> Result<Answer, JobError> {
+        let Some(user_id) = &job.user_id else {
+            return Err(JobError::NotFound("user"));
+        };
+        let asker = Asker {
+            user_id: user_id.clone(),
+            is_admin: false,
+        };
+        let claims = json!({
+            "job_id": job.id,
+            "user_id": user_id,
+            "is_pulse_allowed": job.is_pulse_allowed,
+        });
+        let token_request = Request::new("POST", "/token").with_json(&claims);
+        let answer = self.links.ask(&job.device, &asker, token_request).await?;
+        let answer: TokenAnswer = answer.read_json().await?;
+        let key = self.links.key().ok_or(DeviceError::Offline)?;
+        let token = key.decrypt(&answer.access_token).ok_or_else(|| {
+            DeviceError::Unreadable("its token is not encrypted for this cloud".to_owned())
+        })?;
+        let request = request.with_header("authorization", format!("Bearer {token}"));
+        Ok(self.links.ask(&job.device, &asker, request).await?)
+    }
+
+    async fn take_turn(&self, device: &str, way: Way) -> tokio::sync::OwnedMutexGuard<()> {
+        let turn = {
+            let mut turns = self.turns.lock().expect("no holder of the lock panics");
+            turns.entry((device.to_owned(), way)).or_default().clone()
+        };
+        turn.lock_owned().await
+    }
+}
+
+/// Goes on with the next job after one that alone is at fault. An error of the link or the database concerns them all.
+fn pass_over_refusal(job_id: &str, done: Result<(), JobError>) -> Result<(), JobError> {
+    match done {
+        Err(
+            error @ (JobError::Rejected(_)
+            | JobError::NotFound(_)
+            | JobError::Conflict(_)
+            | JobError::File(_)
+            | JobError::Device(DeviceError::Refused { .. } | DeviceError::Unreadable(_))),
+        ) => {
+            tracing::warn!("the job {job_id}: {error}");
+            Ok(())
+        }
+        other => other,
+    }
+}
+
+/// The request that a program sends a backend itself, with its file in a form.
+fn write_form(content: &[u8]) -> Request {
+    let boundary = format!("qrace-{}", Uuid::new_v4());
+    let head = format!(
+        "--{boundary}\r\ncontent-disposition: form-data; name=\"upload_file\"; filename=\"job.json\"\r\n\
+         content-type: application/json\r\n\r\n"
+    );
+    let end = format!("\r\n--{boundary}--\r\n");
+    let mut request = Request::new("POST", "/jobs").with_header(
+        "content-type",
+        format!("multipart/form-data; boundary={boundary}"),
+    );
+    request.body = [head.as_bytes(), content, end.as_bytes()].concat();
+    request
+}

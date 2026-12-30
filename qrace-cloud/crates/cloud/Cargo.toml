@@ -9,14 +9,15 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
-axum = { workspace = true, features = ["ws"] }
+axum = { workspace = true, features = ["multipart", "ws"] }
 chrono.workspace = true
 clap = { version = "4", features = ["derive", "env"] }
 qrace-cloud-accounts.workspace = true
 qrace-cloud-db.workspace = true
 qrace-cloud-devices.workspace = true
+qrace-cloud-jobs.workspace = true
 serde.workspace = true
-serde_json.workspace = true
+serde_json = { workspace = true, features = ["raw_value"] }
 sqlx.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
@@ -35,6 +36,10 @@ http-body-util = "0.1"
 qrace-cloud-test-db.workspace = true
 qrace-cloud-test-login.workspace = true
 reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
+# As qrace-cloud-devices has them.
+base64 = "0.22"
+rsa = { version = "0.9", features = ["pem", "sha2"] }
+sqlx.workspace = true
 tempfile.workspace = true
 # As axum has it.
 tokio-tungstenite = "0.29"

@@ -399,6 +399,10 @@ fn read_detail(body: &[u8]) -> String {
     let body: serde_json::Value = serde_json::from_slice(body).unwrap_or_default();
     match body.get("detail") {
         Some(serde_json::Value::String(detail)) => detail.clone(),
+        // One about a circuit says where in it, too.
+        Some(serde_json::Value::Object(detail)) if detail["message"].is_string() => {
+            detail["message"].as_str().unwrap_or_default().to_owned()
+        }
         Some(detail) => detail.to_string(),
         None => "the device refused it".to_owned(),
     }

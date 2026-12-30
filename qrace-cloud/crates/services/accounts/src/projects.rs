@@ -15,8 +15,8 @@
 use chrono::{DateTime, Utc};
 use qrace_cloud_db::Db;
 use qrace_cloud_db::time::{from_millis, to_millis};
-use sqlx::Row;
 use sqlx::any::AnyRow;
+use sqlx::{Any, Row, Transaction};
 use uuid::Uuid;
 
 use crate::error::AccountError;
@@ -144,6 +144,47 @@ impl Projects {
             ));
         }
         Ok(project)
+    }
+
+    /// Gets a project that a user may run jobs for: an active one, with time left, that they are a member of.
+    ///
+    /// # Errors
+    ///
+    /// Fails if they are no member of such a project, and refuses one without time.
+    pub async fn get_to_run(&self, user: &User, id: &str) -> Result<Project, AccountError> {
+        if !self.is_member(id, &user.id).await? {
+            return Err(AccountError::NotFound("project"));
+        }
+        let project = self.get(id).await?;
+        if !project.is_active {
+            return Err(AccountError::Refused(
+                "the project is not active".to_owned(),
+            ));
+        }
+        if project.qpu_seconds <= 0.0 {
+            return Err(AccountError::Refused(
+                "the project has no time left on the devices".to_owned(),
+            ));
+        }
+        Ok(project)
+    }
+
+    /// Takes the time that a job ran from what its project has left, in the transaction that notes the job.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the database does.
+    pub async fn charge(
+        transaction: &mut Transaction<'static, Any>,
+        id: &str,
+        seconds: f64,
+    ) -> Result<(), AccountError> {
+        sqlx::query("UPDATE projects SET qpu_us = qpu_us - $1 WHERE id = $2")
+            .bind(to_microseconds(seconds))
+            .bind(id)
+            .execute(&mut **transaction)
+            .await?;
+        Ok(())
     }
 
     /// Lists the projects of a member, or all for `None`, by name.

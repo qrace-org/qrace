@@ -17,6 +17,11 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use sha2::{Digest, Sha256};
 
 /// Makes a secret that nobody can guess, of letters, digits, `-` and `_`.
+///
+/// # Panics
+///
+/// If the system has no random numbers.
+#[must_use]
 pub fn generate_secret() -> String {
     let mut bytes = [0_u8; 32];
     getrandom::fill(&mut bytes).expect("the system has random numbers");
@@ -24,6 +29,7 @@ pub fn generate_secret() -> String {
 }
 
 /// The hash that is kept of a secret. A quick one will do, as nobody can try all 256-bit secrets.
+#[must_use]
 pub fn hash_secret(secret: &str) -> String {
     URL_SAFE_NO_PAD.encode(Sha256::digest(secret))
 }

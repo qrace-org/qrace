@@ -15,9 +15,15 @@
 use std::net::SocketAddr;
 use std::path::Path;
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use chrono::Utc;
 use futures_util::{SinkExt, StreamExt};
 use qrace_cloud_devices::CloudKey;
+use rsa::pkcs8::DecodePublicKey;
+use rsa::rand_core::OsRng;
+use rsa::sha2::Sha256;
+use rsa::{Oaep, RsaPublicKey};
 use serde_json::{Value, json};
 use tokio::net::TcpStream;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
@@ -27,9 +33,7 @@ use uuid::Uuid;
 
 /// The settings of a cloud that knows the device.
 pub const SETTINGS: &str = concat!(
-    "server.private_key = \"",
-    env!("CARGO_MANIFEST_DIR"),
-    "/tests/api/fixtures/cloud-key.pem\"\n[[devices]]\nname = \"loke\"\npublic_key = \"",
+    "[[devices]]\nname = \"loke\"\npublic_key = \"",
     env!("CARGO_MANIFEST_DIR"),
     "/tests/api/fixtures/loke.pem\"\n"
 );
@@ -80,9 +84,72 @@ impl Socket {
         }
     }
 
+    /// Waits for the next whole request of a link.
+    pub async fn read_request(&mut self) -> Asked {
+        let mut asked = None;
+        loop {
+            match self.0.next().await.unwrap().unwrap() {
+                Message::Text(text) => {
+                    let head = serde_json::from_str(&text).unwrap();
+                    let body = Vec::new();
+                    asked = Some(Asked { head, body });
+                }
+                Message::Binary(bytes) if bytes.len() == 16 => return asked.unwrap(),
+                Message::Binary(bytes) => asked.as_mut().unwrap().body.extend(&bytes[16..]),
+                _ => {}
+            }
+        }
+    }
+
+    /// Answers a request of a link.
+    pub async fn answer(&mut self, asked: &Asked, status: u16, body: &[u8]) {
+        let id = asked.head["id"].as_str().unwrap();
+        let head = json!({"id": id, "status": status, "headers": {}});
+        let id: Uuid = id.parse().unwrap();
+        let whole = [id.as_bytes(), body].concat();
+        let end = id.as_bytes().to_vec();
+        for message in [
+            Message::text(head.to_string()),
+            Message::binary(whole),
+            Message::binary(end),
+        ] {
+            self.0.send(message).await.unwrap();
+        }
+    }
+
     pub async fn close(mut self) {
         self.0.close(None).await.unwrap();
     }
+}
+
+/// Something that a cloud asks of a backend, over its link.
+pub struct Asked {
+    pub head: Value,
+    pub body: Vec<u8>,
+}
+
+impl Asked {
+    /// Its method and its path.
+    pub fn what(&self) -> String {
+        let part = |name: &str| self.head[name].as_str().unwrap().to_owned();
+        format!("{} {}", part("method"), part("path"))
+    }
+
+    pub fn json(&self) -> Value {
+        serde_json::from_slice(&self.body).unwrap()
+    }
+}
+
+/// Encrypts a token for the cloud, as only a backend does.
+pub fn encrypt(token: &str) -> String {
+    let file = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/api/fixtures/cloud-key.pem"
+    );
+    let key = CloudKey::read_or_make(Path::new(file)).unwrap();
+    let key = RsaPublicKey::from_public_key_pem(key.public_pem()).unwrap();
+    let encrypted = key.encrypt(&mut OsRng, Oaep::new::<Sha256>(), token.as_bytes());
+    STANDARD.encode(encrypted.unwrap())
 }
 
 /// What the backend tells of its device when it starts.

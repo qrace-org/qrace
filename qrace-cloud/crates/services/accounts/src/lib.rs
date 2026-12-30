@@ -25,6 +25,7 @@ mod users;
 
 pub use error::AccountError;
 pub use projects::{Project, ProjectChange, Projects};
+pub use secret::{generate_secret, hash_secret};
 pub use sessions::Sessions;
 pub use tokens::{Token, TokenOwner, Tokens};
 pub use users::{Identity, User, UserChange, Users};

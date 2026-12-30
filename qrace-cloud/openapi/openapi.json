@@ -362,6 +362,462 @@
         }
       }
     },
+    "/jobs": {
+      "get": {
+        "tags": [
+          "jobs"
+        ],
+        "summary": "Lists one's jobs, the newest first, without what they measured.",
+        "operationId": "list_jobs",
+        "parameters": [
+          {
+            "name": "device",
+            "in": "query",
+            "description": "The name of a device.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "How far a job is.",
+              "enum": [
+                "pending",
+                "executing",
+                "successful",
+                "failed",
+                "cancelled"
+              ]
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "query",
+            "description": "The id of a project.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "all",
+            "in": "query",
+            "description": "The jobs of all, for administrators, and not only one's own.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "skip",
+            "in": "query",
+            "description": "How many to leave out at the start.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "default": 0,
+              "minimum": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many to give.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_Job"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "jobs"
+        ],
+        "summary": "Creates a job, whose circuits are to be sent to the address that is given for it.",
+        "description": "It takes its time from the project that the token is for, or that the body names. The device may be offline: the job waits\nfor it.",
+        "operationId": "create_job",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewJobBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedJob"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/jobs/{id}": {
+      "get": {
+        "tags": [
+          "jobs"
+        ],
+        "summary": "Gets a job, with what it measured.",
+        "operationId": "get_job",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "jobs"
+        ],
+        "summary": "Deletes a job, with what it measured, here and at the device. One that the device has not begun or has ended.",
+        "operationId": "delete_job",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/jobs/{id}/cancel": {
+      "post": {
+        "tags": [
+          "jobs"
+        ],
+        "summary": "Cancels a job that has not ended.",
+        "operationId": "cancel_job",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Cancellation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/jobs/{id}/circuits": {
+      "get": {
+        "tags": [
+          "jobs"
+        ],
+        "summary": "Gets the circuits of a job, as its program sent them. With the job's own token, or as someone who may see the job.",
+        "operationId": "get_circuits",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/jobs/{id}/data": {
+      "get": {
+        "tags": [
+          "jobs"
+        ],
+        "summary": "Gets the file of all that a job measured, which numpy opens. With the job's own token, or as someone who may see the job.",
+        "operationId": "get_data",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/me": {
       "get": {
         "tags": [
@@ -994,6 +1450,149 @@
         }
       }
     },
+    "/uploads": {
+      "post": {
+        "tags": [
+          "jobs"
+        ],
+        "summary": "Sends the circuits of a job, with the job's own token.",
+        "description": "If the device is online, it says at once whether it runs them. If not, they wait for it.",
+        "operationId": "upload_circuits",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Upload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/uploads/{id}/cancel": {
+      "post": {
+        "tags": [
+          "jobs"
+        ],
+        "summary": "Cancels a job, with the job's own token.",
+        "operationId": "cancel_upload",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Cancellation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/users": {
       "get": {
         "tags": [
@@ -1180,6 +1779,41 @@
         },
         "additionalProperties": {}
       },
+      "Cancellation": {
+        "type": "object",
+        "description": "Why a job is cancelled.",
+        "properties": {
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "CreatedJob": {
+        "type": "object",
+        "description": "A job that waits for its circuits.",
+        "required": [
+          "job_id",
+          "upload_url",
+          "access_token"
+        ],
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "description": "The token that is for this job alone: it sends the circuits, cancels the job and gets its data. It is shown once."
+          },
+          "job_id": {
+            "type": "string"
+          },
+          "upload_url": {
+            "type": "string",
+            "description": "Where to send the file with its circuits."
+          }
+        }
+      },
       "CreatedToken": {
         "allOf": [
           {
@@ -1233,6 +1867,18 @@
         ],
         "description": "A device."
       },
+      "Done": {
+        "type": "object",
+        "description": "That it was done, in the words of a backend.",
+        "required": [
+          "detail"
+        ],
+        "properties": {
+          "detail": {
+            "type": "string"
+          }
+        }
+      },
       "ErrorBody": {
         "type": "object",
         "description": "The body of every answer that is an error.",
@@ -1264,6 +1910,167 @@
           }
         }
       },
+      "Job": {
+        "type": "object",
+        "description": "Circuits to run on a device, and what they measured.",
+        "required": [
+          "job_id",
+          "device",
+          "status",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "calibration_date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cancellation_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "device": {
+            "type": "string",
+            "description": "The name of the device."
+          },
+          "download_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where the file of all that it measured is, once there is one."
+          },
+          "failure_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "job_id": {
+            "type": "string"
+          },
+          "project_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Left out once the project is gone."
+          },
+          "qpu_seconds": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "The time that it took of its project, once that is known."
+          },
+          "result": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JobResult",
+                "description": "What it measured, once it has. A list leaves it out."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/JobStatus"
+          },
+          "timestamps": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Timestamps"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When its device last told of it."
+          },
+          "user_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Left out once the user is gone."
+          }
+        }
+      },
+      "JobResult": {
+        "type": "object",
+        "description": "What a job measured.",
+        "required": [
+          "memory"
+        ],
+        "properties": {
+          "circuits": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ResultCircuit"
+            }
+          },
+          "meas_level": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "0 for the raw signal, 1 for points in the IQ plane, 2 for bits.",
+            "maximum": 2,
+            "minimum": 0
+          },
+          "meas_return": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`single` for each shot, or `avg` for their mean."
+          },
+          "memory": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "Of each circuit, the bits of each shot as a number in hexadecimal, such as `0x3`. At level 1, instead, the points\n`[I, Q]` of each shot, one for each bit that was measured; at level 0, the signal of each bit, a point for each\nnanosecond."
+          },
+          "shots": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "JobStatus": {
+        "type": "string",
+        "description": "How far a job is.",
+        "enum": [
+          "pending",
+          "executing",
+          "successful",
+          "failed",
+          "cancelled"
+        ]
+      },
       "Member": {
         "type": "object",
         "description": "A user in a project.",
@@ -1279,6 +2086,34 @@
             "type": "string"
           }
         }
+      },
+      "NewJobBody": {
+        "type": "object",
+        "description": "A job to be.",
+        "required": [
+          "device"
+        ],
+        "properties": {
+          "calibration_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The `last_calibrated` of the calibration that its circuits were made for."
+          },
+          "device": {
+            "type": "string",
+            "description": "The name of the device."
+          },
+          "project_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The project whose time it takes. A token that is for a project says it already."
+          }
+        },
+        "additionalProperties": false
       },
       "NewMember": {
         "type": "object",
@@ -1390,6 +2225,129 @@
                 }
               ],
               "description": "A device."
+            },
+            "description": "Fewer than `limit` at the end of the list."
+          },
+          "limit": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "skip": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "Page_Job": {
+        "type": "object",
+        "description": "A part of a list.",
+        "required": [
+          "skip",
+          "limit",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "Circuits to run on a device, and what they measured.",
+              "required": [
+                "job_id",
+                "device",
+                "status",
+                "created_at",
+                "updated_at"
+              ],
+              "properties": {
+                "calibration_date": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "cancellation_reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "device": {
+                  "type": "string",
+                  "description": "The name of the device."
+                },
+                "download_url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Where the file of all that it measured is, once there is one."
+                },
+                "failure_reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "job_id": {
+                  "type": "string"
+                },
+                "project_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Left out once the project is gone."
+                },
+                "qpu_seconds": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "format": "double",
+                  "description": "The time that it took of its project, once that is known."
+                },
+                "result": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/JobResult",
+                      "description": "What it measured, once it has. A list leaves it out."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "status": {
+                  "$ref": "#/components/schemas/JobStatus"
+                },
+                "timestamps": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Timestamps"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "updated_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "When its device last told of it."
+                },
+                "user_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Left out once the user is gone."
+                }
+              }
             },
             "description": "Fewer than `limit` at the end of the list."
           },
@@ -1875,6 +2833,98 @@
           }
         }
       },
+      "ResultCircuit": {
+        "type": "object",
+        "description": "What is known of a circuit that was run.",
+        "required": [
+          "name",
+          "num_clbits"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "num_clbits": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "Stage": {
+        "type": "object",
+        "description": "When a stage of a job began and ended, in ISO 8601.",
+        "properties": {
+          "finished": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "started": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Timestamps": {
+        "type": "object",
+        "description": "When each stage of a job began and ended.",
+        "properties": {
+          "execution": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Stage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "final": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Stage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "post_processing": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Stage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pre_processing": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Stage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "registration": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Stage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
       "Token": {
         "type": "object",
         "description": "A token, without its secret.",
@@ -1905,6 +2955,21 @@
           },
           "title": {
             "type": "string"
+          }
+        }
+      },
+      "Upload": {
+        "type": "object",
+        "description": "The form of an upload.",
+        "required": [
+          "upload_file"
+        ],
+        "properties": {
+          "upload_file": {
+            "type": "string",
+            "format": "binary",
+            "description": "`{\"job_id\": \"…\", \"params\": {\"circuits\": [{\"name\": \"…\", \"qasm\": \"…\", \"num_clbits\": 2}], \"shots\": 1024,\n\"meas_level\": 2, \"meas_return\": \"single\"}}`",
+            "contentMediaType": "application/json"
           }
         }
       },

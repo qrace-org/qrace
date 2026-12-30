@@ -8,7 +8,7 @@ from their programs. It gives each circuit to the backend of the device it is fo
 ## Who opens a connection to whom
 
 Everyone connects to the cloud, and the cloud to no one. A laboratory's backend connects out to it, so the laboratory opens
-no port and its network stays closed. Circuits and results pass through the cloud (*to come*).
+no port and its network stays closed. Circuits and results pass through the cloud.
 
 | Who | Shows who they are with |
 | --- | --- |
@@ -39,6 +39,28 @@ the backend opens another. What was asked meanwhile may or may not have been don
 
 What goes over them is described [with the backend](../../qrace-backend/docs/cloud.md). A cloud is one process, since a link
 belongs to the process it was opened to.
+
+## Jobs
+
+A job is some circuits for one device, and what they measured.
+
+1. A program asks for a job, with a token for a project that has time left. It gets the job's id, the address to send the
+   circuits to, and a token that is for this job alone.
+2. It sends the file with the circuits there. The cloud keeps the file, asks the backend for leave to send the job, and
+   sends it. If the device does not run such circuits, the program hears why at once.
+3. The backend tells how the job goes, and at last what it measured. The seconds that the job ran are taken from the
+   project's, once. The last job of a project may take more than is left.
+4. The cloud fetches the file with every shot and signal from the backend, and keeps it.
+
+Any step may break off, so each may be done twice without harm:
+
+- **The device is offline**: the job waits, for a week at most, and is sent when the device has a link again.
+- **The answer to a delivery is lost**: the cloud sends the job again, and the backend says that it has it.
+- **A backend says nothing of a job for ten minutes**: the cloud asks after it.
+- **A job has ended**: it stays as it ended, whatever its device tells later.
+
+People see their own jobs, and an administrator sees all. The token of a project shows its user's jobs of that project.
+Whoever deletes a job deletes it at its device too. The files are in the folder `jobs` of `server.folder`.
 
 ## Safe on the open internet
 
@@ -73,6 +95,7 @@ to come in the repository `qrace-ui`.
 | `crates/cloud` | `qrace-cloud` | The library and the program: configuration, limits, the API |
 | `crates/services/accounts` | `qrace-cloud-accounts` | Users, logins, projects and tokens |
 | `crates/services/devices` | `qrace-cloud-devices` | Devices, calibrations and the links to their backends |
+| `crates/services/jobs` | `qrace-cloud-jobs` | Jobs, their files, and their way to a device and back |
 | `crates/libs/db` | `qrace-cloud-db` | The database and its tables, in SQLite or PostgreSQL |
 | `crates/libs/test-db` | `qrace-cloud-test-db` | A database for each test |
 | `crates/libs/test-login` | `qrace-cloud-test-login` | A provider that signs in whom a test says |

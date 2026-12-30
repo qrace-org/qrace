@@ -1,0 +1,417 @@
+// This code is part of qrace.
+//
+// (C) Copyright Chalmers Next Labs AB 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! What a cloud knows of its jobs.
+
+use chrono::{DateTime, TimeDelta, Utc};
+use qrace_cloud_accounts::{Projects, generate_secret, hash_secret};
+use qrace_cloud_db::Db;
+use qrace_cloud_db::time::{from_millis, to_millis};
+use sqlx::Row;
+use sqlx::any::AnyRow;
+use uuid::Uuid;
+
+use crate::error::JobError;
+use crate::job::{Data, Delivery, Job, JobStatus, JobUpdate};
+
+/// What the token of a job begins with, by which it is told from that of a project.
+const TOKEN_PREFIX: &str = "qrace_job_";
+const MICROSECONDS: f64 = 1e6;
+/// Every column but the result, which may be long.
+const SHORT_COLUMNS: &str = "id, device, project_id, user_id, calibration_date, is_pulse_allowed, status, reason, \
+     CAST(NULL AS TEXT) AS result, timestamps, qpu_us, delivery, data, created_at, updated_at";
+const HAS_NOT_ENDED: &str = "status IN ('pending', 'executing')";
+
+/// A job to be.
+#[derive(Debug, Clone)]
+pub struct NewJob<'a> {
+    pub device: &'a str,
+    pub project_id: &'a str,
+    pub user_id: &'a str,
+    pub calibration_date: Option<&'a str>,
+    pub is_pulse_allowed: bool,
+}
+
+/// Which jobs. What is `None` leaves none out.
+#[derive(Debug, Clone, Default)]
+pub struct JobFilter<'a> {
+    pub user_id: Option<&'a str>,
+    pub project_id: Option<&'a str>,
+    pub device: Option<&'a str>,
+    pub status: Option<JobStatus>,
+}
+
+/// The jobs that a database holds.
+#[derive(Debug, Clone)]
+pub struct Jobs {
+    db: Db,
+}
+
+impl Jobs {
+    #[must_use]
+    pub fn new(db: Db) -> Self {
+        Self { db }
+    }
+
+    /// Creates a job, and gives the token that is for it alone, which is not kept. A project may have `max_open` jobs that
+    /// have not ended.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the project has too many, or is gone.
+    pub async fn create(&self, new: &NewJob<'_>, max_open: i64) -> Result<(Job, String), JobError> {
+        let token = format!("{TOKEN_PREFIX}{}", generate_secret());
+        let id = Uuid::new_v4().to_string();
+        let now = to_millis(Utc::now());
+        let statement = format!(
+            "INSERT INTO jobs (id, device, project_id, user_id, token_hash, calibration_date, is_pulse_allowed, status, \
+             delivery, data, created_at, updated_at) \
+             SELECT $1, $2, projects.id, $3, $4, $5, $6, 'pending', 'awaited', 'none', $7, $7 FROM projects \
+             WHERE projects.id = $8 AND \
+             (SELECT COUNT(*) FROM jobs WHERE project_id = $8 AND {HAS_NOT_ENDED}) < $9"
+        );
+        let inserted = sqlx::query(sqlx::AssertSqlSafe(statement))
+            .bind(&id)
+            .bind(new.device)
+            .bind(new.user_id)
+            .bind(hash_secret(&token))
+            .bind(new.calibration_date)
+            .bind(i64::from(new.is_pulse_allowed))
+            .bind(now)
+            .bind(new.project_id)
+            .bind(max_open)
+            .execute(self.db.pool())
+            .await?;
+        if inserted.rows_affected() == 0 {
+            return Err(JobError::Conflict(format!(
+                "the project has {max_open} jobs that have not ended: wait for one, or cancel one"
+            )));
+        }
+        Ok((self.get(&id).await?, token))
+    }
+
+    /// Gets a job with its result.
+    ///
+    /// # Errors
+    ///
+    /// Fails if there is none.
+    pub async fn get(&self, id: &str) -> Result<Job, JobError> {
+        let row = sqlx::query("SELECT * FROM jobs WHERE id = $1")
+            .bind(id)
+            .fetch_optional(self.db.pool())
+            .await?;
+        read_job(&row.ok_or(JobError::NotFound("job"))?)
+    }
+
+    /// Finds the job that a token is for, without its result, if the user who sent it may still get in.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the database does.
+    pub async fn find_by_token(&self, token: &str) -> Result<Option<Job>, JobError> {
+        if !token.starts_with(TOKEN_PREFIX) {
+            return Ok(None);
+        }
+        let statement = format!(
+            "SELECT {SHORT_COLUMNS} FROM jobs WHERE token_hash = $1 \
+             AND user_id IN (SELECT id FROM users WHERE is_active = 1)"
+        );
+        let row = sqlx::query(sqlx::AssertSqlSafe(statement))
+            .bind(hash_secret(token))
+            .fetch_optional(self.db.pool())
+            .await?;
+        row.as_ref().map(read_job).transpose()
+    }
+
+    /// Lists jobs without their results, the newest first.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the database does.
+    pub async fn list(
+        &self,
+        filter: &JobFilter<'_>,
+        skip: i64,
+        limit: i64,
+    ) -> Result<Vec<Job>, JobError> {
+        let statement = format!(
+            "SELECT {SHORT_COLUMNS} FROM jobs WHERE ($1 = '' OR user_id = $1) AND ($2 = '' OR project_id = $2) \
+             AND ($3 = '' OR device = $3) AND ($4 = '' OR status = $4) ORDER BY created_at DESC, id LIMIT $5 OFFSET $6"
+        );
+        let rows = sqlx::query(sqlx::AssertSqlSafe(statement))
+            .bind(filter.user_id.unwrap_or_default())
+            .bind(filter.project_id.unwrap_or_default())
+            .bind(filter.device.unwrap_or_default())
+            .bind(filter.status.map(JobStatus::name).unwrap_or_default())
+            .bind(limit)
+            .bind(skip)
+            .fetch_all(self.db.pool())
+            .await?;
+        rows.iter().map(read_job).collect()
+    }
+
+    /// Keeps what a device tells of one of its jobs, and takes the time that it ran from its project, once. A job that has
+    /// ended stays as it ended.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the device has no such job.
+    pub async fn apply(&self, device: &str, update: &JobUpdate) -> Result<(), JobError> {
+        let reason = match update.status {
+            JobStatus::Failed => update.failure_reason.as_deref(),
+            JobStatus::Cancelled => update.cancellation_reason.as_deref(),
+            _ => None,
+        };
+        let timestamps = update.timestamps.as_ref().map(|timestamps| {
+            serde_json::to_string(timestamps).expect("timestamps are plain data")
+        });
+        let has_data = update.status == JobStatus::Successful;
+        let mut transaction = self.db.begin().await?;
+        let statement = format!(
+            "UPDATE jobs SET status = $1, reason = COALESCE($2, reason), result = COALESCE($3, result), \
+             timestamps = COALESCE($4, timestamps), delivery = 'delivered', \
+             data = CASE WHEN data = 'none' AND $5 = 1 THEN 'remote' ELSE data END, updated_at = $6 \
+             WHERE id = $7 AND device = $8 AND ({HAS_NOT_ENDED} OR status = $1)"
+        );
+        sqlx::query(sqlx::AssertSqlSafe(statement))
+            .bind(update.status.name())
+            .bind(reason)
+            .bind(update.result.as_ref().map(|result| result.get()))
+            .bind(timestamps)
+            .bind(i64::from(has_data))
+            .bind(to_millis(Utc::now()))
+            .bind(&update.job_id)
+            .bind(device)
+            .execute(&mut *transaction)
+            .await?;
+        let project_id: Option<Option<String>> =
+            sqlx::query_scalar("SELECT project_id FROM jobs WHERE id = $1 AND device = $2")
+                .bind(&update.job_id)
+                .bind(device)
+                .fetch_optional(&mut *transaction)
+                .await?;
+        let project_id = project_id.ok_or(JobError::NotFound("job"))?;
+        if let Some(seconds) = update.actual_duration.filter(|seconds| *seconds >= 0.0) {
+            let charged =
+                sqlx::query("UPDATE jobs SET qpu_us = $1 WHERE id = $2 AND qpu_us IS NULL")
+                    .bind(to_microseconds(seconds))
+                    .bind(&update.job_id)
+                    .execute(&mut *transaction)
+                    .await?;
+            if let (1, Some(project_id)) = (charged.rows_affected(), project_id) {
+                Projects::charge(&mut transaction, &project_id, seconds).await?;
+            }
+        }
+        transaction.commit().await?;
+        Ok(())
+    }
+
+    /// Ends a job that its device does not run, or not any more.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the database does.
+    pub async fn end(&self, id: &str, status: JobStatus, reason: &str) -> Result<(), JobError> {
+        let statement = format!(
+            "UPDATE jobs SET status = $1, reason = $2, updated_at = $3 WHERE id = $4 AND {HAS_NOT_ENDED}"
+        );
+        sqlx::query(sqlx::AssertSqlSafe(statement))
+            .bind(status.name())
+            .bind(reason)
+            .bind(to_millis(Utc::now()))
+            .bind(id)
+            .execute(self.db.pool())
+            .await?;
+        Ok(())
+    }
+
+    /// Notes that the file of a job's circuits has come further.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the job is gone, or is not where it was thought to be.
+    pub async fn set_delivery(
+        &self,
+        id: &str,
+        from: Delivery,
+        to: Delivery,
+    ) -> Result<(), JobError> {
+        let statement = format!(
+            "UPDATE jobs SET delivery = $1, updated_at = $2 WHERE id = $3 AND delivery = $4 AND {HAS_NOT_ENDED}"
+        );
+        let updated = sqlx::query(sqlx::AssertSqlSafe(statement))
+            .bind(to.name())
+            .bind(to_millis(Utc::now()))
+            .bind(id)
+            .bind(from.name())
+            .execute(self.db.pool())
+            .await?;
+        if updated.rows_affected() == 0 {
+            return Err(JobError::Conflict(
+                "the job has its circuits already, or has ended".to_owned(),
+            ));
+        }
+        Ok(())
+    }
+
+    /// Notes where the file of what a job measured is.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the database does.
+    pub async fn set_data(&self, id: &str, data: Data) -> Result<(), JobError> {
+        sqlx::query("UPDATE jobs SET data = $1 WHERE id = $2")
+            .bind(data.name())
+            .bind(id)
+            .execute(self.db.pool())
+            .await?;
+        Ok(())
+    }
+
+    /// Deletes a job.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the database does.
+    pub async fn delete(&self, id: &str) -> Result<(), JobError> {
+        sqlx::query("DELETE FROM jobs WHERE id = $1")
+            .bind(id)
+            .execute(self.db.pool())
+            .await?;
+        Ok(())
+    }
+
+    /// The jobs whose circuits wait for a device, the oldest first.
+    pub(crate) async fn find_waiting(&self, device: &str) -> Result<Vec<String>, JobError> {
+        self.find_ids(device, "delivery = 'waiting'", true, Utc::now())
+            .await
+    }
+
+    /// The jobs that a device has measured, whose data it still has, the oldest first.
+    pub(crate) async fn find_remote(&self, device: &str) -> Result<Vec<String>, JobError> {
+        self.find_ids(device, "data = 'remote'", false, Utc::now())
+            .await
+    }
+
+    /// The jobs that a device has, and has said nothing of for this long.
+    pub(crate) async fn find_silent(
+        &self,
+        device: &str,
+        silence: TimeDelta,
+    ) -> Result<Vec<String>, JobError> {
+        self.find_ids(device, "delivery = 'delivered'", true, Utc::now() - silence)
+            .await
+    }
+
+    async fn find_ids(
+        &self,
+        device: &str,
+        condition: &'static str,
+        is_open: bool,
+        updated_before: DateTime<Utc>,
+    ) -> Result<Vec<String>, JobError> {
+        let open = if is_open { HAS_NOT_ENDED } else { "1 = 1" };
+        let statement = format!(
+            "SELECT id FROM jobs WHERE device = $1 AND updated_at <= $2 AND {condition} AND {open} ORDER BY created_at, id"
+        );
+        let ids = sqlx::query_scalar(sqlx::AssertSqlSafe(statement))
+            .bind(device)
+            .bind(to_millis(updated_before))
+            .fetch_all(self.db.pool())
+            .await?;
+        Ok(ids)
+    }
+
+    /// Deletes the jobs whose circuits never came, and fails those whose device never did.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the database does.
+    pub async fn give_up_on_old(
+        &self,
+        awaited: TimeDelta,
+        waiting: TimeDelta,
+    ) -> Result<(), JobError> {
+        let now = Utc::now();
+        sqlx::query("DELETE FROM jobs WHERE delivery = 'awaited' AND created_at <= $1")
+            .bind(to_millis(now - awaited))
+            .execute(self.db.pool())
+            .await?;
+        let statement = format!(
+            "UPDATE jobs SET status = 'failed', reason = $1, updated_at = $2 \
+             WHERE delivery = 'waiting' AND created_at <= $3 AND {HAS_NOT_ENDED}"
+        );
+        sqlx::query(sqlx::AssertSqlSafe(statement))
+            .bind("the device was not online in time")
+            .bind(to_millis(now))
+            .bind(to_millis(now - waiting))
+            .execute(self.db.pool())
+            .await?;
+        Ok(())
+    }
+}
+
+fn read_job(row: &AnyRow) -> Result<Job, JobError> {
+    let status: String = row.try_get("status")?;
+    let delivery: String = row.try_get("delivery")?;
+    let data: String = row.try_get("data")?;
+    let timestamps: Option<String> = row.try_get("timestamps")?;
+    let result: Option<String> = row.try_get("result")?;
+    Ok(Job {
+        id: row.try_get("id")?,
+        device: row.try_get("device")?,
+        project_id: row.try_get("project_id")?,
+        user_id: row.try_get("user_id")?,
+        calibration_date: row.try_get("calibration_date")?,
+        is_pulse_allowed: row.try_get::<i64, _>("is_pulse_allowed")? != 0,
+        status: JobStatus::from_name(&status).ok_or_else(|| spoiled("status"))?,
+        reason: row.try_get("reason")?,
+        result: result
+            .map(serde_json::value::RawValue::from_string)
+            .transpose()
+            .map_err(|_| spoiled("result"))?,
+        timestamps: timestamps
+            .map(|text| serde_json::from_str(&text))
+            .transpose()
+            .map_err(|_| spoiled("timestamps"))?,
+        qpu_seconds: row.try_get::<Option<i64>, _>("qpu_us")?.map(to_seconds),
+        delivery: Delivery::from_name(&delivery).ok_or_else(|| spoiled("delivery"))?,
+        data: Data::from_name(&data).ok_or_else(|| spoiled("data"))?,
+        created_at: from_millis(row.try_get("created_at")?),
+        updated_at: from_millis(row.try_get("updated_at")?),
+    })
+}
+
+/// The error of a column with something that this program did not write.
+fn spoiled(column: &str) -> JobError {
+    sqlx::Error::ColumnDecode {
+        index: column.to_owned(),
+        source: "it is nothing that a cloud writes".into(),
+    }
+    .into()
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "a number that is too large becomes the largest"
+)]
+fn to_microseconds(seconds: f64) -> i64 {
+    (seconds * MICROSECONDS).round() as i64
+}
+
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "no job runs so long that a microsecond is lost"
+)]
+fn to_seconds(microseconds: i64) -> f64 {
+    microseconds as f64 / MICROSECONDS
+}

@@ -20,6 +20,7 @@ use axum::response::{IntoResponse, Response};
 use qrace_cloud_accounts::AccountError;
 use qrace_cloud_db::DbError;
 use qrace_cloud_devices::DeviceError;
+use qrace_cloud_jobs::JobError;
 use serde::Serialize;
 use utoipa::ToSchema;
 
@@ -54,6 +55,9 @@ pub enum ApiError {
     /// A fault of the cloud, which is logged and not told.
     #[error(transparent)]
     Internal(#[from] DbError),
+    /// A fault with the files of the jobs, which is logged and not told either.
+    #[error("the files of the jobs: {0}")]
+    Files(String),
 }
 
 /// The body of every answer that is an error.
@@ -107,6 +111,20 @@ impl From<DeviceError> for ApiError {
     }
 }
 
+impl From<JobError> for ApiError {
+    fn from(error: JobError) -> Self {
+        match error {
+            JobError::NotFound("job") => Self::NotFound("such job"),
+            JobError::NotFound(what) => Self::NotFound(what),
+            JobError::Conflict(reason) => Self::Conflict(reason),
+            JobError::Rejected(reason) => Self::Rejected(StatusCode::BAD_REQUEST, reason),
+            JobError::Device(error) => error.into(),
+            JobError::File(error) => Self::Files(error.to_string()),
+            JobError::Database(error) => Self::Internal(error),
+        }
+    }
+}
+
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
         let status = match self {
@@ -119,10 +137,10 @@ impl IntoResponse for ApiError {
             Self::BadGateway(_) => StatusCode::BAD_GATEWAY,
             Self::Unavailable(_) => StatusCode::SERVICE_UNAVAILABLE,
             Self::TooMany(_) => StatusCode::TOO_MANY_REQUESTS,
-            Self::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
+            Self::Internal(_) | Self::Files(_) => StatusCode::INTERNAL_SERVER_ERROR,
         };
-        let detail = if let Self::Internal(error) = &self {
-            tracing::error!("{error}");
+        let detail = if status == StatusCode::INTERNAL_SERVER_ERROR {
+            tracing::error!("{self}");
             "the cloud has a fault, which its operator can read in its log".to_owned()
         } else {
             self.to_string()

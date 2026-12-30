@@ -139,6 +139,7 @@ dependencies = [
  "matchit",
  "memchr",
  "mime",
+ "multer",
  "percent-encoding",
  "pin-project-lite",
  "serde_core",
@@ -388,6 +389,12 @@ name = "core-foundation-sys"
 version = "0.8.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "773648b94d0e5d620f64f280777445740e61fe701025087ec8b57f45c791888b"
+
+[[package]]
+name = "core_detect"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7f8f80099a98041a3d1622845c271458a2d73e688351bf3cb999266764b81d48"
 
 [[package]]
 name = "cpubits"
@@ -760,6 +767,20 @@ dependencies = [
  "sec1",
  "subtle",
  "zeroize",
+]
+
+[[package]]
+name = "encoding_rs"
+version = "0.8.44"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "89253175e704ab869b04f9db224d38630e0211a53841a79181deae0889e169f5"
+dependencies = [
+ "cfg-if",
+ "core_detect",
+ "multiversion_no_op",
+ "rustversion",
+ "scopeguard",
+ "simdutf8",
 ]
 
 [[package]]
@@ -1691,6 +1712,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "multer"
+version = "3.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "83e87776546dc87511aa5ee218730c92b666d7264ab6ed41f9d215af9cd5224b"
+dependencies = [
+ "bytes",
+ "encoding_rs",
+ "futures-util",
+ "http",
+ "httparse",
+ "memchr",
+ "mime",
+ "spin",
+ "version_check",
+]
+
+[[package]]
+name = "multiversion_no_op"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "743fb55ba31b18fb1ecef6bdc9aa2743314978ac084044301a7eee33fb99a20d"
+
+[[package]]
 name = "nu-ansi-term"
 version = "0.50.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2065,6 +2109,7 @@ name = "qrace-cloud"
 version = "2027.1.0-rc.3"
 dependencies = [
  "axum",
+ "base64 0.22.1",
  "chrono",
  "clap",
  "futures-util",
@@ -2072,9 +2117,11 @@ dependencies = [
  "qrace-cloud-accounts",
  "qrace-cloud-db",
  "qrace-cloud-devices",
+ "qrace-cloud-jobs",
  "qrace-cloud-test-db",
  "qrace-cloud-test-login",
  "reqwest",
+ "rsa 0.9.10",
  "serde",
  "serde_json",
  "sqlx",
@@ -2147,6 +2194,26 @@ dependencies = [
  "thiserror 2.0.27",
  "tokio",
  "tokio-tungstenite",
+ "tracing",
+ "utoipa",
+ "uuid",
+]
+
+[[package]]
+name = "qrace-cloud-jobs"
+version = "2027.1.0-rc.3"
+dependencies = [
+ "chrono",
+ "qrace-cloud-accounts",
+ "qrace-cloud-db",
+ "qrace-cloud-devices",
+ "qrace-cloud-test-db",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tempfile",
+ "thiserror 2.0.27",
+ "tokio",
  "tracing",
  "utoipa",
  "uuid",

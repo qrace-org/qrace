@@ -25,9 +25,10 @@ use axum::http::HeaderMap;
 use axum::response::Response;
 use qrace_cloud_db::DbError;
 use qrace_cloud_devices::{Calibration, DeviceError, Properties};
+use qrace_cloud_jobs::{JobError, JobUpdate};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::value::RawValue;
 
 use super::Shared;
 use crate::error::ApiError;
@@ -36,12 +37,15 @@ use crate::error::ApiError;
 const MAX_SILENCE: Duration = Duration::from_secs(60);
 /// The longest message on a link, where a body comes in pieces.
 const MAX_LINK_MESSAGE: usize = 1024 * 1024;
+/// The longest event: one of a job has every shot of every circuit.
+const MAX_EVENT: usize = 256 * 1024 * 1024;
 
 #[derive(Debug, Deserialize)]
 struct Event {
     id: String,
     name: String,
-    data: Value,
+    /// As it was sent, to be read once: it may be long.
+    data: Box<RawValue>,
 }
 
 #[derive(Debug, Serialize)]
@@ -60,6 +64,9 @@ pub async fn take_events(
     upgrade: WebSocketUpgrade,
 ) -> Result<Response, ApiError> {
     check_backend(&shared, &device, &headers)?;
+    let upgrade = upgrade
+        .max_message_size(MAX_EVENT)
+        .max_frame_size(MAX_EVENT);
     Ok(upgrade.on_upgrade(async move |socket| {
         let reason = answer_events(&shared, &device, socket).await;
         tracing::debug!("a connection for the events of {device} ended: {reason}");
@@ -78,7 +85,12 @@ pub async fn keep_link(
     Ok(upgrade.on_upgrade(async move |socket| {
         tracing::info!("{device} has a link");
         note_online(&shared, &device).await;
-        let reason = shared.links.keep(&device, socket).await;
+        let reason = tokio::select! {
+            // The link first, as there is nothing to do before it is open.
+            biased;
+            reason = shared.links.keep(&device, socket) => reason,
+            never = shared.courier.attend(&device) => match never {},
+        };
         tracing::warn!("{device} lost its link: {reason}");
         note_online(&shared, &device).await;
     }))
@@ -137,7 +149,7 @@ async fn answer_event(shared: &Shared, device: &str, text: &str) -> Result<Reply
             status: "success",
             detail: None,
         }),
-        Err(DeviceError::Database(error)) => Err(error),
+        Err(JobError::Database(error)) => Err(error),
         Err(error) => {
             tracing::warn!("{device}'s event {} is refused: {error}", event.name);
             Ok(Reply::refuse(event.id, error.to_string()))
@@ -145,27 +157,31 @@ async fn answer_event(shared: &Shared, device: &str, text: &str) -> Result<Reply
     }
 }
 
-async fn handle_event(shared: &Shared, device: &str, event: &Event) -> Result<(), DeviceError> {
+async fn handle_event(shared: &Shared, device: &str, event: &Event) -> Result<(), JobError> {
     let devices = &shared.devices;
     match event.name.as_str() {
         "initialized" => {
             let properties: Properties = read_data(&event.data)?;
             check_name(device, &properties.name)?;
-            devices.set_properties(&properties).await
+            Ok(devices.set_properties(&properties).await?)
         }
         "recalibrated" => {
             let calibration: Calibration = read_data(&event.data)?;
             check_name(device, &calibration.name)?;
-            devices.set_calibration(&calibration).await
+            Ok(devices.set_calibration(&calibration).await?)
         }
-        "switched_off" => devices.set_switched_off(device, true).await,
-        "switched_on" => devices.set_switched_off(device, false).await,
-        _ => Err(DeviceError::NotFound("event")),
+        "job_updated" => {
+            let update: JobUpdate = read_data(&event.data)?;
+            shared.jobs.apply(device, &update).await
+        }
+        "switched_off" => Ok(devices.set_switched_off(device, true).await?),
+        "switched_on" => Ok(devices.set_switched_off(device, false).await?),
+        _ => Err(JobError::NotFound("event")),
     }
 }
 
-fn read_data<T: DeserializeOwned>(data: &Value) -> Result<T, DeviceError> {
-    T::deserialize(data).map_err(|error| DeviceError::Unreadable(error.to_string()))
+fn read_data<T: DeserializeOwned>(data: &RawValue) -> Result<T, DeviceError> {
+    serde_json::from_str(data.get()).map_err(|error| DeviceError::Unreadable(error.to_string()))
 }
 
 /// Refuses what a backend says of another's device.

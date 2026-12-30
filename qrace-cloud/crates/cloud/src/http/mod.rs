@@ -19,9 +19,11 @@ mod caller;
 mod cookies;
 mod devices;
 mod health;
+mod jobs;
 mod page;
 mod projects;
 mod tokens;
+mod uploads;
 mod users;
 
 use std::future::Future;
@@ -29,7 +31,7 @@ use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use axum::extract::{ConnectInfo, Request, State};
+use axum::extract::{ConnectInfo, DefaultBodyLimit, Request, State};
 use axum::http::{HeaderName, HeaderValue, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
@@ -42,6 +44,7 @@ use qrace_cloud_accounts::{AccountError, Projects, Sessions, Tokens, User, Users
 use qrace_cloud_db::time::to_millis;
 use qrace_cloud_db::{Db, DbError};
 use qrace_cloud_devices::{CloudKey, Devices, Handshakes, KeyError, Links};
+use qrace_cloud_jobs::{Courier, JobError, JobFiles, Jobs};
 use tokio::net::TcpListener;
 use tower_http::catch_panic::CatchPanicLayer;
 use tower_http::limit::RequestBodyLimitLayer;
@@ -62,7 +65,13 @@ use crate::limiter::Limiter;
 /// Where the API is, below the address of a cloud. What changes in a way that breaks a program gets another number.
 pub const API_PATH: &str = "/api/v1";
 
+/// The private key of a cloud, in its folder.
+const KEY_FILE: &str = "private-key.pem";
 const CLEANING_INTERVAL: Duration = Duration::from_secs(3600);
+/// How long a job waits for the circuits that its program is to send.
+const MAX_AWAITED: TimeDelta = TimeDelta::days(1);
+/// How long a job waits for its device to be online.
+const MAX_WAITING: TimeDelta = TimeDelta::days(7);
 
 /// What a browser is told of every answer: to guess no type, show it in no frame, and tell no other site where it was.
 const SAFE_HEADERS: [(HeaderName, &str); 4] = [
@@ -95,7 +104,10 @@ struct Shared {
     tokens: Tokens,
     devices: Devices,
     handshakes: Handshakes,
-    links: Links,
+    links: Arc<Links>,
+    jobs: Jobs,
+    job_files: JobFiles,
+    courier: Courier,
 }
 
 /// Why a cloud does not start, or stopped.
@@ -114,6 +126,9 @@ pub enum StartError {
     Devices(String),
     #[error("the key of the cloud: {0}")]
     Key(#[from] KeyError),
+    /// The folder of its files cannot be used.
+    #[error("server.folder: {0}")]
+    Files(JobError),
     #[error("cannot serve on {0}: {1}")]
     Listen(SocketAddr, std::io::Error),
 }
@@ -158,8 +173,17 @@ impl Cloud {
         let logins = Logins::new(db.clone(), config.logins.clone(), get_callback)
             .map_err(StartError::Logins)?;
         let device_keys = Devices::read_keys(&config.devices).map_err(StartError::Devices)?;
-        let key = config.server.private_key.as_deref();
-        let key = key.map(CloudKey::read_or_make).transpose()?;
+        let folder = &config.server.folder;
+        let job_files = JobFiles::open(&folder.join("jobs"))
+            .await
+            .map_err(StartError::Files)?;
+        // A cloud without devices signs nothing.
+        let key = match config.devices.is_empty() {
+            true => None,
+            false => Some(CloudKey::read_or_make(&folder.join(KEY_FILE))?),
+        };
+        let links = Arc::new(Links::new(key));
+        let jobs = Jobs::new(db.clone());
         let shared = Shared {
             requests: Limiter::new(config.limits.requests_per_minute),
             cookies: Cookies::new(&config.server.url),
@@ -173,7 +197,10 @@ impl Cloud {
             tokens: Tokens::new(db.clone()),
             devices: Devices::new(db.clone(), &config.devices),
             handshakes: Handshakes::new(device_keys),
-            links: Links::new(key),
+            courier: Courier::new(jobs.clone(), job_files.clone(), links.clone()),
+            links,
+            jobs,
+            job_files,
             config,
             db,
         };
@@ -186,17 +213,20 @@ impl Cloud {
     /// [`Router::into_make_service_with_connect_info`] does.
     pub fn router(&self) -> Router {
         let limits = &self.shared.config.limits;
-        let (api, description) = list_routes().split_for_parts();
+        let quick = list_routes()
+            .layer(RequestBodyLimitLayer::new(limits.max_body_bytes))
+            .layer(limit_time(limits.request_seconds));
+        let files = list_file_routes()
+            // Axum has a limit of its own, which is lower.
+            .layer(DefaultBodyLimit::disable())
+            .layer(RequestBodyLimitLayer::new(limits.max_job_bytes))
+            .layer(limit_time(limits.file_seconds));
+        let (api, description) = quick.merge(files).split_for_parts();
         let api = api
             .route("/openapi.json", get(async move || Json(description)))
             .route("/devices/ws/{device}", get(backends::take_events))
             .route("/devices/links/{device}", get(backends::keep_link))
-            .fallback(async || ApiError::NotFound("such path"))
-            .layer(RequestBodyLimitLayer::new(limits.max_body_bytes))
-            .layer(TimeoutLayer::with_status_code(
-                StatusCode::REQUEST_TIMEOUT,
-                Duration::from_secs(limits.request_seconds),
-            ));
+            .fallback(async || ApiError::NotFound("such path"));
         let mut router = Router::new().nest(API_PATH, api);
         router = match &self.shared.config.server.pages {
             // The pages find their own way below an address that is no file.
@@ -247,7 +277,7 @@ impl Cloud {
 /// Writes the OpenAPI description of the API, as JSON.
 #[must_use]
 pub fn write_openapi() -> String {
-    let description = list_routes().into_openapi();
+    let description = list_routes().merge(list_file_routes()).into_openapi();
     description
         .to_pretty_json()
         .expect("a description is plain data")
@@ -278,6 +308,22 @@ fn list_routes() -> OpenApiRouter<Arc<Shared>> {
         .routes(routes!(devices::get_device))
         .routes(routes!(devices::get_calibration))
         .routes(routes!(devices::get_public_key))
+        .routes(routes!(jobs::list_jobs, jobs::create_job))
+        .routes(routes!(jobs::get_job, jobs::delete_job))
+        .routes(routes!(jobs::cancel_job))
+        .routes(routes!(uploads::cancel_upload))
+}
+
+/// The routes of files, which may be large and take their time.
+fn list_file_routes() -> OpenApiRouter<Arc<Shared>> {
+    OpenApiRouter::new()
+        .routes(routes!(uploads::upload_circuits))
+        .routes(routes!(uploads::get_data))
+        .routes(routes!(uploads::get_circuits))
+}
+
+fn limit_time(seconds: u64) -> TimeoutLayer {
+    TimeoutLayer::with_status_code(StatusCode::REQUEST_TIMEOUT, Duration::from_secs(seconds))
 }
 
 /// Forgets what has ended, from time to time.
@@ -287,6 +333,9 @@ async fn clean_up(shared: Arc<Shared>) {
         times.tick().await;
         if let Err(error) = shared.sessions.forget_ended().await {
             tracing::error!("what has ended is not cleaned up: {error}");
+        }
+        if let Err(error) = shared.jobs.give_up_on_old(MAX_AWAITED, MAX_WAITING).await {
+            tracing::error!("old jobs are not cleaned up: {error}");
         }
     }
 }

@@ -14,6 +14,7 @@
 
 mod accounts;
 mod devices;
+mod jobs;
 mod logins;
 mod openapi;
 mod server;

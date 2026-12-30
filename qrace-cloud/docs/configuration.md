@@ -37,8 +37,9 @@ An email counts only if the provider has checked that it is the person's:
 
 Each `[[devices]]` is a device whose backend may connect:
 
-1. Name a file in `server.private_key`. The cloud makes its key there when it starts for the first time. Keep a copy: with
-   another key, every backend has to be told.
+1. Name a folder in `server.folder`, which the cloud makes for itself alone. It makes its key there, in `private-key.pem`, when it
+   first starts with a device. Keep a copy: with another key, every backend has to be told. The files of the jobs are there
+   too, so it needs space.
 2. Get the public key of the device from its operators, in a way that lets you know it is theirs, and name its file:
 
    ```toml
