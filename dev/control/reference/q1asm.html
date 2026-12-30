@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-a34b0cf6.js";
+            window.path_to_searchindex_js = "../../searchindex-d5a96b5e.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-c58c7cde.js"></script>
@@ -188,7 +188,7 @@ instructions of them, and name the same errors at the same places.</p>
 <p>This page says what that assembler takes. It was learned from the assembler itself, which is closed:
 <code>tests/reference/q1asm_table.py</code> asks it for its instructions, and the comparison runs on every
 program the Qblox compiler’s fixtures hold and on a set of wrong ones, logs and all.</p>
-<pre><code class="language-sh">cargo run -p qrace-control-emulator -- q1asm program.q1asm
+<pre><code class="language-sh">cargo run -p qrace-twin --bin qrace-control-emulator -- q1asm program.q1asm
 </code></pre>
 <pre><code class="language-text">0: move 0xa, R0
 1: play 0x0, 0x1, 0x4
@@ -230,7 +230,7 @@ no argument.</li>
 </ul>
 <h2 id="instructions"><a class="header" href="#instructions">Instructions</a></h2>
 <p>There are 87 instructions, in 189 forms: an argument that is a number in one form may be a register
-in another. <code>crates/twin/emulator/src/qblox/q1asm/table.rs</code> lists every form, with the range
+in another. <code>crates/twin/twin/src/emulator/qblox/q1asm/table.rs</code> lists every form, with the range
 of each argument.</p>
 <p>Some instructions are assembled to others, and a label is the address after that:</p>
 <div class="table-wrapper">

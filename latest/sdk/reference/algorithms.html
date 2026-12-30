@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-a34b0cf6.js";
+            window.path_to_searchindex_js = "../../searchindex-d5a96b5e.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-c58c7cde.js"></script>
@@ -209,7 +209,7 @@ sets a bit or has an <code>if</code> on one is <code>InvalidInput</code>. <code>
 sum, over all numbers <code>x</code>, of <code>e^(2πi·x·y/2ⁿ) / √2ⁿ</code> times the amplitude of <code>x</code>.</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>use qrace_sdk::{DrawOptions, draw, qft};
+</span>use qrace::{DrawOptions, draw, qft};
 
 print!("{}", draw(&amp;qft(3)?, &amp;DrawOptions::default())?);
 <span class="boring">}</span></code></pre>
@@ -229,7 +229,7 @@ q_2: ┤ H ├┤ P(π/2) ├┤ P(π/4) ├────────────
 </span><span class="boring">fn main() {
 </span>use std::f64::consts::TAU;
 
-use qrace_sdk::{QuantumCircuit, SimulationOptions, phase_estimation, simulate};
+use qrace::{QuantumCircuit, SimulationOptions, phase_estimation, simulate};
 
 // A turn of 3/8 of a circle.
 let mut turn = QuantumCircuit::new(1, 0)?;
@@ -257,7 +257,7 @@ takes. An oracle is any circuit that turns the sign of the amplitude of the valu
 makes one of the values themselves, for trying the search out: one for a real problem works them out.</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>use qrace_sdk::{
+</span>use qrace::{
     QuantumCircuit, SimulationOptions, grover_operator, grover_oracle, optimal_num_iterations, simulate,
 };
 
@@ -290,7 +290,7 @@ ansatz, and its angles are <a href="circuit.html#parameters">parameters</a>: <co
 </span><span class="boring">fn main() {
 </span>use std::f64::consts::PI;
 
-use qrace_sdk::{SparsePauliOp, get_statevector, qaoa_ansatz};
+use qrace::{SparsePauliOp, get_statevector, qaoa_ansatz};
 
 // Four nodes in a ring, cut in two so that the most edges are between the halves: each edge
 // that is cut gives -1, and each that is not gives 1.
@@ -336,7 +336,7 @@ assert!((expected + 2.0).abs() &lt; 1e-9); // 3 of the 4 edges are cut on averag
 order <code>Statevector::amplitudes</code> has them.</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>use qrace_sdk::{Complex64, get_statevector, prepare_state};
+</span>use qrace::{Complex64, get_statevector, prepare_state};
 
 let half = Complex64::from(0.5);
 let state = [half, half * Complex64::I, Complex64::ZERO, Complex64::from(0.5_f64.sqrt())];
@@ -354,7 +354,7 @@ takes far fewer gates written by hand.</p>
 do so for every value the registers have at once.</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>use qrace_sdk::{QuantumCircuit, SimulationOptions, adder, simulate};
+</span>use qrace::{QuantumCircuit, SimulationOptions, adder, simulate};
 
 // a = 3 on qubits 0 and 1, and b = 2 on qubits 2 and 3.
 let mut circuit = QuantumCircuit::new(6, 0)?;

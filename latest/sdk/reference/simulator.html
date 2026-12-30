@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-a34b0cf6.js";
+            window.path_to_searchindex_js = "../../searchindex-d5a96b5e.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-c58c7cde.js"></script>
@@ -185,7 +185,7 @@
 each is its matrix. <a href="#noise">Noise</a> is asked for.</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>use qrace_sdk::{QuantumCircuit, SimulationOptions, simulate};
+</span>use qrace::{QuantumCircuit, SimulationOptions, simulate};
 
 let mut circuit = QuantumCircuit::new(2, 2)?;
 circuit.h(0)?;
@@ -241,7 +241,7 @@ to shot. It is given for 28 qubits at most, and with exact gates.</p>
 happens in it or does not, by chance, so many shots count as noisy qubits would.</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>use qrace_sdk::{NoiseModel, Relaxation, SimulationOptions};
+</span>use qrace::{NoiseModel, Relaxation, SimulationOptions};
 
 let noise = NoiseModel {
     depolarizing: 0.001,
@@ -287,7 +287,7 @@ of Aer’s number for two qubits, for the same reason.</p>
 <p>Qubits differ, and so do gates. A <code>LocalNoise</code> names some of them, and has a <code>NoiseModel</code> for them:</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>use qrace_sdk::{LocalNoise, NoiseModel};
+</span>use qrace::{LocalNoise, NoiseModel};
 
 let bad_qubit = NoiseModel { depolarizing: 0.01, readout_1_as_0: 0.1, ..NoiseModel::default() };
 let bad_pair = NoiseModel { depolarizing_pair: 0.05, ..NoiseModel::default() };
@@ -389,7 +389,7 @@ degrees with a control. Its state is kept as its stabilizers, the Pauli strings 
 Error correcting codes and entangled states of hundreds of qubits are such circuits.</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>use qrace_sdk::{QuantumCircuit, SimulationOptions, simulate};
+</span>use qrace::{QuantumCircuit, SimulationOptions, simulate};
 
 let mut circuit = QuantumCircuit::new(500, 0)?;
 circuit.h(0)?;

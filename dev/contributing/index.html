@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-a34b0cf6.js";
+            window.path_to_searchindex_js = "../searchindex-d5a96b5e.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-c58c7cde.js"></script>
@@ -198,8 +198,7 @@ contact@quantum.chalmersnextlabs.se.</p>
 <tr><td><code>qrace-tuner</code></td><td>The tuner: calibrates qubits and couplers through the control library</td></tr>
 <tr><td><code>qrace-backend</code></td><td>The backend: takes jobs over HTTP and runs them on a chip</td></tr>
 <tr><td><code>qrace-cloud</code></td><td>The cloud: puts many chips behind one interface, to which people send jobs over the internet</td></tr>
-<tr><td><code>qrace-sdk</code></td><td>The SDK: builds, draws, simulates and sends circuits</td></tr>
-<tr><td><code>qrace</code></td><td>The Rust crate that gathers the libraries, each behind a feature</td></tr>
+<tr><td><code>qrace-sdk</code></td><td>The SDK: builds, draws, simulates and sends circuits. Its Rust crate, <code>qrace</code>, has the other libraries too, each behind a feature</td></tr>
 <tr><td><code>docs</code></td><td>The documentation’s site, with a link to each component’s own pages</td></tr>
 <tr><td><code>tools</code></td><td>What checks all of them, and what draws the documentation’s drawings</td></tr>
 </tbody>
@@ -219,8 +218,7 @@ names a path into another’s folder. These are the dependencies there may be:</
 <tr><td><code>qrace-tuner</code></td><td><code>qrace-control</code></td></tr>
 <tr><td><code>qrace-backend</code></td><td><code>qrace-control</code>, <code>qrace-tuner</code></td></tr>
 <tr><td><code>qrace-cloud</code></td><td>none</td></tr>
-<tr><td><code>qrace-sdk</code></td><td><code>qrace-control</code></td></tr>
-<tr><td><code>qrace</code></td><td><code>qrace-control</code>, <code>qrace-tuner</code>, <code>qrace-cloud</code>, <code>qrace-sdk</code></td></tr>
+<tr><td><code>qrace-sdk</code></td><td><code>qrace-control</code>, and the crate <code>qrace</code> alone also <code>qrace-tuner</code> and <code>qrace-cloud</code></td></tr>
 </tbody>
 </table>
 </div>
@@ -286,7 +284,7 @@ and the workflow <code>release.yml</code>: it then takes packages from that work
 <tr><td>NuGet</td><td><code>SHOULD_PUBLISH_TO_NUGET</code></td><td>Add a trusted publisher for the organization, and the variable <code>NUGET_USER</code> with the name of the account that added it</td></tr>
 <tr><td>RubyGems</td><td><code>SHOULD_PUBLISH_TO_RUBYGEMS</code></td><td>Add a pending publisher for each of <code>qrace</code>, <code>qrace-control</code>, <code>qrace-tuner</code> and <code>qrace-cloud</code>, and the variable <code>RUBYGEMS_OWNER</code> with the account’s id, which that page shows</td></tr>
 <tr><td>Maven Central</td><td><code>SHOULD_PUBLISH_TO_MAVEN</code></td><td>Make a token, for the secrets <code>MAVEN_CENTRAL_USERNAME</code> and <code>MAVEN_CENTRAL_PASSWORD</code>; and a GPG key, for <code>MAVEN_SIGNING_KEY</code> (<code>gpg --armor --export-secret-keys</code>) and <code>MAVEN_SIGNING_PASSPHRASE</code>. Send its public half to <code>keys.openpgp.org</code></td></tr>
-<tr><td>crates.io</td><td><code>SHOULD_PUBLISH_TO_CRATES</code></td><td>Publish the first version with a token of the account in <code>CARGO_REGISTRY_TOKEN</code>, from a checkout of the tag: <code>uv run --project tools tools/release/publish_crates.py &lt;checkout&gt;</code>. It takes hours, as crates.io takes one new crate every ten minutes; if it stops, run it again. Then add a publisher to each crate</td></tr>
+<tr><td>crates.io</td><td><code>SHOULD_PUBLISH_TO_CRATES</code></td><td>Publish the first version with a token of the account in <code>CARGO_REGISTRY_TOKEN</code>, from a checkout of the tag: <code>uv run --project tools tools/release/publish_crates.py &lt;checkout&gt;</code>. If it stops, run it again. Then add a publisher to each of <code>qrace-control</code>, <code>qrace-twin</code>, <code>qrace-tuner</code> and <code>qrace</code></td></tr>
 <tr><td>pub.dev</td><td><code>SHOULD_PUBLISH_TO_PUB_DEV</code></td><td>Publish the first version of each package with <code>dart pub publish</code>, from the release’s files, and give it to the publisher <code>tergite.se</code>. Then allow the workflow, with the tag pattern <code>v{{version}}</code></td></tr>
 </tbody>
 </table>

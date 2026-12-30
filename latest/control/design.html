@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-a34b0cf6.js";
+            window.path_to_searchindex_js = "../searchindex-d5a96b5e.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-c58c7cde.js"></script>
@@ -337,7 +337,7 @@ the caller did not name.</p>
 <ul>
 <li><strong>Qblox cluster.</strong> SCPI text over TCP port 5025. The instrument assembles Q1ASM itself, so qrace-control sends the
 program as text. Its limits (time grid, longest wait, waveform memory, sequencers per module) are constants
-named once in the Qblox crate.</li>
+named once in the module <code>qblox</code>.</li>
 <li><strong>Qblox SPI rack.</strong> Serial bytes to the controller module. It holds static settings, the bias currents (S4g) and
 voltages (D5a). The caller sets and reads them through their own functions; they are not part of a schedule,
 and qblox-scheduler has no configuration for them to follow. A value is read from the rack each time, never
@@ -347,47 +347,51 @@ remembered, and a ramp blocks until it is done. The serial port is opened with <
 up: 0.13.0 up to, not including, 3.0.0. qrace-control sends only commands the lowest version has, and refuses an
 instrument outside the range.</p>
 <h2 id="crates"><a class="header" href="#crates">Crates</a></h2>
-<p>One Cargo workspace. The folders of <code>crates/</code> say what each crate is for, and a crate depends only on those
-listed above it:</p>
+<p>One Cargo workspace. The folders of <code>crates/</code> say what each crate is for:</p>
 <div class="table-wrapper">
 <table>
 <thead>
 <tr><th>Folder</th><th>Crate</th><th>Does</th><th>Knows nothing of</th></tr>
 </thead>
 <tbody>
-<tr><td><code>libs/dataset</code></td><td><code>qrace-control-dataset</code></td><td>Measured values over named axes, in files that numpy reads</td><td>Everything else</td></tr>
-<tr><td><code>libs/error</code></td><td><code>qrace-control-error</code></td><td>The error type every crate returns</td><td>Everything else</td></tr>
-<tr><td><code>libs/gates</code></td><td><code>qrace-control-gates</code></td><td>The matrices of gates on one and two qubits, and the gates a matrix is taken apart into</td><td>Everything else</td></tr>
-<tr><td><code>libs/timeouts</code></td><td><code>qrace-control-timeouts</code></td><td>The timeouts of a connection, which hold though signals interrupt a wait</td><td>Everything else</td></tr>
-<tr><td><code>compiler/qasm</code></td><td><code>qrace-control-qasm</code></td><td>Lexer, hand-written parser, syntax tree</td><td>Schedules, instruments</td></tr>
-<tr><td><code>compiler/schedule</code></td><td><code>qrace-control-schedule</code></td><td>Schedule, timed schedule, conversion from a syntax tree, compilation to device</td><td>Instruments</td></tr>
-<tr><td><code>instruments/qblox</code></td><td><code>qrace-control-qblox</code></td><td>Compilation to Qblox instructions; the SCPI transport</td><td>Other instruments</td></tr>
-<tr><td><code>instruments/spirack</code></td><td><code>qrace-control-spirack</code></td><td>The SPI rack’s serial protocol</td><td>Schedules, other instruments</td></tr>
-<tr><td><code>interface/rust</code></td><td><code>qrace-control</code></td><td>The public Rust API: the pipeline’s functions</td><td>The C ABI</td></tr>
+<tr><td><code>interface/rust</code></td><td><code>qrace-control</code></td><td>The library, and its public Rust API: the pipeline’s functions</td><td>The C ABI</td></tr>
 <tr><td><code>interface/c</code></td><td><code>qrace-control-ffi</code></td><td>The C ABI and its generated header</td><td></td></tr>
-<tr><td><code>twin/emulator</code></td><td><code>qrace-control-emulator</code></td><td>Emulated instruments for tests; not part of the library</td><td>Schedules, every crate above</td></tr>
-<tr><td><code>twin/twin</code></td><td><code>qrace-twin</code></td><td>A chip and its wiring behind the emulated instruments</td><td>Schedules, every crate above the emulator</td></tr>
+<tr><td><code>twin/twin</code></td><td><code>qrace-twin</code></td><td>Emulated instruments, a chip and its wiring behind them, for tests; not part of the library</td><td>Schedules, the library</td></tr>
 <tr><td><code>twin/c</code></td><td><code>qrace-twin-ffi</code></td><td>The twin’s C ABI and its generated header</td><td></td></tr>
 <tr><td><code>tools/bindgen</code></td><td><code>qrace-control-bindgen</code></td><td>Reads the Rust source of a C ABI and writes <code>abi.json</code>, and from it the low layer of each wrapper in another language; not part of the library</td><td>Every crate above: it reads source, and links none</td></tr>
+</tbody>
+</table>
+</div>
+<p>The library’s parts are modules of its crate, which users find by these names. A part uses only those listed above it:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Module</th><th>Does</th><th>Knows nothing of</th></tr>
+</thead>
+<tbody>
+<tr><td><code>error</code></td><td>The error type that every part returns, but for <code>dataset</code></td><td>Everything else</td></tr>
+<tr><td><code>timeouts</code>, not public</td><td>The timeouts of a connection, which hold though signals interrupt a wait</td><td>Everything else</td></tr>
+<tr><td><code>dataset</code></td><td>Measured values over named axes, in files that numpy reads</td><td>Everything else</td></tr>
+<tr><td><code>gates</code></td><td>The matrices of gates on one and two qubits, and the gates a matrix is taken apart into</td><td>Everything else</td></tr>
+<tr><td><code>qasm</code></td><td>Lexer, hand-written parser, syntax tree</td><td>Schedules, instruments</td></tr>
+<tr><td><code>schedule</code></td><td>Schedule, timed schedule, conversion from a syntax tree, compilation to device</td><td>Instruments</td></tr>
+<tr><td><code>qblox</code></td><td>Compilation to Qblox instructions; the SCPI transport</td><td>Other instruments</td></tr>
+<tr><td><code>spirack</code></td><td>The SPI rack’s serial protocol</td><td>Schedules, other instruments</td></tr>
 </tbody>
 </table>
 </div>
 <ul>
 <li><strong><code>interface/</code></strong> is how a caller reaches the library: the Rust API and the C ABI. The wrappers in
 <code>bindings/</code> are the same for Python and Go.</li>
-<li><strong><code>compiler/</code></strong> and <strong><code>instruments/</code></strong> are what the library does: the stages of the <a href="#pipeline">pipeline</a> that
-know no instrument, then one crate for each instrument.</li>
-<li><strong><code>libs/</code></strong> holds what every crate uses and none owns.</li>
 <li><strong><code>twin/</code></strong> is the second thing built here: emulated instruments, a chip behind them, and its own C ABI.</li>
 <li><strong><code>tools/</code></strong> holds what is run while developing and is in no library: the
 <a href="reference/bindgen.html">wrapper generator</a>.</li>
 </ul>
 <p>The emulator and the twin know an instrument by its wire protocol only, as a real one does: they share no
-code with the library they check, so a mistake in one is not repeated in the other. The library’s crates use
-them in tests only.</p>
-<p>Inside <code>qrace-control-qblox</code>, compilation and transport are separate modules: compilation does no input or output,
+code with the library they check, so a mistake in one is not repeated in the other. The library uses them
+in tests only.</p>
+<p>Inside <code>qblox</code>, compilation and transport are separate modules: compilation does no input or output,
 and the transport knows nothing of schedules.</p>
-<p><code>qrace-control-qasm</code> is usable alone, by any project that only wants to parse OpenQASM 3.</p>
 <h2 id="c-abi"><a class="header" href="#c-abi">C ABI</a></h2>
 <ul>
 <li><strong>Text, numbers and handles cross the boundary, not Rust’s structs.</strong> Source and documents go in as UTF-8
@@ -470,7 +474,7 @@ chip behind it, so that what a program measures is what the physics gives. It is
 what is built on it, and is not part of the library. Its transmons, resonators and couplers are in;
 the rest is in <a href="../roadmap.html">the roadmap</a>. How to use it is in <a href="reference/twin.html">the reference</a>.</p>
 <p>It is two layers.</p>
-<p><strong>The emulated cluster plays programs</strong>, in <code>qrace-control-emulator</code>. This is what the instrument does, whatever
+<p><strong>The emulated cluster plays programs</strong>, in <code>qrace_twin::emulator</code>. This is what the instrument does, whatever
 is wired to it:</p>
 <ul>
 <li>It assembles an uploaded Q1 program as a cluster does, and refuses what a cluster refuses.</li>

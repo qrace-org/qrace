@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-a34b0cf6.js";
+            window.path_to_searchindex_js = "../../searchindex-d5a96b5e.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-c58c7cde.js"></script>
@@ -187,7 +187,7 @@ and each backend is a tergite-backend or a qrace-backend. qrace sends them jobs 
 <a href="https://github.com/tergite/tergite">tergite SDK</a> does for a circuit of Qiskit.</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>use qrace_sdk::{Provider, RunOptions, TranspileOptions, transpile};
+</span>use qrace::{Provider, RunOptions, TranspileOptions, transpile};
 
 let provider = Provider::new("http://localhost:8002", Some(token))?;
 let backend = provider.get_backend("sim_2q")?;

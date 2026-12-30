@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-a34b0cf6.js";
+            window.path_to_searchindex_js = "../../searchindex-d5a96b5e.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-c58c7cde.js"></script>
@@ -185,7 +185,7 @@
 does with those gates on those qubits. It is Qiskit’s <code>transpile</code>.</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>use qrace_sdk::{QuantumCircuit, Target, TranspileOptions, transpile};
+</span>use qrace::{QuantumCircuit, Target, TranspileOptions, transpile};
 
 let mut circuit = QuantumCircuit::new(3, 0)?;
 circuit.h(0)?;

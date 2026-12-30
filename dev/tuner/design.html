@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-a34b0cf6.js";
+            window.path_to_searchindex_js = "../searchindex-d5a96b5e.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-c58c7cde.js"></script>
@@ -426,7 +426,7 @@ all where the readout is not on the resonator’s dip.</li>
 each axis. It is a plain struct; there is no xarray to lean on.</li>
 <li><strong>A fit</strong> is a value and its error. An analysis that cannot fit says so, and the element is marked not
 calibrated: it never stores a number it does not trust.</li>
-<li><strong>The fitting layer</strong> is one crate, usable alone: a model (a function, its parameters, their first guess
+<li><strong>The fitting layer</strong> is one module, <code>fit</code>, usable alone: a model (a function, its parameters, their first guess
 from the data and their bounds), least squares by Levenberg-Marquardt, and each parameter’s error from the
 covariance. This is the part of <code>lmfit</code> the nodes use. Unlike lmfit, a fit is restarted where it stopped
 until its chi-square stops falling, since MINPACK stops short of the minimum in a flat valley. The models are tergite-tuner’s: a resonator’s dip, a
@@ -469,8 +469,7 @@ that a build would have to carry.</li>
 <tr><th>Crate</th><th>Folder</th><th>Does</th><th>Knows nothing of</th></tr>
 </thead>
 <tbody>
-<tr><td><code>qrace-tuner-fit</code></td><td><code>crates/libs/fit</code></td><td>Models, least squares, discriminant analysis, and qrace-control’s datasets</td><td>Nodes, instruments</td></tr>
-<tr><td><code>qrace-tuner</code></td><td><code>crates/tuner</code></td><td>The public Rust API: the session, the device state and its file, the nodes, the graph, running and analysing</td><td>The C ABI</td></tr>
+<tr><td><code>qrace-tuner</code></td><td><code>crates/tuner</code></td><td>The public Rust API: the session, the device state and its file, the nodes, the graph, running and analysing. Its module <code>fit</code> has the models, least squares, discriminant analysis and qrace-control’s datasets, and knows nothing of nodes or instruments</td><td>The C ABI</td></tr>
 <tr><td><code>qrace-tuner-ffi</code></td><td><code>crates/interface/c</code></td><td>The C ABI and its generated header</td><td></td></tr>
 </tbody>
 </table>
@@ -522,7 +521,7 @@ In Go it reaches the tuner’s library as JSON, since the two libraries share no
 <ul>
 <li><strong>Calls block.</strong> A session is used by one thread at a time; <code>stop</code> is the one exception.</li>
 <li><strong>A session closes what it opened</strong>, however a run ends, and never an instrument it was lent.</li>
-<li><strong>Errors are one type</strong> in each crate, carrying a kind and a message; the fitting crate’s and qrace-control’s
+<li><strong>Errors are one type</strong> in each crate, carrying a kind and a message; the fitting layer’s and qrace-control’s
 become the tuner’s and keep their kind.</li>
 <li><strong>It never takes over its host</strong>: it does not exit the process, print, install signal handlers, keep
 global state, or write anywhere the caller did not name.</li>

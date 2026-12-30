@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-a34b0cf6.js";
+            window.path_to_searchindex_js = "../../searchindex-d5a96b5e.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-c58c7cde.js"></script>
@@ -181,13 +181,13 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="what-a-program-comes-to"><a class="header" href="#what-a-program-comes-to">What a program comes to</a></h1>
-<p>Before a circuit is simulated or drawn, its program is evaluated: <code>qrace_sdk_evaluator::evaluate</code> gives the
+<p>Before a circuit is simulated or drawn, its program is evaluated: <code>qrace::evaluator::evaluate</code> gives the
 gates, measurements, resets, barriers and delays it does and the bits it sets, in order, on qubits and bits
 that are numbered.</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>let program = qrace_control_qasm::parse("qubit[2] q; for int i in [0:1] { h q[i]; }")?;
-let evaluation = qrace_sdk_evaluator::evaluate(&amp;program)?;
+</span>let program = qrace_control::qasm::parse("qubit[2] q; for int i in [0:1] { h q[i]; }")?;
+let evaluation = qrace::evaluator::evaluate(&amp;program)?;
 // evaluation.instructions: h on qubit 0, h on qubit 1
 <span class="boring">}</span></code></pre>
 <h2 id="qubits-and-bits"><a class="header" href="#qubits-and-bits">Qubits and bits</a></h2>
@@ -253,8 +253,8 @@ run: <code>bind_inputs</code> gives a program with <code>input float theta;</cod
 <code>get_input_names</code> lists the inputs still without a value. A program with such an input is refused.</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>let bound = qrace_sdk_evaluator::bind_inputs(&amp;program, &amp;[("theta", 0.5)])?;
-let evaluation = qrace_sdk_evaluator::evaluate(&amp;bound)?;
+</span>let bound = qrace::evaluator::bind_inputs(&amp;program, &amp;[("theta", 0.5)])?;
+let evaluation = qrace::evaluator::evaluate(&amp;bound)?;
 <span class="boring">}</span></code></pre>
 <p>An integer is given as a whole number, a <code>bool</code> or a <code>bit</code> as 0 or 1, and a <code>duration</code> in seconds. An input
 is given one value, and wraps it as its type does: 300 given to an <code>int[8]</code> is 44.</p>
@@ -349,7 +349,7 @@ integer of at least as many bits, the first qubit its lowest, and one qubit into
 it, and puts what the device measured in the bit. The simulator is such a device.</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>let runner = qrace_sdk_evaluator::Runner::new(&amp;program)?;
+</span>let runner = qrace::evaluator::Runner::new(&amp;program)?;
 let bits = runner.run(&amp;mut device)?;
 // bits: what each bit of the program was at its end
 <span class="boring">}</span></code></pre>

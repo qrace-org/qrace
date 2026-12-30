@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-a34b0cf6.js";
+            window.path_to_searchindex_js = "../searchindex-d5a96b5e.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-c58c7cde.js"></script>
@@ -217,9 +217,9 @@ c: 2/═══════════╩══╩═
 <p>Only <code>00</code> and <code>11</code> are counted, each about half the time. <a href="reference/cli.html">The qrace command</a> has the rest.</p>
 <h2 id="from-rust"><a class="header" href="#from-rust">From Rust</a></h2>
 <p>The same circuit is built with Qiskit’s methods:</p>
-<pre class="playground"><code class="language-rust">use qrace_sdk::{DrawOptions, QuantumCircuit, SimulationOptions, draw, simulate};
+<pre class="playground"><code class="language-rust">use qrace::{DrawOptions, QuantumCircuit, SimulationOptions, draw, simulate};
 
-fn main() -&gt; qrace_sdk::Result&lt;()&gt; {
+fn main() -&gt; qrace::Result&lt;()&gt; {
     let mut circuit = QuantumCircuit::new(2, 2)?;
     circuit.h(0)?;
     circuit.cx(0, 1)?;
@@ -237,7 +237,7 @@ fn main() -&gt; qrace_sdk::Result&lt;()&gt; {
     print!("{}", circuit.to_qasm());
     Ok(())
 }</code></pre>
-<pre><code class="language-bash">cargo run -p qrace-sdk --example bell
+<pre><code class="language-bash">cargo run -p qrace --example bell
 </code></pre>
 <p><code>to_qasm</code> gives the OpenQASM 3 program the circuit is, which is what
 <a href="https://github.com/qrace-org/qrace/tree/main/qrace-control">qrace-control</a> runs on a cluster. To run it on a quantum computer that others

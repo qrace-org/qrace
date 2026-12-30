@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-a34b0cf6.js";
+            window.path_to_searchindex_js = "../searchindex-d5a96b5e.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-c58c7cde.js"></script>
@@ -260,18 +260,18 @@ for the chip tergite-tuner was tested on goes into that chip’s fixture in <cod
 <h3 id="layout"><a class="header" href="#layout">Layout</a></h3>
 <p>The folders show the architecture, so that the path from a caller to a node can be read off the tree.</p>
 <ol>
-<li><strong>Three parts.</strong> <code>crates/interface</code> is how a caller reaches the library from another language: the C ABI,
-with the wrappers in <code>bindings/</code>, and whole programs that use them in <code>examples/</code>. <code>crates/tuner</code> is what
-the library is for: the Rust API, the session, the device state and its file, and the nodes. <code>crates/libs</code>
-holds what the tuner builds on and that knows nothing of it: the fitting layer.</li>
-<li><strong>Follow the caller.</strong> What only a caller from another language needs is interface. What knows of a node,
-a device or a session is the tuner. What would serve any caller, knowing neither, is a lib.</li>
-<li><strong>Inward only.</strong> The interface calls the tuner; the tuner calls the libs; a lib calls nothing of ours.</li>
+<li><strong>Two crates.</strong> <code>crates/interface</code> is how a caller reaches the library from another language: the C ABI,
+with the wrappers in <code>bindings/</code>, and whole programs that use them in <code>examples/</code>. <code>crates/tuner</code> is the
+library: the Rust API, the session, the device state and its file, the nodes, and the fitting layer that they
+build on. A part that nobody uses by itself is a folder, not a crate.</li>
+<li><strong>Follow the caller.</strong> What only a caller from another language needs is interface. What would serve any
+caller, knowing no node, device or session, is in <code>fit</code>.</li>
+<li><strong>Inward only.</strong> The interface calls the tuner; the nodes call <code>fit</code>, which calls nothing of ours.</li>
 <li><strong>A folder holds one kind of thing, and so does a file.</strong> A module that writes a coupler’s gates does not
 also tune. A file past about a thousand lines of code is usually doing several things: split it along them,
 into a folder of modules named for each.</li>
-<li><strong>Utils stay by their user.</strong> A helper used in one module sits in it; once a second crate needs it, it
-moves to a lib.</li>
+<li><strong>Utils stay by their user.</strong> A helper used in one module sits in it; once a second one needs it, it
+moves to the folder that both are in.</li>
 <li><strong>The root holds what tools look for there</strong>, and the README, CONTRIBUTING and AGENTS. The
 design and the reference are in <code>docs/src/</code>.</li>
 </ol>
@@ -285,7 +285,7 @@ design and the reference are in <code>docs/src/</code>.</li>
 <tr><td>How a session tunes, measures or searches</td><td><code>crates/tuner/src/session/</code></td></tr>
 <tr><td>A gate or a field of the device file</td><td><code>crates/tuner/src/device_file/</code></td></tr>
 <tr><td>A Clifford group</td><td><code>crates/tuner/src/clifford/</code></td></tr>
-<tr><td>A model or a fit that knows nothing of nodes</td><td><code>crates/libs/fit</code></td></tr>
+<tr><td>A model or a fit that knows nothing of nodes</td><td><code>crates/tuner/src/fit/</code></td></tr>
 <tr><td>A function of the C ABI</td><td><code>crates/interface/c</code>, then its header and the wrappers</td></tr>
 </tbody>
 </table>
@@ -308,7 +308,7 @@ it needs.</li>
 <li><strong>A library never takes over its host.</strong> No <code>std::process::exit</code>, no printing, no signal handlers, no global
 mutable state, no read of the environment, no write anywhere the caller did not name. No panic crosses the
 C ABI: it is caught and returned as an error. Errors are the one error type.</li>
-<li><strong>One home per kind of thing.</strong> Each crate knows only what the design says it knows: the fitting crate nothing
+<li><strong>One home per kind of thing.</strong> Each part knows only what the design says it knows: the fitting layer nothing
 of nodes or instruments. A node is a folder: its program, its sweeps, its analysis and its tests. <code>unsafe</code>
 appears in <code>qrace-tuner-ffi</code> only. Shared test helpers live in <code>tests/utils/</code>.</li>
 <li><strong>Names are tergite-tuner’s</strong> wherever it has one: nodes, fits, and the fields of the device state and of

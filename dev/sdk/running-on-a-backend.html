@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-a34b0cf6.js";
+            window.path_to_searchindex_js = "../searchindex-d5a96b5e.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-c58c7cde.js"></script>
@@ -191,9 +191,9 @@ turn, and you ask for what it measured. The server can be anywhere, also on this
 <a href="reference/transpiler.html">fits</a> a Bell pair to the backend, runs it 1000 times and prints the counts: mostly <code>00</code> and
 <code>11</code>, and a few others as a real device has noise.</p>
 <p>In Rust:</p>
-<pre class="playground"><code class="language-rust">use qrace_sdk::{Provider, QuantumCircuit, RunOptions, TranspileOptions, transpile};
+<pre class="playground"><code class="language-rust">use qrace::{Provider, QuantumCircuit, RunOptions, TranspileOptions, transpile};
 
-fn main() -&gt; qrace_sdk::Result&lt;()&gt; {
+fn main() -&gt; qrace::Result&lt;()&gt; {
     let provider = Provider::new("http://localhost:8002", Some("my-app-token"))?;
     let backend = provider.get_backend("sim_2q")?;
 

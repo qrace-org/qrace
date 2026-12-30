@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-a34b0cf6.js";
+            window.path_to_searchindex_js = "../../searchindex-d5a96b5e.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-c58c7cde.js"></script>
@@ -306,7 +306,7 @@ settings it already has. <code>prepare</code> sets what was compiled.</li>
 cluster does, and refuses what one refuses with the same log: see the <a href="q1asm.html">Q1 assembler</a>.
 It keeps what is uploaded and set, plays what is started, and measures what comes back. Its error
 queue answers as the dummy cluster of qblox-instruments does: <code>0,&lt;message&gt;</code>.</p>
-<pre><code class="language-sh">cargo run -p qrace-control-emulator -- qblox --port 5025 --module 2=qcm --module 4=qrm --cable 4.0=4.0 --cable 4.1=4.1
+<pre><code class="language-sh">cargo run -p qrace-twin --bin qrace-control-emulator -- qblox --port 5025 --module 2=qcm --module 4=qrm --cable 4.0=4.0 --cable 4.1=4.1
 </code></pre>
 <p>A cable, <code>SLOT.OUTPUT=SLOT.INPUT[:GAIN[:DELAY]]</code>, takes what an output plays to an input, times the
 gain, and later by the delay in nanoseconds. On an RF module an output and an input are its RF
@@ -384,12 +384,12 @@ weights of a sequencer past 16,384 samples, is refused with an error in the queu
 forgotten after that start.</p>
 <p>A module is <code>qcm</code>, <code>qcm-rf</code>, <code>qrm</code>, <code>qrm-rf</code> or <code>qtm</code>. An emulated QTM has eight sequencers, eight
 channels and two quads, and keeps the configuration of each channel and quad.</p>
-<p>In Rust tests, <code>qrace_control_emulator::qblox::ClusterEmulator::start</code> runs one on a free port.</p>
+<p>In Rust tests, <code>qrace_twin::emulator::qblox::ClusterEmulator::start</code> runs one on a free port.</p>
 <h3 id="the-driver-of-qblox-instruments"><a class="header" href="#the-driver-of-qblox-instruments">The driver of qblox-instruments</a></h3>
 <p>The <code>Cluster</code> driver of <code>qblox-instruments</code> opens a connection of its own to each module, on port 25000
 plus its slot at the address of the cluster. <code>--module-ports</code> listens on those ports too, as does
 <code>ClusterEmulator::open_module_ports</code> in Rust:</p>
-<pre><code class="language-sh">cargo run -p qrace-control-emulator -- qblox --port 5025 --module-ports --module 2=qcm --module 4=qrm
+<pre><code class="language-sh">cargo run -p qrace-twin --bin qrace-control-emulator -- qblox --port 5025 --module-ports --module 2=qcm --module 4=qrm
 </code></pre>
 <pre><code class="language-python">from qblox_instruments import Cluster
 

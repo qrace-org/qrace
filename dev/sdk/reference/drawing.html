@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-a34b0cf6.js";
+            window.path_to_searchindex_js = "../../searchindex-d5a96b5e.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-c58c7cde.js"></script>
@@ -186,7 +186,7 @@
 <a href="#a-histogram-of-counts"><code>draw_histogram_svg</code></a> draws what a run counted.</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>use qrace_sdk::{DrawOptions, QuantumCircuit, draw};
+</span>use qrace::{DrawOptions, QuantumCircuit, draw};
 
 let mut circuit = QuantumCircuit::new(2, 2)?;
 circuit.h(0)?;
@@ -284,7 +284,7 @@ q: ┤ H ├┤ H ├┤ H ├»
 <code>mpl</code> drawing does.</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>use qrace_sdk::{QuantumCircuit, SvgOptions, draw_svg};
+</span>use qrace::{QuantumCircuit, SvgOptions, draw_svg};
 
 let mut circuit = QuantumCircuit::new(2, 2)?;
 circuit.h(0)?;
@@ -438,7 +438,7 @@ the next, which is how a box is made to fit its label.</p>
 the paper and without colours.</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>use qrace_sdk::{LatexOptions, QuantumCircuit, draw_latex};
+</span>use qrace::{LatexOptions, QuantumCircuit, draw_latex};
 
 let mut circuit = QuantumCircuit::new(2, 2)?;
 circuit.h(0)?;
@@ -495,7 +495,7 @@ paper has room for about 6.</p>
 its count.</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>use qrace_sdk::{HistogramOptions, SimulationOptions, draw_histogram_svg, simulate};
+</span>use qrace::{HistogramOptions, SimulationOptions, draw_histogram_svg, simulate};
 
 let result = simulate(&amp;circuit, &amp;SimulationOptions::default())?;
 let svg = draw_histogram_svg(&amp;result.counts, &amp;HistogramOptions::default());

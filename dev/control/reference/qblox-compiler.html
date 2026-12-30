@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-a34b0cf6.js";
+            window.path_to_searchindex_js = "../../searchindex-d5a96b5e.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-c58c7cde.js"></script>
@@ -210,7 +210,7 @@ fn main() -&gt; qrace_control::Result&lt;()&gt; {
 }</code></pre>
 <p><code>examples/run_schedule.rs</code> in the <code>qrace-control</code> crate does this from two files, against the
 emulator or a cluster:</p>
-<pre><code class="language-sh">cargo run -p qrace-control-emulator -- qblox --module 2=qcm-rf --module 4=qrm-rf
+<pre><code class="language-sh">cargo run -p qrace-twin --bin qrace-control-emulator -- qblox --module 2=qcm-rf --module 4=qrm-rf
 cargo run --example run_schedule -- 127.0.0.1:5025 \
     crates/interface/rust/examples/data/schedule.json crates/interface/rust/examples/data/hardware_config.json
 </code></pre>
@@ -922,7 +922,7 @@ such a module has no local oscillator.</p>
 sets the frequency of the local oscillator, and qrace-control after it, as a module that calibrates on
 its own does.</p>
 <h2 id="how-it-is-checked"><a class="header" href="#how-it-is-checked">How it is checked</a></h2>
-<p><code>crates/instruments/qblox/tests/fixtures</code> holds schedules with what <code>qblox-scheduler</code> compiled them
+<p><code>crates/interface/rust/tests/qblox/fixtures</code> holds schedules with what <code>qblox-scheduler</code> compiled them
 to, or the fact that it refused them. The tests compare programs line by line, waveforms and
 weights sample by sample, and the settings. <code>tests/reference/qblox_compile_fixtures.py</code>
 regenerates the fixtures; see <a href="../../contributing/control.html">Contributing</a>.</p>

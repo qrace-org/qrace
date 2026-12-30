@@ -38,7 +38,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-a34b0cf6.js";
+            window.path_to_searchindex_js = "searchindex-d5a96b5e.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-c58c7cde.js"></script>
@@ -187,8 +187,8 @@ Debian 12 and RHEL 9 have, and on macOS 13 or later on Apple silicon (Swift: mac
 <pre><code class="language-text">pip install "qrace[all]"
 </code></pre>
 <p>It needs Python 3.10 or later, and on most systems a virtual environment.</p>
-<p><code>qrace</code> alone has the circuits and the command <code>qrace</code>. <code>qrace[control]</code>, <code>qrace[tuner]</code>, <code>qrace[backend]</code> and <code>qrace[cloud]</code>
-add a part.</p>
+<p><code>qrace</code> alone has the circuits and the command <code>qrace</code>. <code>qrace[control]</code> adds pulses, and the simulated chip as <code>qrace.twin</code>.
+<code>qrace[tuner]</code>, <code>qrace[backend]</code> and <code>qrace[cloud]</code> add those parts.</p>
 <h2 id="the-backend-and-the-cloud-as-services"><a class="header" href="#the-backend-and-the-cloud-as-services">The backend and the cloud as services</a></h2>
 <p>The <a href="https://github.com/qrace-org/qrace/releases">releases on GitHub</a> have installers:</p>
 <div class="table-wrapper">
@@ -224,7 +224,7 @@ can be asked.</p>
 <tr><td>Dart</td><td><code>qrace-dart-&lt;version&gt;.tar.gz</code>, <code>qrace-control-dart-…</code>, <code>qrace-tuner-dart-…</code>, <code>qrace-cloud-dart-…</code></td><td><code>path: &lt;its folder&gt;</code> in <code>pubspec.yaml</code></td></tr>
 <tr><td>Ruby</td><td><code>qrace-&lt;version&gt;-&lt;system&gt;.gem</code>, <code>qrace-control-…</code>, <code>qrace-tuner-…</code>, <code>qrace-cloud-…</code></td><td><code>gem install --local &lt;file&gt;</code></td></tr>
 <tr><td>Go</td><td>none: Go fetches <a href="https://github.com/qrace-org/qrace-go">the repository with all four</a></td><td><code>go get github.com/qrace-org/qrace-go@v0.2701.0-rc.5</code>, which is <a href="sdk/reference/go.html">Go’s form of 2027.1.0-rc.5</a></td></tr>
-<tr><td>Rust</td><td><a href="https://github.com/qrace-org/qrace">the repository</a></td><td><code>cargo add --git https://github.com/qrace-org/qrace --tag v2027.1.0-rc.5 qrace</code>, with <code>--features control,tuner,cloud</code> for those that you need</td></tr>
+<tr><td>Rust</td><td><a href="https://github.com/qrace-org/qrace">the repository</a></td><td><code>cargo add --git https://github.com/qrace-org/qrace --tag v2027.1.0-rc.5 qrace</code>, with <code>--features control,twin,tuner,cloud</code> for those that you need</td></tr>
 </tbody>
 </table>
 </div>

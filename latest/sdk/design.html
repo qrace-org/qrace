@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-a34b0cf6.js";
+            window.path_to_searchindex_js = "../searchindex-d5a96b5e.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-c58c7cde.js"></script>
@@ -385,28 +385,39 @@ something needs it:</p>
 <tr><th>Folder</th><th>Crate</th><th>Does</th></tr>
 </thead>
 <tbody>
-<tr><td><code>interface/rust</code></td><td><code>qrace-sdk</code></td><td>The public Rust API</td></tr>
+<tr><td><code>interface/rust</code></td><td><code>qrace</code></td><td>The library, and its public Rust API</td></tr>
 <tr><td><code>interface/c</code></td><td><code>qrace-ffi</code></td><td>The C ABI and its generated header</td></tr>
 <tr><td><code>interface/cli</code></td><td><code>qrace-sdk-cli</code></td><td>The <code>qrace</code> command: draw, run, fit and format a program, and start the other components</td></tr>
-<tr><td><code>circuits/circuit</code></td><td><code>qrace-sdk-circuit</code></td><td>A circuit, its registers and parameters, and the methods that build it</td></tr>
-<tr><td><code>circuits/evaluator</code></td><td><code>qrace-sdk-evaluator</code></td><td>What a program comes to: its instructions on numbered qubits</td></tr>
-<tr><td><code>circuits/algorithms</code></td><td><code>qrace-sdk-algorithms</code></td><td>Ready-made circuits</td></tr>
-<tr><td><code>simulation/simulator</code></td><td><code>qrace-sdk-simulator</code></td><td>States as vectors and as stabilizers, gates on them, noise, counts, and gradients</td></tr>
-<tr><td><code>simulation/observables</code></td><td><code>qrace-sdk-observables</code></td><td>Pauli operators and what they are expected to measure</td></tr>
-<tr><td><code>compiler/transpiler</code></td><td><code>qrace-sdk-transpiler</code></td><td>A circuit fitted to a device</td></tr>
-<tr><td><code>remote/provider</code></td><td><code>qrace-sdk-provider</code></td><td>Circuits sent to a backend as jobs, and what they measured</td></tr>
 <tr><td><code>remote/stand-in</code></td><td><code>qrace-sdk-stand-in</code></td><td>A stand-in for a server and its backend, for the tests of every language</td></tr>
-<tr><td><code>drawing/diagram</code></td><td><code>qrace-sdk-diagram</code></td><td>Circuits and results as text, SVG and LaTeX</td></tr>
 </tbody>
 </table>
 </div>
-<p>The interface calls the rest. Simulation, the compiler and drawing call circuits, and not one another. The remote
-part calls circuits, and has the counts of a simulation and the target of the compiler, so that what a backend
-measured and what it is are the same types.</p>
-<p>From qrace-control it uses the parser (<code>qrace-control-qasm</code>), the matrices and decompositions of gates
-(<code>qrace-control-gates</code>) and the error type (<code>qrace-control-error</code>). The compiler also uses its
-reader of device configurations (<code>qrace-control-schedule</code>), so that the two read a file alike. The rest of qrace-control
-is for tests and examples only.</p>
+<p>The library’s parts are modules of its crate:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Module</th><th>Does</th></tr>
+</thead>
+<tbody>
+<tr><td><code>circuit</code></td><td>A circuit, its registers and parameters, and the methods that build it</td></tr>
+<tr><td><code>evaluator</code></td><td>What a program comes to: its instructions on numbered qubits</td></tr>
+<tr><td><code>algorithms</code></td><td>Ready-made circuits</td></tr>
+<tr><td><code>simulator</code></td><td>States as vectors and as stabilizers, gates on them, noise, counts, and gradients</td></tr>
+<tr><td><code>observables</code></td><td>Pauli operators and what they are expected to measure</td></tr>
+<tr><td><code>transpiler</code></td><td>A circuit fitted to a device</td></tr>
+<tr><td><code>remote</code></td><td>Circuits sent to a backend as jobs, and what they measured</td></tr>
+<tr><td><code>diagram</code></td><td>Circuits and results as text, SVG and LaTeX</td></tr>
+</tbody>
+</table>
+</div>
+<p>Of these users see <code>evaluator</code> by its name, and of the others what <code>lib.rs</code> shows. The simulator, the transpiler and
+the diagrams call circuits, and not one another. The remote part calls circuits, and has the counts of a simulation
+and the target of the transpiler, so that what a backend measured and what it is are the same types.</p>
+<p>The features <code>control</code>, <code>twin</code>, <code>tuner</code> and <code>cloud</code> add the crates of the other components as modules of the same
+names, so that one crate has all of qrace. None is on by default.</p>
+<p>From qrace-control it uses the parser (<code>qasm</code>), the matrices and decompositions of gates (<code>gates</code>), the datasets
+(<code>dataset</code>) and the error type. The transpiler also uses its reader of device configurations (<code>schedule</code>), so that
+the two read a file alike. The rest of qrace-control is for tests and examples only.</p>
 <h2 id="other-languages"><a class="header" href="#other-languages">Other languages</a></h2>
 <ul>
 <li><strong>A C ABI</strong>, by qrace-control’s rules: text, numbers and handles cross the boundary, every function returns a

@@ -39,7 +39,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-a34b0cf6.js";
+            window.path_to_searchindex_js = "searchindex-d5a96b5e.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-c58c7cde.js"></script>
@@ -312,8 +312,8 @@ Debian 12 and RHEL 9 have, and on macOS 13 or later on Apple silicon (Swift: mac
 <pre><code class="language-text">pip install "qrace[all]"
 </code></pre>
 <p>It needs Python 3.10 or later, and on most systems a virtual environment.</p>
-<p><code>qrace</code> alone has the circuits and the command <code>qrace</code>. <code>qrace[control]</code>, <code>qrace[tuner]</code>, <code>qrace[backend]</code> and <code>qrace[cloud]</code>
-add a part.</p>
+<p><code>qrace</code> alone has the circuits and the command <code>qrace</code>. <code>qrace[control]</code> adds pulses, and the simulated chip as <code>qrace.twin</code>.
+<code>qrace[tuner]</code>, <code>qrace[backend]</code> and <code>qrace[cloud]</code> add those parts.</p>
 <h2 id="the-backend-and-the-cloud-as-services"><a class="header" href="#the-backend-and-the-cloud-as-services">The backend and the cloud as services</a></h2>
 <p>The <a href="https://github.com/qrace-org/qrace/releases">releases on GitHub</a> have installers:</p>
 <div class="table-wrapper">
@@ -349,7 +349,7 @@ can be asked.</p>
 <tr><td>Dart</td><td><code>qrace-dart-&lt;version&gt;.tar.gz</code>, <code>qrace-control-dart-…</code>, <code>qrace-tuner-dart-…</code>, <code>qrace-cloud-dart-…</code></td><td><code>path: &lt;its folder&gt;</code> in <code>pubspec.yaml</code></td></tr>
 <tr><td>Ruby</td><td><code>qrace-&lt;version&gt;-&lt;system&gt;.gem</code>, <code>qrace-control-…</code>, <code>qrace-tuner-…</code>, <code>qrace-cloud-…</code></td><td><code>gem install --local &lt;file&gt;</code></td></tr>
 <tr><td>Go</td><td>none: Go fetches <a href="https://github.com/qrace-org/qrace-go">the repository with all four</a></td><td><code>go get github.com/qrace-org/qrace-go@v0.2701.0-rc.5</code>, which is <a href="#go">Go’s form of 2027.1.0-rc.5</a></td></tr>
-<tr><td>Rust</td><td><a href="https://github.com/qrace-org/qrace">the repository</a></td><td><code>cargo add --git https://github.com/qrace-org/qrace --tag v2027.1.0-rc.5 qrace</code>, with <code>--features control,tuner,cloud</code> for those that you need</td></tr>
+<tr><td>Rust</td><td><a href="https://github.com/qrace-org/qrace">the repository</a></td><td><code>cargo add --git https://github.com/qrace-org/qrace --tag v2027.1.0-rc.5 qrace</code>, with <code>--features control,twin,tuner,cloud</code> for those that you need</td></tr>
 </tbody>
 </table>
 </div>
@@ -1452,28 +1452,39 @@ something needs it:</p>
 <tr><th>Folder</th><th>Crate</th><th>Does</th></tr>
 </thead>
 <tbody>
-<tr><td><code>interface/rust</code></td><td><code>qrace-sdk</code></td><td>The public Rust API</td></tr>
+<tr><td><code>interface/rust</code></td><td><code>qrace</code></td><td>The library, and its public Rust API</td></tr>
 <tr><td><code>interface/c</code></td><td><code>qrace-ffi</code></td><td>The C ABI and its generated header</td></tr>
 <tr><td><code>interface/cli</code></td><td><code>qrace-sdk-cli</code></td><td>The <code>qrace</code> command: draw, run, fit and format a program, and start the other components</td></tr>
-<tr><td><code>circuits/circuit</code></td><td><code>qrace-sdk-circuit</code></td><td>A circuit, its registers and parameters, and the methods that build it</td></tr>
-<tr><td><code>circuits/evaluator</code></td><td><code>qrace-sdk-evaluator</code></td><td>What a program comes to: its instructions on numbered qubits</td></tr>
-<tr><td><code>circuits/algorithms</code></td><td><code>qrace-sdk-algorithms</code></td><td>Ready-made circuits</td></tr>
-<tr><td><code>simulation/simulator</code></td><td><code>qrace-sdk-simulator</code></td><td>States as vectors and as stabilizers, gates on them, noise, counts, and gradients</td></tr>
-<tr><td><code>simulation/observables</code></td><td><code>qrace-sdk-observables</code></td><td>Pauli operators and what they are expected to measure</td></tr>
-<tr><td><code>compiler/transpiler</code></td><td><code>qrace-sdk-transpiler</code></td><td>A circuit fitted to a device</td></tr>
-<tr><td><code>remote/provider</code></td><td><code>qrace-sdk-provider</code></td><td>Circuits sent to a backend as jobs, and what they measured</td></tr>
 <tr><td><code>remote/stand-in</code></td><td><code>qrace-sdk-stand-in</code></td><td>A stand-in for a server and its backend, for the tests of every language</td></tr>
-<tr><td><code>drawing/diagram</code></td><td><code>qrace-sdk-diagram</code></td><td>Circuits and results as text, SVG and LaTeX</td></tr>
 </tbody>
 </table>
 </div>
-<p>The interface calls the rest. Simulation, the compiler and drawing call circuits, and not one another. The remote
-part calls circuits, and has the counts of a simulation and the target of the compiler, so that what a backend
-measured and what it is are the same types.</p>
-<p>From qrace-control it uses the parser (<code>qrace-control-qasm</code>), the matrices and decompositions of gates
-(<code>qrace-control-gates</code>) and the error type (<code>qrace-control-error</code>). The compiler also uses its
-reader of device configurations (<code>qrace-control-schedule</code>), so that the two read a file alike. The rest of qrace-control
-is for tests and examples only.</p>
+<p>The library’s parts are modules of its crate:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Module</th><th>Does</th></tr>
+</thead>
+<tbody>
+<tr><td><code>circuit</code></td><td>A circuit, its registers and parameters, and the methods that build it</td></tr>
+<tr><td><code>evaluator</code></td><td>What a program comes to: its instructions on numbered qubits</td></tr>
+<tr><td><code>algorithms</code></td><td>Ready-made circuits</td></tr>
+<tr><td><code>simulator</code></td><td>States as vectors and as stabilizers, gates on them, noise, counts, and gradients</td></tr>
+<tr><td><code>observables</code></td><td>Pauli operators and what they are expected to measure</td></tr>
+<tr><td><code>transpiler</code></td><td>A circuit fitted to a device</td></tr>
+<tr><td><code>remote</code></td><td>Circuits sent to a backend as jobs, and what they measured</td></tr>
+<tr><td><code>diagram</code></td><td>Circuits and results as text, SVG and LaTeX</td></tr>
+</tbody>
+</table>
+</div>
+<p>Of these users see <code>evaluator</code> by its name, and of the others what <code>lib.rs</code> shows. The simulator, the transpiler and
+the diagrams call circuits, and not one another. The remote part calls circuits, and has the counts of a simulation
+and the target of the transpiler, so that what a backend measured and what it is are the same types.</p>
+<p>The features <code>control</code>, <code>twin</code>, <code>tuner</code> and <code>cloud</code> add the crates of the other components as modules of the same
+names, so that one crate has all of qrace. None is on by default.</p>
+<p>From qrace-control it uses the parser (<code>qasm</code>), the matrices and decompositions of gates (<code>gates</code>), the datasets
+(<code>dataset</code>) and the error type. The transpiler also uses its reader of device configurations (<code>schedule</code>), so that
+the two read a file alike. The rest of qrace-control is for tests and examples only.</p>
 <h2 id="other-languages-1"><a class="header" href="#other-languages-1">Other languages</a></h2>
 <ul>
 <li><strong>A C ABI</strong>, by qrace-control’s rules: text, numbers and handles cross the boundary, every function returns a
@@ -1576,9 +1587,9 @@ c: 2/═══════════╩══╩═
 <p>Only <code>00</code> and <code>11</code> are counted, each about half the time. <a href="#the-qrace-command">The qrace command</a> has the rest.</p>
 <h2 id="from-rust"><a class="header" href="#from-rust">From Rust</a></h2>
 <p>The same circuit is built with Qiskit’s methods:</p>
-<pre class="playground"><code class="language-rust">use qrace_sdk::{DrawOptions, QuantumCircuit, SimulationOptions, draw, simulate};
+<pre class="playground"><code class="language-rust">use qrace::{DrawOptions, QuantumCircuit, SimulationOptions, draw, simulate};
 
-fn main() -&gt; qrace_sdk::Result&lt;()&gt; {
+fn main() -&gt; qrace::Result&lt;()&gt; {
     let mut circuit = QuantumCircuit::new(2, 2)?;
     circuit.h(0)?;
     circuit.cx(0, 1)?;
@@ -1596,7 +1607,7 @@ fn main() -&gt; qrace_sdk::Result&lt;()&gt; {
     print!("{}", circuit.to_qasm());
     Ok(())
 }</code></pre>
-<pre><code class="language-bash">cargo run -p qrace-sdk --example bell
+<pre><code class="language-bash">cargo run -p qrace --example bell
 </code></pre>
 <p><code>to_qasm</code> gives the OpenQASM 3 program the circuit is, which is what
 <a href="https://github.com/qrace-org/qrace/tree/main/qrace-control">qrace-control</a> runs on a cluster. To run it on a quantum computer that others
@@ -1884,9 +1895,9 @@ func main() {
 	fmt.Println(result.GetCounts())
 }
 </code></pre>
-<pre class="playground"><code class="language-rust">use qrace_sdk::{QuantumCircuit, SimulationOptions, simulate};
+<pre class="playground"><code class="language-rust">use qrace::{QuantumCircuit, SimulationOptions, simulate};
 
-fn main() -&gt; qrace_sdk::Result&lt;()&gt; {
+fn main() -&gt; qrace::Result&lt;()&gt; {
     let mut circuit = QuantumCircuit::new(1, 0)?;
     circuit.h(0)?;
     circuit.measure_all()?;
@@ -2064,9 +2075,9 @@ func main() {
 	fmt.Println(result.GetCounts())
 }
 </code></pre>
-<pre class="playground"><code class="language-rust">use qrace_sdk::{QuantumCircuit, SimulationOptions, simulate};
+<pre class="playground"><code class="language-rust">use qrace::{QuantumCircuit, SimulationOptions, simulate};
 
-fn main() -&gt; qrace_sdk::Result&lt;()&gt; {
+fn main() -&gt; qrace::Result&lt;()&gt; {
     let mut circuit = QuantumCircuit::new(1, 0)?;
     circuit.h(0)?;
     circuit.z(0)?;
@@ -2231,9 +2242,9 @@ func main() {
 	fmt.Println(result.GetCounts())
 }
 </code></pre>
-<pre class="playground"><code class="language-rust">use qrace_sdk::{QuantumCircuit, SimulationOptions, simulate};
+<pre class="playground"><code class="language-rust">use qrace::{QuantumCircuit, SimulationOptions, simulate};
 
-fn main() -&gt; qrace_sdk::Result&lt;()&gt; {
+fn main() -&gt; qrace::Result&lt;()&gt; {
     let mut circuit = QuantumCircuit::new(2, 0)?;
     circuit.h(0)?;
     circuit.cx(0, 1)?;
@@ -2449,9 +2460,9 @@ func main() {
 	fmt.Println(result.GetCounts())
 }
 </code></pre>
-<pre class="playground"><code class="language-rust">use qrace_sdk::{QuantumCircuit, SimulationOptions, simulate};
+<pre class="playground"><code class="language-rust">use qrace::{QuantumCircuit, SimulationOptions, simulate};
 
-fn main() -&gt; qrace_sdk::Result&lt;()&gt; {
+fn main() -&gt; qrace::Result&lt;()&gt; {
     let mut circuit = QuantumCircuit::new(2, 0)?;
     circuit.h(0)?;
     circuit.h(1)?;
@@ -2714,9 +2725,9 @@ func main() {
 	fmt.Println(result.GetCounts())
 }
 </code></pre>
-<pre class="playground"><code class="language-rust">use qrace_sdk::{NoiseModel, QuantumCircuit, SimulationOptions, simulate};
+<pre class="playground"><code class="language-rust">use qrace::{NoiseModel, QuantumCircuit, SimulationOptions, simulate};
 
-fn main() -&gt; qrace_sdk::Result&lt;()&gt; {
+fn main() -&gt; qrace::Result&lt;()&gt; {
     let mut circuit = QuantumCircuit::new(2, 0)?;
     circuit.h(0)?;
     circuit.h(1)?;
@@ -2847,9 +2858,9 @@ turn, and you ask for what it measured. The server can be anywhere, also on this
 <a href="#fitting-a-circuit-to-a-device">fits</a> a Bell pair to the backend, runs it 1000 times and prints the counts: mostly <code>00</code> and
 <code>11</code>, and a few others as a real device has noise.</p>
 <p>In Rust:</p>
-<pre class="playground"><code class="language-rust">use qrace_sdk::{Provider, QuantumCircuit, RunOptions, TranspileOptions, transpile};
+<pre class="playground"><code class="language-rust">use qrace::{Provider, QuantumCircuit, RunOptions, TranspileOptions, transpile};
 
-fn main() -&gt; qrace_sdk::Result&lt;()&gt; {
+fn main() -&gt; qrace::Result&lt;()&gt; {
     let provider = Provider::new("http://localhost:8002", Some("my-app-token"))?;
     let backend = provider.get_backend("sim_2q")?;
 
@@ -3057,7 +3068,7 @@ which simulates the chip and the instruments on this computer. Four steps take a
 </span><span class="boring">fn main() {
 </span>use std::collections::BTreeMap;
 
-use qrace_sdk::{Target, TranspileOptions, get_counts_of_shots, transpile};
+use qrace::{Target, TranspileOptions, get_counts_of_shots, transpile};
 use qrace_control::qblox::{AcquisitionValues, Cluster, HardwareConfig};
 use qrace_control::schedule::QuantumDevice;
 
@@ -3571,7 +3582,7 @@ of the device configuration.</li>
 arguments are Qiskit’s.</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>use qrace_sdk_circuit::QuantumCircuit;
+</span>use qrace::QuantumCircuit;
 
 let mut circuit = QuantumCircuit::new(2, 2)?;
 circuit.h(0)?;
@@ -3817,7 +3828,7 @@ sets a bit or has an <code>if</code> on one is <code>InvalidInput</code>. <code>
 sum, over all numbers <code>x</code>, of <code>e^(2πi·x·y/2ⁿ) / √2ⁿ</code> times the amplitude of <code>x</code>.</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>use qrace_sdk::{DrawOptions, draw, qft};
+</span>use qrace::{DrawOptions, draw, qft};
 
 print!("{}", draw(&amp;qft(3)?, &amp;DrawOptions::default())?);
 <span class="boring">}</span></code></pre>
@@ -3837,7 +3848,7 @@ q_2: ┤ H ├┤ P(π/2) ├┤ P(π/4) ├────────────
 </span><span class="boring">fn main() {
 </span>use std::f64::consts::TAU;
 
-use qrace_sdk::{QuantumCircuit, SimulationOptions, phase_estimation, simulate};
+use qrace::{QuantumCircuit, SimulationOptions, phase_estimation, simulate};
 
 // A turn of 3/8 of a circle.
 let mut turn = QuantumCircuit::new(1, 0)?;
@@ -3865,7 +3876,7 @@ takes. An oracle is any circuit that turns the sign of the amplitude of the valu
 makes one of the values themselves, for trying the search out: one for a real problem works them out.</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>use qrace_sdk::{
+</span>use qrace::{
     QuantumCircuit, SimulationOptions, grover_operator, grover_oracle, optimal_num_iterations, simulate,
 };
 
@@ -3898,7 +3909,7 @@ ansatz, and its angles are <a href="#parameters">parameters</a>: <code>assign_pa
 </span><span class="boring">fn main() {
 </span>use std::f64::consts::PI;
 
-use qrace_sdk::{SparsePauliOp, get_statevector, qaoa_ansatz};
+use qrace::{SparsePauliOp, get_statevector, qaoa_ansatz};
 
 // Four nodes in a ring, cut in two so that the most edges are between the halves: each edge
 // that is cut gives -1, and each that is not gives 1.
@@ -3944,7 +3955,7 @@ assert!((expected + 2.0).abs() &lt; 1e-9); // 3 of the 4 edges are cut on averag
 order <code>Statevector::amplitudes</code> has them.</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>use qrace_sdk::{Complex64, get_statevector, prepare_state};
+</span>use qrace::{Complex64, get_statevector, prepare_state};
 
 let half = Complex64::from(0.5);
 let state = [half, half * Complex64::I, Complex64::ZERO, Complex64::from(0.5_f64.sqrt())];
@@ -3962,7 +3973,7 @@ takes far fewer gates written by hand.</p>
 do so for every value the registers have at once.</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>use qrace_sdk::{QuantumCircuit, SimulationOptions, adder, simulate};
+</span>use qrace::{QuantumCircuit, SimulationOptions, adder, simulate};
 
 // a = 3 on qubits 0 and 1, and b = 2 on qubits 2 and 3.
 let mut circuit = QuantumCircuit::new(6, 0)?;
@@ -3990,13 +4001,13 @@ assert_eq!(counts["010111"], 1024); // helper 0, carry 1, b 01 and a 11: 3 + 2 =
 and more is <code>Unsupported</code>.</p>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="what-a-program-comes-to"><a class="header" href="#what-a-program-comes-to">What a program comes to</a></h1>
-<p>Before a circuit is simulated or drawn, its program is evaluated: <code>qrace_sdk_evaluator::evaluate</code> gives the
+<p>Before a circuit is simulated or drawn, its program is evaluated: <code>qrace::evaluator::evaluate</code> gives the
 gates, measurements, resets, barriers and delays it does and the bits it sets, in order, on qubits and bits
 that are numbered.</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>let program = qrace_control_qasm::parse("qubit[2] q; for int i in [0:1] { h q[i]; }")?;
-let evaluation = qrace_sdk_evaluator::evaluate(&amp;program)?;
+</span>let program = qrace_control::qasm::parse("qubit[2] q; for int i in [0:1] { h q[i]; }")?;
+let evaluation = qrace::evaluator::evaluate(&amp;program)?;
 // evaluation.instructions: h on qubit 0, h on qubit 1
 <span class="boring">}</span></code></pre>
 <h2 id="qubits-and-bits-1"><a class="header" href="#qubits-and-bits-1">Qubits and bits</a></h2>
@@ -4062,8 +4073,8 @@ run: <code>bind_inputs</code> gives a program with <code>input float theta;</cod
 <code>get_input_names</code> lists the inputs still without a value. A program with such an input is refused.</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>let bound = qrace_sdk_evaluator::bind_inputs(&amp;program, &amp;[("theta", 0.5)])?;
-let evaluation = qrace_sdk_evaluator::evaluate(&amp;bound)?;
+</span>let bound = qrace::evaluator::bind_inputs(&amp;program, &amp;[("theta", 0.5)])?;
+let evaluation = qrace::evaluator::evaluate(&amp;bound)?;
 <span class="boring">}</span></code></pre>
 <p>An integer is given as a whole number, a <code>bool</code> or a <code>bit</code> as 0 or 1, and a <code>duration</code> in seconds. An input
 is given one value, and wraps it as its type does: 300 given to an <code>int[8]</code> is 44.</p>
@@ -4158,7 +4169,7 @@ integer of at least as many bits, the first qubit its lowest, and one qubit into
 it, and puts what the device measured in the bit. The simulator is such a device.</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>let runner = qrace_sdk_evaluator::Runner::new(&amp;program)?;
+</span>let runner = qrace::evaluator::Runner::new(&amp;program)?;
 let bits = runner.run(&amp;mut device)?;
 // bits: what each bit of the program was at its end
 <span class="boring">}</span></code></pre>
@@ -4197,7 +4208,7 @@ that applies itself is stopped.</li>
 each is its matrix. <a href="#noise">Noise</a> is asked for.</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>use qrace_sdk::{QuantumCircuit, SimulationOptions, simulate};
+</span>use qrace::{QuantumCircuit, SimulationOptions, simulate};
 
 let mut circuit = QuantumCircuit::new(2, 2)?;
 circuit.h(0)?;
@@ -4253,7 +4264,7 @@ to shot. It is given for 28 qubits at most, and with exact gates.</p>
 happens in it or does not, by chance, so many shots count as noisy qubits would.</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>use qrace_sdk::{NoiseModel, Relaxation, SimulationOptions};
+</span>use qrace::{NoiseModel, Relaxation, SimulationOptions};
 
 let noise = NoiseModel {
     depolarizing: 0.001,
@@ -4299,7 +4310,7 @@ of Aer’s number for two qubits, for the same reason.</p>
 <p>Qubits differ, and so do gates. A <code>LocalNoise</code> names some of them, and has a <code>NoiseModel</code> for them:</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>use qrace_sdk::{LocalNoise, NoiseModel};
+</span>use qrace::{LocalNoise, NoiseModel};
 
 let bad_qubit = NoiseModel { depolarizing: 0.01, readout_1_as_0: 0.1, ..NoiseModel::default() };
 let bad_pair = NoiseModel { depolarizing_pair: 0.05, ..NoiseModel::default() };
@@ -4401,7 +4412,7 @@ degrees with a control. Its state is kept as its stabilizers, the Pauli strings 
 Error correcting codes and entangled states of hundreds of qubits are such circuits.</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>use qrace_sdk::{QuantumCircuit, SimulationOptions, simulate};
+</span>use qrace::{QuantumCircuit, SimulationOptions, simulate};
 
 let mut circuit = QuantumCircuit::new(500, 0)?;
 circuit.h(0)?;
@@ -4442,7 +4453,7 @@ a qubit leans towards 1. It is written as a sum of Pauli strings, and what it is
 mean over many shots.</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>use qrace_sdk::{QuantumCircuit, SparsePauliOp, get_statevector};
+</span>use qrace::{QuantumCircuit, SparsePauliOp, get_statevector};
 
 let mut circuit = QuantumCircuit::new(2, 0)?;
 circuit.h(0)?;
@@ -4516,7 +4527,7 @@ for. So it is also for a <a href="#clifford-circuits-on-many-qubits">Clifford ci
 to 10,000, whose state no memory holds:</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>use qrace_sdk::{QuantumCircuit, SparsePauliOp, get_expectation_value};
+</span>use qrace::{QuantumCircuit, SparsePauliOp, get_expectation_value};
 
 let mut circuit = QuantumCircuit::new(500, 0)?;
 circuit.h(0)?;
@@ -4540,7 +4551,7 @@ Such a circuit is refused; the mean of its shots is <a href="#on-noisy-qubits">a
 <a href="#noise">noise</a>, and of a circuit that measures as it goes.</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>use qrace_sdk::{
+</span>use qrace::{
     NoiseModel, QuantumCircuit, SimulationOptions, SparsePauliOp, estimate_expectation_value,
 };
 
@@ -4566,7 +4577,7 @@ out a measurement at the end, after which nothing is left of an X or a Y.</li>
 and all, or over counts from a device.</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>use qrace_sdk::{SimulationOptions, SparsePauliOp, get_expectation_value_of_counts, simulate};
+</span>use qrace::{SimulationOptions, SparsePauliOp, get_expectation_value_of_counts, simulate};
 
 circuit.measure_all()?;
 let result = simulate(&amp;circuit, &amp;SimulationOptions::default())?;
@@ -4586,7 +4597,7 @@ measure qubit <code>i</code> into bit <code>i</code>, as <code>measure_all</code
 goes downhill, as VQE’s does.</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>use qrace_sdk::{Entanglement, SparsePauliOp, get_gradient, get_statevector, real_amplitudes};
+</span>use qrace::{Entanglement, SparsePauliOp, get_gradient, get_statevector, real_amplitudes};
 
 let energy = SparsePauliOp::from_list(&amp;[("ZZ", 1.0), ("XI", 0.5), ("IX", 0.5)])?;
 let ansatz = real_amplitudes(2, Entanglement::Linear, 1)?;
@@ -4638,7 +4649,7 @@ of counts.</p>
 does with those gates on those qubits. It is Qiskit’s <code>transpile</code>.</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>use qrace_sdk::{QuantumCircuit, Target, TranspileOptions, transpile};
+</span>use qrace::{QuantumCircuit, Target, TranspileOptions, transpile};
 
 let mut circuit = QuantumCircuit::new(3, 0)?;
 circuit.h(0)?;
@@ -4746,7 +4757,7 @@ and each backend is a tergite-backend or a qrace-backend. qrace sends them jobs 
 <a href="https://github.com/tergite/tergite">tergite SDK</a> does for a circuit of Qiskit.</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>use qrace_sdk::{Provider, RunOptions, TranspileOptions, transpile};
+</span>use qrace::{Provider, RunOptions, TranspileOptions, transpile};
 
 let provider = Provider::new("http://localhost:8002", Some(token))?;
 let backend = provider.get_backend("sim_2q")?;
@@ -4962,7 +4973,7 @@ allows.</p>
 <a href="#a-histogram-of-counts"><code>draw_histogram_svg</code></a> draws what a run counted.</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>use qrace_sdk::{DrawOptions, QuantumCircuit, draw};
+</span>use qrace::{DrawOptions, QuantumCircuit, draw};
 
 let mut circuit = QuantumCircuit::new(2, 2)?;
 circuit.h(0)?;
@@ -5060,7 +5071,7 @@ q: ┤ H ├┤ H ├┤ H ├»
 <code>mpl</code> drawing does.</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>use qrace_sdk::{QuantumCircuit, SvgOptions, draw_svg};
+</span>use qrace::{QuantumCircuit, SvgOptions, draw_svg};
 
 let mut circuit = QuantumCircuit::new(2, 2)?;
 circuit.h(0)?;
@@ -5214,7 +5225,7 @@ the next, which is how a box is made to fit its label.</p>
 the paper and without colours.</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>use qrace_sdk::{LatexOptions, QuantumCircuit, draw_latex};
+</span>use qrace::{LatexOptions, QuantumCircuit, draw_latex};
 
 let mut circuit = QuantumCircuit::new(2, 2)?;
 circuit.h(0)?;
@@ -5271,7 +5282,7 @@ paper has room for about 6.</p>
 its count.</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>use qrace_sdk::{HistogramOptions, SimulationOptions, draw_histogram_svg, simulate};
+</span>use qrace::{HistogramOptions, SimulationOptions, draw_histogram_svg, simulate};
 
 let result = simulate(&amp;circuit, &amp;SimulationOptions::default())?;
 let svg = draw_histogram_svg(&amp;result.counts, &amp;HistogramOptions::default());
@@ -9449,7 +9460,7 @@ the caller did not name.</p>
 <ul>
 <li><strong>Qblox cluster.</strong> SCPI text over TCP port 5025. The instrument assembles Q1ASM itself, so qrace-control sends the
 program as text. Its limits (time grid, longest wait, waveform memory, sequencers per module) are constants
-named once in the Qblox crate.</li>
+named once in the module <code>qblox</code>.</li>
 <li><strong>Qblox SPI rack.</strong> Serial bytes to the controller module. It holds static settings, the bias currents (S4g) and
 voltages (D5a). The caller sets and reads them through their own functions; they are not part of a schedule,
 and qblox-scheduler has no configuration for them to follow. A value is read from the rack each time, never
@@ -9459,47 +9470,51 @@ remembered, and a ramp blocks until it is done. The serial port is opened with <
 up: 0.13.0 up to, not including, 3.0.0. qrace-control sends only commands the lowest version has, and refuses an
 instrument outside the range.</p>
 <h2 id="crates-1"><a class="header" href="#crates-1">Crates</a></h2>
-<p>One Cargo workspace. The folders of <code>crates/</code> say what each crate is for, and a crate depends only on those
-listed above it:</p>
+<p>One Cargo workspace. The folders of <code>crates/</code> say what each crate is for:</p>
 <div class="table-wrapper">
 <table>
 <thead>
 <tr><th>Folder</th><th>Crate</th><th>Does</th><th>Knows nothing of</th></tr>
 </thead>
 <tbody>
-<tr><td><code>libs/dataset</code></td><td><code>qrace-control-dataset</code></td><td>Measured values over named axes, in files that numpy reads</td><td>Everything else</td></tr>
-<tr><td><code>libs/error</code></td><td><code>qrace-control-error</code></td><td>The error type every crate returns</td><td>Everything else</td></tr>
-<tr><td><code>libs/gates</code></td><td><code>qrace-control-gates</code></td><td>The matrices of gates on one and two qubits, and the gates a matrix is taken apart into</td><td>Everything else</td></tr>
-<tr><td><code>libs/timeouts</code></td><td><code>qrace-control-timeouts</code></td><td>The timeouts of a connection, which hold though signals interrupt a wait</td><td>Everything else</td></tr>
-<tr><td><code>compiler/qasm</code></td><td><code>qrace-control-qasm</code></td><td>Lexer, hand-written parser, syntax tree</td><td>Schedules, instruments</td></tr>
-<tr><td><code>compiler/schedule</code></td><td><code>qrace-control-schedule</code></td><td>Schedule, timed schedule, conversion from a syntax tree, compilation to device</td><td>Instruments</td></tr>
-<tr><td><code>instruments/qblox</code></td><td><code>qrace-control-qblox</code></td><td>Compilation to Qblox instructions; the SCPI transport</td><td>Other instruments</td></tr>
-<tr><td><code>instruments/spirack</code></td><td><code>qrace-control-spirack</code></td><td>The SPI rack’s serial protocol</td><td>Schedules, other instruments</td></tr>
-<tr><td><code>interface/rust</code></td><td><code>qrace-control</code></td><td>The public Rust API: the pipeline’s functions</td><td>The C ABI</td></tr>
+<tr><td><code>interface/rust</code></td><td><code>qrace-control</code></td><td>The library, and its public Rust API: the pipeline’s functions</td><td>The C ABI</td></tr>
 <tr><td><code>interface/c</code></td><td><code>qrace-control-ffi</code></td><td>The C ABI and its generated header</td><td></td></tr>
-<tr><td><code>twin/emulator</code></td><td><code>qrace-control-emulator</code></td><td>Emulated instruments for tests; not part of the library</td><td>Schedules, every crate above</td></tr>
-<tr><td><code>twin/twin</code></td><td><code>qrace-twin</code></td><td>A chip and its wiring behind the emulated instruments</td><td>Schedules, every crate above the emulator</td></tr>
+<tr><td><code>twin/twin</code></td><td><code>qrace-twin</code></td><td>Emulated instruments, a chip and its wiring behind them, for tests; not part of the library</td><td>Schedules, the library</td></tr>
 <tr><td><code>twin/c</code></td><td><code>qrace-twin-ffi</code></td><td>The twin’s C ABI and its generated header</td><td></td></tr>
 <tr><td><code>tools/bindgen</code></td><td><code>qrace-control-bindgen</code></td><td>Reads the Rust source of a C ABI and writes <code>abi.json</code>, and from it the low layer of each wrapper in another language; not part of the library</td><td>Every crate above: it reads source, and links none</td></tr>
+</tbody>
+</table>
+</div>
+<p>The library’s parts are modules of its crate, which users find by these names. A part uses only those listed above it:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Module</th><th>Does</th><th>Knows nothing of</th></tr>
+</thead>
+<tbody>
+<tr><td><code>error</code></td><td>The error type that every part returns, but for <code>dataset</code></td><td>Everything else</td></tr>
+<tr><td><code>timeouts</code>, not public</td><td>The timeouts of a connection, which hold though signals interrupt a wait</td><td>Everything else</td></tr>
+<tr><td><code>dataset</code></td><td>Measured values over named axes, in files that numpy reads</td><td>Everything else</td></tr>
+<tr><td><code>gates</code></td><td>The matrices of gates on one and two qubits, and the gates a matrix is taken apart into</td><td>Everything else</td></tr>
+<tr><td><code>qasm</code></td><td>Lexer, hand-written parser, syntax tree</td><td>Schedules, instruments</td></tr>
+<tr><td><code>schedule</code></td><td>Schedule, timed schedule, conversion from a syntax tree, compilation to device</td><td>Instruments</td></tr>
+<tr><td><code>qblox</code></td><td>Compilation to Qblox instructions; the SCPI transport</td><td>Other instruments</td></tr>
+<tr><td><code>spirack</code></td><td>The SPI rack’s serial protocol</td><td>Schedules, other instruments</td></tr>
 </tbody>
 </table>
 </div>
 <ul>
 <li><strong><code>interface/</code></strong> is how a caller reaches the library: the Rust API and the C ABI. The wrappers in
 <code>bindings/</code> are the same for Python and Go.</li>
-<li><strong><code>compiler/</code></strong> and <strong><code>instruments/</code></strong> are what the library does: the stages of the <a href="#pipeline">pipeline</a> that
-know no instrument, then one crate for each instrument.</li>
-<li><strong><code>libs/</code></strong> holds what every crate uses and none owns.</li>
 <li><strong><code>twin/</code></strong> is the second thing built here: emulated instruments, a chip behind them, and its own C ABI.</li>
 <li><strong><code>tools/</code></strong> holds what is run while developing and is in no library: the
 <a href="#wrapper-generator">wrapper generator</a>.</li>
 </ul>
 <p>The emulator and the twin know an instrument by its wire protocol only, as a real one does: they share no
-code with the library they check, so a mistake in one is not repeated in the other. The library’s crates use
-them in tests only.</p>
-<p>Inside <code>qrace-control-qblox</code>, compilation and transport are separate modules: compilation does no input or output,
+code with the library they check, so a mistake in one is not repeated in the other. The library uses them
+in tests only.</p>
+<p>Inside <code>qblox</code>, compilation and transport are separate modules: compilation does no input or output,
 and the transport knows nothing of schedules.</p>
-<p><code>qrace-control-qasm</code> is usable alone, by any project that only wants to parse OpenQASM 3.</p>
 <h2 id="c-abi-1"><a class="header" href="#c-abi-1">C ABI</a></h2>
 <ul>
 <li><strong>Text, numbers and handles cross the boundary, not Rust’s structs.</strong> Source and documents go in as UTF-8
@@ -9582,7 +9597,7 @@ chip behind it, so that what a program measures is what the physics gives. It is
 what is built on it, and is not part of the library. Its transmons, resonators and couplers are in;
 the rest is in <a href="#roadmap">the roadmap</a>. How to use it is in <a href="#twin">the reference</a>.</p>
 <p>It is two layers.</p>
-<p><strong>The emulated cluster plays programs</strong>, in <code>qrace-control-emulator</code>. This is what the instrument does, whatever
+<p><strong>The emulated cluster plays programs</strong>, in <code>qrace_twin::emulator</code>. This is what the instrument does, whatever
 is wired to it:</p>
 <ul>
 <li>It assembles an uploaded Q1 program as a cluster does, and refuses what a cluster refuses.</li>
@@ -11764,7 +11779,7 @@ fn main() -&gt; qrace_control::Result&lt;()&gt; {
 }</code></pre>
 <p><code>examples/run_schedule.rs</code> in the <code>qrace-control</code> crate does this from two files, against the
 emulator or a cluster:</p>
-<pre><code class="language-sh">cargo run -p qrace-control-emulator -- qblox --module 2=qcm-rf --module 4=qrm-rf
+<pre><code class="language-sh">cargo run -p qrace-twin --bin qrace-control-emulator -- qblox --module 2=qcm-rf --module 4=qrm-rf
 cargo run --example run_schedule -- 127.0.0.1:5025 \
     crates/interface/rust/examples/data/schedule.json crates/interface/rust/examples/data/hardware_config.json
 </code></pre>
@@ -12476,7 +12491,7 @@ such a module has no local oscillator.</p>
 sets the frequency of the local oscillator, and qrace-control after it, as a module that calibrates on
 its own does.</p>
 <h2 id="how-it-is-checked"><a class="header" href="#how-it-is-checked">How it is checked</a></h2>
-<p><code>crates/instruments/qblox/tests/fixtures</code> holds schedules with what <code>qblox-scheduler</code> compiled them
+<p><code>crates/interface/rust/tests/qblox/fixtures</code> holds schedules with what <code>qblox-scheduler</code> compiled them
 to, or the fact that it refused them. The tests compare programs line by line, waveforms and
 weights sample by sample, and the settings. <code>tests/reference/qblox_compile_fixtures.py</code>
 regenerates the fixtures; see <a href="#contributing-to-qrace-control">Contributing</a>.</p>
@@ -12607,7 +12622,7 @@ settings it already has. <code>prepare</code> sets what was compiled.</li>
 cluster does, and refuses what one refuses with the same log: see the <a href="#q1-assembler">Q1 assembler</a>.
 It keeps what is uploaded and set, plays what is started, and measures what comes back. Its error
 queue answers as the dummy cluster of qblox-instruments does: <code>0,&lt;message&gt;</code>.</p>
-<pre><code class="language-sh">cargo run -p qrace-control-emulator -- qblox --port 5025 --module 2=qcm --module 4=qrm --cable 4.0=4.0 --cable 4.1=4.1
+<pre><code class="language-sh">cargo run -p qrace-twin --bin qrace-control-emulator -- qblox --port 5025 --module 2=qcm --module 4=qrm --cable 4.0=4.0 --cable 4.1=4.1
 </code></pre>
 <p>A cable, <code>SLOT.OUTPUT=SLOT.INPUT[:GAIN[:DELAY]]</code>, takes what an output plays to an input, times the
 gain, and later by the delay in nanoseconds. On an RF module an output and an input are its RF
@@ -12685,12 +12700,12 @@ weights of a sequencer past 16,384 samples, is refused with an error in the queu
 forgotten after that start.</p>
 <p>A module is <code>qcm</code>, <code>qcm-rf</code>, <code>qrm</code>, <code>qrm-rf</code> or <code>qtm</code>. An emulated QTM has eight sequencers, eight
 channels and two quads, and keeps the configuration of each channel and quad.</p>
-<p>In Rust tests, <code>qrace_control_emulator::qblox::ClusterEmulator::start</code> runs one on a free port.</p>
+<p>In Rust tests, <code>qrace_twin::emulator::qblox::ClusterEmulator::start</code> runs one on a free port.</p>
 <h3 id="the-driver-of-qblox-instruments"><a class="header" href="#the-driver-of-qblox-instruments">The driver of qblox-instruments</a></h3>
 <p>The <code>Cluster</code> driver of <code>qblox-instruments</code> opens a connection of its own to each module, on port 25000
 plus its slot at the address of the cluster. <code>--module-ports</code> listens on those ports too, as does
 <code>ClusterEmulator::open_module_ports</code> in Rust:</p>
-<pre><code class="language-sh">cargo run -p qrace-control-emulator -- qblox --port 5025 --module-ports --module 2=qcm --module 4=qrm
+<pre><code class="language-sh">cargo run -p qrace-twin --bin qrace-control-emulator -- qblox --port 5025 --module-ports --module 2=qcm --module 4=qrm
 </code></pre>
 <pre><code class="language-python">from qblox_instruments import Cluster
 
@@ -12764,7 +12779,7 @@ instructions of them, and name the same errors at the same places.</p>
 <p>This page says what that assembler takes. It was learned from the assembler itself, which is closed:
 <code>tests/reference/q1asm_table.py</code> asks it for its instructions, and the comparison runs on every
 program the Qblox compiler’s fixtures hold and on a set of wrong ones, logs and all.</p>
-<pre><code class="language-sh">cargo run -p qrace-control-emulator -- q1asm program.q1asm
+<pre><code class="language-sh">cargo run -p qrace-twin --bin qrace-control-emulator -- q1asm program.q1asm
 </code></pre>
 <pre><code class="language-text">0: move 0xa, R0
 1: play 0x0, 0x1, 0x4
@@ -12806,7 +12821,7 @@ no argument.</li>
 </ul>
 <h2 id="instructions-1"><a class="header" href="#instructions-1">Instructions</a></h2>
 <p>There are 87 instructions, in 189 forms: an argument that is a number in one form may be a register
-in another. <code>crates/twin/emulator/src/qblox/q1asm/table.rs</code> lists every form, with the range
+in another. <code>crates/twin/twin/src/emulator/qblox/q1asm/table.rs</code> lists every form, with the range
 of each argument.</p>
 <p>Some instructions are assembled to others, and a label is the address after that:</p>
 <div class="table-wrapper">
@@ -13039,24 +13054,24 @@ code for it are written and then updated together.</li>
 <p><code>qrace-control-emulator spirack</code> is a rack on a pseudo-terminal, which a program opens as a serial port.
 Only Unix has pseudo-terminals. With <code>--tcp-port</code> the rack is on a local TCP port, which a program
 opens as a <a href="#connecting">socket</a>; that is what it is on without the option on Windows.</p>
-<pre><code class="language-sh">cargo run -p qrace-control-emulator -- spirack --module 2=s4g --module 4=d5a
+<pre><code class="language-sh">cargo run -p qrace-twin --bin qrace-control-emulator -- spirack --module 2=s4g --module 4=d5a
 # Emulated SPI rack on serial port /dev/ttys004
-cargo run -p qrace-control-emulator -- spirack --tcp-port 5026
+cargo run -p qrace-twin --bin qrace-control-emulator -- spirack --tcp-port 5026
 # Emulated SPI rack on socket://127.0.0.1:5026
 </code></pre>
 <p><code>--tcp-port 0</code> takes a free port. On a socket too the rack takes one connection at a time: it
 closes a second one.</p>
 <p>It has the controller, with its lock, thermometer and battery monitor, and the DAC chips of the
 modules, which keep a written value in an input register until they are updated, as the LTC2758
-does. <code>spirack</code> and <code>qblox-instruments</code> themselves drive it: <code>tests/fixtures/reference.json</code> in
-<code>qrace-control-spirack</code> is what they sent it, and qrace-control sends the same bytes, but for the read that
+does. <code>spirack</code> and <code>qblox-instruments</code> themselves drive it: <code>tests/spirack/fixtures/reference.json</code> in
+the <code>qrace-control</code> crate is what they sent it, and qrace-control sends the same bytes, but for the read that
 ends a set and a chip it does not select twice.</p>
 <p><code>--module</code> takes an address from 1 to 15, once each, and <code>--firmware</code> the version the controller
 answers.</p>
 <p>A DAC powers up at 0 A or 0 V, in <code>range_max_bi</code> or <code>range_4V_bi</code>. An address with no module answers
-zeros. In Rust tests, <code>qrace_control_emulator::spirack::RackEmulator::start</code> runs one on a
+zeros. In Rust tests, <code>qrace_twin::emulator::spirack::RackEmulator::start</code> runs one on a
 pseudo-terminal and <code>TcpRackEmulator::start</code> one on a socket, and
-<code>qrace_control_emulator::spirack::Rack</code> is the same rack without a port, for <code>SpiRack::from_stream</code>.</p>
+<code>qrace_twin::emulator::spirack::Rack</code> is the same rack without a port, for <code>SpiRack::from_stream</code>.</p>
 <h2 id="the-protocol-1"><a class="header" href="#the-protocol-1">The protocol</a></h2>
 <p>The controller takes one command a write, each a letter and its bytes:</p>
 <div class="table-wrapper">
@@ -17205,7 +17220,7 @@ all where the readout is not on the resonator’s dip.</li>
 each axis. It is a plain struct; there is no xarray to lean on.</li>
 <li><strong>A fit</strong> is a value and its error. An analysis that cannot fit says so, and the element is marked not
 calibrated: it never stores a number it does not trust.</li>
-<li><strong>The fitting layer</strong> is one crate, usable alone: a model (a function, its parameters, their first guess
+<li><strong>The fitting layer</strong> is one module, <code>fit</code>, usable alone: a model (a function, its parameters, their first guess
 from the data and their bounds), least squares by Levenberg-Marquardt, and each parameter’s error from the
 covariance. This is the part of <code>lmfit</code> the nodes use. Unlike lmfit, a fit is restarted where it stopped
 until its chi-square stops falling, since MINPACK stops short of the minimum in a flat valley. The models are tergite-tuner’s: a resonator’s dip, a
@@ -17248,8 +17263,7 @@ that a build would have to carry.</li>
 <tr><th>Crate</th><th>Folder</th><th>Does</th><th>Knows nothing of</th></tr>
 </thead>
 <tbody>
-<tr><td><code>qrace-tuner-fit</code></td><td><code>crates/libs/fit</code></td><td>Models, least squares, discriminant analysis, and qrace-control’s datasets</td><td>Nodes, instruments</td></tr>
-<tr><td><code>qrace-tuner</code></td><td><code>crates/tuner</code></td><td>The public Rust API: the session, the device state and its file, the nodes, the graph, running and analysing</td><td>The C ABI</td></tr>
+<tr><td><code>qrace-tuner</code></td><td><code>crates/tuner</code></td><td>The public Rust API: the session, the device state and its file, the nodes, the graph, running and analysing. Its module <code>fit</code> has the models, least squares, discriminant analysis and qrace-control’s datasets, and knows nothing of nodes or instruments</td><td>The C ABI</td></tr>
 <tr><td><code>qrace-tuner-ffi</code></td><td><code>crates/interface/c</code></td><td>The C ABI and its generated header</td><td></td></tr>
 </tbody>
 </table>
@@ -17301,7 +17315,7 @@ In Go it reaches the tuner’s library as JSON, since the two libraries share no
 <ul>
 <li><strong>Calls block.</strong> A session is used by one thread at a time; <code>stop</code> is the one exception.</li>
 <li><strong>A session closes what it opened</strong>, however a run ends, and never an instrument it was lent.</li>
-<li><strong>Errors are one type</strong> in each crate, carrying a kind and a message; the fitting crate’s and qrace-control’s
+<li><strong>Errors are one type</strong> in each crate, carrying a kind and a message; the fitting layer’s and qrace-control’s
 become the tuner’s and keep their kind.</li>
 <li><strong>It never takes over its host</strong>: it does not exit the process, print, install signal handlers, keep
 global state, or write anywhere the caller did not name.</li>
@@ -19171,7 +19185,7 @@ one file, is in <a href="#datasets">qrace-control’s reference</a>.</p>
 <a href="#contributing-to-qrace-tuner">Contributing</a> says.</p>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="fitting"><a class="header" href="#fitting">Fitting</a></h1>
-<p><code>qrace-tuner-fit</code> is the part of lmfit the nodes use, and knows nothing of nodes or instruments.</p>
+<p><code>qrace_tuner::fit</code> is the part of lmfit the nodes use, and knows nothing of nodes or instruments.</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
 </span>use qrace_tuner::fit::least_squares::{self, Parameter};
@@ -24271,6 +24285,8 @@ one’s own computer.</li>
 completions for bash, zsh and fish.</li>
 <li>Python: <code>pip install "qrace[all]"</code> installs everything, and <code>qrace[control]</code>, <code>qrace[tuner]</code>, <code>qrace[backend]</code> and
 <code>qrace[cloud]</code> a part.</li>
+<li>Rust: the crate <code>qrace</code> is the SDK, and its features <code>control</code>, <code>twin</code> and <code>tuner</code> add the other libraries. <code>qrace-control</code>,
+<code>qrace-twin</code> and <code>qrace-tuner</code> are also crates of their own.</li>
 <li>Go: <code>go get github.com/qrace-org/qrace-go</code> fetches all components, as one module.</li>
 <li><a href="#installing">Packages of every language</a>, and installers of <code>qrace-backend</code> and <code>qrace-cloud</code>, for Linux with glibc 2.34 or
 later on x86_64 and arm64, and for macOS on Apple silicon (R: Linux only).</li>
@@ -24294,8 +24310,7 @@ contact@quantum.chalmersnextlabs.se.</p>
 <tr><td><code>qrace-tuner</code></td><td>The tuner: calibrates qubits and couplers through the control library</td></tr>
 <tr><td><code>qrace-backend</code></td><td>The backend: takes jobs over HTTP and runs them on a chip</td></tr>
 <tr><td><code>qrace-cloud</code></td><td>The cloud: puts many chips behind one interface, to which people send jobs over the internet</td></tr>
-<tr><td><code>qrace-sdk</code></td><td>The SDK: builds, draws, simulates and sends circuits</td></tr>
-<tr><td><code>qrace</code></td><td>The Rust crate that gathers the libraries, each behind a feature</td></tr>
+<tr><td><code>qrace-sdk</code></td><td>The SDK: builds, draws, simulates and sends circuits. Its Rust crate, <code>qrace</code>, has the other libraries too, each behind a feature</td></tr>
 <tr><td><code>docs</code></td><td>The documentation’s site, with a link to each component’s own pages</td></tr>
 <tr><td><code>tools</code></td><td>What checks all of them, and what draws the documentation’s drawings</td></tr>
 </tbody>
@@ -24315,8 +24330,7 @@ names a path into another’s folder. These are the dependencies there may be:</
 <tr><td><code>qrace-tuner</code></td><td><code>qrace-control</code></td></tr>
 <tr><td><code>qrace-backend</code></td><td><code>qrace-control</code>, <code>qrace-tuner</code></td></tr>
 <tr><td><code>qrace-cloud</code></td><td>none</td></tr>
-<tr><td><code>qrace-sdk</code></td><td><code>qrace-control</code></td></tr>
-<tr><td><code>qrace</code></td><td><code>qrace-control</code>, <code>qrace-tuner</code>, <code>qrace-cloud</code>, <code>qrace-sdk</code></td></tr>
+<tr><td><code>qrace-sdk</code></td><td><code>qrace-control</code>, and the crate <code>qrace</code> alone also <code>qrace-tuner</code> and <code>qrace-cloud</code></td></tr>
 </tbody>
 </table>
 </div>
@@ -24382,7 +24396,7 @@ and the workflow <code>release.yml</code>: it then takes packages from that work
 <tr><td>NuGet</td><td><code>SHOULD_PUBLISH_TO_NUGET</code></td><td>Add a trusted publisher for the organization, and the variable <code>NUGET_USER</code> with the name of the account that added it</td></tr>
 <tr><td>RubyGems</td><td><code>SHOULD_PUBLISH_TO_RUBYGEMS</code></td><td>Add a pending publisher for each of <code>qrace</code>, <code>qrace-control</code>, <code>qrace-tuner</code> and <code>qrace-cloud</code>, and the variable <code>RUBYGEMS_OWNER</code> with the account’s id, which that page shows</td></tr>
 <tr><td>Maven Central</td><td><code>SHOULD_PUBLISH_TO_MAVEN</code></td><td>Make a token, for the secrets <code>MAVEN_CENTRAL_USERNAME</code> and <code>MAVEN_CENTRAL_PASSWORD</code>; and a GPG key, for <code>MAVEN_SIGNING_KEY</code> (<code>gpg --armor --export-secret-keys</code>) and <code>MAVEN_SIGNING_PASSPHRASE</code>. Send its public half to <code>keys.openpgp.org</code></td></tr>
-<tr><td>crates.io</td><td><code>SHOULD_PUBLISH_TO_CRATES</code></td><td>Publish the first version with a token of the account in <code>CARGO_REGISTRY_TOKEN</code>, from a checkout of the tag: <code>uv run --project tools tools/release/publish_crates.py &lt;checkout&gt;</code>. It takes hours, as crates.io takes one new crate every ten minutes; if it stops, run it again. Then add a publisher to each crate</td></tr>
+<tr><td>crates.io</td><td><code>SHOULD_PUBLISH_TO_CRATES</code></td><td>Publish the first version with a token of the account in <code>CARGO_REGISTRY_TOKEN</code>, from a checkout of the tag: <code>uv run --project tools tools/release/publish_crates.py &lt;checkout&gt;</code>. If it stops, run it again. Then add a publisher to each of <code>qrace-control</code>, <code>qrace-twin</code>, <code>qrace-tuner</code> and <code>qrace</code></td></tr>
 <tr><td>pub.dev</td><td><code>SHOULD_PUBLISH_TO_PUB_DEV</code></td><td>Publish the first version of each package with <code>dart pub publish</code>, from the release’s files, and give it to the publisher <code>tergite.se</code>. Then allow the workflow, with the tag pattern <code>v{{version}}</code></td></tr>
 </tbody>
 </table>
@@ -24558,7 +24572,7 @@ scripts/test.sh           # builds the library, checks the code, and runs the te
 scripts/test-package.sh   # the examples, run from the package unpacked beside a new program
 scripts/test-on-twin.sh   # circuits on qrace-control's twin, with its package
 </code></pre>
-<p>The simulator is compared with Qiskit on the fixtures in <code>crates/simulation/simulator/tests/fixtures</code>: circuits that
+<p>The simulator is compared with Qiskit on the fixtures in <code>crates/interface/rust/tests/simulator/fixtures</code>: circuits that
 Qiskit wrote as OpenQASM 3, with the state it works out for each, or how likely each result is on noisy qubits. After
 changing which circuits they are, rewrite them, which needs Python:</p>
 <pre><code class="language-shell">uv run --python 3.13 --with qiskit==2.6.1 tests/reference/qiskit_fixtures.py
@@ -24567,21 +24581,24 @@ changing which circuits they are, rewrite them, which needs Python:</p>
 <p>The folders show the architecture, so that the path from a circuit to its counts or its diagram can be read off
 the tree. A crate is added when it is needed, not before.</p>
 <ol>
-<li><strong>Six parts.</strong> <code>crates/interface</code> is how a caller reaches the library: the Rust API, the C ABI and the <code>qrace</code>
-command, with the wrappers for other languages in <code>bindings/</code>. <code>crates/circuits</code> holds what a circuit is,
-what its program comes to, and ready-made circuits. <code>crates/simulation</code> runs a circuit. <code>crates/compiler</code> fits
-a circuit to a device. <code>crates/remote</code> sends circuits to a backend. <code>crates/drawing</code> draws circuits and results.</li>
-<li><strong>Follow the caller.</strong> What a caller names directly is interface. What it reaches through the interface is
-one of the other five, by what it does.</li>
-<li><strong>Inward only.</strong> The interface calls the rest. Simulation, the compiler and drawing call circuits, and not
-one another. The remote part calls circuits, and has the simulator’s counts and the compiler’s target.
-Circuits call qrace-control’s parser and gate maths, and the compiler its reader of device configurations too;
-nothing calls anything else of qrace-control.</li>
+<li><strong>The library, and what is built on it.</strong> <code>crates/interface/rust</code> is the library, the crate <code>qrace</code>, with a folder for each
+part: <code>circuit</code>, <code>evaluator</code> and <code>algorithms</code> hold what a circuit is, what its program comes to, and ready-made
+circuits, <code>simulator</code> runs a circuit and <code>observables</code> says what is measured of it, <code>transpiler</code> fits it to a
+device, <code>remote</code> sends it to a backend, and <code>diagram</code> draws it and its results. <code>crates/interface/c</code> is the C ABI,
+with the wrappers for other languages in <code>bindings/</code>, and <code>crates/interface/cli</code> the <code>qrace</code> command.
+<code>crates/remote/stand-in</code> is the server that the tests of every language ask.</li>
+<li><strong>A crate is what others name, or a file of its own.</strong> A part that nobody outside uses is a folder: crates.io
+takes no crate that needs one that is not published. <code>lib.rs</code> shows what of a part is for users.</li>
+<li><strong>Inward only.</strong> <code>lib.rs</code> calls the rest. The simulator, the transpiler and the diagrams call circuits, and not
+one another. The remote part calls circuits, and has the simulator’s counts and the transpiler’s target.
+Circuits call qrace-control’s parser and gate maths, and the transpiler its reader of device configurations too;
+nothing calls anything else of qrace-control. The features <code>control</code>, <code>twin</code>, <code>tuner</code> and <code>cloud</code> show the crates of
+the other components as modules, and no part uses them.</li>
 <li><strong>A folder holds one kind of thing, and so does a file.</strong> A module that builds a circuit does not also draw
 it. A file past about a thousand lines of code is usually doing several things: split it along them, into a
 folder of modules named for each.</li>
-<li><strong>Utils stay by their user.</strong> A helper used in one module sits in it; once a second crate needs it, it
-moves to a crate of <code>crates/libs</code>.</li>
+<li><strong>Utils stay by their user.</strong> A helper used in one module sits in it; once a second part needs it, it
+moves to a module of its own.</li>
 <li><strong>The root holds what tools look for there</strong>, and the README, CONTRIBUTING and AGENTS. The
 design and the reference are in <code>docs/src/</code>.</li>
 </ol>
@@ -24591,13 +24608,13 @@ design and the reference are in <code>docs/src/</code>.</li>
 <tr><th>Task</th><th>Where</th></tr>
 </thead>
 <tbody>
-<tr><td>A method of a circuit</td><td><code>crates/circuits/circuit</code></td></tr>
-<tr><td>A ready-made circuit</td><td><code>crates/circuits/algorithms</code></td></tr>
-<tr><td>What a statement of OpenQASM does when it runs</td><td><code>crates/circuits/evaluator</code></td></tr>
-<tr><td>How a gate changes a state, or a kind of noise</td><td><code>crates/simulation/simulator</code></td></tr>
-<tr><td>A pass that rewrites a circuit for a device</td><td><code>crates/compiler/transpiler</code></td></tr>
-<tr><td>What is asked of a server or a backend</td><td><code>crates/remote/provider</code>, then <code>crates/remote/stand-in</code> for the tests</td></tr>
-<tr><td>How something is drawn</td><td><code>crates/drawing/diagram</code></td></tr>
+<tr><td>A method of a circuit</td><td><code>crates/interface/rust/src/circuit/</code></td></tr>
+<tr><td>A ready-made circuit</td><td><code>crates/interface/rust/src/algorithms/</code></td></tr>
+<tr><td>What a statement of OpenQASM does when it runs</td><td><code>crates/interface/rust/src/evaluator/</code></td></tr>
+<tr><td>How a gate changes a state, or a kind of noise</td><td><code>crates/interface/rust/src/simulator/</code></td></tr>
+<tr><td>A pass that rewrites a circuit for a device</td><td><code>crates/interface/rust/src/transpiler/</code></td></tr>
+<tr><td>What is asked of a server or a backend</td><td><code>crates/interface/rust/src/remote/</code>, then <code>crates/remote/stand-in</code> for the tests</td></tr>
+<tr><td>How something is drawn</td><td><code>crates/interface/rust/src/diagram/</code></td></tr>
 <tr><td>A command of <code>qrace</code></td><td><code>crates/interface/cli</code></td></tr>
 <tr><td>A function of the C ABI</td><td><code>crates/interface/c</code>, then its header and what is generated from it</td></tr>
 <tr><td>How a circuit is used from another language</td><td><code>bindings/&lt;language&gt;</code>, by hand; never in its <code>generated</code> folder</td></tr>
@@ -24623,7 +24640,7 @@ numbers or the value it needs.</li>
 <li><strong>A library never takes over its host.</strong> No <code>std::process::exit</code>, no printing, no signal handlers, no global
 mutable state, no write into the working directory. The <code>qrace</code> command is the one place that prints. No panic
 is to cross the C ABI: it is caught and returned as an error. Errors are the one error type.</li>
-<li><strong>One home per kind of thing.</strong> Each crate knows only what the design says it knows: the circuit nothing of
+<li><strong>One home per kind of thing.</strong> Each part knows only what the design says it knows: the circuit nothing of
 simulating or drawing, the simulator nothing of drawing, and none of them anything of an instrument. <code>unsafe</code>
 is for the C ABI’s crate only. Shared test helpers live in <code>tests/utils/</code>.</li>
 <li><strong>Names are Qiskit’s</strong> wherever it has one: classes, methods, gates and the order of their arguments, in Rust’s
@@ -24746,7 +24763,7 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 </code></pre>
 <p>The wrappers have their own, which need the release build of the library and the emulator:</p>
-<pre><code class="language-shell">cargo build --release -p qrace-control-ffi -p qrace-twin-ffi -p qrace-control-emulator
+<pre><code class="language-shell">cargo build --release -p qrace-control-ffi -p qrace-twin-ffi -p qrace-twin
 (cd bindings/python &amp;&amp; uv run pytest)
 bindings/go/scripts/check.sh
 </code></pre>
@@ -24788,8 +24805,8 @@ changing an operation, write those again in <code>bindings/python</code> with
 tests against the dummy cluster of <code>qblox-instruments</code>:</p>
 <pre><code class="language-shell">uv run --python 3.12 --with qblox-instruments==1.4.2 tests/reference/qblox_dummy_server.py --port 5026
 </code></pre>
-<pre><code class="language-shell">QRACE_CONTROL_TEST_QBLOX_ADDRESS=127.0.0.1:5026 cargo test -p qrace-control --test qblox_cluster \
-    --test qblox_parameters --test qblox_run -- --test-threads=1
+<pre><code class="language-shell">QRACE_CONTROL_TEST_QBLOX_ADDRESS=127.0.0.1:5026 cargo test -p qrace-control --test qblox -- --test-threads=1 \
+    cluster:: parameters:: run:: --skip emulated_cluster:: --skip played_cluster::
 </code></pre>
 <p>The driver of <code>qblox-instruments</code> is run against the emulator, on ports 25002, 25004 and 25006, by a test of the
 Python bindings that is skipped where that package is not installed. After <code>cargo build --release</code>:</p>
@@ -24801,27 +24818,27 @@ same ports. After <code>cargo build --release</code>:</p>
 <pre><code class="language-shell">uv run --no-project --python 3.12 --with qblox-scheduler==1.1.1 --with qblox-instruments==1.4.2 \
     tests/reference/qblox_scheduler_run.py
 </code></pre>
-<p>The Qblox compiler is compared with <code>qblox-scheduler</code> on the fixtures in <code>crates/instruments/qblox/tests/fixtures</code>.
+<p>The Qblox compiler is compared with <code>qblox-scheduler</code> on the fixtures in <code>crates/interface/rust/tests/qblox/fixtures</code>.
 Each comes from a scenario in <code>tests/reference/scenarios/</code>: a timed schedule and a hardware configuration. After
 adding or changing a scenario, regenerate the fixtures and commit them:</p>
 <pre><code class="language-shell">uv run --python 3.12 --with qblox-scheduler==1.1.1 tests/reference/qblox_compile_fixtures.py
 </code></pre>
 <p>Compilation to a timed schedule is compared with <code>qblox-scheduler</code> on the fixtures in
-<code>crates/compiler/schedule/tests/fixtures</code>. A fixture is written from a scenario in
+<code>crates/interface/rust/tests/schedule/fixtures</code>. A fixture is written from a scenario in
 <code>tests/reference/gate_scenarios</code>: a schedule of gates and a device in <code>tests/reference/devices</code>. After adding or
 changing a scenario, regenerate the fixtures and commit them:</p>
 <pre><code class="language-shell">uv run --python 3.12 --with qblox-scheduler==1.1.1 tests/reference/device_compile_fixtures.py
 </code></pre>
 <p>The OpenQASM 3 parser is compared with <code>openqasm3</code>, the Python reference parser, on the programs in
 <code>tests/reference/programs/</code>. A file there is one program, or several cases, each after a line <code>//// name</code>. After
-adding or changing a program, regenerate the trees in <code>crates/compiler/qasm/tests/fixtures</code> and commit them:</p>
+adding or changing a program, regenerate the trees in <code>crates/interface/rust/tests/qasm/fixtures</code> and commit them:</p>
 <pre><code class="language-shell">uv run --python 3.12 --with 'openqasm3[parser]==1.0.2' tests/reference/qasm_tree_fixtures.py
 </code></pre>
 <p>The emulator’s assembler is compared with the one <code>qblox-instruments</code> ships, on the cases in
 <code>tests/reference/q1asm/</code> and on every program of the Qblox compiler’s fixtures. Its table of instructions,
-<code>crates/twin/emulator/src/qblox/q1asm/table.rs</code>, and the cases in <code>forms.q1asm</code> are written by asking that
+<code>crates/twin/twin/src/emulator/qblox/q1asm/table.rs</code>, and the cases in <code>forms.q1asm</code> are written by asking that
 assembler what it takes. After adding a case, or changing the Qblox compiler’s fixtures, regenerate the
-fixture in <code>crates/twin/emulator/tests/fixtures</code> and commit it; for another version of
+fixture in <code>crates/twin/twin/tests/fixtures</code> and commit it; for another version of
 <code>qblox-instruments</code>, write the table again first:</p>
 <pre><code class="language-shell">uv run --python 3.12 --with qblox-instruments==1.4.2 tests/reference/q1asm_table.py
 uv run --python 3.12 --with qblox-instruments==1.4.2 tests/reference/q1asm_fixtures.py
@@ -24848,22 +24865,21 @@ program, or the chip, wiring or configurations beside them, write the fixture ag
 <h3 id="layout-2"><a class="header" href="#layout-2">Layout</a></h3>
 <p>The folders show the architecture, so that the path from a program to an instrument can be read off the tree.</p>
 <ol>
-<li><strong>Five parts, and the tools.</strong> <code>crates/interface</code> is how a caller reaches the library: the Rust API and the
-C ABI, with the wrappers for other languages in <code>bindings/</code>. <code>crates/compiler</code> holds the pipeline’s stages
-that know no instrument: the parser, then the schedule. <code>crates/instruments</code> holds a crate per instrument:
-compilation to it and its transport. <code>crates/libs</code> holds what every crate uses and none owns: the error
-type and the maths of gates. <code>crates/twin</code> is the twin, built on the library: emulated instruments, a chip
-behind them, its C ABI. <code>crates/tools</code> holds what is run while developing and is in no library: the wrapper
-generator.</li>
-<li><strong>Follow the caller.</strong> What a caller names directly is interface. What it reaches through the pipeline is
-compiler, or instruments once it knows an instrument. Plumbing that several crates share is a lib.</li>
-<li><strong>Inward only.</strong> The interface calls the compiler and the instruments; instruments call the compiler;
-both call libs; libs call nothing of ours. The twin knows the library by its C ABI or Rust API only.</li>
+<li><strong>The library, the twin and the tools.</strong> <code>crates/interface/rust</code> is the library, one crate with a folder for each part:
+<code>qasm</code> and <code>schedule</code> are the pipeline’s stages that know no instrument, <code>qblox</code> and <code>spirack</code> are an instrument
+each, its compilation and its transport, and <code>gates</code>, <code>dataset</code>, <code>error</code> and <code>timeouts</code> are what those use.
+<code>crates/interface/c</code> is its C ABI, with the wrappers for other languages in <code>bindings/</code>. <code>crates/twin</code> is the
+twin: emulated instruments, a chip behind them, its C ABI. <code>crates/tools</code> holds what is run while developing
+and is in no library: the wrapper generator.</li>
+<li><strong>A crate is what others name, or a file of its own.</strong> A part that nobody outside uses is a folder: crates.io
+takes no crate that needs one that is not published.</li>
+<li><strong>Inward only.</strong> <code>lib.rs</code> calls the stages and the instruments; instruments call the stages; both call what is
+below them, which calls nothing of ours. The twin knows the library by its C ABI or Rust API only.</li>
 <li><strong>A folder holds one kind of thing, and so does a file.</strong> A module that converts declarations does not
 also expand gates. A file past about a thousand lines of code is usually doing several things: split it
 along them, into a folder of modules named for each.</li>
-<li><strong>Utils stay by their user.</strong> A helper used in one module sits in it; once a second crate needs it, it
-moves to a lib.</li>
+<li><strong>Utils stay by their user.</strong> A helper used in one module sits in it; once a second part needs it, it
+moves to a module of its own.</li>
 <li><strong>The root holds what tools look for there</strong>, and the README, CONTRIBUTING and AGENTS. The
 design and the reference are in <code>docs/src/</code>; the Python references and their fixtures in
 <code>tests/reference/</code>.</li>
@@ -24874,12 +24890,12 @@ design and the reference are in <code>docs/src/</code>; the Python references an
 <tr><th>Task</th><th>Where</th></tr>
 </thead>
 <tbody>
-<tr><td>A statement of OpenQASM or OpenPulse</td><td><code>crates/compiler/qasm</code>, then its conversion in <code>crates/compiler/schedule/src/convert/</code></td></tr>
-<tr><td>A gate or a timing rule</td><td><code>crates/compiler/schedule</code></td></tr>
-<tr><td>A Qblox instruction or setting</td><td><code>crates/instruments/qblox/src/compile/</code>; a command sent to the cluster in <code>src/run.rs</code></td></tr>
+<tr><td>A statement of OpenQASM or OpenPulse</td><td><code>crates/interface/rust/src/qasm/</code>, then its conversion in <code>crates/interface/rust/src/schedule/convert/</code></td></tr>
+<tr><td>A gate or a timing rule</td><td><code>crates/interface/rust/src/schedule/</code></td></tr>
+<tr><td>A Qblox instruction or setting</td><td><code>crates/interface/rust/src/qblox/compile/</code>; a command sent to the cluster in <code>run.rs</code> beside it</td></tr>
 <tr><td>A function of the C ABI</td><td><code>crates/interface/c</code>, then its header, its <code>abi.json</code> and the Go and Python wrappers</td></tr>
 <tr><td>What the wrapper generator infers or writes</td><td><code>crates/tools/bindgen</code>, then <a href="#wrapper-generator">its reference</a></td></tr>
-<tr><td>A behaviour of an emulated instrument</td><td><code>crates/twin/emulator</code></td></tr>
+<tr><td>A behaviour of an emulated instrument</td><td><code>crates/twin/twin/src/emulator/</code></td></tr>
 <tr><td>A behaviour of the chip</td><td><code>crates/twin/twin</code></td></tr>
 </tbody>
 </table>
@@ -24903,8 +24919,8 @@ implementation, and none used only to share behaviour.</li>
 or the value it needs.</li>
 <li><strong>A library never takes over its host.</strong> No <code>std::process::exit</code>, no printing, no signal handlers, no global
 mutable state, no write into the working directory. No panic crosses the C ABI: it is caught and returned as
-an error. Errors are the one error type in <code>error.rs</code>.</li>
-<li><strong>One home per kind of thing.</strong> Each crate knows only what the design says it knows: the parser nothing of
+an error. Errors are the one error type in <code>error/</code>.</li>
+<li><strong>One home per kind of thing.</strong> Each part knows only what the design says it knows: the parser nothing of
 instruments, the schedule nothing of any one instrument, an instrument’s transport nothing of schedules.
 <code>unsafe</code> appears in <code>qrace-control-ffi</code> and <code>qrace-twin-ffi</code> only, and in the addons for JavaScript that
 are generated from them. Shared test helpers live in <code>tests/utils/</code>.</li>
@@ -25066,18 +25082,18 @@ for the chip tergite-tuner was tested on goes into that chip’s fixture in <cod
 <h3 id="layout-3"><a class="header" href="#layout-3">Layout</a></h3>
 <p>The folders show the architecture, so that the path from a caller to a node can be read off the tree.</p>
 <ol>
-<li><strong>Three parts.</strong> <code>crates/interface</code> is how a caller reaches the library from another language: the C ABI,
-with the wrappers in <code>bindings/</code>, and whole programs that use them in <code>examples/</code>. <code>crates/tuner</code> is what
-the library is for: the Rust API, the session, the device state and its file, and the nodes. <code>crates/libs</code>
-holds what the tuner builds on and that knows nothing of it: the fitting layer.</li>
-<li><strong>Follow the caller.</strong> What only a caller from another language needs is interface. What knows of a node,
-a device or a session is the tuner. What would serve any caller, knowing neither, is a lib.</li>
-<li><strong>Inward only.</strong> The interface calls the tuner; the tuner calls the libs; a lib calls nothing of ours.</li>
+<li><strong>Two crates.</strong> <code>crates/interface</code> is how a caller reaches the library from another language: the C ABI,
+with the wrappers in <code>bindings/</code>, and whole programs that use them in <code>examples/</code>. <code>crates/tuner</code> is the
+library: the Rust API, the session, the device state and its file, the nodes, and the fitting layer that they
+build on. A part that nobody uses by itself is a folder, not a crate.</li>
+<li><strong>Follow the caller.</strong> What only a caller from another language needs is interface. What would serve any
+caller, knowing no node, device or session, is in <code>fit</code>.</li>
+<li><strong>Inward only.</strong> The interface calls the tuner; the nodes call <code>fit</code>, which calls nothing of ours.</li>
 <li><strong>A folder holds one kind of thing, and so does a file.</strong> A module that writes a coupler’s gates does not
 also tune. A file past about a thousand lines of code is usually doing several things: split it along them,
 into a folder of modules named for each.</li>
-<li><strong>Utils stay by their user.</strong> A helper used in one module sits in it; once a second crate needs it, it
-moves to a lib.</li>
+<li><strong>Utils stay by their user.</strong> A helper used in one module sits in it; once a second one needs it, it
+moves to the folder that both are in.</li>
 <li><strong>The root holds what tools look for there</strong>, and the README, CONTRIBUTING and AGENTS. The
 design and the reference are in <code>docs/src/</code>.</li>
 </ol>
@@ -25091,7 +25107,7 @@ design and the reference are in <code>docs/src/</code>.</li>
 <tr><td>How a session tunes, measures or searches</td><td><code>crates/tuner/src/session/</code></td></tr>
 <tr><td>A gate or a field of the device file</td><td><code>crates/tuner/src/device_file/</code></td></tr>
 <tr><td>A Clifford group</td><td><code>crates/tuner/src/clifford/</code></td></tr>
-<tr><td>A model or a fit that knows nothing of nodes</td><td><code>crates/libs/fit</code></td></tr>
+<tr><td>A model or a fit that knows nothing of nodes</td><td><code>crates/tuner/src/fit/</code></td></tr>
 <tr><td>A function of the C ABI</td><td><code>crates/interface/c</code>, then its header and the wrappers</td></tr>
 </tbody>
 </table>
@@ -25114,7 +25130,7 @@ it needs.</li>
 <li><strong>A library never takes over its host.</strong> No <code>std::process::exit</code>, no printing, no signal handlers, no global
 mutable state, no read of the environment, no write anywhere the caller did not name. No panic crosses the
 C ABI: it is caught and returned as an error. Errors are the one error type.</li>
-<li><strong>One home per kind of thing.</strong> Each crate knows only what the design says it knows: the fitting crate nothing
+<li><strong>One home per kind of thing.</strong> Each part knows only what the design says it knows: the fitting layer nothing
 of nodes or instruments. A node is a folder: its program, its sweeps, its analysis and its tests. <code>unsafe</code>
 appears in <code>qrace-tuner-ffi</code> only. Shared test helpers live in <code>tests/utils/</code>.</li>
 <li><strong>Names are tergite-tuner’s</strong> wherever it has one: nodes, fits, and the fields of the device state and of

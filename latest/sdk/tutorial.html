@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-a34b0cf6.js";
+            window.path_to_searchindex_js = "../searchindex-d5a96b5e.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-c58c7cde.js"></script>
@@ -282,9 +282,9 @@ func main() {
 	fmt.Println(result.GetCounts())
 }
 </code></pre>
-<pre class="playground"><code class="language-rust">use qrace_sdk::{QuantumCircuit, SimulationOptions, simulate};
+<pre class="playground"><code class="language-rust">use qrace::{QuantumCircuit, SimulationOptions, simulate};
 
-fn main() -&gt; qrace_sdk::Result&lt;()&gt; {
+fn main() -&gt; qrace::Result&lt;()&gt; {
     let mut circuit = QuantumCircuit::new(1, 0)?;
     circuit.h(0)?;
     circuit.measure_all()?;
@@ -462,9 +462,9 @@ func main() {
 	fmt.Println(result.GetCounts())
 }
 </code></pre>
-<pre class="playground"><code class="language-rust">use qrace_sdk::{QuantumCircuit, SimulationOptions, simulate};
+<pre class="playground"><code class="language-rust">use qrace::{QuantumCircuit, SimulationOptions, simulate};
 
-fn main() -&gt; qrace_sdk::Result&lt;()&gt; {
+fn main() -&gt; qrace::Result&lt;()&gt; {
     let mut circuit = QuantumCircuit::new(1, 0)?;
     circuit.h(0)?;
     circuit.z(0)?;
@@ -629,9 +629,9 @@ func main() {
 	fmt.Println(result.GetCounts())
 }
 </code></pre>
-<pre class="playground"><code class="language-rust">use qrace_sdk::{QuantumCircuit, SimulationOptions, simulate};
+<pre class="playground"><code class="language-rust">use qrace::{QuantumCircuit, SimulationOptions, simulate};
 
-fn main() -&gt; qrace_sdk::Result&lt;()&gt; {
+fn main() -&gt; qrace::Result&lt;()&gt; {
     let mut circuit = QuantumCircuit::new(2, 0)?;
     circuit.h(0)?;
     circuit.cx(0, 1)?;
@@ -847,9 +847,9 @@ func main() {
 	fmt.Println(result.GetCounts())
 }
 </code></pre>
-<pre class="playground"><code class="language-rust">use qrace_sdk::{QuantumCircuit, SimulationOptions, simulate};
+<pre class="playground"><code class="language-rust">use qrace::{QuantumCircuit, SimulationOptions, simulate};
 
-fn main() -&gt; qrace_sdk::Result&lt;()&gt; {
+fn main() -&gt; qrace::Result&lt;()&gt; {
     let mut circuit = QuantumCircuit::new(2, 0)?;
     circuit.h(0)?;
     circuit.h(1)?;
@@ -1112,9 +1112,9 @@ func main() {
 	fmt.Println(result.GetCounts())
 }
 </code></pre>
-<pre class="playground"><code class="language-rust">use qrace_sdk::{NoiseModel, QuantumCircuit, SimulationOptions, simulate};
+<pre class="playground"><code class="language-rust">use qrace::{NoiseModel, QuantumCircuit, SimulationOptions, simulate};
 
-fn main() -&gt; qrace_sdk::Result&lt;()&gt; {
+fn main() -&gt; qrace::Result&lt;()&gt; {
     let mut circuit = QuantumCircuit::new(2, 0)?;
     circuit.h(0)?;
     circuit.h(1)?;

@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-a34b0cf6.js";
+            window.path_to_searchindex_js = "../searchindex-d5a96b5e.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-c58c7cde.js"></script>
@@ -200,7 +200,7 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 </code></pre>
 <p>The wrappers have their own, which need the release build of the library and the emulator:</p>
-<pre><code class="language-shell">cargo build --release -p qrace-control-ffi -p qrace-twin-ffi -p qrace-control-emulator
+<pre><code class="language-shell">cargo build --release -p qrace-control-ffi -p qrace-twin-ffi -p qrace-twin
 (cd bindings/python &amp;&amp; uv run pytest)
 bindings/go/scripts/check.sh
 </code></pre>
@@ -242,8 +242,8 @@ changing an operation, write those again in <code>bindings/python</code> with
 tests against the dummy cluster of <code>qblox-instruments</code>:</p>
 <pre><code class="language-shell">uv run --python 3.12 --with qblox-instruments==1.4.2 tests/reference/qblox_dummy_server.py --port 5026
 </code></pre>
-<pre><code class="language-shell">QRACE_CONTROL_TEST_QBLOX_ADDRESS=127.0.0.1:5026 cargo test -p qrace-control --test qblox_cluster \
-    --test qblox_parameters --test qblox_run -- --test-threads=1
+<pre><code class="language-shell">QRACE_CONTROL_TEST_QBLOX_ADDRESS=127.0.0.1:5026 cargo test -p qrace-control --test qblox -- --test-threads=1 \
+    cluster:: parameters:: run:: --skip emulated_cluster:: --skip played_cluster::
 </code></pre>
 <p>The driver of <code>qblox-instruments</code> is run against the emulator, on ports 25002, 25004 and 25006, by a test of the
 Python bindings that is skipped where that package is not installed. After <code>cargo build --release</code>:</p>
@@ -255,27 +255,27 @@ same ports. After <code>cargo build --release</code>:</p>
 <pre><code class="language-shell">uv run --no-project --python 3.12 --with qblox-scheduler==1.1.1 --with qblox-instruments==1.4.2 \
     tests/reference/qblox_scheduler_run.py
 </code></pre>
-<p>The Qblox compiler is compared with <code>qblox-scheduler</code> on the fixtures in <code>crates/instruments/qblox/tests/fixtures</code>.
+<p>The Qblox compiler is compared with <code>qblox-scheduler</code> on the fixtures in <code>crates/interface/rust/tests/qblox/fixtures</code>.
 Each comes from a scenario in <code>tests/reference/scenarios/</code>: a timed schedule and a hardware configuration. After
 adding or changing a scenario, regenerate the fixtures and commit them:</p>
 <pre><code class="language-shell">uv run --python 3.12 --with qblox-scheduler==1.1.1 tests/reference/qblox_compile_fixtures.py
 </code></pre>
 <p>Compilation to a timed schedule is compared with <code>qblox-scheduler</code> on the fixtures in
-<code>crates/compiler/schedule/tests/fixtures</code>. A fixture is written from a scenario in
+<code>crates/interface/rust/tests/schedule/fixtures</code>. A fixture is written from a scenario in
 <code>tests/reference/gate_scenarios</code>: a schedule of gates and a device in <code>tests/reference/devices</code>. After adding or
 changing a scenario, regenerate the fixtures and commit them:</p>
 <pre><code class="language-shell">uv run --python 3.12 --with qblox-scheduler==1.1.1 tests/reference/device_compile_fixtures.py
 </code></pre>
 <p>The OpenQASM 3 parser is compared with <code>openqasm3</code>, the Python reference parser, on the programs in
 <code>tests/reference/programs/</code>. A file there is one program, or several cases, each after a line <code>//// name</code>. After
-adding or changing a program, regenerate the trees in <code>crates/compiler/qasm/tests/fixtures</code> and commit them:</p>
+adding or changing a program, regenerate the trees in <code>crates/interface/rust/tests/qasm/fixtures</code> and commit them:</p>
 <pre><code class="language-shell">uv run --python 3.12 --with 'openqasm3[parser]==1.0.2' tests/reference/qasm_tree_fixtures.py
 </code></pre>
 <p>The emulator’s assembler is compared with the one <code>qblox-instruments</code> ships, on the cases in
 <code>tests/reference/q1asm/</code> and on every program of the Qblox compiler’s fixtures. Its table of instructions,
-<code>crates/twin/emulator/src/qblox/q1asm/table.rs</code>, and the cases in <code>forms.q1asm</code> are written by asking that
+<code>crates/twin/twin/src/emulator/qblox/q1asm/table.rs</code>, and the cases in <code>forms.q1asm</code> are written by asking that
 assembler what it takes. After adding a case, or changing the Qblox compiler’s fixtures, regenerate the
-fixture in <code>crates/twin/emulator/tests/fixtures</code> and commit it; for another version of
+fixture in <code>crates/twin/twin/tests/fixtures</code> and commit it; for another version of
 <code>qblox-instruments</code>, write the table again first:</p>
 <pre><code class="language-shell">uv run --python 3.12 --with qblox-instruments==1.4.2 tests/reference/q1asm_table.py
 uv run --python 3.12 --with qblox-instruments==1.4.2 tests/reference/q1asm_fixtures.py
@@ -302,22 +302,21 @@ program, or the chip, wiring or configurations beside them, write the fixture ag
 <h3 id="layout"><a class="header" href="#layout">Layout</a></h3>
 <p>The folders show the architecture, so that the path from a program to an instrument can be read off the tree.</p>
 <ol>
-<li><strong>Five parts, and the tools.</strong> <code>crates/interface</code> is how a caller reaches the library: the Rust API and the
-C ABI, with the wrappers for other languages in <code>bindings/</code>. <code>crates/compiler</code> holds the pipeline’s stages
-that know no instrument: the parser, then the schedule. <code>crates/instruments</code> holds a crate per instrument:
-compilation to it and its transport. <code>crates/libs</code> holds what every crate uses and none owns: the error
-type and the maths of gates. <code>crates/twin</code> is the twin, built on the library: emulated instruments, a chip
-behind them, its C ABI. <code>crates/tools</code> holds what is run while developing and is in no library: the wrapper
-generator.</li>
-<li><strong>Follow the caller.</strong> What a caller names directly is interface. What it reaches through the pipeline is
-compiler, or instruments once it knows an instrument. Plumbing that several crates share is a lib.</li>
-<li><strong>Inward only.</strong> The interface calls the compiler and the instruments; instruments call the compiler;
-both call libs; libs call nothing of ours. The twin knows the library by its C ABI or Rust API only.</li>
+<li><strong>The library, the twin and the tools.</strong> <code>crates/interface/rust</code> is the library, one crate with a folder for each part:
+<code>qasm</code> and <code>schedule</code> are the pipeline’s stages that know no instrument, <code>qblox</code> and <code>spirack</code> are an instrument
+each, its compilation and its transport, and <code>gates</code>, <code>dataset</code>, <code>error</code> and <code>timeouts</code> are what those use.
+<code>crates/interface/c</code> is its C ABI, with the wrappers for other languages in <code>bindings/</code>. <code>crates/twin</code> is the
+twin: emulated instruments, a chip behind them, its C ABI. <code>crates/tools</code> holds what is run while developing
+and is in no library: the wrapper generator.</li>
+<li><strong>A crate is what others name, or a file of its own.</strong> A part that nobody outside uses is a folder: crates.io
+takes no crate that needs one that is not published.</li>
+<li><strong>Inward only.</strong> <code>lib.rs</code> calls the stages and the instruments; instruments call the stages; both call what is
+below them, which calls nothing of ours. The twin knows the library by its C ABI or Rust API only.</li>
 <li><strong>A folder holds one kind of thing, and so does a file.</strong> A module that converts declarations does not
 also expand gates. A file past about a thousand lines of code is usually doing several things: split it
 along them, into a folder of modules named for each.</li>
-<li><strong>Utils stay by their user.</strong> A helper used in one module sits in it; once a second crate needs it, it
-moves to a lib.</li>
+<li><strong>Utils stay by their user.</strong> A helper used in one module sits in it; once a second part needs it, it
+moves to a module of its own.</li>
 <li><strong>The root holds what tools look for there</strong>, and the README, CONTRIBUTING and AGENTS. The
 design and the reference are in <code>docs/src/</code>; the Python references and their fixtures in
 <code>tests/reference/</code>.</li>
@@ -328,12 +327,12 @@ design and the reference are in <code>docs/src/</code>; the Python references an
 <tr><th>Task</th><th>Where</th></tr>
 </thead>
 <tbody>
-<tr><td>A statement of OpenQASM or OpenPulse</td><td><code>crates/compiler/qasm</code>, then its conversion in <code>crates/compiler/schedule/src/convert/</code></td></tr>
-<tr><td>A gate or a timing rule</td><td><code>crates/compiler/schedule</code></td></tr>
-<tr><td>A Qblox instruction or setting</td><td><code>crates/instruments/qblox/src/compile/</code>; a command sent to the cluster in <code>src/run.rs</code></td></tr>
+<tr><td>A statement of OpenQASM or OpenPulse</td><td><code>crates/interface/rust/src/qasm/</code>, then its conversion in <code>crates/interface/rust/src/schedule/convert/</code></td></tr>
+<tr><td>A gate or a timing rule</td><td><code>crates/interface/rust/src/schedule/</code></td></tr>
+<tr><td>A Qblox instruction or setting</td><td><code>crates/interface/rust/src/qblox/compile/</code>; a command sent to the cluster in <code>run.rs</code> beside it</td></tr>
 <tr><td>A function of the C ABI</td><td><code>crates/interface/c</code>, then its header, its <code>abi.json</code> and the Go and Python wrappers</td></tr>
 <tr><td>What the wrapper generator infers or writes</td><td><code>crates/tools/bindgen</code>, then <a href="../control/reference/bindgen.html">its reference</a></td></tr>
-<tr><td>A behaviour of an emulated instrument</td><td><code>crates/twin/emulator</code></td></tr>
+<tr><td>A behaviour of an emulated instrument</td><td><code>crates/twin/twin/src/emulator/</code></td></tr>
 <tr><td>A behaviour of the chip</td><td><code>crates/twin/twin</code></td></tr>
 </tbody>
 </table>
@@ -357,8 +356,8 @@ implementation, and none used only to share behaviour.</li>
 or the value it needs.</li>
 <li><strong>A library never takes over its host.</strong> No <code>std::process::exit</code>, no printing, no signal handlers, no global
 mutable state, no write into the working directory. No panic crosses the C ABI: it is caught and returned as
-an error. Errors are the one error type in <code>error.rs</code>.</li>
-<li><strong>One home per kind of thing.</strong> Each crate knows only what the design says it knows: the parser nothing of
+an error. Errors are the one error type in <code>error/</code>.</li>
+<li><strong>One home per kind of thing.</strong> Each part knows only what the design says it knows: the parser nothing of
 instruments, the schedule nothing of any one instrument, an instrument’s transport nothing of schedules.
 <code>unsafe</code> appears in <code>qrace-control-ffi</code> and <code>qrace-twin-ffi</code> only, and in the addons for JavaScript that
 are generated from them. Shared test helpers live in <code>tests/utils/</code>.</li>
