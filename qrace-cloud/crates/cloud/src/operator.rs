@@ -34,7 +34,7 @@ pub enum TokenScope {
     Everything,
 }
 
-/// Why no token or address was made.
+/// Why no token was made.
 #[derive(Debug, thiserror::Error)]
 pub enum TokenError {
     #[error("{0:?} is no email")]
@@ -43,17 +43,24 @@ pub enum TokenError {
     Lifetime(u32),
     #[error("{0} is shut out")]
     ShutOut(String),
-    #[error(
-        "this is for a cloud that only its own machine reaches: server.address and server.url have to be 127.0.0.1 or ::1, \
-         and server.trusted_proxies empty"
-    )]
-    NotOwnMachine,
     #[error("the threads of the cloud: {0}")]
     Threads(std::io::Error),
     #[error(transparent)]
     Accounts(#[from] AccountError),
     #[error(transparent)]
     Database(#[from] DbError),
+}
+
+/// Why there is no address that signs a browser in.
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum SignInError {
+    #[error(
+        "this is for a cloud that only its own machine reaches: server.address and server.url have to be 127.0.0.1 or ::1, \
+         and server.trusted_proxies empty"
+    )]
+    NotOwnMachine,
+    #[error(transparent)]
+    User(#[from] TokenError),
 }
 
 /// Makes a token of a user, and gives its secret, which is not kept.
@@ -98,10 +105,19 @@ pub async fn create_token(
 ///
 /// Fails if others than its own machine may reach the cloud, if the email is none, if the user is shut out, or if the database
 /// cannot be used.
-pub(crate) async fn create_sign_in(config: &Config, email: &str) -> Result<Url, TokenError> {
+pub(crate) async fn create_sign_in(config: &Config, email: &str) -> Result<Url, SignInError> {
     if !config.server.is_for_own_machine() {
-        return Err(TokenError::NotOwnMachine);
+        return Err(SignInError::NotOwnMachine);
     }
+    let secret = offer_session(config, email).await?;
+    let mut url = config.server.url.clone();
+    url.set_path(SIGN_IN_PATH);
+    url.query_pairs_mut().append_pair("secret", &secret);
+    Ok(url)
+}
+
+/// Prepares a session of a user, and gives the secret that begins it.
+async fn offer_session(config: &Config, email: &str) -> Result<String, TokenError> {
     check_email(email)?;
     let db = Db::connect(&config.database.url).await?;
     let user = prepare_user(&db, config, email).await?;
@@ -109,10 +125,7 @@ pub(crate) async fn create_sign_in(config: &Config, email: &str) -> Result<Url, 
     let secret = Sessions::new(db.clone(), lifetime).offer(&user).await?;
     note(&db, "create-sign-in", &user.id).await?;
     db.close().await;
-    let mut url = config.server.url.clone();
-    url.set_path(SIGN_IN_PATH);
-    url.query_pairs_mut().append_pair("secret", &secret);
-    Ok(url)
+    Ok(secret)
 }
 
 fn check_email(email: &str) -> Result<(), TokenError> {
