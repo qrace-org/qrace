@@ -11,25 +11,32 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-# Unpacks the package beside a new program that depends on it, as a user does, and runs the example there, and the
-# examples of the docs. The package is the archive given, or else one made now of the library that
+# Runs the example, and those of the docs, in a new program that depends on the package. Its library is the one that
 # scripts/build-library.sh built.
-#
-#   scripts/test-package.sh [archive]
 
 set -eu
 
 swift_dir=$(cd "$(dirname "$0")/.." && pwd)
 repository_dir=$(cd "$swift_dir/../.." && pwd)
-archive=${1:-$("$swift_dir/scripts/build-package.sh")}
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
-tar -xzf "$archive" -C "$work_dir"
+# Swift names a package for its folder.
+ln -s "$swift_dir" "$work_dir/qrace"
 mkdir -p "$work_dir/program/Sources/program"
-# The manifest is the one the reference shows, and only the path of the package may differ.
-awk '/^\/\/ swift-tools-version/ { is_code = 1 } /^```$/ { is_code = 0 } is_code' \
-    "$repository_dir/docs/src/reference/swift.md" > "$work_dir/program/Package.swift"
 cd "$work_dir/program"
+cat > Package.swift <<END
+// swift-tools-version: 6.0
+import PackageDescription
+
+let package = Package(
+    name: "program",
+    platforms: [.macOS(.v14)],
+    dependencies: [.package(path: "../qrace")],
+    targets: [
+        .executableTarget(name: "program", dependencies: [.product(name: "Qrace", package: "qrace")])
+    ]
+)
+END
 
 echo "The example:"
 cp "$swift_dir/examples/bell.swift" Sources/program/main.swift

@@ -11,7 +11,7 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-# Runs the tests of the package installed as a user does, its examples and the minimal backend, on the twin.
+# Runs the tests of the package, its examples and the minimal backend, on the twin.
 
 set -eu
 

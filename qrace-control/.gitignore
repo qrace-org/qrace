@@ -20,9 +20,7 @@ __pycache__/
 /bindings/java/native/
 /bindings/java/packages/
 /bindings/swift/.build/
-/bindings/swift/Sources/*/*.h
 /bindings/swift/lib/
-/bindings/swift/packages/
 /bindings/r/native/
 /bindings/r/packages/
 /bindings/dart/.dart_tool/

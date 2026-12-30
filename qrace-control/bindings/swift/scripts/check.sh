@@ -11,10 +11,10 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-# Runs the tests of the package, then its examples from the package installed as a user does, on the twin.
+# Runs the tests of the package, then its examples, on the twin.
 
 set -eu
 
 cd "$(dirname "$0")/.."
 scripts/test.sh
-scripts/test-package.sh
+scripts/test-examples.sh

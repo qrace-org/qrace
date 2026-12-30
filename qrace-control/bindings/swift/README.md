@@ -1,9 +1,9 @@
 # qrace-control for Swift
 
-OpenQASM 3 programs compiled for Qblox clusters and run on them, in Swift 6, with no Python. A twin of a chip stands
+OpenQASM 3 programs compiled for Qblox clusters and run on them, in Swift 6.2, with no Python. A twin of a chip stands
 in where there is no hardware.
 
-> Every release has this package: [Installing](https://qrace-org.github.io/qrace/latest/installing.html) says how to get it.
+> [Installing](https://qrace-org.github.io/qrace/latest/installing.html#swift) has the `Package.swift` to use it with.
 
 ```swift
 import Foundation
@@ -33,12 +33,11 @@ The files are in qrace-control's `crates/twin/twin/examples/data`. It runs on Li
 | --- | --- |
 | `Sources/QraceControl/` | The package, written by hand over the low layers |
 | `generated/` | The low layers of the library and of its twin, from the wrapper generator. Do not edit them: change the generator |
-| `Sources/CQraceControl/`, `Sources/CQraceTwin/` | The C headers of the two, as modules |
-| `lib/` | The libraries built for each system, by `scripts/build-libraries.sh` |
+| `lib/` | The libraries with their C headers, each an artifact bundle, built by `scripts/build-libraries.sh` |
 
-Build and test it here, with Swift 6, or at the root of the repository in the toolchain image:
+Build and test it here, with Swift 6.2, or at the root of the repository in the toolchain image:
 
 ```sh
 scripts/test.sh
-scripts/test-package.sh
+scripts/test-examples.sh
 ```

@@ -1,9 +1,9 @@
 # qrace-tuner for Swift
 
-Superconducting qubits tuned up through qrace-control, in Swift 6, with no Python: on real instruments, or on the twin of
+Superconducting qubits tuned up through qrace-control, in Swift 6.2, with no Python: on real instruments, or on the twin of
 qrace-control's own package.
 
-> Every release has this package: [Installing](https://qrace-org.github.io/qrace/latest/installing.html) says how to get it.
+> [Installing](https://qrace-org.github.io/qrace/latest/installing.html#swift) has the `Package.swift` to use it with.
 
 ```swift
 import QraceTuner
@@ -41,12 +41,10 @@ The files are in `crates/tuner/tests/chips/two_transmons` of qrace-tuner. The re
 | --- | --- |
 | `Sources/QraceTuner/` | The package, written by hand over the low layer |
 | `generated/` | The low layer, from qrace-control's wrapper generator. Do not edit it: `CONTRIBUTING.md` says how it is made |
-| `Sources/CQraceTuner/` | The C header, as a module |
-| `lib/` | The library built for each system, by `scripts/build-library.sh` |
+| `lib/` | The library with its C header, an artifact bundle, built by `scripts/build-library.sh` |
 
-Build and test it with a Rust toolchain and Swift 6. The tests build qrace-control's package too, for its twin:
+Build and test it with a Rust toolchain and Swift 6.2. The tests build qrace-control's package too, for its twin:
 
 ```sh
-scripts/build-package.sh
 scripts/test.sh
 ```

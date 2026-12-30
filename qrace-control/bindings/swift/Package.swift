@@ -1,4 +1,4 @@
-// swift-tools-version: 6.0
+// swift-tools-version: 6.2
 // This code is part of qrace.
 //
 // (C) Copyright Chalmers Next Labs AB 2026
@@ -14,17 +14,6 @@
 
 import PackageDescription
 
-// The libraries are built for each system by scripts/build-libraries.sh. A program looks for them where they
-// are now, so the folder of the package stays where it is.
-#if os(macOS)
-    let system = "macos-arm64"
-#elseif arch(arm64)
-    let system = "linux-arm64"
-#else
-    let system = "linux-x86_64"
-#endif
-let libraryFolder = "\(Context.packageDirectory)/lib/\(system)"
-
 let package = Package(
     name: "qrace-control",
     platforms: [.macOS(.v14)],
@@ -32,13 +21,15 @@ let package = Package(
         .library(name: "QraceControl", targets: ["QraceControl"])
     ],
     targets: [
-        .systemLibrary(name: "CQraceControl"),
-        .systemLibrary(name: "CQraceTwin"),
+        .binaryTarget(name: "CQraceControl", path: "lib/CQraceControl.artifactbundle"),
+        .binaryTarget(name: "CQraceTwin", path: "lib/CQraceTwin.artifactbundle"),
         .target(
             name: "QraceControl",
             dependencies: ["CQraceControl", "CQraceTwin"],
             linkerSettings: [
-                .unsafeFlags(["-L\(libraryFolder)", "-Xlinker", "-rpath", "-Xlinker", libraryFolder])
+                .linkedLibrary("dl", .when(platforms: [.linux])),
+                .linkedLibrary("m", .when(platforms: [.linux])),
+                .linkedLibrary("pthread", .when(platforms: [.linux])),
             ]
         ),
         .testTarget(name: "QraceControlTests", dependencies: ["QraceControl"]),

@@ -36,9 +36,7 @@
 /bindings/ruby/native/
 /bindings/ruby/packages/
 /bindings/swift/.build/
-/bindings/swift/Sources/*/*.h
 /bindings/swift/lib/
-/bindings/swift/packages/
 .venv/
 __pycache__/
 .pytest_cache/

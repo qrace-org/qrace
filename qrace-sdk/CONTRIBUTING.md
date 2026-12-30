@@ -79,12 +79,12 @@ scripts/test.sh           # builds the package, and runs the tests and the examp
 scripts/test-on-twin.sh   # circuits on qrace-control's twin, with its package
 ```
 
-A change to the C ABI or to `bindings/swift` passes those of the Swift package, with Swift 6:
+A change to the C ABI or to `bindings/swift` passes those of the Swift package, with Swift 6.2:
 
 ```shell
 cd bindings/swift
 scripts/test.sh           # builds the library, and runs the tests
-scripts/test-package.sh   # the examples, run from the package unpacked beside a new program
+scripts/test-examples.sh  # the examples, run in a new program
 scripts/test-on-twin.sh   # circuits on qrace-control's twin, with its package
 ```
 

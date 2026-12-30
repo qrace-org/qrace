@@ -11,18 +11,16 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 #
-# Unpacks the package beside a new program that depends on it, as a user does, and runs the example there, and
-# the examples of the docs. The package is the archive given, or else one made now.
-#
-#   scripts/test-package.sh [archive]
+# Runs the examples, and those of the docs, in a new program that depends on the package. Its libraries are those that
+# scripts/build-libraries.sh built.
 
 set -eu
 
 swift_dir=$(cd "$(dirname "$0")/.." && pwd)
-archive=${1:-$("$swift_dir/scripts/build-package.sh")}
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
-tar -xzf "$archive" -C "$work_dir"
+# Swift names a package for its folder.
+ln -s "$swift_dir" "$work_dir/qrace-control"
 mkdir -p "$work_dir/program/Sources/bell"
 cd "$work_dir/program"
 cp "$swift_dir"/../../crates/twin/twin/examples/data/* .

@@ -12,7 +12,7 @@
 # that they have been altered from the originals.
 
 # Builds the shared library of a crate for the system this runs on, as a package has it, and copies
-# it to a file.
+# it to a file: or the static one, if the name of the file ends in .a.
 #
 #   build-library.sh <crate> <file>
 
@@ -31,8 +31,13 @@ built_name="lib$(printf '%s' "$crate" | tr - _)"
 # The arguments of the linker, if the system needs any.
 set --
 
-case "$(uname -s)" in
-Darwin)
+crate_type=cdylib
+case "$(uname -s) $library_file" in
+*.a)
+    crate_type=staticlib
+    built_name="$built_name.a"
+    ;;
+Darwin*)
     built_name="$built_name.dylib"
     # macOS writes into a library the path it was built at, unless it is given a name.
     set -- -C "link-arg=-Wl,-install_name,@rpath/$(basename "$library_file")"
@@ -56,7 +61,7 @@ export CARGO_ENCODED_RUSTFLAGS="${given_flags:+$given_flags$separator}\
 --remap-path-prefix=$cargo_dir=cargo$separator\
 --remap-path-prefix=$rust_dir=rust"
 
-cargo rustc --release --locked --package "$crate" --lib --crate-type cdylib \
+cargo rustc --release --locked --package "$crate" --lib --crate-type "$crate_type" \
     --manifest-path "$repository_dir/Cargo.toml" -- "$@"
 mkdir -p "$(dirname "$library_file")"
 # macOS kills a program that loads a library written over one it knew: it is a new file each time.

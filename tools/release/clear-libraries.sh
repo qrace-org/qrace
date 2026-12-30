@@ -19,6 +19,6 @@
 set -eu
 
 cd "$(dirname "$0")/../.."
-find qrace-*/bindings/${1:-*} -type f \( -name '*.so' -o -name '*.dylib' -o -name '*.node' \) \
+find qrace-*/bindings/${1:-*} -type f \( -name '*.so' -o -name '*.dylib' -o -name '*.node' -o -name '*.a' \) \
     \( -path '*/native/*' -o -path '*/runtimes/*' -o -path '*/swift/lib/*' \) \
     -not -path '*/node_modules/*' -not -path '*/.venv/*' -exec rm {} +

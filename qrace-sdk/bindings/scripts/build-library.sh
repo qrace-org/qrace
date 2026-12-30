@@ -12,7 +12,7 @@
 # that they have been altered from the originals.
 
 # Builds the shared library of a crate for the system this runs on, as a package has it, and copies
-# it to a file.
+# it to a file: or the static one, if the name of the file ends in .a.
 #
 #   build-library.sh <crate> <file>
 
@@ -32,8 +32,13 @@ built_file="$release_dir/lib$(printf '%s' "$crate" | tr - _)"
 # The arguments of the linker, if the system needs any.
 set --
 
-case "$(uname -s)" in
-Darwin)
+crate_type=cdylib
+case "$(uname -s) $library_file" in
+*.a)
+    crate_type=staticlib
+    built_file="$built_file.a"
+    ;;
+Darwin*)
     built_file="$built_file.dylib"
     # macOS writes into a library the path it was built at, unless it is given a name.
     set -- -C "link-arg=-Wl,-install_name,@rpath/$(basename "$library_file")"
@@ -41,6 +46,7 @@ Darwin)
 *) built_file="$built_file.so" ;;
 esac
 
-build_crate "$crate" "--lib --crate-type cdylib" "$@"
-check_glibc "$built_file"
+build_crate "$crate" "--lib --crate-type $crate_type" "$@"
+# A static library asks for no version of glibc.
+[ "$crate_type" = staticlib ] || check_glibc "$built_file"
 place "$built_file" "$library_file"

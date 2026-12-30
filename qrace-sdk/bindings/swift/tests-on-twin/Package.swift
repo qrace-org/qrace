@@ -13,7 +13,7 @@
 
 import PackageDescription
 
-// The packages are unpacked beside this one by scripts/test-on-twin.sh.
+// scripts/test-on-twin.sh puts links to the packages beside this one.
 let packages: [Target.Dependency] = [
     .product(name: "Qrace", package: "qrace"),
     .product(name: "QraceControl", package: "qrace-control"),

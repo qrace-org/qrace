@@ -1,9 +1,9 @@
 # qrace-cloud for Swift
 
-The Swift package of qrace-cloud, for Swift 6. It asks a cloud for its devices, bookings, projects and jobs, and runs a
+The Swift package of qrace-cloud, for Swift 6.2. It asks a cloud for its devices, bookings, projects and jobs, and runs a
 cloud of one's own. Circuits are sent with qrace's own package, `Qrace`.
 
-> Every release has this package: [Installing](https://qrace-org.github.io/qrace/latest/installing.html) says how to get it.
+> [Installing](https://qrace-org.github.io/qrace/latest/installing.html#swift) has the `Package.swift` to use it with.
 
 ```swift,ignore
 import QraceCloud
@@ -51,12 +51,10 @@ One that is to stay is run by `qrace cloud start`.
 | --- | --- |
 | `Sources/QraceCloud/` | The package, written by hand over the low layer |
 | `generated/` | The low layer, from qrace-control's wrapper generator. Do not edit it: `CONTRIBUTING.md` says how it is made |
-| `Sources/CQraceCloud/` | The C header, as a module |
-| `lib/` | The library built for each system, by `scripts/build-library.sh` |
+| `lib/` | The library with its C header, an artifact bundle, built by `scripts/build-library.sh` |
 
-Build and test it with a Rust toolchain and Swift 6:
+Build and test it with a Rust toolchain and Swift 6.2:
 
 ```sh
-scripts/build-package.sh
 scripts/test.sh
 ```

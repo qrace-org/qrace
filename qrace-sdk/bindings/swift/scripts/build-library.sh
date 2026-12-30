@@ -11,21 +11,12 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-# Builds the library for the system this runs on, and puts it and its header where the package looks.
+# Builds the library for the system this runs on, and puts it where the package looks: in an artifact bundle with its
+# header.
 
 set -eu
 
 swift_dir=$(cd "$(dirname "$0")/.." && pwd)
 repository_dir=$(cd "$swift_dir/../.." && pwd)
-case "$(uname -s) $(uname -m)" in
-"Darwin arm64") system=macos-arm64 extension=dylib ;;
-"Linux aarch64") system=linux-arm64 extension=so ;;
-"Linux x86_64") system=linux-x86_64 extension=so ;;
-*)
-    echo "The package is not built for $(uname -s) on $(uname -m)" >&2
-    exit 1
-    ;;
-esac
-
-cp "$repository_dir/crates/interface/c/include/qrace.h" "$swift_dir/Sources/CQrace"
-"$swift_dir/../scripts/build-library.sh" qrace-ffi "$swift_dir/lib/$system/libqrace_ffi.$extension"
+"$swift_dir/../scripts/build-bundle.sh" qrace-ffi "$repository_dir/crates/interface/c/include/qrace.h" \
+    "$swift_dir/lib/CQrace.artifactbundle"
