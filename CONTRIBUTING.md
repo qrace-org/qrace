@@ -35,7 +35,7 @@ names a path into another's folder. These are the dependencies there may be:
 | `qrace-backend` | `qrace-control`, `qrace-tuner` |
 | `qrace-cloud` | none |
 | `qrace-sdk` | `qrace-control` |
-| `qrace` | `qrace-control`, `qrace-tuner`, `qrace-sdk` |
+| `qrace` | `qrace-control`, `qrace-tuner`, `qrace-cloud`, `qrace-sdk` |
 
 The backend, the cloud and the SDK meet over the network only. `uv run --project tools tools/check_boundaries.py` checks all this.
 

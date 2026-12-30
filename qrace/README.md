@@ -13,3 +13,4 @@ cargo add --git https://github.com/qrace-org/qrace --tag v2027.1.0-rc.5 qrace --
 | `control` | `qrace::control` | Compiles OpenQASM 3 to pulses and plays them on instruments |
 | `twin` | `qrace::twin` | A simulated chip with its instruments |
 | `tuner` | `qrace::tuner` | Calibrates qubits and couplers |
+| `cloud` | `qrace::cloud` | Asks a cloud for its devices, bookings, projects and jobs |

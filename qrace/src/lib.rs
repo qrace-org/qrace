@@ -13,7 +13,7 @@
 //! Quantum circuits, and what runs them.
 //!
 //! What builds, draws, simulates and sends a circuit is here by itself. The rest of qrace is in
-//! modules that a feature of the same name adds: `control`, `twin` and `tuner`.
+//! modules that a feature of the same name adds: `control`, `twin`, `tuner` and `cloud`.
 //!
 //! ```
 //! use qrace::{QuantumCircuit, SimulationOptions, simulate};
@@ -28,6 +28,8 @@
 //! # Ok::<(), qrace::Error>(())
 //! ```
 
+#[cfg(feature = "cloud")]
+pub use qrace_cloud_client as cloud;
 #[cfg(feature = "control")]
 pub use qrace_control as control;
 pub use qrace_sdk::*;

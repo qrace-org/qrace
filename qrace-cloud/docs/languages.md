@@ -17,7 +17,7 @@ asked, and [every release](../../docs/src/installing.md) has them.
 | Dart | `qrace_cloud` | [Its page](../bindings/dart/README.md) |
 | Ruby | `qrace/cloud` | [Its page](../bindings/ruby/README.md) |
 | C | `qrace_cloud.h` | [An example](../crates/interface/c/examples/cloud.c) |
-| Rust | the crates `qrace-cloud-client` and `qrace-cloud`, from the repository | |
+| Rust | `qrace::cloud`, a feature of the crate `qrace`, and `qrace-cloud` for a cloud of one's own | [An example](../crates/client/examples/share_time.rs) |
 
 ## The same in each
 

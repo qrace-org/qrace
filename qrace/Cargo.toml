@@ -3,7 +3,7 @@ resolver = "2"
 
 [package]
 name = "qrace"
-description = "Quantum circuits, and what runs them: the SDK of qrace with its control library and tuner"
+description = "Quantum circuits, and what runs them: the SDK of qrace with its control library, tuner and cloud"
 version = "2027.1.0-rc.5"
 edition = "2024"
 license = "Apache-2.0"
@@ -17,10 +17,13 @@ control = ["dep:qrace-control"]
 twin = ["control", "dep:qrace-twin"]
 # Calibrates a chip.
 tuner = ["control", "dep:qrace-tuner"]
+# Asks a cloud for all that its API does.
+cloud = ["dep:qrace-cloud-client"]
 
 [dependencies]
 qrace-sdk = { path = "../qrace-sdk/crates/interface/rust", version = "2027.1.0-rc.5" }
 qrace-control = { path = "../qrace-control/crates/interface/rust", version = "2027.1.0-rc.5", optional = true }
+qrace-cloud-client = { path = "../qrace-cloud/crates/client", version = "2027.1.0-rc.5", optional = true }
 qrace-tuner = { path = "../qrace-tuner/crates/tuner", version = "2027.1.0-rc.5", optional = true }
 qrace-twin = { path = "../qrace-control/crates/twin/twin", version = "2027.1.0-rc.5", optional = true }
 

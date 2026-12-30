@@ -66,7 +66,7 @@ default = ["control"]
 control = []
 
 [dev-dependencies]
-qrace = { version = "=$version", features = ["control", "twin", "tuner"] }
+qrace = { version = "=$version", features = ["control", "twin", "tuner", "cloud"] }
 qrace-cloud = "=$version"
 qrace-cloud-client = "=$version"
 serde_json = "1"

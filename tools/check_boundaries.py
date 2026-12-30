@@ -28,7 +28,7 @@ GATHERER = "qrace"
 
 # The components that each may depend on. The backend, the cloud and the SDK meet over the network only.
 ALLOWED = {
-    GATHERER: {"qrace-control", "qrace-tuner", "qrace-sdk"},
+    GATHERER: {"qrace-control", "qrace-tuner", "qrace-cloud", "qrace-sdk"},
     "qrace-control": set(),
     "qrace-tuner": {"qrace-control"},
     "qrace-backend": {"qrace-control", "qrace-tuner"},
