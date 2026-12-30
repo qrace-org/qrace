@@ -19,7 +19,9 @@ use crate::utils::TestCloud;
 
 #[tokio::test]
 async fn an_operator_makes_a_token_for_someone_who_never_signed_in() {
-    let cloud = TestCloud::start("accounts.qpu_seconds = 60").await;
+    let cloud =
+        TestCloud::start("accounts.qpu_seconds = 60\naccounts.admins = [\"root@example.com\"]")
+            .await;
 
     let create = async |email, scope| {
         let created = create_token(&cloud.config, email, scope, 7).await;
@@ -37,6 +39,11 @@ async fn an_operator_makes_a_token_for_someone_who_never_signed_in() {
     let refused = cloud.get_with(&token, projects).await.status;
     let given = cloud.get_with(&again, projects).await.status;
     assert_eq!((refused, given), (StatusCode::FORBIDDEN, StatusCode::OK));
+    let root = create("root@example.com", TokenScope::Everything).await;
+    assert_eq!(
+        cloud.get_with(&root, "/api/v1/me").await.json()["is_admin"],
+        true
+    );
 }
 
 #[tokio::test]

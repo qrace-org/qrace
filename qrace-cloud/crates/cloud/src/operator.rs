@@ -67,7 +67,10 @@ pub async fn create_token(
         return Err(TokenError::Lifetime(max_days));
     }
     let db = Db::connect(&config.database.url).await?;
-    let user = Users::new(db.clone()).ensure(email).await?;
+    let users = Users::new(db.clone());
+    let user = users.ensure(email).await?;
+    // As when they sign in.
+    users.make_admins(&config.accounts.admins).await?;
     if !user.is_active {
         return Err(TokenError::ShutOut(user.email));
     }
