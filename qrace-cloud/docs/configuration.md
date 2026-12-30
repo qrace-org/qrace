@@ -39,6 +39,23 @@ Whoever runs the cloud makes a token for someone without a login, to try the clo
 qrace cloud token ada@example.com --days 7 --config /etc/qrace-cloud/cloud.toml
 ```
 
+## Mail
+
+With a mail server, the cloud mails people what concerns them, such as an answer to a request:
+
+```toml
+[mail]
+server = "smtp.example.com"
+port = 587
+encryption = "starttls"
+username = "cloud"
+password = "what-the-mail-server-gave-for-it"
+from = "The Lab <cloud@example.com>"
+```
+
+`encryption` is `starttls`, or `tls` for a server that speaks it from the start, usually on port 465. It is `none` only for a
+server at `127.0.0.1`. Without `[mail]`, people read it on the cloud's pages only.
+
 ## Devices
 
 Each `[[devices]]` is a device whose backend may connect:

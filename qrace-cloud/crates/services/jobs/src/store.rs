@@ -18,6 +18,7 @@ use qrace_cloud_db::Db;
 use qrace_cloud_db::time::{from_millis, to_millis};
 use sqlx::Row;
 use sqlx::any::AnyRow;
+use tokio::sync::broadcast;
 use uuid::Uuid;
 
 use crate::error::JobError;
@@ -26,6 +27,8 @@ use crate::job::{Data, Delivery, Job, JobStatus, JobUpdate};
 /// What the token of a job begins with, by which it is told from that of a project.
 const TOKEN_PREFIX: &str = "qrace_job_";
 const MICROSECONDS: f64 = 1e6;
+/// How much news may wait for one who watches.
+const MAX_UNSEEN: usize = 1024;
 /// Every column but the result, which may be long.
 const SHORT_COLUMNS: &str = "id, device, project_id, user_id, calibration_date, is_pulse_allowed, status, reason, \
      CAST(NULL AS TEXT) AS result, timestamps, qpu_us, delivery, data, created_at, updated_at";
@@ -50,16 +53,41 @@ pub struct JobFilter<'a> {
     pub status: Option<JobStatus>,
 }
 
+/// A job that has come further.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct JobNews {
+    pub job_id: String,
+    pub user_id: String,
+}
+
 /// The jobs that a database holds.
 #[derive(Debug, Clone)]
 pub struct Jobs {
     db: Db,
+    news: broadcast::Sender<JobNews>,
 }
 
 impl Jobs {
     #[must_use]
     pub fn new(db: Db) -> Self {
-        Self { db }
+        Self {
+            db,
+            news: broadcast::Sender::new(MAX_UNSEEN),
+        }
+    }
+
+    /// The jobs that come further, from now on.
+    #[must_use]
+    pub fn watch(&self) -> broadcast::Receiver<JobNews> {
+        self.news.subscribe()
+    }
+
+    fn tell_of(&self, job_id: &str, user_id: Option<String>) {
+        if let Some(user_id) = user_id {
+            let job_id = job_id.to_owned();
+            // It fails if nobody watches.
+            let _ = self.news.send(JobNews { job_id, user_id });
+        }
     }
 
     /// Creates a job, and gives the token that is for it alone, which is not kept. A project may have `max_open` jobs that
@@ -193,13 +221,13 @@ impl Jobs {
             .bind(device)
             .execute(&mut *transaction)
             .await?;
-        let project_id: Option<Option<String>> =
-            sqlx::query_scalar("SELECT project_id FROM jobs WHERE id = $1 AND device = $2")
-                .bind(&update.job_id)
-                .bind(device)
-                .fetch_optional(&mut *transaction)
-                .await?;
-        let project_id = project_id.ok_or(JobError::NotFound("job"))?;
+        let row = sqlx::query("SELECT project_id, user_id FROM jobs WHERE id = $1 AND device = $2")
+            .bind(&update.job_id)
+            .bind(device)
+            .fetch_optional(&mut *transaction)
+            .await?
+            .ok_or(JobError::NotFound("job"))?;
+        let project_id: Option<String> = row.try_get("project_id")?;
         if let Some(seconds) = update.actual_duration.filter(|seconds| *seconds >= 0.0) {
             let charged =
                 sqlx::query("UPDATE jobs SET qpu_us = $1 WHERE id = $2 AND qpu_us IS NULL")
@@ -212,6 +240,7 @@ impl Jobs {
             }
         }
         transaction.commit().await?;
+        self.tell_of(&update.job_id, row.try_get("user_id")?);
         Ok(())
     }
 
@@ -222,15 +251,17 @@ impl Jobs {
     /// Fails if the database does.
     pub async fn end(&self, id: &str, status: JobStatus, reason: &str) -> Result<(), JobError> {
         let statement = format!(
-            "UPDATE jobs SET status = $1, reason = $2, updated_at = $3 WHERE id = $4 AND {HAS_NOT_ENDED}"
+            "UPDATE jobs SET status = $1, reason = $2, updated_at = $3 WHERE id = $4 AND {HAS_NOT_ENDED} \
+             RETURNING user_id"
         );
-        sqlx::query(sqlx::AssertSqlSafe(statement))
+        let user_id: Option<Option<String>> = sqlx::query_scalar(sqlx::AssertSqlSafe(statement))
             .bind(status.name())
             .bind(reason)
             .bind(to_millis(Utc::now()))
             .bind(id)
-            .execute(self.db.pool())
+            .fetch_optional(self.db.pool())
             .await?;
+        self.tell_of(id, user_id.flatten());
         Ok(())
     }
 
@@ -348,14 +379,17 @@ impl Jobs {
             .await?;
         let statement = format!(
             "UPDATE jobs SET status = 'failed', reason = $1, updated_at = $2 \
-             WHERE delivery = 'waiting' AND created_at <= $3 AND {HAS_NOT_ENDED}"
+             WHERE delivery = 'waiting' AND created_at <= $3 AND {HAS_NOT_ENDED} RETURNING id, user_id"
         );
-        sqlx::query(sqlx::AssertSqlSafe(statement))
+        let failed = sqlx::query(sqlx::AssertSqlSafe(statement))
             .bind("the device was not online in time")
             .bind(to_millis(now))
             .bind(to_millis(now - waiting))
-            .execute(self.db.pool())
+            .fetch_all(self.db.pool())
             .await?;
+        for row in failed {
+            self.tell_of(row.try_get("id")?, row.try_get("user_id")?);
+        }
         Ok(())
     }
 }

@@ -16,7 +16,7 @@ use chrono::{DateTime, Utc};
 use qrace_cloud_db::Db;
 use qrace_cloud_db::time::{from_millis, to_millis};
 use sqlx::any::AnyRow;
-use sqlx::{Any, Row, Transaction};
+use sqlx::{Any, Executor, Row, Transaction};
 use uuid::Uuid;
 
 use crate::error::AccountError;
@@ -200,6 +200,36 @@ impl Projects {
         Ok(count > 0)
     }
 
+    /// Finds the projects whose time has become low, or has run out, since this was last asked.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the database does.
+    pub async fn find_running_out(&self, low_seconds: f64) -> Result<Vec<Project>, AccountError> {
+        const LEVEL: &str = "CASE WHEN qpu_us <= 0 THEN 2 WHEN qpu_us <= $1 THEN 1 ELSE 0 END";
+        let low = to_microseconds(low_seconds);
+        let changed = format!("SELECT * FROM projects WHERE time_level <> {LEVEL}");
+        let rows = sqlx::query(sqlx::AssertSqlSafe(changed))
+            .bind(low)
+            .fetch_all(self.db.pool())
+            .await?;
+        let update =
+            format!("UPDATE projects SET time_level = {LEVEL} WHERE id = $2 RETURNING time_level");
+        let mut found = Vec::new();
+        for row in &rows {
+            let project = read_project(row)?;
+            let level: Option<i64> = sqlx::query_scalar(sqlx::AssertSqlSafe(update.clone()))
+                .bind(low)
+                .bind(&project.id)
+                .fetch_optional(self.db.pool())
+                .await?;
+            if level > Some(row.try_get("time_level")?) {
+                found.push(project);
+            }
+        }
+        Ok(found)
+    }
+
     /// Takes the time that a job ran from what its project has left, in the transaction that notes the job.
     ///
     /// # Errors
@@ -232,7 +262,7 @@ impl Projects {
         let rows = sqlx::query(
             "SELECT * FROM projects WHERE $1 = '' \
              OR id IN (SELECT project_id FROM project_members WHERE user_id = $1) \
-             ORDER BY name LIMIT $2 OFFSET $3",
+             ORDER BY LOWER(name), id LIMIT $2 OFFSET $3",
         )
         .bind(member_id.unwrap_or_default())
         .bind(limit)
@@ -337,19 +367,7 @@ impl Projects {
     ///
     /// Fails if there is no such user or project.
     pub async fn add_member(&self, id: &str, user_id: &str) -> Result<(), AccountError> {
-        sqlx::query("INSERT INTO project_members (project_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING")
-            .bind(id)
-            .bind(user_id)
-            .execute(self.db.pool())
-            .await
-            .map_err(|error| {
-                if error.as_database_error().is_some_and(|error| error.is_foreign_key_violation()) {
-                    AccountError::NotFound("user or project")
-                } else {
-                    error.into()
-                }
-            })?;
-        Ok(())
+        insert_member(self.db.pool(), id, user_id).await
     }
 
     /// Takes a member out of a project, with their tokens for it.
@@ -386,31 +404,74 @@ impl Projects {
         qpu_seconds: f64,
         is_personal: bool,
     ) -> Result<Project, AccountError> {
-        let id = Uuid::new_v4().to_string();
         let mut transaction = self.db.begin().await?;
-        sqlx::query(
-            "INSERT INTO projects \
-             (id, name, description, owner_id, is_personal, is_active, is_pulse_allowed, qpu_us, created_at) \
-             VALUES ($1, $2, $3, $4, $5, 1, 0, $6, $7)",
+        let id = insert_project(
+            &mut transaction,
+            name,
+            description,
+            owner_id,
+            qpu_seconds,
+            is_personal,
         )
-        .bind(&id)
-        .bind(name)
-        .bind(description)
-        .bind(owner_id)
-        .bind(i64::from(is_personal))
-        .bind(to_microseconds(qpu_seconds))
-        .bind(to_millis(Utc::now()))
-        .execute(&mut *transaction)
-        .await
-        .map_err(name_conflict)?;
-        sqlx::query("INSERT INTO project_members (project_id, user_id) VALUES ($1, $2)")
-            .bind(&id)
-            .bind(owner_id)
-            .execute(&mut *transaction)
-            .await?;
+        .await?;
         transaction.commit().await?;
         self.get(&id).await
     }
+}
+
+/// Makes a project with one member, its owner, and gives its id.
+pub(crate) async fn insert_project(
+    transaction: &mut Transaction<'static, Any>,
+    name: &str,
+    description: &str,
+    owner_id: &str,
+    qpu_seconds: f64,
+    is_personal: bool,
+) -> Result<String, AccountError> {
+    let id = Uuid::new_v4().to_string();
+    sqlx::query(
+        "INSERT INTO projects \
+         (id, name, description, owner_id, is_personal, is_active, is_pulse_allowed, qpu_us, time_level, created_at) \
+         VALUES ($1, $2, $3, $4, $5, 1, 0, $6, CASE WHEN $6 <= 0 THEN 2 ELSE 1 END, $7)",
+    )
+    .bind(&id)
+    .bind(name)
+    .bind(description)
+    .bind(owner_id)
+    .bind(i64::from(is_personal))
+    .bind(to_microseconds(qpu_seconds))
+    .bind(to_millis(Utc::now()))
+    .execute(&mut **transaction)
+    .await
+    .map_err(name_conflict)?;
+    insert_member(&mut **transaction, &id, owner_id).await?;
+    Ok(id)
+}
+
+/// Makes a user a member of a project, if they are none.
+pub(crate) async fn insert_member(
+    executor: impl Executor<'_, Database = Any>,
+    id: &str,
+    user_id: &str,
+) -> Result<(), AccountError> {
+    sqlx::query(
+        "INSERT INTO project_members (project_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING",
+    )
+    .bind(id)
+    .bind(user_id)
+    .execute(executor)
+    .await
+    .map_err(|error| {
+        if error
+            .as_database_error()
+            .is_some_and(|error| error.is_foreign_key_violation())
+        {
+            AccountError::NotFound("user or project")
+        } else {
+            error.into()
+        }
+    })?;
+    Ok(())
 }
 
 fn read_project(row: &AnyRow) -> Result<Project, sqlx::Error> {
@@ -432,7 +493,7 @@ fn read_project(row: &AnyRow) -> Result<Project, sqlx::Error> {
     clippy::cast_possible_truncation,
     reason = "a number that is too large becomes the largest"
 )]
-fn to_microseconds(seconds: f64) -> i64 {
+pub(crate) fn to_microseconds(seconds: f64) -> i64 {
     (seconds * MICROSECONDS).round() as i64
 }
 
@@ -440,7 +501,7 @@ fn to_microseconds(seconds: f64) -> i64 {
     clippy::cast_precision_loss,
     reason = "no project has so much time that a microsecond is lost"
 )]
-fn to_seconds(microseconds: i64) -> f64 {
+pub(crate) fn to_seconds(microseconds: i64) -> f64 {
     microseconds as f64 / MICROSECONDS
 }
 

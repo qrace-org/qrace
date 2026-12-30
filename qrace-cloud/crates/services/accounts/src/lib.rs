@@ -18,6 +18,7 @@
 mod error;
 pub mod login;
 mod projects;
+mod requests;
 mod secret;
 mod sessions;
 mod tokens;
@@ -25,6 +26,7 @@ mod users;
 
 pub use error::AccountError;
 pub use projects::{Project, ProjectChange, Projects};
+pub use requests::{Request, RequestFilter, RequestStatus, Requests, Wish};
 pub use secret::{generate_secret, hash_secret};
 pub use sessions::Sessions;
 pub use tokens::{Token, TokenOwner, Tokens};

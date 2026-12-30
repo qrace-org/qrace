@@ -21,6 +21,7 @@ use qrace_cloud_accounts::AccountError;
 use qrace_cloud_db::DbError;
 use qrace_cloud_devices::DeviceError;
 use qrace_cloud_jobs::JobError;
+use qrace_cloud_notices::NoticeError;
 use serde::Serialize;
 use utoipa::ToSchema;
 
@@ -121,6 +122,15 @@ impl From<JobError> for ApiError {
             JobError::Device(error) => error.into(),
             JobError::File(error) => Self::Files(error.to_string()),
             JobError::Database(error) => Self::Internal(error),
+        }
+    }
+}
+
+impl From<NoticeError> for ApiError {
+    fn from(error: NoticeError) -> Self {
+        match error {
+            NoticeError::NotFound => Self::NotFound("such notice"),
+            NoticeError::Database(error) => Self::Internal(error),
         }
     }
 }

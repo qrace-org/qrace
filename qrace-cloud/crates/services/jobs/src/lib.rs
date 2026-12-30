@@ -28,4 +28,4 @@ pub use files::JobFiles;
 pub use job::{
     Data, Delivery, Job, JobResult, JobStatus, JobUpdate, ResultCircuit, Stage, Timestamps,
 };
-pub use store::{JobFilter, Jobs, NewJob};
+pub use store::{JobFilter, JobNews, Jobs, NewJob};

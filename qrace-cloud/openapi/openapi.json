@@ -1183,6 +1183,44 @@
         }
       }
     },
+    "/events": {
+      "get": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Tells what changes, as server-sent events, for ten minutes at most. Each has the JSON of a `Change`.",
+        "operationId": "watch_changes",
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/Change"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": [
@@ -1697,6 +1735,293 @@
         }
       }
     },
+    "/me/mail": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Says which mail one gets.",
+        "operationId": "get_mail_choice",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailChoice"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Chooses which mail one gets.",
+        "operationId": "choose_mail",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MailChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailChoice"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notices": {
+      "get": {
+        "tags": [
+          "notices"
+        ],
+        "summary": "Lists what one is told, the newest first.",
+        "operationId": "list_notices",
+        "parameters": [
+          {
+            "name": "unread",
+            "in": "query",
+            "description": "Only those that one has not read.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "skip",
+            "in": "query",
+            "description": "How many to leave out at the start.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "default": 0,
+              "minimum": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many to give.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_Notice"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "notices"
+        ],
+        "summary": "Announces something to everyone, or to some. For administrators.",
+        "operationId": "announce",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewAnnouncement"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Notice"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notices/read": {
+      "post": {
+        "tags": [
+          "notices"
+        ],
+        "summary": "Notes that one has read all notices.",
+        "operationId": "note_all_read",
+        "responses": {
+          "204": {
+            "description": "Noted"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notices/{id}": {
+      "delete": {
+        "tags": [
+          "notices"
+        ],
+        "summary": "Takes an announcement back. For administrators.",
+        "operationId": "delete_announcement",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Taken back"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notices/{id}/read": {
+      "post": {
+        "tags": [
+          "notices"
+        ],
+        "summary": "Notes that one has read a notice.",
+        "operationId": "note_read",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Noted"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/projects": {
       "get": {
         "tags": [
@@ -2145,6 +2470,297 @@
             }
           },
           "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/requests": {
+      "get": {
+        "tags": [
+          "requests"
+        ],
+        "summary": "Lists the requests that one made, or that one decides on, the newest first.",
+        "operationId": "list_requests",
+        "parameters": [
+          {
+            "name": "to_decide",
+            "in": "query",
+            "description": "Those that one decides on, and not those that one made.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "All without it.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Where a request is.",
+              "enum": [
+                "pending",
+                "granted",
+                "declined",
+                "withdrawn"
+              ]
+            }
+          },
+          {
+            "name": "skip",
+            "in": "query",
+            "description": "How many to leave out at the start.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "default": 0,
+              "minimum": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many to give.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_Request"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "requests"
+        ],
+        "summary": "Asks for a project, for time or pulses, or to be in a project. Those who decide are told.",
+        "operationId": "create_request",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Request"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/requests/{id}": {
+      "get": {
+        "tags": [
+          "requests"
+        ],
+        "summary": "Gets a request that one made, or that one decides on.",
+        "operationId": "get_request",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Request"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "requests"
+        ],
+        "summary": "Takes back a request that one made.",
+        "operationId": "withdraw_request",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Taken back"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/requests/{id}/decision": {
+      "post": {
+        "tags": [
+          "requests"
+        ],
+        "summary": "Grants a request, which gives what it asks for, or declines it. The one who asked is told.",
+        "operationId": "decide_request",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Decision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Request"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
             "content": {
               "application/json": {
                 "schema": {
@@ -2705,6 +3321,78 @@
         },
         "additionalProperties": false
       },
+      "Change": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "A job of one's own.",
+            "required": [
+              "id",
+              "kind"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "job"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "There is a new notice.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "notice"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "name",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "device"
+                ]
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "So much changed at once that some of it is not told: ask for everything again.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "everything"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "Something that changed, to be asked for again."
+      },
       "CreatedJob": {
         "type": "object",
         "description": "A job that waits for its circuits.",
@@ -2746,6 +3434,23 @@
           }
         ],
         "description": "A token, with the secret that is shown this once."
+      },
+      "Decision": {
+        "type": "object",
+        "description": "What is decided on a request.",
+        "required": [
+          "is_granted"
+        ],
+        "properties": {
+          "answer": {
+            "type": "string",
+            "description": "What to tell the one who asked."
+          },
+          "is_granted": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
       },
       "Device": {
         "allOf": [
@@ -2984,6 +3689,23 @@
           "cancelled"
         ]
       },
+      "MailChoice": {
+        "type": "object",
+        "description": "Which mail one gets.",
+        "required": [
+          "refused"
+        ],
+        "properties": {
+          "refused": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NoticeKind"
+            },
+            "description": "The kinds of notices that one wants no mail of. That one's account is about to be erased is mailed in any case."
+          }
+        },
+        "additionalProperties": false
+      },
       "Member": {
         "type": "object",
         "description": "A user in a project.",
@@ -2999,6 +3721,49 @@
             "type": "string"
           }
         }
+      },
+      "NewAnnouncement": {
+        "type": "object",
+        "description": "An announcement to be.",
+        "required": [
+          "title",
+          "body"
+        ],
+        "properties": {
+          "body": {
+            "type": "string"
+          },
+          "emails": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The users it is for, who get it by mail too. Without any, it is for everyone who looks at the cloud's pages."
+          },
+          "ends_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When to show it no more."
+          },
+          "severity": {
+            "$ref": "#/components/schemas/Severity"
+          },
+          "starts_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Now, without it."
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
       },
       "NewBooking": {
         "type": "object",
@@ -3086,6 +3851,24 @@
         },
         "additionalProperties": false
       },
+      "NewRequest": {
+        "type": "object",
+        "description": "A request to be.",
+        "required": [
+          "wish",
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Why, for the one who decides."
+          },
+          "wish": {
+            "$ref": "#/components/schemas/Wish"
+          }
+        },
+        "additionalProperties": false
+      },
       "NewToken": {
         "type": "object",
         "description": "A token to be.",
@@ -3113,6 +3896,74 @@
           }
         },
         "additionalProperties": false
+      },
+      "Notice": {
+        "type": "object",
+        "description": "What one is told.",
+        "required": [
+          "id",
+          "kind",
+          "severity",
+          "title",
+          "body",
+          "is_for_everyone",
+          "is_read",
+          "starts_at"
+        ],
+        "properties": {
+          "body": {
+            "type": "string",
+            "description": "Plain text."
+          },
+          "ends_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string"
+          },
+          "is_for_everyone": {
+            "type": "boolean"
+          },
+          "is_read": {
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/NoticeKind"
+          },
+          "request_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The request it tells of."
+          },
+          "severity": {
+            "$ref": "#/components/schemas/Severity"
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "NoticeKind": {
+        "type": "string",
+        "description": "What a notice is about.",
+        "enum": [
+          "request",
+          "decision",
+          "membership",
+          "time",
+          "account",
+          "announcement"
+        ]
       },
       "Page_Booking": {
         "type": "object",
@@ -3345,6 +4196,85 @@
           }
         }
       },
+      "Page_Notice": {
+        "type": "object",
+        "description": "A part of a list.",
+        "required": [
+          "skip",
+          "limit",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "What one is told.",
+              "required": [
+                "id",
+                "kind",
+                "severity",
+                "title",
+                "body",
+                "is_for_everyone",
+                "is_read",
+                "starts_at"
+              ],
+              "properties": {
+                "body": {
+                  "type": "string",
+                  "description": "Plain text."
+                },
+                "ends_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "is_for_everyone": {
+                  "type": "boolean"
+                },
+                "is_read": {
+                  "type": "boolean"
+                },
+                "kind": {
+                  "$ref": "#/components/schemas/NoticeKind"
+                },
+                "request_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The request it tells of."
+                },
+                "severity": {
+                  "$ref": "#/components/schemas/Severity"
+                },
+                "starts_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "title": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Fewer than `limit` at the end of the list."
+          },
+          "limit": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "skip": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "Page_Project": {
         "type": "object",
         "description": "A part of a list.",
@@ -3492,6 +4422,86 @@
                 "status": {
                   "type": "string",
                   "description": "`scheduled`, `started`, `finished`, `failed` or `cancelled`."
+                }
+              }
+            },
+            "description": "Fewer than `limit` at the end of the list."
+          },
+          "limit": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "skip": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "Page_Request": {
+        "type": "object",
+        "description": "A part of a list.",
+        "required": [
+          "skip",
+          "limit",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "What a user asked for, and what became of it.",
+              "required": [
+                "id",
+                "user_id",
+                "email",
+                "wish",
+                "project_name",
+                "reason",
+                "status",
+                "created_at"
+              ],
+              "properties": {
+                "answer": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What the one who decided had to say."
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "decided_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "email": {
+                  "type": "string",
+                  "description": "The email of the user."
+                },
+                "id": {
+                  "type": "string"
+                },
+                "project_name": {
+                  "type": "string",
+                  "description": "The name of the project it is about."
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "status": {
+                  "$ref": "#/components/schemas/RequestStatus"
+                },
+                "user_id": {
+                  "type": "string"
+                },
+                "wish": {
+                  "$ref": "#/components/schemas/Wish"
                 }
               }
             },
@@ -4010,6 +5020,73 @@
           }
         }
       },
+      "Request": {
+        "type": "object",
+        "description": "What a user asked for, and what became of it.",
+        "required": [
+          "id",
+          "user_id",
+          "email",
+          "wish",
+          "project_name",
+          "reason",
+          "status",
+          "created_at"
+        ],
+        "properties": {
+          "answer": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What the one who decided had to say."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "decided_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "email": {
+            "type": "string",
+            "description": "The email of the user."
+          },
+          "id": {
+            "type": "string"
+          },
+          "project_name": {
+            "type": "string",
+            "description": "The name of the project it is about."
+          },
+          "reason": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RequestStatus"
+          },
+          "user_id": {
+            "type": "string"
+          },
+          "wish": {
+            "$ref": "#/components/schemas/Wish"
+          }
+        }
+      },
+      "RequestStatus": {
+        "type": "string",
+        "description": "Where a request is.",
+        "enum": [
+          "pending",
+          "granted",
+          "declined",
+          "withdrawn"
+        ]
+      },
       "ResultCircuit": {
         "type": "object",
         "description": "What is known of a circuit that was run.",
@@ -4051,6 +5128,15 @@
           }
         },
         "additionalProperties": false
+      },
+      "Severity": {
+        "type": "string",
+        "description": "How much a notice matters.",
+        "enum": [
+          "info",
+          "warning",
+          "critical"
+        ]
       },
       "Stage": {
         "type": "object",
@@ -4242,6 +5328,100 @@
           }
         },
         "additionalProperties": false
+      },
+      "Wish": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "A project of which they are the owner. Administrators decide on it.",
+            "required": [
+              "name",
+              "qpu_seconds",
+              "kind"
+            ],
+            "properties": {
+              "description": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "new-project"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "qpu_seconds": {
+                "type": "number",
+                "format": "double"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "More time for a project of theirs. Administrators decide on it.",
+            "required": [
+              "project_id",
+              "qpu_seconds",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "time"
+                ]
+              },
+              "project_id": {
+                "type": "string"
+              },
+              "qpu_seconds": {
+                "type": "number",
+                "format": "double"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Leave for the jobs of a project of theirs to have pulses of their own. Administrators decide on it.",
+            "required": [
+              "project_id",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "pulses"
+                ]
+              },
+              "project_id": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "To be a member of a project, whose id someone in it gave them. Its owner decides on it.",
+            "required": [
+              "project_id",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "membership"
+                ]
+              },
+              "project_id": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "description": "What a user asks for."
       }
     }
   }

@@ -17,6 +17,7 @@ use std::path::{Path, PathBuf};
 
 use qrace_cloud_accounts::login::ProviderConfig;
 use qrace_cloud_devices::DeviceConfig;
+use qrace_cloud_notices::MailConfig;
 use serde::Deserialize;
 use url::Url;
 
@@ -36,6 +37,8 @@ pub struct Config {
     pub accounts: Accounts,
     #[serde(default)]
     pub limits: Limits,
+    /// The server that sends its mail. Without one it sends none.
+    pub mail: Option<MailConfig>,
 }
 
 /// Where a cloud is reached.
@@ -73,6 +76,8 @@ pub struct Accounts {
     pub admins: Vec<String>,
     /// The seconds on the devices that a new user gets, in a project of their own.
     pub qpu_seconds: f64,
+    /// The seconds left of which the owner of a project is told that it has little time.
+    pub low_qpu_seconds: f64,
     /// How long a browser stays signed in, in hours.
     pub session_hours: u32,
     /// The longest that a token may live, in days.
@@ -143,6 +148,7 @@ impl Default for Accounts {
         Self {
             admins: Vec::new(),
             qpu_seconds: 0.0,
+            low_qpu_seconds: 60.0,
             session_hours: 24 * 7,
             max_token_days: 365,
         }

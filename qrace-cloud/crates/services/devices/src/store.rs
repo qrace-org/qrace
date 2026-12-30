@@ -21,6 +21,7 @@ use qrace_cloud_db::time::{from_millis, to_millis};
 use serde::{Deserialize, Serialize};
 use sqlx::Row;
 use sqlx::any::AnyRow;
+use tokio::sync::broadcast;
 use utoipa::ToSchema;
 
 use crate::error::DeviceError;
@@ -37,6 +38,8 @@ pub struct DeviceConfig {
     pub public_key: PathBuf,
 }
 
+/// How many changes may wait for one who watches.
+const MAX_UNSEEN: usize = 256;
 /// The fields of [`Device`] that the cloud decides, whatever the backend says of them.
 const OWN_FIELDS: [&str; 3] = ["is_online", "last_online", "is_switched_off"];
 
@@ -58,6 +61,7 @@ pub struct Device {
 pub struct Devices {
     db: Db,
     names: Vec<String>,
+    news: broadcast::Sender<String>,
 }
 
 impl Devices {
@@ -65,7 +69,17 @@ impl Devices {
     pub fn new(db: Db, configs: &[DeviceConfig]) -> Self {
         let mut names: Vec<String> = configs.iter().map(|config| config.name.clone()).collect();
         names.sort();
-        Self { db, names }
+        Self {
+            db,
+            names,
+            news: broadcast::Sender::new(MAX_UNSEEN),
+        }
+    }
+
+    /// The names of the devices that change, from now on.
+    #[must_use]
+    pub fn watch(&self) -> broadcast::Receiver<String> {
+        self.news.subscribe()
     }
 
     /// Reads the keys of the devices, by name.
@@ -164,6 +178,7 @@ impl Devices {
         .bind(write_json(properties))
         .execute(self.db.pool())
         .await?;
+        self.tell_of(&properties.name);
         Ok(())
     }
 
@@ -181,6 +196,7 @@ impl Devices {
         .bind(write_json(calibration))
         .execute(self.db.pool())
         .await?;
+        self.tell_of(&calibration.name);
         Ok(())
     }
 
@@ -202,6 +218,7 @@ impl Devices {
         .bind(i64::from(is_switched_off))
         .execute(self.db.pool())
         .await?;
+        self.tell_of(name);
         Ok(())
     }
 
@@ -219,7 +236,13 @@ impl Devices {
         .bind(to_millis(Utc::now()))
         .execute(self.db.pool())
         .await?;
+        self.tell_of(name);
         Ok(())
+    }
+
+    fn tell_of(&self, name: &str) {
+        // It fails if nobody watches.
+        let _ = self.news.send(name.to_owned());
     }
 }
 

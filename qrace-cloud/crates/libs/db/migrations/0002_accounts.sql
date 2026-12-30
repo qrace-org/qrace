@@ -49,6 +49,8 @@ CREATE TABLE projects (
     is_pulse_allowed BIGINT NOT NULL,
     -- The time left on the devices, in microseconds. A job that took longer than was left makes it negative.
     qpu_us BIGINT NOT NULL,
+    -- What its owner knows of that: 0 for enough, 1 for low, 2 for none. What it began with is no news.
+    time_level BIGINT NOT NULL,
     created_at BIGINT NOT NULL
 );
 

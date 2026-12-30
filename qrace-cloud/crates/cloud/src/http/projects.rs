@@ -23,7 +23,7 @@ use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
 
 use super::Shared;
-use super::body::{Body, check_length};
+use super::body::{Body, check_length, check_max_length};
 use super::caller::{Admin, Caller};
 use super::page::{Page, Part};
 use crate::error::{ApiError, ErrorBody};
@@ -185,6 +185,9 @@ pub async fn create_project(
         )
         .await?;
     shared.note(&admin, "create-project", &project.id).await?;
+    if owner.id != admin.id {
+        shared.tell_of_owning(&project).await?;
+    }
     Ok((StatusCode::CREATED, Json(project.into())))
 }
 
@@ -226,7 +229,7 @@ pub async fn change_project(
     Path(id): Path<String>,
     Body(patch): Body<ProjectPatch>,
 ) -> Result<Json<Project>, ApiError> {
-    shared.projects.get_to_change(&caller.user, &id).await?;
+    let before = shared.projects.get_to_change(&caller.user, &id).await?;
     let is_for_admins = patch.is_active.is_some()
         || patch.is_pulse_allowed.is_some()
         || patch.added_qpu_seconds.is_some();
@@ -249,6 +252,9 @@ pub async fn change_project(
     shared
         .note(&caller.user, "change-project", &format!("{id} {change:?}"))
         .await?;
+    if project.owner_id != before.owner_id {
+        shared.tell_of_owning(&project).await?;
+    }
     Ok(Json(project.into()))
 }
 
@@ -309,12 +315,16 @@ pub async fn add_member(
     Path(id): Path<String>,
     Body(new): Body<NewMember>,
 ) -> Result<(StatusCode, Json<Member>), ApiError> {
-    shared.projects.get_to_change(&caller.user, &id).await?;
+    let project = shared.projects.get_to_change(&caller.user, &id).await?;
     let user = shared.users.get_by_email(&new.email).await?;
+    let is_new = !shared.projects.is_member(&id, &user.id).await?;
     shared.projects.add_member(&id, &user.id).await?;
     shared
         .note(&caller.user, "add-member", &format!("{id} {}", user.id))
         .await?;
+    if is_new {
+        shared.tell_of_joining(&user.id, &project).await?;
+    }
     Ok((StatusCode::CREATED, Json(user.into())))
 }
 
@@ -336,31 +346,35 @@ pub async fn remove_member(
     caller: Caller,
     Path((id, user_id)): Path<(String, String)>,
 ) -> Result<StatusCode, ApiError> {
-    if caller.user.id == user_id {
-        shared.projects.get_for(&caller.user, &id).await?;
+    let is_leaving = caller.user.id == user_id;
+    let project = if is_leaving {
+        shared.projects.get_for(&caller.user, &id).await?
     } else {
-        shared.projects.get_to_change(&caller.user, &id).await?;
-    }
+        shared.projects.get_to_change(&caller.user, &id).await?
+    };
+    let was_member = shared.projects.is_member(&id, &user_id).await?;
     shared.projects.remove_member(&id, &user_id).await?;
     shared
         .note(&caller.user, "remove-member", &format!("{id} {user_id}"))
         .await?;
+    if was_member && !is_leaving {
+        shared.tell_of_leaving(&user_id, &project).await?;
+    }
     Ok(StatusCode::NO_CONTENT)
 }
 
-fn check_texts(name: Option<&str>, description: Option<&str>) -> Result<(), ApiError> {
+pub(super) fn check_texts(name: Option<&str>, description: Option<&str>) -> Result<(), ApiError> {
     if let Some(name) = name {
         check_length("name", name, MAX_NAME)?;
     }
-    if description.is_some_and(|text| text.chars().count() > MAX_DESCRIPTION) {
-        return Err(ApiError::Invalid(format!(
-            "description has at most {MAX_DESCRIPTION} letters"
-        )));
-    }
-    Ok(())
+    check_max_length(
+        "description",
+        description.unwrap_or_default(),
+        MAX_DESCRIPTION,
+    )
 }
 
-fn check_time(seconds: f64) -> Result<(), ApiError> {
+pub(super) fn check_time(seconds: f64) -> Result<(), ApiError> {
     if (0.0..=MAX_QPU_SECONDS).contains(&seconds) {
         return Ok(());
     }

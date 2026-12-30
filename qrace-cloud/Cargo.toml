@@ -17,6 +17,7 @@ qrace-cloud-accounts = { path = "crates/services/accounts" }
 qrace-cloud-devices = { path = "crates/services/devices" }
 qrace-cloud-db = { path = "crates/libs/db" }
 qrace-cloud-jobs = { path = "crates/services/jobs" }
+qrace-cloud-notices = { path = "crates/services/notices" }
 qrace-cloud-test-login = { path = "crates/libs/test-login" }
 qrace-cloud-test-db = { path = "crates/libs/test-db" }
 serde = { version = "1", features = ["derive"] }

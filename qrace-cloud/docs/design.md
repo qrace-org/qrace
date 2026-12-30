@@ -72,6 +72,21 @@ Administrators switch a device off and on, and say when it is calibrated. Each i
 
 All of this needs the device to have a link: what cannot be asked now is refused, and does not wait.
 
+## Requests and notices
+
+Who has no right to something asks for it: a project, more time, leave to send pulses, or a place in a project. An
+administrator decides, or for a place the owner of the project. To grant a request does what it asks for, in the same step, so a
+granted project is there. A user asks for at most 20 things a day, as each is a mail to someone.
+
+People are told what concerns them: a request that waits for them, what became of their own, that they are in a project now or
+no longer, that a project of theirs has little time left, and what an administrator announces. They read it at
+`/api/v1/notices`, and get it by mail too if the cloud has a mail server and they have not refused mail of that kind.
+
+A mail waits in the database until the server takes it. One that it does not take is tried five times within half an hour.
+
+A page that is open need not ask again and again: `/api/v1/events` tells what has changed, as server-sent events. An event says
+only what to ask for again, so nothing is shown there that the one who listens may not see.
+
 ## Safe on the open internet
 
 - **Encrypted, or on one machine only.** A cloud whose address is without `https` refuses to listen to other machines. A
@@ -106,6 +121,7 @@ to come in the repository `qrace-ui`.
 | `crates/services/accounts` | `qrace-cloud-accounts` | Users, logins, projects and tokens |
 | `crates/services/devices` | `qrace-cloud-devices` | Devices, calibrations and the links to their backends |
 | `crates/services/jobs` | `qrace-cloud-jobs` | Jobs, their files, and their way to a device and back |
+| `crates/services/notices` | `qrace-cloud-notices` | What people are told, and its mail |
 | `crates/libs/db` | `qrace-cloud-db` | The database and its tables, in SQLite or PostgreSQL |
 | `crates/libs/test-db` | `qrace-cloud-test-db` | A database for each test |
 | `crates/libs/test-login` | `qrace-cloud-test-login` | A provider that signs in whom a test says |

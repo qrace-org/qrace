@@ -14,10 +14,12 @@
 
 mod accounts;
 mod devices;
+mod events;
 mod jobs;
 mod logins;
 mod openapi;
 mod operator;
+mod requests;
 mod server;
 mod upkeep;
 mod utils;

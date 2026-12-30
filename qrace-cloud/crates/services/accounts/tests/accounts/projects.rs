@@ -161,3 +161,31 @@ async fn a_personal_project_stays_with_its_user() {
         Err(AccountError::Conflict(_))
     ));
 }
+
+#[tokio::test]
+async fn a_project_that_runs_out_of_time_is_found_once_each_time() {
+    let accounts = Accounts::create().await;
+    let ada = accounts.add_user("ada@example.com").await;
+    let project = accounts.add_project("Notes", &ada).await;
+    let find_after = async |added_seconds: f64| {
+        let change = ProjectChange {
+            added_qpu_seconds: Some(added_seconds),
+            ..Default::default()
+        };
+        let projects = &accounts.projects;
+        projects.change(&project.id, &change).await.unwrap();
+        projects.find_running_out(20.0).await.unwrap().len()
+    };
+
+    for (added_seconds, count) in [
+        (0.0, 0),
+        (-45.0, 1),
+        (-1.0, 0),
+        (-20.0, 1),
+        (-1.0, 0),
+        (100.0, 0),
+        (-200.0, 1),
+    ] {
+        assert_eq!(find_after(added_seconds).await, count, "{added_seconds}");
+    }
+}

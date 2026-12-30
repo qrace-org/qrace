@@ -19,10 +19,14 @@ mod bookings;
 mod caller;
 mod cookies;
 mod devices;
+mod events;
 mod health;
 mod jobs;
+mod notices;
 mod page;
 mod projects;
+mod requests;
+mod telling;
 mod tokens;
 mod upkeep;
 mod uploads;
@@ -41,13 +45,16 @@ use axum::routing::get;
 use axum::{Json, Router};
 use chrono::{TimeDelta, Utc};
 use cookies::Cookies;
+use events::Watchers;
 use qrace_cloud_accounts::login::Logins;
-use qrace_cloud_accounts::{AccountError, Projects, Sessions, Tokens, User, Users};
+use qrace_cloud_accounts::{AccountError, Projects, Requests, Sessions, Tokens, User, Users};
 use qrace_cloud_db::time::to_millis;
 use qrace_cloud_db::{Db, DbError};
 use qrace_cloud_devices::{CloudKey, Devices, Handshakes, KeyError, Links};
 use qrace_cloud_jobs::{Courier, JobError, JobFiles, Jobs};
+use qrace_cloud_notices::{MailConfigError, Mailer, Notices};
 use tokio::net::TcpListener;
+use tokio::sync::watch;
 use tower_http::catch_panic::CatchPanicLayer;
 use tower_http::limit::RequestBodyLimitLayer;
 use tower_http::normalize_path::NormalizePath;
@@ -70,6 +77,8 @@ pub const API_PATH: &str = "/api/v1";
 /// The private key of a cloud, in its folder.
 const KEY_FILE: &str = "private-key.pem";
 const CLEANING_INTERVAL: Duration = Duration::from_secs(3600);
+/// How often to look for projects with little time left.
+const TIME_INTERVAL: Duration = Duration::from_secs(60);
 /// How long a job waits for the circuits that its program is to send.
 const MAX_AWAITED: TimeDelta = TimeDelta::days(1);
 /// How long a job waits for its device to be online.
@@ -97,7 +106,7 @@ pub struct Cloud {
 struct Shared {
     config: Config,
     db: Db,
-    requests: Limiter<IpAddr>,
+    limiter: Limiter<IpAddr>,
     cookies: Cookies,
     logins: Logins,
     sessions: Sessions,
@@ -110,6 +119,12 @@ struct Shared {
     jobs: Jobs,
     job_files: JobFiles,
     courier: Courier,
+    requests: Requests,
+    notices: Notices,
+    mailer: Option<Mailer>,
+    watchers: Watchers,
+    /// Whether the server stops, so that what would go on for long ends.
+    is_stopping: watch::Sender<bool>,
 }
 
 /// Why a cloud does not start, or stopped.
@@ -126,6 +141,8 @@ pub enum StartError {
     /// A device cannot be used as it is configured.
     #[error("the devices: {0}")]
     Devices(String),
+    #[error(transparent)]
+    Mail(#[from] MailConfigError),
     #[error("the key of the cloud: {0}")]
     Key(#[from] KeyError),
     /// The folder of its files cannot be used.
@@ -186,8 +203,12 @@ impl Cloud {
         };
         let links = Arc::new(Links::new(key));
         let jobs = Jobs::new(db.clone());
+        let mailer = match &config.mail {
+            Some(mail) => Some(Mailer::new(mail, config.server.url.as_str())?),
+            None => None,
+        };
         let shared = Shared {
-            requests: Limiter::new(config.limits.requests_per_minute),
+            limiter: Limiter::new(config.limits.requests_per_minute),
             cookies: Cookies::new(&config.server.url),
             logins,
             sessions: Sessions::new(
@@ -203,6 +224,11 @@ impl Cloud {
             links,
             jobs,
             job_files,
+            requests: Requests::new(db.clone()),
+            notices: Notices::new(db.clone()),
+            mailer,
+            watchers: Watchers::default(),
+            is_stopping: watch::Sender::new(false),
             config,
             db,
         };
@@ -265,11 +291,22 @@ impl Cloud {
         let service = self
             .router()
             .into_make_service_with_connect_info::<SocketAddr>();
-        let cleaner = tokio::spawn(clean_up(self.shared.clone()));
+        let chores = [
+            tokio::spawn(clean_up(self.shared.clone())),
+            tokio::spawn(tell_of_time(self.shared.clone())),
+            tokio::spawn(send_mail(self.shared.clone())),
+        ];
+        let shared = self.shared.clone();
+        let stop = async move {
+            stop.await;
+            shared.is_stopping.send_replace(true);
+        };
         let served = axum::serve(listener, service)
             .with_graceful_shutdown(stop)
             .await;
-        cleaner.abort();
+        for chore in chores {
+            chore.abort();
+        }
         served.map_err(to_error)?;
         self.shared.db.close().await;
         Ok(())
@@ -326,6 +363,15 @@ fn list_routes() -> OpenApiRouter<Arc<Shared>> {
         .routes(routes!(jobs::get_job, jobs::delete_job))
         .routes(routes!(jobs::cancel_job))
         .routes(routes!(uploads::cancel_upload))
+        .routes(routes!(requests::list_requests, requests::create_request))
+        .routes(routes!(requests::get_request, requests::withdraw_request))
+        .routes(routes!(requests::decide_request))
+        .routes(routes!(notices::list_notices, notices::announce))
+        .routes(routes!(notices::delete_announcement))
+        .routes(routes!(notices::note_read))
+        .routes(routes!(notices::note_all_read))
+        .routes(routes!(notices::get_mail_choice, notices::choose_mail))
+        .routes(routes!(events::watch_changes))
 }
 
 /// The routes of files, which may be large and take their time.
@@ -354,6 +400,24 @@ async fn clean_up(shared: Arc<Shared>) {
     }
 }
 
+/// Tells who has little time left, from time to time.
+async fn tell_of_time(shared: Arc<Shared>) {
+    let mut times = tokio::time::interval(TIME_INTERVAL);
+    loop {
+        times.tick().await;
+        if let Err(error) = shared.tell_of_time().await {
+            tracing::error!("those with little time left are not told: {error}");
+        }
+    }
+}
+
+/// Sends the mail of the notices, if there is a server for it.
+async fn send_mail(shared: Arc<Shared>) {
+    if let Some(mailer) = &shared.mailer {
+        mailer.run(&shared.notices).await;
+    }
+}
+
 /// Lets a request in, unless too many came from where it is from, and logs it.
 async fn let_in(
     State(shared): State<Arc<Shared>>,
@@ -370,7 +434,7 @@ async fn let_in(
     let method = request.method().clone();
     // Without what follows the `?`, which may be a secret.
     let path = request.uri().path().to_owned();
-    let response = match shared.requests.count(client, began) {
+    let response = match shared.limiter.count(client, began) {
         Ok(()) => next.run(request).await,
         Err(wait) => ApiError::TooMany(wait).into_response(),
     };

@@ -40,3 +40,13 @@ pub fn check_length(name: &str, text: &str, max: usize) -> Result<(), ApiError> 
     }
     Ok(())
 }
+
+/// Refuses a text that is longer than `max` letters.
+pub fn check_max_length(name: &str, text: &str, max: usize) -> Result<(), ApiError> {
+    if text.chars().count() > max {
+        return Err(ApiError::Invalid(format!(
+            "{name} has at most {max} letters"
+        )));
+    }
+    Ok(())
+}
