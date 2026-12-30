@@ -109,9 +109,11 @@ def draw_cloud() -> Drawing:
     browser = drawing.box(20, 30, 190, 56, "A browser", "signed in, by a provider", kind="other")
     program = drawing.box(20, 130, 190, 56, "A program", "with a token", kind="sdk")
     drawing.group(270, 16, 220, 298, "qrace-cloud")
-    api = drawing.box(290, 52, 180, 134, "The API", "who may do what,", "limits, bookings,", "requests, notices", kind="cloud")
+    api = drawing.box(
+        290, 52, 180, 134, "The API", "who may do what,", "limits, bookings,", "requests, notices", kind="cloud"
+    )
     database = drawing.box(290, 206, 180, 44, "The database", "people, projects, jobs")
-    files = drawing.box(290, 258, 180, 44, "Files", "circuits and results")
+    drawing.box(290, 258, 180, 44, "Files", "circuits and results")
     drawing.group(550, 16, 194, 104, "A laboratory")
     first = drawing.box(566, 48, 162, 56, "qrace-backend", "and its devices", kind="backend")
     drawing.group(550, 134, 194, 104, "Another")
