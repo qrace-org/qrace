@@ -3669,7 +3669,7 @@
             "items": {
               "type": "object"
             },
-            "description": "The values of each coupler, by name."
+            "description": "The values of each coupler, in no promised order: `short_name` says which it is."
           },
           "last_calibrated": {
             "type": "string",
@@ -3684,7 +3684,7 @@
             "items": {
               "type": "object"
             },
-            "description": "The values of each qubit, by name."
+            "description": "The values of each qubit, in no promised order: `name` says which it is. There may be more than the device has in\n`qubit_ids`."
           },
           "resonators": {
             "type": [
@@ -3694,7 +3694,7 @@
             "items": {
               "type": "object"
             },
-            "description": "The values of each readout resonator, by name."
+            "description": "The values of each readout resonator, in no promised order: `name` says which it is."
           },
           "version": {
             "type": "string"

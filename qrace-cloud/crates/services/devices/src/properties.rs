@@ -68,14 +68,15 @@ pub struct Calibration {
     pub version: String,
     /// When it was calibrated, in ISO 8601.
     pub last_calibrated: String,
-    /// The values of each qubit, by name.
+    /// The values of each qubit, in no promised order: `name` says which it is. There may be more than the device has in
+    /// `qubit_ids`.
     #[schema(value_type = Vec<Object>)]
     pub qubits: Vec<Map<String, Value>>,
-    /// The values of each readout resonator, by name.
+    /// The values of each readout resonator, in no promised order: `name` says which it is.
     #[serde(default)]
     #[schema(value_type = Option<Vec<Object>>)]
     pub resonators: Option<Vec<Map<String, Value>>>,
-    /// The values of each coupler, by name.
+    /// The values of each coupler, in no promised order: `short_name` says which it is.
     #[serde(default)]
     #[schema(value_type = Option<Vec<Object>>)]
     pub couplers: Option<Vec<Map<String, Value>>>,
