@@ -20,7 +20,7 @@ use qrace_cloud_accounts::Projects;
 use qrace_cloud_db::Db;
 use qrace_cloud_devices::Links;
 use qrace_cloud_jobs::{
-    Courier, Delivery, Job, JobError, JobFiles, JobShape, JobStatus, Jobs, NewJob,
+    Courier, Delivery, Job, JobError, JobFiles, JobShape, JobStatus, JobUpdate, Jobs, NewJob,
 };
 use qrace_cloud_test_db::TestDatabase;
 
@@ -143,4 +143,35 @@ async fn a_job_changes_once_more_when_its_time_is_told_late() {
     let charged = jobs.get(&job.id).await.unwrap();
     assert_eq!(charged.status, JobStatus::Cancelled);
     assert!(charged.updated_at > cancelled.updated_at, "{charged:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_a_device_tells_at_once_costs_no_more_than_the_time_that_has_passed() {
+    let (database, jobs, project) = start().await;
+    let db = Db::connect(&database.url).await.unwrap();
+    let mut updates = Vec::new();
+    for _ in 0..5 {
+        let id = create(&jobs, &project).await.id;
+        let update =
+            format!(r#"{{"job_id": "{id}", "status": "failed", "actual_duration": 1e300}}"#);
+        updates.push(serde_json::from_str::<JobUpdate>(&update).unwrap());
+    }
+    for statement in [
+        "INSERT INTO devices (name, is_switched_off) VALUES ('loke', 0)",
+        "UPDATE jobs SET created_at = created_at - 100000",
+    ] {
+        sqlx::query(statement).execute(db.pool()).await.unwrap();
+    }
+
+    let told = updates.into_iter().map(|update| {
+        let jobs = jobs.clone();
+        async move {
+            jobs.apply("loke", &update).await.unwrap();
+            jobs.get(&update.job_id).await.unwrap().qpu_seconds.unwrap()
+        }
+    });
+    let costs = told.collect::<tokio::task::JoinSet<_>>().join_all().await;
+
+    let cost: f64 = costs.iter().sum();
+    assert!((100.0..130.0).contains(&cost), "{cost}");
 }

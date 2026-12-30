@@ -241,6 +241,11 @@ impl Jobs {
         });
         let has_data = update.status == JobStatus::Successful;
         let mut transaction = self.db.begin().await?;
+        // Changes nothing, but another job of the device waits until the time of this one is counted.
+        sqlx::query("UPDATE devices SET name = name WHERE name = $1")
+            .bind(device)
+            .execute(&mut *transaction)
+            .await?;
         let statement = format!(
             "UPDATE jobs SET status = $1, reason = COALESCE($2, reason), result = COALESCE($3, result), \
              timestamps = COALESCE($4, timestamps), delivery = 'delivered', \
