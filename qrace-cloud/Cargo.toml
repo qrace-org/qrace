@@ -1,6 +1,14 @@
 [workspace]
 resolver = "3"
-members = ["bindings/python", "crates/client", "crates/cloud", "crates/interface/*", "crates/libs/*", "crates/services/*"]
+members = [
+    "bindings/javascript/generated/*/addon",
+    "bindings/python",
+    "crates/client",
+    "crates/cloud",
+    "crates/interface/*",
+    "crates/libs/*",
+    "crates/services/*",
+]
 
 [workspace.package]
 version = "2027.1.0-rc.3"
@@ -14,6 +22,10 @@ publish = false
 axum = { version = "0.8", default-features = false, features = ["form", "http1", "http2", "json", "query", "tokio"] }
 cbindgen = { version = "0.29", default-features = false }
 chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }
+# Node-API, with the BigInt of its version 6: the generated addon for JavaScript.
+napi = { version = "3", features = ["napi6"] }
+napi-build = "2"
+napi-derive = "3"
 pyo3 = { version = "0.30", features = ["abi3-py310"] }
 pyo3-build-config = "0.30"
 qrace-cloud = { path = "crates/cloud" }
@@ -21,6 +33,8 @@ qrace-cloud-accounts = { path = "crates/services/accounts" }
 qrace-cloud-client = { path = "crates/client" }
 qrace-cloud-devices = { path = "crates/services/devices" }
 qrace-cloud-db = { path = "crates/libs/db" }
+# The C interface, which the generated addon for JavaScript links.
+qrace-cloud-ffi = { path = "crates/interface/c" }
 qrace-cloud-jobs = { path = "crates/services/jobs" }
 qrace-cloud-notices = { path = "crates/services/notices" }
 qrace-cloud-test-login = { path = "crates/libs/test-login" }
