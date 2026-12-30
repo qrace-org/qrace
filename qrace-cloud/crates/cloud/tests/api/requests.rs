@@ -185,17 +185,18 @@ async fn nobody_floods_the_administrators_with_requests() {
         let new = json!({"wish": wish, "reason": "It is for my thesis."});
         ada.change(POST, "/api/v1/requests", &new).await
     };
-    let names: Vec<String> = (0..20).map(|number| format!("Notes {number}")).collect();
+    let names: Vec<String> = (0..25).map(|number| format!("Notes {number}")).collect();
 
     let first = ask(&names[0]).await;
     let same = ask(&names[0]).await;
     let more = futures_util::future::join_all(names[1..].iter().map(|name| ask(name))).await;
-    let too_many = ask("Notes 20").await;
 
     assert_eq!(first.status, StatusCode::CREATED, "{}", first.body);
     assert!(same.body.contains("already"), "{}", same.body);
-    assert!(more.iter().all(|one| one.status == StatusCode::CREATED));
-    assert!(too_many.body.contains("tomorrow"), "{}", too_many.body);
+    let (made, refused): (Vec<_>, Vec<_>) =
+        (more.iter()).partition(|one| one.status == StatusCode::CREATED);
+    assert_eq!((made.len(), refused.len()), (19, 5));
+    assert!(refused.iter().all(|one| one.body.contains("tomorrow")));
 }
 
 #[tokio::test]
