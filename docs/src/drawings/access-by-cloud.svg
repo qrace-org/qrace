@@ -29,7 +29,7 @@
 <text class="name" x="632.5" y="34">qrace-backend</text>
 <path class="line" d="M632.5 88.8 L379.5 88.8"/>
 <path class="tip" d="M379.5 88.8 L388.5 84.3 L388.5 93.3Z"/>
-<text class="soft halo" x="506" y="81.8">a link, opened with my key</text>
+<text class="soft halo" x="506" y="81.8">I connect, with my key</text>
 <path class="line" d="M126.5 126.8 L379.5 126.8"/>
 <path class="tip" d="M379.5 126.8 L370.5 131.3 L370.5 122.3Z"/>
 <text class="soft halo" x="253" y="119.8">a new job, with my token</text>

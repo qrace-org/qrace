@@ -71,8 +71,8 @@ There are three ways in.
 
 ![A job on its way through a cloud](drawings/access-by-cloud.svg)
 
-The cloud knows the people, and the backend knows its cloud. Circuits and results pass through the cloud, on a link that the
-backend has opened. The backend does only what its cloud has signed.
+The cloud knows the people, and the backend knows its cloud. Circuits and results pass through the cloud, over a connection
+that the backend has opened. The backend does only what its cloud has signed.
 
 ### With a key
 

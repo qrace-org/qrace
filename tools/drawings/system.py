@@ -32,11 +32,18 @@ def draw_system() -> Drawing:
 
     cloud = drawing.box(36, 200, 230, 60, "qrace-cloud", "people, projects, results", kind="cloud")
     drawing.group(16, 326, 728, 178, "Beside the instruments")
-    backend = drawing.box(286, 350, 220, 52, "qrace-backend", "queue, bookings, results", kind="backend")
+    drawing.box(286, 350, 220, 52, "qrace-backend", "queue, bookings, results", kind="backend")
     tuner = drawing.box(60, 430, 220, 56, "qrace-tuner", "calibrates the chip", kind="tuner")
     control = drawing.box(420, 430, 270, 56, "qrace-control", "compiles to pulses and plays them", kind="control")
-    drawing.arrow([(330, 112), (330, 230), cloud.point("right")], "with a token", label_at=(330, 172), is_double=True)
-    drawing.arrow([backend.point("left"), (230, 376), (230, 260)], "a link that the", "backend opens", label_at=(230, 292))
+    drawing.arrow(
+        [(330, 112), (330, 230), cloud.point("right")],
+        "circuits, counts,",
+        "with a token",
+        label_at=(330, 162),
+        is_double=True,
+    )
+    drawing.arrow([(208, 260), (208, 388), (286, 388)], "jobs", label_at=(206, 294))
+    drawing.arrow([(286, 364), (254, 364), (254, 260)], "results", label_at=(254, 294))
     drawing.arrow([(430, 112), (430, 350)], "circuits, as", "OpenQASM 3,", "with a key", label_at=(430, 240))
     drawing.arrow([(490, 350), (490, 112)], "counts", label_at=(490, 172))
     drawing.arrow([(330, 402), (330, 416), (170, 416), tuner.point("top")])
@@ -166,7 +173,7 @@ def draw_access() -> list[Drawing]:
     """Draws the ways a job is let in: through a cloud, with the token of tergite-frontend, and with a key."""
     speakers = {"Your program": "sdk", "qrace-cloud": "cloud", "qrace-backend": "backend"}
     cloud = Conversation("access-by-cloud", "How a job goes through a cloud", speakers, 253, 8)
-    cloud.say("qrace-backend", "qrace-cloud", "a link, opened with my key")
+    cloud.say("qrace-backend", "qrace-cloud", "I connect, with my key")
     cloud.say("Your program", "qrace-cloud", "a new job, with my token")
     cloud.say("qrace-cloud", "Your program", "a token for this job alone", is_answer=True)
     cloud.say("Your program", "qrace-cloud", "the circuits, with that token")

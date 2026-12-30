@@ -31,8 +31,9 @@ The backend of a device opens two kinds of WebSockets:
 - **Its events**, at `/api/v1/devices/ws/<device>`. They say what the device is, what its last calibration found, whether it is
   switched off, and how its jobs go. The cloud answers each. A backend sends one again until it is answered, so one that comes
   twice does nothing the second time.
-- **Its link**, at `/api/v1/devices/links/<device>`. On it the cloud sends requests, which the backend answers as if they had
-  come over HTTP. The cloud signs each with its own key, so a backend does nothing that its cloud did not ask.
+- **Its link**, a connection that it opens and keeps open, at `/api/v1/devices/links/<device>`. On it the cloud sends
+  requests, which the backend answers as if they had come over HTTP. The cloud signs each with its own key, so a backend does
+  nothing that its cloud did not ask.
 
 A device is **online** while it has a link and is not switched off. A link on which nothing was heard for a minute is lost, and
 the backend opens another. What was asked meanwhile may or may not have been done, so whoever asked must be able to ask again.

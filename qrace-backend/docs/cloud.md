@@ -6,14 +6,14 @@ connects to it, and it never connects to the backend, so the laboratory opens no
 ```
   the laboratory                                     the internet
   qrace-backend ──── events ──────────────────────►  qrace-cloud
-                ──── the link, opened from here ──►
+                ──── opens the link ─────────────►
                 ◄─── requests, over the link ─────
 ```
 
 - **Events** say what the device is and how its jobs go, as [they do to MSS](mss_events.md).
-- **The link** is one more websocket, on which the cloud sends requests: a job, a booking, a cancellation. They are the
-  requests that MSS makes over HTTP, [signed in the same way](auth.md), and the same API answers them by the same rules. A
-  request that the cloud did not sign gets nothing.
+- **The link** is a connection that the backend opens and keeps open, a websocket. On it the cloud sends requests: a job, a
+  booking, a cancellation. They are the requests that MSS makes over HTTP, [signed in the same way](auth.md), and the same
+  API answers them by the same rules. A request that the cloud did not sign gets nothing.
 
 ## Set it up
 
