@@ -85,12 +85,13 @@ write those again.
 3. Push the tag. After all tests and the builds on Linux it builds for macOS; if no Mac is free, choose "Re-run failed jobs".
    Then the Python packages go to TestPyPI if the repository's variable `SHOULD_PUBLISH_TO_STAGING` is `true`, and to PyPI if
    `SHOULD_PUBLISH_TO_PROD` is, which a release needs. Their tokens are the secrets `TEST_PYPI_API_TOKEN` and
-   `PYPI_API_TOKEN`. The other packages and the installers are attached to the release.
+   `PYPI_API_TOKEN`. The other packages and the installers are attached to the release, and
+   [some go to registries](#registries-of-the-other-languages).
 4. If a job fails, choose "Re-run failed jobs". "Re-run all jobs" would build other files under the same version, which PyPI
    refuses once it has the first.
 
 The tag `v<version>-rc.<number>` makes a candidate, in the same way: the packages have its version too, and go where a
-release's go. (R knows no candidates: its packages have the version without `-rc`.) It is a pre-release on GitHub and
+release's go, but to no registry other than PyPI. (R knows no candidates: its packages have the version without `-rc`.) It is a pre-release on GitHub and
 PyPI, its section in the changelog needs no date, and the documentation leaves it out.
 
 The scripts in `tools/release` do the work, so that it can be tried without GitHub:
@@ -99,7 +100,24 @@ The scripts in `tools/release` do the work, so that it can be tried without GitH
 tools/release/build-linux.sh dist
 tools/release/check-deb.sh dist/packages/*.deb
 tools/toolchains/image.sh run java tools/release/pack.sh java dist
+tools/release/check-crates.sh
 ```
+
+### Registries of the other languages
+
+A release goes to a registry once the repository's variable for it is `true`. Before that, someone with the registry's account
+does what is in the last column. Where it says "publisher", tell the registry of the owner `qrace-org`, the repository `qrace`
+and the workflow `release.yml`: it then takes packages from that workflow, and there is no token to keep.
+
+| Registry | Variable | To do first |
+| --- | --- | --- |
+| NuGet | `SHOULD_PUBLISH_TO_NUGET` | Add a trusted publisher for the organization, and the variable `NUGET_USER` with the name of the account that added it |
+| RubyGems | `SHOULD_PUBLISH_TO_RUBYGEMS` | Add a pending publisher for each of `qrace`, `qrace-control` and `qrace-tuner`, and the variable `RUBYGEMS_OWNER` with the account's id, which that page shows |
+| Maven Central | `SHOULD_PUBLISH_TO_MAVEN` | Make a token, for the secrets `MAVEN_CENTRAL_USERNAME` and `MAVEN_CENTRAL_PASSWORD`; and a GPG key, for `MAVEN_SIGNING_KEY` (`gpg --armor --export-secret-keys`) and `MAVEN_SIGNING_PASSPHRASE`. Send its public half to `keys.openpgp.org` |
+| crates.io | `SHOULD_PUBLISH_TO_CRATES` | Publish the first version with a token of the account: `CARGO_REGISTRY_TOKEN=… tools/release/publish-crates.sh`. Then add a publisher to each crate |
+| pub.dev | `SHOULD_PUBLISH_TO_PUB_DEV` | Publish the first version of each package with `dart pub publish`, from the release's files, and give it to the publisher `tergite.se`. Then allow the workflow, with the tag pattern `v{{version}}` |
+
+npm has no job yet, and Go and Swift need [repositories of their own](./ROADMAP.md).
 
 ## Commits, changelog and roadmap
 

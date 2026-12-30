@@ -4,8 +4,10 @@
 # publishes nothing, not even on a tag.
 #
 # Python's packages go to TestPyPI if the variable SHOULD_PUBLISH_TO_STAGING is "true", and to PyPI if
-# SHOULD_PUBLISH_TO_PROD is, also those of a candidate, v<version>-rc.<number>. The other packages and the installers are
-# attached to the release on GitHub.
+# SHOULD_PUBLISH_TO_PROD is, also those of a candidate, v<version>-rc.<number>. Those of C#, Dart, Java, Ruby and Rust go to
+# their registries if SHOULD_PUBLISH_TO_NUGET, _PUB_DEV, _MAVEN, _RUBYGEMS and _CRATES are, but for a candidate's. All
+# packages but Rust's, and the installers, are attached to the release on GitHub. CONTRIBUTING.md says what each registry has
+# to be told first.
 name: Release
 
 on:
@@ -115,6 +117,19 @@ jobs:
           path: dist/packages
           if-no-files-found: error
 
+  crates:
+    name: Pack the Rust crates
+    needs: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container: tergite/qrace-toolchains:base-${{ needs.version.outputs.images }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Pack and try the crates
+        env:
+          HOME: /home/toolchains
+        run: tools/release/check-crates.sh
+
   notices:
     name: Check the packages' notices
     needs: [linux-x86_64, linux-arm64, macos, pack]
@@ -134,7 +149,7 @@ jobs:
   python:
     name: Publish to PyPI
     if: github.event_name == 'push' && github.ref_type == 'tag'
-    needs: [tests, linux-x86_64, linux-arm64, macos, pack, notices]
+    needs: [tests, linux-x86_64, linux-arm64, macos, pack, crates, notices]
     runs-on: ubuntu-24.04
     steps:
       - uses: astral-sh/setup-uv@v7
@@ -178,6 +193,122 @@ jobs:
           # Given the files, gh uploads them to a draft and then publishes it.
           gh release create "$TAG" dist/* --verify-tag --title "qrace ${TAG#v}" --notes-file notes.md \
             --prerelease="$prerelease"
+
+  nuget:
+    name: Publish to NuGet
+    if: vars.SHOULD_PUBLISH_TO_NUGET == 'true' && !contains(github.ref_name, '-rc.')
+    needs: github
+    runs-on: ubuntu-24.04
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages-csharp
+          path: dist
+      - id: login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ vars.NUGET_USER }}
+      - env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: >-
+          dotnet nuget push "dist/*.nupkg" --api-key "$NUGET_API_KEY" --skip-duplicate
+          --source https://api.nuget.org/v3/index.json
+
+  rubygems:
+    name: Publish to RubyGems
+    if: vars.SHOULD_PUBLISH_TO_RUBYGEMS == 'true' && !contains(github.ref_name, '-rc.')
+    needs: github
+    runs-on: ubuntu-24.04
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: packages-*
+          path: dist
+          merge-multiple: true
+      - uses: rubygems/configure-rubygems-credentials@v2.2.0
+        with:
+          # The account that a gem will be of, which its first version has to say.
+          owner: ${{ vars.RUBYGEMS_OWNER }}
+      - run: |
+          for gem in dist/*.gem; do
+            # A job that is run again finds what it has pushed.
+            if curl --fail --silent --head --output /dev/null "https://rubygems.org/downloads/${gem#dist/}"; then
+              echo "$gem is there already"
+            else
+              gem push "$gem"
+            fi
+          done
+
+  maven:
+    name: Publish to Maven Central
+    if: vars.SHOULD_PUBLISH_TO_MAVEN == 'true' && !contains(github.ref_name, '-rc.')
+    needs: github
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages-java
+          path: dist
+      # Before the secrets are there, which the tools' own dependencies need not see.
+      - run: uv sync --project tools
+      - env:
+          MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          MAVEN_SIGNING_KEY: ${{ secrets.MAVEN_SIGNING_KEY }}
+          MAVEN_SIGNING_PASSPHRASE: ${{ secrets.MAVEN_SIGNING_PASSPHRASE }}
+        run: |
+          printf '%s' "$MAVEN_SIGNING_KEY" | gpg --batch --import
+          uv run --project tools tools/release/maven_central.py dist/qrace-java-*.tar.gz
+
+  crates-io:
+    name: Publish to crates.io
+    if: vars.SHOULD_PUBLISH_TO_CRATES == 'true' && !contains(github.ref_name, '-rc.')
+    needs: github
+    runs-on: ubuntu-24.04
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - id: login
+        uses: rust-lang/crates-io-auth-action@v1
+      - env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.login.outputs.token }}
+        run: tools/release/publish-crates.sh
+
+  pub-dev:
+    name: Publish to pub.dev
+    if: vars.SHOULD_PUBLISH_TO_PUB_DEV == 'true' && !contains(github.ref_name, '-rc.')
+    needs: github
+    runs-on: ubuntu-24.04
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages-dart
+          path: dist
+      # It signs in to pub.dev as this workflow.
+      - uses: dart-lang/setup-dart@v1
+      - run: |
+          for package in dist/*.tar.gz; do
+            folder=$(mktemp -d)
+            tar -xzf "$package" --strip-components=1 -C "$folder"
+            name=$(sed -n 's/^name: *//p' "$folder/pubspec.yaml")
+            version=$(sed -n 's/^version: *//p' "$folder/pubspec.yaml")
+            # A job that is run again finds what it has published.
+            if curl --fail --silent --output /dev/null "https://pub.dev/api/packages/$name/versions/$version"; then
+              echo "$name $version is there already"
+            else
+              dart pub publish --force --directory "$folder"
+            fi
+          done
 
   documentation:
     if: ${{ !contains(github.ref_name, '-rc.') }}

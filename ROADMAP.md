@@ -24,7 +24,8 @@ it. How the parts work today is in the design of each: [SDK](./qrace-sdk/docs/sr
 
 ## 1. After the first release
 
-- The packages of each language on its registry, as its account exists. Python's are on PyPI.
+- The packages of each language on its registry, after the first release. Python's are on PyPI, and
+  [the others' wait for their accounts](./CONTRIBUTING.md#registries-of-the-other-languages).
 - A certificate of Apple's, without which macOS refuses the backend's installer until its user allows it.
 
 ## 2. Real hardware
