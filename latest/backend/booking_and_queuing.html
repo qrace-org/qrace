@@ -29,7 +29,7 @@
 
         <!-- Custom theme stylesheets -->
         <link rel="stylesheet" href="../theme/languages-31ff9bf1.css">
-        <link rel="stylesheet" href="../theme/drawings-745568bb.css">
+        <link rel="stylesheet" href="../theme/drawings-30dadbf8.css">
         <link rel="stylesheet" href="../theme/versions-c23dcf9e.css">
 
 
@@ -38,10 +38,10 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-9c42153f.js";
+            window.path_to_searchindex_js = "../searchindex-ea72f1dc.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-625ead74.js"></script>
+        <script src="../toc-c58c7cde.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -318,7 +318,8 @@ public key, which MSS decrypts before handing it to the user:</p>
 }'
 </code></pre>
 <ul>
-<li>Through MSS, you can also delete a job you submitted (or if you are admin)</li>
+<li>Through MSS, you can also delete a job you submitted (or if you are admin). One that the device runs at that moment is
+refused with 409, also if it is cancelled: how long it ran is known only afterwards.</li>
 </ul>
 <pre><code class="language-shell">curl -L -X DELETE 'http://127.0.0.1:8010/jobs/17be2242-ebd1-46c4-b249-8bbe018d321c' \
 -H 'x-mss-request-id: 5655b4b8-a589-4b8b-89eb-5204625c141a' \

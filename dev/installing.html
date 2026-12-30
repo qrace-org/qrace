@@ -29,7 +29,7 @@
 
         <!-- Custom theme stylesheets -->
         <link rel="stylesheet" href="theme/languages-31ff9bf1.css">
-        <link rel="stylesheet" href="theme/drawings-745568bb.css">
+        <link rel="stylesheet" href="theme/drawings-30dadbf8.css">
         <link rel="stylesheet" href="theme/versions-c23dcf9e.css">
 
 
@@ -38,10 +38,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-9c42153f.js";
+            window.path_to_searchindex_js = "searchindex-ea72f1dc.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-625ead74.js"></script>
+        <script src="toc-c58c7cde.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -187,9 +187,10 @@ Debian 12 and RHEL 9 have, and on macOS 13 or later on Apple silicon (Swift: mac
 <pre><code class="language-text">pip install "qrace[all]"
 </code></pre>
 <p>It needs Python 3.10 or later, and on most systems a virtual environment.</p>
-<p><code>qrace</code> alone has the circuits and the command <code>qrace</code>. <code>qrace[control]</code>, <code>qrace[tuner]</code> and <code>qrace[backend]</code> add a part.</p>
-<h2 id="the-backend-as-a-service"><a class="header" href="#the-backend-as-a-service">The backend as a service</a></h2>
-<p>The <a href="https://github.com/qrace-org/qrace/releases">releases on GitHub</a> have an installer for each system:</p>
+<p><code>qrace</code> alone has the circuits and the command <code>qrace</code>. <code>qrace[control]</code>, <code>qrace[tuner]</code>, <code>qrace[backend]</code> and <code>qrace[cloud]</code>
+add a part.</p>
+<h2 id="the-backend-and-the-cloud-as-services"><a class="header" href="#the-backend-and-the-cloud-as-services">The backend and the cloud as services</a></h2>
+<p>The <a href="https://github.com/qrace-org/qrace/releases">releases on GitHub</a> have installers:</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -198,30 +199,32 @@ Debian 12 and RHEL 9 have, and on macOS 13 or later on Apple silicon (Swift: mac
 <tbody>
 <tr><td><code>qrace-backend_&lt;version&gt;_amd64.deb</code>, <code>…_arm64.deb</code></td><td>Debian and Ubuntu</td></tr>
 <tr><td><code>qrace-backend-&lt;version&gt;-macos-arm64.pkg</code></td><td>macOS</td></tr>
+<tr><td><code>qrace-cloud_&lt;version&gt;_amd64.deb</code>, <code>…_arm64.deb</code></td><td>Debian and Ubuntu</td></tr>
 </tbody>
 </table>
 </div>
-<p><a href="backend/deployment.html">Deployment</a> says how to go on from there. Apple has not checked the one for macOS, so macOS refuses it
-until you allow it, in System Settings under Privacy &amp; Security.</p>
+<p>How to go on from there is in <a href="backend/deployment.html">the backend’s</a> and <a href="cloud/deployment.html">the cloud’s</a> pages on deployment.
+Apple has not checked the one for macOS, so macOS refuses it until you allow it, in System Settings under Privacy &amp; Security.</p>
 <h2 id="other-languages"><a class="header" href="#other-languages">Other languages</a></h2>
 <p>Their packages are files of <a href="https://github.com/qrace-org/qrace/releases">the same releases</a>. Download those that you need;
-<code>qrace</code> is for circuits, <code>control</code> for pulses and the simulated chip, and <code>tuner</code> for calibration.</p>
+<code>qrace</code> is for circuits, <code>control</code> for pulses and the simulated chip, <code>tuner</code> for calibration, and <code>cloud</code> for all that a cloud
+can be asked.</p>
 <div class="table-wrapper">
 <table>
 <thead>
 <tr><th>Language</th><th>Files</th><th>Install with</th></tr>
 </thead>
 <tbody>
-<tr><td>JavaScript and TypeScript</td><td><code>qrace-&lt;version&gt;.tgz</code>, <code>qrace-control-….tgz</code>, <code>qrace-tuner-….tgz</code></td><td><code>npm install ./&lt;file&gt;</code></td></tr>
-<tr><td>Java</td><td><code>qrace-java-&lt;version&gt;.tar.gz</code>, a Maven repository with all three</td><td><code>maven { url = uri("&lt;its folder&gt;") }</code> in Gradle, and <code>io.github.qrace-org:qrace:&lt;version&gt;</code>, <code>…:qrace-control:…</code> or <code>…:qrace-tuner:…</code></td></tr>
-<tr><td>C#</td><td><code>Qrace.&lt;version&gt;.nupkg</code>, <code>Qrace.Control.…</code>, <code>Qrace.Tuner.…</code></td><td><code>dotnet add package Qrace --version &lt;version&gt; --source &lt;the files' folder&gt;</code></td></tr>
-<tr><td>C++</td><td><code>qrace-&lt;version&gt;-&lt;system&gt;.tar.gz</code>, <code>qrace-control-…</code>, <code>qrace-tuner-…</code></td><td><code>PKG_CONFIG_PATH</code>, set to its <code>lib/pkgconfig</code>; or <code>CMAKE_PREFIX_PATH</code>, set to its folder (not for <code>tuner</code>)</td></tr>
-<tr><td>R (Linux only)</td><td><code>qrace_&lt;version&gt;.tar.gz</code>, <code>qrace.control_…</code>, <code>qrace.tuner_…</code></td><td><code>install.packages("&lt;file&gt;", repos = NULL)</code></td></tr>
-<tr><td>Swift</td><td><code>qrace-swift-&lt;version&gt;.tar.gz</code>, <code>qrace-control-swift-…</code>, <code>qrace-tuner-swift-…</code></td><td><code>.package(path: "&lt;its folder&gt;")</code></td></tr>
-<tr><td>Dart</td><td><code>qrace-dart-&lt;version&gt;.tar.gz</code>, <code>qrace-control-dart-…</code>, <code>qrace-tuner-dart-…</code></td><td><code>path: &lt;its folder&gt;</code> in <code>pubspec.yaml</code></td></tr>
-<tr><td>Ruby</td><td><code>qrace-&lt;version&gt;-&lt;system&gt;.gem</code>, <code>qrace-control-…</code>, <code>qrace-tuner-…</code></td><td><code>gem install --local &lt;file&gt;</code></td></tr>
-<tr><td>Go</td><td><code>qrace-go-&lt;version&gt;.tar.gz</code>; the other two are <a href="control/reference/go.html">built from the repository</a></td><td>a <code>replace</code> directive to its folder</td></tr>
-<tr><td>Rust</td><td><a href="https://github.com/qrace-org/qrace">the repository</a></td><td><code>cargo add --git https://github.com/qrace-org/qrace --tag v2027.1.0-rc.3 qrace</code></td></tr>
+<tr><td>JavaScript and TypeScript</td><td><code>qrace-&lt;version&gt;.tgz</code>, <code>qrace-control-….tgz</code>, <code>qrace-tuner-….tgz</code>, <code>qrace-cloud-….tgz</code></td><td><code>npm install ./&lt;file&gt;</code></td></tr>
+<tr><td>Java</td><td><code>qrace-java-&lt;version&gt;.tar.gz</code>, a Maven repository with all four</td><td><code>maven { url = uri("&lt;its folder&gt;") }</code> in Gradle, and <code>io.github.qrace-org:qrace:&lt;version&gt;</code>, <code>…:qrace-control:…</code>, <code>…:qrace-tuner:…</code> or <code>…:qrace-cloud:…</code></td></tr>
+<tr><td>C#</td><td><code>Qrace.&lt;version&gt;.nupkg</code>, <code>Qrace.Control.…</code>, <code>Qrace.Tuner.…</code>, <code>Qrace.Cloud.…</code></td><td><code>dotnet add package Qrace --version &lt;version&gt; --source &lt;the files' folder&gt;</code></td></tr>
+<tr><td>C++</td><td><code>qrace-&lt;version&gt;-&lt;system&gt;.tar.gz</code>, <code>qrace-control-…</code>, <code>qrace-tuner-…</code>, <code>qrace-cloud-…</code></td><td><code>PKG_CONFIG_PATH</code>, set to its <code>lib/pkgconfig</code>; or <code>CMAKE_PREFIX_PATH</code>, set to its folder (not for <code>tuner</code> and <code>cloud</code>)</td></tr>
+<tr><td>R (Linux only)</td><td><code>qrace_&lt;version&gt;.tar.gz</code>, <code>qrace.control_…</code>, <code>qrace.tuner_…</code>, <code>qrace.cloud_…</code></td><td><code>install.packages("&lt;file&gt;", repos = NULL)</code></td></tr>
+<tr><td>Swift</td><td><code>qrace-swift-&lt;version&gt;.tar.gz</code>, <code>qrace-control-swift-…</code>, <code>qrace-tuner-swift-…</code>, <code>qrace-cloud-swift-…</code></td><td><code>.package(path: "&lt;its folder&gt;")</code></td></tr>
+<tr><td>Dart</td><td><code>qrace-dart-&lt;version&gt;.tar.gz</code>, <code>qrace-control-dart-…</code>, <code>qrace-tuner-dart-…</code>, <code>qrace-cloud-dart-…</code></td><td><code>path: &lt;its folder&gt;</code> in <code>pubspec.yaml</code></td></tr>
+<tr><td>Ruby</td><td><code>qrace-&lt;version&gt;-&lt;system&gt;.gem</code>, <code>qrace-control-…</code>, <code>qrace-tuner-…</code>, <code>qrace-cloud-…</code></td><td><code>gem install --local &lt;file&gt;</code></td></tr>
+<tr><td>Go</td><td><code>qrace-go-&lt;version&gt;.tar.gz</code>; the others are <a href="control/reference/go.html">built from the repository</a></td><td>a <code>replace</code> directive to its folder</td></tr>
+<tr><td>Rust</td><td><a href="https://github.com/qrace-org/qrace">the repository</a></td><td><code>cargo add --git https://github.com/qrace-org/qrace --tag v2027.1.0-rc.4 qrace</code></td></tr>
 </tbody>
 </table>
 </div>

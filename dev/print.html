@@ -30,7 +30,7 @@
 
         <!-- Custom theme stylesheets -->
         <link rel="stylesheet" href="theme/languages-31ff9bf1.css">
-        <link rel="stylesheet" href="theme/drawings-745568bb.css">
+        <link rel="stylesheet" href="theme/drawings-30dadbf8.css">
         <link rel="stylesheet" href="theme/versions-c23dcf9e.css">
 
 
@@ -39,10 +39,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-9c42153f.js";
+            window.path_to_searchindex_js = "searchindex-ea72f1dc.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-625ead74.js"></script>
+        <script src="toc-c58c7cde.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -184,10 +184,10 @@
                         <h1 id="qrace"><a class="header" href="#qrace">qrace</a></h1>
 <p>qrace is software for running a quantum computer, from a circuit in your program to the pulses on the chip, and back to
 the counts. It is one system in parts, and each part can be used without the others.</p>
-<svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 760 640" width="760" height="640" role="img" aria-label="A program uses the SDK, which sends circuits to a backend, through tergite-frontend or with a key of its own. The backend uses the tuner and the control library, which drives the instruments of the chip or their twin.">
+<svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 760 640" width="760" height="640" role="img" aria-label="A program uses the SDK, which sends circuits to a backend, through a cloud or with a key of its own. The backend uses the tuner and the control library, which drives the instruments of the chip or their twin.">
 <style>
-.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
-@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--other:#37424f}}
+.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--cloud:#fbdfe7;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
+@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--cloud:#6b3048;--other:#37424f}}
 .drawing .paper{fill:var(--paper)}
 .drawing text{fill:var(--ink);text-anchor:middle}
 .drawing .name{font-weight:600}
@@ -201,7 +201,7 @@ the counts. It is one system in parts, and each part can be used without the oth
 .drawing .halo{stroke:var(--paper);stroke-width:5;paint-order:stroke;stroke-linejoin:round}
 .drawing .on-group{stroke:var(--group)}
 .drawing .sdk{fill:var(--sdk)}.drawing .control{fill:var(--control)}.drawing .tuner{fill:var(--tuner)}
-.drawing .backend{fill:var(--backend)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
+.drawing .backend{fill:var(--backend)}.drawing .cloud{fill:var(--cloud)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
 </style>
 <rect class="paper" width="760" height="640" rx="12" />
 <rect class="box group" x="16" y="16" width="728" height="112" rx="12" />
@@ -219,9 +219,9 @@ the counts. It is one system in parts, and each part can be used without the oth
 <path class="tip" d="M286 82 L277 86.5 L277 77.5Z" />
 <path class="line" d="M566 82 L506 82" />
 <path class="tip" d="M506 82 L515 77.5 L515 86.5Z" />
-<rect class="box other" x="36" y="200" width="230" height="60" rx="8" />
-<text class="name" x="151" y="226">tergite-frontend</text>
-<text class="soft" x="151" y="244">accounts, tokens, a dashboard</text>
+<rect class="box cloud" x="36" y="200" width="230" height="60" rx="8" />
+<text class="name" x="151" y="226">qrace-cloud</text>
+<text class="soft" x="151" y="244">people, projects, results</text>
 <rect class="box group" x="16" y="326" width="728" height="178" rx="12" />
 <text class="name left" x="30" y="348">Beside the instruments</text>
 <rect class="box backend" x="286" y="350" width="220" height="52" rx="8" />
@@ -235,17 +235,20 @@ the counts. It is one system in parts, and each part can be used without the oth
 <text class="soft" x="555" y="472">compiles to pulses and plays them</text>
 <path class="line" d="M330 112 L330 230 L266 230" />
 <path class="tip" d="M266 230 L275 225.5 L275 234.5Z" />
-<text class="soft halo" x="330" y="176">token</text>
-<path class="line" d="M230 260 L230 376 L286 376" />
-<path class="tip" d="M286 376 L277 380.5 L277 371.5Z" />
-<text class="soft halo" x="230" y="287">who may</text>
-<text class="soft halo" x="230" y="305">send a job</text>
+<path class="tip" d="M330 112 L334.5 121 L325.5 121Z" />
+<text class="soft halo" x="330" y="176">with a token</text>
+<path class="line" d="M286 376 L230 376 L230 260" />
+<path class="tip" d="M230 260 L234.5 269 L225.5 269Z" />
+<text class="soft halo" x="230" y="287">a link that the</text>
+<text class="soft halo" x="230" y="305">backend opens</text>
 <path class="line" d="M430 112 L430 350" />
 <path class="tip" d="M430 350 L425.5 341 L434.5 341Z" />
-<text class="soft halo" x="400" y="260">circuits, as OpenQASM 3</text>
-<path class="line" d="M484 350 L484 112" />
-<path class="tip" d="M484 112 L488.5 121 L479.5 121Z" />
-<text class="soft halo" x="512" y="204">counts</text>
+<text class="soft halo" x="430" y="226">circuits, as</text>
+<text class="soft halo" x="430" y="244">OpenQASM 3,</text>
+<text class="soft halo" x="430" y="262">with a key</text>
+<path class="line" d="M490 350 L490 112" />
+<path class="tip" d="M490 112 L494.5 121 L485.5 121Z" />
+<text class="soft halo" x="490" y="176">counts</text>
 <path class="line" d="M330 402 L330 416 L170 416 L170 430" />
 <path class="tip" d="M170 430 L165.5 421 L174.5 421Z" />
 <path class="line" d="M462 402 L462 416 L555 416 L555 430" />
@@ -280,6 +283,7 @@ the counts. It is one system in parts, and each part can be used without the oth
 <tr><td>Learn what quantum programs are, with no physics</td><td><code>qrace-sdk</code></td><td><a href="#tutorial">Five small programs</a></td></tr>
 <tr><td>Try the whole system on one computer</td><td>all of it</td><td><a href="#a-quantum-computer-on-your-laptop">The tutorial</a></td></tr>
 <tr><td>Let others send jobs to your quantum computer</td><td><code>qrace-backend</code></td><td><a href="#deployment">Deployment</a></td></tr>
+<tr><td>Share quantum computers over the internet, among people with accounts</td><td><code>qrace-cloud</code></td><td><a href="#a-device-for-others-to-use">Its tutorial</a></td></tr>
 <tr><td>Calibrate a chip</td><td><code>qrace-tuner</code></td><td><a href="#session">A tuning session</a></td></tr>
 <tr><td>Drive Qblox instruments from any language</td><td><code>qrace-control</code></td><td><a href="#design-1">Its design</a></td></tr>
 <tr><td>Write software for a chip you do not have</td><td><code>qrace-twin</code>, a simulated one</td><td><a href="#twin">The twin</a></td></tr>
@@ -288,7 +292,7 @@ the counts. It is one system in parts, and each part can be used without the oth
 </div>
 <p><a href="#how-it-works-together">How it works together</a> explains the parts with a drawing each.</p>
 <h2 id="in-your-language"><a class="header" href="#in-your-language">In your language</a></h2>
-<p>The three libraries work in Python, JavaScript and TypeScript, Java, C#, C++, Go, R, Swift, Dart and Ruby, and in Rust
+<p>The libraries work in Python, JavaScript and TypeScript, Java, C#, C++, Go, R, Swift, Dart and Ruby, and in Rust
 and C. The functions have the same names in each. <a href="#what-each-language-can-do">What each can do</a> compares them.</p>
 <p><code>qrace</code> is also a command: <code>qrace run bell.qasm</code> runs a circuit, <code>qrace backend start</code> a backend, and <code>qrace help</code> lists
 the rest.</p>
@@ -305,9 +309,10 @@ Debian 12 and RHEL 9 have, and on macOS 13 or later on Apple silicon (Swift: mac
 <pre><code class="language-text">pip install "qrace[all]"
 </code></pre>
 <p>It needs Python 3.10 or later, and on most systems a virtual environment.</p>
-<p><code>qrace</code> alone has the circuits and the command <code>qrace</code>. <code>qrace[control]</code>, <code>qrace[tuner]</code> and <code>qrace[backend]</code> add a part.</p>
-<h2 id="the-backend-as-a-service"><a class="header" href="#the-backend-as-a-service">The backend as a service</a></h2>
-<p>The <a href="https://github.com/qrace-org/qrace/releases">releases on GitHub</a> have an installer for each system:</p>
+<p><code>qrace</code> alone has the circuits and the command <code>qrace</code>. <code>qrace[control]</code>, <code>qrace[tuner]</code>, <code>qrace[backend]</code> and <code>qrace[cloud]</code>
+add a part.</p>
+<h2 id="the-backend-and-the-cloud-as-services"><a class="header" href="#the-backend-and-the-cloud-as-services">The backend and the cloud as services</a></h2>
+<p>The <a href="https://github.com/qrace-org/qrace/releases">releases on GitHub</a> have installers:</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -316,30 +321,32 @@ Debian 12 and RHEL 9 have, and on macOS 13 or later on Apple silicon (Swift: mac
 <tbody>
 <tr><td><code>qrace-backend_&lt;version&gt;_amd64.deb</code>, <code>…_arm64.deb</code></td><td>Debian and Ubuntu</td></tr>
 <tr><td><code>qrace-backend-&lt;version&gt;-macos-arm64.pkg</code></td><td>macOS</td></tr>
+<tr><td><code>qrace-cloud_&lt;version&gt;_amd64.deb</code>, <code>…_arm64.deb</code></td><td>Debian and Ubuntu</td></tr>
 </tbody>
 </table>
 </div>
-<p><a href="#deployment">Deployment</a> says how to go on from there. Apple has not checked the one for macOS, so macOS refuses it
-until you allow it, in System Settings under Privacy &amp; Security.</p>
+<p>How to go on from there is in <a href="#deployment">the backend’s</a> and <a href="#deployment-1">the cloud’s</a> pages on deployment.
+Apple has not checked the one for macOS, so macOS refuses it until you allow it, in System Settings under Privacy &amp; Security.</p>
 <h2 id="other-languages"><a class="header" href="#other-languages">Other languages</a></h2>
 <p>Their packages are files of <a href="https://github.com/qrace-org/qrace/releases">the same releases</a>. Download those that you need;
-<code>qrace</code> is for circuits, <code>control</code> for pulses and the simulated chip, and <code>tuner</code> for calibration.</p>
+<code>qrace</code> is for circuits, <code>control</code> for pulses and the simulated chip, <code>tuner</code> for calibration, and <code>cloud</code> for all that a cloud
+can be asked.</p>
 <div class="table-wrapper">
 <table>
 <thead>
 <tr><th>Language</th><th>Files</th><th>Install with</th></tr>
 </thead>
 <tbody>
-<tr><td>JavaScript and TypeScript</td><td><code>qrace-&lt;version&gt;.tgz</code>, <code>qrace-control-….tgz</code>, <code>qrace-tuner-….tgz</code></td><td><code>npm install ./&lt;file&gt;</code></td></tr>
-<tr><td>Java</td><td><code>qrace-java-&lt;version&gt;.tar.gz</code>, a Maven repository with all three</td><td><code>maven { url = uri("&lt;its folder&gt;") }</code> in Gradle, and <code>io.github.qrace-org:qrace:&lt;version&gt;</code>, <code>…:qrace-control:…</code> or <code>…:qrace-tuner:…</code></td></tr>
-<tr><td>C#</td><td><code>Qrace.&lt;version&gt;.nupkg</code>, <code>Qrace.Control.…</code>, <code>Qrace.Tuner.…</code></td><td><code>dotnet add package Qrace --version &lt;version&gt; --source &lt;the files' folder&gt;</code></td></tr>
-<tr><td>C++</td><td><code>qrace-&lt;version&gt;-&lt;system&gt;.tar.gz</code>, <code>qrace-control-…</code>, <code>qrace-tuner-…</code></td><td><code>PKG_CONFIG_PATH</code>, set to its <code>lib/pkgconfig</code>; or <code>CMAKE_PREFIX_PATH</code>, set to its folder (not for <code>tuner</code>)</td></tr>
-<tr><td>R (Linux only)</td><td><code>qrace_&lt;version&gt;.tar.gz</code>, <code>qrace.control_…</code>, <code>qrace.tuner_…</code></td><td><code>install.packages("&lt;file&gt;", repos = NULL)</code></td></tr>
-<tr><td>Swift</td><td><code>qrace-swift-&lt;version&gt;.tar.gz</code>, <code>qrace-control-swift-…</code>, <code>qrace-tuner-swift-…</code></td><td><code>.package(path: "&lt;its folder&gt;")</code></td></tr>
-<tr><td>Dart</td><td><code>qrace-dart-&lt;version&gt;.tar.gz</code>, <code>qrace-control-dart-…</code>, <code>qrace-tuner-dart-…</code></td><td><code>path: &lt;its folder&gt;</code> in <code>pubspec.yaml</code></td></tr>
-<tr><td>Ruby</td><td><code>qrace-&lt;version&gt;-&lt;system&gt;.gem</code>, <code>qrace-control-…</code>, <code>qrace-tuner-…</code></td><td><code>gem install --local &lt;file&gt;</code></td></tr>
-<tr><td>Go</td><td><code>qrace-go-&lt;version&gt;.tar.gz</code>; the other two are <a href="#go-1">built from the repository</a></td><td>a <code>replace</code> directive to its folder</td></tr>
-<tr><td>Rust</td><td><a href="https://github.com/qrace-org/qrace">the repository</a></td><td><code>cargo add --git https://github.com/qrace-org/qrace --tag v2027.1.0-rc.3 qrace</code></td></tr>
+<tr><td>JavaScript and TypeScript</td><td><code>qrace-&lt;version&gt;.tgz</code>, <code>qrace-control-….tgz</code>, <code>qrace-tuner-….tgz</code>, <code>qrace-cloud-….tgz</code></td><td><code>npm install ./&lt;file&gt;</code></td></tr>
+<tr><td>Java</td><td><code>qrace-java-&lt;version&gt;.tar.gz</code>, a Maven repository with all four</td><td><code>maven { url = uri("&lt;its folder&gt;") }</code> in Gradle, and <code>io.github.qrace-org:qrace:&lt;version&gt;</code>, <code>…:qrace-control:…</code>, <code>…:qrace-tuner:…</code> or <code>…:qrace-cloud:…</code></td></tr>
+<tr><td>C#</td><td><code>Qrace.&lt;version&gt;.nupkg</code>, <code>Qrace.Control.…</code>, <code>Qrace.Tuner.…</code>, <code>Qrace.Cloud.…</code></td><td><code>dotnet add package Qrace --version &lt;version&gt; --source &lt;the files' folder&gt;</code></td></tr>
+<tr><td>C++</td><td><code>qrace-&lt;version&gt;-&lt;system&gt;.tar.gz</code>, <code>qrace-control-…</code>, <code>qrace-tuner-…</code>, <code>qrace-cloud-…</code></td><td><code>PKG_CONFIG_PATH</code>, set to its <code>lib/pkgconfig</code>; or <code>CMAKE_PREFIX_PATH</code>, set to its folder (not for <code>tuner</code> and <code>cloud</code>)</td></tr>
+<tr><td>R (Linux only)</td><td><code>qrace_&lt;version&gt;.tar.gz</code>, <code>qrace.control_…</code>, <code>qrace.tuner_…</code>, <code>qrace.cloud_…</code></td><td><code>install.packages("&lt;file&gt;", repos = NULL)</code></td></tr>
+<tr><td>Swift</td><td><code>qrace-swift-&lt;version&gt;.tar.gz</code>, <code>qrace-control-swift-…</code>, <code>qrace-tuner-swift-…</code>, <code>qrace-cloud-swift-…</code></td><td><code>.package(path: "&lt;its folder&gt;")</code></td></tr>
+<tr><td>Dart</td><td><code>qrace-dart-&lt;version&gt;.tar.gz</code>, <code>qrace-control-dart-…</code>, <code>qrace-tuner-dart-…</code>, <code>qrace-cloud-dart-…</code></td><td><code>path: &lt;its folder&gt;</code> in <code>pubspec.yaml</code></td></tr>
+<tr><td>Ruby</td><td><code>qrace-&lt;version&gt;-&lt;system&gt;.gem</code>, <code>qrace-control-…</code>, <code>qrace-tuner-…</code>, <code>qrace-cloud-…</code></td><td><code>gem install --local &lt;file&gt;</code></td></tr>
+<tr><td>Go</td><td><code>qrace-go-&lt;version&gt;.tar.gz</code>; the others are <a href="#go-1">built from the repository</a></td><td>a <code>replace</code> directive to its folder</td></tr>
+<tr><td>Rust</td><td><a href="https://github.com/qrace-org/qrace">the repository</a></td><td><code>cargo add --git https://github.com/qrace-org/qrace --tag v2027.1.0-rc.4 qrace</code></td></tr>
 </tbody>
 </table>
 </div>
@@ -349,10 +356,10 @@ until you allow it, in System Settings under Privacy &amp; Security.</p>
 <p>A quantum computer is a small chip in a very cold place. All that reaches it are microwave pulses and currents, and all
 that comes back are weak microwaves. qrace is what stands between that chip and a line such as <code>circuit.h(0)</code>.</p>
 <h2 id="the-parts"><a class="header" href="#the-parts">The parts</a></h2>
-<svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 760 640" width="760" height="640" role="img" aria-label="A program uses the SDK, which sends circuits to a backend, through tergite-frontend or with a key of its own. The backend uses the tuner and the control library, which drives the instruments of the chip or their twin.">
+<svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 760 640" width="760" height="640" role="img" aria-label="A program uses the SDK, which sends circuits to a backend, through a cloud or with a key of its own. The backend uses the tuner and the control library, which drives the instruments of the chip or their twin.">
 <style>
-.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
-@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--other:#37424f}}
+.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--cloud:#fbdfe7;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
+@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--cloud:#6b3048;--other:#37424f}}
 .drawing .paper{fill:var(--paper)}
 .drawing text{fill:var(--ink);text-anchor:middle}
 .drawing .name{font-weight:600}
@@ -366,7 +373,7 @@ that comes back are weak microwaves. qrace is what stands between that chip and 
 .drawing .halo{stroke:var(--paper);stroke-width:5;paint-order:stroke;stroke-linejoin:round}
 .drawing .on-group{stroke:var(--group)}
 .drawing .sdk{fill:var(--sdk)}.drawing .control{fill:var(--control)}.drawing .tuner{fill:var(--tuner)}
-.drawing .backend{fill:var(--backend)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
+.drawing .backend{fill:var(--backend)}.drawing .cloud{fill:var(--cloud)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
 </style>
 <rect class="paper" width="760" height="640" rx="12" />
 <rect class="box group" x="16" y="16" width="728" height="112" rx="12" />
@@ -384,9 +391,9 @@ that comes back are weak microwaves. qrace is what stands between that chip and 
 <path class="tip" d="M286 82 L277 86.5 L277 77.5Z" />
 <path class="line" d="M566 82 L506 82" />
 <path class="tip" d="M506 82 L515 77.5 L515 86.5Z" />
-<rect class="box other" x="36" y="200" width="230" height="60" rx="8" />
-<text class="name" x="151" y="226">tergite-frontend</text>
-<text class="soft" x="151" y="244">accounts, tokens, a dashboard</text>
+<rect class="box cloud" x="36" y="200" width="230" height="60" rx="8" />
+<text class="name" x="151" y="226">qrace-cloud</text>
+<text class="soft" x="151" y="244">people, projects, results</text>
 <rect class="box group" x="16" y="326" width="728" height="178" rx="12" />
 <text class="name left" x="30" y="348">Beside the instruments</text>
 <rect class="box backend" x="286" y="350" width="220" height="52" rx="8" />
@@ -400,17 +407,20 @@ that comes back are weak microwaves. qrace is what stands between that chip and 
 <text class="soft" x="555" y="472">compiles to pulses and plays them</text>
 <path class="line" d="M330 112 L330 230 L266 230" />
 <path class="tip" d="M266 230 L275 225.5 L275 234.5Z" />
-<text class="soft halo" x="330" y="176">token</text>
-<path class="line" d="M230 260 L230 376 L286 376" />
-<path class="tip" d="M286 376 L277 380.5 L277 371.5Z" />
-<text class="soft halo" x="230" y="287">who may</text>
-<text class="soft halo" x="230" y="305">send a job</text>
+<path class="tip" d="M330 112 L334.5 121 L325.5 121Z" />
+<text class="soft halo" x="330" y="176">with a token</text>
+<path class="line" d="M286 376 L230 376 L230 260" />
+<path class="tip" d="M230 260 L234.5 269 L225.5 269Z" />
+<text class="soft halo" x="230" y="287">a link that the</text>
+<text class="soft halo" x="230" y="305">backend opens</text>
 <path class="line" d="M430 112 L430 350" />
 <path class="tip" d="M430 350 L425.5 341 L434.5 341Z" />
-<text class="soft halo" x="400" y="260">circuits, as OpenQASM 3</text>
-<path class="line" d="M484 350 L484 112" />
-<path class="tip" d="M484 112 L488.5 121 L479.5 121Z" />
-<text class="soft halo" x="512" y="204">counts</text>
+<text class="soft halo" x="430" y="226">circuits, as</text>
+<text class="soft halo" x="430" y="244">OpenQASM 3,</text>
+<text class="soft halo" x="430" y="262">with a key</text>
+<path class="line" d="M490 350 L490 112" />
+<path class="tip" d="M490 112 L494.5 121 L485.5 121Z" />
+<text class="soft halo" x="490" y="176">counts</text>
 <path class="line" d="M330 402 L330 416 L170 416 L170 430" />
 <path class="tip" d="M170 430 L165.5 421 L174.5 421Z" />
 <path class="line" d="M462 402 L462 416 L555 416 L555 430" />
@@ -442,7 +452,8 @@ keeps the results.</li>
 <li><strong>qrace-tuner</strong> is a library that finds out how the chip has to be played: how long, how loud and at which frequency.</li>
 <li><strong>qrace-twin</strong> stands in for the instruments and the chip. The programs above cannot tell the difference, so all of
 qrace runs on a laptop.</li>
-<li><strong>tergite-frontend</strong> is a system of its own. It gives people accounts, where a backend is to be used by many.</li>
+<li><strong>qrace-cloud</strong> is a server on the internet. It gives people accounts and projects, and passes their circuits on to the
+backends of several laboratories.</li>
 </ul>
 <p>Each part knows only those below it. The SDK does not know the instruments, and the control library does not know who
 sent a circuit. What the SDK and the backend say to each other is <a href="https://openqasm.com">OpenQASM 3</a>, the common language
@@ -450,8 +461,8 @@ of quantum circuits.</p>
 <h2 id="the-way-of-a-circuit"><a class="header" href="#the-way-of-a-circuit">The way of a circuit</a></h2>
 <svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 760 500" width="760" height="500" role="img" aria-label="A circuit is fitted to the device, sent as OpenQASM 3, made into a schedule, a timed schedule and instructions, and played as pulses. The readings come back as points, bits and counts.">
 <style>
-.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
-@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--other:#37424f}}
+.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--cloud:#fbdfe7;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
+@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--cloud:#6b3048;--other:#37424f}}
 .drawing .paper{fill:var(--paper)}
 .drawing text{fill:var(--ink);text-anchor:middle}
 .drawing .name{font-weight:600}
@@ -465,7 +476,7 @@ of quantum circuits.</p>
 .drawing .halo{stroke:var(--paper);stroke-width:5;paint-order:stroke;stroke-linejoin:round}
 .drawing .on-group{stroke:var(--group)}
 .drawing .sdk{fill:var(--sdk)}.drawing .control{fill:var(--control)}.drawing .tuner{fill:var(--tuner)}
-.drawing .backend{fill:var(--backend)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
+.drawing .backend{fill:var(--backend)}.drawing .cloud{fill:var(--cloud)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
 </style>
 <rect class="paper" width="760" height="500" rx="12" />
 <rect class="box group" x="16" y="16" width="728" height="112" rx="12" />
@@ -532,8 +543,8 @@ whose strength and phase make it a point in a plane.</li>
 again now and then, it is calibrated.</p>
 <svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 760 424" width="760" height="424" role="img" aria-label="The tuner goes from node to node: it writes a program, plays it, fits what was measured and keeps the value. The values become the backend&#39;s seed file, with which it runs jobs until the next recalibration.">
 <style>
-.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
-@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--other:#37424f}}
+.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--cloud:#fbdfe7;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
+@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--cloud:#6b3048;--other:#37424f}}
 .drawing .paper{fill:var(--paper)}
 .drawing text{fill:var(--ink);text-anchor:middle}
 .drawing .name{font-weight:600}
@@ -547,7 +558,7 @@ again now and then, it is calibrated.</p>
 .drawing .halo{stroke:var(--paper);stroke-width:5;paint-order:stroke;stroke-linejoin:round}
 .drawing .on-group{stroke:var(--group)}
 .drawing .sdk{fill:var(--sdk)}.drawing .control{fill:var(--control)}.drawing .tuner{fill:var(--tuner)}
-.drawing .backend{fill:var(--backend)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
+.drawing .backend{fill:var(--backend)}.drawing .cloud{fill:var(--cloud)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
 </style>
 <rect class="paper" width="760" height="424" rx="12" />
 <rect class="box group" x="16" y="16" width="728" height="250" rx="12" />
@@ -603,10 +614,10 @@ what your circuits play.</p>
 with the <code>--seed</code> of a simulation, which makes its chances fall alike each time.) From then on the backend has the tuner
 calibrate again by itself: at set times, or when an administrator asks.</p>
 <h2 id="which-computer-runs-what"><a class="header" href="#which-computer-runs-what">Which computer runs what</a></h2>
-<svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 760 560" width="760" height="560" role="img" aria-label="On one laptop, the SDK, a backend and the simulated chip. In one laboratory, a computer beside the instruments with the backend, and the SDK on others with keys. With a cloud, tergite-frontend before several backends.">
+<svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 760 560" width="760" height="560" role="img" aria-label="On one laptop, the SDK, a backend and the simulated chip. In one laboratory, a computer beside the instruments with the backend, and the SDK on others with keys. With a cloud, qrace-cloud between programs and several backends.">
 <style>
-.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
-@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--other:#37424f}}
+.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--cloud:#fbdfe7;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
+@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--cloud:#6b3048;--other:#37424f}}
 .drawing .paper{fill:var(--paper)}
 .drawing text{fill:var(--ink);text-anchor:middle}
 .drawing .name{font-weight:600}
@@ -620,7 +631,7 @@ calibrate again by itself: at set times, or when an administrator asks.</p>
 .drawing .halo{stroke:var(--paper);stroke-width:5;paint-order:stroke;stroke-linejoin:round}
 .drawing .on-group{stroke:var(--group)}
 .drawing .sdk{fill:var(--sdk)}.drawing .control{fill:var(--control)}.drawing .tuner{fill:var(--tuner)}
-.drawing .backend{fill:var(--backend)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
+.drawing .backend{fill:var(--backend)}.drawing .cloud{fill:var(--cloud)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
 </style>
 <rect class="paper" width="760" height="560" rx="12" />
 <text class="name left" x="20" y="30">One laptop, to learn and to test</text>
@@ -660,9 +671,9 @@ calibrate again by itself: at set times, or when an administrator asks.</p>
 <rect class="box sdk" x="36" y="410" width="160" height="60" rx="8" />
 <text class="name" x="116" y="436">Their computers</text>
 <text class="soft" x="116" y="454">with qrace-sdk</text>
-<rect class="box other" x="276" y="360" width="190" height="60" rx="8" />
-<text class="name" x="371" y="386">tergite-frontend</text>
-<text class="soft" x="371" y="404">on the internet</text>
+<rect class="box cloud" x="276" y="410" width="190" height="60" rx="8" />
+<text class="name" x="371" y="436">qrace-cloud</text>
+<text class="soft" x="371" y="454">on the internet</text>
 <rect class="box group" x="520" y="346" width="224" height="90" rx="12" />
 <text class="name left" x="534" y="368">One laboratory</text>
 <rect class="box backend" x="536" y="374" width="190" height="50" rx="8" />
@@ -673,32 +684,31 @@ calibrate again by itself: at set times, or when an administrator asks.</p>
 <rect class="box backend" x="536" y="478" width="190" height="50" rx="8" />
 <text class="name" x="631" y="499">qrace-backend</text>
 <text class="soft" x="631" y="517">and its chip</text>
-<path class="line" d="M116 410 L116 390 L276 390" />
-<path class="tip" d="M276 390 L267 394.5 L267 385.5Z" />
-<text class="soft halo" x="190" y="394">accounts</text>
-<path class="line" d="M466 390 L536 390" />
-<path class="tip" d="M536 390 L527 394.5 L527 385.5Z" />
-<path class="line" d="M420 420 L420 492 L536 492" />
-<path class="tip" d="M536 492 L527 496.5 L527 487.5Z" />
-<path class="line" d="M116 470 L116 516 L536 516" />
-<path class="tip" d="M536 516 L527 520.5 L527 511.5Z" />
-<text class="soft halo" x="300" y="520">the job itself</text>
+<path class="line" d="M196 440 L276 440" />
+<path class="tip" d="M276 440 L267 444.5 L267 435.5Z" />
+<text class="soft halo" x="236" y="444">tokens</text>
+<path class="line" d="M536 399 L494 399 L494 430 L466 429.8" />
+<path class="tip" d="M466 429.8 L475 425.4 L475 434.4Z" />
+<path class="line" d="M536 503 L494 503 L494 450 L466 450.2" />
+<path class="tip" d="M466 450.2 L475 445.6 L475 454.6Z" />
+<text class="soft" x="320" y="500">The laboratories connect to it, and open no port</text>
 </svg>
 <ul>
 <li><strong>On a laptop</strong>, the backend runs a simulated chip and answers that laptop only. <a href="#a-quantum-computer-on-your-laptop">The tutorial</a> sets this
 up.</li>
 <li><strong>In one laboratory</strong>, the backend is a service on the computer beside the instruments. Colleagues send jobs over the
 network, each with <a href="#who-may-send-a-job">a key</a>.</li>
-<li><strong>With a cloud in front</strong>, people have accounts at one address and choose among several backends, which can be in
-different places.</li>
+<li><strong>With a cloud</strong>, people have accounts at one address and choose among several backends, which can be in different places.
+Each backend connects to the cloud, so a laboratory opens no port to the internet.
+<a href="#a-device-for-others-to-use">Its tutorial</a> sets one up on a laptop.</li>
 </ul>
 <h2 id="who-may-send-a-job"><a class="header" href="#who-may-send-a-job">Who may send a job</a></h2>
-<p>There are two ways in, and a backend can offer both.</p>
-<h3 id="with-an-account"><a class="header" href="#with-an-account">With an account</a></h3>
-<svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 759 386" width="759" height="386" role="img" aria-label="How a job is let in with the token of an account">
+<p>There are three ways in.</p>
+<h3 id="through-a-cloud"><a class="header" href="#through-a-cloud">Through a cloud</a></h3>
+<svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 759 386" width="759" height="386" role="img" aria-label="How a job goes through a cloud">
 <style>
-.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
-@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--other:#37424f}}
+.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--cloud:#fbdfe7;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
+@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--cloud:#6b3048;--other:#37424f}}
 .drawing .paper{fill:var(--paper)}
 .drawing text{fill:var(--ink);text-anchor:middle}
 .drawing .name{font-weight:600}
@@ -712,7 +722,110 @@ different places.</li>
 .drawing .halo{stroke:var(--paper);stroke-width:5;paint-order:stroke;stroke-linejoin:round}
 .drawing .on-group{stroke:var(--group)}
 .drawing .sdk{fill:var(--sdk)}.drawing .control{fill:var(--control)}.drawing .tuner{fill:var(--tuner)}
-.drawing .backend{fill:var(--backend)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
+.drawing .backend{fill:var(--backend)}.drawing .cloud{fill:var(--cloud)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
+</style>
+<rect class="paper" width="759" height="386" rx="12" />
+<path class="line dashed" d="M126.5 46 L126.5 374" />
+<rect class="box sdk" x="41.5" y="12" width="170" height="34" rx="8" />
+<text class="name" x="126.5" y="34">Your program</text>
+<path class="line dashed" d="M379.5 46 L379.5 374" />
+<rect class="box cloud" x="294.5" y="12" width="170" height="34" rx="8" />
+<text class="name" x="379.5" y="34">qrace-cloud</text>
+<path class="line dashed" d="M632.5 46 L632.5 374" />
+<rect class="box backend" x="547.5" y="12" width="170" height="34" rx="8" />
+<text class="name" x="632.5" y="34">qrace-backend</text>
+<path class="line" d="M632.5 88.8 L379.5 88.8" />
+<path class="tip" d="M379.5 88.8 L388.5 84.3 L388.5 93.3Z" />
+<text class="soft halo" x="506" y="81.8">a link, opened with my key</text>
+<path class="line" d="M126.5 126.8 L379.5 126.8" />
+<path class="tip" d="M379.5 126.8 L370.5 131.3 L370.5 122.3Z" />
+<text class="soft halo" x="253" y="119.8">a new job, with my token</text>
+<path class="line dashed" d="M379.5 164.8 L126.5 164.8" />
+<path class="tip" d="M126.5 164.8 L135.5 160.3 L135.5 169.3Z" />
+<text class="soft halo" x="253" y="157.8">a token for this job alone</text>
+<path class="line" d="M126.5 202.8 L379.5 202.8" />
+<path class="tip" d="M379.5 202.8 L370.5 207.3 L370.5 198.3Z" />
+<text class="soft halo" x="253" y="195.8">the circuits, with that token</text>
+<path class="line" d="M379.5 240.8 L632.5 240.8" />
+<path class="tip" d="M632.5 240.8 L623.5 245.3 L623.5 236.3Z" />
+<text class="soft halo" x="506" y="233.8">the circuits, signed with my key</text>
+<path class="line" d="M632.5 278.8 L379.5 278.8" />
+<path class="tip" d="M379.5 278.8 L388.5 274.3 L388.5 283.3Z" />
+<text class="soft halo" x="506" y="271.8">it is done, and what it gave</text>
+<path class="line" d="M126.5 316.8 L379.5 316.8" />
+<path class="tip" d="M379.5 316.8 L370.5 321.3 L370.5 312.3Z" />
+<text class="soft halo" x="253" y="309.8">is it done?</text>
+<path class="line dashed" d="M379.5 354.8 L126.5 354.8" />
+<path class="tip" d="M126.5 354.8 L135.5 350.3 L135.5 359.3Z" />
+<text class="soft halo" x="253" y="347.8">the results</text>
+</svg>
+<p>The cloud knows the people, and the backend knows its cloud. Circuits and results pass through the cloud, on a link that the
+backend has opened. The backend does only what its cloud has signed.</p>
+<h3 id="with-a-key"><a class="header" href="#with-a-key">With a key</a></h3>
+<svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 760 310" width="760" height="310" role="img" aria-label="How a job is let in with a registered key">
+<style>
+.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--cloud:#fbdfe7;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
+@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--cloud:#6b3048;--other:#37424f}}
+.drawing .paper{fill:var(--paper)}
+.drawing text{fill:var(--ink);text-anchor:middle}
+.drawing .name{font-weight:600}
+.drawing .soft{fill:var(--soft);font-size:12px}
+.drawing .left{text-anchor:start}
+.drawing .box{stroke:var(--line);stroke-width:1}
+.drawing .group{fill:var(--group);stroke:var(--edge)}
+.drawing .line{fill:none;stroke:var(--line);stroke-width:1.6}
+.drawing .dashed{stroke-dasharray:5 4}
+.drawing .tip{fill:var(--line)}
+.drawing .halo{stroke:var(--paper);stroke-width:5;paint-order:stroke;stroke-linejoin:round}
+.drawing .on-group{stroke:var(--group)}
+.drawing .sdk{fill:var(--sdk)}.drawing .control{fill:var(--control)}.drawing .tuner{fill:var(--tuner)}
+.drawing .backend{fill:var(--backend)}.drawing .cloud{fill:var(--cloud)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
+</style>
+<rect class="paper" width="760" height="310" rx="12" />
+<path class="line dashed" d="M190 46 L190 298" />
+<rect class="box sdk" x="105.0" y="12" width="170" height="34" rx="8" />
+<text class="name" x="190" y="34">Your program</text>
+<path class="line dashed" d="M570 46 L570 298" />
+<rect class="box backend" x="485.0" y="12" width="170" height="34" rx="8" />
+<text class="name" x="570" y="34">qrace-backend</text>
+<rect class="box group" x="33.36" y="69.8" width="313.3" height="24" rx="6" />
+<text class="soft" x="190" y="85.8">makes a pair of keys, and keeps the private one</text>
+<rect class="box group" x="429" y="107.8" width="282.1" height="24" rx="6" />
+<text class="soft" x="570" y="123.8">its administrator registers the public one</text>
+<path class="line" d="M190 164.8 L570 164.8" />
+<path class="tip" d="M570 164.8 L561 169.3 L561 160.3Z" />
+<text class="soft halo" x="380" y="157.8">the circuits, each request signed with my private key</text>
+<rect class="box group" x="453.9" y="183.8" width="232.2" height="24" rx="6" />
+<text class="soft" x="570" y="199.8">checks signature, time and network</text>
+<path class="line" d="M190 240.8 L570 240.8" />
+<path class="tip" d="M570 240.8 L561 245.3 L561 236.3Z" />
+<text class="soft halo" x="380" y="233.8">is it done?</text>
+<path class="line dashed" d="M570 278.8 L190 278.8" />
+<path class="tip" d="M190 278.8 L199 274.3 L199 283.3Z" />
+<text class="soft halo" x="380" y="271.8">the results</text>
+</svg>
+<p>Without a cloud, a program makes a pair of keys. It gives the public one to the backend’s administrator and signs every
+request with the private one, which never leaves its computer. The backend checks that the request is signed by that key,
+is recent, has not been sent before and comes from an allowed network.</p>
+<h3 id="through-tergite-frontend"><a class="header" href="#through-tergite-frontend">Through tergite-frontend</a></h3>
+<svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 759 386" width="759" height="386" role="img" aria-label="How a job is let in with the token of an account">
+<style>
+.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--cloud:#fbdfe7;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
+@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--cloud:#6b3048;--other:#37424f}}
+.drawing .paper{fill:var(--paper)}
+.drawing text{fill:var(--ink);text-anchor:middle}
+.drawing .name{font-weight:600}
+.drawing .soft{fill:var(--soft);font-size:12px}
+.drawing .left{text-anchor:start}
+.drawing .box{stroke:var(--line);stroke-width:1}
+.drawing .group{fill:var(--group);stroke:var(--edge)}
+.drawing .line{fill:none;stroke:var(--line);stroke-width:1.6}
+.drawing .dashed{stroke-dasharray:5 4}
+.drawing .tip{fill:var(--line)}
+.drawing .halo{stroke:var(--paper);stroke-width:5;paint-order:stroke;stroke-linejoin:round}
+.drawing .on-group{stroke:var(--group)}
+.drawing .sdk{fill:var(--sdk)}.drawing .control{fill:var(--control)}.drawing .tuner{fill:var(--tuner)}
+.drawing .backend{fill:var(--backend)}.drawing .cloud{fill:var(--cloud)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
 </style>
 <rect class="paper" width="759" height="386" rx="12" />
 <path class="line dashed" d="M126.5 46 L126.5 374" />
@@ -749,55 +862,9 @@ different places.</li>
 <path class="tip" d="M126.5 354.8 L135.5 350.3 L135.5 359.3Z" />
 <text class="soft halo" x="253" y="347.8">the results</text>
 </svg>
-<p>tergite-frontend knows the people, and the backend knows tergite-frontend. For each job the backend gives a token that is
-good for that job only. The circuits go straight to the backend and not through the frontend.</p>
-<h3 id="with-a-key"><a class="header" href="#with-a-key">With a key</a></h3>
-<svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 760 310" width="760" height="310" role="img" aria-label="How a job is let in with a registered key">
-<style>
-.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
-@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--other:#37424f}}
-.drawing .paper{fill:var(--paper)}
-.drawing text{fill:var(--ink);text-anchor:middle}
-.drawing .name{font-weight:600}
-.drawing .soft{fill:var(--soft);font-size:12px}
-.drawing .left{text-anchor:start}
-.drawing .box{stroke:var(--line);stroke-width:1}
-.drawing .group{fill:var(--group);stroke:var(--edge)}
-.drawing .line{fill:none;stroke:var(--line);stroke-width:1.6}
-.drawing .dashed{stroke-dasharray:5 4}
-.drawing .tip{fill:var(--line)}
-.drawing .halo{stroke:var(--paper);stroke-width:5;paint-order:stroke;stroke-linejoin:round}
-.drawing .on-group{stroke:var(--group)}
-.drawing .sdk{fill:var(--sdk)}.drawing .control{fill:var(--control)}.drawing .tuner{fill:var(--tuner)}
-.drawing .backend{fill:var(--backend)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
-</style>
-<rect class="paper" width="760" height="310" rx="12" />
-<path class="line dashed" d="M190 46 L190 298" />
-<rect class="box sdk" x="105.0" y="12" width="170" height="34" rx="8" />
-<text class="name" x="190" y="34">Your program</text>
-<path class="line dashed" d="M570 46 L570 298" />
-<rect class="box backend" x="485.0" y="12" width="170" height="34" rx="8" />
-<text class="name" x="570" y="34">qrace-backend</text>
-<rect class="box group" x="33.36" y="69.8" width="313.3" height="24" rx="6" />
-<text class="soft" x="190" y="85.8">makes a pair of keys, and keeps the private one</text>
-<rect class="box group" x="429" y="107.8" width="282.1" height="24" rx="6" />
-<text class="soft" x="570" y="123.8">its administrator registers the public one</text>
-<path class="line" d="M190 164.8 L570 164.8" />
-<path class="tip" d="M570 164.8 L561 169.3 L561 160.3Z" />
-<text class="soft halo" x="380" y="157.8">the circuits, each request signed with my private key</text>
-<rect class="box group" x="453.9" y="183.8" width="232.2" height="24" rx="6" />
-<text class="soft" x="570" y="199.8">checks signature, time and network</text>
-<path class="line" d="M190 240.8 L570 240.8" />
-<path class="tip" d="M570 240.8 L561 245.3 L561 236.3Z" />
-<text class="soft halo" x="380" y="233.8">is it done?</text>
-<path class="line dashed" d="M570 278.8 L190 278.8" />
-<path class="tip" d="M190 278.8 L199 274.3 L199 283.3Z" />
-<text class="soft halo" x="380" y="271.8">the results</text>
-</svg>
-<p>Without a frontend, a program makes a pair of keys. It gives the public one to the backend’s administrator and signs every
-request with the private one, which never leaves its computer. The backend checks that the request is signed by that key,
-is recent, has not been sent before and comes from an allowed network.</p>
-<p><a href="#authentication-and-authorization">Access</a> has the details of both.</p>
+<p>A backend also works with <a href="https://github.com/tergite/tergite-frontend">tergite-frontend</a>, in place of a cloud. For each job
+the backend gives it a token that is good for that job only. The circuits go straight to the backend, which must be reachable.</p>
+<p><a href="#authentication-and-authorization">Access</a> has the details of the last two.</p>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="a-quantum-computer-on-your-laptop"><a class="header" href="#a-quantum-computer-on-your-laptop">A quantum computer on your laptop</a></h1>
 <p>In a quarter of an hour you draw a circuit, simulate it, start a backend with a simulated chip, send the circuit there as a
@@ -845,7 +912,7 @@ server. Make one, with a simulated chip of two qubits:</p>
 </code></pre>
 <p>The new folder <code>sim_2q</code> holds its settings, its chip and a key for you. Start it in another terminal, in the same folder
 and with the same environment active:</p>
-<pre><code class="language-shell background">qrace backend start --host 127.0.0.1 --env-file sim_2q/backend.env
+<pre><code class="language-shell background port-8010">qrace backend start --host 127.0.0.1 --env-file sim_2q/backend.env
 </code></pre>
 <p><code>--host 127.0.0.1</code> keeps it to this computer.</p>
 <h2 id="4-send-it-the-circuit"><a class="header" href="#4-send-it-the-circuit">4. Send it the circuit</a></h2>
@@ -924,7 +991,7 @@ of ten languages, how the libraries make a small backend together.</li>
 </ul>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="what-each-language-can-do"><a class="header" href="#what-each-language-can-do">What each language can do</a></h1>
-<p>The three libraries are written in Rust and offer a C interface. Each language has a package on top of it that reads as
+<p>The libraries are written in Rust and offer a C interface. Each language has a package on top of it that reads as
 that language does: exceptions in Java, promises in JavaScript, errors as values in Go.</p>
 <div class="table-wrapper">
 <table>
@@ -946,7 +1013,8 @@ that language does: exceptions in Java, promises in JavaScript, errors as values
 </tbody>
 </table>
 </div>
-<p>Rust itself has the crate <code>qrace</code>, whose features <code>control</code>, <code>twin</code> and <code>tuner</code> bring in the other parts.</p>
+<p><code>qrace-cloud</code> has <a href="#a-cloud-from-your-language">a page for all languages</a>, as its packages do the same in each.</p>
+<p>Rust itself has the crate <code>qrace</code>, whose features <code>control</code>, <code>twin</code> and <code>tuner</code> bring in the other libraries.</p>
 <!-- Written by tools/check_capabilities.py from capabilities.toml: do not change it here. -->
 <p>Each of the ten languages does all of the following, and a test in each language shows it.</p>
 <h2 id="qrace-sdk-circuits"><a class="header" href="#qrace-sdk-circuits">qrace-sdk: circuits</a></h2>
@@ -996,6 +1064,15 @@ that language does: exceptions in Java, promises in JavaScript, errors as values
 <li>Run chosen steps in a chosen order</li>
 <li>Go on from what an earlier session found</li>
 <li>Analyse a recorded dataset without an instrument</li>
+</ul>
+<h2 id="qrace-cloud-devices-shared-over-the-internet"><a class="header" href="#qrace-cloud-devices-shared-over-the-internet">qrace-cloud: devices shared over the internet</a></h2>
+<ul>
+<li>Ask a cloud for anything that its API does</li>
+<li>Write what a cloud gives into a file, such as all that a job measured</li>
+<li>Say what a cloud refuses, and why</li>
+<li>List what a cloud can be asked</li>
+<li>Start a cloud of one’s own, and stop it</li>
+<li>Make a token for someone without a login</li>
 </ul>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="moving-from-tergite-backend"><a class="header" href="#moving-from-tergite-backend">Moving from tergite-backend</a></h1>
@@ -1149,8 +1226,8 @@ What is sent is the OpenQASM 3 the circuit is, and <a href="https://github.com/q
 it into what a controller plays. qrace knows no instrument.</p>
 <svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 760 300" width="760" height="300" role="img" aria-label="A circuit is built or read from OpenQASM 3. It is drawn, simulated, or fitted to a device and sent to a backend.">
 <style>
-.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
-@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--other:#37424f}}
+.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--cloud:#fbdfe7;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
+@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--cloud:#6b3048;--other:#37424f}}
 .drawing .paper{fill:var(--paper)}
 .drawing text{fill:var(--ink);text-anchor:middle}
 .drawing .name{font-weight:600}
@@ -1164,7 +1241,7 @@ it into what a controller plays. qrace knows no instrument.</p>
 .drawing .halo{stroke:var(--paper);stroke-width:5;paint-order:stroke;stroke-linejoin:round}
 .drawing .on-group{stroke:var(--group)}
 .drawing .sdk{fill:var(--sdk)}.drawing .control{fill:var(--control)}.drawing .tuner{fill:var(--tuner)}
-.drawing .backend{fill:var(--backend)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
+.drawing .backend{fill:var(--backend)}.drawing .cloud{fill:var(--cloud)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
 </style>
 <rect class="paper" width="760" height="300" rx="12" />
 <rect class="box sdk" x="20" y="40" width="180" height="60" rx="8" />
@@ -4755,7 +4832,7 @@ circuit whose <a href="#parameters">parameters</a> have no values is refused bef
 <tr><td><code>job.wait(timeout)</code></td><td>The same, once the job has ended or the time is over</td></tr>
 <tr><td><code>job.result()</code></td><td>What was measured. It waits for the end of the job</td></tr>
 <tr><td><code>job.data()</code>, <code>job.save_data(path)</code></td><td><a href="#the-data-of-a-job">All that was measured</a>, to read here or to keep in a file</td></tr>
-<tr><td><code>job.cancel()</code></td><td>Asks the backend to cancel it. At a frontend, only the program that sent a job can</td></tr>
+<tr><td><code>job.cancel()</code></td><td>Asks the backend to cancel it</td></tr>
 </tbody>
 </table>
 </div>
@@ -4801,8 +4878,8 @@ of the languages.</p>
 </table>
 </div>
 <ul>
-<li><strong>At a frontend, only the program that sent a job gets its data</strong>, as the backend asks for the job’s own token. With
-<a href="#straight-to-a-backend">a key</a>, a program gets the data of every job of its user.</li>
+<li><strong>A program gets the data of every job of its user</strong>, and cancels it, also of one that another program sent. A
+tergite-frontend lets only the program that sent the job do so.</li>
 <li><strong>The file is a <code>.npz</code> file</strong>, as numpy writes them, laid out as
 <a href="https://github.com/qrace-org/qrace/blob/main/qrace-control/docs/src/reference/datasets.md">qrace-control’s datasets</a> are. A tergite-backend keeps HDF5
 files instead: <code>save_data</code> saves one as it is, and <code>data</code> refuses it.</li>
@@ -5793,7 +5870,7 @@ may then be half changed: free it, and use it for nothing else.</li>
 <tr><td><code>qrace_job_result_get_shots(result, &amp;shots)</code>, <code>qrace_job_result_get_circuit_count(result, &amp;count)</code></td><td>How many times each circuit was run, and how many circuits there were.</td></tr>
 <tr><td><code>qrace_job_result_get_counts(result, index, &amp;counts)</code></td><td>What a circuit measured, as a <code>QraceCounts</code>.</td></tr>
 <tr><td><code>qrace_job_result_free(result)</code></td><td>Frees the result of a job.</td></tr>
-<tr><td><code>qrace_get_version(&amp;version)</code></td><td>The version of the library that is loaded, as <code>2027.1.0-rc.3</code>.</td></tr>
+<tr><td><code>qrace_get_version(&amp;version)</code></td><td>The version of the library that is loaded, as <code>2027.1.0-rc.4</code>.</td></tr>
 <tr><td><code>qrace_format_qasm(qasm, &amp;formatted)</code></td><td>A program written the one way the library writes OpenQASM 3, with its comments.</td></tr>
 <tr><td><code>qrace_convert_qasm2(qasm, &amp;converted)</code></td><td>An OpenQASM 2 program <a href="#openqasm-2">as OpenQASM 3</a>, each statement on the line it was on.</td></tr>
 <tr><td><code>qrace_last_error_message()</code></td><td>The message of the calling thread’s last failure, or an empty text. Never null.</td></tr>
@@ -6501,7 +6578,7 @@ public class Bell {
 }
 
 dependencies {
-    implementation("io.github.qrace-org:qrace:2027.1.0-rc.3")
+    implementation("io.github.qrace-org:qrace:2027.1.0-rc.4")
 }
 </code></pre>
 <p>Java asks that a program allows its packages to call a library of C, and warns of it from version 24 on, unless it is
@@ -9215,8 +9292,8 @@ adapter. Applications such as tergite-backend sit a level above and call it; qra
 </ul>
 <svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 760 330" width="760" height="330" role="img" aria-label="A program is parsed into a syntax tree, converted to a schedule, compiled to a timed schedule and then to instructions, which run on a cluster or its twin and give results.">
 <style>
-.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
-@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--other:#37424f}}
+.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--cloud:#fbdfe7;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
+@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--cloud:#6b3048;--other:#37424f}}
 .drawing .paper{fill:var(--paper)}
 .drawing text{fill:var(--ink);text-anchor:middle}
 .drawing .name{font-weight:600}
@@ -9230,7 +9307,7 @@ adapter. Applications such as tergite-backend sit a level above and call it; qra
 .drawing .halo{stroke:var(--paper);stroke-width:5;paint-order:stroke;stroke-linejoin:round}
 .drawing .on-group{stroke:var(--group)}
 .drawing .sdk{fill:var(--sdk)}.drawing .control{fill:var(--control)}.drawing .tuner{fill:var(--tuner)}
-.drawing .backend{fill:var(--backend)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
+.drawing .backend{fill:var(--backend)}.drawing .cloud{fill:var(--cloud)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
 </style>
 <rect class="paper" width="760" height="330" rx="12" />
 <rect class="box plain" x="20" y="24" width="200" height="56" rx="8" />
@@ -14906,7 +14983,7 @@ scripts/build-libraries.sh   # the library and its twin
 }
 
 dependencies {
-    implementation("io.github.qrace-org:qrace-control:2027.1.0-rc.3")
+    implementation("io.github.qrace-org:qrace-control:2027.1.0-rc.4")
 }
 </code></pre>
 <p>It runs on Linux with glibc 2.34 or later (x86_64 or arm64) and on macOS (arm64). Java asks that a program allows its
@@ -16291,7 +16368,7 @@ cluster, and a chip and a wiring of the twin. Free it once none of them uses it.
 <tr><td><code>qrace_control_last_error_line()</code>, <code>qrace_control_last_error_column()</code></td><td>Where in a program that failure is, or 0.</td></tr>
 <tr><td><code>qrace_control_last_error_detail()</code></td><td>What that failure <a href="#what-a-program-is-refused-for">refuses a program for</a>, JSON, or null. The library owns it.</td></tr>
 <tr><td><code>qrace_control_free_string(text)</code></td><td>Frees a string the library returned.</td></tr>
-<tr><td><code>qrace_control_get_version(&amp;version)</code></td><td>The version of the library that is loaded, as <code>2027.1.0-rc.3</code>, which may be another than the one a program was built with.</td></tr>
+<tr><td><code>qrace_control_get_version(&amp;version)</code></td><td>The version of the library that is loaded, as <code>2027.1.0-rc.4</code>, which may be another than the one a program was built with.</td></tr>
 </tbody>
 </table>
 </div>
@@ -16337,7 +16414,7 @@ with its count. A number that may be left out is a pointer, null if it is.</p>
 <tr><td><code>qrace_twin_start(chip, wiring, options, &amp;twin)</code></td><td>Starts a twin of a chip and a wiring, which must fit each other. <code>options</code> is null or a <code>QraceTwinOptions</code>: <code>cluster</code> (null for <code>"cluster"</code>), <code>port</code> (0 for a free one), <code>seed</code> (null for the chip’s), <code>modules</code> and <code>module_count</code> (an array of <code>QraceTwinModule</code>, a <code>slot</code> and a <code>QraceTwinModuleType</code>), <code>idn</code> (null for the default), and <code>other_clusters</code> and <code>other_cluster_count</code> (an array of <code>QraceTwinCluster</code>, a <code>name</code>, a <code>port</code> and <code>modules</code> as above, for <a href="#several-clusters">a twin of several</a>).</td></tr>
 <tr><td><code>qrace_twin_get_addresses(twin, &amp;addresses)</code></td><td>Where it listens, as a <code>QraceTwinAddresses</code>: <code>cluster</code>, <code>HOST:PORT</code>, and <code>rack_count</code> of <code>racks</code>, each a <code>QraceTwinRack</code> of a <code>name</code> and an <code>address</code>, <code>socket://HOST:PORT</code>, and <code>other_cluster_count</code> of <code>other_clusters</code>, each a <code>name</code> and an <code>address</code>. Valid until the twin is stopped.</td></tr>
 <tr><td><code>qrace_twin_stop(twin)</code></td><td>Stops its instruments and frees the handle. Accepts null.</td></tr>
-<tr><td><code>qrace_twin_get_version(&amp;version)</code></td><td>The version of the twin’s library that is loaded, as <code>2027.1.0-rc.3</code>.</td></tr>
+<tr><td><code>qrace_twin_get_version(&amp;version)</code></td><td>The version of the twin’s library that is loaded, as <code>2027.1.0-rc.4</code>.</td></tr>
 </tbody>
 </table>
 </div>
@@ -16902,8 +16979,8 @@ what it measures is analysed in Rust.</p>
 its graph, its analyses and its files. Applications such as tergite-backend call it; it knows nothing of them.</p>
 <svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 760 400" width="760" height="400" role="img" aria-label="A session orders the nodes, runs each through the control library, and keeps what it finds. It gives the device&#39;s values, a file of calibrated gates and the backend&#39;s seed file.">
 <style>
-.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
-@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--other:#37424f}}
+.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--cloud:#fbdfe7;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
+@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--cloud:#6b3048;--other:#37424f}}
 .drawing .paper{fill:var(--paper)}
 .drawing text{fill:var(--ink);text-anchor:middle}
 .drawing .name{font-weight:600}
@@ -16917,7 +16994,7 @@ its graph, its analyses and its files. Applications such as tergite-backend call
 .drawing .halo{stroke:var(--paper);stroke-width:5;paint-order:stroke;stroke-linejoin:round}
 .drawing .on-group{stroke:var(--group)}
 .drawing .sdk{fill:var(--sdk)}.drawing .control{fill:var(--control)}.drawing .tuner{fill:var(--tuner)}
-.drawing .backend{fill:var(--backend)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
+.drawing .backend{fill:var(--backend)}.drawing .cloud{fill:var(--cloud)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
 </style>
 <rect class="paper" width="760" height="400" rx="12" />
 <rect class="box plain" x="20" y="60" width="180" height="76" rx="8" />
@@ -18595,7 +18672,7 @@ scripts/build-library.sh   # for the system this runs on
 }
 
 dependencies {
-    implementation("io.github.qrace-org:qrace-tuner:2027.1.0-rc.3")
+    implementation("io.github.qrace-org:qrace-tuner:2027.1.0-rc.4")
 }
 </code></pre>
 <p>Run a program with <code>--enable-native-access=ALL-UNNAMED</code>, or with <code>qrace.tuner</code> in its place where the package is a
@@ -20986,8 +21063,8 @@ Server in <a href="https://github.com/tergite/tergite-frontend">tergite-frontend
 <h2 id="how-it-fits-in"><a class="header" href="#how-it-fits-in">How it fits in</a></h2>
 <svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 760 400" width="760" height="400" role="img" aria-label="The API takes jobs from MSS and the SDK and keeps them in a database. A heavy worker for each device runs them on its instruments, and light workers make their results ready and tell MSS.">
 <style>
-.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
-@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--other:#37424f}}
+.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--cloud:#fbdfe7;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
+@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--cloud:#6b3048;--other:#37424f}}
 .drawing .paper{fill:var(--paper)}
 .drawing text{fill:var(--ink);text-anchor:middle}
 .drawing .name{font-weight:600}
@@ -21001,7 +21078,7 @@ Server in <a href="https://github.com/tergite/tergite-frontend">tergite-frontend
 .drawing .halo{stroke:var(--paper);stroke-width:5;paint-order:stroke;stroke-linejoin:round}
 .drawing .on-group{stroke:var(--group)}
 .drawing .sdk{fill:var(--sdk)}.drawing .control{fill:var(--control)}.drawing .tuner{fill:var(--tuner)}
-.drawing .backend{fill:var(--backend)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
+.drawing .backend{fill:var(--backend)}.drawing .cloud{fill:var(--cloud)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
 </style>
 <rect class="paper" width="760" height="400" rx="12" />
 <rect class="box other" x="40" y="20" width="200" height="54" rx="8" />
@@ -21063,8 +21140,8 @@ which uploads the job to the backend directly with it.</li>
 <h2 id="a-jobs-journey"><a class="header" href="#a-jobs-journey">A job’s journey</a></h2>
 <svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 900 652" width="900" height="652" role="img" aria-label="How a job goes from the SDK to its results">
 <style>
-.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
-@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--other:#37424f}}
+.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--cloud:#fbdfe7;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
+@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--cloud:#6b3048;--other:#37424f}}
 .drawing .paper{fill:var(--paper)}
 .drawing text{fill:var(--ink);text-anchor:middle}
 .drawing .name{font-weight:600}
@@ -21078,7 +21155,7 @@ which uploads the job to the backend directly with it.</li>
 .drawing .halo{stroke:var(--paper);stroke-width:5;paint-order:stroke;stroke-linejoin:round}
 .drawing .on-group{stroke:var(--group)}
 .drawing .sdk{fill:var(--sdk)}.drawing .control{fill:var(--control)}.drawing .tuner{fill:var(--tuner)}
-.drawing .backend{fill:var(--backend)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
+.drawing .backend{fill:var(--backend)}.drawing .cloud{fill:var(--cloud)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
 </style>
 <rect class="paper" width="900" height="652" rx="12" />
 <path class="line dashed" d="M75 46 L75 640" />
@@ -22025,7 +22102,8 @@ public key, which MSS decrypts before handing it to the user:</p>
 }'
 </code></pre>
 <ul>
-<li>Through MSS, you can also delete a job you submitted (or if you are admin)</li>
+<li>Through MSS, you can also delete a job you submitted (or if you are admin). One that the device runs at that moment is
+refused with 409, also if it is cancelled: how long it ran is known only afterwards.</li>
 </ul>
 <pre><code class="language-shell">curl -L -X DELETE 'http://127.0.0.1:8010/jobs/17be2242-ebd1-46c4-b249-8bbe018d321c' \
 -H 'x-mss-request-id: 5655b4b8-a589-4b8b-89eb-5204625c141a' \
@@ -22452,8 +22530,8 @@ is left of their booking”.</p>
 moving it from the queued step to the working step.</p>
 <svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 760 372" width="760" height="372" role="img" aria-label="A job goes from PRE_PROC_Q through PRE_PROC_W, EXEC_Q, EXEC_W, PST_PROC_Q and PST_PROC_W to FINAL_W. An error or a timeout at a working step fails it.">
 <style>
-.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
-@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--other:#37424f}}
+.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--cloud:#fbdfe7;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
+@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--cloud:#6b3048;--other:#37424f}}
 .drawing .paper{fill:var(--paper)}
 .drawing text{fill:var(--ink);text-anchor:middle}
 .drawing .name{font-weight:600}
@@ -22467,7 +22545,7 @@ moving it from the queued step to the working step.</p>
 .drawing .halo{stroke:var(--paper);stroke-width:5;paint-order:stroke;stroke-linejoin:round}
 .drawing .on-group{stroke:var(--group)}
 .drawing .sdk{fill:var(--sdk)}.drawing .control{fill:var(--control)}.drawing .tuner{fill:var(--tuner)}
-.drawing .backend{fill:var(--backend)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
+.drawing .backend{fill:var(--backend)}.drawing .cloud{fill:var(--cloud)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
 </style>
 <rect class="paper" width="760" height="372" rx="12" />
 <rect class="box other" x="610" y="130" width="134" height="56" rx="8" />
@@ -22550,8 +22628,8 @@ something, so a light worker serves every device fairly. It waits only when no d
 anything to do.</p>
 <svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 760 560" width="760" height="560" role="img" aria-label="For each device in turn a worker sends the kept events and fails overdue jobs, then takes the first of these: a job to postprocess, one to execute, one to preprocess, a recalibration. With nothing to do anywhere, it waits.">
 <style>
-.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
-@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--other:#37424f}}
+.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--cloud:#fbdfe7;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
+@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--cloud:#6b3048;--other:#37424f}}
 .drawing .paper{fill:var(--paper)}
 .drawing text{fill:var(--ink);text-anchor:middle}
 .drawing .name{font-weight:600}
@@ -22565,7 +22643,7 @@ anything to do.</p>
 .drawing .halo{stroke:var(--paper);stroke-width:5;paint-order:stroke;stroke-linejoin:round}
 .drawing .on-group{stroke:var(--group)}
 .drawing .sdk{fill:var(--sdk)}.drawing .control{fill:var(--control)}.drawing .tuner{fill:var(--tuner)}
-.drawing .backend{fill:var(--backend)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
+.drawing .backend{fill:var(--backend)}.drawing .cloud{fill:var(--cloud)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
 </style>
 <rect class="paper" width="760" height="560" rx="12" />
 <rect class="box group" x="16" y="16" width="520" height="456" rx="12" />
@@ -22640,8 +22718,8 @@ check and the claim of a kept MSS event.</li>
 failed, oldest first. Every one of them has an <code>estimated_duration</code> from preprocessing.</p>
 <svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 760 500" width="760" height="500" role="img" aria-label="In an active booking the booker&#39;s oldest job that fits runs. If there is none, others&#39; jobs run only once the booker has been idle long enough. Before the next booking, only jobs that end before it run.">
 <style>
-.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
-@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--other:#37424f}}
+.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--cloud:#fbdfe7;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
+@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--cloud:#6b3048;--other:#37424f}}
 .drawing .paper{fill:var(--paper)}
 .drawing text{fill:var(--ink);text-anchor:middle}
 .drawing .name{font-weight:600}
@@ -22655,7 +22733,7 @@ failed, oldest first. Every one of them has an <code>estimated_duration</code> f
 .drawing .halo{stroke:var(--paper);stroke-width:5;paint-order:stroke;stroke-linejoin:round}
 .drawing .on-group{stroke:var(--group)}
 .drawing .sdk{fill:var(--sdk)}.drawing .control{fill:var(--control)}.drawing .tuner{fill:var(--tuner)}
-.drawing .backend{fill:var(--backend)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
+.drawing .backend{fill:var(--backend)}.drawing .cloud{fill:var(--cloud)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
 </style>
 <rect class="paper" width="760" height="500" rx="12" />
 <rect class="box other" x="230" y="16" width="300" height="44" rx="8" />
@@ -22730,8 +22808,8 @@ and sends each worker an empty datagram, always after committing the change. The
 drains every datagram that arrived, so a burst of wake-ups costs one pass.</p>
 <svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 800 462" width="800" height="462" role="img" aria-label="How the API and the workers wake each other">
 <style>
-.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
-@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--other:#37424f}}
+.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--cloud:#fbdfe7;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
+@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--cloud:#6b3048;--other:#37424f}}
 .drawing .paper{fill:var(--paper)}
 .drawing text{fill:var(--ink);text-anchor:middle}
 .drawing .name{font-weight:600}
@@ -22745,7 +22823,7 @@ drains every datagram that arrived, so a burst of wake-ups costs one pass.</p>
 .drawing .halo{stroke:var(--paper);stroke-width:5;paint-order:stroke;stroke-linejoin:round}
 .drawing .on-group{stroke:var(--group)}
 .drawing .sdk{fill:var(--sdk)}.drawing .control{fill:var(--control)}.drawing .tuner{fill:var(--tuner)}
-.drawing .backend{fill:var(--backend)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
+.drawing .backend{fill:var(--backend)}.drawing .cloud{fill:var(--cloud)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
 </style>
 <rect class="paper" width="800" height="462" rx="12" />
 <path class="line dashed" d="M100 46 L100 450" />
@@ -22961,8 +23039,8 @@ The socket stays open.</p>
 <h2 id="the-connections"><a class="header" href="#the-connections">The connections</a></h2>
 <svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 760 290" width="760" height="290" role="img" aria-label="Each process of the backend that serves the device loke has a socket of its own to MSS.">
 <style>
-.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
-@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--other:#37424f}}
+.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--cloud:#fbdfe7;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
+@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--cloud:#6b3048;--other:#37424f}}
 .drawing .paper{fill:var(--paper)}
 .drawing text{fill:var(--ink);text-anchor:middle}
 .drawing .name{font-weight:600}
@@ -22976,7 +23054,7 @@ The socket stays open.</p>
 .drawing .halo{stroke:var(--paper);stroke-width:5;paint-order:stroke;stroke-linejoin:round}
 .drawing .on-group{stroke:var(--group)}
 .drawing .sdk{fill:var(--sdk)}.drawing .control{fill:var(--control)}.drawing .tuner{fill:var(--tuner)}
-.drawing .backend{fill:var(--backend)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
+.drawing .backend{fill:var(--backend)}.drawing .cloud{fill:var(--cloud)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
 </style>
 <rect class="paper" width="760" height="290" rx="12" />
 <rect class="box group" x="16" y="16" width="330" height="260" rx="12" />
@@ -23020,7 +23098,8 @@ has closed, as when MSS restarts, so that MSS counts the device online again wit
 <code>QRACE_BACKEND_MSS_MAX_RECONNECTION_DELAY</code>, or once a job or recalibration the worker is busy with
 ends. Its attempts follow the kept events’ (below).</li>
 <li><strong>The URL</strong> is <code>QRACE_BACKEND_MSS_DEVICE_EVENTS_ENDPOINT</code>. By default it is <code>ws://</code> (or <code>wss://</code> for an
-<code>https</code> MSS) on the host and port of <code>QRACE_BACKEND_MSS_MACHINE_ROOT_URL</code>, path <code>/devices/ws/&lt;prefix&gt;</code>.</li>
+<code>https</code> MSS) on the host and port of <code>QRACE_BACKEND_MSS_MACHINE_ROOT_URL</code>, path <code>/devices/ws/&lt;prefix&gt;</code>. With
+<code>QRACE_BACKEND_CLOUD_URL</code>, it is <a href="#sharing-a-device-through-a-cloud">the cloud’s</a>.</li>
 <li><strong>The handshake is signed</strong> with the backend’s private key (<code>QRACE_BACKEND_PRIVATE_KEY_FILE</code>). See
 <a href="#how-mss-authenticates-backends">auth.md</a> for the headers and what MSS checks. A
 refused handshake counts as a failed connection attempt.</li>
@@ -23033,8 +23112,8 @@ offline within 90 s. See tergite-frontend’s DESIGN.md.</li>
 connection drops before the reply, it reconnects and sends the same event again.</p>
 <svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 760 424" width="760" height="424" role="img" aria-label="How an event is sent again when the connection drops">
 <style>
-.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
-@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--other:#37424f}}
+.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--cloud:#fbdfe7;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
+@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--cloud:#6b3048;--other:#37424f}}
 .drawing .paper{fill:var(--paper)}
 .drawing text{fill:var(--ink);text-anchor:middle}
 .drawing .name{font-weight:600}
@@ -23048,7 +23127,7 @@ connection drops before the reply, it reconnects and sends the same event again.
 .drawing .halo{stroke:var(--paper);stroke-width:5;paint-order:stroke;stroke-linejoin:round}
 .drawing .on-group{stroke:var(--group)}
 .drawing .sdk{fill:var(--sdk)}.drawing .control{fill:var(--control)}.drawing .tuner{fill:var(--tuner)}
-.drawing .backend{fill:var(--backend)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
+.drawing .backend{fill:var(--backend)}.drawing .cloud{fill:var(--cloud)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
 </style>
 <rect class="paper" width="760" height="424" rx="12" />
 <path class="line dashed" d="M190 46 L190 412" />
@@ -23129,8 +23208,8 @@ call. The switch is still recorded, and the route answers 504.</li>
 </ul>
 <svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 759 500" width="759" height="500" role="img" aria-label="How events are kept while MSS cannot be reached">
 <style>
-.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
-@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--other:#37424f}}
+.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--cloud:#fbdfe7;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
+@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--cloud:#6b3048;--other:#37424f}}
 .drawing .paper{fill:var(--paper)}
 .drawing text{fill:var(--ink);text-anchor:middle}
 .drawing .name{font-weight:600}
@@ -23144,7 +23223,7 @@ call. The switch is still recorded, and the route answers 504.</li>
 .drawing .halo{stroke:var(--paper);stroke-width:5;paint-order:stroke;stroke-linejoin:round}
 .drawing .on-group{stroke:var(--group)}
 .drawing .sdk{fill:var(--sdk)}.drawing .control{fill:var(--control)}.drawing .tuner{fill:var(--tuner)}
-.drawing .backend{fill:var(--backend)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
+.drawing .backend{fill:var(--backend)}.drawing .cloud{fill:var(--cloud)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
 </style>
 <rect class="paper" width="759" height="500" rx="12" />
 <path class="line dashed" d="M126.5 46 L126.5 488" />
@@ -23202,6 +23281,66 @@ removed in one release: it is deprecated for one release first.</li>
 (its <code>dev/openapi/sync.sh</code>), regenerates its models and stores the field; then the SDK
 regenerates its models.</li>
 </ul>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="sharing-a-device-through-a-cloud"><a class="header" href="#sharing-a-device-through-a-cloud">Sharing a device through a cloud</a></h1>
+<p>A <a href="https://github.com/qrace-org/qrace/tree/main/qrace-cloud"><code>qrace-cloud</code></a> shares devices over the internet. The backend
+connects to it, and it never connects to the backend, so the laboratory opens no port.</p>
+<pre><code>  the laboratory                                     the internet
+  qrace-backend ──── events ──────────────────────►  qrace-cloud
+                ──── the link, opened from here ──►
+                ◄─── requests, over the link ─────
+</code></pre>
+<ul>
+<li><strong>Events</strong> say what the device is and how its jobs go, as <a href="#talking-to-mss">they do to MSS</a>.</li>
+<li><strong>The link</strong> is one more websocket, on which the cloud sends requests: a job, a booking, a cancellation. They are the
+requests that MSS makes over HTTP, <a href="#authentication-and-authorization">signed in the same way</a>, and the same API answers them by the same rules. A
+request that the cloud did not sign gets nothing.</li>
+</ul>
+<h2 id="set-it-up"><a class="header" href="#set-it-up">Set it up</a></h2>
+<ol>
+<li>
+<p>Give the cloud’s administrator the device’s name, <code>QRACE_BACKEND_DEFAULT_PREFIX</code>, and the public half of its key:</p>
+<pre><code class="language-shell">openssl pkey -in private-backend-key.pem -pubout -out loke.pem
+</code></pre>
+</li>
+<li>
+<p>Save the cloud’s public key, and name it and the cloud in the device’s settings:</p>
+<pre><code class="language-shell">curl https://cloud.example.com/api/v1/public-key -o public-cloud-key.pem
+</code></pre>
+<pre><code class="language-shell">QRACE_BACKEND_CLOUD_URL=https://cloud.example.com/api/v1
+QRACE_BACKEND_MSS_PUBLIC_KEY_PATH=public-cloud-key.pem
+</code></pre>
+</li>
+<li>
+<p>Restart the backend. Its log says <code>loke is linked to its cloud</code>.</p>
+</li>
+</ol>
+<p>A link that is lost is opened again after a second, and then ever later, up to <code>QRACE_BACKEND_MSS_MAX_RECONNECTION_DELAY</code>.
+A cloud without <code>https</code> is refused, but for one on the same machine.</p>
+<p>A device has one frontend: this cloud, or a tergite-frontend.</p>
+<h2 id="what-the-cloud-can-do"><a class="header" href="#what-the-cloud-can-do">What the cloud can do</a></h2>
+<p>A backend believes its cloud, as it would tergite-frontend. The cloud says who a user is, whether they are an administrator and
+whether they may send pulses. So whoever runs the cloud, or breaks into it, can</p>
+<ul>
+<li>run any job, with pulses too, within the limits of the device’s configuration,</li>
+<li>see every job and what it measured, and cancel and delete it, also those of <a href="#authentication-and-authorization">clients with keys</a>,</li>
+<li>see and cancel every booking,</li>
+<li>make and delete users, and make them administrators of the device,</li>
+<li>switch the device off and on, and recalibrate it.</li>
+</ul>
+<p>It gets nothing else of the laboratory: it reaches this API only, and no other program or file. Connect a device only to a
+cloud whose operators you would let do this.</p>
+<p>To end it, take <code>QRACE_BACKEND_CLOUD_URL</code> out, name another key in <code>QRACE_BACKEND_MSS_PUBLIC_KEY_PATH</code>, as the backend believes
+whatever that key has signed, and restart the backend.</p>
+<h2 id="what-goes-over-the-link"><a class="header" href="#what-goes-over-the-link">What goes over the link</a></h2>
+<p>A text message is the head of a request, or of its answer, in JSON:</p>
+<pre><code class="language-json">{"id": "8d1f…", "method": "GET", "path": "/loke/jobs/52e7…", "headers": {"x-mss-user-id": "…"}}
+{"id": "8d1f…", "status": 200, "headers": {"content-type": "application/json"}}
+</code></pre>
+<p>Its body follows in binary messages: the 16 bytes of the id, then a piece of 64 KiB at most. A message with the id alone ends
+the body, and there is one also if the body is empty. The messages of several requests may be mixed. An answer that has no
+end broke off, and is not to be used. Each side ends a websocket on which it has heard nothing for a minute; the backend
+sends a ping every 20 seconds.</p>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="what-moving-to-rust-gained-and-cost"><a class="header" href="#what-moving-to-rust-gained-and-cost">What moving to Rust gained and cost</a></h1>
 <p>The backend was rewritten from Python into Rust. This page records what that
@@ -23430,6 +23569,524 @@ interrupt it.</li>
 <li>The proxy to MSS comes from the environment only, not the macOS system settings.</li>
 </ul>
 <div style="break-before: page; page-break-before: always;"></div>
+<h1 id="design-3"><a class="header" href="#design-3">Design</a></h1>
+<p><code>qrace-cloud</code> shares the devices of several <code>qrace-backend</code>s over the internet. People sign in to it, and send it circuits
+from their programs. It gives each circuit to the backend of the device it is for, and keeps the results.</p>
+<svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 760 330" width="760" height="330" role="img" aria-label="People in browsers, their programs and the backends of the devices all connect to the cloud. It keeps people, projects and jobs in a database, and circuits and results in files.">
+<style>
+.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--cloud:#fbdfe7;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
+@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--cloud:#6b3048;--other:#37424f}}
+.drawing .paper{fill:var(--paper)}
+.drawing text{fill:var(--ink);text-anchor:middle}
+.drawing .name{font-weight:600}
+.drawing .soft{fill:var(--soft);font-size:12px}
+.drawing .left{text-anchor:start}
+.drawing .box{stroke:var(--line);stroke-width:1}
+.drawing .group{fill:var(--group);stroke:var(--edge)}
+.drawing .line{fill:none;stroke:var(--line);stroke-width:1.6}
+.drawing .dashed{stroke-dasharray:5 4}
+.drawing .tip{fill:var(--line)}
+.drawing .halo{stroke:var(--paper);stroke-width:5;paint-order:stroke;stroke-linejoin:round}
+.drawing .on-group{stroke:var(--group)}
+.drawing .sdk{fill:var(--sdk)}.drawing .control{fill:var(--control)}.drawing .tuner{fill:var(--tuner)}
+.drawing .backend{fill:var(--backend)}.drawing .cloud{fill:var(--cloud)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
+</style>
+<rect class="paper" width="760" height="330" rx="12" />
+<rect class="box other" x="20" y="30" width="190" height="56" rx="8" />
+<text class="name" x="115" y="54">A browser</text>
+<text class="soft" x="115" y="72">signed in, by a provider</text>
+<rect class="box sdk" x="20" y="130" width="190" height="56" rx="8" />
+<text class="name" x="115" y="154">A program</text>
+<text class="soft" x="115" y="172">with a token</text>
+<rect class="box group" x="270" y="16" width="220" height="298" rx="12" />
+<text class="name left" x="284" y="38">qrace-cloud</text>
+<rect class="box cloud" x="290" y="52" width="180" height="134" rx="8" />
+<text class="name" x="380" y="97">The API</text>
+<text class="soft" x="380" y="115">who may do what,</text>
+<text class="soft" x="380" y="133">limits, bookings,</text>
+<text class="soft" x="380" y="151">requests, notices</text>
+<rect class="box plain" x="290" y="206" width="180" height="44" rx="8" />
+<text class="name" x="380" y="224">The database</text>
+<text class="soft" x="380" y="242">people, projects, jobs</text>
+<rect class="box plain" x="290" y="258" width="180" height="44" rx="8" />
+<text class="name" x="380" y="276">Files</text>
+<text class="soft" x="380" y="294">circuits and results</text>
+<rect class="box group" x="550" y="16" width="194" height="104" rx="12" />
+<text class="name left" x="564" y="38">A laboratory</text>
+<rect class="box backend" x="566" y="48" width="162" height="56" rx="8" />
+<text class="name" x="647" y="72">qrace-backend</text>
+<text class="soft" x="647" y="90">and its devices</text>
+<rect class="box group" x="550" y="134" width="194" height="104" rx="12" />
+<text class="name left" x="564" y="156">Another</text>
+<rect class="box backend" x="566" y="166" width="162" height="56" rx="8" />
+<text class="name" x="647" y="190">qrace-backend</text>
+<text class="soft" x="647" y="208">and its devices</text>
+<path class="line" d="M210 58 L290 58" />
+<path class="tip" d="M290 58 L281 62.5 L281 53.5Z" />
+<path class="line" d="M210 158 L290 158" />
+<path class="tip" d="M290 158 L281 162.5 L281 153.5Z" />
+<path class="line" d="M566 76 L470 76" />
+<path class="tip" d="M470 76 L479 71.5 L479 80.5Z" />
+<path class="line" d="M566 194 L518 194 L518 150 L470 150" />
+<path class="tip" d="M470 150 L479 145.5 L479 154.5Z" />
+<path class="line" d="M380 186 L380 206" />
+<path class="tip" d="M380 206 L375.5 197 L384.5 197Z" />
+<path class="tip" d="M380 186 L384.5 195 L375.5 195Z" />
+<text class="soft" x="647" y="272">Every arrow is a connection,</text>
+<text class="soft" x="647" y="290">from the one who opens it</text>
+</svg>
+<h2 id="who-opens-a-connection-to-whom"><a class="header" href="#who-opens-a-connection-to-whom">Who opens a connection to whom</a></h2>
+<p>Everyone connects to the cloud, and the cloud to no one. A laboratory’s backend connects out to it, so the laboratory opens
+no port and its network stays closed. Circuits and results pass through the cloud.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Who</th><th>Shows who they are with</th></tr>
+</thead>
+<tbody>
+<tr><td>A person in a browser</td><td>a login with their organization, over OAuth2 or OpenID. The cloud keeps no password</td></tr>
+<tr><td>A person’s program</td><td>a token, which they made in their browser, for one project</td></tr>
+<tr><td>A backend</td><td>a signature with its device’s key, which is taken once, for five minutes</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="people-projects-and-tokens"><a class="header" href="#people-projects-and-tokens">People, projects and tokens</a></h2>
+<ul>
+<li>A <strong>user</strong> is someone who has signed in. An <strong>administrator</strong> may do everything, and makes others administrators.</li>
+<li>A <strong>project</strong> has members, one of whom is its owner, and seconds on the devices, which its jobs use up. Its owner decides on
+its members, and an administrator on its time. Each user has a project of their own as well.</li>
+<li>A <strong>token</strong> of a user is for one project: it runs its jobs, and sees the devices and their bookings. One that is for no project does what its user
+may do, for scripts; but neither makes other tokens.</li>
+</ul>
+<h2 id="devices-1"><a class="header" href="#devices-1">Devices</a></h2>
+<p>The backend of a device opens two kinds of WebSockets:</p>
+<ul>
+<li><strong>Its events</strong>, at <code>/api/v1/devices/ws/&lt;device&gt;</code>. They say what the device is, what its last calibration found, whether it is
+switched off, and how its jobs go. The cloud answers each. A backend sends one again until it is answered, so one that comes
+twice does nothing the second time.</li>
+<li><strong>Its link</strong>, at <code>/api/v1/devices/links/&lt;device&gt;</code>. On it the cloud sends requests, which the backend answers as if they had
+come over HTTP. The cloud signs each with its own key, so a backend does nothing that its cloud did not ask.</li>
+</ul>
+<p>A device is <strong>online</strong> while it has a link and is not switched off. A link on which nothing was heard for a minute is lost, and
+the backend opens another. What was asked meanwhile may or may not have been done, so whoever asked must be able to ask again.</p>
+<p>What goes over them is described <a href="#sharing-a-device-through-a-cloud">with the backend</a>. A cloud is one process, since a link
+belongs to the process it was opened to.</p>
+<h2 id="jobs-1"><a class="header" href="#jobs-1">Jobs</a></h2>
+<p>A job is some circuits for one device, and what they measured.</p>
+<ol>
+<li>A program asks for a job, with a token for a project that has time left. It gets the job’s id, the address to send the
+circuits to, and a token that is for this job alone.</li>
+<li>It sends the file with the circuits there. The cloud keeps the file, asks the backend for leave to send the job, and
+sends it. If the device does not run such circuits, the program hears why at once.</li>
+<li>The backend tells how the job goes, and at last what it measured. The seconds that the job ran are taken from the
+project’s, once. The last job of a project may take more than is left.</li>
+<li>The cloud fetches the file with every shot and signal from the backend, and keeps it.</li>
+</ol>
+<p>Nobody knows beforehand how long a job runs. So a project has at most one job that has not ended, and one more for every ten
+seconds that it has left. Nor does a device charge for more time than has passed: all that it ran since a job was sent to it
+took no longer than that. What it may do is looked at again when a job is sent to its device: if its time has run out or its
+user is no member any more, the job fails.</p>
+<p>Any step may break off, so each may be done twice without harm:</p>
+<ul>
+<li><strong>The device is offline</strong>: the job waits, for a week at most, and is sent when the device has a link again.</li>
+<li><strong>The answer to a delivery is lost</strong>: the cloud sends the job again, and the backend says that it has it.</li>
+<li><strong>A backend says nothing of a job for ten minutes</strong>: the cloud asks after it.</li>
+<li><strong>A job has ended</strong>: it stays as it ended, whatever its device tells later.</li>
+</ul>
+<p>People see their own jobs, and an administrator sees all. The token of a project shows its user’s jobs of that project.
+Whoever deletes a job deletes it at its device too. The files are in the folder <code>jobs</code> of <code>server.folder</code>. A project whose files
+have more than <code>limits.max_project_bytes</code> gets no further job until some are deleted.</p>
+<h2 id="bookings-and-upkeep"><a class="header" href="#bookings-and-upkeep">Bookings and upkeep</a></h2>
+<p>A backend keeps the bookings of its device, and its rules hold; the cloud passes on who asks. Only someone with a project
+that has time left may book, and only for the next days, or anyone who can sign in could keep a device from the others. Everyone sees when a device is
+booked, and only the one who booked it and administrators see by whom.</p>
+<p>Administrators switch a device off and on, and say when it is calibrated. Each is noted in the table <code>audit</code>.</p>
+<p>All of this needs the device to have a link: what cannot be asked now is refused, and does not wait.</p>
+<h2 id="requests-and-notices"><a class="header" href="#requests-and-notices">Requests and notices</a></h2>
+<p>Who has no right to something asks for it: a project, more time, leave to send pulses, or a place in a project. An
+administrator decides, or for a place the owner of the project. To grant a request does what it asks for, in the same step, so a
+granted project is there. A user asks for at most 20 things a day, as each is a mail to someone.</p>
+<p>People are told what concerns them: a request that waits for them, what became of their own, that they are in a project now or
+no longer, that a project of theirs has little time left, and what an administrator announces. They read it at
+<code>/api/v1/notices</code>, and get it by mail too if the cloud has a mail server and they have not refused mail of that kind.</p>
+<p>A mail waits in the database until the server takes it. One that it does not take is tried five times within half an hour.</p>
+<p>A page that is open need not ask again and again: <code>/api/v1/events</code> tells what has changed, as server-sent events. An event says
+only what to ask for again, so nothing is shown there that the one who listens may not see.</p>
+<h2 id="privacy"><a class="header" href="#privacy">Privacy</a></h2>
+<p>The cloud says at <code>/api/v1/privacy</code> who is responsible for what it holds about people, and how long it holds it. A user gets
+all of it about themselves at <code>/api/v1/me/data</code>, and deletes it with <code>DELETE /api/v1/me</code>, in a browser only. An administrator
+can delete a user too.</p>
+<p>Who is deleted is shut out first. Then go their jobs with the files, the project that is only theirs, and all else that has
+their name. Each device is asked to forget them as well: it cancels their jobs that have not ended and deletes their bookings
+to come. What it has of the others stays without their name until it deletes them by its own settings, after 14 days unless
+its operators chose otherwise. A device that is offline is asked when it is back. Whatever breaks off is done again within the hour.</p>
+<p>The owner of a project that others may need gives it to another member first, and the last administrator stays. What was
+changed and by which id stays in the table <code>audit</code> for its time, where the id leads to nobody any more.</p>
+<p>An operator chooses how long the cloud keeps things: <a href="#privacy-1">accounts that nobody uses</a>, jobs, requests,
+notices and the audit.</p>
+<h2 id="statistics"><a class="header" href="#statistics">Statistics</a></h2>
+<p><code>/api/v1/statistics/jobs</code> tells an administrator, or a program with the token of one, what the jobs did: on which device,
+when, for how long, with how many circuits and shots, and how it ended. It tells neither whose they were nor what they ran. A
+random name stands for each user and project, by which the jobs of one belong together, and goes with them when they are
+deleted. A user can choose to have none, with <code>PUT /api/v1/me/statistics</code>.</p>
+<p>The jobs come in the order in which they last changed, so a program that asks again from its last row gets what is new or
+has changed since. What a user deletes comes no more, but a program keeps what it has.</p>
+<h2 id="safe-on-the-open-internet"><a class="header" href="#safe-on-the-open-internet">Safe on the open internet</a></h2>
+<ul>
+<li><strong>Encrypted, or on one machine only.</strong> A cloud whose address is without <code>https</code> refuses to listen to other machines. A
+proxy in front has the certificate.</li>
+<li><strong>Limits.</strong> Each address may ask so many times a minute, with bodies of a limited size, and each request has a limited
+time.</li>
+<li><strong>Whom a request is from</strong> is believed of the proxies in <code>server.trusted_proxies</code> only.</li>
+<li><strong>The log</strong> has each request’s address, method and path, but not what follows the <code>?</code>, which may be a secret. An address is
+personal data: keep the log no longer than you need it.</li>
+<li><strong>A stolen database opens nothing.</strong> Of tokens and sessions it has only hashes, and the cloud’s key is a file beside it.</li>
+<li><strong>A laboratory that is taken over speaks for its own devices only.</strong> Each has a key of its own.</li>
+<li><strong>Other sites cannot act for a user.</strong> A change that a browser asks for has to come from the cloud’s own address, and a login
+has to end in the browser where it began.</li>
+<li><strong>What one may not see is not there.</strong> The answer is that of something that does not exist. A test asks every route
+without signing in, and another asks for each thing that the cloud has of one user as a second one. Of bookings the
+device’s backend says whose they are.</li>
+<li><strong>Who changed what</strong> is in the table <code>audit</code>.</li>
+<li><strong>Its own faults are not told</strong> to the one who asks. They are in the log.</li>
+</ul>
+<h2 id="the-api-3"><a class="header" href="#the-api-3">The API</a></h2>
+<p>It is below <code>/api/v1</code>, and describes itself in OpenAPI at <code>/api/v1/openapi.json</code>. The description is also in the repository,
+in <code>openapi/openapi.json</code>, where a test keeps it right.</p>
+<p><code>server.pages</code> may name a folder of web pages, which are served beside the API and use nothing else. The official ones will
+be a project of their own, <code>qrace-ui</code>.</p>
+<h2 id="its-parts"><a class="header" href="#its-parts">Its parts</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Folder</th><th>Crate</th><th>What it does</th></tr>
+</thead>
+<tbody>
+<tr><td><code>crates/cloud</code></td><td><code>qrace-cloud</code></td><td>The library and the program: configuration, limits, the API</td></tr>
+<tr><td><code>crates/client</code></td><td><code>qrace-cloud-client</code></td><td>What a program calls to use a cloud: every operation of the API by its name</td></tr>
+<tr><td><code>crates/interface/c</code></td><td><code>qrace-cloud-ffi</code></td><td>The C interface, from which the wrappers of the other languages are generated</td></tr>
+<tr><td><code>bindings/python</code></td><td><code>qrace-cloud-python</code></td><td>The Python package, which has the program too</td></tr>
+<tr><td><code>bindings/javascript</code> and the others</td><td></td><td>The packages of the other languages, each with its generated layer</td></tr>
+<tr><td><code>pkg</code></td><td></td><td>The package for Debian and Ubuntu, with the service</td></tr>
+<tr><td><code>crates/services/accounts</code></td><td><code>qrace-cloud-accounts</code></td><td>Users, logins, projects and tokens</td></tr>
+<tr><td><code>crates/services/devices</code></td><td><code>qrace-cloud-devices</code></td><td>Devices, calibrations and the links to their backends</td></tr>
+<tr><td><code>crates/services/jobs</code></td><td><code>qrace-cloud-jobs</code></td><td>Jobs, their files, and their way to a device and back</td></tr>
+<tr><td><code>crates/services/notices</code></td><td><code>qrace-cloud-notices</code></td><td>What people are told, and its mail</td></tr>
+<tr><td><code>crates/libs/db</code></td><td><code>qrace-cloud-db</code></td><td>The database and its tables, in SQLite or PostgreSQL</td></tr>
+<tr><td><code>crates/libs/test-db</code></td><td><code>qrace-cloud-test-db</code></td><td>A database for each test</td></tr>
+<tr><td><code>crates/libs/test-login</code></td><td><code>qrace-cloud-test-login</code></td><td>A provider that signs in whom a test says</td></tr>
+</tbody>
+</table>
+</div>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="a-device-for-others-to-use"><a class="header" href="#a-device-for-others-to-use">A device for others to use</a></h1>
+<p>In ten minutes you start a cloud and a backend with a simulated chip on your own computer, connect the two, and send a circuit
+through the cloud as someone who has only a token. A real cloud is set up in the same steps, on a server of its own.</p>
+<p>You need what <a href="#a-quantum-computer-on-your-laptop">the first tutorial</a> needs, and <code>curl</code>.</p>
+<h2 id="1-install-and-make-a-device"><a class="header" href="#1-install-and-make-a-device">1. Install, and make a device</a></h2>
+<pre><code class="language-shell">python3 -m venv qrace-sharing
+. qrace-sharing/bin/activate
+pip install "qrace[all]"
+qrace backend provision sim_2q --device sim_2q --folder .
+</code></pre>
+<p>The new folder <code>sim_2q</code> holds the settings of a backend and its keys.</p>
+<h2 id="2-start-a-cloud"><a class="header" href="#2-start-a-cloud">2. Start a cloud</a></h2>
+<p>A cloud needs to know its address, where its database is, and the public key of each device that it shares. Save this as
+<code>cloud.toml</code>:</p>
+<pre><code class="language-toml">server = { url = "http://127.0.0.1:8012", folder = "cloud-files" }
+database.url = "sqlite://cloud.db"
+
+[accounts]
+admins = ["ada@example.com"]
+# The seconds on the devices that each new user gets.
+qpu_seconds = 60
+
+[[devices]]
+name = "sim_2q"
+public_key = "sim_2q/public-backend-key.pem"
+</code></pre>
+<p>Start it in another terminal, in the same folder and with the same environment active:</p>
+<pre><code class="language-shell background port-8012">qrace cloud start
+</code></pre>
+<h2 id="3-connect-the-backend"><a class="header" href="#3-connect-the-backend">3. Connect the backend</a></h2>
+<p>The backend needs the address of the cloud, and the cloud’s public key in place of the one it was made with:</p>
+<pre><code class="language-shell">curl --silent --fail --output sim_2q/public-mss-key.pem http://127.0.0.1:8012/api/v1/public-key
+echo "QRACE_BACKEND_CLOUD_URL=http://127.0.0.1:8012/api/v1" &gt;&gt; sim_2q/backend.env
+</code></pre>
+<p>Start it in a third terminal:</p>
+<pre><code class="language-shell background port-8010">qrace backend start --host 127.0.0.1 --env-file sim_2q/backend.env
+</code></pre>
+<p>It connects to the cloud, and never the other way round. So a laboratory opens no port to the internet.</p>
+<h2 id="4-send-a-circuit-through-the-cloud"><a class="header" href="#4-send-a-circuit-through-the-cloud">4. Send a circuit through the cloud</a></h2>
+<p>People sign in to a cloud with their university or company, and make a token for their programs. This cloud has no such login
+yet, so whoever runs it makes the token:</p>
+<pre><code class="language-shell">qrace cloud token bob@example.com &gt; bob.token
+</code></pre>
+<p>Save this as <code>share.py</code>:</p>
+<pre><code class="language-python">import time
+from pathlib import Path
+
+from qrace import Provider, QuantumCircuit, transpile
+from qrace.cloud import Cloud
+
+url = "http://127.0.0.1:8012"
+token = Path("bob.token").read_text().strip()
+
+cloud = Cloud(url, token)
+while not cloud.call("get_device", name="sim_2q")["is_online"]:
+    time.sleep(0.5)
+
+backend = Provider(f"{url}/api/v1", token).get_backend("sim_2q")
+circuit = QuantumCircuit(2).h(0).cx(0, 1).measure_all()
+job = backend.run(transpile(circuit, backend.target()).circuit, shots=1000)
+print(job.result().get_counts())
+</code></pre>
+<pre><code class="language-shell">python share.py
+</code></pre>
+<pre><code class="language-text">{'00': 473, '01': 15, '10': 19, '11': 493}
+</code></pre>
+<p>Bob never talked to the backend, and the backend does not know him. The cloud passed the circuit on, kept the result, and took
+the time that it ran from the project that is only his.</p>
+<h2 id="5-look-after-it"><a class="header" href="#5-look-after-it">5. Look after it</a></h2>
+<p>An administrator does the rest: gives projects more time, announces when a device is away, or switches it off. A token for
+everything lets a program do it. Save this as <code>manage.py</code>:</p>
+<pre><code class="language-python">from pathlib import Path
+
+from qrace.cloud import Cloud, list_operations
+
+cloud = Cloud("http://127.0.0.1:8012", Path("ada.token").read_text().strip())
+
+cloud.call("create_project", name="Bell pairs", owner_email="bob@example.com", qpu_seconds=600)
+for project in cloud.call("list_projects", all=True)["data"]:
+    print(f"{project['name']} has {project['qpu_seconds']:.3f} seconds left")
+print(f"a cloud can be asked {len(list_operations())} things")
+</code></pre>
+<pre><code class="language-shell">qrace cloud token ada@example.com --everything &gt; ada.token
+python manage.py
+</code></pre>
+<pre><code class="language-text">ada@example.com has 60.000 seconds left
+Bell pairs has 600.000 seconds left
+bob@example.com has 58.767 seconds left
+a cloud can be asked 56 things
+</code></pre>
+<h2 id="where-to-go-next-2"><a class="header" href="#where-to-go-next-2">Where to go next</a></h2>
+<ul>
+<li>Stop both with Ctrl+C, and delete the folder to remove all that this page made.</li>
+<li><a href="#installing">Installing</a> has a package for Debian and Ubuntu that makes the cloud a service.</li>
+<li><a href="#configuration-1">Configuration</a> lets people sign in, sends mail, and says how long things are kept.</li>
+<li><a href="#design-3">Design</a> says what the cloud does with people, projects, jobs and bookings.</li>
+<li><a href="#a-cloud-from-your-language">Each language</a> asks a cloud as the Python programs above do.</li>
+</ul>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="deployment-1"><a class="header" href="#deployment-1">Deployment</a></h1>
+<p>How to run a cloud on the internet: on Debian or Ubuntu, as a service behind a proxy that has the certificate. To try one on
+your own computer, follow <a href="#a-device-for-others-to-use">the tutorial</a> first.</p>
+<h2 id="1-install-1"><a class="header" href="#1-install-1">1. Install</a></h2>
+<p>Every release has a package:</p>
+<pre><code class="language-shell">sudo apt install ./qrace-cloud_&lt;version&gt;_amd64.deb
+</code></pre>
+<p>It adds the program <code>qrace-cloud</code>, the service of that name and an account of its own for it, and starts nothing. On other
+systems, <code>pip install "qrace[cloud]"</code> has the program, and how it is kept running is up to you.</p>
+<h2 id="2-configure"><a class="header" href="#2-configure">2. Configure</a></h2>
+<p>Start from the example, and change it as <a href="#configuration-1">Configuration</a> says. The service may read the file, and nobody
+else:</p>
+<pre><code class="language-shell">sudo install -m 0640 -g qrace-cloud /usr/share/qrace-cloud/cloud.toml /etc/qrace-cloud/cloud.toml
+sudo nano /etc/qrace-cloud/cloud.toml
+</code></pre>
+<p>Take out what you do not use, such as <code>[mail]</code>, a login or a device: the example has one of each.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Path</th><th>Holds</th></tr>
+</thead>
+<tbody>
+<tr><td><code>/etc/qrace-cloud/</code></td><td><code>cloud.toml</code> and the devices’ public keys, which the service cannot change</td></tr>
+<tr><td><code>/var/lib/qrace-cloud/</code></td><td>the cloud’s private key, the files of the jobs, and the database if it is SQLite</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>SQLite or PostgreSQL</strong>: a file is enough for a laboratory and its guests. Take PostgreSQL if you run one already, or want
+its backups while the cloud runs. Data does not move from one to the other, so choose before people sign in.</p>
+<h2 id="3-put-a-proxy-in-front"><a class="header" href="#3-put-a-proxy-in-front">3. Put a proxy in front</a></h2>
+<p>The cloud listens on this machine only, and speaks HTTP. A proxy such as Caddy or nginx has the certificate and passes on
+what comes. With Caddy, which gets the certificate itself, this is the whole <code>Caddyfile</code>:</p>
+<pre><code class="language-text">cloud.example.com {
+    reverse_proxy 127.0.0.1:8012
+}
+</code></pre>
+<p>With nginx, pass on WebSockets, which the backends open, and let large files through:</p>
+<pre><code class="language-text">location / {
+    proxy_pass http://127.0.0.1:8012;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_buffering off;
+    proxy_read_timeout 120s;
+    client_max_body_size 33m;
+}
+</code></pre>
+<p>Its <code>http</code> section needs <code>map $http_upgrade $connection_upgrade { default upgrade; '' close; }</code>.</p>
+<p>Then name the proxy in the configuration, or all people count as one address and share its limit:</p>
+<pre><code class="language-toml">[server]
+trusted_proxies = ["127.0.0.1"]
+</code></pre>
+<h2 id="4-start"><a class="header" href="#4-start">4. Start</a></h2>
+<pre><code class="language-shell">sudo systemctl enable --now qrace-cloud
+journalctl -u qrace-cloud -f
+curl https://cloud.example.com/api/v1/health
+</code></pre>
+<p>Sign in with an email of <code>accounts.admins</code>, or make a token without a login:</p>
+<pre><code class="language-shell">sudo -u qrace-cloud qrace-cloud token you@example.com --everything --config /etc/qrace-cloud/cloud.toml
+</code></pre>
+<p>After that, <a href="#devices-2">connect the devices</a>.</p>
+<h2 id="keep-it"><a class="header" href="#keep-it">Keep it</a></h2>
+<ul>
+<li><strong>Back up</strong> the folder <code>/var/lib/qrace-cloud</code>, and PostgreSQL if you use it. SQLite is copied while the cloud runs with
+<code>sudo -u qrace-cloud sqlite3 /var/lib/qrace-cloud/cloud.db ".backup '/var/lib/qrace-cloud/backup.db'"</code>. Without the private
+key, every laboratory has to be given a new public one.</li>
+<li><strong>Update</strong> by installing the package of the next version. It changes the database when it starts, and an older version does
+not start with that database again, so back up first.</li>
+<li><strong>Its log</strong> has people’s addresses. The journal keeps it as long as <code>MaxRetentionSec</code> in <code>/etc/systemd/journald.conf</code> says.</li>
+<li><strong>A change of <code>cloud.toml</code></strong> counts after <code>sudo systemctl restart qrace-cloud</code>. Backends connect again by themselves, and
+jobs that wait are sent then.</li>
+</ul>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="configuration-1"><a class="header" href="#configuration-1">Configuration</a></h1>
+<p>A cloud reads one file, <code>cloud.toml</code> in the folder it is started in, or the one that <code>--config</code> or <code>QRACE_CLOUD_CONFIG</code> names:</p>
+<pre><code class="language-shell">qrace cloud start --config /etc/qrace-cloud/cloud.toml
+</code></pre>
+<p><a href="https://github.com/qrace-org/qrace/blob/main/qrace-cloud/examples/cloud.toml"><code>examples/cloud.toml</code></a> has every setting, with what it does. A setting that a cloud does not know is
+an error, so a misspelt one is not passed over. Let nobody but the cloud read the file: it holds secrets.</p>
+<h2 id="signing-in"><a class="header" href="#signing-in">Signing in</a></h2>
+<p>People sign in with a provider: their university, their company, Google, Microsoft or GitHub. A cloud keeps no passwords. Each
+<code>[[logins]]</code> is one provider. Register the cloud with it first, with this address for it to send people back to:</p>
+<pre><code>https://cloud.example.com/api/v1/auth/&lt;name of the login&gt;/callback
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th><code>kind</code></th><th>For</th><th>It needs</th></tr>
+</thead>
+<tbody>
+<tr><td><code>openid</code></td><td>a provider that speaks OpenID Connect, as most do</td><td><code>issuer</code>: the address before <code>/.well-known/openid-configuration</code></td></tr>
+<tr><td><code>github</code></td><td>GitHub. With <code>url</code> and <code>api_url</code>, a GitHub Enterprise</td><td></td></tr>
+</tbody>
+</table>
+</div>
+<p>An email counts only if the provider has checked that it is the person’s:</p>
+<ul>
+<li><strong><code>is_email_trusted</code></strong> believes an <code>openid</code> provider that does not say whether it has, as Microsoft’s does not. Set it only if
+its people cannot choose their own email. One that says it has <em>not</em> checked is never believed.</li>
+<li><strong><code>email_domains</code></strong> lets in only the emails of these domains. Name them for GitHub and Google, where anyone has an account.</li>
+<li><strong><code>is_linked_by_email</code></strong> makes someone with the email of a user who came with another provider that same user. Whoever has the
+email there gets the account here, so set it only for a provider you trust as much as the others.</li>
+</ul>
+<p><code>accounts.admins</code> names the first administrators. They make others, over the API.</p>
+<p>Whoever runs the cloud makes a token for someone without a login, to try the cloud or for a program that nobody signs in for:</p>
+<pre><code class="language-shell">qrace cloud token ada@example.com --days 7 --config /etc/qrace-cloud/cloud.toml
+</code></pre>
+<p>It runs jobs in the project that is only theirs. With <code>--everything</code> it does all that they may: an administrator rules over
+the cloud with it from a program.</p>
+<h2 id="mail"><a class="header" href="#mail">Mail</a></h2>
+<p>With a mail server, the cloud mails people what concerns them, such as an answer to a request:</p>
+<pre><code class="language-toml">[mail]
+server = "smtp.example.com"
+port = 587
+encryption = "starttls"
+username = "cloud"
+password = "what-the-mail-server-gave-for-it"
+from = "The Lab &lt;cloud@example.com&gt;"
+</code></pre>
+<p><code>encryption</code> is <code>starttls</code>, or <code>tls</code> for a server that speaks it from the start, usually on port 465. It is <code>none</code> only for a
+server at <code>127.0.0.1</code>. Without <code>[mail]</code>, people read it on the cloud’s pages only.</p>
+<h2 id="limits-3"><a class="header" href="#limits-3">Limits</a></h2>
+<p><code>[limits]</code> keeps one user from taking the cloud from the others: the requests of an address, the sizes of files, the jobs that a
+project has waiting, <code>max_project_bytes</code> for all that its jobs keep here, and <code>max_booking_days</code> for how far ahead a device
+can be booked. The backend of a device has <a href="#booking-and-queueing">rules of its own</a> for how long a booking is
+and how many a user has a day.</p>
+<h2 id="privacy-1"><a class="header" href="#privacy-1">Privacy</a></h2>
+<p>Many countries have a law on what one holds about people. <code>[privacy]</code> says who is responsible for it: <code>controller</code>, whom to
+ask with <code>contact</code>, and <code>policy_url</code> for the whole text. People read it at <code>/api/v1/privacy</code>.</p>
+<p><code>[retention]</code> has the days for which the cloud keeps things:</p>
+<ul>
+<li><code>unused_account_days</code>: an account that nobody uses, with its jobs. Its user is told <code>warning_days</code> before, and keeps it by
+signing in. That goes by mail, so it needs <code>[mail]</code>, and an account whose mail could not be sent stays. So does an
+administrator’s, and one that is shut out. Without this line, all accounts stay.</li>
+<li><code>job_days</code>: a job after its end, with what it measured. Without this line, a job stays until its user deletes it. The
+backend of the device deletes its own copies by its own settings.</li>
+<li><code>request_days</code>, <code>notice_days</code> and <code>audit_days</code>: a request after it was decided, a notice, and who changed what.</li>
+</ul>
+<h2 id="devices-2"><a class="header" href="#devices-2">Devices</a></h2>
+<p>Each <code>[[devices]]</code> is a device whose backend may connect:</p>
+<ol>
+<li>
+<p>Name a folder in <code>server.folder</code>, which the cloud makes for itself alone. It makes its key there, in <code>private-key.pem</code>, when it
+first starts with a device. Keep a copy: with another key, every backend has to be told. The files of the jobs are there
+too, so it needs space.</p>
+</li>
+<li>
+<p>Get the public key of the device from its operators, in a way that lets you know it is theirs, and name its file:</p>
+<pre><code class="language-toml">[[devices]]
+name = "loke"
+public_key = "/etc/qrace-cloud/loke.pem"
+</code></pre>
+</li>
+<li>
+<p>Restart the cloud. Its operators get the cloud’s public key from <code>https://cloud.example.com/api/v1/public-key</code>, and
+<a href="#sharing-a-device-through-a-cloud">set up their backend</a>.</p>
+</li>
+</ol>
+<p>A device has one cloud, and a key that no other cloud knows: a cloud that is broken into could use what the backend signs for it
+at another within five minutes.</p>
+<p>A device that is taken out of the file is not shown any more, and its backend is refused.</p>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="a-cloud-from-your-language"><a class="header" href="#a-cloud-from-your-language">A cloud from your language</a></h1>
+<p>A program that runs circuits needs the package <code>qrace</code> only, with the cloud’s address and a token: see
+<a href="#running-on-a-backend">Running on a backend</a>. The packages here do all the rest that a cloud can be
+asked, and <a href="#installing">every release</a> has them.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Language</th><th>Package</th><th>First program</th></tr>
+</thead>
+<tbody>
+<tr><td>Python</td><td><code>pip install "qrace[cloud]"</code>, <code>qrace.cloud</code></td><td><a href="https://github.com/qrace-org/qrace/blob/main/qrace-cloud/bindings/python/README.md">Its page</a></td></tr>
+<tr><td>JavaScript and TypeScript</td><td><code>@qrace/cloud</code></td><td><a href="https://github.com/qrace-org/qrace/blob/main/qrace-cloud/bindings/javascript/README.md">Its page</a></td></tr>
+<tr><td>Java</td><td><code>qrace.cloud</code></td><td><a href="https://github.com/qrace-org/qrace/blob/main/qrace-cloud/bindings/java/README.md">Its page</a></td></tr>
+<tr><td>C#</td><td><code>Qrace.Cloud</code></td><td><a href="https://github.com/qrace-org/qrace/blob/main/qrace-cloud/bindings/csharp/README.md">Its page</a></td></tr>
+<tr><td>C++</td><td><code>qrace_cloud.hpp</code></td><td><a href="https://github.com/qrace-org/qrace/blob/main/qrace-cloud/bindings/cpp/README.md">Its page</a></td></tr>
+<tr><td>Go</td><td><code>qrace-cloud/bindings/go</code>, built from the repository</td><td><a href="https://github.com/qrace-org/qrace/blob/main/qrace-cloud/bindings/go/README.md">Its page</a></td></tr>
+<tr><td>R</td><td><code>qrace.cloud</code></td><td><a href="https://github.com/qrace-org/qrace/blob/main/qrace-cloud/bindings/r/README.md">Its page</a></td></tr>
+<tr><td>Swift</td><td><code>QraceCloud</code></td><td><a href="https://github.com/qrace-org/qrace/blob/main/qrace-cloud/bindings/swift/README.md">Its page</a></td></tr>
+<tr><td>Dart</td><td><code>qrace_cloud</code></td><td><a href="https://github.com/qrace-org/qrace/blob/main/qrace-cloud/bindings/dart/README.md">Its page</a></td></tr>
+<tr><td>Ruby</td><td><code>qrace/cloud</code></td><td><a href="https://github.com/qrace-org/qrace/blob/main/qrace-cloud/bindings/ruby/README.md">Its page</a></td></tr>
+<tr><td>C</td><td><code>qrace_cloud.h</code></td><td><a href="https://github.com/qrace-org/qrace/blob/main/qrace-cloud/crates/interface/c/examples/cloud.c">An example</a></td></tr>
+<tr><td>Rust</td><td>the crates <code>qrace-cloud-client</code> and <code>qrace-cloud</code>, from the repository</td><td></td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="the-same-in-each"><a class="header" href="#the-same-in-each">The same in each</a></h2>
+<p>Each has two things, named as that language names things:</p>
+<ul>
+<li><strong>A <code>Cloud</code></strong> is a cloud at an address, asked with a token. <code>call</code> asks for an operation by its name and gives the answer, and
+<code>download</code> writes a file, such as all that a job measured. Several threads or tasks may use one.</li>
+<li><strong>A <code>CloudServer</code></strong> is a cloud of one’s own, for as long as a program runs: to test against, or to try something. <code>create_token</code>
+makes a token for it, with no login.</li>
+</ul>
+<p>There is one <code>call</code> for everything in place of a function for each thing. So a package can do all that the cloud can, and an
+operation that is new in the cloud needs no new wrapper. Each operation has the name that
+<a href="https://github.com/qrace-org/qrace/blob/main/qrace-cloud/openapi/openapi.json">the description of the API</a> has for it, and the same arguments. <code>list_operations</code> lists them, and an
+argument that an operation does not take is refused before anything is sent.</p>
+<p>A failure says which kind it is: the input makes no sense, the token is not known, the user may not do it, there is no such
+thing, it cannot be done as things are now, too much was asked, the cloud cannot be reached, or a file cannot be written.</p>
+<h2 id="without-a-package"><a class="header" href="#without-a-package">Without a package</a></h2>
+<p>The API is plain HTTP with JSON, and any language that speaks it will do:</p>
+<pre><code class="language-shell">curl --header "Authorization: Bearer $(cat ada.token)" https://cloud.example.com/api/v1/devices
+</code></pre>
+<p><code>https://cloud.example.com/api/v1/openapi.json</code> describes all of it, for you and for programs that write clients.</p>
+<div style="break-before: page; page-break-before: always;"></div>
 <h1 id="roadmap"><a class="header" href="#roadmap">Roadmap</a></h1>
 <p>What is left to do in all of qrace. The commit that finishes an item deletes it here, and one that finds or leaves a gap adds
 it. How the parts work today is in the design of each: <a href="#design">SDK</a>,
@@ -23531,12 +24188,20 @@ libraries are from a folder only.</li>
 <li>Integers of more than 64 bits.</li>
 <li>A result that takes a server more than 30 seconds to begin to send is given up on, however large it is.</li>
 </ul>
+<h2 id="5-the-cloud"><a class="header" href="#5-the-cloud">5. The cloud</a></h2>
+<ul>
+<li><code>qrace-ui</code>, its web pages, as a project of their own on its public API. Until then people sign in and make their tokens with
+a program or <code>curl</code>.</li>
+<li>Try it with a real provider of logins, a real mail server and a laboratory’s network. All three were stand-ins so far.</li>
+<li>A cloud is one process. Several would share the links of the backends, over the database or a queue.</li>
+<li>A backend whose laboratory chooses what its cloud may do: administer the device or not, send pulses or not.</li>
+<li>Callbacks in every language, for what happens in a cloud of one’s own, as <code>CloudServer</code> starts.</li>
+<li>Its crates on crates.io.</li>
+</ul>
 <h2 id="later"><a class="header" href="#later">Later</a></h2>
 <h3 id="the-system"><a class="header" href="#the-system">The system</a></h3>
 <ul>
 <li>Windows, then phones. Nothing is built for either.</li>
-<li><code>qrace cloud</code>, a component that gives people accounts and a page to work on. It is to be tergite-frontend, written anew,
-and to take results of every measurement level.</li>
 <li><code>qrace tuner</code>, a command that calibrates a chip from a terminal.</li>
 </ul>
 <h3 id="the-sdk"><a class="header" href="#the-sdk">The SDK</a></h3>
@@ -23601,12 +24266,16 @@ currents and voltages of Qblox SPI racks.</li>
 for tergite-frontend or for clients with registered keys.</li>
 <li><strong>qrace-backend</strong> runs jobs at <code>meas_level</code> 0, 1 and 2, and keeps all that a job measured in a <code>.npz</code> file, which numpy
 opens.</li>
+<li><strong>qrace-cloud</strong> shares the devices of several backends over the internet, among people who sign in with their organization:
+with projects, time on the devices, bookings, requests and notices, over a documented HTTP API. The backends connect to it, so
+a laboratory opens no port.</li>
 <li>All libraries work in Python, JavaScript and TypeScript, Java, C#, C++, Go, R, Swift, Dart, Ruby, Rust and C, with
 <a href="#what-each-language-can-do">the same capabilities</a>.</li>
 <li>The command <code>qrace</code> draws, runs and formats circuits and starts the other components, with help, a manual and
 completions for bash, zsh and fish.</li>
-<li>Python: <code>pip install "qrace[all]"</code> installs everything, and <code>qrace[control]</code>, <code>qrace[tuner]</code> and <code>qrace[backend]</code> a part.</li>
-<li><a href="#installing">Packages of every language</a>, and installers of <code>qrace-backend</code>, for Linux with glibc 2.34 or
+<li>Python: <code>pip install "qrace[all]"</code> installs everything, and <code>qrace[control]</code>, <code>qrace[tuner]</code>, <code>qrace[backend]</code> and
+<code>qrace[cloud]</code> a part.</li>
+<li><a href="#installing">Packages of every language</a>, and installers of <code>qrace-backend</code> and <code>qrace-cloud</code>, for Linux with glibc 2.34 or
 later on x86_64 and arm64, and for macOS on Apple silicon (R: Linux only).</li>
 </ul>
 <div style="break-before: page; page-break-before: always;"></div>
@@ -23615,8 +24284,8 @@ later on x86_64 and arm64, and for macOS on Apple silicon (R: Linux only).</li>
 <p><a href="https://chalmersnextlabs.se">Chalmers Next Labs AB</a> manages and maintains it on behalf of all contributors. Write to
 contact@quantum.chalmersnextlabs.se.</p>
 <p>Each component has a page of its own, for what differs there: <a href="#contributing-to-qrace-control">the control library’s</a>,
-<a href="#contributing-to-qrace-tuner">the tuner’s</a>, <a href="#contributing-to-qrace-backend">the backend’s</a> and
-<a href="#contributing-to-qrace-1">the SDK’s</a>.</p>
+<a href="#contributing-to-qrace-tuner">the tuner’s</a>, <a href="#contributing-to-qrace-backend">the backend’s</a>,
+<a href="#contributing-to-qrace-cloud">the cloud’s</a> and <a href="#contributing-to-qrace-1">the SDK’s</a>.</p>
 <h2 id="layout"><a class="header" href="#layout">Layout</a></h2>
 <div class="table-wrapper">
 <table>
@@ -23627,6 +24296,7 @@ contact@quantum.chalmersnextlabs.se.</p>
 <tr><td><code>qrace-control</code></td><td>The control library: compiles OpenQASM 3 and plays it on instruments. The twin, a simulated chip</td></tr>
 <tr><td><code>qrace-tuner</code></td><td>The tuner: calibrates qubits and couplers through the control library</td></tr>
 <tr><td><code>qrace-backend</code></td><td>The backend: takes jobs over HTTP and runs them on a chip</td></tr>
+<tr><td><code>qrace-cloud</code></td><td>The cloud: shares the devices of several backends over the internet</td></tr>
 <tr><td><code>qrace-sdk</code></td><td>The SDK: builds, draws, simulates and sends circuits</td></tr>
 <tr><td><code>qrace</code></td><td>The Rust crate that gathers the libraries, each behind a feature</td></tr>
 <tr><td><code>docs</code></td><td>The documentation’s site, with a link to each component’s own pages</td></tr>
@@ -23647,12 +24317,13 @@ names a path into another’s folder. These are the dependencies there may be:</
 <tr><td><code>qrace-control</code></td><td>none</td></tr>
 <tr><td><code>qrace-tuner</code></td><td><code>qrace-control</code></td></tr>
 <tr><td><code>qrace-backend</code></td><td><code>qrace-control</code>, <code>qrace-tuner</code></td></tr>
+<tr><td><code>qrace-cloud</code></td><td>none</td></tr>
 <tr><td><code>qrace-sdk</code></td><td><code>qrace-control</code></td></tr>
 <tr><td><code>qrace</code></td><td><code>qrace-control</code>, <code>qrace-tuner</code>, <code>qrace-sdk</code></td></tr>
 </tbody>
 </table>
 </div>
-<p>The backend and the SDK meet over HTTP only. <code>uv run --project tools tools/check_boundaries.py</code> checks all this.</p>
+<p>The backend, the cloud and the SDK meet over the network only. <code>uv run --project tools tools/check_boundaries.py</code> checks all this.</p>
 <h2 id="languages"><a class="header" href="#languages">Languages</a></h2>
 <p>What a component learns to do, it learns in all ten languages. <a href="https://github.com/qrace-org/qrace/blob/main/capabilities.toml"><code>capabilities.toml</code></a> lists what each
 does and the test that shows it, by the same name in every language; add to it what a user would miss. This fails when a
@@ -23711,9 +24382,9 @@ and the workflow <code>release.yml</code>: it then takes packages from that work
 </thead>
 <tbody>
 <tr><td>NuGet</td><td><code>SHOULD_PUBLISH_TO_NUGET</code></td><td>Add a trusted publisher for the organization, and the variable <code>NUGET_USER</code> with the name of the account that added it</td></tr>
-<tr><td>RubyGems</td><td><code>SHOULD_PUBLISH_TO_RUBYGEMS</code></td><td>Add a pending publisher for each of <code>qrace</code>, <code>qrace-control</code> and <code>qrace-tuner</code>, and the variable <code>RUBYGEMS_OWNER</code> with the account’s id, which that page shows</td></tr>
+<tr><td>RubyGems</td><td><code>SHOULD_PUBLISH_TO_RUBYGEMS</code></td><td>Add a pending publisher for each of <code>qrace</code>, <code>qrace-control</code>, <code>qrace-tuner</code> and <code>qrace-cloud</code>, and the variable <code>RUBYGEMS_OWNER</code> with the account’s id, which that page shows</td></tr>
 <tr><td>Maven Central</td><td><code>SHOULD_PUBLISH_TO_MAVEN</code></td><td>Make a token, for the secrets <code>MAVEN_CENTRAL_USERNAME</code> and <code>MAVEN_CENTRAL_PASSWORD</code>; and a GPG key, for <code>MAVEN_SIGNING_KEY</code> (<code>gpg --armor --export-secret-keys</code>) and <code>MAVEN_SIGNING_PASSPHRASE</code>. Send its public half to <code>keys.openpgp.org</code></td></tr>
-<tr><td>crates.io</td><td><code>SHOULD_PUBLISH_TO_CRATES</code></td><td>Publish the first version with a token of the account: <code>CARGO_REGISTRY_TOKEN=… tools/release/publish-crates.sh</code>. Then add a publisher to each crate</td></tr>
+<tr><td>crates.io</td><td><code>SHOULD_PUBLISH_TO_CRATES</code></td><td>Publish the first version with a token of the account in <code>CARGO_REGISTRY_TOKEN</code>, from a checkout of the tag: <code>uv run --project tools tools/release/publish_crates.py &lt;checkout&gt;</code>. It takes hours, as crates.io takes one new crate every ten minutes; if it stops, run it again. Then add a publisher to each crate</td></tr>
 <tr><td>pub.dev</td><td><code>SHOULD_PUBLISH_TO_PUB_DEV</code></td><td>Publish the first version of each package with <code>dart pub publish</code>, from the release’s files, and give it to the publisher <code>tergite.se</code>. Then allow the workflow, with the tag pattern <code>v{{version}}</code></td></tr>
 </tbody>
 </table>
@@ -24774,6 +25445,36 @@ names updates that doc in the same commit.</li>
 <p>This document was adapted from <a href="https://gist.github.com/briandk/3d2e8b3ec8daf5a27a62">a gist by Brian A. Danielak</a> which
 was originally adapted from the open-source contribution guidelines
 for <a href="https://github.com/facebook/draft-js/blob/a9316a723f9e918afde44dea68b5f9f39b7d9b00/CONTRIBUTING.md">Facebook’s Draft</a></p>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="contributing-to-qrace-cloud"><a class="header" href="#contributing-to-qrace-cloud">Contributing to qrace-cloud</a></h1>
+<p>It is a part of qrace: read <a href="#contributing-to-qrace">its page</a> first. This one has what differs here. How the parts fit is in
+<a href="#design-3">the design</a>.</p>
+<h2 id="checks-3"><a class="header" href="#checks-3">Checks</a></h2>
+<pre><code class="language-shell">cargo fmt --all --check
+cargo clippy --all-targets --locked -- -D warnings
+cargo test --locked
+scripts/test-postgres.sh
+</code></pre>
+<p>The tests run on SQLite. The last command runs them again on PostgreSQL, in a container.</p>
+<p><code>openapi/openapi.json</code> describes the API. A test fails when it is out of date; write it again with:</p>
+<pre><code class="language-shell">QRACE_UPDATE_OPENAPI=1 cargo test -p qrace-cloud --test api openapi
+</code></pre>
+<p>When the C interface changes, write its header, and then the low layers of the wrappers:</p>
+<pre><code class="language-shell">QRACE_CLOUD_UPDATE_HEADER=1 cargo test -p qrace-cloud-ffi --test header
+QRACE_CLOUD_UPDATE_BINDINGS=1 cargo test -p qrace-cloud-ffi --test bindings
+</code></pre>
+<h2 id="the-database"><a class="header" href="#the-database">The database</a></h2>
+<ul>
+<li>A change to the tables is a new file in <code>crates/libs/db/migrations</code>. One that has been released is never changed.</li>
+<li>The same statements run on both databases, so a column is <code>TEXT</code>, <code>BIGINT</code> or <code>DOUBLE PRECISION</code>. A time is a <code>BIGINT</code> of
+milliseconds since 1970, and yes or no a <code>BIGINT</code> of 1 or 0.</li>
+<li>What reads and then writes does so in one transaction of <code>Db::begin</code>.</li>
+</ul>
+<h2 id="the-api-4"><a class="header" href="#the-api-4">The API</a></h2>
+<ul>
+<li>Everything is below <code>/api/v1</code>. What is there may gain fields and routes, and loses none: what breaks a program goes to <code>v2</code>.</li>
+<li>An error is <code>{"detail": "..."}</code>, with the status that fits.</li>
+</ul>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="credits"><a class="header" href="#credits">Credits</a></h1>
 <p>qrace is by Chalmers Next Labs AB. Martin Ahindura is its architect and wrote it in Rust. Much of it is a port of

@@ -29,7 +29,7 @@
 
         <!-- Custom theme stylesheets -->
         <link rel="stylesheet" href="../theme/languages-31ff9bf1.css">
-        <link rel="stylesheet" href="../theme/drawings-745568bb.css">
+        <link rel="stylesheet" href="../theme/drawings-30dadbf8.css">
         <link rel="stylesheet" href="../theme/versions-c23dcf9e.css">
 
 
@@ -38,10 +38,10 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-9c42153f.js";
+            window.path_to_searchindex_js = "../searchindex-ea72f1dc.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-625ead74.js"></script>
+        <script src="../toc-c58c7cde.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -185,8 +185,8 @@
 <p><a href="https://chalmersnextlabs.se">Chalmers Next Labs AB</a> manages and maintains it on behalf of all contributors. Write to
 contact@quantum.chalmersnextlabs.se.</p>
 <p>Each component has a page of its own, for what differs there: <a href="control.html">the control library’s</a>,
-<a href="tuner.html">the tuner’s</a>, <a href="backend.html">the backend’s</a> and
-<a href="sdk.html">the SDK’s</a>.</p>
+<a href="tuner.html">the tuner’s</a>, <a href="backend.html">the backend’s</a>,
+<a href="cloud.html">the cloud’s</a> and <a href="sdk.html">the SDK’s</a>.</p>
 <h2 id="layout"><a class="header" href="#layout">Layout</a></h2>
 <div class="table-wrapper">
 <table>
@@ -197,6 +197,7 @@ contact@quantum.chalmersnextlabs.se.</p>
 <tr><td><code>qrace-control</code></td><td>The control library: compiles OpenQASM 3 and plays it on instruments. The twin, a simulated chip</td></tr>
 <tr><td><code>qrace-tuner</code></td><td>The tuner: calibrates qubits and couplers through the control library</td></tr>
 <tr><td><code>qrace-backend</code></td><td>The backend: takes jobs over HTTP and runs them on a chip</td></tr>
+<tr><td><code>qrace-cloud</code></td><td>The cloud: shares the devices of several backends over the internet</td></tr>
 <tr><td><code>qrace-sdk</code></td><td>The SDK: builds, draws, simulates and sends circuits</td></tr>
 <tr><td><code>qrace</code></td><td>The Rust crate that gathers the libraries, each behind a feature</td></tr>
 <tr><td><code>docs</code></td><td>The documentation’s site, with a link to each component’s own pages</td></tr>
@@ -217,12 +218,13 @@ names a path into another’s folder. These are the dependencies there may be:</
 <tr><td><code>qrace-control</code></td><td>none</td></tr>
 <tr><td><code>qrace-tuner</code></td><td><code>qrace-control</code></td></tr>
 <tr><td><code>qrace-backend</code></td><td><code>qrace-control</code>, <code>qrace-tuner</code></td></tr>
+<tr><td><code>qrace-cloud</code></td><td>none</td></tr>
 <tr><td><code>qrace-sdk</code></td><td><code>qrace-control</code></td></tr>
 <tr><td><code>qrace</code></td><td><code>qrace-control</code>, <code>qrace-tuner</code>, <code>qrace-sdk</code></td></tr>
 </tbody>
 </table>
 </div>
-<p>The backend and the SDK meet over HTTP only. <code>uv run --project tools tools/check_boundaries.py</code> checks all this.</p>
+<p>The backend, the cloud and the SDK meet over the network only. <code>uv run --project tools tools/check_boundaries.py</code> checks all this.</p>
 <h2 id="languages"><a class="header" href="#languages">Languages</a></h2>
 <p>What a component learns to do, it learns in all ten languages. <a href="https://github.com/qrace-org/qrace/blob/main/capabilities.toml"><code>capabilities.toml</code></a> lists what each
 does and the test that shows it, by the same name in every language; add to it what a user would miss. This fails when a
@@ -281,9 +283,9 @@ and the workflow <code>release.yml</code>: it then takes packages from that work
 </thead>
 <tbody>
 <tr><td>NuGet</td><td><code>SHOULD_PUBLISH_TO_NUGET</code></td><td>Add a trusted publisher for the organization, and the variable <code>NUGET_USER</code> with the name of the account that added it</td></tr>
-<tr><td>RubyGems</td><td><code>SHOULD_PUBLISH_TO_RUBYGEMS</code></td><td>Add a pending publisher for each of <code>qrace</code>, <code>qrace-control</code> and <code>qrace-tuner</code>, and the variable <code>RUBYGEMS_OWNER</code> with the account’s id, which that page shows</td></tr>
+<tr><td>RubyGems</td><td><code>SHOULD_PUBLISH_TO_RUBYGEMS</code></td><td>Add a pending publisher for each of <code>qrace</code>, <code>qrace-control</code>, <code>qrace-tuner</code> and <code>qrace-cloud</code>, and the variable <code>RUBYGEMS_OWNER</code> with the account’s id, which that page shows</td></tr>
 <tr><td>Maven Central</td><td><code>SHOULD_PUBLISH_TO_MAVEN</code></td><td>Make a token, for the secrets <code>MAVEN_CENTRAL_USERNAME</code> and <code>MAVEN_CENTRAL_PASSWORD</code>; and a GPG key, for <code>MAVEN_SIGNING_KEY</code> (<code>gpg --armor --export-secret-keys</code>) and <code>MAVEN_SIGNING_PASSPHRASE</code>. Send its public half to <code>keys.openpgp.org</code></td></tr>
-<tr><td>crates.io</td><td><code>SHOULD_PUBLISH_TO_CRATES</code></td><td>Publish the first version with a token of the account: <code>CARGO_REGISTRY_TOKEN=… tools/release/publish-crates.sh</code>. Then add a publisher to each crate</td></tr>
+<tr><td>crates.io</td><td><code>SHOULD_PUBLISH_TO_CRATES</code></td><td>Publish the first version with a token of the account in <code>CARGO_REGISTRY_TOKEN</code>, from a checkout of the tag: <code>uv run --project tools tools/release/publish_crates.py &lt;checkout&gt;</code>. It takes hours, as crates.io takes one new crate every ten minutes; if it stops, run it again. Then add a publisher to each crate</td></tr>
 <tr><td>pub.dev</td><td><code>SHOULD_PUBLISH_TO_PUB_DEV</code></td><td>Publish the first version of each package with <code>dart pub publish</code>, from the release’s files, and give it to the publisher <code>tergite.se</code>. Then allow the workflow, with the tag pattern <code>v{{version}}</code></td></tr>
 </tbody>
 </table>

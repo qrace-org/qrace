@@ -29,7 +29,7 @@
 
         <!-- Custom theme stylesheets -->
         <link rel="stylesheet" href="theme/languages-31ff9bf1.css">
-        <link rel="stylesheet" href="theme/drawings-745568bb.css">
+        <link rel="stylesheet" href="theme/drawings-30dadbf8.css">
         <link rel="stylesheet" href="theme/versions-c23dcf9e.css">
 
 
@@ -38,10 +38,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-9c42153f.js";
+            window.path_to_searchindex_js = "searchindex-ea72f1dc.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-625ead74.js"></script>
+        <script src="toc-c58c7cde.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -184,10 +184,10 @@
 <p>A quantum computer is a small chip in a very cold place. All that reaches it are microwave pulses and currents, and all
 that comes back are weak microwaves. qrace is what stands between that chip and a line such as <code>circuit.h(0)</code>.</p>
 <h2 id="the-parts"><a class="header" href="#the-parts">The parts</a></h2>
-<svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 760 640" width="760" height="640" role="img" aria-label="A program uses the SDK, which sends circuits to a backend, through tergite-frontend or with a key of its own. The backend uses the tuner and the control library, which drives the instruments of the chip or their twin.">
+<svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 760 640" width="760" height="640" role="img" aria-label="A program uses the SDK, which sends circuits to a backend, through a cloud or with a key of its own. The backend uses the tuner and the control library, which drives the instruments of the chip or their twin.">
 <style>
-.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
-@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--other:#37424f}}
+.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--cloud:#fbdfe7;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
+@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--cloud:#6b3048;--other:#37424f}}
 .drawing .paper{fill:var(--paper)}
 .drawing text{fill:var(--ink);text-anchor:middle}
 .drawing .name{font-weight:600}
@@ -201,7 +201,7 @@ that comes back are weak microwaves. qrace is what stands between that chip and 
 .drawing .halo{stroke:var(--paper);stroke-width:5;paint-order:stroke;stroke-linejoin:round}
 .drawing .on-group{stroke:var(--group)}
 .drawing .sdk{fill:var(--sdk)}.drawing .control{fill:var(--control)}.drawing .tuner{fill:var(--tuner)}
-.drawing .backend{fill:var(--backend)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
+.drawing .backend{fill:var(--backend)}.drawing .cloud{fill:var(--cloud)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
 </style>
 <rect class="paper" width="760" height="640" rx="12" />
 <rect class="box group" x="16" y="16" width="728" height="112" rx="12" />
@@ -219,9 +219,9 @@ that comes back are weak microwaves. qrace is what stands between that chip and 
 <path class="tip" d="M286 82 L277 86.5 L277 77.5Z" />
 <path class="line" d="M566 82 L506 82" />
 <path class="tip" d="M506 82 L515 77.5 L515 86.5Z" />
-<rect class="box other" x="36" y="200" width="230" height="60" rx="8" />
-<text class="name" x="151" y="226">tergite-frontend</text>
-<text class="soft" x="151" y="244">accounts, tokens, a dashboard</text>
+<rect class="box cloud" x="36" y="200" width="230" height="60" rx="8" />
+<text class="name" x="151" y="226">qrace-cloud</text>
+<text class="soft" x="151" y="244">people, projects, results</text>
 <rect class="box group" x="16" y="326" width="728" height="178" rx="12" />
 <text class="name left" x="30" y="348">Beside the instruments</text>
 <rect class="box backend" x="286" y="350" width="220" height="52" rx="8" />
@@ -235,17 +235,20 @@ that comes back are weak microwaves. qrace is what stands between that chip and 
 <text class="soft" x="555" y="472">compiles to pulses and plays them</text>
 <path class="line" d="M330 112 L330 230 L266 230" />
 <path class="tip" d="M266 230 L275 225.5 L275 234.5Z" />
-<text class="soft halo" x="330" y="176">token</text>
-<path class="line" d="M230 260 L230 376 L286 376" />
-<path class="tip" d="M286 376 L277 380.5 L277 371.5Z" />
-<text class="soft halo" x="230" y="287">who may</text>
-<text class="soft halo" x="230" y="305">send a job</text>
+<path class="tip" d="M330 112 L334.5 121 L325.5 121Z" />
+<text class="soft halo" x="330" y="176">with a token</text>
+<path class="line" d="M286 376 L230 376 L230 260" />
+<path class="tip" d="M230 260 L234.5 269 L225.5 269Z" />
+<text class="soft halo" x="230" y="287">a link that the</text>
+<text class="soft halo" x="230" y="305">backend opens</text>
 <path class="line" d="M430 112 L430 350" />
 <path class="tip" d="M430 350 L425.5 341 L434.5 341Z" />
-<text class="soft halo" x="400" y="260">circuits, as OpenQASM 3</text>
-<path class="line" d="M484 350 L484 112" />
-<path class="tip" d="M484 112 L488.5 121 L479.5 121Z" />
-<text class="soft halo" x="512" y="204">counts</text>
+<text class="soft halo" x="430" y="226">circuits, as</text>
+<text class="soft halo" x="430" y="244">OpenQASM 3,</text>
+<text class="soft halo" x="430" y="262">with a key</text>
+<path class="line" d="M490 350 L490 112" />
+<path class="tip" d="M490 112 L494.5 121 L485.5 121Z" />
+<text class="soft halo" x="490" y="176">counts</text>
 <path class="line" d="M330 402 L330 416 L170 416 L170 430" />
 <path class="tip" d="M170 430 L165.5 421 L174.5 421Z" />
 <path class="line" d="M462 402 L462 416 L555 416 L555 430" />
@@ -277,7 +280,8 @@ keeps the results.</li>
 <li><strong>qrace-tuner</strong> is a library that finds out how the chip has to be played: how long, how loud and at which frequency.</li>
 <li><strong>qrace-twin</strong> stands in for the instruments and the chip. The programs above cannot tell the difference, so all of
 qrace runs on a laptop.</li>
-<li><strong>tergite-frontend</strong> is a system of its own. It gives people accounts, where a backend is to be used by many.</li>
+<li><strong>qrace-cloud</strong> is a server on the internet. It gives people accounts and projects, and passes their circuits on to the
+backends of several laboratories.</li>
 </ul>
 <p>Each part knows only those below it. The SDK does not know the instruments, and the control library does not know who
 sent a circuit. What the SDK and the backend say to each other is <a href="https://openqasm.com">OpenQASM 3</a>, the common language
@@ -285,8 +289,8 @@ of quantum circuits.</p>
 <h2 id="the-way-of-a-circuit"><a class="header" href="#the-way-of-a-circuit">The way of a circuit</a></h2>
 <svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 760 500" width="760" height="500" role="img" aria-label="A circuit is fitted to the device, sent as OpenQASM 3, made into a schedule, a timed schedule and instructions, and played as pulses. The readings come back as points, bits and counts.">
 <style>
-.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
-@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--other:#37424f}}
+.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--cloud:#fbdfe7;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
+@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--cloud:#6b3048;--other:#37424f}}
 .drawing .paper{fill:var(--paper)}
 .drawing text{fill:var(--ink);text-anchor:middle}
 .drawing .name{font-weight:600}
@@ -300,7 +304,7 @@ of quantum circuits.</p>
 .drawing .halo{stroke:var(--paper);stroke-width:5;paint-order:stroke;stroke-linejoin:round}
 .drawing .on-group{stroke:var(--group)}
 .drawing .sdk{fill:var(--sdk)}.drawing .control{fill:var(--control)}.drawing .tuner{fill:var(--tuner)}
-.drawing .backend{fill:var(--backend)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
+.drawing .backend{fill:var(--backend)}.drawing .cloud{fill:var(--cloud)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
 </style>
 <rect class="paper" width="760" height="500" rx="12" />
 <rect class="box group" x="16" y="16" width="728" height="112" rx="12" />
@@ -367,8 +371,8 @@ whose strength and phase make it a point in a plane.</li>
 again now and then, it is calibrated.</p>
 <svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 760 424" width="760" height="424" role="img" aria-label="The tuner goes from node to node: it writes a program, plays it, fits what was measured and keeps the value. The values become the backend&#39;s seed file, with which it runs jobs until the next recalibration.">
 <style>
-.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
-@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--other:#37424f}}
+.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--cloud:#fbdfe7;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
+@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--cloud:#6b3048;--other:#37424f}}
 .drawing .paper{fill:var(--paper)}
 .drawing text{fill:var(--ink);text-anchor:middle}
 .drawing .name{font-weight:600}
@@ -382,7 +386,7 @@ again now and then, it is calibrated.</p>
 .drawing .halo{stroke:var(--paper);stroke-width:5;paint-order:stroke;stroke-linejoin:round}
 .drawing .on-group{stroke:var(--group)}
 .drawing .sdk{fill:var(--sdk)}.drawing .control{fill:var(--control)}.drawing .tuner{fill:var(--tuner)}
-.drawing .backend{fill:var(--backend)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
+.drawing .backend{fill:var(--backend)}.drawing .cloud{fill:var(--cloud)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
 </style>
 <rect class="paper" width="760" height="424" rx="12" />
 <rect class="box group" x="16" y="16" width="728" height="250" rx="12" />
@@ -438,10 +442,10 @@ what your circuits play.</p>
 with the <code>--seed</code> of a simulation, which makes its chances fall alike each time.) From then on the backend has the tuner
 calibrate again by itself: at set times, or when an administrator asks.</p>
 <h2 id="which-computer-runs-what"><a class="header" href="#which-computer-runs-what">Which computer runs what</a></h2>
-<svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 760 560" width="760" height="560" role="img" aria-label="On one laptop, the SDK, a backend and the simulated chip. In one laboratory, a computer beside the instruments with the backend, and the SDK on others with keys. With a cloud, tergite-frontend before several backends.">
+<svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 760 560" width="760" height="560" role="img" aria-label="On one laptop, the SDK, a backend and the simulated chip. In one laboratory, a computer beside the instruments with the backend, and the SDK on others with keys. With a cloud, qrace-cloud between programs and several backends.">
 <style>
-.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
-@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--other:#37424f}}
+.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--cloud:#fbdfe7;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
+@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--cloud:#6b3048;--other:#37424f}}
 .drawing .paper{fill:var(--paper)}
 .drawing text{fill:var(--ink);text-anchor:middle}
 .drawing .name{font-weight:600}
@@ -455,7 +459,7 @@ calibrate again by itself: at set times, or when an administrator asks.</p>
 .drawing .halo{stroke:var(--paper);stroke-width:5;paint-order:stroke;stroke-linejoin:round}
 .drawing .on-group{stroke:var(--group)}
 .drawing .sdk{fill:var(--sdk)}.drawing .control{fill:var(--control)}.drawing .tuner{fill:var(--tuner)}
-.drawing .backend{fill:var(--backend)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
+.drawing .backend{fill:var(--backend)}.drawing .cloud{fill:var(--cloud)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
 </style>
 <rect class="paper" width="760" height="560" rx="12" />
 <text class="name left" x="20" y="30">One laptop, to learn and to test</text>
@@ -495,9 +499,9 @@ calibrate again by itself: at set times, or when an administrator asks.</p>
 <rect class="box sdk" x="36" y="410" width="160" height="60" rx="8" />
 <text class="name" x="116" y="436">Their computers</text>
 <text class="soft" x="116" y="454">with qrace-sdk</text>
-<rect class="box other" x="276" y="360" width="190" height="60" rx="8" />
-<text class="name" x="371" y="386">tergite-frontend</text>
-<text class="soft" x="371" y="404">on the internet</text>
+<rect class="box cloud" x="276" y="410" width="190" height="60" rx="8" />
+<text class="name" x="371" y="436">qrace-cloud</text>
+<text class="soft" x="371" y="454">on the internet</text>
 <rect class="box group" x="520" y="346" width="224" height="90" rx="12" />
 <text class="name left" x="534" y="368">One laboratory</text>
 <rect class="box backend" x="536" y="374" width="190" height="50" rx="8" />
@@ -508,32 +512,31 @@ calibrate again by itself: at set times, or when an administrator asks.</p>
 <rect class="box backend" x="536" y="478" width="190" height="50" rx="8" />
 <text class="name" x="631" y="499">qrace-backend</text>
 <text class="soft" x="631" y="517">and its chip</text>
-<path class="line" d="M116 410 L116 390 L276 390" />
-<path class="tip" d="M276 390 L267 394.5 L267 385.5Z" />
-<text class="soft halo" x="190" y="394">accounts</text>
-<path class="line" d="M466 390 L536 390" />
-<path class="tip" d="M536 390 L527 394.5 L527 385.5Z" />
-<path class="line" d="M420 420 L420 492 L536 492" />
-<path class="tip" d="M536 492 L527 496.5 L527 487.5Z" />
-<path class="line" d="M116 470 L116 516 L536 516" />
-<path class="tip" d="M536 516 L527 520.5 L527 511.5Z" />
-<text class="soft halo" x="300" y="520">the job itself</text>
+<path class="line" d="M196 440 L276 440" />
+<path class="tip" d="M276 440 L267 444.5 L267 435.5Z" />
+<text class="soft halo" x="236" y="444">tokens</text>
+<path class="line" d="M536 399 L494 399 L494 430 L466 429.8" />
+<path class="tip" d="M466 429.8 L475 425.4 L475 434.4Z" />
+<path class="line" d="M536 503 L494 503 L494 450 L466 450.2" />
+<path class="tip" d="M466 450.2 L475 445.6 L475 454.6Z" />
+<text class="soft" x="320" y="500">The laboratories connect to it, and open no port</text>
 </svg>
 <ul>
 <li><strong>On a laptop</strong>, the backend runs a simulated chip and answers that laptop only. <a href="tutorial.html">The tutorial</a> sets this
 up.</li>
 <li><strong>In one laboratory</strong>, the backend is a service on the computer beside the instruments. Colleagues send jobs over the
 network, each with <a href="#who-may-send-a-job">a key</a>.</li>
-<li><strong>With a cloud in front</strong>, people have accounts at one address and choose among several backends, which can be in
-different places.</li>
+<li><strong>With a cloud</strong>, people have accounts at one address and choose among several backends, which can be in different places.
+Each backend connects to the cloud, so a laboratory opens no port to the internet.
+<a href="cloud/getting-started.html">Its tutorial</a> sets one up on a laptop.</li>
 </ul>
 <h2 id="who-may-send-a-job"><a class="header" href="#who-may-send-a-job">Who may send a job</a></h2>
-<p>There are two ways in, and a backend can offer both.</p>
-<h3 id="with-an-account"><a class="header" href="#with-an-account">With an account</a></h3>
-<svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 759 386" width="759" height="386" role="img" aria-label="How a job is let in with the token of an account">
+<p>There are three ways in.</p>
+<h3 id="through-a-cloud"><a class="header" href="#through-a-cloud">Through a cloud</a></h3>
+<svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 759 386" width="759" height="386" role="img" aria-label="How a job goes through a cloud">
 <style>
-.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
-@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--other:#37424f}}
+.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--cloud:#fbdfe7;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
+@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--cloud:#6b3048;--other:#37424f}}
 .drawing .paper{fill:var(--paper)}
 .drawing text{fill:var(--ink);text-anchor:middle}
 .drawing .name{font-weight:600}
@@ -547,7 +550,110 @@ different places.</li>
 .drawing .halo{stroke:var(--paper);stroke-width:5;paint-order:stroke;stroke-linejoin:round}
 .drawing .on-group{stroke:var(--group)}
 .drawing .sdk{fill:var(--sdk)}.drawing .control{fill:var(--control)}.drawing .tuner{fill:var(--tuner)}
-.drawing .backend{fill:var(--backend)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
+.drawing .backend{fill:var(--backend)}.drawing .cloud{fill:var(--cloud)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
+</style>
+<rect class="paper" width="759" height="386" rx="12" />
+<path class="line dashed" d="M126.5 46 L126.5 374" />
+<rect class="box sdk" x="41.5" y="12" width="170" height="34" rx="8" />
+<text class="name" x="126.5" y="34">Your program</text>
+<path class="line dashed" d="M379.5 46 L379.5 374" />
+<rect class="box cloud" x="294.5" y="12" width="170" height="34" rx="8" />
+<text class="name" x="379.5" y="34">qrace-cloud</text>
+<path class="line dashed" d="M632.5 46 L632.5 374" />
+<rect class="box backend" x="547.5" y="12" width="170" height="34" rx="8" />
+<text class="name" x="632.5" y="34">qrace-backend</text>
+<path class="line" d="M632.5 88.8 L379.5 88.8" />
+<path class="tip" d="M379.5 88.8 L388.5 84.3 L388.5 93.3Z" />
+<text class="soft halo" x="506" y="81.8">a link, opened with my key</text>
+<path class="line" d="M126.5 126.8 L379.5 126.8" />
+<path class="tip" d="M379.5 126.8 L370.5 131.3 L370.5 122.3Z" />
+<text class="soft halo" x="253" y="119.8">a new job, with my token</text>
+<path class="line dashed" d="M379.5 164.8 L126.5 164.8" />
+<path class="tip" d="M126.5 164.8 L135.5 160.3 L135.5 169.3Z" />
+<text class="soft halo" x="253" y="157.8">a token for this job alone</text>
+<path class="line" d="M126.5 202.8 L379.5 202.8" />
+<path class="tip" d="M379.5 202.8 L370.5 207.3 L370.5 198.3Z" />
+<text class="soft halo" x="253" y="195.8">the circuits, with that token</text>
+<path class="line" d="M379.5 240.8 L632.5 240.8" />
+<path class="tip" d="M632.5 240.8 L623.5 245.3 L623.5 236.3Z" />
+<text class="soft halo" x="506" y="233.8">the circuits, signed with my key</text>
+<path class="line" d="M632.5 278.8 L379.5 278.8" />
+<path class="tip" d="M379.5 278.8 L388.5 274.3 L388.5 283.3Z" />
+<text class="soft halo" x="506" y="271.8">it is done, and what it gave</text>
+<path class="line" d="M126.5 316.8 L379.5 316.8" />
+<path class="tip" d="M379.5 316.8 L370.5 321.3 L370.5 312.3Z" />
+<text class="soft halo" x="253" y="309.8">is it done?</text>
+<path class="line dashed" d="M379.5 354.8 L126.5 354.8" />
+<path class="tip" d="M126.5 354.8 L135.5 350.3 L135.5 359.3Z" />
+<text class="soft halo" x="253" y="347.8">the results</text>
+</svg>
+<p>The cloud knows the people, and the backend knows its cloud. Circuits and results pass through the cloud, on a link that the
+backend has opened. The backend does only what its cloud has signed.</p>
+<h3 id="with-a-key"><a class="header" href="#with-a-key">With a key</a></h3>
+<svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 760 310" width="760" height="310" role="img" aria-label="How a job is let in with a registered key">
+<style>
+.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--cloud:#fbdfe7;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
+@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--cloud:#6b3048;--other:#37424f}}
+.drawing .paper{fill:var(--paper)}
+.drawing text{fill:var(--ink);text-anchor:middle}
+.drawing .name{font-weight:600}
+.drawing .soft{fill:var(--soft);font-size:12px}
+.drawing .left{text-anchor:start}
+.drawing .box{stroke:var(--line);stroke-width:1}
+.drawing .group{fill:var(--group);stroke:var(--edge)}
+.drawing .line{fill:none;stroke:var(--line);stroke-width:1.6}
+.drawing .dashed{stroke-dasharray:5 4}
+.drawing .tip{fill:var(--line)}
+.drawing .halo{stroke:var(--paper);stroke-width:5;paint-order:stroke;stroke-linejoin:round}
+.drawing .on-group{stroke:var(--group)}
+.drawing .sdk{fill:var(--sdk)}.drawing .control{fill:var(--control)}.drawing .tuner{fill:var(--tuner)}
+.drawing .backend{fill:var(--backend)}.drawing .cloud{fill:var(--cloud)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
+</style>
+<rect class="paper" width="760" height="310" rx="12" />
+<path class="line dashed" d="M190 46 L190 298" />
+<rect class="box sdk" x="105.0" y="12" width="170" height="34" rx="8" />
+<text class="name" x="190" y="34">Your program</text>
+<path class="line dashed" d="M570 46 L570 298" />
+<rect class="box backend" x="485.0" y="12" width="170" height="34" rx="8" />
+<text class="name" x="570" y="34">qrace-backend</text>
+<rect class="box group" x="33.36" y="69.8" width="313.3" height="24" rx="6" />
+<text class="soft" x="190" y="85.8">makes a pair of keys, and keeps the private one</text>
+<rect class="box group" x="429" y="107.8" width="282.1" height="24" rx="6" />
+<text class="soft" x="570" y="123.8">its administrator registers the public one</text>
+<path class="line" d="M190 164.8 L570 164.8" />
+<path class="tip" d="M570 164.8 L561 169.3 L561 160.3Z" />
+<text class="soft halo" x="380" y="157.8">the circuits, each request signed with my private key</text>
+<rect class="box group" x="453.9" y="183.8" width="232.2" height="24" rx="6" />
+<text class="soft" x="570" y="199.8">checks signature, time and network</text>
+<path class="line" d="M190 240.8 L570 240.8" />
+<path class="tip" d="M570 240.8 L561 245.3 L561 236.3Z" />
+<text class="soft halo" x="380" y="233.8">is it done?</text>
+<path class="line dashed" d="M570 278.8 L190 278.8" />
+<path class="tip" d="M190 278.8 L199 274.3 L199 283.3Z" />
+<text class="soft halo" x="380" y="271.8">the results</text>
+</svg>
+<p>Without a cloud, a program makes a pair of keys. It gives the public one to the backend’s administrator and signs every
+request with the private one, which never leaves its computer. The backend checks that the request is signed by that key,
+is recent, has not been sent before and comes from an allowed network.</p>
+<h3 id="through-tergite-frontend"><a class="header" href="#through-tergite-frontend">Through tergite-frontend</a></h3>
+<svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 759 386" width="759" height="386" role="img" aria-label="How a job is let in with the token of an account">
+<style>
+.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--cloud:#fbdfe7;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
+@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--cloud:#6b3048;--other:#37424f}}
+.drawing .paper{fill:var(--paper)}
+.drawing text{fill:var(--ink);text-anchor:middle}
+.drawing .name{font-weight:600}
+.drawing .soft{fill:var(--soft);font-size:12px}
+.drawing .left{text-anchor:start}
+.drawing .box{stroke:var(--line);stroke-width:1}
+.drawing .group{fill:var(--group);stroke:var(--edge)}
+.drawing .line{fill:none;stroke:var(--line);stroke-width:1.6}
+.drawing .dashed{stroke-dasharray:5 4}
+.drawing .tip{fill:var(--line)}
+.drawing .halo{stroke:var(--paper);stroke-width:5;paint-order:stroke;stroke-linejoin:round}
+.drawing .on-group{stroke:var(--group)}
+.drawing .sdk{fill:var(--sdk)}.drawing .control{fill:var(--control)}.drawing .tuner{fill:var(--tuner)}
+.drawing .backend{fill:var(--backend)}.drawing .cloud{fill:var(--cloud)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
 </style>
 <rect class="paper" width="759" height="386" rx="12" />
 <path class="line dashed" d="M126.5 46 L126.5 374" />
@@ -584,55 +690,9 @@ different places.</li>
 <path class="tip" d="M126.5 354.8 L135.5 350.3 L135.5 359.3Z" />
 <text class="soft halo" x="253" y="347.8">the results</text>
 </svg>
-<p>tergite-frontend knows the people, and the backend knows tergite-frontend. For each job the backend gives a token that is
-good for that job only. The circuits go straight to the backend and not through the frontend.</p>
-<h3 id="with-a-key"><a class="header" href="#with-a-key">With a key</a></h3>
-<svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 760 310" width="760" height="310" role="img" aria-label="How a job is let in with a registered key">
-<style>
-.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
-@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--other:#37424f}}
-.drawing .paper{fill:var(--paper)}
-.drawing text{fill:var(--ink);text-anchor:middle}
-.drawing .name{font-weight:600}
-.drawing .soft{fill:var(--soft);font-size:12px}
-.drawing .left{text-anchor:start}
-.drawing .box{stroke:var(--line);stroke-width:1}
-.drawing .group{fill:var(--group);stroke:var(--edge)}
-.drawing .line{fill:none;stroke:var(--line);stroke-width:1.6}
-.drawing .dashed{stroke-dasharray:5 4}
-.drawing .tip{fill:var(--line)}
-.drawing .halo{stroke:var(--paper);stroke-width:5;paint-order:stroke;stroke-linejoin:round}
-.drawing .on-group{stroke:var(--group)}
-.drawing .sdk{fill:var(--sdk)}.drawing .control{fill:var(--control)}.drawing .tuner{fill:var(--tuner)}
-.drawing .backend{fill:var(--backend)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
-</style>
-<rect class="paper" width="760" height="310" rx="12" />
-<path class="line dashed" d="M190 46 L190 298" />
-<rect class="box sdk" x="105.0" y="12" width="170" height="34" rx="8" />
-<text class="name" x="190" y="34">Your program</text>
-<path class="line dashed" d="M570 46 L570 298" />
-<rect class="box backend" x="485.0" y="12" width="170" height="34" rx="8" />
-<text class="name" x="570" y="34">qrace-backend</text>
-<rect class="box group" x="33.36" y="69.8" width="313.3" height="24" rx="6" />
-<text class="soft" x="190" y="85.8">makes a pair of keys, and keeps the private one</text>
-<rect class="box group" x="429" y="107.8" width="282.1" height="24" rx="6" />
-<text class="soft" x="570" y="123.8">its administrator registers the public one</text>
-<path class="line" d="M190 164.8 L570 164.8" />
-<path class="tip" d="M570 164.8 L561 169.3 L561 160.3Z" />
-<text class="soft halo" x="380" y="157.8">the circuits, each request signed with my private key</text>
-<rect class="box group" x="453.9" y="183.8" width="232.2" height="24" rx="6" />
-<text class="soft" x="570" y="199.8">checks signature, time and network</text>
-<path class="line" d="M190 240.8 L570 240.8" />
-<path class="tip" d="M570 240.8 L561 245.3 L561 236.3Z" />
-<text class="soft halo" x="380" y="233.8">is it done?</text>
-<path class="line dashed" d="M570 278.8 L190 278.8" />
-<path class="tip" d="M190 278.8 L199 274.3 L199 283.3Z" />
-<text class="soft halo" x="380" y="271.8">the results</text>
-</svg>
-<p>Without a frontend, a program makes a pair of keys. It gives the public one to the backend’s administrator and signs every
-request with the private one, which never leaves its computer. The backend checks that the request is signed by that key,
-is recent, has not been sent before and comes from an allowed network.</p>
-<p><a href="backend/auth.html">Access</a> has the details of both.</p>
+<p>A backend also works with <a href="https://github.com/tergite/tergite-frontend">tergite-frontend</a>, in place of a cloud. For each job
+the backend gives it a token that is good for that job only. The circuits go straight to the backend, which must be reachable.</p>
+<p><a href="backend/auth.html">Access</a> has the details of the last two.</p>
 
                     </main>
 

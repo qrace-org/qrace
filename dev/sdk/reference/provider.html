@@ -29,7 +29,7 @@
 
         <!-- Custom theme stylesheets -->
         <link rel="stylesheet" href="../../theme/languages-31ff9bf1.css">
-        <link rel="stylesheet" href="../../theme/drawings-745568bb.css">
+        <link rel="stylesheet" href="../../theme/drawings-30dadbf8.css">
         <link rel="stylesheet" href="../../theme/versions-c23dcf9e.css">
 
 
@@ -38,10 +38,10 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-9c42153f.js";
+            window.path_to_searchindex_js = "../../searchindex-ea72f1dc.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../../toc-625ead74.js"></script>
+        <script src="../../toc-c58c7cde.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -305,7 +305,7 @@ circuit whose <a href="circuit.html#parameters">parameters</a> have no values is
 <tr><td><code>job.wait(timeout)</code></td><td>The same, once the job has ended or the time is over</td></tr>
 <tr><td><code>job.result()</code></td><td>What was measured. It waits for the end of the job</td></tr>
 <tr><td><code>job.data()</code>, <code>job.save_data(path)</code></td><td><a href="#the-data-of-a-job">All that was measured</a>, to read here or to keep in a file</td></tr>
-<tr><td><code>job.cancel()</code></td><td>Asks the backend to cancel it. At a frontend, only the program that sent a job can</td></tr>
+<tr><td><code>job.cancel()</code></td><td>Asks the backend to cancel it</td></tr>
 </tbody>
 </table>
 </div>
@@ -351,8 +351,8 @@ of the languages.</p>
 </table>
 </div>
 <ul>
-<li><strong>At a frontend, only the program that sent a job gets its data</strong>, as the backend asks for the job’s own token. With
-<a href="#straight-to-a-backend">a key</a>, a program gets the data of every job of its user.</li>
+<li><strong>A program gets the data of every job of its user</strong>, and cancels it, also of one that another program sent. A
+tergite-frontend lets only the program that sent the job do so.</li>
 <li><strong>The file is a <code>.npz</code> file</strong>, as numpy writes them, laid out as
 <a href="https://github.com/qrace-org/qrace/blob/main/qrace-control/docs/src/reference/datasets.md">qrace-control’s datasets</a> are. A tergite-backend keeps HDF5
 files instead: <code>save_data</code> saves one as it is, and <code>data</code> refuses it.</li>

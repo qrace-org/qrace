@@ -1,7 +1,7 @@
-<svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 640" width="760" height="640" role="img" aria-label="A program uses the SDK, which sends circuits to a backend, through tergite-frontend or with a key of its own. The backend uses the tuner and the control library, which drives the instruments of the chip or their twin.">
+<svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 640" width="760" height="640" role="img" aria-label="A program uses the SDK, which sends circuits to a backend, through a cloud or with a key of its own. The backend uses the tuner and the control library, which drives the instruments of the chip or their twin.">
 <style>
-.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
-@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--other:#37424f}}
+.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--cloud:#fbdfe7;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
+@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--cloud:#6b3048;--other:#37424f}}
 .drawing .paper{fill:var(--paper)}
 .drawing text{fill:var(--ink);text-anchor:middle}
 .drawing .name{font-weight:600}
@@ -15,7 +15,7 @@
 .drawing .halo{stroke:var(--paper);stroke-width:5;paint-order:stroke;stroke-linejoin:round}
 .drawing .on-group{stroke:var(--group)}
 .drawing .sdk{fill:var(--sdk)}.drawing .control{fill:var(--control)}.drawing .tuner{fill:var(--tuner)}
-.drawing .backend{fill:var(--backend)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
+.drawing .backend{fill:var(--backend)}.drawing .cloud{fill:var(--cloud)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
 </style>
 <rect class="paper" width="760" height="640" rx="12"/>
 <rect class="box group" x="16" y="16" width="728" height="112" rx="12"/>
@@ -33,9 +33,9 @@
 <path class="tip" d="M286 82 L277 86.5 L277 77.5Z"/>
 <path class="line" d="M566 82 L506 82"/>
 <path class="tip" d="M506 82 L515 77.5 L515 86.5Z"/>
-<rect class="box other" x="36" y="200" width="230" height="60" rx="8"/>
-<text class="name" x="151" y="226">tergite-frontend</text>
-<text class="soft" x="151" y="244">accounts, tokens, a dashboard</text>
+<rect class="box cloud" x="36" y="200" width="230" height="60" rx="8"/>
+<text class="name" x="151" y="226">qrace-cloud</text>
+<text class="soft" x="151" y="244">people, projects, results</text>
 <rect class="box group" x="16" y="326" width="728" height="178" rx="12"/>
 <text class="name left" x="30" y="348">Beside the instruments</text>
 <rect class="box backend" x="286" y="350" width="220" height="52" rx="8"/>
@@ -49,17 +49,20 @@
 <text class="soft" x="555" y="472">compiles to pulses and plays them</text>
 <path class="line" d="M330 112 L330 230 L266 230"/>
 <path class="tip" d="M266 230 L275 225.5 L275 234.5Z"/>
-<text class="soft halo" x="330" y="176">token</text>
-<path class="line" d="M230 260 L230 376 L286 376"/>
-<path class="tip" d="M286 376 L277 380.5 L277 371.5Z"/>
-<text class="soft halo" x="230" y="287">who may</text>
-<text class="soft halo" x="230" y="305">send a job</text>
+<path class="tip" d="M330 112 L334.5 121 L325.5 121Z"/>
+<text class="soft halo" x="330" y="176">with a token</text>
+<path class="line" d="M286 376 L230 376 L230 260"/>
+<path class="tip" d="M230 260 L234.5 269 L225.5 269Z"/>
+<text class="soft halo" x="230" y="287">a link that the</text>
+<text class="soft halo" x="230" y="305">backend opens</text>
 <path class="line" d="M430 112 L430 350"/>
 <path class="tip" d="M430 350 L425.5 341 L434.5 341Z"/>
-<text class="soft halo" x="400" y="260">circuits, as OpenQASM 3</text>
-<path class="line" d="M484 350 L484 112"/>
-<path class="tip" d="M484 112 L488.5 121 L479.5 121Z"/>
-<text class="soft halo" x="512" y="204">counts</text>
+<text class="soft halo" x="430" y="226">circuits, as</text>
+<text class="soft halo" x="430" y="244">OpenQASM 3,</text>
+<text class="soft halo" x="430" y="262">with a key</text>
+<path class="line" d="M490 350 L490 112"/>
+<path class="tip" d="M490 112 L494.5 121 L485.5 121Z"/>
+<text class="soft halo" x="490" y="176">counts</text>
 <path class="line" d="M330 402 L330 416 L170 416 L170 430"/>
 <path class="tip" d="M170 430 L165.5 421 L174.5 421Z"/>
 <path class="line" d="M462 402 L462 416 L555 416 L555 430"/>

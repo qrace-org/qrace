@@ -29,7 +29,7 @@
 
         <!-- Custom theme stylesheets -->
         <link rel="stylesheet" href="theme/languages-31ff9bf1.css">
-        <link rel="stylesheet" href="theme/drawings-745568bb.css">
+        <link rel="stylesheet" href="theme/drawings-30dadbf8.css">
         <link rel="stylesheet" href="theme/versions-c23dcf9e.css">
 
 
@@ -38,10 +38,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-9c42153f.js";
+            window.path_to_searchindex_js = "searchindex-ea72f1dc.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-625ead74.js"></script>
+        <script src="toc-c58c7cde.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -181,7 +181,7 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="what-each-language-can-do"><a class="header" href="#what-each-language-can-do">What each language can do</a></h1>
-<p>The three libraries are written in Rust and offer a C interface. Each language has a package on top of it that reads as
+<p>The libraries are written in Rust and offer a C interface. Each language has a package on top of it that reads as
 that language does: exceptions in Java, promises in JavaScript, errors as values in Go.</p>
 <div class="table-wrapper">
 <table>
@@ -203,7 +203,8 @@ that language does: exceptions in Java, promises in JavaScript, errors as values
 </tbody>
 </table>
 </div>
-<p>Rust itself has the crate <code>qrace</code>, whose features <code>control</code>, <code>twin</code> and <code>tuner</code> bring in the other parts.</p>
+<p><code>qrace-cloud</code> has <a href="cloud/languages.html">a page for all languages</a>, as its packages do the same in each.</p>
+<p>Rust itself has the crate <code>qrace</code>, whose features <code>control</code>, <code>twin</code> and <code>tuner</code> bring in the other libraries.</p>
 <!-- Written by tools/check_capabilities.py from capabilities.toml: do not change it here. -->
 <p>Each of the ten languages does all of the following, and a test in each language shows it.</p>
 <h2 id="qrace-sdk-circuits"><a class="header" href="#qrace-sdk-circuits">qrace-sdk: circuits</a></h2>
@@ -253,6 +254,15 @@ that language does: exceptions in Java, promises in JavaScript, errors as values
 <li>Run chosen steps in a chosen order</li>
 <li>Go on from what an earlier session found</li>
 <li>Analyse a recorded dataset without an instrument</li>
+</ul>
+<h2 id="qrace-cloud-devices-shared-over-the-internet"><a class="header" href="#qrace-cloud-devices-shared-over-the-internet">qrace-cloud: devices shared over the internet</a></h2>
+<ul>
+<li>Ask a cloud for anything that its API does</li>
+<li>Write what a cloud gives into a file, such as all that a job measured</li>
+<li>Say what a cloud refuses, and why</li>
+<li>List what a cloud can be asked</li>
+<li>Start a cloud of one’s own, and stop it</li>
+<li>Make a token for someone without a login</li>
 </ul>
 
                     </main>
