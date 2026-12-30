@@ -244,7 +244,12 @@ async fn circuits_that_a_device_does_not_run_are_refused_in_its_words() {
 
     let (uploaded, _) = tokio::join!(lab.upload(&job), take_job(&mut link, 400, refusal));
     let failed = lab.get_job(&job).await;
+    // The device has nothing of it, and is not asked.
+    let ada = lab.shared.sign_in("ada").await;
+    let path = format!("{JOBS}/{}", job.id);
+    let deleted = ada.change(DELETE, &path, &json!({})).await;
 
+    assert_eq!(deleted.status, StatusCode::NO_CONTENT, "{}", deleted.body);
     assert_eq!(uploaded.status, StatusCode::BAD_REQUEST);
     assert_eq!(uploaded.json()["detail"], "there is no q7");
     assert_eq!(failed["status"], "failed");
@@ -434,6 +439,34 @@ async fn a_file_that_is_too_large_is_not_kept() {
     assert_eq!(answer.status, StatusCode::NOT_FOUND, "{}", answer.body);
     // The circuits alone.
     assert_eq!(lab.shared.cloud.count_files("jobs"), 1);
+}
+
+#[tokio::test]
+async fn nothing_is_left_of_a_user_who_goes_while_a_file_comes() {
+    let mut lab = Lab::start("").await;
+    let mut link = lab.open_link().await;
+    let job = lab.deliver_job(&mut link).await;
+    lab.tell(&job, "successful", json!({})).await;
+    let ada = lab.shared.sign_in("ada").await;
+    let path = format!("{JOBS}/{}/data", job.id);
+    let nothing = json!({});
+
+    let (_, gone, asked) = tokio::join!(
+        lab.shared.cloud.get_with(&job.token, &path),
+        ada.change(DELETE, "/api/v1/me", &nothing),
+        async {
+            give_token(&mut link).await;
+            let file = link.read_request().await;
+            // Time enough to delete her, if nothing waited for the file.
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+            link.answer(&file, 200, b"all of it").await;
+            link.read_request().await
+        }
+    );
+
+    assert_eq!(gone.status, StatusCode::NO_CONTENT, "{}", gone.body);
+    assert_eq!(lab.shared.cloud.count_files("jobs"), 0);
+    assert!(asked.what().starts_with("DELETE /loke/users/"));
 }
 
 #[tokio::test]

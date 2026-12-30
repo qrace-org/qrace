@@ -216,12 +216,19 @@ impl Courier {
         self.files.remove(&job.id).await
     }
 
-    /// Deletes a job and its files here, whatever becomes of it at its device.
+    /// Deletes a job and its files here, whatever becomes of it at its device. One that is not there is forgotten already.
     ///
     /// # Errors
     ///
     /// Fails if a file cannot be removed, and the job is there then to try again.
     pub async fn forget(&self, job_id: &str) -> Result<(), JobError> {
+        let job = match self.jobs.get(job_id).await {
+            Err(JobError::NotFound(_)) => return Ok(()),
+            job => job?,
+        };
+        // An errand on its way would write a file of it again, or name its user to the device.
+        let _turn = self.take_turn(&job.device, Way::ToDevice).await;
+        let _turn_back = self.take_turn(&job.device, Way::Back).await;
         self.files.remove(job_id).await?;
         self.jobs.delete(job_id).await
     }
@@ -266,9 +273,13 @@ impl Courier {
         let content = tokio::fs::read(self.files.circuits_of(job_id)).await?;
         let (asker, token) = self.get_token(&job).await?;
         // From here on the device may have it, whatever becomes of the answer.
-        self.jobs
+        if !self
+            .jobs
             .set_delivery(job_id, job.delivery, Delivery::Sent)
-            .await?;
+            .await?
+        {
+            return Err(JobError::Conflict("the job has ended".to_owned()));
+        }
         let request = write_form(&content).with_header("authorization", token);
         let answer = match self.links.ask(&job.device, &asker, request).await {
             Ok(answer) => answer.read_success().await.map(|_| ()),
@@ -298,8 +309,11 @@ impl Courier {
         }
     }
 
-    /// Ends a job that will never run, and gives why as the error for its program.
+    /// Ends a job that its device does not have and will never run, and gives why as the error for its program.
     async fn fail(&self, job_id: &str, reason: String) -> Result<(), JobError> {
+        self.jobs
+            .set_delivery(job_id, Delivery::Sent, Delivery::Waiting)
+            .await?;
         self.jobs.end(job_id, JobStatus::Failed, &reason).await?;
         Err(JobError::Rejected(reason))
     }

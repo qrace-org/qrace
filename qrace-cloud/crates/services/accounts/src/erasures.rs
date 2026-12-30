@@ -116,14 +116,15 @@ impl Erasures {
         )
     }
 
-    /// The ids of the users that a device has yet to forget.
+    /// The ids of the users that a device has yet to forget, once they are forgotten here: until then, one of their jobs may
+    /// still name them to it.
     ///
     /// # Errors
     ///
     /// Fails if the database does.
     pub async fn list_at_device(&self, device: &str) -> Result<Vec<String>, AccountError> {
-        let statement =
-            "SELECT user_id FROM device_erasures WHERE device = $1 ORDER BY requested_at, user_id";
+        let statement = "SELECT user_id FROM device_erasures WHERE device = $1 AND user_id NOT IN (SELECT user_id FROM erasures) \
+             ORDER BY requested_at, user_id";
         Ok(sqlx::query_scalar(statement)
             .bind(device)
             .fetch_all(self.db.pool())

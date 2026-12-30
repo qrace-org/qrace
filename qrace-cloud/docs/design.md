@@ -99,7 +99,8 @@ can delete a user too.
 
 Who is deleted is shut out first. Then go their jobs with the files, the project that is only theirs, and all else that has
 their name. Each device is asked to forget them as well: it cancels their jobs that have not ended and deletes their bookings
-to come. A device that is offline is asked when it is back. Whatever breaks off is done again within the hour.
+to come. What it has of the others stays without their name until it deletes them by its own settings, after 14 days unless
+its operators chose otherwise. A device that is offline is asked when it is back. Whatever breaks off is done again within the hour.
 
 The owner of a project that others may need gives it to another member first, and the last administrator stays. What was
 changed and by which id stays in the table `audit` for its time, where the id leads to nobody any more.
