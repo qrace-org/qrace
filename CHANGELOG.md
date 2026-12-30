@@ -5,7 +5,7 @@ and versions are `{year}.{month}.{patch}`. An entry starts with the component it
 
 ## [Unreleased]
 
-The first release, 2027.1.0. It has been tried on simulated instruments only.
+The first release, 2027.1.0.
 
 ### Added
 

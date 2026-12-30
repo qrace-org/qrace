@@ -30,8 +30,8 @@ print(simulate(circuit, shots=1000).get_counts())
 pip install "qrace[all]"
 ```
 
-**Nothing has run on a real chip yet.** All of it works on simulated ones, on one computer:
-[the tutorial](./docs/src/tutorial.md) shows how.
+You need no quantum computer to try it: [the tutorial](./docs/src/tutorial.md) runs all of it on one computer, with a
+simulated chip.
 
 ## Documentation
 

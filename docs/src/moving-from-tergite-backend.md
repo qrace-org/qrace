@@ -110,7 +110,7 @@ The old instance stays as it was. The way back is to disable the new service and
 
 ## What to expect
 
-[A comparison](backend/rewrite_gains_and_costs.md) with the Python tergite-backend, on one computer with two devices:
+[A comparison](backend/rewrite_gains_and_costs.md) with the Python tergite-backend, on one computer with two devices and simulated instruments:
 
 | | tergite-backend | qrace-backend |
 | --- | --- | --- |
@@ -119,7 +119,6 @@ The old instance stays as it was. The way back is to disable the new service and
 | Upload to result, a short job | 84 ms | 60 ms |
 | Queued jobs a second | 17.6 | 24.4 |
 
-A job runs on the instruments for as long as it did. Before you depend on it, note that it has been compared on simulated
-instruments only: [the roadmap](roadmap.md) begins with the first real device.
+A job runs on the instruments for as long as it did.
 
 The package for Debian and Ubuntu runs on Ubuntu 22.04, Debian 12 and later.

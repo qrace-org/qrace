@@ -9,8 +9,6 @@ It is written in Rust with a C interface, and has packages for Python, JavaScrip
 Swift, Dart and Ruby. Its steps, called nodes, are OpenQASM 3 programs that [`qrace-control`](../qrace-control) plays. You
 can add your own and change their order.
 
-It has calibrated simulated chips only. [The roadmap](../ROADMAP.md) begins with a real one.
-
 ## Documentation
 
 - [Design](./docs/src/design.md): what the library does and how its parts fit

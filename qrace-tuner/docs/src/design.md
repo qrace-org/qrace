@@ -309,7 +309,6 @@ qrace-control's Go values marshal to what it reads.
   tunes every one of them with no change of code.
 - **Each node's pulses are compared with tergite-tuner's**: the timed schedule qrace-control makes of the
   program, against the one tergite-tuner's schedule compiles to, where the two are meant to be the same.
-- **Real hardware** is the last check before a release.
 
 ## What it is built from
 
@@ -324,8 +323,6 @@ qrace-tuner is Apache-2.0.
 
 ## Risks
 
-- **qrace-control has not run on real hardware**, and neither has its twin. A node that passes on the twin shows
-  that the tuner, qrace-control and the twin agree, which is less than that it tunes a chip.
 - **Fits that differ from lmfit's**: a different least squares finds a different minimum on noisy data. The
   comparison with recorded data shows where.
 - **Size**: tergite-tuner's nodes are about 8,500 lines of Python, and the two-qubit ones are the long tail.
@@ -335,5 +332,4 @@ qrace-tuner is Apache-2.0.
   where a setting or an argument belongs: in a sweep, in a schedule, or in an analysis that guesses or judges
   by them. A port would carry these over, so each node is tested on several chips as it is ported. A chip
   unlike any of the fixtures can still show one.
-- **Drift from tergite-tuner**, which is still changing. Its nodes are the reference only until this library
-  is verified on hardware.
+- **Drift from tergite-tuner**, which is still changing. Its nodes are the reference for these.

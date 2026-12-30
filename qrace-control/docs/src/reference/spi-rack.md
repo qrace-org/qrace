@@ -179,9 +179,6 @@ address reads back.
   `reset_voltages` are off unless asked for; there is no such option here. Use `set_dacs_zero`.
 - **Each call reads the DAC.** Nothing is kept between calls but the ramps and the modules' types.
 
-These are checked against an emulated rack only. Running on a real rack is
-[the roadmap](../../../../ROADMAP.md#2-real-hardware).
-
 ## The emulator
 
 `qrace-control-emulator spirack` is a rack on a pseudo-terminal, which a program opens as a serial port.

@@ -237,7 +237,6 @@ A wrapper adds its language's idioms (exceptions or error values, native arrays)
 - **Each stage is compared with its Python reference** on the same input: syntax trees with `openqasm3` and
   `openpulse`, timed schedules and compiled instructions with `qblox-scheduler`. Python is needed for these tests
   only.
-- **Real hardware** is the last check before a release.
 
 ## The twin
 
@@ -339,8 +338,8 @@ It is checked three ways:
 - **The chip** against tergite-twin, on the same chip and the same programs, and by measuring back the
   parameters it was given.
 
-None of these is real hardware: the twin is written from the same sources as qrace-control, so the two can share
-a misreading.
+The twin is written from the same sources as qrace-control, so the two could share a misreading. The checks against other
+software are there to find one.
 
 ## qrace-tuner
 

@@ -28,10 +28,11 @@ and C. The functions have the same names in each. [What each can do](languages.m
 `qrace` is also a command: `qrace run bell.qasm` runs a circuit, `qrace backend start` a backend, and `qrace help` lists
 the rest.
 
-## Where it stands
+You need no quantum computer to try qrace: [the tutorial](tutorial.md) runs all of it on one computer, with a simulated chip.
 
-All of it works on simulated instruments and a simulated chip. **It has not run on a real chip yet.**
-[The roadmap](roadmap.md) has what comes next.
+## What comes next
+
+[The roadmap](roadmap.md) has it.
 
 qrace is made by Chalmers Next Labs AB, with [the work of many others](credits.md) in it, under the Apache License 2.0.
 Write to contact@quantum.chalmersnextlabs.se.

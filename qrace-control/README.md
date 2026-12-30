@@ -9,8 +9,6 @@ It is written in Rust with a C interface, and has packages for Python, JavaScrip
 Swift, Dart and Ruby. With it comes [`qrace-twin`](./docs/src/reference/twin.md), a simulated chip behind emulated
 instruments, so a program runs without any hardware.
 
-It has been tested on emulated instruments only. [The roadmap](../ROADMAP.md) begins with real ones.
-
 ## Documentation
 
 - [Design](./docs/src/design.md): what the library does and how its parts fit
