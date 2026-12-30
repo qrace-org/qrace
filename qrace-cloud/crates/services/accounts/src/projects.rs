@@ -300,8 +300,14 @@ impl Projects {
                 "a personal project keeps its name and its owner".to_owned(),
             ));
         }
-        if let Some(owner_id) = &change.owner_id {
-            self.add_member(id, owner_id).await?;
+        let mut transaction = self.db.begin().await?;
+        if let Some(owner_id) = change
+            .owner_id
+            .as_ref()
+            .filter(|new| **new != project.owner_id)
+        {
+            check_may_own(&mut transaction, owner_id).await?;
+            insert_member(&mut *transaction, id, owner_id).await?;
         }
         sqlx::query(
             "UPDATE projects SET name = COALESCE($1, name), description = COALESCE($2, description), \
@@ -315,9 +321,10 @@ impl Projects {
         .bind(change.is_pulse_allowed.map(i64::from))
         .bind(to_microseconds(change.added_qpu_seconds.unwrap_or_default()))
         .bind(id)
-        .execute(self.db.pool())
+        .execute(&mut *transaction)
         .await
         .map_err(name_conflict)?;
+        transaction.commit().await?;
         self.get(id).await
     }
 
@@ -444,6 +451,7 @@ pub(crate) async fn insert_project(
     qpu_seconds: f64,
     is_personal: bool,
 ) -> Result<String, AccountError> {
+    check_may_own(transaction, owner_id).await?;
     let id = Uuid::new_v4().to_string();
     sqlx::query(
         "INSERT INTO projects \
@@ -464,6 +472,28 @@ pub(crate) async fn insert_project(
     .map_err(name_conflict)?;
     insert_member(&mut **transaction, &id, owner_id).await?;
     Ok(id)
+}
+
+/// Refuses to give a project to a user who is being forgotten, as it would keep them from being so.
+async fn check_may_own(
+    transaction: &mut Transaction<'static, Any>,
+    user_id: &str,
+) -> Result<(), AccountError> {
+    // Whoever begins to forget them changes this row too, and waits.
+    sqlx::query("UPDATE users SET is_active = is_active WHERE id = $1")
+        .bind(user_id)
+        .execute(&mut **transaction)
+        .await?;
+    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM erasures WHERE user_id = $1")
+        .bind(user_id)
+        .fetch_one(&mut **transaction)
+        .await?;
+    if count == 0 {
+        return Ok(());
+    }
+    Err(AccountError::Conflict(
+        "the user is being deleted".to_owned(),
+    ))
 }
 
 /// Makes a user a member of a project, if they are none.

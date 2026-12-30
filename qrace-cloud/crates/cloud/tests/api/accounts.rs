@@ -42,7 +42,8 @@ async fn only_an_administrator_rules_over_users_and_time() {
     let own = ada.get("/api/v1/projects").await.json()["data"][0].clone();
     let project = format!("/api/v1/projects/{}", own["id"].as_str().unwrap());
     let rise = json!({"is_admin": true});
-    let more_time = json!({"added_qpu_seconds": 5});
+    // What stays as it is may be told as well.
+    let more_time = json!({"added_qpu_seconds": 5, "owner_id": ada_id});
 
     assert_eq!(
         (own["is_personal"].clone(), own["qpu_seconds"].clone()),

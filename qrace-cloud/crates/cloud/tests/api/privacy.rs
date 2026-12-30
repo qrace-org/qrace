@@ -173,6 +173,40 @@ async fn nobody_leaves_a_project_or_the_cloud_without_an_owner() {
 }
 
 #[tokio::test]
+async fn nobody_gets_a_project_while_they_are_forgotten() {
+    let shared = SharedCloud::start().await;
+    let root = shared.sign_in("root").await;
+    let ada = shared.sign_in("ada").await;
+    let id = ada.get(ME).await.json()["id"].as_str().unwrap().to_owned();
+    let wish = json!({"kind": "new-project", "name": "Pulses", "qpu_seconds": 1.0});
+    let new = json!({"wish": wish, "reason": "It is for my thesis."});
+    let request = ada.change(POST, "/api/v1/requests", &new).await.json();
+    let new = json!({"name": "Notes", "owner_email": "root@example.com"});
+    let project = root.change(POST, "/api/v1/projects", &new).await.json();
+    // As if the cloud had stopped after the first step.
+    let cloud = &shared.cloud;
+    cloud.run_sql("INSERT INTO erasures (user_id, requested_at) SELECT id, 1 FROM users WHERE email = 'ada@example.com'").await;
+
+    let decision = format!(
+        "/api/v1/requests/{}/decision",
+        request["id"].as_str().unwrap()
+    );
+    let granted = root
+        .change(POST, &decision, &json!({"is_granted": true}))
+        .await;
+    let project = format!("/api/v1/projects/{}", project["id"].as_str().unwrap());
+    let given = root
+        .change(Method::PATCH, &project, &json!({"owner_id": id}))
+        .await;
+    cloud.cloud.clean_up().await;
+
+    assert_eq!(granted.status, StatusCode::CONFLICT, "{}", granted.body);
+    assert_eq!(given.status, StatusCode::CONFLICT, "{}", given.body);
+    let users = root.get("/api/v1/users?email=ada").await.json();
+    assert_eq!(users["data"], json!([]));
+}
+
+#[tokio::test]
 async fn an_unused_account_is_forgotten_once_its_user_was_told() {
     let shared =
         SharedCloud::start_with(&format!("retention.unused_account_days = 100\n{MAIL}")).await;
