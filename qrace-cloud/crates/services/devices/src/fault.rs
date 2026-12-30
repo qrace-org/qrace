@@ -23,7 +23,7 @@ pub struct Fault {
     /// The place of the circuit among those of the job, from 0. Left out if no single one is at fault.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub circuit_index: Option<u64>,
-    /// The line of its program, from 1, if that is what is wrong.
+    /// The line of its program, from 1, if it is known.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub line: Option<u64>,
     /// The column of that line, from 0.

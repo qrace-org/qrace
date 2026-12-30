@@ -31,6 +31,8 @@ The first release, 2027.1.0.
   projects, time on the chips, bookings, requests and notices, over a documented HTTP API. The backends connect to it, and open
   no port.
 - **qrace-control** says in which line and column of a program that it compiles a gate is on two qubits that the device does not join.
+- **qrace-backend** gives the line and the column of an unknown gate, wrong parameters, a wrong qubit or an uncoupled pair, and
+  not of faults of syntax alone.
 - **qrace-cloud** says which of one's circuits a chip would not run, in which line and why, before there is a job of them.
 - **qrace-cloud** takes jobs only for chips that are online, and says of another that it is not available now.
 - All libraries work in Python, JavaScript and TypeScript, Java, C#, C++, Go, R, Swift, Dart, Ruby, Rust and C, with

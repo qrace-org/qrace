@@ -22,11 +22,12 @@ use std::sync::Arc;
 
 use indexmap::{IndexMap, IndexSet};
 use qrace_backend_config::device_parameters::BackendConfig;
+use qrace_control::qasm::ast::StatementKind;
 use qrace_control::schedule::{
     self, Complex64, ConversionOptions, LoopStrategy, ProgramSummary, PulseOperation as Op,
     QuantumDevice, Schedule,
 };
-use qrace_control::{Detail, qasm};
+use qrace_control::{Detail, Position, qasm};
 use serde::{Deserialize, Serialize};
 
 use crate::circuit::{CircuitJobParams, CircuitReadout, Measurement, QasmCircuit, RAW_MEAS_LEVEL};
@@ -194,11 +195,29 @@ impl ReadingContext {
         let max_qubits = self.qubit_ids.len() as u128;
         if num_qubits > max_qubits {
             let name = &circuit.name;
-            return Err(CircuitError::unsupported(format!(
-                "circuit {name} has {num_qubits} qubits, but the device has {max_qubits}"
-            )));
+            let message =
+                format!("circuit {name} has {num_qubits} qubits, but the device has {max_qubits}");
+            let position = self.find_excess_qubit(circuit, summary);
+            return Err(CircuitError::Unsupported(Refusal::at(position, message)));
         }
         Ok(())
+    }
+
+    /// Where a circuit declares more qubits than the device has, or uses one that it has not
+    fn find_excess_qubit(
+        &self,
+        circuit: &QasmCircuit,
+        summary: &ProgramSummary,
+    ) -> Option<Position> {
+        let max_qubits = self.qubit_ids.len() as u128;
+        if sum_global_sizes(&summary.qubit_registers) > max_qubits {
+            return find_excess_register(circuit, summary, max_qubits);
+        }
+        let error = self.convert(circuit, summary).ok()?.err()?;
+        match error.detail.as_deref() {
+            Some(Detail::QubitNotOnDevice { .. }) => error.position,
+            _ => None,
+        }
     }
 
     /// The number of the circuit's classical bits, which must be within the device's
@@ -269,6 +288,7 @@ impl ReadingContext {
         options.time_step = Some(self.dt);
         options.loop_strategy = Some(LoopStrategy::Unrolled);
         options.device = Some(device.clone());
+        options.should_check_edges = true;
         options.max_operations = Some(MAX_OPERATIONS);
         schedule::convert_to_schedule_with(&program, &options)
     }
@@ -435,11 +455,11 @@ fn get_summary(circuit: &QasmCircuit) -> Result<ProgramSummary, CircuitError> {
                 | Detail::RegisterSize { .. }
                 | Detail::Computation { .. }),
             ) => {
-                let message = get_refusal(detail);
-                CircuitError::unsupported(message.unwrap_or_else(|| get_generic_refusal(&error)))
+                let message = get_refusal(detail).unwrap_or_else(|| get_generic_refusal(&error));
+                CircuitError::unsupported_at(&error, message)
             }
             // what is evaluated here is a register's size
-            Some(Detail::UnknownValue { .. }) => CircuitError::unsupported(NOT_A_NUMBER),
+            Some(Detail::UnknownValue { .. }) => CircuitError::unsupported_at(&error, NOT_A_NUMBER),
             _ => refuse_invalid_qasm(circuit, &error),
         }
     })
@@ -449,19 +469,11 @@ fn get_summary(circuit: &QasmCircuit) -> Result<ProgramSummary, CircuitError> {
 fn refuse_invalid_qasm(circuit: &QasmCircuit, error: &qrace_control::Error) -> CircuitError {
     let prefix = format!("circuit {} is not valid OpenQASM 3", circuit.name);
     let reason = &error.message;
-    let Some(position) = error.position else {
-        return CircuitError::unsupported(format!("{prefix}: {reason}"));
-    };
-    // qrace-control counts columns from 1, the job's errors from 0
-    let column = position.column.saturating_sub(1);
-    CircuitError::Unsupported(Refusal {
-        message: format!(
-            "{prefix}: line {}, column {column}: {reason}",
-            position.line
-        ),
-        line: Some(position.line),
-        column: Some(column),
-    })
+    let mut refusal = Refusal::at(error.position, format!("{prefix}: {reason}"));
+    if let (Some(line), Some(column)) = (refusal.line, refusal.column) {
+        refusal.message = format!("{prefix}: line {line}, column {column}: {reason}");
+    }
+    CircuitError::Unsupported(refusal)
 }
 
 /// The qubits or bits of the registers declared outside subroutines
@@ -471,6 +483,30 @@ fn sum_global_sizes(registers: &[schedule::RegisterSummary]) -> u128 {
         .filter(|register| register.is_global)
         .map(|register| u128::from(register.size))
         .sum()
+}
+
+/// Where the register is declared with which a circuit has more than `max` qubits
+fn find_excess_register(
+    circuit: &QasmCircuit,
+    summary: &ProgramSummary,
+    max: u128,
+) -> Option<Position> {
+    let program = qasm::parse(&circuit.qasm).ok()?;
+    let declarations = program
+        .statements
+        .iter()
+        .filter(|statement| matches!(statement.kind, StatementKind::QubitDeclaration { .. }));
+    let mut count = 0;
+    for (declaration, register) in declarations.zip(&summary.qubit_registers) {
+        count += u128::from(register.size);
+        if count > max {
+            return Some(Position {
+                line: declaration.span.start_line,
+                column: declaration.span.start_column + 1,
+            });
+        }
+    }
+    None
 }
 
 /// Refuses the defcals and externs the device takes none of
@@ -610,7 +646,8 @@ fn to_circuit_error(error: &qrace_control::Error, summary: &ProgramSummary) -> C
             None => None,
         },
     };
-    CircuitError::unsupported(message.unwrap_or_else(|| get_generic_refusal(error)))
+    let message = message.unwrap_or_else(|| get_generic_refusal(error));
+    CircuitError::unsupported_at(error, message)
 }
 
 /// The index of each classical bit of the program's global registers, by the names qrace-control

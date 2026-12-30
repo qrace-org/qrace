@@ -662,6 +662,32 @@ fn invalid_qasm_is_refused_naming_where_its_error_is() {
     }
 }
 
+#[test]
+fn a_circuit_is_refused_naming_where_its_fault_is() {
+    let config = gate_level_config();
+    for (statements, message, line, column) in [
+        ("x $0;\n foo $0;", "gate foo is not supported", 2, 1),
+        ("rz $0;", "gate rz takes 1 parameter and 1 qubit", 1, 0),
+        ("rz(1 / 0) $0;", "gate rz has a parameter that cannot", 1, 3),
+        ("x $0;\ncz $1, $2;", "qubits q13 and q14 have no", 2, 0),
+        ("x $0;\ncx $1, $2;", "qubits q13 and q14 have no", 2, 0),
+        ("x $0;\nx $7;", "has 8 qubits, but the device has", 2, 2),
+        ("qubit[2] a;\nqubit[9] b;", "has 11 qubits, but the", 2, 0),
+        ("bit[1 / 0] c;", "an expression cannot be computed", 1, 3),
+    ] {
+        let circuit = QasmCircuit::new("faulty", statements, None);
+
+        let error = read_circuit(&circuit, &config).unwrap_err();
+
+        let qrace_backend_circuits::CircuitError::Unsupported(refusal) = error else {
+            panic!("{error}");
+        };
+        assert!(refusal.message.contains(message), "{}", refusal.message);
+        let place = (refusal.line, refusal.column);
+        assert_eq!(place, (Some(line), Some(column)), "{statements}");
+    }
+}
+
 /// Reads the statements, after a defcalgrammar of openpulse
 fn read_pulses(
     config: &BackendConfig,

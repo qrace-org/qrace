@@ -3945,7 +3945,7 @@
               "null"
             ],
             "format": "int64",
-            "description": "The line of its program, from 1, if that is what is wrong.",
+            "description": "The line of its program, from 1, if it is known.",
             "minimum": 0
           }
         }
@@ -3981,7 +3981,7 @@
               "null"
             ],
             "format": "int64",
-            "description": "The line of its program, from 1, if that is what is wrong.",
+            "description": "The line of its program, from 1, if it is known.",
             "minimum": 0
           },
           "message": {

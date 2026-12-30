@@ -12,7 +12,7 @@
 
 //! Why a circuit is not taken, in the words the device's users have been told it in
 
-use qrace_control::{Detail, Error, ValueFault};
+use qrace_control::{Detail, Error, Position, ValueFault};
 
 /// The calls of a calibration that act on a frame, each taking it and one argument
 const FRAME_INSTRUCTIONS: [&str; 5] = [
@@ -32,9 +32,9 @@ pub(crate) const NOT_A_NUMBER: &str = "Identifier is not a number";
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Refusal {
     pub message: String,
-    /// the line of the circuit's syntax error, from 1, if it is one whose place is known
+    /// the line of what is wrong in the circuit's program, from 1, if its place is known
     pub line: Option<u32>,
-    /// the column of that syntax error, from 0
+    /// the column of that line, from 0
     pub column: Option<u32>,
 }
 
@@ -59,12 +59,27 @@ impl Refusal {
             column: None,
         }
     }
+
+    /// A refusal at a place that qrace-control gives, if it gives one
+    pub(crate) fn at(position: Option<Position>, message: impl Into<String>) -> Self {
+        Self {
+            line: position.map(|position| position.line),
+            // qrace-control counts columns from 1, the job's errors from 0
+            column: position.map(|position| position.column.saturating_sub(1)),
+            ..Self::new(message)
+        }
+    }
 }
 
 impl CircuitError {
     /// The error of a circuit the device does not take, saying why
     pub(crate) fn unsupported(message: impl Into<String>) -> Self {
         Self::Unsupported(Refusal::new(message))
+    }
+
+    /// The error of a circuit the device does not take, at the place of qrace-control's error
+    pub(crate) fn unsupported_at(error: &Error, message: impl Into<String>) -> Self {
+        Self::Unsupported(Refusal::at(error.position, message))
     }
 }
 

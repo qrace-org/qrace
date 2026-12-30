@@ -88,8 +88,9 @@ OpenQASM's, more qubits than the device has, more classical bits than its `max_c
 unless its backend config sets it), or a CZ on qubits no coupler couples. The qubits and
 classical bits are counted from the registers' declared sizes before the program is
 converted, so a huge one, as `qubit[100000000] q;`, is refused at once. The `detail` gives the
-reason, the circuit's index in the job file and, for a syntax error, its line (from 1) and
-column (from 0); they are `null` for any other error:
+reason, the circuit's index in the job file and the line (from 1) and column (from 0) of what is
+wrong. These two are `null` where no one place is at fault or qrace-control does not say it, as for a measurement
+that keeps no result:
 
 ```json
 {
