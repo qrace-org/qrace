@@ -82,6 +82,7 @@ pub(crate) fn run(action: impl FnOnce() -> Result<(), Failure>) -> QraceCloudSta
 }
 
 impl Failure {
+    /// What was asked makes no sense.
     pub(crate) fn invalid(message: impl Into<String>) -> Self {
         Self {
             status: QraceCloudStatus::QRACE_CLOUD_INVALID_INPUT,
@@ -89,6 +90,7 @@ impl Failure {
         }
     }
 
+    /// A fault of qrace-cloud's own.
     pub(crate) fn internal(message: impl Into<String>) -> Self {
         Self {
             status: QraceCloudStatus::QRACE_CLOUD_INTERNAL_ERROR,
@@ -98,6 +100,7 @@ impl Failure {
 }
 
 impl From<ClientError> for Failure {
+    /// What a cloud did not do keeps its kind.
     fn from(error: ClientError) -> Self {
         let status = match error.kind {
             ErrorKind::InvalidInput => QraceCloudStatus::QRACE_CLOUD_INVALID_INPUT,
@@ -117,12 +120,14 @@ impl From<ClientError> for Failure {
 }
 
 impl From<ConfigError> for Failure {
+    /// A configuration that cannot be read is the caller's to correct.
     fn from(error: ConfigError) -> Self {
         Self::invalid(error.to_string())
     }
 }
 
 impl From<StartError> for Failure {
+    /// Tells what the caller has to correct from what may work later.
     fn from(error: StartError) -> Self {
         let status = match error {
             StartError::Database(_)
@@ -142,6 +147,7 @@ impl From<StartError> for Failure {
 }
 
 impl From<TokenError> for Failure {
+    /// As for a cloud that does not start.
     fn from(error: TokenError) -> Self {
         let status = match error {
             TokenError::NoEmail(_) | TokenError::Lifetime(_) => {

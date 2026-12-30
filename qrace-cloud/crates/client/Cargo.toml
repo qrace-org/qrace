@@ -11,6 +11,7 @@ publish.workspace = true
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true
+tempfile.workspace = true
 thiserror.workspace = true
 ureq = { version = "3.6", default-features = false, features = ["platform-verifier", "rustls"] }
 url.workspace = true
@@ -18,7 +19,6 @@ url.workspace = true
 [dev-dependencies]
 qrace-cloud.workspace = true
 qrace-cloud-test-db.workspace = true
-tempfile.workspace = true
 tokio.workspace = true
 
 [lints]

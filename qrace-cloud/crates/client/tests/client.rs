@@ -13,6 +13,7 @@
 
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpListener};
+use std::process::Command;
 use std::thread;
 
 use qrace_cloud::{Cloud, Config, TokenScope, create_token};
@@ -131,6 +132,8 @@ async fn what_makes_no_sense_is_not_even_sent() {
         ("get_device", json!({"nam": "loke"}), "it takes name"),
         ("get_device", json!({}), "needs a name"),
         ("get_device", json!({"name": ".."}), "needs a name"),
+        ("get_device", json!({"name": ".\t."}), "control character"),
+        ("get_device", json!({"name": "lo\nke"}), "control character"),
         ("get_device", json!({"name": ["loke"]}), "one text"),
         ("get_device", json!("loke"), "no object"),
         ("get_data", json!({"id": "1"}), "download it"),
@@ -163,6 +166,34 @@ fn a_token_goes_nowhere_that_others_can_read_it() {
     let error = client.call("get_me", &Value::Null).unwrap_err();
 
     assert!(error.message.contains("302"), "{error}");
+    assert!(!format!("{client:?}").contains("a-token"));
+}
+
+/// Runs this program again for the test after it alone, as the environment of a program is for all of its threads.
+#[test]
+fn a_token_goes_to_no_proxy_without_https() {
+    let (proxy, _) = answer_once("HTTP/1.1 418 A proxy\r\ncontent-length: 0\r\n\r\n".to_owned());
+
+    let output = Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "asks_beside_a_proxy", "--ignored"])
+        .env("ALL_PROXY", format!("http://{proxy}"))
+        .env_remove("NO_PROXY")
+        .env_remove("no_proxy")
+        .output()
+        .unwrap();
+
+    let printed = String::from_utf8_lossy(&output.stdout);
+    assert!(printed.contains("1 passed"), "{printed}");
+}
+
+#[test]
+#[ignore = "a_token_goes_to_no_proxy_without_https runs it"]
+fn asks_beside_a_proxy() {
+    let client = Client::connect("http://127.0.0.1:9", Some("a-token")).unwrap();
+
+    let error = client.call("get_me", &Value::Null).unwrap_err();
+
+    assert!(error.message.contains("cannot be reached"), "{error}");
 }
 
 #[test]

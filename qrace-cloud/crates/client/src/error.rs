@@ -54,6 +54,8 @@ impl ClientError {
             401 => ErrorKind::Unauthenticated,
             403 => ErrorKind::Forbidden,
             404 => ErrorKind::NotFound,
+            // The request took too long on its way, and may be sent again.
+            408 => ErrorKind::Unavailable,
             409 => ErrorKind::Conflict,
             429 => ErrorKind::TooManyRequests,
             400..500 => ErrorKind::InvalidInput,
