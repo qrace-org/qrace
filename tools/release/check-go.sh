@@ -58,6 +58,3 @@ echo "The examples of the components:"
 "$root_dir/qrace-sdk/bindings/go/scripts/test-package.sh" "$archive"
 cp "$root_dir/qrace-tuner/bindings/go/examples/tune_qubit/main.go" .
 go run . "$root_dir/qrace-tuner/crates/tuner/tests/chips/two_transmons"
-awk '/^```go$/ { is_code = 1; next } /^```$/ { is_code = 0 } is_code' \
-    "$root_dir/qrace-cloud/bindings/go/README.md" > main.go
-go run .

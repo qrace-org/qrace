@@ -96,12 +96,7 @@ run_program "$root_dir/qrace-tuner/bindings/swift/examples/tune_qubit.swift" > "
 grep '^rabi_oscillations: amp180 = ' "$work_dir/tuned.txt"
 run_examples qrace-tuner/bindings/swift/README.md
 run_examples qrace-tuner/docs/src/reference/swift.md
-echo "QraceCloud:"
-run_program "$root_dir/qrace-cloud/bindings/swift/examples/share_time.swift" "$work_dir" 8011
-run_examples qrace-cloud/bindings/swift/README.md
-
 for configuration in debug release; do
-    rm -rf files cloud.db*
     echo "All parts in one program, built for $configuration:"
     run_program "$root_dir/tools/release/swift/main.swift"
 done

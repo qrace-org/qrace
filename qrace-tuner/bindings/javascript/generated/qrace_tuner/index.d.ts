@@ -296,7 +296,7 @@ export declare function deviceConfigToJson(config: QraceTunerDeviceConfig | null
 export declare function deviceStateRead(text: string | null, format: QraceControlFormat): QraceTunerDeviceState;
 
 /**
- * Writes a device state to `*toml` as a calibration seed file, `calibration.seed.toml`, which qrace-backend starts from.
+ * Writes a device state to `*toml` as a calibration seed file, `calibration.seed.toml`, which qrace-runner starts from.
  * The couplers are numbered from 0, in the order of their names. Free it with `qrace_tuner_free_string`.
  */
 export declare function deviceStateToCalibrationSeed(state: QraceTunerDeviceState | null): string | null;

@@ -17,8 +17,6 @@ that language does: exceptions in Java, promises in JavaScript, errors as values
 | Ruby | 3.2 | [Reference](sdk/reference/ruby.md) | [Reference](control/reference/ruby.md) | [Reference](tuner/reference/ruby.md) |
 | C | C99 | [Reference](sdk/reference/c.md) | [Reference](control/reference/c-abi.md) | [Reference](tuner/reference/c-abi.md) |
 
-`qrace-cloud` has [a page for all languages](cloud/languages.md), as its packages do the same in each.
-
-Rust itself has the crate `qrace`, whose features `control`, `twin`, `tuner` and `cloud` bring in the other libraries.
+Rust itself has the crate `qrace`, whose features `control`, `twin` and `tuner` bring in the other libraries.
 
 {{#include capabilities.md}}

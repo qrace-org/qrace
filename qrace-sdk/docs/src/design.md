@@ -45,7 +45,7 @@ It leaves out:
  your language ──► qrace: build, draw, simulate, fit to a device
                        │  a job: OpenQASM 3 text
                        ▼
-                   a server and its backend, qrace-backend, which has
+                   a cloud and its runner, qrace-runner, which has
                    qrace-control: compile, run on a cluster or its twin ──► bits ──► qrace: counts, drawings
 ```
 
@@ -198,7 +198,7 @@ Of these users see `evaluator` by its name, and of the others what `lib.rs` show
 the diagrams call circuits, and not one another. The remote part calls circuits, and has the counts of a simulation
 and the target of the transpiler, so that what a backend measured and what it is are the same types.
 
-The features `control`, `twin`, `tuner` and `cloud` add the crates of the other components as modules of the same
+The features `control`, `twin` and `tuner` add the crates of the other components as modules of the same
 names, so that one crate has all of qrace. None is on by default.
 
 From qrace-control it uses the parser (`qasm`), the matrices and decompositions of gates (`gates`), the datasets
@@ -234,8 +234,8 @@ the two read a file alike. The rest of qrace-control is for tests and examples o
   the proxy that the environment names, if any. It follows no redirect. The backend is sent the token of the job, and
   never that of the account. No token or key is printed.
 - **A key signs and is never sent.** A provider of a backend itself signs each request with the caller's private key, as
-  qrace-backend's `docs/auth.md` says. The key stays in the library, so a frontend written in any language can
-  leave the signing to it.
+  [qrace-runner](https://qrace-org.github.io/qrace-cloud/latest/runner/auth.html) wants it. The key stays
+  in the library, so a frontend written in any language can leave the signing to it.
 - **A circuit is changed by one thread at a time**, and read by any number of them while none changes it. Simulating
   holds no state between calls.
 - **Errors are one type**, qrace-control's: a kind, a message, and the line and column of what a program is refused

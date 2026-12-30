@@ -6,7 +6,7 @@
 # Python's packages go to TestPyPI if the variable SHOULD_PUBLISH_TO_STAGING is "true", and to PyPI if
 # SHOULD_PUBLISH_TO_PROD is, also those of a candidate, v<version>-rc.<number>. Those of C#, Dart, Java, Ruby and Rust go to
 # their registries if SHOULD_PUBLISH_TO_NUGET, _PUB_DEV, _MAVEN, _RUBYGEMS and _CRATES are, but for a candidate's. All
-# packages but Rust's, and the installers, are attached to the release on GitHub. CONTRIBUTING.md says what each registry has
+# packages but Rust's are attached to the release on GitHub. CONTRIBUTING.md says what each registry has
 # to be told first.
 name: Release
 

@@ -308,7 +308,7 @@ together.
   measured, gets the status `not_calibrated` and keeps the values it had.
 - The state changes only once the run's folder is written: a run that cannot write it changes nothing.
 - `DeviceState::from_json`, `parse` and `read` read a `results.json`, for the `start` of a later session.
-- `to_calibration_seed()` writes it as `calibration.seed.toml`, which qrace-backend starts from: each qubit's pulse and
+- `to_calibration_seed()` writes it as `calibration.seed.toml`, which qrace-runner starts from: each qubit's pulse and
   readout, the line that tells its states apart, and each coupler's CZ. Qubits are to be named `q` and a number, and
   couplers are numbered from 0 by name: give them the ids of the backend's `coupling_dict`, if they differ there.
 

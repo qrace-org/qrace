@@ -40,7 +40,6 @@ the other components, all of the same version:
 |---|---|
 | `qrace[control]` | `qrace.control`, which compiles programs for a cluster and runs them, and `qrace.twin`, a simulated chip |
 | `qrace[tuner]` | `qrace.tuner`, which calibrates a chip, and what it needs of `qrace[control]` |
-| `qrace[backend]` | `qrace backend`, the server that runs jobs on a chip |
 | `qrace[all]` | All of them |
 
 ## Circuits

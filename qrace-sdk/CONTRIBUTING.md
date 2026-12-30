@@ -157,7 +157,7 @@ the tree. A crate is added when it is needed, not before.
 3. **Inward only.** `lib.rs` calls the rest. The simulator, the transpiler and the diagrams call circuits, and not
    one another. The remote part calls circuits, and has the simulator's counts and the transpiler's target.
    Circuits call qrace-control's parser and gate maths, and the transpiler its reader of device configurations too;
-   nothing calls anything else of qrace-control. The features `control`, `twin`, `tuner` and `cloud` show the crates of
+   nothing calls anything else of qrace-control. The features `control`, `twin` and `tuner` show the crates of
    the other components as modules, and no part uses them.
 4. **A folder holds one kind of thing, and so does a file.** A module that builds a circuit does not also draw
    it. A file past about a thousand lines of code is usually doing several things: split it along them, into a

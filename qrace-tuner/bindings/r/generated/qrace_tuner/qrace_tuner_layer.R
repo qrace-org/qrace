@@ -135,7 +135,7 @@ qrace_tuner_device_state_read <- function(text, format) {
   qrace_tuner_check(.Call(C_qrace_tuner_device_state_read, text, format))
 }
 
-# Writes a device state to `*toml` as a calibration seed file, `calibration.seed.toml`, which qrace-backend starts from.
+# Writes a device state to `*toml` as a calibration seed file, `calibration.seed.toml`, which qrace-runner starts from.
 # The couplers are numbered from 0, in the order of their names. Free it with `qrace_tuner_free_string`.
 qrace_tuner_device_state_to_calibration_seed <- function(state) {
   qrace_tuner_check(.Call(C_qrace_tuner_device_state_to_calibration_seed, state))

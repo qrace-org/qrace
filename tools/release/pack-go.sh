@@ -25,7 +25,7 @@ trap 'rm -rf "$work_dir"' EXIT
 export COPYFILE_DISABLE=1
 
 tar -xzf "$archive" -C "$work_dir"
-for component in control tuner cloud; do
+for component in control tuner; do
     # The tests and the examples need the repository, and stay in it. A go.mod would make another module of the folder.
     cd "$root_dir/qrace-$component/bindings/go"
     find . -type f \( -name '*.go' -o -name README.md -o -path './internal/native/*' \) ! -name '*_test.go' \

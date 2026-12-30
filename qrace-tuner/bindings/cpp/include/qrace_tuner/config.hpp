@@ -186,7 +186,7 @@ public:
         return generated::device_state_to_json(handle_).value();
     }
 
-    /// Gives it as the text of a calibration seed file, `calibration.seed.toml`, which qrace-backend starts from.
+    /// Gives it as the text of a calibration seed file, `calibration.seed.toml`, which qrace-runner starts from.
     std::string to_calibration_seed() const {
         return generated::device_state_to_calibration_seed(handle_).value();
     }

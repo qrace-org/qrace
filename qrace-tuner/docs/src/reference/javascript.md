@@ -84,7 +84,7 @@ it, but while a tune runs any other than `stop` and `close` is refused at once.
 | `runNodes(nodes, onProgress)` | Runs nodes in the order given, whatever they depend on. |
 | `runNode(node)` | Runs one node, calibrated or not, and gives its `NodeRun`. |
 | `stop()` | Asks a tune to stop before its next node, and a coupler's node, of a tune or of `runNode`, before its next current. The call that runs it is then rejected with an error of the kind `'stopped'`. |
-| `getDeviceState()` | Gives what was found so far, to save with `toJson()` or start a later session from. `toCalibrationSeed()` writes it as the seed file that qrace-backend starts from. |
+| `getDeviceState()` | Gives what was found so far, to save with `toJson()` or start a later session from. `toCalibrationSeed()` writes it as the seed file that qrace-runner starts from. |
 | `getDeviceFile()` | Gives the calibrated gates as OpenPulse, for a program of qrace-control to include as `device.inc`. |
 | `close()` | Closes the connections, once the calls made before it are done. A tune is stopped, as by `stop()`, and they close as it ends. A call made after it is refused. |
 

@@ -55,7 +55,7 @@ public final class DeviceState implements AutoCloseable {
     }
 
     /**
-     * Gives it as the text of a calibration seed file, {@code calibration.seed.toml}, which qrace-backend starts from.
+     * Gives it as the text of a calibration seed file, {@code calibration.seed.toml}, which qrace-runner starts from.
      */
     public String toCalibrationSeed() {
         return QraceTunerApi.deviceStateToCalibrationSeed(getHandle());

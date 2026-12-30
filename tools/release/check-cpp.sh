@@ -30,4 +30,3 @@ esac
 qrace-sdk/bindings/cpp/scripts/test.sh "$folder"/qrace-[0-9]*-"$system.tar.gz"
 qrace-control/bindings/cpp/scripts/test.sh "$folder"/qrace-control-[0-9]*-"$system.tar.gz"
 qrace-tuner/bindings/cpp/scripts/test.sh "$folder"/qrace-tuner-[0-9]*-"$system.tar.gz"
-qrace-cloud/bindings/cpp/scripts/test.sh "$folder"/qrace-cloud-[0-9]*-"$system.tar.gz"

@@ -19,8 +19,8 @@ from pathlib import Path
 import pytest
 
 from commands import name_image, write_matrix, write_pipeline, write_rust_commands
-from crates import COMPONENTS, Crate
-from plan import LANGUAGES, TESTED_WITH_CONTROL, WRAPPED, Plan, plan_everything, plan_tests
+from crates import COMPONENTS
+from plan import LANGUAGES, TESTED_WITH_CONTROL, plan_everything, plan_tests
 from tests.utils.repository import make_crates, write_files
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -30,11 +30,11 @@ WITH_CONTROL = ("qrace-control", *TESTED_WITH_CONTROL)
 @pytest.mark.parametrize(
     ("path", "crates"),
     [
-        ("qrace-control/crates/qasm/src/lib.rs", {"qasm", "control", "control-ffi", "tuner", "tuner-ffi", "jobs"}),
+        ("qrace-control/crates/qasm/src/lib.rs", {"qasm", "control", "control-ffi", "tuner", "tuner-ffi", "circuits"}),
         ("qrace-control/crates/twin/src/lib.rs", {"twin", "tuner"}),
-        ("qrace-tuner/crates/fit/Cargo.toml", {"fit", "tuner", "tuner-ffi", "jobs"}),
-        ("qrace-backend/crates/users/src/lib.rs", {"users"}),
-        ("qrace-backend/Cargo.lock", {"jobs", "users"}),
+        ("qrace-tuner/crates/fit/Cargo.toml", {"fit", "tuner", "tuner-ffi"}),
+        ("qrace-sdk/crates/command/src/lib.rs", {"command"}),
+        ("qrace-sdk/Cargo.lock", {"circuits", "command"}),
         ("CHANGELOG.md", set()),
     ],
 )
@@ -55,10 +55,10 @@ def test_a_changed_test_program_runs_alone(path, tmp_path):
     [
         # A program of tests that takes in the tests of another crate.
         (
-            "qrace-backend/crates/jobs/tests/common/mod.rs",
-            "qrace-backend/crates/users/tests/tokens.rs",
-            '#[path = "../../jobs/tests/common/mod.rs"]',
-            {"jobs"},
+            "qrace-sdk/crates/circuits/tests/common/mod.rs",
+            "qrace-sdk/crates/command/tests/draw.rs",
+            '#[path = "../../circuits/tests/common/mod.rs"]',
+            {"circuits"},
         ),
         (
             "qrace-control/tests/reference/bell.qasm",
@@ -78,7 +78,7 @@ def test_a_changed_test_program_runs_alone(path, tmp_path):
 def test_a_file_needs_the_tests_that_read_it(path, reader, text, crates, tmp_path):
     write_files(tmp_path, {path: "", reader: text})
     plan = plan_tests([path], make_crates(), tmp_path)
-    crate = {"tokens.rs": "users", "parse.rs": "qasm"}[reader.split("/")[-1]]
+    crate = {"draw.rs": "command", "parse.rs": "qasm"}[reader.split("/")[-1]]
     assert (plan.crates, plan.tests) == (crates, {crate: {reader.split("/")[-1][:-3]}})
 
 
@@ -150,7 +150,7 @@ def test_a_folder_that_all_have_is_only_named_in_its_own_crate(tmp_path):
             "qrace-control/bindings/go/twin/twin.go",
             {"qrace-control": {"go"}, "qrace-tuner": {"go"}, "qrace-sdk": {"go"}},
         ),
-        ("tools/toolchains/Dockerfile", {wrapped: set(LANGUAGES) for wrapped in WRAPPED}),
+        ("tools/toolchains/Dockerfile", {component: set(LANGUAGES) for component in COMPONENTS}),
     ],
 )
 def test_languages_run_where_their_functions_or_files_change(path, languages, tmp_path):
@@ -170,9 +170,9 @@ def test_slow_programs_are_left_out_of_the_other_tests(monkeypatch):
     [
         ("tools/book/prepare.py", {"docs", "tools"}),
         ("docs/src/drawings/system.svg", {"docs", "tools"}),
-        ("qrace-backend/docs/drawings/job.svg", {"docs", "tools"}),
-        ("docs/src/tutorial.md", {"docs", "qrace installed"}),
-        ("tools/installed/check.sh", {"tools", "qrace installed"}),
+        ("qrace-tuner/docs/src/drawings/tuner.svg", {"docs", "tools"}),
+        ("docs/src/tutorial.md", {"docs", "qrace-sdk installed"}),
+        ("tools/installed/check.sh", {"tools", "qrace-sdk installed"}),
     ],
 )
 def test_what_the_documentation_is_made_of_needs_its_checks(path, needed, tmp_path):
@@ -203,23 +203,6 @@ def test_github_runs_what_does_not_wait_in_gitlab(is_complete, monkeypatch):
     started = {name for name, job in pipeline.items() if name != "include" and "when" not in job}
     assert {row["name"] for row in rows} == started
     assert all(row["commands"] == "\n".join(pipeline[row["name"]]["script"]) for row in rows)
-
-
-def test_the_cloud_is_tested_on_postgres_too_and_nothing_else_is():
-    crates = {
-        "cloud": Crate("cloud", "qrace-cloud", "qrace-cloud/crates/cloud", True),
-        "users": Crate("users", "qrace-backend", "qrace-backend/crates/users", True),
-    }
-    plan = Plan(set(crates))
-    pipeline = json.loads(write_pipeline(plan, crates))
-    rows = {row["name"]: row for row in json.loads(write_matrix(plan, crates))["include"]}
-
-    assert pipeline["qrace-cloud"]["services"] == [rows["qrace-cloud"]["postgres"]]
-    assert "services" not in pipeline["qrace-backend"]
-    assert not rows["qrace-backend"]["postgres"]
-    *_, on_sqlite, on_postgres = pipeline["qrace-cloud"]["script"]
-    assert on_postgres.endswith(f"@postgres:5432 {on_sqlite}")
-    assert not re.search(r"://[^/@ ]*:[^/@ ]*@", on_postgres), "GitHub drops a list of jobs that has a password in it"
 
 
 def test_the_pipeline_starts_in_the_image_that_is_built_now():

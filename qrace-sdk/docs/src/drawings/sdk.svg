@@ -10,7 +10,6 @@
 .drawing .box{stroke:var(--line);stroke-width:1}
 .drawing .group{fill:var(--group);stroke:var(--edge)}
 .drawing .line{fill:none;stroke:var(--line);stroke-width:1.6}
-.drawing .dashed{stroke-dasharray:5 4}
 .drawing .tip{fill:var(--line)}
 .drawing .halo{stroke:var(--paper);stroke-width:5;paint-order:stroke;stroke-linejoin:round}
 .drawing .on-group{stroke:var(--group)}

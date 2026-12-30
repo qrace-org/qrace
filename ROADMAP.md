@@ -2,8 +2,7 @@
 
 What is left to do in all of qrace. The commit that finishes an item deletes it here, and one that finds or leaves a gap adds
 it. How the parts work today is in the design of each: [SDK](./qrace-sdk/docs/src/design.md),
-[control](./qrace-control/docs/src/design.md), [tuner](./qrace-tuner/docs/src/design.md),
-[backend](./qrace-backend/docs/design.md).
+[control](./qrace-control/docs/src/design.md), [tuner](./qrace-tuner/docs/src/design.md).
 
 ## Where the packages stand
 
@@ -18,7 +17,6 @@ it. How the parts work today is in the design of each: [SDK](./qrace-sdk/docs/sr
 
 - The packages of each language on its registry, after the first release. Python's are on PyPI, and
   [the others' wait for their accounts](./CONTRIBUTING.md#registries-of-the-other-languages).
-- A certificate of Apple's, without which macOS refuses the backend's installer until its user allows it.
 
 ## 2. The languages and their packages
 
@@ -38,16 +36,6 @@ it. How the parts work today is in the design of each: [SDK](./qrace-sdk/docs/sr
 - Durations in `dt`, `stretch`, `durationof`, and a gate or a `box` with a duration, which depend on the device.
 - Integers of more than 64 bits.
 - A result that takes a server more than 30 seconds to begin to send is given up on, however large it is.
-
-## 4. The cloud
-
-- `qrace-ui`, its web pages, as a project of their own on its public API. Until then people sign in and make their tokens with
-  a program or `curl`.
-- Lists of more than 200 entries in one answer.
-- The number of members in the list of projects.
-- A cloud is one process. Several would share the links of the backends, over the database or a queue.
-- A backend whose laboratory chooses what its cloud may do: administer the device or not, send pulses or not.
-- Callbacks in every language, for what happens in a cloud of one's own, as `CloudServer` starts.
 
 ## Later
 
@@ -80,11 +68,6 @@ it. How the parts work today is in the design of each: [SDK](./qrace-sdk/docs/sr
   `ramsey_correction` takes 185 s at 1024 shots and 37 s at 200.
 - Other controllers with a published protocol and no private package. QICK fits, through a server on the board. Presto would
   if IMP published its protocol. Tabor Proteus does not: it has no phase or frequency set per pulse.
-
-### The backend
-
-- A delay or a barrier on a frame that is not calibrated leaves no operation, and the control library takes its name for a
-  qubit's, so the backend converts such a circuit twice to have the pulse limits refuse it.
 
 ### The tuner
 

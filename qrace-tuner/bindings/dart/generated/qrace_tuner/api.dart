@@ -239,7 +239,7 @@ int _deviceStateRead(String? text, QraceControlFormat format) {
   }
 }
 
-/// Writes a device state to `*toml` as a calibration seed file, `calibration.seed.toml`, which qrace-backend starts from.
+/// Writes a device state to `*toml` as a calibration seed file, `calibration.seed.toml`, which qrace-runner starts from.
 /// The couplers are numbered from 0, in the order of their names. Free it with `qrace_tuner_free_string`.
 String? deviceStateToCalibrationSeed(DeviceState? state) {
   final stateAddress = getAddress(state);

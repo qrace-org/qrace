@@ -10,8 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The `qrace` command: draws, runs and formats an OpenQASM 3 program, and starts the other
-//! components of qrace.
+//! The `qrace` command: draws, runs, fits and formats an OpenQASM 3 program.
 
 mod arguments;
 mod commands;

@@ -13,8 +13,7 @@
 
 python tools/installed/write_page_script.py docs/src/tutorial.md > tutorial.sh
 
-A block of `shell` is run. One of `shell,background,port-8010` is left running, once it answers on that port. A file is written where
-the page says "Save this as `name`" or "Save it as `name`" before a block. Other blocks are only shown.
+A block of `shell` is run. A file is written where the page says "Save this as `name`" or "Save it as `name`" before a block. Other blocks are only shown.
 """
 
 import re
@@ -25,10 +24,6 @@ from pathlib import Path
 BLOCK = re.compile(r"^```(\S+)\n(.*?)^```$", re.MULTILINE | re.DOTALL)
 FILE_NAME = re.compile(r"\bSave (?:this|it) as\s+`([^`]+)`:\s*$")
 
-HEAD = """set -eu
-trap 'kill $(jobs -p) 2>/dev/null || true; wait' EXIT
-"""
-
 
 def main(page: str) -> None:
     """Prints the script of a page."""
@@ -37,7 +32,7 @@ def main(page: str) -> None:
 
 def write_script(page: str) -> str:
     """Turns the blocks of a page into a script, in their order."""
-    commands = [HEAD]
+    commands = ["set -eu"]
     end_of_last = 0
     for block in BLOCK.finditer(page):
         kind, text = block.groups()
@@ -47,17 +42,7 @@ def write_script(page: str) -> str:
             commands.append(f"printf %s {shlex.quote(text)} > {shlex.quote(file_name[1])}")
         elif kind == "shell":
             commands.append(text)
-        elif kind.startswith("shell,background,port-"):
-            commands.append(_write_background(text, port=int(kind.rpartition("-")[2])))
     return "\n".join(commands)
-
-
-def _write_background(command: str, port: int) -> str:
-    """Writes a command that is left running, and a wait of at most a minute until it answers."""
-    waiting = (
-        f"curl --silent --output /dev/null --retry 60 --retry-delay 1 --retry-connrefused http://localhost:{port}/"
-    )
-    return f"{command.strip()} > {port}.log 2>&1 &\n{waiting} || {{ cat {port}.log >&2; exit 1; }}"
 
 
 if __name__ == "__main__":

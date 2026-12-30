@@ -4,12 +4,12 @@ A quantum computer that others use too is run through a server: you send it a ci
 turn, and you ask for what it measured. The server can be anywhere, also on this computer.
 
 ```text
- your program ──► qrace ──► tergite-frontend: who may use what
-                      │
-                      └───────► qrace-backend: compiles the job with qrace-control ──► instruments, or their twin
+ your program ──► qrace ──► qrace-cloud: who may use what
+                               │
+                               └──► qrace-runner: compiles the job with qrace-control ──► instruments, or their twin
 ```
 
-You need the URL of the server, an app token from its dashboard, and the name of a backend. Each program below
+You need the URL of the server, a token from its page Tokens, and the name of a backend. Each program below
 [fits](reference/transpiler.md) a Bell pair to the backend, runs it 1000 times and prints the counts: mostly `00` and
 `11`, and a few others as a real device has noise.
 

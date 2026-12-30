@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The calibration seed file that a device state is written as, for qrace-backend.
+//! The calibration seed file that a device state is written as, for qrace-runner.
 
 use qrace_tuner::{DeviceState, ErrorKind};
 use serde_json::{Value, json};

@@ -28,11 +28,7 @@ from tests.utils.repository import write_files
         ("qrace-tuner/bindings/go/go.go", 'import "github.com/qrace-org/qrace-go/control"'),
         ("qrace-tuner/bindings/java/test.sh", "packages/io/github/qrace-org/qrace-control/$version/x.jar"),
         ("qrace-sdk/bindings/swift/Package.swift", 'dependencies: [.package(path: "../qrace-control")],'),
-        (
-            "qrace-cloud/Cargo.toml",
-            '[dev-dependencies]\nqrace-control-bindgen = { path = "../qrace-control/crates/tools/bindgen" }',
-        ),
-        ("qrace-sdk/docs/design.md", "See [the backend](../../qrace-backend/README.md)."),
+        ("qrace-sdk/docs/design.md", "See [the tuner](../../qrace-tuner/README.md)."),
     ],
 )
 def test_what_is_allowed_passes(name, text, tmp_path):
@@ -50,8 +46,8 @@ def test_what_is_allowed_passes(name, text, tmp_path):
         ),
         (
             "qrace-sdk/crates/provider/Cargo.toml",
-            '[workspace.dependencies.jobs]\npath = "../../../qrace-backend/crates/jobs"',
-            "qrace-sdk may not depend on qrace-backend",
+            '[workspace.dependencies.fit]\npath = "../../../qrace-tuner/crates/fit"',
+            "qrace-sdk may not depend on qrace-tuner",
         ),
         (
             "qrace-sdk/crates/cli/Cargo.toml",
@@ -60,9 +56,9 @@ def test_what_is_allowed_passes(name, text, tmp_path):
         ),
         ("qrace-tuner/Cargo.toml", '[dependencies]\nother = { path = "../../other" }', "outside the repository"),
         (
-            "qrace-cloud/bindings/go/cloud.go",
-            'import "github.com/qrace-org/qrace-go/control/qblox"',
-            "qrace-cloud may not depend on qrace-control",
+            "qrace-control/bindings/go/qblox/qblox.go",
+            'import "github.com/qrace-org/qrace-go/tuner"',
+            "qrace-control may not depend on qrace-tuner",
         ),
         (
             "qrace-tuner/bindings/go/go.go",
@@ -76,21 +72,21 @@ def test_what_is_allowed_passes(name, text, tmp_path):
         ),
         (
             "qrace-sdk/Cargo.toml",
-            '[[test]]\nname = "run"\npath = "../qrace-backend/tests/run.rs"',
-            "takes ../qrace-backend/tests/run.rs for its own",
+            '[[test]]\nname = "run"\npath = "../qrace-tuner/tests/run.rs"',
+            "takes ../qrace-tuner/tests/run.rs for its own",
         ),
         ("qrace-control/Cargo.toml", '[workspace]\nmembers = ["../qrace-tuner/crates/*"]', "for its own"),
         ("qrace-sdk/Cargo.toml", '[dependencies]\njobs = { git = "https://example.org/jobs" }', "by git"),
         (
             "qrace-sdk/Cargo.toml",
-            '[target."cfg(unix)".dependencies]\nqrace-backend-jobs = "2027.1"',
-            "qrace-sdk may not depend on qrace-backend-jobs",
+            '[target."cfg(unix)".dependencies]\nqrace-tuner-fit = "2027.1"',
+            "qrace-sdk may not depend on qrace-tuner-fit",
         ),
         ("qrace-sdk/Cargo.toml", '[package]\nbuild = "../qrace-control/build.rs"', "for its own"),
         (
             "qrace-sdk/Cargo.toml",
-            '[dependencies]\njobs = { package = "qrace-backend", version = "2027.1" }',
-            "qrace-sdk may not depend on qrace-backend",
+            '[dependencies]\ntuner = { package = "qrace-tuner", version = "2027.1" }',
+            "qrace-sdk may not depend on qrace-tuner",
         ),
         (
             "qrace-sdk/pyproject.toml",

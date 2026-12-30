@@ -58,5 +58,5 @@ to_calibration_seed(state)
 }
 \value{
   An object to pass to \code{\link{session_open}}. \code{to_json} gives the text of JSON, and
-  \code{to_calibration_seed} that of a calibration seed file, \code{calibration.seed.toml}, which qrace-backend starts from.
+  \code{to_calibration_seed} that of a calibration seed file, \code{calibration.seed.toml}, which qrace-runner starts from.
 }

@@ -23,7 +23,6 @@ cd "$(dirname "$0")/../.."
 . tools/installed/build-settings.sh
 
 cp "$(qrace-sdk/bindings/python/scripts/build-package.sh)" "$folder"
-(cd qrace-backend && pkg/wheel.sh "$folder")
 if [ "$(uname -s)" = Darwin ]; then
     # Maturin has flags of its own for the modules of Python on macOS, so what it builds for them is kept apart.
     export MATURIN_PEP517_ARGS="--config 'build.build-dir=\"$PWD/target/build/maturin\"'"
@@ -31,4 +30,3 @@ fi
 for component in control tuner; do
     uv build --wheel --out-dir "$folder" "qrace-$component/bindings/python"
 done
-cp "$(qrace-cloud/bindings/python/scripts/build-package.sh)" "$folder"

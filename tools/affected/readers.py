@@ -20,10 +20,8 @@ from pathlib import Path
 
 # Who is built on each component, and so may read its files.
 READERS = {
-    "qrace-control": ("qrace-control", "qrace-tuner", "qrace-backend", "qrace-sdk"),
-    "qrace-tuner": ("qrace-tuner", "qrace-backend"),
-    "qrace-backend": ("qrace-backend",),
-    "qrace-cloud": ("qrace-cloud",),
+    "qrace-control": ("qrace-control", "qrace-tuner", "qrace-sdk"),
+    "qrace-tuner": ("qrace-tuner",),
     "qrace-sdk": ("qrace-sdk",),
 }
 

@@ -30,18 +30,8 @@ SLOW_TESTS = {
 # most people build it.
 WITH_FEATURES = "qrace-sdk"
 
-# The component that keeps its data in SQLite or PostgreSQL. The CI runs its tests on both: it starts this image beside the
-# job, whose tests find it under this address. On a developer's machine, `scripts/test-postgres.sh` does so.
-WITH_POSTGRES = "qrace-cloud"
-POSTGRES_IMAGE = "postgres:17"
-# It asks for no password: GitHub hands no list of jobs on that has an address with one.
-POSTGRES_VARIABLES = {"POSTGRES_HOST_AUTH_METHOD": "trust"}
-POSTGRES_ADDRESS = "postgresql://postgres@postgres:5432"
-# The server takes 100 connections, which the tests of a computer with many processors go beyond.
-POSTGRES_SETTINGS = f"RUST_TEST_THREADS=4 QRACE_CLOUD_TEST_POSTGRES={POSTGRES_ADDRESS}"
-
 # The job that installs the packages as a user does, and does what the tutorial says.
-INSTALLED_JOB = "qrace installed"
+INSTALLED_JOB = "qrace-sdk installed"
 
 # What takes so long that it is started by hand: the job's name, the crate it tests and the command.
 LONG_JOBS = (
@@ -56,13 +46,8 @@ LONG_JOBS = (
         "cargo test --release --locked -p qrace-tuner --lib --test searches -- --ignored",
     ),
     (
-        "qrace-backend long",
-        "qrace-backend-executor",
-        "cargo test --release --locked -p qrace-backend-executor --test recalibration -- --ignored",
-    ),
-    (
         INSTALLED_JOB,
-        "qrace-backend",
+        "qrace",
         "../tools/installed/build-wheels.sh target/wheels && ../tools/installed/check.sh target/wheels",
     ),
 )
@@ -144,9 +129,6 @@ def write_pipeline(plan: Plan, crates: dict[str, Crate]) -> str:
     jobs: dict[str, dict] = {}
     for component, commands in _write_rust_scripts(plan, crates).items():
         jobs[component] = {"extends": ".heavy", "script": commands}
-        if component == WITH_POSTGRES:
-            jobs[component]["services"] = [POSTGRES_IMAGE]
-            jobs[component]["variables"] = POSTGRES_VARIABLES
     for name, command in write_long_commands(plan).items():
         jobs[name] = {"extends": ".heavy", "timeout": "3h", **waiting, "script": [f"cd {name.split()[0]}", command]}
     language_commands = write_language_commands(plan)
@@ -189,8 +171,6 @@ def write_matrix(plan: Plan, crates: dict[str, Crate]) -> str:
             "name": name,
             "image": name_image(language),
             "commands": "\n".join(commands),
-            # GitHub starts no service without a name of an image.
-            "postgres": POSTGRES_IMAGE if name == WITH_POSTGRES else "",
         }
         for name, (language, commands) in jobs.items()
     ]
@@ -204,13 +184,8 @@ def name_image(language: str) -> str:
 
 def _write_rust_scripts(plan: Plan, crates: dict[str, Crate]) -> dict[str, list[str]]:
     """Writes the cargo commands of each component as the CI runs them, from the root of the repository."""
-    scripts = {}
-    for component, commands in write_rust_commands(plan, crates).items():
-        scripts[component] = [f"cd {component}", *commands]
-        if component == WITH_POSTGRES:
-            tests = [command for command in commands if command.startswith("cargo test")]
-            scripts[component] += [f"{POSTGRES_SETTINGS} {command}" for command in tests]
-    return scripts
+    commands = write_rust_commands(plan, crates)
+    return {component: [f"cd {component}", *commands[component]] for component in commands}
 
 
 def _write_lint(crates: str) -> str:

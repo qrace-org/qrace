@@ -40,9 +40,8 @@ func main() {
 It needs Go 1.24 or later with cgo and a C compiler, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9
 has, or on macOS (arm64).
 
-`go get` fetches it, with [control](../../../../qrace-control/docs/src/reference/go.md),
-[tuner](../../../../qrace-tuner/docs/src/reference/wrappers.md#go) and
-[cloud](../../../../qrace-cloud/bindings/go/README.md), which are packages of the same module:
+`go get` fetches it, with [control](../../../../qrace-control/docs/src/reference/go.md) and
+[tuner](../../../../qrace-tuner/docs/src/reference/wrappers.md#go), which are packages of the same module:
 
 ```bash
 go mod init program
@@ -76,7 +75,7 @@ was built with nothing to set. `go mod vendor` copies the library too.
 
 To take a program to another computer, put the library beside it. It is in the folder of the module, which
 `go list -m -f '{{.Dir}}' github.com/qrace-org/qrace-go` prints: the file in `internal/native` whose name ends in the system,
-as `libqrace_ffi_linux_amd64.so`. Those of the other packages are in `tuner/internal/native`, `cloud/internal/native`,
+as `libqrace_ffi_linux_amd64.so`. Those of the other packages are in `tuner/internal/native`,
 `control/internal/native/control` and `control/internal/native/twin`. On macOS, the program has to be built to look there:
 
 ```shell

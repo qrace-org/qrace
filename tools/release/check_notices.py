@@ -13,8 +13,6 @@
 """Checks that each package of a release has the licence and NOTICE, as the licences of the code in it ask for.
 
 uv run --project tools tools/release/check_notices.py <folder of the packages>
-
-The installers are looked into by check-deb.sh and check-pkg.sh.
 """
 
 import io
@@ -24,13 +22,12 @@ import zipfile
 from pathlib import Path
 
 NOTICE = Path(__file__).resolve().parents[2] / "NOTICE"
-INSTALLERS = (".deb", ".pkg")
 
 
 def main(folder: Path) -> int:
     """Prints the packages that lack the licence or NOTICE, and fails if there are any, or no packages at all."""
     notice = NOTICE.read_bytes()
-    packages = [file for file in sorted(folder.iterdir()) if file.suffix not in INSTALLERS]
+    packages = sorted(folder.iterdir())
     problems = [problem for file in packages for problem in check_package(file.name, file.read_bytes(), notice)]
     for problem in problems:
         print(problem, file=sys.stderr)

@@ -39,7 +39,6 @@ STYLE = f"""<style>
 .drawing .box{{stroke:var(--line);stroke-width:1}}
 .drawing .group{{fill:var(--group);stroke:var(--edge)}}
 .drawing .line{{fill:none;stroke:var(--line);stroke-width:1.6}}
-.drawing .dashed{{stroke-dasharray:5 4}}
 .drawing .tip{{fill:var(--line)}}
 .drawing .halo{{stroke:var(--paper);stroke-width:5;paint-order:stroke;stroke-linejoin:round}}
 .drawing .on-group{{stroke:var(--group)}}
@@ -141,7 +140,6 @@ class Drawing:
         points: list[tuple[float, float]],
         *lines: str,
         label_at: tuple[float, float] | None = None,
-        is_dashed: bool = False,
         is_double: bool = False,
         on_group: bool = False,
     ) -> None:
@@ -151,12 +149,11 @@ class Drawing:
             points: Where it starts, bends and ends.
             lines: The words, a line each.
             label_at: Where the words are, if not at the middle of the longest stretch.
-            is_dashed: Whether its line is broken, as for an answer.
             is_double: Whether it has a tip at both ends.
             on_group: Whether the words are on a group, and not on the paper.
         """
         path = "M" + " L".join(f"{x:g} {y:g}" for x, y in points)
-        self.parts.append(f'<path class="line{" dashed" if is_dashed else ""}" d="{path}"/>')
+        self.parts.append(f'<path class="line" d="{path}"/>')
         self._add_tip(points[-2], points[-1])
         if is_double:
             self._add_tip(points[1], points[0])
@@ -198,84 +195,6 @@ class Drawing:
             is_above = box.y + box.height <= other.y or other.y + other.height <= box.y
             if not is_beside and not is_above:
                 raise DrawingError(f"{self.name}: {box} lies on {other}")
-
-
-class Conversation:
-    """A drawing of who tells whom what, one below the other.
-
-    Args:
-        name: What its file is called, without `.svg`.
-        title: What it shows, for who cannot see it.
-        speakers: Each speaker's kind of box, by their name.
-        gap: How far apart the speakers are, in pixels.
-        steps: How many messages and notes there will be.
-    """
-
-    STEP = 38
-    TOP = 66
-
-    def __init__(self, name: str, title: str, speakers: dict[str, str], gap: int, steps: int) -> None:
-        width = gap * len(speakers)
-        self.drawing = Drawing(name, title, width, self.TOP + self.STEP * steps + 16)
-        self.gap = gap
-        self.steps = steps
-        self.step = 0
-        self.places = {}
-        box_width = min(gap - 24, 170)
-        for index, (speaker, kind) in enumerate(speakers.items()):
-            x = gap * (index + 0.5)
-            self.places[speaker] = x
-            bottom = self.drawing.height - 12
-            self.drawing.parts.append(f'<path class="line dashed" d="M{x:g} 46 L{x:g} {bottom}"/>')
-            self.drawing.box(x - box_width / 2, 12, box_width, 34, speaker, kind=kind)
-
-    def say(self, speaker: str, listener: str, words: str, *, is_answer: bool = False, is_lost: bool = False) -> None:
-        """Adds a message from one to another.
-
-        Raises:
-            DrawingError: If the words are wider than the way they have.
-        """
-        y = self._take_step()
-        start, end = self.places[speaker], self.places[listener]
-        way = abs(end - start)
-        _check_width(self.drawing.name, words, SMALL_FONT_SIZE, way + PADDING)
-        middle = (start + end) / 2
-        if is_lost:
-            self._add_lost(start, start + 0.8 * (end - start), y)
-        else:
-            self.drawing.arrow([(start, y), (end, y)], is_dashed=is_answer)
-        self.drawing.text(middle, y - 7, words, "soft halo")
-
-    def note(self, speaker: str, words: str) -> None:
-        """Adds what someone does alone."""
-        y = self._take_step()
-        width = len(words) * SMALL_FONT_SIZE * CHARACTER_WIDTH + 2 * PADDING
-        x = min(max(self.places[speaker] - width / 2, 4), self.drawing.width - width - 4)
-        self.drawing.parts.append(
-            f'<rect class="box group" x="{x:.4g}" y="{y - 19:g}" width="{width:.4g}" height="24" rx="6"/>'
-        )
-        self.drawing.text(x + width / 2, y - 3, words)
-
-    def end(self) -> Drawing:
-        """Gives the drawing.
-
-        Raises:
-            DrawingError: If it has fewer or more steps than it was made for.
-        """
-        if self.step != self.steps:
-            raise DrawingError(f"{self.drawing.name}: has {self.step} steps, not {self.steps}")
-        return self.drawing
-
-    def _take_step(self) -> float:
-        """Gives the height of the next message."""
-        self.step += 1
-        return self.TOP + self.STEP * (self.step - 0.4)
-
-    def _add_lost(self, start: float, end: float, y: float) -> None:
-        """Adds a line that ends in a cross, where its message got lost."""
-        self.drawing.parts.append(
-            f'<path class="line" d="M{start:g} {y:g} L{end:g} {y:g} m-6 -6 l12 12 m0 -12 l-12 12"/>'
-        )
 
 
 def _check_width(drawing: str, words: str, font_size: int, width: float) -> None:

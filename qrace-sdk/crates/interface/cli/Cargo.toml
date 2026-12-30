@@ -1,6 +1,6 @@
 [package]
 name = "qrace-sdk-cli"
-description = "The qrace command: draws, runs and formats an OpenQASM 3 program, and starts the components of qrace"
+description = "The qrace command: draws, runs, fits and formats an OpenQASM 3 program"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -59,7 +59,7 @@ GO = Repository(
     name="qrace-go",
     manifest="go.mod",
     line="module github.com/qrace-org/qrace-go",
-    folders=("control", "tuner", "cloud"),
+    folders=("control", "tuner"),
     libraries=tuple(
         f"{library}_{system}"
         for library in (
@@ -67,7 +67,6 @@ GO = Repository(
             "control/internal/native/control/libqrace_control_ffi",
             "control/internal/native/twin/libqrace_twin_ffi",
             "tuner/internal/native/libqrace_tuner_ffi",
-            "cloud/internal/native/libqrace_cloud_ffi",
         )
         for system in ("darwin_arm64.dylib", "linux_amd64.so", "linux_arm64.so")
     ),
@@ -78,13 +77,13 @@ SWIFT = Repository(
     name="qrace-swift",
     manifest="Package.swift",
     line='    name: "qrace-swift",',
-    folders=("Sources/Qrace", "Sources/QraceControl", "Sources/QraceTuner", "Sources/QraceCloud"),
+    folders=("Sources/Qrace", "Sources/QraceControl", "Sources/QraceTuner"),
     libraries=(),
     make_tag=lambda version: f"v{version}",
 )
 
 # The libraries that Package.swift names, each with its checksum.
-BUNDLES = {"CQrace", "CQraceCloud", "CQraceControl", "CQraceTuner", "CQraceTwin"}
+BUNDLES = {"CQrace", "CQraceControl", "CQraceTuner", "CQraceTwin"}
 BUNDLE = re.compile(r'takeLibrary\("(\w+)", checksum: "(\w+)"\)')
 
 

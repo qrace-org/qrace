@@ -18,10 +18,9 @@ uv run --project tools tools/drawings --check    fails if one differs from what 
 import sys
 from pathlib import Path
 
-from backend import draw_backend
-from components import draw_cloud, draw_control, draw_sdk, draw_tuner
+from components import draw_control, draw_sdk, draw_tuner
 from drawing import DARK, LIGHT, Drawing
-from system import draw_access, draw_calibration, draw_circuit, draw_machines, draw_system
+from system import draw_calibration, draw_circuit, draw_system
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -64,18 +63,10 @@ def main() -> int:
 def collect_drawings() -> dict[Path, Drawing]:
     """Gives every drawing by the file it belongs in, beside the pages that show it."""
     folders = {
-        "docs/src/drawings": [
-            draw_system(),
-            draw_circuit(),
-            draw_calibration(),
-            draw_machines(),
-            *draw_access(),
-        ],
+        "docs/src/drawings": [draw_system(), draw_circuit(), draw_calibration()],
         "qrace-sdk/docs/src/drawings": [draw_sdk()],
         "qrace-control/docs/src/drawings": [draw_control()],
         "qrace-tuner/docs/src/drawings": [draw_tuner()],
-        "qrace-backend/docs/drawings": draw_backend(),
-        "qrace-cloud/docs/drawings": [draw_cloud()],
     }
     return {
         ROOT / folder / f"{drawing.name}.svg": drawing for folder, drawings in folders.items() for drawing in drawings

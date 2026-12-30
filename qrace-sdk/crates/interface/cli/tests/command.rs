@@ -13,13 +13,10 @@
 //! The `qrace` command is run as a user runs it, on the Bell pair of the examples.
 
 use std::io::Write;
-use std::os::unix::fs::symlink;
 use std::process::{Command, Output, Stdio};
 
 const BELL: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../examples/bell.qasm");
 const DEVICE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../examples/device.json");
-/// The folder of `qrace-lab`, a component that says what it was given.
-const COMPONENTS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/components");
 
 /// Runs `qrace` with some arguments. Cargo builds the command before the tests, and says where.
 fn run_qrace(arguments: &[&str]) -> Output {
@@ -458,65 +455,12 @@ fn transpile_says_which_file_it_cannot_use() {
     assert_eq!(get_stderr(&too_large), expected);
 }
 
-/// Runs `qrace` where `qrace-lab` is installed.
-fn run_beside_lab(arguments: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_qrace"))
-        .args(arguments)
-        .env("PATH", format!("{COMPONENTS}:/usr/bin:/bin"))
-        .output()
-        .expect("qrace to run")
-}
-
 #[test]
-fn a_component_is_started_with_its_arguments_and_ends_with_its_own_status() {
-    let output = run_beside_lab(&["lab", "start", "--port", "1"]);
+fn a_command_that_does_not_exist_is_refused() {
+    let output = run_qrace(&["drw", BELL]);
 
-    assert_eq!(get_stdout(&output), "lab got: start --port 1\n");
-    assert_eq!(output.status.code(), Some(7));
-}
-
-/// An installer such as pipx puts a link to `qrace` on the `PATH`, and to no component.
-#[test]
-fn a_component_beside_the_program_is_found_through_a_link_to_it() {
-    let folder = make_folder("link");
-    let program = folder.join("qrace");
-    // Links, as Linux starts no program that is still being written, by a process that another test starts.
-    std::fs::hard_link(env!("CARGO_BIN_EXE_qrace"), &program).expect("the program");
-    symlink(format!("{COMPONENTS}/qrace-lab"), folder.join("qrace-lab")).expect("a component");
-    let link = folder.join("linked");
-    symlink(&program, &link).expect("a link");
-
-    let output = Command::new(&link)
-        .arg("lab")
-        .env("PATH", "/usr/bin:/bin")
-        .output()
-        .expect("qrace to run");
-    std::fs::remove_dir_all(&folder).expect("the folder to go");
-
-    assert_eq!(output.status.code(), Some(7), "{}", get_stderr(&output));
-}
-
-#[test]
-fn help_of_a_component_is_its_own_and_help_of_a_command_is_that_of_qrace() {
-    let component = run_beside_lab(&["help", "lab"]);
-    let command = run_qrace(&["help", "draw"]);
-
-    assert_eq!(get_stdout(&component), "lab got: --help\n");
-    assert_eq!(
-        get_stdout(&command),
-        get_stdout(&run_qrace(&["draw", "--help"]))
-    );
-}
-
-#[test]
-fn a_component_that_is_missing_is_told_from_a_command_that_does_not_exist() {
-    let missing = run_beside_lab(&["backend", "start"]);
-    let unknown = run_beside_lab(&["drw", BELL]);
-
-    assert_eq!(missing.status.code(), Some(2));
-    assert!(get_stderr(&missing).contains("pip install \"qrace[backend]\""));
-    assert_eq!(unknown.status.code(), Some(2));
-    assert!(get_stderr(&unknown).contains("there is no command 'drw'"));
+    assert_eq!(output.status.code(), Some(2));
+    assert!(get_stderr(&output).contains("'drw'"));
 }
 
 #[test]
@@ -525,7 +469,7 @@ fn every_command_has_a_page_of_the_manual_and_an_example() {
     let written = run_qrace(&["manual", folder.to_str().expect("text")]);
     assert!(written.status.success());
 
-    for command in ["draw", "run", "transpile", "fmt", "help", "completions"] {
+    for command in ["draw", "run", "transpile", "fmt", "completions"] {
         let page = std::fs::read_to_string(folder.join(format!("qrace-{command}.1")));
         assert!(page.expect("a page").contains("Example:"), "{command}");
     }

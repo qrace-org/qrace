@@ -32,7 +32,7 @@ mkdir -p "$package_dir/Sources"
 
 # What stands in the templates for what is known only now.
 echo "s/@version@/$version/" > "$work_dir/values.sed"
-for component in sdk control tuner cloud; do
+for component in sdk control tuner; do
     swift_dir="$root_dir/qrace-$component/bindings/swift"
     "$swift_dir"/scripts/build-librar*.sh
     # The generated layer is a link in the repository.

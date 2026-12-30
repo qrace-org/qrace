@@ -1269,7 +1269,6 @@ dependencies = [
  "aws-lc-rs",
  "base64",
  "num-complex",
- "qrace-cloud-client",
  "qrace-control",
  "qrace-sdk-stand-in",
  "qrace-tuner",
@@ -1279,18 +1278,6 @@ dependencies = [
  "serde_json",
  "tempfile",
  "ureq",
-]
-
-[[package]]
-name = "qrace-cloud-client"
-version = "2027.1.0-rc.5"
-dependencies = [
- "serde",
- "serde_json",
- "tempfile",
- "thiserror",
- "ureq",
- "url",
 ]
 
 [[package]]
@@ -2011,7 +1998,6 @@ dependencies = [
  "idna",
  "percent-encoding",
  "serde",
- "serde_derive",
 ]
 
 [[package]]

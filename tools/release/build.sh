@@ -17,8 +17,7 @@
 # - libraries-<system>.tar.gz: the libraries that the packages of the other languages hold, one for each system, which
 #   pack.sh puts together.
 #
-# The backend's program stays in qrace-backend/build, for its installer. On Linux this is run by build-linux.sh, so that
-# older systems can load what it builds.
+# On Linux this is run by build-linux.sh, so that older systems can load what it builds.
 #
 #   tools/release/build.sh <folder>
 
@@ -35,7 +34,7 @@ build_wheels() {
 }
 
 build_cpp_packages() {
-    for component in sdk control tuner cloud; do
+    for component in sdk control tuner; do
         archive=$("qrace-$component/bindings/cpp/scripts/build-package.sh")
         cp "$archive" "$folder/packages"
     done
