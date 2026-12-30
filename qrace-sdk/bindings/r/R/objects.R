@@ -53,6 +53,9 @@ print.qrace_object <- function(x, ...) {
 
 # Frees what an object holds, which R would do some time after nothing uses it.
 close.qrace_object <- function(con, ...) {
+  if (con[["type"]] == "measurement") {
+    stop("a measurement is closed with the data of its job", call. = FALSE)
+  }
   free <- switch(
     con[["type"]],
     backend = qrace_backend_free,
