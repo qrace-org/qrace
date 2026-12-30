@@ -1,6 +1,6 @@
 {
   "name": "@qrace/control",
-  "version": "2027.1.0-rc.2",
+  "version": "2027.1.0-rc.3",
   "private": true,
   "description": "OpenQASM 3 programs compiled for Qblox clusters, and run on them.",
   "license": "Apache-2.0",

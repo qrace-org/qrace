@@ -918,7 +918,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-control"
-version = "2027.1.0-rc.2"
+version = "2027.1.0-rc.3"
 dependencies = [
  "num-complex",
  "qrace-control-dataset",
@@ -935,7 +935,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-control-bindgen"
-version = "2027.1.0-rc.2"
+version = "2027.1.0-rc.3"
 dependencies = [
  "clap",
  "serde",
@@ -946,7 +946,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-control-dataset"
-version = "2027.1.0-rc.2"
+version = "2027.1.0-rc.3"
 dependencies = [
  "npyz",
  "num-complex",
@@ -958,7 +958,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-control-emulator"
-version = "2027.1.0-rc.2"
+version = "2027.1.0-rc.3"
 dependencies = [
  "clap",
  "num-complex",
@@ -968,14 +968,14 @@ dependencies = [
 
 [[package]]
 name = "qrace-control-error"
-version = "2027.1.0-rc.2"
+version = "2027.1.0-rc.3"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "qrace-control-ffi"
-version = "2027.1.0-rc.2"
+version = "2027.1.0-rc.3"
 dependencies = [
  "cbindgen",
  "qrace-control",
@@ -986,14 +986,14 @@ dependencies = [
 
 [[package]]
 name = "qrace-control-gates"
-version = "2027.1.0-rc.2"
+version = "2027.1.0-rc.3"
 dependencies = [
  "num-complex",
 ]
 
 [[package]]
 name = "qrace-control-node"
-version = "2027.1.0-rc.2"
+version = "2027.1.0-rc.3"
 dependencies = [
  "napi",
  "napi-build",
@@ -1004,7 +1004,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-control-python"
-version = "2027.1.0-rc.2"
+version = "2027.1.0-rc.3"
 dependencies = [
  "pyo3",
  "pyo3-build-config",
@@ -1018,7 +1018,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-control-qasm"
-version = "2027.1.0-rc.2"
+version = "2027.1.0-rc.3"
 dependencies = [
  "qrace-control-error",
  "serde",
@@ -1027,7 +1027,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-control-qblox"
-version = "2027.1.0-rc.2"
+version = "2027.1.0-rc.3"
 dependencies = [
  "qrace-control-error",
  "qrace-control-schedule",
@@ -1039,7 +1039,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-control-schedule"
-version = "2027.1.0-rc.2"
+version = "2027.1.0-rc.3"
 dependencies = [
  "num-complex",
  "qrace-control-error",
@@ -1052,7 +1052,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-control-spirack"
-version = "2027.1.0-rc.2"
+version = "2027.1.0-rc.3"
 dependencies = [
  "qrace-control-emulator",
  "qrace-control-error",
@@ -1064,14 +1064,14 @@ dependencies = [
 
 [[package]]
 name = "qrace-control-timeouts"
-version = "2027.1.0-rc.2"
+version = "2027.1.0-rc.3"
 dependencies = [
  "rustix",
 ]
 
 [[package]]
 name = "qrace-twin"
-version = "2027.1.0-rc.2"
+version = "2027.1.0-rc.3"
 dependencies = [
  "clap",
  "nalgebra",
@@ -1087,7 +1087,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-twin-ffi"
-version = "2027.1.0-rc.2"
+version = "2027.1.0-rc.3"
 dependencies = [
  "cbindgen",
  "qrace-control",
@@ -1098,7 +1098,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-twin-node"
-version = "2027.1.0-rc.2"
+version = "2027.1.0-rc.3"
 dependencies = [
  "napi",
  "napi-build",

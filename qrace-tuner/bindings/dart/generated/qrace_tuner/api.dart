@@ -26,7 +26,7 @@ export 'handles.dart';
 export 'structs.dart';
 
 /// The version of the library this was generated from.
-const version = '2027.1.0-rc.2';
+const version = '2027.1.0-rc.3';
 
 void check(int status) {
   if (status == 0) {

@@ -3,25 +3,25 @@ resolver = "2"
 members = ["crates/*/*", "bindings/python", "bindings/javascript/generated/*/addon"]
 
 [workspace.package]
-version = "2027.1.0-rc.2"
+version = "2027.1.0-rc.3"
 edition = "2024"
 license = "Apache-2.0"
 
 [workspace.dependencies]
-qrace-control-dataset = { path = "crates/libs/dataset", version = "2027.1.0-rc.2" }
-qrace-control-error = { path = "crates/libs/error", version = "2027.1.0-rc.2" }
-qrace-control-gates = { path = "crates/libs/gates", version = "2027.1.0-rc.2" }
-qrace-control-timeouts = { path = "crates/libs/timeouts", version = "2027.1.0-rc.2" }
-qrace-control-qasm = { path = "crates/compiler/qasm", version = "2027.1.0-rc.2" }
-qrace-control-schedule = { path = "crates/compiler/schedule", version = "2027.1.0-rc.2" }
-qrace-control-qblox = { path = "crates/instruments/qblox", version = "2027.1.0-rc.2" }
-qrace-control-spirack = { path = "crates/instruments/spirack", version = "2027.1.0-rc.2" }
-qrace-control-emulator = { path = "crates/twin/emulator", version = "2027.1.0-rc.2" }
-qrace-twin = { path = "crates/twin/twin", version = "2027.1.0-rc.2" }
-qrace-control = { path = "crates/interface/rust", version = "2027.1.0-rc.2" }
+qrace-control-dataset = { path = "crates/libs/dataset", version = "2027.1.0-rc.3" }
+qrace-control-error = { path = "crates/libs/error", version = "2027.1.0-rc.3" }
+qrace-control-gates = { path = "crates/libs/gates", version = "2027.1.0-rc.3" }
+qrace-control-timeouts = { path = "crates/libs/timeouts", version = "2027.1.0-rc.3" }
+qrace-control-qasm = { path = "crates/compiler/qasm", version = "2027.1.0-rc.3" }
+qrace-control-schedule = { path = "crates/compiler/schedule", version = "2027.1.0-rc.3" }
+qrace-control-qblox = { path = "crates/instruments/qblox", version = "2027.1.0-rc.3" }
+qrace-control-spirack = { path = "crates/instruments/spirack", version = "2027.1.0-rc.3" }
+qrace-control-emulator = { path = "crates/twin/emulator", version = "2027.1.0-rc.3" }
+qrace-twin = { path = "crates/twin/twin", version = "2027.1.0-rc.3" }
+qrace-control = { path = "crates/interface/rust", version = "2027.1.0-rc.3" }
 # The C ABIs, which the generated addons for JavaScript link.
-qrace-control-ffi = { path = "crates/interface/c", version = "2027.1.0-rc.2" }
-qrace-twin-ffi = { path = "crates/twin/c", version = "2027.1.0-rc.2" }
+qrace-control-ffi = { path = "crates/interface/c", version = "2027.1.0-rc.3" }
+qrace-twin-ffi = { path = "crates/twin/c", version = "2027.1.0-rc.3" }
 pyo3 = { version = "0.30", features = ["abi3-py310"] }
 pyo3-build-config = "0.30"
 pythonize = "0.30"

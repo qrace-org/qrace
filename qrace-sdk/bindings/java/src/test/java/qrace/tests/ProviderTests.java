@@ -94,7 +94,7 @@ class ProviderTests {
         Backend simulator = backends.get(0);
         assertEquals(3, simulator.numQubits());
         assertTrue(simulator.isSimulator());
-        assertEquals("2027.1.0-rc.2", simulator.version());
+        assertEquals("2027.1.0-rc.3", simulator.version());
         assertEquals("Three qubits in a row", simulator.description());
     }
 

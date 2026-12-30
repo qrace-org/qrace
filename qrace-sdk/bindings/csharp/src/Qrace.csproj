@@ -13,7 +13,7 @@
 
   <PropertyGroup>
     <PackageId>Qrace</PackageId>
-    <Version>2027.1.0-rc.2</Version>
+    <Version>2027.1.0-rc.3</Version>
     <Authors>Chalmers Next Labs AB</Authors>
     <Description>Quantum circuits as OpenQASM 3 programs: built, drawn, simulated and run on backends.</Description>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>

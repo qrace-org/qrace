@@ -3,8 +3,8 @@
 Quantum circuits, and what runs them: one Rust crate for all of qrace's libraries.
 
 ```bash
-cargo add --git https://github.com/qrace-org/qrace --tag v2027.1.0-rc.2 qrace
-cargo add --git https://github.com/qrace-org/qrace --tag v2027.1.0-rc.2 qrace --features control,tuner
+cargo add --git https://github.com/qrace-org/qrace --tag v2027.1.0-rc.3 qrace
+cargo add --git https://github.com/qrace-org/qrace --tag v2027.1.0-rc.3 qrace --features control,tuner
 ```
 
 | Feature | Module | |

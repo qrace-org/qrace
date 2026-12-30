@@ -32,7 +32,7 @@
 namespace qrace::generated {
 
 /// The version of the library this was generated from.
-inline constexpr const char* version = "2027.1.0-rc.2";
+inline constexpr const char* version = "2027.1.0-rc.3";
 
 inline void check(::QraceStatus status) {
     if (status == 0) {
@@ -429,7 +429,7 @@ inline Statevector get_statevector(const QuantumCircuit& circuit) {
     return Statevector(statevector_native);
 }
 
-/// The version of the library that is loaded, as `2027.1.0-rc.2`. It may be another than the one a
+/// The version of the library that is loaded, as `2027.1.0-rc.3`. It may be another than the one a
 /// program was compiled with.
 ///
 /// On success `*version` is text to free with `qrace_free_string`; on failure it is null.

@@ -32,7 +32,7 @@
 namespace qrace_twin::generated {
 
 /// The version of the library this was generated from.
-inline constexpr const char* version = "2027.1.0-rc.2";
+inline constexpr const char* version = "2027.1.0-rc.3";
 
 inline void check(::QraceTwinStatus status) {
     if (status == 0) {
@@ -103,7 +103,7 @@ inline Addresses get_addresses(const QraceControlTwin& twin) {
     return from_native<Addresses>(addresses_native);
 }
 
-/// Writes the version of the library that is loaded to `*version`, as `2027.1.0-rc.2`. It may be
+/// Writes the version of the library that is loaded to `*version`, as `2027.1.0-rc.3`. It may be
 /// another than the one a program was compiled with. Free it with `qrace_twin_free_string`.
 inline std::optional<std::string> get_version() {
     char* version_native = nullptr;
