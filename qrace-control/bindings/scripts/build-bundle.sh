@@ -48,7 +48,10 @@ hide_symbols() {
         ld -r -arch arm64 -platform_version macos 14.0 14.0 -exported_symbols_list "$work_dir/functions.txt" \
             $(printf -- '-u _%s ' $functions) "$built_library" -o "$work_dir/library.o"
         strip -S -x "$work_dir/library.o"
-        "$(rustc --print sysroot)/lib/rustlib/$(rustc --print host-tuple)/bin/rust-objcopy" \
+        rust_dir=$(rustc --print sysroot)
+        # Stable versions of Rust have a tool that does not find its own library.
+        DYLD_FALLBACK_LIBRARY_PATH="$rust_dir/lib" \
+            "$rust_dir/lib/rustlib/$(rustc --print host-tuple)/bin/rust-objcopy" \
             --weaken-symbol=_rust_eh_personality "$work_dir/library.o"
     else
         printf '%s\n' $functions > "$work_dir/functions.txt"
