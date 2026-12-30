@@ -133,6 +133,28 @@ pub(crate) type Points = Vec<Vec<Vec<(f64, f64)>>>;
 
 /// What a server answers a request it refuses.
 #[derive(Debug, Deserialize)]
-pub(crate) struct Refusal {
-    pub detail: serde_json::Value,
+#[serde(untagged)]
+pub(crate) enum Refusal {
+    /// A backend's, of a circuit.
+    Nested {
+        detail: Fault,
+    },
+    /// A cloud's, and most others.
+    Flat(Fault),
+    Other {
+        detail: serde_json::Value,
+    },
+}
+
+/// What is wrong, and where as far as that is known.
+#[derive(Debug, Deserialize)]
+pub(crate) struct Fault {
+    #[serde(alias = "detail")]
+    pub message: String,
+    /// The place among the circuits of the job, from 0.
+    pub circuit_index: Option<usize>,
+    /// The line of the circuit's program, from 1.
+    pub line: Option<u32>,
+    /// The column of that line, from 0.
+    pub column: Option<u32>,
 }

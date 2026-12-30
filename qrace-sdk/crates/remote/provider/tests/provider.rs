@@ -122,6 +122,39 @@ fn a_job_the_backend_refuses_is_deleted_and_says_why() {
 }
 
 #[test]
+fn a_circuit_that_is_refused_is_named_with_the_place_of_its_fault() {
+    let gate = r#""gate foo is not supported", "circuit_index": 2, "line": 5, "column": 3"#;
+    let gate_text = "circuit 2, line 5, column 3: gate foo is not supported";
+    let width = r#""circuit circuit_1 has 4 qubits", "circuit_index": 1, "line": 4, "column": 2"#;
+    let width_text = "line 4, column 2: circuit circuit_1 has 4 qubits";
+    let syntax = r#""circuit circuit_0 is not valid OpenQASM 3: line 5, column 0: expected ';'",
+        "circuit_index": 0, "line": 5, "column": 0"#;
+    let syntax_text = "circuit circuit_0 is not valid OpenQASM 3: line 5, column 0: expected ';'";
+    let whole = r#""too many shots", "circuit_index": null, "line": null, "column": null"#;
+    for (answer, expected) in [
+        // As a backend answers, and then as a cloud does.
+        (format!(r#"{{"detail": {{"message": {gate}}}}}"#), gate_text),
+        (format!(r#"{{"detail": {gate}}}"#), gate_text),
+        (format!(r#"{{"detail": {width}}}"#), width_text),
+        (format!(r#"{{"detail": {syntax}}}"#), syntax_text),
+        (format!(r#"{{"detail": {whole}}}"#), "too many shots"),
+    ] {
+        let server = StandIn::start(&[
+            DEVICES,
+            CALIBRATION,
+            CREATED,
+            ("POST /backend/jobs", 422, &answer),
+            ("DELETE /jobs/job-1", 200, "{}"),
+        ]);
+
+        let sent = get_backend(&server).run(&[get_circuit()], &RunOptions::default());
+
+        let message = sent.unwrap_err().message;
+        assert_eq!(message.split_once(": ").unwrap().1, expected);
+    }
+}
+
+#[test]
 fn a_device_that_is_not_available_is_named() {
     let refusal = r#"{"detail": "sim_3q is not available now"}"#;
     let server = StandIn::start(&[DEVICES, CALIBRATION, ("POST /jobs/", 503, refusal)]);

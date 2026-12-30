@@ -30,6 +30,7 @@ The first release, 2027.1.0.
 - **qrace-cloud** puts many chips behind one interface on the internet, for people who sign in with their organization: with
   projects, time on the chips, bookings, requests and notices, over a documented HTTP API. The backends connect to it, and open
   no port.
+- **qrace-sdk** says in the message of a refused job which circuit is at fault, and in which line and column.
 - **qrace-control** says in which line and column of a program that it compiles a gate is on two qubits that the device does not join.
 - **qrace-backend** gives the line and the column of an unknown gate, wrong parameters, a wrong qubit or an uncoupled pair, and
   not of faults of syntax alone.

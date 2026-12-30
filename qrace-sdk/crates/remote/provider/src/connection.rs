@@ -23,7 +23,7 @@ use ureq::tls::{RootCerts, TlsConfig};
 use ureq::{Agent, AsSendBody, Body};
 
 use crate::key::{ClientKey, Question};
-use crate::messages::{JobFile, Refusal};
+use crate::messages::{Fault, JobFile, Refusal};
 
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 /// How long the backend may take over a job, and what it measured to download.
@@ -362,13 +362,32 @@ fn get_reason(text: &str, status: StatusCode) -> String {
     let Ok(refusal) = serde_json::from_str::<Refusal>(text) else {
         return format!("the server answered {status}");
     };
-    let detail = refusal.detail;
-    // A circuit that is refused has more than a message: which circuit it is, and where.
-    let message = detail.get("message").unwrap_or(&detail);
-    match message.as_str() {
-        Some(message) => message.to_owned(),
-        None => message.to_string(),
+    match refusal {
+        Refusal::Nested { detail: fault } | Refusal::Flat(fault) => describe_fault(fault),
+        Refusal::Other { detail } => detail.to_string(),
     }
+}
+
+/// What is wrong, after its place: `circuit 2, line 5, column 3: ...`. What the message says of
+/// the place itself is not said twice.
+fn describe_fault(fault: Fault) -> String {
+    let message = fault.message;
+    let mut place = Vec::new();
+    if let Some(index) = fault.circuit_index
+        && !message.starts_with("circuit ")
+    {
+        place.push(format!("circuit {index}"));
+    }
+    if let (Some(line), Some(column)) = (fault.line, fault.column) {
+        let position = format!("line {line}, column {column}");
+        if !message.contains(&position) {
+            place.push(position);
+        }
+    }
+    if place.is_empty() {
+        return message;
+    }
+    format!("{}: {message}", place.join(", "))
 }
 
 fn get_failure(error: ureq::Error, action: &str) -> Error {
