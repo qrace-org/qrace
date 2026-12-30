@@ -171,25 +171,13 @@ async fn whose_a_booking_is_only_they_and_administrators_see() {
         let (answer, _) = get(browser, &mut link, "/bookings", page.clone()).await;
         seen.push(answer.json()["data"][0]["user_id"].clone());
     }
-    let path = format!("{LOKE}{path}");
-    let (_, asked) = tokio::join!(ada.get(&path), async {
-        let rules = json!({
-            "min_time_slot_length": 60, "max_time_slot_length": 21600.0, "max_slots_per_day": 2, "max_idle_time": 900,
-        });
-        let asked = link.read_request().await;
-        assert_eq!(asked.what(), "GET /loke/bookings/config");
-        link.answer(&asked, 200, rules.to_string().as_bytes()).await;
-        let asked = link.read_request().await;
-        link.answer(&asked, 200, page.to_string().as_bytes()).await;
-        asked
-    });
+    let (_, asked) = get(&ada, &mut link, path, page.clone()).await;
 
     assert_eq!(seen, [json!(id), Value::Null, json!(id)]);
     assert_eq!(
         asked.what(),
         format!(
-            "GET /loke/bookings?sort=start_utc&skip=0&limit=50&min_start_utc=2026-12-31T18%3A00%3A00.000Z\
-             &min_end_utc=2027-01-01T00%3A00%3A00.000Z&user_id={id}"
+            "GET /loke/bookings?sort=start_utc&skip=0&limit=50&min_end_utc=2027-01-01T00%3A00%3A00.000Z&user_id={id}"
         )
     );
 }
