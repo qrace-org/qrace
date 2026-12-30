@@ -17,6 +17,7 @@
 //! requests, which the backend answers as if they had come over HTTP. So a laboratory opens no port.
 
 mod error;
+mod fault;
 mod handshakes;
 mod keys;
 mod links;
@@ -24,6 +25,7 @@ mod properties;
 mod store;
 
 pub use error::{DeviceError, make_line};
+pub use fault::Fault;
 pub use handshakes::Handshakes;
 pub use keys::{CloudKey, DeviceKey, KeyError};
 pub use links::{Answer, Asker, Links, Request};

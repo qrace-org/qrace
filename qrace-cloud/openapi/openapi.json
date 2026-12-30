@@ -3764,9 +3764,36 @@
           "detail"
         ],
         "properties": {
+          "circuit_index": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The place of the circuit that is at fault among those of its job, from 0, if one is.",
+            "minimum": 0
+          },
+          "column": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The column of that line, from 0.",
+            "minimum": 0
+          },
           "detail": {
             "type": "string",
             "description": "What is wrong, for a person to read."
+          },
+          "line": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The line of its program, from 1, if that is what is wrong.",
+            "minimum": 0
           }
         }
       },

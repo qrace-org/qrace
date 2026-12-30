@@ -18,7 +18,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use chrono::{TimeDelta, Utc};
-use qrace_cloud_devices::{Asker, DeviceError, Links, Request};
+use qrace_cloud_devices::{Asker, DeviceError, Fault, Links, Request};
 use serde::Deserialize;
 use serde_json::json;
 use uuid::Uuid;
@@ -266,7 +266,7 @@ impl Courier {
         if let Err(error) = self.jobs.check_may_run(&job).await {
             return match error {
                 JobError::Database(_) => Err(error),
-                error => self.fail(job_id, error.to_string()).await,
+                error => self.fail(job_id, error.to_string().into()).await,
             };
         }
         let content = tokio::fs::read(self.files.circuits_of(job_id)).await?;
@@ -295,8 +295,8 @@ impl Courier {
             // What is wrong is the job, and trying again does not help.
             Err(DeviceError::Refused {
                 status: 400 | 403 | 413 | 422,
-                detail,
-            }) => self.fail(job_id, detail).await,
+                fault,
+            }) => self.fail(job_id, fault).await,
             Err(error) => {
                 if is_not_taken(&error) {
                     self.jobs
@@ -309,12 +309,14 @@ impl Courier {
     }
 
     /// Ends a job that its device does not have and will never run, and gives why as the error for its program.
-    async fn fail(&self, job_id: &str, reason: String) -> Result<(), JobError> {
+    async fn fail(&self, job_id: &str, fault: Fault) -> Result<(), JobError> {
         self.jobs
             .set_delivery(job_id, Delivery::Sent, Delivery::Waiting)
             .await?;
-        self.jobs.end(job_id, JobStatus::Failed, &reason).await?;
-        Err(JobError::Rejected(reason))
+        self.jobs
+            .end(job_id, JobStatus::Failed, &fault.message)
+            .await?;
+        Err(JobError::Rejected(fault))
     }
 
     /// Asks a device how a job goes that it has said nothing of for long.

@@ -240,9 +240,9 @@ async fn circuits_that_a_device_does_not_run_are_refused_in_its_words() {
     let lab = Lab::start("").await;
     let mut link = lab.open_link().await;
     let job = lab.create_job().await;
-    let refusal = br#"{"detail": {"message": "there is no q7", "circuit_index": 0}}"#;
+    let refusal = br#"{"detail": {"message": "there is no q7", "circuit_index": 0, "line": 4, "column": null}}"#;
 
-    let (uploaded, _) = tokio::join!(lab.upload(&job), take_job(&mut link, 400, refusal));
+    let (uploaded, _) = tokio::join!(lab.upload(&job), take_job(&mut link, 422, refusal));
     let failed = lab.get_job(&job).await;
     // The device has nothing of it, and is not asked.
     let ada = lab.shared.sign_in("ada").await;
@@ -251,7 +251,8 @@ async fn circuits_that_a_device_does_not_run_are_refused_in_its_words() {
 
     assert_eq!(deleted.status, StatusCode::NO_CONTENT, "{}", deleted.body);
     assert_eq!(uploaded.status, StatusCode::BAD_REQUEST);
-    assert_eq!(uploaded.json()["detail"], "there is no q7");
+    let fault = json!({"detail": "there is no q7", "circuit_index": 0, "line": 4});
+    assert_eq!(uploaded.json(), fault);
     assert_eq!(failed["status"], "failed");
     assert_eq!(failed["failure_reason"], "there is no q7");
 }

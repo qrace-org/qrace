@@ -188,7 +188,7 @@ async fn what_a_device_refuses_is_told_with_its_reason() {
 
     let error = answer.unwrap().read_success().await.unwrap_err();
     assert!(
-        matches!(&error, DeviceError::Refused { status: 409, detail } if detail == "it is taken")
+        matches!(&error, DeviceError::Refused { status: 409, fault } if fault.message == "it is taken")
     );
 }
 

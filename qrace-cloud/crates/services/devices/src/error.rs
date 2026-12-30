@@ -14,6 +14,8 @@
 
 use qrace_cloud_db::DbError;
 
+use crate::fault::Fault;
+
 /// The most characters of a backend's words that go into a line.
 const MAX_LINE_LENGTH: usize = 2000;
 
@@ -32,8 +34,8 @@ pub enum DeviceError {
     #[error("the device does not answer")]
     Silent,
     /// The backend does not do it, and says why.
-    #[error("{detail}")]
-    Refused { status: u16, detail: String },
+    #[error("{}", fault.message)]
+    Refused { status: u16, fault: Fault },
     /// The backend answered what makes no sense.
     #[error("the device's answer cannot be read: {0}")]
     Unreadable(String),
