@@ -119,19 +119,24 @@ and the workflow `release.yml`: it then takes packages from that workflow, and t
 | crates.io | `SHOULD_PUBLISH_TO_CRATES` | Publish the first version with a token of the account in `CARGO_REGISTRY_TOKEN`, from a checkout of the tag: `uv run --project tools tools/release/publish_crates.py <checkout>`. It takes hours, as crates.io takes one new crate every ten minutes; if it stops, run it again. Then add a publisher to each crate |
 | pub.dev | `SHOULD_PUBLISH_TO_PUB_DEV` | Publish the first version of each package with `dart pub publish`, from the release's files, and give it to the publisher `tergite.se`. Then allow the workflow, with the tag pattern `v{{version}}` |
 
-npm has no job yet, and Swift needs a [repository of its own](./ROADMAP.md).
+npm has no job yet.
 
-`go get` fetches the Go module from [qrace-go](https://github.com/qrace-org/qrace-go), a repository that holds what is in a
-release's `qrace-go-<version>.tar.gz` and nothing else. After a release or a candidate, download that file, and put it into a
-clone:
+Go and Swift fetch a package from a repository with nothing else in it: [qrace-go](https://github.com/qrace-org/qrace-go) and
+[qrace-swift](https://github.com/qrace-org/qrace-swift). A release makes what they hold, so change it here and never there.
+After a release or a candidate, download its files into one folder, and put the two archives into clones:
 
 ```bash
-uv run --project tools tools/release/publish_go.py qrace-go-<version>.tar.gz <clone>
+uv run --project tools tools/release/publish_to_repository.py qrace-go-<version>.tar.gz <clone of qrace-go>
+uv run --project tools tools/release/publish_to_repository.py qrace-swift-<version>.tar.gz <clone of qrace-swift>
 ```
 
-That commits and tags it, and says how to push it. Look at it first: once a tag is pushed it can never be moved, as Go's
-servers keep what they were asked for. The tag of 2027.1.0-rc.4 is `v0.2701.0-rc.4`: from 2 on, Go wants the first number of a
-version in every import, and with a year there they would all change each January.
+That commits and tags each, and says how to push it. Look at it first: once a tag is pushed it can never be moved, as Go's
+servers and the computers of Swift's users keep what they were given.
+
+- **Go's tag** of 2027.1.0-rc.4 is `v0.2701.0-rc.4`: from 2 on, Go wants the first number of a version in every import, and
+  with a year there they would all change each January.
+- **Swift's C libraries** stay in the release, as `<library>-<version>.artifactbundle.zip`. The package names them with their
+  checksums, which the script compares, so never replace them in a release.
 
 ## Commits, changelog and roadmap
 

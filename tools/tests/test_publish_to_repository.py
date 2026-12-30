@@ -10,16 +10,17 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-"""The Go module's repository holds what the archive of a release holds, under the tag that Go looks for."""
+"""The repositories of Go and Swift hold what the archive of a release holds, under the tag that each looks for."""
 
+import hashlib
 import subprocess
 import tarfile
 
 import pytest
 
-from publish_go import LIBRARIES, MODULE, SYSTEMS, main
+from publish_to_repository import BUNDLES, GO, SWIFT, main
 
-WHOLE = ["go.mod", *(f"{library}_{system}" for library in LIBRARIES for system in SYSTEMS)]
+WHOLE = ["go.mod", *GO.libraries]
 
 
 @pytest.fixture(autouse=True)
@@ -36,6 +37,14 @@ def clone(tmp_path):
     clone = str(tmp_path / "clone")
     subprocess.run(["git", "init", "--quiet", clone], check=True)
     assert main(_pack(tmp_path, "2027.1.0", [*WHOLE, "old.go"]), clone) == 0
+    return clone
+
+
+@pytest.fixture
+def swift_clone(tmp_path):
+    """Makes a clone of an empty repository, as Swift's is before its first release."""
+    clone = str(tmp_path / "swift-clone")
+    subprocess.run(["git", "init", "--quiet", clone], check=True)
     return clone
 
 
@@ -108,8 +117,15 @@ def test_a_file_that_is_not_committed_is_not_lost(tmp_path, clone):
     assert (tmp_path / "clone/notes.txt").read_text() == "mine"
 
 
+def test_a_folder_in_a_repository_is_refused(tmp_path, clone):
+    with pytest.raises(SystemExit, match="folder in one"):
+        main(_pack(tmp_path, "2027.2.0", WHOLE), f"{clone}/control")
+
+    _check_unchanged(clone)
+
+
 def test_the_repository_of_something_else_is_refused(tmp_path, clone):
-    (tmp_path / "clone/go.mod").write_text(f"{MODULE}/control\n")
+    (tmp_path / "clone/go.mod").write_text(f"{GO.line}/control\n")
     _git(clone, "commit", "--quiet", "--all", "--message", "Hold another module")
     with pytest.raises(SystemExit, match="something else"):
         main(_pack(tmp_path, "2027.2.0", WHOLE), clone)
@@ -118,11 +134,68 @@ def test_the_repository_of_something_else_is_refused(tmp_path, clone):
         main(_pack(tmp_path, "2027.2.0", WHOLE), str(tmp_path))
 
 
+def test_swift_has_the_tag_of_the_version(tmp_path, swift_clone, capsys):
+    assert main(_pack_swift(tmp_path, "2027.1.0-rc.4"), swift_clone) == 0
+
+    assert _git(swift_clone, "tag").split() == ["v2027.1.0-rc.4"]
+    assert "Package.swift" in _git(swift_clone, "ls-files").split()
+    assert "push --atomic origin HEAD v2027.1.0-rc.4" in capsys.readouterr().out
+
+
+def test_go_and_swift_do_not_take_the_repository_of_each_other(tmp_path, clone):
+    with pytest.raises(SystemExit, match="something else"):
+        main(_pack_swift(tmp_path, "2027.2.0"), clone)
+
+    _check_unchanged(clone)
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        (lambda folder: (folder / "CQrace-2027.1.0.artifactbundle.zip").write_bytes(b"another"), "checksums differ"),
+        (lambda folder: (folder / "CQraceTwin-2027.1.0.artifactbundle.zip").unlink(), "not beside the archive"),
+    ],
+)
+def test_libraries_that_swift_would_refuse_are_not_published(change, message, tmp_path, swift_clone):
+    archive = _pack_swift(tmp_path, "2027.1.0")
+    change(tmp_path)
+
+    with pytest.raises(SystemExit, match=message):
+        main(archive, swift_clone)
+
+    assert _git(swift_clone, "tag") == ""
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "message"),
+    [("2027.1.0", "2027.2.0", "not of version"), ('takeLibrary("CQraceTwin"', "takeNothing(", "does not name")],
+)
+def test_a_manifest_that_is_wrong_is_refused(old, new, message, tmp_path, swift_clone):
+    with pytest.raises(SystemExit, match=message):
+        main(_pack_swift(tmp_path, "2027.1.0", old, new), swift_clone)
+
+    assert _git(swift_clone, "tag") == ""
+
+
+def _pack_swift(folder, version, old="", new=""):
+    """Packs a release of Swift's package with its libraries beside it. In its manifest, `new` stands for `old`."""
+    lines = [SWIFT.line, f'let version = "{version}"']
+    for name in sorted(BUNDLES):
+        (folder / f"{name}-{version}.artifactbundle.zip").write_text(name)
+        lines.append(f'takeLibrary("{name}", checksum: "{hashlib.sha256(name.encode()).hexdigest()}"),')
+    (folder / "Package.swift").write_text("\n".join(lines).replace(old or "\0", new))
+    archive = folder / f"qrace-swift-{version}.tar.gz"
+    with tarfile.open(archive, "w:gz") as packed:
+        for name in ("Package.swift", *(f"{part}/Code.swift" for part in SWIFT.folders)):
+            packed.add(folder / "Package.swift", f"qrace-swift/{name}")
+    return str(archive)
+
+
 def _pack(folder, version, names):
     archive = folder / f"qrace-go-{version}.tar.gz"
     with tarfile.open(archive, "w:gz") as packed:
         for name in names:
-            (folder / "file").write_text(f"{MODULE}\n" if name == "go.mod" else name)
+            (folder / "file").write_text(f"{GO.line}\n" if name == "go.mod" else name)
             packed.add(folder / "file", f"qrace-go/{name}")
     return str(archive)
 

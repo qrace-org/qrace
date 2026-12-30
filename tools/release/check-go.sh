@@ -31,7 +31,7 @@ export GIT_AUTHOR_NAME=qrace GIT_AUTHOR_EMAIL=qrace@example.com
 export GIT_COMMITTER_NAME=qrace GIT_COMMITTER_EMAIL=qrace@example.com
 git init --quiet --bare "$work_dir/qrace-go.git"
 git clone --quiet "$work_dir/qrace-go.git" "$work_dir/clone" 2> "$work_dir/clone.txt"
-uv run --quiet --no-project --python 3.12 "$root_dir/tools/release/publish_go.py" "$archive" "$work_dir/clone" \
+uv run --quiet --no-project --python 3.12 "$root_dir/tools/release/publish_to_repository.py" "$archive" "$work_dir/clone" \
     ${QRACE_IS_PARTIAL:+--partial}
 git -C "$work_dir/clone" push --quiet --follow-tags origin HEAD
 
