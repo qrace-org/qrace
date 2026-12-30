@@ -389,6 +389,7 @@ fn list_routes() -> OpenApiRouter<Arc<Shared>> {
         .routes(routes!(auth::list_providers))
         .routes(routes!(auth::begin_login))
         .routes(routes!(auth::finish_login))
+        .routes(routes!(auth::sign_in))
         .routes(routes!(auth::log_out))
         .routes(routes!(users::get_me, privacy::delete_me))
         .routes(routes!(users::list_users))

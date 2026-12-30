@@ -145,6 +145,27 @@ deleted. A user can choose to have none, with `PUT /api/v1/me/statistics`.
 The jobs come in the order in which they last changed, so a program that asks again from its last row gets what is new or
 has changed since. What a user deletes comes no more, but a program keeps what it has.
 
+## Signing in without a provider
+
+`qrace cloud sign-in <email>` prints an address that signs a browser in as that user, for trying the pages on one's own
+computer. It is good for once and for five minutes, and the database has only the hash of its secret.
+
+It works only while nothing but its own machine reaches the cloud: `server.address` and `server.url` are `127.0.0.1` or
+`::1`, and there are no `trusted_proxies`. Else the command refuses, and there is no such path in the API. So a cloud behind
+a proxy, whose `server.url` is the address people type, has nothing of it.
+
+What an attacker could do with it:
+
+- **One who may run the command** has to read `cloud.toml` and write to the database. They could make a token that does
+  everything, or change the database, without it.
+- **One who reads the address before it is used**, in a terminal or in the list of programs that run, signs in as that user, if
+  they are on the same machine and faster. That is why it is good for so short a time and only once.
+- **One on another machine** reaches no such cloud. If its owner leads others to it all the same, as with a tunnel, they still
+  need an address that the command has just printed.
+
+It is not for a cloud that others reach, as whoever held such an address would be let in from anywhere, without the provider that
+says who they are.
+
 ## Safe on the open internet
 
 - **Encrypted, or on one machine only.** A cloud whose address is without `https` refuses to listen to other machines. A

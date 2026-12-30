@@ -136,6 +136,19 @@ async fn one_who_gives_up_is_told_so_without_pages() {
 }
 
 #[tokio::test]
+async fn a_cloud_that_others_reach_has_no_sign_in_without_a_provider() {
+    let own = TestCloud::start("").await;
+    let behind_a_proxy = TestCloud::start("server.trusted_proxies = [\"127.0.0.1\"]").await;
+    let path = "/api/v1/auth/sign-in?secret=guessed";
+
+    let guessed = own.get(path).await;
+    let absent = behind_a_proxy.get(path).await;
+
+    assert_eq!(guessed.status, StatusCode::FORBIDDEN);
+    assert_eq!(absent.status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
 async fn a_page_of_another_site_changes_nothing() {
     let shared = SharedCloud::start().await;
     let ada = shared.sign_in("ada").await;

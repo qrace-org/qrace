@@ -16,7 +16,7 @@ use std::sync::Arc;
 
 use axum::Json;
 use axum::extract::{Path, Query, State};
-use axum::http::{HeaderMap, StatusCode, header};
+use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{AppendHeaders, IntoResponse, Redirect, Response};
 use chrono::TimeDelta;
 use qrace_cloud_accounts::AccountError;
@@ -80,6 +80,13 @@ pub struct CallbackQuery {
     state: Option<String>,
     /// Why the provider did not sign them in.
     error: Option<String>,
+}
+
+/// What the address of a sign-in has that an operator prepared.
+#[derive(Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct SignInQuery {
+    secret: String,
 }
 
 /// Lists the ways to sign in.
@@ -178,15 +185,41 @@ pub async fn finish_login(
         .ensure_personal(&user, accounts.qpu_seconds)
         .await?;
     let secret = shared.sessions.begin(&user).await?;
-    let lifetime = TimeDelta::hours(accounts.session_hours.into());
     let cookies = AppendHeaders([
-        (
-            header::SET_COOKIE,
-            shared.cookies.set(SESSION, &secret, lifetime),
-        ),
+        (header::SET_COOKIE, shared.keep_session(&secret)),
         (header::SET_COOKIE, shared.cookies.remove(LOGIN)),
     ]);
     Ok((cookies, Redirect::to(&return_to)).into_response())
+}
+
+/// Signs a browser in with an address that `qrace cloud sign-in` printed, which is good for once.
+///
+/// It is there only while the cloud is for its own machine alone.
+#[utoipa::path(
+    get,
+    path = "/auth/sign-in",
+    tag = "auth",
+    params(SignInQuery),
+    responses(
+        (status = 303, description = "To the first page, or back to the sign-in page"),
+        (status = 403, body = ErrorBody),
+        (status = 404, body = ErrorBody),
+    )
+)]
+pub async fn sign_in(
+    State(shared): State<Arc<Shared>>,
+    Query(query): Query<SignInQuery>,
+) -> Result<Response, ApiError> {
+    if !shared.config.server.is_for_own_machine() {
+        return Err(ApiError::NotFound("such path"));
+    }
+    match shared.sessions.accept(&query.secret).await {
+        Ok(secret) => {
+            let cookie = [(header::SET_COOKIE, shared.keep_session(&secret))];
+            Ok((cookie, Redirect::to("/")).into_response())
+        }
+        Err(error) => shared.end_login(error),
+    }
 }
 
 /// Signs a browser out.
@@ -224,6 +257,12 @@ impl LoginFault {
 }
 
 impl Shared {
+    /// The cookie of a session that has begun.
+    fn keep_session(&self, secret: &str) -> HeaderValue {
+        let lifetime = TimeDelta::hours(self.config.accounts.session_hours.into());
+        self.cookies.set(SESSION, secret, lifetime)
+    }
+
     /// Answers a login that failed. What is not about signing in stays an error.
     fn end_login(&self, error: AccountError) -> Result<Response, ApiError> {
         let fault = match error {
