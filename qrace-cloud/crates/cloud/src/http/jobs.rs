@@ -48,6 +48,15 @@ pub struct Job {
     user_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     calibration_date: Option<String>,
+    /// The name of its first circuit, once the circuits are there.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    circuit_name: Option<String>,
+    /// How many circuits it has, once they are there.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    circuit_count: Option<i64>,
+    /// How often each circuit is run.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    shots: Option<i64>,
     status: JobStatus,
     #[serde(skip_serializing_if = "Option::is_none")]
     failure_reason: Option<String>,
@@ -146,6 +155,9 @@ impl Shared {
             project_id: job.project_id,
             user_id: job.user_id,
             calibration_date: job.calibration_date,
+            circuit_name: job.shape.circuit_name,
+            circuit_count: job.shape.circuit_count,
+            shots: job.shape.shots,
             status: job.status,
             result: job.result,
             timestamps: job.timestamps,

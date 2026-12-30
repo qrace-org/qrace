@@ -559,6 +559,23 @@ async fn a_job_is_seen_by_its_user_and_administrators_only() {
 }
 
 #[tokio::test]
+async fn a_list_says_what_the_circuits_of_each_job_are() {
+    let lab = Lab::start("").await;
+    let mut link = lab.open_link().await;
+    let delivered = lab.deliver_job(&mut link).await;
+    let awaited = lab.create_job().await;
+
+    let jobs = lab.get(JOBS).await["data"].as_array().unwrap().clone();
+
+    let shape = |id: &str| {
+        let job = jobs.iter().find(|job| job["job_id"] == id).unwrap();
+        ["circuit_name", "circuit_count", "shots"].map(|key| job[key].clone())
+    };
+    assert_eq!(shape(&delivered.id), [json!("bell"), json!(1), json!(2)]);
+    assert_eq!(shape(&awaited.id), [const { Value::Null }; 3]);
+}
+
+#[tokio::test]
 async fn jobs_are_listed_the_newest_first_and_by_what_is_asked_for() {
     let mut lab = Lab::start("").await;
     let _link = lab.open_link().await;

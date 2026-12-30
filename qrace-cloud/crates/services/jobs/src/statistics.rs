@@ -88,6 +88,7 @@ fn read_statistics(row: &AnyRow) -> Result<JobStatistics, JobError> {
         calibration_date: row.try_get("calibration_date")?,
         status: JobStatus::from_name(&status).unwrap_or(JobStatus::Failed),
         shape: JobShape {
+            circuit_name: None,
             circuit_count: row.try_get("circuit_count")?,
             shots: row.try_get("shots")?,
             meas_level: row.try_get("meas_level")?,

@@ -4067,6 +4067,21 @@
               "null"
             ]
           },
+          "circuit_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "How many circuits it has, once they are there."
+          },
+          "circuit_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The name of its first circuit, once the circuits are there."
+          },
           "created_at": {
             "type": "string",
             "format": "date-time"
@@ -4116,6 +4131,14 @@
                 "type": "null"
               }
             ]
+          },
+          "shots": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "How often each circuit is run."
           },
           "status": {
             "$ref": "#/components/schemas/JobStatus"
@@ -4735,6 +4758,21 @@
                     "null"
                   ]
                 },
+                "circuit_count": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64",
+                  "description": "How many circuits it has, once they are there."
+                },
+                "circuit_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The name of its first circuit, once the circuits are there."
+                },
                 "created_at": {
                   "type": "string",
                   "format": "date-time"
@@ -4784,6 +4822,14 @@
                       "type": "null"
                     }
                   ]
+                },
+                "shots": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64",
+                  "description": "How often each circuit is run."
                 },
                 "status": {
                   "$ref": "#/components/schemas/JobStatus"
