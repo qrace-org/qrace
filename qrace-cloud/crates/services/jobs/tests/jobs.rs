@@ -95,33 +95,22 @@ async fn a_job_that_has_ended_takes_no_circuits() {
 }
 
 #[tokio::test]
-async fn a_job_does_not_wait_for_ever() {
+async fn a_job_does_not_wait_for_its_circuits_for_ever() {
     let (_database, jobs, project) = start().await;
     let without_circuits = create(&jobs, &project).await;
-    let waiting = create(&jobs, &project).await;
     let sent = create(&jobs, &project).await;
-    let delivered = create(&jobs, &project).await;
-    for (job, delivery) in [
-        (&waiting, Delivery::Waiting),
-        (&sent, Delivery::Sent),
-        (&delivered, Delivery::Delivered),
-    ] {
-        let is_changed = jobs.set_delivery(&job.id, Delivery::Awaited, delivery);
-        assert!(is_changed.await.unwrap());
-    }
+    let is_changed = jobs.set_delivery(&sent.id, Delivery::Awaited, Delivery::Sent);
+    assert!(is_changed.await.unwrap());
 
-    jobs.give_up_on_old(DAY, DAY).await.unwrap();
-    let is_there = jobs.get(&without_circuits.id).await.is_ok();
-    jobs.give_up_on_old(PASSED, PASSED).await.unwrap();
+    let early = jobs.delete_awaited(DAY).await.unwrap();
+    let late = jobs.delete_awaited(PASSED).await.unwrap();
 
-    assert!(is_there);
+    assert!(early.is_empty());
+    assert_eq!(late, [without_circuits.id.as_str()]);
     let gone = jobs.get(&without_circuits.id).await;
     assert!(matches!(gone, Err(JobError::NotFound("job"))), "{gone:?}");
-    for job in [waiting, sent] {
-        let status = jobs.get(&job.id).await.unwrap().status;
-        assert_eq!(status, JobStatus::Failed);
-    }
-    let status = jobs.get(&delivered.id).await.unwrap().status;
+    // The device may have this one, and tells of it once it can.
+    let status = jobs.get(&sent.id).await.unwrap().status;
     assert_eq!(status, JobStatus::Pending);
 }
 

@@ -211,7 +211,7 @@ async fn an_answer_that_breaks_off_is_not_taken_for_whole() {
         tokio::time::sleep(Duration::from_millis(1)).await;
     }
     let error = links.ask("loke", &asker, Request::new("GET", "/")).await;
-    assert!(matches!(error.unwrap_err(), DeviceError::Offline));
+    assert_eq!(error.unwrap_err().to_string(), "loke is not available now");
 }
 
 #[tokio::test]

@@ -196,8 +196,7 @@ pub async fn list_jobs(
 
 /// Creates a job, whose circuits are to be sent to the address that is given for it.
 ///
-/// It takes its time from the project that the token is for, or that the body names. The device may be offline: the job waits
-/// for it.
+/// It takes its time from the project that the token is for, or that the body names. A device that is not online takes none.
 #[utoipa::path(
     post,
     path = "/jobs",
@@ -209,6 +208,7 @@ pub async fn list_jobs(
         (status = 403, body = ErrorBody),
         (status = 404, body = ErrorBody),
         (status = 409, body = ErrorBody),
+        (status = 503, body = ErrorBody),
     )
 )]
 pub async fn create_job(
@@ -234,8 +234,10 @@ pub async fn create_job(
         .projects
         .get_to_run(&signed_in.user.id, project_id)
         .await?;
-    // Only to see that there is such a device.
-    shared.devices.get(&new.device, |_| false).await?;
+    shared
+        .devices
+        .get_available(&new.device, |name| shared.links.is_open(name))
+        .await?;
     let new = NewJob {
         device: &new.device,
         project_id,

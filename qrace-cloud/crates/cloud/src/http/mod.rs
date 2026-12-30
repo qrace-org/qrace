@@ -86,8 +86,6 @@ const CLEANING_INTERVAL: Duration = Duration::from_secs(3600);
 const TIME_INTERVAL: Duration = Duration::from_secs(60);
 /// How long a job waits for the circuits that its program is to send.
 const MAX_AWAITED: TimeDelta = TimeDelta::days(1);
-/// How long a job waits for its device to be online.
-const MAX_WAITING: TimeDelta = TimeDelta::days(7);
 
 /// What a browser is told of every answer: to guess no type, show it in no frame, and tell no other site where it was.
 const SAFE_HEADERS: [(HeaderName, &str); 4] = [
@@ -172,6 +170,14 @@ impl Shared {
     /// Writes down who did what.
     async fn note(&self, user: &User, action: &str, subject: &str) -> Result<(), DbError> {
         self.note_of(&user.id, action, subject).await
+    }
+
+    /// Deletes the jobs whose circuits never came. What broke off while they came may have left a file.
+    async fn forget_awaited(&self) -> Result<(), JobError> {
+        for job_id in self.jobs.delete_awaited(MAX_AWAITED).await? {
+            self.job_files.remove(&job_id).await?;
+        }
+        Ok(())
     }
 
     /// Writes down who did what, by the id of a user or as the cloud itself.
@@ -452,8 +458,8 @@ async fn clean_up(shared: &Arc<Shared>) {
     if let Err(error) = shared.sessions.forget_ended().await {
         tracing::error!("what has ended is not cleaned up: {error}");
     }
-    if let Err(error) = shared.jobs.give_up_on_old(MAX_AWAITED, MAX_WAITING).await {
-        tracing::error!("old jobs are not cleaned up: {error}");
+    if let Err(error) = shared.forget_awaited().await {
+        tracing::error!("jobs whose circuits never came are not cleaned up: {error}");
     }
     if let Err(error) = shared.forget_old().await {
         tracing::error!("what is too old is not forgotten: {error}");

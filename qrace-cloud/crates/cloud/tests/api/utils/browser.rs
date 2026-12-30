@@ -105,6 +105,18 @@ impl Browser<'_> {
         self.cloud.send(request.unwrap()).await
     }
 
+    /// Waits until the device `loke` is, or is not, online, and gives it.
+    pub async fn wait_for_loke(&self, is_online: bool) -> Value {
+        for _ in 0..1000 {
+            let device = self.get("/api/v1/devices/loke").await.json();
+            if device["is_online"] == is_online {
+                return device;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+        panic!("the device is still not {is_online}");
+    }
+
     /// Gets a new token's secret.
     pub async fn create_token(&self, project_id: Option<&str>) -> String {
         let new = json!({"title": "laptop", "project_id": project_id, "days": 1});

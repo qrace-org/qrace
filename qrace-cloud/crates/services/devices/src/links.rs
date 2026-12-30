@@ -243,10 +243,12 @@ impl Links {
         request: Request,
     ) -> Result<Answer, DeviceError> {
         let (Some(key), Some(link)) = (&self.key, self.find(device)) else {
-            return Err(DeviceError::Offline);
+            return Err(DeviceError::Unavailable(device.to_owned()));
         };
         let id = Uuid::new_v4();
-        let mut parts = link.expect_answer(id)?;
+        let Some(mut parts) = link.expect_answer(id) else {
+            return Err(DeviceError::Unavailable(device.to_owned()));
+        };
         let path = format!("/{device}{}", request.path);
         let mut headers = request.headers;
         headers.extend(sign(key, asker, request.method, &path));
@@ -313,14 +315,11 @@ impl Links {
 }
 
 impl Link {
-    /// Gives where the parts of an answer will come out.
-    fn expect_answer(&self, id: Uuid) -> Result<mpsc::Receiver<Part>, DeviceError> {
+    /// Gives where the parts of an answer will come out, unless the link is lost.
+    fn expect_answer(&self, id: Uuid) -> Option<mpsc::Receiver<Part>> {
         let (sender, parts) = mpsc::channel(WAITING_MESSAGES);
-        lock(&self.waiting)
-            .as_mut()
-            .ok_or(DeviceError::Lost)?
-            .insert(id, sender);
-        Ok(parts)
+        lock(&self.waiting).as_mut()?.insert(id, sender);
+        Some(parts)
     }
 
     /// Hands a part to the one who waits for it. One who has gone is forgotten.

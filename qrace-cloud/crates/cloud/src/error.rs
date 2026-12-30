@@ -111,7 +111,7 @@ impl From<DeviceError> for ApiError {
     fn from(error: DeviceError) -> Self {
         match error {
             DeviceError::NotFound(what) => Self::NotFound(what),
-            DeviceError::Offline | DeviceError::Lost | DeviceError::Silent => {
+            DeviceError::Unavailable(_) | DeviceError::Lost | DeviceError::Silent => {
                 Self::Unavailable(error.to_string())
             }
             DeviceError::Refused { status, fault } => match StatusCode::from_u16(status) {

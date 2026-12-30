@@ -85,7 +85,7 @@ impl FromRequestParts<Arc<Shared>> for TokenJob {
 
 /// Sends the circuits of a job, with the job's own token.
 ///
-/// If the device is online, it says at once whether it runs them. If not, they wait for it.
+/// The device says at once whether it runs them. If it does not, or is not available any more, the job has failed.
 #[utoipa::path(
     post,
     path = "/uploads",
@@ -97,6 +97,7 @@ impl FromRequestParts<Arc<Shared>> for TokenJob {
         (status = 401, body = ErrorBody),
         (status = 409, body = ErrorBody),
         (status = 413, body = ErrorBody),
+        (status = 503, body = ErrorBody),
     )
 )]
 pub async fn upload_circuits(

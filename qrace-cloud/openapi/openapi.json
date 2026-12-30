@@ -1353,7 +1353,7 @@
           "jobs"
         ],
         "summary": "Creates a job, whose circuits are to be sent to the address that is given for it.",
-        "description": "It takes its time from the project that the token is for, or that the body names. The device may be offline: the job waits\nfor it.",
+        "description": "It takes its time from the project that the token is for, or that the body names. A device that is not online takes none.",
         "operationId": "create_job",
         "requestBody": {
           "content": {
@@ -1403,6 +1403,15 @@
             }
           },
           "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
             "content": {
               "application/json": {
                 "schema": {
@@ -3126,7 +3135,7 @@
           "jobs"
         ],
         "summary": "Sends the circuits of a job, with the job's own token.",
-        "description": "If the device is online, it says at once whether it runs them. If not, they wait for it.",
+        "description": "The device says at once whether it runs them. If it does not, or is not available any more, the job has failed.",
         "operationId": "upload_circuits",
         "requestBody": {
           "content": {
@@ -3176,6 +3185,15 @@
             }
           },
           "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
             "content": {
               "application/json": {
                 "schema": {

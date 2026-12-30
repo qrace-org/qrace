@@ -59,10 +59,13 @@ seconds that it has left. Nor does a device charge for more time than has passed
 took no longer than that. What it may do is looked at again when a job is sent to its device: if its time has run out or its
 user is no member any more, the job fails.
 
-Any step may break off, so each may be done twice without harm:
+A device that is not online takes no jobs: whoever asks for one is told that the device is not available now, and there is no
+job. Any step may break off, and no job is sent twice:
 
-- **The device is offline**: the job waits, for a week at most, and is sent when the device has a link again.
-- **The answer to a delivery is lost**: the cloud sends the job again, and the backend says that it has it.
+- **The device goes away before the circuits come**: the upload is told the same, and the job has failed.
+- **The answer to a delivery is lost**: the device may have the job, so it goes on as pending. The cloud asks after it as soon as
+  there is a link. If the device does not have it ten minutes after it was sent, the job has failed.
+- **The device goes away while it has a job**: the job goes on, and the backend tells of it when there is a link again.
 - **A backend says nothing of a job for ten minutes**: the cloud asks after it.
 - **A job has ended**: it stays as it ended, whatever its device tells later.
 

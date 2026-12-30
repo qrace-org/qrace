@@ -30,6 +30,7 @@ The first release, 2027.1.0.
 - **qrace-cloud** puts many chips behind one interface on the internet, for people who sign in with their organization: with
   projects, time on the chips, bookings, requests and notices, over a documented HTTP API. The backends connect to it, and open
   no port.
+- **qrace-cloud** takes jobs only for chips that are online, and says of another that it is not available now.
 - All libraries work in Python, JavaScript and TypeScript, Java, C#, C++, Go, R, Swift, Dart, Ruby, Rust and C, with
   [the same capabilities](./docs/src/languages.md).
 - The command `qrace` draws, runs and formats circuits and starts the other components, with help, a manual and

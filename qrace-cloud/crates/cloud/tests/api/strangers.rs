@@ -63,6 +63,8 @@ async fn what_is_one_persons_is_not_there_for_another() {
     let mut events = Socket::open(address, "ws", "loke").await.unwrap();
     events.tell("initialized", describe_device("loke")).await;
     let ada = shared.sign_in("ada").await;
+    let _link = Socket::open(address, "links", "loke").await.unwrap();
+    ada.wait_for_loke(true).await;
     let eve = shared.sign_in("eve").await;
     let ada_id = read_text(&ada.get("/api/v1/me").await.json()["id"]);
     let project = read_text(&ada.get("/api/v1/projects").await.json()["data"][0]["id"]);

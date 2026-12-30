@@ -67,10 +67,19 @@ impl Lab {
     /// Opens the link of the device, and waits until the cloud has it.
     async fn open_link(&self) -> Socket {
         let link = Socket::open(self.address, "links", "loke").await.unwrap();
-        while self.get("/api/v1/devices/loke").await["is_online"] == false {
+        self.wait_until_online(true).await;
+        link
+    }
+
+    async fn close_link(&self, link: Socket) {
+        link.close().await;
+        self.wait_until_online(false).await;
+    }
+
+    async fn wait_until_online(&self, is_online: bool) {
+        while self.get("/api/v1/devices/loke").await["is_online"] != is_online {
             tokio::time::sleep(std::time::Duration::from_millis(5)).await;
         }
-        link
     }
 
     async fn get(&self, path: &str) -> Value {
@@ -156,6 +165,13 @@ async fn give_token(link: &mut Socket) -> Asked {
     asked
 }
 
+/// Answers the cloud that there is no such thing, and gives what it asked.
+async fn refuse(link: &mut Socket) -> String {
+    let asked = link.read_request().await;
+    link.answer(&asked, 404, b"{}").await;
+    asked.what()
+}
+
 fn write_file(job_id: &str) -> String {
     let circuit = json!({"name": "bell", "qasm": "OPENQASM 3.0;", "num_clbits": 1});
     json!({"job_id": job_id, "params": {"circuits": [circuit], "shots": 2}}).to_string()
@@ -219,20 +235,82 @@ async fn a_job_goes_to_its_device_and_what_it_measured_comes_back() {
 }
 
 #[tokio::test]
-async fn a_job_waits_for_a_device_that_is_offline() {
+async fn a_device_that_is_not_online_takes_no_job() {
+    let mut lab = Lab::start("").await;
+    let offline = lab.ask_for_job().await;
+    let _link = lab.open_link().await;
+    lab.events
+        .tell("switched_off", json!({"date": "2027-01-01T00:00:00Z"}))
+        .await;
+    let off = lab.ask_for_job().await;
+
+    for refused in [offline, off] {
+        assert_eq!(refused.status, StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(refused.json()["detail"], "loke is not available now");
+    }
+    assert_eq!(lab.get(JOBS).await["data"], json!([]));
+}
+
+#[tokio::test]
+async fn a_job_fails_if_its_device_goes_away_before_the_circuits_come() {
     let lab = Lab::start("").await;
+    let mut link = lab.open_link().await;
+    let switched_off = lab.create_job().await;
+    let left = lab.create_job().await;
+
+    // A device that is switched off gives tokens, but takes no jobs.
+    let (off, _) = tokio::join!(lab.upload(&switched_off), take_job(&mut link, 503, b"{}"));
+    lab.close_link(link).await;
+    let gone = lab.upload(&left).await;
+    let twice = lab.upload(&left).await;
+
+    let message = "loke is not available now";
+    for (uploaded, job) in [(off, switched_off), (gone, left)] {
+        assert_eq!(uploaded.status, StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(uploaded.json()["detail"], message);
+        let failed = lab.get_job(&job).await;
+        assert_eq!(failed["status"], "failed");
+        assert_eq!(failed["failure_reason"], message);
+        // The device has nothing of it, and is not asked.
+        let path = format!("{JOBS}/{}", job.id);
+        let cloud = &lab.shared.cloud;
+        let deleted = cloud.send_with(&lab.token, DELETE, &path, &json!({})).await;
+        assert_eq!(deleted.status, StatusCode::NO_CONTENT, "{}", deleted.body);
+    }
+    assert_eq!(twice.status, StatusCode::CONFLICT, "{}", twice.body);
+}
+
+#[tokio::test]
+async fn a_job_whose_answer_was_lost_is_sought_and_not_sent_again() {
+    let lab = Lab::start("").await;
+    let mut link = lab.open_link().await;
     let job = lab.create_job().await;
 
-    let uploaded = lab.upload(&job).await;
-    let twice = lab.upload(&job).await;
+    let (uploaded, ()) = tokio::join!(lab.upload(&job), async {
+        give_token(&mut link).await;
+        link.read_request().await;
+        link.close().await;
+    });
+    lab.wait_until_online(false).await;
+    let mut link = lab.open_link().await;
+    let early = refuse(&mut link).await;
+    lab.close_link(link).await;
     let waiting = lab.get_job(&job).await;
-    let mut link = Socket::open(lab.address, "links", "loke").await.unwrap();
-    let (_, delivered) = take_job(&mut link, 200, b"{}").await;
+    // So long ago that it arrives no more.
+    let cloud = &lab.shared.cloud;
+    cloud.run_sql("UPDATE jobs SET updated_at = 0").await;
+    let mut link = lab.open_link().await;
+    let late = refuse(&mut link).await;
+    while lab.get_job(&job).await["status"] == "pending" {
+        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+    }
+    let failed = lab.get_job(&job).await;
 
     assert_eq!(uploaded.status, StatusCode::OK, "{}", uploaded.body);
-    assert_eq!(twice.status, StatusCode::CONFLICT, "{}", twice.body);
+    let asked = format!("GET /loke/jobs/{}", job.id);
+    assert_eq!([early, late], [asked.clone(), asked]);
     assert_eq!(waiting["status"], "pending");
-    assert_eq!(delivered.what(), "POST /loke/jobs");
+    assert_eq!(failed["failure_reason"], "it did not reach the device");
 }
 
 #[tokio::test]
@@ -260,8 +338,8 @@ async fn circuits_that_a_device_does_not_run_are_refused_in_its_words() {
 #[tokio::test]
 async fn a_job_is_cancelled_here_or_by_the_device_that_has_it() {
     let mut lab = Lab::start("").await;
+    let mut link = lab.open_link().await;
     let waiting = lab.create_job().await;
-    lab.upload(&waiting).await;
     let cancel = |job: &Ticket| format!("/api/v1/uploads/{}/cancel", job.id);
     let reason = json!({"reason": "a mistake"});
     let cloud = &lab.shared.cloud;
@@ -271,7 +349,6 @@ async fn a_job_is_cancelled_here_or_by_the_device_that_has_it() {
     let twice = cloud
         .send_with(&waiting.token, POST, &cancel(&waiting), &reason)
         .await;
-    let mut link = lab.open_link().await;
     let job = lab.deliver_job(&mut link).await;
 
     let path = cancel(&job);
@@ -308,6 +385,7 @@ async fn a_job_is_cancelled_here_or_by_the_device_that_has_it() {
 #[tokio::test]
 async fn a_job_is_seen_by_its_user_and_administrators_only() {
     let lab = Lab::start("").await;
+    let _link = lab.open_link().await;
     let job = lab.create_job().await;
     let other = lab.create_job().await;
     let path = format!("{JOBS}/{}", job.id);
@@ -353,6 +431,7 @@ async fn a_job_is_seen_by_its_user_and_administrators_only() {
 #[tokio::test]
 async fn jobs_are_listed_the_newest_first_and_by_what_is_asked_for() {
     let mut lab = Lab::start("").await;
+    let _link = lab.open_link().await;
     let mut ids = Vec::new();
     for _ in 0..3 {
         let job = lab.create_job().await;
@@ -383,6 +462,7 @@ async fn jobs_are_listed_the_newest_first_and_by_what_is_asked_for() {
 #[tokio::test]
 async fn a_job_needs_a_project_with_time_and_a_place() {
     let lab = Lab::start("limits.open_jobs_per_project = 1\n").await;
+    let _link = lab.open_link().await;
     let ada = lab.shared.sign_in("ada").await;
     let project = get_project(&ada).await;
     let free = ada.create_token(None).await;
@@ -414,6 +494,7 @@ async fn a_job_needs_a_project_with_time_and_a_place() {
 #[tokio::test]
 async fn a_job_costs_no_more_time_than_has_passed() {
     let mut lab = Lab::start("").await;
+    let _link = lab.open_link().await;
     let job = lab.create_job().await;
 
     lab.tell(&job, "failed", json!({"actual_duration": 1e300}))
@@ -426,6 +507,7 @@ async fn a_job_costs_no_more_time_than_has_passed() {
 #[tokio::test]
 async fn the_jobs_of_a_device_cost_no_more_together_than_the_time_that_has_passed() {
     let mut lab = Lab::start("").await;
+    let _link = lab.open_link().await;
     let first = lab.create_job().await;
     let second = lab.create_job().await;
     let cloud = &lab.shared.cloud;
@@ -447,18 +529,10 @@ async fn the_jobs_of_a_device_cost_no_more_together_than_the_time_that_has_passe
 #[tokio::test]
 async fn a_project_that_keeps_too_much_deletes_before_it_goes_on() {
     let lab = Lab::start("limits.max_project_bytes = 10\n").await;
+    let mut link = lab.open_link().await;
     let job = lab.create_job().await;
-    lab.upload(&job).await;
+    tokio::join!(lab.upload(&job), take_job(&mut link, 422, b"{}"));
     let path = format!("{JOBS}/{}", job.id);
-    let cloud = &lab.shared.cloud;
-    let cancelled = cloud
-        .send_with(
-            &job.token,
-            POST,
-            &format!("/api/v1/uploads/{}/cancel", job.id),
-            &json!({}),
-        )
-        .await;
 
     let full = lab.ask_for_job().await;
     let deleted = lab
@@ -469,7 +543,6 @@ async fn a_project_that_keeps_too_much_deletes_before_it_goes_on() {
         .await;
     let after = lab.ask_for_job().await;
 
-    assert!(cancelled.status.is_success(), "{}", cancelled.body);
     assert_eq!(full.status, StatusCode::CONFLICT);
     assert!(full.body.contains("delete jobs"), "{}", full.body);
     assert_eq!(deleted.status, StatusCode::NO_CONTENT, "{}", deleted.body);
@@ -526,6 +599,7 @@ async fn nothing_is_left_of_a_user_who_goes_while_a_file_comes() {
 #[tokio::test]
 async fn a_backend_tells_only_of_the_jobs_of_its_device() {
     let lab = Lab::start("").await;
+    let _link = lab.open_link().await;
     let job = lab.create_job().await;
     let mut thor = Socket::open(lab.address, "ws", "thor").await.unwrap();
 
@@ -542,38 +616,26 @@ async fn a_backend_tells_only_of_the_jobs_of_its_device() {
 }
 
 #[tokio::test]
-async fn a_job_that_waited_runs_only_if_it_still_may() {
+async fn a_job_runs_only_if_it_still_may_when_its_circuits_come() {
     let lab = Lab::start("").await;
-    let ada = lab.shared.sign_in("ada").await;
-    let project = format!(
-        "/api/v1/projects/{}",
-        get_project(&ada).await["id"].as_str().unwrap()
-    );
-    let root = lab.shared.sign_in("root").await;
-    let job = lab.create_job().await;
-    let late = lab.create_job().await;
-    lab.upload(&job).await;
-    let less = json!({"added_qpu_seconds": -60});
-    root.change(Method::PATCH, &project, &less).await;
-
-    let refused = lab.upload(&late).await;
     let _link = lab.open_link().await;
-    while lab.get_job(&job).await["status"] == "pending" {
-        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
-    }
+    let job = lab.create_job().await;
+    let cloud = &lab.shared.cloud;
+    cloud.run_sql("UPDATE projects SET qpu_us = 0").await;
+
+    let refused = lab.upload(&job).await;
 
     assert_eq!(refused.status, StatusCode::BAD_REQUEST, "{}", refused.body);
-    for job in [job, late] {
-        let job = lab.get_job(&job).await;
-        assert_eq!(job["status"], "failed");
-        let reason = job["failure_reason"].as_str().unwrap();
-        assert!(reason.contains("no time left"), "{reason}");
-    }
+    let failed = lab.get_job(&job).await;
+    assert_eq!(failed["status"], "failed");
+    let reason = failed["failure_reason"].as_str().unwrap();
+    assert!(reason.contains("no time left"), "{reason}");
 }
 
 #[tokio::test]
 async fn a_project_has_no_more_open_jobs_than_it_may_however_fast_they_come() {
     let lab = Lab::start("limits.open_jobs_per_project = 3\n").await;
+    let _link = lab.open_link().await;
 
     let answers = futures_util::future::join_all((0..8).map(|_| lab.ask_for_job())).await;
     let created = answers
@@ -604,9 +666,7 @@ async fn a_device_that_may_have_a_job_is_told_that_it_is_cancelled() {
         link.read_request().await;
         link.close().await;
     });
-    while lab.get("/api/v1/devices/loke").await["is_online"] == true {
-        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
-    }
+    lab.wait_until_online(false).await;
     let offline = cloud.send_with(&job.token, POST, &path, &nothing).await;
     let mut link = Socket::open(lab.address, "links", "loke").await.unwrap();
     // The cloud cannot know, so it asks.
@@ -629,26 +689,6 @@ async fn a_device_that_may_have_a_job_is_told_that_it_is_cancelled() {
 }
 
 #[tokio::test]
-async fn a_job_that_its_device_did_not_take_is_still_the_clouds_own() {
-    let lab = Lab::start("").await;
-    let mut link = lab.open_link().await;
-    let job = lab.create_job().await;
-    let path = format!("{JOBS}/{}", job.id);
-    let cancel = format!("/api/v1/uploads/{}/cancel", job.id);
-    let nothing = json!({});
-    let cloud = &lab.shared.cloud;
-
-    // A device that is switched off gives tokens, but takes no jobs.
-    let (uploaded, _) = tokio::join!(lab.upload(&job), take_job(&mut link, 503, b"{}"));
-    let cancelled = cloud.send_with(&job.token, POST, &cancel, &nothing).await;
-    let deleted = cloud.send_with(&lab.token, DELETE, &path, &nothing).await;
-
-    assert_eq!(uploaded.status, StatusCode::OK, "{}", uploaded.body);
-    assert_eq!(cancelled.status, StatusCode::OK, "{}", cancelled.body);
-    assert_eq!(deleted.status, StatusCode::NO_CONTENT, "{}", deleted.body);
-}
-
-#[tokio::test]
 async fn a_cancelled_job_stays_while_it_may_still_arrive_at_its_device() {
     let lab = Lab::start("").await;
     let mut link = lab.open_link().await;
@@ -657,21 +697,17 @@ async fn a_cancelled_job_stays_while_it_may_still_arrive_at_its_device() {
     let cancel = format!("/api/v1/uploads/{}/cancel", job.id);
     let nothing = json!({});
     let cloud = &lab.shared.cloud;
-    let refuse = async |link: &mut Socket| {
-        let asked = link.read_request().await;
-        link.answer(&asked, 404, b"{}").await;
-    };
 
     // The device has a fault, and nobody knows whether before or after it took the job.
     tokio::join!(lab.upload(&job), take_job(&mut link, 500, b"{}"));
-    let (cancelled, ()) = tokio::join!(
+    let (cancelled, _) = tokio::join!(
         cloud.send_with(&job.token, POST, &cancel, &nothing),
         refuse(&mut link)
     );
     let delete = async || cloud.send_with(&lab.token, DELETE, &path, &nothing).await;
-    let (early, ()) = tokio::join!(delete(), refuse(&mut link));
+    let (early, _) = tokio::join!(delete(), refuse(&mut link));
     cloud.run_sql("UPDATE jobs SET updated_at = 0").await;
-    let (late, ()) = tokio::join!(delete(), refuse(&mut link));
+    let (late, _) = tokio::join!(delete(), refuse(&mut link));
 
     assert_eq!(cancelled.status, StatusCode::OK, "{}", cancelled.body);
     assert_eq!(early.status, StatusCode::CONFLICT, "{}", early.body);
@@ -681,6 +717,7 @@ async fn a_cancelled_job_stays_while_it_may_still_arrive_at_its_device() {
 #[tokio::test]
 async fn a_text_that_no_database_keeps_harms_nothing() {
     let mut lab = Lab::start("").await;
+    let _link = lab.open_link().await;
     let job = lab.create_job().await;
     let failure = json!({"failure_reason": "a\u{0}fault", "result": {"memory": ["\u{0}"]}});
 

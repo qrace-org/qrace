@@ -122,6 +122,17 @@ fn a_job_the_backend_refuses_is_deleted_and_says_why() {
 }
 
 #[test]
+fn a_device_that_is_not_available_is_named() {
+    let refusal = r#"{"detail": "sim_3q is not available now"}"#;
+    let server = StandIn::start(&[DEVICES, CALIBRATION, ("POST /jobs/", 503, refusal)]);
+
+    let sent = get_backend(&server).run(&[get_circuit()], &RunOptions::default());
+
+    let message = "the server did not take the job: sim_3q is not available now";
+    assert_eq!(sent.unwrap_err().message, message);
+}
+
+#[test]
 fn a_circuit_with_a_parameter_left_is_refused_before_a_job_is_made() {
     let server = StandIn::start(&[DEVICES]);
     let circuit = QuantumCircuit::from_qasm("input float a; qubit q; rx(a) q;").unwrap();

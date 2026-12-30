@@ -24,9 +24,9 @@ const MAX_LINE_LENGTH: usize = 2000;
 pub enum DeviceError {
     #[error("there is no such {0}")]
     NotFound(&'static str),
-    /// Its backend has no link to the cloud now.
-    #[error("the device is offline")]
-    Offline,
+    /// The device of this name has no link to the cloud now, or is switched off. Nothing was asked of it.
+    #[error("{0} is not available now")]
+    Unavailable(String),
     /// The link was lost before the answer was whole. The backend may have done what was asked.
     #[error("the connection to the device was lost")]
     Lost,
