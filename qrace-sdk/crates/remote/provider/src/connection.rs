@@ -28,8 +28,8 @@ use crate::messages::{JobFile, Refusal};
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 /// How long the backend may take over a job, and what it measured to download.
 const TRANSFER_TIMEOUT: Duration = Duration::from_secs(300);
-/// More than the largest job measures: 20 circuits of a million shots.
-const MAX_ANSWER_BYTES: u64 = 1 << 30;
+/// The points of some 40 million shots as JSON: an answer without an end would fill the memory.
+const MAX_ANSWER_BYTES: u64 = 2 << 30;
 
 /// A server, what proves who asks it, and the connections that are open.
 #[derive(Clone)]

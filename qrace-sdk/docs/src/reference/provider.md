@@ -130,7 +130,8 @@ and the point a 0 or a 1. `meas_level` says how far it goes, by Qiskit's names a
 | 0, `Raw` | The same, with the signal at each nanosecond | Always `Average` |
 
 At level 0 the backend runs a circuit once for each of its measurements, as a module of a Qblox cluster records one
-signal at a time, of at most 16,384 ns. Not every backend has that level: a tergite-backend refuses it.
+signal at a time, of at most 16,384 ns. A tergite-backend refuses such a job. Today's tergite-frontend cannot
+store its result, so there `result` would wait for ever: send it [straight to a backend](#straight-to-a-backend).
 
 A bit that is measured twice has the points of the last time in a result. The data of a job have both.
 
@@ -176,6 +177,9 @@ signal = numpy.array(measurement.points())
 time = measurement.start + numpy.arange(len(signal)) * 1e-9
 point = numpy.mean(signal * numpy.exp(-2j * numpy.pi * measurement.frequency * time))
 ```
+
+A result or a file of more than 2 GB is not read: that is some 40 million points in a result, so send fewer shots at a
+time, or ask for their mean.
 
 ## What goes wrong
 

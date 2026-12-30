@@ -61,6 +61,7 @@ struct Header {
     circuits: Vec<Circuit>,
 }
 
+/// What the file says of a circuit.
 #[derive(Deserialize)]
 struct Circuit {
     /// The qubit and the bit of each measurement.
@@ -111,15 +112,18 @@ impl JobData {
     }
 }
 
+/// What the file says of the job.
 fn read_header(dataset: &Dataset) -> Result<Header> {
     let header = serde_json::to_value(&dataset.attributes).and_then(serde_json::from_value);
     header.map_err(|error| get_unreadable(&error.to_string()))
 }
 
+/// The number that the file gives a measurement under a name.
 fn get_number(variable: &Variable, name: &str) -> Option<f64> {
     variable.attributes.get(name)?.as_f64()
 }
 
+/// The points of a measurement.
 fn get_points(variable: Variable) -> Vec<Complex64> {
     match variable.values {
         Values::Complex(points) => points,
@@ -127,6 +131,7 @@ fn get_points(variable: Variable) -> Vec<Complex64> {
     }
 }
 
+/// The error of a file that is none of a job.
 fn get_unreadable(reason: &str) -> Error {
     let message = format!("this is no file of what a job measured: {reason}");
     Error::new(ErrorKind::InvalidInput, message)

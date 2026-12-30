@@ -233,7 +233,10 @@ class Measurement:
     _index: int = dataclasses.field(repr=False, compare=False)
 
     def points(self) -> list[complex]:
-        """Gives a point for each shot, or only their mean; at measurement level 0, the signal at each nanosecond."""
+        """Gives a point for each shot, or only their mean; at measurement level 0, the signal at each nanosecond.
+
+        They are read from the `JobData` that the measurement is of, which must not have been closed.
+        """
         return _read_points(api.job_data_get_points(self._data, self._index))
 
 
@@ -274,9 +277,11 @@ class JobData(Held[api.JobData]):
         return f"<JobData of {self.job_id}>"
 
     def _get_info(self) -> api.JobDataInfo:
+        """Asks the library how the job was measured."""
         return api.job_data_get_info(self._handle)
 
     def _get_measurement(self, index: int) -> Measurement:
+        """Asks the library what one measurement was of."""
         found = api.job_data_get_measurement(self._handle, index)
         is_raw = self.meas_level == MeasLevel.RAW
         return Measurement(
@@ -348,4 +353,5 @@ class Job(Held[api.Job]):
 
 
 def _read_points(points: list[api.Complex]) -> list[complex]:
+    """Gives the points of the library as Python's own numbers."""
     return [complex(point.re, point.im) for point in points]
