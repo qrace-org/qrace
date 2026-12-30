@@ -18,6 +18,7 @@ qrace-tuner = { path = "crates/tuner" }
 qrace-tuner-fit = { path = "crates/libs/fit" }
 # The C ABI, which the generated addon for JavaScript links.
 qrace-tuner-ffi = { path = "crates/interface/c" }
+qrace-control-dataset = { path = "../qrace-control/crates/libs/dataset", version = "2027.1.0-rc.2" }
 qrace-control = { path = "../qrace-control/crates/interface/rust", version = "2027.1.0-rc.2" }
 qrace-twin = { path = "../qrace-control/crates/twin/twin", version = "2027.1.0-rc.2" }
 # The generator of the wrappers.
@@ -32,7 +33,6 @@ napi-build = "2"
 napi-derive = "3"
 levenberg-marquardt = "0.15"
 nalgebra = "0.34"
-npyz = { version = "0.9", features = ["complex"] }
 num-complex = "0.4"
 rand = "0.9"
 rand_distr = "0.5"

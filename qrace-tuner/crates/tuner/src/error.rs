@@ -16,7 +16,7 @@ use std::fmt;
 use std::io;
 use std::path::Path;
 
-use qrace_tuner_fit as fit;
+use qrace_tuner_fit::{self as fit, dataset};
 
 /// What went wrong, so a caller can act on it without reading the message.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -79,8 +79,18 @@ impl From<fit::Error> for Error {
     /// The fitting layer's error as the tuner's, a fit that did not converge being a failed analysis.
     fn from(error: fit::Error) -> Self {
         let kind = match error.kind {
-            fit::ErrorKind::Io => ErrorKind::Io,
             fit::ErrorKind::NotConverged => ErrorKind::AnalysisFailed,
+            _ => ErrorKind::InvalidInput,
+        };
+        Self::new(kind, error.message)
+    }
+}
+
+impl From<dataset::Error> for Error {
+    /// A dataset's error as the tuner's, keeping its kind.
+    fn from(error: dataset::Error) -> Self {
+        let kind = match error.kind {
+            dataset::ErrorKind::Io => ErrorKind::Io,
             _ => ErrorKind::InvalidInput,
         };
         Self::new(kind, error.message)

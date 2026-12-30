@@ -47,6 +47,7 @@
     - [Qblox cluster](control/reference/qblox-cluster.md)
     - [Q1 assembler](control/reference/q1asm.md)
     - [Qblox SPI rack](control/reference/spi-rack.md)
+    - [Datasets](control/reference/datasets.md)
     - [Twin](control/reference/twin.md)
     - [Python](control/reference/python.md)
     - [Go](control/reference/go.md)

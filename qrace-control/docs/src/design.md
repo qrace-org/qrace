@@ -126,6 +126,7 @@ listed above it:
 
 | Folder | Crate | Does | Knows nothing of |
 |---|---|---|---|
+| `libs/dataset` | `qrace-control-dataset` | Measured values over named axes, in files that numpy reads | Everything else |
 | `libs/error` | `qrace-control-error` | The error type every crate returns | Everything else |
 | `libs/gates` | `qrace-control-gates` | The matrices of gates on one and two qubits, and the gates a matrix is taken apart into | Everything else |
 | `libs/timeouts` | `qrace-control-timeouts` | The timeouts of a connection, which hold though signals interrupt a wait | Everything else |

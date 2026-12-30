@@ -18,10 +18,8 @@ use std::fmt;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ErrorKind {
-    /// An argument, a file's contents or a dataset's shape is not valid.
+    /// An argument is not valid.
     InvalidInput,
-    /// A file could not be read or written.
-    Io,
     /// A fit stopped before it converged, or found values that are not finite.
     NotConverged,
 }

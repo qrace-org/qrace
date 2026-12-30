@@ -232,7 +232,7 @@ One Cargo workspace. A crate depends only on those listed above it.
 
 | Crate | Folder | Does | Knows nothing of |
 | --- | --- | --- | --- |
-| `qrace-tuner-fit` | `crates/libs/fit` | Datasets, models, least squares, discriminant analysis | Nodes, instruments, qrace-control |
+| `qrace-tuner-fit` | `crates/libs/fit` | Models, least squares, discriminant analysis, and qrace-control's datasets | Nodes, instruments |
 | `qrace-tuner` | `crates/tuner` | The public Rust API: the session, the device state and its file, the nodes, the graph, running and analysing | The C ABI |
 | `qrace-tuner-ffi` | `crates/interface/c` | The C ABI and its generated header | |
 

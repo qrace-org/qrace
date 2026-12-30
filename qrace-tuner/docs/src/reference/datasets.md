@@ -25,11 +25,6 @@ dataset/
 }
 ```
 
-- Each name is a file name: letters, digits, `_`, `-` and `.`, not first. An axis and a variable never share
-  one.
-- `attributes` hold any JSON, and may be left out.
-- A variable has as many values as its axes have points together; the last axis varies fastest.
-
 numpy reads each file as it is:
 
 ```python
@@ -50,10 +45,8 @@ dataset::write(&recorded, Path::new("copy"))?;
 ```
 
 `read` refuses a file that is not float64 or complex128, an array in Fortran order, and a shape that is not
-its axes'. `write` checks the dataset before it writes a file.
+its axes'. `write` checks the dataset before it writes a file. The rest of the format, and how to keep a dataset in
+one file, is in [qrace-control's reference](../../../../qrace-control/docs/src/reference/datasets.md).
 
-## Why not HDF5
-
-tergite-tuner writes HDF5 through xarray. Reading it needs the HDF5 C library, which every build of this
-library would have to carry; `.npy` files need nothing. tergite-tuner's recorded datasets are converted by
-`scripts/convert_tergite_datasets.py`, as [Contributing](../../../CONTRIBUTING.md) says.
+tergite-tuner's recorded datasets, which are HDF5, are converted by `scripts/convert_tergite_datasets.py`, as
+[Contributing](../../../CONTRIBUTING.md) says.

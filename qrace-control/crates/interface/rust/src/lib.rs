@@ -30,6 +30,11 @@ use std::collections::BTreeMap;
 
 pub use qrace_control_error::{Detail, Error, ErrorKind, Position, Result, ValueFault};
 
+/// Measured values over named axes, in files that numpy reads.
+pub mod dataset {
+    pub use qrace_control_dataset::*;
+}
+
 /// OpenQASM 3: the parser and the syntax tree.
 pub mod qasm {
     pub use qrace_control_qasm::*;

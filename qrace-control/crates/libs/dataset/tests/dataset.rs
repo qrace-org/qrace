@@ -17,7 +17,7 @@ use std::path::Path;
 
 use npyz::WriterBuilder;
 use num_complex::Complex64;
-use qrace_tuner_fit::{Axis, Dataset, ErrorKind, Values, Variable, dataset};
+use qrace_control_dataset::{self as dataset, Axis, Dataset, ErrorKind, Values, Variable};
 use serde_json::json;
 
 #[test]
@@ -55,6 +55,54 @@ fn a_dataset_written_is_read_back_the_same() {
     dataset::write(&dataset, &folder.path().join("run")).unwrap();
 
     assert_eq!(dataset::read(&folder.path().join("run")).unwrap(), dataset);
+}
+
+#[test]
+fn a_dataset_written_to_one_file_is_read_back_the_same() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("run.npz");
+    let dataset = get_dataset();
+
+    dataset::write_npz(&dataset, &file).unwrap();
+
+    assert_eq!(dataset::read_npz(&file).unwrap(), dataset);
+    assert_eq!(
+        dataset::from_npz(&fs::read(&file).unwrap()).unwrap(),
+        dataset
+    );
+}
+
+#[test]
+fn a_variable_over_no_axis_holds_one_number() {
+    let mut dataset = get_dataset();
+    let mean = Variable {
+        axes: Vec::new(),
+        values: Values::Complex(vec![Complex64::new(0.5, -0.5)]),
+        attributes: Default::default(),
+    };
+    dataset.variables.insert("mean".into(), mean);
+
+    let bytes = dataset::to_npz(&dataset).unwrap();
+
+    assert_eq!(dataset::from_npz(&bytes).unwrap(), dataset);
+}
+
+#[test]
+fn a_file_that_is_no_dataset_is_invalid_input() {
+    let whole = dataset::to_npz(&get_dataset()).unwrap();
+    for bytes in [b"no archive".as_slice(), &whole[..whole.len() / 2], &[]] {
+        let error = dataset::from_npz(bytes).unwrap_err();
+
+        assert_eq!(error.kind, ErrorKind::InvalidInput, "{error}");
+    }
+}
+
+#[test]
+fn a_file_that_is_missing_is_an_io_error() {
+    let error = dataset::read_npz(Path::new("nowhere.npz")).unwrap_err();
+
+    assert_eq!(error.kind, ErrorKind::Io);
+    assert!(error.message.contains("nowhere.npz"), "{error}");
 }
 
 #[test]

@@ -6,6 +6,7 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+qrace-control-dataset.workspace = true
 qrace-control-error.workspace = true
 qrace-control-gates.workspace = true
 qrace-control-qasm.workspace = true

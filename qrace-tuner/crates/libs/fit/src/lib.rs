@@ -10,10 +10,9 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! Datasets, models and least squares: the analysis a calibration node needs, knowing nothing of nodes,
-//! instruments or qrace-control.
+//! Datasets, models and least squares: the analysis a calibration node needs, knowing nothing of nodes or
+//! instruments. The datasets are qrace-control's.
 
-pub mod dataset;
 pub mod discriminant;
 mod error;
 pub mod least_squares;
@@ -22,3 +21,4 @@ pub mod models;
 pub use dataset::{Attributes, Axis, Dataset, Values, Variable};
 pub use error::{Error, ErrorKind};
 pub use least_squares::{Fit, Fitted, Parameter};
+pub use qrace_control_dataset as dataset;
