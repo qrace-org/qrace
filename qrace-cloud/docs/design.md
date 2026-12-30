@@ -150,6 +150,7 @@ to come in the repository `qrace-ui`.
 | Folder | Crate | What it does |
 | --- | --- | --- |
 | `crates/cloud` | `qrace-cloud` | The library and the program: configuration, limits, the API |
+| `crates/client` | `qrace-cloud-client` | What a program calls to use a cloud: every operation of the API by its name |
 | `crates/services/accounts` | `qrace-cloud-accounts` | Users, logins, projects and tokens |
 | `crates/services/devices` | `qrace-cloud-devices` | Devices, calibrations and the links to their backends |
 | `crates/services/jobs` | `qrace-cloud-jobs` | Jobs, their files, and their way to a device and back |

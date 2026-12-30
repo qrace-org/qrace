@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/cloud", "crates/libs/*", "crates/services/*"]
+members = ["crates/client", "crates/cloud", "crates/libs/*", "crates/services/*"]
 
 [workspace.package]
 version = "2027.1.0-rc.3"
