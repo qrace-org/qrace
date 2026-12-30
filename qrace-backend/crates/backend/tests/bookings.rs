@@ -97,6 +97,8 @@ async fn create_conflicting_booking() {
     for (starts_in, duration) in VALID {
         let api = TestApi::start().await;
         let user = api.new_user().await;
+        // later than now, as two requests may take longer than the second's grace
+        let starts_in = starts_in + 60.0;
         let first = api.book(&user, starts_in, duration).await.json();
 
         let response = api.book(&user, starts_in, duration + 10.0).await;
@@ -294,7 +296,7 @@ async fn cancel_future_booking() {
     let mut worker = TestWorker::start(&api).await;
     let booker = api.new_user().await;
     let users = [api.new_user().await, booker.clone(), api.new_user().await];
-    assert_eq!(api.book(&booker, 1.0, 3.0).await.status, 200);
+    assert_eq!(api.book(&booker, 60.0, 180.0).await.status, 200);
     let booking = api.stored_bookings().await[0].id.clone();
 
     let response = cancel(&api, &booker, &booking, false).await;
@@ -305,9 +307,9 @@ async fn cancel_future_booking() {
     );
 
     // as the booking would have started
-    tokio::time::sleep(std::time::Duration::from_millis(1100)).await;
+    worker.pass(61).await;
     let mut jobs = Vec::new();
-    for (index, duration) in [0.23, 1.0, 0.4, 0.5].into_iter().enumerate() {
+    for (index, duration) in [14.0, 60.0, 24.0, 30.0].into_iter().enumerate() {
         jobs.push(submit_timed(&api, &users[index % 3], duration).await);
     }
     worker.run().await;
@@ -326,7 +328,7 @@ async fn cancel_future_booking() {
 async fn cancel_future_booking_new_mss_user() {
     let api = TestApi::start().await;
     let booker = uuid4();
-    let booking = api.book(&booker, 2.0, 3.0).await.json();
+    let booking = api.book(&booker, 20.0, 3.0).await.json();
     let id = booking["id"].as_str().unwrap();
 
     let response = cancel(&api, &booker, id, false).await;
@@ -442,10 +444,12 @@ async fn mss_admin_new_to_the_device_cancels_booking() {
 async fn cancel_active_booking() {
     let api = TestApi::start().await;
     let user = api.new_user().await;
-    let booking = api.book(&user, 0.0, 30.0).await.json();
-    let id = booking["id"].as_str().unwrap();
+    let now = Utc::now();
+    let id = api
+        .insert_booking(&user, now, now + TimeDelta::minutes(5))
+        .await;
 
-    let response = cancel(&api, &user, id, false).await;
+    let response = cancel(&api, &user, &id, false).await;
 
     let detail = format!("the booking of id {id} is already active");
     assert_eq!(response.both(), (400, json!({"detail": detail})));

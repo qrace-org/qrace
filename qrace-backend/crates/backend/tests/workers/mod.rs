@@ -20,10 +20,12 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use chrono::Utc;
+use chrono::{DateTime, TimeDelta, Utc};
 use qrace_backend::cli::worker::{Dispatcher, load};
+use qrace_backend_bookings::Booking;
 use qrace_backend_circuits::{CircuitJobParams, CircuitPool};
 use qrace_backend_config::device_parameters::{BackendConfig, DeviceCalibration};
+use qrace_backend_db::Db;
 use qrace_backend_devices::DeviceResources;
 use qrace_backend_executor::{Cancellation, Executor, ExecutorError, SharedExecutor, share};
 use qrace_backend_jobs::Job;
@@ -31,6 +33,10 @@ use qrace_backend_scheduler::{RunOutcome, Scheduler};
 
 use crate::common::mss::fixture;
 use crate::common::*;
+
+/// How long a booker leaves their booking unused before others' jobs run in it, in seconds:
+/// longer than a busy machine takes over a test
+pub const MAX_IDLE: i64 = 60;
 
 /// Called with a job's ID as a stage of it begins or ends; an error fails the stage
 pub type Hook = Arc<dyn Fn(&str) -> Result<(), ExecutorError> + Send + Sync>;
@@ -78,12 +84,61 @@ pub fn unexpected() -> ExecutorError {
     }
 }
 
+/// Passes time without waiting for it: the bookings, and what the jobs last did, move into the
+/// past in the database
+#[derive(Clone)]
+pub struct Clock {
+    db: Db,
+    passed: Arc<Mutex<TimeDelta>>,
+    /// when each job's execution started, by this clock
+    starts: Arc<Mutex<HashMap<String, DateTime<Utc>>>>,
+}
+
+impl Clock {
+    /// A clock that no time has passed on yet
+    fn new(db: &Db) -> Self {
+        Self {
+            db: db.clone(),
+            passed: Arc::default(),
+            starts: Arc::default(),
+        }
+    }
+
+    /// The time, with all that was passed
+    fn now(&self) -> DateTime<Utc> {
+        Utc::now() + *self.passed.lock().unwrap()
+    }
+
+    /// Lets the time pass
+    pub async fn pass(&self, span: TimeDelta) {
+        let columns = [
+            ("booking", "id", "start_utc"),
+            ("booking", "id", "end_utc"),
+            ("job", "job_id", "updated_at"),
+            ("job", "job_id", "executed_at"),
+        ];
+        for (table, key, column) in columns {
+            let sql = format!("SELECT {key}, {column} FROM {table}");
+            for row in self.db.fetch(&sql, &[]).await.expect("the rows") {
+                let id = row.text(0).expect("an id");
+                let time = row.opt_time(1).expect("a time").map(|time| time - span);
+                let sql = format!("UPDATE {table} SET {column} = $1 WHERE {key} = $2");
+                let values = [time.into(), (&id).into()];
+                self.db.execute(&sql, &values).await.expect("an update");
+            }
+        }
+        *self.passed.lock().unwrap() += span;
+    }
+}
+
 /// The device's own executor, with the hooks around its stages, its jobs taking the
 /// test_duration in their first circuit's metadata
 struct Watched {
     inner: SharedExecutor,
     hooks: Arc<Mutex<Hooks>>,
     durations: Mutex<HashMap<String, f64>>,
+    clock: Clock,
+    runtime: tokio::runtime::Handle,
 }
 
 impl Watched {
@@ -128,10 +183,16 @@ impl Executor for Watched {
     fn run(&self, job_id: &str, inputs_folder: &Path) -> Result<PathBuf, ExecutorError> {
         call(&self.hooks().before_run, job_id)?;
         let started = Instant::now();
+        let now = self.clock.now();
+        let mut starts = self.clock.starts.lock().unwrap();
+        starts.insert(job_id.to_owned(), now);
+        drop(starts);
         let results = self.inner.lock().unwrap().run(job_id, inputs_folder)?;
         let wanted = self.durations.lock().unwrap().get(job_id).copied();
         if let Some(wanted) = wanted {
-            std::thread::sleep(Duration::from_secs_f64(wanted).saturating_sub(started.elapsed()));
+            let left = Duration::from_secs_f64(wanted).saturating_sub(started.elapsed());
+            let left = TimeDelta::from_std(left).expect("a short time");
+            self.runtime.block_on(self.clock.pass(left));
         }
         call(&self.hooks().after_run, job_id)?;
         Ok(results)
@@ -169,10 +230,20 @@ pub struct TestWorker {
     pub dispatcher: Dispatcher,
     pub scheduler: Scheduler,
     pub hooks: Arc<Mutex<Hooks>>,
+    pub clock: Clock,
 }
 
 /// Loads what the heavy worker of the device runs with, its executor watched
 pub async fn resources(api: &TestApi, pool: &CircuitPool) -> (DeviceResources, Arc<Mutex<Hooks>>) {
+    resources_on(api, pool, &Clock::new(&api.db)).await
+}
+
+/// Loads what the heavy worker of the device runs with, its jobs taking their time on the clock
+async fn resources_on(
+    api: &TestApi,
+    pool: &CircuitPool,
+    clock: &Clock,
+) -> (DeviceResources, Arc<Mutex<Hooks>>) {
     let settings = api.devices.default_device();
     let mut device = load(settings, true, pool)
         .await
@@ -183,6 +254,8 @@ pub async fn resources(api: &TestApi, pool: &CircuitPool) -> (DeviceResources, A
             inner,
             hooks: hooks.clone(),
             durations: Mutex::default(),
+            clock: clock.clone(),
+            runtime: tokio::runtime::Handle::current(),
         })
     });
     (device, hooks)
@@ -199,12 +272,45 @@ impl TestWorker {
     /// A worker of the API's device, on the dummy executor
     pub async fn start(api: &TestApi) -> Self {
         let pool = CircuitPool::new(1).expect("a circuit thread");
-        let (device, hooks) = resources(api, &pool).await;
+        let clock = Clock::new(&api.db);
+        let (mut device, hooks) = resources_on(api, &pool, &clock).await;
+        device.settings.max_idle_time = MAX_IDLE;
         Self {
             dispatcher: dispatcher_of(device, pool),
             scheduler: Scheduler::default(),
             hooks,
+            clock,
         }
+    }
+
+    /// Lets the seconds pass without waiting for them
+    pub async fn pass(&self, seconds: i64) {
+        self.clock.pass(TimeDelta::seconds(seconds)).await;
+    }
+
+    /// Books the device for the user for the seconds, and passes the time until the booking
+    /// starts: one to start now would be refused if the request took long
+    pub async fn start_booking(&self, api: &TestApi, user_id: &str, seconds: f64) {
+        const AHEAD: i64 = 60;
+        let response = api.book(user_id, AHEAD as f64, seconds).await;
+        assert_eq!(response.status, 200, "{}", response.json());
+        self.pass(AHEAD).await;
+    }
+
+    /// The device's bookings, with their times by the worker's clock, as `started_at` gives them
+    pub async fn bookings(&self, api: &TestApi) -> Vec<Booking> {
+        let mut bookings = api.stored_bookings().await;
+        let passed = *self.clock.passed.lock().unwrap();
+        for booking in &mut bookings {
+            booking.start_utc += passed;
+            booking.end_utc += passed;
+        }
+        bookings
+    }
+
+    /// When the job's execution started, by the worker's clock
+    pub fn started_at(&self, job_id: &str) -> DateTime<Utc> {
+        self.clock.starts.lock().unwrap()[job_id]
     }
 
     /// The worker's device
@@ -241,7 +347,7 @@ impl TestWorker {
     }
 
     /// Runs the worker until nothing is due and no booking or recalibration it waits for
-    /// is to come
+    /// is to come, passing the time until then
     pub async fn run_until_done(&mut self) {
         let deadline = Instant::now() + Duration::from_secs(60);
         while Instant::now() < deadline {
@@ -257,8 +363,8 @@ impl TestWorker {
             if !has_waiting(&jobs).await {
                 return;
             }
-            let wait = (next - Utc::now()).to_std().unwrap_or_default();
-            tokio::time::sleep(wait + Duration::from_millis(20)).await;
+            let wait = (next - Utc::now()).max(TimeDelta::zero());
+            self.clock.pass(wait + TimeDelta::milliseconds(20)).await;
         }
         panic!("the worker took too long");
     }
@@ -277,7 +383,7 @@ pub async fn stored_jobs(jobs: &qrace_backend_jobs::JobsStore) -> Vec<Job> {
     jobs.find(None, None, 0, None).await.expect("the jobs")
 }
 
-/// A job file whose job takes the seconds
+/// A job file whose job takes the seconds, on the worker's clock
 pub fn timed_job(job_id: &str, duration: f64) -> String {
     let mut x = circuit("x", "x $0;\nc[0] = measure $0;", 1);
     x["metadata"] = serde_json::json!({"test_duration": duration});

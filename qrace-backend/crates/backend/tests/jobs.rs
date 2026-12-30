@@ -15,6 +15,8 @@
 mod common;
 mod workers;
 
+use std::sync::{Arc, Mutex};
+
 use common::*;
 use qrace_backend_jobs::{Job, JobError, JobStatus, Stage, actions};
 use serde_json::{Value, json};
@@ -467,7 +469,8 @@ async fn api_answers_its_health_check_while_a_cancel_waits_on_mss() {
         let (api, user) = ready().await;
         let job_id = submit(&api, &user).await;
         api.mss.state.lock().unwrap().is_silent = true;
-        let api = std::sync::Arc::new(api);
+        let told_before = api.mss.sent_events().len();
+        let api = Arc::new(api);
 
         let waiting = tokio::spawn({
             let (api, user) = (api.clone(), user.clone());
@@ -482,7 +485,9 @@ async fn api_answers_its_health_check_while_a_cancel_waits_on_mss() {
                 }
             }
         });
-        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+        while api.mss.sent_events().len() == told_before {
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
         let response = api.anonymous("GET", "/health").await;
 
         assert!(!waiting.is_finished());
@@ -735,19 +740,18 @@ async fn submit_jobs_no_booking() {
 #[tokio::test]
 async fn submit_jobs_in_active_booking() {
     let (api, mut worker, users) = with_worker(3).await;
-    let booking = api.book(&users[2], 0.0, 3.0).await;
-    assert_eq!(booking.status, 200, "{}", booking.json());
-    let end = api.stored_bookings().await[0].end_utc;
-    let jobs = submit_all(&api, &users, &[0.23, 2.0, 2.1, 1.0]).await;
+    worker.start_booking(&api, &users[2], 180.0).await;
+    let end = worker.bookings(&api).await[0].end_utc;
+    let jobs = submit_all(&api, &users, &[14.0, 120.0, 126.0, 60.0]).await;
     worker.run_until_done().await;
     let booker = [&jobs[2]];
     for job_id in &jobs {
         let job = job(&api, job_id).await;
         assert_eq!(job.status, JobStatus::Successful);
         if booker.contains(&job_id) {
-            assert!(execution_start(&job) < end);
+            assert!(worker.started_at(job_id) < end);
         } else {
-            assert!(execution_start(&job) >= end - chrono::TimeDelta::seconds(1));
+            assert!(worker.started_at(job_id) >= end);
         }
     }
 }
@@ -755,13 +759,13 @@ async fn submit_jobs_in_active_booking() {
 #[tokio::test]
 async fn submit_jobs_in_idle_booking() {
     let (api, mut worker, users) = with_worker(3).await;
-    assert_eq!(api.book(&users[0], 0.0, 5.0).await.status, 200);
-    let end = api.stored_bookings().await[0].end_utc;
-    let jobs = submit_all(&api, &users, &[0.23, 1.0, 1.1, 0.2]).await;
+    worker.start_booking(&api, &users[0], 300.0).await;
+    let end = worker.bookings(&api).await[0].end_utc;
+    let jobs = submit_all(&api, &users, &[14.0, 60.0, 66.0, 12.0]).await;
     worker.run_until_done().await;
-    assert!(execution_start(&job(&api, &jobs[0]).await) < end);
+    assert!(worker.started_at(&jobs[0]) < end);
     // the others' jobs run in the booking too, once the booker is idle
-    assert!(execution_start(&job(&api, &jobs[1]).await) < end);
+    assert!(worker.started_at(&jobs[1]) < end);
     for job_id in &jobs {
         assert_eq!(job(&api, job_id).await.status, JobStatus::Successful);
     }
@@ -770,13 +774,13 @@ async fn submit_jobs_in_idle_booking() {
 #[tokio::test]
 async fn submit_jobs_in_idle_booking_before_another() {
     let (api, mut worker, users) = with_worker(3).await;
-    assert_eq!(api.book(&users[0], 0.0, 2.0).await.status, 200);
-    // the others' 1 s and 0.3 s jobs start once the booker has been idle for 1 s, at about
-    // 1.8 s, and end at about 3.1 s; the next booking leaves them half a second more
-    assert_eq!(api.book(&users[0], 3.6, 3.0).await.status, 200);
-    let next_start = api.stored_bookings().await[1].start_utc;
-    // the booker's are the first and the fourth
-    let durations = [0.2, 3.0, 4.0, 2.9, 1.0, 0.3, 0.15];
+    worker.start_booking(&api, &users[0], 120.0).await;
+    // the others' 60 s and 18 s jobs start once the booker has been idle for MAX_IDLE, at
+    // 81 s, and end at 159 s; the next booking leaves them the most of a minute more
+    assert_eq!(api.book(&users[0], 216.0, 180.0).await.status, 200);
+    let next_start = worker.bookings(&api).await[1].start_utc;
+    // the booker's are the first, the fourth and the seventh
+    let durations = [12.0, 180.0, 240.0, 174.0, 60.0, 18.0, 9.0];
     let jobs = submit_all(&api, &users, &durations).await;
     worker.run_until_done().await;
 
@@ -795,7 +799,7 @@ async fn submit_jobs_in_idle_booking_before_another() {
     let mut after = Vec::new();
     // the seventh is the booker's too
     for job_id in order.iter().filter(|id| **id != jobs[0] && **id != jobs[6]) {
-        if execution_start(&job(&api, job_id).await) < next_start {
+        if worker.started_at(job_id) < next_start {
             before.push(job_id.clone());
         } else {
             after.push(job_id.clone());
@@ -808,9 +812,9 @@ async fn submit_jobs_in_idle_booking_before_another() {
 #[tokio::test]
 async fn booker_job_longer_than_the_time_left_fails() {
     let (api, mut worker, users) = with_worker(1).await;
-    assert_eq!(api.book(&users[0], 0.0, 3.0).await.status, 200);
-    let job_id = submit_timed(&api, &users[0], 1.0).await;
-    tokio::time::sleep(std::time::Duration::from_millis(2500)).await;
+    worker.start_booking(&api, &users[0], 180.0).await;
+    let job_id = submit_timed(&api, &users[0], 60.0).await;
+    worker.pass(130).await;
     worker.run_one().await;
     let job = job(&api, &job_id).await;
     assert_eq!(job.status, JobStatus::Failed);
@@ -825,13 +829,28 @@ async fn a_job_cancelled_while_it_runs_stays_until_it_tells_how_long_it_ran() {
     let (api, mut worker, users) = with_worker(1).await;
     let job_id = submit_timed(&api, &users[0], 0.5).await;
     worker.run_one().await;
+    let (has_started, started) = tokio::sync::oneshot::channel();
+    let (may_end, ending) = std::sync::mpsc::channel();
+    let (has_started, ending) = (Mutex::new(Some(has_started)), Mutex::new(ending));
+    worker.hook(|hooks| {
+        hooks.after_run = Some(Arc::new(move |_| {
+            let _ = has_started.lock().unwrap().take().map(|told| told.send(()));
+            ending.lock().unwrap().recv().expect("a cancellation");
+            std::thread::sleep(std::time::Duration::from_millis(500));
+            Ok(())
+        }));
+    });
     let cancel = async {
-        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        started.await.expect("an execution");
         cancel_as(&api, &job_id, &mss_user(&users[0]), "enough").await
     };
     let path = format!("/jobs/{job_id}");
     let delete = async || api.mss("DELETE", &path, &mss_user(&users[0])).await.status;
-    let cancel_and_delete = async { (cancel.await, delete().await) };
+    let cancel_and_delete = async {
+        let both = (cancel.await, delete().await);
+        may_end.send(()).expect("a running job");
+        both
+    };
     let ((), (response, deleted)) = tokio::join!(worker.run_one(), cancel_and_delete);
     assert_eq!(response.status, 200, "{}", response.json());
     assert_eq!(deleted, 409);
@@ -858,13 +877,13 @@ async fn a_job_cancelled_while_it_runs_stays_until_it_tells_how_long_it_ran() {
 #[tokio::test]
 async fn others_jobs_run_once_a_booker_whose_execution_failed_is_idle() {
     let (api, mut worker, users) = with_worker(2).await;
-    assert_eq!(api.book(&users[0], 0.0, 60.0).await.status, 200);
+    worker.start_booking(&api, &users[0], 600.0).await;
     let booker_job = submit_timed(&api, &users[0], 0.2).await;
-    worker.hook(|hooks| hooks.before_run = Some(std::sync::Arc::new(|_| Err(unexpected()))));
+    worker.hook(|hooks| hooks.before_run = Some(Arc::new(|_| Err(unexpected()))));
     worker.run().await;
     worker.hook(|hooks| hooks.before_run = None);
     let other_job = submit_timed(&api, &users[1], 0.2).await;
-    tokio::time::sleep(std::time::Duration::from_millis(2100)).await;
+    worker.pass(MAX_IDLE).await;
     worker.run().await;
     assert_eq!(job(&api, &booker_job).await.status, JobStatus::Failed);
     assert_eq!(job(&api, &other_job).await.status, JobStatus::Successful);
@@ -873,9 +892,9 @@ async fn others_jobs_run_once_a_booker_whose_execution_failed_is_idle() {
 #[tokio::test]
 async fn job_whose_booking_ended_in_preprocessing_runs() {
     let (api, mut worker, users) = with_worker(2).await;
-    assert_eq!(api.book(&users[0], 0.0, 2.0).await.status, 200);
+    worker.start_booking(&api, &users[0], 120.0).await;
     let job_id = submit_timed(&api, &users[1], 0.2).await;
-    tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+    worker.pass(121).await;
     worker.run().await;
     assert_eq!(job(&api, &job_id).await.status, JobStatus::Successful);
 }
@@ -883,9 +902,10 @@ async fn job_whose_booking_ended_in_preprocessing_runs() {
 #[tokio::test]
 async fn submit_long_jobs_before_booking() {
     let (api, mut worker, users) = with_worker(3).await;
-    assert_eq!(api.book(&users[0], 2.2, 3.0).await.status, 200);
-    // the booker's are the first, the fourth and the seventh
-    let durations = [0.3, 3.0, 4.0, 2.9, 0.9, 0.2, 0.1];
+    assert_eq!(api.book(&users[0], 132.0, 204.0).await.status, 200);
+    // the booker's are the first and the fourth; the fourth ends too late in the booking for
+    // the others' to run in it
+    let durations = [18.0, 180.0, 240.0, 150.0, 54.0, 12.0, 6.0];
     let users_of = [0, 1, 2, 0, 1, 2, 1];
     let mut jobs = Vec::new();
     for (duration, user) in durations.iter().zip(users_of) {
@@ -926,7 +946,6 @@ const FAILURES: [(Failure, &str); 6] = [
 
 /// Makes the worker fail the way given
 fn set_failure(worker: &mut TestWorker, failure: Failure) {
-    use std::sync::Arc;
     let fail: Hook = Arc::new(|_| Err(unexpected()));
     let dawdle: Hook = Arc::new(|_| {
         std::thread::sleep(std::time::Duration::from_millis(1500));
@@ -992,7 +1011,6 @@ async fn finished_job_is_sent_to_mss_with_its_results() {
 
 #[tokio::test]
 async fn worker_deadline_covers_the_whole_time_limit_of_its_stage() {
-    use std::sync::{Arc, Mutex};
     let api = TestApi::start().await;
     let pool = qrace_backend_circuits::CircuitPool::new(1).unwrap();
     let (device, hooks) = resources(&api, &pool).await;
@@ -1098,7 +1116,7 @@ fn read_after(
     job_id: String,
     act: impl Fn(&str) + Send + Sync + 'static,
 ) -> qrace_backend_devices::ResultsReader {
-    std::sync::Arc::new(move |path| {
+    Arc::new(move |path| {
         act(&job_id);
         qrace_backend_results::read_job(path)
     })
@@ -1128,7 +1146,7 @@ async fn job_cancelled_while_it_executes_stays_cancelled_if_the_execution_fails(
             worker.set(|settings| settings.max_execution_time = 1);
         }
         worker.hook(|hooks| {
-            hooks.before_run = Some(std::sync::Arc::new(move |job_id| {
+            hooks.before_run = Some(Arc::new(move |job_id| {
                 cancel(job_id);
                 if timed_out {
                     std::thread::sleep(std::time::Duration::from_millis(1500));
@@ -1147,7 +1165,7 @@ async fn job_deleted_as_a_stage_ends_leaves_the_worker_running() {
         let (api, mut worker, users) = with_worker(1).await;
         let job_id = submit_timed(&api, &users[0], 0.2).await;
         let delete = deletes(&api);
-        let hook: Hook = std::sync::Arc::new(move |job_id| {
+        let hook: Hook = Arc::new(move |job_id| {
             delete(job_id);
             Ok(())
         });
@@ -1173,8 +1191,7 @@ async fn job_deleted_while_it_postprocesses_leaves_the_worker_running() {
     assert!(stored(&api).await.is_empty());
     // and runs the next
     let next = submit_timed(&api, &users[0], 0.2).await;
-    worker.dispatcher.devices[0].read_results =
-        std::sync::Arc::new(qrace_backend_results::read_job);
+    worker.dispatcher.devices[0].read_results = Arc::new(qrace_backend_results::read_job);
     worker.run().await;
     assert_eq!(job(&api, &next).await.status, JobStatus::Successful);
 }
