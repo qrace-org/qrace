@@ -12,7 +12,7 @@
 
 name: qrace_cloud
 description: Asks a cloud of qrace for its devices, bookings, projects and jobs, and runs a cloud of one's own.
-version: 2027.1.0-rc.3
+version: 2027.1.0-rc.4
 homepage: https://qrace-org.github.io/qrace
 repository: https://github.com/qrace-org/qrace
 

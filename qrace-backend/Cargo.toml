@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/backend", "crates/libs/*", "crates/services/*"]
 
 [workspace.package]
-version = "2027.1.0-rc.3"
+version = "2027.1.0-rc.4"
 edition = "2024"
 license = "Apache-2.0"
 repository = "https://github.com/qrace-org/qrace"
@@ -30,9 +30,9 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "std"
 clap = { version = "4.6", features = ["derive"] }
 indexmap = { version = "2", features = ["serde"] }
 regex = { version = "1", default-features = false, features = ["std", "unicode-gencat"] }
-qrace-control = { path = "../qrace-control/crates/interface/rust", version = "2027.1.0-rc.3" }
-qrace-tuner = { path = "../qrace-tuner/crates/tuner", version = "2027.1.0-rc.3" }
-qrace-twin = { path = "../qrace-control/crates/twin/twin", version = "2027.1.0-rc.3" }
+qrace-control = { path = "../qrace-control/crates/interface/rust", version = "2027.1.0-rc.4" }
+qrace-tuner = { path = "../qrace-tuner/crates/tuner", version = "2027.1.0-rc.4" }
+qrace-twin = { path = "../qrace-control/crates/twin/twin", version = "2027.1.0-rc.4" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
 serde_yaml_ng = "0.10"

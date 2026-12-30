@@ -44,7 +44,7 @@ func TestTheBackendsAreListedWithWhatTheyAre(t *testing.T) {
 	simulator := backends[0]
 	RequireEqual(t, simulator.NumQubits, 3)
 	RequireEqual(t, simulator.IsSimulator, true)
-	RequireEqual(t, simulator.Version, "2027.1.0-rc.3")
+	RequireEqual(t, simulator.Version, "2027.1.0-rc.4")
 	RequireEqual(t, simulator.Description, "Three qubits in a row")
 }
 

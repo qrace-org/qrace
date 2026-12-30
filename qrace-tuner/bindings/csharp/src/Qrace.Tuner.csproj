@@ -13,7 +13,7 @@
 
   <PropertyGroup>
     <PackageId>Qrace.Tuner</PackageId>
-    <Version>2027.1.0-rc.3</Version>
+    <Version>2027.1.0-rc.4</Version>
     <Authors>Chalmers Next Labs AB</Authors>
     <Description>Superconducting qubits tuned up through qrace-control, node by node.</Description>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>

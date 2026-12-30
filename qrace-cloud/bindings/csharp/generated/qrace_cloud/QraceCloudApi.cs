@@ -20,11 +20,11 @@ namespace QraceCloud.Generated;
 using System;
 using System.Runtime.InteropServices;
 
-/// <summary>The functions of qrace_cloud_ffi, version 2027.1.0-rc.3.</summary>
+/// <summary>The functions of qrace_cloud_ffi, version 2027.1.0-rc.4.</summary>
 public static unsafe class QraceCloudApi
 {
     /// <summary>The version of the library this was generated from.</summary>
-    public const string Version = "2027.1.0-rc.3";
+    public const string Version = "2027.1.0-rc.4";
 
     /// <summary>
     /// Asks for an operation by its name, such as `list_devices`, and gives what the cloud answers.

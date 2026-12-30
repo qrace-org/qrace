@@ -13,7 +13,7 @@
 # Generated from the abi.json of qrace_twin by qrace-control-bindgen. Do not edit.
 
 # The version of the library this was generated from.
-QRACE_TWIN_VERSION <- "2027.1.0-rc.3"
+QRACE_TWIN_VERSION <- "2027.1.0-rc.4"
 
 # Gives back what a call gave, or stops if it failed.
 qrace_twin_check <- function(result) {
@@ -303,7 +303,7 @@ qrace_twin_get_addresses <- function(twin) {
   qrace_twin_check(.Call(C_qrace_twin_get_addresses, twin))
 }
 
-# Writes the version of the library that is loaded to `*version`, as `2027.1.0-rc.3`. It may be
+# Writes the version of the library that is loaded to `*version`, as `2027.1.0-rc.4`. It may be
 # another than the one a program was compiled with. Free it with `qrace_twin_free_string`.
 qrace_twin_get_version <- function() {
   qrace_twin_check(.Call(C_qrace_twin_get_version))
