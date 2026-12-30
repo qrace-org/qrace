@@ -20,8 +20,8 @@ use std::ptr;
 
 use common::{Handle, YAML, get_last_error, take, timed};
 
-use qrace_control_emulator::qblox::{ClusterConfig, ClusterEmulator, ModuleType};
 use qrace_control_ffi::*;
+use qrace_twin::emulator::qblox::{ClusterConfig, ClusterEmulator, ModuleType};
 
 const TIMEOUT_MS: u32 = 5000;
 const QCM_SLOT: u32 = 2;

@@ -25,7 +25,7 @@ use super::output::{QUARTER_HERTZ_PER_HERTZ, Segment, SequencerOutput, get_phase
 use super::setup::{ModuleSetup, SequencerSetup};
 use super::timeline::Acquisition;
 use super::{ACQUISITION_FLAG, BIN_FLAG, Measurement, PATH_COUNT, Played, get_factor};
-use crate::qblox::link::{Link, Port, Tone};
+use crate::emulator::qblox::link::{Link, Port, Tone};
 
 /// How many samples a carrier is turned by a step before its phase is worked out again.
 const RESYNC_SAMPLES: i64 = 1024;

@@ -24,7 +24,7 @@ use crate::utils::{
 use qrace_control::ErrorKind;
 use qrace_control::qblox::{AcquisitionValues, Cluster, HardwareConfig, ModuleParameter, compile};
 use qrace_control::schedule::TimedSchedule;
-use qrace_control_emulator::qblox::{
+use qrace_twin::emulator::qblox::{
     ClusterConfig, DEFAULT_IDN, MixerCalibration, ModuleType, RawBin,
 };
 use serde_json::json;

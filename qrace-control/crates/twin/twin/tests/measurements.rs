@@ -24,7 +24,7 @@ use nalgebra::{Matrix3, Vector3};
 use num_complex::Complex64;
 use qrace_control::qblox::{AcquisitionValues, Cluster, HardwareConfig};
 use qrace_control::schedule::QuantumDevice;
-use qrace_control_emulator::qblox::{ClusterConfig, ClusterEmulator, DEFAULT_IDN, ModuleType};
+use qrace_twin::emulator::qblox::{ClusterConfig, ClusterEmulator, DEFAULT_IDN, ModuleType};
 use qrace_twin::{Chip, PhaseDirection, Twin, Wiring};
 use serde_json::Value;
 

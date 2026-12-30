@@ -23,7 +23,7 @@ use std::time::{Duration, Instant};
 use crate::utils::{D5A, S4G, assert_close};
 use qrace_control::ErrorKind;
 use qrace_control::spirack::{ModuleType, Span, SpiRack};
-use qrace_control_emulator::spirack::{
+use qrace_twin::emulator::spirack::{
     DacState, ModuleType as EmulatedType, RackConfig, RackEmulator,
 };
 use rustix::pty::{OpenptFlags, grantpt, openpt, ptsname, unlockpt};

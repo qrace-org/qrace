@@ -20,7 +20,7 @@ use qrace_control::qblox::{
 };
 use qrace_control::schedule::{ConversionOptions, OutputValues, QuantumDevice};
 use qrace_control::{ErrorKind, compile, compute_outputs};
-use qrace_control_emulator::qblox::{ClusterConfig, ModuleType, RawBin};
+use qrace_twin::emulator::qblox::{ClusterConfig, ModuleType, RawBin};
 
 const PROGRAM: &str = include_str!("../../examples/data/program.qasm");
 const CALIBRATED: &str = include_str!("../../examples/data/calibrated.qasm");

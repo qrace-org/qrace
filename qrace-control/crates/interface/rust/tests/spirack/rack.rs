@@ -20,7 +20,7 @@ use std::time::{Duration, Instant};
 use crate::utils::{D5A, EMPTY, MemoryRack, S4G, assert_close};
 use qrace_control::ErrorKind;
 use qrace_control::spirack::{ModuleType, Ramp, RampControl, Span, SpiRack};
-use qrace_control_emulator::spirack::{DacState, POWER_UP_CODE, RackConfig};
+use qrace_twin::emulator::spirack::{DacState, POWER_UP_CODE, RackConfig};
 
 const MAX_CODE: u32 = (1 << 18) - 1;
 

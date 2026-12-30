@@ -24,7 +24,7 @@ use super::network::{ADDRESS_COUNT, Condition, Counters, Counting, Network};
 use super::timeline::{
     Acquisition, PHASE_UNITS_PER_STEP, PHASE_UNITS_PER_TURN, Play, Timeline, TriggerSwitch, Update,
 };
-use crate::qblox::q1asm::{Instruction, Operand, Program};
+use crate::emulator::qblox::q1asm::{Instruction, Operand, Program};
 
 const REGISTER_COUNT: usize = 64;
 /// A gain and an offset are signed numbers of 16 bits over the full scale.
@@ -709,7 +709,7 @@ fn get_full_scale(value: u32) -> f64 {
 mod tests {
     use super::super::network::Trigger;
     use super::*;
-    use crate::qblox::q1asm::{MAX_INSTRUCTION_COUNT, assemble};
+    use crate::emulator::qblox::q1asm::{MAX_INSTRUCTION_COUNT, assemble};
 
     fn run(source: &str) -> (Timeline, Option<RunError>) {
         let program = assemble(source, MAX_INSTRUCTION_COUNT).unwrap();
@@ -930,9 +930,9 @@ mod reference_tests {
     use serde_json::Value;
 
     use super::*;
-    use crate::qblox::q1asm::{MAX_INSTRUCTION_COUNT, assemble};
+    use crate::emulator::qblox::q1asm::{MAX_INSTRUCTION_COUNT, assemble};
 
-    const FIXTURE: &str = include_str!("../../../tests/fixtures/q1_timelines.json");
+    const FIXTURE: &str = include_str!("../../../../tests/fixtures/q1_timelines.json");
     const FIRST_JUMP_REGISTER: usize = 10;
     const QUARTER_HERTZ_PER_HERTZ: f64 = 4.0;
     /// tergite-twin keeps a phase as a float of radians.

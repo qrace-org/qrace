@@ -950,16 +950,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "qrace-control-emulator"
-version = "2027.1.0-rc.5"
-dependencies = [
- "clap",
- "num-complex",
- "rustix",
- "serde_json",
-]
-
-[[package]]
 name = "qrace-tuner"
 version = "2027.1.0-rc.5"
 dependencies = [
@@ -1021,8 +1011,8 @@ dependencies = [
  "clap",
  "nalgebra",
  "num-complex",
- "qrace-control-emulator",
  "rand",
+ "rustix",
  "serde",
  "serde_json",
  "toml 0.9.12+spec-1.1.0",

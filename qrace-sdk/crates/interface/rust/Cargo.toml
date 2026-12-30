@@ -18,7 +18,6 @@ qrace-sdk-transpiler.workspace = true
 qrace-control.workspace = true
 
 [dev-dependencies]
-qrace-control-emulator.workspace = true
 qrace-twin.workspace = true
 
 [lints]

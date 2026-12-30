@@ -616,8 +616,8 @@ mod tests {
     use super::scope::{SCOPE_DONE_FLAGS, SCOPE_LENGTH, SCOPE_OUT_OF_RANGE_FLAGS};
     use super::setup::ScopeSetup;
     use super::*;
-    use crate::qblox::link::{Cable, Cables, Silence};
-    use crate::qblox::q1asm::{MAX_INSTRUCTION_COUNT, assemble};
+    use crate::emulator::qblox::link::{Cable, Cables, Silence};
+    use crate::emulator::qblox::q1asm::{MAX_INSTRUCTION_COUNT, assemble};
 
     const SLOT: u32 = 4;
     const DRIVE_SLOT: u32 = 2;

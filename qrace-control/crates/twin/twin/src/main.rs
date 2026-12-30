@@ -19,8 +19,8 @@ use std::sync::Arc;
 use std::thread;
 
 use clap::Parser;
-use qrace_control_emulator::qblox::{ClusterConfig, ClusterEmulator, DEFAULT_IDN, ModuleType};
-use qrace_control_emulator::spirack::{RackConfig, TcpRackEmulator};
+use qrace_twin::emulator::qblox::{ClusterConfig, ClusterEmulator, DEFAULT_IDN, ModuleType};
+use qrace_twin::emulator::spirack::{RackConfig, TcpRackEmulator};
 use qrace_twin::{Chip, Dacs, SpiRack, Twin, Wiring};
 
 const DEFAULT_PORT: u16 = 5025;

@@ -19,7 +19,7 @@ set -eu
 cd "$(dirname "$0")/.."
 scripts/build-libraries.sh
 # The tests of sequencers and SPI racks run it.
-cargo build --release --locked --package qrace-control-emulator --manifest-path ../../Cargo.toml
+cargo build --release --locked --package qrace-twin --bin qrace-control-emulator --manifest-path ../../Cargo.toml
 for file in lib/*/*.rb lib/*/*.rb generated/*/*.rb examples/*.rb test/*.rb test/*/*.rb; do
     warnings=$(ruby -wc "$file" 2>&1 | grep -v '^Syntax OK$' || true)
     [ -z "$warnings" ] || { echo "$warnings" >&2; exit 1; }

@@ -22,8 +22,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use qrace_control_emulator::qblox::{ModuleType, Port};
-use qrace_control_emulator::spirack::ModuleType as RackModuleType;
+use crate::emulator::qblox::{ModuleType, Port};
+use crate::emulator::spirack::ModuleType as RackModuleType;
 use serde::{Deserialize, Serialize};
 
 use crate::config::{Chip, Format, parse_text, read_file};
@@ -174,7 +174,7 @@ pub struct Wiring {
     /// The clusters that SYNQ cables join, and that are given one 10 MHz reference, by name;
     /// none if left out. Those play from one start: see [`ClusterEmulator::start_together`].
     ///
-    /// [`ClusterEmulator::start_together`]: qrace_control_emulator::qblox::ClusterEmulator::start_together
+    /// [`ClusterEmulator::start_together`]: crate::emulator::qblox::ClusterEmulator::start_together
     #[serde(default)]
     pub synq: Vec<String>,
 }

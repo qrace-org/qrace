@@ -10,7 +10,7 @@ This page says what that assembler takes. It was learned from the assembler itse
 program the Qblox compiler's fixtures hold and on a set of wrong ones, logs and all.
 
 ```sh
-cargo run -p qrace-control-emulator -- q1asm program.q1asm
+cargo run -p qrace-twin --bin qrace-control-emulator -- q1asm program.q1asm
 ```
 
 ```text
@@ -60,7 +60,7 @@ Some things are taken that look wrong, because the assembler stops reading where
 ## Instructions
 
 There are 87 instructions, in 189 forms: an argument that is a number in one form may be a register
-in another. `crates/twin/emulator/src/qblox/q1asm/table.rs` lists every form, with the range
+in another. `crates/twin/twin/src/emulator/qblox/q1asm/table.rs` lists every form, with the range
 of each argument.
 
 Some instructions are assembled to others, and a label is the address after that:

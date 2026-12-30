@@ -24,7 +24,7 @@ use qrace_control::qblox::{
     compile,
 };
 use qrace_control::schedule::{QuantumDevice, Schedule, compile_to_device};
-use qrace_control_emulator::qblox::{
+use qrace_twin::emulator::qblox::{
     Cable, Cables, ClusterConfig, ClusterEmulator, ModuleType, Port,
 };
 use serde_json::json;
@@ -116,14 +116,14 @@ fn a_played_pulse_is_acquired_through_a_cable() {
 /// A link that cannot play what reaches its inputs.
 struct Failing;
 
-impl qrace_control_emulator::qblox::Link for Failing {
+impl qrace_twin::emulator::qblox::Link for Failing {
     fn get_arriving(
         &mut self,
-        _outputs: &dyn qrace_control_emulator::qblox::Outputs,
+        _outputs: &dyn qrace_twin::emulator::qblox::Outputs,
         _input: Port,
         _start: i64,
         _stop: i64,
-    ) -> Vec<qrace_control_emulator::qblox::Tone> {
+    ) -> Vec<qrace_twin::emulator::qblox::Tone> {
         Vec::new()
     }
 

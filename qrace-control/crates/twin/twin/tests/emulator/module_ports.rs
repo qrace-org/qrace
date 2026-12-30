@@ -18,9 +18,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::net::{Ipv4Addr, TcpStream};
 use std::time::Duration;
 
-use qrace_control_emulator::qblox::{
-    ClusterConfig, ClusterEmulator, MODULE_PORT_OFFSET, ModuleType,
-};
+use qrace_twin::emulator::qblox::{ClusterConfig, ClusterEmulator, MODULE_PORT_OFFSET, ModuleType};
 
 const TIMEOUT: Duration = Duration::from_secs(5);
 

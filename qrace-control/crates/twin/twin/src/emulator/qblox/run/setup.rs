@@ -18,8 +18,8 @@
 use std::collections::BTreeMap;
 
 use super::network::{ADDRESS_COUNT, Counting};
-use crate::qblox::module::ModuleType;
-use crate::qblox::q1asm::Program;
+use crate::emulator::qblox::module::ModuleType;
+use crate::emulator::qblox::q1asm::Program;
 
 /// The slots that the ids of one cluster's modules take.
 pub(crate) const CLUSTER_STRIDE: u32 = 100;

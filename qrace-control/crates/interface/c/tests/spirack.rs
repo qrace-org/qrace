@@ -20,7 +20,6 @@ use std::ptr;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use qrace_control_emulator::spirack::{DacState, ModuleType, RackConfig, RackEmulator};
 use qrace_control_ffi::{
     QraceControlRampControl, QraceControlSpan, QraceControlSpiModule, QraceControlSpiModuleType,
     QraceControlSpiModules, QraceControlSpiRack, QraceControlStatus, qrace_control_free_string,
@@ -37,6 +36,7 @@ use qrace_control_ffi::{
     qrace_control_spi_rack_set_ramp, qrace_control_spi_rack_set_span,
     qrace_control_spi_rack_set_voltage,
 };
+use qrace_twin::emulator::spirack::{DacState, ModuleType, RackConfig, RackEmulator};
 
 const S4G: u8 = 2;
 const D5A: u8 = 4;

@@ -130,7 +130,7 @@ It keeps what is uploaded and set, plays what is started, and measures what come
 queue answers as the dummy cluster of qblox-instruments does: `0,<message>`.
 
 ```sh
-cargo run -p qrace-control-emulator -- qblox --port 5025 --module 2=qcm --module 4=qrm --cable 4.0=4.0 --cable 4.1=4.1
+cargo run -p qrace-twin --bin qrace-control-emulator -- qblox --port 5025 --module 2=qcm --module 4=qrm --cable 4.0=4.0 --cable 4.1=4.1
 ```
 
 A cable, `SLOT.OUTPUT=SLOT.INPUT[:GAIN[:DELAY]]`, takes what an output plays to an input, times the
@@ -216,7 +216,7 @@ forgotten after that start.
 A module is `qcm`, `qcm-rf`, `qrm`, `qrm-rf` or `qtm`. An emulated QTM has eight sequencers, eight
 channels and two quads, and keeps the configuration of each channel and quad.
 
-In Rust tests, `qrace_control_emulator::qblox::ClusterEmulator::start` runs one on a free port.
+In Rust tests, `qrace_twin::emulator::qblox::ClusterEmulator::start` runs one on a free port.
 
 ### The driver of qblox-instruments
 
@@ -225,7 +225,7 @@ plus its slot at the address of the cluster. `--module-ports` listens on those p
 `ClusterEmulator::open_module_ports` in Rust:
 
 ```sh
-cargo run -p qrace-control-emulator -- qblox --port 5025 --module-ports --module 2=qcm --module 4=qrm
+cargo run -p qrace-twin --bin qrace-control-emulator -- qblox --port 5025 --module-ports --module 2=qcm --module 4=qrm
 ```
 
 ```python

@@ -45,7 +45,7 @@ diff "$swift_dir/examples/bell.txt" output.txt
 echo "ok"
 
 echo "The other examples, on the emulator:"
-cargo build --release --locked --package qrace-control-emulator --manifest-path "$swift_dir/../../Cargo.toml"
+cargo build --release --locked --package qrace-twin --bin qrace-control-emulator --manifest-path "$swift_dir/../../Cargo.toml"
 emulator=${CARGO_TARGET_DIR:-$swift_dir/../../target}/release/qrace-control-emulator
 data=$swift_dir/../../crates/interface/rust/examples/data
 emulators=""

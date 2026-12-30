@@ -19,11 +19,11 @@ use std::process::ExitCode;
 use std::thread;
 
 use clap::{Parser, Subcommand};
-use qrace_control_emulator::qblox::{
+use qrace_twin::emulator::qblox::{
     Cable, Cables, ClusterConfig, ClusterEmulator, DEFAULT_IDN, ModuleType, Port, get_input_count,
     get_max_instruction_count, get_output_count, q1asm,
 };
-use qrace_control_emulator::spirack::{self, DEFAULT_FIRMWARE_VERSION, RackConfig};
+use qrace_twin::emulator::spirack::{self, DEFAULT_FIRMWARE_VERSION, RackConfig};
 
 const DEFAULT_QBLOX_PORT: u16 = 5025;
 const DEFAULT_MODULES: [&str; 2] = ["2=qcm", "4=qrm"];
@@ -36,7 +36,11 @@ const USAGE_ERROR: u8 = 2;
 const STANDARD_INPUT: &str = "-";
 
 #[derive(Parser)]
-#[command(version, about)]
+#[command(
+    name = "qrace-control-emulator",
+    version,
+    about = "Emulators of the instruments qrace-control controls, speaking their wire protocols"
+)]
 struct Arguments {
     #[command(subcommand)]
     instrument: Instrument,

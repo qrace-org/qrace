@@ -37,9 +37,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 This product includes software derived from tergite-twin
 (https://github.com/tergite/tergite-twin). The sequencer of the emulated
-cluster in qrace-control/crates/twin/emulator/src/qblox/run is a port to Rust
+cluster in qrace-control/crates/twin/twin/src/emulator/qblox/run is a port to Rust
 of parts of its `sequencer` package, and the fixture q1_timelines.json in
-qrace-control/crates/twin/emulator/tests/fixtures is its output. The chip of
+qrace-control/crates/twin/twin/tests/fixtures is its output. The chip of
 qrace-control/crates/twin/twin is a port to Rust of parts of its `chip` package
 and of its wiring, and the fixtures twin_chip.json and coupler_chip.json in
 qrace-control/crates/twin/twin/tests/fixtures are its output.

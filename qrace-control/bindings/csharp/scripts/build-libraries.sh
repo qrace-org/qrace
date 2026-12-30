@@ -33,4 +33,4 @@ for library in qrace_control qrace_twin; do
     "$csharp_dir/../scripts/build-library.sh" "$crate" "$csharp_dir/runtimes/$system/native/$file"
 done
 
-cargo build --release --locked --package qrace-control-emulator --manifest-path "$csharp_dir/../../Cargo.toml"
+cargo build --release --locked --package qrace-twin --bin qrace-control-emulator --manifest-path "$csharp_dir/../../Cargo.toml"

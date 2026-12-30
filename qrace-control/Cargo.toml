@@ -9,7 +9,6 @@ license = "Apache-2.0"
 repository = "https://github.com/qrace-org/qrace"
 
 [workspace.dependencies]
-qrace-control-emulator = { path = "crates/twin/emulator", version = "2027.1.0-rc.5" }
 qrace-twin = { path = "crates/twin/twin", version = "2027.1.0-rc.5" }
 qrace-control = { path = "crates/interface/rust", version = "2027.1.0-rc.5" }
 # The C ABIs, which the generated addons for JavaScript link.
@@ -51,9 +50,6 @@ needless_range_loop = "allow"
 
 # The emulated instruments and the twin compute every sample of a run: their tests take minutes
 # unoptimized.
-[profile.dev.package.qrace-control-emulator]
-opt-level = 3
-
 [profile.dev.package.qrace-twin]
 opt-level = 3
 

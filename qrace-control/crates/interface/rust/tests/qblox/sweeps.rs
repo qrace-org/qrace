@@ -25,7 +25,7 @@ use qrace_control::schedule::{
     ConversionOptions, LoopStrategy, Operation, QuantumDevice, Schedule, TimedSchedule,
     compile_to_device, convert_to_schedule_with,
 };
-use qrace_control_emulator::qblox::{Cable, Cables, Link, Outputs, Port, Tone};
+use qrace_twin::emulator::qblox::{Cable, Cables, Link, Outputs, Port, Tone};
 use serde_json::{Value, json};
 
 const DEVICE: &str = include_str!("../../examples/data/device_config.yaml");

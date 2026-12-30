@@ -18,7 +18,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::net::TcpStream;
 use std::time::Duration;
 
-use qrace_control_emulator::qblox::{ClusterConfig, ClusterEmulator, ModuleType};
+use qrace_twin::emulator::qblox::{ClusterConfig, ClusterEmulator, ModuleType};
 
 const TIMEOUT: Duration = Duration::from_secs(5);
 const RUNNING: &str = "OKAY;RUNNING;;;;";

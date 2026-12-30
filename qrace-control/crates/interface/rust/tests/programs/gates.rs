@@ -18,7 +18,7 @@ use crate::utils::{TIMEOUT, start_emulator};
 use qrace_control::ErrorKind;
 use qrace_control::qblox::{AcquisitionValues, Cluster, HardwareConfig, compile};
 use qrace_control::schedule::{PulseOperation, QuantumDevice, Schedule, compile_to_device};
-use qrace_control_emulator::qblox::{ClusterConfig, ModuleType, RawBin};
+use qrace_twin::emulator::qblox::{ClusterConfig, ModuleType, RawBin};
 
 const GATES: &str = include_str!("../../examples/data/gates.json");
 const DEVICE: &str = include_str!("../../examples/data/device_config.yaml");

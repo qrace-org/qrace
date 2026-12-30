@@ -19,11 +19,11 @@ use std::time::Duration;
 
 use qrace_control::qblox::{AcquisitionValues, Cluster, HardwareConfig};
 use qrace_control::schedule::QuantumDevice;
-use qrace_control_emulator::qblox::{ClusterConfig, DEFAULT_IDN, ModuleType};
 use qrace_sdk::{
     Counts, QuantumCircuit, SimulationOptions, Target, TranspileOptions, get_counts_of_shots,
     simulate, transpile,
 };
+use qrace_twin::emulator::qblox::{ClusterConfig, DEFAULT_IDN, ModuleType};
 use qrace_twin::{Chip, Emulators, Twin, Wiring};
 
 const CLUSTER: &str = "cluster";

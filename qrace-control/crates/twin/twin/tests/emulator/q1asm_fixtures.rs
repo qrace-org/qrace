@@ -14,10 +14,10 @@
 
 use std::collections::BTreeSet;
 
-use qrace_control_emulator::qblox::q1asm::{MAX_INSTRUCTION_COUNT, assemble, get_listing, get_log};
+use qrace_twin::emulator::qblox::q1asm::{MAX_INSTRUCTION_COUNT, assemble, get_listing, get_log};
 use serde_json::Value;
 
-const FIXTURES: &str = include_str!("fixtures/q1asm.json");
+const FIXTURES: &str = include_str!("../fixtures/q1asm.json");
 /// A case of a line that neither assembler reads: both refuse it, each in its own words.
 /// What a directive is called in a message is not always what the reference calls it.
 const DIRECTIVE_MARK: &str = "directive";

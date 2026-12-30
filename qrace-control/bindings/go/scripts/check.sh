@@ -18,7 +18,7 @@ set -eu
 cd "$(dirname "$0")/.."
 scripts/build-library.sh
 # The tests start the emulator from target/release of this checkout.
-env -u CARGO_TARGET_DIR cargo build --release --locked --manifest-path ../../Cargo.toml --package qrace-control-emulator
+env -u CARGO_TARGET_DIR cargo build --release --locked --manifest-path ../../Cargo.toml --package qrace-twin --bin qrace-control-emulator
 unformatted=$(gofmt -l .)
 [ -z "$unformatted" ] || { echo "gofmt would change $unformatted" >&2; exit 1; }
 go vet ./...

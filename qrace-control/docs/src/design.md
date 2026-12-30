@@ -127,8 +127,7 @@ One Cargo workspace. The folders of `crates/` say what each crate is for:
 |---|---|---|---|
 | `interface/rust` | `qrace-control` | The library, and its public Rust API: the pipeline's functions | The C ABI |
 | `interface/c` | `qrace-control-ffi` | The C ABI and its generated header | |
-| `twin/emulator` | `qrace-control-emulator` | Emulated instruments for tests; not part of the library | Schedules, the library |
-| `twin/twin` | `qrace-twin` | A chip and its wiring behind the emulated instruments | Schedules, the library |
+| `twin/twin` | `qrace-twin` | Emulated instruments, a chip and its wiring behind them, for tests; not part of the library | Schedules, the library |
 | `twin/c` | `qrace-twin-ffi` | The twin's C ABI and its generated header | |
 | `tools/bindgen` | `qrace-control-bindgen` | Reads the Rust source of a C ABI and writes `abi.json`, and from it the low layer of each wrapper in another language; not part of the library | Every crate above: it reads source, and links none |
 
@@ -247,7 +246,7 @@ the rest is in [the roadmap](../../../ROADMAP.md). How to use it is in [the refe
 
 It is two layers.
 
-**The emulated cluster plays programs**, in `qrace-control-emulator`. This is what the instrument does, whatever
+**The emulated cluster plays programs**, in `qrace_twin::emulator`. This is what the instrument does, whatever
 is wired to it:
 
 - It assembles an uploaded Q1 program as a cluster does, and refuses what a cluster refuses.

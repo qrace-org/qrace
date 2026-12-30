@@ -19,7 +19,7 @@ use qrace_control::qblox::{
     AcquisitionValues, Cluster, ClusterInstructions, HardwareConfig, compile,
 };
 use qrace_control::schedule::TimedSchedule;
-use qrace_control_emulator::qblox::{ClusterEmulator, RawBin};
+use qrace_twin::emulator::qblox::{ClusterEmulator, RawBin};
 use serde_json::json;
 
 const SWITCH_CHANNEL: u32 = 0;

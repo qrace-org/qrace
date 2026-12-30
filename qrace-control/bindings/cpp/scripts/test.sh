@@ -41,7 +41,7 @@ compile() {
 
 if [ -z "${QRACE_SKIPS_TESTS:-}" ]; then
     repository_dir=$(cd "$cpp_dir/../.." && pwd)
-    cargo build --release --locked --package qrace-control-emulator --manifest-path "$repository_dir/Cargo.toml"
+    cargo build --release --locked --package qrace-twin --bin qrace-control-emulator --manifest-path "$repository_dir/Cargo.toml"
 
     echo "The tests:"
     compile tests "$cpp_dir/tests/main.cpp" "$cpp_dir/tests/second_unit.cpp"

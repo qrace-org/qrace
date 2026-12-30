@@ -19,7 +19,6 @@ zip.workspace = true
 rustix.workspace = true
 
 [dev-dependencies]
-qrace-control-emulator.workspace = true
 qrace-twin.workspace = true
 tempfile.workspace = true
 

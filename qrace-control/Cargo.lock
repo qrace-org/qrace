@@ -922,7 +922,6 @@ version = "2027.1.0-rc.5"
 dependencies = [
  "npyz",
  "num-complex",
- "qrace-control-emulator",
  "qrace-twin",
  "rustix",
  "serde",
@@ -945,22 +944,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "qrace-control-emulator"
-version = "2027.1.0-rc.5"
-dependencies = [
- "clap",
- "num-complex",
- "rustix",
- "serde_json",
-]
-
-[[package]]
 name = "qrace-control-ffi"
 version = "2027.1.0-rc.5"
 dependencies = [
  "cbindgen",
  "qrace-control",
- "qrace-control-emulator",
+ "qrace-twin",
  "serde",
  "serde_json",
 ]
@@ -984,7 +973,6 @@ dependencies = [
  "pyo3-build-config",
  "pythonize",
  "qrace-control",
- "qrace-control-emulator",
  "qrace-twin",
  "serde",
  "serde_json",
@@ -998,8 +986,8 @@ dependencies = [
  "nalgebra",
  "num-complex",
  "qrace-control",
- "qrace-control-emulator",
  "rand",
+ "rustix",
  "serde",
  "serde_json",
  "toml",

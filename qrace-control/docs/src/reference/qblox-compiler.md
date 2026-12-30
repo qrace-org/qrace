@@ -37,7 +37,7 @@ fn main() -> qrace_control::Result<()> {
 emulator or a cluster:
 
 ```sh
-cargo run -p qrace-control-emulator -- qblox --module 2=qcm-rf --module 4=qrm-rf
+cargo run -p qrace-twin --bin qrace-control-emulator -- qblox --module 2=qcm-rf --module 4=qrm-rf
 cargo run --example run_schedule -- 127.0.0.1:5025 \
     crates/interface/rust/examples/data/schedule.json crates/interface/rust/examples/data/hardware_config.json
 ```

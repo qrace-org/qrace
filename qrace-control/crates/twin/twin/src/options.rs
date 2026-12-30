@@ -14,7 +14,7 @@
 
 use std::collections::BTreeMap;
 
-use qrace_control_emulator::qblox::{ClusterConfig, DEFAULT_IDN, ModuleType};
+use crate::emulator::qblox::{ClusterConfig, DEFAULT_IDN, ModuleType};
 use serde::Deserialize;
 
 use crate::{Chip, Emulators, Error, Format, Result, Twin, Wiring};

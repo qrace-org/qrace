@@ -21,7 +21,7 @@ use super::measure::receive_into;
 use super::setup::{ModuleSetup, SequencerSetup};
 use super::timeline::Acquisition;
 use super::{MAX_SAMPLE_VALUE, PATH_COUNT, Played, ScopeTrace, SequencerResult};
-use crate::qblox::link::Link;
+use crate::emulator::qblox::link::Link;
 
 /// How many samples the scope records, one each nanosecond.
 pub(super) const SCOPE_LENGTH: i64 = 16384;

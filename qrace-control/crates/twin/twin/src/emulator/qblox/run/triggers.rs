@@ -21,7 +21,7 @@ use super::network::{TRIGGER_DELAY, Trigger};
 use super::setup::{ModuleSetup, SequencerSetup};
 use super::timeline::{Timeline, TriggerSwitch};
 use super::{Played, Progressed, get_factor, is_acquiring};
-use crate::qblox::link::{Link, Port};
+use crate::emulator::qblox::link::{Link, Port};
 
 /// The triggers of the sequencers that send their results that are counted until a time, and
 /// were not sent yet.

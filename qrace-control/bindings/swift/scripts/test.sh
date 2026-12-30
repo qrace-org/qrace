@@ -19,5 +19,5 @@ set -eu
 cd "$(dirname "$0")/.."
 scripts/build-libraries.sh
 # The tests of sequencers and SPI racks run it.
-cargo build --release --locked --package qrace-control-emulator --manifest-path ../../Cargo.toml
+cargo build --release --locked --package qrace-twin --bin qrace-control-emulator --manifest-path ../../Cargo.toml
 swift test --scratch-path ".build/$(uname -s)" -Xswiftc -warnings-as-errors

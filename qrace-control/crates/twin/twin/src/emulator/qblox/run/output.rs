@@ -25,7 +25,7 @@ use num_complex::Complex64;
 
 use super::setup::SequencerSetup;
 use super::timeline::{PHASE_UNITS_PER_TURN, Timeline, Update};
-use crate::qblox::link::{Tone, get_turns};
+use crate::emulator::qblox::link::{Tone, get_turns};
 
 pub(crate) const QUARTER_HERTZ_PER_HERTZ: f64 = 4.0;
 /// The gains and offsets of a program before it sets any, of path 0 then 1.
@@ -441,8 +441,8 @@ mod tests {
     use std::collections::BTreeMap;
 
     use super::*;
-    use crate::qblox::q1asm::{MAX_INSTRUCTION_COUNT, assemble};
-    use crate::qblox::run::core::run_program;
+    use crate::emulator::qblox::q1asm::{MAX_INSTRUCTION_COUNT, assemble};
+    use crate::emulator::qblox::run::core::run_program;
 
     fn get_setup(source: &str) -> SequencerSetup {
         SequencerSetup {

@@ -27,7 +27,7 @@ cargo test
 The wrappers have their own, which need the release build of the library and the emulator:
 
 ```shell
-cargo build --release -p qrace-control-ffi -p qrace-twin-ffi -p qrace-control-emulator
+cargo build --release -p qrace-control-ffi -p qrace-twin-ffi -p qrace-twin
 (cd bindings/python && uv run pytest)
 bindings/go/scripts/check.sh
 ```
@@ -136,9 +136,9 @@ uv run --python 3.12 --with 'openqasm3[parser]==1.0.2' tests/reference/qasm_tree
 
 The emulator's assembler is compared with the one `qblox-instruments` ships, on the cases in
 `tests/reference/q1asm/` and on every program of the Qblox compiler's fixtures. Its table of instructions,
-`crates/twin/emulator/src/qblox/q1asm/table.rs`, and the cases in `forms.q1asm` are written by asking that
+`crates/twin/twin/src/emulator/qblox/q1asm/table.rs`, and the cases in `forms.q1asm` are written by asking that
 assembler what it takes. After adding a case, or changing the Qblox compiler's fixtures, regenerate the
-fixture in `crates/twin/emulator/tests/fixtures` and commit it; for another version of
+fixture in `crates/twin/twin/tests/fixtures` and commit it; for another version of
 `qblox-instruments`, write the table again first:
 
 ```shell
@@ -204,7 +204,7 @@ The folders show the architecture, so that the path from a program to an instrum
 | A Qblox instruction or setting | `crates/interface/rust/src/qblox/compile/`; a command sent to the cluster in `run.rs` beside it |
 | A function of the C ABI | `crates/interface/c`, then its header, its `abi.json` and the Go and Python wrappers |
 | What the wrapper generator infers or writes | `crates/tools/bindgen`, then [its reference](./docs/src/reference/bindgen.md) |
-| A behaviour of an emulated instrument | `crates/twin/emulator` |
+| A behaviour of an emulated instrument | `crates/twin/twin/src/emulator/` |
 | A behaviour of the chip | `crates/twin/twin` |
 
 ### Code structure

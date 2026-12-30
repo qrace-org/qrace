@@ -18,7 +18,7 @@ set -eu
 cd "$(dirname "$0")/.."
 scripts/build-libraries.sh
 # The tests of sequencers and SPI racks run it.
-cargo build --release --locked --package qrace-control-emulator --manifest-path ../../Cargo.toml
+cargo build --release --locked --package qrace-twin --bin qrace-control-emulator --manifest-path ../../Cargo.toml
 dart pub get --offline
 dart analyze --fatal-infos
 dart format --output none --set-exit-if-changed lib/*.dart lib/src/*.dart example test

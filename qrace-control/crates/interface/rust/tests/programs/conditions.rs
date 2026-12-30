@@ -21,7 +21,7 @@ use num_complex::Complex64;
 use qrace_control::compile;
 use qrace_control::qblox::{AcquisitionValues, Cluster, HardwareConfig};
 use qrace_control::schedule::QuantumDevice;
-use qrace_control_emulator::qblox::{ClusterConfig, Link, ModuleType, Outputs, Port, Tone};
+use qrace_twin::emulator::qblox::{ClusterConfig, Link, ModuleType, Outputs, Port, Tone};
 
 const DEVICE: &str = include_str!("../../examples/data/two_qubits_device_config.json");
 const HARDWARE: &str = include_str!("../../examples/data/two_qubits_hardware_config.json");

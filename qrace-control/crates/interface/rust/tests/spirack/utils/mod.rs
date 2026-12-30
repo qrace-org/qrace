@@ -15,7 +15,7 @@ use std::io::{self, Read, Write};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use qrace_control::spirack::{ModuleType, SpiRack};
-use qrace_control_emulator::spirack::{DacState, ModuleType as EmulatedType, Rack, RackConfig};
+use qrace_twin::emulator::spirack::{DacState, ModuleType as EmulatedType, Rack, RackConfig};
 
 pub const S4G: u8 = 2;
 pub const D5A: u8 = 4;

@@ -23,7 +23,6 @@ qrace-sdk-simulator = { path = "crates/simulation/simulator", version = "2027.1.
 qrace-sdk-stand-in = { path = "crates/remote/stand-in", version = "2027.1.0-rc.5" }
 qrace-sdk-transpiler = { path = "crates/compiler/transpiler", version = "2027.1.0-rc.5" }
 qrace-control = { path = "../qrace-control/crates/interface/rust", version = "2027.1.0-rc.5" }
-qrace-control-emulator = { path = "../qrace-control/crates/twin/emulator", version = "2027.1.0-rc.5" }
 qrace-twin = { path = "../qrace-control/crates/twin/twin", version = "2027.1.0-rc.5" }
 # Signs requests, and is what rustls encrypts them with already.
 aws-lc-rs = { version = "1.20", default-features = false, features = ["aws-lc-sys", "alloc", "ring-io"] }
@@ -53,9 +52,6 @@ unsafe_code = "forbid"
 all = { level = "warn", priority = -1 }
 
 # The twin computes every sample of a run: unoptimized, a test on it takes minutes.
-[profile.dev.package.qrace-control-emulator]
-opt-level = 3
-
 [profile.dev.package.qrace-twin]
 opt-level = 3
 

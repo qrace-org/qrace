@@ -23,12 +23,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::TAU;
 use std::sync::Arc;
 
-use nalgebra::DMatrix;
-use num_complex::Complex64;
-use qrace_control_emulator::qblox::{ClusterConfig, ClusterEmulator, Link, Outputs, Port, Tone};
-use qrace_control_emulator::spirack::{
+use crate::emulator::qblox::{ClusterConfig, ClusterEmulator, Link, Outputs, Port, Tone};
+use crate::emulator::spirack::{
     DacState, ModuleType as RackModuleType, RackConfig, TcpRackEmulator,
 };
+use nalgebra::DMatrix;
+use num_complex::Complex64;
 use rand::rngs::SmallRng;
 use rand::{Rng, SeedableRng};
 
@@ -77,9 +77,9 @@ impl Dacs for TcpRackEmulator {
 }
 
 #[cfg(unix)]
-impl Dacs for qrace_control_emulator::spirack::RackEmulator {
+impl Dacs for crate::emulator::spirack::RackEmulator {
     fn get_dac(&self, module: u8, dac: u8) -> Option<DacState> {
-        qrace_control_emulator::spirack::RackEmulator::get_dac(self, module, dac)
+        crate::emulator::spirack::RackEmulator::get_dac(self, module, dac)
     }
 }
 
@@ -705,8 +705,8 @@ pub(crate) mod tests {
     use std::collections::BTreeMap;
     use std::path::Path;
 
+    use crate::emulator::qblox::{ClusterConfig, ModuleType, Tone};
     use num_complex::Complex64;
-    use qrace_control_emulator::qblox::{ClusterConfig, ModuleType, Tone};
 
     use super::play::{Cut, get_cut, get_played, get_pulses, play_stretch, play_through};
     use super::readout::{condition, keep_coherent};

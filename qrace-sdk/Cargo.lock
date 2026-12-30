@@ -1269,16 +1269,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "qrace-control-emulator"
-version = "2027.1.0-rc.5"
-dependencies = [
- "clap",
- "num-complex",
- "rustix",
- "serde_json",
-]
-
-[[package]]
 name = "qrace-ffi"
 version = "2027.1.0-rc.5"
 dependencies = [
@@ -1306,7 +1296,6 @@ name = "qrace-sdk"
 version = "2027.1.0-rc.5"
 dependencies = [
  "qrace-control",
- "qrace-control-emulator",
  "qrace-sdk-algorithms",
  "qrace-sdk-circuit",
  "qrace-sdk-diagram",
@@ -1426,8 +1415,8 @@ dependencies = [
  "clap",
  "nalgebra",
  "num-complex",
- "qrace-control-emulator",
  "rand",
+ "rustix",
  "serde",
  "serde_json",
  "toml",
