@@ -119,3 +119,14 @@ def test_crates_io_is_asked_for_the_file_of_a_crate(monkeypatch, status, is_ther
 
     assert publish_crates.is_published("a", "1.0.0-rc.1") is is_there
     assert asked == ["https://static.crates.io/crates/a/a-1.0.0-rc.1.crate"]
+
+
+def test_only_the_components_asked_for_are_published(monkeypatch):
+    published = []
+    monkeypatch.setattr(
+        publish_crates, "publish_component", lambda manifest: published.append(manifest.parent.name) or 0
+    )
+    assert publish_crates.main("checkout", "qrace-cloud") == 0
+    assert published == ["qrace-cloud"]
+    assert publish_crates.main("checkout") == 0
+    assert published[1:] == list(publish_crates.COMPONENTS)

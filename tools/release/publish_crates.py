@@ -12,11 +12,12 @@
 
 """Publishes the Rust crates to crates.io, but for those that are there already.
 
-uv run --project tools tools/release/publish_crates.py [<checkout>]
+uv run --project tools tools/release/publish_crates.py [<checkout> [<component>...]]
 
 It needs a token in CARGO_REGISTRY_TOKEN, and publishes this checkout unless it is given another one, such as that of a
-tag. crates.io takes five new crates at once and then one every ten minutes, so the first release takes hours: this waits
-as long as crates.io says. If it is stopped, run it again. See https://crates.io/docs/rate-limits.
+tag, and all components unless it is given some, such as qrace-cloud. crates.io takes five new crates at once and then one
+every ten minutes, so the first release takes hours: this waits as long as crates.io says. If it is stopped, run it again.
+See https://crates.io/docs/rate-limits.
 """
 
 import datetime
@@ -40,10 +41,10 @@ MARGIN = datetime.timedelta(seconds=10)
 SECONDS_BETWEEN_LOOKS = 30
 
 
-def main(checkout: str = "") -> int:
-    """Publishes the crates of a checkout. Stops at the first that crates.io refuses for good."""
+def main(checkout: str = "", *components: str) -> int:
+    """Publishes the crates of a checkout's components. Stops at the first that crates.io refuses for good."""
     root = Path(checkout) if checkout else Path(__file__).parents[2]
-    for component in COMPONENTS:
+    for component in components or COMPONENTS:
         exit_code = publish_component(root / component / "Cargo.toml")
         if exit_code != 0:
             return exit_code
