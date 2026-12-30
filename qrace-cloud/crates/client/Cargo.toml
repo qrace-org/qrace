@@ -16,7 +16,7 @@ ureq = { version = "3.6", default-features = false, features = ["platform-verifi
 url.workspace = true
 
 [dev-dependencies]
-qrace-cloud = { path = "../cloud" }
+qrace-cloud.workspace = true
 qrace-cloud-test-db.workspace = true
 tempfile.workspace = true
 tokio.workspace = true

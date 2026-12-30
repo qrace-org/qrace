@@ -28,6 +28,10 @@ from tests.utils.repository import write_files
         ("qrace-tuner/bindings/go/go.go", 'import "github.com/qrace-org/qrace/qrace-control/bindings/go"'),
         ("qrace-tuner/bindings/java/test.sh", "packages/io/github/qrace-org/qrace-control/$version/x.jar"),
         ("qrace-sdk/bindings/swift/Package.swift", 'dependencies: [.package(path: "../qrace-control")],'),
+        (
+            "qrace-cloud/Cargo.toml",
+            '[dev-dependencies]\nqrace-control-bindgen = { path = "../qrace-control/crates/tools/bindgen" }',
+        ),
         ("qrace-sdk/docs/design.md", "See [the backend](../../qrace-backend/README.md)."),
     ],
 )

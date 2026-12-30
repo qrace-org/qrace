@@ -304,9 +304,34 @@ impl Cloud {
         self,
         stop: impl Future<Output = ()> + Send + 'static,
     ) -> Result<(), StartError> {
+        let listener = self.listen().await?;
+        self.serve_on(listener, stop).await
+    }
+
+    /// Listens on the address that is configured. Whoever connects waits until the cloud is served there.
+    ///
+    /// # Errors
+    ///
+    /// Fails if it cannot listen on its address.
+    pub async fn listen(&self) -> Result<TcpListener, StartError> {
+        let address = self.shared.config.server.address;
+        TcpListener::bind(address)
+            .await
+            .map_err(|error| StartError::Listen(address, error))
+    }
+
+    /// Serves as [`serve`](Self::serve) does, on an address that is listened on already.
+    ///
+    /// # Errors
+    ///
+    /// Fails if it cannot serve there.
+    pub async fn serve_on(
+        self,
+        listener: TcpListener,
+        stop: impl Future<Output = ()> + Send + 'static,
+    ) -> Result<(), StartError> {
         let address = self.shared.config.server.address;
         let to_error = |error| StartError::Listen(address, error);
-        let listener = TcpListener::bind(address).await.map_err(to_error)?;
         tracing::info!("{} is served on {address}", self.shared.config.server.url);
         let service = self
             .router()

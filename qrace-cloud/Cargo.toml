@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/client", "crates/cloud", "crates/libs/*", "crates/services/*"]
+members = ["crates/client", "crates/cloud", "crates/interface/*", "crates/libs/*", "crates/services/*"]
 
 [workspace.package]
 version = "2027.1.0-rc.3"
@@ -12,14 +12,19 @@ publish = false
 
 [workspace.dependencies]
 axum = { version = "0.8", default-features = false, features = ["form", "http1", "http2", "json", "query", "tokio"] }
+cbindgen = { version = "0.29", default-features = false }
 chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }
+qrace-cloud = { path = "crates/cloud" }
 qrace-cloud-accounts = { path = "crates/services/accounts" }
+qrace-cloud-client = { path = "crates/client" }
 qrace-cloud-devices = { path = "crates/services/devices" }
 qrace-cloud-db = { path = "crates/libs/db" }
 qrace-cloud-jobs = { path = "crates/services/jobs" }
 qrace-cloud-notices = { path = "crates/services/notices" }
 qrace-cloud-test-login = { path = "crates/libs/test-login" }
 qrace-cloud-test-db = { path = "crates/libs/test-db" }
+# It writes the low layer of a wrapper from the C interface, and is no part of the library.
+qrace-control-bindgen = { path = "../qrace-control/crates/tools/bindgen" }
 serde = { version = "1", features = ["derive"] }
 # float_roundtrip: what a device measured is given to the last digit.
 serde_json = { version = "1", features = ["float_roundtrip"] }

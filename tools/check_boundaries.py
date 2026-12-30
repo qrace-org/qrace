@@ -36,6 +36,9 @@ ALLOWED = {
     "qrace-sdk": {"qrace-control"},
 }
 
+# What any component may use to build itself, by its name and its folder. It is no part of what is built.
+TOOLS = {"qrace-control-bindgen": "qrace-control/crates/tools/bindgen"}
+
 # The files that say what a component depends on. They alone may name the folder of another.
 MANIFESTS = ("Cargo.toml", "Cargo.lock", "pyproject.toml", "uv.lock")
 
@@ -95,7 +98,10 @@ def _check_manifest(file: Path, component: str, root: Path) -> list[str]:
     """Finds the dependencies of a manifest on a component that its own may not use."""
     problems = []
     manifest = tomllib.loads(file.read_text(encoding="utf-8"))
+    tools = {(root / folder).resolve() for folder in TOOLS.values()}
     for path in _find_dependencies(manifest, "path"):
+        if (file.parent / path).resolve() in tools:
+            continue
         used = _find_component(file.parent / path, root)
         if used is None:
             problems.append(f"{file.relative_to(root)}: depends on {path}, outside the repository")
@@ -103,7 +109,7 @@ def _check_manifest(file: Path, component: str, root: Path) -> list[str]:
             problems.append(f"{file.relative_to(root)}: {component} may not depend on {used}")
     for address in _find_dependencies(manifest, "git"):
         problems.append(f"{file.relative_to(root)}: depends on {address} by git")
-    for name in _find_dependency_names(manifest):
+    for name in _find_dependency_names(manifest) - TOOLS.keys():
         used = next((other for other in ALLOWED if other != GATHERER and f"{name}-".startswith(f"{other}-")), component)
         if used != component and used not in ALLOWED[component]:
             problems.append(f"{file.relative_to(root)}: {component} may not depend on {name}")
@@ -142,16 +148,16 @@ def _find_dependencies(table: dict, kind: str) -> list[str]:
     return found
 
 
-def _find_dependency_names(table: dict) -> list[str]:
+def _find_dependency_names(table: dict) -> set[str]:
     """Finds the names of all dependencies in a manifest, however deep."""
-    found = []
+    found = set()
     for key, value in table.items():
         if isinstance(value, dict):
             if key.endswith("dependencies"):
                 renamed = [one["package"] for one in value.values() if isinstance(one, dict) and "package" in one]
-                found.extend([*value, *renamed])
+                found.update([*value, *renamed])
             else:
-                found.extend(_find_dependency_names(value))
+                found.update(_find_dependency_names(value))
     return found
 
 
