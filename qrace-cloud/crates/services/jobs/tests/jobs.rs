@@ -51,7 +51,7 @@ async fn create(jobs: &Jobs, project_id: &str) -> Job {
         calibration_date: None,
         is_pulse_allowed: false,
     };
-    jobs.create(&new, 10).await.unwrap().0
+    jobs.create(&new, 10, i64::MAX).await.unwrap().0
 }
 
 #[tokio::test]

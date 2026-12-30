@@ -104,7 +104,7 @@ impl Courier {
             let message = "the job has its circuits already";
             return Err(JobError::Conflict(message.to_owned()));
         }
-        self.jobs.set_shape(&job.id, shape).await?;
+        self.jobs.set_shape(&job.id, shape, circuits.len()).await?;
         self.files.write_circuits(&job.id, circuits).await?;
         let (from, to) = (Delivery::Awaited, Delivery::Waiting);
         if !self.jobs.set_delivery(&job.id, from, to).await? {
@@ -136,15 +136,14 @@ impl Courier {
         let answer = self.links.ask(device, &asker, request).await?;
         match answer.status {
             200 => {
-                let data = if self.files.write_data(job_id, answer).await? {
-                    Data::Kept
+                if let Some(bytes) = self.files.write_data(job_id, answer).await? {
+                    self.jobs.set_data(job_id, Data::Kept, bytes).await
                 } else {
                     tracing::warn!("the job {job_id} measured more than is kept");
-                    Data::Missing
-                };
-                self.jobs.set_data(job_id, data).await
+                    self.jobs.set_data(job_id, Data::Missing, 0).await
+                }
             }
-            404 => self.jobs.set_data(job_id, Data::Missing).await,
+            404 => self.jobs.set_data(job_id, Data::Missing, 0).await,
             _ => {
                 answer.read_success().await?;
                 Err(DeviceError::Unreadable("it is no file".to_owned()).into())

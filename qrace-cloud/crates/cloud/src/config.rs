@@ -107,6 +107,11 @@ pub struct Limits {
     pub file_seconds: u64,
     /// The jobs of a project that may wait or run at once.
     pub open_jobs_per_project: u32,
+    /// What the files of a project's jobs may have together, in bytes. One that has more gets no further job until some are
+    /// deleted.
+    pub max_project_bytes: i64,
+    /// How far ahead a device can be booked, in days.
+    pub max_booking_days: u32,
 }
 
 /// Who is responsible for what the cloud holds about people. The law of many countries has them told.
@@ -240,6 +245,8 @@ impl Default for Limits {
             request_seconds: 60,
             file_seconds: 600,
             open_jobs_per_project: 100,
+            max_project_bytes: 10 * 1024 * 1024 * 1024,
+            max_booking_days: 30,
         }
     }
 }

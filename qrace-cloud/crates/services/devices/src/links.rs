@@ -36,7 +36,7 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc;
 use uuid::Uuid;
 
-use crate::error::DeviceError;
+use crate::error::{DeviceError, make_line};
 use crate::keys::CloudKey;
 
 /// How long a backend may say nothing: it sends a ping every 20 seconds.
@@ -181,7 +181,7 @@ impl Answer {
     /// Fails if the device refused what it was asked, or if the answer breaks off or is something else.
     pub async fn read_json<T: DeserializeOwned>(self) -> Result<T, DeviceError> {
         let body = self.read_success().await?;
-        serde_json::from_slice(&body).map_err(|error| DeviceError::Unreadable(error.to_string()))
+        serde_json::from_slice(&body).map_err(DeviceError::unreadable)
     }
 
     /// Reads the whole body, of a device that did what it was asked.
@@ -202,7 +202,7 @@ impl Answer {
         }
         Err(DeviceError::Refused {
             status: self.status,
-            detail: read_detail(&body),
+            detail: make_line(&read_detail(&body)),
         })
     }
 }

@@ -23,6 +23,10 @@ CREATE TABLE jobs (
     timestamps TEXT,
     -- The time it took of its project, in microseconds. Empty until it is known.
     qpu_us BIGINT,
+    -- When that became known.
+    charged_at BIGINT,
+    -- The length of its files here.
+    kept_bytes BIGINT NOT NULL DEFAULT 0,
     -- Where the file with its circuits is: awaited, waiting for the device, sent, or delivered.
     delivery TEXT NOT NULL,
     -- Where the file of what it measured is: none, remote, kept, or missing.
@@ -35,4 +39,5 @@ CREATE TABLE jobs (
 CREATE INDEX jobs_user_id ON jobs (user_id, created_at);
 CREATE INDEX jobs_project_id ON jobs (project_id, status);
 CREATE INDEX jobs_device ON jobs (device, status);
+CREATE INDEX jobs_charged_at ON jobs (device, charged_at);
 CREATE INDEX jobs_updated_at ON jobs (updated_at, id);

@@ -16,8 +16,8 @@ use chrono::{DateTime, TimeDelta, Utc};
 use qrace_cloud_accounts::{Projects, generate_secret, hash_secret};
 use qrace_cloud_db::Db;
 use qrace_cloud_db::time::{from_millis, to_millis};
-use sqlx::Row;
 use sqlx::any::AnyRow;
+use sqlx::{AnyConnection, Row};
 use tokio::sync::broadcast;
 use uuid::Uuid;
 
@@ -100,12 +100,17 @@ impl Jobs {
     }
 
     /// Creates a job, and gives the token that is for it alone, which is not kept. A project may have `max_open` jobs that
-    /// have not ended, and fewer when it has little time left.
+    /// have not ended, and fewer when it has little time left. It gets no further one once its files here have `max_bytes`.
     ///
     /// # Errors
     ///
     /// Fails if the project has too many, or is gone.
-    pub async fn create(&self, new: &NewJob<'_>, max_open: i64) -> Result<(Job, String), JobError> {
+    pub async fn create(
+        &self,
+        new: &NewJob<'_>,
+        max_open: i64,
+        max_bytes: i64,
+    ) -> Result<(Job, String), JobError> {
         let token = format!("{TOKEN_PREFIX}{}", generate_secret());
         let id = Uuid::new_v4().to_string();
         let now = to_millis(Utc::now());
@@ -115,6 +120,7 @@ impl Jobs {
             .bind(new.project_id)
             .execute(&mut *transaction)
             .await?;
+        check_room(&mut transaction, new.project_id, max_bytes).await?;
         let open = format!("(SELECT COUNT(*) FROM jobs WHERE project_id = $8 AND {HAS_NOT_ENDED})");
         let statement = format!(
             "INSERT INTO jobs (id, device, project_id, user_id, token_hash, calibration_date, is_pulse_allowed, status, \
@@ -219,7 +225,7 @@ impl Jobs {
     }
 
     /// Keeps what a device tells of one of its jobs, and takes the time that it ran from its project, once. A job that has
-    /// ended stays as it ended, and none ran for longer than it is there.
+    /// ended stays as it ended. All that a device ran since the job is there took no longer than that.
     ///
     /// # Errors
     ///
@@ -262,10 +268,11 @@ impl Jobs {
         .ok_or(JobError::NotFound("job"))?;
         let project_id: Option<String> = row.try_get("project_id")?;
         if let Some(seconds) = update.actual_duration.filter(|seconds| *seconds >= 0.0) {
-            let age = Utc::now() - from_millis(row.try_get("created_at")?);
-            let seconds = seconds.min(age.as_seconds_f64());
+            let created_at = row.try_get("created_at")?;
+            let left = get_time_left(&mut transaction, device, created_at).await?;
+            let seconds = seconds.min(left);
             let charged = sqlx::query(
-                "UPDATE jobs SET qpu_us = $1, updated_at = $2 WHERE id = $3 AND qpu_us IS NULL",
+                "UPDATE jobs SET qpu_us = $1, updated_at = $2, charged_at = $2 WHERE id = $3 AND qpu_us IS NULL",
             )
             .bind(to_microseconds(seconds))
             .bind(to_millis(Utc::now()))
@@ -327,29 +334,37 @@ impl Jobs {
         Ok(updated.rows_affected() > 0)
     }
 
-    /// Notes what the circuits of a job are like.
-    pub(crate) async fn set_shape(&self, id: &str, shape: &JobShape) -> Result<(), JobError> {
+    /// Notes what the circuits of a job are like, and the length of their file.
+    pub(crate) async fn set_shape(
+        &self,
+        id: &str,
+        shape: &JobShape,
+        bytes: usize,
+    ) -> Result<(), JobError> {
         sqlx::query(
-            "UPDATE jobs SET circuit_count = $1, shots = $2, meas_level = $3, meas_return = $4 WHERE id = $5",
+            "UPDATE jobs SET circuit_count = $1, shots = $2, meas_level = $3, meas_return = $4, kept_bytes = $5 \
+             WHERE id = $6",
         )
         .bind(shape.circuit_count)
         .bind(shape.shots)
         .bind(shape.meas_level)
         .bind(shape.meas_return.as_deref().map(drop_nul))
+        .bind(to_bigint(bytes))
         .bind(id)
         .execute(self.db.pool())
         .await?;
         Ok(())
     }
 
-    /// Notes where the file of what a job measured is.
+    /// Notes where the file of what a job measured is, and how many bytes of it are here.
     ///
     /// # Errors
     ///
     /// Fails if the database does.
-    pub async fn set_data(&self, id: &str, data: Data) -> Result<(), JobError> {
-        sqlx::query("UPDATE jobs SET data = $1 WHERE id = $2")
+    pub async fn set_data(&self, id: &str, data: Data, bytes: usize) -> Result<(), JobError> {
+        sqlx::query("UPDATE jobs SET data = $1, kept_bytes = kept_bytes + $2 WHERE id = $3")
             .bind(data.name())
+            .bind(to_bigint(bytes))
             .bind(id)
             .execute(self.db.pool())
             .await?;
@@ -501,6 +516,47 @@ fn read_job(row: &AnyRow) -> Result<Job, JobError> {
         created_at: from_millis(row.try_get("created_at")?),
         updated_at: from_millis(row.try_get("updated_at")?),
     })
+}
+
+/// Refuses a project whose files here have more than `max_bytes`.
+async fn check_room(
+    connection: &mut AnyConnection,
+    project_id: &str,
+    max_bytes: i64,
+) -> Result<(), JobError> {
+    let kept: i64 = sqlx::query_scalar(
+        "SELECT CAST(COALESCE(SUM(kept_bytes), 0) AS BIGINT) FROM jobs WHERE project_id = $1",
+    )
+    .bind(project_id)
+    .fetch_one(connection)
+    .await?;
+    if kept > max_bytes {
+        let message = "the files of the project's jobs have as many bytes as they may: delete jobs that are done with";
+        return Err(JobError::Conflict(message.to_owned()));
+    }
+    Ok(())
+}
+
+/// The seconds since a time in which a device has run no job, as far as is known.
+async fn get_time_left(
+    connection: &mut AnyConnection,
+    device: &str,
+    since: i64,
+) -> Result<f64, JobError> {
+    let charged: i64 = sqlx::query_scalar(
+        "SELECT CAST(COALESCE(SUM(qpu_us), 0) AS BIGINT) FROM jobs WHERE device = $1 AND charged_at >= $2",
+    )
+    .bind(device)
+    .bind(since)
+    .fetch_one(connection)
+    .await?;
+    let age = Utc::now() - from_millis(since);
+    Ok((age.as_seconds_f64() - to_seconds(charged)).max(0.0))
+}
+
+/// A length as the database has it.
+fn to_bigint(bytes: usize) -> i64 {
+    i64::try_from(bytes).unwrap_or(i64::MAX)
 }
 
 /// A text as PostgreSQL keeps it: every character but one.

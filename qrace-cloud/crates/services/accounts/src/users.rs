@@ -186,7 +186,7 @@ impl Users {
         Ok(rows.iter().map(read_user).collect::<Result<_, _>>()?)
     }
 
-    /// Changes what a user may do.
+    /// Changes what a user may do. Who is shut out loses every session and token, and signs in anew if let in again.
     ///
     /// # Errors
     ///
@@ -204,6 +204,15 @@ impl Users {
         .await?;
         if changed.rows_affected() == 0 {
             return Err(AccountError::NotFound("user"));
+        }
+        if change.is_active == Some(false) {
+            for table in ["sessions", "tokens"] {
+                let statement = format!("DELETE FROM {table} WHERE user_id = $1");
+                sqlx::query(sqlx::AssertSqlSafe(statement))
+                    .bind(id)
+                    .execute(&mut *transaction)
+                    .await?;
+            }
         }
         check_admin_is_left(&mut transaction).await?;
         transaction.commit().await?;

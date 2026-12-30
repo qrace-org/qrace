@@ -11,7 +11,7 @@
 // that they have been altered from the originals.
 
 use chrono::TimeDelta;
-use qrace_cloud_accounts::{AccountError, Sessions, UserChange};
+use qrace_cloud_accounts::{AccountError, Sessions, Tokens, UserChange};
 
 use crate::utils::{Accounts, get_identity};
 
@@ -88,6 +88,34 @@ async fn a_user_who_is_shut_out_gets_in_nowhere() {
         .sign_in(&get_identity("university", "ada@example.com"), false)
         .await;
     assert!(matches!(back, Err(AccountError::Refused(_))));
+}
+
+#[tokio::test]
+async fn a_user_who_is_let_in_again_has_no_session_or_token_from_before() {
+    let accounts = Accounts::create().await;
+    let sessions = Sessions::new(accounts.db.clone(), TimeDelta::hours(1));
+    let tokens = Tokens::new(accounts.db.clone());
+    let ada = accounts.add_user("ada@example.com").await;
+    accounts.add_user("root@example.com").await;
+    accounts
+        .users
+        .make_admins(&["root@example.com".to_owned()])
+        .await
+        .unwrap();
+    let session = sessions.begin(&ada).await.unwrap();
+    let lifetime = TimeDelta::hours(1);
+    let (_, token) = tokens.create(&ada, None, "laptop", lifetime).await.unwrap();
+
+    for is_active in [false, true] {
+        let change = UserChange {
+            is_active: Some(is_active),
+            ..Default::default()
+        };
+        accounts.users.change(&ada.id, &change).await.unwrap();
+    }
+
+    assert!(sessions.find_user(&session).await.unwrap().is_none());
+    assert!(tokens.find_owner(&token).await.unwrap().is_none());
 }
 
 #[tokio::test]

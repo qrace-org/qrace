@@ -104,6 +104,20 @@ async fn a_user_books_a_device_for_themselves() {
 }
 
 #[tokio::test]
+async fn nobody_books_a_device_far_ahead() {
+    let (shared, _link) = start().await;
+    let ada = shared.sign_in("ada").await;
+    let day = chrono::Utc::now() + chrono::TimeDelta::days(31);
+    let times = json!({"starts_at": day, "ends_at": day + chrono::TimeDelta::minutes(1)});
+
+    let path = format!("{LOKE}/bookings");
+    let answer = ada.change(Method::POST, &path, &times).await;
+
+    assert_eq!(answer.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(answer.body.contains("within 30 days"), "{}", answer.body);
+}
+
+#[tokio::test]
 async fn a_booking_that_the_device_refuses_is_refused_in_its_words() {
     let (shared, mut link) = start().await;
     let ada = shared.sign_in("ada").await;

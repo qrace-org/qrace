@@ -273,7 +273,7 @@ fn read_device(row: &AnyRow, is_linked: impl Fn(&str) -> bool) -> Result<Device,
 
 /// Reads the JSON of a column.
 fn read_json<T: serde::de::DeserializeOwned>(text: &str) -> Result<T, DeviceError> {
-    serde_json::from_str(text).map_err(|error| DeviceError::Unreadable(error.to_string()))
+    serde_json::from_str(text).map_err(DeviceError::unreadable)
 }
 
 /// The JSON for a column.

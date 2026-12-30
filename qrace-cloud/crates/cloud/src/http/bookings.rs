@@ -17,7 +17,7 @@ use std::sync::Arc;
 use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
-use chrono::{DateTime, SecondsFormat, Utc};
+use chrono::{DateTime, SecondsFormat, TimeDelta, Utc};
 use qrace_cloud_devices::Request;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -60,6 +60,8 @@ pub struct BookingRules {
     max_per_day: u64,
     /// How long, in seconds, the user may run nothing before the device runs jobs of others meanwhile.
     max_idle_time: u64,
+    /// How far ahead a booking may start, in days.
+    max_days_ahead: u32,
 }
 
 /// Which bookings to list.
@@ -170,6 +172,11 @@ pub async fn create_booking(
         let message = "a booking ends after it starts";
         return Err(ApiError::Invalid(message.to_owned()));
     }
+    let max_days = shared.config.limits.max_booking_days;
+    if new.starts_at > Utc::now() + TimeDelta::days(max_days.into()) {
+        let message = format!("a booking starts within {max_days} days");
+        return Err(ApiError::Invalid(message));
+    }
     // Or anyone who can sign in could keep a device from those who have time on it.
     if !shared.projects.has_time(&caller.user).await? {
         let message = "none of your projects has time left on the devices";
@@ -237,6 +244,7 @@ pub async fn get_booking_rules(
         max_length: rules.max_time_slot_length,
         max_per_day: rules.max_slots_per_day,
         max_idle_time: rules.max_idle_time,
+        max_days_ahead: shared.config.limits.max_booking_days,
     }))
 }
 

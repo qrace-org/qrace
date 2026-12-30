@@ -24,7 +24,7 @@ use axum::extract::{Path, State, WebSocketUpgrade};
 use axum::http::HeaderMap;
 use axum::response::Response;
 use qrace_cloud_db::DbError;
-use qrace_cloud_devices::{Calibration, DeviceError, Properties};
+use qrace_cloud_devices::{Calibration, DeviceError, Properties, make_line};
 use qrace_cloud_jobs::{JobError, JobUpdate, MAX_UPDATE};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -155,7 +155,10 @@ async fn answer_event(shared: &Shared, device: &str, text: &str) -> Result<Reply
         }),
         Err(JobError::Database(error)) if !error.is_of_value() => Err(error),
         Err(error) => {
-            tracing::warn!("{device}'s event {} is refused: {error}", event.name);
+            tracing::warn!(
+                "{device}'s event {} is refused: {error}",
+                make_line(&event.name)
+            );
             Ok(Reply::refuse(event.id, error.to_string()))
         }
     }
@@ -187,7 +190,7 @@ async fn handle_event(shared: &Shared, device: &str, event: &Event) -> Result<()
 
 /// Reads the data of an event.
 fn read_data<T: DeserializeOwned>(data: &RawValue) -> Result<T, DeviceError> {
-    serde_json::from_str(data.get()).map_err(|error| DeviceError::Unreadable(error.to_string()))
+    serde_json::from_str(data.get()).map_err(DeviceError::unreadable)
 }
 
 /// Refuses what a backend says of another's device.
@@ -195,7 +198,7 @@ fn check_name(device: &str, name: &str) -> Result<(), DeviceError> {
     if device == name {
         return Ok(());
     }
-    Err(DeviceError::Unreadable(format!(
+    Err(DeviceError::unreadable(format!(
         "it is of {name:?}, not of {device:?}"
     )))
 }

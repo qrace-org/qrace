@@ -23,7 +23,7 @@ mod links;
 mod properties;
 mod store;
 
-pub use error::DeviceError;
+pub use error::{DeviceError, make_line};
 pub use handshakes::Handshakes;
 pub use keys::{CloudKey, DeviceKey, KeyError};
 pub use links::{Answer, Asker, Links, Request};

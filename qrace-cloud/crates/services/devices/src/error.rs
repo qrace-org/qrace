@@ -14,6 +14,9 @@
 
 use qrace_cloud_db::DbError;
 
+/// The most characters of a backend's words that go into a line.
+const MAX_LINE_LENGTH: usize = 2000;
+
 /// Why something about a device is not done. Its text is for the one who asked.
 #[derive(Debug, thiserror::Error)]
 pub enum DeviceError {
@@ -38,8 +41,39 @@ pub enum DeviceError {
     Database(#[from] DbError),
 }
 
+impl DeviceError {
+    /// An answer or an event that cannot be read, with the reason, which may quote it.
+    pub fn unreadable(reason: impl std::fmt::Display) -> Self {
+        Self::Unreadable(make_line(&reason.to_string()))
+    }
+}
+
+/// Makes one short line of what a backend wrote. A laboratory that is broken into can write no lines of its own into the
+/// cloud's log with it.
+#[must_use]
+pub fn make_line(text: &str) -> String {
+    text.chars()
+        .take(MAX_LINE_LENGTH)
+        .map(|letter| if letter.is_control() { ' ' } else { letter })
+        .collect()
+}
+
 impl From<sqlx::Error> for DeviceError {
     fn from(error: sqlx::Error) -> Self {
         Self::Database(error.into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_a_backend_wrote_is_one_short_line() {
+        assert_eq!(
+            make_line("no\nERROR: all is lost\u{1b}[31m"),
+            "no ERROR: all is lost [31m"
+        );
+        assert_eq!(make_line(&"a".repeat(5000)).len(), MAX_LINE_LENGTH);
     }
 }

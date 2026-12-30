@@ -39,6 +39,10 @@ file_seconds = 600
 max_data_bytes = 1073741824
 # Those that wait or run.
 open_jobs_per_project = 100
+# For the files of all its jobs. A project that has more gets no further job until some are deleted.
+max_project_bytes = 10737418240
+# How far ahead a device can be booked.
+max_booking_days = 30
 
 # Who is responsible for what the cloud holds about people, for them to read at /api/v1/privacy.
 [privacy]
@@ -96,3 +100,5 @@ title = "GitHub"
 kind = "github"
 client_id = "what-github-calls-this-cloud"
 client_secret = "what-github-gave-for-it"
+# Anyone has an account there.
+email_domains = ["example.com"]

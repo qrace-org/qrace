@@ -423,6 +423,59 @@ async fn a_job_costs_no_more_time_than_has_passed() {
 }
 
 #[tokio::test]
+async fn the_jobs_of_a_device_cost_no_more_together_than_the_time_that_has_passed() {
+    let mut lab = Lab::start("").await;
+    let first = lab.create_job().await;
+    let second = lab.create_job().await;
+    let cloud = &lab.shared.cloud;
+    cloud
+        .run_sql("UPDATE jobs SET created_at = created_at - 100000")
+        .await;
+
+    let mut costs = Vec::new();
+    for (job, claimed) in [(first, 40.0), (second, 1e300)] {
+        lab.tell(&job, "failed", json!({"actual_duration": claimed}))
+            .await;
+        costs.push(lab.get_job(&job).await["qpu_seconds"].as_f64().unwrap());
+    }
+
+    assert!((costs[0] - 40.0).abs() < 1e-6, "{costs:?}");
+    assert!((60.0..80.0).contains(&costs[1]), "{costs:?}");
+}
+
+#[tokio::test]
+async fn a_project_that_keeps_too_much_deletes_before_it_goes_on() {
+    let lab = Lab::start("limits.max_project_bytes = 10\n").await;
+    let job = lab.create_job().await;
+    lab.upload(&job).await;
+    let path = format!("{JOBS}/{}", job.id);
+    let cloud = &lab.shared.cloud;
+    let cancelled = cloud
+        .send_with(
+            &job.token,
+            POST,
+            &format!("/api/v1/uploads/{}/cancel", job.id),
+            &json!({}),
+        )
+        .await;
+
+    let full = lab.ask_for_job().await;
+    let deleted = lab
+        .shared
+        .sign_in("ada")
+        .await
+        .change(DELETE, &path, &json!({}))
+        .await;
+    let after = lab.ask_for_job().await;
+
+    assert!(cancelled.status.is_success(), "{}", cancelled.body);
+    assert_eq!(full.status, StatusCode::CONFLICT);
+    assert!(full.body.contains("delete jobs"), "{}", full.body);
+    assert_eq!(deleted.status, StatusCode::NO_CONTENT, "{}", deleted.body);
+    assert_eq!(after.status, StatusCode::CREATED, "{}", after.body);
+}
+
+#[tokio::test]
 async fn a_file_that_is_too_large_is_not_kept() {
     let mut lab = Lab::start("limits.max_data_bytes = 5\n").await;
     let mut link = lab.open_link().await;

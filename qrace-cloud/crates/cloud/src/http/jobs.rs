@@ -243,8 +243,10 @@ pub async fn create_job(
         calibration_date: new.calibration_date.as_deref(),
         is_pulse_allowed: project.is_pulse_allowed,
     };
-    let max_open = shared.config.limits.open_jobs_per_project;
-    let (job, access_token) = shared.jobs.create(&new, max_open.into()).await?;
+    let limits = &shared.config.limits;
+    let max_open = limits.open_jobs_per_project.into();
+    let max_bytes = limits.max_project_bytes;
+    let (job, access_token) = shared.jobs.create(&new, max_open, max_bytes).await?;
     let created = CreatedJob {
         job_id: job.id,
         upload_url: shared.get_url("/uploads"),

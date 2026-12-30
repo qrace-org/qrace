@@ -31,6 +31,9 @@ use crate::error::{ApiError, ErrorBody};
 /// How long a browser keeps the state of a login. The cloud decides whether it is still good.
 const LOGIN_LIFETIME: TimeDelta = TimeDelta::minutes(15);
 
+/// The longest address that a login may lead to. The cloud keeps it for whoever asks, signed in or not.
+const MAX_ADDRESS_LENGTH: usize = 2000;
+
 /// A way to sign in.
 #[derive(Debug, Serialize, ToSchema)]
 pub struct Provider {
@@ -183,7 +186,8 @@ pub async fn log_out(
 fn check_own_address(shared: &Shared, address: &str) -> Result<(), ApiError> {
     let own = &shared.config.server.url;
     // As a browser reads it, to which `//host` and `/\host` are other sites.
-    let is_own = address.starts_with('/')
+    let is_own = address.len() <= MAX_ADDRESS_LENGTH
+        && address.starts_with('/')
         && own
             .join(address)
             .is_ok_and(|url| url.origin() == own.origin());
@@ -191,7 +195,7 @@ fn check_own_address(shared: &Shared, address: &str) -> Result<(), ApiError> {
         Ok(())
     } else {
         Err(ApiError::Invalid(
-            "return_to is an address on this cloud, as /jobs".to_owned(),
+            "return_to is a short address on this cloud, as /jobs".to_owned(),
         ))
     }
 }

@@ -58,6 +58,7 @@ async fn a_login_leads_to_no_other_site() {
         "/%5Cevil.example",
         "jobs",
         "/%09/evil.example",
+        &format!("/{}", "a".repeat(2000)),
     ] {
         let answer = shared
             .cloud

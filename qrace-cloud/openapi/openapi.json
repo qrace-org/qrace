@@ -3483,9 +3483,16 @@
           "min_length",
           "max_length",
           "max_per_day",
-          "max_idle_time"
+          "max_idle_time",
+          "max_days_ahead"
         ],
         "properties": {
+          "max_days_ahead": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How far ahead a booking may start, in days.",
+            "minimum": 0
+          },
           "max_idle_time": {
             "type": "integer",
             "format": "int64",

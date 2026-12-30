@@ -75,22 +75,27 @@ impl JobFiles {
         finish(file, &part, &path).await
     }
 
-    /// Keeps what a job measured, piece by piece as its device sends it, and gives whether it was short enough.
+    /// Keeps what a job measured, piece by piece as its device sends it, and gives its length. It gives none, and keeps no
+    /// file, if it is too long.
     ///
     /// # Errors
     ///
     /// Fails if it cannot be written, or if the answer breaks off, which leaves no file.
-    pub async fn write_data(&self, job_id: &str, answer: Answer) -> Result<bool, JobError> {
+    pub async fn write_data(
+        &self,
+        job_id: &str,
+        answer: Answer,
+    ) -> Result<Option<usize>, JobError> {
         let path = self.data_of(job_id);
         let part = path.with_extension("part");
         let mut file = File::create(&part).await?;
         let written = write_pieces(&mut file, answer, self.max_data_bytes).await;
-        if !matches!(written, Ok(true)) {
+        if !matches!(written, Ok(Some(_))) {
             fs::remove_file(&part).await?;
             return written;
         }
         finish(file, &part, &path).await?;
-        Ok(true)
+        written
     }
 
     /// Removes the files of a job, as far as it has any.
@@ -112,21 +117,21 @@ impl JobFiles {
     }
 }
 
-/// Writes the body of an answer as it comes, and gives whether it had at most `max_bytes`.
+/// Writes the body of an answer as it comes, and gives its length, or none if it has more than `max_bytes`.
 async fn write_pieces(
     file: &mut File,
     mut answer: Answer,
     max_bytes: usize,
-) -> Result<bool, JobError> {
+) -> Result<Option<usize>, JobError> {
     let mut length = 0;
     while let Some(piece) = answer.read_piece().await? {
         length += piece.len();
         if length > max_bytes {
-            return Ok(false);
+            return Ok(None);
         }
         file.write_all(&piece).await?;
     }
-    Ok(true)
+    Ok(Some(length))
 }
 
 /// Gives a file its name once it is whole and on the disk.
