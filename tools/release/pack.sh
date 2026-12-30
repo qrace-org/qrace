@@ -80,8 +80,8 @@ for archive in "$folder"/libraries-*.tar.gz; do
 done
 export QRACE_KEEPS_LIBRARIES=1
 
-components="sdk control tuner"
-# The other two modules of Go have no package yet.
+components="sdk control tuner cloud"
+# The other modules of Go have no package yet.
 [ "$language" != go ] || components=sdk
 for component in $components; do
     package=$(build_package "$component")

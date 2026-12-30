@@ -14,7 +14,7 @@
 
 uv run --project tools tools/release/check_notices.py <folder of the packages>
 
-The installers of the backend are looked into by check-deb.sh and check-pkg.sh.
+The installers are looked into by check-deb.sh and check-pkg.sh.
 """
 
 import io

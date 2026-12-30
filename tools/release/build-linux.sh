@@ -12,7 +12,7 @@
 # that they have been altered from the originals.
 
 # Runs build.sh on Linux in the image that Python's packages are built in, whose glibc is old: what it builds runs on
-# that glibc and on every later one. Then it makes the backend's package for Debian and Ubuntu.
+# that glibc and on every later one. Then it makes the packages of the backend and the cloud for Debian and Ubuntu.
 #
 #   tools/release/build-linux.sh <folder>
 
@@ -46,3 +46,4 @@ export VERSION ARCH
 rm -f dist/*.deb
 pkg/package.sh deb
 cp dist/*.deb "$folder/packages"
+cp "$("$root_dir/qrace-cloud/pkg/package.sh")" "$folder/packages"

@@ -1,4 +1,6 @@
 /target/
+/build/
+/dist/
 *.db
 *.db-shm
 *.db-wal
@@ -25,6 +27,8 @@
 /bindings/javascript/native/
 /bindings/javascript/node_modules/
 /bindings/javascript/packages/
+/bindings/python/packages/
+/bindings/python/qrace.cloud._native.data/
 /bindings/r/native/
 /bindings/r/packages/
 /bindings/ruby/native/

@@ -35,7 +35,7 @@ build_wheels() {
 }
 
 build_cpp_packages() {
-    for component in sdk control tuner; do
+    for component in sdk control tuner cloud; do
         archive=$("qrace-$component/bindings/cpp/scripts/build-package.sh")
         cp "$archive" "$folder/packages"
     done

@@ -27,5 +27,6 @@ cp "$(qrace-sdk/bindings/python/scripts/build-package.sh)" "$folder"
 for component in control tuner; do
     uv build --wheel --out-dir "$folder" "qrace-$component/bindings/python"
 done
+cp "$(qrace-cloud/bindings/python/scripts/build-package.sh)" "$folder"
 cd qrace-backend
 pkg/wheel.sh "$folder"

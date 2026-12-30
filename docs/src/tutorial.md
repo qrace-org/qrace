@@ -65,7 +65,7 @@ qrace backend provision sim_2q --device sim_2q --folder .
 The new folder `sim_2q` holds its settings, its chip and a key for you. Start it in another terminal, in the same folder
 and with the same environment active:
 
-```shell,background
+```shell,background,port-8010
 qrace backend start --host 127.0.0.1 --env-file sim_2q/backend.env
 ```
 

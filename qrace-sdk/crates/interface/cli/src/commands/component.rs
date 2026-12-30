@@ -21,7 +21,7 @@ use std::process::Command;
 use crate::arguments::refuse;
 
 /// The components there are, for which a missing program can be explained.
-const COMPONENTS: [&str; 1] = ["backend"];
+const COMPONENTS: [&str; 2] = ["backend", "cloud"];
 
 /// Starts the component that the first word names with the words after it. The component takes
 /// the place of this program, so that signals and the status it ends with are its own.

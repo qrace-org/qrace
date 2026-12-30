@@ -22,12 +22,13 @@ from importlib import metadata
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+import qrace.cloud
 import qrace.control
 import qrace.tuner
 import qrace.twin
 from qrace import Backend, Job, JobData, Measurement, Provider, QraceError, QuantumCircuit, transpile
 
-PACKAGES = ["qrace", "qrace-control", "qrace-tuner", "qrace-backend"]
+PACKAGES = ["qrace", "qrace-control", "qrace-tuner", "qrace-backend", "qrace-cloud"]
 
 # How long the backend may take to start.
 START_TIMEOUT = 60
@@ -38,7 +39,7 @@ def main(address: str, key_file: str) -> None:
     versions = {package: metadata.version(package) for package in PACKAGES}
     print(versions)
     assert len(set(versions.values())) == 1, "the packages are not of one version"
-    print([module.__name__ for module in (qrace.control, qrace.twin, qrace.tuner)])
+    print([module.__name__ for module in (qrace.control, qrace.twin, qrace.tuner, qrace.cloud)])
 
     backend = wait_for_backend(Provider.with_key(address, "me", key_file), "sim_2q")
     circuit = QuantumCircuit(2).h(0).cx(0, 1).measure_all()

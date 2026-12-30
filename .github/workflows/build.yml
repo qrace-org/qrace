@@ -47,7 +47,7 @@ jobs:
         run: |
           command -v pkg-config || sudo apt-get install -y pkg-config
           tools/release/check-cpp.sh dist/packages
-      - name: Try the backend's installer
+      - name: Try the installers
         run: |
           case "$RUNNER_OS" in
             Linux) tools/release/check-deb.sh dist/packages/*.deb ;;
