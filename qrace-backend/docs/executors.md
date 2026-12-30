@@ -111,7 +111,8 @@ MSS says whether they may be pulse-level; for a registered client its entry says
 
 The answer is 200 with `{"faults": [...]}`, empty if an upload of the circuits would be taken. Each fault has the fields of
 the `detail` above. There is at most one for each circuit; if every circuit is fine and the job is not, as for its
-pulses, there is one whose `circuit_index` is `null`.
+pulses, there is one whose `circuit_index` is `null`. Checks are done one after the other on a thread of their own, so
+uploads do not wait for them.
 
 What depends on the calibration, as a gate on an uncalibrated qubit or a CZ whose coupler is
 not calibrated, is checked in preprocessing only: a job may wait in the queue, as behind a

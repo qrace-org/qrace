@@ -103,7 +103,7 @@ async fn check_job(api: &Api, device: &Device, request: &Request) -> Result<Repl
         client.map_or(file.is_pulse_allowed, |(client, _)| client.is_pulse_allowed);
     let config = Arc::clone(&device.backend_config);
     let errors = api
-        .circuits
+        .checks
         .run(move || find_faults(&config, &file.params, is_pulse_allowed))
         .await
         .map_err(|error| ApiError::Internal(error.to_string()))?;
