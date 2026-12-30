@@ -1,6 +1,6 @@
 # Fitting
 
-`qrace-tuner-fit` is the part of lmfit the nodes use, and knows nothing of nodes or instruments.
+`qrace_tuner::fit` is the part of lmfit the nodes use, and knows nothing of nodes or instruments.
 
 ```rust
 use qrace_tuner::fit::least_squares::{self, Parameter};

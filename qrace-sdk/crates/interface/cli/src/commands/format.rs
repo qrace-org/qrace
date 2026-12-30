@@ -54,7 +54,7 @@ impl Program<'_> {
 
 fn read_program(file: &str) -> Result<Program<'_>, String> {
     let text = read_text(file)?;
-    let formatted = qrace_sdk::format_qasm(&text).map_err(|error| describe(file, &error))?;
+    let formatted = qrace::format_qasm(&text).map_err(|error| describe(file, &error))?;
     Ok(Program {
         file,
         text,

@@ -7,19 +7,21 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-qrace-control-dataset.workspace = true
-qrace-control-error.workspace = true
-qrace-control-gates.workspace = true
-qrace-control-qasm.workspace = true
-qrace-control-qblox.workspace = true
-qrace-control-schedule.workspace = true
-qrace-control-spirack.workspace = true
+npyz.workspace = true
+num-complex.workspace = true
+serde.workspace = true
+serde_json = { workspace = true, features = ["raw_value"] }
+serial2.workspace = true
+yaml_serde.workspace = true
+zip.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+rustix.workspace = true
 
 [dev-dependencies]
-num-complex.workspace = true
-qrace-control-emulator.workspace = true
-qrace-twin.workspace = true
-serde_json.workspace = true
+# By its folder alone, as the twin's tests need this crate: on crates.io neither asks for the other.
+qrace-twin = { path = "../../twin/twin" }
+tempfile.workspace = true
 
 [lints]
 workspace = true

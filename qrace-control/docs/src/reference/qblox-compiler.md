@@ -37,7 +37,7 @@ fn main() -> qrace_control::Result<()> {
 emulator or a cluster:
 
 ```sh
-cargo run -p qrace-control-emulator -- qblox --module 2=qcm-rf --module 4=qrm-rf
+cargo run -p qrace-twin --bin qrace-control-emulator -- qblox --module 2=qcm-rf --module 4=qrm-rf
 cargo run --example run_schedule -- 127.0.0.1:5025 \
     crates/interface/rust/examples/data/schedule.json crates/interface/rust/examples/data/hardware_config.json
 ```
@@ -733,7 +733,7 @@ its own does.
 
 ## How it is checked
 
-`crates/instruments/qblox/tests/fixtures` holds schedules with what `qblox-scheduler` compiled them
+`crates/interface/rust/tests/qblox/fixtures` holds schedules with what `qblox-scheduler` compiled them
 to, or the fact that it refused them. The tests compare programs line by line, waveforms and
 weights sample by sample, and the settings. `tests/reference/qblox_compile_fixtures.py`
 regenerates the fixtures; see [Contributing](../../../CONTRIBUTING.md).

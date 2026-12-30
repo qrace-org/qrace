@@ -5,7 +5,7 @@
 [`draw_histogram_svg`](#a-histogram-of-counts) draws what a run counted.
 
 ```rust
-use qrace_sdk::{DrawOptions, QuantumCircuit, draw};
+use qrace::{DrawOptions, QuantumCircuit, draw};
 
 let mut circuit = QuantumCircuit::new(2, 2)?;
 circuit.h(0)?;
@@ -103,7 +103,7 @@ q: ┤ H ├┤ H ├┤ H ├»
 `mpl` drawing does.
 
 ```rust
-use qrace_sdk::{QuantumCircuit, SvgOptions, draw_svg};
+use qrace::{QuantumCircuit, SvgOptions, draw_svg};
 
 let mut circuit = QuantumCircuit::new(2, 2)?;
 circuit.h(0)?;
@@ -114,7 +114,7 @@ let svg = draw_svg(&circuit, &SvgOptions::default())?;
 // Write `svg` to a file, bell.svg, or put it in a page.
 ```
 
-{{#include ../../../crates/drawing/diagram/tests/snapshots/bell.svg}}
+{{#include ../../../crates/interface/rust/tests/diagram/snapshots/bell.svg}}
 
 What is in each column is what the text drawing has in it: the two are laid out by the same code.
 
@@ -149,7 +149,7 @@ Angles, conditions, and gates under modifiers, are written as in the text drawin
 A circuit of more columns than the fold goes on in a row below, as the text drawing goes on below. Each wire of
 a row that goes on ends with `»`, and each wire of the row that follows starts with `«`.
 
-{{#include ../../../crates/drawing/diagram/tests/snapshots/folded.svg}}
+{{#include ../../../crates/interface/rust/tests/diagram/snapshots/folded.svg}}
 
 `scale` changes the `width` and the `height` of the drawing only. Its `viewBox` and all that is in it stay as
 they are, so a page can also size the drawing itself.
@@ -168,7 +168,7 @@ the next, which is how a box is made to fit its label.
 the paper and without colours.
 
 ```rust
-use qrace_sdk::{LatexOptions, QuantumCircuit, draw_latex};
+use qrace::{LatexOptions, QuantumCircuit, draw_latex};
 
 let mut circuit = QuantumCircuit::new(2, 2)?;
 circuit.h(0)?;
@@ -180,7 +180,7 @@ let latex = draw_latex(&circuit, &LatexOptions::default())?;
 ```
 
 ```latex
-{{#include ../../../crates/drawing/diagram/tests/snapshots/bell.tex}}
+{{#include ../../../crates/interface/rust/tests/diagram/snapshots/bell.tex}}
 ```
 
 - **The file compiles as it is**, to a PDF as large as the drawing, which a paper includes as a figure.
@@ -209,13 +209,13 @@ paper has room for about 6.
 its count.
 
 ```rust
-use qrace_sdk::{HistogramOptions, SimulationOptions, draw_histogram_svg, simulate};
+use qrace::{HistogramOptions, SimulationOptions, draw_histogram_svg, simulate};
 
 let result = simulate(&circuit, &SimulationOptions::default())?;
 let svg = draw_histogram_svg(&result.counts, &HistogramOptions::default());
 ```
 
-{{#include ../../../crates/drawing/diagram/tests/snapshots/histogram.svg}}
+{{#include ../../../crates/interface/rust/tests/diagram/snapshots/histogram.svg}}
 
 It draws any `BTreeMap<String, u64>`, so counts from elsewhere are drawn as well. A map of nothing is a chart
 with its axis and no bar.
@@ -246,7 +246,7 @@ Where the bars are too near for the counts above them, the counts are left out, 
 high a bar is.
 
 <div style="overflow-x: auto">
-{{#include ../../../crates/drawing/diagram/tests/snapshots/histogram_of_64_keys.svg}}
+{{#include ../../../crates/interface/rust/tests/diagram/snapshots/histogram_of_64_keys.svg}}
 </div>
 
 The file is as that of a circuit: one `<svg>` element that needs nothing else.

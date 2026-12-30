@@ -10,9 +10,11 @@ publish = false
 [[bin]]
 name = "qrace"
 path = "src/main.rs"
+# The library has the same name, and its documentation goes to the same place.
+doc = false
 
 [dependencies]
-qrace-sdk.workspace = true
+qrace.workspace = true
 clap.workspace = true
 clap_complete.workspace = true
 clap_mangen.workspace = true

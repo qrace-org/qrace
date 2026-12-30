@@ -35,7 +35,7 @@ for component in control tuner sdk cloud; do
     cargo vendor --quiet --locked --manifest-path "$root_dir/qrace-$component/Cargo.toml" --versioned-dirs --no-delete \
         "$crates_dir" > /dev/null
 done
-for folder in qrace-control qrace-tuner qrace-sdk qrace-cloud qrace; do
+for folder in qrace-control qrace-tuner qrace-cloud qrace-sdk; do
     # The lock file of a package would name the versions on crates.io, where this one is not yet.
     cargo package --quiet --workspace --allow-dirty --no-verify --exclude-lockfile \
         --manifest-path "$root_dir/$folder/Cargo.toml" --target-dir "$work_dir/packed"
@@ -44,8 +44,9 @@ for package in "$work_dir"/packed/package/*-"$version".crate; do
     unpack_crate "$package"
 done
 
-mkdir -p "$work_dir/program/src" "$work_dir/program/.cargo"
-cp -R "$root_dir/qrace/tests" "$root_dir/qrace-cloud/crates/client/examples" "$work_dir/program"
+mkdir -p "$work_dir/program/src" "$work_dir/program/tests" "$work_dir/program/.cargo"
+cp -R "$root_dir/qrace-sdk/crates/interface/rust/tests/together" "$work_dir/program/tests"
+cp -R "$root_dir/qrace-cloud/crates/client/examples" "$work_dir/program"
 touch "$work_dir/program/src/lib.rs"
 cd "$work_dir/program"
 cat > .cargo/config.toml <<END

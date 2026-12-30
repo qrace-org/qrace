@@ -189,7 +189,7 @@ be calibrated again, and the tune goes over its nodes again from the first.
   each axis. It is a plain struct; there is no xarray to lean on.
 - **A fit** is a value and its error. An analysis that cannot fit says so, and the element is marked not
   calibrated: it never stores a number it does not trust.
-- **The fitting layer** is one crate, usable alone: a model (a function, its parameters, their first guess
+- **The fitting layer** is one module, `fit`, usable alone: a model (a function, its parameters, their first guess
   from the data and their bounds), least squares by Levenberg-Marquardt, and each parameter's error from the
   covariance. This is the part of `lmfit` the nodes use. Unlike lmfit, a fit is restarted where it stopped
   until its chi-square stops falling, since MINPACK stops short of the minimum in a flat valley. The models are tergite-tuner's: a resonator's dip, a
@@ -232,8 +232,7 @@ One Cargo workspace. A crate depends only on those listed above it.
 
 | Crate | Folder | Does | Knows nothing of |
 | --- | --- | --- | --- |
-| `qrace-tuner-fit` | `crates/libs/fit` | Models, least squares, discriminant analysis, and qrace-control's datasets | Nodes, instruments |
-| `qrace-tuner` | `crates/tuner` | The public Rust API: the session, the device state and its file, the nodes, the graph, running and analysing | The C ABI |
+| `qrace-tuner` | `crates/tuner` | The public Rust API: the session, the device state and its file, the nodes, the graph, running and analysing. Its module `fit` has the models, least squares, discriminant analysis and qrace-control's datasets, and knows nothing of nodes or instruments | The C ABI |
 | `qrace-tuner-ffi` | `crates/interface/c` | The C ABI and its generated header | |
 
 `qrace-tuner` uses the public API of the `qrace-control` crate only: what any caller has. A thing it needs
@@ -288,7 +287,7 @@ In Go it reaches the tuner's library as JSON, since the two libraries share no m
 
 - **Calls block.** A session is used by one thread at a time; `stop` is the one exception.
 - **A session closes what it opened**, however a run ends, and never an instrument it was lent.
-- **Errors are one type** in each crate, carrying a kind and a message; the fitting crate's and qrace-control's
+- **Errors are one type** in each crate, carrying a kind and a message; the fitting layer's and qrace-control's
   become the tuner's and keep their kind.
 - **It never takes over its host**: it does not exit the process, print, install signal handlers, keep
   global state, or write anywhere the caller did not name.

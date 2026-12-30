@@ -15,7 +15,7 @@
 use std::ffi::{CString, c_char};
 use std::time::Duration;
 
-use qrace_sdk::{Complex64, Job, JobResult, JobStatus, MeasLevel, Result};
+use qrace::{Complex64, Job, JobResult, JobStatus, MeasLevel, Result};
 
 use crate::arrays::set_array;
 use crate::counts::QraceCounts;

@@ -12,7 +12,7 @@
 
 //! Arrays the caller passes in, each with how many values it has.
 
-use qrace_sdk::Result;
+use qrace::Result;
 
 use crate::error::{get_invalid, get_null_error};
 

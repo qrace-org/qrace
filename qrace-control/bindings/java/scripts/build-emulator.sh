@@ -16,4 +16,4 @@
 set -eu
 
 java_dir=$(cd "$(dirname "$0")/.." && pwd)
-cargo build --release --locked --package qrace-control-emulator --manifest-path "$java_dir/../../Cargo.toml"
+cargo build --release --locked --package qrace-twin --bin qrace-control-emulator --manifest-path "$java_dir/../../Cargo.toml"

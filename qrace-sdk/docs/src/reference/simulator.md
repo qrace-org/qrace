@@ -4,7 +4,7 @@
 each is its matrix. [Noise](#noise) is asked for.
 
 ```rust
-use qrace_sdk::{QuantumCircuit, SimulationOptions, simulate};
+use qrace::{QuantumCircuit, SimulationOptions, simulate};
 
 let mut circuit = QuantumCircuit::new(2, 2)?;
 circuit.h(0)?;
@@ -62,7 +62,7 @@ A `NoiseModel` says what goes wrong with a qubit, and how often. Each shot is on
 happens in it or does not, by chance, so many shots count as noisy qubits would.
 
 ```rust
-use qrace_sdk::{NoiseModel, Relaxation, SimulationOptions};
+use qrace::{NoiseModel, Relaxation, SimulationOptions};
 
 let noise = NoiseModel {
     depolarizing: 0.001,
@@ -104,7 +104,7 @@ of Aer's number for two qubits, for the same reason.
 Qubits differ, and so do gates. A `LocalNoise` names some of them, and has a `NoiseModel` for them:
 
 ```rust
-use qrace_sdk::{LocalNoise, NoiseModel};
+use qrace::{LocalNoise, NoiseModel};
 
 let bad_qubit = NoiseModel { depolarizing: 0.01, readout_1_as_0: 0.1, ..NoiseModel::default() };
 let bad_pair = NoiseModel { depolarizing_pair: 0.05, ..NoiseModel::default() };
@@ -195,7 +195,7 @@ degrees with a control. Its state is kept as its stabilizers, the Pauli strings 
 Error correcting codes and entangled states of hundreds of qubits are such circuits.
 
 ```rust
-use qrace_sdk::{QuantumCircuit, SimulationOptions, simulate};
+use qrace::{QuantumCircuit, SimulationOptions, simulate};
 
 let mut circuit = QuantumCircuit::new(500, 0)?;
 circuit.h(0)?;

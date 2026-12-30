@@ -23,18 +23,18 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# The component that gathers the others for the users of Rust. The crates of all start with its name.
-GATHERER = "qrace"
-
 # The components that each may depend on. The backend, the cloud and the SDK meet over the network only.
 ALLOWED = {
-    GATHERER: {"qrace-control", "qrace-tuner", "qrace-cloud", "qrace-sdk"},
     "qrace-control": set(),
     "qrace-tuner": {"qrace-control"},
     "qrace-backend": {"qrace-control", "qrace-tuner"},
     "qrace-cloud": set(),
     "qrace-sdk": {"qrace-control"},
 }
+
+# The crate that gathers the components for the users of Rust, each behind a feature, and what it alone may depend on.
+GATHERER = "qrace-sdk/crates/interface/rust/Cargo.toml"
+GATHERED = {"qrace-tuner", "qrace-cloud"}
 
 # What any component may use to build itself, by its name and its folder. It is no part of what is built.
 TOOLS = {"qrace-control-bindgen": "qrace-control/crates/tools/bindgen"}
@@ -100,6 +100,7 @@ def check_boundaries(root: Path) -> list[str]:
 def _check_manifest(file: Path, component: str, root: Path) -> list[str]:
     """Finds the dependencies of a manifest on a component that its own may not use."""
     problems = []
+    allowed = ALLOWED[component] | (GATHERED if file == root / GATHERER else set())
     manifest = tomllib.loads(file.read_text(encoding="utf-8"))
     tools = {(root / folder).resolve() for folder in TOOLS.values()}
     for path in _find_dependencies(manifest, "path"):
@@ -108,13 +109,13 @@ def _check_manifest(file: Path, component: str, root: Path) -> list[str]:
         used = _find_component(file.parent / path, root)
         if used is None:
             problems.append(f"{file.relative_to(root)}: depends on {path}, outside the repository")
-        elif used in ALLOWED and used != component and used not in ALLOWED[component]:
+        elif used in ALLOWED and used != component and used not in allowed:
             problems.append(f"{file.relative_to(root)}: {component} may not depend on {used}")
     for address in _find_dependencies(manifest, "git"):
         problems.append(f"{file.relative_to(root)}: depends on {address} by git")
     for name in _find_dependency_names(manifest) - TOOLS.keys():
-        used = next((other for other in ALLOWED if other != GATHERER and f"{name}-".startswith(f"{other}-")), component)
-        if used != component and used not in ALLOWED[component]:
+        used = next((other for other in ALLOWED if f"{name}-".startswith(f"{other}-")), component)
+        if used != component and used not in allowed:
             problems.append(f"{file.relative_to(root)}: {component} may not depend on {name}")
     for path in _find_own_paths(manifest):
         if _find_component(file.parent / path, root) != component:

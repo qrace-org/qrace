@@ -14,7 +14,7 @@
 
 use std::ptr;
 
-use qrace_sdk::Result;
+use qrace::Result;
 
 use crate::error::{QraceStatus, get_null_error, run};
 

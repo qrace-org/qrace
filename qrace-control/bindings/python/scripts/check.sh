@@ -16,6 +16,6 @@
 set -eu
 
 cd "$(dirname "$0")/.."
-cargo build --release --locked --package qrace-control-emulator --manifest-path ../../Cargo.toml
+cargo build --release --locked --package qrace-twin --bin qrace-control-emulator --manifest-path ../../Cargo.toml
 export QRACE_CONTROL_EMULATOR="${CARGO_TARGET_DIR:-$(cd ../.. && pwd)/target}/release/qrace-control-emulator"
 uv run --locked --python 3.12 pytest

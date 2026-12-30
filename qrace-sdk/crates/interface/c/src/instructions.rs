@@ -15,8 +15,8 @@
 
 use std::ffi::{CString, c_char};
 
-use qrace_sdk::Result;
-use qrace_sdk::evaluator::Instruction;
+use qrace::Result;
+use qrace::evaluator::Instruction;
 
 use crate::arrays::set_array;
 use crate::circuit::QraceQuantumCircuit;

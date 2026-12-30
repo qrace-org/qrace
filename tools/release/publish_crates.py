@@ -10,13 +10,13 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-"""Publishes the Rust crates to crates.io, but for those that are there already.
+"""Publishes the four Rust crates to crates.io, but for those that are there already.
 
 uv run --project tools tools/release/publish_crates.py [<checkout> [<component>...]]
 
 It needs a token in CARGO_REGISTRY_TOKEN, and publishes this checkout unless it is given another one, such as that of a
-tag, and all components unless it is given some, such as qrace-cloud. crates.io takes five new crates at once and then one
-every ten minutes, so the first release takes hours: this waits as long as crates.io says. If it is stopped, run it again.
+tag, and all components unless it is given some, such as qrace-tuner. If crates.io says that it has had enough for now,
+this waits as long as it says. If it is stopped, run it again.
 See https://crates.io/docs/rate-limits.
 """
 
@@ -33,7 +33,7 @@ from pathlib import Path
 
 FILES = "https://static.crates.io/crates"
 # None needs one that comes after it.
-COMPONENTS = ("qrace-control", "qrace-tuner", "qrace-sdk", "qrace-cloud", "qrace")
+COMPONENTS = ("qrace-control", "qrace-tuner", "qrace-sdk")
 RETRY_TIME = re.compile(r"status 429 .*try again after (\w+, \d+ \w+ \d+ [\d:]+ GMT)")
 # In case the clock here is ahead of that of crates.io.
 MARGIN = datetime.timedelta(seconds=10)

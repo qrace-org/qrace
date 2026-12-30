@@ -1,27 +1,44 @@
 [package]
-name = "qrace-sdk"
-description = "Quantum circuits as OpenQASM 3 programs: built, drawn, simulated and fitted to a device"
+name = "qrace"
+description = "Quantum circuits, and what runs them: the SDK of qrace with its control library, tuner and cloud"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+readme = "README.md"
+
+[features]
+# Compiles circuits to pulses and plays them on instruments.
+control = []
+# Simulates a chip and its instruments.
+twin = ["control", "dep:qrace-twin"]
+# Calibrates a chip.
+tuner = ["control", "dep:qrace-tuner"]
+# Asks a cloud for all that its API does.
+cloud = ["dep:qrace-cloud-client"]
 
 [dependencies]
-qrace-sdk-algorithms.workspace = true
-qrace-sdk-circuit.workspace = true
-qrace-sdk-diagram.workspace = true
-qrace-sdk-evaluator.workspace = true
-qrace-sdk-observables.workspace = true
-qrace-sdk-provider.workspace = true
-qrace-sdk-simulator.workspace = true
-qrace-sdk-transpiler.workspace = true
-qrace-control-error.workspace = true
-qrace-control-qasm.workspace = true
+aws-lc-rs.workspace = true
+base64.workspace = true
+num-complex.workspace = true
+qrace-cloud-client = { path = "../../../../qrace-cloud/crates/client", version = "2027.1.0-rc.5", optional = true }
+qrace-control.workspace = true
+qrace-tuner = { path = "../../../../qrace-tuner/crates/tuner", version = "2027.1.0-rc.5", optional = true }
+qrace-twin = { workspace = true, optional = true }
+rustls-pki-types.workspace = true
+serde.workspace = true
+# What was measured is read once it is known whether it is bits or points.
+serde_json = { workspace = true, features = ["raw_value"] }
+ureq.workspace = true
 
 [dev-dependencies]
-qrace-control.workspace = true
-qrace-control-emulator.workspace = true
+# By its folder alone: crates.io takes no version that is not there yet, and leaves out what has none.
+qrace-sdk-stand-in = { path = "../../remote/stand-in" }
 qrace-twin.workspace = true
+tempfile.workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
 
 [lints]
 workspace = true

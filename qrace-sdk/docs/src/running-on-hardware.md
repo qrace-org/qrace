@@ -10,7 +10,7 @@ which simulates the chip and the instruments on this computer. Four steps take a
 ```rust
 use std::collections::BTreeMap;
 
-use qrace_sdk::{Target, TranspileOptions, get_counts_of_shots, transpile};
+use qrace::{Target, TranspileOptions, get_counts_of_shots, transpile};
 use qrace_control::qblox::{AcquisitionValues, Cluster, HardwareConfig};
 use qrace_control::schedule::QuantumDevice;
 

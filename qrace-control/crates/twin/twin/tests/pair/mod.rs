@@ -22,7 +22,7 @@ use num_complex::Complex64;
 use qrace_control::qblox::{AcquisitionValues, Cluster, HardwareConfig};
 use qrace_control::schedule::QuantumDevice;
 use qrace_control::spirack::{ModuleType as RackModuleType, SpiRack};
-use qrace_control_emulator::qblox::{ClusterConfig, DEFAULT_IDN, ModuleType};
+use qrace_twin::emulator::qblox::{ClusterConfig, DEFAULT_IDN, ModuleType};
 use qrace_twin::{Chip, Emulators, Twin, Wiring};
 
 pub const DATA: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data");

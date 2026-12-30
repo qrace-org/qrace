@@ -186,9 +186,9 @@ Only Unix has pseudo-terminals. With `--tcp-port` the rack is on a local TCP por
 opens as a [socket](#connecting); that is what it is on without the option on Windows.
 
 ```sh
-cargo run -p qrace-control-emulator -- spirack --module 2=s4g --module 4=d5a
+cargo run -p qrace-twin --bin qrace-control-emulator -- spirack --module 2=s4g --module 4=d5a
 # Emulated SPI rack on serial port /dev/ttys004
-cargo run -p qrace-control-emulator -- spirack --tcp-port 5026
+cargo run -p qrace-twin --bin qrace-control-emulator -- spirack --tcp-port 5026
 # Emulated SPI rack on socket://127.0.0.1:5026
 ```
 
@@ -197,17 +197,17 @@ closes a second one.
 
 It has the controller, with its lock, thermometer and battery monitor, and the DAC chips of the
 modules, which keep a written value in an input register until they are updated, as the LTC2758
-does. `spirack` and `qblox-instruments` themselves drive it: `tests/fixtures/reference.json` in
-`qrace-control-spirack` is what they sent it, and qrace-control sends the same bytes, but for the read that
+does. `spirack` and `qblox-instruments` themselves drive it: `tests/spirack/fixtures/reference.json` in
+the `qrace-control` crate is what they sent it, and qrace-control sends the same bytes, but for the read that
 ends a set and a chip it does not select twice.
 
 `--module` takes an address from 1 to 15, once each, and `--firmware` the version the controller
 answers.
 
 A DAC powers up at 0 A or 0 V, in `range_max_bi` or `range_4V_bi`. An address with no module answers
-zeros. In Rust tests, `qrace_control_emulator::spirack::RackEmulator::start` runs one on a
+zeros. In Rust tests, `qrace_twin::emulator::spirack::RackEmulator::start` runs one on a
 pseudo-terminal and `TcpRackEmulator::start` one on a socket, and
-`qrace_control_emulator::spirack::Rack` is the same rack without a port, for `SpiRack::from_stream`.
+`qrace_twin::emulator::spirack::Rack` is the same rack without a port, for `SpiRack::from_stream`.
 
 ## The protocol
 

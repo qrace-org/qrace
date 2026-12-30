@@ -928,13 +928,14 @@ dependencies = [
 name = "qrace-control"
 version = "2027.1.0-rc.5"
 dependencies = [
- "qrace-control-dataset",
- "qrace-control-error",
- "qrace-control-gates",
- "qrace-control-qasm",
- "qrace-control-qblox",
- "qrace-control-schedule",
- "qrace-control-spirack",
+ "npyz",
+ "num-complex",
+ "rustix",
+ "serde",
+ "serde_json",
+ "serial2",
+ "yaml_serde",
+ "zip",
 ]
 
 [[package]]
@@ -949,97 +950,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "qrace-control-dataset"
-version = "2027.1.0-rc.5"
-dependencies = [
- "npyz",
- "num-complex",
- "serde",
- "serde_json",
- "zip",
-]
-
-[[package]]
-name = "qrace-control-emulator"
-version = "2027.1.0-rc.5"
-dependencies = [
- "clap",
- "num-complex",
- "rustix",
- "serde_json",
-]
-
-[[package]]
-name = "qrace-control-error"
-version = "2027.1.0-rc.5"
-dependencies = [
- "serde",
-]
-
-[[package]]
-name = "qrace-control-gates"
-version = "2027.1.0-rc.5"
-dependencies = [
- "num-complex",
-]
-
-[[package]]
-name = "qrace-control-qasm"
-version = "2027.1.0-rc.5"
-dependencies = [
- "qrace-control-error",
- "serde",
-]
-
-[[package]]
-name = "qrace-control-qblox"
-version = "2027.1.0-rc.5"
-dependencies = [
- "qrace-control-error",
- "qrace-control-schedule",
- "qrace-control-timeouts",
- "serde",
- "serde_json",
- "yaml_serde",
-]
-
-[[package]]
-name = "qrace-control-schedule"
-version = "2027.1.0-rc.5"
-dependencies = [
- "num-complex",
- "qrace-control-error",
- "qrace-control-gates",
- "qrace-control-qasm",
- "serde",
- "serde_json",
- "yaml_serde",
-]
-
-[[package]]
-name = "qrace-control-spirack"
-version = "2027.1.0-rc.5"
-dependencies = [
- "qrace-control-error",
- "qrace-control-timeouts",
- "rustix",
- "serial2",
-]
-
-[[package]]
-name = "qrace-control-timeouts"
-version = "2027.1.0-rc.5"
-dependencies = [
- "rustix",
-]
-
-[[package]]
 name = "qrace-tuner"
 version = "2027.1.0-rc.5"
 dependencies = [
+ "levenberg-marquardt",
+ "nalgebra",
  "num-complex",
  "qrace-control",
- "qrace-tuner-fit",
  "qrace-twin",
  "rand",
  "rand_distr",
@@ -1061,20 +978,6 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
-]
-
-[[package]]
-name = "qrace-tuner-fit"
-version = "2027.1.0-rc.5"
-dependencies = [
- "levenberg-marquardt",
- "nalgebra",
- "num-complex",
- "qrace-control-dataset",
- "rand",
- "rand_distr",
- "serde",
- "serde_json",
 ]
 
 [[package]]
@@ -1108,8 +1011,8 @@ dependencies = [
  "clap",
  "nalgebra",
  "num-complex",
- "qrace-control-emulator",
  "rand",
+ "rustix",
  "serde",
  "serde_json",
  "toml 0.9.12+spec-1.1.0",

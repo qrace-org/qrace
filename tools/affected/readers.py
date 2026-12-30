@@ -25,7 +25,6 @@ READERS = {
     "qrace-backend": ("qrace-backend",),
     "qrace-cloud": ("qrace-cloud",),
     "qrace-sdk": ("qrace-sdk",),
-    "qrace": ("qrace",),
 }
 
 # Files of code, which are named with their folder. A file of data may be named alone.

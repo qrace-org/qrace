@@ -94,10 +94,7 @@ pub unsafe extern "C" fn qrace_get_counts_of_shots(
         put(counts, "counts", || {
             let handle = get(circuit, "circuit")?;
             let measured = get(measured, "measured")?;
-            QraceCounts::new(qrace_sdk::get_counts_of_shots(
-                &handle.circuit,
-                &measured.0,
-            )?)
+            QraceCounts::new(qrace::get_counts_of_shots(&handle.circuit, &measured.0)?)
         })
     }
 }

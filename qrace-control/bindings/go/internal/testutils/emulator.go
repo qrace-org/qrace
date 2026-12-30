@@ -70,7 +70,7 @@ func startEmulator(t *testing.T, prefix string, arguments []string) string {
 		t.Fatalf("could not read the emulator's output: %v", err)
 	}
 	if err := command.Start(); err != nil {
-		t.Fatalf("could not start the emulator (build it with `cargo build --release -p qrace-control-emulator`): %v", err)
+		t.Fatalf("could not start the emulator (build it with `cargo build --release -p qrace-twin --bin qrace-control-emulator`): %v", err)
 	}
 	t.Cleanup(func() {
 		_ = command.Process.Kill()

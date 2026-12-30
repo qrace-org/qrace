@@ -19,7 +19,7 @@ A scenario in `tests/reference/gate_scenarios/` is a schedule, as qrace-control 
 of a device in `tests/reference/devices/`, with the values to change in it and its scheduling
 strategy if that is not `asap`. The same schedule is
 built with qblox-scheduler and taken through its device passes; the result goes to
-`crates/compiler/schedule/tests/fixtures/<scenario>.json`, next to the inputs.
+`crates/interface/rust/tests/schedule/fixtures/<scenario>.json`, next to the inputs.
 
 qblox-scheduler 1.1.1 reads a device file only with the classes of qblox-applications, which is
 not published. `get_device_config` stands in for them: it gives each gate the factory of
@@ -59,7 +59,7 @@ from qblox_scheduler.schedules.schedule import TimeableSchedule, TimeableSchedul
 REPOSITORY = Path(__file__).resolve().parents[2]
 SCENARIOS = REPOSITORY / "tests/reference/gate_scenarios"
 DEVICES = REPOSITORY / "tests/reference/devices"
-FIXTURES = REPOSITORY / "crates/compiler/schedule/tests/fixtures"
+FIXTURES = REPOSITORY / "crates/interface/rust/tests/schedule/fixtures"
 TRIGGER_PROTOCOLS = {
     "TriggerCount", "TriggerCountDistribution", "ThresholdedTriggerCount", "Timetag", "TimetagTrace",
 }

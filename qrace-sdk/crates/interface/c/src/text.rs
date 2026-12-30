@@ -16,7 +16,7 @@
 use std::ffi::{CStr, CString, c_char};
 use std::ptr;
 
-use qrace_sdk::Result;
+use qrace::Result;
 
 use crate::arrays::get_array;
 use crate::error::{QraceStatus, get_internal_error, get_invalid, get_null_error, run};

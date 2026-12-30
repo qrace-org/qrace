@@ -14,7 +14,7 @@
 
 use std::ffi::c_char;
 
-use qrace_sdk::{LocalNoise, NoiseModel, Relaxation};
+use qrace::{LocalNoise, NoiseModel, Relaxation};
 
 use crate::arrays::get_array;
 use crate::error::{QraceStatus, run};

@@ -14,7 +14,7 @@
 
 import pytest
 
-from check_boundaries import check_boundaries
+from check_boundaries import GATHERER, check_boundaries
 from tests.utils.repository import write_files
 
 
@@ -22,7 +22,7 @@ from tests.utils.repository import write_files
     ("name", "text"),
     [
         ("qrace-tuner/Cargo.toml", '[dependencies]\ncontrol = { path = "../qrace-control/crates/rust" }'),
-        ("qrace/Cargo.toml", '[dependencies]\nqrace-tuner = { path = "../qrace-tuner/crates/tuner" }'),
+        (GATHERER, '[dependencies]\nqrace-tuner = { path = "../../../../qrace-tuner/crates/tuner", optional = true }'),
         ("qrace-sdk/crates/circuit/src/lib.rs", 'include_str!("../examples/bell.qasm")'),
         ("qrace-sdk/Cargo.toml", '[workspace]\nmembers = ["crates/*"]\n[dependencies]\nqrace-control-qasm = "2027.1"'),
         ("qrace-tuner/bindings/go/go.go", 'import "github.com/qrace-org/qrace-go/control"'),
@@ -55,8 +55,8 @@ def test_what_is_allowed_passes(name, text, tmp_path):
         ),
         (
             "qrace-sdk/crates/cli/Cargo.toml",
-            '[dependencies]\nqrace = { path = "../../../qrace" }',
-            "qrace-sdk may not depend on qrace",
+            '[dependencies]\ntuner = { path = "../../../qrace-tuner/crates/tuner" }',
+            "qrace-sdk may not depend on qrace-tuner",
         ),
         ("qrace-tuner/Cargo.toml", '[dependencies]\nother = { path = "../../other" }', "outside the repository"),
         (

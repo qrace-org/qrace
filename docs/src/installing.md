@@ -11,8 +11,8 @@ pip install "qrace[all]"
 
 It needs Python 3.10 or later, and on most systems a virtual environment.
 
-`qrace` alone has the circuits and the command `qrace`. `qrace[control]`, `qrace[tuner]`, `qrace[backend]` and `qrace[cloud]`
-add a part.
+`qrace` alone has the circuits and the command `qrace`. `qrace[control]` adds pulses, and the simulated chip as `qrace.twin`.
+`qrace[tuner]`, `qrace[backend]` and `qrace[cloud]` add those parts.
 
 ## The backend and the cloud as services
 
@@ -44,7 +44,7 @@ can be asked.
 | Dart | `qrace-dart-<version>.tar.gz`, `qrace-control-dart-…`, `qrace-tuner-dart-…`, `qrace-cloud-dart-…` | `path: <its folder>` in `pubspec.yaml` |
 | Ruby | `qrace-<version>-<system>.gem`, `qrace-control-…`, `qrace-tuner-…`, `qrace-cloud-…` | `gem install --local <file>` |
 | Go | none: Go fetches [the repository with all four](https://github.com/qrace-org/qrace-go) | `go get github.com/qrace-org/qrace-go@v0.2701.0-rc.5`, which is [Go's form of 2027.1.0-rc.5](sdk/reference/go.md) |
-| Rust | [the repository](https://github.com/qrace-org/qrace) | `cargo add --git https://github.com/qrace-org/qrace --tag v2027.1.0-rc.5 qrace`, with `--features control,tuner,cloud` for those that you need |
+| Rust | [the repository](https://github.com/qrace-org/qrace) | `cargo add --git https://github.com/qrace-org/qrace --tag v2027.1.0-rc.5 qrace`, with `--features control,twin,tuner,cloud` for those that you need |
 
 The reference of each language, under each component in the menu, shows a first program.
 

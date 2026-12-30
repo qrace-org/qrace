@@ -14,7 +14,7 @@
 
 use std::ffi::c_char;
 
-use qrace_sdk::{Error, ErrorKind, MAX_TARGET_QUBITS, Target};
+use qrace::{Error, ErrorKind, MAX_TARGET_QUBITS, Target};
 
 use crate::arrays::{get_array, set_array};
 use crate::error::{QraceStatus, get_invalid, run};

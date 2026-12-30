@@ -30,8 +30,8 @@ use qrace_control::schedule::{
     TriggerOperator,
 };
 use qrace_control::spirack::{ModuleType as SpiModuleType, Span};
-use qrace_control_emulator::qblox::ModuleType as ClusterModuleType;
 use qrace_twin::PhaseDirection;
+use qrace_twin::emulator::qblox::ModuleType as ClusterModuleType;
 use serde::Serialize;
 
 use crate::record::{Field, Place};

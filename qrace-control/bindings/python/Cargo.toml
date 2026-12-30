@@ -19,7 +19,6 @@ doctest = false
 pyo3 = { workspace = true }
 pythonize.workspace = true
 qrace-control.workspace = true
-qrace-control-emulator.workspace = true
 qrace-twin.workspace = true
 serde.workspace = true
 serde_json.workspace = true

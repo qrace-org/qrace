@@ -14,7 +14,7 @@
 
 use std::ffi::c_char;
 
-use qrace_sdk::{Backend, Provider};
+use qrace::{Backend, Provider};
 
 use crate::backend::QraceBackend;
 use crate::error::{QraceStatus, get_invalid, run};

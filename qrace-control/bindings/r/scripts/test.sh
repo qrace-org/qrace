@@ -17,7 +17,7 @@ set -eu
 
 r_dir=$(cd "$(dirname "$0")/.." && pwd)
 archive=$("$r_dir/scripts/build-package.sh")
-cargo build --release --locked --package qrace-control-emulator --manifest-path "$r_dir/../../Cargo.toml"
+cargo build --release --locked --package qrace-twin --bin qrace-control-emulator --manifest-path "$r_dir/../../Cargo.toml"
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
 export R_LIBS="$work_dir"

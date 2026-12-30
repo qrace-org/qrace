@@ -43,9 +43,10 @@ def test_code_needs_the_tests_of_all_that_is_built_on_it(path, crates, tmp_path)
     assert plan_tests([path], make_crates(), tmp_path).crates == crates
 
 
-def test_a_changed_test_program_runs_alone(tmp_path):
+@pytest.mark.parametrize("path", ["parse.rs", "parse/main.rs", "parse/utils/mod.rs"])
+def test_a_changed_test_program_runs_alone(path, tmp_path):
     write_files(tmp_path, {})
-    plan = plan_tests(["qrace-control/crates/qasm/tests/parse.rs"], make_crates(), tmp_path)
+    plan = plan_tests([f"qrace-control/crates/qasm/tests/{path}"], make_crates(), tmp_path)
     assert (plan.crates, plan.tests, plan.languages) == (set(), {"qasm": {"parse"}}, {})
 
 

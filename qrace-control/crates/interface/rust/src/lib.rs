@@ -26,43 +26,18 @@
 //! A [`spirack::SpiRack`] sets what does not change while a program runs: the currents and
 //! voltages of a Qblox SPI rack.
 
+pub mod dataset;
+mod error;
+pub mod gates;
+pub mod qasm;
+pub mod qblox;
+pub mod schedule;
+pub mod spirack;
+mod timeouts;
+
 use std::collections::BTreeMap;
 
-pub use qrace_control_error::{Detail, Error, ErrorKind, Position, Result, ValueFault};
-
-/// Measured values over named axes, in files that numpy reads.
-pub mod dataset {
-    pub use qrace_control_dataset::*;
-}
-
-/// OpenQASM 3: the parser and the syntax tree.
-pub mod qasm {
-    pub use qrace_control_qasm::*;
-}
-
-/// The maths of gates: their matrices, and the gates a matrix is taken apart into.
-pub mod gates {
-    pub use qrace_control_gates::*;
-}
-
-/// Schedules: gates and pulses, the device configuration, and what is played and acquired, on
-/// which port and clock, and when.
-pub mod schedule {
-    pub use qrace_control_schedule::*;
-}
-
-/// Qblox clusters: the hardware configuration, the compiler and the instrument itself.
-pub mod qblox {
-    pub use qrace_control_qblox::compile::*;
-    pub use qrace_control_qblox::config::*;
-    pub use qrace_control_qblox::results::*;
-    pub use qrace_control_qblox::transport::*;
-}
-
-/// Qblox SPI racks: currents on S4g modules and voltages on D5a modules.
-pub mod spirack {
-    pub use qrace_control_spirack::*;
-}
+pub use error::{Detail, Error, ErrorKind, Position, Result, ValueFault};
 
 /// Compiles an OpenQASM 3 program to instructions for the instruments of a hardware
 /// configuration, to be run `repetitions` times.
@@ -127,7 +102,7 @@ pub fn compute_outputs(
     let tree = qasm::parse(program)?;
     let (_, outputs) = schedule::convert_to_schedule_with_outputs(&tree, options)?;
 
-    // The schedule crate knows nothing of Qblox results, so it asks for each bit it needs
+    // A schedule knows nothing of Qblox results, so it asks for each bit it needs
     // through this closure.
     outputs.compute(repetitions, |label, index, count, repetition| {
         get_bit(results, repetitions, label, index, count, repetition)

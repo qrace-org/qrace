@@ -109,7 +109,7 @@ the caller did not name.
 
 - **Qblox cluster.** SCPI text over TCP port 5025. The instrument assembles Q1ASM itself, so qrace-control sends the
   program as text. Its limits (time grid, longest wait, waveform memory, sequencers per module) are constants
-  named once in the Qblox crate.
+  named once in the module `qblox`.
 - **Qblox SPI rack.** Serial bytes to the controller module. It holds static settings, the bias currents (S4g) and
   voltages (D5a). The caller sets and reads them through their own functions; they are not part of a schedule,
   and qblox-scheduler has no configuration for them to follow. A value is read from the rack each time, never
@@ -121,43 +121,41 @@ instrument outside the range.
 
 ## Crates
 
-One Cargo workspace. The folders of `crates/` say what each crate is for, and a crate depends only on those
-listed above it:
+One Cargo workspace. The folders of `crates/` say what each crate is for:
 
 | Folder | Crate | Does | Knows nothing of |
 |---|---|---|---|
-| `libs/dataset` | `qrace-control-dataset` | Measured values over named axes, in files that numpy reads | Everything else |
-| `libs/error` | `qrace-control-error` | The error type every crate returns | Everything else |
-| `libs/gates` | `qrace-control-gates` | The matrices of gates on one and two qubits, and the gates a matrix is taken apart into | Everything else |
-| `libs/timeouts` | `qrace-control-timeouts` | The timeouts of a connection, which hold though signals interrupt a wait | Everything else |
-| `compiler/qasm` | `qrace-control-qasm` | Lexer, hand-written parser, syntax tree | Schedules, instruments |
-| `compiler/schedule` | `qrace-control-schedule` | Schedule, timed schedule, conversion from a syntax tree, compilation to device | Instruments |
-| `instruments/qblox` | `qrace-control-qblox` | Compilation to Qblox instructions; the SCPI transport | Other instruments |
-| `instruments/spirack` | `qrace-control-spirack` | The SPI rack's serial protocol | Schedules, other instruments |
-| `interface/rust` | `qrace-control` | The public Rust API: the pipeline's functions | The C ABI |
+| `interface/rust` | `qrace-control` | The library, and its public Rust API: the pipeline's functions | The C ABI |
 | `interface/c` | `qrace-control-ffi` | The C ABI and its generated header | |
-| `twin/emulator` | `qrace-control-emulator` | Emulated instruments for tests; not part of the library | Schedules, every crate above |
-| `twin/twin` | `qrace-twin` | A chip and its wiring behind the emulated instruments | Schedules, every crate above the emulator |
+| `twin/twin` | `qrace-twin` | Emulated instruments, a chip and its wiring behind them, for tests; not part of the library | Schedules, the library |
 | `twin/c` | `qrace-twin-ffi` | The twin's C ABI and its generated header | |
 | `tools/bindgen` | `qrace-control-bindgen` | Reads the Rust source of a C ABI and writes `abi.json`, and from it the low layer of each wrapper in another language; not part of the library | Every crate above: it reads source, and links none |
 
+The library's parts are modules of its crate, which users find by these names. A part uses only those listed above it:
+
+| Module | Does | Knows nothing of |
+|---|---|---|
+| `error` | The error type that every part returns, but for `dataset` | Everything else |
+| `timeouts`, not public | The timeouts of a connection, which hold though signals interrupt a wait | Everything else |
+| `dataset` | Measured values over named axes, in files that numpy reads | Everything else |
+| `gates` | The matrices of gates on one and two qubits, and the gates a matrix is taken apart into | Everything else |
+| `qasm` | Lexer, hand-written parser, syntax tree | Schedules, instruments |
+| `schedule` | Schedule, timed schedule, conversion from a syntax tree, compilation to device | Instruments |
+| `qblox` | Compilation to Qblox instructions; the SCPI transport | Other instruments |
+| `spirack` | The SPI rack's serial protocol | Schedules, other instruments |
+
 - **`interface/`** is how a caller reaches the library: the Rust API and the C ABI. The wrappers in
   `bindings/` are the same for Python and Go.
-- **`compiler/`** and **`instruments/`** are what the library does: the stages of the [pipeline](#pipeline) that
-  know no instrument, then one crate for each instrument.
-- **`libs/`** holds what every crate uses and none owns.
 - **`twin/`** is the second thing built here: emulated instruments, a chip behind them, and its own C ABI.
 - **`tools/`** holds what is run while developing and is in no library: the
   [wrapper generator](reference/bindgen.md).
 
 The emulator and the twin know an instrument by its wire protocol only, as a real one does: they share no
-code with the library they check, so a mistake in one is not repeated in the other. The library's crates use
-them in tests only.
+code with the library they check, so a mistake in one is not repeated in the other. The library uses them
+in tests only.
 
-Inside `qrace-control-qblox`, compilation and transport are separate modules: compilation does no input or output,
+Inside `qblox`, compilation and transport are separate modules: compilation does no input or output,
 and the transport knows nothing of schedules.
-
-`qrace-control-qasm` is usable alone, by any project that only wants to parse OpenQASM 3.
 
 ## C ABI
 
@@ -248,7 +246,7 @@ the rest is in [the roadmap](../../../ROADMAP.md). How to use it is in [the refe
 
 It is two layers.
 
-**The emulated cluster plays programs**, in `qrace-control-emulator`. This is what the instrument does, whatever
+**The emulated cluster plays programs**, in `qrace_twin::emulator`. This is what the instrument does, whatever
 is wired to it:
 
 - It assembles an uploaded Q1 program as a cluster does, and refuses what a cluster refuses.

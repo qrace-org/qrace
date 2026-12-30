@@ -19,7 +19,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use pyo3::prelude::*;
 use qrace_control::{Error, ErrorKind};
-use qrace_control_emulator::qblox::ModuleType;
+use qrace_twin::emulator::qblox::ModuleType;
 use qrace_twin::{
     BiasLine as RustBiasLine, Chip as RustChip, ClusterOptions, Connector as RustConnector,
     Coupler as RustCoupler, Crosstalk as RustCrosstalk, Emulators, Feedline as RustFeedline,

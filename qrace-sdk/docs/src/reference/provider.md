@@ -6,7 +6,7 @@ and each backend is a tergite-backend or a qrace-backend. qrace sends them jobs 
 [tergite SDK](https://github.com/tergite/tergite) does for a circuit of Qiskit.
 
 ```rust
-use qrace_sdk::{Provider, RunOptions, TranspileOptions, transpile};
+use qrace::{Provider, RunOptions, TranspileOptions, transpile};
 
 let provider = Provider::new("http://localhost:8002", Some(token))?;
 let backend = provider.get_backend("sim_2q")?;

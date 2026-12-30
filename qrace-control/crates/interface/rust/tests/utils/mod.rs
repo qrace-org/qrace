@@ -23,7 +23,7 @@ use qrace_control::qblox::{
     AcquisitionSpec, Cluster, ClusterInstructions, HardwareConfig, Sequence, Waveform, compile,
 };
 use qrace_control::schedule::TimedSchedule;
-use qrace_control_emulator::qblox::{ClusterConfig, ClusterEmulator, ModuleType};
+use qrace_twin::emulator::qblox::{ClusterConfig, ClusterEmulator, ModuleType};
 
 /// Set to a `host:port` to run the tests against that cluster instead of the emulator.
 pub const ADDRESS_VARIABLE: &str = "QRACE_CONTROL_TEST_QBLOX_ADDRESS";

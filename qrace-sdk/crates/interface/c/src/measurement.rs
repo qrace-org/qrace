@@ -12,7 +12,7 @@
 
 //! How the bits of a circuit are measured, and what a backend sends of each.
 
-use qrace_sdk::{MeasLevel, MeasReturnType};
+use qrace::{MeasLevel, MeasReturnType};
 
 /// How far a backend works out what it measures, as Qiskit names and numbers it.
 #[repr(C)]

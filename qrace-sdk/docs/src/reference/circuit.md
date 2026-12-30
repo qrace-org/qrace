@@ -4,7 +4,7 @@ A `QuantumCircuit` is an OpenQASM 3 program and the methods that add to it. The 
 arguments are Qiskit's.
 
 ```rust
-use qrace_sdk_circuit::QuantumCircuit;
+use qrace::QuantumCircuit;
 
 let mut circuit = QuantumCircuit::new(2, 2)?;
 circuit.h(0)?;

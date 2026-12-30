@@ -15,7 +15,7 @@
 use std::ffi::c_char;
 use std::sync::OnceLock;
 
-use qrace_sdk::{Complex64, Statevector};
+use qrace::{Complex64, Statevector};
 
 use crate::arrays::{get_array, set_array};
 use crate::circuit::QraceQuantumCircuit;
@@ -68,7 +68,7 @@ pub unsafe extern "C" fn qrace_get_statevector(
     unsafe {
         put(statevector, "statevector", || {
             let handle = get(circuit, "circuit")?;
-            let statevector = qrace_sdk::get_statevector(&handle.circuit)?;
+            let statevector = qrace::get_statevector(&handle.circuit)?;
             Ok(QraceStatevector::new(statevector))
         })
     }
@@ -119,7 +119,7 @@ pub unsafe extern "C" fn qrace_statevector_evolve(
         put(evolved, "evolved", || {
             let state = get(statevector, "statevector")?;
             let handle = get(circuit, "circuit")?;
-            let evolved = qrace_sdk::evolve_statevector(&state.statevector, &handle.circuit)?;
+            let evolved = qrace::evolve_statevector(&state.statevector, &handle.circuit)?;
             Ok(QraceStatevector::new(evolved))
         })
     }

@@ -13,7 +13,7 @@
 //! Compiles an OpenQASM 3 program for a cluster, runs it and counts what each bit measured.
 //!
 //! ```text
-//! cargo run -p qrace-control-emulator -- qblox --module 2=qcm-rf --module 4=qrm-rf
+//! cargo run -p qrace-twin --bin qrace-control-emulator -- qblox --module 2=qcm-rf --module 4=qrm-rf
 //! cargo run --example run_program -- 127.0.0.1:5025 \
 //!     crates/interface/rust/examples/data/program.qasm crates/interface/rust/examples/data/device_config.yaml \
 //!     crates/interface/rust/examples/data/hardware_config.json 1024

@@ -20,6 +20,7 @@
 mod cell;
 mod chip;
 pub mod config;
+pub mod emulator;
 mod flux;
 mod options;
 mod resonator;

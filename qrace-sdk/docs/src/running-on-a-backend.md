@@ -16,9 +16,9 @@ You need the URL of the server, an app token from its dashboard, and the name of
 In Rust:
 
 ```rust
-use qrace_sdk::{Provider, QuantumCircuit, RunOptions, TranspileOptions, transpile};
+use qrace::{Provider, QuantumCircuit, RunOptions, TranspileOptions, transpile};
 
-fn main() -> qrace_sdk::Result<()> {
+fn main() -> qrace::Result<()> {
     let provider = Provider::new("http://localhost:8002", Some("my-app-token"))?;
     let backend = provider.get_backend("sim_2q")?;
 

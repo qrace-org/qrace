@@ -139,7 +139,7 @@ def _plan_file_of_crate(path: str, crate: Crate, plan: Plan) -> set[str]:
     folder, *rest = path[len(crate.folder) + 1 :].split("/")
     if folder not in ("tests", "examples", "benches"):
         return {crate.name}
-    if folder == "tests" and len(rest) == 1 and Path(rest[0]).stem in crate.tests:
+    if folder == "tests" and Path(rest[0]).stem in crate.tests:
         plan.tests.setdefault(crate.name, set()).add(Path(rest[0]).stem)
     else:
         plan.crates.add(crate.name)

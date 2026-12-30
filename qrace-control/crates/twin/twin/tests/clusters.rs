@@ -21,7 +21,7 @@ use std::time::Duration;
 use num_complex::Complex64;
 use qrace_control::qblox::{AcquisitionValues, Cluster, CompiledInstructions, HardwareConfig};
 use qrace_control::schedule::QuantumDevice;
-use qrace_control_emulator::qblox::{ClusterConfig, DEFAULT_IDN, ModuleType};
+use qrace_twin::emulator::qblox::{ClusterConfig, DEFAULT_IDN, ModuleType};
 use qrace_twin::{Chip, Emulators, Twin, Wiring};
 
 use pair::{DATA, RUN_TIMEOUT, TIMEOUT, get_program, get_wiring, run, start};

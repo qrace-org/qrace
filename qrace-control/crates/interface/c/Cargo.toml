@@ -17,7 +17,7 @@ serde_json.workspace = true
 
 [dev-dependencies]
 cbindgen.workspace = true
-qrace-control-emulator.workspace = true
+qrace-twin.workspace = true
 
 # The one crate where unsafe code is allowed: pointers cross the boundary here.
 [lints.clippy]

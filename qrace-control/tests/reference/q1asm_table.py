@@ -25,7 +25,7 @@ from pathlib import Path
 from q1asm_vendor import VERSION, assemble, get_assembler_path
 
 ROOT = Path(__file__).resolve().parents[2]
-TABLE = ROOT / "crates/twin/emulator/src/qblox/q1asm/table.rs"
+TABLE = ROOT / "crates/twin/twin/src/emulator/qblox/q1asm/table.rs"
 CASES = Path(__file__).resolve().parent / "q1asm/forms.q1asm"
 CASES_HEADER = "# Written by q1asm_table.py. Do not edit: change the script and run it again.\n"
 WORD = re.compile(rb"(?<![a-z_0-9])[a-z][a-z_0-9]{1,20}(?![a-z_0-9])")

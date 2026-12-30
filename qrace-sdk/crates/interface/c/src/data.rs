@@ -14,7 +14,7 @@
 
 use std::ffi::{CString, c_char};
 
-use qrace_sdk::{JobData, Measurement, Result};
+use qrace::{JobData, Measurement, Result};
 
 use crate::arrays::set_array;
 use crate::error::{QraceStatus, get_invalid, run};

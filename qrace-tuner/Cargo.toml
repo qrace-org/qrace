@@ -3,7 +3,6 @@ resolver = "2"
 members = [
     "crates/interface/*",
     "crates/tuner",
-    "crates/libs/*",
     "bindings/python",
     "bindings/javascript/generated/*/addon",
 ]
@@ -16,10 +15,8 @@ repository = "https://github.com/qrace-org/qrace"
 
 [workspace.dependencies]
 qrace-tuner = { path = "crates/tuner", version = "2027.1.0-rc.5" }
-qrace-tuner-fit = { path = "crates/libs/fit", version = "2027.1.0-rc.5" }
 # The C ABI, which the generated addon for JavaScript links.
 qrace-tuner-ffi = { path = "crates/interface/c", version = "2027.1.0-rc.5" }
-qrace-control-dataset = { path = "../qrace-control/crates/libs/dataset", version = "2027.1.0-rc.5" }
 qrace-control = { path = "../qrace-control/crates/interface/rust", version = "2027.1.0-rc.5" }
 qrace-twin = { path = "../qrace-control/crates/twin/twin", version = "2027.1.0-rc.5" }
 # The generator of the wrappers.
@@ -49,9 +46,6 @@ unsafe_code = "forbid"
 all = { level = "warn", priority = -1 }
 
 # The twin computes every sample of a run: unoptimized, the tests that run nodes on it take minutes.
-[profile.dev.package.qrace-control-emulator]
-opt-level = 3
-
 [profile.dev.package.qrace-twin]
 opt-level = 3
 

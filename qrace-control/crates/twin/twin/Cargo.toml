@@ -5,17 +5,21 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+# `cargo run -p qrace-twin` runs the twin, not the emulators alone.
+default-run = "qrace-twin"
 
 [dependencies]
 clap.workspace = true
 nalgebra.workspace = true
 num-complex.workspace = true
 rand.workspace = true
-qrace-control-emulator.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 toml.workspace = true
 yaml_serde.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+rustix.workspace = true
 
 [dev-dependencies]
 # By its folder alone: crates.io takes no version that is not there yet, and leaves out what has none.

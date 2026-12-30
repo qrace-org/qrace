@@ -19,7 +19,7 @@ mod help;
 use std::io::Read;
 use std::path::Path;
 
-use qrace_sdk::{
+use qrace::{
     DrawOptions, Error, HistogramOptions, LatexOptions, NoiseModel, QuantumCircuit, Relaxation,
     SimulationOptions, SvgOptions, Target, TranspileOptions, draw_histogram_svg,
 };
@@ -51,11 +51,11 @@ pub(crate) fn run(command: &Command) -> Result<String, String> {
 fn draw(arguments: &DrawArguments) -> Result<String, String> {
     let circuit = read_circuit(&arguments.file, &arguments.inputs)?;
     let drawing = if arguments.svg {
-        qrace_sdk::draw_svg(&circuit, &get_svg_options(arguments))
+        qrace::draw_svg(&circuit, &get_svg_options(arguments))
     } else if arguments.latex {
-        qrace_sdk::draw_latex(&circuit, &get_latex_options(arguments))
+        qrace::draw_latex(&circuit, &get_latex_options(arguments))
     } else {
-        qrace_sdk::draw(&circuit, &get_draw_options(arguments))
+        qrace::draw(&circuit, &get_draw_options(arguments))
     };
     drawing.map_err(|error| describe(&arguments.file, &error))
 }
@@ -63,8 +63,8 @@ fn draw(arguments: &DrawArguments) -> Result<String, String> {
 fn simulate(arguments: &RunArguments) -> Result<String, String> {
     let circuit = read_circuit(&arguments.file, &arguments.inputs)?;
     let options = get_simulation_options(arguments);
-    let result = qrace_sdk::simulate(&circuit, &options)
-        .map_err(|error| describe(&arguments.file, &error))?;
+    let result =
+        qrace::simulate(&circuit, &options).map_err(|error| describe(&arguments.file, &error))?;
     if arguments.json {
         return Ok(get_json(&result));
     }
@@ -89,7 +89,7 @@ fn transpile(arguments: &TranspileArguments) -> Result<String, String> {
         should_reset_qubits: !arguments.no_reset,
         ..TranspileOptions::default()
     };
-    let fitted = qrace_sdk::transpile(&circuit, &target, &options)
+    let fitted = qrace::transpile(&circuit, &target, &options)
         .map_err(|error| describe(&arguments.file, &error))?;
     Ok(fitted.circuit.to_qasm())
 }

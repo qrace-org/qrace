@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! Quantum circuits as OpenQASM 3 programs: built, drawn and simulated.
+//! Quantum circuits, and what runs them.
 //!
 //! A [`QuantumCircuit`] is built with Qiskit's methods and is an OpenQASM 3 program underneath.
 //! [`draw`] draws it for a terminal, [`draw_svg`] for a page and [`draw_latex`] for a paper,
@@ -18,8 +18,11 @@
 //! [`draw_histogram_svg`] draws the counts. [`transpile`] fits it to a device, and a [`Provider`]
 //! sends it to one.
 //!
+//! The rest of qrace is in modules that a feature of the same name adds: `control`, `twin`, `tuner`
+//! and `cloud`.
+//!
 //! ```
-//! use qrace_sdk::{QuantumCircuit, SimulationOptions, simulate};
+//! use qrace::{QuantumCircuit, SimulationOptions, simulate};
 //!
 //! let mut circuit = QuantumCircuit::new(2, 0)?;
 //! circuit.h(0)?;
@@ -29,30 +32,52 @@
 //! let result = simulate(&circuit, &SimulationOptions::default())?;
 //!
 //! assert_eq!(result.counts.values().sum::<u64>(), 1024);
-//! # Ok::<(), qrace_sdk::Error>(())
+//! assert!(result.counts.keys().all(|bits| bits == "00" || bits == "11"));
+//! # Ok::<(), qrace::Error>(())
 //! ```
+
+mod algorithms;
+mod circuit;
+mod diagram;
+pub mod evaluator;
+mod observables;
+mod remote;
+mod simulator;
+mod transpiler;
 
 use std::collections::BTreeMap;
 
-pub use qrace_control_error::{Error, ErrorKind, Position, Result};
-pub use qrace_sdk_algorithms::{
+pub use algorithms::{
     Entanglement, adder, efficient_su2, grover_operator, grover_oracle, multiplier,
-    optimal_num_iterations, phase_estimation, prepare_state, qft, real_amplitudes,
+    optimal_num_iterations, phase_estimation, prepare_state, qaoa_ansatz, qft, real_amplitudes,
 };
-pub use qrace_sdk_circuit::{QuantumCircuit, Register, convert_qasm2, format_qasm};
-pub use qrace_sdk_diagram::{
+pub use circuit::{QuantumCircuit, convert_qasm2, format_qasm};
+pub use diagram::{
     DrawOptions, HistogramOptions, LatexOptions, SvgOptions, Theme, draw_histogram_svg,
 };
-pub use qrace_sdk_observables::{SparsePauliOp, get_expectation_value_of_counts};
-pub use qrace_sdk_provider::{
+pub use evaluator::Register;
+pub use num_complex::Complex64;
+pub use observables::{SparsePauliOp, get_expectation_value_of_counts};
+#[cfg(feature = "cloud")]
+pub use qrace_cloud_client as cloud;
+#[cfg(feature = "control")]
+pub use qrace_control as control;
+pub use qrace_control::{Error, ErrorKind, Position, Result};
+#[cfg(feature = "tuner")]
+pub use qrace_tuner as tuner;
+#[cfg(feature = "twin")]
+pub use qrace_twin as twin;
+pub use remote::{
     Backend, Job, JobData, JobResult, JobStatus, MeasLevel, MeasReturnType, Measurement, Provider,
     RunOptions,
 };
-pub use qrace_sdk_simulator::{
-    Complex64, Counts, LocalNoise, NoiseModel, Relaxation, SimulationOptions, SimulationResult,
-    Statevector,
+pub use simulator::{
+    Counts, LocalNoise, NoiseModel, Relaxation, SimulationOptions, SimulationResult, Statevector,
 };
-pub use qrace_sdk_transpiler::{FittedCircuit, MAX_TARGET_QUBITS, Target, TranspileOptions};
+pub use transpiler::{FittedCircuit, MAX_TARGET_QUBITS, Target, TranspileOptions, transpile};
+
+// for by grace you have been saved through faith, and that not of yourselves; it is the gift of
+// God (Ephesians 2:8)
 
 /// The programs in Rust of these pages, which run as tests do.
 #[cfg(doctest)]
@@ -63,11 +88,6 @@ mod pages {
     struct Tutorial;
 }
 
-/// What a program comes to: its gates and measurements, on numbered qubits and bits.
-pub mod evaluator {
-    pub use qrace_sdk_evaluator::*;
-}
-
 /// A circuit as text for a terminal, drawn as Qiskit draws one: a line a qubit, a double line a
 /// register of bits.
 ///
@@ -75,21 +95,21 @@ pub mod evaluator {
 /// what is measured with both its sides, one after the other.
 pub fn draw(circuit: &QuantumCircuit, options: &DrawOptions) -> Result<String> {
     let evaluation = circuit.evaluate()?;
-    Ok(qrace_sdk_diagram::draw(&evaluation, options))
+    Ok(diagram::draw(&evaluation, options))
 }
 
 /// A circuit as the text of an SVG file, for a page: one `<svg>` element that needs no other
 /// file, with in each column what [`draw`] has in it.
 pub fn draw_svg(circuit: &QuantumCircuit, options: &SvgOptions) -> Result<String> {
     let evaluation = circuit.evaluate()?;
-    Ok(qrace_sdk_diagram::draw_svg(&evaluation, options))
+    Ok(diagram::draw_svg(&evaluation, options))
 }
 
 /// A circuit as the text of a LaTeX file, for a paper, with in each column what [`draw`] has in
 /// it. It uses the package quantikz, of version 1 or later.
 pub fn draw_latex(circuit: &QuantumCircuit, options: &LatexOptions) -> Result<String> {
     let evaluation = circuit.evaluate()?;
-    Ok(qrace_sdk_diagram::draw_latex(&evaluation, options))
+    Ok(diagram::draw_latex(&evaluation, options))
 }
 
 /// Runs a circuit `shots` times, with the noise of the options if they have any, and counts
@@ -99,8 +119,7 @@ pub fn draw_latex(circuit: &QuantumCircuit, options: &LatexOptions) -> Result<St
 /// A key of the counts has a character a bit, the first bit last: a circuit that flips qubit 0
 /// of two and measures both counts `01`.
 pub fn simulate(circuit: &QuantumCircuit, options: &SimulationOptions) -> Result<SimulationResult> {
-    qrace_sdk_simulator::simulate(circuit.get_program(), options)
-        .map_err(|error| circuit.place_error(error))
+    simulator::simulate(circuit.get_program(), options).map_err(|error| circuit.place_error(error))
 }
 
 /// Counts what the bits of a circuit were at the end of each shot, where it ran somewhere else
@@ -113,16 +132,7 @@ pub fn get_counts_of_shots(
     measured: &BTreeMap<String, Vec<f64>>,
 ) -> Result<Counts> {
     let evaluation = circuit.evaluate()?;
-    qrace_sdk_simulator::get_counts_of_shots(&evaluation, measured)
-}
-
-/// The ansatz of QAOA for a cost to make the least: every value alike, and then `reps` times the
-/// evolution under the cost, `e^(-i·gamma·C)`, and an `rx(2·beta)` on each qubit.
-///
-/// Its parameters are `beta_0`, `beta_1` and on, and then `gamma_0` and on. The strings of a
-/// cost that do not commute are done one after the other.
-pub fn qaoa_ansatz(cost_operator: &SparsePauliOp, reps: usize) -> Result<QuantumCircuit> {
-    qrace_sdk_algorithms::qaoa_ansatz(&cost_operator.to_list(), reps)
+    simulator::get_counts_of_shots(&evaluation, measured)
 }
 
 /// The state a circuit leaves, with exact gates: its amplitudes, how likely each value of the
@@ -130,8 +140,7 @@ pub fn qaoa_ansatz(cost_operator: &SparsePauliOp, reps: usize) -> Result<Quantum
 ///
 /// It is for a circuit that neither measures nor resets a qubit it has used.
 pub fn get_statevector(circuit: &QuantumCircuit) -> Result<Statevector> {
-    qrace_sdk_simulator::get_statevector(circuit.get_program())
-        .map_err(|error| circuit.place_error(error))
+    simulator::get_statevector(circuit.get_program()).map_err(|error| circuit.place_error(error))
 }
 
 /// The state that the gates of a circuit leave of another state, on as many qubits.
@@ -148,7 +157,7 @@ pub fn evolve_statevector(state: &Statevector, circuit: &QuantumCircuit) -> Resu
 /// The circuit is one that [`get_statevector`] takes, or one of Clifford gates alone, as `h`, `s`
 /// and `cx` are, on up to 10,000 qubits.
 pub fn get_expectation_value(circuit: &QuantumCircuit, operator: &SparsePauliOp) -> Result<f64> {
-    qrace_sdk_simulator::get_expectation_value(circuit.get_program(), operator)
+    simulator::get_expectation_value(circuit.get_program(), operator)
         .map_err(|error| circuit.place_error(error))
 }
 
@@ -162,7 +171,7 @@ pub fn estimate_expectation_value(
     operator: &SparsePauliOp,
     options: &SimulationOptions,
 ) -> Result<f64> {
-    qrace_sdk_simulator::estimate_expectation_value(circuit.get_program(), operator, options)
+    simulator::estimate_expectation_value(circuit.get_program(), operator, options)
         .map_err(|error| circuit.place_error(error))
 }
 
@@ -177,19 +186,6 @@ pub fn get_gradient(
     values: &[(&str, f64)],
     operator: &SparsePauliOp,
 ) -> Result<Vec<f64>> {
-    qrace_sdk_simulator::get_gradient(circuit.get_program(), values, operator)
+    simulator::get_gradient(circuit.get_program(), values, operator)
         .map_err(|error| circuit.place_error(error))
-}
-
-/// A circuit that does what `circuit` does with the gates of a target, on qubits it couples,
-/// and where the circuit's qubits are on it.
-///
-/// It is the same but for a phase of the whole state, and names the target's qubits as hardware
-/// qubits: `$3`.
-pub fn transpile(
-    circuit: &QuantumCircuit,
-    target: &Target,
-    options: &TranspileOptions,
-) -> Result<FittedCircuit> {
-    qrace_sdk_transpiler::transpile(circuit, target, options)
 }

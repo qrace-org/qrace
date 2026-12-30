@@ -16,9 +16,9 @@
 use std::collections::BTreeMap;
 use std::f64::consts::TAU;
 
+use crate::emulator::qblox::link::get_turns;
+use crate::emulator::qblox::{Outputs, Tone};
 use num_complex::Complex64;
-use qrace_control_emulator::qblox::link::get_turns;
-use qrace_control_emulator::qblox::{Outputs, Tone};
 use rand::rngs::SmallRng;
 
 use super::readout::{draw, get_group_state, get_populations, keep_coherent};

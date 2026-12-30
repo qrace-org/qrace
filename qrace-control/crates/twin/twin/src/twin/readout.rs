@@ -13,8 +13,8 @@
 //! Reading the transmons out: what a feedline passes, and the levels a reading draws and
 //! leaves.
 
+use crate::emulator::qblox::{Outputs, Tone};
 use num_complex::Complex64;
-use qrace_control_emulator::qblox::{Outputs, Tone};
 use rand::Rng;
 use rand::rngs::SmallRng;
 

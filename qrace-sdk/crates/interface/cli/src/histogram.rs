@@ -12,7 +12,7 @@
 
 //! Counts as text: a line for each value, with a bar as long as its count.
 
-use qrace_sdk::Counts;
+use qrace::Counts;
 
 /// How long the bar of the largest count is.
 const BAR_LENGTH: u64 = 40;

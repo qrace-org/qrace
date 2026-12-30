@@ -18,7 +18,6 @@ use std::collections::BTreeMap;
 use std::ffi::{CStr, CString, c_char};
 use std::ptr;
 
-use qrace_control_emulator::qblox::{ClusterConfig, ClusterEmulator, ModuleType};
 use qrace_control_ffi::{
     QraceControlChannelMap, QraceControlChannels, QraceControlModuleParameter,
     QraceControlQbloxCluster, QraceControlStatus, qrace_control_channels_free,
@@ -32,6 +31,7 @@ use qrace_control_ffi::{
     qrace_control_qblox_set_reference_source, qrace_control_qblox_update_io_channel_config,
     qrace_control_qblox_update_scope_config, qrace_control_qblox_update_sequencer_config,
 };
+use qrace_twin::emulator::qblox::{ClusterConfig, ClusterEmulator, ModuleType};
 use serde_json::{Value, json};
 
 const TIMEOUT_MS: u32 = 5000;

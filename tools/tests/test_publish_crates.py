@@ -126,7 +126,7 @@ def test_only_the_components_asked_for_are_published(monkeypatch):
     monkeypatch.setattr(
         publish_crates, "publish_component", lambda manifest: published.append(manifest.parent.name) or 0
     )
-    assert publish_crates.main("checkout", "qrace-cloud") == 0
-    assert published == ["qrace-cloud"]
+    assert publish_crates.main("checkout", "qrace-tuner") == 0
+    assert published == ["qrace-tuner"]
     assert publish_crates.main("checkout") == 0
     assert published[1:] == list(publish_crates.COMPONENTS)
