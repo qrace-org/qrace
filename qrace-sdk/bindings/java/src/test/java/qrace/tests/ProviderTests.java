@@ -51,9 +51,12 @@ import org.junit.jupiter.api.io.TempDir;
 class ProviderTests {
     private static final String TOKEN = "app-token";
     private static final Map<String, Long> TEN_SHOTS_OF_A_BELL_PAIR = Map.of("00", 5L, "11", 5L);
-    private static final List<Complex> SIGNAL =
-        List.of(new Complex(0, 0.5), new Complex(1, 0.5), new Complex(2, 0.5), new Complex(3, 0.5));
-    private static final List<Complex> POINTS_OF_TWO_SHOTS = List.of(new Complex(-1, 0.5), new Complex(1, 0.5));
+    private static final List<List<Complex>> SIGNALS = List.of(
+        List.of(new Complex(0, 0.5), new Complex(1, 0.5), new Complex(2, 0.5), new Complex(3, 0.5)),
+        List.of(new Complex(0, 1.5), new Complex(1, 1.5), new Complex(2, 1.5), new Complex(3, 1.5)));
+    private static final List<List<Complex>> POINTS_OF_TWO_SHOTS = List.of(
+        List.of(new Complex(-1, 0.5), new Complex(1, 0.5)),
+        List.of(new Complex(-1, 1.5), new Complex(1, 1.5)));
 
     private static StandIn standIn;
 
@@ -139,11 +142,11 @@ class ProviderTests {
         RunOptions options = new RunOptions().withShots(2).withMeasLevel(MeasLevel.KERNELED);
         try (JobResult single = runBellPair(options).result();
                 JobResult average = runBellPair(options.withMeasReturn(MeasReturnType.AVERAGE)).result()) {
-            List<Complex> mean = List.of(new Complex(0, 0.5));
+            List<List<Complex>> means = List.of(List.of(new Complex(0, 0.5)), List.of(new Complex(0, 1.5)));
 
             assertEquals(MeasLevel.KERNELED, single.measLevel());
-            assertEquals(List.of(POINTS_OF_TWO_SHOTS, POINTS_OF_TWO_SHOTS), single.getPoints());
-            assertEquals(List.of(mean, mean), average.getPoints());
+            assertEquals(POINTS_OF_TWO_SHOTS, single.getPoints());
+            assertEquals(means, average.getPoints());
             assertRefused(ErrorKind.INVALID_INPUT, "level 2 only", single::getCounts);
         }
     }
@@ -153,7 +156,7 @@ class ProviderTests {
         RunOptions options = new RunOptions().withShots(2).withMeasLevel(MeasLevel.RAW);
         try (JobResult result = runBellPair(options).result()) {
             assertEquals(MeasLevel.RAW, result.measLevel());
-            assertEquals(List.of(SIGNAL, SIGNAL), result.getPoints());
+            assertEquals(SIGNALS, result.getPoints());
         }
     }
 
@@ -175,7 +178,7 @@ class ProviderTests {
                 assertEquals(List.of(0, 7, 1), List.of(second.circuit(), second.qubit(), second.clbit()));
                 assertEquals(OptionalDouble.of(50e6), second.frequency());
                 assertEquals(OptionalDouble.of(2e-6), second.start());
-                assertEquals(SIGNAL, second.points());
+                assertEquals(SIGNALS.get(1), second.points());
             }
         }
     }
@@ -185,7 +188,7 @@ class ProviderTests {
         try (JobData data = runBellPair(new RunOptions().withShots(2)).data()) {
             assertEquals(MeasLevel.CLASSIFIED, data.measLevel());
             Measurement first = data.measurements().get(0);
-            assertEquals(POINTS_OF_TWO_SHOTS, first.points());
+            assertEquals(POINTS_OF_TWO_SHOTS.get(0), first.points());
             assertEquals(OptionalDouble.empty(), first.frequency());
             assertEquals(OptionalDouble.empty(), first.start());
         }

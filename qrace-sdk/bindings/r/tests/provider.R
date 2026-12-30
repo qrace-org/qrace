@@ -85,16 +85,16 @@ test("The points of each measured bit are read", {
   single <- backend$run(make_bell_pair(), shots = 2, meas_level = 1)$result()
   average <- backend$run(make_bell_pair(), shots = 2, meas_level = 1, meas_return = "avg")$result()
 
-  points <- c(-1 + 0.5i, 1 + 0.5i)
-  stopifnot(single$meas_level == 1, identical(single$get_points(), list(points, points)))
-  stopifnot(identical(average$get_points(), list(0.5i, 0.5i)))
+  points <- list(c(-1 + 0.5i, 1 + 0.5i), c(-1 + 1.5i, 1 + 1.5i))
+  stopifnot(single$meas_level == 1, identical(single$get_points(), points))
+  stopifnot(identical(average$get_points(), list(0.5i, 1.5i)))
   stopifnot(is_qrace_error(get_error(single$get_counts(), "level 2 only"), "invalid_input"))
 })
 
 test("The signal is read", {
   result <- backend$run(make_bell_pair(), shots = 2, meas_level = 0)$result()
 
-  stopifnot(result$meas_level == 0, identical(result$get_points(), list(0:3 + 0.5i, 0:3 + 0.5i)))
+  stopifnot(result$meas_level == 0, identical(result$get_points(), list(0:3 + 0.5i, 0:3 + 1.5i)))
 })
 
 test("The data of a job are saved and read", {
@@ -111,7 +111,7 @@ test("The data of a job are saved and read", {
     second <- data$measurements[[2]]
     stopifnot(second$circuit == 1, second$qubit == 7, second$clbit == 1)
     stopifnot(second$frequency == 50e6, second$start == 2e-6)
-    stopifnot(identical(second$points(), 0:3 + 0.5i))
+    stopifnot(identical(second$points(), 0:3 + 1.5i))
   }
 })
 
@@ -143,6 +143,7 @@ test("A result and data that are closed are refused", {
 
   get_error(result$get_counts())
   get_error(first$points(), "is closed")
+  get_error(close(first), "closed with the data")
 })
 
 test("A job is found by its id", {

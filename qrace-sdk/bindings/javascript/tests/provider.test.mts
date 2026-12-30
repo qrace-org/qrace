@@ -107,9 +107,11 @@ test('the points of each measured bit are read', async () => {
   const average = await averaged.result();
 
   assert.equal(single.measLevel, 1);
-  const points = [{ re: -1, im: 0.5 }, { re: 1, im: 0.5 }];
-  assert.deepEqual(single.getPoints(), [points, points]);
-  assert.deepEqual(average.getPoints(), [[{ re: 0, im: 0.5 }], [{ re: 0, im: 0.5 }]]);
+  assert.deepEqual(single.getPoints(), [
+    [{ re: -1, im: 0.5 }, { re: 1, im: 0.5 }],
+    [{ re: -1, im: 1.5 }, { re: 1, im: 1.5 }],
+  ]);
+  assert.deepEqual(average.getPoints(), [[{ re: 0, im: 0.5 }], [{ re: 0, im: 1.5 }]]);
   assert.throws(() => single.getCounts(), isRefusal('invalid input', /level 2 only/));
 });
 
@@ -119,7 +121,7 @@ test('the signal is read', async () => {
   const result = await (await backend.run(newBellPair(), { shots: 2, measLevel: 0 })).result();
 
   assert.equal(result.measLevel, 0);
-  assert.deepEqual(result.getPoints(), [newSignal(), newSignal()]);
+  assert.deepEqual(result.getPoints(), [newSignal(0), newSignal(1)]);
 });
 
 test('the data of a job are saved and read', async () => {
@@ -135,7 +137,7 @@ test('the data of a job are saved and read', async () => {
   const second = data.measurements[1]!;
   assert.deepEqual([second.circuit, second.qubit, second.clbit], [0, 7, 1]);
   assert.deepEqual([second.frequency, second.start], [50e6, 2e-6]);
-  assert.deepEqual(second.points(), newSignal());
+  assert.deepEqual(second.points(), newSignal(1));
   assert.deepEqual(data.measurements, (await job.data()).measurements);
 });
 
@@ -264,9 +266,9 @@ function newCounts(count: number): Map<string, number> {
   ]);
 }
 
-/** The signal that the stand-in gives of each measured bit. */
-function newSignal(): Complex[] {
-  return [0, 1, 2, 3].map((re) => ({ re, im: 0.5 }));
+/** The signal that the stand-in gives of a measured bit. */
+function newSignal(bit: number): Complex[] {
+  return [0, 1, 2, 3].map((re) => ({ re, im: bit + 0.5 }));
 }
 
 function isRefusal(kind: ErrorKind, message: RegExp): (error: unknown) => boolean {

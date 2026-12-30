@@ -22,9 +22,17 @@ public sealed class ProviderTests(StandIn standIn) : IClassFixture<StandIn>, IDi
 
     private static readonly Dictionary<string, long> TenShotsOfABellPair = new() { ["00"] = 5, ["11"] = 5 };
 
-    private static readonly Complex[] PointsOfTwoShots = [new(-1, 0.5), new(1, 0.5)];
+    private static readonly Complex[][] PointsOfTwoShots =
+    [
+        [new(-1, 0.5), new(1, 0.5)],
+        [new(-1, 1.5), new(1, 1.5)],
+    ];
 
-    private static readonly Complex[] Signal = [new(0, 0.5), new(1, 0.5), new(2, 0.5), new(3, 0.5)];
+    private static readonly Complex[][] Signals =
+    [
+        [new(0, 0.5), new(1, 0.5), new(2, 0.5), new(3, 0.5)],
+        [new(0, 1.5), new(1, 1.5), new(2, 1.5), new(3, 1.5)],
+    ];
 
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
@@ -102,10 +110,10 @@ public sealed class ProviderTests(StandIn standIn) : IClassFixture<StandIn>, IDi
         using var single = jobOfShots.Result(Cancellation);
         using var average = jobOfMean.Result(Cancellation);
 
-        Complex[] mean = [new(0, 0.5)];
+        Complex[][] means = [[new(0, 0.5)], [new(0, 1.5)]];
         Assert.Equal(MeasLevel.Kerneled, single.MeasLevel);
-        Assert.Equal([PointsOfTwoShots, PointsOfTwoShots], single.GetPoints());
-        Assert.Equal([mean, mean], average.GetPoints());
+        Assert.Equal(PointsOfTwoShots, single.GetPoints());
+        Assert.Equal(means, average.GetPoints());
         AssertRefused(ErrorKind.InvalidInput, "level 2 only", () => single.GetCounts());
     }
 
@@ -117,7 +125,7 @@ public sealed class ProviderTests(StandIn standIn) : IClassFixture<StandIn>, IDi
         using var result = job.Result(Cancellation);
 
         Assert.Equal(MeasLevel.Raw, result.MeasLevel);
-        Assert.Equal([Signal, Signal], result.GetPoints());
+        Assert.Equal(Signals, result.GetPoints());
     }
 
     [Fact]
@@ -151,7 +159,7 @@ public sealed class ProviderTests(StandIn standIn) : IClassFixture<StandIn>, IDi
 
         Assert.Equal(MeasLevel.Classified, data.MeasLevel);
         var first = data.Measurements()[0];
-        Assert.Equal(PointsOfTwoShots, first.Points());
+        Assert.Equal(PointsOfTwoShots[0], first.Points());
         Assert.Null(first.Frequency);
         Assert.Null(first.Start);
     }
@@ -284,7 +292,7 @@ public sealed class ProviderTests(StandIn standIn) : IClassFixture<StandIn>, IDi
         var second = data.Measurements()[1];
         Assert.Equal((0, 7, 1), (second.Circuit, second.Qubit, second.Clbit));
         Assert.Equal((50e6, 2e-6), (second.Frequency, second.Start));
-        Assert.Equal(Signal, second.Points());
+        Assert.Equal(Signals[1], second.Points());
     }
 
     private static void AssertRefused(ErrorKind kind, string message, Func<object> call)

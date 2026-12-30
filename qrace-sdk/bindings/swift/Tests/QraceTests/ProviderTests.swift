@@ -17,7 +17,7 @@ import Testing
 
 private let token = "app-token"
 /// The signal that the stand-in gives of each measured bit.
-private let signal = [Complex(0, 0.5), Complex(1, 0.5), Complex(2, 0.5), Complex(3, 0.5)]
+private let signals = [0.5, 1.5].map { im in (0..<4).map { Complex(Double($0), im) } }
 
 @Suite(.longCallLimit)
 struct ProviderTests {
@@ -85,9 +85,9 @@ struct ProviderTests {
         let average = try await sendBellPair(options).result()
 
         #expect(single.measLevel == .kerneled)
-        let points = [Complex(-1, 0.5), Complex(1, 0.5)]
-        #expect(try single.getPoints() == [points, points])
-        #expect(try average.getPoints() == [[Complex(0, 0.5)], [Complex(0, 0.5)]])
+        let points = [[Complex(-1, 0.5), Complex(1, 0.5)], [Complex(-1, 1.5), Complex(1, 1.5)]]
+        #expect(try single.getPoints() == points)
+        #expect(try average.getPoints() == [[Complex(0, 0.5)], [Complex(0, 1.5)]])
         await expectRefused(.invalidInput, "level 2 only") { _ = try single.getCounts() }
     }
 
@@ -96,7 +96,7 @@ struct ProviderTests {
         let result = try await sendBellPair(RunOptions(shots: 2, measLevel: .raw)).result()
 
         #expect(result.measLevel == .raw)
-        #expect(try result.getPoints() == [signal, signal])
+        #expect(try result.getPoints() == signals)
     }
 
     @Test("The data of a job are saved and read")
@@ -118,7 +118,7 @@ struct ProviderTests {
         #expect(second.clbit == 1)
         #expect(second.frequency == 50e6)
         #expect(second.start == 2e-6)
-        #expect(try second.points() == signal)
+        #expect(try second.points() == signals[1])
         #expect(try await job.data().measurements.map(\.qubit) == data.measurements.map(\.qubit))
     }
 

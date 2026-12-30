@@ -57,7 +57,10 @@ inline std::vector<Test> provider_tests(const std::filesystem::path& repository)
         options.meas_return = meas_return;
         return get_simulator().run(make_bell_pair(), options);
     };
-    const Points signal{{0, 0.5}, {1, 0.5}, {2, 0.5}, {3, 0.5}};
+    const std::vector<Points> signals{
+        {{0, 0.5}, {1, 0.5}, {2, 0.5}, {3, 0.5}},
+        {{0, 1.5}, {1, 1.5}, {2, 1.5}, {3, 1.5}},
+    };
 
     return {
         {"the backends are listed with what they are",
@@ -113,21 +116,21 @@ inline std::vector<Test> provider_tests(const std::filesystem::path& repository)
              const auto average = run_bell_pair(2, MeasLevel::kerneled, MeasReturnType::average).result();
 
              require(single.meas_level() == MeasLevel::kerneled, "the level is another");
-             const Points points{{-1, 0.5}, {1, 0.5}};
-             const Points mean{{0, 0.5}};
-             require(single.get_points() == std::vector<Points>{points, points}, "the points are others");
-             require(average.get_points() == std::vector<Points>{mean, mean}, "the means are others");
+             const std::vector<Points> points{{{-1, 0.5}, {1, 0.5}}, {{-1, 1.5}, {1, 1.5}}};
+             const std::vector<Points> means{Points{{0, 0.5}}, Points{{0, 1.5}}};
+             require(single.get_points() == points, "the points are others");
+             require(average.get_points() == means, "the means are others");
              require_refused([&] { single.get_counts(); }, ErrorKind::invalid_input, "level 2 only");
          }},
         {"the signal is read",
-         [run_bell_pair, signal] {
+         [run_bell_pair, signals] {
              const auto result = run_bell_pair(2, MeasLevel::raw).result();
 
              require(result.meas_level() == MeasLevel::raw, "the level is another");
-             require(result.get_points() == std::vector<Points>{signal, signal}, "the signal is another");
+             require(result.get_points() == signals, "the signal is another");
          }},
         {"the data of a job are saved and read",
-         [run_bell_pair, signal] {
+         [run_bell_pair, signals] {
              const TemporaryFile file(".npz");
              const auto job = run_bell_pair(2, MeasLevel::raw);
 
@@ -144,7 +147,7 @@ inline std::vector<Test> provider_tests(const std::filesystem::path& repository)
              require_equal(1, second.clbit());
              require_equal(50e6, second.frequency().value());
              require_equal(2e-6, second.start().value());
-             require(second.points() == signal, "the signal is another");
+             require(second.points() == signals.at(1), "the signal is another");
              require_equal(data.measurements().size(), job.data().measurements().size());
          }},
         {"the points behind the bits are in the data",

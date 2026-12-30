@@ -169,7 +169,7 @@ static void the_points_of_each_measured_bit_are_read(const char *url) {
     CHECK(bit_count == 2);
     CHECK(qrace_job_result_get_points(result, 0, 1, &points, &point_count) == QRACE_OK);
     CHECK(point_count == 2);
-    CHECK(points[0].re == -1 && points[0].im == 0.5 && points[1].re == 1);
+    CHECK(points[0].re == -1 && points[0].im == 1.5 && points[1].re == 1);
     CHECK(qrace_job_result_get_points(result, 0, 2, &points, &point_count) == QRACE_INVALID_INPUT);
     CHECK(qrace_job_result_get_counts(result, 0, &counts) == QRACE_INVALID_INPUT);
     qrace_job_result_free(result);
@@ -205,7 +205,7 @@ static void the_data_of_a_job_are_saved_and_read(const char *url) {
     CHECK(measurement.circuit == 0 && measurement.qubit == 7 && measurement.clbit == 1);
     CHECK(measurement.frequency == 50e6 && measurement.start == 2e-6);
     CHECK(qrace_job_data_get_points(data, 1, &points, &point_count) == QRACE_OK);
-    CHECK(point_count == 4 && points[3].re == 3 && points[3].im == 0.5);
+    CHECK(point_count == 4 && points[3].re == 3 && points[3].im == 1.5);
     CHECK(qrace_job_data_get_points(data, 2, &points, &point_count) == QRACE_INVALID_INPUT);
     qrace_job_data_free(read);
     qrace_job_data_free(data);

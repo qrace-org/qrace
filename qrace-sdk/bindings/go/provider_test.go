@@ -33,7 +33,7 @@ import (
 var standIn = sync.OnceValues(StartStandIn)
 
 // The signal that the server gives of each measured bit.
-var standInSignal = []complex128{0.5i, 1 + 0.5i, 2 + 0.5i, 3 + 0.5i}
+var standInSignals = [][]complex128{{0.5i, 1 + 0.5i, 2 + 0.5i, 3 + 0.5i}, {1.5i, 1 + 1.5i, 2 + 1.5i, 3 + 1.5i}}
 
 func TestTheBackendsAreListedWithWhatTheyAre(t *testing.T) {
 	backends := Must(makeProvider(StandInToken).Backends())
@@ -113,8 +113,8 @@ func TestThePointsOfEachMeasuredBitAreRead(t *testing.T) {
 	mean := runBellPair(t, qrace.RunOptions{Shots: 2, MeasLevel: &level, MeasReturn: &average})
 
 	RequireEqual(t, single.MeasLevel, qrace.MeasLevelKerneled)
-	RequireEqual(t, Must(single.GetPoints()), [][]complex128{{-1 + 0.5i, 1 + 0.5i}, {-1 + 0.5i, 1 + 0.5i}})
-	RequireEqual(t, Must(mean.GetPoints()), [][]complex128{{0.5i}, {0.5i}})
+	RequireEqual(t, Must(single.GetPoints()), [][]complex128{{-1 + 0.5i, 1 + 0.5i}, {-1 + 1.5i, 1 + 1.5i}})
+	RequireEqual(t, Must(mean.GetPoints()), [][]complex128{{0.5i}, {1.5i}})
 	_, err := single.GetCounts()
 	RequireRefused(t, err, qrace.InvalidInput, "level 2 only")
 }
@@ -125,7 +125,7 @@ func TestTheSignalIsRead(t *testing.T) {
 	result := runBellPair(t, qrace.RunOptions{Shots: 2, MeasLevel: &level})
 
 	RequireEqual(t, result.MeasLevel, qrace.MeasLevelRaw)
-	RequireEqual(t, Must(result.GetPoints()), [][]complex128{standInSignal, standInSignal})
+	RequireEqual(t, Must(result.GetPoints()), standInSignals)
 }
 
 func TestTheDataOfAJobAreSavedAndRead(t *testing.T) {
@@ -145,7 +145,7 @@ func TestTheDataOfAJobAreSavedAndRead(t *testing.T) {
 	second := data.Measurements[1]
 	RequireEqual(t, []int{second.Circuit, second.Qubit, second.Clbit}, []int{0, 7, 1})
 	RequireEqual(t, []float64{*second.Frequency, *second.Start}, []float64{50e6, 2e-6})
-	RequireEqual(t, Must(second.Points()), standInSignal)
+	RequireEqual(t, Must(second.Points()), standInSignals[1])
 	RequireEqual(t, len(Must(job.Data(t.Context())).Measurements), len(data.Measurements))
 }
 

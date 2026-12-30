@@ -23,8 +23,14 @@ const token = 'app-token';
 /// The private key of `lab`, a client that the stand-in knows.
 const clientKey = '../../crates/remote/stand-in/client_key.pem';
 
-const pointsOfTwoShots = [Complex(-1, 0.5), Complex(1, 0.5)];
-const signal = [Complex(0, 0.5), Complex(1, 0.5), Complex(2, 0.5), Complex(3, 0.5)];
+const pointsOfTwoShots = [
+  [Complex(-1, 0.5), Complex(1, 0.5)],
+  [Complex(-1, 1.5), Complex(1, 1.5)],
+];
+const signals = [
+  [Complex(0, 0.5), Complex(1, 0.5), Complex(2, 0.5), Complex(3, 0.5)],
+  [Complex(0, 1.5), Complex(1, 1.5), Complex(2, 1.5), Complex(3, 1.5)],
+];
 
 Future<void> main() async {
   final standIn = await StandIn.start();
@@ -95,10 +101,10 @@ Future<void> runTests(String url) async {
     final average = await measure(measReturn: MeasReturnType.average);
 
     expectSame(single.measLevel, MeasLevel.kerneled);
-    expectSame(single.getPoints(), [pointsOfTwoShots, pointsOfTwoShots]);
+    expectSame(single.getPoints(), pointsOfTwoShots);
     expectSame(average.getPoints(), [
       [const Complex(0, 0.5)],
-      [const Complex(0, 0.5)],
+      [const Complex(0, 1.5)],
     ]);
     await expectRefused(() async => single.getCounts(), ErrorKind.invalidInput, 'level 2 only');
   });
@@ -109,7 +115,7 @@ Future<void> runTests(String url) async {
     final result = await job.result();
 
     expectSame(result.measLevel, MeasLevel.raw);
-    expectSame(result.getPoints(), [signal, signal]);
+    expectSame(result.getPoints(), signals);
   });
 
   await test('The data of a job are saved and read', () async {
@@ -126,7 +132,7 @@ Future<void> runTests(String url) async {
         final second = data.measurements[1];
         expectSame([second.circuit, second.qubit, second.clbit], [0, 7, 1]);
         expectSame([second.frequency, second.start], [50e6, 2e-6]);
-        expectSame(second.points(), signal);
+        expectSame(second.points(), signals[1]);
       }
     } finally {
       await folder.delete(recursive: true);
@@ -138,7 +144,7 @@ Future<void> runTests(String url) async {
 
     expectSame(data.measLevel, MeasLevel.classified);
     final first = data.measurements[0];
-    expectSame(first.points(), pointsOfTwoShots);
+    expectSame(first.points(), pointsOfTwoShots[0]);
     expectSame([first.frequency, first.start], [null, null]);
   });
 

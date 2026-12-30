@@ -17,14 +17,14 @@ use qrace_sdk_circuit::QuantumCircuit;
 use qrace_sdk_provider::{Job, JobData, MeasLevel, MeasReturnType, Provider, RunOptions};
 use qrace_sdk_simulator::Complex64;
 
-/// The points of two shots of the stand-in, and its signal.
-const POINTS: [Complex64; 2] = [Complex64::new(-1.0, 0.5), Complex64::new(1.0, 0.5)];
-const TRACE: [Complex64; 4] = [
-    Complex64::new(0.0, 0.5),
-    Complex64::new(1.0, 0.5),
-    Complex64::new(2.0, 0.5),
-    Complex64::new(3.0, 0.5),
-];
+/// The real parts of the points of two shots of the stand-in, and of its signal.
+const POINTS: [f64; 2] = [-1.0, 1.0];
+const TRACE: [f64; 4] = [0.0, 1.0, 2.0, 3.0];
+
+/// What the stand-in gives of a bit, whose number is in the imaginary part.
+fn get_points<const COUNT: usize>(real_parts: [f64; COUNT], clbit: u32) -> [Complex64; COUNT] {
+    real_parts.map(|real_part| Complex64::new(real_part, f64::from(clbit) + 0.5))
+}
 
 /// Runs a circuit of two bits twice.
 fn run(meas_level: MeasLevel, meas_return: Option<MeasReturnType>) -> Job {
@@ -57,10 +57,13 @@ fn points_come_bit_by_bit_for_each_shot_or_as_their_mean() {
     let average = run(MeasLevel::Kerneled, Some(MeasReturnType::Average));
 
     assert_eq!(single.meas_level, MeasLevel::Kerneled);
-    assert_eq!(single.points, [[POINTS, POINTS]]);
+    assert_eq!(
+        single.points,
+        [[get_points(POINTS, 0), get_points(POINTS, 1)]]
+    );
     assert!(single.counts.is_empty() && single.memory.is_empty());
-    let mean = [Complex64::new(0.0, 0.5)];
-    assert_eq!(average.result().unwrap().points, [[mean, mean]]);
+    let means = [get_points([0.0], 0), get_points([0.0], 1)];
+    assert_eq!(average.result().unwrap().points, [means]);
 }
 
 #[test]
@@ -68,7 +71,10 @@ fn the_signal_comes_bit_by_bit_for_each_nanosecond() {
     let result = run(MeasLevel::Raw, None).result().unwrap();
 
     assert_eq!(result.meas_level, MeasLevel::Raw);
-    assert_eq!(result.points, [[TRACE, TRACE]]);
+    assert_eq!(
+        result.points,
+        [[get_points(TRACE, 0), get_points(TRACE, 1)]]
+    );
     assert_eq!(result.shots, 2);
 }
 
@@ -105,7 +111,7 @@ fn the_data_of_counted_bits_are_their_points() {
         .map(|found| (found.circuit, found.qubit, found.clbit))
         .collect();
     assert_eq!(places, [(0, 6, 0), (0, 7, 1)]);
-    assert_eq!(data.measurements[1].points, POINTS);
+    assert_eq!(data.measurements[1].points, get_points(POINTS, 1));
     assert_eq!(data.measurements[1].frequency, None);
 }
 
@@ -119,7 +125,7 @@ fn data_that_are_saved_are_read_again() {
     let data = JobData::read(&path).unwrap();
 
     assert_eq!(data, job.data().unwrap());
-    assert_eq!(data.measurements[0].points, TRACE);
+    assert_eq!(data.measurements[0].points, get_points(TRACE, 0));
     assert_eq!(data.measurements[0].frequency, Some(50e6));
     assert_eq!(data.measurements[0].start, Some(2e-6));
 }

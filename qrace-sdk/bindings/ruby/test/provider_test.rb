@@ -17,8 +17,8 @@ require_relative 'utils/circuits'
 require_relative 'utils/stand_in'
 
 class ProviderTest < Minitest::Test
-  POINTS_OF_TWO_SHOTS = [Complex(-1, 0.5), Complex(1, 0.5)].freeze
-  SIGNAL = [Complex(0, 0.5), Complex(1, 0.5), Complex(2, 0.5), Complex(3, 0.5)].freeze
+  POINTS_OF_TWO_SHOTS = [0.5, 1.5].map { |im| [Complex(-1, im), Complex(1, im)] }.freeze
+  SIGNALS = [0.5, 1.5].map { |im| Array.new(4) { |re| Complex(re, im) } }.freeze
 
   def setup
     @provider = Qrace::Provider.new(StandIn.url, token: StandIn::TOKEN)
@@ -91,8 +91,8 @@ class ProviderTest < Minitest::Test
     average = @backend.run(bell, shots: 2, meas_level: 1, meas_return: :avg).result
 
     assert_equal 1, single.meas_level
-    assert_equal [POINTS_OF_TWO_SHOTS] * 2, single.get_points
-    assert_equal [[Complex(0, 0.5)]] * 2, average.get_points
+    assert_equal POINTS_OF_TWO_SHOTS, single.get_points
+    assert_equal [[Complex(0, 0.5)], [Complex(0, 1.5)]], average.get_points
     assert_refused(:invalid_input, 'level 2 only') { single.get_counts }
   end
 
@@ -100,7 +100,7 @@ class ProviderTest < Minitest::Test
     result = @backend.run(Circuits.make_bell_pair, shots: 2, meas_level: 0).result
 
     assert_equal 0, result.meas_level
-    assert_equal [SIGNAL] * 2, result.get_points
+    assert_equal SIGNALS, result.get_points
   end
 
   def test_the_data_of_a_job_are_saved_and_read
@@ -117,7 +117,7 @@ class ProviderTest < Minitest::Test
       second = data.measurements[1]
       assert_equal [0, 7, 1], [second.circuit, second.qubit, second.clbit]
       assert_equal [50e6, 2e-6], [second.frequency, second.start]
-      assert_equal SIGNAL, second.points
+      assert_equal SIGNALS[1], second.points
     end
   end
 
@@ -126,7 +126,7 @@ class ProviderTest < Minitest::Test
 
     assert_equal 2, data.meas_level
     first = data.measurements.first
-    assert_equal POINTS_OF_TWO_SHOTS, first.points
+    assert_equal POINTS_OF_TWO_SHOTS[0], first.points
     assert_nil first.frequency
     assert_nil first.start
   end

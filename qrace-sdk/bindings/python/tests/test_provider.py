@@ -85,8 +85,8 @@ def test_the_points_of_each_measured_bit_are_read(provider):
     average = backend.run(make_bell_pair(), shots=2, meas_level=1, meas_return="avg").result()
 
     assert single.meas_level == MeasLevel.KERNELED
-    assert single.get_points() == [[-1 + 0.5j, 1 + 0.5j]] * 2
-    assert average.get_points() == [[0.5j]] * 2
+    assert single.get_points() == [[-1 + 0.5j, 1 + 0.5j], [-1 + 1.5j, 1 + 1.5j]]
+    assert average.get_points() == [[0.5j], [1.5j]]
     with pytest.raises(QraceError, match="level 2 only"):
         single.get_counts()
 
@@ -95,7 +95,7 @@ def test_the_signal_is_read(provider):
     result = provider.get_backend("sim_3q").run(make_bell_pair(), shots=2, meas_level=MeasLevel.RAW).result()
 
     assert result.meas_level == MeasLevel.RAW
-    assert result.get_points() == [[0.5j, 1 + 0.5j, 2 + 0.5j, 3 + 0.5j]] * 2
+    assert result.get_points() == [[0.5j, 1 + 0.5j, 2 + 0.5j, 3 + 0.5j], [1.5j, 1 + 1.5j, 2 + 1.5j, 3 + 1.5j]]
 
 
 def test_the_data_of_a_job_are_saved_and_read(provider, tmp_path):
@@ -109,7 +109,7 @@ def test_the_data_of_a_job_are_saved_and_read(provider, tmp_path):
     second = data.measurements[1]
     assert (second.circuit, second.qubit, second.clbit) == (0, 7, 1)
     assert (second.frequency, second.start) == (50e6, 2e-6)
-    assert second.points() == [0.5j, 1 + 0.5j, 2 + 0.5j, 3 + 0.5j]
+    assert second.points() == [1.5j, 1 + 1.5j, 2 + 1.5j, 3 + 1.5j]
     assert data.measurements == job.data().measurements
 
 
