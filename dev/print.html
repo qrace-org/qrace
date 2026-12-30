@@ -39,7 +39,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-3d98c746.js";
+            window.path_to_searchindex_js = "searchindex-0950cf40.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-c58c7cde.js"></script>
@@ -345,15 +345,41 @@ can be asked.</p>
 <tr><td>C#</td><td><code>Qrace.&lt;version&gt;.nupkg</code>, <code>Qrace.Control.…</code>, <code>Qrace.Tuner.…</code>, <code>Qrace.Cloud.…</code></td><td><code>dotnet add package Qrace --version &lt;version&gt; --source &lt;the files' folder&gt;</code></td></tr>
 <tr><td>C++</td><td><code>qrace-&lt;version&gt;-&lt;system&gt;.tar.gz</code>, <code>qrace-control-…</code>, <code>qrace-tuner-…</code>, <code>qrace-cloud-…</code></td><td><code>PKG_CONFIG_PATH</code>, set to its <code>lib/pkgconfig</code>; or <code>CMAKE_PREFIX_PATH</code>, set to its folder (not for <code>tuner</code> and <code>cloud</code>)</td></tr>
 <tr><td>R (Linux only)</td><td><code>qrace_&lt;version&gt;.tar.gz</code>, <code>qrace.control_…</code>, <code>qrace.tuner_…</code>, <code>qrace.cloud_…</code></td><td><code>install.packages("&lt;file&gt;", repos = NULL)</code></td></tr>
-<tr><td>Swift</td><td><code>qrace-swift-&lt;version&gt;.tar.gz</code>, <code>qrace-control-swift-…</code>, <code>qrace-tuner-swift-…</code>, <code>qrace-cloud-swift-…</code></td><td><code>.package(path: "&lt;its folder&gt;")</code></td></tr>
+<tr><td>Swift</td><td>None to download: <a href="https://github.com/qrace-org/qrace-swift">qrace-swift</a> has all four</td><td><a href="#swift">A <code>Package.swift</code></a> that names it</td></tr>
 <tr><td>Dart</td><td><code>qrace-dart-&lt;version&gt;.tar.gz</code>, <code>qrace-control-dart-…</code>, <code>qrace-tuner-dart-…</code>, <code>qrace-cloud-dart-…</code></td><td><code>path: &lt;its folder&gt;</code> in <code>pubspec.yaml</code></td></tr>
 <tr><td>Ruby</td><td><code>qrace-&lt;version&gt;-&lt;system&gt;.gem</code>, <code>qrace-control-…</code>, <code>qrace-tuner-…</code>, <code>qrace-cloud-…</code></td><td><code>gem install --local &lt;file&gt;</code></td></tr>
-<tr><td>Go</td><td><code>qrace-go-&lt;version&gt;.tar.gz</code>; the others are <a href="#go-1">built from the repository</a></td><td>a <code>replace</code> directive to its folder</td></tr>
-<tr><td>Rust</td><td><a href="https://github.com/qrace-org/qrace">the repository</a></td><td><code>cargo add --git https://github.com/qrace-org/qrace --tag v2027.1.0-rc.4 qrace</code></td></tr>
+<tr><td>Go</td><td>none: Go fetches <a href="https://github.com/qrace-org/qrace-go">the repository with all four</a></td><td><code>go get github.com/qrace-org/qrace-go@v0.2701.0-rc.5</code>, which is <a href="#go">Go’s form of 2027.1.0-rc.5</a></td></tr>
+<tr><td>Rust</td><td><a href="https://github.com/qrace-org/qrace">the repository</a></td><td><code>cargo add --git https://github.com/qrace-org/qrace --tag v2027.1.0-rc.5 qrace</code>, with <code>--features control,tuner,cloud</code> for those that you need</td></tr>
 </tbody>
 </table>
 </div>
 <p>The reference of each language, under each component in the menu, shows a first program.</p>
+<h3 id="swift"><a class="header" href="#swift">Swift</a></h3>
+<p>Swift fetches the package by its address. It needs Swift 6.2 or later. This is the <code>Package.swift</code> of a program; leave out the
+products that yours does not use:</p>
+<pre><code class="language-swift">// swift-tools-version: 6.2
+import PackageDescription
+
+let package = Package(
+    name: "program",
+    platforms: [.macOS(.v14)],
+    dependencies: [.package(url: "https://github.com/qrace-org/qrace-swift", exact: "2027.1.0-rc.5")],
+    targets: [
+        .executableTarget(
+            name: "program",
+            dependencies: [
+                .product(name: "Qrace", package: "qrace-swift"),
+                .product(name: "QraceControl", package: "qrace-swift"),
+                .product(name: "QraceTuner", package: "qrace-swift"),
+                .product(name: "QraceCloud", package: "qrace-swift"),
+            ]
+        )
+    ]
+)
+</code></pre>
+<p>The program goes in <code>Sources/program/main.swift</code>, and <code>swift run</code> builds and starts it. The first build fetches
+the libraries of all four products for every system, more than 100 MB. They become part of the program, so it runs on other
+computers without the package.</p>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="how-it-works-together"><a class="header" href="#how-it-works-together">How it works together</a></h1>
 <p>A quantum computer is a small chip in a very cold place. All that reaches it are microwave pulses and currents, and all
@@ -1012,7 +1038,7 @@ that language does: exceptions in Java, promises in JavaScript, errors as values
 <tr><td>C++</td><td>C++17</td><td><a href="#c-1">Reference</a></td><td><a href="#c-2">Reference</a></td><td><a href="#c-5">Reference</a></td></tr>
 <tr><td>Go</td><td>1.24</td><td><a href="#go">Reference</a></td><td><a href="#go-1">Reference</a></td><td><a href="#python-and-go">Reference</a></td></tr>
 <tr><td>R</td><td>4.3</td><td><a href="#r">Reference</a></td><td><a href="#r-1">Reference</a></td><td><a href="#r-3">Reference</a></td></tr>
-<tr><td>Swift</td><td>6.0</td><td><a href="#swift">Reference</a></td><td><a href="#swift-1">Reference</a></td><td><a href="#swift-3">Reference</a></td></tr>
+<tr><td>Swift</td><td>6.2</td><td><a href="#swift-1">Reference</a></td><td><a href="#swift-2">Reference</a></td><td><a href="#swift-4">Reference</a></td></tr>
 <tr><td>Dart</td><td>3.8</td><td><a href="#dart">Reference</a></td><td><a href="#dart-1">Reference</a></td><td><a href="#dart-3">Reference</a></td></tr>
 <tr><td>Ruby</td><td>3.2</td><td><a href="#ruby">Reference</a></td><td><a href="#ruby-1">Reference</a></td><td><a href="#ruby-3">Reference</a></td></tr>
 <tr><td>C</td><td>C99</td><td><a href="#c-abi">Reference</a></td><td><a href="#c-abi-2">Reference</a></td><td><a href="#c-abi-4">Reference</a></td></tr>
@@ -1020,7 +1046,7 @@ that language does: exceptions in Java, promises in JavaScript, errors as values
 </table>
 </div>
 <p><code>qrace-cloud</code> has <a href="#a-cloud-from-your-language">a page for all languages</a>, as its packages do the same in each.</p>
-<p>Rust itself has the crate <code>qrace</code>, whose features <code>control</code>, <code>twin</code> and <code>tuner</code> bring in the other libraries.</p>
+<p>Rust itself has the crate <code>qrace</code>, whose features <code>control</code>, <code>twin</code>, <code>tuner</code> and <code>cloud</code> bring in the other libraries.</p>
 <!-- Written by tools/check_capabilities.py from capabilities.toml: do not change it here. -->
 <p>Each of the ten languages does all of the following, and a test in each language shows it.</p>
 <h2 id="qrace-sdk-circuits"><a class="header" href="#qrace-sdk-circuits">qrace-sdk: circuits</a></h2>
@@ -1659,7 +1685,7 @@ for (bits, count) in result.getCounts().sorted(by: &lt;) {
     print("\(bits): \(count)")
 }
 </code></pre>
-<p><a href="#swift">Swift</a> says how to get the package and what else it has.</p>
+<p><a href="#swift-1">Swift</a> says how to get the package and what else it has.</p>
 <h2 id="from-python"><a class="header" href="#from-python">From Python</a></h2>
 <pre><code class="language-python">from qrace import QuantumCircuit, simulate
 
@@ -1720,7 +1746,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	qrace "github.com/qrace-org/qrace-go"
 )
 
 func main() {
@@ -1838,7 +1864,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	qrace "github.com/qrace-org/qrace-go"
 )
 
 func main() {
@@ -2016,7 +2042,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	qrace "github.com/qrace-org/qrace-go"
 )
 
 func main() {
@@ -2184,7 +2210,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	qrace "github.com/qrace-org/qrace-go"
 )
 
 func main() {
@@ -2394,7 +2420,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	qrace "github.com/qrace-org/qrace-go"
 )
 
 func main() {
@@ -2656,7 +2682,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	qrace "github.com/qrace-org/qrace-go"
 )
 
 func main() {
@@ -2935,7 +2961,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	qrace "github.com/qrace-org/qrace-go"
 )
 
 func main() {
@@ -3387,7 +3413,7 @@ measured &lt;- lapply(results, function(result) result$values)
 counts &lt;- get_counts_of_shots(fitted, measured)
 cat(paste0(names(counts), ": ", counts, "\n"), sep = "")
 </code></pre>
-<p>And in Go, whose package of qrace-control is not published yet, as <a href="https://github.com/qrace-org/qrace/blob/main/qrace-control/docs/src/reference/go.md">its reference</a> says:</p>
+<p>And in Go, where <a href="https://github.com/qrace-org/qrace/blob/main/qrace-control/docs/src/reference/go.md">qrace-control</a> is in the same module:</p>
 <pre><code class="language-go">package main
 
 import (
@@ -3400,10 +3426,10 @@ import (
 	"slices"
 	"time"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/qblox"
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/schedule"
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/twin"
+	qrace "github.com/qrace-org/qrace-go"
+	"github.com/qrace-org/qrace-go/control/qblox"
+	"github.com/qrace-org/qrace-go/control/schedule"
+	"github.com/qrace-org/qrace-go/control/twin"
 )
 
 const (
@@ -5875,7 +5901,7 @@ may then be half changed: free it, and use it for nothing else.</li>
 <tr><td><code>qrace_job_result_get_shots(result, &amp;shots)</code>, <code>qrace_job_result_get_circuit_count(result, &amp;count)</code></td><td>How many times each circuit was run, and how many circuits there were.</td></tr>
 <tr><td><code>qrace_job_result_get_counts(result, index, &amp;counts)</code></td><td>What a circuit measured, as a <code>QraceCounts</code>.</td></tr>
 <tr><td><code>qrace_job_result_free(result)</code></td><td>Frees the result of a job.</td></tr>
-<tr><td><code>qrace_get_version(&amp;version)</code></td><td>The version of the library that is loaded, as <code>2027.1.0-rc.4</code>.</td></tr>
+<tr><td><code>qrace_get_version(&amp;version)</code></td><td>The version of the library that is loaded, as <code>2027.1.0-rc.5</code>.</td></tr>
 <tr><td><code>qrace_format_qasm(qasm, &amp;formatted)</code></td><td>A program written the one way the library writes OpenQASM 3, with its comments.</td></tr>
 <tr><td><code>qrace_convert_qasm2(qasm, &amp;converted)</code></td><td>An OpenQASM 2 program <a href="#openqasm-2">as OpenQASM 3</a>, each statement on the line it was on.</td></tr>
 <tr><td><code>qrace_last_error_message()</code></td><td>The message of the calling thread’s last failure, or an empty text. Never null.</td></tr>
@@ -6583,7 +6609,7 @@ public class Bell {
 }
 
 dependencies {
-    implementation("io.github.qrace-org:qrace:2027.1.0-rc.4")
+    implementation("io.github.qrace-org:qrace:2027.1.0-rc.5")
 }
 </code></pre>
 <p>Java asks that a program allows its packages to call a library of C, and warns of it from version 24 on, unless it is
@@ -7253,11 +7279,11 @@ no copy is needed.</p>
 <p>A <code>Statevector</code> can be moved, and not copied: one of 20 qubits takes 16 MiB, and one of 28 takes 4 GiB. What was moved
 from is not to be used but to be given another value: the library refuses it with an <code>Error</code>.</p>
 <div style="break-before: page; page-break-before: always;"></div>
-<h1 id="swift"><a class="header" href="#swift">Swift</a></h1>
+<h1 id="swift-1"><a class="header" href="#swift-1">Swift</a></h1>
 <p>The package builds, draws and simulates circuits in Swift, and fits them to a device. Its names are Qiskit’s in Swift’s
 casing: <code>measure_all</code> is <code>measureAll</code>.</p>
 <blockquote>
-<p>Every release has this package: <a href="#installing">Installing</a> says how to get it.</p>
+<p><a href="#swift">Installing</a> has the <code>Package.swift</code> to use it with. The product is <code>Qrace</code>.</p>
 </blockquote>
 <pre><code class="language-swift">import Qrace
 
@@ -7274,28 +7300,8 @@ for (bits, count) in result.getCounts().sorted(by: &lt;) {
 
 print(circuit.toQASM())
 </code></pre>
-<p>It needs Swift 6 or later, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9 has, or on macOS 14 or
+<p>It needs Swift 6.2 or later, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9 has, or on macOS 14 or
 later (arm64).</p>
-<p>A package can be made from the repository too, for the system it is made on, with Rust:</p>
-<pre><code class="language-bash">bindings/swift/scripts/build-library.sh
-</code></pre>
-<pre><code class="language-bash">bindings/swift/scripts/build-package.sh
-</code></pre>
-<p>That puts an archive in <code>bindings/swift/packages</code>, and says its name. In it is one folder, <code>qrace</code>. Unpack it where
-it can stay, as a program looks for the library there when it runs, and name the folder in the <code>Package.swift</code> of your
-program:</p>
-<pre><code class="language-text">// swift-tools-version: 6.0
-import PackageDescription
-
-let package = Package(
-    name: "program",
-    platforms: [.macOS(.v14)],
-    dependencies: [.package(path: "../qrace")],
-    targets: [
-        .executableTarget(name: "program", dependencies: [.product(name: "Qrace", package: "qrace")])
-    ]
-)
-</code></pre>
 <p>The program above is <code>bindings/swift/examples/bell.swift</code>. It goes in <code>Sources/program/main.swift</code>.</p>
 <h2 id="circuits-5"><a class="header" href="#circuits-5">Circuits</a></h2>
 <p><a href="#circuits">Circuits</a> says what each method does. In Swift they are:</p>
@@ -8689,9 +8695,6 @@ for (num_qubits in 1:20) {
 <h1 id="go"><a class="header" href="#go">Go</a></h1>
 <p>The package builds, draws and simulates circuits in Go, and fits them to a device. Its names are Qiskit’s in Go’s
 casing: <code>measure_all</code> is <code>MeasureAll</code>.</p>
-<blockquote>
-<p><code>go get</code> does not find it yet. Every release has this package: <a href="#installing">Installing</a> says how to get it.</p>
-</blockquote>
 <pre><code class="language-go">package main
 
 import (
@@ -8699,7 +8702,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	qrace "github.com/qrace-org/qrace-go"
 )
 
 func main() {
@@ -8726,22 +8729,31 @@ func main() {
 </code></pre>
 <p>It needs Go 1.24 or later with cgo and a C compiler, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9
 has, or on macOS (arm64).</p>
-<p>A package can be made from the repository too, for the system it is made on, with Rust:</p>
+<p><code>go get</code> fetches it, with <a href="#go-1">control</a>,
+<a href="#go-3">tuner</a> and
+<a href="https://github.com/qrace-org/qrace/blob/main/qrace-cloud/bindings/go/README.md">cloud</a>, which are packages of the same module:</p>
+<pre><code class="language-bash">go mod init program
+go get github.com/qrace-org/qrace-go@v0.2701.0-rc.5
+</code></pre>
+<p>Go writes qrace’s versions in its own way: <code>v0</code>, then two digits for the year and two for the release in it, then the
+fix. So qrace 2027.1.0-rc.5 is <code>v0.2701.0-rc.5</code> there.</p>
+<p>A package of this component alone can be made from the repository, for the system it is made on, with Rust:</p>
 <pre><code class="language-shell">bindings/go/scripts/build-library.sh
 bindings/go/scripts/build-package.sh
 </code></pre>
-<p>That puts an archive in <code>bindings/go/packages</code>, and says its name. In it is one folder, <code>qrace</code>, with the module and
+<p>That puts an archive in <code>bindings/go/packages</code>, and says its name. In it is one folder, <code>qrace-go</code>, with the module and
 the library. Unpack it, and name the folder in the module of your program, which is beside it here:</p>
-<pre><code class="language-bash">go mod init program
-go mod edit -replace github.com/qrace-org/qrace/qrace-sdk/bindings/go=../qrace
+<pre><code class="language-bash">go mod edit -replace github.com/qrace-org/qrace-go=../qrace-go
 go mod tidy
 </code></pre>
 <p>The program above, with a seed, is <code>bindings/go/examples/bell</code>.</p>
 <h2 id="where-a-program-finds-the-library"><a class="header" href="#where-a-program-finds-the-library">Where a program finds the library</a></h2>
 <p>A program looks for the library in the folder that the package was in when the program was built, so it runs where it
 was built with nothing to set. <code>go mod vendor</code> copies the library too.</p>
-<p>To take a program to another computer, put the library beside it. It is the file in <code>qrace/internal/native</code> whose
-name ends in the system, as <code>libqrace_ffi_linux_amd64.so</code>. On macOS, the program has to be built to look there:</p>
+<p>To take a program to another computer, put the library beside it. It is in the folder of the module, which
+<code>go list -m -f '{{.Dir}}' github.com/qrace-org/qrace-go</code> prints: the file in <code>internal/native</code> whose name ends in the system,
+as <code>libqrace_ffi_linux_amd64.so</code>. Those of the other packages are in <code>tuner/internal/native</code>, <code>cloud/internal/native</code>,
+<code>control/internal/native/control</code> and <code>control/internal/native/twin</code>. On macOS, the program has to be built to look there:</p>
 <pre><code class="language-shell">go build -ldflags '-extldflags=-Wl,-rpath,@executable_path'
 </code></pre>
 <h2 id="circuits-10"><a class="header" href="#circuits-10">Circuits</a></h2>
@@ -8785,7 +8797,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	qrace "github.com/qrace-org/qrace-go"
 )
 
 func main() {
@@ -8808,7 +8820,7 @@ import (
 	"log"
 	"math"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	qrace "github.com/qrace-org/qrace-go"
 )
 
 func main() {
@@ -8836,7 +8848,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	qrace "github.com/qrace-org/qrace-go"
 )
 
 func main() {
@@ -8896,7 +8908,7 @@ import (
 	"sync"
 	"time"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	qrace "github.com/qrace-org/qrace-go"
 )
 
 func main() {
@@ -8934,7 +8946,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	qrace "github.com/qrace-org/qrace-go"
 )
 
 func main() {
@@ -8997,7 +9009,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	qrace "github.com/qrace-org/qrace-go"
 )
 
 func main() {
@@ -9046,7 +9058,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	qrace "github.com/qrace-org/qrace-go"
 )
 
 func main() {
@@ -9119,7 +9131,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	qrace "github.com/qrace-org/qrace-go"
 )
 
 func main() {
@@ -9174,7 +9186,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	qrace "github.com/qrace-org/qrace-go"
 )
 
 func main() {
@@ -9260,7 +9272,7 @@ import (
 	"errors"
 	"fmt"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	qrace "github.com/qrace-org/qrace-go"
 )
 
 func main() {
@@ -13792,7 +13804,7 @@ import (
 	"log"
 	"time"
 
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/qblox"
+	"github.com/qrace-org/qrace-go/control/qblox"
 )
 
 func main() {
@@ -13828,20 +13840,15 @@ func main() {
 	fmt.Println(status.State)
 }
 </code></pre>
-<h2 id="build"><a class="header" href="#build">Build</a></h2>
-<p>The wrapper links the static library in <code>target/release</code>, so build that first. It needs a Rust
-toolchain, Go 1.24 or later and a C compiler. Package <code>twin</code> links the shared library of the twin,
-which a program then finds in <code>target/release</code>:</p>
-<pre><code class="language-sh">cargo build --release -p qrace-control-ffi -p qrace-twin-ffi
-cd bindings/go
-go run ./examples/run_sequence &lt;address&gt; &lt;slot&gt; &lt;sequencer&gt; &lt;sequence file&gt;
+<h2 id="install-1"><a class="header" href="#install-1">Install</a></h2>
+<pre><code class="language-sh">go get github.com/qrace-org/qrace-go@v0.2701.0-rc.5
 </code></pre>
-<p>The module path, <code>github.com/qrace-org/qrace/qrace-control/bindings/go</code>, is provisional. Until the
-module is published, use it from another module with a <code>replace</code> directive that points at the
-checkout:</p>
-<pre><code>require github.com/qrace-org/qrace/qrace-control/bindings/go v0.0.0
-
-replace github.com/qrace-org/qrace/qrace-control/bindings/go =&gt; /path/to/qrace-control/bindings/go
+<p>All components are packages of that module, which holds their libraries. The SDK’s page says
+<a href="#go">what its versions mean</a>.</p>
+<p>In a checkout, build the libraries for the system that you are on first. That needs a Rust toolchain, Go 1.24 or later and a C compiler:</p>
+<pre><code class="language-sh">cd bindings/go
+scripts/build-library.sh
+go run ./examples/run_sequence &lt;address&gt; &lt;slot&gt; &lt;sequencer&gt; &lt;sequence file&gt;
 </code></pre>
 <h2 id="the-api-2"><a class="header" href="#the-api-2">The API</a></h2>
 <p>Package <code>qblox</code> has the calls of the <a href="#the-api">Rust API</a> as methods of
@@ -13928,7 +13935,7 @@ compiled, err := qblox.CompileProgramWith(string(program), device, hardware, 102
 and an array with <code>qasm.Bools</code>, <code>qasm.Ints</code> or <code>qasm.Floats</code>, given its values with the last
 dimension varying fastest, and its dimensions if it has more than one:
 <code>"places": qasm.Ints([]int64{0, 1, 3, 2}, 2, 2)</code>. The zero <code>qasm.Input</code> holds none, and is refused.</p>
-<p>In the package <code>github.com/qrace-org/qrace/qrace-control/bindings/go/qasm</code>, <code>qasm.Parse(program)</code>
+<p>In the package <code>github.com/qrace-org/qrace-go/control/qasm</code>, <code>qasm.Parse(program)</code>
 returns the <a href="#the-syntax-tree">syntax tree</a>, as JSON text, and
 <code>qasm.ConvertToSchedule(program)</code> the <a href="#schedule"><code>schedule.Schedule</code></a> the program is, to be run
 once: <code>Repetitions</code> of the options, or <code>schedule.WithRepetitions(n)</code>, says how many times it is
@@ -13936,7 +13943,7 @@ run otherwise.
 <code>examples/run_program</code> runs a program file and counts what each bit measured, and
 <code>examples/run_two_qubits</code> first sets the flux biases on an SPI rack.</p>
 <h2 id="set-an-spi-rack-1"><a class="header" href="#set-an-spi-rack-1">Set an SPI rack</a></h2>
-<p>The package <code>github.com/qrace-org/qrace/qrace-control/bindings/go/spirack</code> sets and reads the currents
+<p>The package <code>github.com/qrace-org/qrace-go/control/spirack</code> sets and reads the currents
 and voltages of a <a href="#qblox-spi-rack">Qblox SPI rack</a>.</p>
 <pre><code class="language-go">rack, err := spirack.Connect("/dev/ttyACM0", time.Second)
 if err != nil {
@@ -14096,7 +14103,7 @@ each, named as in qrace-control: <code>ReferenceSource</code> (<code>ReferenceIn
 <code>TimeRef</code> and <code>ScopeTraceType</code>. <code>NewClusterInstructions</code> refuses a view that holds a value that is
 none of the constants.</p>
 <p><code>schedule.CompileToDevice(schedule, deviceConfig)</code>, in the package
-<code>github.com/qrace-org/qrace/qrace-control/bindings/go/schedule</code>, compiles a <a href="#schedule"><code>Schedule</code></a> of
+<code>github.com/qrace-org/qrace-go/control/schedule</code>, compiles a <a href="#schedule"><code>Schedule</code></a> of
 gates to a <code>TimedSchedule</code> with a <a href="#device-configuration"><code>DeviceConfig</code></a>, which <code>qblox.Compile</code>
 takes.</p>
 <pre><code class="language-go">gates, err := schedule.ReadSchedule("gates.json")
@@ -14118,7 +14125,7 @@ configuration as its last argument, the schedule is one of gates.</p>
 <h2 id="start-a-twin-1"><a class="header" href="#start-a-twin-1">Start a twin</a></h2>
 <p>Package <code>twin</code> starts the <a href="#twin">twin</a>, a chip behind an emulated cluster and SPI racks, for
 tests:</p>
-<pre><code class="language-go">import "github.com/qrace-org/qrace/qrace-control/bindings/go/twin"
+<pre><code class="language-go">import "github.com/qrace-org/qrace-go/control/twin"
 
 chip, err := twin.ReadChip("chip.toml") // or ParseChip(text, control.TOML), or a twin.Chip of its own
 if err != nil {
@@ -14150,7 +14157,7 @@ in <code>target/release</code>: build it again after moving the checkout.</p>
 <h2 id="errors-12"><a class="header" href="#errors-12">Errors</a></h2>
 <p>Every failure is a <code>*control.Error</code> with a <code>Kind</code> and a <code>Message</code>, and with the <code>Line</code> and
 the <code>Column</code> of a program it is at, from 1, or 0. Package <code>qrace-control</code> is the module’s root:</p>
-<pre><code class="language-go">import control "github.com/qrace-org/qrace/qrace-control/bindings/go"
+<pre><code class="language-go">import "github.com/qrace-org/qrace-go/control"
 
 var controlError *control.Error
 if errors.As(err, &amp;controlError) &amp;&amp; controlError.Kind == control.Timeout {
@@ -14189,7 +14196,7 @@ twin.stop();
 </code></pre>
 <p>The files are in <code>crates/twin/twin/examples/data</code>. For a cluster in the laboratory, leave out the twin and
 connect to the address of the cluster: <code>Cluster.connect('192.168.0.2')</code>.</p>
-<h2 id="install-1"><a class="header" href="#install-1">Install</a></h2>
+<h2 id="install-2"><a class="header" href="#install-2">Install</a></h2>
 <p>Every release has the package: <a href="#installing">Installing</a> says how to get it.
 To build it from a checkout, use a Rust toolchain and Node 22 or later:</p>
 <pre><code class="language-sh">cd bindings/javascript
@@ -14450,7 +14457,7 @@ int main() {
 connect to the address of the cluster: <code>qrace::control::Cluster cluster("192.168.0.2")</code>.</p>
 <p><code>qrace_control.hpp</code> has everything but the twin, which is in <code>qrace_control/twin.hpp</code>. All names below are in the namespace
 <code>qrace::control</code>. What is in <code>qrace::control::detail</code> and <code>qrace_control::generated</code> is not for a program to use, and may change.</p>
-<h2 id="install-2"><a class="header" href="#install-2">Install</a></h2>
+<h2 id="install-3"><a class="header" href="#install-3">Install</a></h2>
 <p>Every release has the package: <a href="#installing">Installing</a> says how to get it.
 To build the package from a checkout, use a Rust toolchain:</p>
 <pre><code class="language-sh">bindings/cpp/scripts/build-package.sh
@@ -14714,7 +14721,7 @@ if (results["c[0]"] is ThresholdedResult bits)
 </code></pre>
 <p>The files are in <code>crates/twin/twin/examples/data</code>. For a cluster in the laboratory, leave out the twin and
 connect to the address of the cluster: <code>Cluster.Connect("192.168.0.2")</code>.</p>
-<h2 id="install-3"><a class="header" href="#install-3">Install</a></h2>
+<h2 id="install-4"><a class="header" href="#install-4">Install</a></h2>
 <p>Every release has the package: <a href="#installing">Installing</a> says how to get it.
 To build it from a checkout, use a Rust toolchain and the .NET 8 SDK:</p>
 <pre><code class="language-sh">cd bindings/csharp
@@ -14971,7 +14978,7 @@ public class Bell {
 </code></pre>
 <p>The files are in <code>crates/twin/twin/examples/data</code>. For a cluster in the laboratory, leave out the twin and
 connect to the address of the cluster: <code>Cluster.connect("192.168.0.2")</code>.</p>
-<h2 id="install-4"><a class="header" href="#install-4">Install</a></h2>
+<h2 id="install-5"><a class="header" href="#install-5">Install</a></h2>
 <p>Every release has the package: <a href="#installing">Installing</a> says how to get it.
 To build it from a checkout, for the system it is built on, use a Rust toolchain and a JDK:</p>
 <pre><code class="language-sh">cd bindings/java
@@ -14984,7 +14991,7 @@ scripts/build-libraries.sh   # the library and its twin
 }
 
 dependencies {
-    implementation("io.github.qrace-org:qrace-control:2027.1.0-rc.4")
+    implementation("io.github.qrace-org:qrace-control:2027.1.0-rc.5")
 }
 </code></pre>
 <p>It runs on Linux with glibc 2.34 or later (x86_64 or arm64) and on macOS (arm64). Java asks that a program allows its
@@ -15206,9 +15213,9 @@ refusals a <a href="#what-a-program-is-refused-for"><code>getDetail()</code></a>
 <code>IllegalArgumentException</code>, or a <code>NullPointerException</code> if it is null, as elsewhere in Java. A call on what was
 closed is an <code>IllegalStateException</code>, and a file that cannot be read an <code>IOException</code>.</p>
 <div style="break-before: page; page-break-before: always;"></div>
-<h1 id="swift-1"><a class="header" href="#swift-1">Swift</a></h1>
-<p>The package is in <code>bindings/swift</code>, for Swift 6 or later. It is written by hand over the
-<a href="#swift-2">generated low layer</a> of the <a href="#c-abi-2">C ABI</a>. It compiles programs and schedules,
+<h1 id="swift-2"><a class="header" href="#swift-2">Swift</a></h1>
+<p>The package is in <code>bindings/swift</code>, for Swift 6.2 or later. It is written by hand over the
+<a href="#swift-3">generated low layer</a> of the <a href="#c-abi-2">C ABI</a>. It compiles programs and schedules,
 runs them on a cluster, sets an SPI rack and starts a <a href="#twin">twin</a>. The examples are in
 <code>bindings/swift/examples</code>.</p>
 <pre><code class="language-swift">import Foundation
@@ -15232,26 +15239,8 @@ if case .thresholded(let bits) = results["c[0]"]!.values {
 </code></pre>
 <p>The files are in <code>crates/twin/twin/examples/data</code>. For a cluster in the laboratory, leave out the twin and
 connect to the address of the cluster: <code>Cluster.connect(to: "192.168.0.2")</code>.</p>
-<h2 id="install-5"><a class="header" href="#install-5">Install</a></h2>
-<p>Every release has the package: <a href="#installing">Installing</a> says how to get it.
-To build the package from a checkout, use a Rust toolchain:</p>
-<pre><code class="language-sh">cd bindings/swift
-scripts/build-package.sh   # an archive in packages/, with the libraries for this system
-</code></pre>
-<p>Unpack the archive where it can stay, as a program looks for the libraries there when it runs. Then name the folder in
-the <code>Package.swift</code> of your program:</p>
-<pre><code class="language-text">// swift-tools-version: 6.0
-import PackageDescription
-
-let package = Package(
-    name: "program",
-    platforms: [.macOS(.v14)],
-    dependencies: [.package(path: "../qrace-control")],
-    targets: [
-        .executableTarget(name: "program", dependencies: [.product(name: "QraceControl", package: "qrace-control")])
-    ]
-)
-</code></pre>
+<h2 id="install-6"><a class="header" href="#install-6">Install</a></h2>
+<p><a href="#swift">Installing</a> has the <code>Package.swift</code> of a program that uses it. The product is <code>QraceControl</code>.</p>
 <p>It runs on Linux with glibc 2.34 or later (x86_64 or arm64) and on macOS 14 or later (arm64).</p>
 <h2 id="compile-a-program-4"><a class="header" href="#compile-a-program-4">Compile a program</a></h2>
 <div class="table-wrapper">
@@ -15484,7 +15473,7 @@ close(twin)
 </code></pre>
 <p>The files are in <code>crates/twin/twin/examples/data</code>. For a cluster in the laboratory, leave out the twin and connect to
 the address of the cluster: <code>cluster_connect("192.168.0.2")</code>.</p>
-<h2 id="install-6"><a class="header" href="#install-6">Install</a></h2>
+<h2 id="install-7"><a class="header" href="#install-7">Install</a></h2>
 <p>Every release has the package: <a href="#installing">Installing</a> says how to get it.
 To build the package from a checkout, use a Rust toolchain:</p>
 <pre><code class="language-sh">cd bindings/r
@@ -15737,7 +15726,7 @@ Future&lt;void&gt; main() async {
 </code></pre>
 <p>The files are in <code>crates/twin/twin/examples/data</code>. For a cluster in the laboratory, leave out the twin and connect to
 the address of the cluster: <code>Cluster.connect('192.168.0.2')</code>.</p>
-<h2 id="install-7"><a class="header" href="#install-7">Install</a></h2>
+<h2 id="install-8"><a class="header" href="#install-8">Install</a></h2>
 <p>Every release has the package: <a href="#installing">Installing</a> says how to get it.
 To build the package from a checkout, use a Rust toolchain:</p>
 <pre><code class="language-sh">cd bindings/dart
@@ -15987,7 +15976,7 @@ end
 </code></pre>
 <p>The files are in <code>crates/twin/twin/examples/data</code>. For a cluster in the laboratory, leave out the twin and connect to
 the address of the cluster: <code>Qrace::Control::Cluster.connect('192.168.0.2')</code>.</p>
-<h2 id="install-8"><a class="header" href="#install-8">Install</a></h2>
+<h2 id="install-9"><a class="header" href="#install-9">Install</a></h2>
 <p>Every release has the package: <a href="#installing">Installing</a> says how to get it.
 To build the gem from a checkout, use a Rust toolchain:</p>
 <pre><code class="language-sh">cd bindings/ruby
@@ -16369,7 +16358,7 @@ cluster, and a chip and a wiring of the twin. Free it once none of them uses it.
 <tr><td><code>qrace_control_last_error_line()</code>, <code>qrace_control_last_error_column()</code></td><td>Where in a program that failure is, or 0.</td></tr>
 <tr><td><code>qrace_control_last_error_detail()</code></td><td>What that failure <a href="#what-a-program-is-refused-for">refuses a program for</a>, JSON, or null. The library owns it.</td></tr>
 <tr><td><code>qrace_control_free_string(text)</code></td><td>Frees a string the library returned.</td></tr>
-<tr><td><code>qrace_control_get_version(&amp;version)</code></td><td>The version of the library that is loaded, as <code>2027.1.0-rc.4</code>, which may be another than the one a program was built with.</td></tr>
+<tr><td><code>qrace_control_get_version(&amp;version)</code></td><td>The version of the library that is loaded, as <code>2027.1.0-rc.5</code>, which may be another than the one a program was built with.</td></tr>
 </tbody>
 </table>
 </div>
@@ -16415,7 +16404,7 @@ with its count. A number that may be left out is a pointer, null if it is.</p>
 <tr><td><code>qrace_twin_start(chip, wiring, options, &amp;twin)</code></td><td>Starts a twin of a chip and a wiring, which must fit each other. <code>options</code> is null or a <code>QraceTwinOptions</code>: <code>cluster</code> (null for <code>"cluster"</code>), <code>port</code> (0 for a free one), <code>seed</code> (null for the chip’s), <code>modules</code> and <code>module_count</code> (an array of <code>QraceTwinModule</code>, a <code>slot</code> and a <code>QraceTwinModuleType</code>), <code>idn</code> (null for the default), and <code>other_clusters</code> and <code>other_cluster_count</code> (an array of <code>QraceTwinCluster</code>, a <code>name</code>, a <code>port</code> and <code>modules</code> as above, for <a href="#several-clusters">a twin of several</a>).</td></tr>
 <tr><td><code>qrace_twin_get_addresses(twin, &amp;addresses)</code></td><td>Where it listens, as a <code>QraceTwinAddresses</code>: <code>cluster</code>, <code>HOST:PORT</code>, and <code>rack_count</code> of <code>racks</code>, each a <code>QraceTwinRack</code> of a <code>name</code> and an <code>address</code>, <code>socket://HOST:PORT</code>, and <code>other_cluster_count</code> of <code>other_clusters</code>, each a <code>name</code> and an <code>address</code>. Valid until the twin is stopped.</td></tr>
 <tr><td><code>qrace_twin_stop(twin)</code></td><td>Stops its instruments and frees the handle. Accepts null.</td></tr>
-<tr><td><code>qrace_twin_get_version(&amp;version)</code></td><td>The version of the twin’s library that is loaded, as <code>2027.1.0-rc.4</code>.</td></tr>
+<tr><td><code>qrace_twin_get_version(&amp;version)</code></td><td>The version of the twin’s library that is loaded, as <code>2027.1.0-rc.5</code>.</td></tr>
 </tbody>
 </table>
 </div>
@@ -16843,7 +16832,7 @@ try {
 </code></pre>
 <p>The Rust of the addon is not laid out by rustfmt, which would make it differ from what the
 generator writes; clippy checks it as it checks every crate.</p>
-<h3 id="swift-2"><a class="header" href="#swift-2">Swift</a></h3>
+<h3 id="swift-3"><a class="header" href="#swift-3">Swift</a></h3>
 <p>For Swift 6, compiled into the module of the wrapper over it: nothing of it is <code>public</code>, so a user of the wrapper does
 not see it. All of it is in an enum named after the ABI, <code>QraceControlLayer</code>, which stands for the prefix of the types:
 <code>QraceControlSchedule</code> is <code>QraceControlLayer.Schedule</code>. It imports the C header as a module, <code>CQraceControl</code>, which the wrapper’s
@@ -17305,10 +17294,8 @@ one can be.</li>
 <p>Wrappers follow qrace-control’s: Python with PyO3, Go with cgo, adding their language’s idioms and no behaviour.
 Python’s binds the Rust crate, Go’s the C ABI. A configuration is a type of each language, which Rust reads
 and checks as it is made; a dataset is numpy arrays in Python and slices in Go, a fit a value and its error.
-Python’s takes qrace-control’s own hardware configuration and uses qrace-control’s own twin, from qrace-control’s Python
-package. Go’s cannot import qrace-control’s Go module, whose packages link libraries inside this repository,
-so the C ABI reads the hardware configuration, and a twin’s chip and wiring behind its <code>twin</code> feature, itself;
-qrace-control’s Go values marshal to what it reads.</p>
+Both take qrace-control’s own hardware configuration and use qrace-control’s own twin, from its package for the language.
+In Go it reaches the tuner’s library as JSON, since the two libraries share no memory.</p>
 <h2 id="behaviour-as-a-library-2"><a class="header" href="#behaviour-as-a-library-2">Behaviour as a library</a></h2>
 <ul>
 <li><strong>Calls block.</strong> A session is used by one thread at a time; <code>stop</code> is the one exception.</li>
@@ -18184,11 +18171,12 @@ hardware configuration is a <code>qrace.control.qblox.HardwareConfig</code>, has
 qrace-control reads it. The JSON is the value qrace-control checked, crossing between two Rust libraries; no caller
 writes it.</p>
 <h2 id="go-3"><a class="header" href="#go-3">Go</a></h2>
-<p><code>bindings/go</code> is the module <code>github.com/qrace-org/qrace/qrace-tuner/bindings/go</code>: the package <code>tuner</code>,
-and <code>twin</code> beside it. Both link the shared library in <code>target/release</code>, which <code>twin</code> needs built with its
-feature:</p>
-<pre><code class="language-shell">cargo build --release -p qrace-tuner-ffi --features twin
-cd bindings/go
+<p><code>bindings/go</code> is the package <code>github.com/qrace-org/qrace-go/tuner</code>. The hardware configuration, the formats of files
+and the twin are those of qrace-control’s packages, <code>control/qblox</code>, <code>control</code> and <code>control/twin</code> of the same module.
+In a checkout, build the libraries of both first:</p>
+<pre><code class="language-shell">cd bindings/go
+scripts/build-library.sh
+scripts/use-control.sh
 go test ./...
 go run ./examples/tune_qubit
 </code></pre>
@@ -18204,7 +18192,7 @@ if err != nil {
 	return err
 }
 deviceConfig, err := tuner.ReadDeviceConfig("device_config.toml")
-// ... nodeConfig, hardwareConfig with ReadNodeConfig and ReadHardwareConfig
+// ... nodeConfig with tuner.ReadNodeConfig, and hardwareConfig with qblox.ReadHardwareConfig
 session, err := tuner.Open(tuner.Config{
 	Qubits:         []string{"q06"},
 	DeviceConfig:   deviceConfig,
@@ -18235,7 +18223,7 @@ fmt.Println(state.Statuses()["q06"]["rabi_oscillations"] == tuner.Calibrated)
 <tr><th>Name</th><th>Is</th></tr>
 </thead>
 <tbody>
-<tr><td><code>DeviceConfig</code>, <code>NodeConfig</code>, <code>SPIConfig</code>, <code>HardwareConfig</code>, <code>DeviceState</code></td><td>The documents, held by the library, which checked them as they were made: <code>ParseX(text, format)</code> and <code>ReadX(path)</code> by its extension; <code>NewHardwareConfig</code> takes qrace-control’s own <code>qblox.HardwareConfig</code>. They cannot change; <code>JSON()</code> and <code>MarshalJSON</code> write them, and <code>DeviceState.CalibrationSeed()</code> the seed file that qrace-backend starts from. A zero value is none, which <code>Open</code> refuses where one is needed.</td></tr>
+<tr><td><code>DeviceConfig</code>, <code>NodeConfig</code>, <code>SPIConfig</code>, <code>DeviceState</code></td><td>The documents, held by the library, which checked them as they were made: <code>ParseX(text, format)</code> and <code>ReadX(path)</code> by its extension. They cannot change; <code>JSON()</code> and <code>MarshalJSON</code> write them, and <code>DeviceState.CalibrationSeed()</code> the seed file that qrace-backend starts from. A zero value is none, which <code>Open</code> refuses where one is needed.</td></tr>
 <tr><td><code>(DeviceState).Transmons()</code>, <code>Couplers()</code>, <code>Statuses()</code></td><td>Each qubit’s and coupler’s values, and each element’s <code>Status</code> by node, <code>Calibrated</code> or <code>NotCalibrated</code>.</td></tr>
 <tr><td><code>Open(Config)</code></td><td>Opens a session. <code>Config</code>’s fields are those of <a href="#the-sessions-configuration">the session’s configuration</a>; <code>Timeout</code> is a <code>time.Duration</code>.</td></tr>
 <tr><td><code>(*Session).Tune(target, onProgress)</code></td><td>Runs <code>target</code> and the nodes before it: each node’s <code>*Run</code>, in the order they ran. On failure, those that ended before it.</td></tr>
@@ -18248,8 +18236,6 @@ fmt.Println(state.Statuses()["q06"]["rabi_oscillations"] == tuner.Calibrated)
 <tr><td><code>Progress</code></td><td><code>Event</code>, <code>Started</code> or <code>Finished</code>, <code>Node</code>, <code>Elements</code>, and the <code>Run</code>, with its dataset, once finished.</td></tr>
 <tr><td><code>Dataset</code></td><td><code>Axes</code> and <code>Variables</code> by name, and <code>Attributes</code>. A <code>Variable</code> has its <code>Axes</code>, their <code>Shape</code>, and its values in C order: <code>Real</code>, or <code>Complex</code> for I and Q.</td></tr>
 <tr><td><code>ReadDataset(path)</code>, <code>Analyse(node, path, element)</code></td><td>A recorded dataset, and one element’s fits of it.</td></tr>
-<tr><td><code>twin.ReadChip</code>, <code>twin.ReadWiring</code> (and <code>Parse</code>, <code>New</code>)</td><td>qrace-control’s chip and wiring of a twin, checked by the library.</td></tr>
-<tr><td><code>twin.Start(chip, wiring, twin.Options)</code></td><td>Starts qrace-control’s twin: <code>Addresses()</code>, <code>Stop()</code>. <code>Options.Modules</code> is a <code>twin.ModuleType</code> by slot.</td></tr>
 <tr><td><code>*Error</code></td><td>Returned by every failing call; <code>errors.Is(err, &amp;tuner.Error{Kind: tuner.Stopped})</code> tests its kind.</td></tr>
 </tbody>
 </table>
@@ -18259,23 +18245,10 @@ stops the tune after the node in hand, and goes on once <code>Tune</code> has st
 <code>onProgress</code> returns an <code>*Error</code> of kind <code>InvalidInput</code>; <code>Close</code> from it closes the session as <code>Tune</code>
 returns. A nil <code>*Session</code> is closed. Datasets and fits are copied out of the library’s arrays as they are,
 NaN and the infinities included.</p>
-<h3 id="why-not-qrace-controls-go-module"><a class="header" href="#why-not-qrace-controls-go-module">Why not qrace-control’s Go module</a></h3>
-<p>qrace-control’s Go module has <code>qblox.HardwareConfig</code>, <code>twin.Chip</code> and <code>twin.Wiring</code> of its own, but the tuner’s
-module does not import it. Its packages link qrace-control’s libraries by their paths in this repository,
-which a copy in the module cache does not have, and the module is not published at its path; the tuner’s
-would only build with a <code>replace</code> to a checkout of this repository. So the tuner’s library
-reads the hardware configuration, the chip and the wiring itself, as qrace-control does, and its Go packages
-hold them as handles. <code>NewHardwareConfig</code>, <code>twin.NewChip</code> and <code>twin.NewWiring</code> take qrace-control’s Go values, as
-the <code>json.Marshaler</code>s they are, so a program that has them passes them on, and the library checks them again.</p>
 <h3 id="the-shared-library"><a class="header" href="#the-shared-library">The shared library</a></h3>
-<p>The packages link <code>libqrace_tuner_ffi</code> in <code>target/release</code>, with that folder as the program’s run path,
-so a program built in the repository finds it there. Rebuild it after changing the Rust code: <code>go build</code>
-does not. A program run elsewhere needs the library beside it and a run path to it, given when building:</p>
-<pre><code class="language-shell">CGO_LDFLAGS="-Wl,-rpath,@executable_path" go build ./...   # macOS; $ORIGIN on Linux
-</code></pre>
-<p>or a library path when running (<code>DYLD_LIBRARY_PATH</code> on macOS, <code>LD_LIBRARY_PATH</code> on Linux). The module
-reaches the header and the library by their paths in this repository, so another module uses it with a
-<code>replace</code> directive to a checkout, not with <code>go get</code>, until it is published.</p>
+<p>The package holds <code>libqrace_tuner_ffi</code>, and a program finds it there. The SDK’s page says
+<a href="#where-a-program-finds-the-library">how to take a program to another computer</a>.
+In a checkout, run <code>scripts/build-library.sh</code> again after changing the Rust code: <code>go build</code> does not.</p>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="c-5"><a class="header" href="#c-5">C++</a></h1>
 <p>The package is in <code>bindings/cpp</code>, headers for C++17 or later. It is written by hand over a low layer that qrace-control’s
@@ -18312,7 +18285,7 @@ int main() {
 instruments, leave it out and give the session the address of each cluster: <code>{{"cluster0", "192.168.0.2"}}</code>.</p>
 <p><code>qrace_tuner.hpp</code> has everything. All names below are in the namespace <code>qrace::tuner</code>. What is in its <code>detail</code>
 and <code>generated</code> is not for a program to use, and may change.</p>
-<h2 id="install-9"><a class="header" href="#install-9">Install</a></h2>
+<h2 id="install-10"><a class="header" href="#install-10">Install</a></h2>
 <p>Every release has the package: <a href="#installing">Installing</a> says how to get it.
 To build the package from a checkout, use a Rust toolchain:</p>
 <pre><code class="language-sh">bindings/cpp/scripts/build-package.sh
@@ -18422,7 +18395,7 @@ Console.WriteLine(session.GetDeviceFile()); // the calibrated gates, for qrace-c
 <p>The files are in <code>crates/tuner/tests/chips/two_transmons</code>. The twin is that of qrace-control’s package, whose names are
 written in full, as both packages have a <code>DeviceConfig</code>. With real instruments, leave it out and give the session the
 address of each cluster: <code>["cluster0"] = "192.168.0.2"</code>.</p>
-<h2 id="install-10"><a class="header" href="#install-10">Install</a></h2>
+<h2 id="install-11"><a class="header" href="#install-11">Install</a></h2>
 <p>Every release has the package: <a href="#installing">Installing</a> says how to get it.
 To build it from a checkout, use a Rust toolchain:</p>
 <pre><code class="language-sh">cd bindings/csharp
@@ -18538,7 +18511,7 @@ Future&lt;void&gt; main() async {
 <p>The files are in <code>crates/tuner/tests/chips/two_transmons</code>. The twin is that of qrace-control’s package. It is imported with
 <code>show</code>, as both packages have a <code>DeviceConfig</code> and a <code>HardwareConfig</code>. With real instruments, leave the twin out and give
 the session the address of each cluster: <code>{'cluster0': '192.168.0.2'}</code>.</p>
-<h2 id="install-11"><a class="header" href="#install-11">Install</a></h2>
+<h2 id="install-12"><a class="header" href="#install-12">Install</a></h2>
 <p>Every release has the package: <a href="#installing">Installing</a> says how to get it.
 To build the package from a checkout, use a Rust toolchain:</p>
 <pre><code class="language-sh">cd bindings/dart
@@ -18656,7 +18629,7 @@ public class TuneQubit {
 </code></pre>
 <p>The files are in <code>crates/tuner/tests/chips/two_transmons</code>. The twin is that of qrace-control’s package. With real
 instruments, leave it out and give the session the address of each cluster: <code>Map.of("cluster0", "192.168.0.2")</code>.</p>
-<h2 id="install-12"><a class="header" href="#install-12">Install</a></h2>
+<h2 id="install-13"><a class="header" href="#install-13">Install</a></h2>
 <p>Every release has the package: <a href="#installing">Installing</a> says how to get it.
 To build it from a checkout, use a Rust toolchain and a JDK:</p>
 <pre><code class="language-sh">cd bindings/java
@@ -18669,7 +18642,7 @@ scripts/build-library.sh   # for the system this runs on
 }
 
 dependencies {
-    implementation("io.github.qrace-org:qrace-tuner:2027.1.0-rc.4")
+    implementation("io.github.qrace-org:qrace-tuner:2027.1.0-rc.5")
 }
 </code></pre>
 <p>Run a program with <code>--enable-native-access=ALL-UNNAMED</code>, or with <code>qrace.tuner</code> in its place where the package is a
@@ -18777,7 +18750,7 @@ twin.stop();
 </code></pre>
 <p>The files are in <code>crates/tuner/tests/chips/two_transmons</code>. The twin is that of qrace-control’s package. With real
 instruments, leave it out and give the session the address of each cluster: <code>{ cluster0: '192.168.0.2' }</code>.</p>
-<h2 id="install-13"><a class="header" href="#install-13">Install</a></h2>
+<h2 id="install-14"><a class="header" href="#install-14">Install</a></h2>
 <p>Every release has the package: <a href="#installing">Installing</a> says how to get it.
 To build it from a checkout, use a Rust toolchain:</p>
 <pre><code class="language-sh">cd bindings/javascript
@@ -18889,7 +18862,7 @@ close(twin)
 <p>The files are in <code>crates/tuner/tests/chips/two_transmons</code>. The twin is that of qrace-control’s package, called with
 <code>qrace.control::</code>, as both packages have a <code>read_device_config</code>, a <code>read_hardware_config</code> and a <code>to_json</code>. With real
 instruments, leave the twin out and give the session the address of each cluster: <code>c(cluster0 = "192.168.0.2")</code>.</p>
-<h2 id="install-14"><a class="header" href="#install-14">Install</a></h2>
+<h2 id="install-15"><a class="header" href="#install-15">Install</a></h2>
 <p>Every release has the package: <a href="#installing">Installing</a> says how to get it.
 To build the package from a checkout, use a Rust toolchain and a C compiler:</p>
 <pre><code class="language-sh">cd bindings/r
@@ -18987,7 +18960,7 @@ end
 leave it out and give the session the address of each cluster: <code>{ 'cluster0' =&gt; '192.168.0.2' }</code>.</p>
 <p>All names below are in the module <code>Qrace::Tuner</code>. What is in <code>QraceTunerLayer</code> is not for a program to use, and
 may change.</p>
-<h2 id="install-15"><a class="header" href="#install-15">Install</a></h2>
+<h2 id="install-16"><a class="header" href="#install-16">Install</a></h2>
 <p>Every release has the package: <a href="#installing">Installing</a> says how to get it.
 To build the gem from a checkout, use a Rust toolchain:</p>
 <pre><code class="language-sh">cd bindings/ruby
@@ -19057,8 +19030,8 @@ went wrong: <code>:connection</code>, <code>:timeout</code>, <code>:protocol</co
 <code>:analysis_failed</code> or <code>:internal</code>. An argument of a wrong type is a <code>TypeError</code>, and a value that cannot be used an
 <code>ArgumentError</code>. A call on a session that is closed is an <code>IOError</code>.</p>
 <div style="break-before: page; page-break-before: always;"></div>
-<h1 id="swift-3"><a class="header" href="#swift-3">Swift</a></h1>
-<p>The package is in <code>bindings/swift</code>, for Swift 6. It is written by hand over a low layer that qrace-control’s generator makes
+<h1 id="swift-4"><a class="header" href="#swift-4">Swift</a></h1>
+<p>The package is in <code>bindings/swift</code>, for Swift 6.2 or later. It is written by hand over a low layer that qrace-control’s generator makes
 from the <a href="#c-abi-4">C ABI</a>, and does what <a href="#session">the session</a> does in Rust.</p>
 <pre><code class="language-swift">import QraceTuner
 
@@ -19090,33 +19063,8 @@ print(try await session.getDeviceFile())  // the calibrated gates, for qrace-con
 <p>The files are in <code>crates/tuner/tests/chips/two_transmons</code>. The twin is that of qrace-control’s package, whose types are
 imported one by one, as both packages have a <code>DeviceConfig</code> and a <code>HardwareConfig</code>. With real instruments, leave the twin
 out and give the session the address of each cluster: <code>["cluster0": "192.168.0.2"]</code>.</p>
-<h2 id="install-16"><a class="header" href="#install-16">Install</a></h2>
-<p>Every release has the package: <a href="#installing">Installing</a> says how to get it.
-To build the package from a checkout, use a Rust toolchain:</p>
-<pre><code class="language-sh">cd bindings/swift
-scripts/build-package.sh   # an archive in packages/, with the library for this system
-</code></pre>
-<p>Unpack the archive where it can stay, as a program looks for the library there when it runs. Do the same with qrace-control’s
-package if your program uses the twin, as the one above does. Then name the folders in the <code>Package.swift</code> of your
-program:</p>
-<pre><code class="language-text">// swift-tools-version: 6.0
-import PackageDescription
-
-let package = Package(
-    name: "program",
-    platforms: [.macOS(.v14)],
-    dependencies: [.package(path: "../qrace-tuner"), .package(path: "../qrace-control")],
-    targets: [
-        .executableTarget(
-            name: "program",
-            dependencies: [
-                .product(name: "QraceTuner", package: "qrace-tuner"),
-                .product(name: "QraceControl", package: "qrace-control"),
-            ]
-        )
-    ]
-)
-</code></pre>
+<h2 id="install-17"><a class="header" href="#install-17">Install</a></h2>
+<p><a href="#swift">Installing</a> has the <code>Package.swift</code> of a program that uses it. The products are <code>QraceTuner</code> and, for the twin, <code>QraceControl</code>.</p>
 <p>It is built for Linux (x86_64 or arm64) and macOS 14 or later (arm64).</p>
 <h2 id="open-a-session-7"><a class="header" href="#open-a-session-7">Open a session</a></h2>
 <p><code>Session(qubits:deviceConfig:hardwareConfig:clusters:...)</code> connects to each cluster, by its name in the hardware
@@ -24056,13 +24004,13 @@ asked, and <a href="#installing">every release</a> has them.</p>
 <tr><td>Java</td><td><code>qrace.cloud</code></td><td><a href="https://github.com/qrace-org/qrace/blob/main/qrace-cloud/bindings/java/README.md">Its page</a></td></tr>
 <tr><td>C#</td><td><code>Qrace.Cloud</code></td><td><a href="https://github.com/qrace-org/qrace/blob/main/qrace-cloud/bindings/csharp/README.md">Its page</a></td></tr>
 <tr><td>C++</td><td><code>qrace_cloud.hpp</code></td><td><a href="https://github.com/qrace-org/qrace/blob/main/qrace-cloud/bindings/cpp/README.md">Its page</a></td></tr>
-<tr><td>Go</td><td><code>qrace-cloud/bindings/go</code>, built from the repository</td><td><a href="https://github.com/qrace-org/qrace/blob/main/qrace-cloud/bindings/go/README.md">Its page</a></td></tr>
+<tr><td>Go</td><td><code>go get github.com/qrace-org/qrace-go</code>, package <code>cloud</code></td><td><a href="https://github.com/qrace-org/qrace/blob/main/qrace-cloud/bindings/go/README.md">Its page</a></td></tr>
 <tr><td>R</td><td><code>qrace.cloud</code></td><td><a href="https://github.com/qrace-org/qrace/blob/main/qrace-cloud/bindings/r/README.md">Its page</a></td></tr>
 <tr><td>Swift</td><td><code>QraceCloud</code></td><td><a href="https://github.com/qrace-org/qrace/blob/main/qrace-cloud/bindings/swift/README.md">Its page</a></td></tr>
 <tr><td>Dart</td><td><code>qrace_cloud</code></td><td><a href="https://github.com/qrace-org/qrace/blob/main/qrace-cloud/bindings/dart/README.md">Its page</a></td></tr>
 <tr><td>Ruby</td><td><code>qrace/cloud</code></td><td><a href="https://github.com/qrace-org/qrace/blob/main/qrace-cloud/bindings/ruby/README.md">Its page</a></td></tr>
 <tr><td>C</td><td><code>qrace_cloud.h</code></td><td><a href="https://github.com/qrace-org/qrace/blob/main/qrace-cloud/crates/interface/c/examples/cloud.c">An example</a></td></tr>
-<tr><td>Rust</td><td>the crates <code>qrace-cloud-client</code> and <code>qrace-cloud</code>, from the repository</td><td></td></tr>
+<tr><td>Rust</td><td><code>qrace::cloud</code>, a feature of the crate <code>qrace</code>, and <code>qrace-cloud</code> for a cloud of one’s own</td><td><a href="https://github.com/qrace-org/qrace/blob/main/qrace-cloud/crates/client/examples/share_time.rs">An example</a></td></tr>
 </tbody>
 </table>
 </div>
@@ -24113,13 +24061,10 @@ it. How the parts work today is in the design of each: <a href="#design">SDK</a>
 </ul>
 <h2 id="2-the-languages-and-their-packages"><a class="header" href="#2-the-languages-and-their-packages">2. The languages and their packages</a></h2>
 <ul>
-<li>Test every language’s packages on macOS and on Linux on arm64 in CI. Swift needs Swift 6 on the Mac.</li>
+<li>Test every language’s packages on macOS and on Linux on arm64 in CI. Swift needs Swift 6.2 on the Mac.</li>
 <li><code>inspect_program</code> in C++, Java and R, and stopping a ramp in R, as Python has them.</li>
 <li>Every language downloads the result of a finished job twice.</li>
-<li>Go: calls take no <code>context</code> but for the two that wait for a job; the module needs the library in it to be fetched by its
-address; and the tuner’s module should take the control library’s own types once that is so.</li>
-<li>Swift: a package named by its address and a version, with the libraries inside it. Swift takes one that says where its
-libraries are from a folder only.</li>
+<li>Go: calls take no <code>context</code> but for the two that wait for a job.</li>
 <li>R: a package on macOS, and a maintainer’s address, which R demands; it has one of <code>example.org</code>.</li>
 <li>Dart: a build hook, so that <code>dart build</code> puts the libraries beside a program, and a trial in a Flutter app.</li>
 <li>Linux with musl, as Alpine has.</li>
@@ -24140,7 +24085,6 @@ a program or <code>curl</code>.</li>
 <li>A cloud is one process. Several would share the links of the backends, over the database or a queue.</li>
 <li>A backend whose laboratory chooses what its cloud may do: administer the device or not, send pulses or not.</li>
 <li>Callbacks in every language, for what happens in a cloud of one’s own, as <code>CloudServer</code> starts.</li>
-<li>Its crates on crates.io.</li>
 </ul>
 <h2 id="later"><a class="header" href="#later">Later</a></h2>
 <h3 id="the-system"><a class="header" href="#the-system">The system</a></h3>
@@ -24224,6 +24168,7 @@ no port.</li>
 completions for bash, zsh and fish.</li>
 <li>Python: <code>pip install "qrace[all]"</code> installs everything, and <code>qrace[control]</code>, <code>qrace[tuner]</code>, <code>qrace[backend]</code> and
 <code>qrace[cloud]</code> a part.</li>
+<li>Go: <code>go get github.com/qrace-org/qrace-go</code> fetches all components, as one module.</li>
 <li><a href="#installing">Packages of every language</a>, and installers of <code>qrace-backend</code> and <code>qrace-cloud</code>, for Linux with glibc 2.34 or
 later on x86_64 and arm64, and for macOS on Apple silicon (R: Linux only).</li>
 </ul>
@@ -24268,7 +24213,7 @@ names a path into another’s folder. These are the dependencies there may be:</
 <tr><td><code>qrace-backend</code></td><td><code>qrace-control</code>, <code>qrace-tuner</code></td></tr>
 <tr><td><code>qrace-cloud</code></td><td>none</td></tr>
 <tr><td><code>qrace-sdk</code></td><td><code>qrace-control</code></td></tr>
-<tr><td><code>qrace</code></td><td><code>qrace-control</code>, <code>qrace-tuner</code>, <code>qrace-sdk</code></td></tr>
+<tr><td><code>qrace</code></td><td><code>qrace-control</code>, <code>qrace-tuner</code>, <code>qrace-cloud</code>, <code>qrace-sdk</code></td></tr>
 </tbody>
 </table>
 </div>
@@ -24338,7 +24283,21 @@ and the workflow <code>release.yml</code>: it then takes packages from that work
 </tbody>
 </table>
 </div>
-<p>npm has no job yet, and Go and Swift need <a href="#roadmap">repositories of their own</a>.</p>
+<p>npm has no job yet.</p>
+<p>Go and Swift fetch a package from a repository with nothing else in it: <a href="https://github.com/qrace-org/qrace-go">qrace-go</a> and
+<a href="https://github.com/qrace-org/qrace-swift">qrace-swift</a>. A release makes what they hold, so change it here and never there.
+After a release or a candidate, download its files into one folder, and put the two archives into clones:</p>
+<pre><code class="language-bash">uv run --project tools tools/release/publish_to_repository.py qrace-go-&lt;version&gt;.tar.gz &lt;clone of qrace-go&gt;
+uv run --project tools tools/release/publish_to_repository.py qrace-swift-&lt;version&gt;.tar.gz &lt;clone of qrace-swift&gt;
+</code></pre>
+<p>That commits and tags each, and says how to push it. Look at it first: once a tag is pushed it can never be moved, as Go’s
+servers and the computers of Swift’s users keep what they were given.</p>
+<ul>
+<li><strong>Go’s tag</strong> of 2027.1.0-rc.5 is <code>v0.2701.0-rc.5</code>: from 2 on, Go wants the first number of a version in every import, and
+with a year there they would all change each January.</li>
+<li><strong>Swift’s C libraries</strong> stay in the release, as <code>&lt;library&gt;-&lt;version&gt;.artifactbundle.zip</code>. The package names them with their
+checksums, which the script compares, so never replace them in a release.</li>
+</ul>
 <h2 id="commits-changelog-and-roadmap"><a class="header" href="#commits-changelog-and-roadmap">Commits, changelog and roadmap</a></h2>
 <ul>
 <li>One logical change per commit, with its tests, its documentation and its entry in the changelog.</li>
@@ -24458,10 +24417,10 @@ scripts/test-on-twin.sh   # circuits on qrace-control's twin, with its package
 scripts/test.sh           # builds the package, and runs the tests and the examples with it, unpacked
 scripts/test-on-twin.sh   # circuits on qrace-control's twin, with its package
 </code></pre>
-<p>A change to the C ABI or to <code>bindings/swift</code> passes those of the Swift package, with Swift 6:</p>
+<p>A change to the C ABI or to <code>bindings/swift</code> passes those of the Swift package, with Swift 6.2:</p>
 <pre><code class="language-shell">cd bindings/swift
 scripts/test.sh           # builds the library, and runs the tests
-scripts/test-package.sh   # the examples, run from the package unpacked beside a new program
+scripts/test-examples.sh  # the examples, run in a new program
 scripts/test-on-twin.sh   # circuits on qrace-control's twin, with its package
 </code></pre>
 <p>A change to the C ABI or to <code>bindings/python</code> passes those of the Python package, with <a href="https://docs.astral.sh/uv/">uv</a>:</p>
@@ -24684,7 +24643,7 @@ cargo test
 <p>The wrappers have their own, which need the release build of the library and the emulator:</p>
 <pre><code class="language-shell">cargo build --release -p qrace-control-ffi -p qrace-twin-ffi -p qrace-control-emulator
 (cd bindings/python &amp;&amp; uv run pytest)
-(cd bindings/go &amp;&amp; gofmt -l . &amp;&amp; go vet ./... &amp;&amp; go test -race ./...)
+bindings/go/scripts/check.sh
 </code></pre>
 <p>Each other language is tested in an image of its own, which <code>../tools/toolchains/image.sh</code> builds and runs, as
 <code>CONTRIBUTING.md</code> at the root says. Each has one script for all its tests:</p>

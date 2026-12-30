@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-3d98c746.js";
+            window.path_to_searchindex_js = "../searchindex-0950cf40.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-c58c7cde.js"></script>
@@ -516,10 +516,8 @@ one can be.</li>
 <p>Wrappers follow qrace-control’s: Python with PyO3, Go with cgo, adding their language’s idioms and no behaviour.
 Python’s binds the Rust crate, Go’s the C ABI. A configuration is a type of each language, which Rust reads
 and checks as it is made; a dataset is numpy arrays in Python and slices in Go, a fit a value and its error.
-Python’s takes qrace-control’s own hardware configuration and uses qrace-control’s own twin, from qrace-control’s Python
-package. Go’s cannot import qrace-control’s Go module, whose packages link libraries inside this repository,
-so the C ABI reads the hardware configuration, and a twin’s chip and wiring behind its <code>twin</code> feature, itself;
-qrace-control’s Go values marshal to what it reads.</p>
+Both take qrace-control’s own hardware configuration and use qrace-control’s own twin, from its package for the language.
+In Go it reaches the tuner’s library as JSON, since the two libraries share no memory.</p>
 <h2 id="behaviour-as-a-library"><a class="header" href="#behaviour-as-a-library">Behaviour as a library</a></h2>
 <ul>
 <li><strong>Calls block.</strong> A session is used by one thread at a time; <code>stop</code> is the one exception.</li>

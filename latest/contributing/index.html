@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-3d98c746.js";
+            window.path_to_searchindex_js = "../searchindex-0950cf40.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-c58c7cde.js"></script>
@@ -220,7 +220,7 @@ names a path into another’s folder. These are the dependencies there may be:</
 <tr><td><code>qrace-backend</code></td><td><code>qrace-control</code>, <code>qrace-tuner</code></td></tr>
 <tr><td><code>qrace-cloud</code></td><td>none</td></tr>
 <tr><td><code>qrace-sdk</code></td><td><code>qrace-control</code></td></tr>
-<tr><td><code>qrace</code></td><td><code>qrace-control</code>, <code>qrace-tuner</code>, <code>qrace-sdk</code></td></tr>
+<tr><td><code>qrace</code></td><td><code>qrace-control</code>, <code>qrace-tuner</code>, <code>qrace-cloud</code>, <code>qrace-sdk</code></td></tr>
 </tbody>
 </table>
 </div>
@@ -290,7 +290,21 @@ and the workflow <code>release.yml</code>: it then takes packages from that work
 </tbody>
 </table>
 </div>
-<p>npm has no job yet, and Go and Swift need <a href="../roadmap.html">repositories of their own</a>.</p>
+<p>npm has no job yet.</p>
+<p>Go and Swift fetch a package from a repository with nothing else in it: <a href="https://github.com/qrace-org/qrace-go">qrace-go</a> and
+<a href="https://github.com/qrace-org/qrace-swift">qrace-swift</a>. A release makes what they hold, so change it here and never there.
+After a release or a candidate, download its files into one folder, and put the two archives into clones:</p>
+<pre><code class="language-bash">uv run --project tools tools/release/publish_to_repository.py qrace-go-&lt;version&gt;.tar.gz &lt;clone of qrace-go&gt;
+uv run --project tools tools/release/publish_to_repository.py qrace-swift-&lt;version&gt;.tar.gz &lt;clone of qrace-swift&gt;
+</code></pre>
+<p>That commits and tags each, and says how to push it. Look at it first: once a tag is pushed it can never be moved, as Go’s
+servers and the computers of Swift’s users keep what they were given.</p>
+<ul>
+<li><strong>Go’s tag</strong> of 2027.1.0-rc.5 is <code>v0.2701.0-rc.5</code>: from 2 on, Go wants the first number of a version in every import, and
+with a year there they would all change each January.</li>
+<li><strong>Swift’s C libraries</strong> stay in the release, as <code>&lt;library&gt;-&lt;version&gt;.artifactbundle.zip</code>. The package names them with their
+checksums, which the script compares, so never replace them in a release.</li>
+</ul>
 <h2 id="commits-changelog-and-roadmap"><a class="header" href="#commits-changelog-and-roadmap">Commits, changelog and roadmap</a></h2>
 <ul>
 <li>One logical change per commit, with its tests, its documentation and its entry in the changelog.</li>

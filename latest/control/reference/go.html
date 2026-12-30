@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-3d98c746.js";
+            window.path_to_searchindex_js = "../../searchindex-0950cf40.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-c58c7cde.js"></script>
@@ -189,7 +189,7 @@ import (
 	"log"
 	"time"
 
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/qblox"
+	"github.com/qrace-org/qrace-go/control/qblox"
 )
 
 func main() {
@@ -225,20 +225,15 @@ func main() {
 	fmt.Println(status.State)
 }
 </code></pre>
-<h2 id="build"><a class="header" href="#build">Build</a></h2>
-<p>The wrapper links the static library in <code>target/release</code>, so build that first. It needs a Rust
-toolchain, Go 1.24 or later and a C compiler. Package <code>twin</code> links the shared library of the twin,
-which a program then finds in <code>target/release</code>:</p>
-<pre><code class="language-sh">cargo build --release -p qrace-control-ffi -p qrace-twin-ffi
-cd bindings/go
-go run ./examples/run_sequence &lt;address&gt; &lt;slot&gt; &lt;sequencer&gt; &lt;sequence file&gt;
+<h2 id="install"><a class="header" href="#install">Install</a></h2>
+<pre><code class="language-sh">go get github.com/qrace-org/qrace-go@v0.2701.0-rc.5
 </code></pre>
-<p>The module path, <code>github.com/qrace-org/qrace/qrace-control/bindings/go</code>, is provisional. Until the
-module is published, use it from another module with a <code>replace</code> directive that points at the
-checkout:</p>
-<pre><code>require github.com/qrace-org/qrace/qrace-control/bindings/go v0.0.0
-
-replace github.com/qrace-org/qrace/qrace-control/bindings/go =&gt; /path/to/qrace-control/bindings/go
+<p>All components are packages of that module, which holds their libraries. The SDK’s page says
+<a href="../../sdk/reference/go.html">what its versions mean</a>.</p>
+<p>In a checkout, build the libraries for the system that you are on first. That needs a Rust toolchain, Go 1.24 or later and a C compiler:</p>
+<pre><code class="language-sh">cd bindings/go
+scripts/build-library.sh
+go run ./examples/run_sequence &lt;address&gt; &lt;slot&gt; &lt;sequencer&gt; &lt;sequence file&gt;
 </code></pre>
 <h2 id="the-api"><a class="header" href="#the-api">The API</a></h2>
 <p>Package <code>qblox</code> has the calls of the <a href="qblox-cluster.html#the-api">Rust API</a> as methods of
@@ -325,7 +320,7 @@ compiled, err := qblox.CompileProgramWith(string(program), device, hardware, 102
 and an array with <code>qasm.Bools</code>, <code>qasm.Ints</code> or <code>qasm.Floats</code>, given its values with the last
 dimension varying fastest, and its dimensions if it has more than one:
 <code>"places": qasm.Ints([]int64{0, 1, 3, 2}, 2, 2)</code>. The zero <code>qasm.Input</code> holds none, and is refused.</p>
-<p>In the package <code>github.com/qrace-org/qrace/qrace-control/bindings/go/qasm</code>, <code>qasm.Parse(program)</code>
+<p>In the package <code>github.com/qrace-org/qrace-go/control/qasm</code>, <code>qasm.Parse(program)</code>
 returns the <a href="openqasm.html#the-syntax-tree">syntax tree</a>, as JSON text, and
 <code>qasm.ConvertToSchedule(program)</code> the <a href="schedule.html"><code>schedule.Schedule</code></a> the program is, to be run
 once: <code>Repetitions</code> of the options, or <code>schedule.WithRepetitions(n)</code>, says how many times it is
@@ -333,7 +328,7 @@ run otherwise.
 <code>examples/run_program</code> runs a program file and counts what each bit measured, and
 <code>examples/run_two_qubits</code> first sets the flux biases on an SPI rack.</p>
 <h2 id="set-an-spi-rack"><a class="header" href="#set-an-spi-rack">Set an SPI rack</a></h2>
-<p>The package <code>github.com/qrace-org/qrace/qrace-control/bindings/go/spirack</code> sets and reads the currents
+<p>The package <code>github.com/qrace-org/qrace-go/control/spirack</code> sets and reads the currents
 and voltages of a <a href="spi-rack.html">Qblox SPI rack</a>.</p>
 <pre><code class="language-go">rack, err := spirack.Connect("/dev/ttyACM0", time.Second)
 if err != nil {
@@ -493,7 +488,7 @@ each, named as in qrace-control: <code>ReferenceSource</code> (<code>ReferenceIn
 <code>TimeRef</code> and <code>ScopeTraceType</code>. <code>NewClusterInstructions</code> refuses a view that holds a value that is
 none of the constants.</p>
 <p><code>schedule.CompileToDevice(schedule, deviceConfig)</code>, in the package
-<code>github.com/qrace-org/qrace/qrace-control/bindings/go/schedule</code>, compiles a <a href="schedule.html"><code>Schedule</code></a> of
+<code>github.com/qrace-org/qrace-go/control/schedule</code>, compiles a <a href="schedule.html"><code>Schedule</code></a> of
 gates to a <code>TimedSchedule</code> with a <a href="device-configuration.html"><code>DeviceConfig</code></a>, which <code>qblox.Compile</code>
 takes.</p>
 <pre><code class="language-go">gates, err := schedule.ReadSchedule("gates.json")
@@ -515,7 +510,7 @@ configuration as its last argument, the schedule is one of gates.</p>
 <h2 id="start-a-twin"><a class="header" href="#start-a-twin">Start a twin</a></h2>
 <p>Package <code>twin</code> starts the <a href="twin.html">twin</a>, a chip behind an emulated cluster and SPI racks, for
 tests:</p>
-<pre><code class="language-go">import "github.com/qrace-org/qrace/qrace-control/bindings/go/twin"
+<pre><code class="language-go">import "github.com/qrace-org/qrace-go/control/twin"
 
 chip, err := twin.ReadChip("chip.toml") // or ParseChip(text, control.TOML), or a twin.Chip of its own
 if err != nil {
@@ -547,7 +542,7 @@ in <code>target/release</code>: build it again after moving the checkout.</p>
 <h2 id="errors"><a class="header" href="#errors">Errors</a></h2>
 <p>Every failure is a <code>*control.Error</code> with a <code>Kind</code> and a <code>Message</code>, and with the <code>Line</code> and
 the <code>Column</code> of a program it is at, from 1, or 0. Package <code>qrace-control</code> is the module’s root:</p>
-<pre><code class="language-go">import control "github.com/qrace-org/qrace/qrace-control/bindings/go"
+<pre><code class="language-go">import "github.com/qrace-org/qrace-go/control"
 
 var controlError *control.Error
 if errors.As(err, &amp;controlError) &amp;&amp; controlError.Kind == control.Timeout {

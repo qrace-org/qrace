@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-3d98c746.js";
+            window.path_to_searchindex_js = "../searchindex-0950cf40.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-c58c7cde.js"></script>
@@ -547,7 +547,7 @@ measured &lt;- lapply(results, function(result) result$values)
 counts &lt;- get_counts_of_shots(fitted, measured)
 cat(paste0(names(counts), ": ", counts, "\n"), sep = "")
 </code></pre>
-<p>And in Go, whose package of qrace-control is not published yet, as <a href="https://github.com/qrace-org/qrace/blob/main/qrace-control/docs/src/reference/go.md">its reference</a> says:</p>
+<p>And in Go, where <a href="https://github.com/qrace-org/qrace/blob/main/qrace-control/docs/src/reference/go.md">qrace-control</a> is in the same module:</p>
 <pre><code class="language-go">package main
 
 import (
@@ -560,10 +560,10 @@ import (
 	"slices"
 	"time"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/qblox"
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/schedule"
-	"github.com/qrace-org/qrace/qrace-control/bindings/go/twin"
+	qrace "github.com/qrace-org/qrace-go"
+	"github.com/qrace-org/qrace-go/control/qblox"
+	"github.com/qrace-org/qrace-go/control/schedule"
+	"github.com/qrace-org/qrace-go/control/twin"
 )
 
 const (

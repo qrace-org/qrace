@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-3d98c746.js";
+            window.path_to_searchindex_js = "../searchindex-0950cf40.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-c58c7cde.js"></script>
@@ -239,10 +239,10 @@ scripts/test-on-twin.sh   # circuits on qrace-control's twin, with its package
 scripts/test.sh           # builds the package, and runs the tests and the examples with it, unpacked
 scripts/test-on-twin.sh   # circuits on qrace-control's twin, with its package
 </code></pre>
-<p>A change to the C ABI or to <code>bindings/swift</code> passes those of the Swift package, with Swift 6:</p>
+<p>A change to the C ABI or to <code>bindings/swift</code> passes those of the Swift package, with Swift 6.2:</p>
 <pre><code class="language-shell">cd bindings/swift
 scripts/test.sh           # builds the library, and runs the tests
-scripts/test-package.sh   # the examples, run from the package unpacked beside a new program
+scripts/test-examples.sh  # the examples, run in a new program
 scripts/test-on-twin.sh   # circuits on qrace-control's twin, with its package
 </code></pre>
 <p>A change to the C ABI or to <code>bindings/python</code> passes those of the Python package, with <a href="https://docs.astral.sh/uv/">uv</a>:</p>

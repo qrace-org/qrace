@@ -38,7 +38,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-3d98c746.js";
+            window.path_to_searchindex_js = "searchindex-0950cf40.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-c58c7cde.js"></script>
@@ -220,15 +220,41 @@ can be asked.</p>
 <tr><td>C#</td><td><code>Qrace.&lt;version&gt;.nupkg</code>, <code>Qrace.Control.…</code>, <code>Qrace.Tuner.…</code>, <code>Qrace.Cloud.…</code></td><td><code>dotnet add package Qrace --version &lt;version&gt; --source &lt;the files' folder&gt;</code></td></tr>
 <tr><td>C++</td><td><code>qrace-&lt;version&gt;-&lt;system&gt;.tar.gz</code>, <code>qrace-control-…</code>, <code>qrace-tuner-…</code>, <code>qrace-cloud-…</code></td><td><code>PKG_CONFIG_PATH</code>, set to its <code>lib/pkgconfig</code>; or <code>CMAKE_PREFIX_PATH</code>, set to its folder (not for <code>tuner</code> and <code>cloud</code>)</td></tr>
 <tr><td>R (Linux only)</td><td><code>qrace_&lt;version&gt;.tar.gz</code>, <code>qrace.control_…</code>, <code>qrace.tuner_…</code>, <code>qrace.cloud_…</code></td><td><code>install.packages("&lt;file&gt;", repos = NULL)</code></td></tr>
-<tr><td>Swift</td><td><code>qrace-swift-&lt;version&gt;.tar.gz</code>, <code>qrace-control-swift-…</code>, <code>qrace-tuner-swift-…</code>, <code>qrace-cloud-swift-…</code></td><td><code>.package(path: "&lt;its folder&gt;")</code></td></tr>
+<tr><td>Swift</td><td>None to download: <a href="https://github.com/qrace-org/qrace-swift">qrace-swift</a> has all four</td><td><a href="#swift">A <code>Package.swift</code></a> that names it</td></tr>
 <tr><td>Dart</td><td><code>qrace-dart-&lt;version&gt;.tar.gz</code>, <code>qrace-control-dart-…</code>, <code>qrace-tuner-dart-…</code>, <code>qrace-cloud-dart-…</code></td><td><code>path: &lt;its folder&gt;</code> in <code>pubspec.yaml</code></td></tr>
 <tr><td>Ruby</td><td><code>qrace-&lt;version&gt;-&lt;system&gt;.gem</code>, <code>qrace-control-…</code>, <code>qrace-tuner-…</code>, <code>qrace-cloud-…</code></td><td><code>gem install --local &lt;file&gt;</code></td></tr>
-<tr><td>Go</td><td><code>qrace-go-&lt;version&gt;.tar.gz</code>; the others are <a href="control/reference/go.html">built from the repository</a></td><td>a <code>replace</code> directive to its folder</td></tr>
-<tr><td>Rust</td><td><a href="https://github.com/qrace-org/qrace">the repository</a></td><td><code>cargo add --git https://github.com/qrace-org/qrace --tag v2027.1.0-rc.4 qrace</code></td></tr>
+<tr><td>Go</td><td>none: Go fetches <a href="https://github.com/qrace-org/qrace-go">the repository with all four</a></td><td><code>go get github.com/qrace-org/qrace-go@v0.2701.0-rc.5</code>, which is <a href="sdk/reference/go.html">Go’s form of 2027.1.0-rc.5</a></td></tr>
+<tr><td>Rust</td><td><a href="https://github.com/qrace-org/qrace">the repository</a></td><td><code>cargo add --git https://github.com/qrace-org/qrace --tag v2027.1.0-rc.5 qrace</code>, with <code>--features control,tuner,cloud</code> for those that you need</td></tr>
 </tbody>
 </table>
 </div>
 <p>The reference of each language, under each component in the menu, shows a first program.</p>
+<h3 id="swift"><a class="header" href="#swift">Swift</a></h3>
+<p>Swift fetches the package by its address. It needs Swift 6.2 or later. This is the <code>Package.swift</code> of a program; leave out the
+products that yours does not use:</p>
+<pre><code class="language-swift">// swift-tools-version: 6.2
+import PackageDescription
+
+let package = Package(
+    name: "program",
+    platforms: [.macOS(.v14)],
+    dependencies: [.package(url: "https://github.com/qrace-org/qrace-swift", exact: "2027.1.0-rc.5")],
+    targets: [
+        .executableTarget(
+            name: "program",
+            dependencies: [
+                .product(name: "Qrace", package: "qrace-swift"),
+                .product(name: "QraceControl", package: "qrace-swift"),
+                .product(name: "QraceTuner", package: "qrace-swift"),
+                .product(name: "QraceCloud", package: "qrace-swift"),
+            ]
+        )
+    ]
+)
+</code></pre>
+<p>The program goes in <code>Sources/program/main.swift</code>, and <code>swift run</code> builds and starts it. The first build fetches
+the libraries of all four products for every system, more than 100 MB. They become part of the program, so it runs on other
+computers without the package.</p>
 
                     </main>
 

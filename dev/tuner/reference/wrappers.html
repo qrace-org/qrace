@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-3d98c746.js";
+            window.path_to_searchindex_js = "../../searchindex-0950cf40.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-c58c7cde.js"></script>
@@ -285,11 +285,12 @@ hardware configuration is a <code>qrace.control.qblox.HardwareConfig</code>, has
 qrace-control reads it. The JSON is the value qrace-control checked, crossing between two Rust libraries; no caller
 writes it.</p>
 <h2 id="go"><a class="header" href="#go">Go</a></h2>
-<p><code>bindings/go</code> is the module <code>github.com/qrace-org/qrace/qrace-tuner/bindings/go</code>: the package <code>tuner</code>,
-and <code>twin</code> beside it. Both link the shared library in <code>target/release</code>, which <code>twin</code> needs built with its
-feature:</p>
-<pre><code class="language-shell">cargo build --release -p qrace-tuner-ffi --features twin
-cd bindings/go
+<p><code>bindings/go</code> is the package <code>github.com/qrace-org/qrace-go/tuner</code>. The hardware configuration, the formats of files
+and the twin are those of qrace-control’s packages, <code>control/qblox</code>, <code>control</code> and <code>control/twin</code> of the same module.
+In a checkout, build the libraries of both first:</p>
+<pre><code class="language-shell">cd bindings/go
+scripts/build-library.sh
+scripts/use-control.sh
 go test ./...
 go run ./examples/tune_qubit
 </code></pre>
@@ -305,7 +306,7 @@ if err != nil {
 	return err
 }
 deviceConfig, err := tuner.ReadDeviceConfig("device_config.toml")
-// ... nodeConfig, hardwareConfig with ReadNodeConfig and ReadHardwareConfig
+// ... nodeConfig with tuner.ReadNodeConfig, and hardwareConfig with qblox.ReadHardwareConfig
 session, err := tuner.Open(tuner.Config{
 	Qubits:         []string{"q06"},
 	DeviceConfig:   deviceConfig,
@@ -336,7 +337,7 @@ fmt.Println(state.Statuses()["q06"]["rabi_oscillations"] == tuner.Calibrated)
 <tr><th>Name</th><th>Is</th></tr>
 </thead>
 <tbody>
-<tr><td><code>DeviceConfig</code>, <code>NodeConfig</code>, <code>SPIConfig</code>, <code>HardwareConfig</code>, <code>DeviceState</code></td><td>The documents, held by the library, which checked them as they were made: <code>ParseX(text, format)</code> and <code>ReadX(path)</code> by its extension; <code>NewHardwareConfig</code> takes qrace-control’s own <code>qblox.HardwareConfig</code>. They cannot change; <code>JSON()</code> and <code>MarshalJSON</code> write them, and <code>DeviceState.CalibrationSeed()</code> the seed file that qrace-backend starts from. A zero value is none, which <code>Open</code> refuses where one is needed.</td></tr>
+<tr><td><code>DeviceConfig</code>, <code>NodeConfig</code>, <code>SPIConfig</code>, <code>DeviceState</code></td><td>The documents, held by the library, which checked them as they were made: <code>ParseX(text, format)</code> and <code>ReadX(path)</code> by its extension. They cannot change; <code>JSON()</code> and <code>MarshalJSON</code> write them, and <code>DeviceState.CalibrationSeed()</code> the seed file that qrace-backend starts from. A zero value is none, which <code>Open</code> refuses where one is needed.</td></tr>
 <tr><td><code>(DeviceState).Transmons()</code>, <code>Couplers()</code>, <code>Statuses()</code></td><td>Each qubit’s and coupler’s values, and each element’s <code>Status</code> by node, <code>Calibrated</code> or <code>NotCalibrated</code>.</td></tr>
 <tr><td><code>Open(Config)</code></td><td>Opens a session. <code>Config</code>’s fields are those of <a href="c-abi.html#the-sessions-configuration">the session’s configuration</a>; <code>Timeout</code> is a <code>time.Duration</code>.</td></tr>
 <tr><td><code>(*Session).Tune(target, onProgress)</code></td><td>Runs <code>target</code> and the nodes before it: each node’s <code>*Run</code>, in the order they ran. On failure, those that ended before it.</td></tr>
@@ -349,8 +350,6 @@ fmt.Println(state.Statuses()["q06"]["rabi_oscillations"] == tuner.Calibrated)
 <tr><td><code>Progress</code></td><td><code>Event</code>, <code>Started</code> or <code>Finished</code>, <code>Node</code>, <code>Elements</code>, and the <code>Run</code>, with its dataset, once finished.</td></tr>
 <tr><td><code>Dataset</code></td><td><code>Axes</code> and <code>Variables</code> by name, and <code>Attributes</code>. A <code>Variable</code> has its <code>Axes</code>, their <code>Shape</code>, and its values in C order: <code>Real</code>, or <code>Complex</code> for I and Q.</td></tr>
 <tr><td><code>ReadDataset(path)</code>, <code>Analyse(node, path, element)</code></td><td>A recorded dataset, and one element’s fits of it.</td></tr>
-<tr><td><code>twin.ReadChip</code>, <code>twin.ReadWiring</code> (and <code>Parse</code>, <code>New</code>)</td><td>qrace-control’s chip and wiring of a twin, checked by the library.</td></tr>
-<tr><td><code>twin.Start(chip, wiring, twin.Options)</code></td><td>Starts qrace-control’s twin: <code>Addresses()</code>, <code>Stop()</code>. <code>Options.Modules</code> is a <code>twin.ModuleType</code> by slot.</td></tr>
 <tr><td><code>*Error</code></td><td>Returned by every failing call; <code>errors.Is(err, &amp;tuner.Error{Kind: tuner.Stopped})</code> tests its kind.</td></tr>
 </tbody>
 </table>
@@ -360,23 +359,10 @@ stops the tune after the node in hand, and goes on once <code>Tune</code> has st
 <code>onProgress</code> returns an <code>*Error</code> of kind <code>InvalidInput</code>; <code>Close</code> from it closes the session as <code>Tune</code>
 returns. A nil <code>*Session</code> is closed. Datasets and fits are copied out of the library’s arrays as they are,
 NaN and the infinities included.</p>
-<h3 id="why-not-qrace-controls-go-module"><a class="header" href="#why-not-qrace-controls-go-module">Why not qrace-control’s Go module</a></h3>
-<p>qrace-control’s Go module has <code>qblox.HardwareConfig</code>, <code>twin.Chip</code> and <code>twin.Wiring</code> of its own, but the tuner’s
-module does not import it. Its packages link qrace-control’s libraries by their paths in this repository,
-which a copy in the module cache does not have, and the module is not published at its path; the tuner’s
-would only build with a <code>replace</code> to a checkout of this repository. So the tuner’s library
-reads the hardware configuration, the chip and the wiring itself, as qrace-control does, and its Go packages
-hold them as handles. <code>NewHardwareConfig</code>, <code>twin.NewChip</code> and <code>twin.NewWiring</code> take qrace-control’s Go values, as
-the <code>json.Marshaler</code>s they are, so a program that has them passes them on, and the library checks them again.</p>
 <h3 id="the-shared-library"><a class="header" href="#the-shared-library">The shared library</a></h3>
-<p>The packages link <code>libqrace_tuner_ffi</code> in <code>target/release</code>, with that folder as the program’s run path,
-so a program built in the repository finds it there. Rebuild it after changing the Rust code: <code>go build</code>
-does not. A program run elsewhere needs the library beside it and a run path to it, given when building:</p>
-<pre><code class="language-shell">CGO_LDFLAGS="-Wl,-rpath,@executable_path" go build ./...   # macOS; $ORIGIN on Linux
-</code></pre>
-<p>or a library path when running (<code>DYLD_LIBRARY_PATH</code> on macOS, <code>LD_LIBRARY_PATH</code> on Linux). The module
-reaches the header and the library by their paths in this repository, so another module uses it with a
-<code>replace</code> directive to a checkout, not with <code>go get</code>, until it is published.</p>
+<p>The package holds <code>libqrace_tuner_ffi</code>, and a program finds it there. The SDK’s page says
+<a href="../../sdk/reference/go.html#where-a-program-finds-the-library">how to take a program to another computer</a>.
+In a checkout, run <code>scripts/build-library.sh</code> again after changing the Rust code: <code>go build</code> does not.</p>
 
                     </main>
 

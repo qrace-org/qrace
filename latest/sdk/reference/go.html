@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-3d98c746.js";
+            window.path_to_searchindex_js = "../../searchindex-0950cf40.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-c58c7cde.js"></script>
@@ -183,9 +183,6 @@
                         <h1 id="go"><a class="header" href="#go">Go</a></h1>
 <p>The package builds, draws and simulates circuits in Go, and fits them to a device. Its names are Qiskit’s in Go’s
 casing: <code>measure_all</code> is <code>MeasureAll</code>.</p>
-<blockquote>
-<p><code>go get</code> does not find it yet. Every release has this package: <a href="../../installing.html">Installing</a> says how to get it.</p>
-</blockquote>
 <pre><code class="language-go">package main
 
 import (
@@ -193,7 +190,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	qrace "github.com/qrace-org/qrace-go"
 )
 
 func main() {
@@ -220,22 +217,31 @@ func main() {
 </code></pre>
 <p>It needs Go 1.24 or later with cgo and a C compiler, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9
 has, or on macOS (arm64).</p>
-<p>A package can be made from the repository too, for the system it is made on, with Rust:</p>
+<p><code>go get</code> fetches it, with <a href="../../control/reference/go.html">control</a>,
+<a href="../../tuner/reference/wrappers.html#go">tuner</a> and
+<a href="https://github.com/qrace-org/qrace/blob/main/qrace-cloud/bindings/go/README.md">cloud</a>, which are packages of the same module:</p>
+<pre><code class="language-bash">go mod init program
+go get github.com/qrace-org/qrace-go@v0.2701.0-rc.5
+</code></pre>
+<p>Go writes qrace’s versions in its own way: <code>v0</code>, then two digits for the year and two for the release in it, then the
+fix. So qrace 2027.1.0-rc.5 is <code>v0.2701.0-rc.5</code> there.</p>
+<p>A package of this component alone can be made from the repository, for the system it is made on, with Rust:</p>
 <pre><code class="language-shell">bindings/go/scripts/build-library.sh
 bindings/go/scripts/build-package.sh
 </code></pre>
-<p>That puts an archive in <code>bindings/go/packages</code>, and says its name. In it is one folder, <code>qrace</code>, with the module and
+<p>That puts an archive in <code>bindings/go/packages</code>, and says its name. In it is one folder, <code>qrace-go</code>, with the module and
 the library. Unpack it, and name the folder in the module of your program, which is beside it here:</p>
-<pre><code class="language-bash">go mod init program
-go mod edit -replace github.com/qrace-org/qrace/qrace-sdk/bindings/go=../qrace
+<pre><code class="language-bash">go mod edit -replace github.com/qrace-org/qrace-go=../qrace-go
 go mod tidy
 </code></pre>
 <p>The program above, with a seed, is <code>bindings/go/examples/bell</code>.</p>
 <h2 id="where-a-program-finds-the-library"><a class="header" href="#where-a-program-finds-the-library">Where a program finds the library</a></h2>
 <p>A program looks for the library in the folder that the package was in when the program was built, so it runs where it
 was built with nothing to set. <code>go mod vendor</code> copies the library too.</p>
-<p>To take a program to another computer, put the library beside it. It is the file in <code>qrace/internal/native</code> whose
-name ends in the system, as <code>libqrace_ffi_linux_amd64.so</code>. On macOS, the program has to be built to look there:</p>
+<p>To take a program to another computer, put the library beside it. It is in the folder of the module, which
+<code>go list -m -f '{{.Dir}}' github.com/qrace-org/qrace-go</code> prints: the file in <code>internal/native</code> whose name ends in the system,
+as <code>libqrace_ffi_linux_amd64.so</code>. Those of the other packages are in <code>tuner/internal/native</code>, <code>cloud/internal/native</code>,
+<code>control/internal/native/control</code> and <code>control/internal/native/twin</code>. On macOS, the program has to be built to look there:</p>
 <pre><code class="language-shell">go build -ldflags '-extldflags=-Wl,-rpath,@executable_path'
 </code></pre>
 <h2 id="circuits"><a class="header" href="#circuits">Circuits</a></h2>
@@ -279,7 +285,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	qrace "github.com/qrace-org/qrace-go"
 )
 
 func main() {
@@ -302,7 +308,7 @@ import (
 	"log"
 	"math"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	qrace "github.com/qrace-org/qrace-go"
 )
 
 func main() {
@@ -330,7 +336,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	qrace "github.com/qrace-org/qrace-go"
 )
 
 func main() {
@@ -390,7 +396,7 @@ import (
 	"sync"
 	"time"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	qrace "github.com/qrace-org/qrace-go"
 )
 
 func main() {
@@ -428,7 +434,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	qrace "github.com/qrace-org/qrace-go"
 )
 
 func main() {
@@ -491,7 +497,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	qrace "github.com/qrace-org/qrace-go"
 )
 
 func main() {
@@ -540,7 +546,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	qrace "github.com/qrace-org/qrace-go"
 )
 
 func main() {
@@ -613,7 +619,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	qrace "github.com/qrace-org/qrace-go"
 )
 
 func main() {
@@ -668,7 +674,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	qrace "github.com/qrace-org/qrace-go"
 )
 
 func main() {
@@ -754,7 +760,7 @@ import (
 	"errors"
 	"fmt"
 
-	qrace "github.com/qrace-org/qrace/qrace-sdk/bindings/go"
+	qrace "github.com/qrace-org/qrace-go"
 )
 
 func main() {

@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-3d98c746.js";
+            window.path_to_searchindex_js = "../searchindex-0950cf40.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-c58c7cde.js"></script>
@@ -202,7 +202,7 @@ cargo test
 <p>The wrappers have their own, which need the release build of the library and the emulator:</p>
 <pre><code class="language-shell">cargo build --release -p qrace-control-ffi -p qrace-twin-ffi -p qrace-control-emulator
 (cd bindings/python &amp;&amp; uv run pytest)
-(cd bindings/go &amp;&amp; gofmt -l . &amp;&amp; go vet ./... &amp;&amp; go test -race ./...)
+bindings/go/scripts/check.sh
 </code></pre>
 <p>Each other language is tested in an image of its own, which <code>../tools/toolchains/image.sh</code> builds and runs, as
 <code>CONTRIBUTING.md</code> at the root says. Each has one script for all its tests:</p>

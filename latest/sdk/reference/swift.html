@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-3d98c746.js";
+            window.path_to_searchindex_js = "../../searchindex-0950cf40.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-c58c7cde.js"></script>
@@ -184,7 +184,7 @@
 <p>The package builds, draws and simulates circuits in Swift, and fits them to a device. Its names are Qiskit’s in Swift’s
 casing: <code>measure_all</code> is <code>measureAll</code>.</p>
 <blockquote>
-<p>Every release has this package: <a href="../../installing.html">Installing</a> says how to get it.</p>
+<p><a href="../../installing.html#swift">Installing</a> has the <code>Package.swift</code> to use it with. The product is <code>Qrace</code>.</p>
 </blockquote>
 <pre><code class="language-swift">import Qrace
 
@@ -201,28 +201,8 @@ for (bits, count) in result.getCounts().sorted(by: &lt;) {
 
 print(circuit.toQASM())
 </code></pre>
-<p>It needs Swift 6 or later, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9 has, or on macOS 14 or
+<p>It needs Swift 6.2 or later, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9 has, or on macOS 14 or
 later (arm64).</p>
-<p>A package can be made from the repository too, for the system it is made on, with Rust:</p>
-<pre><code class="language-bash">bindings/swift/scripts/build-library.sh
-</code></pre>
-<pre><code class="language-bash">bindings/swift/scripts/build-package.sh
-</code></pre>
-<p>That puts an archive in <code>bindings/swift/packages</code>, and says its name. In it is one folder, <code>qrace</code>. Unpack it where
-it can stay, as a program looks for the library there when it runs, and name the folder in the <code>Package.swift</code> of your
-program:</p>
-<pre><code class="language-text">// swift-tools-version: 6.0
-import PackageDescription
-
-let package = Package(
-    name: "program",
-    platforms: [.macOS(.v14)],
-    dependencies: [.package(path: "../qrace")],
-    targets: [
-        .executableTarget(name: "program", dependencies: [.product(name: "Qrace", package: "qrace")])
-    ]
-)
-</code></pre>
 <p>The program above is <code>bindings/swift/examples/bell.swift</code>. It goes in <code>Sources/program/main.swift</code>.</p>
 <h2 id="circuits"><a class="header" href="#circuits">Circuits</a></h2>
 <p><a href="circuit.html">Circuits</a> says what each method does. In Swift they are:</p>

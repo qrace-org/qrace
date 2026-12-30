@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-3d98c746.js";
+            window.path_to_searchindex_js = "../../searchindex-0950cf40.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-c58c7cde.js"></script>
@@ -181,7 +181,7 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="swift"><a class="header" href="#swift">Swift</a></h1>
-<p>The package is in <code>bindings/swift</code>, for Swift 6. It is written by hand over a low layer that qrace-control’s generator makes
+<p>The package is in <code>bindings/swift</code>, for Swift 6.2 or later. It is written by hand over a low layer that qrace-control’s generator makes
 from the <a href="c-abi.html">C ABI</a>, and does what <a href="session.html">the session</a> does in Rust.</p>
 <pre><code class="language-swift">import QraceTuner
 
@@ -214,32 +214,7 @@ print(try await session.getDeviceFile())  // the calibrated gates, for qrace-con
 imported one by one, as both packages have a <code>DeviceConfig</code> and a <code>HardwareConfig</code>. With real instruments, leave the twin
 out and give the session the address of each cluster: <code>["cluster0": "192.168.0.2"]</code>.</p>
 <h2 id="install"><a class="header" href="#install">Install</a></h2>
-<p>Every release has the package: <a href="../../installing.html">Installing</a> says how to get it.
-To build the package from a checkout, use a Rust toolchain:</p>
-<pre><code class="language-sh">cd bindings/swift
-scripts/build-package.sh   # an archive in packages/, with the library for this system
-</code></pre>
-<p>Unpack the archive where it can stay, as a program looks for the library there when it runs. Do the same with qrace-control’s
-package if your program uses the twin, as the one above does. Then name the folders in the <code>Package.swift</code> of your
-program:</p>
-<pre><code class="language-text">// swift-tools-version: 6.0
-import PackageDescription
-
-let package = Package(
-    name: "program",
-    platforms: [.macOS(.v14)],
-    dependencies: [.package(path: "../qrace-tuner"), .package(path: "../qrace-control")],
-    targets: [
-        .executableTarget(
-            name: "program",
-            dependencies: [
-                .product(name: "QraceTuner", package: "qrace-tuner"),
-                .product(name: "QraceControl", package: "qrace-control"),
-            ]
-        )
-    ]
-)
-</code></pre>
+<p><a href="../../installing.html#swift">Installing</a> has the <code>Package.swift</code> of a program that uses it. The products are <code>QraceTuner</code> and, for the twin, <code>QraceControl</code>.</p>
 <p>It is built for Linux (x86_64 or arm64) and macOS 14 or later (arm64).</p>
 <h2 id="open-a-session"><a class="header" href="#open-a-session">Open a session</a></h2>
 <p><code>Session(qubits:deviceConfig:hardwareConfig:clusters:...)</code> connects to each cluster, by its name in the hardware
