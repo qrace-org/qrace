@@ -135,6 +135,12 @@ impl Lab {
         cloud.run_sql("UPDATE jobs SET created_at = 0").await;
     }
 
+    /// Has circuits checked that are not a job.
+    async fn check(&self, token: &str, body: &Value) -> Answer {
+        let path = "/api/v1/devices/loke/check";
+        self.shared.cloud.send_with(token, POST, path, body).await
+    }
+
     async fn get_job(&self, job: &Ticket) -> Value {
         self.get(&format!("{JOBS}/{}", job.id)).await
     }
@@ -161,6 +167,14 @@ async fn give_token(link: &mut Socket) -> Asked {
     assert_eq!(asked.what(), "POST /loke/token");
     let answer = json!({"access_token": encrypt("a-job-token"), "token_type": "bearer"});
     link.answer(&asked, 200, answer.to_string().as_bytes())
+        .await;
+    asked
+}
+
+/// Answers what the cloud asks next, and gives what it was.
+async fn answer(link: &mut Socket, status: u16, body: &Value) -> Asked {
+    let asked = link.read_request().await;
+    link.answer(&asked, status, body.to_string().as_bytes())
         .await;
     asked
 }
@@ -333,6 +347,73 @@ async fn circuits_that_a_device_does_not_run_are_refused_in_its_words() {
     assert_eq!(uploaded.json(), fault);
     assert_eq!(failed["status"], "failed");
     assert_eq!(failed["failure_reason"], "there is no q7");
+}
+
+#[tokio::test]
+async fn circuits_are_checked_without_a_job() {
+    let lab = Lab::start("").await;
+    let mut link = lab.open_link().await;
+    let params = json!({"circuits": [{"name": "bell", "qasm": "h $0"}], "shots": 2});
+    let fault = json!({"message": "expected ';'", "circuit_index": 0, "line": 1, "column": 4});
+    let mut whole = fault.clone();
+    whole["message"] = json!("too long together");
+    for name in ["circuit_index", "line", "column"] {
+        whole[name] = Value::Null;
+    }
+    let found = json!({"faults": [fault, whole]});
+    let body = json!({"params": params});
+    let check = || lab.check(&lab.token, &body);
+
+    let (faulty, asked) = tokio::join!(check(), answer(&mut link, 200, &found));
+    let nothing = json!({"faults": []});
+    let (fine, _) = tokio::join!(check(), answer(&mut link, 200, &nothing));
+    let nonsense = json!({"detail": "Invalid file: params"});
+    let (nonsense, _) = tokio::join!(check(), answer(&mut link, 400, &nonsense));
+    let (off, _) = tokio::join!(check(), answer(&mut link, 503, &nothing));
+    lab.close_link(link).await;
+    let gone = check().await;
+
+    assert_eq!(asked.what(), "POST /loke/jobs/check");
+    let sent = json!({"params": params, "is_pulse_allowed": false});
+    assert_eq!(asked.json(), sent);
+    assert_eq!(faulty.status, StatusCode::OK, "{}", faulty.body);
+    let told = json!({"faults": [fault, {"message": "too long together"}]});
+    assert_eq!(faulty.json(), told);
+    assert_eq!(fine.json(), nothing);
+    assert_eq!(nonsense.status, StatusCode::BAD_REQUEST);
+    assert_eq!(nonsense.json()["detail"], "Invalid file: params");
+    for unavailable in [off, gone] {
+        assert_eq!(unavailable.status, StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(unavailable.json()["detail"], "loke is not available now");
+    }
+    assert_eq!(lab.get(JOBS).await["data"], json!([]));
+}
+
+#[tokio::test]
+async fn circuits_are_checked_for_those_who_may_run_them() {
+    let lab = Lab::start("limits.max_job_bytes = 200\n").await;
+    let _link = lab.open_link().await;
+    let ada = lab.shared.sign_in("ada").await;
+    let eve = lab.shared.sign_in("eve").await;
+    let project = get_project(&ada).await["id"].clone();
+    let token = eve.create_token(None).await;
+    let body = json!({"params": {}});
+
+    let stranger = lab.check("none", &body).await;
+    let nameless = lab.check(&token, &body).await;
+    let foreign = lab
+        .check(&token, &json!({"params": {}, "project_id": project}))
+        .await;
+    let large = lab.check(&token, &json!({"params": "a".repeat(200)})).await;
+    let cloud = &lab.shared.cloud;
+    cloud.run_sql("UPDATE projects SET qpu_us = 0").await;
+    let poor = lab.check(&lab.token, &body).await;
+
+    assert_eq!(stranger.status, StatusCode::UNAUTHORIZED);
+    assert_eq!(nameless.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(foreign.status, StatusCode::NOT_FOUND, "{}", foreign.body);
+    assert_eq!(large.status, StatusCode::PAYLOAD_TOO_LARGE);
+    assert_eq!(poor.status, StatusCode::FORBIDDEN, "{}", poor.body);
 }
 
 #[tokio::test]

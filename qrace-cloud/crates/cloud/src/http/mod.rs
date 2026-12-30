@@ -434,6 +434,7 @@ fn list_routes() -> OpenApiRouter<Arc<Shared>> {
 /// The routes of files, which may be large and take their time.
 fn list_file_routes() -> OpenApiRouter<Arc<Shared>> {
     OpenApiRouter::new()
+        .routes(routes!(jobs::check_circuits))
         .routes(routes!(uploads::upload_circuits))
         .routes(routes!(uploads::get_data))
         .routes(routes!(uploads::get_circuits))

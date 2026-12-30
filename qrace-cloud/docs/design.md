@@ -54,6 +54,11 @@ A job is some circuits for one device, and what they measured.
    project's, once. The last job of a project may take more than is left.
 4. The cloud fetches the file with every shot and signal from the backend, and keeps it.
 
+A program can hear sooner what is wrong with its circuits: `POST /api/v1/devices/<device>/check` takes the `params` of a job's
+file and answers with `{"faults": [...]}`, empty if the device would take them. Each fault has a `message` and, as far as
+they are known, the `circuit_index` from 0, the `line` from 1 and the `column` from 0. The backend looks, as it does at an
+upload. There is no job then, and no time is taken. An upload that is refused has the same fields beside its `detail`.
+
 Nobody knows beforehand how long a job runs. So a project has at most one job that has not ended, and one more for every ten
 seconds that it has left. Nor does a device charge for more time than has passed: all that it ran since a job was sent to it
 took no longer than that. What it may do is looked at again when a job is sent to its device: if its time has run out or its

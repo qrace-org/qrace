@@ -18,8 +18,9 @@ use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use chrono::{DateTime, Utc};
-use qrace_cloud_devices::Asker;
-use qrace_cloud_jobs::{Data, JobFilter, JobResult, JobStatus, NewJob, Timestamps};
+use qrace_cloud_accounts::Project;
+use qrace_cloud_devices::{Asker, Fault};
+use qrace_cloud_jobs::{Data, JobFilter, JobResult, JobStatus, NewJob, Timestamps, find_faults};
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 use utoipa::{IntoParams, ToSchema};
@@ -89,6 +90,23 @@ pub struct CreatedJob {
     upload_url: String,
     /// The token that is for this job alone: it sends the circuits, cancels the job and gets its data. It is shown once.
     access_token: String,
+}
+
+/// Circuits that are to be checked.
+#[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CheckBody {
+    /// The project that a job of them would be for. A token that is for a project says it already.
+    project_id: Option<String>,
+    /// The `params` of the file that a job of them would have: `{"circuits": [{"name": "…", "qasm": "…"}], "shots": 1024}`
+    #[schema(value_type = Object)]
+    params: Box<RawValue>,
+}
+
+/// What is wrong with circuits.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct Faults {
+    faults: Vec<Fault>,
 }
 
 /// Why a job is cancelled.
@@ -161,6 +179,32 @@ impl Shared {
             Err(ApiError::NotFound("such job"))
         }
     }
+
+    /// Finds the project whose time a job takes: the one that the user's token is for, or else the one they name. Fails unless
+    /// they may run jobs for it, and the device is available.
+    async fn find_project_to_run(
+        &self,
+        signed_in: &SignedIn,
+        named_id: Option<&str>,
+        device: &str,
+    ) -> Result<Project, ApiError> {
+        let id = match (signed_in.project_id.as_deref(), named_id) {
+            (Some(own), Some(named)) if own != named => {
+                let message = "this token is for the jobs of another project";
+                return Err(ApiError::Forbidden(message.to_owned()));
+            }
+            (Some(id), _) | (None, Some(id)) => id,
+            (None, None) => {
+                let message =
+                    "a job needs a project: name one, or ask with a token that is for one";
+                return Err(ApiError::Invalid(message.to_owned()));
+            }
+        };
+        let project = self.projects.get_to_run(&signed_in.user.id, id).await?;
+        let is_linked = |name: &str| self.links.is_open(name);
+        self.devices.get_available(device, is_linked).await?;
+        Ok(project)
+    }
 }
 
 /// Lists one's jobs, the newest first, without what they measured.
@@ -219,28 +263,12 @@ pub async fn create_job(
     if let Some(date) = &new.calibration_date {
         check_length("calibration_date", date, MAX_TEXT)?;
     }
-    let project_id = match (&signed_in.project_id, &new.project_id) {
-        (Some(own), Some(named)) if own != named => {
-            let message = "this token is for the jobs of another project";
-            return Err(ApiError::Forbidden(message.to_owned()));
-        }
-        (Some(id), _) | (None, Some(id)) => id,
-        (None, None) => {
-            let message = "a job needs a project: name one, or ask with a token that is for one";
-            return Err(ApiError::Invalid(message.to_owned()));
-        }
-    };
     let project = shared
-        .projects
-        .get_to_run(&signed_in.user.id, project_id)
-        .await?;
-    shared
-        .devices
-        .get_available(&new.device, |name| shared.links.is_open(name))
+        .find_project_to_run(&signed_in, new.project_id.as_deref(), &new.device)
         .await?;
     let new = NewJob {
         device: &new.device,
-        project_id,
+        project_id: &project.id,
         user_id: &signed_in.user.id,
         calibration_date: new.calibration_date.as_deref(),
         is_pulse_allowed: project.is_pulse_allowed,
@@ -255,6 +283,49 @@ pub async fn create_job(
         access_token,
     };
     Ok((StatusCode::CREATED, Json(created)))
+}
+
+/// Finds what is wrong with circuits, before there is a job of them. It takes no time from the project.
+///
+/// `faults` is empty if the device would take them. If not, it has the first fault of each circuit, or what is wrong with them
+/// together.
+#[utoipa::path(
+    post,
+    path = "/devices/{name}/check",
+    tag = "jobs",
+    params(("name" = String, Path, description = "The name of the device")),
+    request_body = CheckBody,
+    responses(
+        (status = 200, body = Faults),
+        (status = 400, body = ErrorBody),
+        (status = 401, body = ErrorBody),
+        (status = 403, body = ErrorBody),
+        (status = 404, body = ErrorBody),
+        (status = 413, body = ErrorBody),
+        (status = 503, body = ErrorBody),
+    )
+)]
+pub async fn check_circuits(
+    State(shared): State<Arc<Shared>>,
+    signed_in: SignedIn,
+    Path(name): Path<String>,
+    Body(check): Body<CheckBody>,
+) -> Result<Json<Faults>, ApiError> {
+    let project = shared
+        .find_project_to_run(&signed_in, check.project_id.as_deref(), &name)
+        .await?;
+    let asker = signed_in.to_asker();
+    let is_pulse_allowed = project.is_pulse_allowed;
+    let faults = find_faults(
+        &shared.links,
+        &name,
+        &asker,
+        &check.params,
+        is_pulse_allowed,
+    );
+    Ok(Json(Faults {
+        faults: faults.await?,
+    }))
 }
 
 /// Gets a job, with what it measured.

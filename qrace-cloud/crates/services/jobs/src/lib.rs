@@ -16,6 +16,7 @@
 //! over its link, and fetches the file of what was measured. In between, the device tells how the job goes, in a
 //! [`JobUpdate`].
 
+mod check;
 mod courier;
 mod error;
 mod files;
@@ -23,6 +24,7 @@ mod job;
 mod statistics;
 mod store;
 
+pub use check::find_faults;
 pub use courier::{Courier, MAX_UPDATE};
 pub use error::JobError;
 pub use files::JobFiles;
