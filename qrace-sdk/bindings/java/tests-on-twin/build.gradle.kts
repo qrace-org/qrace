@@ -20,7 +20,10 @@ val junitVersion = "6.1.3"
 val javaVersion = 22
 
 repositories {
-    mavenCentral()
+    mavenCentral {
+        // Ours are those that were just packed, also if Maven Central has some of the same version.
+        content { excludeGroup("io.github.qrace-org") }
+    }
     maven {
         url = uri(providers.gradleProperty("controlPackages").get())
     }
