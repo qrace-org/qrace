@@ -2,5 +2,5 @@
 *.db
 *.db-shm
 *.db-wal
-cloud.toml
+/cloud.toml
 *.key
