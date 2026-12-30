@@ -80,6 +80,7 @@ use tracks::Tracks;
 use values::Variables;
 use work::Work;
 
+use crate::compile::check_coupling;
 use crate::schedule::{LoopStrategy, Operation, Schedule};
 
 /// The gate libraries a program may include. Their gates are known without them too.
@@ -202,13 +203,17 @@ fn get_unrolled(options: &ConversionOptions) -> ConversionOptions {
     options
 }
 
-/// An error that says where in the program it is, as the parser's do.
-pub(crate) fn get_error(kind: ErrorKind, span: Span, message: &str) -> Error {
-    let position = Position {
+/// Where something starts, as a person counts.
+fn get_position(span: Span) -> Position {
+    Position {
         line: span.start_line,
         column: span.start_column + 1,
-    };
-    let error = Error::at(kind, position, message);
+    }
+}
+
+/// An error that says where in the program it is, as the parser's do.
+pub(crate) fn get_error(kind: ErrorKind, span: Span, message: &str) -> Error {
+    let error = Error::at(kind, get_position(span), message);
     let fault = match message {
         "division by zero" | "a division by zero" => ValueFault::DivisionByZero,
         "the number is too large" => ValueFault::Overflow,
@@ -598,10 +603,33 @@ impl<'a> Converter<'a> {
 
     /// Adds a statement whose calls of subroutines are done.
     fn add_prepared(&mut self, statement: &Statement) -> Result<()> {
+        let start = self.schedule.operations.len();
         self.add_prepared_statement(statement)
             .map_err(|error| get_modified_error(statement, error))?;
+        self.check_couplings(statement, start)?;
         self.check_is_small(statement.span)?;
         self.touch_gate_qubits(statement);
+        Ok(())
+    }
+
+    /// Refuses a gate whose operations, those from `start` on, are on two qubits that no edge
+    /// of the device joins. Compiling refuses it too, but no longer knows where it is.
+    fn check_couplings(&self, statement: &Statement, start: usize) -> Result<()> {
+        let (true, StatementKind::QuantumGate { .. }, Some(device)) = (
+            self.options.should_check_edges,
+            &statement.kind,
+            &self.options.device,
+        ) else {
+            return Ok(());
+        };
+        for added in self.schedule.operations.iter().skip(start) {
+            if let Operation::Gate(gate) = &added.operation {
+                check_coupling(gate, device).map_err(|error| Error {
+                    position: Some(get_position(statement.span)),
+                    ..error
+                })?;
+            }
+        }
         Ok(())
     }
 

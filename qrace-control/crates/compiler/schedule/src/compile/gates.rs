@@ -21,7 +21,7 @@ use num_complex::Complex64;
 use qrace_control_error::{Error, ErrorKind, Result};
 use serde_json::Value;
 
-use self::controlled_z::get_controlled_z;
+use self::controlled_z::{get_controlled_z, get_edge};
 use self::measure::{
     Acquisition, DEFAULT_PROTOCOL, MEASURE_OVERRIDES, THRESHOLDED_PROTOCOL, get_measurement,
 };
@@ -394,6 +394,16 @@ fn get_fixed_phase_gate(
 }
 
 /// A CNOT is a controlled-Z between two Hadamards on the target.
+/// Refuses a gate on two qubits that no edge of the device configuration joins.
+pub(crate) fn check_coupling(gate: &GateOperation, device: &QuantumDevice) -> Result<()> {
+    match gate {
+        GateOperation::Cz(pair) | GateOperation::Cnot(pair) => {
+            get_edge(gate.get_name(), pair, device).map(|_| ())
+        }
+        _ => Ok(()),
+    }
+}
+
 fn get_cnot(name: &'static str, gate: &TwoQubitGate, device: &QuantumDevice) -> Result<Node> {
     let controlled_z = get_controlled_z(name, gate, device)?;
     let target = get_target(name, &gate.target, &NO_OVERRIDES, device)?;

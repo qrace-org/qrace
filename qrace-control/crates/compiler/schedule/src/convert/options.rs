@@ -56,6 +56,11 @@ pub struct ConversionOptions {
     /// not part of the options as JSON.
     #[serde(skip)]
     pub device: Option<QuantumDevice>,
+    /// Whether a gate on two qubits that no edge of `device` joins is refused already here,
+    /// with its place in the program, which compiling the schedule no longer knows.
+    /// `compile_with` sets it. It is not part of the options as JSON either.
+    #[serde(skip)]
+    pub should_check_edges: bool,
     /// The most operations the schedule may have, those inside loops, conditionals and
     /// schedules included, each counted once. A program that needs more is `Unsupported`,
     /// which is seen as it is converted: loops that are written out stop there. No limit if

@@ -12,10 +12,11 @@
 
 //! Gates on two qubits, and operations placed against several others.
 
-use qrace_control_error::{Error, ErrorKind};
+use qrace_control_error::{Detail, Error, ErrorKind, Position};
+use qrace_control_qasm::parse;
 use qrace_control_schedule::{
-    GateOperation, QuantumDevice, QubitGate, ReferencePoint, Schedule, TimedSchedule,
-    TimingConstraint, TwoQubitGate, compile_to_device,
+    ConversionOptions, GateOperation, QuantumDevice, QubitGate, ReferencePoint, Schedule,
+    TimedSchedule, TimingConstraint, TwoQubitGate, compile_to_device, convert_to_schedule_with,
 };
 
 const DEVICE: &str = include_str!("../../../../tests/reference/devices/two_qubits.json");
@@ -247,6 +248,35 @@ fn a_cz_needs_an_edge_with_an_amplitude_and_a_duration() {
         );
         compile_with(&operations, &device).unwrap();
     }
+}
+
+#[test]
+fn a_gate_of_a_program_on_two_qubits_without_an_edge_is_refused_where_it_is() {
+    let mut options = ConversionOptions::default();
+    let mut device = get_device();
+    device.edges.clear();
+    options.device = Some(device);
+    options.should_check_edges = true;
+    let convert = |program: &str| convert_to_schedule_with(&parse(program).unwrap(), &options);
+
+    for (program, gate, line, column) in [
+        ("x $0;\n  cz $0, $1;", "CZ", 2, 3),
+        ("cx $0, $1;", "CNOT", 1, 1),
+        ("x $0;\nctrl @ y $0, $1;", "CNOT", 2, 1),
+        ("gate g a, b {\n cz a, b; }\ng $0, $1;", "CZ", 3, 1),
+        ("for int i in [0:1] {\ncz $0, $1; }", "CZ", 2, 1),
+    ] {
+        let error = convert(program).unwrap_err();
+
+        assert_eq!(error.position, Some(Position { line, column }), "{program}");
+        let detail = Detail::UncoupledQubits {
+            gate: gate.to_owned(),
+            qubits: ["q0".to_owned(), "q1".to_owned()],
+        };
+        assert_eq!(error.detail.as_deref(), Some(&detail));
+    }
+    // What a calibration does instead of the gate needs no edge.
+    convert("defcalgrammar \"openpulse\";\ndefcal cz $0, $1 { }\ncz $0, $1;").unwrap();
 }
 
 #[test]

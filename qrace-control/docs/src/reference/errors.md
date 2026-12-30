@@ -14,7 +14,7 @@ Not every refusal has one. Messages are not an interface; details are.
 
 | `kind` | Python class | Fields | When |
 | --- | --- | --- | --- |
-| `uncoupled_qubits` | `UncoupledQubits` | `gate`, `qubits` (two elements) | Compiling a two-qubit gate on qubits that no edge joins. `gate` is that of the schedule, as `CZ`. |
+| `uncoupled_qubits` | `UncoupledQubits` | `gate`, `qubits` (two elements) | A two-qubit gate on qubits that no edge joins. It has a line and a column if a program is compiled, and none if a schedule is. `gate` is that of the schedule, as `CZ`. |
 | `repeated_qubit` | `RepeatedQubit` | `gate`, `qubit` | A gate on one qubit twice. |
 | `gate_arity` | `GateArity` | `gate`, `takes_arguments`, `takes_qubits`, `given_arguments`, `given_qubits` | A built-in, defined or `defcal` gate given another number of arguments or qubit operands; a register is one operand. With modifiers, the qubits that control the gate count among its qubits. |
 | `no_calibration` | `NoCalibration` | `gate`, `qubits` | A gate that only `defcal`s define, none for these qubits and arguments, though one takes as many. |
