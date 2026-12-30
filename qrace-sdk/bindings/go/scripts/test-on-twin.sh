@@ -22,11 +22,7 @@ go_dir=$(cd "$(dirname "$0")/.." && pwd)
 repository_dir=$(cd "$go_dir/../.." && pwd)
 archive=${1:-$("$go_dir/scripts/build-package.sh")}
 control_dir=$("$go_dir/../scripts/find-control.sh")
-# qrace-control's package for Go finds its libraries where its own checkout builds them.
-(
-    unset CARGO_TARGET_DIR
-    cargo build --release --locked --manifest-path "$control_dir/Cargo.toml" -p qrace-control-ffi -p qrace-twin-ffi
-)
+"$control_dir/bindings/go/scripts/build-library.sh"
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
 tar -xzf "$archive" -C "$work_dir"

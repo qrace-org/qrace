@@ -13,8 +13,7 @@
 package cloud
 
 /*
-#cgo CFLAGS: -I${SRCDIR}/../../crates/interface/c/include
-#cgo LDFLAGS: -L${SRCDIR}/../../target/release -lqrace_cloud_ffi -Wl,-rpath,${SRCDIR}/../../target/release
+#cgo CFLAGS: -I${SRCDIR}/internal/native
 #include <stdlib.h>
 #include "qrace_cloud.h"
 */
@@ -24,6 +23,8 @@ import (
 	"runtime"
 	"strings"
 	"unsafe"
+
+	_ "github.com/qrace-org/qrace-go/cloud/internal/native"
 )
 
 // call runs a function of the C ABI and turns its failure into an *Error.

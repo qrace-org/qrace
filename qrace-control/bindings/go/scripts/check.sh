@@ -16,10 +16,9 @@
 set -eu
 
 cd "$(dirname "$0")/.."
-# The module links the libraries in target/release of this checkout, and is to load no others.
-unset CARGO_TARGET_DIR LD_LIBRARY_PATH
-cargo build --release --locked --manifest-path ../../Cargo.toml \
-    --package qrace-control-ffi --package qrace-twin-ffi --package qrace-control-emulator
+scripts/build-library.sh
+# The tests start the emulator from target/release of this checkout.
+env -u CARGO_TARGET_DIR cargo build --release --locked --manifest-path ../../Cargo.toml --package qrace-control-emulator
 unformatted=$(gofmt -l .)
 [ -z "$unformatted" ] || { echo "gofmt would change $unformatted" >&2; exit 1; }
 go vet ./...

@@ -11,9 +11,13 @@
 // that they have been altered from the originals.
 
 /// Names the macOS shared library so that it is found through the caller's run path, wherever Cargo built
-/// it: rustc would name it by the folder it was linked in.
+/// it: rustc would name it by the folder it was linked in. A package that gives the file another name says
+/// which in `QRACE_LIBRARY_NAME`.
 fn main() {
+    println!("cargo:rerun-if-env-changed=QRACE_LIBRARY_NAME");
+    let given = std::env::var("QRACE_LIBRARY_NAME");
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
-        println!("cargo:rustc-cdylib-link-arg=-Wl,-install_name,@rpath/libqrace_tuner_ffi.dylib");
+        let name = given.unwrap_or("libqrace_tuner_ffi.dylib".into());
+        println!("cargo:rustc-cdylib-link-arg=-Wl,-install_name,@rpath/{name}");
     }
 }

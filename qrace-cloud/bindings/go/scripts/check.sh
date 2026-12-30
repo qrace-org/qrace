@@ -16,9 +16,7 @@
 set -eu
 
 cd "$(dirname "$0")/.."
-# The module links the library in target/release of this checkout, and is to load no other.
-unset CARGO_TARGET_DIR LD_LIBRARY_PATH
-cargo build --release --locked --manifest-path ../../Cargo.toml --package qrace-cloud-ffi
+scripts/build-library.sh
 unformatted=$(gofmt -l .)
 [ -z "$unformatted" ] || { echo "gofmt would change $unformatted" >&2; exit 1; }
 go vet ./...

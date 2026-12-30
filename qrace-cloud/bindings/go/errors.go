@@ -12,10 +12,7 @@
 
 // Package cloud asks a cloud for all that its API does: its devices, bookings, projects and jobs.
 // Circuits are run with qrace's own module. A Server is a cloud of one's own, for as long as a
-// program runs. It wraps qrace-cloud through its C ABI, and links its shared library; build it
-// first:
-//
-//	cargo build --release -p qrace-cloud-ffi
+// program runs. It wraps qrace-cloud through its C ABI.
 package cloud
 
 import "fmt"

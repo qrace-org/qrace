@@ -49,13 +49,12 @@ func main() {
 
 ## Build
 
-The wrapper links the static library in `target/release`, so build that first. It needs a Rust
-toolchain, Go 1.24 or later and a C compiler. Package `twin` links the shared library of the twin,
-which a program then finds in `target/release`:
+The module holds the shared libraries that it links, one for `qblox` and the others and one for `twin`. In a checkout,
+build them for the system that you are on first. That needs a Rust toolchain, Go 1.24 or later and a C compiler:
 
 ```sh
-cargo build --release -p qrace-control-ffi -p qrace-twin-ffi
 cd bindings/go
+scripts/build-library.sh
 go run ./examples/run_sequence <address> <slot> <sequencer> <sequence file>
 ```
 

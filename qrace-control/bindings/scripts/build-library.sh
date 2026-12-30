@@ -40,6 +40,10 @@ Darwin)
 *) built_name="$built_name.so" ;;
 esac
 
+# A crate that names its library itself reads here what the package calls it.
+QRACE_LIBRARY_NAME=$(basename "$library_file")
+export QRACE_LIBRARY_NAME
+
 # A panic names the source it is in, by the path it had where it was built: the paths are written
 # without the folders of whoever builds the package.
 cargo_dir=${CARGO_HOME:-$HOME/.cargo}

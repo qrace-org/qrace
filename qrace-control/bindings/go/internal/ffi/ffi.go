@@ -16,15 +16,10 @@
 // freed by hand, mostly by a defer, which runs when the function returns. A handle of the
 // library's is freed by a cleanup, which Go runs once nothing refers to the value that holds
 // it, so runtime.KeepAlive keeps that value until the call that uses its pointer has returned.
-//
-// Build the library first: cargo build --release -p qrace-control-ffi
 package ffi
 
 /*
-#cgo CFLAGS: -I${SRCDIR}/../../../../crates/interface/c/include
-#cgo LDFLAGS: ${SRCDIR}/../../../../target/release/libqrace_control_ffi.a
-#cgo darwin LDFLAGS: -lm
-#cgo linux LDFLAGS: -lgcc_s -lutil -lrt -lpthread -lm -ldl -lc
+#cgo CFLAGS: -I${SRCDIR}/../native/control
 #include <stdlib.h>
 #include "qrace_control.h"
 */
@@ -35,6 +30,7 @@ import (
 	"runtime"
 
 	"github.com/qrace-org/qrace-go/control"
+	_ "github.com/qrace-org/qrace-go/control/internal/native/control"
 )
 
 // call runs a call and turns a failing status into an error.

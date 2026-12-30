@@ -29,7 +29,7 @@ The wrappers have their own, which need the release build of the library and the
 ```shell
 cargo build --release -p qrace-control-ffi -p qrace-twin-ffi -p qrace-control-emulator
 (cd bindings/python && uv run pytest)
-(cd bindings/go && gofmt -l . && go vet ./... && go test -race ./...)
+bindings/go/scripts/check.sh
 ```
 
 Each other language is tested in an image of its own, which `../tools/toolchains/image.sh` builds and runs, as

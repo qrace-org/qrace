@@ -11,15 +11,22 @@
 // that they have been altered from the originals.
 
 //! Names the shared library by its file alone, so that a program that links it finds it on the
-//! run path it sets rather than where it was built.
+//! run path it sets rather than where it was built. A package that gives the file another name says
+//! which in `QRACE_LIBRARY_NAME`.
+
+use std::env;
 
 fn main() {
-    match std::env::var("CARGO_CFG_TARGET_OS").as_deref() {
+    println!("cargo:rerun-if-env-changed=QRACE_LIBRARY_NAME");
+    let given = env::var("QRACE_LIBRARY_NAME");
+    match env::var("CARGO_CFG_TARGET_OS").as_deref() {
         Ok("macos") => {
-            println!("cargo:rustc-cdylib-link-arg=-Wl,-install_name,@rpath/libqrace_twin_ffi.dylib")
+            let name = given.unwrap_or("libqrace_twin_ffi.dylib".into());
+            println!("cargo:rustc-cdylib-link-arg=-Wl,-install_name,@rpath/{name}");
         }
         Ok("linux") => {
-            println!("cargo:rustc-cdylib-link-arg=-Wl,-soname,libqrace_twin_ffi.so");
+            let name = given.unwrap_or("libqrace_twin_ffi.so".into());
+            println!("cargo:rustc-cdylib-link-arg=-Wl,-soname,{name}");
         }
         _ => {}
     }

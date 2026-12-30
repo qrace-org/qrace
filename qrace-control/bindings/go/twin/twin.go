@@ -12,14 +12,10 @@
 
 // Package twin starts the twin of qrace-control: a chip behind an emulated cluster and SPI racks,
 // which a test connects to as to real instruments.
-//
-// It links the shared library of the twin's C ABI; build it first:
-// cargo build --release -p qrace-twin-ffi
 package twin
 
 /*
-#cgo CFLAGS: -I${SRCDIR}/../../../crates/twin/c/include
-#cgo LDFLAGS: -L${SRCDIR}/../../../target/release -lqrace_twin_ffi -Wl,-rpath,${SRCDIR}/../../../target/release
+#cgo CFLAGS: -I${SRCDIR}/../internal/native/twin
 #include <stdlib.h>
 #include "qrace_twin.h"
 */
@@ -35,6 +31,7 @@ import (
 
 	"github.com/qrace-org/qrace-go/control"
 	"github.com/qrace-org/qrace-go/control/internal/input"
+	_ "github.com/qrace-org/qrace-go/control/internal/native/twin"
 )
 
 var moduleTypes = map[ModuleType]C.QraceTwinModuleType{

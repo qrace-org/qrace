@@ -29,5 +29,7 @@ __pycache__/
 /bindings/dart/lib/src/native/
 /bindings/dart/packages/
 /bindings/dart/pubspec.lock
+/bindings/go/internal/native/*/*.dylib
+/bindings/go/internal/native/*/*.h
 /bindings/ruby/native/
 /bindings/ruby/packages/

@@ -75,9 +75,9 @@ func main() {
 One that is to stay is run by `qrace cloud start`.
 [Its configuration](https://github.com/qrace-org/qrace/blob/main/qrace-cloud/docs/configuration.md) has all there is to set.
 
-The module links the library that `cargo build --release -p qrace-cloud-ffi` builds in this repository. Build and test it
-with a Rust toolchain and Go:
+In a checkout, build its library with a Rust toolchain, and test it with Go:
 
 ```sh
+scripts/build-library.sh
 scripts/check.sh
 ```
