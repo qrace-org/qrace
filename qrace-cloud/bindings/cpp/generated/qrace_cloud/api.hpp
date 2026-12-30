@@ -137,7 +137,7 @@ inline std::optional<std::string> list_operations() {
 }
 
 /// The address of a cloud, as its configuration has it. The library owns it: do not free it. It is valid until the cloud is
-/// stopped.
+/// freed.
 inline std::optional<std::string> server_get_url(const Server& server) {
     auto* server_native = server.get();
     Native<std::optional<std::string>> url_native{};
@@ -145,7 +145,7 @@ inline std::optional<std::string> server_get_url(const Server& server) {
     return from_native<std::optional<std::string>>(url_native);
 }
 
-/// Starts a cloud, which is served until `qrace_cloud_server_stop`.
+/// Starts a cloud, which is served until `qrace_cloud_server_stop`. Free it with `qrace_cloud_server_free`.
 ///
 /// `config` is the text of a configuration file, in TOML. See docs/configuration.md. It writes no log: run the program
 /// `qrace cloud start` for a cloud that is to stay.
@@ -155,6 +155,12 @@ inline Server server_start(const std::optional<std::string>& config) {
     ::QraceCloudServer* server_native = nullptr;
     check(::qrace_cloud_server_start(config_native, &server_native));
     return Server(server_native);
+}
+
+/// Stops a cloud, and returns once it has answered what it has begun, after 10 seconds at most. One that is stopped stays so.
+inline void server_stop(const Server& server) {
+    auto* server_native = server.get();
+    check(::qrace_cloud_server_stop(server_native));
 }
 
 }  // namespace qrace_cloud::generated

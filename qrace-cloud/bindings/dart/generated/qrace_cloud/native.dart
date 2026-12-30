@@ -64,6 +64,11 @@ final listOperations = library.lookupFunction<
   int Function(Pointer<Pointer<Char>>)
 >('qrace_cloud_list_operations');
 
+final serverFree = library.lookupFunction<
+  Void Function(Pointer<Void>),
+  void Function(Pointer<Void>)
+>('qrace_cloud_server_free');
+
 final serverGetUrl = library.lookupFunction<
   Int32 Function(Pointer<Void>, Pointer<Pointer<Char>>),
   int Function(Pointer<Void>, Pointer<Pointer<Char>>)
@@ -75,7 +80,7 @@ final serverStart = library.lookupFunction<
 >('qrace_cloud_server_start');
 
 final serverStop = library.lookupFunction<
-  Void Function(Pointer<Void>),
-  void Function(Pointer<Void>)
+  Int32 Function(Pointer<Void>),
+  int Function(Pointer<Void>)
 >('qrace_cloud_server_stop');
 

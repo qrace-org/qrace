@@ -73,6 +73,12 @@ module QraceCloudLayer
       Fiddle::TYPE_INT
     )
 
+    SERVER_FREE = Fiddle::Function.new(
+      LIBRARY['qrace_cloud_server_free'],
+      [Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_VOID
+    )
+
     SERVER_GET_URL = Fiddle::Function.new(
       LIBRARY['qrace_cloud_server_get_url'],
       [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
@@ -88,7 +94,7 @@ module QraceCloudLayer
     SERVER_STOP = Fiddle::Function.new(
       LIBRARY['qrace_cloud_server_stop'],
       [Fiddle::TYPE_VOIDP],
-      Fiddle::TYPE_VOID
+      Fiddle::TYPE_INT
     )
   end
 end

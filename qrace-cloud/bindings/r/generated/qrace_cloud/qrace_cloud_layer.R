@@ -29,8 +29,8 @@ qrace_cloud_client_free <- function(handle) {
 }
 
 # Frees it now, and not once R finds that nothing holds it. A second time does nothing.
-qrace_cloud_server_stop <- function(handle) {
-  invisible(.Call(C_qrace_cloud_server_stop, handle))
+qrace_cloud_server_free <- function(handle) {
+  invisible(.Call(C_qrace_cloud_server_free, handle))
 }
 
 # Asks for an operation by its name, such as `list_devices`, and gives what the cloud answers.
@@ -77,16 +77,21 @@ qrace_cloud_list_operations <- function() {
 }
 
 # The address of a cloud, as its configuration has it. The library owns it: do not free it. It is valid until the cloud is
-# stopped.
+# freed.
 qrace_cloud_server_get_url <- function(server) {
   qrace_cloud_check(.Call(C_qrace_cloud_server_get_url, server))
 }
 
-# Starts a cloud, which is served until `qrace_cloud_server_stop`.
+# Starts a cloud, which is served until `qrace_cloud_server_stop`. Free it with `qrace_cloud_server_free`.
 #
 # `config` is the text of a configuration file, in TOML. See docs/configuration.md. It writes no log: run the program
 # `qrace cloud start` for a cloud that is to stay.
 qrace_cloud_server_start <- function(config) {
   qrace_cloud_check(.Call(C_qrace_cloud_server_start, config))
+}
+
+# Stops a cloud, and returns once it has answered what it has begun, after 10 seconds at most. One that is stopped stays so.
+qrace_cloud_server_stop <- function(server) {
+  qrace_cloud_check(.Call(C_qrace_cloud_server_stop, server))
 }
 

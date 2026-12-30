@@ -68,7 +68,7 @@ int main(int argc, char **argv) {
 
   qrace_cloud_client_free(client);
   qrace_cloud_free_string(token);
-  qrace_cloud_server_stop(server);
+  qrace_cloud_server_free(server);
   printf("stopped\n");
   return 0;
 }

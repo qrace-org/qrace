@@ -27,10 +27,10 @@ struct OwnCloud {
         defer { try? FileManager.default.removeItem(atPath: folder) }
         let config = writeConfig(folder: folder, port: findPort())
         let server = try await CloudServer(config: config)
-        defer { server.stop() }
         let token = try await createToken(config: config, email: "root@example.com", isForEverything: true)
         try await body(
             OwnCloud(folder: folder, config: config, server: server, cloud: Cloud(url: server.url, token: token)))
+        try await server.stop()
     }
 }
 

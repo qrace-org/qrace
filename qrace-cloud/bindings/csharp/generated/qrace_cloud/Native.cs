@@ -52,11 +52,14 @@ internal static unsafe class Native
     internal static extern int qrace_cloud_list_operations(byte** @operations);
 
     [DllImport(Library, ExactSpelling = true)]
+    internal static extern void qrace_cloud_server_free(nint @server);
+
+    [DllImport(Library, ExactSpelling = true)]
     internal static extern int qrace_cloud_server_get_url(nint @server, byte** @url);
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern int qrace_cloud_server_start(byte* @config, nint* @server);
 
     [DllImport(Library, ExactSpelling = true)]
-    internal static extern void qrace_cloud_server_stop(nint @server);
+    internal static extern int qrace_cloud_server_stop(nint @server);
 }

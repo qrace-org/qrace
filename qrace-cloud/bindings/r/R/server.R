@@ -20,5 +20,5 @@ create_token <- function(config, email, days = 30, is_for_everything = FALSE) {
 }
 
 close.cloud_server <- function(con, ...) {
-  qrace_cloud_server_stop(con$handle)
+  qrace_cloud_server_free(con$handle)
 }

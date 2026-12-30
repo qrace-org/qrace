@@ -120,7 +120,7 @@ module QraceCloudLayer
   end
 
   # The address of a cloud, as its configuration has it. The library owns it: do not free it. It is valid until the cloud is
-  # stopped.
+  # freed.
   def self.server_get_url(server)
     call([check_handle(server, Server)]) do |arena|
       server_native = (server&.address || 0)
@@ -130,7 +130,7 @@ module QraceCloudLayer
     end
   end
 
-  # Starts a cloud, which is served until `qrace_cloud_server_stop`.
+  # Starts a cloud, which is served until `qrace_cloud_server_stop`. Free it with `qrace_cloud_server_free`.
   #
   # `config` is the text of a configuration file, in TOML. See docs/configuration.md. It writes no log: run the program
   # `qrace cloud start` for a cloud that is to stay.
@@ -140,6 +140,15 @@ module QraceCloudLayer
       server_native = arena.allocate(8)
       check(Native::SERVER_START.call(config_native, server_native))
       Server.new(read_numbers(server_native, 1, 8, 'J').first)
+    end
+  end
+
+  # Stops a cloud, and returns once it has answered what it has begun, after 10 seconds at most. One that is stopped stays so.
+  def self.server_stop(server)
+    call([check_handle(server, Server)]) do
+      server_native = (server&.address || 0)
+      check(Native::SERVER_STOP.call(server_native))
+      nil
     end
   end
 end

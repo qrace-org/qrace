@@ -39,9 +39,9 @@ let config = """
     """
 
 let server = try await CloudServer(config: config)
-defer { server.stop() }
 let token = try await createToken(config: config, email: "ada@example.com", isForEverything: true)
 print(try await Cloud(url: server.url, token: token).call("get_me") ?? "nobody")
+try await server.stop()
 ```
 
 One that is to stay is run by `qrace cloud start`.

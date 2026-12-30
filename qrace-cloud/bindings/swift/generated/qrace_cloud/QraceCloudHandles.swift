@@ -37,7 +37,7 @@ extension QraceCloudLayer {
         }
 
         deinit {
-            qrace_cloud_server_stop(pointer)
+            qrace_cloud_server_free(pointer)
         }
     }
 

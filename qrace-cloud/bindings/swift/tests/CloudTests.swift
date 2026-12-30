@@ -104,8 +104,8 @@ struct CloudTests {
 
             let health = try await cloud.call("get_health") as? [String: Any]
             await expectRefused(.unavailable, "cannot serve on") { _ = try await CloudServer(config: own.config) }
-            own.server.stop()
-            own.server.stop()
+            try await own.server.stop()
+            try await own.server.stop()
 
             #expect(health?["status"] as? String == "ok")
             await expectRefused(.unavailable) { try await cloud.call("get_health") }

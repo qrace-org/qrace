@@ -809,9 +809,10 @@ mod library {
         pub fn qrace_cloud_get_version() -> *const c_char;
         pub fn qrace_cloud_last_error_message() -> *const c_char;
         pub fn qrace_cloud_list_operations(operations: *mut *mut c_char) -> i32;
+        pub fn qrace_cloud_server_free(server: *mut c_void);
         pub fn qrace_cloud_server_get_url(server: *mut c_void, url: *mut *const c_char) -> i32;
         pub fn qrace_cloud_server_start(config: *const c_char, server: *mut *mut c_void) -> i32;
-        pub fn qrace_cloud_server_stop(server: *mut c_void);
+        pub fn qrace_cloud_server_stop(server: *mut c_void) -> i32;
     }
 }
 
@@ -987,6 +988,22 @@ fn call_qrace_cloud_server_start(config: Option<String>) -> Result<NativeHandle>
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::qrace_cloud_server_start(config_native, &mut server_native) };
     check(status)?;
-    let server_read = make_handle(server_native, library::qrace_cloud_server_stop, "QraceCloudServer", true, None);
+    let server_read = make_handle(server_native, library::qrace_cloud_server_free, "QraceCloudServer", true, None);
     Ok(server_read)
+}
+
+#[napi(js_name = "qraceCloudServerStop")]
+pub fn qrace_cloud_server_stop<'env>(env: &'env Env, server: Option<&NativeHandle>) -> Result<Object<'env>> {
+    let server = share(server);
+    let handles = vec![server.clone()];
+    LongCall::start(env, handles, move || call_qrace_cloud_server_stop(server, true))
+}
+
+fn call_qrace_cloud_server_stop(server: Option<Arc<Handle>>, is_waiting: bool) -> Result<()> {
+    let holds = Holds::new(&[(&server, "QraceCloudServer")], is_waiting)?;
+    let server_native = holds.get_pointer(&server);
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::qrace_cloud_server_stop(server_native) };
+    check(status)?;
+    Ok(())
 }

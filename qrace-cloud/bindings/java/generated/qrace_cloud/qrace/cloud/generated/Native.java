@@ -157,6 +157,18 @@ final class Native {
         }
     }
 
+    private static final MethodHandle qrace_cloud_server_free_handle = find("qrace_cloud_server_free", FunctionDescriptor.ofVoid(ADDRESS));
+
+    static void qrace_cloud_server_free(MemorySegment server) {
+        try {
+            qrace_cloud_server_free_handle.invokeExact(server);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
     private static final MethodHandle qrace_cloud_server_get_url_handle = find("qrace_cloud_server_get_url", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS));
 
     static int qrace_cloud_server_get_url(MemorySegment server, MemorySegment url) {
@@ -181,11 +193,11 @@ final class Native {
         }
     }
 
-    private static final MethodHandle qrace_cloud_server_stop_handle = find("qrace_cloud_server_stop", FunctionDescriptor.ofVoid(ADDRESS));
+    private static final MethodHandle qrace_cloud_server_stop_handle = find("qrace_cloud_server_stop", FunctionDescriptor.of(JAVA_INT, ADDRESS));
 
-    static void qrace_cloud_server_stop(MemorySegment server) {
+    static int qrace_cloud_server_stop(MemorySegment server) {
         try {
-            qrace_cloud_server_stop_handle.invokeExact(server);
+            return (int) qrace_cloud_server_stop_handle.invokeExact(server);
         } catch (RuntimeException | Error error) {
             throw error;
         } catch (Throwable error) {

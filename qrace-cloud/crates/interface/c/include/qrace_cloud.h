@@ -134,7 +134,7 @@ const char *qrace_cloud_last_error_message(void);
 // `text` is null, or a string an output of this library returned that is not yet freed.
 void qrace_cloud_free_string(char *text);
 
-// Starts a cloud, which is served until `qrace_cloud_server_stop`.
+// Starts a cloud, which is served until `qrace_cloud_server_stop`. Free it with `qrace_cloud_server_free`.
 //
 // `config` is the text of a configuration file, in TOML. See docs/configuration.md. It writes no log: run the program
 // `qrace cloud start` for a cloud that is to stay.
@@ -146,7 +146,7 @@ QraceCloudStatus qrace_cloud_server_start(const char *config,
                                           struct QraceCloudServer **server);
 
 // The address of a cloud, as its configuration has it. The library owns it: do not free it. It is valid until the cloud is
-// stopped.
+// freed.
 //
 // # Safety
 //
@@ -154,12 +154,19 @@ QraceCloudStatus qrace_cloud_server_start(const char *config,
 QraceCloudStatus qrace_cloud_server_get_url(const struct QraceCloudServer *server,
                                             const char **url);
 
-// Stops a cloud once it has answered what it has begun, for at most 10 seconds, and frees it. Null is ignored.
+// Stops a cloud, and returns once it has answered what it has begun, after 10 seconds at most. One that is stopped stays so.
 //
 // # Safety
 //
-// `server` is null, or a cloud that is not stopped yet and that no other thread uses.
-void qrace_cloud_server_stop(struct QraceCloudServer *server);
+// `server` is null or a live cloud.
+QraceCloudStatus qrace_cloud_server_stop(const struct QraceCloudServer *server);
+
+// Frees a cloud, which stops it as `qrace_cloud_server_stop` does. Null is ignored.
+//
+// # Safety
+//
+// `server` is null, or a cloud that is not freed yet and that no other thread uses.
+void qrace_cloud_server_free(struct QraceCloudServer *server);
 
 // Makes a token of a user, for whoever runs a cloud and needs no login. The cloud may be running, or not.
 //

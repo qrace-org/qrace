@@ -24,7 +24,6 @@ func shareTime(folder: String, port: String) async throws {
         accounts.admins = ["ada@example.com"]
         """
     let server = try await CloudServer(config: config)
-    defer { server.stop() }
     // She does all that she may from here, as if she had signed in.
     let token = try await createToken(config: config, email: "ada@example.com", isForEverything: true)
     let cloud = try Cloud(url: server.url, token: token)
@@ -41,6 +40,7 @@ func shareTime(folder: String, port: String) async throws {
     } catch let error as CloudError where error.kind == .notFound {
         print("refused: \(error.message)")
     }
+    try await server.stop()
 }
 
 try await shareTime(folder: CommandLine.arguments[1], port: CommandLine.arguments[2])

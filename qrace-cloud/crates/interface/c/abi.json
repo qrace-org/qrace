@@ -95,7 +95,7 @@
     {
       "name": "QraceCloudServer",
       "docs": "A cloud that is served on threads of its own until it is stopped.",
-      "free": "qrace_cloud_server_stop",
+      "free": "qrace_cloud_server_free",
       "is_shared": true
     }
   ],
@@ -278,8 +278,23 @@
       ]
     },
     {
+      "name": "qrace_cloud_server_free",
+      "docs": "Frees a cloud, which stops it as `qrace_cloud_server_stop` does. Null is ignored.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "server",
+          "type": {
+            "handle": "QraceCloudServer"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
       "name": "qrace_cloud_server_get_url",
-      "docs": "The address of a cloud, as its configuration has it. The library owns it: do not free it. It is valid until the cloud is\nstopped.",
+      "docs": "The address of a cloud, as its configuration has it. The library owns it: do not free it. It is valid until the cloud is\nfreed.",
       "is_long": false,
       "returns": "status",
       "parameters": [
@@ -299,7 +314,7 @@
     },
     {
       "name": "qrace_cloud_server_start",
-      "docs": "Starts a cloud, which is served until `qrace_cloud_server_stop`.\n\n`config` is the text of a configuration file, in TOML. See docs/configuration.md. It writes no log: run the program\n`qrace cloud start` for a cloud that is to stay.",
+      "docs": "Starts a cloud, which is served until `qrace_cloud_server_stop`. Free it with `qrace_cloud_server_free`.\n\n`config` is the text of a configuration file, in TOML. See docs/configuration.md. It writes no log: run the program\n`qrace cloud start` for a cloud that is to stay.",
       "is_long": true,
       "returns": "status",
       "parameters": [
@@ -319,9 +334,9 @@
     },
     {
       "name": "qrace_cloud_server_stop",
-      "docs": "Stops a cloud once it has answered what it has begun, for at most 10 seconds, and frees it. Null is ignored.",
-      "is_long": false,
-      "returns": "nothing",
+      "docs": "Stops a cloud, and returns once it has answered what it has begun, after 10 seconds at most. One that is stopped stays so.",
+      "is_long": true,
+      "returns": "status",
       "parameters": [
         {
           "name": "server",

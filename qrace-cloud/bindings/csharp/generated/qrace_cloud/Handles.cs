@@ -48,7 +48,7 @@ public sealed class QraceCloudServer : QraceCloudHandle
 
     private protected override void Free(nint pointer)
     {
-        Native.qrace_cloud_server_stop(pointer);
+        Native.qrace_cloud_server_free(pointer);
     }
 }
 

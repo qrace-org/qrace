@@ -112,7 +112,7 @@ extension QraceCloudLayer {
     }
 
     /// The address of a cloud, as its configuration has it. The library owns it: do not free it. It is valid until the cloud is
-    /// stopped.
+    /// freed.
     static func serverGetUrl(server: Server?) throws -> String? {
         defer { withExtendedLifetime(server) {} }
         let serverNative = server?.pointer
@@ -121,7 +121,7 @@ extension QraceCloudLayer {
         return readText(urlNative)
     }
 
-    /// Starts a cloud, which is served until `qrace_cloud_server_stop`.
+    /// Starts a cloud, which is served until `qrace_cloud_server_stop`. Free it with `qrace_cloud_server_free`.
     ///
     /// `config` is the text of a configuration file, in TOML. See docs/configuration.md. It writes no log: run the program
     /// `qrace cloud start` for a cloud that is to stay.
@@ -132,6 +132,13 @@ extension QraceCloudLayer {
         var serverNative: OpaquePointer?
         try check(qrace_cloud_server_start(configNative, &serverNative))
         return Server(serverNative)
+    }
+
+    /// Stops a cloud, and returns once it has answered what it has begun, after 10 seconds at most. One that is stopped stays so.
+    static func serverStop(server: Server?) throws {
+        defer { withExtendedLifetime(server) {} }
+        let serverNative = server?.pointer
+        try check(qrace_cloud_server_stop(serverNative))
     }
 
 }

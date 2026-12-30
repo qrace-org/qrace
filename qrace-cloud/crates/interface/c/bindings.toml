@@ -22,6 +22,7 @@ long = [
   "qrace_cloud_create_token",
   "qrace_cloud_download",
   "qrace_cloud_server_start",
+  "qrace_cloud_server_stop",
 ]
 
 # Several threads may ask with one client at the same time.

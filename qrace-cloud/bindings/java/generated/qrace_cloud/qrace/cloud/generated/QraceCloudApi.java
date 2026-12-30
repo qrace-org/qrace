@@ -115,7 +115,7 @@ public final class QraceCloudApi {
 
     /**
      * The address of a cloud, as its configuration has it. The library owns it: do not free it. It is valid until the cloud is
-     * stopped.
+     * freed.
      */
     public static String serverGetUrl(QraceCloudServer server) {
         try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(server)) {
@@ -127,7 +127,7 @@ public final class QraceCloudApi {
     }
 
     /**
-     * Starts a cloud, which is served until `qrace_cloud_server_stop`.
+     * Starts a cloud, which is served until `qrace_cloud_server_stop`. Free it with `qrace_cloud_server_free`.
      *
      * `config` is the text of a configuration file, in TOML. See docs/configuration.md. It writes no log: run the program
      * `qrace cloud start` for a cloud that is to stay.
@@ -137,6 +137,16 @@ public final class QraceCloudApi {
             MemorySegment serverNative = arena.allocate(8L, 8L);
             check(Native.qrace_cloud_server_start(Memory.text(arena, config), serverNative));
             return new QraceCloudServer(serverNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Stops a cloud, and returns once it has answered what it has begun, after 10 seconds at most. One that is stopped stays so.
+     */
+    public static void serverStop(QraceCloudServer server) {
+        try (Memory.Uses uses = new Memory.Uses(server)) {
+            MemorySegment serverNative = uses.getPointer(server);
+            check(Native.qrace_cloud_server_stop(serverNative));
         }
     }
 

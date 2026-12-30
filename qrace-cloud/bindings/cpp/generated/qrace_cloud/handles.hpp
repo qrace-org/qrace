@@ -31,7 +31,7 @@ using Client = std::unique_ptr<::QraceCloudClient, FreeClient>;
 
 struct FreeServer {
     void operator()(::QraceCloudServer* pointer) const {
-        ::qrace_cloud_server_stop(pointer);
+        ::qrace_cloud_server_free(pointer);
     }
 };
 

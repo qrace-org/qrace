@@ -167,6 +167,14 @@ async function serverStart(config) {
   }
 }
 
+async function serverStop(server) {
+  try {
+    return await addon.qraceCloudServerStop(unwrap(server, QraceCloudServer, 'server'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
 module.exports = {
   version,
   QraceCloudHandle,
@@ -181,4 +189,5 @@ module.exports = {
   listOperations,
   serverGetUrl,
   serverStart,
+  serverStop,
 };

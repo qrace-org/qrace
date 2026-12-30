@@ -10,19 +10,16 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-import Foundation
-
-// The library lets a cloud be stopped on another thread than started it.
+// The library lets a cloud be stopped and freed on another thread than started it.
 extension QraceCloudLayer.Server: @unchecked Sendable {}
 
 /// A cloud of one's own, served from when it is made until it is stopped, or nothing holds it any more. It is for tests
 /// and trials, and writes no log. One that is to stay is run by `qrace cloud start`.
-public final class CloudServer: @unchecked Sendable {
+public final class CloudServer: Sendable {
     /// The address of the cloud, as its configuration has it.
     public let url: String
 
-    private let lock = NSLock()
-    private var server: QraceCloudLayer.Server?
+    private let server: QraceCloudLayer.Server
 
     /// Starts a cloud.
     ///
@@ -38,8 +35,8 @@ public final class CloudServer: @unchecked Sendable {
 
     /// Stops the cloud, and returns once it has answered what it has begun, after 10 seconds at most. One that is
     /// stopped stays so.
-    public func stop() {
-        lock.withLock { server = nil }
+    public func stop() async throws {
+        try await runBlocking { [server] in try QraceCloudLayer.serverStop(server: server) }
     }
 }
 

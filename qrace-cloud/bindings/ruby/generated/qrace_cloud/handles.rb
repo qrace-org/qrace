@@ -25,7 +25,7 @@ module QraceCloudLayer
 
   # A cloud that is served on threads of its own until it is stopped.
   class Server < NativeHandle
-    FREE = Native::SERVER_STOP
+    FREE = Native::SERVER_FREE
     # Whether several threads may read one at the same time.
     IS_SHARED = true
   end

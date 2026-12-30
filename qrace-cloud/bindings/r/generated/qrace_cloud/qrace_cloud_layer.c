@@ -238,10 +238,10 @@ static SEXP C_qrace_cloud_client_free(SEXP handle) {
 static void free_QraceCloudServer(SEXP owner) {
     QraceCloudServer *content = (QraceCloudServer *)R_ExternalPtrAddr(owner);
     R_ClearExternalPtr(owner);
-    qrace_cloud_server_stop(content);
+    qrace_cloud_server_free(content);
 }
 
-static SEXP C_qrace_cloud_server_stop(SEXP handle) {
+static SEXP C_qrace_cloud_server_free(SEXP handle) {
     if (TYPEOF(handle) != EXTPTRSXP || R_ExternalPtrTag(handle) != Rf_install("QraceCloudServer")) {
         Rf_error("it must be a handle of the type QraceCloudServer");
     }
@@ -361,9 +361,18 @@ static SEXP C_qrace_cloud_server_start(SEXP config_value) {
     return result;
 }
 
+static SEXP C_qrace_cloud_server_stop(SEXP server_value) {
+    QraceCloudServer *server_native = read_handle(server_value, "server", "QraceCloudServer");
+    QraceCloudStatus status = qrace_cloud_server_stop(server_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    return R_NilValue;
+}
+
 const R_CallMethodDef qrace_cloud_functions[] = {
     {"C_qrace_cloud_client_free", (DL_FUNC)&C_qrace_cloud_client_free, 1},
-    {"C_qrace_cloud_server_stop", (DL_FUNC)&C_qrace_cloud_server_stop, 1},
+    {"C_qrace_cloud_server_free", (DL_FUNC)&C_qrace_cloud_server_free, 1},
     {"C_qrace_cloud_call", (DL_FUNC)&C_qrace_cloud_call, 3},
     {"C_qrace_cloud_connect", (DL_FUNC)&C_qrace_cloud_connect, 2},
     {"C_qrace_cloud_create_token", (DL_FUNC)&C_qrace_cloud_create_token, 4},
@@ -372,5 +381,6 @@ const R_CallMethodDef qrace_cloud_functions[] = {
     {"C_qrace_cloud_list_operations", (DL_FUNC)&C_qrace_cloud_list_operations, 0},
     {"C_qrace_cloud_server_get_url", (DL_FUNC)&C_qrace_cloud_server_get_url, 1},
     {"C_qrace_cloud_server_start", (DL_FUNC)&C_qrace_cloud_server_start, 1},
+    {"C_qrace_cloud_server_stop", (DL_FUNC)&C_qrace_cloud_server_stop, 1},
     {NULL, NULL, 0},
 };

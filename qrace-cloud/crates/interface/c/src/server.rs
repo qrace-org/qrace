@@ -12,6 +12,8 @@
 //! A cloud that a program starts and stops.
 
 use std::ffi::{CString, c_char};
+use std::ptr;
+use std::sync::{Mutex, PoisonError};
 
 use qrace_cloud::blocking::{CloudServer, create_token};
 use qrace_cloud::{Config, TokenScope};
@@ -22,11 +24,11 @@ use crate::memory::{free, get, get_text, put, put_text};
 /// A cloud that is served on threads of its own until it is stopped.
 pub struct QraceCloudServer {
     url: CString,
-    // Dropping it stops the cloud.
-    _server: CloudServer,
+    /// None once it is stopped, which dropping it does.
+    running: Mutex<Option<CloudServer>>,
 }
 
-/// Starts a cloud, which is served until `qrace_cloud_server_stop`.
+/// Starts a cloud, which is served until `qrace_cloud_server_stop`. Free it with `qrace_cloud_server_free`.
 ///
 /// `config` is the text of a configuration file, in TOML. See docs/configuration.md. It writes no log: run the program
 /// `qrace cloud start` for a cloud that is to stay.
@@ -44,15 +46,15 @@ pub unsafe extern "C" fn qrace_cloud_server_start(
         let config = Config::parse(unsafe { get_text(config, "config") }?)?;
         let url = CString::new(config.server.url.as_str().trim_end_matches('/'))
             .map_err(|_| Failure::invalid("server.url holds a zero byte"))?;
-        let _server = CloudServer::start(config)?;
-        Ok(QraceCloudServer { url, _server })
+        let running = Mutex::new(Some(CloudServer::start(config)?));
+        Ok(QraceCloudServer { url, running })
     };
     // SAFETY: as the caller guarantees.
     unsafe { put(server, "server", make) }
 }
 
 /// The address of a cloud, as its configuration has it. The library owns it: do not free it. It is valid until the cloud is
-/// stopped.
+/// freed.
 ///
 /// # Safety
 ///
@@ -63,24 +65,47 @@ pub unsafe extern "C" fn qrace_cloud_server_get_url(
     url: *mut *const c_char,
 ) -> QraceCloudStatus {
     run(|| {
-        // SAFETY: as the caller guarantees.
-        let server = unsafe { get(server, "server") }?;
         if url.is_null() {
             return Err(Failure::invalid("'url' is null"));
         }
         // SAFETY: `url` is not null, and the caller guarantees it can be written to.
+        unsafe { url.write(ptr::null()) };
+        // SAFETY: as the caller guarantees.
+        let server = unsafe { get(server, "server") }?;
+        // SAFETY: as above.
         unsafe { url.write(server.url.as_ptr()) };
         Ok(())
     })
 }
 
-/// Stops a cloud once it has answered what it has begun, for at most 10 seconds, and frees it. Null is ignored.
+/// Stops a cloud, and returns once it has answered what it has begun, after 10 seconds at most. One that is stopped stays so.
 ///
 /// # Safety
 ///
-/// `server` is null, or a cloud that is not stopped yet and that no other thread uses.
+/// `server` is null or a live cloud.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn qrace_cloud_server_stop(server: *mut QraceCloudServer) {
+pub unsafe extern "C" fn qrace_cloud_server_stop(
+    server: *const QraceCloudServer,
+) -> QraceCloudStatus {
+    run(|| {
+        // SAFETY: as the caller guarantees.
+        let server = unsafe { get(server, "server") }?;
+        let mut running = server
+            .running
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        *running = None;
+        Ok(())
+    })
+}
+
+/// Frees a cloud, which stops it as `qrace_cloud_server_stop` does. Null is ignored.
+///
+/// # Safety
+///
+/// `server` is null, or a cloud that is not freed yet and that no other thread uses.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn qrace_cloud_server_free(server: *mut QraceCloudServer) {
     // SAFETY: as the caller guarantees.
     unsafe { free(server) }
 }

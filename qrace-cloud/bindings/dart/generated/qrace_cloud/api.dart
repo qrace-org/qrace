@@ -165,7 +165,7 @@ String? _listOperations() {
 }
 
 /// The address of a cloud, as its configuration has it. The library owns it: do not free it. It is valid until the cloud is
-/// stopped.
+/// freed.
 String? serverGetUrl(Server? server) {
   final serverAddress = getAddress(server);
   return runNow([server], () => _serverGetUrl(serverAddress));
@@ -183,7 +183,7 @@ String? _serverGetUrl(int serverAddress) {
   }
 }
 
-/// Starts a cloud, which is served until `qrace_cloud_server_stop`.
+/// Starts a cloud, which is served until `qrace_cloud_server_stop`. Free it with `qrace_cloud_server_free`.
 ///
 /// `config` is the text of a configuration file, in TOML. See docs/configuration.md. It writes no log: run the program
 /// `qrace cloud start` for a cloud that is to stay.
@@ -201,5 +201,16 @@ int _serverStart(String? config) {
   } finally {
     arena.freeAll();
   }
+}
+
+/// Stops a cloud, and returns once it has answered what it has begun, after 10 seconds at most. One that is stopped stays so.
+Future<void> serverStop(Server? server) async {
+  final serverAddress = getAddress(server);
+  return await runApart([server], () => _serverStop(serverAddress));
+}
+
+void _serverStop(int serverAddress) {
+  final serverNative = Pointer<Void>.fromAddress(serverAddress);
+  check(native.serverStop(serverNative));
 }
 

@@ -106,7 +106,7 @@ public static unsafe class QraceCloudApi
 
     /// <summary>
     /// The address of a cloud, as its configuration has it. The library owns it: do not free it. It is valid until the cloud is
-    /// stopped.
+    /// freed.
     /// </summary>
     public static string? ServerGetUrl(QraceCloudServer? server)
     {
@@ -118,7 +118,7 @@ public static unsafe class QraceCloudApi
     }
 
     /// <summary>
-    /// Starts a cloud, which is served until `qrace_cloud_server_stop`.
+    /// Starts a cloud, which is served until `qrace_cloud_server_stop`. Free it with `qrace_cloud_server_free`.
     ///
     /// `config` is the text of a configuration file, in TOML. See docs/configuration.md. It writes no log: run the program
     /// `qrace cloud start` for a cloud that is to stay.
@@ -129,6 +129,16 @@ public static unsafe class QraceCloudApi
         nint serverNative = default;
         Check(Native.qrace_cloud_server_start(arena.Text(config), &serverNative));
         return new QraceCloudServer(serverNative);
+    }
+
+    /// <summary>
+    /// Stops a cloud, and returns once it has answered what it has begun, after 10 seconds at most. One that is stopped stays so.
+    /// </summary>
+    public static void ServerStop(QraceCloudServer? server)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(server);
+        Check(Native.qrace_cloud_server_stop(uses.GetPointer(server)));
     }
 
     private static void Check(int status)

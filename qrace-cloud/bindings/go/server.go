@@ -79,7 +79,7 @@ func (s *Server) URL() string {
 func (s *Server) Stop() {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
-	C.qrace_cloud_server_stop(s.handle)
+	C.qrace_cloud_server_free(s.handle)
 	s.handle = nil
 }
 

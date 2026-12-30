@@ -35,6 +35,6 @@ import java.lang.invoke.MethodHandle;
  */
 public final class QraceCloudServer extends QraceCloudHandle {
     QraceCloudServer(MemorySegment pointer) {
-        super(pointer, Native::qrace_cloud_server_stop, true);
+        super(pointer, Native::qrace_cloud_server_free, true);
     }
 }

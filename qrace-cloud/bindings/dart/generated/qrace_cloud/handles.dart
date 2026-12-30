@@ -26,8 +26,8 @@ final class Client extends NativeHandle {
 
 /// A cloud that is served on threads of its own until it is stopped.
 final class Server extends NativeHandle {
-  Server(int address) : super(address, _finalizer, native.serverStop, isShared: true);
+  Server(int address) : super(address, _finalizer, native.serverFree, isShared: true);
 
-  static final _finalizer = NativeFinalizer(library.lookup('qrace_cloud_server_stop'));
+  static final _finalizer = NativeFinalizer(library.lookup('qrace_cloud_server_free'));
 }
 
