@@ -156,7 +156,7 @@ pub fn encrypt(token: &str) -> String {
 pub fn describe_device(name: &str) -> Value {
     json!({
         "name": name,
-        "version": "2027.1.0",
+        "version": "1.2.3",
         "description": "A chip",
         "number_of_qubits": 2,
         "is_online": true,

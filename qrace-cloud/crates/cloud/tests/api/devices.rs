@@ -97,7 +97,7 @@ async fn a_program_with_any_token_reads_the_devices_and_calibrations() {
     let project = ada.get("/api/v1/projects").await.json()["data"][0]["id"].clone();
     let token = ada.create_token(project.as_str()).await;
     let calibration = json!({
-        "name": "loke", "version": "2027.1.0", "last_calibrated": "2027-01-01T00:00:00Z",
+        "name": "loke", "version": "1.2.3", "last_calibrated": "2027-01-01T00:00:00Z",
         "qubits": [{"name": "q0", "frequency": {"value": 4.5e9, "unit": "Hz", "date": null}}],
         "discriminators": {"lda": {}},
     });
