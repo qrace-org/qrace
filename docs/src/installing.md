@@ -40,10 +40,41 @@ can be asked.
 | C# | `Qrace.<version>.nupkg`, `Qrace.Control.…`, `Qrace.Tuner.…`, `Qrace.Cloud.…` | `dotnet add package Qrace --version <version> --source <the files' folder>` |
 | C++ | `qrace-<version>-<system>.tar.gz`, `qrace-control-…`, `qrace-tuner-…`, `qrace-cloud-…` | `PKG_CONFIG_PATH`, set to its `lib/pkgconfig`; or `CMAKE_PREFIX_PATH`, set to its folder (not for `tuner` and `cloud`) |
 | R (Linux only) | `qrace_<version>.tar.gz`, `qrace.control_…`, `qrace.tuner_…`, `qrace.cloud_…` | `install.packages("<file>", repos = NULL)` |
-| Swift | `qrace-swift-<version>.tar.gz`, `qrace-control-swift-…`, `qrace-tuner-swift-…`, `qrace-cloud-swift-…` | `.package(path: "<its folder>")` |
+| Swift | None to download: [qrace-swift](https://github.com/qrace-org/qrace-swift) has all four | [A `Package.swift`](#swift) that names it |
 | Dart | `qrace-dart-<version>.tar.gz`, `qrace-control-dart-…`, `qrace-tuner-dart-…`, `qrace-cloud-dart-…` | `path: <its folder>` in `pubspec.yaml` |
 | Ruby | `qrace-<version>-<system>.gem`, `qrace-control-…`, `qrace-tuner-…`, `qrace-cloud-…` | `gem install --local <file>` |
 | Go | none: Go fetches [the repository with all four](https://github.com/qrace-org/qrace-go) | `go get github.com/qrace-org/qrace-go@v0.2701.0-rc.4`, which is [Go's form of 2027.1.0-rc.4](sdk/reference/go.md) |
 | Rust | [the repository](https://github.com/qrace-org/qrace) | `cargo add --git https://github.com/qrace-org/qrace --tag v2027.1.0-rc.4 qrace` |
 
 The reference of each language, under each component in the menu, shows a first program.
+
+### Swift
+
+Swift fetches the package by its address. It needs Swift 6.2 or later. This is the `Package.swift` of a program; leave out the
+products that yours does not use:
+
+```swift
+// swift-tools-version: 6.2
+import PackageDescription
+
+let package = Package(
+    name: "program",
+    platforms: [.macOS(.v14)],
+    dependencies: [.package(url: "https://github.com/qrace-org/qrace-swift", exact: "2027.1.0-rc.4")],
+    targets: [
+        .executableTarget(
+            name: "program",
+            dependencies: [
+                .product(name: "Qrace", package: "qrace-swift"),
+                .product(name: "QraceControl", package: "qrace-swift"),
+                .product(name: "QraceTuner", package: "qrace-swift"),
+                .product(name: "QraceCloud", package: "qrace-swift"),
+            ]
+        )
+    ]
+)
+```
+
+The program goes in `Sources/program/main.swift`, and `swift run` builds and starts it. The first build fetches
+the libraries of all four products for every system, more than 100 MB. They become part of the program, so it runs on other
+computers without the package.

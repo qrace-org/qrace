@@ -52,7 +52,7 @@ def check_package(name: str, content: bytes, notice: bytes) -> list[str]:
 
 
 def _read_archive(name: str, content: bytes) -> dict[str, bytes]:
-    if name.endswith((".whl", ".nupkg", ".jar")):
+    if name.endswith((".whl", ".nupkg", ".jar", ".zip")):
         with zipfile.ZipFile(io.BytesIO(content)) as archive:
             return {file: archive.read(file) for file in archive.namelist()}
     with tarfile.open(fileobj=io.BytesIO(content)) as archive:

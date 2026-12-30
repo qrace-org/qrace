@@ -3,7 +3,7 @@
 The package builds, draws and simulates circuits in Swift, and fits them to a device. Its names are Qiskit's in Swift's
 casing: `measure_all` is `measureAll`.
 
-> Every release has this package: [Installing](../../../../docs/src/installing.md) says how to get it.
+> [Installing](../../../../docs/src/installing.md#swift) has the `Package.swift` to use it with. The product is `Qrace`.
 
 ```swift
 import Qrace
@@ -22,36 +22,8 @@ for (bits, count) in result.getCounts().sorted(by: <) {
 print(circuit.toQASM())
 ```
 
-It needs Swift 6 or later, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9 has, or on macOS 14 or
+It needs Swift 6.2 or later, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9 has, or on macOS 14 or
 later (arm64).
-
-A package can be made from the repository too, for the system it is made on, with Rust:
-
-```bash
-bindings/swift/scripts/build-library.sh
-```
-
-```bash
-bindings/swift/scripts/build-package.sh
-```
-
-That puts an archive in `bindings/swift/packages`, and says its name. In it is one folder, `qrace`. Unpack it where
-it can stay, as a program looks for the library there when it runs, and name the folder in the `Package.swift` of your
-program:
-
-```text
-// swift-tools-version: 6.0
-import PackageDescription
-
-let package = Package(
-    name: "program",
-    platforms: [.macOS(.v14)],
-    dependencies: [.package(path: "../qrace")],
-    targets: [
-        .executableTarget(name: "program", dependencies: [.product(name: "Qrace", package: "qrace")])
-    ]
-)
-```
 
 The program above is `bindings/swift/examples/bell.swift`. It goes in `Sources/program/main.swift`.
 

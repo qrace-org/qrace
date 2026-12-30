@@ -1,6 +1,6 @@
 # Swift
 
-The package is in `bindings/swift`, for Swift 6. It is written by hand over a low layer that qrace-control's generator makes
+The package is in `bindings/swift`, for Swift 6.2 or later. It is written by hand over a low layer that qrace-control's generator makes
 from the [C ABI](c-abi.md), and does what [the session](session.md) does in Rust.
 
 ```swift
@@ -38,37 +38,7 @@ out and give the session the address of each cluster: `["cluster0": "192.168.0.2
 
 ## Install
 
-Every release has the package: [Installing](../../../../docs/src/installing.md) says how to get it.
-To build the package from a checkout, use a Rust toolchain:
-
-```sh
-cd bindings/swift
-scripts/build-package.sh   # an archive in packages/, with the library for this system
-```
-
-Unpack the archive where it can stay, as a program looks for the library there when it runs. Do the same with qrace-control's
-package if your program uses the twin, as the one above does. Then name the folders in the `Package.swift` of your
-program:
-
-```text
-// swift-tools-version: 6.0
-import PackageDescription
-
-let package = Package(
-    name: "program",
-    platforms: [.macOS(.v14)],
-    dependencies: [.package(path: "../qrace-tuner"), .package(path: "../qrace-control")],
-    targets: [
-        .executableTarget(
-            name: "program",
-            dependencies: [
-                .product(name: "QraceTuner", package: "qrace-tuner"),
-                .product(name: "QraceControl", package: "qrace-control"),
-            ]
-        )
-    ]
-)
-```
+[Installing](../../../../docs/src/installing.md#swift) has the `Package.swift` of a program that uses it. The products are `QraceTuner` and, for the twin, `QraceControl`.
 
 It is built for Linux (x86_64 or arm64) and macOS 14 or later (arm64).
 

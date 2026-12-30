@@ -1,6 +1,6 @@
 # Swift
 
-The package is in `bindings/swift`, for Swift 6 or later. It is written by hand over the
+The package is in `bindings/swift`, for Swift 6.2 or later. It is written by hand over the
 [generated low layer](./bindgen.md#swift) of the [C ABI](./c-abi.md). It compiles programs and schedules,
 runs them on a cluster, sets an SPI rack and starts a [twin](./twin.md). The examples are in
 `bindings/swift/examples`.
@@ -31,30 +31,7 @@ connect to the address of the cluster: `Cluster.connect(to: "192.168.0.2")`.
 
 ## Install
 
-Every release has the package: [Installing](../../../../docs/src/installing.md) says how to get it.
-To build the package from a checkout, use a Rust toolchain:
-
-```sh
-cd bindings/swift
-scripts/build-package.sh   # an archive in packages/, with the libraries for this system
-```
-
-Unpack the archive where it can stay, as a program looks for the libraries there when it runs. Then name the folder in
-the `Package.swift` of your program:
-
-```text
-// swift-tools-version: 6.0
-import PackageDescription
-
-let package = Package(
-    name: "program",
-    platforms: [.macOS(.v14)],
-    dependencies: [.package(path: "../qrace-control")],
-    targets: [
-        .executableTarget(name: "program", dependencies: [.product(name: "QraceControl", package: "qrace-control")])
-    ]
-)
-```
+[Installing](../../../../docs/src/installing.md#swift) has the `Package.swift` of a program that uses it. The product is `QraceControl`.
 
 It runs on Linux with glibc 2.34 or later (x86_64 or arm64) and on macOS 14 or later (arm64).
 

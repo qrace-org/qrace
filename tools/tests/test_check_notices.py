@@ -49,6 +49,7 @@ def make_tar(files: dict[str, bytes]) -> bytes:
     [
         ("qrace.whl", make_zip),
         ("Qrace.nupkg", make_zip),
+        ("CQrace.artifactbundle.zip", make_zip),
         ("qrace.tar.gz", make_tar),
         ("qrace.tgz", make_tar),
         ("qrace.gem", lambda files: make_tar({"metadata.gz": b"", "data.tar.gz": make_tar(files)})),
