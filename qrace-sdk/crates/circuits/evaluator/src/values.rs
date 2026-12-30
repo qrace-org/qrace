@@ -19,7 +19,7 @@ use std::cmp::Ordering;
 use std::f64::consts::{E, PI, TAU};
 
 use num_complex::Complex64;
-use qrace_control_qasm::ast::{BinaryOperator, UnaryOperator};
+use qrace_control::qasm::ast::{BinaryOperator, UnaryOperator};
 
 /// The most bits an integer, or the bits of a block, have.
 pub(crate) const MAX_BITS: u32 = 64;

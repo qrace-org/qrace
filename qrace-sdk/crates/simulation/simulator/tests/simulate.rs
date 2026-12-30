@@ -14,7 +14,7 @@
 
 mod utils;
 
-use qrace_control_error::ErrorKind;
+use qrace_control::ErrorKind;
 use qrace_sdk_observables::{SparsePauliOp, get_expectation_value_of_counts};
 use qrace_sdk_simulator::{
     Complex64, NoiseModel, Relaxation, SimulationOptions, get_statevector, simulate,

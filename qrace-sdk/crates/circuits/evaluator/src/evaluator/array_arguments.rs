@@ -18,8 +18,8 @@
 
 use std::collections::BTreeSet;
 
-use qrace_control_error::Result;
-use qrace_control_qasm::ast::{
+use qrace_control::Result;
+use qrace_control::qasm::ast::{
     AccessControl, ArrayReferenceDimensions, ClassicalArgument, ClassicalType, Expression,
     Identifier,
 };

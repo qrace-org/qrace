@@ -16,8 +16,8 @@ mod utils;
 
 use std::f64::consts::PI;
 
-use qrace_control_error::ErrorKind;
-use qrace_control_gates::one_qubit;
+use qrace_control::ErrorKind;
+use qrace_control::gates::one_qubit;
 use qrace_sdk_evaluator::{
     Instruction, Operation, Register, bind_inputs, evaluate, get_names, get_registers, get_size,
 };
@@ -757,7 +757,7 @@ fn the_registers_of_a_program_are_read_without_running_it() {
         c[0] = measure q[0];
         if (c[0]) { x $1; }
     ";
-    let program = qrace_control_qasm::parse(text).expect("a program that parses");
+    let program = qrace_control::qasm::parse(text).expect("a program that parses");
 
     let registers = get_registers(&program).expect("registers");
 
@@ -1332,7 +1332,7 @@ fn an_output_is_a_variable_or_bits_of_the_program() {
 
     assert_eq!(evaluation.cregs, [get_register("c", 2, true)]);
     assert_eq!(list(&evaluation), ["measure 0 -> 1"]);
-    let parsed = qrace_control_qasm::parse(program).expect("a program that parses");
+    let parsed = qrace_control::qasm::parse(program).expect("a program that parses");
     assert_eq!(get_registers(&parsed).unwrap().cregs, evaluation.cregs);
 }
 
@@ -1348,7 +1348,7 @@ fn a_defcal_says_how_a_gate_is_played_and_not_what_it_does() {
     let defined = format!("{calibrated} gate flip a {{ x a; }} flip $0;");
     let undefined = format!("{calibrated} flip $0;");
 
-    let refusal = evaluate(&qrace_control_qasm::parse(&undefined).unwrap()).unwrap_err();
+    let refusal = evaluate(&qrace_control::qasm::parse(&undefined).unwrap()).unwrap_err();
 
     assert_eq!(run(calibrated), ["x 0"]);
     assert_eq!(run(&defined), ["x 0", "x 0"]);
@@ -1551,7 +1551,7 @@ fn a_switch_of_many_cases_does_the_one_a_measured_value_leads_to() {
 #[test]
 fn a_duration_is_given_to_an_input_in_seconds() {
     let text = "input duration wait; qubit q; delay[2 * wait] q;";
-    let program = qrace_control_qasm::parse(text).unwrap();
+    let program = qrace_control::qasm::parse(text).unwrap();
 
     let bound = bind_inputs(&program, &[("wait", 5e-7)]).unwrap();
     let refusal = bind_inputs(&program, &[("wait", -1.0)]).unwrap_err();

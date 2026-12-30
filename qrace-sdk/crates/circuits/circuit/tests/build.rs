@@ -12,7 +12,7 @@
 
 //! A circuit is built, written as OpenQASM 3 and read back.
 
-use qrace_control_error::ErrorKind;
+use qrace_control::ErrorKind;
 use qrace_sdk_circuit::{QuantumCircuit, parse_qasm};
 use qrace_sdk_evaluator::{evaluate, get_names};
 

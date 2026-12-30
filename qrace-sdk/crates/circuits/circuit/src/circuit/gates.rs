@@ -13,7 +13,7 @@
 //! The gates of `stdgates.inc` as methods, each with Qiskit's name and its order of arguments:
 //! angles first, then controls, then targets. Angles are in radians.
 
-use qrace_control_error::Result;
+use qrace_control::Result;
 
 use crate::circuit::QuantumCircuit;
 

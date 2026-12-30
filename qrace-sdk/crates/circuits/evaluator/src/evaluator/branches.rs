@@ -14,8 +14,8 @@
 
 use std::mem;
 
-use qrace_control_error::Result;
-use qrace_control_qasm::ast::{Expression, Span};
+use qrace_control::Result;
+use qrace_control::qasm::ast::{Expression, Span};
 
 use crate::errors::get_unsupported;
 use crate::evaluation::{Branch, Condition, Instruction};

@@ -14,7 +14,7 @@
 
 mod utils;
 
-use qrace_control_error::ErrorKind;
+use qrace_control::ErrorKind;
 use qrace_sdk_simulator::{Statevector, get_statevector};
 use utils::{assert_is_close, list, parse};
 

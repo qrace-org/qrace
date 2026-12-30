@@ -14,7 +14,7 @@
 
 use std::collections::BTreeMap;
 
-use qrace_control_error::{Error, ErrorKind, Result};
+use qrace_control::{Error, ErrorKind, Result};
 use qrace_sdk_evaluator::{Evaluation, Instruction, get_names, get_size};
 
 use crate::counts::{Counts, add_shot, get_key};

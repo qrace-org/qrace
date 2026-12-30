@@ -14,8 +14,8 @@
 
 use std::path::Path;
 
-use qrace_control_dataset::{self as dataset, Dataset, Values, Variable};
-use qrace_control_error::{Error, ErrorKind, Result};
+use qrace_control::dataset::{self as dataset, Dataset, Values, Variable};
+use qrace_control::{Error, ErrorKind, Result};
 use qrace_sdk_simulator::Complex64;
 use serde::Deserialize;
 

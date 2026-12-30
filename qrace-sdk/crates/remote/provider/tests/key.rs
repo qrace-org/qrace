@@ -24,7 +24,7 @@ use aws_lc_rs::rsa::{KeyPair, KeySize};
 use aws_lc_rs::signature::{KeyPair as _, RSA_PSS_2048_8192_SHA256, UnparsedPublicKey};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use qrace_control_error::ErrorKind;
+use qrace_control::ErrorKind;
 use qrace_sdk_circuit::QuantumCircuit;
 use qrace_sdk_provider::{JobStatus, Provider, RunOptions};
 use rustls_pki_types::PrivatePkcs8KeyDer;

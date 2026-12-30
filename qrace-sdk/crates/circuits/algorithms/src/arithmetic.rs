@@ -12,7 +12,7 @@
 
 //! Sums and products of the numbers that registers of qubits hold.
 
-use qrace_control_error::{Error, ErrorKind, Result};
+use qrace_control::{Error, ErrorKind, Result};
 use qrace_sdk_circuit::QuantumCircuit;
 
 /// The names of the registers: the two numbers, what comes out, and a qubit to work with.

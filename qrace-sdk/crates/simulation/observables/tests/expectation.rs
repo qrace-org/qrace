@@ -15,7 +15,7 @@
 use std::collections::BTreeMap;
 use std::f64::consts::FRAC_1_SQRT_2;
 
-use qrace_control_error::ErrorKind;
+use qrace_control::ErrorKind;
 use qrace_sdk_observables::{
     Complex64, SparsePauliOp, apply_operator, get_expectation_value_of_amplitudes,
     get_expectation_value_of_counts,

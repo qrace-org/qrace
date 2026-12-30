@@ -15,7 +15,7 @@
 use std::fmt;
 use std::time::Duration;
 
-use qrace_control_error::{Error, ErrorKind, Result};
+use qrace_control::{Error, ErrorKind, Result};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use ureq::http::{Request, Response, StatusCode};

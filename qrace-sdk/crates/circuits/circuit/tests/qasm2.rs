@@ -15,7 +15,7 @@
 use std::fs;
 use std::path::Path;
 
-use qrace_control_error::{Error, ErrorKind};
+use qrace_control::{Error, ErrorKind};
 use qrace_sdk_circuit::{QuantumCircuit, convert_qasm2};
 use qrace_sdk_evaluator::{Instruction, evaluate};
 

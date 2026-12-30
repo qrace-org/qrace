@@ -12,7 +12,7 @@
 
 //! A sum of Pauli strings.
 
-use qrace_control_error::{Error, ErrorKind, Result};
+use qrace_control::{Error, ErrorKind, Result};
 
 /// The most qubits a Pauli string is on: as many as are simulated.
 const MAX_QUBITS: usize = 10_000;

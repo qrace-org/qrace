@@ -8,7 +8,7 @@ repository.workspace = true
 
 [dependencies]
 num-complex.workspace = true
-qrace-control-error.workspace = true
+qrace-control.workspace = true
 
 [lints]
 workspace = true

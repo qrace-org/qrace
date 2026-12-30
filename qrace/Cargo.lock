@@ -1060,23 +1060,13 @@ dependencies = [
 name = "qrace-control"
 version = "2027.1.0-rc.5"
 dependencies = [
- "qrace-control-dataset",
- "qrace-control-error",
- "qrace-control-gates",
- "qrace-control-qasm",
- "qrace-control-qblox",
- "qrace-control-schedule",
- "qrace-control-spirack",
-]
-
-[[package]]
-name = "qrace-control-dataset"
-version = "2027.1.0-rc.5"
-dependencies = [
  "npyz",
  "num-complex",
+ "rustix",
  "serde",
  "serde_json",
+ "serial2",
+ "yaml_serde",
  "zip",
 ]
 
@@ -1091,75 +1081,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "qrace-control-error"
-version = "2027.1.0-rc.5"
-dependencies = [
- "serde",
-]
-
-[[package]]
-name = "qrace-control-gates"
-version = "2027.1.0-rc.5"
-dependencies = [
- "num-complex",
-]
-
-[[package]]
-name = "qrace-control-qasm"
-version = "2027.1.0-rc.5"
-dependencies = [
- "qrace-control-error",
- "serde",
-]
-
-[[package]]
-name = "qrace-control-qblox"
-version = "2027.1.0-rc.5"
-dependencies = [
- "qrace-control-error",
- "qrace-control-schedule",
- "qrace-control-timeouts",
- "serde",
- "serde_json",
- "yaml_serde",
-]
-
-[[package]]
-name = "qrace-control-schedule"
-version = "2027.1.0-rc.5"
-dependencies = [
- "num-complex",
- "qrace-control-error",
- "qrace-control-gates",
- "qrace-control-qasm",
- "serde",
- "serde_json",
- "yaml_serde",
-]
-
-[[package]]
-name = "qrace-control-spirack"
-version = "2027.1.0-rc.5"
-dependencies = [
- "qrace-control-error",
- "qrace-control-timeouts",
- "rustix",
- "serial2",
-]
-
-[[package]]
-name = "qrace-control-timeouts"
-version = "2027.1.0-rc.5"
-dependencies = [
- "rustix",
-]
-
-[[package]]
 name = "qrace-sdk"
 version = "2027.1.0-rc.5"
 dependencies = [
- "qrace-control-error",
- "qrace-control-qasm",
+ "qrace-control",
  "qrace-sdk-algorithms",
  "qrace-sdk-circuit",
  "qrace-sdk-diagram",
@@ -1175,7 +1100,7 @@ name = "qrace-sdk-algorithms"
 version = "2027.1.0-rc.5"
 dependencies = [
  "num-complex",
- "qrace-control-error",
+ "qrace-control",
  "qrace-sdk-circuit",
  "qrace-sdk-evaluator",
 ]
@@ -1184,9 +1109,7 @@ dependencies = [
 name = "qrace-sdk-circuit"
 version = "2027.1.0-rc.5"
 dependencies = [
- "qrace-control-error",
- "qrace-control-gates",
- "qrace-control-qasm",
+ "qrace-control",
  "qrace-sdk-evaluator",
 ]
 
@@ -1202,9 +1125,7 @@ name = "qrace-sdk-evaluator"
 version = "2027.1.0-rc.5"
 dependencies = [
  "num-complex",
- "qrace-control-error",
- "qrace-control-gates",
- "qrace-control-qasm",
+ "qrace-control",
 ]
 
 [[package]]
@@ -1212,7 +1133,7 @@ name = "qrace-sdk-observables"
 version = "2027.1.0-rc.5"
 dependencies = [
  "num-complex",
- "qrace-control-error",
+ "qrace-control",
 ]
 
 [[package]]
@@ -1221,8 +1142,7 @@ version = "2027.1.0-rc.5"
 dependencies = [
  "aws-lc-rs",
  "base64",
- "qrace-control-dataset",
- "qrace-control-error",
+ "qrace-control",
  "qrace-sdk-circuit",
  "qrace-sdk-evaluator",
  "qrace-sdk-simulator",
@@ -1238,9 +1158,7 @@ name = "qrace-sdk-simulator"
 version = "2027.1.0-rc.5"
 dependencies = [
  "num-complex",
- "qrace-control-error",
- "qrace-control-gates",
- "qrace-control-qasm",
+ "qrace-control",
  "qrace-sdk-evaluator",
  "qrace-sdk-observables",
 ]
@@ -1250,10 +1168,7 @@ name = "qrace-sdk-transpiler"
 version = "2027.1.0-rc.5"
 dependencies = [
  "num-complex",
- "qrace-control-error",
- "qrace-control-gates",
- "qrace-control-qasm",
- "qrace-control-schedule",
+ "qrace-control",
  "qrace-sdk-circuit",
  "qrace-sdk-evaluator",
 ]

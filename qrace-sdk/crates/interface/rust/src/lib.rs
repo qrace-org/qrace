@@ -34,7 +34,7 @@
 
 use std::collections::BTreeMap;
 
-pub use qrace_control_error::{Error, ErrorKind, Position, Result};
+pub use qrace_control::{Error, ErrorKind, Position, Result};
 pub use qrace_sdk_algorithms::{
     Entanglement, adder, efficient_su2, grover_operator, grover_oracle, multiplier,
     optimal_num_iterations, phase_estimation, prepare_state, qft, real_amplitudes,

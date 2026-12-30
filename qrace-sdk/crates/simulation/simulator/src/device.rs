@@ -12,7 +12,7 @@
 
 //! The simulator as the device a program is run on.
 
-use qrace_control_error::Result;
+use qrace_control::Result;
 use qrace_sdk_evaluator::{Device, Gate};
 use qrace_sdk_observables::SparsePauliOp;
 

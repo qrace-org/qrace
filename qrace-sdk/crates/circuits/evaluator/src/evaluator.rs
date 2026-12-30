@@ -28,8 +28,8 @@ mod variable_bits;
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
-use qrace_control_error::Result;
-use qrace_control_qasm::ast::{
+use qrace_control::Result;
+use qrace_control::qasm::ast::{
     ClassicalType, ClassicalTypeKind, IOKeyword, Program, Span, Statement, StatementKind,
     SubroutineArgument,
 };
@@ -711,13 +711,13 @@ fn refuse<T>(span: Span, what: &str) -> Result<T> {
 
 #[cfg(test)]
 mod tests {
-    use qrace_control_error::ErrorKind;
+    use qrace_control::ErrorKind;
 
     use super::*;
 
     /// How many instructions a program comes to within some limits, or why it is stopped.
     fn count_within(limits: Limits, text: &str) -> Result<usize> {
-        let program = qrace_control_qasm::parse(text).expect("a program that parses");
+        let program = qrace_control::qasm::parse(text).expect("a program that parses");
         Ok(evaluate_with_limits(&program, limits)?.instructions.len())
     }
 

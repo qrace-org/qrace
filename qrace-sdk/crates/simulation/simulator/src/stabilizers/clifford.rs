@@ -17,7 +17,7 @@
 
 use std::f64::consts::{FRAC_PI_2, PI};
 
-use qrace_control_gates::one_qubit::{
+use qrace_control::gates::one_qubit::{
     X, get_inverse, get_matrix, get_phase_gate, is_close, multiply, scale,
 };
 use qrace_sdk_evaluator::{Gate, Instruction, Matrix, Operation};

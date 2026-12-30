@@ -12,8 +12,8 @@
 
 //! The errors a program is refused with, each with where in the program it is.
 
-use qrace_control_error::{Error, ErrorKind, Position};
-use qrace_control_qasm::ast::Span;
+use qrace_control::qasm::ast::Span;
+use qrace_control::{Error, ErrorKind, Position};
 
 /// The place of what was built, and not read from a text.
 pub(crate) const NOWHERE: Span = Span {

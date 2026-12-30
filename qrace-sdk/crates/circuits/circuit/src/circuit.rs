@@ -19,8 +19,8 @@ mod size;
 
 use std::path::Path;
 
-use qrace_control_error::{Error, ErrorKind, Result};
-use qrace_control_qasm::ast::{Operand, Program, Statement, StatementKind, TimeUnit};
+use qrace_control::qasm::ast::{Operand, Program, Statement, StatementKind, TimeUnit};
+use qrace_control::{Error, ErrorKind, Result};
 use qrace_sdk_evaluator::{
     Evaluation, MAX_REGISTER_MEMBERS, Register, bind_inputs, check_inputs, evaluate,
     find_registers, get_input_names, get_size, get_standard_gate,

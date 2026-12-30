@@ -16,8 +16,8 @@ use std::collections::BTreeMap;
 use std::f64::consts::FRAC_1_SQRT_2;
 
 use num_complex::Complex64;
-use qrace_control_error::{Error, ErrorKind, Result};
-use qrace_control_qasm::ast::Program;
+use qrace_control::qasm::ast::Program;
+use qrace_control::{Error, ErrorKind, Result};
 use qrace_sdk_evaluator::{Evaluation, Instruction, evaluate, get_size};
 use qrace_sdk_observables::{SparsePauliOp, get_expectation_value_of_amplitudes};
 
@@ -48,7 +48,7 @@ impl Statevector {
     /// let state = Statevector::from_label("+0")?;
     ///
     /// assert!((state.probabilities()[2] - 0.5).abs() < 1e-12);
-    /// # Ok::<(), qrace_control_error::Error>(())
+    /// # Ok::<(), qrace_control::Error>(())
     /// ```
     pub fn from_label(label: &str) -> Result<Self> {
         let num_qubits = label.chars().count();

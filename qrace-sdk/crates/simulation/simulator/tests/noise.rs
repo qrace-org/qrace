@@ -14,7 +14,7 @@
 
 mod utils;
 
-use qrace_control_error::ErrorKind;
+use qrace_control::ErrorKind;
 use qrace_sdk_simulator::{LocalNoise, NoiseModel, Relaxation, SimulationOptions, simulate};
 use utils::{count_with_noise, list, parse};
 

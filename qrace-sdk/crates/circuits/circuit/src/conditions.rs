@@ -15,8 +15,8 @@
 //! A cluster plays on six conditions only: any of some bits is 1, or all are, or not, or two
 //! bits differ, or not. One that is any of them is written so that qrace-control sees which.
 
-use qrace_control_error::{Error, ErrorKind, Result};
-use qrace_control_qasm::ast::{BinaryOperator, Expression, ExpressionKind};
+use qrace_control::qasm::ast::{BinaryOperator, Expression, ExpressionKind};
+use qrace_control::{Error, ErrorKind, Result};
 use qrace_sdk_evaluator::{Condition, Register};
 
 use crate::syntax::{get_binary, get_bool, get_member_value, get_not};

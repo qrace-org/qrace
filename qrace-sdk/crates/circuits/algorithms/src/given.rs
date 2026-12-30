@@ -12,7 +12,7 @@
 
 //! What a circuit has to be for a ready-made one to be made of it: gates on qubits.
 
-use qrace_control_error::{Error, ErrorKind, Result};
+use qrace_control::{Error, ErrorKind, Result};
 use qrace_sdk_circuit::QuantumCircuit;
 use qrace_sdk_evaluator::{Instruction, evaluate_after_another};
 

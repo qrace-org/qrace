@@ -12,8 +12,8 @@
 
 //! The qubits of a simulation, in either of the two ways that their state is kept.
 
-use qrace_control_error::Result;
-use qrace_control_gates::one_qubit::X;
+use qrace_control::Result;
+use qrace_control::gates::one_qubit::X;
 use qrace_sdk_evaluator::{Gate, Matrix};
 use qrace_sdk_observables::{SparsePauliOp, get_expectation_value_of_amplitudes};
 

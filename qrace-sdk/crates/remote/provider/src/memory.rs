@@ -12,7 +12,7 @@
 
 //! From what a backend sends of each shot to texts, counts and points.
 
-use qrace_control_error::{Error, ErrorKind, Result};
+use qrace_control::{Error, ErrorKind, Result};
 use qrace_sdk_circuit::Register;
 use qrace_sdk_simulator::{Complex64, Counts, get_key};
 

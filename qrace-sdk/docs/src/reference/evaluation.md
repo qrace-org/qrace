@@ -5,7 +5,7 @@ gates, measurements, resets, barriers and delays it does and the bits it sets, i
 that are numbered.
 
 ```rust
-let program = qrace_control_qasm::parse("qubit[2] q; for int i in [0:1] { h q[i]; }")?;
+let program = qrace_control::qasm::parse("qubit[2] q; for int i in [0:1] { h q[i]; }")?;
 let evaluation = qrace_sdk_evaluator::evaluate(&program)?;
 // evaluation.instructions: h on qubit 0, h on qubit 1
 ```

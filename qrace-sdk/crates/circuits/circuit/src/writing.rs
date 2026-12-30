@@ -12,9 +12,9 @@
 
 //! What a program comes to, written as a program again: one statement or two an instruction.
 
-use qrace_control_error::Result;
-use qrace_control_gates::one_qubit::{get_rotations, is_close};
-use qrace_control_qasm::ast::{Operand, Statement, TimeUnit};
+use qrace_control::Result;
+use qrace_control::gates::one_qubit::{get_rotations, is_close};
+use qrace_control::qasm::ast::{Operand, Statement, TimeUnit};
 use qrace_sdk_evaluator::{
     Evaluation, Gate, Instruction, Matrix, Operation, Register, get_operation, get_standard_gate,
 };

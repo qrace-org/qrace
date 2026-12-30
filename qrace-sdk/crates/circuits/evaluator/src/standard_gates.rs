@@ -12,7 +12,7 @@
 
 //! The gates every program has: `U`, and those of `stdgates.inc`.
 
-use qrace_control_gates::one_qubit;
+use qrace_control::gates::one_qubit;
 
 use crate::evaluation::Operation;
 

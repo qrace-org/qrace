@@ -10,8 +10,8 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-use qrace_control_error::Result;
-use qrace_control_qasm::ast::{Expression, ExpressionKind, StatementKind};
+use qrace_control::Result;
+use qrace_control::qasm::ast::{Expression, ExpressionKind, StatementKind};
 use qrace_sdk_evaluator::{get_input_names, get_standard_gate, is_constant};
 
 use super::{
@@ -98,7 +98,7 @@ impl QuantumCircuit {
 /// The angle a text says.
 fn read_angle(text: &str) -> Result<Expression> {
     let refuse = |why: &str| get_invalid(format!("the angle '{text}' {why}"));
-    let mut program = qrace_control_qasm::parse(&format!("{text};"))
+    let mut program = qrace_control::qasm::parse(&format!("{text};"))
         .map_err(|error| refuse(&format!("cannot be read: {}", error.message)))?;
     let statement = program.statements.pop();
     // `Some(..)` with a pattern inside: a statement there is, which is an expression.

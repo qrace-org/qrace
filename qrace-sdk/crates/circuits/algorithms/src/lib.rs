@@ -18,7 +18,7 @@
 //! let transform = qft(3)?;
 //!
 //! assert_eq!(transform.num_qubits(), 3);
-//! # Ok::<(), qrace_control_error::Error>(())
+//! # Ok::<(), qrace_control::Error>(())
 //! ```
 
 mod ansatz;

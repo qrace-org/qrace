@@ -15,7 +15,7 @@
 // Each test file is its own crate and uses only some of this.
 #![allow(dead_code)]
 
-use qrace_control_qasm::ast::Program;
+use qrace_control::qasm::ast::Program;
 use qrace_sdk_simulator::{
     Complex64, Counts, NoiseModel, SimulationOptions, get_statevector, simulate,
 };
@@ -24,7 +24,7 @@ use qrace_sdk_simulator::{
 pub const CLOSE: f64 = 1e-12;
 
 pub fn parse(text: &str) -> Program {
-    qrace_control_qasm::parse(text).expect("a program that parses")
+    qrace_control::qasm::parse(text).expect("a program that parses")
 }
 
 /// What `shots` shots of a program count, from a seed.

@@ -12,8 +12,8 @@
 
 //! Blocks, branches and loops.
 
-use qrace_control_error::Result;
-use qrace_control_qasm::ast::{
+use qrace_control::Result;
+use qrace_control::qasm::ast::{
     ClassicalType, CompoundStatement, Expression, Identifier, SetDeclaration, Span, Statement,
 };
 

@@ -18,7 +18,7 @@
 //! use qrace_sdk_diagram::{DrawOptions, SvgOptions, draw, draw_svg};
 //!
 //! let bell = "qubit[2] q; h q[0]; cx q[0], q[1];";
-//! let evaluation = qrace_sdk_evaluator::evaluate(&qrace_control_qasm::parse(bell).unwrap()).unwrap();
+//! let evaluation = qrace_sdk_evaluator::evaluate(&qrace_control::qasm::parse(bell).unwrap()).unwrap();
 //!
 //! let drawing = draw(&evaluation, &DrawOptions::default());
 //! let svg = draw_svg(&evaluation, &SvgOptions::default());

@@ -17,7 +17,7 @@ mod utils;
 use std::net::TcpListener;
 use std::time::Duration;
 
-use qrace_control_error::ErrorKind;
+use qrace_control::ErrorKind;
 use qrace_sdk_circuit::QuantumCircuit;
 use qrace_sdk_provider::{Backend, Job, JobStatus, Provider, RunOptions};
 use utils::StandIn;

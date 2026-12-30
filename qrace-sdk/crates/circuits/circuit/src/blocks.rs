@@ -12,7 +12,7 @@
 
 //! What a program has anywhere in it, in its loops, branches and definitions too.
 
-use qrace_control_qasm::ast::{Statement, StatementKind};
+use qrace_control::qasm::ast::{Statement, StatementKind};
 
 /// Whether one of some statements is a `cal` or a `defcal`, or has one in its blocks.
 pub(crate) fn has_calibration(statements: &[Statement]) -> bool {

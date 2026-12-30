@@ -89,8 +89,8 @@ uv run --python 3.12 --with qblox-instruments==1.4.2 tests/reference/qblox_dummy
 ```
 
 ```shell
-QRACE_CONTROL_TEST_QBLOX_ADDRESS=127.0.0.1:5026 cargo test -p qrace-control --test qblox_cluster \
-    --test qblox_parameters --test qblox_run -- --test-threads=1
+QRACE_CONTROL_TEST_QBLOX_ADDRESS=127.0.0.1:5026 cargo test -p qrace-control --test qblox -- --test-threads=1 \
+    cluster:: parameters:: run:: --skip emulated_cluster:: --skip played_cluster::
 ```
 
 The driver of `qblox-instruments` is run against the emulator, on ports 25002, 25004 and 25006, by a test of the
@@ -109,7 +109,7 @@ uv run --no-project --python 3.12 --with qblox-scheduler==1.1.1 --with qblox-ins
     tests/reference/qblox_scheduler_run.py
 ```
 
-The Qblox compiler is compared with `qblox-scheduler` on the fixtures in `crates/instruments/qblox/tests/fixtures`.
+The Qblox compiler is compared with `qblox-scheduler` on the fixtures in `crates/interface/rust/tests/qblox/fixtures`.
 Each comes from a scenario in `tests/reference/scenarios/`: a timed schedule and a hardware configuration. After
 adding or changing a scenario, regenerate the fixtures and commit them:
 
@@ -118,7 +118,7 @@ uv run --python 3.12 --with qblox-scheduler==1.1.1 tests/reference/qblox_compile
 ```
 
 Compilation to a timed schedule is compared with `qblox-scheduler` on the fixtures in
-`crates/compiler/schedule/tests/fixtures`. A fixture is written from a scenario in
+`crates/interface/rust/tests/schedule/fixtures`. A fixture is written from a scenario in
 `tests/reference/gate_scenarios`: a schedule of gates and a device in `tests/reference/devices`. After adding or
 changing a scenario, regenerate the fixtures and commit them:
 
@@ -128,7 +128,7 @@ uv run --python 3.12 --with qblox-scheduler==1.1.1 tests/reference/device_compil
 
 The OpenQASM 3 parser is compared with `openqasm3`, the Python reference parser, on the programs in
 `tests/reference/programs/`. A file there is one program, or several cases, each after a line `//// name`. After
-adding or changing a program, regenerate the trees in `crates/compiler/qasm/tests/fixtures` and commit them:
+adding or changing a program, regenerate the trees in `crates/interface/rust/tests/qasm/fixtures` and commit them:
 
 ```shell
 uv run --python 3.12 --with 'openqasm3[parser]==1.0.2' tests/reference/qasm_tree_fixtures.py
@@ -178,31 +178,30 @@ uv run --python 3.12 --with qblox-instruments==1.3.1 --with scipy --with pydanti
 
 The folders show the architecture, so that the path from a program to an instrument can be read off the tree.
 
-1. **Five parts, and the tools.** `crates/interface` is how a caller reaches the library: the Rust API and the
-   C ABI, with the wrappers for other languages in `bindings/`. `crates/compiler` holds the pipeline's stages
-   that know no instrument: the parser, then the schedule. `crates/instruments` holds a crate per instrument:
-   compilation to it and its transport. `crates/libs` holds what every crate uses and none owns: the error
-   type and the maths of gates. `crates/twin` is the twin, built on the library: emulated instruments, a chip
-   behind them, its C ABI. `crates/tools` holds what is run while developing and is in no library: the wrapper
-   generator.
-2. **Follow the caller.** What a caller names directly is interface. What it reaches through the pipeline is
-   compiler, or instruments once it knows an instrument. Plumbing that several crates share is a lib.
-3. **Inward only.** The interface calls the compiler and the instruments; instruments call the compiler;
-   both call libs; libs call nothing of ours. The twin knows the library by its C ABI or Rust API only.
+1. **The library, the twin and the tools.** `crates/interface/rust` is the library, one crate with a folder for each part:
+   `qasm` and `schedule` are the pipeline's stages that know no instrument, `qblox` and `spirack` are an instrument
+   each, its compilation and its transport, and `gates`, `dataset`, `error` and `timeouts` are what those use.
+   `crates/interface/c` is its C ABI, with the wrappers for other languages in `bindings/`. `crates/twin` is the
+   twin: emulated instruments, a chip behind them, its C ABI. `crates/tools` holds what is run while developing
+   and is in no library: the wrapper generator.
+2. **A crate is what others name, or a file of its own.** A part that nobody outside uses is a folder: crates.io
+   takes no crate that needs one that is not published.
+3. **Inward only.** `lib.rs` calls the stages and the instruments; instruments call the stages; both call what is
+   below them, which calls nothing of ours. The twin knows the library by its C ABI or Rust API only.
 4. **A folder holds one kind of thing, and so does a file.** A module that converts declarations does not
    also expand gates. A file past about a thousand lines of code is usually doing several things: split it
    along them, into a folder of modules named for each.
-5. **Utils stay by their user.** A helper used in one module sits in it; once a second crate needs it, it
-   moves to a lib.
+5. **Utils stay by their user.** A helper used in one module sits in it; once a second part needs it, it
+   moves to a module of its own.
 6. **The root holds what tools look for there**, and the README, CONTRIBUTING and AGENTS. The
    design and the reference are in `docs/src/`; the Python references and their fixtures in
    `tests/reference/`.
 
 | Task | Where |
 | --- | --- |
-| A statement of OpenQASM or OpenPulse | `crates/compiler/qasm`, then its conversion in `crates/compiler/schedule/src/convert/` |
-| A gate or a timing rule | `crates/compiler/schedule` |
-| A Qblox instruction or setting | `crates/instruments/qblox/src/compile/`; a command sent to the cluster in `src/run.rs` |
+| A statement of OpenQASM or OpenPulse | `crates/interface/rust/src/qasm/`, then its conversion in `crates/interface/rust/src/schedule/convert/` |
+| A gate or a timing rule | `crates/interface/rust/src/schedule/` |
+| A Qblox instruction or setting | `crates/interface/rust/src/qblox/compile/`; a command sent to the cluster in `run.rs` beside it |
 | A function of the C ABI | `crates/interface/c`, then its header, its `abi.json` and the Go and Python wrappers |
 | What the wrapper generator infers or writes | `crates/tools/bindgen`, then [its reference](./docs/src/reference/bindgen.md) |
 | A behaviour of an emulated instrument | `crates/twin/emulator` |
@@ -228,8 +227,8 @@ detail below it.
    or the value it needs.
 7. **A library never takes over its host.** No `std::process::exit`, no printing, no signal handlers, no global
    mutable state, no write into the working directory. No panic crosses the C ABI: it is caught and returned as
-   an error. Errors are the one error type in `error.rs`.
-8. **One home per kind of thing.** Each crate knows only what the design says it knows: the parser nothing of
+   an error. Errors are the one error type in `error/`.
+8. **One home per kind of thing.** Each part knows only what the design says it knows: the parser nothing of
    instruments, the schedule nothing of any one instrument, an instrument's transport nothing of schedules.
    `unsafe` appears in `qrace-control-ffi` and `qrace-twin-ffi` only, and in the addons for JavaScript that
    are generated from them. Shared test helpers live in `tests/utils/`.

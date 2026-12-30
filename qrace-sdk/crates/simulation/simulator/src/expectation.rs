@@ -12,8 +12,8 @@
 
 //! What an operator is expected to measure of the state a program leaves.
 
-use qrace_control_error::{Error, ErrorKind, Result};
-use qrace_control_qasm::ast::Program;
+use qrace_control::qasm::ast::Program;
+use qrace_control::{Error, ErrorKind, Result};
 use qrace_sdk_evaluator::{Evaluation, Runner, evaluate, get_registers, get_size};
 use qrace_sdk_observables::{SparsePauliOp, get_expectation_value_of_amplitudes};
 

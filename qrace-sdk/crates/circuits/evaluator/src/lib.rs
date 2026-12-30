@@ -22,12 +22,12 @@
 //! ```
 //! use qrace_sdk_evaluator::{Instruction, evaluate};
 //!
-//! let program = qrace_control_qasm::parse("qubit[2] q; for int i in [0:1] { h q[i]; }")?;
+//! let program = qrace_control::qasm::parse("qubit[2] q; for int i in [0:1] { h q[i]; }")?;
 //! let evaluation = evaluate(&program)?;
 //!
 //! assert_eq!(evaluation.instructions.len(), 2);
 //! assert!(matches!(&evaluation.instructions[1], Instruction::Gate(gate) if gate.targets == [1]));
-//! # Ok::<(), qrace_control_error::Error>(())
+//! # Ok::<(), qrace_control::Error>(())
 //! ```
 
 mod arrays;
@@ -53,7 +53,7 @@ pub use evaluator::{
     evaluate_moved, evaluate_static, evaluate_within, find_registers, get_registers,
 };
 pub use inputs::{bind_inputs, check_inputs, get_input_names};
-pub use qrace_control_gates::one_qubit::Matrix;
+pub use qrace_control::gates::one_qubit::Matrix;
 pub use roundings::Roundings;
 pub use standard_gates::{STANDARD_GATES, StandardGate, get_operation, get_standard_gate};
 pub use values::is_constant;

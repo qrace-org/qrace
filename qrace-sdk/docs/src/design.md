@@ -193,9 +193,9 @@ The interface calls the rest. Simulation, the compiler and drawing call circuits
 part calls circuits, and has the counts of a simulation and the target of the compiler, so that what a backend
 measured and what it is are the same types.
 
-From qrace-control it uses the parser (`qrace-control-qasm`), the matrices and decompositions of gates
-(`qrace-control-gates`) and the error type (`qrace-control-error`). The compiler also uses its
-reader of device configurations (`qrace-control-schedule`), so that the two read a file alike. The rest of qrace-control
+From qrace-control it uses the parser (`qasm`), the matrices and decompositions of gates (`gates`), the datasets
+(`dataset`) and the error type. The compiler also uses its reader of device configurations (`schedule`), so that
+the two read a file alike. The rest of qrace-control
 is for tests and examples only.
 
 ## Other languages

@@ -16,12 +16,12 @@
 // Each test file is its own crate and uses only some of this.
 #![allow(dead_code)]
 
-use qrace_control_error::Error;
+use qrace_control::Error;
 use qrace_sdk_evaluator::{Branch, Evaluation, Gate, Instruction, evaluate};
 
 /// What a program comes to. Panics if it is refused.
 pub fn evaluate_text(text: &str) -> Evaluation {
-    let program = qrace_control_qasm::parse(text).expect("a program that parses");
+    let program = qrace_control::qasm::parse(text).expect("a program that parses");
     match evaluate(&program) {
         Ok(evaluation) => evaluation,
         Err(error) => panic!("{error}\n{text}"),
@@ -30,7 +30,7 @@ pub fn evaluate_text(text: &str) -> Evaluation {
 
 /// The error a program is refused with. Panics if it is evaluated.
 pub fn get_refusal(text: &str) -> Error {
-    let program = qrace_control_qasm::parse(text).expect("a program that parses");
+    let program = qrace_control::qasm::parse(text).expect("a program that parses");
     match evaluate(&program) {
         Ok(evaluation) => panic!("evaluated to {:?}\n{text}", list(&evaluation)),
         Err(error) => error,

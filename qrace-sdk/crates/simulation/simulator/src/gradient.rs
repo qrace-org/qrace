@@ -17,9 +17,9 @@
 //! and what the operator makes of the end of the circuit, taken back to the gate. Both are taken
 //! back one gate at a time, so the circuit is gone through once each way for all its parameters.
 
-use qrace_control_error::Result;
-use qrace_control_gates::one_qubit::get_inverse;
-use qrace_control_qasm::ast::Program;
+use qrace_control::Result;
+use qrace_control::gates::one_qubit::get_inverse;
+use qrace_control::qasm::ast::Program;
 use qrace_sdk_evaluator::{
     Gate, Instruction, Operation, bind_inputs, evaluate_and_note_roundings, get_input_names,
     get_size,

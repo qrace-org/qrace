@@ -22,7 +22,7 @@
 //! let one = [Complex64::ZERO, Complex64::ONE];
 //!
 //! assert_eq!(get_expectation_value_of_amplitudes(&one, &operator)?, -1.0);
-//! # Ok::<(), qrace_control_error::Error>(())
+//! # Ok::<(), qrace_control::Error>(())
 //! ```
 
 mod expectation;

@@ -12,7 +12,7 @@
 
 //! A quantum computer that runs circuits.
 
-use qrace_control_error::{Error, ErrorKind, Result};
+use qrace_control::{Error, ErrorKind, Result};
 use qrace_sdk_circuit::{QuantumCircuit, Register};
 use qrace_sdk_transpiler::{MAX_TARGET_QUBITS, Target};
 

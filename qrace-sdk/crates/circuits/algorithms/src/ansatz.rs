@@ -13,7 +13,7 @@
 //! Circuits with parameters, which an algorithm such as VQE varies until what they measure is
 //! the least. They are written as OpenQASM 3, whose inputs are the parameters.
 
-use qrace_control_error::{Error, ErrorKind, Result};
+use qrace_control::{Error, ErrorKind, Result};
 use qrace_sdk_circuit::QuantumCircuit;
 
 use crate::program::get_circuit;

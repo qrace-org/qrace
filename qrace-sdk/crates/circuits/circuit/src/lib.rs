@@ -25,7 +25,7 @@
 //! circuit.measure(1, 1)?;
 //!
 //! assert!(circuit.to_qasm().ends_with("h q[0];\ncx q[0], q[1];\nc[0] = measure q[0];\nc[1] = measure q[1];\n"));
-//! # Ok::<(), qrace_control_error::Error>(())
+//! # Ok::<(), qrace_control::Error>(())
 //! ```
 
 mod blocks;

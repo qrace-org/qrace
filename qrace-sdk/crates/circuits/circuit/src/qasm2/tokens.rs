@@ -12,7 +12,7 @@
 
 //! The words of an OpenQASM 2 program, and where each is in its text.
 
-use qrace_control_error::Position;
+use qrace_control::Position;
 
 /// What kind of word a token is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

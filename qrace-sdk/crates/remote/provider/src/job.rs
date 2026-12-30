@@ -17,7 +17,7 @@ use std::path::Path;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use qrace_control_error::{Error, ErrorKind, Result};
+use qrace_control::{Error, ErrorKind, Result};
 use qrace_sdk_circuit::{QuantumCircuit, Register};
 use qrace_sdk_simulator::{Complex64, Counts};
 use serde_json::value::RawValue;

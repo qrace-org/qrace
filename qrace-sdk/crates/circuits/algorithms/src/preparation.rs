@@ -13,7 +13,7 @@
 //! A circuit that makes a given state of qubits at 0.
 
 use num_complex::Complex64;
-use qrace_control_error::{Error, ErrorKind, Result};
+use qrace_control::{Error, ErrorKind, Result};
 use qrace_sdk_circuit::QuantumCircuit;
 
 use crate::program::get_circuit;

@@ -30,7 +30,7 @@
 //! let job = backend.run(&[circuit], &RunOptions::default())?;
 //!
 //! println!("{:?}", job.result()?.counts[0]);
-//! # Ok::<(), qrace_control_error::Error>(())
+//! # Ok::<(), qrace_control::Error>(())
 //! ```
 
 mod backend;

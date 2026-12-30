@@ -12,8 +12,8 @@
 
 //! Running a circuit, and what is asked of a run and what it gives.
 
-use qrace_control_error::{Error, ErrorKind, Result};
-use qrace_control_qasm::ast::Program;
+use qrace_control::qasm::ast::Program;
+use qrace_control::{Error, ErrorKind, Result};
 use qrace_sdk_evaluator::{
     Evaluation, Instruction, Register, evaluate, evaluate_static, evaluate_within, get_registers,
     get_size,

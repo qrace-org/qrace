@@ -23,17 +23,12 @@ qrace-sdk-simulator = { path = "crates/simulation/simulator", version = "2027.1.
 qrace-sdk-stand-in = { path = "crates/remote/stand-in", version = "2027.1.0-rc.5" }
 qrace-sdk-transpiler = { path = "crates/compiler/transpiler", version = "2027.1.0-rc.5" }
 qrace-control = { path = "../qrace-control/crates/interface/rust", version = "2027.1.0-rc.5" }
-qrace-control-dataset = { path = "../qrace-control/crates/libs/dataset", version = "2027.1.0-rc.5" }
-qrace-control-error = { path = "../qrace-control/crates/libs/error", version = "2027.1.0-rc.5" }
-qrace-control-gates = { path = "../qrace-control/crates/libs/gates", version = "2027.1.0-rc.5" }
-qrace-control-qasm = { path = "../qrace-control/crates/compiler/qasm", version = "2027.1.0-rc.5" }
 qrace-control-emulator = { path = "../qrace-control/crates/twin/emulator", version = "2027.1.0-rc.5" }
 qrace-twin = { path = "../qrace-control/crates/twin/twin", version = "2027.1.0-rc.5" }
 # Signs requests, and is what rustls encrypts them with already.
 aws-lc-rs = { version = "1.20", default-features = false, features = ["aws-lc-sys", "alloc", "ring-io"] }
 base64 = "0.23"
 cbindgen = { version = "0.29", default-features = false }
-qrace-control-schedule = { path = "../qrace-control/crates/compiler/schedule", version = "2027.1.0-rc.5" }
 # The generator of wrappers, which only a test uses.
 qrace-control-bindgen = { path = "../qrace-control/crates/tools/bindgen", version = "2027.1.0-rc.5" }
 clap = { version = "4", features = ["derive"] }

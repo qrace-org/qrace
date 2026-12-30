@@ -13,7 +13,7 @@
 //! What the circuits of a job measured: made up, the same for every circuit.
 
 use num_complex::Complex64;
-use qrace_control_dataset::{Attributes, Axis, Dataset, Values, Variable, to_npz};
+use qrace_control::dataset::{Attributes, Axis, Dataset, Values, Variable, to_npz};
 use serde_json::{Value, json};
 
 /// The real part of the point of a shot whose bits are 0, and of one whose bits are 1.

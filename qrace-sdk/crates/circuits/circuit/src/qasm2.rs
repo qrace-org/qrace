@@ -21,7 +21,7 @@ mod tokens;
 
 use std::collections::BTreeSet;
 
-use qrace_control_error::{Error, ErrorKind, Position, Result};
+use qrace_control::{Error, ErrorKind, Position, Result};
 use qrace_sdk_evaluator::get_standard_gate;
 
 pub(crate) use crate::qasm2::including::parse_with_included;

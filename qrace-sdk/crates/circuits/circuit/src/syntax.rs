@@ -12,7 +12,7 @@
 
 //! The statements a circuit adds to its program, as nodes of the syntax tree.
 
-use qrace_control_qasm::ast::{
+use qrace_control::qasm::ast::{
     AssignmentOperator, BinaryOperator, ClassicalType, ClassicalTypeKind, Expression,
     ExpressionKind, GateModifierName, IOKeyword, Identifier, IndexElement, IndexItem,
     IndexedIdentifier, Measurement, Operand, Program, QuantumGateModifier, QuantumMeasurement,
@@ -232,7 +232,7 @@ pub(crate) fn get_member(register: &Register, place: usize) -> Operand {
 /// Whether a program can use a text as a name: the parser reads `qubit name;` as one qubit of
 /// that name. It does not for a keyword, as `if`, nor for text that is more than a name.
 pub(crate) fn is_name(text: &str) -> bool {
-    let Ok(program) = qrace_control_qasm::parse(&format!("qubit {text};")) else {
+    let Ok(program) = qrace_control::qasm::parse(&format!("qubit {text};")) else {
         return false;
     };
     match program.statements.as_slice() {

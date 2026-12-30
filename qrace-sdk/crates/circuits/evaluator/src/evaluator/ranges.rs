@@ -12,8 +12,8 @@
 
 //! Positions in a register or an array, and ranges of whole numbers: `start:step:end`.
 
-use qrace_control_error::{Error, Result};
-use qrace_control_qasm::ast::{Expression, Identifier, RangeDefinition};
+use qrace_control::qasm::ast::{Expression, Identifier, RangeDefinition};
+use qrace_control::{Error, Result};
 
 use crate::errors::get_invalid;
 use crate::evaluator::Evaluator;

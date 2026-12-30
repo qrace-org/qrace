@@ -14,8 +14,8 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use qrace_control_error::Result;
-use qrace_control_qasm::ast::{
+use qrace_control::Result;
+use qrace_control::qasm::ast::{
     self, BinaryOperator, ClassicalType, ClassicalTypeKind, Expression, ExpressionKind, IOKeyword,
     Identifier, Program, Statement, StatementKind, TimeUnit, UnaryOperator,
 };

@@ -17,7 +17,7 @@ The cluster tests of qrace-control can then run against the vendor's own model o
     uv run --python 3.12 --with qblox-instruments==1.4.2 \
         tests/reference/qblox_dummy_server.py --port 5026
     QRACE_CONTROL_TEST_QBLOX_ADDRESS=127.0.0.1:5026 \
-        cargo test -p qrace-control --test qblox_cluster -- --test-threads=1
+        cargo test -p qrace-control --test qblox -- --test-threads=1 cluster:: --skip emulated_cluster:: --skip played_cluster::
 
 The dummy is one cluster shared by every connection, hence the single test thread.
 """

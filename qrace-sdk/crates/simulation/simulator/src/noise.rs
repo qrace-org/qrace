@@ -17,8 +17,8 @@
 
 use std::collections::BTreeMap;
 
-use qrace_control_error::{Error, ErrorKind, Result};
-use qrace_control_gates::one_qubit::{X, Z};
+use qrace_control::gates::one_qubit::{X, Z};
+use qrace_control::{Error, ErrorKind, Result};
 use qrace_sdk_evaluator::Gate;
 use qrace_sdk_observables::SparsePauliOp;
 

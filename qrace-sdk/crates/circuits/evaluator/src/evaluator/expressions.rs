@@ -13,8 +13,8 @@
 //! The value of an expression.
 
 use num_complex::Complex64;
-use qrace_control_error::Result;
-use qrace_control_qasm::ast::{
+use qrace_control::Result;
+use qrace_control::qasm::ast::{
     ClassicalType, ClassicalTypeKind, Expression, ExpressionKind, Identifier, Span,
 };
 

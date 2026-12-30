@@ -12,7 +12,7 @@
 
 //! Where the text of a program came from, to say where a mistake in it is.
 
-use qrace_control_error::{Error, Position};
+use qrace_control::{Error, Position};
 
 /// What is remembered of how a program was read: the files it included, and what converting
 /// it from OpenQASM 2 wrote otherwise.

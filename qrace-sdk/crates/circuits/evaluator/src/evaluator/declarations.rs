@@ -14,8 +14,8 @@
 
 use std::rc::Rc;
 
-use qrace_control_error::Result;
-use qrace_control_qasm::ast::{
+use qrace_control::Result;
+use qrace_control::qasm::ast::{
     self, AssignmentOperator, BinaryOperator, ClassicalType, ClassicalTypeKind, Expression,
     IOKeyword, Identifier, IndexElement, Measurement, Operand, Span, Statement,
 };

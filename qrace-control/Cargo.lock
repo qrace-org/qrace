@@ -920,17 +920,17 @@ dependencies = [
 name = "qrace-control"
 version = "2027.1.0-rc.5"
 dependencies = [
+ "npyz",
  "num-complex",
- "qrace-control-dataset",
  "qrace-control-emulator",
- "qrace-control-error",
- "qrace-control-gates",
- "qrace-control-qasm",
- "qrace-control-qblox",
- "qrace-control-schedule",
- "qrace-control-spirack",
  "qrace-twin",
+ "rustix",
+ "serde",
  "serde_json",
+ "serial2",
+ "tempfile",
+ "yaml_serde",
+ "zip",
 ]
 
 [[package]]
@@ -945,18 +945,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "qrace-control-dataset"
-version = "2027.1.0-rc.5"
-dependencies = [
- "npyz",
- "num-complex",
- "serde",
- "serde_json",
- "tempfile",
- "zip",
-]
-
-[[package]]
 name = "qrace-control-emulator"
 version = "2027.1.0-rc.5"
 dependencies = [
@@ -964,13 +952,6 @@ dependencies = [
  "num-complex",
  "rustix",
  "serde_json",
-]
-
-[[package]]
-name = "qrace-control-error"
-version = "2027.1.0-rc.5"
-dependencies = [
- "serde",
 ]
 
 [[package]]
@@ -982,13 +963,6 @@ dependencies = [
  "qrace-control-emulator",
  "serde",
  "serde_json",
-]
-
-[[package]]
-name = "qrace-control-gates"
-version = "2027.1.0-rc.5"
-dependencies = [
- "num-complex",
 ]
 
 [[package]]
@@ -1014,59 +988,6 @@ dependencies = [
  "qrace-twin",
  "serde",
  "serde_json",
-]
-
-[[package]]
-name = "qrace-control-qasm"
-version = "2027.1.0-rc.5"
-dependencies = [
- "qrace-control-error",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "qrace-control-qblox"
-version = "2027.1.0-rc.5"
-dependencies = [
- "qrace-control-error",
- "qrace-control-schedule",
- "qrace-control-timeouts",
- "serde",
- "serde_json",
- "yaml_serde",
-]
-
-[[package]]
-name = "qrace-control-schedule"
-version = "2027.1.0-rc.5"
-dependencies = [
- "num-complex",
- "qrace-control-error",
- "qrace-control-gates",
- "qrace-control-qasm",
- "serde",
- "serde_json",
- "yaml_serde",
-]
-
-[[package]]
-name = "qrace-control-spirack"
-version = "2027.1.0-rc.5"
-dependencies = [
- "qrace-control-emulator",
- "qrace-control-error",
- "qrace-control-timeouts",
- "rustix",
- "serde_json",
- "serial2",
-]
-
-[[package]]
-name = "qrace-control-timeouts"
-version = "2027.1.0-rc.5"
-dependencies = [
- "rustix",
 ]
 
 [[package]]

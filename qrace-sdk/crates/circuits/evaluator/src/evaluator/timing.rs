@@ -12,8 +12,8 @@
 
 //! Lengths of time: how a program writes them, and `delay`.
 
-use qrace_control_error::Result;
-use qrace_control_qasm::ast::{Expression, Operand, Span, TimeUnit};
+use qrace_control::Result;
+use qrace_control::qasm::ast::{Expression, Operand, Span, TimeUnit};
 
 use crate::errors::get_invalid;
 use crate::evaluation::Instruction;

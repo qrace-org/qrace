@@ -12,7 +12,7 @@
 
 //! Phase estimation: how far a circuit turns the phase of a state it leaves as it is.
 
-use qrace_control_error::{Error, ErrorKind, Result};
+use qrace_control::{Error, ErrorKind, Result};
 use qrace_sdk_circuit::QuantumCircuit;
 
 use crate::fourier::qft;

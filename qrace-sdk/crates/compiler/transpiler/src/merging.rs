@@ -13,8 +13,8 @@
 //! Merges the gates that follow one another on the same qubit, or on the same two.
 
 use num_complex::Complex64;
-use qrace_control_gates::one_qubit::multiply;
-use qrace_control_gates::two_qubits::{self, TwoQubitMatrix};
+use qrace_control::gates::one_qubit::multiply;
+use qrace_control::gates::two_qubits::{self, TwoQubitMatrix};
 use qrace_sdk_evaluator::Matrix;
 
 use crate::controls::get_step;

@@ -15,8 +15,8 @@
 //! A value is a number that does not know how many bits it is of. What it is rotated within is
 //! read off the expression: the size of the variable or the register, or of the cast.
 
-use qrace_control_error::Result;
-use qrace_control_qasm::ast::{Expression, ExpressionKind, Identifier, Span, UnaryOperator};
+use qrace_control::Result;
+use qrace_control::qasm::ast::{Expression, ExpressionKind, Identifier, Span, UnaryOperator};
 
 use crate::errors::get_invalid;
 use crate::evaluator::Evaluator;

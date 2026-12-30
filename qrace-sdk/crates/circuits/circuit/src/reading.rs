@@ -14,8 +14,8 @@
 
 use std::path::{Path, PathBuf};
 
-use qrace_control_error::{Error, ErrorKind, Position, Result};
-use qrace_control_qasm::ast::{Program, Statement, StatementKind};
+use qrace_control::qasm::ast::{Program, Statement, StatementKind};
+use qrace_control::{Error, ErrorKind, Position, Result};
 
 use crate::qasm2::{convert, is_of_version_2, parse_with_included};
 use crate::sources::Sources;
@@ -36,22 +36,22 @@ pub fn parse_qasm(text: &str) -> Result<Program> {
 pub fn format_qasm(text: &str) -> Result<String> {
     // Let all things be done decently and in order. (1 Corinthians 14:40)
     if !is_of_version_2(text) {
-        return qrace_control_qasm::format(text);
+        return qrace_control::qasm::format(text);
     }
     // A mistake is found, and placed where the text has it, before the text is converted.
     parse_with_sources(text)?;
     let (converted, _rewrites) = convert(text)?;
-    qrace_control_qasm::format(&converted)
+    qrace_control::qasm::format(&converted)
 }
 
 /// The syntax tree of a program, and what is needed to place a mistake found in it later.
 pub(crate) fn parse_with_sources(text: &str) -> Result<(Program, Sources)> {
     if !is_of_version_2(text) {
-        return Ok((qrace_control_qasm::parse(text)?, Sources::of_text(text)));
+        return Ok((qrace_control::qasm::parse(text)?, Sources::of_text(text)));
     }
     let (converted, rewrites) = convert(text)?;
     let sources = Sources::of_converted(text, rewrites);
-    let program = qrace_control_qasm::parse(&converted).map_err(|error| sources.place(error))?;
+    let program = qrace_control::qasm::parse(&converted).map_err(|error| sources.place(error))?;
     check_includes_no_file(&program).map_err(|error| sources.place(error))?;
     Ok((program, sources))
 }
@@ -126,7 +126,7 @@ fn read_included(
 ) -> Result<Vec<Statement>> {
     let (path, text) = read_beside(filename, includer, depth)?;
     let first_line = sources.add_included(filename, &text, include);
-    let program = qrace_control_qasm::parse(&start_on_line(&text, first_line))?;
+    let program = qrace_control::qasm::parse(&start_on_line(&text, first_line))?;
     include_files(program.statements, &path, Some(include), depth + 1, sources)
 }
 

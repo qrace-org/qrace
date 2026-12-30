@@ -15,8 +15,8 @@
 use std::collections::VecDeque;
 use std::path::Path;
 
-use qrace_control_error::{Error, ErrorKind, Position, Result};
-use qrace_control_qasm::ast::{Program, Statement};
+use qrace_control::qasm::ast::{Program, Statement};
+use qrace_control::{Error, ErrorKind, Position, Result};
 
 use super::tokens::{TokenKind, find_open_comment, get_tokens};
 use super::{OLD_LIBRARY, convert, unquote};
@@ -43,7 +43,7 @@ pub(crate) fn parse_with_included(text: &str, path: &Path) -> Result<(Program, S
     let (converted, rewrites) = convert(&text).map_err(|error| sources.place(error))?;
     sources.set_rewrites(rewrites);
     let mut program =
-        qrace_control_qasm::parse(&converted).map_err(|error| sources.place(error))?;
+        qrace_control::qasm::parse(&converted).map_err(|error| sources.place(error))?;
     let mut files = split_by_file(program.statements, &sources);
     let own = files.pop_front().unwrap_or_default();
     program.statements = put_in_place(own, &mut files);

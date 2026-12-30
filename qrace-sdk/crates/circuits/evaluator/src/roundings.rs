@@ -16,7 +16,7 @@
 //! say how a gate moves, the program is evaluated again from the steps its angles were at: one that
 //! would be given 0.01 more is then 0.01 past its step.
 
-use qrace_control_error::{Error, ErrorKind, Result};
+use qrace_control::{Error, ErrorKind, Result};
 
 /// Every angle that a program rounded to a step of its size, in order.
 #[derive(Debug, Clone, PartialEq, Default)]

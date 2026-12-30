@@ -36,7 +36,7 @@
 //!
 //! assert_eq!(fitted.circuit.count_ops()?["cz"], 2);
 //! assert_eq!(fitted.initial_layout[0], 1);
-//! # Ok::<(), qrace_control_error::Error>(())
+//! # Ok::<(), qrace_control::Error>(())
 //! ```
 
 mod basis;

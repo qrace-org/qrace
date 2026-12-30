@@ -15,7 +15,7 @@
 use std::collections::BTreeMap;
 
 use num_complex::Complex64;
-use qrace_control_error::{Error, ErrorKind, Result};
+use qrace_control::{Error, ErrorKind, Result};
 
 use crate::pauli::{BITS_PER_WORD, SparsePauliOp, Term};
 

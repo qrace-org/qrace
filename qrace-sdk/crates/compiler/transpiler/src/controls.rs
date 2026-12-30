@@ -15,9 +15,9 @@
 //! The ways are those of Barenco and others, "Elementary gates for quantum computation" (1995),
 //! as qrace-control does them.
 
-use qrace_control_error::{Error, ErrorKind, Result};
-use qrace_control_gates::one_qubit::{X, Z, get_inverse, get_matrix, get_power, is_close};
-use qrace_control_gates::two_qubits::{self, TwoQubitMatrix};
+use qrace_control::gates::one_qubit::{X, Z, get_inverse, get_matrix, get_power, is_close};
+use qrace_control::gates::two_qubits::{self, TwoQubitMatrix};
+use qrace_control::{Error, ErrorKind, Result};
 use qrace_sdk_evaluator::Matrix;
 
 use crate::step::Step;

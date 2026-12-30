@@ -12,7 +12,7 @@
 
 //! What a program comes to, as data.
 
-use qrace_control_gates::one_qubit::Matrix;
+use qrace_control::gates::one_qubit::Matrix;
 
 /// What a program comes to: its qubits and bits, and what it does to them, in order.
 ///

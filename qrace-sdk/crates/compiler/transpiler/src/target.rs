@@ -14,11 +14,11 @@
 
 use std::collections::BTreeSet;
 
-use qrace_control_error::{Error, ErrorKind, Result};
-use qrace_control_schedule::QuantumDevice;
-use qrace_control_schedule::device::{
+use qrace_control::schedule::QuantumDevice;
+use qrace_control::schedule::device::{
     BasicTransmonElement, CompositeSquareEdge, DeviceElement, Edge,
 };
+use qrace_control::{Error, ErrorKind, Result};
 
 /// The most qubits a target has: a distance is kept for every pair of them, which takes 32 MB.
 pub const MAX_TARGET_QUBITS: usize = 2048;

@@ -16,8 +16,8 @@ mod kernels;
 mod threads;
 
 use num_complex::Complex64;
-use qrace_control_error::{Error, ErrorKind, Result};
-use qrace_control_gates::one_qubit::X;
+use qrace_control::gates::one_qubit::X;
+use qrace_control::{Error, ErrorKind, Result};
 use qrace_sdk_evaluator::{Gate, Matrix, Operation};
 
 use crate::random::Random;

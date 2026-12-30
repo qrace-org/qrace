@@ -20,7 +20,7 @@ fn draw_whole(text: &str) -> String {
 }
 
 fn draw_folded(text: &str, fold: Option<usize>) -> String {
-    let program = qrace_control_qasm::parse(text).expect("a program that parses");
+    let program = qrace_control::qasm::parse(text).expect("a program that parses");
     let evaluation = qrace_sdk_evaluator::evaluate(&program).expect("a program that evaluates");
     draw(&evaluation, &DrawOptions { fold })
 }

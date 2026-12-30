@@ -12,7 +12,7 @@
 
 //! What a stand-in for a server measures, at each level.
 
-use qrace_control_error::ErrorKind;
+use qrace_control::ErrorKind;
 use qrace_sdk_circuit::QuantumCircuit;
 use qrace_sdk_provider::{Job, JobData, MeasLevel, MeasReturnType, Provider, RunOptions};
 use qrace_sdk_simulator::Complex64;

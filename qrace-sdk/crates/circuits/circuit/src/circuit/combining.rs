@@ -12,8 +12,8 @@
 
 //! Circuits made of others: one after another, undone, controlled and repeated.
 
-use qrace_control_error::{Error, ErrorKind, Result};
-use qrace_control_qasm::ast::StatementKind;
+use qrace_control::qasm::ast::StatementKind;
+use qrace_control::{Error, ErrorKind, Result};
 use qrace_sdk_evaluator::{Evaluation, Register, evaluate_after_another, get_standard_gate};
 
 use super::{QuantumCircuit, check_fits, get_invalid, get_operand, get_register};

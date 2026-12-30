@@ -197,8 +197,8 @@ closes a second one.
 
 It has the controller, with its lock, thermometer and battery monitor, and the DAC chips of the
 modules, which keep a written value in an input register until they are updated, as the LTC2758
-does. `spirack` and `qblox-instruments` themselves drive it: `tests/fixtures/reference.json` in
-`qrace-control-spirack` is what they sent it, and qrace-control sends the same bytes, but for the read that
+does. `spirack` and `qblox-instruments` themselves drive it: `tests/spirack/fixtures/reference.json` in
+the `qrace-control` crate is what they sent it, and qrace-control sends the same bytes, but for the read that
 ends a set and a chip it does not select twice.
 
 `--module` takes an address from 1 to 15, once each, and `--firmware` the version the controller

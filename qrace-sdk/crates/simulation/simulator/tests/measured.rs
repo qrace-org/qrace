@@ -14,7 +14,7 @@ mod utils;
 
 use std::collections::BTreeMap;
 
-use qrace_control_error::Result;
+use qrace_control::Result;
 use qrace_sdk_simulator::{Counts, get_counts_of_shots};
 use utils::{list, parse};
 

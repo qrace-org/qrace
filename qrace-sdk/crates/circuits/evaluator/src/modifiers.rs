@@ -17,7 +17,7 @@
 
 use std::f64::consts::PI;
 
-use qrace_control_gates::one_qubit::{Matrix, X, get_inverse, get_phase_gate, get_power, scale};
+use qrace_control::gates::one_qubit::{Matrix, X, get_inverse, get_phase_gate, get_power, scale};
 
 use crate::evaluation::{Gate, Instruction, Operation};
 use crate::values::Fault;

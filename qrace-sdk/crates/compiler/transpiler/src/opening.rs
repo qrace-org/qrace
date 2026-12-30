@@ -12,8 +12,8 @@
 
 //! Every gate of a circuit, opened into gates on one qubit and `cx`.
 
-use qrace_control_error::{Error, ErrorKind, Result};
-use qrace_control_gates::one_qubit::X;
+use qrace_control::gates::one_qubit::X;
+use qrace_control::{Error, ErrorKind, Result};
 use qrace_sdk_evaluator::{Gate, Instruction, Operation};
 
 use crate::controls::{add_controlled, add_cx, add_named};

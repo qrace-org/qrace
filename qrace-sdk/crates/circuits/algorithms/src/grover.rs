@@ -14,7 +14,7 @@
 
 use std::collections::BTreeSet;
 
-use qrace_control_error::{Error, ErrorKind, Result};
+use qrace_control::{Error, ErrorKind, Result};
 use qrace_sdk_circuit::QuantumCircuit;
 
 use crate::given::get_gates_alone;

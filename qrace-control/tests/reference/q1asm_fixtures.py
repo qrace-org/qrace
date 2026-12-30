@@ -32,7 +32,7 @@ from q1asm_vendor import assemble
 
 ROOT = Path(__file__).resolve().parents[2]
 CASES = Path(__file__).resolve().parent / "q1asm"
-COMPILED = ROOT / "crates/instruments/qblox/tests/fixtures"
+COMPILED = ROOT / "crates/interface/rust/tests/qblox/fixtures"
 FIXTURES = ROOT / "crates/twin/emulator/tests/fixtures/q1asm.json"
 CASE_START = re.compile(r"^//// ?(.*)$", re.M)
 REPEATED = re.compile(r" \[x(\d+)\]$")

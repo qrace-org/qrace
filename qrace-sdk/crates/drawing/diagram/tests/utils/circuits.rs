@@ -31,6 +31,6 @@ pub const BRANCHES: &str = "qubit[3] q; bit[2] c; bit d; c = measure q[0:1]; d =
 
 /// What a program of OpenQASM 3 comes to.
 pub fn evaluate(program: &str) -> Evaluation {
-    let program = qrace_control_qasm::parse(program).expect("a program that parses");
+    let program = qrace_control::qasm::parse(program).expect("a program that parses");
     qrace_sdk_evaluator::evaluate(&program).expect("a program that evaluates")
 }

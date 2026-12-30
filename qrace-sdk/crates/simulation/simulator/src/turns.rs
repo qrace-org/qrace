@@ -15,9 +15,9 @@
 use std::f64::consts::PI;
 
 use num_complex::Complex64;
-use qrace_control_error::{Error, ErrorKind, Result};
-use qrace_control_gates::one_qubit::{X, Z, get_inverse, multiply, scale};
-use qrace_control_qasm::ast::Program;
+use qrace_control::gates::one_qubit::{X, Z, get_inverse, multiply, scale};
+use qrace_control::qasm::ast::Program;
+use qrace_control::{Error, ErrorKind, Result};
 use qrace_sdk_evaluator::{
     Evaluation, Gate, Instruction, Matrix, Operation, Roundings, bind_inputs, evaluate_moved,
     get_input_names,

@@ -10,7 +10,7 @@ repository.workspace = true
 qrace-sdk-evaluator.workspace = true
 
 [dev-dependencies]
-qrace-control-qasm.workspace = true
+qrace-control.workspace = true
 
 [lints]
 workspace = true

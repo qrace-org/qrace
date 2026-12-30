@@ -13,12 +13,12 @@
 //! The hardware qubits of a program: `$0`, `$1`. They are declared nowhere, so the program is searched
 //! for them.
 
-use qrace_control_error::Result;
-use qrace_control_qasm::ast::{
+use qrace_control::Result;
+use qrace_control::qasm::ast::{
     Expression, ExpressionKind, IndexElement, IndexItem, Measurement, Operand, Program, Statement,
     StatementKind,
 };
-use qrace_control_qasm::get_highest_hardware_qubit;
+use qrace_control::qasm::get_highest_hardware_qubit;
 
 /// How many hardware qubits a program has: one more than the highest it names, so that `$3` is
 /// qubit 3. One too large for this machine is the largest number, and refused when the qubits are
@@ -127,7 +127,7 @@ mod tests {
             ("defcal x $2 { play(d2, w); }", 3),
             ("x $99999999999999999999;", usize::MAX),
         ] {
-            let program = qrace_control_qasm::parse(text).expect("a program that parses");
+            let program = qrace_control::qasm::parse(text).expect("a program that parses");
 
             assert_eq!(count_hardware_qubits(&program), Ok(count), "{text}");
         }

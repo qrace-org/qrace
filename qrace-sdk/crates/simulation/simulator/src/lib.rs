@@ -23,13 +23,13 @@
 //! use qrace_sdk_simulator::{SimulationOptions, simulate};
 //!
 //! let bell = "qubit[2] q; bit[2] c; h q[0]; cx q[0], q[1]; c = measure q;";
-//! let program = qrace_control_qasm::parse(bell)?;
+//! let program = qrace_control::qasm::parse(bell)?;
 //! let options = SimulationOptions { shots: 1000, seed: Some(7), ..SimulationOptions::default() };
 //!
 //! let result = simulate(&program, &options)?;
 //!
 //! assert_eq!(result.counts.keys().collect::<Vec<_>>(), ["00", "11"]);
-//! # Ok::<(), qrace_control_error::Error>(())
+//! # Ok::<(), qrace_control::Error>(())
 //! ```
 
 mod counts;

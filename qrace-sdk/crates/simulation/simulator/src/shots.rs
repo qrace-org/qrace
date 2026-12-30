@@ -16,8 +16,8 @@
 
 use std::collections::BTreeSet;
 
-use qrace_control_error::Result;
-use qrace_control_qasm::ast::Program;
+use qrace_control::Result;
+use qrace_control::qasm::ast::Program;
 use qrace_sdk_evaluator::{
     Condition, Device, Evaluation, Gate, Instruction, Registers, Runner, get_size,
 };
@@ -272,7 +272,7 @@ mod tests {
     const SHOTS: u64 = 4000;
 
     fn evaluate(text: &str) -> Evaluation {
-        let program = qrace_control_qasm::parse(text).expect("a program that parses");
+        let program = qrace_control::qasm::parse(text).expect("a program that parses");
         qrace_sdk_evaluator::evaluate(&program).expect("a program that evaluates")
     }
 

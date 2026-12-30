@@ -12,8 +12,8 @@
 
 //! Instructions changed one by one: undone, controlled, or put on other qubits.
 
-use qrace_control_error::{Error, ErrorKind, Result};
-use qrace_control_gates::one_qubit;
+use qrace_control::gates::one_qubit;
+use qrace_control::{Error, ErrorKind, Result};
 use qrace_sdk_evaluator::{Branch, Condition, Gate, Instruction, Operation, STANDARD_GATES};
 
 use crate::writing::is_standard;

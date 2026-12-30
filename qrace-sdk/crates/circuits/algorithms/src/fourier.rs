@@ -14,7 +14,7 @@
 
 use std::f64::consts::PI;
 
-use qrace_control_error::{Error, ErrorKind, Result};
+use qrace_control::{Error, ErrorKind, Result};
 use qrace_sdk_circuit::QuantumCircuit;
 
 /// The gates of a transform grow as the square of its qubits: these have half a million.

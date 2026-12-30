@@ -13,11 +13,11 @@
 //! Arrays: `array[int, 2, 2] name = {{1, 2}, {3, 4}};`
 
 use num_complex::Complex64;
-use qrace_control_error::{Error, Result};
-use qrace_control_qasm::ast::{
+use qrace_control::qasm::ast::{
     self, AssignmentOperator, ClassicalType, Expression, ExpressionKind, Identifier, IndexElement,
     IndexItem,
 };
+use qrace_control::{Error, Result};
 
 use crate::arrays::{Array, Part};
 use crate::errors::{get_invalid, get_unsupported};

@@ -15,11 +15,11 @@
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
-use qrace_control_error::{Error, Result};
-use qrace_control_qasm::ast::{
+use qrace_control::qasm::ast::{
     Expression, ExpressionKind, GateModifierName, Identifier, IndexElement, IndexItem,
     IndexedIdentifier, Measurement, Operand, QuantumGateModifier, Span,
 };
+use qrace_control::{Error, Result};
 
 use crate::errors::{get_invalid, get_unsupported};
 use crate::evaluation::{Gate, Instruction, get_names, get_size};

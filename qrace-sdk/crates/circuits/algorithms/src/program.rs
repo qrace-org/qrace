@@ -12,7 +12,7 @@
 
 //! A circuit written as a program, where that is shorter than calling its methods.
 
-use qrace_control_error::Result;
+use qrace_control::Result;
 use qrace_sdk_circuit::QuantumCircuit;
 
 const HEADER: &str = "OPENQASM 3.0;\ninclude \"stdgates.inc\";\n";

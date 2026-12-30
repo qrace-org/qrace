@@ -17,7 +17,7 @@
 
 use std::collections::BTreeMap;
 
-use qrace_control_error::Result;
+use qrace_control::Result;
 use qrace_sdk_evaluator::Instruction;
 
 use crate::circuit::QuantumCircuit;

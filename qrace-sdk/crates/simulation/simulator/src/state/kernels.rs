@@ -217,7 +217,7 @@ fn add_up_ones(amplitudes: &[Complex64], start: usize, qubit: usize) -> f64 {
 
 #[cfg(test)]
 mod tests {
-    use qrace_control_gates::one_qubit::get_matrix;
+    use qrace_control::gates::one_qubit::get_matrix;
 
     use super::*;
 

@@ -10,10 +10,7 @@ repository.workspace = true
 qrace-sdk-circuit.workspace = true
 qrace-sdk-evaluator.workspace = true
 num-complex.workspace = true
-qrace-control-error.workspace = true
-qrace-control-gates.workspace = true
-qrace-control-qasm.workspace = true
-qrace-control-schedule.workspace = true
+qrace-control.workspace = true
 
 [lints]
 workspace = true

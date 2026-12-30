@@ -12,7 +12,7 @@
 
 //! The transpiler as a caller uses it.
 
-use qrace_control_error::{Error, ErrorKind, Result};
+use qrace_control::{Error, ErrorKind, Result};
 use qrace_sdk_circuit::{QuantumCircuit, Register};
 use qrace_sdk_evaluator::Evaluation;
 
