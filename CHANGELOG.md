@@ -15,6 +15,8 @@ The first release, 2027.1.0. It has been tried on simulated instruments only.
   circuits for search, phase estimation and arithmetic.
 - **qrace-sdk** fits a circuit to a device and sends it to a backend as a job, with a token of tergite-frontend or with a
   key of one's own.
+- **qrace-sdk** gives a job's counts, the bits of each shot, points in the IQ plane or the raw signal, by Qiskit's
+  measurement levels, and saves and reads all that the backend kept of the job.
 - **qrace-control** compiles OpenQASM 3 with OpenPulse for Qblox clusters, runs it and works out its outputs, and sets the
   currents and voltages of Qblox SPI racks.
 - **qrace-control**: `qrace-twin` simulates a chip behind emulated instruments, so that all of qrace runs without hardware.
@@ -22,6 +24,8 @@ The first release, 2027.1.0. It has been tried on simulated instruments only.
   `qrace-backend` starts from.
 - **qrace-backend** runs jobs on one or more devices with bookings, a queue and recalibration on a schedule or by recipe,
   for tergite-frontend or for clients with registered keys.
+- **qrace-backend** runs jobs at `meas_level` 0, 1 and 2, and keeps all that a job measured in a `.npz` file, which numpy
+  opens.
 - All libraries work in Python, JavaScript and TypeScript, Java, C#, C++, Go, R, Swift, Dart, Ruby, Rust and C, with
   [the same capabilities](./docs/src/languages.md).
 - The command `qrace` draws, runs and formats circuits and starts the other components, with help, a manual and
