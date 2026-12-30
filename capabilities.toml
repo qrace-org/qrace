@@ -208,5 +208,21 @@ r = "a circuit fitted to a backend is run on it"
 ruby = "a circuit fitted to a backend is run on it"
 
 [[qrace-sdk]]
+does = "Get the bits of each shot of a job"
+test = "the bits of each shot come in order"
+
+[[qrace-sdk]]
+does = "Get the points in the IQ plane that a job measured"
+test = "the points of each measured bit are read"
+
+[[qrace-sdk]]
+does = "Get the raw signal that a job measured"
+test = "the signal is read"
+
+[[qrace-sdk]]
+does = "Save all that a job measured to a file, and read it"
+test = "the data of a job are saved and read"
+
+[[qrace-sdk]]
 does = "Send jobs with a key of one's own"
 test = "a client with a key sends jobs for its users"

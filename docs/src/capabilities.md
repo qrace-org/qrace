@@ -23,6 +23,10 @@ Each of the ten languages does all of the following, and a test in each language
 - Search with Grover's algorithm
 - Add and multiply numbers
 - Fit a circuit to a backend, run it there and count
+- Get the bits of each shot of a job
+- Get the points in the IQ plane that a job measured
+- Get the raw signal that a job measured
+- Save all that a job measured to a file, and read it
 - Send jobs with a key of one's own
 
 ## qrace-control and qrace-twin: pulses
