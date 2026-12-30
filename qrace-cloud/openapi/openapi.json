@@ -3772,9 +3772,102 @@
           }
         }
       },
+      "CalibratedCoupler": {
+        "type": "object",
+        "description": "The values of a coupler, as the API describes them. They are passed on as they come.",
+        "properties": {
+          "control_qubit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "full_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The names of its qubits, joined by an underscore."
+          },
+          "id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The number in the name."
+          },
+          "short_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its name, such as `u0`."
+          },
+          "target_qubit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": {
+          "$ref": "#/components/schemas/FoundValue",
+          "description": "Each value by its name, such as `cz_pulse_amplitude`."
+        }
+      },
+      "CalibratedPart": {
+        "type": "object",
+        "description": "The values of a qubit or a readout resonator, as the API describes them. They are passed on as they come.",
+        "properties": {
+          "id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The number in the name."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The name of the qubit, as in the device's `qubit_ids`."
+          }
+        },
+        "additionalProperties": {
+          "$ref": "#/components/schemas/FoundValue",
+          "description": "Each value by its name, such as `frequency`, `t1_decoherence` or `readout_assignment_error`."
+        }
+      },
+      "CalibratedValue": {
+        "type": "object",
+        "description": "A value that a calibration found.",
+        "required": [
+          "value",
+          "unit"
+        ],
+        "properties": {
+          "date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When it was found, in ISO 8601."
+          },
+          "unit": {
+            "type": "string",
+            "description": "The unit, such as `Hz`, or nothing."
+          },
+          "value": {
+            "description": "A number, or a text such as that of `pulse_type`."
+          }
+        }
+      },
       "Calibration": {
         "type": "object",
-        "description": "What the last calibration of a device found. Each value is an object with `value`, `unit` and `date`.",
+        "description": "What the last calibration of a device found.",
         "required": [
           "name",
           "version",
@@ -3788,7 +3881,7 @@
               "null"
             ],
             "items": {
-              "type": "object"
+              "$ref": "#/components/schemas/CalibratedCoupler"
             },
             "description": "The values of each coupler, in no promised order: `short_name` says which it is."
           },
@@ -3803,7 +3896,7 @@
           "qubits": {
             "type": "array",
             "items": {
-              "type": "object"
+              "$ref": "#/components/schemas/CalibratedPart"
             },
             "description": "The values of each qubit, in no promised order: `name` says which it is. There may be more than the device has in\n`qubit_ids`."
           },
@@ -3813,7 +3906,7 @@
               "null"
             ],
             "items": {
-              "type": "object"
+              "$ref": "#/components/schemas/CalibratedPart"
             },
             "description": "The values of each readout resonator, in no promised order: `name` says which it is."
           },
@@ -4172,6 +4265,17 @@
             }
           }
         }
+      },
+      "FoundValue": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/CalibratedValue",
+            "description": "A value, or nothing where the calibration has none."
+          },
+          {
+            "type": "null"
+          }
+        ]
       },
       "Health": {
         "type": "object",
@@ -5783,6 +5887,16 @@
                 "type": "null"
               }
             ]
+          },
+          "qubit_ids": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "The names of its qubits: a circuit's qubit 0 is the first."
           },
           "version": {
             "type": "string"

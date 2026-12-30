@@ -84,7 +84,10 @@ async fn a_program_with_any_token_reads_the_devices_and_calibrations() {
     let token = ada.create_token(project.as_str()).await;
     let calibration = json!({
         "name": "loke", "version": "1.2.3", "last_calibrated": "2027-01-01T00:00:00Z",
-        "qubits": [{"name": "q0", "frequency": {"value": 4.5e9, "unit": "Hz", "date": null}}],
+        "qubits": [
+            {"name": "q1", "id": 1, "pulse_type": {"value": "DRAG", "unit": "", "date": null}, "later": 7},
+            {"name": "q0", "frequency": {"value": 4.5e9, "unit": "Hz", "date": null}, "index": null},
+        ],
         "discriminators": {"lda": {}},
     });
     let mut events = Socket::open(address, "ws", "loke").await.unwrap();
@@ -98,11 +101,10 @@ async fn a_program_with_any_token_reads_the_devices_and_calibrations() {
         .get_with(&token, "/api/v1/calibrations/loke")
         .await;
 
-    assert_eq!(devices.json()["data"][0]["name"], "loke");
-    assert_eq!(
-        read.json()["qubits"][0]["frequency"]["value"],
-        calibration["qubits"][0]["frequency"]["value"]
-    );
+    let device = devices.json()["data"][0].clone();
+    assert_eq!(device["name"], "loke");
+    assert_eq!(device["qubit_ids"], json!(["q0", "q1"]));
+    assert_eq!(read.json()["qubits"], calibration["qubits"]);
     assert_eq!(read.json()["discriminators"], json!({"lda": {}}));
 }
 
