@@ -64,7 +64,7 @@ qrace_cloud_download <- function(client, operation, arguments, file) {
   qrace_cloud_check(.Call(C_qrace_cloud_download, client, operation, arguments, file))
 }
 
-# The version of the library, such as `2027.1.0`. The library owns it: do not free it.
+# The version of the library. The library owns it: do not free it.
 qrace_cloud_get_version <- function() {
   qrace_cloud_check(.Call(C_qrace_cloud_get_version))
 }

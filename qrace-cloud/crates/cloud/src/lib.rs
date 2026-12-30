@@ -13,7 +13,10 @@
 //! Shares quantum devices over the internet.
 //!
 //! Backends connect to a cloud and offer their devices; people sign in to it and send them jobs. [`Cloud`] is all of it,
-//! started from a [`Config`]; the program `qrace-cloud` does no more than that.
+//! started from a [`Config`]. [`blocking`] is it for a program that is not asynchronous, and [`program`] the command line.
+
+pub mod blocking;
+pub mod program;
 
 mod addresses;
 mod config;

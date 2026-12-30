@@ -121,7 +121,7 @@ inline void download(
     check(::qrace_cloud_download(client_native, operation_native, arguments_native, file_native));
 }
 
-/// The version of the library, such as `2027.1.0`. The library owns it: do not free it.
+/// The version of the library. The library owns it: do not free it.
 inline std::optional<std::string> get_version() {
     const auto returned = ::qrace_cloud_get_version();
     return from_native<std::optional<std::string>>(returned);

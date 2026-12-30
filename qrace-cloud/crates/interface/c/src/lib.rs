@@ -36,7 +36,7 @@ const VERSION: &CStr =
         Err(_) => panic!("a version has no zero byte"),
     };
 
-/// The version of the library, such as `2027.1.0`. The library owns it: do not free it.
+/// The version of the library. The library owns it: do not free it.
 #[unsafe(no_mangle)]
 pub extern "C" fn qrace_cloud_get_version() -> *const c_char {
     VERSION.as_ptr()

@@ -82,7 +82,7 @@ public static unsafe class QraceCloudApi
     }
 
     /// <summary>
-    /// The version of the library, such as `2027.1.0`. The library owns it: do not free it.
+    /// The version of the library. The library owns it: do not free it.
     /// </summary>
     public static string? GetVersion()
     {

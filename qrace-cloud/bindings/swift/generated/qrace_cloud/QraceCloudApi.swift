@@ -96,7 +96,7 @@ extension QraceCloudLayer {
         try check(qrace_cloud_download(clientNative, operationNative, argumentsNative, fileNative))
     }
 
-    /// The version of the library, such as `2027.1.0`. The library owns it: do not free it.
+    /// The version of the library. The library owns it: do not free it.
     static func getVersion() -> String? {
         let returnedNative = qrace_cloud_get_version()
         return readText(returnedNative)

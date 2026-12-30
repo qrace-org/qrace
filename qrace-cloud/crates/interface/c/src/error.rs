@@ -125,9 +125,10 @@ impl From<ConfigError> for Failure {
 impl From<StartError> for Failure {
     fn from(error: StartError) -> Self {
         let status = match error {
-            StartError::Database(_) | StartError::Accounts(_) | StartError::Listen(..) => {
-                QraceCloudStatus::QRACE_CLOUD_UNAVAILABLE
-            }
+            StartError::Database(_)
+            | StartError::Accounts(_)
+            | StartError::Threads(_)
+            | StartError::Listen(..) => QraceCloudStatus::QRACE_CLOUD_UNAVAILABLE,
             StartError::Logins(_) | StartError::Devices(_) | StartError::Mail(_) => {
                 QraceCloudStatus::QRACE_CLOUD_INVALID_INPUT
             }
@@ -147,7 +148,7 @@ impl From<TokenError> for Failure {
                 QraceCloudStatus::QRACE_CLOUD_INVALID_INPUT
             }
             TokenError::ShutOut(_) => QraceCloudStatus::QRACE_CLOUD_FORBIDDEN,
-            TokenError::Accounts(_) | TokenError::Database(_) => {
+            TokenError::Threads(_) | TokenError::Accounts(_) | TokenError::Database(_) => {
                 QraceCloudStatus::QRACE_CLOUD_UNAVAILABLE
             }
         };

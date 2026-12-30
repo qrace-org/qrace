@@ -94,7 +94,7 @@ public final class QraceCloudApi {
     }
 
     /**
-     * The version of the library, such as `2027.1.0`. The library owns it: do not free it.
+     * The version of the library. The library owns it: do not free it.
      */
     public static String getVersion() {
         return Memory.readText(Native.qrace_cloud_get_version());

@@ -67,7 +67,7 @@ typedef struct QraceCloudServer QraceCloudServer;
 extern "C" {
 #endif // __cplusplus
 
-// The version of the library, such as `2027.1.0`. The library owns it: do not free it.
+// The version of the library. The library owns it: do not free it.
 const char *qrace_cloud_get_version(void);
 
 // Makes ready to ask the cloud at an address, such as `https://cloud.example.com`. Nothing is asked yet.

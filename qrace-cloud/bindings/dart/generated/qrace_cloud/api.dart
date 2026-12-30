@@ -137,7 +137,7 @@ void _download(int clientAddress, String? operation, String? arguments, String? 
   }
 }
 
-/// The version of the library, such as `2027.1.0`. The library owns it: do not free it.
+/// The version of the library. The library owns it: do not free it.
 String? getVersion() {
   return runNow([], () => _getVersion());
 }

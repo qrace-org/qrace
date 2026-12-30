@@ -154,6 +154,8 @@ pub enum StartError {
     /// The folder of its files cannot be used.
     #[error("server.folder: {0}")]
     Files(JobError),
+    #[error("the threads of the cloud: {0}")]
+    Threads(std::io::Error),
     #[error("cannot serve on {0}: {1}")]
     Listen(SocketAddr, std::io::Error),
 }

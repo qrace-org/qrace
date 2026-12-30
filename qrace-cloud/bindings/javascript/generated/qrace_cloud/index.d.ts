@@ -117,7 +117,7 @@ export declare function createToken(config: string | null, email: string | null,
 export declare function download(client: QraceCloudClient | null, operation: string | null, arguments_: string | null, file: string | null): Promise<void>;
 
 /**
- * The version of the library, such as `2027.1.0`. The library owns it: do not free it.
+ * The version of the library. The library owns it: do not free it.
  */
 export declare function getVersion(): string | null;
 

@@ -15,7 +15,6 @@ crate-type = ["cdylib", "staticlib", "rlib"]
 qrace-cloud.workspace = true
 qrace-cloud-client.workspace = true
 serde_json.workspace = true
-tokio.workspace = true
 
 [dev-dependencies]
 cbindgen.workspace = true

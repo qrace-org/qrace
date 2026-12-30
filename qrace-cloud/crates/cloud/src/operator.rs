@@ -40,6 +40,8 @@ pub enum TokenError {
     Lifetime(u32),
     #[error("{0} is shut out")]
     ShutOut(String),
+    #[error("the threads of the cloud: {0}")]
+    Threads(std::io::Error),
     #[error(transparent)]
     Accounts(#[from] AccountError),
     #[error(transparent)]
