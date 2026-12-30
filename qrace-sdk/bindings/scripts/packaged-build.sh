@@ -44,7 +44,9 @@ build_crate() {
         # Some calls to glibc go to old_glibc.c, which asks for functions that 2.34 has too.
         glibc_dir=$(mktemp -d)
         trap 'rm -rf "$glibc_dir"' EXIT
-        cc -O2 -fPIC -c "$repository_dir/bindings/scripts/old_glibc.c" -o "$glibc_dir/old_glibc.o"
+        # A guard of its stack would be a symbol of the loader's on arm64, which the linker of a program is not given.
+        cc -O2 -fPIC -fno-stack-protector -c "$repository_dir/bindings/scripts/old_glibc.c" \
+            -o "$glibc_dir/old_glibc.o"
         set -- "$@" -C "link-arg=$glibc_dir/old_glibc.o" -C link-arg=-Wl,--wrap=hypot \
             -C link-arg=-Wl,--wrap=__isoc23_strtol -C link-arg=-Wl,--wrap=__isoc23_sscanf
     fi
