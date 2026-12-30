@@ -41,7 +41,16 @@ pub struct DeviceConfig {
 /// How many changes may wait for one who watches.
 const MAX_UNSEEN: usize = 256;
 /// The fields of [`Device`] that the cloud decides, whatever the backend says of them.
-const OWN_FIELDS: [&str; 3] = ["is_online", "last_online", "is_switched_off"];
+const OWN_FIELDS: [&str; 4] = [
+    "is_online",
+    "last_online",
+    "is_switched_off",
+    "waiting_jobs",
+];
+/// Each device, with the jobs that have been sent to it and have not started. One whose circuits have not come waits for them,
+/// and not for the device.
+const SELECT: &str = "SELECT devices.*, (SELECT COUNT(*) FROM jobs WHERE jobs.device = devices.name \
+     AND status = 'pending' AND delivery <> 'awaited') AS waiting_jobs FROM devices WHERE properties IS NOT NULL";
 
 /// A device.
 #[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
@@ -54,6 +63,8 @@ pub struct Device {
     pub last_online: Option<DateTime<Utc>>,
     /// Whether its operators have switched it off.
     pub is_switched_off: bool,
+    /// How many jobs from this cloud wait for it. It may have others, of its own.
+    pub waiting_jobs: i64,
 }
 
 /// The devices that a cloud is configured with, and what its database knows of them.
@@ -117,7 +128,8 @@ impl Devices {
     ///
     /// Fails if the database does.
     pub async fn list(&self, is_linked: impl Fn(&str) -> bool) -> Result<Vec<Device>, DeviceError> {
-        let rows = sqlx::query("SELECT * FROM devices WHERE properties IS NOT NULL ORDER BY name")
+        let statement = format!("{SELECT} ORDER BY name");
+        let rows = sqlx::query(sqlx::AssertSqlSafe(statement))
             .fetch_all(self.db.pool())
             .await?;
         let mut devices = Vec::new();
@@ -140,7 +152,8 @@ impl Devices {
         name: &str,
         is_linked: impl Fn(&str) -> bool,
     ) -> Result<Device, DeviceError> {
-        let row = sqlx::query("SELECT * FROM devices WHERE name = $1 AND properties IS NOT NULL")
+        let statement = format!("{SELECT} AND name = $1");
+        let row = sqlx::query(sqlx::AssertSqlSafe(statement))
             .bind(name)
             .fetch_optional(self.db.pool())
             .await?;
@@ -285,6 +298,7 @@ fn read_device(row: &AnyRow, is_linked: impl Fn(&str) -> bool) -> Result<Device,
         is_online,
         last_online: last_online.filter(|_| !is_online).map(from_millis),
         is_switched_off,
+        waiting_jobs: row.try_get("waiting_jobs")?,
     })
 }
 

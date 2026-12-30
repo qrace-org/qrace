@@ -3895,7 +3895,8 @@
             "type": "object",
             "required": [
               "is_online",
-              "is_switched_off"
+              "is_switched_off",
+              "waiting_jobs"
             ],
             "properties": {
               "is_online": {
@@ -3913,6 +3914,11 @@
                 ],
                 "format": "date-time",
                 "description": "When it last did, if it does not now."
+              },
+              "waiting_jobs": {
+                "type": "integer",
+                "format": "int64",
+                "description": "How many jobs from this cloud wait for it. It may have others, of its own."
               }
             }
           }
@@ -4688,7 +4694,8 @@
                   "type": "object",
                   "required": [
                     "is_online",
-                    "is_switched_off"
+                    "is_switched_off",
+                    "waiting_jobs"
                   ],
                   "properties": {
                     "is_online": {
@@ -4706,6 +4713,11 @@
                       ],
                       "format": "date-time",
                       "description": "When it last did, if it does not now."
+                    },
+                    "waiting_jobs": {
+                      "type": "integer",
+                      "format": "int64",
+                      "description": "How many jobs from this cloud wait for it. It may have others, of its own."
                     }
                   }
                 }

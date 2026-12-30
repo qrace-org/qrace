@@ -559,6 +559,24 @@ async fn a_job_is_seen_by_its_user_and_administrators_only() {
 }
 
 #[tokio::test]
+async fn a_device_says_how_many_jobs_wait_for_it() {
+    let mut lab = Lab::start("").await;
+    let mut link = lab.open_link().await;
+    lab.create_job().await;
+    let running = lab.deliver_job(&mut link).await;
+    lab.tell(&running, "executing", json!({})).await;
+    for _ in 0..2 {
+        lab.deliver_job(&mut link).await;
+    }
+
+    let listed = lab.get("/api/v1/devices").await["data"][0].clone();
+    let alone = lab.get("/api/v1/devices/loke").await;
+
+    assert_eq!(listed["waiting_jobs"], 2);
+    assert_eq!(alone, listed);
+}
+
+#[tokio::test]
 async fn a_list_says_what_the_circuits_of_each_job_are() {
     let lab = Lab::start("").await;
     let mut link = lab.open_link().await;
