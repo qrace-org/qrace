@@ -3193,6 +3193,35 @@
         }
       }
     },
+    "/token-rules": {
+      "get": {
+        "tags": [
+          "tokens"
+        ],
+        "summary": "Gets what the cloud allows in a token.",
+        "operationId": "get_token_rules",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenRules"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/tokens": {
       "get": {
         "tags": [
@@ -6264,6 +6293,21 @@
           },
           "title": {
             "type": "string"
+          }
+        }
+      },
+      "TokenRules": {
+        "type": "object",
+        "description": "What the cloud allows in a token.",
+        "required": [
+          "max_days"
+        ],
+        "properties": {
+          "max_days": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The most days that one may live.",
+            "minimum": 0
           }
         }
       },

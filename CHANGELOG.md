@@ -44,6 +44,7 @@ The first release, 2027.1.0.
 - **qrace-cloud**: `qrace cloud sign-in` prints an address that signs a browser in without a provider, for trying the pages on
   one's own computer.
 - **qrace-cloud** tells whoever has the id of a project its name, so that they see what they ask to join.
+- **qrace-cloud** tells the longest life of a token at `/api/v1/token-rules`, before one is asked for.
 - **qrace-cloud** takes jobs only for chips that are online, and says of another that it is not available now.
 - All libraries work in Python, JavaScript and TypeScript, Java, C#, C++, Go, R, Swift, Dart, Ruby, Rust and C, with
   [the same capabilities](./docs/src/languages.md).

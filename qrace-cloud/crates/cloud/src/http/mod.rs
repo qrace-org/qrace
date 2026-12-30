@@ -409,6 +409,7 @@ fn list_routes() -> OpenApiRouter<Arc<Shared>> {
         .routes(routes!(projects::remove_member))
         .routes(routes!(tokens::list_tokens, tokens::create_token))
         .routes(routes!(tokens::delete_token))
+        .routes(routes!(tokens::get_token_rules))
         .routes(routes!(devices::list_devices))
         .routes(routes!(devices::get_device))
         .routes(routes!(devices::get_calibration))
