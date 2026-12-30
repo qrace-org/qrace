@@ -49,3 +49,12 @@ Each of the ten languages does all of the following, and a test in each language
 - Run chosen steps in a chosen order
 - Go on from what an earlier session found
 - Analyse a recorded dataset without an instrument
+
+## qrace-cloud: devices shared over the internet
+
+- Ask a cloud for anything that its API does
+- Write what a cloud gives into a file, such as all that a job measured
+- Say what a cloud refuses, and why
+- List what a cloud can be asked
+- Start a cloud of one's own, and stop it
+- Make a token for someone without a login

@@ -12,7 +12,7 @@
 
 """Tests of the check that every language does what a component does."""
 
-from check_capabilities import TEST_PATTERNS, check_capabilities, write_page
+from check_capabilities import COMPONENT_NAMES, TEST_PATTERNS, check_capabilities, write_page
 from tests.utils.repository import write_files
 
 # A test of the same name, as each language writes it.
@@ -77,6 +77,6 @@ def test_an_empty_list_is_said(tmp_path):
 
 
 def test_the_documentation_lists_what_each_component_does():
-    components = {name: [{"does": f"Use {name}"}] for name in ("qrace-control", "qrace-sdk", "qrace-tuner")}
+    components = {name: [{"does": f"Use {name}"}] for name in COMPONENT_NAMES}
     page = write_page(components)
     assert "## qrace-tuner: calibration\n\n- Use qrace-tuner\n" in page

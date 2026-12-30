@@ -31,6 +31,7 @@ COMPONENT_NAMES = {
     "qrace-sdk": "qrace-sdk: circuits",
     "qrace-control": "qrace-control and qrace-twin: pulses",
     "qrace-tuner": "qrace-tuner: calibration",
+    "qrace-cloud": "qrace-cloud: devices shared over the internet",
 }
 
 # How each language writes a test: the first group that matches is its name.
