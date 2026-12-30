@@ -19,4 +19,5 @@ mod logins;
 mod openapi;
 mod operator;
 mod server;
+mod upkeep;
 mod utils;

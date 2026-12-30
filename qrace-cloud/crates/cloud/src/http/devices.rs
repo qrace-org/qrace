@@ -18,7 +18,7 @@ use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::header;
 use axum::response::IntoResponse;
-use qrace_cloud_devices::{Calibration, Device};
+use qrace_cloud_devices::{Answer, Calibration, Device, Request};
 
 use super::Shared;
 use super::caller::SignedIn;
@@ -101,4 +101,18 @@ pub async fn get_public_key(
     let key = shared.links.key().ok_or(ApiError::NotFound("such key"))?;
     let kind = [(header::CONTENT_TYPE, "application/x-pem-file")];
     Ok((kind, key.public_pem().to_owned()))
+}
+
+impl Shared {
+    /// Asks something of a device that this cloud has, for someone.
+    pub async fn ask_device(
+        &self,
+        name: &str,
+        asker: &SignedIn,
+        request: Request,
+    ) -> Result<Answer, ApiError> {
+        // Only to see that there is such a device.
+        self.devices.get(name, |_| false).await?;
+        Ok(self.links.ask(name, &asker.to_asker(), request).await?)
+    }
 }

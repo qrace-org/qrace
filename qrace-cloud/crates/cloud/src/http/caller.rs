@@ -18,6 +18,8 @@ use axum::extract::FromRequestParts;
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, Method, header};
 use qrace_cloud_accounts::User;
+use qrace_cloud_devices::Asker;
+use uuid::Uuid;
 
 use super::Shared;
 use super::cookies::{SESSION, find_cookie};
@@ -50,6 +52,41 @@ pub struct Admin(pub User);
 /// A user in their browser.
 #[derive(Debug, Clone)]
 pub struct Browser(pub User);
+
+impl SignedIn {
+    /// Whether they are an administrator, and not a program with the token of a project, which does not act as one.
+    pub fn acts_as_admin(&self) -> bool {
+        self.user.is_admin && self.project_id.is_none()
+    }
+
+    /// The user, as a device is told of them.
+    pub fn to_asker(&self) -> Asker {
+        Asker {
+            user_id: self.user.id.clone(),
+            is_admin: self.acts_as_admin(),
+        }
+    }
+}
+
+impl From<Caller> for SignedIn {
+    fn from(caller: Caller) -> Self {
+        Self {
+            user: caller.user,
+            project_id: None,
+            is_browser: caller.is_browser,
+        }
+    }
+}
+
+impl From<Admin> for SignedIn {
+    fn from(Admin(user): Admin) -> Self {
+        Self {
+            user,
+            project_id: None,
+            is_browser: false,
+        }
+    }
+}
 
 impl FromRequestParts<Arc<Shared>> for SignedIn {
     type Rejection = ApiError;
@@ -133,6 +170,11 @@ pub fn find_token(headers: &HeaderMap) -> Option<&str> {
     let value = headers.get(header::AUTHORIZATION)?.to_str().ok()?;
     let (scheme, token) = value.split_once(' ')?;
     scheme.eq_ignore_ascii_case("bearer").then(|| token.trim())
+}
+
+/// Reads an id in a path. Something else names nothing, and is not to be passed on to a device.
+pub fn read_id(id: &str, what: &'static str) -> Result<Uuid, ApiError> {
+    id.parse().map_err(|_| ApiError::NotFound(what))
 }
 
 /// Refuses a change that a page of another site has the browser ask for, which sends the cookie along.

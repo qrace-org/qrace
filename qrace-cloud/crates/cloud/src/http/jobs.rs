@@ -152,23 +152,12 @@ impl Shared {
         let is_own = job.user_id.as_ref() == Some(&signed_in.user.id);
         let is_visible = match &signed_in.project_id {
             Some(project_id) => is_own && job.project_id.as_ref() == Some(project_id),
-            None => is_own || signed_in.user.is_admin,
+            None => is_own || signed_in.acts_as_admin(),
         };
         if is_visible {
             Ok(job)
         } else {
             Err(ApiError::NotFound("such job"))
-        }
-    }
-}
-
-impl SignedIn {
-    /// The user, as a device is told of them.
-    fn to_asker(&self) -> Asker {
-        Asker {
-            user_id: self.user.id.clone(),
-            // A program with the token of a project does not act as an administrator.
-            is_admin: self.user.is_admin && self.project_id.is_none(),
         }
     }
 }
@@ -187,7 +176,7 @@ pub async fn list_jobs(
     Query(which): Query<Which>,
     part: Part,
 ) -> Result<Json<Page<Job>>, ApiError> {
-    if which.all && !(signed_in.user.is_admin && signed_in.project_id.is_none()) {
+    if which.all && !signed_in.acts_as_admin() {
         return Err(ApiError::Forbidden(
             "only an administrator may list the jobs of all".to_owned(),
         ));

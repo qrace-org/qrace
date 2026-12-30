@@ -184,6 +184,22 @@ impl Projects {
         Ok(project)
     }
 
+    /// Whether a user may run jobs for any project.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the database does.
+    pub async fn has_time(&self, user: &User) -> Result<bool, AccountError> {
+        let count: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM projects JOIN project_members ON project_id = projects.id \
+             WHERE user_id = $1 AND is_active = 1 AND qpu_us > 0",
+        )
+        .bind(&user.id)
+        .fetch_one(self.db.pool())
+        .await?;
+        Ok(count > 0)
+    }
+
     /// Takes the time that a job ran from what its project has left, in the transaction that notes the job.
     ///
     /// # Errors

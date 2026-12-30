@@ -62,6 +62,16 @@ Any step may break off, so each may be done twice without harm:
 People see their own jobs, and an administrator sees all. The token of a project shows its user's jobs of that project.
 Whoever deletes a job deletes it at its device too. The files are in the folder `jobs` of `server.folder`.
 
+## Bookings and upkeep
+
+A backend keeps the bookings of its device, and its rules hold; the cloud passes on who asks. Only someone with a project
+that has time left may book, or anyone who can sign in could keep a device from the others. Everyone sees when a device is
+booked, and only the one who booked it and administrators see by whom.
+
+Administrators switch a device off and on, and say when it is calibrated. Each is noted in the table `audit`.
+
+All of this needs the device to have a link: what cannot be asked now is refused, and does not wait.
+
 ## Safe on the open internet
 
 - **Encrypted, or on one machine only.** A cloud whose address is without `https` refuses to listen to other machines. A

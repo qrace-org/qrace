@@ -15,6 +15,7 @@
 mod auth;
 mod backends;
 mod body;
+mod bookings;
 mod caller;
 mod cookies;
 mod devices;
@@ -23,6 +24,7 @@ mod jobs;
 mod page;
 mod projects;
 mod tokens;
+mod upkeep;
 mod uploads;
 mod users;
 
@@ -308,6 +310,18 @@ fn list_routes() -> OpenApiRouter<Arc<Shared>> {
         .routes(routes!(devices::get_device))
         .routes(routes!(devices::get_calibration))
         .routes(routes!(devices::get_public_key))
+        .routes(routes!(bookings::list_bookings, bookings::create_booking))
+        .routes(routes!(bookings::cancel_booking))
+        .routes(routes!(bookings::get_booking_rules))
+        .routes(routes!(upkeep::switch_device))
+        .routes(routes!(upkeep::list_recalibrations))
+        .routes(routes!(
+            upkeep::schedule_recalibration,
+            upkeep::stop_recalibration
+        ))
+        .routes(routes!(upkeep::cancel_recalibration))
+        .routes(routes!(upkeep::list_recipes))
+        .routes(routes!(upkeep::run_recipe))
         .routes(routes!(jobs::list_jobs, jobs::create_job))
         .routes(routes!(jobs::get_job, jobs::delete_job))
         .routes(routes!(jobs::cancel_job))
