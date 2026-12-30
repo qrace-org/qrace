@@ -13,7 +13,7 @@
 # Generated from the abi.json of qrace_cloud by qrace-control-bindgen. Do not edit.
 
 # The version of the library this was generated from.
-QRACE_CLOUD_VERSION <- "2027.1.0-rc.4"
+QRACE_CLOUD_VERSION <- "2027.1.0-rc.5"
 
 # Gives back what a call gave, or stops if it failed.
 qrace_cloud_check <- function(result) {

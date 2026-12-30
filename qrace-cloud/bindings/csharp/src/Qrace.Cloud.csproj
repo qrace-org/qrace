@@ -11,7 +11,7 @@
 
   <PropertyGroup>
     <PackageId>Qrace.Cloud</PackageId>
-    <Version>2027.1.0-rc.4</Version>
+    <Version>2027.1.0-rc.5</Version>
     <Authors>Chalmers Next Labs AB</Authors>
     <Description>Asks a cloud of qrace for its devices, bookings, projects and jobs, and runs a cloud of one's own.</Description>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>

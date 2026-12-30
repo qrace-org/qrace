@@ -40,7 +40,7 @@ test("The backends are listed with what they are", {
   stopifnot(identical(vapply(backends, function(listed) listed$is_online, NA), c(TRUE, FALSE)))
   simulator <- backends[[1]]
   stopifnot(simulator$num_qubits == 3, simulator$is_simulator)
-  stopifnot(simulator$version == "2027.1.0-rc.4", simulator$description == "Three qubits in a row")
+  stopifnot(simulator$version == "2027.1.0-rc.5", simulator$description == "Three qubits in a row")
   stopifnot(identical(capture.output(print(simulator)), "<qrace backend sim_3q>"))
 })
 

@@ -32,7 +32,7 @@
 namespace qrace_cloud::generated {
 
 /// The version of the library this was generated from.
-inline constexpr const char* version = "2027.1.0-rc.4";
+inline constexpr const char* version = "2027.1.0-rc.5";
 
 inline void check(::QraceCloudStatus status) {
     if (status == 0) {

@@ -2610,7 +2610,7 @@
   "info": {
     "description": "Interfaces Quantum processor via REST API",
     "title": "qrace-backend",
-    "version": "v2027.1.0-rc.4"
+    "version": "v2027.1.0-rc.5"
   },
   "openapi": "3.1.0",
   "paths": {

@@ -16,7 +16,7 @@ import CQraceCloud
 
 extension QraceCloudLayer {
     /// The version of the library this was generated from.
-    static let version = "2027.1.0-rc.4"
+    static let version = "2027.1.0-rc.5"
 
     static func check(_ status: Int32) throws {
         if status == 0 {

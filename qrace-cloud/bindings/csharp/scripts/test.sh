@@ -36,7 +36,7 @@ export NUGET_PACKAGES="$work_dir/installed"
 export RestoreAdditionalProjectSources="$package_dir"
 
 dotnet new console --framework net8.0 --no-restore --output "$work_dir/program"
-dotnet add "$work_dir/program" package Qrace.Cloud --version 2027.1.0-rc.4
+dotnet add "$work_dir/program" package Qrace.Cloud --version 2027.1.0-rc.5
 
 # Builds a program with the installed package, into a folder.
 build_program() {

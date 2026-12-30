@@ -27,7 +27,7 @@ repositories {
 }
 
 dependencies {
-    testImplementation("io.github.qrace-org:qrace-cloud:2027.1.0-rc.4")
+    testImplementation("io.github.qrace-org:qrace-cloud:2027.1.0-rc.5")
     testImplementation("org.junit.jupiter:junit-jupiter:$junitVersion")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:$junitVersion")
 }

@@ -4,7 +4,7 @@ The package `cloud` of qrace's Go module. It asks a cloud for its devices, booki
 one's own. Circuits are sent with the package `qrace` of the same module.
 
 ```sh
-go get github.com/qrace-org/qrace-go@v0.2701.0-rc.4
+go get github.com/qrace-org/qrace-go@v0.2701.0-rc.5
 ```
 
 ```go,ignore
