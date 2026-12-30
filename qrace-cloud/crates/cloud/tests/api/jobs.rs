@@ -722,6 +722,10 @@ async fn the_statistics_tell_what_was_done_and_not_by_whom() {
     let times = json!({"execution": {"started": "2027-01-01T10:00:00Z", "finished": null}});
     let update = json!({"actual_duration": 1.5, "timestamps": times});
     lab.tell(&first, "successful", update).await;
+    lab.shared
+        .cloud
+        .run_sql("UPDATE jobs SET calibration_date = CASE WHEN status = 'successful' THEN '2027-01-01T09:00:00Z' ELSE 'Ada''s chip' END")
+        .await;
     let ada = lab.shared.sign_in("ada").await;
     let root = lab.shared.sign_in("root").await;
     let user = ada.get("/api/v1/me").await.json();
@@ -761,6 +765,8 @@ async fn the_statistics_tell_what_was_done_and_not_by_whom() {
         row["timestamps"]["execution"]["started"],
         "2027-01-01T10:00:00Z"
     );
+    assert_eq!(row["calibration_date"], "2027-01-01T09:00:00Z");
+    assert_eq!(all[1]["calibration_date"], Value::Null);
     assert_eq!(row["user"], all[1]["user"]);
     assert!(row["user"].is_string() && row["project"].is_string());
     let text = json!(all).to_string();

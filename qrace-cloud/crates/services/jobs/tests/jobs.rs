@@ -13,11 +13,15 @@
 //! The jobs of a database, as time goes by.
 
 use std::os::unix::fs::PermissionsExt;
+use std::sync::Arc;
 
 use chrono::TimeDelta;
 use qrace_cloud_accounts::Projects;
 use qrace_cloud_db::Db;
-use qrace_cloud_jobs::{Delivery, Job, JobError, JobFiles, JobStatus, Jobs, NewJob};
+use qrace_cloud_devices::Links;
+use qrace_cloud_jobs::{
+    Courier, Delivery, Job, JobError, JobFiles, JobShape, JobStatus, Jobs, NewJob,
+};
 use qrace_cloud_test_db::TestDatabase;
 
 /// A day less than nothing, so that what was done just now is long ago.
@@ -72,6 +76,22 @@ async fn nobody_else_on_the_machine_reads_the_files() {
             .mode();
         assert_eq!(mode & 0o777, 0o700, "{made}");
     }
+}
+
+#[tokio::test]
+async fn a_job_that_has_ended_takes_no_circuits() {
+    let (_database, jobs, project) = start().await;
+    let folder = tempfile::tempdir().unwrap();
+    let files = JobFiles::open(folder.path(), 1).await.unwrap();
+    let courier = Courier::new(jobs.clone(), files, Arc::new(Links::new(None)));
+    let job = create(&jobs, &project).await;
+    jobs.end(&job.id, JobStatus::Cancelled, "no more")
+        .await
+        .unwrap();
+
+    let refused = courier.accept(&job, b"{}", &JobShape::default()).await;
+
+    assert!(matches!(refused, Err(JobError::Conflict(_))), "{refused:?}");
 }
 
 #[tokio::test]

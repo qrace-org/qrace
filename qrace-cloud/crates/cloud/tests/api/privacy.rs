@@ -268,3 +268,28 @@ async fn what_is_too_old_goes_and_the_rest_stays() {
     assert_eq!(get(&ended).await, StatusCode::NOT_FOUND);
     assert_eq!(get(&open).await, StatusCode::OK);
 }
+
+#[tokio::test]
+async fn a_job_that_cannot_be_forgotten_holds_up_no_other() {
+    let (shared, mut events, _link) = start("retention.job_days = 7\n").await;
+    let ada = shared.sign_in("ada").await;
+    let stuck = create_job(&ada).await;
+    let other = create_job(&ada).await;
+    for (id, status) in [(&stuck, "failed"), (&other, "cancelled")] {
+        let update = json!({"job_id": id, "device": "loke", "status": status});
+        events.tell("job_updated", update).await;
+    }
+    let cloud = &shared.cloud;
+    // A folder is not removed as a file is.
+    cloud.write(&format!("jobs/circuits/{stuck}.json/file"), "");
+    // Long ago, the one that is stuck before the other.
+    cloud
+        .run_sql("UPDATE jobs SET updated_at = CASE WHEN status = 'failed' THEN 0 ELSE 1 END")
+        .await;
+    let get = async |id: &str| ada.get(&format!("/api/v1/jobs/{id}")).await.status;
+
+    cloud.cloud.clean_up().await;
+
+    assert_eq!(get(&stuck).await, StatusCode::OK);
+    assert_eq!(get(&other).await, StatusCode::NOT_FOUND);
+}

@@ -12,6 +12,7 @@
 
 //! Who may use a cloud, and for what.
 
+mod erasures;
 mod logins;
 mod projects;
 mod tokens;
