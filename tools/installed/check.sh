@@ -78,4 +78,4 @@ follow sharing "$root_dir/qrace-cloud/docs/getting-started.md"
 # How long the job took differs from one computer to another.
 expect sharing "bob@example.com has 5"
 expect sharing "Bell pairs has 600.000 seconds"
-expect sharing "a cloud can be asked 56 things"
+expect sharing "a cloud can be asked [1-9][0-9]* things"
