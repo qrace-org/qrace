@@ -21,6 +21,8 @@ use crate::utils::browser::{Browser, SharedCloud};
 const POST: Method = Method::POST;
 const DELETE: Method = Method::DELETE;
 const ME: &str = "/api/v1/me";
+/// A mail server that is not there.
+const MAIL: &str = "mail = { server = \"127.0.0.1\", port = 9, encryption = \"none\", from = \"cloud@example.com\" }\n";
 
 /// A cloud with a device that has told of itself, and the ends of its events and of its link.
 async fn start(more: &str) -> (SharedCloud, Socket, Socket) {
@@ -145,31 +147,44 @@ async fn nobody_leaves_a_project_or_the_cloud_without_an_owner() {
 
 #[tokio::test]
 async fn an_unused_account_is_forgotten_once_its_user_was_told() {
-    let shared = SharedCloud::start_with("retention.unused_account_days = 100\n").await;
+    let shared =
+        SharedCloud::start_with(&format!("retention.unused_account_days = 100\n{MAIL}")).await;
     let ada = shared.sign_in("ada").await;
     let root = shared.sign_in("root").await;
     let cloud = &shared.cloud;
-    let list_users = async || root.get("/api/v1/users?email=ada").await.json()["data"].clone();
+    let count_users = async || {
+        let users = root.get("/api/v1/users?email=ada").await.json();
+        users["data"].as_array().unwrap().len()
+    };
+    let list_notices = async || ada.get("/api/v1/notices").await.json()["data"].clone();
     // Long ago, for both, but an administrator stays.
     let leave = "UPDATE users SET last_active_at = 0";
+    let pass_date = "UPDATE notices SET starts_at = 1, ends_at = 2 WHERE ends_at > 2";
     cloud.run_sql(leave).await;
 
     cloud.cloud.clean_up().await;
     cloud.cloud.clean_up().await;
-    let told = ada.get("/api/v1/notices").await.json();
+    let told = list_notices().await;
+    cloud.run_sql(leave).await;
+    cloud.run_sql("UPDATE notices SET mail = 'failed'").await;
+    cloud.run_sql(pass_date).await;
+    cloud.cloud.clean_up().await;
+    let told_again = list_notices().await;
+    let count_untold = count_users().await;
+    cloud.run_sql("UPDATE notices SET mail = 'sent'").await;
     cloud.run_sql(leave).await;
     cloud.cloud.clean_up().await;
-    let users_when_told = list_users().await;
-    cloud.run_sql("UPDATE notices SET starts_at = 1").await;
-    cloud.run_sql(leave).await;
+    let count_early = count_users().await;
+    cloud.run_sql(pass_date).await;
     cloud.cloud.clean_up().await;
 
-    let told = told["data"].as_array().unwrap();
-    assert_eq!(told.len(), 1, "{told:?}");
-    let title = told[0]["title"].as_str().unwrap();
-    assert!(title.starts_with("Your account will be deleted on"));
-    assert_eq!(users_when_told.as_array().unwrap().len(), 1);
-    assert_eq!(list_users().await, json!([]));
+    for told in [told, told_again] {
+        let told = told.as_array().unwrap();
+        assert_eq!(told.len(), 1, "{told:?}");
+        let title = told[0]["title"].as_str().unwrap();
+        assert!(title.starts_with("Your account will be deleted on"));
+    }
+    assert_eq!((count_untold, count_early, count_users().await), (1, 1, 0));
 }
 
 #[tokio::test]

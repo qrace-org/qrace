@@ -200,7 +200,7 @@ impl Notices {
         Ok(())
     }
 
-    /// When a user was last told something of a kind.
+    /// The last notice of a kind that a user got since a time, and whether it went by mail too.
     ///
     /// # Errors
     ///
@@ -209,15 +209,22 @@ impl Notices {
         &self,
         user_id: &str,
         kind: NoticeKind,
-    ) -> Result<Option<DateTime<Utc>>, NoticeError> {
-        let time: Option<i64> = sqlx::query_scalar(
-            "SELECT MAX(starts_at) FROM notices WHERE user_id = $1 AND kind = $2",
+        since: DateTime<Utc>,
+    ) -> Result<Option<(Notice, bool)>, NoticeError> {
+        let row = sqlx::query(
+            "SELECT notices.*, 0 AS is_read FROM notices WHERE user_id = $1 AND kind = $2 AND starts_at > $3 \
+             ORDER BY starts_at DESC, id LIMIT 1",
         )
         .bind(user_id)
         .bind(kind.name())
-        .fetch_one(self.db.pool())
+        .bind(to_millis(since))
+        .fetch_optional(self.db.pool())
         .await?;
-        Ok(time.map(from_millis))
+        let read = |row: &AnyRow| -> Result<(Notice, bool), sqlx::Error> {
+            let mail: String = row.try_get("mail")?;
+            Ok((read_notice(row)?, mail == "sent"))
+        };
+        Ok(row.as_ref().map(read).transpose()?)
     }
 
     /// How many notices of a kind a user got since a time.

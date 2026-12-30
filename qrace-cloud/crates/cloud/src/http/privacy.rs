@@ -164,7 +164,7 @@ pub async fn delete_me(
     State(shared): State<Arc<Shared>>,
     Browser(user): Browser,
 ) -> Result<StatusCode, ApiError> {
-    shared.erase(&user.id, &user.id).await?;
+    shared.erase(&user.id, &user.id, None).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -186,7 +186,7 @@ pub async fn delete_user(
     Admin(admin): Admin,
     Path(id): Path<String>,
 ) -> Result<StatusCode, ApiError> {
-    shared.erase(&id, &admin.id).await?;
+    shared.erase(&id, &admin.id, None).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 

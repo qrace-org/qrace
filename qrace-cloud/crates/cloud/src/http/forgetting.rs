@@ -26,9 +26,16 @@ use crate::error::ApiError;
 const CLOUD: &str = "cloud";
 
 impl Shared {
-    /// Forgets a user here, and has their devices do so as soon as each is online.
-    pub async fn erase(self: &Arc<Self>, user_id: &str, actor: &str) -> Result<(), ApiError> {
-        self.erasures.begin(user_id, self.devices.names()).await?;
+    /// Forgets a user here, and has their devices do so as soon as each is online. With `unused_since`, one who has been here
+    /// after that time is not found.
+    pub async fn erase(
+        self: &Arc<Self>,
+        user_id: &str,
+        actor: &str,
+        unused_since: Option<DateTime<Utc>>,
+    ) -> Result<(), ApiError> {
+        let devices = self.devices.names();
+        self.erasures.begin(user_id, devices, unused_since).await?;
         self.note_of(actor, "erase-user", user_id).await?;
         self.finish_erasure(user_id).await?;
         // In a task of its own, as a device may take its time.
@@ -105,7 +112,7 @@ impl Shared {
         Ok(())
     }
 
-    /// Forgets the users who have not been here for long, once they were told and did not come.
+    /// Forgets the users who have not been here for long, once they were told by mail and did not come.
     async fn forget_unused_accounts(self: &Arc<Self>) -> Result<(), ApiError> {
         let retention = &self.config.retention;
         let Some(max_age) = retention.unused_account_days.map(to_days) else {
@@ -114,32 +121,43 @@ impl Shared {
         let notice = to_days(retention.warning_days);
         let now = Utc::now();
         for user in self.erasures.find_unused(now - (max_age - notice)).await? {
-            let told_at = self
+            let warning = self
                 .notices
-                .find_last(&user.id, NoticeKind::Account)
+                .find_last(&user.id, NoticeKind::Account, user.last_active_at)
                 .await?;
-            match told_at.filter(|told_at| *told_at > user.last_active_at) {
-                None => self.warn_of_erasure(&user, now + notice).await?,
-                Some(told_at) if told_at <= now - notice => match self.erase(&user.id, CLOUD).await
-                {
-                    // They own a project that others may need.
-                    Err(ApiError::Conflict(reason)) => {
-                        tracing::info!("the unused account {} stays: {reason}", user.id);
-                    }
-                    done => done?,
-                },
-                Some(_) => {}
+            match warning {
+                Some((warning, _)) if warning.ends_at.is_some_and(|ends_at| ends_at > now) => {}
+                Some((_, true)) => self.erase_unused(&user).await?,
+                // The mail did not go out, so they do not know.
+                Some((_, false)) | None => self.warn_of_erasure(&user, now + notice).await?,
             }
         }
         Ok(())
     }
 
-    /// Tells a user that they will be forgotten unless they come.
+    /// Forgets a user who did not come, unless they have just done so.
+    async fn erase_unused(self: &Arc<Self>, user: &User) -> Result<(), ApiError> {
+        let unused_since = Some(user.last_active_at);
+        match self.erase(&user.id, CLOUD, unused_since).await {
+            Err(ApiError::NotFound(_)) => Ok(()),
+            // They own a project that others may need.
+            Err(ApiError::Conflict(reason)) => {
+                tracing::info!("the unused account {} stays: {reason}", user.id);
+                Ok(())
+            }
+            done => done,
+        }
+    }
+
+    /// Tells a user that they will be forgotten unless they come. The notice ends when that is due.
     async fn warn_of_erasure(&self, user: &User, at: DateTime<Utc>) -> Result<(), ApiError> {
         let title = format!("Your account will be deleted on {}", at.format("%-d %B %Y"));
         let body = "You have not been here for long. Sign in before then to keep your account. If you do not, it is deleted \
                     with your jobs and what they measured.";
-        let notice = NewNotice::new(NoticeKind::Account, Severity::Warning, &title, body);
+        let notice = NewNotice {
+            ends_at: Some(at),
+            ..NewNotice::new(NoticeKind::Account, Severity::Warning, &title, body)
+        };
         self.notices.tell(&user.id, &notice).await?;
         Ok(())
     }

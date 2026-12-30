@@ -35,20 +35,28 @@ impl Erasures {
         Self { db }
     }
 
-    /// Shuts a user out, and notes that they are to be forgotten here and at the devices.
+    /// Shuts a user out, and notes that they are to be forgotten here and at the devices. With `unused_since`, one who has been
+    /// here after that time stays.
     ///
     /// # Errors
     ///
     /// Fails if there is no such user, if they own a project that others may need, or if they are the last administrator.
-    pub async fn begin(&self, user_id: &str, devices: &[String]) -> Result<(), AccountError> {
+    pub async fn begin(
+        &self,
+        user_id: &str,
+        devices: &[String],
+        unused_since: Option<DateTime<Utc>>,
+    ) -> Result<(), AccountError> {
         let now = to_millis(Utc::now());
         let mut transaction = self.db.begin().await?;
         lock_admins(&mut transaction).await?;
-        let is_admin: Option<i64> =
-            sqlx::query_scalar("UPDATE users SET is_active = 0 WHERE id = $1 RETURNING is_admin")
-                .bind(user_id)
-                .fetch_optional(&mut *transaction)
-                .await?;
+        let is_admin: Option<i64> = sqlx::query_scalar(
+            "UPDATE users SET is_active = 0 WHERE id = $1 AND last_active_at <= $2 RETURNING is_admin",
+        )
+        .bind(user_id)
+        .bind(unused_since.map_or(i64::MAX, to_millis))
+        .fetch_optional(&mut *transaction)
+        .await?;
         if is_admin.ok_or(AccountError::NotFound("user"))? != 0 {
             check_admin_is_left(&mut transaction).await?;
         }

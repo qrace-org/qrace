@@ -160,6 +160,10 @@ pub enum ConfigError {
         "retention: a user is told {0} days before, so an account, and a notice, is kept for longer"
     )]
     TooShort(u32),
+    #[error(
+        "retention.unused_account_days needs [mail]: who does not come sees on no page that their account will be deleted"
+    )]
+    Untold,
 }
 
 impl Config {
@@ -193,6 +197,9 @@ impl Config {
             && (is_too_short(retention.unused_account_days) || is_too_short(retention.notice_days))
         {
             return Err(ConfigError::TooShort(warning_days));
+        }
+        if retention.unused_account_days.is_some() && config.mail.is_none() {
+            return Err(ConfigError::Untold);
         }
         Ok(config)
     }
@@ -282,8 +289,12 @@ mod tests {
                 "url = \"http://127.0.0.1\"\n[retention]\n{retention}"
             ))
         };
+        let mail =
+            "\n[mail]\nserver = \"mail.example.com\"\nport = 587\nfrom = \"cloud@example.com\"";
 
-        assert!(with("unused_account_days = 365").is_ok());
+        assert!(with(&format!("unused_account_days = 365{mail}")).is_ok());
+        let untold = with("unused_account_days = 365").unwrap_err();
+        assert!(matches!(untold, ConfigError::Untold), "{untold}");
         for retention in [
             "unused_account_days = 30",
             "unused_account_days = 365\nnotice_days = 10",

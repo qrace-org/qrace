@@ -64,7 +64,8 @@ ask with `contact`, and `policy_url` for the whole text. People read it at `/api
 `[retention]` has the days for which the cloud keeps things:
 
 - `unused_account_days`: an account that nobody uses, with its jobs. Its user is told `warning_days` before, and keeps it by
-  signing in. An administrator's account stays, and so does one that is shut out. Without this line, all accounts stay.
+  signing in. That goes by mail, so it needs `[mail]`, and an account whose mail could not be sent stays. So does an
+  administrator's, and one that is shut out. Without this line, all accounts stay.
 - `job_days`: a job after its end, with what it measured. Without this line, a job stays until its user deletes it. The
   backend of the device deletes its own copies by its own settings.
 - `request_days`, `notice_days` and `audit_days`: a request after it was decided, a notice, and who changed what.
