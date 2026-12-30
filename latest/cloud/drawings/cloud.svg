@@ -1,4 +1,4 @@
-<svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 330" width="760" height="330" role="img" aria-label="People in browsers, their programs and the backends of the devices all connect to the cloud. It keeps people, projects and jobs in a database, and circuits and results in files.">
+<svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 330" width="760" height="330" role="img" aria-label="People in browsers, their programs and the backends of the chips all connect to the cloud. It keeps people, projects and jobs in a database, and circuits and results in files.">
 <style>
 .drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--cloud:#fbdfe7;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
 @media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--cloud:#6b3048;--other:#37424f}}
@@ -38,15 +38,15 @@
 <text class="name" x="380" y="276">Files</text>
 <text class="soft" x="380" y="294">circuits and results</text>
 <rect class="box group" x="550" y="16" width="194" height="104" rx="12"/>
-<text class="name left" x="564" y="38">A laboratory</text>
+<text class="name left" x="564" y="38">Beside one chip</text>
 <rect class="box backend" x="566" y="48" width="162" height="56" rx="8"/>
 <text class="name" x="647" y="72">qrace-backend</text>
-<text class="soft" x="647" y="90">and its devices</text>
+<text class="soft" x="647" y="90">and its chip</text>
 <rect class="box group" x="550" y="134" width="194" height="104" rx="12"/>
-<text class="name left" x="564" y="156">Another</text>
+<text class="name left" x="564" y="156">Beside another</text>
 <rect class="box backend" x="566" y="166" width="162" height="56" rx="8"/>
 <text class="name" x="647" y="190">qrace-backend</text>
-<text class="soft" x="647" y="208">and its devices</text>
+<text class="soft" x="647" y="208">and its chip</text>
 <path class="line" d="M210 58 L290 58"/>
 <path class="tip" d="M290 58 L281 62.5 L281 53.5Z"/>
 <path class="line" d="M210 158 L290 158"/>

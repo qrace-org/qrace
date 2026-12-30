@@ -59,12 +59,12 @@
 <text class="name" x="371" y="436">qrace-cloud</text>
 <text class="soft" x="371" y="454">on the internet</text>
 <rect class="box group" x="520" y="346" width="224" height="90" rx="12"/>
-<text class="name left" x="534" y="368">One laboratory</text>
+<text class="name left" x="534" y="368">Beside one chip</text>
 <rect class="box backend" x="536" y="374" width="190" height="50" rx="8"/>
 <text class="name" x="631" y="395">qrace-backend</text>
 <text class="soft" x="631" y="413">and its chip</text>
 <rect class="box group" x="520" y="450" width="224" height="90" rx="12"/>
-<text class="name left" x="534" y="472">Another</text>
+<text class="name left" x="534" y="472">Beside another</text>
 <rect class="box backend" x="536" y="478" width="190" height="50" rx="8"/>
 <text class="name" x="631" y="499">qrace-backend</text>
 <text class="soft" x="631" y="517">and its chip</text>
@@ -75,5 +75,5 @@
 <path class="tip" d="M466 429.8 L475 425.4 L475 434.4Z"/>
 <path class="line" d="M536 503 L494 503 L494 450 L466 450.2"/>
 <path class="tip" d="M466 450.2 L475 445.6 L475 454.6Z"/>
-<text class="soft" x="320" y="500">The laboratories connect to it, and open no port</text>
+<text class="soft" x="320" y="500">The backends connect to it, and open no port</text>
 </svg>

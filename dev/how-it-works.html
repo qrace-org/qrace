@@ -38,7 +38,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-75046da1.js";
+            window.path_to_searchindex_js = "searchindex-fefd29d6.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-c58c7cde.js"></script>
@@ -284,7 +284,7 @@ keeps the results.</li>
 <li><strong>qrace-twin</strong> stands in for the instruments and the chip. The programs above cannot tell the difference, so all of
 qrace runs on a laptop.</li>
 <li><strong>qrace-cloud</strong> is a server on the internet. It gives people accounts and projects, and passes their circuits on to the
-backends of several laboratories.</li>
+backends of many chips.</li>
 </ul>
 <p>Each part knows only those below it. The SDK does not know the instruments, and the control library does not know who
 sent a circuit. What the SDK and the backend say to each other is <a href="https://openqasm.com">OpenQASM 3</a>, the common language
@@ -506,12 +506,12 @@ calibrate again by itself: at set times, or when an administrator asks.</p>
 <text class="name" x="371" y="436">qrace-cloud</text>
 <text class="soft" x="371" y="454">on the internet</text>
 <rect class="box group" x="520" y="346" width="224" height="90" rx="12" />
-<text class="name left" x="534" y="368">One laboratory</text>
+<text class="name left" x="534" y="368">Beside one chip</text>
 <rect class="box backend" x="536" y="374" width="190" height="50" rx="8" />
 <text class="name" x="631" y="395">qrace-backend</text>
 <text class="soft" x="631" y="413">and its chip</text>
 <rect class="box group" x="520" y="450" width="224" height="90" rx="12" />
-<text class="name left" x="534" y="472">Another</text>
+<text class="name left" x="534" y="472">Beside another</text>
 <rect class="box backend" x="536" y="478" width="190" height="50" rx="8" />
 <text class="name" x="631" y="499">qrace-backend</text>
 <text class="soft" x="631" y="517">and its chip</text>
@@ -522,7 +522,7 @@ calibrate again by itself: at set times, or when an administrator asks.</p>
 <path class="tip" d="M466 429.8 L475 425.4 L475 434.4Z" />
 <path class="line" d="M536 503 L494 503 L494 450 L466 450.2" />
 <path class="tip" d="M466 450.2 L475 445.6 L475 454.6Z" />
-<text class="soft" x="320" y="500">The laboratories connect to it, and open no port</text>
+<text class="soft" x="320" y="500">The backends connect to it, and open no port</text>
 </svg>
 <ul>
 <li><strong>On a laptop</strong>, the backend runs a simulated chip and answers that laptop only. <a href="tutorial.html">The tutorial</a> sets this

@@ -39,7 +39,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-75046da1.js";
+            window.path_to_searchindex_js = "searchindex-fefd29d6.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-c58c7cde.js"></script>
@@ -459,7 +459,7 @@ keeps the results.</li>
 <li><strong>qrace-twin</strong> stands in for the instruments and the chip. The programs above cannot tell the difference, so all of
 qrace runs on a laptop.</li>
 <li><strong>qrace-cloud</strong> is a server on the internet. It gives people accounts and projects, and passes their circuits on to the
-backends of several laboratories.</li>
+backends of many chips.</li>
 </ul>
 <p>Each part knows only those below it. The SDK does not know the instruments, and the control library does not know who
 sent a circuit. What the SDK and the backend say to each other is <a href="https://openqasm.com">OpenQASM 3</a>, the common language
@@ -681,12 +681,12 @@ calibrate again by itself: at set times, or when an administrator asks.</p>
 <text class="name" x="371" y="436">qrace-cloud</text>
 <text class="soft" x="371" y="454">on the internet</text>
 <rect class="box group" x="520" y="346" width="224" height="90" rx="12" />
-<text class="name left" x="534" y="368">One laboratory</text>
+<text class="name left" x="534" y="368">Beside one chip</text>
 <rect class="box backend" x="536" y="374" width="190" height="50" rx="8" />
 <text class="name" x="631" y="395">qrace-backend</text>
 <text class="soft" x="631" y="413">and its chip</text>
 <rect class="box group" x="520" y="450" width="224" height="90" rx="12" />
-<text class="name left" x="534" y="472">Another</text>
+<text class="name left" x="534" y="472">Beside another</text>
 <rect class="box backend" x="536" y="478" width="190" height="50" rx="8" />
 <text class="name" x="631" y="499">qrace-backend</text>
 <text class="soft" x="631" y="517">and its chip</text>
@@ -697,7 +697,7 @@ calibrate again by itself: at set times, or when an administrator asks.</p>
 <path class="tip" d="M466 429.8 L475 425.4 L475 434.4Z" />
 <path class="line" d="M536 503 L494 503 L494 450 L466 450.2" />
 <path class="tip" d="M466 450.2 L475 445.6 L475 454.6Z" />
-<text class="soft" x="320" y="500">The laboratories connect to it, and open no port</text>
+<text class="soft" x="320" y="500">The backends connect to it, and open no port</text>
 </svg>
 <ul>
 <li><strong>On a laptop</strong>, the backend runs a simulated chip and answers that laptop only. <a href="#a-quantum-computer-on-your-laptop">The tutorial</a> sets this
@@ -23576,10 +23576,10 @@ interrupt it.</li>
 </ul>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="design-3"><a class="header" href="#design-3">Design</a></h1>
-<p>Through <code>qrace-cloud</code>, people send jobs over the internet to the chips of one laboratory or several. They sign in to it, and
-send it circuits from their programs. It gives each to the <code>qrace-backend</code> of the chip it is for, and keeps the results. A
-chip with its backend is a <strong>device</strong> here.</p>
-<svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 760 330" width="760" height="330" role="img" aria-label="People in browsers, their programs and the backends of the devices all connect to the cloud. It keeps people, projects and jobs in a database, and circuits and results in files.">
+<p><code>qrace-cloud</code> puts many chips behind one interface, to which people send jobs over the internet. They sign in to it, and send
+it circuits from their programs. It gives each to the <code>qrace-backend</code> of the chip it is for, and keeps the results. A chip
+with its backend is a <strong>device</strong> here.</p>
+<svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 760 330" width="760" height="330" role="img" aria-label="People in browsers, their programs and the backends of the chips all connect to the cloud. It keeps people, projects and jobs in a database, and circuits and results in files.">
 <style>
 .drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--cloud:#fbdfe7;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
 @media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--cloud:#6b3048;--other:#37424f}}
@@ -23619,15 +23619,15 @@ chip with its backend is a <strong>device</strong> here.</p>
 <text class="name" x="380" y="276">Files</text>
 <text class="soft" x="380" y="294">circuits and results</text>
 <rect class="box group" x="550" y="16" width="194" height="104" rx="12" />
-<text class="name left" x="564" y="38">A laboratory</text>
+<text class="name left" x="564" y="38">Beside one chip</text>
 <rect class="box backend" x="566" y="48" width="162" height="56" rx="8" />
 <text class="name" x="647" y="72">qrace-backend</text>
-<text class="soft" x="647" y="90">and its devices</text>
+<text class="soft" x="647" y="90">and its chip</text>
 <rect class="box group" x="550" y="134" width="194" height="104" rx="12" />
-<text class="name left" x="564" y="156">Another</text>
+<text class="name left" x="564" y="156">Beside another</text>
 <rect class="box backend" x="566" y="166" width="162" height="56" rx="8" />
 <text class="name" x="647" y="190">qrace-backend</text>
-<text class="soft" x="647" y="208">and its devices</text>
+<text class="soft" x="647" y="208">and its chip</text>
 <path class="line" d="M210 58 L290 58" />
 <path class="tip" d="M290 58 L281 62.5 L281 53.5Z" />
 <path class="line" d="M210 158 L290 158" />
@@ -24274,9 +24274,9 @@ currents and voltages of Qblox SPI racks.</li>
 for tergite-frontend or for clients with registered keys.</li>
 <li><strong>qrace-backend</strong> runs jobs at <code>meas_level</code> 0, 1 and 2, and keeps all that a job measured in a <code>.npz</code> file, which numpy
 opens.</li>
-<li><strong>qrace-cloud</strong> takes jobs over the internet, for the chips of one laboratory or several, from people who sign in with their
-organization: with projects, time on the chips, bookings, requests and notices, over a documented HTTP API. The backends
-connect to it, so a laboratory opens no port.</li>
+<li><strong>qrace-cloud</strong> puts many chips behind one interface on the internet, for people who sign in with their organization: with
+projects, time on the chips, bookings, requests and notices, over a documented HTTP API. The backends connect to it, and open
+no port.</li>
 <li>All libraries work in Python, JavaScript and TypeScript, Java, C#, C++, Go, R, Swift, Dart, Ruby, Rust and C, with
 <a href="#what-each-language-can-do">the same capabilities</a>.</li>
 <li>The command <code>qrace</code> draws, runs and formats circuits and starts the other components, with help, a manual and
@@ -24304,7 +24304,7 @@ contact@quantum.chalmersnextlabs.se.</p>
 <tr><td><code>qrace-control</code></td><td>The control library: compiles OpenQASM 3 and plays it on instruments. The twin, a simulated chip</td></tr>
 <tr><td><code>qrace-tuner</code></td><td>The tuner: calibrates qubits and couplers through the control library</td></tr>
 <tr><td><code>qrace-backend</code></td><td>The backend: takes jobs over HTTP and runs them on a chip</td></tr>
-<tr><td><code>qrace-cloud</code></td><td>The cloud: takes jobs over the internet, for the chips of one laboratory or several</td></tr>
+<tr><td><code>qrace-cloud</code></td><td>The cloud: puts many chips behind one interface, to which people send jobs over the internet</td></tr>
 <tr><td><code>qrace-sdk</code></td><td>The SDK: builds, draws, simulates and sends circuits</td></tr>
 <tr><td><code>qrace</code></td><td>The Rust crate that gathers the libraries, each behind a feature</td></tr>
 <tr><td><code>docs</code></td><td>The documentation’s site, with a link to each component’s own pages</td></tr>
