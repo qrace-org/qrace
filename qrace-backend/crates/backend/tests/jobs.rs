@@ -741,7 +741,7 @@ async fn submit_jobs_no_booking() {
 async fn submit_jobs_in_active_booking() {
     let (api, mut worker, users) = with_worker(3).await;
     worker.start_booking(&api, &users[2], 180.0).await;
-    let end = api.stored_bookings().await[0].end_utc;
+    let end = worker.bookings(&api).await[0].end_utc;
     let jobs = submit_all(&api, &users, &[14.0, 120.0, 126.0, 60.0]).await;
     worker.run_until_done().await;
     let booker = [&jobs[2]];
@@ -760,7 +760,7 @@ async fn submit_jobs_in_active_booking() {
 async fn submit_jobs_in_idle_booking() {
     let (api, mut worker, users) = with_worker(3).await;
     worker.start_booking(&api, &users[0], 300.0).await;
-    let end = api.stored_bookings().await[0].end_utc;
+    let end = worker.bookings(&api).await[0].end_utc;
     let jobs = submit_all(&api, &users, &[14.0, 60.0, 66.0, 12.0]).await;
     worker.run_until_done().await;
     assert!(worker.started_at(&jobs[0]) < end);
@@ -778,7 +778,7 @@ async fn submit_jobs_in_idle_booking_before_another() {
     // the others' 60 s and 18 s jobs start once the booker has been idle for MAX_IDLE, at
     // 81 s, and end at 159 s; the next booking leaves them the most of a minute more
     assert_eq!(api.book(&users[0], 216.0, 180.0).await.status, 200);
-    let next_start = api.stored_bookings().await[1].start_utc;
+    let next_start = worker.bookings(&api).await[1].start_utc;
     // the booker's are the first, the fourth and the seventh
     let durations = [12.0, 180.0, 240.0, 174.0, 60.0, 18.0, 9.0];
     let jobs = submit_all(&api, &users, &durations).await;

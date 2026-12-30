@@ -22,6 +22,7 @@ use std::time::{Duration, Instant};
 
 use chrono::{DateTime, TimeDelta, Utc};
 use qrace_backend::cli::worker::{Dispatcher, load};
+use qrace_backend_bookings::Booking;
 use qrace_backend_circuits::{CircuitJobParams, CircuitPool};
 use qrace_backend_config::device_parameters::{BackendConfig, DeviceCalibration};
 use qrace_backend_db::Db;
@@ -294,6 +295,17 @@ impl TestWorker {
         let response = api.book(user_id, AHEAD as f64, seconds).await;
         assert_eq!(response.status, 200, "{}", response.json());
         self.pass(AHEAD).await;
+    }
+
+    /// The device's bookings, with their times by the worker's clock, as `started_at` gives them
+    pub async fn bookings(&self, api: &TestApi) -> Vec<Booking> {
+        let mut bookings = api.stored_bookings().await;
+        let passed = *self.clock.passed.lock().unwrap();
+        for booking in &mut bookings {
+            booking.start_utc += passed;
+            booking.end_utc += passed;
+        }
+        bookings
     }
 
     /// When the job's execution started, by the worker's clock
