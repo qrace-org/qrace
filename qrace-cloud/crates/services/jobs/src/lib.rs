@@ -22,7 +22,7 @@ mod files;
 mod job;
 mod store;
 
-pub use courier::Courier;
+pub use courier::{Courier, MAX_UPDATE};
 pub use error::JobError;
 pub use files::JobFiles;
 pub use job::{

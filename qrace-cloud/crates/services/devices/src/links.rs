@@ -41,15 +41,17 @@ use crate::keys::CloudKey;
 
 /// How long a backend may say nothing: it sends a ping every 20 seconds.
 const MAX_SILENCE: Duration = Duration::from_secs(60);
-/// How long a backend may take to begin its answer, and then for each piece.
+/// How long a backend may take to begin its answer once it has the whole request, and then for each piece.
 const MAX_WAIT: Duration = Duration::from_secs(20);
+/// How long a request may take to go out.
+const MAX_SENDING: Duration = Duration::from_secs(600);
 /// How long the one who asked may take for a piece, while which the link stands still.
 const MAX_READING: Duration = Duration::from_secs(10);
 /// The most of a body in one message, so that a long one lets others through.
 const MAX_PIECE: usize = 64 * 1024;
 /// The messages that wait to be sent, or to be read.
 const WAITING_MESSAGES: usize = 16;
-/// The longest answer that is held in memory.
+/// The longest answer that is held in memory, unless a longer one is expected.
 const MAX_TEXT: usize = 16 * 1024 * 1024;
 const ID_LENGTH: usize = 16;
 
@@ -77,6 +79,8 @@ pub struct Request {
 pub struct Answer {
     pub status: u16,
     pub headers: BTreeMap<String, String>,
+    /// The longest body that is held in memory.
+    max_length: usize,
     parts: mpsc::Receiver<Part>,
 }
 
@@ -145,6 +149,13 @@ impl Request {
 }
 
 impl Answer {
+    /// The same answer, of which a body of so many bytes is held in memory.
+    #[must_use]
+    pub fn with_max_length(mut self, bytes: usize) -> Self {
+        self.max_length = bytes;
+        self
+    }
+
     /// Waits for the next piece of the body. None once it is whole.
     ///
     /// # Errors
@@ -177,7 +188,7 @@ impl Answer {
     pub async fn read_success(mut self) -> Result<Vec<u8>, DeviceError> {
         let mut body = Vec::new();
         while let Some(piece) = self.read_piece().await? {
-            if body.len() + piece.len() > MAX_TEXT {
+            if body.len() + piece.len() > self.max_length {
                 return Err(DeviceError::Unreadable("it is too long".to_owned()));
             }
             body.extend_from_slice(&piece);
@@ -241,15 +252,23 @@ impl Links {
             headers,
         };
         // In a task of its own, so that it is sent whole even if the one who asked does not wait.
-        tokio::spawn(send_request(link.messages.clone(), head, request.body));
-        match tokio::time::timeout(MAX_WAIT, parts.recv()).await {
-            Err(_) => Err(DeviceError::Silent),
-            Ok(Some(Part::Head(head))) => Ok(Answer {
-                status: head.status,
-                headers: head.headers,
-                parts,
-            }),
-            Ok(_) => Err(DeviceError::Lost),
+        let sending = tokio::spawn(send_request(link.messages.clone(), head, request.body));
+        let wait = async {
+            // However that ended, the answer says it.
+            let _ = tokio::time::timeout(MAX_SENDING, sending).await;
+            tokio::time::sleep(MAX_WAIT).await;
+        };
+        tokio::select! {
+            part = parts.recv() => match part {
+                Some(Part::Head(head)) => Ok(Answer {
+                    status: head.status,
+                    headers: head.headers,
+                    max_length: MAX_TEXT,
+                    parts,
+                }),
+                _ => Err(DeviceError::Lost),
+            },
+            () = wait => Err(DeviceError::Silent),
         }
     }
 

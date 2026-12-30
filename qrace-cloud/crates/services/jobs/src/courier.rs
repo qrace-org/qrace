@@ -33,6 +33,9 @@ const ROUND: Duration = Duration::from_secs(30);
 /// How long a device may say nothing of a job before it is asked. Its word may have been lost.
 const MAX_SILENCE: TimeDelta = TimeDelta::minutes(10);
 
+/// The longest that a device tells of a job, in bytes: it has every shot of every circuit.
+pub const MAX_UPDATE: usize = 256 * 1024 * 1024;
+
 /// Takes the circuits of jobs to their devices, and fetches what they measured. All of it can be done twice without harm,
 /// so whatever breaks off is done again.
 #[derive(Debug)]
@@ -259,6 +262,7 @@ impl Courier {
         };
         let request = Request::new("GET", format!("/jobs/{job_id}"));
         let answer = self.links.ask(device, &asker, request).await?;
+        let answer = answer.with_max_length(MAX_UPDATE);
         match answer.read_json::<JobUpdate>().await {
             Ok(update) => self.jobs.apply(device, &update).await,
             Err(DeviceError::Refused { status: 404, .. }) => {
@@ -302,7 +306,7 @@ impl Courier {
     }
 }
 
-/// Goes on with the next job after one that alone is at fault. An error of the link or the database concerns them all.
+/// Goes on with the next job after one that may alone be at fault. An error of the link or the database concerns them all.
 fn pass_over_refusal(job_id: &str, done: Result<(), JobError>) -> Result<(), JobError> {
     match done {
         Err(
@@ -310,7 +314,9 @@ fn pass_over_refusal(job_id: &str, done: Result<(), JobError>) -> Result<(), Job
             | JobError::NotFound(_)
             | JobError::Conflict(_)
             | JobError::File(_)
-            | JobError::Device(DeviceError::Refused { .. } | DeviceError::Unreadable(_))),
+            | JobError::Device(
+                DeviceError::Refused { .. } | DeviceError::Unreadable(_) | DeviceError::Silent,
+            )),
         ) => {
             tracing::warn!("the job {job_id}: {error}");
             Ok(())
@@ -333,4 +339,17 @@ fn write_form(content: &[u8]) -> Request {
     );
     request.body = [head.as_bytes(), content, end.as_bytes()].concat();
     request
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_job_that_a_device_is_silent_about_holds_up_no_other() {
+        let after = |error| pass_over_refusal("a", Err(JobError::Device(error)));
+
+        assert!(after(DeviceError::Silent).is_ok());
+        assert!(after(DeviceError::Lost).is_err());
+    }
 }

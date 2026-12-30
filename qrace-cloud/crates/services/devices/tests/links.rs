@@ -240,3 +240,20 @@ async fn the_newest_link_is_asked_and_the_older_one_when_it_ends() {
 
     assert_eq!((first, second), (201, 202));
 }
+
+#[tokio::test]
+async fn an_answer_is_as_long_as_is_expected_and_no_longer() {
+    let (links, _, url) = start().await;
+    let mut backend = connect(&links, &url).await;
+    let asker = Asker::default();
+
+    for (max_length, is_read) in [(3000, true), (2999, false)] {
+        let (answer, ()) =
+            tokio::join!(links.ask("loke", &asker, Request::new("GET", "/")), async {
+                let asked = backend.read().await;
+                backend.answer(asked.id(), 200, &[0; 3000]).await;
+            });
+        let answer = answer.unwrap().with_max_length(max_length);
+        assert_eq!(answer.read_success().await.is_ok(), is_read);
+    }
+}

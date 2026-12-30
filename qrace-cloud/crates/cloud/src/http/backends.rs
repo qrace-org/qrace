@@ -25,7 +25,7 @@ use axum::http::HeaderMap;
 use axum::response::Response;
 use qrace_cloud_db::DbError;
 use qrace_cloud_devices::{Calibration, DeviceError, Properties};
-use qrace_cloud_jobs::{JobError, JobUpdate};
+use qrace_cloud_jobs::{JobError, JobUpdate, MAX_UPDATE};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
@@ -37,8 +37,8 @@ use crate::error::ApiError;
 const MAX_SILENCE: Duration = Duration::from_secs(60);
 /// The longest message on a link, where a body comes in pieces.
 const MAX_LINK_MESSAGE: usize = 1024 * 1024;
-/// The longest event: one of a job has every shot of every circuit.
-const MAX_EVENT: usize = 256 * 1024 * 1024;
+/// The longest event: one of a job, and what is around it.
+const MAX_EVENT: usize = MAX_UPDATE + 1024;
 
 #[derive(Debug, Deserialize)]
 struct Event {
