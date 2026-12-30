@@ -86,6 +86,8 @@ const CLEANING_INTERVAL: Duration = Duration::from_secs(3600);
 const TIME_INTERVAL: Duration = Duration::from_secs(60);
 /// How long a job waits for the circuits that its program is to send.
 const MAX_AWAITED: TimeDelta = TimeDelta::days(1);
+/// How long a job goes on that was sent to its device, if nobody knows whether it got there.
+const MAX_SENT: TimeDelta = TimeDelta::days(7);
 
 /// What a browser is told of every answer: to guess no type, show it in no frame, and tell no other site where it was.
 const SAFE_HEADERS: [(HeaderName, &str); 4] = [
@@ -461,6 +463,9 @@ async fn clean_up(shared: &Arc<Shared>) {
     }
     if let Err(error) = shared.forget_awaited().await {
         tracing::error!("jobs whose circuits never came are not cleaned up: {error}");
+    }
+    if let Err(error) = shared.jobs.give_up_on_sent(MAX_SENT).await {
+        tracing::error!("jobs that may not have reached their device are not ended: {error}");
     }
     if let Err(error) = shared.forget_old().await {
         tracing::error!("what is too old is not forgotten: {error}");

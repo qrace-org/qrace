@@ -492,6 +492,30 @@ impl Jobs {
             .fetch_all(self.db.pool())
             .await?)
     }
+
+    /// Fails the jobs that were sent to their device this long ago, if it is still not known whether it got them. What a
+    /// device tells of one later still takes its time.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the database does.
+    pub async fn give_up_on_sent(&self, age: TimeDelta) -> Result<(), JobError> {
+        let now = Utc::now();
+        let statement = format!(
+            "UPDATE jobs SET status = 'failed', reason = $1, updated_at = $2 \
+             WHERE delivery = 'sent' AND updated_at <= $3 AND {HAS_NOT_ENDED} RETURNING id, user_id"
+        );
+        let failed = sqlx::query(sqlx::AssertSqlSafe(statement))
+            .bind("whether the device got it is not known")
+            .bind(to_millis(now))
+            .bind(to_millis(now - age))
+            .fetch_all(self.db.pool())
+            .await?;
+        for row in failed {
+            self.tell_of(row.try_get("id")?, row.try_get("user_id")?);
+        }
+        Ok(())
+    }
 }
 
 /// A job from its row.
