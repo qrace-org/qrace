@@ -106,12 +106,14 @@ struct VariableDescription {
     attributes: Attributes,
 }
 
+/// What the `text` of `dataset.json` says.
 fn decode_description(place: &Path, text: &[u8]) -> Result<Description, Error> {
     let path = place.join(DESCRIPTION_FILE);
     serde_json::from_slice(text)
         .map_err(|error| Error::invalid_input(format!("{}: {error}", path.display())))
 }
 
+/// The file that holds the axis or the variable of that name.
 fn get_file_name(name: &str) -> String {
     format!("{name}.npy")
 }
@@ -198,6 +200,7 @@ fn write_values<T: npyz::AutoSerialize>(
     writer.finish()
 }
 
+/// The text of `dataset.json` for `dataset`.
 fn encode_description(dataset: &Dataset) -> Result<Vec<u8>, Error> {
     let text = serde_json::to_string_pretty(&get_description(dataset))
         .map_err(|error| Error::new(crate::ErrorKind::Io, error.to_string()))?;
