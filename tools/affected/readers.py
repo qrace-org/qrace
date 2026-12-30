@@ -23,6 +23,7 @@ READERS = {
     "qrace-control": ("qrace-control", "qrace-tuner", "qrace-backend", "qrace-sdk"),
     "qrace-tuner": ("qrace-tuner", "qrace-backend"),
     "qrace-backend": ("qrace-backend",),
+    "qrace-cloud": ("qrace-cloud",),
     "qrace-sdk": ("qrace-sdk",),
     "qrace": ("qrace",),
 }

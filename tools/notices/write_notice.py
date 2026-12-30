@@ -28,7 +28,7 @@ ROOT = Path(__file__).resolve().parents[2]
 NOTICE = ROOT / "NOTICE"
 OWN_NOTICES = Path(__file__).with_name("own.txt")
 
-COMPONENTS = ["qrace", "qrace-backend", "qrace-control", "qrace-sdk", "qrace-tuner"]
+COMPONENTS = ["qrace", "qrace-backend", "qrace-cloud", "qrace-control", "qrace-sdk", "qrace-tuner"]
 SYSTEMS = ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu", "aarch64-apple-darwin"]
 
 LICENCE_FILE = re.compile(r"((un)?licen[cs]e|copying|copyright|notice)([-.](?!rs$|py$|c$|h$)[\w-]+)*", re.IGNORECASE)

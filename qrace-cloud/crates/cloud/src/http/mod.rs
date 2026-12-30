@@ -1,0 +1,202 @@
+// This code is part of qrace.
+//
+// (C) Copyright Chalmers Next Labs AB 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! The API, and the server that serves it.
+
+mod health;
+
+use std::future::Future;
+use std::net::{IpAddr, SocketAddr};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use axum::extract::{ConnectInfo, Request, State};
+use axum::http::{HeaderName, HeaderValue, StatusCode, header};
+use axum::middleware::{self, Next};
+use axum::response::{IntoResponse, Response};
+use axum::routing::get;
+use axum::{Json, Router};
+use qrace_cloud_db::{Db, DbError};
+use tokio::net::TcpListener;
+use tower_http::catch_panic::CatchPanicLayer;
+use tower_http::limit::RequestBodyLimitLayer;
+use tower_http::services::{ServeDir, ServeFile};
+use tower_http::set_header::SetResponseHeaderLayer;
+use tower_http::timeout::TimeoutLayer;
+use utoipa::OpenApi;
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
+
+use crate::addresses::find_client;
+use crate::config::Config;
+use crate::error::ApiError;
+use crate::limiter::Limiter;
+
+/// Where the API is, below the address of a cloud. What changes in a way that breaks a program gets another number.
+pub const API_PATH: &str = "/api/v1";
+
+/// What a browser is told of every answer: to guess no type, show it in no frame, and tell no other site where it was.
+const SAFE_HEADERS: [(HeaderName, &str); 4] = [
+    (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+    (header::X_FRAME_OPTIONS, "DENY"),
+    (header::REFERRER_POLICY, "same-origin"),
+    (
+        header::CONTENT_SECURITY_POLICY,
+        "default-src 'self'; frame-ancestors 'none'",
+    ),
+];
+
+/// A cloud that is ready to serve.
+#[derive(Debug)]
+pub struct Cloud {
+    shared: Arc<Shared>,
+}
+
+/// What every request may use.
+#[derive(Debug)]
+struct Shared {
+    config: Config,
+    db: Db,
+    requests: Limiter<IpAddr>,
+}
+
+/// Why a cloud does not start, or stopped.
+#[derive(Debug, thiserror::Error)]
+pub enum StartError {
+    #[error(transparent)]
+    Database(#[from] DbError),
+    #[error("cannot serve on {0}: {1}")]
+    Listen(SocketAddr, std::io::Error),
+}
+
+#[derive(OpenApi)]
+#[openapi(
+    info(title = "qrace-cloud", description = "Shares quantum devices over the internet"),
+    servers((url = "/api/v1"))
+)]
+struct Description;
+
+impl Cloud {
+    /// Connects to the database of a cloud, and makes ready to serve.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the database cannot be used.
+    pub async fn start(config: Config) -> Result<Self, StartError> {
+        let db = Db::connect(&config.database.url).await?;
+        let requests = Limiter::new(config.limits.requests_per_minute);
+        Ok(Self {
+            shared: Arc::new(Shared {
+                config,
+                db,
+                requests,
+            }),
+        })
+    }
+
+    /// All that a cloud answers, for a server of one's own. The server has to say where each request is from, as
+    /// [`Router::into_make_service_with_connect_info`] does.
+    pub fn router(&self) -> Router {
+        let limits = &self.shared.config.limits;
+        let (api, description) = list_routes().split_for_parts();
+        let api = api
+            .route("/openapi.json", get(async move || Json(description)))
+            .fallback(async || ApiError::NotFound("such path"))
+            .layer(RequestBodyLimitLayer::new(limits.max_body_bytes))
+            .layer(TimeoutLayer::with_status_code(
+                StatusCode::REQUEST_TIMEOUT,
+                Duration::from_secs(limits.request_seconds),
+            ));
+        let mut router = Router::new().nest(API_PATH, api);
+        router = match &self.shared.config.server.pages {
+            // The pages find their own way below an address that is no file.
+            Some(folder) => router.fallback_service(
+                ServeDir::new(folder).fallback(ServeFile::new(folder.join("index.html"))),
+            ),
+            None => router.fallback(async || ApiError::NotFound("such path")),
+        };
+        for (name, value) in SAFE_HEADERS {
+            let value = HeaderValue::from_static(value);
+            router = router.layer(SetResponseHeaderLayer::if_not_present(name, value));
+        }
+        router
+            .layer(CatchPanicLayer::new())
+            .layer(middleware::from_fn_with_state(self.shared.clone(), let_in))
+            .with_state(self.shared.clone())
+    }
+
+    /// Serves until `stop` ends, and then answers what it has begun.
+    ///
+    /// # Errors
+    ///
+    /// Fails if it cannot listen on its address.
+    pub async fn serve(
+        self,
+        stop: impl Future<Output = ()> + Send + 'static,
+    ) -> Result<(), StartError> {
+        let address = self.shared.config.server.address;
+        let to_error = |error| StartError::Listen(address, error);
+        let listener = TcpListener::bind(address).await.map_err(to_error)?;
+        tracing::info!("{} is served on {address}", self.shared.config.server.url);
+        let service = self
+            .router()
+            .into_make_service_with_connect_info::<SocketAddr>();
+        axum::serve(listener, service)
+            .with_graceful_shutdown(stop)
+            .await
+            .map_err(to_error)?;
+        self.shared.db.close().await;
+        Ok(())
+    }
+}
+
+/// Writes the OpenAPI description of the API, as JSON.
+#[must_use]
+pub fn write_openapi() -> String {
+    let description = list_routes().into_openapi();
+    description
+        .to_pretty_json()
+        .expect("a description is plain data")
+}
+
+/// The routes of the API, each with its description.
+fn list_routes() -> OpenApiRouter<Arc<Shared>> {
+    OpenApiRouter::with_openapi(Description::openapi()).routes(routes!(health::get_health))
+}
+
+/// Lets a request in, unless too many came from where it is from, and logs it.
+async fn let_in(
+    State(shared): State<Arc<Shared>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    request: Request,
+    next: Next,
+) -> Response {
+    let began = Instant::now();
+    let client = find_client(
+        peer.ip(),
+        request.headers(),
+        &shared.config.server.trusted_proxies,
+    );
+    let method = request.method().clone();
+    // Without what follows the `?`, which may be a secret.
+    let path = request.uri().path().to_owned();
+    let response = match shared.requests.count(client, began) {
+        Ok(()) => next.run(request).await,
+        Err(wait) => ApiError::TooMany(wait).into_response(),
+    };
+    tracing::info!(
+        "{client} {method} {path} {} {:?}",
+        response.status().as_u16(),
+        began.elapsed()
+    );
+    response
+}

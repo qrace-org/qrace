@@ -1,0 +1,87 @@
+// This code is part of qrace.
+//
+// (C) Copyright Chalmers Next Labs AB 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! A cloud for one test, and what is asked of it.
+
+use std::net::SocketAddr;
+
+use axum::Router;
+use axum::body::Body;
+use axum::extract::connect_info::MockConnectInfo;
+use axum::http::{HeaderMap, Request, StatusCode};
+use http_body_util::BodyExt;
+use qrace_cloud::{Cloud, Config};
+use qrace_cloud_test_db::TestDatabase;
+use tempfile::TempDir;
+use tower::ServiceExt;
+
+const CLIENT: ([u8; 4], u16) = ([203, 0, 113, 7], 50000);
+
+/// A cloud with a database of its own, which goes with it.
+pub struct TestCloud {
+    router: Router,
+    folder: TempDir,
+    _database: TestDatabase,
+}
+
+/// What a cloud answered.
+pub struct Answer {
+    pub status: StatusCode,
+    pub headers: HeaderMap,
+    pub body: String,
+}
+
+impl TestCloud {
+    /// Starts a cloud with more settings than those every cloud must have.
+    pub async fn start(settings: &str) -> Self {
+        let folder = tempfile::tempdir().unwrap();
+        let settings = settings.replace("{folder}", folder.path().to_str().unwrap());
+        let database = TestDatabase::create().await;
+        let config = format!(
+            "database.url = \"{}\"\nserver.url = \"http://127.0.0.1:8012\"\n{settings}",
+            database.url
+        );
+        let cloud = Cloud::start(Config::parse(&config).unwrap()).await.unwrap();
+        let router = cloud
+            .router()
+            .layer(MockConnectInfo(SocketAddr::from(CLIENT)));
+        Self {
+            router,
+            folder,
+            _database: database,
+        }
+    }
+
+    /// Writes a file into the folder of the cloud, which its settings call `{folder}`.
+    pub fn write(&self, name: &str, text: &str) {
+        let file = self.folder.path().join(name);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, text).unwrap();
+    }
+
+    pub async fn send(&self, request: Request<Body>) -> Answer {
+        let response = self.router.clone().oneshot(request).await.unwrap();
+        let (parts, body) = response.into_parts();
+        let bytes = body.collect().await.unwrap().to_bytes();
+        let body = String::from_utf8(bytes.to_vec()).unwrap();
+        Answer {
+            status: parts.status,
+            headers: parts.headers,
+            body,
+        }
+    }
+
+    pub async fn get(&self, path: &str) -> Answer {
+        self.send(Request::get(path).body(Body::empty()).unwrap())
+            .await
+    }
+}

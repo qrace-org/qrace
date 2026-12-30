@@ -118,6 +118,7 @@
   - [Events to MSS](backend/mss_events.md)
   - [Compared with tergite-backend](backend/rewrite_gains_and_costs.md)
     - [In behaviour](backend/python_parity.md)
+- [qrace-cloud: devices shared over the internet](cloud/design.md)
 
 # The project
 
@@ -128,4 +129,5 @@
   - [To qrace-control](contributing/control.md)
   - [To qrace-tuner](contributing/tuner.md)
   - [To qrace-backend](contributing/backend.md)
+  - [To qrace-cloud](contributing/cloud.md)
 - [Credits](credits.md)

@@ -1,0 +1,28 @@
+[workspace]
+resolver = "3"
+members = ["crates/cloud", "crates/libs/*"]
+
+[workspace.package]
+version = "2027.1.0-rc.3"
+edition = "2024"
+license = "Apache-2.0"
+repository = "https://github.com/qrace-org/qrace"
+rust-version = "1.94"
+publish = false
+
+[workspace.dependencies]
+qrace-cloud-db = { path = "crates/libs/db" }
+qrace-cloud-test-db = { path = "crates/libs/test-db" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Any: one set of statements for SQLite and PostgreSQL.
+sqlx = { version = "0.9", default-features = false, features = ["any", "macros", "migrate", "postgres", "runtime-tokio", "sqlite", "tls-rustls-ring-native-roots"] }
+tempfile = "3"
+thiserror = "2"
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "time"] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }

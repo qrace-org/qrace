@@ -6,8 +6,8 @@
 contact@quantum.chalmersnextlabs.se.
 
 Each component has a page of its own, for what differs there: [the control library's](./qrace-control/CONTRIBUTING.md),
-[the tuner's](./qrace-tuner/CONTRIBUTING.md), [the backend's](./qrace-backend/CONTRIBUTING.md) and
-[the SDK's](./qrace-sdk/CONTRIBUTING.md).
+[the tuner's](./qrace-tuner/CONTRIBUTING.md), [the backend's](./qrace-backend/CONTRIBUTING.md),
+[the cloud's](./qrace-cloud/CONTRIBUTING.md) and [the SDK's](./qrace-sdk/CONTRIBUTING.md).
 
 ## Layout
 
@@ -16,6 +16,7 @@ Each component has a page of its own, for what differs there: [the control libra
 | `qrace-control` | The control library: compiles OpenQASM 3 and plays it on instruments. The twin, a simulated chip |
 | `qrace-tuner` | The tuner: calibrates qubits and couplers through the control library |
 | `qrace-backend` | The backend: takes jobs over HTTP and runs them on a chip |
+| `qrace-cloud` | The cloud: shares the devices of several backends over the internet. Being built |
 | `qrace-sdk` | The SDK: builds, draws, simulates and sends circuits |
 | `qrace` | The Rust crate that gathers the libraries, each behind a feature |
 | `docs` | The documentation's site, with a link to each component's own pages |
@@ -32,10 +33,11 @@ names a path into another's folder. These are the dependencies there may be:
 | `qrace-control` | none |
 | `qrace-tuner` | `qrace-control` |
 | `qrace-backend` | `qrace-control`, `qrace-tuner` |
+| `qrace-cloud` | none |
 | `qrace-sdk` | `qrace-control` |
 | `qrace` | `qrace-control`, `qrace-tuner`, `qrace-sdk` |
 
-The backend and the SDK meet over HTTP only. `uv run --project tools tools/check_boundaries.py` checks all this.
+The backend, the cloud and the SDK meet over the network only. `uv run --project tools tools/check_boundaries.py` checks all this.
 
 ## Languages
 
