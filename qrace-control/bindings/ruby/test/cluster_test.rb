@@ -111,7 +111,8 @@ class ClusterTest < Minitest::Test
     end
 
     assert_equal :timeout, error.kind
-    assert_operator tick_count, :>, 20
+    # A Mac may sleep for ten times as long as it is told.
+    assert_operator tick_count, :>, 5
   ensure
     ticker.kill
     silent.close

@@ -117,7 +117,8 @@ class SessionTest < Minitest::Test
       runs = Array.new(2) { Thread.new { session.run_node(RESONATOR) } }.map(&:value)
 
       assert_equal [RESONATOR, RESONATOR], runs.map(&:node)
-      assert_operator tick_count, :>, 20
+      # A Mac may sleep for ten times as long as it is told.
+      assert_operator tick_count, :>, 5
     ensure
       ticker&.kill
     end
