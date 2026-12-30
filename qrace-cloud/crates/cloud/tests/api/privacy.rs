@@ -13,10 +13,11 @@
 //! What people get of what is held about them, and how it is forgotten.
 
 use axum::http::{Method, StatusCode};
+use futures_util::StreamExt;
 use serde_json::{Value, json};
 
 use crate::utils::backend::{SETTINGS, Socket, describe_device};
-use crate::utils::browser::{Browser, SharedCloud};
+use crate::utils::browser::{Browser, SharedCloud, read_change, watch};
 
 const POST: Method = Method::POST;
 const DELETE: Method = Method::DELETE;
@@ -121,6 +122,22 @@ async fn a_user_who_deletes_themselves_is_forgotten_here_and_at_the_device() {
     // Whoever comes back is somebody new.
     let back = shared.sign_in("ada").await;
     assert_ne!(back.get(ME).await.json()["id"], id);
+}
+
+#[tokio::test]
+async fn everyone_who_looks_hears_that_the_bookings_of_a_deleted_user_went() {
+    let (shared, _events, mut link) = start("").await;
+    let ada = shared.sign_in("ada").await;
+    let eve = shared.sign_in("eve").await;
+    let address = shared.cloud.serve().await;
+    let mut of_eve = watch(address, &eve.cookie).await.bytes_stream();
+
+    assert_eq!(erase(&ada, ME).await, StatusCode::NO_CONTENT);
+    let asked = link.read_request().await;
+    link.answer(&asked, 200, b"{}").await;
+
+    let heard = read_change(&of_eve.next().await.unwrap().unwrap());
+    assert_eq!(heard, json!({"kind": "booking", "device": "loke"}));
 }
 
 #[tokio::test]

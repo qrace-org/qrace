@@ -4004,7 +4004,7 @@
           },
           {
             "type": "object",
-            "description": "A booking of a device was made or cancelled.",
+            "description": "A booking of a device was made or cancelled, or a user was deleted who may have had some.",
             "required": [
               "device",
               "kind"

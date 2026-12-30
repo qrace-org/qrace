@@ -119,6 +119,7 @@ impl Shared {
                 Err(error) => return Err(error.into()),
             }
             self.erasures.note_forgotten(device, &user_id).await?;
+            self.watchers.tell_of_booking(device);
         }
         Ok(())
     }

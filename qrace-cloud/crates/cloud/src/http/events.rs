@@ -58,7 +58,7 @@ pub enum Change {
     Project {
         id: String,
     },
-    /// A booking of a device was made or cancelled.
+    /// A booking of a device was made or cancelled, or a user was deleted who may have had some.
     Booking {
         /// The name of the device.
         device: String,

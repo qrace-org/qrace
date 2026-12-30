@@ -116,7 +116,7 @@ only what to ask for again, so nothing is shown there that the one who listens m
 | `notice` | There is a new notice | The one it is for |
 | `device` | The device `name`, or its calibration | Everyone |
 | `project` | The project `id`, such as its name, its time or who is in it. Not that a job took time from it | Its members, and one who was until now |
-| `booking` | The bookings of the device `device`, by one that was made or cancelled here. Not by one that its backend takes from elsewhere | Everyone |
+| `booking` | The bookings of the device `device`, by one that was made or cancelled here, or by a user who was deleted. Not by one that its backend takes from elsewhere | Everyone |
 | `everything` | So much at once that some of it is not told | |
 
 ## Privacy
