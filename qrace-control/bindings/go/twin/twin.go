@@ -202,6 +202,9 @@ func (o *cOptions) modules(given map[uint32]ModuleType) (*C.QraceTwinModule, C.s
 
 // Addresses returns where its instruments listen.
 func (t *Twin) Addresses() (Addresses, error) {
+	if t == nil {
+		return Addresses{}, input.Invalid("the twin was never started")
+	}
 	t.mutex.Lock()
 	defer t.mutex.Unlock()
 	if t.handle == nil {

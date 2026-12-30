@@ -175,8 +175,12 @@ func TestATwinThatIsRefusedIsInvalidInput(t *testing.T) {
 	chip.Resonators = nil
 	_, err = twin.Start(chip, readWiring(t), twin.Options{})
 	requireInvalid(t, err, "must be the same names")
-	var stopped *twin.Twin
-	stopped.Stop()
+	_, err = twin.Start(readChip(t), readWiring(t), twin.Options{Cluster: "no_such_cluster"})
+	requireInvalid(t, err, "no_such_cluster")
+	var missing *twin.Twin
+	missing.Stop()
+	_, err = missing.Addresses()
+	requireInvalid(t, err, "never started")
 }
 
 func TestAChipOrAWiringThatIsWrongIsNeverRead(t *testing.T) {
