@@ -304,6 +304,7 @@ pub async fn create_job(
         (status = 404, body = ErrorBody),
         (status = 413, body = ErrorBody),
         (status = 429, body = ErrorBody),
+        (status = 502, body = ErrorBody),
         (status = 503, body = ErrorBody),
     )
 )]

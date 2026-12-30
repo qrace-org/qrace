@@ -36,7 +36,7 @@ struct Faults {
 ///
 /// # Errors
 ///
-/// Fails if the device is not available, or if `params` is not what it is to be.
+/// Fails if the device is not available, if its backend is too old to check circuits, or if `params` is not what it is to be.
 pub async fn find_faults(
     links: &Links,
     device: &str,
@@ -56,6 +56,12 @@ pub async fn find_faults(
         Err(DeviceError::Refused { status: 503, .. }) => {
             Err(DeviceError::Unavailable(device.to_owned()).into())
         }
+        // It has the path for the job of an id only, which nobody posts to.
+        Err(DeviceError::Refused { status: 405, .. }) => Err(DeviceError::TooOld {
+            device: device.to_owned(),
+            action: "check circuits",
+        }
+        .into()),
         Err(error) => Err(error.into()),
     }
 }

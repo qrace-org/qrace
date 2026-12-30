@@ -127,6 +127,7 @@ impl From<DeviceError> for ApiError {
                     Self::BadGateway("the device does not do that now".to_owned())
                 }
             },
+            DeviceError::TooOld { .. } => Self::BadGateway(error.to_string()),
             DeviceError::Unreadable(_) => {
                 tracing::error!("{error}");
                 Self::BadGateway("the device's answer cannot be read".to_owned())

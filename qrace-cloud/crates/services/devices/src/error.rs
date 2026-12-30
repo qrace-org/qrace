@@ -36,6 +36,12 @@ pub enum DeviceError {
     /// The backend does not do it, and says why.
     #[error("{}", fault.message)]
     Refused { status: u16, fault: Fault },
+    /// The backend is of a version that does not know what was asked for.
+    #[error("the backend of {device} is too old to {action}")]
+    TooOld {
+        device: String,
+        action: &'static str,
+    },
     /// The backend answered what makes no sense.
     #[error("the device's answer cannot be read: {0}")]
     Unreadable(String),

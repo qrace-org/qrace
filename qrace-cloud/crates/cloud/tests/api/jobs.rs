@@ -369,6 +369,7 @@ async fn circuits_are_checked_without_a_job() {
     let (fine, _) = tokio::join!(check(), answer(&mut link, 200, &nothing));
     let nonsense = json!({"detail": "Invalid file: params"});
     let (nonsense, _) = tokio::join!(check(), answer(&mut link, 400, &nonsense));
+    let (old, _) = tokio::join!(check(), answer(&mut link, 405, &nothing));
     let (off, _) = tokio::join!(check(), answer(&mut link, 503, &nothing));
     lab.close_link(link).await;
     let gone = check().await;
@@ -382,6 +383,9 @@ async fn circuits_are_checked_without_a_job() {
     assert_eq!(fine.json(), nothing);
     assert_eq!(nonsense.status, StatusCode::BAD_REQUEST);
     assert_eq!(nonsense.json()["detail"], "Invalid file: params");
+    assert_eq!(old.status, StatusCode::BAD_GATEWAY);
+    let too_old = "the backend of loke is too old to check circuits";
+    assert_eq!(old.json()["detail"], too_old);
     for unavailable in [off, gone] {
         assert_eq!(unavailable.status, StatusCode::SERVICE_UNAVAILABLE);
         assert_eq!(unavailable.json()["detail"], "loke is not available now");
