@@ -139,13 +139,15 @@ async fn one_who_gives_up_is_told_so_without_pages() {
 async fn a_cloud_that_others_reach_has_no_sign_in_without_a_provider() {
     let own = TestCloud::start("").await;
     let behind_a_proxy = TestCloud::start("server.trusted_proxies = [\"127.0.0.1\"]").await;
-    let path = "/api/v1/auth/sign-in?secret=guessed";
 
-    let guessed = own.get(path).await;
-    let absent = behind_a_proxy.get(path).await;
+    for query in ["", "?secret=guessed"] {
+        let path = format!("/api/v1/auth/sign-in{query}");
+        let guessed = own.get(&path).await;
+        let absent = behind_a_proxy.get(&path).await;
 
-    assert_eq!(guessed.status, StatusCode::FORBIDDEN);
-    assert_eq!(absent.status, StatusCode::NOT_FOUND);
+        assert_eq!(guessed.status, StatusCode::FORBIDDEN, "{query}");
+        assert_eq!(absent.status, StatusCode::NOT_FOUND, "{query}");
+    }
 }
 
 #[tokio::test]

@@ -55,8 +55,8 @@ pub enum TokenError {
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum SignInError {
     #[error(
-        "this is for a cloud that only its own machine reaches: server.address and server.url have to be 127.0.0.1 or ::1, \
-         and server.trusted_proxies empty"
+        "this is for a cloud that only its own machine reaches: server.address has to be 127.0.0.1 or ::1, \
+         server.url one of them or localhost, and server.trusted_proxies empty"
     )]
     NotOwnMachine,
     #[error(transparent)]

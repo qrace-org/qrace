@@ -15,6 +15,7 @@
 use std::sync::Arc;
 
 use axum::Json;
+use axum::extract::rejection::QueryRejection;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{AppendHeaders, IntoResponse, Redirect, Response};
@@ -208,12 +209,13 @@ pub async fn finish_login(
 )]
 pub async fn sign_in(
     State(shared): State<Arc<Shared>>,
-    Query(query): Query<SignInQuery>,
+    query: Result<Query<SignInQuery>, QueryRejection>,
 ) -> Result<Response, ApiError> {
     if !shared.config.server.is_for_own_machine() {
         return Err(ApiError::NotFound("such path"));
     }
-    match shared.sessions.accept(&query.secret).await {
+    let secret = query.map_or_else(|_| String::new(), |Query(query)| query.secret);
+    match shared.sessions.accept(&secret).await {
         Ok(secret) => {
             let cookie = [(header::SET_COOKIE, shared.keep_session(&secret))];
             Ok((cookie, Redirect::to("/")).into_response())

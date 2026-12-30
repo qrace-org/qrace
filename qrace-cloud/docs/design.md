@@ -151,9 +151,9 @@ has changed since. What a user deletes comes no more, but a program keeps what i
 `qrace cloud sign-in <email>` prints an address that signs a browser in as that user, for trying the pages on one's own
 computer. It is good for once and for five minutes, and the database has only the hash of its secret.
 
-It works only while nothing but its own machine reaches the cloud: `server.address` and `server.url` are `127.0.0.1` or
-`::1`, and there are no `trusted_proxies`. Else the command refuses, and there is no such path in the API. So a cloud behind
-a proxy, whose `server.url` is the address people type, has nothing of it.
+It works only while nothing but its own machine reaches the cloud: `server.address` is `127.0.0.1` or `::1`, `server.url` is
+one of them or `localhost`, and there are no `trusted_proxies`. Else the command refuses, and there is no such path in the
+API. So a cloud behind a proxy, whose `server.url` is the address people type, has nothing of it.
 
 What an attacker could do with it:
 
