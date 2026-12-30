@@ -12,7 +12,7 @@
 
 //! Circuits fitted to a device.
 
-use qrace_sdk::{FittedCircuit, TranspileOptions};
+use qrace::{FittedCircuit, TranspileOptions};
 
 use crate::arrays::{get_array, set_array};
 use crate::circuit::QraceQuantumCircuit;
@@ -139,7 +139,7 @@ pub unsafe extern "C" fn qrace_transpile(
             let target = get(target, "target")?;
             let default = QraceTranspileOptions(TranspileOptions::default());
             let options = options.as_ref().unwrap_or(&default);
-            let fitted = qrace_sdk::transpile(&handle.circuit, &target.0, &options.0)?;
+            let fitted = qrace::transpile(&handle.circuit, &target.0, &options.0)?;
             Ok(QraceFittedCircuit(fitted))
         })
     }

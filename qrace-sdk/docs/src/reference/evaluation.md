@@ -1,12 +1,12 @@
 # What a program comes to
 
-Before a circuit is simulated or drawn, its program is evaluated: `qrace_sdk_evaluator::evaluate` gives the
+Before a circuit is simulated or drawn, its program is evaluated: `qrace::evaluator::evaluate` gives the
 gates, measurements, resets, barriers and delays it does and the bits it sets, in order, on qubits and bits
 that are numbered.
 
 ```rust
 let program = qrace_control::qasm::parse("qubit[2] q; for int i in [0:1] { h q[i]; }")?;
-let evaluation = qrace_sdk_evaluator::evaluate(&program)?;
+let evaluation = qrace::evaluator::evaluate(&program)?;
 // evaluation.instructions: h on qubit 0, h on qubit 1
 ```
 
@@ -74,8 +74,8 @@ run: `bind_inputs` gives a program with `input float theta;` written as `const f
 `get_input_names` lists the inputs still without a value. A program with such an input is refused.
 
 ```rust
-let bound = qrace_sdk_evaluator::bind_inputs(&program, &[("theta", 0.5)])?;
-let evaluation = qrace_sdk_evaluator::evaluate(&bound)?;
+let bound = qrace::evaluator::bind_inputs(&program, &[("theta", 0.5)])?;
+let evaluation = qrace::evaluator::evaluate(&bound)?;
 ```
 
 An integer is given as a whole number, a `bool` or a `bit` as 0 or 1, and a `duration` in seconds. An input
@@ -170,7 +170,7 @@ integer of at least as many bits, the first qubit its lowest, and one qubit into
 it, and puts what the device measured in the bit. The simulator is such a device.
 
 ```rust
-let runner = qrace_sdk_evaluator::Runner::new(&program)?;
+let runner = qrace::evaluator::Runner::new(&program)?;
 let bits = runner.run(&mut device)?;
 // bits: what each bit of the program was at its end
 ```

@@ -16,7 +16,7 @@ use std::cell::RefCell;
 use std::ffi::{CStr, CString, c_char};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use qrace_sdk::{Error, ErrorKind, Result};
+use qrace::{Error, ErrorKind, Result};
 
 /// What the message of a fault of the library starts with, as that of another starts with its
 /// kind.
@@ -192,7 +192,7 @@ fn get_message(message: &str) -> CString {
 
 #[cfg(test)]
 mod tests {
-    use qrace_sdk::Position;
+    use qrace::Position;
 
     use super::*;
 

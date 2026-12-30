@@ -53,6 +53,8 @@ The first release, 2027.1.0.
   completions for bash, zsh and fish.
 - Python: `pip install "qrace[all]"` installs everything, and `qrace[control]`, `qrace[tuner]`, `qrace[backend]` and
   `qrace[cloud]` a part.
+- Rust: the crate `qrace` has everything, with the features `control`, `twin` and `tuner` for more than circuits. `qrace-control`,
+  `qrace-twin` and `qrace-tuner` are also crates of their own.
 - Go: `go get github.com/qrace-org/qrace-go` fetches all components, as one module.
 - [Packages of every language](./docs/src/installing.md), and installers of `qrace-backend` and `qrace-cloud`, for Linux with glibc 2.34 or
   later on x86_64 and arm64, and for macOS on Apple silicon (R: Linux only).

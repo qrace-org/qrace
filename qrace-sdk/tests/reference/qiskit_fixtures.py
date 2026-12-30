@@ -29,7 +29,7 @@ from qiskit.circuit.random import random_circuit
 from qiskit.quantum_info import DensityMatrix, Kraus, Statevector, SuperOp
 
 REPOSITORY = Path(__file__).resolve().parents[2]
-FIXTURES = REPOSITORY / "crates/simulation/simulator/tests/fixtures"
+FIXTURES = REPOSITORY / "crates/interface/rust/tests/simulator/fixtures"
 NUM_RANDOM_CIRCUITS = 40
 # What is no gate, or is no unitary.
 NOT_GATES = {"measure", "reset", "delay", "global_phase"}

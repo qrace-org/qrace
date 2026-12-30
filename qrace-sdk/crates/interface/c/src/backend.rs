@@ -14,7 +14,7 @@
 
 use std::ffi::{CString, c_char};
 
-use qrace_sdk::{Backend, QuantumCircuit, Result, RunOptions};
+use qrace::{Backend, QuantumCircuit, Result, RunOptions};
 
 use crate::circuit::QraceQuantumCircuit;
 use crate::error::{QraceStatus, run};

@@ -4,7 +4,7 @@ A device has a few gates, and couples only some of its qubits. `transpile` gives
 does with those gates on those qubits. It is Qiskit's `transpile`.
 
 ```rust
-use qrace_sdk::{QuantumCircuit, Target, TranspileOptions, transpile};
+use qrace::{QuantumCircuit, Target, TranspileOptions, transpile};
 
 let mut circuit = QuantumCircuit::new(3, 0)?;
 circuit.h(0)?;

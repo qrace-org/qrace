@@ -17,12 +17,12 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use qrace_control::qblox::{AcquisitionValues, Cluster, HardwareConfig};
-use qrace_control::schedule::QuantumDevice;
-use qrace_sdk::{
+use qrace::{
     Counts, QuantumCircuit, SimulationOptions, Target, TranspileOptions, get_counts_of_shots,
     simulate, transpile,
 };
+use qrace_control::qblox::{AcquisitionValues, Cluster, HardwareConfig};
+use qrace_control::schedule::QuantumDevice;
 use qrace_twin::emulator::qblox::{ClusterConfig, DEFAULT_IDN, ModuleType};
 use qrace_twin::{Chip, Emulators, Twin, Wiring};
 

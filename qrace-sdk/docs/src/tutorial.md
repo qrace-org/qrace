@@ -119,9 +119,9 @@ func main() {
 ```
 
 ```rust
-use qrace_sdk::{QuantumCircuit, SimulationOptions, simulate};
+use qrace::{QuantumCircuit, SimulationOptions, simulate};
 
-fn main() -> qrace_sdk::Result<()> {
+fn main() -> qrace::Result<()> {
     let mut circuit = QuantumCircuit::new(1, 0)?;
     circuit.h(0)?;
     circuit.measure_all()?;
@@ -331,9 +331,9 @@ func main() {
 ```
 
 ```rust
-use qrace_sdk::{QuantumCircuit, SimulationOptions, simulate};
+use qrace::{QuantumCircuit, SimulationOptions, simulate};
 
-fn main() -> qrace_sdk::Result<()> {
+fn main() -> qrace::Result<()> {
     let mut circuit = QuantumCircuit::new(1, 0)?;
     circuit.h(0)?;
     circuit.z(0)?;
@@ -527,9 +527,9 @@ func main() {
 ```
 
 ```rust
-use qrace_sdk::{QuantumCircuit, SimulationOptions, simulate};
+use qrace::{QuantumCircuit, SimulationOptions, simulate};
 
-fn main() -> qrace_sdk::Result<()> {
+fn main() -> qrace::Result<()> {
     let mut circuit = QuantumCircuit::new(2, 0)?;
     circuit.h(0)?;
     circuit.cx(0, 1)?;
@@ -772,9 +772,9 @@ func main() {
 ```
 
 ```rust
-use qrace_sdk::{QuantumCircuit, SimulationOptions, simulate};
+use qrace::{QuantumCircuit, SimulationOptions, simulate};
 
-fn main() -> qrace_sdk::Result<()> {
+fn main() -> qrace::Result<()> {
     let mut circuit = QuantumCircuit::new(2, 0)?;
     circuit.h(0)?;
     circuit.h(1)?;
@@ -1066,9 +1066,9 @@ func main() {
 ```
 
 ```rust
-use qrace_sdk::{NoiseModel, QuantumCircuit, SimulationOptions, simulate};
+use qrace::{NoiseModel, QuantumCircuit, SimulationOptions, simulate};
 
-fn main() -> qrace_sdk::Result<()> {
+fn main() -> qrace::Result<()> {
     let mut circuit = QuantumCircuit::new(2, 0)?;
     circuit.h(0)?;
     circuit.h(1)?;

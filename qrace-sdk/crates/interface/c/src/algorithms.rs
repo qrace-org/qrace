@@ -14,7 +14,7 @@
 
 use std::ffi::c_char;
 
-use qrace_sdk::{Complex64, Entanglement};
+use qrace::{Complex64, Entanglement};
 
 use crate::arrays::get_array;
 use crate::circuit::QraceQuantumCircuit;
@@ -58,7 +58,7 @@ pub unsafe extern "C" fn qrace_qft(
     // SAFETY: as the caller guarantees.
     unsafe {
         put(circuit, "circuit", || {
-            QraceQuantumCircuit::new(qrace_sdk::qft(num_qubits)?)
+            QraceQuantumCircuit::new(qrace::qft(num_qubits)?)
         })
     }
 }
@@ -89,7 +89,7 @@ pub unsafe extern "C" fn qrace_phase_estimation(
     unsafe {
         put(circuit, "circuit", || {
             let unitary = get(unitary, "unitary")?;
-            let estimation = qrace_sdk::phase_estimation(num_evaluation_qubits, &unitary.circuit)?;
+            let estimation = qrace::phase_estimation(num_evaluation_qubits, &unitary.circuit)?;
             QraceQuantumCircuit::new(estimation)
         })
     }
@@ -116,7 +116,7 @@ pub unsafe extern "C" fn qrace_grover_oracle(
     unsafe {
         put(circuit, "circuit", || {
             let marked_states = get_texts(marked_states, marked_state_count, "marked_states")?;
-            QraceQuantumCircuit::new(qrace_sdk::grover_oracle(&marked_states)?)
+            QraceQuantumCircuit::new(qrace::grover_oracle(&marked_states)?)
         })
     }
 }
@@ -146,7 +146,7 @@ pub unsafe extern "C" fn qrace_grover_operator(
         put(circuit, "circuit", || {
             let oracle = get(oracle, "oracle")?;
             let start = state_preparation.as_ref().map(|handle| &handle.circuit);
-            QraceQuantumCircuit::new(qrace_sdk::grover_operator(&oracle.circuit, start)?)
+            QraceQuantumCircuit::new(qrace::grover_operator(&oracle.circuit, start)?)
         })
     }
 }
@@ -167,7 +167,7 @@ pub unsafe extern "C" fn qrace_optimal_num_iterations(
     num_iterations: *mut u32,
 ) -> QraceStatus {
     run(|| {
-        let steps = qrace_sdk::optimal_num_iterations(num_solutions, num_qubits)?;
+        let steps = qrace::optimal_num_iterations(num_solutions, num_qubits)?;
         // SAFETY: as the caller guarantees.
         unsafe { set(num_iterations, "num_iterations", steps) }
     })
@@ -197,7 +197,7 @@ pub unsafe extern "C" fn qrace_real_amplitudes(
     unsafe {
         put(circuit, "circuit", || {
             let entanglement = get_entanglement(entanglement);
-            let ansatz = qrace_sdk::real_amplitudes(num_qubits, entanglement, reps)?;
+            let ansatz = qrace::real_amplitudes(num_qubits, entanglement, reps)?;
             QraceQuantumCircuit::new(ansatz)
         })
     }
@@ -224,7 +224,7 @@ pub unsafe extern "C" fn qrace_efficient_su2(
     unsafe {
         put(circuit, "circuit", || {
             let entanglement = get_entanglement(entanglement);
-            let ansatz = qrace_sdk::efficient_su2(num_qubits, entanglement, reps)?;
+            let ansatz = qrace::efficient_su2(num_qubits, entanglement, reps)?;
             QraceQuantumCircuit::new(ansatz)
         })
     }
@@ -254,7 +254,7 @@ pub unsafe extern "C" fn qrace_qaoa_ansatz(
     unsafe {
         put(circuit, "circuit", || {
             let cost_operator = get(cost_operator, "cost_operator")?;
-            QraceQuantumCircuit::new(qrace_sdk::qaoa_ansatz(&cost_operator.operator, reps)?)
+            QraceQuantumCircuit::new(qrace::qaoa_ansatz(&cost_operator.operator, reps)?)
         })
     }
 }
@@ -281,7 +281,7 @@ pub unsafe extern "C" fn qrace_adder(
     // SAFETY: as the caller guarantees.
     unsafe {
         put(circuit, "circuit", || {
-            QraceQuantumCircuit::new(qrace_sdk::adder(num_state_qubits)?)
+            QraceQuantumCircuit::new(qrace::adder(num_state_qubits)?)
         })
     }
 }
@@ -307,7 +307,7 @@ pub unsafe extern "C" fn qrace_multiplier(
     // SAFETY: as the caller guarantees.
     unsafe {
         put(circuit, "circuit", || {
-            QraceQuantumCircuit::new(qrace_sdk::multiplier(num_state_qubits)?)
+            QraceQuantumCircuit::new(qrace::multiplier(num_state_qubits)?)
         })
     }
 }
@@ -338,7 +338,7 @@ pub unsafe extern "C" fn qrace_prepare_state(
             for amplitude in get_array(amplitudes, amplitude_count, "amplitudes")? {
                 state.push(Complex64::new(amplitude.re, amplitude.im));
             }
-            QraceQuantumCircuit::new(qrace_sdk::prepare_state(&state)?)
+            QraceQuantumCircuit::new(qrace::prepare_state(&state)?)
         })
     }
 }

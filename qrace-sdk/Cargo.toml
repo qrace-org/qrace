@@ -9,19 +9,11 @@ license = "Apache-2.0"
 repository = "https://github.com/qrace-org/qrace"
 
 [workspace.dependencies]
-qrace-sdk = { path = "crates/interface/rust", version = "2027.1.0-rc.5" }
-qrace-sdk-algorithms = { path = "crates/circuits/algorithms", version = "2027.1.0-rc.5" }
-qrace-sdk-circuit = { path = "crates/circuits/circuit", version = "2027.1.0-rc.5" }
-qrace-sdk-diagram = { path = "crates/drawing/diagram", version = "2027.1.0-rc.5" }
-qrace-sdk-evaluator = { path = "crates/circuits/evaluator", version = "2027.1.0-rc.5" }
+qrace = { path = "crates/interface/rust", version = "2027.1.0-rc.5" }
 # The C ABI, which the generated addon for JavaScript links.
 qrace-ffi = { path = "crates/interface/c", version = "2027.1.0-rc.5" }
-qrace-sdk-observables = { path = "crates/simulation/observables", version = "2027.1.0-rc.5" }
-qrace-sdk-provider = { path = "crates/remote/provider", version = "2027.1.0-rc.5" }
-qrace-sdk-simulator = { path = "crates/simulation/simulator", version = "2027.1.0-rc.5" }
 # Tests only.
 qrace-sdk-stand-in = { path = "crates/remote/stand-in", version = "2027.1.0-rc.5" }
-qrace-sdk-transpiler = { path = "crates/compiler/transpiler", version = "2027.1.0-rc.5" }
 qrace-control = { path = "../qrace-control/crates/interface/rust", version = "2027.1.0-rc.5" }
 qrace-twin = { path = "../qrace-control/crates/twin/twin", version = "2027.1.0-rc.5" }
 # Signs requests, and is what rustls encrypts them with already.

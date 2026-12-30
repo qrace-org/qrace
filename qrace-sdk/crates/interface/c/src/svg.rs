@@ -14,7 +14,7 @@
 
 use std::ffi::c_char;
 
-use qrace_sdk::{HistogramOptions, Result, SvgOptions, Theme};
+use qrace::{HistogramOptions, Result, SvgOptions, Theme};
 
 use crate::circuit::QraceQuantumCircuit;
 use crate::counts::QraceCounts;
@@ -144,7 +144,7 @@ pub unsafe extern "C" fn qrace_draw_svg(
                 Some(options) => options.0.clone(),
                 None => SvgOptions::default(),
             };
-            qrace_sdk::draw_svg(&handle.circuit, &options)
+            qrace::draw_svg(&handle.circuit, &options)
         })
     }
 }
@@ -242,7 +242,7 @@ pub unsafe extern "C" fn qrace_draw_histogram_svg(
                 Some(options) => options.0.clone(),
                 None => HistogramOptions::default(),
             };
-            Ok(qrace_sdk::draw_histogram_svg(&handle.counts, &options))
+            Ok(qrace::draw_histogram_svg(&handle.counts, &options))
         })
     }
 }

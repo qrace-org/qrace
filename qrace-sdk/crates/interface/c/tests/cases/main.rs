@@ -19,7 +19,7 @@ use std::env;
 use std::fs;
 use std::iter::zip;
 
-use qrace_sdk::{
+use qrace::{
     Complex64, Counts, DrawOptions, Entanglement, Error, ErrorKind, HistogramOptions, LatexOptions,
     NoiseModel, QuantumCircuit, Register, Relaxation, Result, SimulationOptions, SparsePauliOp,
     SvgOptions, Target, Theme, TranspileOptions, adder, convert_qasm2, draw, draw_histogram_svg,

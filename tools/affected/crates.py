@@ -17,7 +17,7 @@ import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
-COMPONENTS = ("qrace-control", "qrace-tuner", "qrace-backend", "qrace-cloud", "qrace-sdk", "qrace")
+COMPONENTS = ("qrace-control", "qrace-tuner", "qrace-backend", "qrace-cloud", "qrace-sdk")
 
 
 @dataclass
@@ -33,7 +33,7 @@ class Crate:
         programs: Its programs, by name.
         tests: Its test programs, by name.
         uses: The crates of the repository it is built with.
-        tested_with: The crates of the repository that only its tests are built with.
+        tested_with: The crates of the repository that only its tests, or its optional features, are built with.
     """
 
     name: str
@@ -109,6 +109,6 @@ def _to_crate(package: dict, component: str, root: Path) -> Crate:
             crate.has_doc_tests = target["doctest"]
     for dependency in package["dependencies"]:
         if dependency.get("path"):
-            used = crate.tested_with if dependency["kind"] == "dev" else crate.uses
+            used = crate.tested_with if dependency["kind"] == "dev" or dependency["optional"] else crate.uses
             used.add(dependency["name"])
     return crate

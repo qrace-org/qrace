@@ -14,7 +14,7 @@
 
 use std::ffi::c_char;
 
-use qrace_sdk::LatexOptions;
+use qrace::LatexOptions;
 
 use crate::circuit::QraceQuantumCircuit;
 use crate::draw::get_fold;
@@ -89,7 +89,7 @@ pub unsafe extern "C" fn qrace_draw_latex(
                 Some(options) => options.0.clone(),
                 None => LatexOptions::default(),
             };
-            qrace_sdk::draw_latex(&handle.circuit, &options)
+            qrace::draw_latex(&handle.circuit, &options)
         })
     }
 }

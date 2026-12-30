@@ -176,27 +176,34 @@ something needs it:
 
 | Folder | Crate | Does |
 |---|---|---|
-| `interface/rust` | `qrace-sdk` | The public Rust API |
+| `interface/rust` | `qrace` | The library, and its public Rust API |
 | `interface/c` | `qrace-ffi` | The C ABI and its generated header |
 | `interface/cli` | `qrace-sdk-cli` | The `qrace` command: draw, run, fit and format a program, and start the other components |
-| `circuits/circuit` | `qrace-sdk-circuit` | A circuit, its registers and parameters, and the methods that build it |
-| `circuits/evaluator` | `qrace-sdk-evaluator` | What a program comes to: its instructions on numbered qubits |
-| `circuits/algorithms` | `qrace-sdk-algorithms` | Ready-made circuits |
-| `simulation/simulator` | `qrace-sdk-simulator` | States as vectors and as stabilizers, gates on them, noise, counts, and gradients |
-| `simulation/observables` | `qrace-sdk-observables` | Pauli operators and what they are expected to measure |
-| `compiler/transpiler` | `qrace-sdk-transpiler` | A circuit fitted to a device |
-| `remote/provider` | `qrace-sdk-provider` | Circuits sent to a backend as jobs, and what they measured |
 | `remote/stand-in` | `qrace-sdk-stand-in` | A stand-in for a server and its backend, for the tests of every language |
-| `drawing/diagram` | `qrace-sdk-diagram` | Circuits and results as text, SVG and LaTeX |
 
-The interface calls the rest. Simulation, the compiler and drawing call circuits, and not one another. The remote
-part calls circuits, and has the counts of a simulation and the target of the compiler, so that what a backend
-measured and what it is are the same types.
+The library's parts are modules of its crate:
+
+| Module | Does |
+|---|---|
+| `circuit` | A circuit, its registers and parameters, and the methods that build it |
+| `evaluator` | What a program comes to: its instructions on numbered qubits |
+| `algorithms` | Ready-made circuits |
+| `simulator` | States as vectors and as stabilizers, gates on them, noise, counts, and gradients |
+| `observables` | Pauli operators and what they are expected to measure |
+| `transpiler` | A circuit fitted to a device |
+| `remote` | Circuits sent to a backend as jobs, and what they measured |
+| `diagram` | Circuits and results as text, SVG and LaTeX |
+
+Of these users see `evaluator` by its name, and of the others what `lib.rs` shows. The simulator, the transpiler and
+the diagrams call circuits, and not one another. The remote part calls circuits, and has the counts of a simulation
+and the target of the transpiler, so that what a backend measured and what it is are the same types.
+
+The features `control`, `twin`, `tuner` and `cloud` add the crates of the other components as modules of the same
+names, so that one crate has all of qrace. None is on by default.
 
 From qrace-control it uses the parser (`qasm`), the matrices and decompositions of gates (`gates`), the datasets
-(`dataset`) and the error type. The compiler also uses its reader of device configurations (`schedule`), so that
-the two read a file alike. The rest of qrace-control
-is for tests and examples only.
+(`dataset`) and the error type. The transpiler also uses its reader of device configurations (`schedule`), so that
+the two read a file alike. The rest of qrace-control is for tests and examples only.
 
 ## Other languages
 

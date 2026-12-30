@@ -15,7 +15,7 @@
 
 use std::ffi::{CString, c_char};
 
-use qrace_sdk::{Counts, Result};
+use qrace::{Counts, Result};
 
 use crate::arrays::{get_array, pair};
 use crate::error::{QraceStatus, get_invalid, run};

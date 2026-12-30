@@ -12,7 +12,7 @@
 
 //! A circuit simulated: what is asked of a run, and what a run gives.
 
-use qrace_sdk::{SimulationOptions, SimulationResult};
+use qrace::{SimulationOptions, SimulationResult};
 
 use crate::circuit::QraceQuantumCircuit;
 use crate::counts::QraceCounts;
@@ -140,7 +140,7 @@ pub unsafe extern "C" fn qrace_simulate(
         put(result, "result", || {
             let handle = get(circuit, "circuit")?;
             let options = get_options(options);
-            let result = qrace_sdk::simulate(&handle.circuit, &options)?;
+            let result = qrace::simulate(&handle.circuit, &options)?;
             Ok(QraceSimulationResult(result))
         })
     }

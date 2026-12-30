@@ -12,7 +12,7 @@
 
 //! How large a circuit is: its depth, its size, and how many of each operation it has.
 
-use qrace_sdk::Counts;
+use qrace::Counts;
 
 use crate::circuit::QraceQuantumCircuit;
 use crate::counts::QraceCounts;

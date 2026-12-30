@@ -23,8 +23,8 @@
 
 use std::env;
 
-use qrace_sdk::{Error, ErrorKind, Provider, QuantumCircuit, Result, RunOptions};
-use qrace_sdk::{TranspileOptions, transpile};
+use qrace::{Error, ErrorKind, Provider, QuantumCircuit, Result, RunOptions};
+use qrace::{TranspileOptions, transpile};
 
 const DEFAULT_URL: &str = "http://localhost:8002";
 const DEFAULT_BACKEND: &str = "sim_2q";

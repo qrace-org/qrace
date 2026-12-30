@@ -15,7 +15,7 @@
 use std::ffi::{CString, c_char};
 use std::path::Path;
 
-use qrace_sdk::{QuantumCircuit, Register, Result};
+use qrace::{QuantumCircuit, Register, Result};
 
 use crate::arrays::get_array;
 use crate::error::{QraceStatus, get_invalid, run};

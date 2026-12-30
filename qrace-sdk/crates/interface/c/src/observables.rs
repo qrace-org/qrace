@@ -15,7 +15,7 @@
 
 use std::ffi::{CString, c_char};
 
-use qrace_sdk::{Result, SparsePauliOp};
+use qrace::{Result, SparsePauliOp};
 
 use crate::arrays::{get_array, pair};
 use crate::circuit::QraceQuantumCircuit;
@@ -221,7 +221,7 @@ pub unsafe extern "C" fn qrace_get_expectation_value(
         let circuit = unsafe { get(circuit, "circuit") }?;
         // SAFETY: as the caller guarantees.
         let handle = unsafe { get(observable, "observable") }?;
-        let mean = qrace_sdk::get_expectation_value(&circuit.circuit, &handle.operator)?;
+        let mean = qrace::get_expectation_value(&circuit.circuit, &handle.operator)?;
         // SAFETY: as the caller guarantees.
         unsafe { set(value, "value", mean) }
     })
@@ -252,8 +252,7 @@ pub unsafe extern "C" fn qrace_estimate_expectation_value(
         let handle = unsafe { get(observable, "observable") }?;
         // SAFETY: as the caller guarantees.
         let options = unsafe { get_options(options) };
-        let mean =
-            qrace_sdk::estimate_expectation_value(&circuit.circuit, &handle.operator, &options)?;
+        let mean = qrace::estimate_expectation_value(&circuit.circuit, &handle.operator, &options)?;
         // SAFETY: as the caller guarantees.
         unsafe { set(value, "value", mean) }
     })
@@ -280,7 +279,7 @@ pub unsafe extern "C" fn qrace_get_expectation_value_of_counts(
         let counts = unsafe { get(counts, "counts") }?;
         // SAFETY: as the caller guarantees.
         let handle = unsafe { get(observable, "observable") }?;
-        let mean = qrace_sdk::get_expectation_value_of_counts(&counts.counts, &handle.operator)?;
+        let mean = qrace::get_expectation_value_of_counts(&counts.counts, &handle.operator)?;
         // SAFETY: as the caller guarantees.
         unsafe { set(value, "value", mean) }
     })

@@ -14,7 +14,7 @@
 
 use std::ffi::c_char;
 
-use qrace_sdk::{DrawOptions, Result};
+use qrace::{DrawOptions, Result};
 
 use crate::circuit::QraceQuantumCircuit;
 use crate::error::{QraceStatus, get_invalid, run};
@@ -91,7 +91,7 @@ pub unsafe extern "C" fn qrace_draw(
         put_text(drawing, "drawing", || {
             let handle = get(circuit, "circuit")?;
             let options = get_options(options);
-            qrace_sdk::draw(&handle.circuit, &options)
+            qrace::draw(&handle.circuit, &options)
         })
     }
 }

@@ -12,7 +12,7 @@ name = "qrace"
 path = "src/main.rs"
 
 [dependencies]
-qrace-sdk.workspace = true
+qrace.workspace = true
 clap.workspace = true
 clap_complete.workspace = true
 clap_mangen.workspace = true

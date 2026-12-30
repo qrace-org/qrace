@@ -12,7 +12,7 @@
 
 //! The result of a run as JSON, for a program to read.
 
-use qrace_sdk::SimulationResult;
+use qrace::SimulationResult;
 
 /// One line of JSON with the shots, the seed and the counts:
 ///

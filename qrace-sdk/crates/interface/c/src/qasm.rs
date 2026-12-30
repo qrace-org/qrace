@@ -36,7 +36,7 @@ pub unsafe extern "C" fn qrace_format_qasm(
     unsafe {
         put_text(formatted, "formatted", || {
             let qasm = get_text(qasm, "qasm")?;
-            qrace_sdk::format_qasm(qasm)
+            qrace::format_qasm(qasm)
         })
     }
 }
@@ -62,7 +62,7 @@ pub unsafe extern "C" fn qrace_convert_qasm2(
     unsafe {
         put_text(converted, "converted", || {
             let qasm = get_text(qasm, "qasm")?;
-            qrace_sdk::convert_qasm2(qasm)
+            qrace::convert_qasm2(qasm)
         })
     }
 }

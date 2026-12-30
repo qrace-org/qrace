@@ -14,9 +14,9 @@
 //!
 //! `cargo run -p qrace-sdk --example bell`
 
-use qrace_sdk::{DrawOptions, QuantumCircuit, SimulationOptions, draw, simulate};
+use qrace::{DrawOptions, QuantumCircuit, SimulationOptions, draw, simulate};
 
-fn main() -> qrace_sdk::Result<()> {
+fn main() -> qrace::Result<()> {
     let mut circuit = QuantumCircuit::new(2, 2)?;
     circuit.h(0)?;
     circuit.cx(0, 1)?;

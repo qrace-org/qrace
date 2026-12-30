@@ -26,7 +26,7 @@ sets a bit or has an `if` on one is `InvalidInput`. `phase_estimation` and `grov
 sum, over all numbers `x`, of `e^(2πi·x·y/2ⁿ) / √2ⁿ` times the amplitude of `x`.
 
 ```rust
-use qrace_sdk::{DrawOptions, draw, qft};
+use qrace::{DrawOptions, draw, qft};
 
 print!("{}", draw(&qft(3)?, &DrawOptions::default())?);
 ```
@@ -51,7 +51,7 @@ Some states are changed by a circuit in their phase alone: `p(θ)` turns a qubit
 ```rust
 use std::f64::consts::TAU;
 
-use qrace_sdk::{QuantumCircuit, SimulationOptions, phase_estimation, simulate};
+use qrace::{QuantumCircuit, SimulationOptions, phase_estimation, simulate};
 
 // A turn of 3/8 of a circle.
 let mut turn = QuantumCircuit::new(1, 0)?;
@@ -83,7 +83,7 @@ takes. An oracle is any circuit that turns the sign of the amplitude of the valu
 makes one of the values themselves, for trying the search out: one for a real problem works them out.
 
 ```rust
-use qrace_sdk::{
+use qrace::{
     QuantumCircuit, SimulationOptions, grover_operator, grover_oracle, optimal_num_iterations, simulate,
 };
 
@@ -117,7 +117,7 @@ ansatz, and its angles are [parameters](circuit.md#parameters): `assign_paramete
 ```rust
 use std::f64::consts::PI;
 
-use qrace_sdk::{SparsePauliOp, get_statevector, qaoa_ansatz};
+use qrace::{SparsePauliOp, get_statevector, qaoa_ansatz};
 
 // Four nodes in a ring, cut in two so that the most edges are between the halves: each edge
 // that is cut gives -1, and each that is not gives 1.
@@ -155,7 +155,7 @@ A cost whose Pauli strings do not commute is done string by string, in their ord
 order `Statevector::amplitudes` has them.
 
 ```rust
-use qrace_sdk::{Complex64, get_statevector, prepare_state};
+use qrace::{Complex64, get_statevector, prepare_state};
 
 let half = Complex64::from(0.5);
 let state = [half, half * Complex64::I, Complex64::ZERO, Complex64::from(0.5_f64.sqrt())];
@@ -176,7 +176,7 @@ takes far fewer gates written by hand.
 do so for every value the registers have at once.
 
 ```rust
-use qrace_sdk::{QuantumCircuit, SimulationOptions, adder, simulate};
+use qrace::{QuantumCircuit, SimulationOptions, adder, simulate};
 
 // a = 3 on qubits 0 and 1, and b = 2 on qubits 2 and 3.
 let mut circuit = QuantumCircuit::new(6, 0)?;

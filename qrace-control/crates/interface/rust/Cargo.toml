@@ -19,7 +19,8 @@ zip.workspace = true
 rustix.workspace = true
 
 [dev-dependencies]
-qrace-twin.workspace = true
+# By its folder alone, as the twin's tests need this crate: on crates.io neither asks for the other.
+qrace-twin = { path = "../../twin/twin" }
 tempfile.workspace = true
 
 [lints]

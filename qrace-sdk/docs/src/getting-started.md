@@ -56,9 +56,9 @@ Only `00` and `11` are counted, each about half the time. [The qrace command](re
 The same circuit is built with Qiskit's methods:
 
 ```rust
-use qrace_sdk::{DrawOptions, QuantumCircuit, SimulationOptions, draw, simulate};
+use qrace::{DrawOptions, QuantumCircuit, SimulationOptions, draw, simulate};
 
-fn main() -> qrace_sdk::Result<()> {
+fn main() -> qrace::Result<()> {
     let mut circuit = QuantumCircuit::new(2, 2)?;
     circuit.h(0)?;
     circuit.cx(0, 1)?;
@@ -79,7 +79,7 @@ fn main() -> qrace_sdk::Result<()> {
 ```
 
 ```bash
-cargo run -p qrace-sdk --example bell
+cargo run -p qrace --example bell
 ```
 
 `to_qasm` gives the OpenQASM 3 program the circuit is, which is what

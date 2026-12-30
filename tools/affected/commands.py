@@ -26,8 +26,8 @@ SLOW_TESTS = {
     "qrace-tuner": ("cz", "parking", "searches", "tune"),
 }
 
-# The component whose features are tested too: each adds a library to it.
-WITH_FEATURES = "qrace"
+# The component whose features are tested too: each adds the library of another to it.
+WITH_FEATURES = "qrace-sdk"
 
 # The component that keeps its data in SQLite or PostgreSQL. The CI runs its tests on both: it starts this image beside the
 # job, whose tests find it under this address. On a developer's machine, `scripts/test-postgres.sh` does so.

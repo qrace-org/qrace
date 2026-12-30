@@ -57,7 +57,7 @@ pub unsafe extern "C" fn qrace_get_gradient(
             let values = get_array(values, value_count, "values")?;
             let named_values = pair(&names, values, ["names", "values"])?;
             let operator = &get(observable, "observable")?.operator;
-            let slopes = qrace_sdk::get_gradient(&handle.circuit, &named_values, operator)?;
+            let slopes = qrace::get_gradient(&handle.circuit, &named_values, operator)?;
             Ok(QraceGradient(slopes))
         })
     }
