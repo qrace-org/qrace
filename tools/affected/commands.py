@@ -26,7 +26,8 @@ SLOW_TESTS = {
     "qrace-tuner": ("cz", "parking", "searches", "tune"),
 }
 
-# The component whose features are tested too: each adds the library of another to it.
+# The component whose features are tested too: each adds the library of another to it. It is linted without them as well, as
+# most people build it.
 WITH_FEATURES = "qrace-sdk"
 
 # The component that keeps its data in SQLite or PostgreSQL. The CI runs its tests on both: it starts this image beside the
@@ -95,8 +96,10 @@ def write_rust_commands(plan: Plan, crates: dict[str, Crate]) -> dict[str, list[
         if not whole and not parts:
             continue
         features = " --all-features" if component == WITH_FEATURES else ""
-        lints = " ".join(f"-p {name}" for name in sorted({*whole, *parts}))
-        commands = ["cargo fmt --all --check", f"cargo clippy {lints}{features} --all-targets --locked -- -D warnings"]
+        names = " ".join(f"-p {name}" for name in sorted({*whole, *parts}))
+        commands = ["cargo fmt --all --check", _write_lint(names)]
+        if features:
+            commands.append(_write_lint(names + features))
         quick = [name for name in whole if name not in SLOW_TESTS]
         if quick:
             commands.append(f"cargo test --locked{features} {' '.join(f'-p {name}' for name in quick)}")
@@ -208,6 +211,10 @@ def _write_rust_scripts(plan: Plan, crates: dict[str, Crate]) -> dict[str, list[
             tests = [command for command in commands if command.startswith("cargo test")]
             scripts[component] += [f"{POSTGRES_SETTINGS} {command}" for command in tests]
     return scripts
+
+
+def _write_lint(crates: str) -> str:
+    return f"cargo clippy {crates} --all-targets --locked -- -D warnings"
 
 
 def _write_quick_tests(crate: Crate) -> list[str]:
