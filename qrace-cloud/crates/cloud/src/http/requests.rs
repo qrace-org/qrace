@@ -177,7 +177,7 @@ pub async fn create_request(
         .requests
         .create(&caller.user, &new.wish.into(), new.reason.trim())
         .await?;
-    shared.tell_of_request(&request).await?;
+    Shared::log_untold(shared.tell_of_request(&request).await);
     Ok((StatusCode::CREATED, Json(request.into())))
 }
 
@@ -254,7 +254,7 @@ pub async fn decide_request(
         "decline-request"
     };
     shared.note(&caller.user, action, &id).await?;
-    shared.tell_of_decision(&request).await?;
+    Shared::log_untold(shared.tell_of_decision(&request).await);
     Ok(Json(request.into()))
 }
 

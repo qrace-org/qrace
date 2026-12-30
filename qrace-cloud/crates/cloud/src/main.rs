@@ -90,7 +90,7 @@ async fn start(config: &std::path::Path) -> Result<(), Box<dyn std::error::Error
     Ok(())
 }
 
-/// Prints a new token for an operator, whose user is created if there is none.
+/// Prints a new token of the user with an email, who is created if there is none.
 async fn print_token(
     config: &std::path::Path,
     email: &str,

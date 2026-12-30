@@ -12,6 +12,7 @@
 
 //! What the cloud tells its users.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use axum::Json;
@@ -172,9 +173,9 @@ pub async fn announce(
         )
     };
     // All of them first, so that nobody is told if one of the emails is wrong.
-    let mut user_ids = Vec::new();
+    let mut user_ids = BTreeSet::new();
     for email in &new.emails {
-        user_ids.push(shared.users.get_by_email(email).await?.id);
+        user_ids.insert(shared.users.get_by_email(email).await?.id);
     }
     let mut told = Vec::new();
     for user_id in &user_ids {
@@ -274,11 +275,10 @@ pub async fn choose_mail(
     caller: Caller,
     Body(choice): Body<MailChoice>,
 ) -> Result<Json<MailChoice>, ApiError> {
-    let refused: Vec<_> = choice
-        .refused
-        .iter()
-        .filter(|kind| **kind != NoticeKind::Account)
-        .map(|kind| (*kind).into())
+    let refused: Vec<_> = qrace_cloud_notices::NoticeKind::ALL
+        .into_iter()
+        .filter(|kind| *kind != qrace_cloud_notices::NoticeKind::Account)
+        .filter(|kind| choice.refused.contains(&(*kind).into()))
         .collect();
     shared
         .notices

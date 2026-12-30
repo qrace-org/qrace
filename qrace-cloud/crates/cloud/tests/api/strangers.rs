@@ -78,6 +78,10 @@ async fn what_is_one_persons_is_not_there_for_another() {
     let wish = json!({"kind": "pulses", "project_id": project});
     let new = json!({"wish": wish, "reason": "Please."});
     let request = create("/api/v1/requests", new, "id").await;
+    let root = shared.sign_in("root").await;
+    let new = json!({"title": "For Ada", "body": "Hello.", "emails": ["ada@example.com"]});
+    let told = root.change(POST, "/api/v1/notices", &new).await.json();
+    let notice = read_text(&told[0]["id"]);
 
     let description: Value = shared.cloud.get("/api/v1/openapi.json").await.json();
     let mut count = 0;
@@ -87,6 +91,8 @@ async fn what_is_one_persons_is_not_there_for_another() {
             "tokens" => &token,
             "jobs" => &job,
             "requests" => &request,
+            "notices" => &notice,
+            "users" => &ada_id,
             _ => continue,
         };
         if !path.contains("{id}") {
@@ -102,16 +108,17 @@ async fn what_is_one_persons_is_not_there_for_another() {
             let method: Method = method.to_uppercase().parse().unwrap();
             let filled = format!("/api/v1{filled}");
             let answer = eve.change(method.clone(), &filled, &body).await;
-            assert_eq!(
-                answer.status,
-                StatusCode::NOT_FOUND,
-                "{method} {path}: {}",
-                answer.body
-            );
+            let is_for_administrators = ["/users/{id}", "/notices/{id}"].contains(&path.as_str());
+            let expected = if is_for_administrators {
+                StatusCode::FORBIDDEN
+            } else {
+                StatusCode::NOT_FOUND
+            };
+            assert_eq!(answer.status, expected, "{method} {path}: {}", answer.body);
             count += 1;
         }
     }
-    assert!(count >= 15, "{count} routes were asked");
+    assert!(count >= 18, "{count} routes were asked");
 }
 
 fn read_text(value: &Value) -> String {

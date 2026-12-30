@@ -119,6 +119,28 @@ async fn the_last_administrator_stays_one() {
     assert!(accounts.users.get(&root.id).await.unwrap().is_admin);
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn two_administrators_do_not_leave_at_once() {
+    let accounts = Accounts::create().await;
+    let emails = ["ada@example.com", "ben@example.com"].map(str::to_owned);
+    let ada = accounts.add_user(&emails[0]).await;
+    let ben = accounts.add_user(&emails[1]).await;
+    let leave = UserChange {
+        is_admin: Some(false),
+        ..Default::default()
+    };
+
+    // Often, as it is a matter of chance whether they meet.
+    for _ in 0..20 {
+        accounts.users.make_admins(&emails).await.unwrap();
+        let (one, other) = tokio::join!(
+            accounts.users.change(&ada.id, &leave),
+            accounts.users.change(&ben.id, &leave)
+        );
+        assert!(one.is_ok() != other.is_ok(), "{one:?} {other:?}");
+    }
+}
+
 #[tokio::test]
 async fn a_search_takes_every_letter_as_it_is() {
     let accounts = Accounts::create().await;

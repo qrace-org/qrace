@@ -187,7 +187,7 @@ pub async fn create_project(
         .await?;
     shared.note(&admin, "create-project", &project.id).await?;
     if owner.id != admin.id {
-        shared.tell_of_owning(&project).await?;
+        Shared::log_untold(shared.tell_of_owning(&project).await);
     }
     Ok((StatusCode::CREATED, Json(project.into())))
 }
@@ -254,7 +254,7 @@ pub async fn change_project(
         .note(&caller.user, "change-project", &format!("{id} {change:?}"))
         .await?;
     if project.owner_id != before.owner_id {
-        shared.tell_of_owning(&project).await?;
+        Shared::log_untold(shared.tell_of_owning(&project).await);
     }
     Ok(Json(project.into()))
 }
@@ -324,7 +324,7 @@ pub async fn add_member(
         .note(&caller.user, "add-member", &format!("{id} {}", user.id))
         .await?;
     if is_new {
-        shared.tell_of_joining(&user.id, &project).await?;
+        Shared::log_untold(shared.tell_of_joining(&user.id, &project).await);
     }
     Ok((StatusCode::CREATED, Json(user.into())))
 }
@@ -359,7 +359,7 @@ pub async fn remove_member(
         .note(&caller.user, "remove-member", &format!("{id} {user_id}"))
         .await?;
     if was_member && !is_leaving {
-        shared.tell_of_leaving(&user_id, &project).await?;
+        Shared::log_untold(shared.tell_of_leaving(&user_id, &project).await);
     }
     Ok(StatusCode::NO_CONTENT)
 }

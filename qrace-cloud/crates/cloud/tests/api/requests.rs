@@ -180,15 +180,44 @@ async fn a_request_that_is_taken_back_is_not_granted() {
 async fn nobody_floods_the_administrators_with_requests() {
     let shared = SharedCloud::start().await;
     let ada = shared.sign_in("ada").await;
-    let wish = json!({"kind": "new-project", "name": "Notes", "qpu_seconds": 1.0});
-    for _ in 0..20 {
-        ask_for(&ada, wish.clone()).await;
+    let ask = async |name: &str| {
+        let wish = json!({"kind": "new-project", "name": name, "qpu_seconds": 1.0});
+        let new = json!({"wish": wish, "reason": "It is for my thesis."});
+        ada.change(POST, "/api/v1/requests", &new).await
+    };
+    let names: Vec<String> = (0..20).map(|number| format!("Notes {number}")).collect();
+
+    let first = ask(&names[0]).await;
+    let same = ask(&names[0]).await;
+    let more = futures_util::future::join_all(names[1..].iter().map(|name| ask(name))).await;
+    let too_many = ask("Notes 20").await;
+
+    assert_eq!(first.status, StatusCode::CREATED, "{}", first.body);
+    assert!(same.body.contains("already"), "{}", same.body);
+    assert!(more.iter().all(|one| one.status == StatusCode::CREATED));
+    assert!(too_many.body.contains("tomorrow"), "{}", too_many.body);
+}
+
+#[tokio::test]
+async fn nobody_floods_another_with_notices_of_a_project() {
+    let shared = SharedCloud::start().await;
+    let root = shared.sign_in("root").await;
+    let ada = shared.sign_in("ada").await;
+    let eve = shared.sign_in("eve").await;
+    let new = json!({"name": "Buy now", "owner_email": "eve@example.com"});
+    let project = root.change(POST, "/api/v1/projects", &new).await.json();
+    let members = format!("/api/v1/projects/{}/members", read(&project["id"]));
+
+    for _ in 0..8 {
+        let ada = json!({"email": "ada@example.com"});
+        let added = eve.change(POST, &members, &ada).await;
+        assert_eq!(added.status, StatusCode::CREATED, "{}", added.body);
+        let member = format!("{members}/{}", read(&added.json()["user_id"]));
+        let removed = eve.change(DELETE, &member, &json!({})).await;
+        assert_eq!(removed.status, StatusCode::NO_CONTENT, "{}", removed.body);
     }
 
-    let new = json!({"wish": wish, "reason": "One more."});
-    let refused = ada.change(POST, "/api/v1/requests", &new).await;
-
-    assert_eq!(refused.status, StatusCode::CONFLICT, "{}", refused.body);
+    assert_eq!(list_unread(&ada).await.len(), 10);
 }
 
 #[tokio::test]
@@ -213,7 +242,8 @@ async fn an_announcement_reaches_whom_it_is_for_while_it_lasts() {
     assert_eq!(announce(wrong).await.status, StatusCode::NOT_FOUND);
     announce(json!({"title": "Later", "starts_at": "2999-01-01T00:00:00Z"})).await;
     announce(json!({"title": "Over", "starts_at": "2020-01-01T00:00:00Z", "ends_at": "2020-01-02T00:00:00Z"})).await;
-    announce(json!({"title": "For Ada", "emails": ["ada@example.com"]})).await;
+    let twice = json!({"title": "For Ada", "emails": ["ada@example.com", "Ada@example.com"]});
+    announce(twice).await;
     let everyone = announce(json!({})).await.json()[0]["id"].clone();
 
     assert_eq!(list_unread(&ada).await, ["The fridge warms up", "For Ada"]);

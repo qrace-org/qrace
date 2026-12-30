@@ -12,13 +12,24 @@
 
 //! The words of what the cloud tells its users.
 
+use chrono::{TimeDelta, Utc};
 use qrace_cloud_accounts::{Project, Request, RequestStatus, Wish};
 use qrace_cloud_notices::{NewNotice, NoticeKind, Severity};
 
 use super::Shared;
 use crate::error::ApiError;
 
+/// How often a day a user is told of projects that they are in, or are in no longer.
+const MAX_MEMBERSHIP_NOTICES: i64 = 10;
+
 impl Shared {
+    /// Logs that people were not told. What they were to be told of is done all the same, and stays so.
+    pub fn log_untold(told: Result<(), ApiError>) {
+        if let Err(error) = told {
+            tracing::error!("people were not told what concerns them: {error}");
+        }
+    }
+
     /// Tells those who decide on a request that someone asks.
     pub async fn tell_of_request(&self, request: &Request) -> Result<(), ApiError> {
         let title = format!("Someone asks for {}", describe(request));
@@ -106,14 +117,19 @@ impl Shared {
         Ok(())
     }
 
-    /// Tells a user of a change to their place in a project.
+    /// Tells a user of a change to their place in a project, but not more often than someone changes it in earnest.
     async fn tell_of_membership(
         &self,
         user_id: &str,
         title: &str,
         body: &str,
     ) -> Result<(), ApiError> {
-        let notice = NewNotice::new(NoticeKind::Membership, Severity::Info, title, body);
+        let kind = NoticeKind::Membership;
+        let a_day_ago = Utc::now() - TimeDelta::days(1);
+        if self.notices.count(user_id, kind, a_day_ago).await? >= MAX_MEMBERSHIP_NOTICES {
+            return Ok(());
+        }
+        let notice = NewNotice::new(kind, Severity::Info, title, body);
         self.notices.tell(user_id, &notice).await?;
         Ok(())
     }

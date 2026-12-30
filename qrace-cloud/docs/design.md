@@ -121,7 +121,8 @@ notices and the audit.
 - **Other sites cannot act for a user.** A change that a browser asks for has to come from the cloud's own address, and a login
   has to end in the browser where it began.
 - **What one may not see is not there.** The answer is that of something that does not exist. A test asks every route
-  without signing in, and another asks for each thing of one user as a second one.
+  without signing in, and another asks for each thing that the cloud has of one user as a second one. Of bookings the
+  device's backend says whose they are.
 - **Who changed what** is in the table `audit`.
 - **Its own faults are not told** to the one who asks. They are in the log.
 

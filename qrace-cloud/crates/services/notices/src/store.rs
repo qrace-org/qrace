@@ -220,6 +220,27 @@ impl Notices {
         Ok(time.map(from_millis))
     }
 
+    /// How many notices of a kind a user got since a time.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the database does.
+    pub async fn count(
+        &self,
+        user_id: &str,
+        kind: NoticeKind,
+        since: DateTime<Utc>,
+    ) -> Result<i64, NoticeError> {
+        Ok(sqlx::query_scalar(
+            "SELECT COUNT(*) FROM notices WHERE user_id = $1 AND kind = $2 AND starts_at >= $3",
+        )
+        .bind(user_id)
+        .bind(kind.name())
+        .bind(to_millis(since))
+        .fetch_one(self.db.pool())
+        .await?)
+    }
+
     /// The kinds of notices that a user wants no mail of.
     ///
     /// # Errors

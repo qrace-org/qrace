@@ -142,6 +142,14 @@ impl Wish {
         }
     }
 
+    /// The name of the project that it asks for, if it does.
+    fn new_name(&self) -> Option<&str> {
+        match self {
+            Self::NewProject { name, .. } => Some(name),
+            _ => None,
+        }
+    }
+
     /// The time that it asks for, if it does.
     fn qpu_seconds(&self) -> Option<f64> {
         match self {
@@ -376,11 +384,13 @@ async fn check_number(
         )));
     }
     let same: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM requests WHERE user_id = $1 AND kind = $2 AND project_id = $3 AND status = 'pending'",
+        "SELECT COUNT(*) FROM requests WHERE user_id = $1 AND kind = $2 AND status = 'pending' \
+         AND COALESCE(project_id, '') = $3 AND COALESCE(name, '') = $4",
     )
     .bind(&user.id)
     .bind(wish.kind())
-    .bind(wish.project_id())
+    .bind(wish.project_id().unwrap_or_default())
+    .bind(wish.new_name().unwrap_or_default())
     .fetch_one(&mut **transaction)
     .await?;
     if same > 0 {

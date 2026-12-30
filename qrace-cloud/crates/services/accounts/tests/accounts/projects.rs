@@ -163,6 +163,10 @@ async fn a_personal_project_stays_with_its_user() {
         Err(AccountError::Conflict(_))
     ));
     assert!(matches!(
+        accounts.projects.add_member(&own[0].id, &ben.id).await,
+        Err(AccountError::Conflict(_))
+    ));
+    assert!(matches!(
         accounts.projects.remove_member(&own[0].id, &ada.id).await,
         Err(AccountError::Conflict(_))
     ));

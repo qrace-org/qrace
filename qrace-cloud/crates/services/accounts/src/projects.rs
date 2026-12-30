@@ -375,8 +375,13 @@ impl Projects {
     ///
     /// # Errors
     ///
-    /// Fails if there is no such user or project.
+    /// Fails if there is no such user or project, or if the project is personal, as it goes with its user.
     pub async fn add_member(&self, id: &str, user_id: &str) -> Result<(), AccountError> {
+        if self.get(id).await?.is_personal {
+            return Err(AccountError::Conflict(
+                "a personal project has no other members".to_owned(),
+            ));
+        }
         insert_member(self.db.pool(), id, user_id).await
     }
 
