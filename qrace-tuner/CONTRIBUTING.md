@@ -104,18 +104,18 @@ loads its fitting models from their file. A node whose analysis is ported adds i
 
 The folders show the architecture, so that the path from a caller to a node can be read off the tree.
 
-1. **Three parts.** `crates/interface` is how a caller reaches the library from another language: the C ABI,
-   with the wrappers in `bindings/`, and whole programs that use them in `examples/`. `crates/tuner` is what
-   the library is for: the Rust API, the session, the device state and its file, and the nodes. `crates/libs`
-   holds what the tuner builds on and that knows nothing of it: the fitting layer.
-2. **Follow the caller.** What only a caller from another language needs is interface. What knows of a node,
-   a device or a session is the tuner. What would serve any caller, knowing neither, is a lib.
-3. **Inward only.** The interface calls the tuner; the tuner calls the libs; a lib calls nothing of ours.
+1. **Two crates.** `crates/interface` is how a caller reaches the library from another language: the C ABI,
+   with the wrappers in `bindings/`, and whole programs that use them in `examples/`. `crates/tuner` is the
+   library: the Rust API, the session, the device state and its file, the nodes, and the fitting layer that they
+   build on. A part that nobody uses by itself is a folder, not a crate.
+2. **Follow the caller.** What only a caller from another language needs is interface. What would serve any
+   caller, knowing no node, device or session, is in `fit`.
+3. **Inward only.** The interface calls the tuner; the nodes call `fit`, which calls nothing of ours.
 4. **A folder holds one kind of thing, and so does a file.** A module that writes a coupler's gates does not
    also tune. A file past about a thousand lines of code is usually doing several things: split it along them,
    into a folder of modules named for each.
-5. **Utils stay by their user.** A helper used in one module sits in it; once a second crate needs it, it
-   moves to a lib.
+5. **Utils stay by their user.** A helper used in one module sits in it; once a second one needs it, it
+   moves to the folder that both are in.
 6. **The root holds what tools look for there**, and the README, CONTRIBUTING and AGENTS. The
    design and the reference are in `docs/src/`.
 
@@ -125,7 +125,7 @@ The folders show the architecture, so that the path from a caller to a node can 
 | How a session tunes, measures or searches | `crates/tuner/src/session/` |
 | A gate or a field of the device file | `crates/tuner/src/device_file/` |
 | A Clifford group | `crates/tuner/src/clifford/` |
-| A model or a fit that knows nothing of nodes | `crates/libs/fit` |
+| A model or a fit that knows nothing of nodes | `crates/tuner/src/fit/` |
 | A function of the C ABI | `crates/interface/c`, then its header and the wrappers |
 
 ### Code structure
@@ -147,7 +147,7 @@ Code reads like an article: the overview first, the detail below it.
 7. **A library never takes over its host.** No `std::process::exit`, no printing, no signal handlers, no global
    mutable state, no read of the environment, no write anywhere the caller did not name. No panic crosses the
    C ABI: it is caught and returned as an error. Errors are the one error type.
-8. **One home per kind of thing.** Each crate knows only what the design says it knows: the fitting crate nothing
+8. **One home per kind of thing.** Each part knows only what the design says it knows: the fitting layer nothing
    of nodes or instruments. A node is a folder: its program, its sweeps, its analysis and its tests. `unsafe`
    appears in `qrace-tuner-ffi` only. Shared test helpers live in `tests/utils/`.
 9. **Names are tergite-tuner's** wherever it has one: nodes, fits, and the fields of the device state and of

@@ -18,7 +18,6 @@ mod error;
 pub mod least_squares;
 pub mod models;
 
-pub use dataset::{Attributes, Axis, Dataset, Values, Variable};
 pub use error::{Error, ErrorKind};
 pub use least_squares::{Fit, Fitted, Parameter};
-pub use qrace_control_dataset as dataset;
+pub use qrace_control::dataset::{self, Attributes, Axis, Dataset, Values, Variable};

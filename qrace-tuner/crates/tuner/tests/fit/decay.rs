@@ -12,8 +12,8 @@
 
 //! The exponential decay of T1 and T2 echo.
 
-use qrace_tuner_fit::ErrorKind;
-use qrace_tuner_fit::models::decay;
+use qrace_tuner::fit::ErrorKind;
+use qrace_tuner::fit::models::decay;
 use rand::SeedableRng;
 use rand::rngs::StdRng;
 use rand_distr::{Distribution, Normal};

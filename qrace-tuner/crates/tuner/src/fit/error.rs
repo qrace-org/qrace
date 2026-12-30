@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The crate's one error type.
+//! The fitting layer's one error type.
 
 use std::fmt;
 

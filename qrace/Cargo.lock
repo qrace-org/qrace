@@ -1262,24 +1262,13 @@ dependencies = [
 name = "qrace-tuner"
 version = "2027.1.0-rc.5"
 dependencies = [
- "num-complex",
- "qrace-control",
- "qrace-tuner-fit",
- "serde",
- "serde_json",
- "toml 1.2.3+spec-1.1.0",
-]
-
-[[package]]
-name = "qrace-tuner-fit"
-version = "2027.1.0-rc.5"
-dependencies = [
  "levenberg-marquardt",
  "nalgebra",
  "num-complex",
- "qrace-control-dataset",
+ "qrace-control",
  "serde",
  "serde_json",
+ "toml 1.2.3+spec-1.1.0",
 ]
 
 [[package]]

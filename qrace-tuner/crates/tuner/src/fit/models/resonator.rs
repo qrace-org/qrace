@@ -38,8 +38,8 @@ use std::f64::consts::FRAC_PI_2;
 use num_complex::Complex64;
 
 use super::{get_median, get_range};
-use crate::Error;
-use crate::least_squares::{self, Fit, Fitted, Parameter};
+use crate::fit::Error;
+use crate::fit::least_squares::{self, Fit, Fitted, Parameter};
 
 /// The model's parameters, in the order `get_s21` takes them.
 pub const PARAMETERS: [&str; 8] = ["fr", "Ql", "Qe", "A", "theta", "phi_v", "phi_0", "alpha"];

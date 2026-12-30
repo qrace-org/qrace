@@ -12,8 +12,8 @@
 
 //! The least-squares fit, its errors, and what it refuses.
 
-use qrace_tuner_fit::ErrorKind;
-use qrace_tuner_fit::least_squares::{self, Parameter};
+use qrace_tuner::fit::ErrorKind;
+use qrace_tuner::fit::least_squares::{self, Parameter};
 use rand::SeedableRng;
 use rand::rngs::StdRng;
 use rand_distr::{Distribution, Normal};

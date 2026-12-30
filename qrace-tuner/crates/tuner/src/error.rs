@@ -16,7 +16,7 @@ use std::fmt;
 use std::io;
 use std::path::Path;
 
-use qrace_tuner_fit::{self as fit, dataset};
+use crate::fit::{self, dataset};
 
 /// What went wrong, so a caller can act on it without reading the message.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

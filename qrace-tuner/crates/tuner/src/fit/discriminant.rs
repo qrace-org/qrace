@@ -15,7 +15,7 @@
 
 use num_complex::Complex64;
 
-use crate::Error;
+use crate::fit::Error;
 
 /// The two states each of [`Sectors::omegas`]' boundaries divides.
 const BOUNDARY_STATES: [[u8; 2]; 3] = [[0, 1], [1, 2], [2, 0]];

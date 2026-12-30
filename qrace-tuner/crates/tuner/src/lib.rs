@@ -22,6 +22,7 @@ pub mod clifford;
 pub mod config;
 pub mod device_file;
 mod error;
+pub mod fit;
 pub mod nodes;
 mod session;
 pub mod state;
@@ -31,8 +32,7 @@ use std::collections::BTreeMap;
 pub use clifford::two_qubit as two_qubit_clifford;
 pub use config::{DeviceConfig, Format, NodeConfig, SessionConfig, SpiConfig, SpiDac};
 pub use error::{Error, ErrorKind};
-pub use qrace_tuner_fit as fit;
-pub use qrace_tuner_fit::Fit;
+pub use fit::Fit;
 pub use session::{NodeRun, Progress, Session, Stopper};
 pub use state::{DeviceState, Status};
 

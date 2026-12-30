@@ -12,8 +12,8 @@
 //! The discriminant of two states' shots, against scikit-learn's of the same shots.
 
 use num_complex::Complex64;
-use qrace_tuner_fit::ErrorKind;
-use qrace_tuner_fit::discriminant;
+use qrace_tuner::fit::ErrorKind;
+use qrace_tuner::fit::discriminant;
 use serde_json::Value;
 
 /// Shots of states, and scikit-learn's discriminant of them, made by `data/lda/make_<name>.py`.

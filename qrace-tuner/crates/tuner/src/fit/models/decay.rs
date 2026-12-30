@@ -13,8 +13,8 @@
 //! tergite-tuner's `ExpDecayModel`, with which T1 and T2 echo are measured.
 
 use super::{check, get_median, get_residuals};
-use crate::least_squares::{self, Fitted, Parameter};
-use crate::{Error, ErrorKind};
+use crate::fit::least_squares::{self, Fitted, Parameter};
+use crate::fit::{Error, ErrorKind};
 
 /// The parameters of an exponential decay, in the order `get_exponential_decay` takes them.
 pub const EXPONENTIAL_DECAY: [&str; 3] = ["amplitude", "tau", "offset"];

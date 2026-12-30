@@ -17,8 +17,8 @@ use std::f64::consts::TAU;
 use num_complex::Complex64;
 
 use super::{check, get_range, get_residuals};
-use crate::Error;
-use crate::least_squares::{self, Fitted, Parameter};
+use crate::fit::Error;
+use crate::fit::least_squares::{self, Fitted, Parameter};
 
 /// The parameters of a cosine, in the order `get_cosine` takes them.
 pub const COSINE: [&str; 4] = ["amplitude", "frequency", "phase", "offset"];

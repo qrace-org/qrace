@@ -1037,9 +1037,10 @@ dependencies = [
 name = "qrace-tuner"
 version = "2027.1.0-rc.5"
 dependencies = [
+ "levenberg-marquardt",
+ "nalgebra",
  "num-complex",
  "qrace-control",
- "qrace-tuner-fit",
  "qrace-twin",
  "rand",
  "rand_distr",
@@ -1061,20 +1062,6 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
-]
-
-[[package]]
-name = "qrace-tuner-fit"
-version = "2027.1.0-rc.5"
-dependencies = [
- "levenberg-marquardt",
- "nalgebra",
- "num-complex",
- "qrace-control-dataset",
- "rand",
- "rand_distr",
- "serde",
- "serde_json",
 ]
 
 [[package]]

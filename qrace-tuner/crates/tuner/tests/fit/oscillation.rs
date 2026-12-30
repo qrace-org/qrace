@@ -12,8 +12,8 @@
 
 //! The fits of an oscillation, from their guesses.
 
-use qrace_tuner_fit::ErrorKind;
-use qrace_tuner_fit::models::oscillation;
+use qrace_tuner::fit::ErrorKind;
+use qrace_tuner::fit::models::oscillation;
 use rand::SeedableRng;
 use rand::rngs::StdRng;
 use rand_distr::{Distribution, Normal};

@@ -28,7 +28,7 @@ use levenberg_marquardt::{LeastSquaresProblem, LevenbergMarquardt};
 use nalgebra::{DMatrix, DVector, Dyn, Owned};
 use serde::{Deserialize, Serialize};
 
-use crate::{Error, ErrorKind};
+use crate::fit::{Error, ErrorKind};
 
 /// lmfit's `xtol`, `ftol` and `gtol` for `leastsq`.
 const TOLERANCE: f64 = 1e-7;

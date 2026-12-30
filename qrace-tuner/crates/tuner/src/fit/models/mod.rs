@@ -17,7 +17,7 @@ pub mod decay;
 pub mod oscillation;
 pub mod resonator;
 
-use crate::Error;
+use crate::fit::Error;
 
 /// Checks that `x` and `y` are as many finite values, more than the parameters, and that `x` rises.
 pub(crate) fn check(x: &[f64], y: &[f64], parameters: usize) -> Result<(), Error> {
