@@ -17,6 +17,7 @@ import 'circuit.dart';
 import 'counts.dart';
 import 'generated/qrace/api.dart' as layer;
 import 'generated/qrace/enums.dart';
+import 'statevector.dart';
 import 'transpiler.dart';
 
 const _firstPause = Duration(milliseconds: 100);
@@ -97,16 +98,34 @@ final class Backend {
   /// Asks the server for its gates and which qubits it couples, to transpile a circuit to before it is run.
   Future<Target> target() async => makeTarget(await layer.backendGetTarget(_handle));
 
-  /// Sends a circuit to be run [shots] times, and gives the job without waiting for it.
-  Future<Job> run(QuantumCircuit circuit, {int shots = 1024}) => runAll([circuit], shots: shots);
+  /// Sends a circuit to be run [shots] times, and gives the job without waiting for it. See [runAll].
+  Future<Job> run(
+    QuantumCircuit circuit, {
+    int shots = 1024,
+    MeasLevel measLevel = MeasLevel.classified,
+    MeasReturnType? measReturn,
+  }) => runAll([circuit], shots: shots, measLevel: measLevel, measReturn: measReturn);
 
   /// Sends circuits to be run [shots] times each, as one job, and gives the job without waiting for it.
   ///
   /// Qubit 0 of a circuit is qubit 0 of the backend, which refuses a gate on two qubits that it does not
   /// couple: a circuit of several qubits is best transpiled to [target] first.
-  Future<Job> runAll(List<QuantumCircuit> circuits, {int shots = 1024}) async {
+  ///
+  /// [measLevel] is how far the backend works out what it measures, and [measReturn] whether each shot is sent or
+  /// their mean. Points come of each shot if it is left out. The signal comes as the mean only, and bits of each
+  /// shot only.
+  Future<Job> runAll(
+    List<QuantumCircuit> circuits, {
+    int shots = 1024,
+    MeasLevel measLevel = MeasLevel.classified,
+    MeasReturnType? measReturn,
+  }) async {
     final options = layer.runOptionsNew();
     layer.runOptionsSetShots(options, RangeError.checkNotNegative(shots, 'shots'));
+    layer.runOptionsSetMeasLevel(options, measLevel);
+    if (measReturn != null) {
+      layer.runOptionsSetMeasReturn(options, measReturn);
+    }
     final copies = layer.circuitsNew();
     for (final circuit in circuits) {
       layer.circuitsAdd(copies, getCircuitHandle(circuit));
@@ -160,6 +179,22 @@ final class Job {
     return JobResult._(await layer.jobGetResult(_handle));
   }
 
+  /// Waits until the job has ended, and gets all that it measured: also of bits, the points behind them.
+  ///
+  /// A job that a frontend knows gives it only to the program that sent it.
+  Future<JobData> data() async {
+    await wait();
+    return JobData._(await layer.jobGetData(_handle));
+  }
+
+  /// Waits until the job has ended, and saves all that it measured to a `.npz` file, over any file at [path].
+  ///
+  /// [JobData.read] reads the file, and so does numpy.
+  Future<void> saveData(String path) async {
+    await wait();
+    await layer.jobSaveData(_handle, path);
+  }
+
   /// Asks the backend to cancel the job. At a frontend, only the program that sent a job can.
   Future<void> cancel() => layer.jobCancel(_handle);
 
@@ -167,21 +202,93 @@ final class Job {
   Future<void> close() => _handle.close();
 }
 
-/// What the circuits of a job measured.
+/// What the circuits of a job measured. Each is asked for by its place in the job, from 0.
 final class JobResult {
-  JobResult._(layer.JobResult handle)
-    : shots = layer.jobResultGetShots(handle),
-      _counts = List.generate(
-        layer.jobResultGetCircuitCount(handle),
-        (index) => readCounts(layer.jobResultGetCounts(handle, index)),
-      );
+  JobResult._(this._handle);
+
+  final layer.JobResult _handle;
 
   /// How many times each circuit was run.
-  final int shots;
+  int get shots => layer.jobResultGetShots(_handle);
 
-  final List<Map<String, int>> _counts;
+  /// How far the backend worked out what it measured.
+  MeasLevel get measLevel => layer.jobResultGetMeasLevel(_handle);
 
-  /// Gives how many shots measured each value of the bits of the circuit at an index, from 0, in the order of
-  /// the values. A key has a character a bit, the first bit last.
-  Map<String, int> getCounts([int circuit = 0]) => Map.of(_counts[circuit]);
+  /// Gives how many shots measured each value of the bits of a circuit, in the order of the values, at
+  /// [MeasLevel.classified]. A key has a character a bit, the first bit last.
+  Map<String, int> getCounts([int circuit = 0]) => readCounts(layer.jobResultGetCounts(_handle, circuit));
+
+  /// Gives the value of the bits of a circuit in each shot, in the order they were run, at [MeasLevel.classified].
+  List<String> getMemory([int circuit = 0]) => layer.jobResultGetMemory(_handle, circuit)!.split('\n');
+
+  /// Gives the points of each measured bit of a circuit, the lowest bit first, at [MeasLevel.kerneled] and
+  /// [MeasLevel.raw].
+  ///
+  /// A bit has a point for each shot, or only their mean; of a raw signal, one for each nanosecond.
+  List<List<Complex>> getPoints([int circuit = 0]) => List.generate(
+    layer.jobResultGetMeasuredBitCount(_handle, circuit),
+    (bit) => readComplexNumbers(layer.jobResultGetPoints(_handle, circuit, bit)),
+  );
+
+  /// Gives the memory of the result back now, and not once nothing holds it.
+  Future<void> close() => _handle.close();
+}
+
+/// All that a job measured, whatever its level: the points of each measurement, or the signal itself.
+final class JobData {
+  JobData._(this._handle) : _info = layer.jobDataGetInfo(_handle);
+
+  final layer.JobData _handle;
+  final layer.JobDataInfo _info;
+
+  /// Reads a file that [Job.saveData] wrote.
+  static Future<JobData> read(String path) async => JobData._(await layer.jobDataRead(path));
+
+  /// The id of the job.
+  String get jobId => _info.jobId ?? '';
+
+  /// How far the backend was asked to work out what it measured.
+  MeasLevel get measLevel => _info.measLevel;
+
+  /// Whether there is a point for each shot or only their mean.
+  MeasReturnType get measReturn => _info.measReturn;
+
+  /// How many times each circuit was run.
+  int get shots => _info.shots;
+
+  /// The measurements of the first circuit in the order they were made, then those of the second.
+  List<Measurement> get measurements =>
+      List.generate(_info.measurementCount, (index) => Measurement._(this, index));
+
+  /// Gives the memory of the data back now, and not once nothing holds it.
+  Future<void> close() => _handle.close();
+}
+
+/// What one measurement of a circuit gave.
+final class Measurement {
+  Measurement._(this._data, this._index) : _info = layer.jobDataGetMeasurement(_data._handle, _index);
+
+  final JobData _data;
+  final int _index;
+  final layer.Measurement _info;
+
+  /// The place of the circuit in the job, from 0.
+  int get circuit => _info.circuit;
+
+  /// The number that the backend's owners know the qubit by, as 12 of `q12`.
+  int get qubit => _info.qubit;
+
+  /// The bit of the circuit that it was measured into.
+  int get clbit => _info.clbit;
+
+  /// At [MeasLevel.raw], the frequency that the signal is still at, in Hz.
+  double? get frequency => _data.measLevel == MeasLevel.raw ? _info.frequency : null;
+
+  /// At [MeasLevel.raw], the seconds from where the phase of [frequency] is zero to the first point.
+  double? get start => _data.measLevel == MeasLevel.raw ? _info.start : null;
+
+  /// Gives a point for each shot, or only their mean; at [MeasLevel.raw], the signal at each nanosecond.
+  ///
+  /// They are read from the [JobData] that the measurement is of, which must not have been closed.
+  List<Complex> points() => readComplexNumbers(layer.jobDataGetPoints(_data._handle, _index));
 }

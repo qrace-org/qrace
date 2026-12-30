@@ -74,6 +74,77 @@ test("The circuits of a job have counts of their own", {
   }
 })
 
+test("The bits of each shot come in order", {
+  result <- backend$run(make_bell_pair(), shots = 3)$result()
+
+  stopifnot(result$meas_level == 2, identical(result$get_memory(), c("00", "11", "00")))
+  stopifnot(is_qrace_error(get_error(result$get_points(), "levels 0 and 1 only"), "invalid_input"))
+})
+
+test("The points of each measured bit are read", {
+  single <- backend$run(make_bell_pair(), shots = 2, meas_level = 1)$result()
+  average <- backend$run(make_bell_pair(), shots = 2, meas_level = 1, meas_return = "avg")$result()
+
+  points <- c(-1 + 0.5i, 1 + 0.5i)
+  stopifnot(single$meas_level == 1, identical(single$get_points(), list(points, points)))
+  stopifnot(identical(average$get_points(), list(0.5i, 0.5i)))
+  stopifnot(is_qrace_error(get_error(single$get_counts(), "level 2 only"), "invalid_input"))
+})
+
+test("The signal is read", {
+  result <- backend$run(make_bell_pair(), shots = 2, meas_level = 0)$result()
+
+  stopifnot(result$meas_level == 0, identical(result$get_points(), list(0:3 + 0.5i, 0:3 + 0.5i)))
+})
+
+test("The data of a job are saved and read", {
+  file <- tempfile(fileext = ".npz")
+  job <- backend$run(make_bell_pair(), shots = 2, meas_level = 0)
+
+  job$save_data(file)
+  saved <- read_job_data(file)
+  unlink(file)
+
+  for (data in list(saved, job$data())) {
+    stopifnot(data$job_id == job$job_id, data$shots == 2, data$meas_level == 0, data$meas_return == "avg")
+    stopifnot(length(data$measurements) == 2)
+    second <- data$measurements[[2]]
+    stopifnot(second$circuit == 1, second$qubit == 7, second$clbit == 1)
+    stopifnot(second$frequency == 50e6, second$start == 2e-6)
+    stopifnot(identical(second$points(), 0:3 + 0.5i))
+  }
+})
+
+test("The points behind the bits are in the data", {
+  data <- backend$run(make_bell_pair(), shots = 2)$data()
+
+  first <- data$measurements[[1]]
+  stopifnot(data$meas_level == 2, identical(first$points(), c(-1 + 0.5i, 1 + 0.5i)))
+  stopifnot(is.null(first$frequency), is.null(first$start))
+})
+
+test("A level or a file that there is not is refused", {
+  for (level in list(3, 0.5, "1", c(0, 1), NULL)) {
+    get_error(backend$run(make_bell_pair(), meas_level = level), "`meas_level` must be 0, 1 or 2")
+  }
+  get_error(backend$run(make_bell_pair(), meas_level = 1, meas_return = "mean"), "`meas_return` must be")
+  get_error(backend$run(make_bell_pair(), meas_level = 0, meas_return = "single"), "mean")
+  get_error(read_job_data("nowhere.npz"), "nowhere.npz")
+})
+
+test("A result and data that are closed are refused", {
+  job <- backend$run(make_bell_pair(), shots = 2)
+  result <- job$result()
+  data <- job$data()
+  first <- data$measurements[[1]]
+
+  close(result)
+  close(data)
+
+  get_error(result$get_counts())
+  get_error(first$points(), "is closed")
+})
+
 test("A job is found by its id", {
   sent <- backend$run(make_bell_pair(), shots = 10)
 

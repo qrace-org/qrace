@@ -18,10 +18,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import qrace.QraceException;
 import qrace.Backend;
+import qrace.Complex;
 import qrace.ErrorKind;
 import qrace.Job;
+import qrace.JobData;
 import qrace.JobResult;
 import qrace.JobStatus;
+import qrace.MeasLevel;
+import qrace.MeasReturnType;
+import qrace.Measurement;
 import qrace.Provider;
 import qrace.QuantumCircuit;
 import qrace.RunOptions;
@@ -34,18 +39,26 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalDouble;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
+import org.junit.jupiter.api.io.TempDir;
 
 class ProviderTests {
     private static final String TOKEN = "app-token";
     private static final Map<String, Long> TEN_SHOTS_OF_A_BELL_PAIR = Map.of("00", 5L, "11", 5L);
+    private static final List<Complex> SIGNAL =
+        List.of(new Complex(0, 0.5), new Complex(1, 0.5), new Complex(2, 0.5), new Complex(3, 0.5));
+    private static final List<Complex> POINTS_OF_TWO_SHOTS = List.of(new Complex(-1, 0.5), new Complex(1, 0.5));
 
     private static StandIn standIn;
+
+    @TempDir
+    private Path folder;
 
     private Provider provider;
 
@@ -107,8 +120,99 @@ class ProviderTests {
 
             assertEquals(1024, result.shots());
             assertEquals(Map.of("00 00", 512L, "11 11", 512L), result.getCounts(1));
-            assertThrows(IndexOutOfBoundsException.class, () -> result.getCounts(2));
+            assertRefused(ErrorKind.INVALID_INPUT, "there is no circuit 2", () -> result.getCounts(2));
+            assertThrows(IllegalArgumentException.class, () -> result.getCounts(-1));
         }
+    }
+
+    @Test
+    void the_bits_of_each_shot_come_in_order() throws InterruptedException {
+        try (JobResult result = runBellPair(new RunOptions().withShots(3)).result()) {
+            assertEquals(MeasLevel.CLASSIFIED, result.measLevel());
+            assertEquals(List.of("00", "11", "00"), result.getMemory());
+            assertRefused(ErrorKind.INVALID_INPUT, "levels 0 and 1 only", result::getPoints);
+        }
+    }
+
+    @Test
+    void the_points_of_each_measured_bit_are_read() throws InterruptedException {
+        RunOptions options = new RunOptions().withShots(2).withMeasLevel(MeasLevel.KERNELED);
+        try (JobResult single = runBellPair(options).result();
+                JobResult average = runBellPair(options.withMeasReturn(MeasReturnType.AVERAGE)).result()) {
+            List<Complex> mean = List.of(new Complex(0, 0.5));
+
+            assertEquals(MeasLevel.KERNELED, single.measLevel());
+            assertEquals(List.of(POINTS_OF_TWO_SHOTS, POINTS_OF_TWO_SHOTS), single.getPoints());
+            assertEquals(List.of(mean, mean), average.getPoints());
+            assertRefused(ErrorKind.INVALID_INPUT, "level 2 only", single::getCounts);
+        }
+    }
+
+    @Test
+    void the_signal_is_read() throws InterruptedException {
+        RunOptions options = new RunOptions().withShots(2).withMeasLevel(MeasLevel.RAW);
+        try (JobResult result = runBellPair(options).result()) {
+            assertEquals(MeasLevel.RAW, result.measLevel());
+            assertEquals(List.of(SIGNAL, SIGNAL), result.getPoints());
+        }
+    }
+
+    @Test
+    void the_data_of_a_job_are_saved_and_read() throws InterruptedException {
+        Path file = folder.resolve("job.npz");
+        Job job = runBellPair(new RunOptions().withShots(2).withMeasLevel(MeasLevel.RAW));
+
+        job.saveData(file);
+
+        try (JobData saved = JobData.read(file); JobData asked = job.data()) {
+            for (JobData data : List.of(saved, asked)) {
+                assertEquals(job.jobId(), data.jobId());
+                assertEquals(2, data.shots());
+                assertEquals(MeasLevel.RAW, data.measLevel());
+                assertEquals(MeasReturnType.AVERAGE, data.measReturn());
+                assertEquals(2, data.measurements().size());
+                Measurement second = data.measurements().get(1);
+                assertEquals(List.of(0, 7, 1), List.of(second.circuit(), second.qubit(), second.clbit()));
+                assertEquals(OptionalDouble.of(50e6), second.frequency());
+                assertEquals(OptionalDouble.of(2e-6), second.start());
+                assertEquals(SIGNAL, second.points());
+            }
+        }
+    }
+
+    @Test
+    void the_points_behind_the_bits_are_in_the_data() throws InterruptedException {
+        try (JobData data = runBellPair(new RunOptions().withShots(2)).data()) {
+            assertEquals(MeasLevel.CLASSIFIED, data.measLevel());
+            Measurement first = data.measurements().get(0);
+            assertEquals(POINTS_OF_TWO_SHOTS, first.points());
+            assertEquals(OptionalDouble.empty(), first.frequency());
+            assertEquals(OptionalDouble.empty(), first.start());
+        }
+    }
+
+    @Test
+    void a_level_or_a_file_that_there_is_not_is_refused() {
+        RunOptions everySignal = new RunOptions().withMeasLevel(MeasLevel.RAW).withMeasReturn(MeasReturnType.SINGLE);
+
+        assertRefused(ErrorKind.INVALID_INPUT, "mean", () -> runBellPair(everySignal));
+        QraceException refusal =
+            assertThrows(QraceException.class, () -> JobData.read(folder.resolve("nowhere.npz")));
+        assertTrue(refusal.getMessage().contains("nowhere.npz"), refusal.getMessage());
+    }
+
+    @Test
+    void a_result_and_data_that_are_closed_are_refused() throws InterruptedException {
+        Job job = runBellPair(new RunOptions().withShots(2));
+        JobResult result = job.result();
+        JobData data = job.data();
+        Measurement first = data.measurements().get(0);
+
+        result.close();
+        data.close();
+
+        assertThrows(IllegalStateException.class, result::getCounts);
+        assertThrows(IllegalStateException.class, first::points);
     }
 
     @Test
@@ -185,6 +289,12 @@ class ProviderTests {
             assertRefused(ErrorKind.INVALID_INPUT, "at most 1000000 shots", () -> backend.run(circuit, tooMany));
             assertRefused(ErrorKind.INVALID_INPUT, "the token is not valid", unknown::backends);
             assertRefused(ErrorKind.CONNECTION_ERROR, "", unreachable::backends);
+        }
+    }
+
+    private Job runBellPair(RunOptions options) {
+        try (Backend backend = provider.getBackend("sim_3q"); QuantumCircuit circuit = Circuits.newBellPair()) {
+            return backend.run(circuit, options);
         }
     }
 

@@ -16,6 +16,8 @@ import qrace.generated.QraceApi;
 import qrace.generated.QraceBackend;
 import qrace.generated.QraceBackendInfo;
 import qrace.generated.QraceCircuits;
+import qrace.generated.QraceMeasLevel;
+import qrace.generated.QraceMeasReturnType;
 import qrace.generated.QraceRunOptions;
 import java.util.List;
 import java.util.Objects;
@@ -121,6 +123,12 @@ public final class Backend implements AutoCloseable {
                 throw new IllegalArgumentException("shots is a number from 0, and not " + options.shots());
             }
             QraceApi.runOptionsSetShots(handle, options.shots());
+        }
+        if (options.measLevel() != null) {
+            QraceApi.runOptionsSetMeasLevel(handle, QraceMeasLevel.valueOf(options.measLevel().name()));
+        }
+        if (options.measReturn() != null) {
+            QraceApi.runOptionsSetMeasReturn(handle, QraceMeasReturnType.valueOf(options.measReturn().name()));
         }
     }
 }

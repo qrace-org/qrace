@@ -10,6 +10,8 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
+import 'dart:io';
+
 import 'package:qrace/qrace.dart';
 
 import 'utils/checks.dart';
@@ -20,6 +22,9 @@ const token = 'app-token';
 
 /// The private key of `lab`, a client that the stand-in knows.
 const clientKey = '../../crates/remote/stand-in/client_key.pem';
+
+const pointsOfTwoShots = [Complex(-1, 0.5), Complex(1, 0.5)];
+const signal = [Complex(0, 0.5), Complex(1, 0.5), Complex(2, 0.5), Complex(3, 0.5)];
 
 Future<void> main() async {
   final standIn = await StandIn.start();
@@ -63,7 +68,101 @@ Future<void> runTests(String url) async {
 
     expectSame(result.shots, 1024);
     expectSame(result.getCounts(1), {'00 00': 512, '11 11': 512});
-    await getThrown<RangeError>(() => result.getCounts(2));
+    await expectRefused(() async => result.getCounts(2), ErrorKind.invalidInput, 'there is no circuit 2');
+    await getThrown<RangeError>(() => result.getCounts(-1));
+  });
+
+  await test('The bits of each shot come in order', () async {
+    final result = await (await backend.run(makeBellPair(), shots: 3)).result();
+
+    expectSame(result.measLevel, MeasLevel.classified);
+    expectSame(result.getMemory(), ['00', '11', '00']);
+    await expectRefused(() async => result.getPoints(), ErrorKind.invalidInput, 'levels 0 and 1 only');
+  });
+
+  await test('The points of each measured bit are read', () async {
+    Future<JobResult> measure({MeasReturnType? measReturn}) async {
+      final job = await backend.run(
+        makeBellPair(),
+        shots: 2,
+        measLevel: MeasLevel.kerneled,
+        measReturn: measReturn,
+      );
+      return job.result();
+    }
+
+    final single = await measure();
+    final average = await measure(measReturn: MeasReturnType.average);
+
+    expectSame(single.measLevel, MeasLevel.kerneled);
+    expectSame(single.getPoints(), [pointsOfTwoShots, pointsOfTwoShots]);
+    expectSame(average.getPoints(), [
+      [const Complex(0, 0.5)],
+      [const Complex(0, 0.5)],
+    ]);
+    await expectRefused(() async => single.getCounts(), ErrorKind.invalidInput, 'level 2 only');
+  });
+
+  await test('The signal is read', () async {
+    final job = await backend.run(makeBellPair(), shots: 2, measLevel: MeasLevel.raw);
+
+    final result = await job.result();
+
+    expectSame(result.measLevel, MeasLevel.raw);
+    expectSame(result.getPoints(), [signal, signal]);
+  });
+
+  await test('The data of a job are saved and read', () async {
+    final folder = await Directory.systemTemp.createTemp('qrace');
+    try {
+      final job = await backend.run(makeBellPair(), shots: 2, measLevel: MeasLevel.raw);
+
+      await job.saveData('${folder.path}/job.npz');
+
+      for (final data in [await JobData.read('${folder.path}/job.npz'), await job.data()]) {
+        expectSame([data.jobId, data.shots], [job.jobId, 2]);
+        expectSame([data.measLevel, data.measReturn], [MeasLevel.raw, MeasReturnType.average]);
+        expectSame(data.measurements.length, 2);
+        final second = data.measurements[1];
+        expectSame([second.circuit, second.qubit, second.clbit], [0, 7, 1]);
+        expectSame([second.frequency, second.start], [50e6, 2e-6]);
+        expectSame(second.points(), signal);
+      }
+    } finally {
+      await folder.delete(recursive: true);
+    }
+  });
+
+  await test('The points behind the bits are in the data', () async {
+    final data = await (await backend.run(makeBellPair(), shots: 2)).data();
+
+    expectSame(data.measLevel, MeasLevel.classified);
+    final first = data.measurements[0];
+    expectSame(first.points(), pointsOfTwoShots);
+    expectSame([first.frequency, first.start], [null, null]);
+  });
+
+  await test('A level or a file that there is not is refused', () async {
+    await expectRefused(
+      () => backend.run(makeBellPair(), measLevel: MeasLevel.raw, measReturn: MeasReturnType.single),
+      ErrorKind.invalidInput,
+      'mean',
+    );
+    final refused = await getThrown<QraceException>(() => JobData.read('nowhere.npz'));
+    expect(refused.message.contains('nowhere.npz'), refused.message);
+  });
+
+  await test('A result and data that are closed are refused', () async {
+    final job = await backend.run(makeBellPair(), shots: 2);
+    final result = await job.result();
+    final data = await job.data();
+    final first = data.measurements[0];
+
+    await result.close();
+    await data.close();
+
+    await getThrown<StateError>(() => result.getCounts());
+    await getThrown<StateError>(first.points);
   });
 
   await test('A job is found by its id', () async {

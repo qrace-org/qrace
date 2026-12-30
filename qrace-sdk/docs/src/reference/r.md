@@ -231,13 +231,18 @@ job$result()$get_counts()
 | `provider$job(job_id)` | A job that was sent before |
 | `backend$name`, `version`, `description`, `num_qubits`, `is_online`, `is_simulator` | What the server said of it |
 | `backend$target()` | Its gates and couplings, asked of the server |
-| `backend$run(circuits, shots = 1024)` | Sends one circuit or a list of them, as one job |
+| `backend$run(circuits, shots = 1024, meas_level = 2, meas_return = NULL)` | Sends one circuit or a list of them, as one job, [measured](provider.md#shots-points-and-signals) at level `2`, `1` or `0`, with a `meas_return` of `"single"` or `"avg"` |
 | `job$job_id`, `job$status()` | Its id, and how far it is: `"queued"`, `"running"`, `"done"`, `"cancelled"` or `"failed"` |
 | `is_final_status(status)` | Whether a job of the status has ended |
 | `job$wait(timeout = NULL)` | The status once it has ended, or `timeout` seconds are over |
 | `job$result()` | Waits for its end, and gives its result |
+| `job$data()`, `job$save_data(file)` | Waits for its end, and gives [all that it measured](provider.md#the-data-of-a-job), or saves it |
 | `job$cancel()` | Asks the backend to cancel it |
 | `result$shots`, `result$get_counts(circuit = 1)` | How many times each circuit was run, and what one of them measured |
+| `result$get_memory(circuit = 1)` | The bits of each shot, in the order they were run |
+| `result$get_points(circuit = 1)` | At measurement levels 1 and 0, a list of the points of each measured bit, as complex vectors |
+| `read_job_data(file)` | The data of a job that `save_data` saved |
+| `data$measurements` | Each measurement: its `circuit`, from 1, `qubit`, `clbit`, `points()`, and the `frequency` and `start` of a signal |
 
 An interrupt, as of Ctrl-C, ends a wait within a second or so, and the job goes on. A server that is slow to answer is
 waited for first.

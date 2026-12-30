@@ -11,11 +11,15 @@
 # that they have been altered from the originals.
 
 require 'timeout'
+require 'tmpdir'
 
 require_relative 'utils/circuits'
 require_relative 'utils/stand_in'
 
 class ProviderTest < Minitest::Test
+  POINTS_OF_TWO_SHOTS = [Complex(-1, 0.5), Complex(1, 0.5)].freeze
+  SIGNAL = [Complex(0, 0.5), Complex(1, 0.5), Complex(2, 0.5), Complex(3, 0.5)].freeze
+
   def setup
     @provider = Qrace::Provider.new(StandIn.url, token: StandIn::TOKEN)
     @backend = @provider.get_backend('sim_3q')
@@ -68,7 +72,86 @@ class ProviderTest < Minitest::Test
 
     assert_equal 1024, result.shots
     assert_equal({ '00 00' => 512, '11 11' => 512 }, result.get_counts(1))
-    [2, -1].each { |circuit| assert_raises(IndexError) { result.get_counts(circuit) } }
+    assert_refused(:invalid_input, 'there is no circuit 2') { result.get_counts(2) }
+    assert_raises(RangeError) { result.get_counts(-1) }
+  end
+
+  def test_the_bits_of_each_shot_come_in_order
+    result = @backend.run(Circuits.make_bell_pair, shots: 3).result
+
+    assert_equal 2, result.meas_level
+    assert_equal %w[00 11 00], result.get_memory
+    assert_refused(:invalid_input, 'levels 0 and 1 only') { result.get_points }
+  end
+
+  def test_the_points_of_each_measured_bit_are_read
+    bell = Circuits.make_bell_pair
+
+    single = @backend.run(bell, shots: 2, meas_level: 1).result
+    average = @backend.run(bell, shots: 2, meas_level: 1, meas_return: :avg).result
+
+    assert_equal 1, single.meas_level
+    assert_equal [POINTS_OF_TWO_SHOTS] * 2, single.get_points
+    assert_equal [[Complex(0, 0.5)]] * 2, average.get_points
+    assert_refused(:invalid_input, 'level 2 only') { single.get_counts }
+  end
+
+  def test_the_signal_is_read
+    result = @backend.run(Circuits.make_bell_pair, shots: 2, meas_level: 0).result
+
+    assert_equal 0, result.meas_level
+    assert_equal [SIGNAL] * 2, result.get_points
+  end
+
+  def test_the_data_of_a_job_are_saved_and_read
+    job = @backend.run(Circuits.make_bell_pair, shots: 2, meas_level: 0)
+
+    saved = Dir.mktmpdir do |folder|
+      job.save_data("#{folder}/job.npz")
+      Qrace::JobData.read("#{folder}/job.npz")
+    end
+
+    [saved, job.data].each do |data|
+      assert_equal [job.job_id, 2, 0, :avg], [data.job_id, data.shots, data.meas_level, data.meas_return]
+      assert_equal 2, data.measurements.length
+      second = data.measurements[1]
+      assert_equal [0, 7, 1], [second.circuit, second.qubit, second.clbit]
+      assert_equal [50e6, 2e-6], [second.frequency, second.start]
+      assert_equal SIGNAL, second.points
+    end
+  end
+
+  def test_the_points_behind_the_bits_are_in_the_data
+    data = @backend.run(Circuits.make_bell_pair, shots: 2).data
+
+    assert_equal 2, data.meas_level
+    first = data.measurements.first
+    assert_equal POINTS_OF_TWO_SHOTS, first.points
+    assert_nil first.frequency
+    assert_nil first.start
+  end
+
+  def test_a_level_or_a_file_that_there_is_not_is_refused
+    bell = Circuits.make_bell_pair
+
+    assert_raises(ArgumentError) { @backend.run(bell, meas_level: 3) }
+    assert_raises(ArgumentError) { @backend.run(bell, meas_level: 1, meas_return: :mean) }
+    assert_refused(:invalid_input, 'mean') { @backend.run(bell, meas_level: 0, meas_return: :single) }
+    error = assert_raises(Qrace::Error) { Qrace::JobData.read('nowhere.npz') }
+    assert_includes error.message, 'nowhere.npz'
+  end
+
+  def test_a_result_and_data_that_are_closed_are_refused
+    job = @backend.run(Circuits.make_bell_pair, shots: 2)
+    result = job.result
+    data = job.data
+    first = data.measurements.first
+
+    result.close
+    data.close
+
+    assert_raises(IOError) { result.get_counts }
+    assert_raises(IOError) { first.points }
   end
 
   def test_a_job_is_found_by_its_id

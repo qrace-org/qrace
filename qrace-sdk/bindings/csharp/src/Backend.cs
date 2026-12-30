@@ -119,6 +119,14 @@ public sealed class Backend : IDisposable
             ArgumentOutOfRangeException.ThrowIfNegative(shots, nameof(options.Shots));
             QraceApi.RunOptionsSetShots(handle, (ulong)shots);
         }
+        if (options.MeasLevel is MeasLevel measLevel)
+        {
+            QraceApi.RunOptionsSetMeasLevel(handle, measLevel.ToNative());
+        }
+        if (options.MeasReturn is MeasReturnType measReturn)
+        {
+            QraceApi.RunOptionsSetMeasReturn(handle, measReturn.ToNative());
+        }
         return handle;
     }
 }

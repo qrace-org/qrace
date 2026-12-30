@@ -12,11 +12,29 @@
 
 package qrace;
 
+import qrace.generated.QraceComplex;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
 /**
- * A complex number, as an amplitude of a state is.
+ * A complex number, as an amplitude of a state or a point in the IQ plane is.
  *
  * @param real Its real part.
  * @param imaginary Its imaginary part.
  */
 public record Complex(double real, double imaginary) {
+    /** Copies a number out of the library. */
+    static Complex read(QraceComplex number) {
+        return new Complex(number.re(), number.im());
+    }
+
+    /** Copies numbers out of the library, as a list that cannot be changed. */
+    static List<Complex> read(QraceComplex[] numbers) {
+        List<Complex> listed = new ArrayList<>(numbers.length);
+        for (QraceComplex number : numbers) {
+            listed.add(read(number));
+        }
+        return Collections.unmodifiableList(listed);
+    }
 }

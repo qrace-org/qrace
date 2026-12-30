@@ -16,27 +16,29 @@ import qrace.generated.QraceApi;
 import qrace.generated.QraceCounts;
 import qrace.generated.QraceJobResult;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.SortedMap;
 
-/** What the circuits of a job measured. It holds no memory of the library's, so there is nothing to close. */
-public final class JobResult {
-    private final List<SortedMap<String, Long>> counts = new ArrayList<>();
-    private final long shots;
+/**
+ * What the circuits of a job measured. Each is asked for by its place in the job, from 0. Its memory is given back
+ * when it is closed, or some time after nothing uses it any more.
+ */
+public final class JobResult implements AutoCloseable {
+    private final QraceJobResult handle;
 
     JobResult(QraceJobResult handle) {
-        shots = QraceApi.jobResultGetShots(handle);
-        long circuitCount = QraceApi.jobResultGetCircuitCount(handle);
-        for (long index = 0; index < circuitCount; index++) {
-            try (QraceCounts handleOfCounts = QraceApi.jobResultGetCounts(handle, index)) {
-                counts.add(Counts.read(handleOfCounts));
-            }
-        }
+        this.handle = handle;
     }
 
     /** How many times each circuit was run. */
     public long shots() {
-        return shots;
+        return QraceApi.jobResultGetShots(getHandle());
+    }
+
+    /** How far the backend worked out what it measured. */
+    public MeasLevel measLevel() {
+        return MeasLevel.valueOf(QraceApi.jobResultGetMeasLevel(getHandle()).name());
     }
 
     /** The counts of the first circuit: see {@link #getCounts(int)}. */
@@ -45,10 +47,60 @@ public final class JobResult {
     }
 
     /**
-     * Gives how many shots measured each value of the bits of the circuit at an index, from 0, in the order of
-     * the values. A key has a character a bit, the first bit last. The map cannot be changed.
+     * Gives how many shots measured each value of the bits of a circuit, in the order of the values, at
+     * {@link MeasLevel#CLASSIFIED}. A key has a character a bit, the first bit last. The map cannot be changed.
      */
     public SortedMap<String, Long> getCounts(int circuit) {
-        return counts.get(circuit);
+        int index = Arguments.checkCount(circuit, "circuit");
+        try (QraceCounts counts = QraceApi.jobResultGetCounts(getHandle(), index)) {
+            return Counts.read(counts);
+        }
+    }
+
+    /** The bits of each shot of the first circuit: see {@link #getMemory(int)}. */
+    public List<String> getMemory() {
+        return getMemory(0);
+    }
+
+    /**
+     * Gives the value of the bits of a circuit in each shot, in the order they were run, at
+     * {@link MeasLevel#CLASSIFIED}.
+     */
+    public List<String> getMemory(int circuit) {
+        int index = Arguments.checkCount(circuit, "circuit");
+        return List.of(QraceApi.jobResultGetMemory(getHandle(), index).split("\n", -1));
+    }
+
+    /** The points of the first circuit: see {@link #getPoints(int)}. */
+    public List<List<Complex>> getPoints() {
+        return getPoints(0);
+    }
+
+    /**
+     * Gives the points of each measured bit of a circuit, the lowest bit first, at {@link MeasLevel#KERNELED} and
+     * {@link MeasLevel#RAW}. A bit has a point for each shot, or only their mean; of a raw signal, one for each
+     * nanosecond.
+     */
+    public List<List<Complex>> getPoints(int circuit) {
+        int index = Arguments.checkCount(circuit, "circuit");
+        long bitCount = QraceApi.jobResultGetMeasuredBitCount(getHandle(), index);
+        List<List<Complex>> pointsOfBits = new ArrayList<>();
+        for (long bit = 0; bit < bitCount; bit++) {
+            pointsOfBits.add(Complex.read(QraceApi.jobResultGetPoints(getHandle(), index, bit)));
+        }
+        return Collections.unmodifiableList(pointsOfBits);
+    }
+
+    /** Gives the memory of the result back now. */
+    @Override
+    public void close() {
+        handle.close();
+    }
+
+    private QraceJobResult getHandle() {
+        if (handle.isClosed()) {
+            throw new IllegalStateException("the result is closed");
+        }
+        return handle;
     }
 }

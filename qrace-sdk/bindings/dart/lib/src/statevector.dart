@@ -53,7 +53,7 @@ final class Statevector {
   /// is qubit q. For a state of 20 qubits at most.
   List<Complex> amplitudes() {
     _checkIsListed('amplitudes()');
-    return [for (final value in layer.statevectorGetAmplitudes(_handle)) Complex(value.re, value.im)];
+    return readComplexNumbers(layer.statevectorGetAmplitudes(_handle));
   }
 
   /// Gives one amplitude: the one at [index] of [amplitudes], for a state of any size.
@@ -128,3 +128,8 @@ final class Statevector {
 
 /// Makes a state of what the library has for one.
 Statevector makeStatevector(layer.Statevector handle) => Statevector._(handle);
+
+/// Makes complex numbers of what the library has for them.
+List<Complex> readComplexNumbers(List<layer.Complex> numbers) => [
+  for (final number in numbers) Complex(number.re, number.im),
+];

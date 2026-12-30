@@ -266,12 +266,17 @@ Future<void> main() async {
 | `provider.job(jobId)` | A job that was sent before |
 | `backend.name`, `version`, `description`, `numQubits`, `isOnline`, `isSimulator` | What the server said of it |
 | `backend.target()` | Its gates and couplings, asked of the server |
-| `backend.run(circuit, shots: 1024)`, `backend.runAll(circuits, shots: 1024)` | Sends one circuit or several, as one `Job` |
+| `backend.run(circuit, shots: 1024)`, `backend.runAll(circuits, shots: 1024)` | Sends one circuit or several, as one `Job`, [measured](provider.md#shots-points-and-signals) as `measLevel: MeasLevel.kerneled` and `measReturn: MeasReturnType.average` say |
 | `job.jobId`, `job.status()` | Its id, and how far it is: a `JobStatus` |
 | `job.wait(timeout: timeout)` | The `JobStatus` once it has ended, or the `Duration` is over |
 | `job.result()` | Waits for its end, and gives a `JobResult` |
+| `job.data()`, `job.saveData(path)` | Waits for its end, and gives [all that it measured](provider.md#the-data-of-a-job) as `JobData`, or saves it |
 | `job.cancel()` | Asks the backend to cancel it |
 | `result.shots`, `result.getCounts(circuit)` | How many times each circuit was run, and what one of them measured |
+| `result.getMemory(circuit)` | The bits of each shot, in the order they were run |
+| `result.getPoints(circuit)` | At `MeasLevel.kerneled` and `raw`, the points of each measured bit, as `Complex` numbers |
+| `JobData.read(path)` | The data of a job that `saveData` saved |
+| `data.measurements` | Each `Measurement`: its `circuit`, `qubit`, `clbit`, `points()`, and the `frequency` and `start` of a signal |
 
 A `timeout` ends a wait, and the job goes on.
 

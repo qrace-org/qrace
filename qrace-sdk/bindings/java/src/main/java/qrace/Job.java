@@ -14,7 +14,7 @@ package qrace;
 
 import qrace.generated.QraceApi;
 import qrace.generated.QraceJob;
-import qrace.generated.QraceJobResult;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Objects;
 
@@ -85,9 +85,30 @@ public final class Job implements AutoCloseable {
      */
     public JobResult result() throws InterruptedException {
         waitFor();
-        try (QraceJobResult result = QraceApi.jobGetResult(getHandle())) {
-            return new JobResult(result);
-        }
+        return new JobResult(QraceApi.jobGetResult(getHandle()));
+    }
+
+    /**
+     * Waits until the job has ended, and gets all that it measured: also of bits, the points behind them. A job that
+     * a frontend knows gives it only to the program that sent it.
+     *
+     * @throws InterruptedException about a second after an interrupt, or once a slow server has answered. The job goes on.
+     */
+    public JobData data() throws InterruptedException {
+        waitFor();
+        return new JobData(QraceApi.jobGetData(getHandle()));
+    }
+
+    /**
+     * Waits until the job has ended, and saves all that it measured to a {@code .npz} file, over any file there.
+     * {@link JobData#read} reads the file, and so does numpy.
+     *
+     * @throws InterruptedException about a second after an interrupt, or once a slow server has answered. The job goes on.
+     */
+    public void saveData(Path path) throws InterruptedException {
+        Objects.requireNonNull(path, "path");
+        waitFor();
+        QraceApi.jobSaveData(getHandle(), path.toString());
     }
 
     /** Asks the backend to cancel the job. At a frontend, only the program that sent a job can. */

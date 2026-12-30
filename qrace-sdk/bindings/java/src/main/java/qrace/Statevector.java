@@ -13,11 +13,9 @@
 package qrace;
 
 import qrace.generated.QraceApi;
-import qrace.generated.QraceComplex;
 import qrace.generated.QraceCounts;
 import qrace.generated.QraceMeasuredState;
 import qrace.generated.QraceStatevector;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
@@ -61,17 +59,12 @@ public final class Statevector implements AutoCloseable {
      */
     public List<Complex> amplitudes() {
         checkIsListed("amplitudes");
-        QraceComplex[] amplitudes = QraceApi.statevectorGetAmplitudes(getHandle());
-        List<Complex> listed = new ArrayList<>(amplitudes.length);
-        for (QraceComplex amplitude : amplitudes) {
-            listed.add(toComplex(amplitude));
-        }
-        return Collections.unmodifiableList(listed);
+        return Complex.read(QraceApi.statevectorGetAmplitudes(getHandle()));
     }
 
     /** Gives one amplitude: the one at {@code index} of {@link #amplitudes}, for a state of any size. */
     public Complex amplitude(int index) {
-        return toComplex(QraceApi.statevectorGetAmplitude(getHandle(), Arguments.checkCount(index, "index")));
+        return Complex.read(QraceApi.statevectorGetAmplitude(getHandle(), Arguments.checkCount(index, "index")));
     }
 
     /** Gives how likely each value of the qubits is to be measured, at the index its amplitude has. */
@@ -193,9 +186,5 @@ public final class Statevector implements AutoCloseable {
     private String getKey(int index) {
         String digits = Integer.toBinaryString(index);
         return "0".repeat(Math.max(0, numQubits - digits.length())) + digits;
-    }
-
-    private static Complex toComplex(QraceComplex amplitude) {
-        return new Complex(amplitude.re(), amplitude.im());
     }
 }

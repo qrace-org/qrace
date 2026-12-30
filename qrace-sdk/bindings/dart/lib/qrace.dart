@@ -17,7 +17,7 @@ export 'src/algorithms.dart';
 export 'src/circuit.dart' show QuantumCircuit, Register;
 export 'src/counts.dart' show drawHistogramSvg, getCountsOfShots, getExpectationValueOfCounts;
 export 'src/errors.dart' show QraceException, ErrorKind;
-export 'src/generated/qrace/enums.dart' show Entanglement, JobStatus, Theme;
+export 'src/generated/qrace/enums.dart' show Entanglement, JobStatus, MeasLevel, MeasReturnType, Theme;
 export 'src/instructions.dart' show Condition, Instruction;
 export 'src/observable.dart' show SparsePauliOp;
 export 'src/provider.dart';

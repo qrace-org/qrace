@@ -10,13 +10,16 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-#ifndef QRACE_AMPLITUDES_H
-#define QRACE_AMPLITUDES_H
+package qrace;
 
-#define R_NO_REMAP
-#include <Rinternals.h>
+/** How far a backend works out what it measures, as Qiskit names and numbers it. */
+public enum MeasLevel {
+    /** Level 0: the signal itself, a complex number for each nanosecond of the readout. */
+    RAW,
 
-// Copies the amplitudes of a state into a vector of complex numbers of R.
-SEXP C_copy_amplitudes(SEXP statevector);
+    /** Level 1: the signal of a readout as one point in the IQ plane. */
+    KERNELED,
 
-#endif
+    /** Level 2: whether each point is a 0 or a 1. */
+    CLASSIFIED
+}

@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-// Tells R which functions of the package it may call: those of the generated layer, and two written by hand.
+// Tells R which functions of the package it may call: those of the generated layer, and four written by hand.
 
 #include <stddef.h>
 
@@ -18,7 +18,7 @@
 #include <R_ext/Rdynload.h>
 #include <R_ext/Visibility.h>
 
-#include "amplitudes.h"
+#include "complex_vectors.h"
 #include "interrupt.h"
 
 #define MAX_FUNCTIONS 256
@@ -30,9 +30,11 @@ void attribute_visible R_init_qrace(DllInfo *library) {
     // R copies the table, and takes one only.
     R_CallMethodDef all[MAX_FUNCTIONS + 1] = {
         {"C_copy_amplitudes", (DL_FUNC)&C_copy_amplitudes, 1},
+        {"C_copy_points_of_data", (DL_FUNC)&C_copy_points_of_data, 2},
+        {"C_copy_points_of_result", (DL_FUNC)&C_copy_points_of_result, 3},
         {"C_check_interrupt", (DL_FUNC)&C_check_interrupt, 0},
     };
-    int count = 2;
+    int count = 4;
     for (int index = 0; qrace_functions[index].name != NULL; index++) {
         if (count == MAX_FUNCTIONS) {
             Rf_error("qrace has more than %d functions", MAX_FUNCTIONS);

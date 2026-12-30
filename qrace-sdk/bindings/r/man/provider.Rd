@@ -14,6 +14,7 @@
 \alias{provider}
 \alias{provider_with_key}
 \alias{is_final_status}
+\alias{read_job_data}
 \title{Running on a backend}
 \description{
 A provider is a server that runs circuits on quantum computers, its backends. A circuit is sent to a backend as a job,
@@ -23,6 +24,7 @@ which is waited for and gives what it measured.
 provider(url, token = NULL)
 provider_with_key(url, client, key_file)
 is_final_status(status)
+read_job_data(file)
 }
 \arguments{
   \item{url}{Where the server is, such as \code{"http://localhost:8002"}.}
@@ -31,6 +33,7 @@ is_final_status(status)
   \item{key_file}{The PEM file of the private key, which signs each request and is never sent.}
   \item{status}{How far a job is: \code{"queued"}, \code{"running"}, \code{"done"}, \code{"cancelled"} or
     \code{"failed"}.}
+  \item{file}{The file that \code{save_data} of a job saved.}
 }
 \value{
 \code{provider} gives a provider. \code{provider_with_key} gives one of the backend at \code{url} itself, with no
@@ -46,7 +49,10 @@ A backend has its \code{name}, \code{version}, \code{description}, \code{num_qub
 \code{is_simulator}, as the server said when it was asked for it, and the methods
 \describe{
   \item{\code{target()}}{Its gates and couplings, asked of the server: see \code{\link{transpile}}.}
-  \item{\code{run(circuits, shots = 1024)}}{Sends one circuit or a list of them as one job, without waiting for it.}
+  \item{\code{run(circuits, shots = 1024, meas_level = 2, meas_return = NULL)}}{Sends one circuit or a list of them as
+    one job, without waiting for it. \code{meas_level} is 2 for the bits of each shot, 1 for their points in the IQ
+    plane, and 0 for the signal itself. \code{meas_return} is \code{"single"} for each shot or \code{"avg"} for their
+    mean. Points come of each shot if it is left out. The signal comes as the mean only, and bits of each shot only.}
 }
 A job has its \code{job_id} and the methods
 \describe{
@@ -55,10 +61,32 @@ A job has its \code{job_id} and the methods
     then. The user can interrupt it, and the job goes on.}
   \item{\code{result()}}{Waits until it has ended, and gives its result. A job that failed or was cancelled is an error
     with the reason.}
+  \item{\code{data()}}{Waits until it has ended, and gets all that it measured: also at level 2, the points behind the
+    bits. A job that a frontend knows gives it only to the program that sent it.}
+  \item{\code{save_data(file)}}{Waits until it has ended, and saves the same to a \code{.npz} file, over any file
+    there.}
   \item{\code{cancel()}}{Asks the backend to cancel it.}
 }
-A result has its \code{shots}, and \code{get_counts(circuit = 1)}: how many shots of a circuit measured each value of
-its bits, as a simulation counts them.
+A result has its \code{shots} and its \code{meas_level}, and the methods
+\describe{
+  \item{\code{get_counts(circuit = 1)}}{How many shots of a circuit measured each value of its bits, as a simulation
+    counts them, at level 2.}
+  \item{\code{get_memory(circuit = 1)}}{The value of its bits in each shot, in the order they were run, at level 2.}
+  \item{\code{get_points(circuit = 1)}}{A list with a complex vector for each measured bit, the lowest first, at levels
+    1 and 0: a point for each shot, or only their mean, or the signal at each nanosecond.}
+}
+The data of a job, which \code{read_job_data} reads from a file, have its \code{job_id}, \code{shots},
+\code{meas_level} and \code{meas_return}, and a list of its \code{measurements}: those of the first circuit in the order
+they were made, then those of the second. Each has
+\describe{
+  \item{\code{circuit}}{The place of the circuit in the job, from 1.}
+  \item{\code{qubit}}{The number that the backend's owners know the qubit by, as 12 of \code{q12}.}
+  \item{\code{clbit}}{The bit of the circuit that it was measured into, from 0.}
+  \item{\code{frequency}, \code{start}}{At level 0, the frequency that the signal is still at, in Hz, and the seconds
+    from where the phase of that frequency is zero to the first point. \code{NULL} at the others.}
+  \item{\code{points()}}{A complex vector of a point for each shot, or only their mean, or the signal at each
+    nanosecond. The data must not have been closed.}
+}
 
 \code{is_final_status} gives whether a job of the status has ended, and stays as it is.
 }

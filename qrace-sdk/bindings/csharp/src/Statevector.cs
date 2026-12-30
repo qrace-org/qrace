@@ -66,7 +66,7 @@ public sealed class Statevector : IDisposable
     public Complex[] Amplitudes()
     {
         CheckIsListed(nameof(Amplitudes));
-        return Array.ConvertAll(QraceApi.StatevectorGetAmplitudes(Handle), ToComplex);
+        return QraceApi.StatevectorGetAmplitudes(Handle).ToComplex();
     }
 
     /// <summary>
@@ -75,7 +75,7 @@ public sealed class Statevector : IDisposable
     /// </summary>
     public Complex Amplitude(int index)
     {
-        return ToComplex(QraceApi.StatevectorGetAmplitude(Handle, Arguments.CheckCount(index, nameof(index))));
+        return QraceApi.StatevectorGetAmplitude(Handle, Arguments.CheckCount(index, nameof(index))).ToComplex();
     }
 
     /// <summary>
@@ -167,11 +167,6 @@ public sealed class Statevector : IDisposable
         handle.Dispose();
         RemoveMemoryPressure();
         GC.SuppressFinalize(this);
-    }
-
-    private static Complex ToComplex(QraceComplex amplitude)
-    {
-        return new Complex(amplitude.Re, amplitude.Im);
     }
 
     /// <summary>Does nothing after the first time, whichever threads call it.</summary>

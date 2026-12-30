@@ -304,12 +304,17 @@ foreach (var (bits, count) in job.Result().GetCounts())
 | `provider.Job(jobId)` | A job that was sent before |
 | `backend.Name`, `Version`, `Description`, `NumQubits`, `IsOnline`, `IsSimulator` | What the server said of it |
 | `backend.Target()` | Its gates and couplings, asked of the server |
-| `backend.Run(circuits, options)` | Sends one circuit or several, as one `Job` |
+| `backend.Run(circuits, options)` | Sends one circuit or several, as one `Job`, [measured](provider.md#shots-points-and-signals) as the `MeasLevel` and `MeasReturn` of the `RunOptions` say |
 | `job.JobId`, `job.Status()` | Its id, and how far it is: a `JobStatus` |
 | `job.Wait(timeout, cancellationToken)` | The `JobStatus` once it has ended, or the `TimeSpan` is over |
 | `job.Result(cancellationToken)` | Waits for its end, and gives a `JobResult` |
+| `job.Data(cancellationToken)`, `job.SaveData(path, cancellationToken)` | Waits for its end, and gives [all that it measured](provider.md#the-data-of-a-job) as `JobData`, or saves it |
 | `job.Cancel()` | Asks the backend to cancel it |
 | `result.Shots`, `result.GetCounts(circuit)` | How many times each circuit was run, and what one of them measured |
+| `result.GetMemory(circuit)` | The bits of each shot, in the order they were run |
+| `result.GetPoints(circuit)` | At `MeasLevel.Kerneled` and `Raw`, the points of each measured bit, as `Complex` numbers |
+| `JobData.Read(path)` | The data of a job that `SaveData` saved |
+| `data.Measurements()` | Each `Measurement`: its `Circuit`, `Qubit`, `Clbit`, `Points()`, and the `Frequency` and `Start` of a signal |
 
 A `CancellationToken` ends a wait within a second or so, and the job goes on. A server that is slow to answer is waited
 for first.

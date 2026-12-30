@@ -11,6 +11,11 @@
 # that they have been altered from the originals.
 
 module Qrace
+  # What the library calls the measurement levels that Qiskit numbers, and the returns that it names.
+  MEAS_LEVELS = { 0 => :raw, 1 => :kerneled, 2 => :classified }.freeze
+  MEAS_RETURNS = { single: :single, avg: :average }.freeze
+  private_constant :MEAS_LEVELS, :MEAS_RETURNS
+
   # How far a job is, which is one of `:queued`, `:running`, `:done`, `:cancelled` and `:failed`.
   module JobStatus
     FINAL = %i[done cancelled failed].freeze
@@ -89,9 +94,12 @@ module Qrace
     #
     # Qubit 0 of a circuit is qubit 0 of the backend, which refuses a gate on two qubits that it does not couple:
     # `transpile` a circuit to `target` first.
-    def run(circuits, shots: nil)
-      options = QraceLayer.run_options_new
-      QraceLayer.run_options_set_shots(options, shots) unless shots.nil?
+    #
+    # `meas_level` is 2 for the bits of each shot, 1 for their points in the IQ plane, and 0 for the signal itself.
+    # `meas_return` is `:single` for each shot or `:avg` for their mean. Points come of each shot if it is left out. The
+    # signal comes as the mean only, and bits of each shot only.
+    def run(circuits, shots: nil, meas_level: 2, meas_return: nil)
+      options = make_options(shots, meas_level, meas_return)
       list = QraceLayer.circuits_new
       Array(circuits).each { |circuit| QraceLayer.circuits_add(list, circuit.handle) }
       Job.new(QraceLayer.backend_run(@handle, list, options))
@@ -104,6 +112,24 @@ module Qrace
     def close = @handle.close
 
     def inspect = "#<#{self.class} #{name}>"
+
+    private
+
+    def make_options(shots, meas_level, meas_return)
+      level = get_choice(MEAS_LEVELS, meas_level, 'meas_level')
+      kind = get_choice(MEAS_RETURNS, meas_return, 'meas_return') unless meas_return.nil?
+      options = QraceLayer.run_options_new
+      QraceLayer.run_options_set_shots(options, shots) unless shots.nil?
+      QraceLayer.run_options_set_meas_level(options, level)
+      QraceLayer.run_options_set_meas_return(options, kind) unless kind.nil?
+      options
+    end
+
+    def get_choice(choices, value, name)
+      choices.fetch(value) do
+        raise ArgumentError, "`#{name}` must be one of #{choices.keys.map(&:inspect).join(', ')}, not #{value.inspect}"
+      end
+    end
   end
 
   # Circuits that a server was sent to run.
@@ -144,6 +170,20 @@ module Qrace
       JobResult.new(QraceLayer.job_get_result(@handle))
     end
 
+    # Waits until the job has ended, and gets all that it measured: also at level 2, the points behind the bits. A job
+    # that a frontend knows gives it only to the program that sent it.
+    def data
+      wait
+      JobData.new(QraceLayer.job_get_data(@handle))
+    end
+
+    # Waits until the job has ended, and saves all that it measured to a `.npz` file, over any file at `path`.
+    # `JobData.read` reads the file, and so does numpy.
+    def save_data(path)
+      wait
+      QraceLayer.job_save_data(@handle, path.to_s)
+    end
+
     # Asks the backend to cancel the job. At a frontend, only the program that sent a job can.
     def cancel = QraceLayer.job_cancel(@handle)
 
@@ -163,27 +203,102 @@ module Qrace
     def read_clock = Process.clock_gettime(Process::CLOCK_MONOTONIC)
   end
 
-  # What the circuits of a job measured.
+  # What the circuits of a job measured. Each is asked for by its place in the job, from 0.
   class JobResult
+    def initialize(handle) # :nodoc:
+      @handle = handle
+    end
+
+    # Says how many times each circuit was run.
+    def shots = QraceLayer.job_result_get_shots(@handle)
+
+    # Says how far the backend worked out what it measured: 0, 1 or 2.
+    def meas_level = MEAS_LEVELS.key(QraceLayer.job_result_get_meas_level(@handle))
+
+    # Gives how many shots of a circuit measured each value of its bits, at level 2, as `SimulationResult#get_counts`
+    # does.
+    def get_counts(circuit = 0) = Counts.read(QraceLayer.job_result_get_counts(@handle, circuit))
+
+    # Lists the value of the bits of a circuit in each shot, in the order they were run, at level 2.
+    def get_memory(circuit = 0) = QraceLayer.job_result_get_memory(@handle, circuit).split("\n", -1)
+
+    # Lists the points of each measured bit of a circuit, the lowest bit first, at levels 1 and 0. A bit has a Complex
+    # for each shot, or only their mean; at level 0, the signal at each nanosecond.
+    def get_points(circuit = 0)
+      count = QraceLayer.job_result_get_measured_bit_count(@handle, circuit)
+      Array.new(count) { |bit| Qrace.read_complex_numbers(QraceLayer.job_result_get_points(@handle, circuit, bit)) }
+    end
+
+    # Gives the memory of the result back now, and not once nothing holds it.
+    def close = @handle.close
+
+    def inspect = "#<#{self.class} of #{shots} shots>"
+  end
+
+  # All that a job measured, whatever its level: the points of each measurement, or the signal itself.
+  class JobData
+    attr_reader :handle # :nodoc:
+    # The id of the job.
+    attr_reader :job_id
+    # How far the backend was asked to work out what it measured: 0, 1 or 2.
+    attr_reader :meas_level
+    # Whether there is a point for each shot, `:single`, or only their mean, `:avg`.
+    attr_reader :meas_return
     # How many times each circuit was run.
     attr_reader :shots
 
     def initialize(handle) # :nodoc:
-      @shots = QraceLayer.job_result_get_shots(handle)
-      count = QraceLayer.job_result_get_circuit_count(handle)
-      @counts = Array.new(count) { |index| Counts.read(QraceLayer.job_result_get_counts(handle, index)).freeze }
-    ensure
-      handle.close
+      @handle = handle
+      info = QraceLayer.job_data_get_info(handle)
+      @job_id = info.job_id
+      @meas_level = MEAS_LEVELS.key(info.meas_level)
+      @meas_return = MEAS_RETURNS.key(info.meas_return)
+      @shots = info.shots
+      @measurement_count = info.measurement_count
     end
 
-    # Gives how many shots of the circuit at `circuit`, from 0, measured each value of its bits, as
-    # `SimulationResult#get_counts` does.
-    def get_counts(circuit = 0)
-      unless (0...@counts.length).cover?(circuit)
-        raise IndexError, "there is no circuit #{circuit} of the #{@counts.length} of the job"
-      end
+    # Reads a file that `Job#save_data` wrote.
+    def self.read(path) = new(QraceLayer.job_data_read(path.to_s))
 
-      @counts[circuit]
+    # Lists the measurements of the first circuit in the order they were made, then those of the second.
+    def measurements = Array.new(@measurement_count) { |index| Measurement.new(self, index) }
+
+    # Gives the memory of the data back now, and not once nothing holds it.
+    def close = @handle.close
+
+    def inspect = "#<#{self.class} of #{job_id}>"
+  end
+
+  # What one measurement of a circuit gave.
+  class Measurement
+    # The place of the circuit in the job, from 0.
+    attr_reader :circuit
+    # The number that the backend's owners know the qubit by, as 12 of `q12`.
+    attr_reader :qubit
+    # The bit of the circuit that it was measured into.
+    attr_reader :clbit
+    # At level 0, the frequency that the signal is still at, in Hz. It is nil at the others.
+    attr_reader :frequency
+    # At level 0, the seconds from where the phase of `frequency` is zero to the first point. It is nil at the others.
+    attr_reader :start
+
+    def initialize(data, index) # :nodoc:
+      @data = data
+      @index = index
+      info = QraceLayer.job_data_get_measurement(data.handle, index)
+      @circuit = info.circuit
+      @qubit = info.qubit
+      @clbit = info.clbit
+      return unless data.meas_level.zero?
+
+      @frequency = info.frequency
+      @start = info.start
     end
+
+    # Lists a Complex for each shot, or only their mean; at level 0, the signal at each nanosecond. They are read
+    # from the JobData that the measurement is of, which must not have been closed.
+    def points = Qrace.read_complex_numbers(QraceLayer.job_data_get_points(@data.handle, @index))
+
+    def inspect = "#<#{self.class} of qubit #{qubit}>"
   end
 end

@@ -226,13 +226,18 @@ puts job.result.get_counts
 | `provider.job(job_id)` | A job that was sent before |
 | `backend.name`, `version`, `description`, `num_qubits`, `online?`, `simulator?` | What the server said of it |
 | `backend.target` | Its gates and couplings, asked of the server |
-| `backend.run(circuits, shots: 1024)` | Sends one circuit or an Array of them, as one job |
+| `backend.run(circuits, shots: 1024, meas_level: 2, meas_return: nil)` | Sends one circuit or an Array of them, as one job, [measured](provider.md#shots-points-and-signals) at level `2`, `1` or `0`, with a `meas_return` of `:single` or `:avg` |
 | `job.job_id`, `job.status` | Its id, and how far it is: `:queued`, `:running`, `:done`, `:cancelled` or `:failed` |
 | `Qrace::JobStatus.final?(status)` | Whether a job of the status has ended |
 | `job.wait(timeout: nil)` | The status once it has ended, or `timeout` seconds are over |
 | `job.result` | Waits for its end, and gives a `JobResult` |
+| `job.data`, `job.save_data(path)` | Waits for its end, and gives [all that it measured](provider.md#the-data-of-a-job) as `JobData`, or saves it |
 | `job.cancel` | Asks the backend to cancel it |
 | `result.shots`, `result.get_counts(circuit = 0)` | How many times each circuit was run, and what one of them measured |
+| `result.get_memory(circuit = 0)` | The bits of each shot, in the order they were run |
+| `result.get_points(circuit = 0)` | At measurement levels 1 and 0, the points of each measured bit, as `Complex` numbers |
+| `Qrace::JobData.read(path)` | The data of a job that `save_data` saved |
+| `data.measurements` | Each `Measurement`: its `circuit`, `qubit`, `clbit`, `points`, and the `frequency` and `start` of a signal |
 
 Ctrl-C ends a wait within a second or so, as `Timeout.timeout` does, and the job goes on. A server that is slow to
 answer is waited for first.

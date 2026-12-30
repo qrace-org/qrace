@@ -57,6 +57,8 @@ close.qrace_object <- function(con, ...) {
     con[["type"]],
     backend = qrace_backend_free,
     job = qrace_job_free,
+    job_data = qrace_job_data_free,
+    job_result = qrace_job_result_free,
     noise_model = qrace_noise_model_free,
     provider = qrace_provider_free,
     quantum_circuit = qrace_quantum_circuit_free,

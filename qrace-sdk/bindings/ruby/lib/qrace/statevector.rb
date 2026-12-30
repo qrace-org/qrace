@@ -35,7 +35,7 @@ module Qrace
     # index is qubit q. For a state of 20 qubits at most.
     def amplitudes
       check_is_listed(:amplitudes)
-      QraceLayer.statevector_get_amplitudes(handle).map { |amplitude| Complex(amplitude.re, amplitude.im) }
+      Qrace.read_complex_numbers(QraceLayer.statevector_get_amplitudes(handle))
     end
 
     # Gives one amplitude: the one at `index` of `amplitudes`, for a state of any size.
@@ -95,5 +95,10 @@ module Qrace
                 'use probabilities, or amplitude(index) for one'
       raise Error.new(:unsupported, message)
     end
+  end
+
+  # Makes numbers of Ruby of those that the library has.
+  def self.read_complex_numbers(numbers) # :nodoc:
+    numbers.map { |number| Complex(number.re, number.im) }
   end
 end

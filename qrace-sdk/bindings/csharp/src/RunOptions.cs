@@ -17,4 +17,13 @@ public sealed record RunOptions
 {
     /// <summary>How many times each circuit is run: 1024 if left out.</summary>
     public long? Shots { get; init; }
+
+    /// <summary>How far the backend works out what it measures: to the bits of each shot if left out.</summary>
+    public MeasLevel? MeasLevel { get; init; }
+
+    /// <summary>
+    /// Whether each shot is sent or their mean. Points come of each shot if it is left out. The signal comes as
+    /// the mean only, and bits of each shot only.
+    /// </summary>
+    public MeasReturnType? MeasReturn { get; init; }
 }

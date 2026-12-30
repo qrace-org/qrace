@@ -11,6 +11,7 @@
 // that they have been altered from the originals.
 
 using System.Diagnostics;
+using System.Numerics;
 using Qrace.Tests.Utils;
 
 namespace Qrace.Tests;
@@ -20,6 +21,10 @@ public sealed class ProviderTests(StandIn standIn) : IClassFixture<StandIn>, IDi
     private const string AppToken = "app-token";
 
     private static readonly Dictionary<string, long> TenShotsOfABellPair = new() { ["00"] = 5, ["11"] = 5 };
+
+    private static readonly Complex[] PointsOfTwoShots = [new(-1, 0.5), new(1, 0.5)];
+
+    private static readonly Complex[] Signal = [new(0, 0.5), new(1, 0.5), new(2, 0.5), new(3, 0.5)];
 
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
@@ -53,7 +58,7 @@ public sealed class ProviderTests(StandIn standIn) : IClassFixture<StandIn>, IDi
         using var job = backend.Run(fitted.Circuit, new RunOptions { Shots = 100 });
 
         Assert.Equal(JobStatus.Done, job.Wait(cancellationToken: Cancellation));
-        var result = job.Result(Cancellation);
+        using var result = job.Result(Cancellation);
         Assert.Equal(100, result.Shots);
         Assert.Equal(new Dictionary<string, long> { ["00"] = 50, ["11"] = 50 }, result.GetCounts());
     }
@@ -67,11 +72,115 @@ public sealed class ProviderTests(StandIn standIn) : IClassFixture<StandIn>, IDi
         measuredTwice.MeasureAll();
 
         using var job = backend.Run([circuit, measuredTwice]);
-        var result = job.Result(Cancellation);
+        using var result = job.Result(Cancellation);
 
         Assert.Equal(1024, result.Shots);
         Assert.Equal(new Dictionary<string, long> { ["00 00"] = 512, ["11 11"] = 512 }, result.GetCounts(1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => result.GetCounts(2));
+        AssertRefused(ErrorKind.InvalidInput, "there is no circuit 2", () => result.GetCounts(2));
+        Assert.Throws<ArgumentOutOfRangeException>("circuit", () => result.GetCounts(-1));
+    }
+
+    [Fact]
+    public void The_bits_of_each_shot_come_in_order()
+    {
+        using var job = RunBellPair(new RunOptions { Shots = 3 });
+
+        using var result = job.Result(Cancellation);
+
+        Assert.Equal(MeasLevel.Classified, result.MeasLevel);
+        Assert.Equal(["00", "11", "00"], result.GetMemory());
+        AssertRefused(ErrorKind.InvalidInput, "levels 0 and 1 only", () => result.GetPoints());
+    }
+
+    [Fact]
+    public void The_points_of_each_measured_bit_are_read()
+    {
+        var options = new RunOptions { Shots = 2, MeasLevel = MeasLevel.Kerneled };
+        using var jobOfShots = RunBellPair(options);
+        using var jobOfMean = RunBellPair(options with { MeasReturn = MeasReturnType.Average });
+
+        using var single = jobOfShots.Result(Cancellation);
+        using var average = jobOfMean.Result(Cancellation);
+
+        Complex[] mean = [new(0, 0.5)];
+        Assert.Equal(MeasLevel.Kerneled, single.MeasLevel);
+        Assert.Equal([PointsOfTwoShots, PointsOfTwoShots], single.GetPoints());
+        Assert.Equal([mean, mean], average.GetPoints());
+        AssertRefused(ErrorKind.InvalidInput, "level 2 only", () => single.GetCounts());
+    }
+
+    [Fact]
+    public void The_signal_is_read()
+    {
+        using var job = RunBellPair(new RunOptions { Shots = 2, MeasLevel = MeasLevel.Raw });
+
+        using var result = job.Result(Cancellation);
+
+        Assert.Equal(MeasLevel.Raw, result.MeasLevel);
+        Assert.Equal([Signal, Signal], result.GetPoints());
+    }
+
+    [Fact]
+    public void The_data_of_a_job_are_saved_and_read()
+    {
+        using var job = RunBellPair(new RunOptions { Shots = 2, MeasLevel = MeasLevel.Raw });
+        var folder = Directory.CreateTempSubdirectory("qrace");
+        try
+        {
+            var path = Path.Combine(folder.FullName, "job.npz");
+
+            job.SaveData(path, Cancellation);
+
+            using var saved = JobData.Read(path);
+            using var asked = job.Data(Cancellation);
+            AssertSignalOfBellPair(saved, job.JobId);
+            AssertSignalOfBellPair(asked, job.JobId);
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void The_points_behind_the_bits_are_in_the_data()
+    {
+        using var job = RunBellPair(new RunOptions { Shots = 2 });
+
+        using var data = job.Data(Cancellation);
+
+        Assert.Equal(MeasLevel.Classified, data.MeasLevel);
+        var first = data.Measurements()[0];
+        Assert.Equal(PointsOfTwoShots, first.Points());
+        Assert.Null(first.Frequency);
+        Assert.Null(first.Start);
+    }
+
+    [Fact]
+    public void A_level_or_a_file_that_there_is_not_is_refused()
+    {
+        var unknown = new RunOptions { MeasLevel = (MeasLevel)3 };
+        var everySignal = new RunOptions { MeasLevel = MeasLevel.Raw, MeasReturn = MeasReturnType.Single };
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => RunBellPair(unknown));
+        AssertRefused(ErrorKind.InvalidInput, "mean", () => RunBellPair(everySignal));
+        var refused = Assert.Throws<QraceException>(() => JobData.Read("nowhere.npz"));
+        Assert.Contains("nowhere.npz", refused.Message);
+    }
+
+    [Fact]
+    public void A_result_and_data_that_are_disposed_of_are_refused()
+    {
+        using var job = RunBellPair(new RunOptions { Shots = 2 });
+        var result = job.Result(Cancellation);
+        var data = job.Data(Cancellation);
+        var first = data.Measurements()[0];
+
+        result.Dispose();
+        data.Dispose();
+
+        Assert.Throws<ObjectDisposedException>(() => result.GetCounts());
+        Assert.Throws<ObjectDisposedException>(() => first.Points());
     }
 
     [Fact]
@@ -158,6 +267,24 @@ public sealed class ProviderTests(StandIn standIn) : IClassFixture<StandIn>, IDi
         // Nothing listens on port 1.
         using var unreachable = new Provider("http://127.0.0.1:1");
         AssertRefused(ErrorKind.ConnectionError, "", () => unreachable.Backends());
+    }
+
+    private Job RunBellPair(RunOptions options)
+    {
+        using var backend = provider.GetBackend("sim_3q");
+        using var circuit = Circuits.NewBellPair();
+        return backend.Run(circuit, options);
+    }
+
+    private static void AssertSignalOfBellPair(JobData data, string jobId)
+    {
+        Assert.Equal((jobId, 2), (data.JobId, data.Shots));
+        Assert.Equal((MeasLevel.Raw, MeasReturnType.Average), (data.MeasLevel, data.MeasReturn));
+        Assert.Equal(2, data.Measurements().Count);
+        var second = data.Measurements()[1];
+        Assert.Equal((0, 7, 1), (second.Circuit, second.Qubit, second.Clbit));
+        Assert.Equal((50e6, 2e-6), (second.Frequency, second.Start));
+        Assert.Equal(Signal, second.Points());
     }
 
     private static void AssertRefused(ErrorKind kind, string message, Func<object> call)

@@ -78,8 +78,31 @@ public sealed class Job : IDisposable
         // Let us not be weary in doing good, for we will reap in due season, if we don't give up.
         // (Galatians 6:9)
         Wait(null, cancellationToken);
-        using var result = QraceApi.JobGetResult(Handle);
-        return new JobResult(result);
+        return new JobResult(QraceApi.JobGetResult(Handle));
+    }
+
+    /// <summary>
+    /// Waits until the job has ended, and gets all that it measured: also of bits, the points behind them. A job
+    /// that a frontend knows gives it only to the program that sent it.
+    /// </summary>
+    /// <param name="cancellationToken">Cuts the wait short, within about a second. The job goes on.</param>
+    public JobData Data(CancellationToken cancellationToken = default)
+    {
+        Wait(null, cancellationToken);
+        return new JobData(QraceApi.JobGetData(Handle));
+    }
+
+    /// <summary>
+    /// Waits until the job has ended, and saves all that it measured to a <c>.npz</c> file.
+    /// <see cref="JobData.Read"/> reads the file, and so does numpy.
+    /// </summary>
+    /// <param name="path">Where the file is written, over any file there.</param>
+    /// <param name="cancellationToken">Cuts the wait short, within about a second. The job goes on.</param>
+    public void SaveData(string path, CancellationToken cancellationToken = default)
+    {
+        var checkedPath = Arguments.CheckText(path, nameof(path));
+        Wait(null, cancellationToken);
+        QraceApi.JobSaveData(Handle, checkedPath);
     }
 
     /// <summary>Asks the backend to cancel the job. At a frontend, only the program that sent a job can.</summary>
