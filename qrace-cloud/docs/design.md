@@ -21,7 +21,7 @@ no port and its network stays closed. Circuits and results pass through the clou
 - A **user** is someone who has signed in. An **administrator** may do everything, and makes others administrators.
 - A **project** has members, one of whom is its owner, and seconds on the devices, which its jobs use up. Its owner decides on
   its members, and an administrator on its time. Each user has a project of their own as well.
-- A **token** of a user is for one project, and does nothing but run its jobs. One that is for no project does what its user
+- A **token** of a user is for one project: it runs its jobs, and sees the devices and their bookings. One that is for no project does what its user
   may do, for scripts; but neither makes other tokens.
 
 ## Devices
@@ -51,6 +51,10 @@ A job is some circuits for one device, and what they measured.
 3. The backend tells how the job goes, and at last what it measured. The seconds that the job ran are taken from the
    project's, once. The last job of a project may take more than is left.
 4. The cloud fetches the file with every shot and signal from the backend, and keeps it.
+
+Nobody knows beforehand how long a job runs. So a project has at most one job that has not ended, and one more for every ten
+seconds that it has left. What it may do is looked at again when a job is sent to its device: if its time has run out or its
+user is no member any more, the job fails.
 
 Any step may break off, so each may be done twice without harm:
 

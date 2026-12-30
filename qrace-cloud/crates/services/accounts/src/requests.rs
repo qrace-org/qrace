@@ -353,6 +353,11 @@ async fn check_number(
     wish: &Wish,
     now: DateTime<Utc>,
 ) -> Result<(), AccountError> {
+    // Changes nothing, but another request of the user waits until this one is counted.
+    sqlx::query("UPDATE users SET is_active = is_active WHERE id = $1")
+        .bind(&user.id)
+        .execute(&mut **transaction)
+        .await?;
     let count: i64 =
         sqlx::query_scalar("SELECT COUNT(*) FROM requests WHERE user_id = $1 AND created_at > $2")
             .bind(&user.id)

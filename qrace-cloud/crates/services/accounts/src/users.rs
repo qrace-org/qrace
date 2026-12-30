@@ -190,6 +190,10 @@ impl Users {
     /// Fails if there is no such user, or if no active administrator would be left.
     pub async fn change(&self, id: &str, change: &UserChange) -> Result<User, AccountError> {
         let mut transaction = self.db.begin().await?;
+        // Changes no one, but another who takes the right from an administrator now waits.
+        sqlx::query("UPDATE users SET is_admin = 1 WHERE is_admin = 1")
+            .execute(&mut *transaction)
+            .await?;
         let changed = sqlx::query(
             "UPDATE users SET is_admin = COALESCE($1, is_admin), is_active = COALESCE($2, is_active) WHERE id = $3",
         )

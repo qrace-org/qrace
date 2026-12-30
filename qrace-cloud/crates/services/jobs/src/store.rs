@@ -27,6 +27,8 @@ use crate::job::{Data, Delivery, Job, JobStatus, JobUpdate};
 /// What the token of a job begins with, by which it is told from that of a project.
 const TOKEN_PREFIX: &str = "qrace_job_";
 const MICROSECONDS: f64 = 1e6;
+/// The time that a project has for each job which has not ended, but for one: how long that one runs is not known before.
+const MIN_TIME_PER_JOB_US: i64 = 10_000_000;
 /// How much news may wait for one who watches.
 const MAX_UNSEEN: usize = 1024;
 /// Every column but the result, which may be long.
@@ -91,7 +93,7 @@ impl Jobs {
     }
 
     /// Creates a job, and gives the token that is for it alone, which is not kept. A project may have `max_open` jobs that
-    /// have not ended.
+    /// have not ended, and fewer when it has little time left.
     ///
     /// # Errors
     ///
@@ -100,12 +102,18 @@ impl Jobs {
         let token = format!("{TOKEN_PREFIX}{}", generate_secret());
         let id = Uuid::new_v4().to_string();
         let now = to_millis(Utc::now());
+        let mut transaction = self.db.begin().await?;
+        // Changes nothing, but another job of the project waits until this one is counted.
+        sqlx::query("UPDATE projects SET is_active = is_active WHERE id = $1")
+            .bind(new.project_id)
+            .execute(&mut *transaction)
+            .await?;
+        let open = format!("(SELECT COUNT(*) FROM jobs WHERE project_id = $8 AND {HAS_NOT_ENDED})");
         let statement = format!(
             "INSERT INTO jobs (id, device, project_id, user_id, token_hash, calibration_date, is_pulse_allowed, status, \
              delivery, data, created_at, updated_at) \
              SELECT $1, $2, projects.id, $3, $4, $5, $6, 'pending', 'awaited', 'none', $7, $7 FROM projects \
-             WHERE projects.id = $8 AND \
-             (SELECT COUNT(*) FROM jobs WHERE project_id = $8 AND {HAS_NOT_ENDED}) < $9"
+             WHERE projects.id = $8 AND {open} < $9 AND {open} <= qpu_us / {MIN_TIME_PER_JOB_US}"
         );
         let inserted = sqlx::query(sqlx::AssertSqlSafe(statement))
             .bind(&id)
@@ -117,13 +125,15 @@ impl Jobs {
             .bind(now)
             .bind(new.project_id)
             .bind(max_open)
-            .execute(self.db.pool())
+            .execute(&mut *transaction)
             .await?;
         if inserted.rows_affected() == 0 {
-            return Err(JobError::Conflict(format!(
-                "the project has {max_open} jobs that have not ended: wait for one, or cancel one"
-            )));
+            return Err(JobError::Conflict(
+                "the project has as many jobs that have not ended as it may, or as its time allows: wait for one, or cancel one"
+                    .to_owned(),
+            ));
         }
+        transaction.commit().await?;
         Ok((self.get(&id).await?, token))
     }
 
@@ -138,6 +148,20 @@ impl Jobs {
             .fetch_optional(self.db.pool())
             .await?;
         read_job(&row.ok_or(JobError::NotFound("job"))?)
+    }
+
+    /// Fails unless the project of a job may still run it, and its user may still run jobs for the project.
+    ///
+    /// # Errors
+    ///
+    /// Says what has changed since the job was created.
+    pub(crate) async fn check_may_run(&self, job: &Job) -> Result<(), JobError> {
+        let (Some(user_id), Some(project_id)) = (&job.user_id, &job.project_id) else {
+            return Err(JobError::NotFound("project"));
+        };
+        let projects = Projects::new(self.db.clone());
+        projects.get_to_run(user_id, project_id).await?;
+        Ok(())
     }
 
     /// Finds the job that a token is for, without its result, if the user who sent it may still get in.

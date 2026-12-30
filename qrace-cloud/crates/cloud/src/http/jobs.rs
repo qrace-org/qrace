@@ -231,7 +231,7 @@ pub async fn create_job(
     };
     let project = shared
         .projects
-        .get_to_run(&signed_in.user, project_id)
+        .get_to_run(&signed_in.user.id, project_id)
         .await?;
     // Only to see that there is such a device.
     shared.devices.get(&new.device, |_| false).await?;

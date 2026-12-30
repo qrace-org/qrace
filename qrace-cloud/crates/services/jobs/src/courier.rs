@@ -213,6 +213,14 @@ impl Courier {
         if !matches!(job.delivery, Delivery::Waiting | Delivery::Sent) || job.status.has_ended() {
             return Ok(());
         }
+        if job.delivery == Delivery::Waiting
+            && let Err(error) = self.jobs.check_may_run(&job).await
+        {
+            return match error {
+                JobError::Database(_) => Err(error),
+                error => self.fail(job_id, error.to_string()).await,
+            };
+        }
         let content = tokio::fs::read(self.files.circuits_of(job_id)).await?;
         let (asker, token) = self.get_token(&job).await?;
         // From here on the device may have it, whatever becomes of the answer.
@@ -232,12 +240,15 @@ impl Courier {
             Err(DeviceError::Refused {
                 status: 400 | 403 | 413 | 422,
                 detail,
-            }) => {
-                self.jobs.end(job_id, JobStatus::Failed, &detail).await?;
-                Err(JobError::Rejected(detail))
-            }
+            }) => self.fail(job_id, detail).await,
             Err(error) => Err(error.into()),
         }
+    }
+
+    /// Ends a job that will never run, and gives why as the error for its program.
+    async fn fail(&self, job_id: &str, reason: String) -> Result<(), JobError> {
+        self.jobs.end(job_id, JobStatus::Failed, &reason).await?;
+        Err(JobError::Rejected(reason))
     }
 
     /// Asks a device how a job goes that it has said nothing of for long.

@@ -416,6 +416,54 @@ async fn a_backend_tells_only_of_the_jobs_of_its_device() {
 }
 
 #[tokio::test]
+async fn a_job_that_waited_runs_only_if_it_still_may() {
+    let lab = Lab::start("").await;
+    let ada = lab.shared.sign_in("ada").await;
+    let project = format!(
+        "/api/v1/projects/{}",
+        get_project(&ada).await["id"].as_str().unwrap()
+    );
+    let root = lab.shared.sign_in("root").await;
+    let job = lab.create_job().await;
+    let late = lab.create_job().await;
+    lab.upload(&job).await;
+    let less = json!({"added_qpu_seconds": -60});
+    root.change(Method::PATCH, &project, &less).await;
+
+    let refused = lab.upload(&late).await;
+    let _link = lab.open_link().await;
+    while lab.get_job(&job).await["status"] == "pending" {
+        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+    }
+
+    assert_eq!(refused.status, StatusCode::BAD_REQUEST, "{}", refused.body);
+    for job in [job, late] {
+        let job = lab.get_job(&job).await;
+        assert_eq!(job["status"], "failed");
+        let reason = job["failure_reason"].as_str().unwrap();
+        assert!(reason.contains("no time left"), "{reason}");
+    }
+}
+
+#[tokio::test]
+async fn a_project_has_no_more_open_jobs_than_it_may_however_fast_they_come() {
+    let lab = Lab::start("limits.open_jobs_per_project = 3\n").await;
+
+    let answers = futures_util::future::join_all((0..8).map(|_| lab.ask_for_job())).await;
+    let created = answers
+        .iter()
+        .filter(|answer| answer.status == StatusCode::CREATED);
+    assert_eq!(created.count(), 3);
+
+    let cloud = &lab.shared.cloud;
+    cloud.run_sql("DELETE FROM jobs").await;
+    // A second of time is enough for one job, which may take more.
+    cloud.run_sql("UPDATE projects SET qpu_us = 1000000").await;
+    assert_eq!(lab.ask_for_job().await.status, StatusCode::CREATED);
+    assert_eq!(lab.ask_for_job().await.status, StatusCode::CONFLICT);
+}
+
+#[tokio::test]
 async fn a_device_that_may_have_a_job_is_told_that_it_is_cancelled() {
     let lab = Lab::start("").await;
     let mut link = lab.open_link().await;

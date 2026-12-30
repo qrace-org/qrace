@@ -170,12 +170,17 @@ impl Projects {
     ///
     /// # Errors
     ///
-    /// Fails if they are no member of such a project, and refuses one without time.
-    pub async fn get_to_run(&self, user: &User, id: &str) -> Result<Project, AccountError> {
-        if !self.is_member(id, &user.id).await? {
-            return Err(AccountError::NotFound("project"));
-        }
-        let project = self.get(id).await?;
+    /// Fails if they are no member of such a project or are shut out, and refuses one without time.
+    pub async fn get_to_run(&self, user_id: &str, id: &str) -> Result<Project, AccountError> {
+        let row = sqlx::query(
+            "SELECT projects.* FROM projects JOIN project_members ON project_id = projects.id \
+             JOIN users ON users.id = user_id WHERE projects.id = $1 AND user_id = $2 AND users.is_active = 1",
+        )
+        .bind(id)
+        .bind(user_id)
+        .fetch_optional(self.db.pool())
+        .await?;
+        let project = read_project(&row.ok_or(AccountError::NotFound("project"))?)?;
         if !project.is_active {
             return Err(AccountError::Refused(
                 "the project is not active".to_owned(),

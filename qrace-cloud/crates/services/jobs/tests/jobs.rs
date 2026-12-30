@@ -70,7 +70,7 @@ async fn a_job_does_not_wait_for_ever() {
     .execute(db.pool())
     .await
     .unwrap();
-    let project = Projects::new(db.clone()).create("p", "", "ada", 1.0).await;
+    let project = Projects::new(db.clone()).create("p", "", "ada", 60.0).await;
     let project = project.unwrap().id;
     let jobs = Jobs::new(db);
     let without_circuits = create(&jobs, &project).await;
