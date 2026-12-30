@@ -42,8 +42,7 @@ spi_config.toml
 *.db
 **.db-shm
 **.db-wal
-*.hdf5
-!tests/fixtures/*.hdf5
+*.npz
 tests/data/
 data/
 

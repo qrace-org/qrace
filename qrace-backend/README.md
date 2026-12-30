@@ -11,7 +11,7 @@ MSS, the server of [tergite-frontend](https://github.com/tergite/tergite-fronten
 To build it from a checkout:
 
 - [Rust](https://rustup.rs), 1.94 or newer
-- a C compiler and [cmake](https://cmake.org), which builds HDF5
+- a C compiler
 - [git](https://git-scm.com/downloads) and OpenSSL, which macOS and most Linux distributions come with
 
 ## Quick Start

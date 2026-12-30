@@ -263,7 +263,7 @@ fn move_to_log_files(device: &DeviceResources, results_file: &Path) -> Result<Pa
         .file_stem()
         .ok_or_else(|| TaskError::Other("the results file has no name".to_owned()))?;
     std::fs::create_dir_all(&folder).map_err(|error| to_file_error(&folder, error))?;
-    let new_file = folder.join(stem).with_extension("hdf5");
+    let new_file = folder.join(stem).with_extension("npz");
     std::fs::rename(results_file, &new_file).map_err(|error| to_file_error(results_file, error))?;
     tracing::info!("Moved the logfile to {}", new_file.display());
     Ok(new_file)
@@ -347,7 +347,7 @@ fn convert_result(result: qrace_backend_results::JobResult) -> JobResult {
         .collect();
     JobResult {
         memory,
-        shots: result.shots,
+        shots: Some(i64::try_from(result.shots).unwrap_or(i64::MAX)),
         meas_level: Some(result.meas_level),
         meas_return: Some(result.meas_return.to_owned()),
         circuits: Some(circuits),

@@ -24,7 +24,7 @@ use qrace_backend_executor::{
     ExecutorError, ExecutorOptions, QraceControlExecutor, SharedExecutor, share,
 };
 use qrace_backend_mss::{KeyError, MssClient, PrivateKey, PublicKey};
-use qrace_backend_results::{QuantumJob, ResultsError, read_job_from_hdf5};
+use qrace_backend_results::{QuantumJob, ResultsError, read_job};
 
 use crate::DevicesError;
 
@@ -101,7 +101,7 @@ pub async fn connect(settings: &DeviceSettings) -> Result<DeviceResources, Start
         mss: Arc::new(MssClient::from_settings(settings, private_key)),
         backend_config: Arc::new(backend_config),
         executor: None,
-        read_results: Arc::new(read_job_from_hdf5),
+        read_results: Arc::new(read_job),
         db,
         settings: settings.clone(),
     })

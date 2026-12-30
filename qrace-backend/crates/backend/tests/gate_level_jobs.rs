@@ -376,14 +376,16 @@ fn iq_point(transmon: &str, state: u8) -> f64 {
 /// Makes the results of each channel those of its transmon in state 1, if excited, else 0
 fn acquire_states(worker: &mut TestWorker, excited: &'static [&'static str]) {
     worker.dispatcher.devices[0].read_results = Arc::new(move |path| {
-        let mut job = qrace_backend_results::read_job_from_hdf5(path)?;
+        let mut job = qrace_backend_results::read_job(path)?;
         for (dataset, readout) in job.results.values_mut().zip(&job.readouts) {
             for (channel, measurement) in readout.measurements.iter().enumerate() {
                 let name = format!("q{:02}", measurement.qubit_id);
                 let state = u8::from(excited.contains(&name.as_str()));
                 let point = num_complex::Complex64::new(iq_point(&name, state), 0.0);
                 let channel = u32::try_from(channel).unwrap();
-                dataset.get_mut(&channel).unwrap().values.fill(point);
+                let acquisitions = dataset.get_mut(&channel).unwrap();
+                let shots = acquisitions.get_values().len();
+                *acquisitions = qrace_backend_results::Acquisitions::PerShot(vec![point; shots]);
             }
         }
         Ok(job)

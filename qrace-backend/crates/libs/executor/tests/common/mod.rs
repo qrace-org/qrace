@@ -103,7 +103,7 @@ pub fn run(
     meas_return: &str,
     shots: u64,
 ) -> Result<(f64, Dataset), ExecutorError> {
-    let native_config = NativeConfig::from_measurement_settings(1, meas_return, shots, 2)?;
+    let native_config = NativeConfig::from_measurement_settings(1, meas_return, shots)?;
     let circuit = QasmCircuit::new("test", get_qasm(body, num_clbits), Some(num_clbits));
     let experiments = executor.to_circuit_experiments(&[circuit], &native_config)?;
     let dataset = executor.run_native(&experiments[0], &native_config, &logger(executor))?;
@@ -120,7 +120,7 @@ pub fn outcome_shares(executor: &QraceControlExecutor, body: &str) -> [(&'static
     let bits: Vec<Vec<u8>> = [(0, 12), (1, 13)]
         .iter()
         .map(|(channel, qubit)| {
-            apply_linear_discriminator(&calibration, *qubit, &dataset[channel].values)
+            apply_linear_discriminator(&calibration, *qubit, dataset[channel].get_values())
                 .expect("states")
         })
         .collect();

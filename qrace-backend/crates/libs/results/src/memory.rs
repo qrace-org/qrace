@@ -22,7 +22,7 @@ use serde::Serialize;
 
 use crate::job::{Acquisitions, Dataset, QuantumJob};
 use crate::lda::apply_linear_discriminator;
-use crate::{MeasLevel, MeasReturn, ResultsError, invalid};
+use crate::{MeasLevel, ResultsError, invalid};
 
 /// The memory of a job's experiments: per experiment, each shot's register as hex, or per
 /// experiment and shot, each measured bit's `[I, Q]`
@@ -44,7 +44,7 @@ pub struct JobResultCircuit {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct JobResult {
     pub memory: Memory,
-    pub shots: Option<i64>,
+    pub shots: u64,
     pub meas_level: i64,
     /// `avg` or `single`
     pub meas_return: &'static str,
@@ -57,16 +57,11 @@ pub fn get_job_result(
     calibration: Option<&DeviceCalibration>,
 ) -> Result<JobResult, ResultsError> {
     let memory = get_memory(job, calibration)?;
-    let meas_return = if job.meas_return == MeasReturn::Averaged {
-        "avg"
-    } else {
-        "single"
-    };
     Ok(JobResult {
         memory,
         shots: job.shots,
         meas_level: job.meas_level.into(),
-        meas_return,
+        meas_return: job.meas_return.get_name(),
         circuits: list_circuits(job),
     })
 }
@@ -158,8 +153,8 @@ fn discriminate_experiment(
 ) -> Result<IndexMap<u64, Vec<u8>>, ResultsError> {
     let mut states_by_clbit = IndexMap::new();
     for (channel, measurement) in readout.measurements.iter().enumerate() {
-        let first = take_first_acquisitions(get_channel(dataset, channel)?)?;
-        let states = discriminator(measurement.qubit_id, &first)?;
+        let points = get_shots(get_channel(dataset, channel)?)?;
+        let states = discriminator(measurement.qubit_id, points)?;
         states_by_clbit.insert(measurement.clbit, states);
     }
     Ok(states_by_clbit)
@@ -168,21 +163,19 @@ fn discriminate_experiment(
 /// The number of shots, one where they are averaged
 fn count_shots(dataset: &Dataset) -> usize {
     for acquisitions in dataset.values() {
-        if acquisitions.shape.len() == 2 {
-            return acquisitions.shape[0];
+        if let Acquisitions::PerShot(points) = acquisitions {
+            return points.len();
         }
     }
     1
 }
 
-/// The first acquisition of each shot
-fn take_first_acquisitions(acquisitions: &Acquisitions) -> Result<Vec<Complex64>, ResultsError> {
-    let [rows, columns] = acquisitions.shape[..] else {
-        return Err(invalid("too many indices for array"));
-    };
-    Ok((0..rows)
-        .map(|row| acquisitions.values[row * columns])
-        .collect())
+/// The IQ point of each shot
+fn get_shots(acquisitions: &Acquisitions) -> Result<&[Complex64], ResultsError> {
+    match acquisitions {
+        Acquisitions::PerShot(points) => Ok(points),
+        Acquisitions::Averaged(_) => Err(invalid("the shots of the job are averaged")),
+    }
 }
 
 /// The acquisitions of each measured classical bit, in the bits' order, those of the bit's
@@ -212,32 +205,22 @@ fn get_channel(dataset: &Dataset, channel: usize) -> Result<&Acquisitions, Resul
     found.ok_or_else(|| invalid(format!("'{channel}'")))
 }
 
-/// The IQ points of each channel's acquisitions in the shot, channel by channel, (0, 0) for
-/// one that is not finite
+/// The IQ point of each channel in the shot, or its mean over the shots where only that was
+/// kept, (0, 0) for one that is not finite
 fn get_shot_iq_points(
     channels: &[&Acquisitions],
     shot: usize,
 ) -> Result<Vec<[f64; 2]>, ResultsError> {
     let mut points = Vec::with_capacity(channels.len());
     for acquisitions in channels {
-        let row = get_shot_row(acquisitions, shot)?;
-        points.extend(row.iter().map(|value| to_iq_point(*value)));
+        let point = match acquisitions {
+            Acquisitions::PerShot(points) => points.get(shot),
+            Acquisitions::Averaged(point) => Some(point),
+        };
+        let point = point.ok_or_else(|| invalid(format!("a channel has no shot {shot}")))?;
+        points.push(to_iq_point(*point));
     }
     Ok(points)
-}
-
-/// A shot's acquisitions, or the mean of the shots where only that was kept
-fn get_shot_row(acquisitions: &Acquisitions, shot: usize) -> Result<&[Complex64], ResultsError> {
-    match acquisitions.shape[..] {
-        [rows, columns] if shot < rows => {
-            Ok(&acquisitions.values[shot * columns..(shot + 1) * columns])
-        }
-        [_] => Ok(&acquisitions.values[..]),
-        _ => Err(invalid(format!(
-            "unexpected ndarray shape {:?}",
-            acquisitions.shape
-        ))),
-    }
 }
 
 /// The point as `[I, Q]`, `[0, 0]` for one that is not finite

@@ -13,7 +13,7 @@
 
 # Builds build/qrace-backend, the folder the packages install as /usr/lib/<package>, or
 # /usr/local/lib/<package> on macOS: the qrace-backend binary, built for this machine's OS and
-# architecture, with HDF5 built into it from its source, which takes cmake and a C compiler.
+# architecture.
 # Cargo builds qrace-control and qrace-tuner from the folders beside this one. From `qrace-backend`:
 # `pkg/build.sh`
 
@@ -25,12 +25,8 @@ command -v cargo >/dev/null 2>&1 || {
 	echo "building qrace-backend needs a Rust toolchain: https://rustup.rs" >&2
 	exit 1
 }
-command -v cmake >/dev/null 2>&1 || {
-	echo "building qrace-backend needs cmake, which builds HDF5" >&2
-	exit 1
-}
 if [ "$(uname -s)" = Darwin ]; then
-	# the oldest macOS the installer is for; HDF5's C is built for it too
+	# the oldest macOS the installer is for; the C it holds is built for it too
 	export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-13.0}"
 fi
 

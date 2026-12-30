@@ -36,7 +36,7 @@ async fn download(device: &Device, request: &Request, logfile_id: &str) -> Resul
         verify_job_claims(device, request, logfile_id, true).await?;
     }
     let id = parse_logfile_id(logfile_id)?;
-    let path = device.settings.log_file_pool().join(format!("{id}.hdf5"));
+    let path = device.settings.log_file_pool().join(format!("{id}.npz"));
     if tokio::fs::try_exists(&path).await? {
         return file::respond(&path, request).await;
     }

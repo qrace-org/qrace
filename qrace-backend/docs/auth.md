@@ -174,7 +174,7 @@ Interactive docs are at `/docs`.
 | `/users`, `/users/{user_id}` | MSS admin | create, list; `DELETE /users/{user_id}` erases the user: deletes them and their bookings that have not ended, keeps their ended bookings and jobs without them, and cancels their jobs that have not ended. It answers while the device is offline, and succeeds for an unknown user, so that MSS can retry it |
 | `/bookings` | MSS | create, list, `/{booking_id}/cancel`, `/config` |
 | `/jobs` | job token, MSS or client | `POST` uploads (token or client); `GET` lists, `GET`/`DELETE /{job_id}` (MSS or client); `/{job_id}/cancel` (any) |
-| `/logfiles/{job_id}` | job token or client | the job's results, as HDF5 |
+| `/logfiles/{job_id}` | job token or client | the job's [results file](./executors.md#the-results-file) |
 | `/recalibration` | MSS admin | `/init`, `/info`, `/cancel`, `/recipes`, `/recipes/{name}/run`, `/runs`, `/runs/{run_id}/cancel` |
 | `/switch` | MSS admin, or MSS for `/status` | `/off`, `/on`, `/status` |
 

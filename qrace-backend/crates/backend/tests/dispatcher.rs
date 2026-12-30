@@ -81,7 +81,7 @@ async fn executed_job(device: &DeviceResources, folder: &std::path::Path) {
         .insert(&job, false)
         .await
         .expect("a job");
-    let results = folder.join(format!("{}.hdf5", job.job_id));
+    let results = folder.join(format!("{}.npz", job.job_id));
     std::fs::write(&results, "").expect("a results file");
     let is_set = queue::set_executed(
         &device.db,

@@ -21,52 +21,44 @@ use crate::{MeasLevel, MeasReturn};
 /// how many doubles numpy sums in one block, before it halves the array
 const BLOCK_DOUBLES: usize = 128;
 
-/// The IQ points an acquisition channel kept: of every shot, `(shots, 1)`, or their mean,
-/// `(1,)`
+/// What an acquisition channel kept
 #[derive(Debug, Clone, PartialEq)]
-pub struct Acquisitions {
-    pub shape: Vec<usize>,
-    /// row by row
-    pub values: Vec<Complex64>,
+pub enum Acquisitions {
+    /// the IQ point of each shot
+    PerShot(Vec<Complex64>),
+    /// the mean of the shots' IQ points
+    Averaged(Complex64),
 }
 
 /// Each channel's acquisitions of one experiment, by the channel's number
 pub type Dataset = IndexMap<u32, Acquisitions>;
 
-/// A job's acquisitions and how they were measured, as its result file keeps them
+/// A job's acquisitions and how they were measured, as its results file keeps them
 #[derive(Debug, Clone, PartialEq)]
 pub struct QuantumJob {
     pub tuid: String,
     pub meas_return: MeasReturn,
     pub meas_level: MeasLevel,
-    pub meas_return_cols: i64,
-    pub n_qubits: i64,
     /// where each experiment's acquisitions go, in the order of its experiments
     pub readouts: Vec<CircuitReadout>,
-    pub job_id: Option<String>,
-    pub memory_slot_size: i64,
+    pub job_id: String,
     /// each experiment's acquisitions, by its name, in the experiments' order
     pub results: IndexMap<String, Dataset>,
-    /// of each circuit; none of a file saved before they were kept
-    pub shots: Option<i64>,
+    /// of each circuit
+    pub shots: u64,
 }
 
 impl Acquisitions {
-    /// A point per shot
-    pub fn per_shot(values: Vec<Complex64>) -> Self {
-        Self {
-            shape: vec![values.len(), 1],
-            values,
-        }
+    /// The mean of the shots' points, summed as numpy sums them
+    pub fn from_mean_of(values: &[Complex64]) -> Self {
+        Self::Averaged(divide_as_numpy(pairwise_sum(values), values.len() as f64))
     }
 
-    /// The mean of the shots' points, summed as numpy sums them
-    pub fn averaged(values: &[Complex64]) -> Self {
-        let sum = pairwise_sum(values);
-        let mean = divide_as_numpy(sum, values.len() as f64);
-        Self {
-            shape: vec![1],
-            values: vec![mean],
+    /// Every point it kept
+    pub fn get_values(&self) -> &[Complex64] {
+        match self {
+            Self::PerShot(points) => points,
+            Self::Averaged(point) => std::slice::from_ref(point),
         }
     }
 }

@@ -65,7 +65,7 @@ The deb runs on Ubuntu 22.04, Debian 12 and later.
 ## Build from source
 
 Without the packages, build the `qrace-backend` binary with [Rust](https://rustup.rs) (the version
-`Cargo.toml` names, or newer), a C compiler and [cmake](https://cmake.org), which builds HDF5.
+`Cargo.toml` names, or newer) and a C compiler.
 This runs the backend in the foreground, not as a service.
 
 ```shell

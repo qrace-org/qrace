@@ -153,7 +153,7 @@ GitLab and GitHub run the same: `tools/affected` writes their jobs. What takes l
 when all ten are due, wait in GitLab for someone to press their button, and on GitHub for "Run workflow". A pipeline started
 by hand, or by a tag, runs everything. Nothing runs on a schedule.
 
-Rust, [uv](https://docs.astral.sh/uv/) and Docker are all it takes. The backend's HDF5 also needs CMake. Each other
+Rust, [uv](https://docs.astral.sh/uv/) and Docker are all it takes. Each other
 language has an image, built once on one that they share, and one script in each component that checks all of it:
 
 ```shell

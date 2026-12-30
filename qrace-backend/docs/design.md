@@ -185,7 +185,7 @@ The API and the heavy workers migrate it as they start, recording the revision i
 `crates/libs/db/tests/migrations.rs` checks the resulting schema. On SQLite the database runs in WAL mode, so it wants a local disk.
 
 **Files**, under `<QRACE_BACKEND_STORAGE_ROOT>/<device>/`: each job's upload, preprocessed experiments,
-results (as HDF5) and experiment folder in the executor's data, kept until the job is deleted
+[results file](./executors.md#the-results-file) and experiment folder in the executor's data, kept until the job is deleted
 or expires; the rest of the executor's data and its lock, the workers' wake-up port files and
 the job supervisor log, rotated as `QRACE_BACKEND_JOB_SUPERVISOR_LOG_MAX_BYTES` and
 `QRACE_BACKEND_JOB_SUPERVISOR_LOG_BACKUP_COUNT` say.

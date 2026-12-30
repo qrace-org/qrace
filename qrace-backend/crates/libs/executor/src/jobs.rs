@@ -16,14 +16,12 @@ use std::path::{Path, PathBuf};
 
 use indexmap::IndexMap;
 use qrace_backend_circuits::CircuitJobParams;
-use qrace_backend_results::{NativeConfig, QuantumJob, save_job_in_hdf5};
+use qrace_backend_results::{NativeConfig, QuantumJob, save_job};
 use serde::{Deserialize, Serialize};
 
 use crate::{
     ExecutorError, ExperimentLogger, QraceControlExecutor, create_exp_folder, generate_tuid,
 };
-
-const MEMORY_SLOT_SIZE: i64 = 100;
 
 /// What a preprocessed job keeps for its run, in the preprocessed jobs' folder
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -56,12 +54,10 @@ pub fn preprocess_circuits(
     results_folder: &Path,
     tuid: Option<String>,
 ) -> Result<(f64, PathBuf), ExecutorError> {
-    let num_qubits = executor.backend_config().general_config.num_qubits;
     let native_config = NativeConfig::from_circuit_job_params(
         params.meas_level,
         &params.meas_return,
         params.shots,
-        u64::try_from(num_qubits).unwrap_or_default(),
     )?;
     let tuid = tuid.unwrap_or_else(generate_tuid);
     create_exp_folder(executor.data_dir(), &tuid)?;
@@ -161,31 +157,23 @@ fn run_experiments(
         results.insert(experiment.name.clone(), dataset);
     }
     Ok(QuantumJob {
-        job_id: Some(job_id.to_owned()),
+        job_id: job_id.to_owned(),
         tuid: metadata.tuid.clone(),
         meas_return: native_config.meas_return,
-        meas_return_cols: to_count(native_config.meas_return_cols),
         meas_level: native_config.meas_level,
-        n_qubits: to_count(native_config.n_qubits),
-        memory_slot_size: MEMORY_SLOT_SIZE,
         readouts: experiments
             .into_iter()
             .map(|experiment| experiment.readout)
             .collect(),
         results,
-        shots: Some(to_count(native_config.shots)),
+        shots: native_config.shots,
     })
-}
-
-/// The number as a results file holds it
-fn to_count(value: u64) -> i64 {
-    i64::try_from(value).unwrap_or(i64::MAX)
 }
 
 /// Writes the job's results file in the folder, and gets its path
 fn write_results(job: &QuantumJob, job_id: &str, folder: &Path) -> Result<PathBuf, ExecutorError> {
-    let file = folder.join(format!("{job_id}.hdf5"));
-    save_job_in_hdf5(job, &file)?;
+    let file = folder.join(format!("{job_id}.npz"));
+    save_job(job, &file)?;
     Ok(file)
 }
 

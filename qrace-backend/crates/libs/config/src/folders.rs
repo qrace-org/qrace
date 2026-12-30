@@ -88,7 +88,7 @@ fn list_job_files(settings: &DeviceSettings, job_id: &str) -> [PathBuf; 4] {
         preprocessed.join(format!("{job_id}-expt-metadata.json")),
         // the Python backend's, which may have preprocessed the job before an upgrade
         preprocessed.join(format!("{job_id}-expt-metadata.pickle")),
-        settings.log_file_pool().join(format!("{job_id}.hdf5")),
+        settings.log_file_pool().join(format!("{job_id}.npz")),
     ]
 }
 

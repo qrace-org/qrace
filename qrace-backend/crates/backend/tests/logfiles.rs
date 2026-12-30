@@ -31,7 +31,7 @@ async fn with_results(api: &TestApi) -> (String, String) {
     let response = api.upload(&token, &job_file(&job_id), "").await;
     assert_eq!(response.status, 200);
     let pool = api.devices.default_device().log_file_pool();
-    std::fs::write(pool.join(format!("{job_id}.hdf5")), "0123456789").unwrap();
+    std::fs::write(pool.join(format!("{job_id}.npz")), "0123456789").unwrap();
     (job_id, token)
 }
 

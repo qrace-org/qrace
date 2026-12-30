@@ -84,12 +84,11 @@ fn the_acquisitions_are_one_per_channel() {
         let folder = tempfile::tempdir().unwrap();
         let executor = chip_executor(folder.path());
         let body = "x $0;\nc[0] = measure $0;\nc[1] = measure $1;";
-        for (meas_return, shape) in [("single", vec![200, 1]), ("avg", vec![1])] {
+        for (meas_return, count) in [("single", 200), ("avg", 1)] {
             let (duration, dataset) = run(&executor, body, 2, meas_return, 200).unwrap();
 
             assert_eq!(dataset.keys().copied().collect::<Vec<_>>(), [0, 1]);
-            assert_eq!(dataset[&0].shape, shape);
-            assert_eq!(dataset[&0].values.len(), shape[0]);
+            assert_eq!(dataset[&0].get_values().len(), count);
             // each shot lasts the shot of its program, about the half millisecond it
             // idles
             assert!((duration - 200.0 * 503e-6).abs() <= 0.01 * 200.0 * 503e-6);

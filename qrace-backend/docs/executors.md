@@ -172,6 +172,26 @@ repetition, or their mean.
 
 A readout module with no input wired reads through its first input.
 
+## The results file
+
+Each job leaves one file with every point it measured, which its user downloads with `GET /logfiles/{job_id}`. It is a
+[dataset](../../qrace-control/docs/src/reference/datasets.md) in the `.npz` format, so numpy opens it:
+
+```python
+import numpy as np
+
+results = np.load("job.npz")
+points = results["circuit0_measurement1"]  # the second measurement of the job's first circuit
+```
+
+| Variable or axis | Holds |
+|---|---|
+| `circuit0_measurement1` | a complex IQ point for each shot, or their mean with a `meas_return` of `avg` |
+| `shot` | the numbers of the shots |
+
+A variable's attributes name its `circuit`, `qubit` and `clbit`. The file's own are the job's `job_id`, `tuid`,
+`meas_level`, `meas_return` and `shots`, and its `circuits`, each with its measurements as pairs of a qubit and a bit.
+
 ## Simulated devices
 
 A backend config's `[simulator.chip]` section puts a simulated chip behind the device's dummy

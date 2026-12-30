@@ -588,9 +588,9 @@ fn get_dataset(
             }
         };
         let acquisitions = if is_averaged {
-            Acquisitions::averaged(&values)
+            Acquisitions::from_mean_of(&values)
         } else {
-            Acquisitions::per_shot(values)
+            Acquisitions::PerShot(values)
         };
         dataset.insert(channel, acquisitions);
     }

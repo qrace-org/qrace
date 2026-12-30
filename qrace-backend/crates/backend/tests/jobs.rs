@@ -547,7 +547,7 @@ async fn files_of_a_deleted_job_are_deleted() {
     let settings = api.devices.default_device();
     let files = [
         settings.job_upload_pool().join(&job_id),
-        settings.log_file_pool().join(format!("{job_id}.hdf5")),
+        settings.log_file_pool().join(format!("{job_id}.npz")),
     ];
     std::fs::write(&files[1], "results").unwrap();
     assert!(files.iter().all(|file| file.exists()));
@@ -919,7 +919,7 @@ fn set_failure(worker: &mut TestWorker, failure: Failure) {
             worker.set(|settings| settings.max_postprocessing_time = 1);
             worker.dispatcher.devices[0].read_results = Arc::new(|path| {
                 std::thread::sleep(std::time::Duration::from_millis(1500));
-                qrace_backend_results::read_job_from_hdf5(path)
+                qrace_backend_results::read_job(path)
             });
         }
     }
@@ -1065,7 +1065,7 @@ fn read_after(
 ) -> qrace_backend_devices::ResultsReader {
     std::sync::Arc::new(move |path| {
         act(&job_id);
-        qrace_backend_results::read_job_from_hdf5(path)
+        qrace_backend_results::read_job(path)
     })
 }
 
@@ -1139,7 +1139,7 @@ async fn job_deleted_while_it_postprocesses_leaves_the_worker_running() {
     // and runs the next
     let next = submit_timed(&api, &users[0], 0.2).await;
     worker.dispatcher.devices[0].read_results =
-        std::sync::Arc::new(qrace_backend_results::read_job_from_hdf5);
+        std::sync::Arc::new(qrace_backend_results::read_job);
     worker.run().await;
     assert_eq!(job(&api, &next).await.status, JobStatus::Successful);
 }
@@ -1240,7 +1240,7 @@ fn job_files(worker: &TestWorker, job_id: &str) -> [std::path::PathBuf; 2] {
     let settings = worker.device().settings;
     [
         settings.job_upload_pool().join(job_id),
-        settings.log_file_pool().join(format!("{job_id}.hdf5")),
+        settings.log_file_pool().join(format!("{job_id}.npz")),
     ]
 }
 

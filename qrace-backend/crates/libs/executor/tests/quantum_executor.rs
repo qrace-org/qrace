@@ -26,7 +26,7 @@ use qrace_backend_executor::{
     Cancellation, ExecutorError, ExecutorOptions, QraceControlExecutor, Timeouts, UNEXPECTED_ERROR,
     get_expt_metadata_file, preprocess_circuits, run_job,
 };
-use qrace_backend_results::{MeasLevel, get_job_result, read_job_from_hdf5};
+use qrace_backend_results::{MeasLevel, get_job_result, read_job};
 
 /// The backend config of the fixtures, with its seed calibration
 fn backend_config() -> BackendConfig {
@@ -90,8 +90,7 @@ fn attempts_to_connect_to_real_hardware() {
         assert_eq!(executor.cluster_addresses()["clusterA"], "127.0.0.1:1");
 
         let native_config =
-            qrace_backend_results::NativeConfig::from_measurement_settings(1, "single", 1, 3)
-                .unwrap();
+            qrace_backend_results::NativeConfig::from_measurement_settings(1, "single", 1).unwrap();
         let circuit = QasmCircuit::new("m", get_qasm("c[0] = measure $0;", 1), Some(1));
         let experiments = executor
             .to_circuit_experiments(&[circuit], &native_config)
@@ -236,14 +235,14 @@ fn a_preprocessed_job_runs_to_its_results_file() {
         let file = run_job(&executor, "job", &jobs).unwrap();
 
         assert!(!metadata.exists(), "the metadata is deleted");
-        let job = read_job_from_hdf5(&file).unwrap();
-        assert_eq!(job.job_id.as_deref(), Some("job"));
+        let job = read_job(&file).unwrap();
+        assert_eq!(job.job_id, "job");
         assert_eq!(job.meas_level, MeasLevel::Discriminated);
-        assert_eq!(job.shots, Some(100));
+        assert_eq!(job.shots, 100);
         assert_eq!(job.results.keys().collect::<Vec<_>>(), ["bell~1", "bell~2"]);
         let calibration = DeviceCalibration::from_config(executor.backend_config()).unwrap();
         let result = get_job_result(&job, Some(&calibration)).unwrap();
-        assert_eq!(result.shots, Some(100));
+        assert_eq!(result.shots, 100);
         let log = std::fs::read_to_string(file.with_file_name("log.txt")).unwrap();
         for line in [
             " ▪ INFO ▪ Preprocessing gate-level job for tuid: ",

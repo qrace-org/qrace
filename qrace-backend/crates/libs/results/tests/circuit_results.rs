@@ -18,7 +18,7 @@ use qrace_backend_config::device_parameters::DeviceCalibration;
 use qrace_backend_results::{
     Acquisitions, Dataset, MeasLevel, MeasReturn, Memory, QuantumJob, ResultsError,
     apply_linear_discriminator, discriminate_circuit_results, get_circuit_iq_memory,
-    get_job_result, read_job_from_hdf5, save_job_in_hdf5,
+    get_job_result, read_job, save_job,
 };
 use serde_json::json;
 
@@ -49,16 +49,8 @@ fn dataset(channels: &[&[Complex64]]) -> Dataset {
     channels
         .iter()
         .zip(0..)
-        .map(|(values, channel)| (channel, Acquisitions::per_shot(values.to_vec())))
+        .map(|(values, channel)| (channel, Acquisitions::PerShot(values.to_vec())))
         .collect()
-}
-
-/// The acquisitions of a channel whose shots are averaged
-fn averaged(value: Complex64) -> Acquisitions {
-    Acquisitions {
-        shape: vec![1],
-        values: vec![value],
-    }
 }
 
 /// A job of these readouts, each with its experiment's acquisitions
@@ -78,13 +70,10 @@ fn job(
         tuid: "20260101-000000-000-abcdef".to_owned(),
         meas_return,
         meas_level,
-        meas_return_cols: 1,
-        n_qubits: 3,
         readouts,
-        job_id: Some("job".to_owned()),
-        memory_slot_size: 100,
+        job_id: "job".to_owned(),
         results,
-        shots: None,
+        shots: 2,
     }
 }
 
@@ -165,8 +154,8 @@ fn iq_memory_lists_each_shots_points_by_clbit() {
 #[test]
 fn averaged_iq_memory_has_one_point_per_clbit() {
     let results = Dataset::from([
-        (0, averaged(point(1.0, 2.0))),
-        (1, averaged(point(3.0, 4.0))),
+        (0, Acquisitions::Averaged(point(1.0, 2.0))),
+        (1, Acquisitions::Averaged(point(3.0, 4.0))),
     ]);
     let job = job(
         MeasLevel::Integrated,
@@ -178,32 +167,6 @@ fn averaged_iq_memory_has_one_point_per_clbit() {
     let got = get_circuit_iq_memory(&job).unwrap();
 
     assert_eq!(got, [[[[3.0, 4.0], [1.0, 2.0]]]]);
-}
-
-#[test]
-fn a_shot_lists_each_channels_iq_points_in_turn() {
-    let two = |values: [(f64, f64); 4]| Acquisitions {
-        shape: vec![2, 2],
-        values: values.map(|(re, im)| point(re, im)).to_vec(),
-    };
-    let results = Dataset::from([
-        (0, two([(1.0, 2.0), (3.0, 4.0), (5.0, 6.0), (7.0, 8.0)])),
-        (1, two([(0.0, 9.0), (0.0, 11.0), (0.0, 10.0), (0.0, 12.0)])),
-    ]);
-    // channel 1 is measured into the lower bit, so it comes first
-    let job = job(
-        MeasLevel::Integrated,
-        MeasReturn::Appended,
-        vec![readout("test", 2, &[(12, 1), (13, 0)])],
-        vec![results],
-    );
-
-    let got = get_circuit_iq_memory(&job).unwrap();
-
-    assert_eq!(
-        got[0][1],
-        [[0.0, 10.0], [0.0, 12.0], [5.0, 6.0], [7.0, 8.0]]
-    );
 }
 
 #[test]
@@ -241,7 +204,7 @@ fn readouts_must_match_the_experiments() {
 }
 
 #[test]
-fn a_gate_level_job_round_trips_through_hdf5() {
+fn a_gate_level_job_round_trips_through_its_file() {
     for meas_return in [MeasReturn::Appended, MeasReturn::Averaged] {
         let readouts = vec![
             readout("bell", 2, &[(12, 1), (13, 0)]),
@@ -252,14 +215,14 @@ fn a_gate_level_job_round_trips_through_hdf5() {
                 &[point(0.0, 1.0), point(0.0, 2.0)],
                 &[point(0.0, 3.0), point(0.0, 4.0)],
             ]),
-            Dataset::from([(0, averaged(point(0.0, 5.0)))]),
+            Dataset::from([(0, Acquisitions::Averaged(point(0.0, 5.0)))]),
         ];
         let job = job(MeasLevel::Integrated, meas_return, readouts, datasets);
         let folder = tempfile::tempdir().unwrap();
-        let file = folder.path().join("job.hdf5");
+        let file = folder.path().join("job.npz");
 
-        save_job_in_hdf5(&job, &file).unwrap();
-        let got = read_job_from_hdf5(&file).unwrap();
+        save_job(&job, &file).unwrap();
+        let got = read_job(&file).unwrap();
 
         assert_eq!(got, job);
         assert_eq!(
@@ -267,6 +230,26 @@ fn a_gate_level_job_round_trips_through_hdf5() {
             get_circuit_iq_memory(&job).unwrap()
         );
     }
+}
+
+#[test]
+fn the_results_file_names_each_measurement_and_its_axis() {
+    let job = one_qubit_job(MeasLevel::Integrated);
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("job.npz");
+
+    save_job(&job, &path).unwrap();
+    let file = qrace_control::dataset::read_npz(&path).unwrap();
+
+    let variable = &file.variables["circuit0_measurement0"];
+    assert_eq!(variable.axes, ["shot"]);
+    assert_eq!(
+        serde_json::to_value(&variable.attributes).unwrap(),
+        json!({"circuit": "exp", "qubit": 12, "clbit": 0})
+    );
+    assert_eq!(file.axes["shot"].values, [0.0, 1.0]);
+    assert_eq!(file.attributes["meas_level"], 1);
+    assert_eq!(file.attributes["meas_return"], "single");
 }
 
 /// A calibration with these LDA discriminators
