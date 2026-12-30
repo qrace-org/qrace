@@ -276,11 +276,14 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      # Before the token is there, which the tools' own dependencies need not see.
+      - run: uv sync --project tools
       - id: login
         uses: rust-lang/crates-io-auth-action@v1
       - env:
           CARGO_REGISTRY_TOKEN: ${{ steps.login.outputs.token }}
-        run: tools/release/publish-crates.sh
+        run: uv run --project tools tools/release/publish_crates.py
 
   pub-dev:
     name: Publish to pub.dev

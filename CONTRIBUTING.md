@@ -116,7 +116,7 @@ and the workflow `release.yml`: it then takes packages from that workflow, and t
 | NuGet | `SHOULD_PUBLISH_TO_NUGET` | Add a trusted publisher for the organization, and the variable `NUGET_USER` with the name of the account that added it |
 | RubyGems | `SHOULD_PUBLISH_TO_RUBYGEMS` | Add a pending publisher for each of `qrace`, `qrace-control`, `qrace-tuner` and `qrace-cloud`, and the variable `RUBYGEMS_OWNER` with the account's id, which that page shows |
 | Maven Central | `SHOULD_PUBLISH_TO_MAVEN` | Make a token, for the secrets `MAVEN_CENTRAL_USERNAME` and `MAVEN_CENTRAL_PASSWORD`; and a GPG key, for `MAVEN_SIGNING_KEY` (`gpg --armor --export-secret-keys`) and `MAVEN_SIGNING_PASSPHRASE`. Send its public half to `keys.openpgp.org` |
-| crates.io | `SHOULD_PUBLISH_TO_CRATES` | Publish the first version with a token of the account: `CARGO_REGISTRY_TOKEN=… tools/release/publish-crates.sh`. Then add a publisher to each crate |
+| crates.io | `SHOULD_PUBLISH_TO_CRATES` | Publish the first version with a token of the account in `CARGO_REGISTRY_TOKEN`, from a checkout of the tag: `uv run --project tools tools/release/publish_crates.py <checkout>`. It takes hours, as crates.io takes one new crate every ten minutes; if it stops, run it again. Then add a publisher to each crate |
 | pub.dev | `SHOULD_PUBLISH_TO_PUB_DEV` | Publish the first version of each package with `dart pub publish`, from the release's files, and give it to the publisher `tergite.se`. Then allow the workflow, with the tag pattern `v{{version}}` |
 
 npm has no job yet, and Go and Swift need [repositories of their own](./ROADMAP.md).
