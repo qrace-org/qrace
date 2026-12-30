@@ -94,7 +94,7 @@ struct Watch {
     jobs: Receiver<JobNews>,
     notices: Receiver<Option<String>>,
     devices: Receiver<String>,
-    others: Receiver<News>,
+    projects_and_bookings: Receiver<News>,
     is_stopping: watch::Receiver<bool>,
     ends_at: Instant,
     _place: Place,
@@ -121,7 +121,7 @@ pub async fn watch_changes(
         jobs: shared.jobs.watch(),
         notices: shared.notices.watch(),
         devices: shared.devices.watch(),
-        others: shared.watchers.news.subscribe(),
+        projects_and_bookings: shared.watchers.news.subscribe(),
         is_stopping: shared.is_stopping.subscribe(),
         ends_at: Instant::now() + MAX_AGE,
     };
@@ -215,7 +215,7 @@ impl Watch {
                     user_id.is_none_or(|user_id| user_id == self.user_id).then_some(Change::Notice)
                 }),
                 news = self.devices.recv() => news.map(|name| Some(Change::Device { name })),
-                news = self.others.recv() => news.map(|news| {
+                news = self.projects_and_bookings.recv() => news.map(|news| {
                     let is_theirs = |user_ids: Vec<String>| user_ids.contains(&self.user_id);
                     news.user_ids.is_none_or(is_theirs).then_some(news.change)
                 }),
