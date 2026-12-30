@@ -17,7 +17,7 @@ use std::sync::OnceLock;
 use serde::Serialize;
 use serde_json::Value;
 
-const OPENAPI: &str = include_str!("../../../openapi/openapi.json");
+const OPENAPI: &str = include_str!("../openapi.json");
 const JSON: &str = "application/json";
 
 /// Something that a cloud can be asked.

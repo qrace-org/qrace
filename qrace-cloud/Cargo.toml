@@ -16,7 +16,6 @@ edition = "2024"
 license = "Apache-2.0"
 repository = "https://github.com/qrace-org/qrace"
 rust-version = "1.94"
-publish = false
 
 [workspace.dependencies]
 axum = { version = "0.8", default-features = false, features = ["form", "http1", "http2", "json", "query", "tokio"] }
@@ -28,19 +27,20 @@ napi-build = "2"
 napi-derive = "3"
 pyo3 = { version = "0.30", features = ["abi3-py310"] }
 pyo3-build-config = "0.30"
-qrace-cloud = { path = "crates/cloud" }
-qrace-cloud-accounts = { path = "crates/services/accounts" }
-qrace-cloud-client = { path = "crates/client" }
-qrace-cloud-devices = { path = "crates/services/devices" }
-qrace-cloud-db = { path = "crates/libs/db" }
+qrace-cloud = { path = "crates/cloud", version = "2027.1.0-rc.5" }
+qrace-cloud-accounts = { path = "crates/services/accounts", version = "2027.1.0-rc.5" }
+qrace-cloud-client = { path = "crates/client", version = "2027.1.0-rc.5" }
+qrace-cloud-devices = { path = "crates/services/devices", version = "2027.1.0-rc.5" }
+qrace-cloud-db = { path = "crates/libs/db", version = "2027.1.0-rc.5" }
 # The C interface, which the generated addon for JavaScript links.
-qrace-cloud-ffi = { path = "crates/interface/c" }
-qrace-cloud-jobs = { path = "crates/services/jobs" }
-qrace-cloud-notices = { path = "crates/services/notices" }
-qrace-cloud-test-login = { path = "crates/libs/test-login" }
+qrace-cloud-ffi = { path = "crates/interface/c", version = "2027.1.0-rc.5" }
+qrace-cloud-jobs = { path = "crates/services/jobs", version = "2027.1.0-rc.5" }
+qrace-cloud-notices = { path = "crates/services/notices", version = "2027.1.0-rc.5" }
+# Tests only. Without a version, a published crate leaves them out.
 qrace-cloud-test-db = { path = "crates/libs/test-db" }
+qrace-cloud-test-login = { path = "crates/libs/test-login" }
 # It writes the low layer of a wrapper from the C interface, and is no part of the library.
-qrace-control-bindgen = { path = "../qrace-control/crates/tools/bindgen" }
+qrace-control-bindgen = { path = "../qrace-control/crates/tools/bindgen", version = "2027.1.0-rc.5" }
 serde = { version = "1", features = ["derive"] }
 # float_roundtrip: what a device measured is given to the last digit.
 serde_json = { version = "1", features = ["float_roundtrip"] }
