@@ -39,7 +39,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-8bba5290.js";
+            window.path_to_searchindex_js = "searchindex-75046da1.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-c58c7cde.js"></script>
@@ -286,7 +286,7 @@ the counts. It is one system in parts, and each part can be used without the oth
 <tr><td>Learn what quantum programs are, with no physics</td><td><code>qrace-sdk</code></td><td><a href="#tutorial">Five small programs</a></td></tr>
 <tr><td>Try the whole system on one computer</td><td>all of it</td><td><a href="#a-quantum-computer-on-your-laptop">The tutorial</a></td></tr>
 <tr><td>Let others send jobs to your quantum computer</td><td><code>qrace-backend</code></td><td><a href="#deployment">Deployment</a></td></tr>
-<tr><td>Share quantum computers over the internet, among people with accounts</td><td><code>qrace-cloud</code></td><td><a href="#a-device-for-others-to-use">Its tutorial</a></td></tr>
+<tr><td>Share quantum computers over the internet, among people with accounts</td><td><code>qrace-cloud</code></td><td><a href="#a-chip-for-others-to-use">Its tutorial</a></td></tr>
 <tr><td>Calibrate a chip</td><td><code>qrace-tuner</code></td><td><a href="#session">A tuning session</a></td></tr>
 <tr><td>Drive Qblox instruments from any language</td><td><code>qrace-control</code></td><td><a href="#design-1">Its design</a></td></tr>
 <tr><td>Write software for a chip you do not have</td><td><code>qrace-twin</code>, a simulated one</td><td><a href="#twin">The twin</a></td></tr>
@@ -706,7 +706,7 @@ up.</li>
 network, each with <a href="#who-may-send-a-job">a key</a>.</li>
 <li><strong>With a cloud</strong>, people have accounts at one address and choose among several backends, which can be in different places.
 Each backend connects to the cloud, so a laboratory opens no port to the internet.
-<a href="#a-device-for-others-to-use">Its tutorial</a> sets one up on a laptop.</li>
+<a href="#a-chip-for-others-to-use">Its tutorial</a> sets one up on a laptop.</li>
 </ul>
 <h2 id="who-may-send-a-job"><a class="header" href="#who-may-send-a-job">Who may send a job</a></h2>
 <p>There are three ways in.</p>
@@ -23576,8 +23576,9 @@ interrupt it.</li>
 </ul>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="design-3"><a class="header" href="#design-3">Design</a></h1>
-<p><code>qrace-cloud</code> shares the devices of several <code>qrace-backend</code>s over the internet. People sign in to it, and send it circuits
-from their programs. It gives each circuit to the backend of the device it is for, and keeps the results.</p>
+<p>Through <code>qrace-cloud</code>, people send jobs over the internet to the chips of one laboratory or several. They sign in to it, and
+send it circuits from their programs. It gives each to the <code>qrace-backend</code> of the chip it is for, and keeps the results. A
+chip with its backend is a <strong>device</strong> here.</p>
 <svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 760 330" width="760" height="330" role="img" aria-label="People in browsers, their programs and the backends of the devices all connect to the cloud. It keeps people, projects and jobs in a database, and circuits and results in files.">
 <style>
 .drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--cloud:#fbdfe7;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
@@ -23786,7 +23787,7 @@ be a project of their own, <code>qrace-ui</code>.</p>
 </table>
 </div>
 <div style="break-before: page; page-break-before: always;"></div>
-<h1 id="a-device-for-others-to-use"><a class="header" href="#a-device-for-others-to-use">A device for others to use</a></h1>
+<h1 id="a-chip-for-others-to-use"><a class="header" href="#a-chip-for-others-to-use">A chip for others to use</a></h1>
 <p>In ten minutes you start a cloud and a backend with a simulated chip on your own computer, connect the two, and send a circuit
 through the cloud as someone who has only a token. A real cloud is set up in the same steps, on a server of its own.</p>
 <p>You need what <a href="#a-quantum-computer-on-your-laptop">the first tutorial</a> needs, and <code>curl</code>.</p>
@@ -23887,7 +23888,7 @@ a cloud can be asked 56 things
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="deployment-1"><a class="header" href="#deployment-1">Deployment</a></h1>
 <p>How to run a cloud on the internet: on Debian or Ubuntu, as a service behind a proxy that has the certificate. To try one on
-your own computer, follow <a href="#a-device-for-others-to-use">the tutorial</a> first.</p>
+your own computer, follow <a href="#a-chip-for-others-to-use">the tutorial</a> first.</p>
 <h2 id="1-install-1"><a class="header" href="#1-install-1">1. Install</a></h2>
 <p>Every release has a package:</p>
 <pre><code class="language-shell">sudo apt install ./qrace-cloud_&lt;version&gt;_amd64.deb
@@ -24273,9 +24274,9 @@ currents and voltages of Qblox SPI racks.</li>
 for tergite-frontend or for clients with registered keys.</li>
 <li><strong>qrace-backend</strong> runs jobs at <code>meas_level</code> 0, 1 and 2, and keeps all that a job measured in a <code>.npz</code> file, which numpy
 opens.</li>
-<li><strong>qrace-cloud</strong> shares the devices of several backends over the internet, among people who sign in with their organization:
-with projects, time on the devices, bookings, requests and notices, over a documented HTTP API. The backends connect to it, so
-a laboratory opens no port.</li>
+<li><strong>qrace-cloud</strong> takes jobs over the internet, for the chips of one laboratory or several, from people who sign in with their
+organization: with projects, time on the chips, bookings, requests and notices, over a documented HTTP API. The backends
+connect to it, so a laboratory opens no port.</li>
 <li>All libraries work in Python, JavaScript and TypeScript, Java, C#, C++, Go, R, Swift, Dart, Ruby, Rust and C, with
 <a href="#what-each-language-can-do">the same capabilities</a>.</li>
 <li>The command <code>qrace</code> draws, runs and formats circuits and starts the other components, with help, a manual and
@@ -24303,7 +24304,7 @@ contact@quantum.chalmersnextlabs.se.</p>
 <tr><td><code>qrace-control</code></td><td>The control library: compiles OpenQASM 3 and plays it on instruments. The twin, a simulated chip</td></tr>
 <tr><td><code>qrace-tuner</code></td><td>The tuner: calibrates qubits and couplers through the control library</td></tr>
 <tr><td><code>qrace-backend</code></td><td>The backend: takes jobs over HTTP and runs them on a chip</td></tr>
-<tr><td><code>qrace-cloud</code></td><td>The cloud: shares the devices of several backends over the internet</td></tr>
+<tr><td><code>qrace-cloud</code></td><td>The cloud: takes jobs over the internet, for the chips of one laboratory or several</td></tr>
 <tr><td><code>qrace-sdk</code></td><td>The SDK: builds, draws, simulates and sends circuits</td></tr>
 <tr><td><code>qrace</code></td><td>The Rust crate that gathers the libraries, each behind a feature</td></tr>
 <tr><td><code>docs</code></td><td>The documentation’s site, with a link to each component’s own pages</td></tr>
