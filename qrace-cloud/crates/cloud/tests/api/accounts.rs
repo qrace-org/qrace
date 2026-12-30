@@ -30,41 +30,6 @@ async fn create_project(root: &Browser<'_>, name: &str, owner: &str) -> String {
 }
 
 #[tokio::test]
-async fn nothing_of_anyone_is_shown_to_a_stranger() {
-    let shared = SharedCloud::start().await;
-    let description: Value = shared.cloud.get("/api/v1/openapi.json").await.json();
-    let open = [
-        "/health",
-        "/auth/providers",
-        "/auth/{provider}/login",
-        "/auth/{provider}/callback",
-        "/public-key",
-    ];
-    let mut count = 0;
-    for (path, methods) in description["paths"].as_object().unwrap() {
-        if open.contains(&path.as_str()) {
-            continue;
-        }
-        for method in methods.as_object().unwrap().keys() {
-            let method: Method = method.to_uppercase().parse().unwrap();
-            let request = axum::http::Request::builder()
-                .method(method.clone())
-                .uri(format!("/api/v1{path}"))
-                .body(axum::body::Body::empty());
-            let answer = shared.cloud.send(request.unwrap()).await;
-            assert_eq!(
-                answer.status,
-                StatusCode::UNAUTHORIZED,
-                "{method} {path}: {}",
-                answer.body
-            );
-            count += 1;
-        }
-    }
-    assert!(count >= 15, "{count} routes were asked");
-}
-
-#[tokio::test]
 async fn only_an_administrator_rules_over_users_and_time() {
     let shared = SharedCloud::start().await;
     let ada = shared.sign_in("ada").await;

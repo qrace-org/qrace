@@ -280,10 +280,10 @@ async fn a_job_is_cancelled_here_or_by_the_device_that_has_it() {
             asked
         }
     );
-    // The device had begun it, and measured on while it was told.
+    // The device had begun it, and tells how long it ran once that is over.
     lab.grow_old().await;
-    let late = json!({"actual_duration": 0.5, "result": {"memory": []}});
-    lab.tell(&job, "successful", late).await;
+    let late = json!({"actual_duration": 0.5, "cancellation_reason": "a mistake"});
+    lab.tell(&job, "cancelled", late).await;
     let ended = lab.get_job(&job).await;
 
     assert_eq!(here.status, StatusCode::OK, "{}", here.body);
