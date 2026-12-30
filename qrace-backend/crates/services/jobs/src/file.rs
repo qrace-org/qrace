@@ -88,9 +88,13 @@ impl Errors {
         let circuits = self.read_required(object, loc, "circuits", Self::read_circuits);
         let shots = self.read_required(object, loc, "shots", Self::read_shots);
         let meas_level = self.read_optional(object, loc, "meas_level", 2, Self::read_meas_level);
-        let single = "single".to_owned();
+        // a cluster keeps the mean of the shots' traces only
+        let is_raw = meas_level == Some(0);
+        let default = if is_raw { "avg" } else { "single" }.to_owned();
         let meas_return =
-            self.read_optional(object, loc, "meas_return", single, Self::read_meas_return);
+            self.read_optional(object, loc, "meas_return", default, |errors, loc, value| {
+                errors.read_meas_return(loc, value, is_raw)
+            });
         let known = ["circuits", "shots", "meas_level", "meas_return"];
         self.refuse_extra(object, loc, &known);
         Some(CircuitJobParams {
@@ -175,7 +179,7 @@ impl Errors {
         Some(shots.unsigned_abs())
     }
 
-    /// The measurement level, 1 or 2
+    /// The measurement level, 0, 1 or 2
     fn read_meas_level(&mut self, loc: &[String], value: &Json) -> Option<i64> {
         let level = match value {
             Json::Int(digits) => digits.parse::<f64>().ok(),
@@ -184,18 +188,24 @@ impl Errors {
             _ => None,
         };
         match level {
+            Some(0.0) => Some(0),
             Some(1.0) => Some(1),
             Some(2.0) => Some(2),
             _ => {
-                self.refuse(loc, "literal_error", "Input should be 1 or 2", value);
+                self.refuse(loc, "literal_error", "Input should be 0, 1 or 2", value);
                 None
             }
         }
     }
 
-    /// Whether each shot is returned, or their average
-    fn read_meas_return(&mut self, loc: &[String], value: &Json) -> Option<String> {
+    /// Whether each shot is returned, or their average, which is all there is of traces
+    fn read_meas_return(&mut self, loc: &[String], value: &Json, is_raw: bool) -> Option<String> {
         match value {
+            Json::Str(text) if text == "single" && is_raw => {
+                let message = "Input should be 'avg' with a meas_level of 0";
+                self.refuse(loc, "literal_error", message, value);
+                None
+            }
             Json::Str(text) if text == "single" || text == "avg" => Some(text.clone()),
             _ => {
                 let message = "Input should be 'single' or 'avg'";

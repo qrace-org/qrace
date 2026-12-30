@@ -24,8 +24,9 @@ use crate::job::{Acquisitions, Dataset, QuantumJob};
 use crate::lda::apply_linear_discriminator;
 use crate::{MeasLevel, ResultsError, invalid};
 
-/// The memory of a job's experiments: per experiment, each shot's register as hex, or per
-/// experiment and shot, each measured bit's `[I, Q]`
+/// The memory of a job's experiments: per experiment, each shot's register as hex; or per
+/// experiment and shot, each measured bit's `[I, Q]`; or per experiment and measured bit, the
+/// `[I, Q]` of each nanosecond
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(untagged)]
 pub enum Memory {
@@ -100,7 +101,22 @@ pub fn get_circuit_iq_memory(job: &QuantumJob) -> Result<Vec<Vec<Vec<[f64; 2]>>>
     Ok(memory)
 }
 
-/// The memory of the job's meas_level: hex registers or IQ points
+/// Each experiment's traces, per measured classical bit in order, each of the bit's last
+/// measurement
+fn get_circuit_traces(job: &QuantumJob) -> Result<Vec<Vec<Vec<[f64; 2]>>>, ResultsError> {
+    let mut memory = Vec::new();
+    for (readout, dataset) in pair_with_readouts(job)? {
+        let mut traces = Vec::new();
+        for acquisitions in order_channels_by_clbit(readout, dataset)? {
+            let values = acquisitions.get_values().iter();
+            traces.push(values.map(|value| to_iq_point(*value)).collect());
+        }
+        memory.push(traces);
+    }
+    Ok(memory)
+}
+
+/// The memory of the job's meas_level: hex registers, IQ points or traces
 fn get_memory(
     job: &QuantumJob,
     calibration: Option<&DeviceCalibration>,
@@ -115,7 +131,7 @@ fn get_memory(
             Ok(Memory::Hex(registers))
         }
         MeasLevel::Integrated => Ok(Memory::Iq(get_circuit_iq_memory(job)?)),
-        MeasLevel::Raw => Err(invalid("meas_level MeasLvl.RAW is not supported")),
+        MeasLevel::Raw => Ok(Memory::Iq(get_circuit_traces(job)?)),
     }
 }
 
@@ -174,7 +190,9 @@ fn count_shots(dataset: &Dataset) -> usize {
 fn get_shots(acquisitions: &Acquisitions) -> Result<&[Complex64], ResultsError> {
     match acquisitions {
         Acquisitions::PerShot(points) => Ok(points),
-        Acquisitions::Averaged(_) => Err(invalid("the shots of the job are averaged")),
+        Acquisitions::Averaged(_) | Acquisitions::Trace { .. } => {
+            Err(invalid("the shots of the job are averaged"))
+        }
     }
 }
 
@@ -216,6 +234,7 @@ fn get_shot_iq_points(
         let point = match acquisitions {
             Acquisitions::PerShot(points) => points.get(shot),
             Acquisitions::Averaged(point) => Some(point),
+            Acquisitions::Trace { .. } => None,
         };
         let point = point.ok_or_else(|| invalid(format!("a channel has no shot {shot}")))?;
         points.push(to_iq_point(*point));

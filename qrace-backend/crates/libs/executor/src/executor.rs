@@ -29,8 +29,8 @@ use qrace_backend_config::device_parameters::{
 use qrace_backend_config::hardware::load_hardware_config;
 use qrace_backend_config::instruments::{InstrumentConfig, Instruments};
 use qrace_backend_config::{Calibrator, DeviceSettings};
-use qrace_backend_results::{Acquisitions, Dataset, MeasReturn, NativeConfig};
-use qrace_control::qblox::{AcquisitionResult, AcquisitionValues, Cluster};
+use qrace_backend_results::{Acquisitions, Dataset, MeasLevel, MeasReturn, NativeConfig};
+use qrace_control::qblox::{AcquisitionResult, AcquisitionValues, Cluster, ClusterInstructions};
 use qrace_control::spirack::{ModuleType as SpiModuleType, SpiRack};
 use qrace_control::{Error, ErrorKind};
 use qrace_twin::{BiasLine, Emulators, Options, Twin};
@@ -199,13 +199,15 @@ impl QraceControlExecutor {
         circuits: &[QasmCircuit],
         native_config: &NativeConfig,
     ) -> Result<Vec<CircuitExperiment<CompiledProgram>>, ExecutorError> {
-        Ok(self
-            .compiler
-            .to_circuit_experiments(circuits, native_config.shots)?)
+        Ok(self.compiler.to_circuit_experiments(
+            circuits,
+            native_config.shots,
+            native_config.meas_level.into(),
+        )?)
     }
 
     /// Runs a circuit's program on the clusters, and gets the IQ point of each shot of each
-    /// acquisition channel, or their mean
+    /// acquisition channel, or their mean, or the trace of each
     pub fn run_native(
         &self,
         experiment: &CircuitExperiment<CompiledProgram>,
@@ -226,12 +228,11 @@ impl QraceControlExecutor {
             self.timeouts.twin
         };
         let timeout = get_run_timeout(experiment.duration, answer_timeout)?;
-        let results = self.run_on_clusters(compiled, answer_timeout, timeout)?;
-        get_dataset(
-            results,
-            &compiled.labels,
-            native_config.meas_return == MeasReturn::Averaged,
-        )
+        let mut results = BTreeMap::new();
+        for instructions in &compiled.runs {
+            results.extend(self.run_on_clusters(instructions, answer_timeout, timeout)?);
+        }
+        get_dataset(results, compiled, native_config)
     }
 
     /// Adds to the calibration the frames the device's pulse-level jobs may play on and its
@@ -361,15 +362,15 @@ impl QraceControlExecutor {
         }
     }
 
-    /// Runs the program on its clusters, and gets what each of its acquisitions measured
+    /// Runs the instructions on their clusters, and gets what each acquisition measured
     fn run_on_clusters(
         &self,
-        compiled: &CompiledProgram,
+        cluster_instructions: &BTreeMap<String, ClusterInstructions>,
         answer_timeout: Duration,
         timeout: Duration,
     ) -> Result<BTreeMap<String, AcquisitionResult>, ExecutorError> {
-        let mut clusters = Vec::with_capacity(compiled.instructions.len());
-        for (name, instructions) in &compiled.instructions {
+        let mut clusters = Vec::with_capacity(cluster_instructions.len());
+        for (name, instructions) in cluster_instructions {
             let address = self.addresses.get(name).ok_or_else(|| {
                 ExecutorError::Refused(format!("the instruments file lists no cluster {name}"))
             })?;
@@ -565,11 +566,11 @@ fn get_run_timeout(seconds: f64, answer_timeout: Duration) -> Result<Duration, E
 /// their mean
 fn get_dataset(
     mut results: BTreeMap<String, AcquisitionResult>,
-    labels: &[String],
-    is_averaged: bool,
+    compiled: &CompiledProgram,
+    native_config: &NativeConfig,
 ) -> Result<Dataset, ExecutorError> {
     let mut dataset = Dataset::new();
-    for (label, channel) in labels.iter().zip(0..) {
+    for ((label, &start), channel) in compiled.labels.iter().zip(&compiled.starts).zip(0..) {
         let result = results.remove(label).ok_or_else(|| {
             ExecutorError::Refused(format!("the clusters kept no results of {label}"))
         })?;
@@ -587,12 +588,34 @@ fn get_dataset(
                 )));
             }
         };
-        let acquisitions = if is_averaged {
-            Acquisitions::from_mean_of(&values)
-        } else {
-            Acquisitions::PerShot(values)
+        let acquisitions = match (native_config.meas_level, native_config.meas_return) {
+            (MeasLevel::Raw, _) => Acquisitions::Trace {
+                values,
+                frequency: find_frequency(compiled, label),
+                start,
+            },
+            (_, MeasReturn::Averaged) => Acquisitions::from_mean_of(&values),
+            (_, MeasReturn::Appended) => Acquisitions::PerShot(values),
         };
         dataset.insert(channel, acquisitions);
     }
     Ok(dataset)
+}
+
+/// The frequency that a trace is still at: that of the oscillator which the sequencer that
+/// acquired the label would have mixed it down with, 0 Hz where it has none
+fn find_frequency(compiled: &CompiledProgram, label: &str) -> f64 {
+    let sequencers = compiled
+        .runs
+        .iter()
+        .flat_map(BTreeMap::values)
+        .flat_map(|cluster| cluster.modules.values())
+        .flat_map(|module| module.sequencers.values());
+    for sequencer in sequencers {
+        let mut acquisitions = sequencer.acq_hardware_mapping.iter();
+        if acquisitions.any(|acquisition| acquisition.acq_label == label) {
+            return sequencer.settings.modulation_freq.unwrap_or(0.0);
+        }
+    }
+    0.0
 }

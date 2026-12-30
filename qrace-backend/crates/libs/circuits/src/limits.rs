@@ -30,16 +30,19 @@ use crate::refusal::CircuitError;
 /// Each play is checked for its kind of frame, its amplitude and its samples, each change of a
 /// frame's frequency for how far it moves the frame from its calibrated frequency, and each
 /// capture for its duration; each frame's energy per shot and over the job, and the duration of a
-/// circuit's blocks per shot, for theirs.
+/// circuit's blocks per shot, for theirs. Each circuit's pulses come with the times that the job
+/// plays them.
 // `'a`: the circuits' pulses are borrowed, and `impl IntoIterator` takes them from any
 // collection or iterator
 pub fn check_pulse_limits<'a>(
-    circuits: impl IntoIterator<Item = Option<&'a PulseUse>>,
-    shots: u64,
+    circuits: impl IntoIterator<Item = (Option<&'a PulseUse>, u64)>,
     limits: Option<&PulseLimits>,
     frame_frequencies: &IndexMap<String, f64>,
 ) -> Result<(), CircuitError> {
-    let pulse_uses: Vec<&PulseUse> = circuits.into_iter().flatten().collect();
+    let pulse_uses: Vec<(&PulseUse, u64)> = circuits
+        .into_iter()
+        .filter_map(|(pulses, times)| Some((pulses?, times)))
+        .collect();
     if pulse_uses.is_empty() {
         return Ok(());
     }
@@ -50,9 +53,9 @@ pub fn check_pulse_limits<'a>(
     })?;
 
     let mut job_energies: IndexMap<String, f64> = IndexMap::new();
-    for pulses in pulse_uses {
+    for (pulses, times) in pulse_uses {
         for (frame, energy) in check_circuit_pulses(pulses, limits, frame_frequencies)? {
-            *job_energies.entry(frame).or_insert(0.0) += energy * shots as f64;
+            *job_energies.entry(frame).or_insert(0.0) += energy * times as f64;
         }
     }
     check_energies(&job_energies, &limits.max_energy_per_job, "over the job")

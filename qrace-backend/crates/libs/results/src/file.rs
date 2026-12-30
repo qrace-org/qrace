@@ -14,7 +14,9 @@
 //!
 //! It has a variable for each measurement, named `circuit0_measurement1` by their places in
 //! the job and in the circuit, over the axis `shot`, or over none where the shots are
-//! averaged. The circuit's name, the qubit and the bit are its attributes.
+//! averaged. A trace is over a time in seconds, and has a `frequency` in Hz and a `start` in
+//! seconds. The circuit's
+//! name, the qubit and the bit are its attributes.
 
 use std::path::Path;
 
@@ -23,12 +25,16 @@ use num_complex::Complex64;
 use qrace_backend_circuits::{CircuitReadout, get_experiment_name};
 use qrace_control::dataset::{self, Attributes, Axis, Dataset as File, Values, Variable};
 use serde::{Deserialize, Serialize};
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::job::{Acquisitions, Dataset, QuantumJob};
 use crate::{MeasLevel, MeasReturn, ResultsError, invalid};
 
 const SHOT_AXIS: &str = "shot";
+const FREQUENCY: &str = "frequency";
+const START: &str = "start";
+/// the seconds between two values of a trace
+const SAMPLE_TIME: f64 = 1e-9;
 
 /// The file's own attributes: the job and how it was measured
 #[derive(Serialize, Deserialize)]
@@ -53,7 +59,7 @@ pub fn save_job(job: &QuantumJob, path: &Path) -> Result<(), ResultsError> {
             let variable = Variable {
                 axes,
                 values: Values::Complex(values),
-                attributes: describe_measurement(readout, channel)?,
+                attributes: describe_measurement(readout, channel, acquisitions)?,
             };
             file.variables
                 .insert(get_variable_name(place, channel), variable);
@@ -111,10 +117,11 @@ fn get_variable_name(circuit: usize, channel: u32) -> String {
     format!("circuit{circuit}_measurement{channel}")
 }
 
-/// Which circuit, qubit and bit a measurement is of
+/// Which circuit, qubit and bit a measurement is of, and what its trace needs to be integrated
 fn describe_measurement(
     readout: &CircuitReadout,
     channel: u32,
+    acquisitions: &Acquisitions,
 ) -> Result<Attributes, ResultsError> {
     let measurement = readout.measurements.get(channel as usize).ok_or_else(|| {
         invalid(format!(
@@ -122,11 +129,19 @@ fn describe_measurement(
             readout.name
         ))
     })?;
-    Ok(Attributes::from([
+    let mut attributes = Attributes::from([
         ("circuit".to_owned(), json!(readout.name)),
         ("qubit".to_owned(), json!(measurement.qubit_id)),
         ("clbit".to_owned(), json!(measurement.clbit)),
-    ]))
+    ]);
+    if let Acquisitions::Trace {
+        frequency, start, ..
+    } = acquisitions
+    {
+        attributes.insert(FREQUENCY.to_owned(), json!(frequency));
+        attributes.insert(START.to_owned(), json!(start));
+    }
+    Ok(attributes)
 }
 
 /// The names of the axes and the values of a channel's acquisitions. An axis that is new to
@@ -139,6 +154,13 @@ fn add_values(file: &mut File, acquisitions: &Acquisitions) -> (Vec<String>, Vec
             (vec![SHOT_AXIS.to_owned()], points.clone())
         }
         Acquisitions::Averaged(point) => (Vec::new(), vec![*point]),
+        Acquisitions::Trace { values, .. } => {
+            // traces of different lengths have different axes
+            let name = format!("time_{}ns", values.len());
+            let times = (0..values.len()).map(|sample| sample as f64 * SAMPLE_TIME);
+            add_axis(file, &name, times.collect());
+            (vec![name], values.clone())
+        }
     }
 }
 
@@ -155,6 +177,14 @@ fn read_acquisitions(name: &str, variable: Variable) -> Result<Acquisitions, Res
     let Values::Complex(values) = variable.values else {
         return Err(invalid(format!("{name} is not complex")));
     };
+    let get_number = |name| variable.attributes.get(name).and_then(Value::as_f64);
+    if let (Some(frequency), Some(start)) = (get_number(FREQUENCY), get_number(START)) {
+        return Ok(Acquisitions::Trace {
+            values,
+            frequency,
+            start,
+        });
+    }
     match (variable.axes.first(), values.first()) {
         (Some(_), _) => Ok(Acquisitions::PerShot(values)),
         (None, Some(&point)) => Ok(Acquisitions::Averaged(point)),

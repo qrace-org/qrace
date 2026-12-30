@@ -299,9 +299,44 @@ fn integrated_results_are_the_iq_points_of_each_shot() {
     );
 }
 
-#[test]
-fn raw_results_are_refused() {
-    let error = get_job_result(&one_qubit_job(MeasLevel::Raw), None).unwrap_err();
+/// A job whose bit 0 is of the second trace
+fn traced_job() -> QuantumJob {
+    let trace = |values: &[Complex64], frequency| Acquisitions::Trace {
+        values: values.to_vec(),
+        frequency,
+        start: 2e-6,
+    };
+    job(
+        MeasLevel::Raw,
+        MeasReturn::Averaged,
+        vec![readout("exp", 2, &[(12, 1), (13, 0)])],
+        vec![Dataset::from([
+            (0, trace(&[point(1.0, 2.0), point(3.0, 4.0)], 50e6)),
+            (1, trace(&[point(5.0, 6.0)], 0.0)),
+        ])],
+    )
+}
 
-    assert!(error.to_string().contains("meas_level"), "{error}");
+#[test]
+fn raw_results_are_the_trace_of_each_bit() {
+    let result = get_job_result(&traced_job(), None).unwrap();
+
+    let traces = vec![vec![[5.0, 6.0]], vec![[1.0, 2.0], [3.0, 4.0]]];
+    assert_eq!(result.memory, Memory::Iq(vec![traces]));
+}
+
+#[test]
+fn traces_are_kept_with_their_times_and_frequency() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("job.npz");
+
+    save_job(&traced_job(), &path).unwrap();
+    let file = qrace_control::dataset::read_npz(&path).unwrap();
+
+    assert_eq!(read_job(&path).unwrap(), traced_job());
+    let variable = &file.variables["circuit0_measurement0"];
+    assert_eq!(variable.axes, ["time_2ns"]);
+    assert_eq!(variable.attributes["frequency"], 50e6);
+    assert_eq!(variable.attributes["start"], 2e-6);
+    assert_eq!(file.axes["time_2ns"].values, [0.0, 1e-9]);
 }

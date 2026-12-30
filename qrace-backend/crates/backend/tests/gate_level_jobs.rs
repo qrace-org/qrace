@@ -239,7 +239,8 @@ async fn invalid_circuit_job_is_refused_at_upload() {
     let x = circuit("x", "x $0;", 0);
     for params in [
         json!({"circuits": [], "shots": 10}),
-        json!({"circuits": [x], "shots": 10, "meas_level": 0}),
+        json!({"circuits": [x], "shots": 10, "meas_level": 3}),
+        json!({"circuits": [x], "shots": 10, "meas_level": 0, "meas_return": "single"}),
         json!({"circuits": [x], "shots": 0}),
         json!({"circuits": [x], "shots": 10, "qobj": {}}),
     ] {
@@ -562,6 +563,23 @@ async fn result_says_how_the_job_ran() {
             [("first".to_owned(), 1), ("second".to_owned(), 3)]
         );
     }
+}
+
+#[tokio::test]
+async fn raw_memory_is_the_trace_of_each_clbit() {
+    let mut run = Run::on(SYSTEM).await;
+    let circuits = [circuit("raw", SWAPPED, 2)];
+    let params = json!({"circuits": circuits, "shots": SHOTS, "meas_level": 0});
+    let job = run.job(params, false).await;
+    let result = job.result.as_ref().unwrap();
+    assert_eq!(result.meas_level, Some(0));
+    assert_eq!(result.meas_return.as_deref(), Some("avg"));
+    let experiments = iq(&job);
+    let [traces] = &experiments[..] else {
+        panic!("one circuit has {} results", experiments.len());
+    };
+    assert_eq!(traces.len(), 2);
+    assert!(traces.iter().all(|trace| trace.len() > 100));
 }
 
 #[tokio::test]

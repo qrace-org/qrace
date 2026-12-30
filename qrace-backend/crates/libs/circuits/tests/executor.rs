@@ -56,7 +56,7 @@ fn experiment(
 ) -> Result<CircuitExperiment<CompiledProgram>, String> {
     let circuit = QasmCircuit::new("x", get_qasm(body, num_clbits), Some(num_clbits));
     compiler
-        .to_circuit_experiments(&[circuit], SHOTS)
+        .to_circuit_experiments(&[circuit], SHOTS, 2)
         .map(|mut experiments| experiments.remove(0))
         .map_err(|error| error.to_string())
 }
@@ -141,7 +141,7 @@ fn the_hardware_configs_graph_is_read_as_the_pairs_control_takes() {
 fn a_readout_module_with_no_input_wired_reads_through_its_first() {
     let experiment = experiment(&EXECUTOR, "c[0] = measure $0;", 1).unwrap();
 
-    let instructions = &experiment.schedule.instructions["clusterA"];
+    let instructions = &experiment.schedule.runs[0]["clusterA"];
     let document = serde_json::to_value(instructions).unwrap();
     let sequencers = document["modules"]["17"]["sequencers"].as_object().unwrap();
     assert_eq!(sequencers.len(), 1);

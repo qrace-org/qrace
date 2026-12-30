@@ -38,9 +38,22 @@ uploaded with `qrace-backend-circuits`, which starts no instrument or twin.
 ## Gate-level jobs
 
 A job file's `params` (`CircuitJobParams`, in `crates/libs/circuits/src/circuit.rs`) hold OpenQASM 3
-circuits, with `shots`, `meas_level` (1 or 2) and `meas_return`. Each circuit has a `name`, its
+circuits, with `shots`, `meas_level` and `meas_return`. Each circuit has a `name`, its
 `qasm` and, optionally, `num_clbits`: if given, it must match the classical bits the OpenQASM
 declares; if not, the circuit has those.
+
+`meas_level` says how far the measurements are worked out:
+
+| `meas_level` | Result | `meas_return` |
+|---|---|---|
+| 2, the default | the bits of each shot | always `single` |
+| 1 | an IQ point for each measured bit | `single`, for each shot, or `avg`, for their mean |
+| 0 | the signal of each measured bit, a value each nanosecond | always `avg` |
+
+At level 0 the signal is not mixed down. The results file gives the `frequency` it is still at, and the time from where the
+phase of that frequency is zero to the first value, as `start`: integrated with them, it gives the IQ point of level 1. A
+readout module records one trace at a time, of at most 16,384 ns, so a circuit runs once for each of its measurements, and
+its duration is that many times as long.
 
 Each circuit goes to qrace-control as it was written, with a device configuration built from the
 device's calibration (`configuration.rs`). Circuit qubit `i` is the device's `i`-th
@@ -188,8 +201,9 @@ points = results["circuit0_measurement1"]  # the second measurement of the job's
 |---|---|
 | `circuit0_measurement1` | a complex IQ point for each shot, or their mean with a `meas_return` of `avg` |
 | `shot` | the numbers of the shots |
+| `time_1000ns` | the times in seconds of a trace of that length, at a `meas_level` of 0 |
 
-A variable's attributes name its `circuit`, `qubit` and `clbit`. The file's own are the job's `job_id`, `tuid`,
+A variable's attributes name its `circuit`, `qubit` and `clbit`, and the `frequency` in Hz and the `start` in seconds of a trace. The file's own are the job's `job_id`, `tuid`,
 `meas_level`, `meas_return` and `shots`, and its `circuits`, each with its measurements as pairs of a qubit and a bit.
 
 ## Simulated devices

@@ -25,7 +25,9 @@ use qrace_control::schedule::{
 };
 use serde_json::Value;
 
-use crate::circuit::{CircuitExperiment, CircuitJobParams, QasmCircuit, get_experiment_name};
+use crate::circuit::{
+    CircuitExperiment, CircuitJobParams, QasmCircuit, RAW_MEAS_LEVEL, get_experiment_name,
+};
 use crate::configuration::{BuildError, get_device_config};
 use crate::defcals::add_pulse_calibration;
 use crate::device::{Device, DeviceError, get_device, get_element_name, get_frame_frequencies};
@@ -42,8 +44,12 @@ pub struct CompiledProgram {
     pub qasm: String,
     /// the label of each acquisition channel's results, in the channels' order
     pub labels: Vec<String>,
-    /// each cluster's instructions, by its name
-    pub instructions: BTreeMap<String, ClusterInstructions>,
+    /// the seconds from the start of a shot, where the phase of each oscillator is zero, to
+    /// each channel's acquisition
+    pub starts: Vec<f64>,
+    /// each cluster's instructions, by its name, for each time the circuit is run: once, or
+    /// once for each trace it records
+    pub runs: Vec<BTreeMap<String, ClusterInstructions>>,
     /// the seconds one shot takes, its relaxation and trailing grid interval included
     pub shot_duration: f64,
 }
@@ -142,8 +148,9 @@ impl Compiler {
     pub fn preprocess(&self, params: &CircuitJobParams) -> Result<Preprocessed, CircuitError> {
         let reads = self.read_all(&params.circuits)?;
         // checked again here, where the job runs, whatever way its file came
-        self.check_job_limits(&reads, params.shots)?;
-        let experiments = self.compile_all(&params.circuits, reads, params.shots)?;
+        self.check_job_limits(&reads, params)?;
+        let experiments =
+            self.compile_all(&params.circuits, reads, params.shots, params.meas_level)?;
         check_every_circuit_measures(&params.circuits, &experiments)?;
         let duration = python_sum(experiments.iter().map(|experiment| experiment.duration));
         Ok(Preprocessed {
@@ -155,16 +162,19 @@ impl Compiler {
     /// Compiles the circuits of a job for the clusters, each circuit qubit i being the i-th
     /// qubit of the device by its number, as before the job runs
     ///
+    /// `meas_level` is a job's: at 0 the readouts are recorded as traces.
+    ///
     /// This needs the stack of a [`CircuitPool`](crate::CircuitPool) thread.
     pub fn to_circuit_experiments(
         &self,
         circuits: &[QasmCircuit],
         shots: u64,
+        meas_level: i64,
     ) -> Result<Vec<CircuitExperiment<CompiledProgram>>, CircuitError> {
         let mut experiments = Vec::with_capacity(circuits.len());
         for (index, circuit) in circuits.iter().enumerate() {
             let read = self.reading.read(circuit)?;
-            experiments.push(self.compile_experiment(index, circuit, read, shots)?);
+            experiments.push(self.compile_experiment(index, circuit, read, shots, meas_level)?);
         }
         Ok(experiments)
     }
@@ -198,12 +208,15 @@ impl Compiler {
     }
 
     /// Refuses a job whose pulse-level blocks are beyond the device's limits
-    fn check_job_limits(&self, reads: &[ReadCircuit], shots: u64) -> Result<(), CircuitError> {
+    fn check_job_limits(
+        &self,
+        reads: &[ReadCircuit],
+        params: &CircuitJobParams,
+    ) -> Result<(), CircuitError> {
         let frequencies = get_calibrated_frame_frequencies(&self.config)
             .map_err(|error| CircuitError::Internal(error.to_string()))?;
         check_pulse_limits(
-            reads.iter().map(|read| read.pulses.as_ref()),
-            shots,
+            reads.iter().map(|read| read.get_played_pulses(params)),
             self.config.pulse_limits.as_ref(),
             &frequencies,
         )
@@ -215,10 +228,11 @@ impl Compiler {
         circuits: &[QasmCircuit],
         reads: Vec<ReadCircuit>,
         shots: u64,
+        meas_level: i64,
     ) -> Result<Vec<CircuitExperiment<CompiledProgram>>, CircuitError> {
         let mut experiments = Vec::with_capacity(circuits.len());
         for (index, (circuit, read)) in circuits.iter().zip(reads).enumerate() {
-            experiments.push(self.compile_experiment(index, circuit, read, shots)?);
+            experiments.push(self.compile_experiment(index, circuit, read, shots, meas_level)?);
         }
         Ok(experiments)
     }
@@ -230,16 +244,19 @@ impl Compiler {
         circuit: &QasmCircuit,
         read: ReadCircuit,
         shots: u64,
+        meas_level: i64,
     ) -> Result<CircuitExperiment<CompiledProgram>, CircuitError> {
         if let Some(refusal) = &read.refusal {
             return Err(CircuitError::unsupported(refusal.clone()));
         }
         self.check_calibration(&read)?;
         self.check_sample_time(&read)?;
-        let compiled = self.compile_program(&circuit.qasm, read.labels, shots)?;
+        let compiled = self.compile_program(&circuit.qasm, read.labels, shots, meas_level)?;
         Ok(CircuitExperiment {
             name: get_experiment_name(&circuit.name, index + 1),
-            duration: round_to_12(compiled.shot_duration * shots as f64),
+            duration: round_to_12(
+                compiled.shot_duration * shots as f64 * compiled.runs.len() as f64,
+            ),
             schedule: compiled,
             readout: read.readout,
         })
@@ -334,16 +351,30 @@ impl Compiler {
         qasm: &str,
         labels: Vec<String>,
         shots: u64,
+        meas_level: i64,
     ) -> Result<CompiledProgram, CircuitError> {
         let timed = self
             .compile_timed_schedule(qasm, shots)
             .map_err(refuse_for_control)??;
-        let compiled = qblox::compile(&timed, &self.hardware).map_err(refuse_for_control)?;
         let shot_duration = get_shot_duration(&timed);
+        let starts = labels.iter().map(|label| get_start(&timed, label));
+        let starts = starts.collect();
+        let schedules = if meas_level == RAW_MEAS_LEVEL {
+            // a module records one trace at a time
+            labels.iter().map(|label| trace(&timed, label)).collect()
+        } else {
+            vec![timed]
+        };
+        let mut runs = Vec::with_capacity(schedules.len());
+        for schedule in &schedules {
+            let compiled = qblox::compile(schedule, &self.hardware).map_err(refuse_for_control)?;
+            runs.push(compiled.clusters);
+        }
         Ok(CompiledProgram {
             qasm: qasm.to_owned(),
             labels,
-            instructions: compiled.clusters,
+            starts,
+            runs,
             shot_duration,
         })
     }
@@ -378,6 +409,41 @@ impl Compiler {
             &self.device_config,
         )?))
     }
+}
+
+/// The seconds from the start of a shot, where the phase of each oscillator is zero, to the
+/// acquisition of the label
+fn get_start(timed: &TimedSchedule, label: &str) -> f64 {
+    let mut operations = timed.operations.iter();
+    operations
+        .find(|operation| schedule::get_acq_label(&operation.operation) == Some(label))
+        .map_or(0.0, |operation| {
+            operation.time + qblox::SCHEDULE_START as f64 * 1e-9
+        })
+}
+
+/// The schedule with the acquisition of the label recorded as a trace, and the others left out
+///
+/// Everything is still played, and when it was.
+fn trace(timed: &TimedSchedule, label: &str) -> TimedSchedule {
+    let mut traced = timed.clone();
+    for operation in &mut traced.operations {
+        let played = &mut operation.operation;
+        let Some(acq_label) = schedule::get_acq_label(played) else {
+            continue;
+        };
+        let duration = schedule::get_duration(played);
+        *played = match (schedule::get_port(played), schedule::get_clock(played)) {
+            (Some(port), Some(clock)) if acq_label == label => schedule::PulseOperation::Trace {
+                duration,
+                port: port.to_owned(),
+                clock: clock.to_owned(),
+                acq_label: label.to_owned(),
+            },
+            _ => schedule::PulseOperation::IdlePulse { duration },
+        };
+    }
+    traced
 }
 
 /// Refuses circuits without acquisitions: their experiments have no results to save, which

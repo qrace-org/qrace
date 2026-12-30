@@ -91,7 +91,7 @@ pub fn check_upload(
     if !is_pulse_allowed {
         return Err(UploadError::PulseNotAllowed);
     }
-    check_uploaded_limits(config, params.shots, &circuits)?;
+    check_uploaded_limits(config, params, &circuits)?;
     refuse_unrunnable(circuits)
 }
 
@@ -125,14 +125,15 @@ fn refuse_circuit(circuit_index: usize, refusal: Refusal) -> UploadError {
 /// Refuses a pulse-level job beyond the device's limits
 fn check_uploaded_limits(
     config: &BackendConfig,
-    shots: u64,
+    params: &CircuitJobParams,
     circuits: &[ReadCircuit],
 ) -> Result<(), UploadError> {
     let frequencies = get_calibrated_frame_frequencies(config)
         .map_err(|error| UploadError::Internal(error.to_string()))?;
     check_pulse_limits(
-        circuits.iter().map(|circuit| circuit.pulses.as_ref()),
-        shots,
+        circuits
+            .iter()
+            .map(|circuit| circuit.get_played_pulses(params)),
         config.pulse_limits.as_ref(),
         &frequencies,
     )

@@ -70,7 +70,7 @@ static TIMELINES: LazyLock<BTreeMap<String, Timeline>> = LazyLock::new(|| {
                 circuit["num_clbits"].as_u64(),
             );
             let experiments = compiler
-                .to_circuit_experiments(&[written], shots)
+                .to_circuit_experiments(&[written], shots, 2)
                 .unwrap_or_else(|error| panic!("{name}: {error}"));
             let program = qasm::parse(&experiments[0].schedule.qasm).expect("a program");
             let mut options = ConversionOptions::default();

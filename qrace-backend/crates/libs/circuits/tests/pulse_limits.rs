@@ -17,8 +17,8 @@ mod common;
 use common::{config_of, fixture, get_qasm, load_toml};
 use indexmap::IndexMap;
 use qrace_backend_circuits::{
-    CircuitError, PulseUse, QasmCircuit, check_pulse_limits, get_calibrated_frame_frequencies,
-    read_circuit,
+    CircuitError, CircuitJobParams, PulseUse, QasmCircuit, UploadError, check_pulse_limits,
+    check_upload, get_calibrated_frame_frequencies, read_circuit,
 };
 use qrace_backend_config::device_parameters::{BackendConfig, FrameKind, PulseLimits};
 use serde_json::json;
@@ -68,8 +68,7 @@ fn config() -> BackendConfig {
 /// Checks the circuits against the test limits
 fn check(circuits: &[Option<PulseUse>], shots: u64) -> Result<(), String> {
     check_pulse_limits(
-        circuits.iter().map(Option::as_ref),
-        shots,
+        circuits.iter().map(|pulses| (pulses.as_ref(), shots)),
         Some(&limits()),
         &frequencies(),
     )
@@ -90,7 +89,7 @@ fn a_job_without_pulses_is_not_checked() {
     let circuit = get_pulses("x $0;\nc[0] = measure $0;");
 
     assert_eq!(circuit, None);
-    check_pulse_limits([circuit.as_ref()], 10, None, &IndexMap::new()).unwrap();
+    check_pulse_limits([(circuit.as_ref(), 10)], None, &IndexMap::new()).unwrap();
 }
 
 #[test]
@@ -171,11 +170,31 @@ fn the_energy_over_a_job_counts_each_shot_of_each_circuit() {
     );
 }
 
+/// A drive of 0.5 for 100 ns is 5e-4 over the job, within its limit of 1e-3
+#[test]
+fn a_job_of_traces_plays_a_circuit_once_for_each_measurement() {
+    let statements = "cal { play(q12_drive, constant(0.5, 100ns)); }\n\
+                      c[0] = measure $0;\nc[0] = measure $0;\nc[0] = measure $0;";
+    let qasm = get_qasm(&format!("defcalgrammar \"openpulse\";\n{statements}"), 1);
+    let mut params = CircuitJobParams {
+        circuits: vec![QasmCircuit::new("test", qasm, Some(1))],
+        shots: 20_000,
+        meas_level: 1,
+        meas_return: "avg".to_owned(),
+    };
+    check_upload(&config(), &params, true).unwrap();
+
+    params.meas_level = 0;
+    let error = check_upload(&config(), &params, true).unwrap_err();
+
+    assert!(matches!(error, UploadError::PulseLimit(_)), "{error:?}");
+}
+
 #[test]
 fn a_device_without_limits_takes_no_pulse_level_jobs() {
     let circuit = get_pulses("cal { play(q12_drive, constant(0.1, 4dt)); }");
 
-    let error = check_pulse_limits([circuit.as_ref()], 1, None, &frequencies()).unwrap_err();
+    let error = check_pulse_limits([(circuit.as_ref(), 1)], None, &frequencies()).unwrap_err();
 
     let CircuitError::Unsupported(refusal) = error else {
         panic!("{error}");

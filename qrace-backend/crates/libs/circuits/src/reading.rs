@@ -29,7 +29,7 @@ use qrace_control::schedule::{
 use qrace_control::{Detail, qasm};
 use serde::{Deserialize, Serialize};
 
-use crate::circuit::{CircuitReadout, Measurement, QasmCircuit};
+use crate::circuit::{CircuitJobParams, CircuitReadout, Measurement, QasmCircuit, RAW_MEAS_LEVEL};
 use crate::configuration::get_reading_config;
 use crate::device::parse_qubit_name;
 use crate::frame::Frame;
@@ -78,6 +78,18 @@ pub struct ReadCircuit {
     /// why it cannot run although it was read, for the device's limits to refuse in their words
     /// first; none if it can
     pub refusal: Option<String>,
+}
+
+impl ReadCircuit {
+    /// Its pulses, and the times that the job plays them: a trace is recorded in a run of its own
+    pub(crate) fn get_played_pulses(&self, params: &CircuitJobParams) -> (Option<&PulseUse>, u64) {
+        let runs = if params.meas_level == RAW_MEAS_LEVEL {
+            self.labels.len() as u64
+        } else {
+            1
+        };
+        (self.pulses.as_ref(), params.shots * runs)
+    }
 }
 
 /// What a circuit is read with: what of a device's backend config its reading depends on

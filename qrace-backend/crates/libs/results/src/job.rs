@@ -28,6 +28,15 @@ pub enum Acquisitions {
     PerShot(Vec<Complex64>),
     /// the mean of the shots' IQ points
     Averaged(Complex64),
+    /// the mean of the shots' signals, a value for each nanosecond
+    Trace {
+        values: Vec<Complex64>,
+        /// the frequency in Hz that the signal is still at
+        frequency: f64,
+        /// the seconds from the start of a shot, where the oscillator of that frequency
+        /// starts, to the first value
+        start: f64,
+    },
 }
 
 /// Each channel's acquisitions of one experiment, by the channel's number
@@ -54,10 +63,10 @@ impl Acquisitions {
         Self::Averaged(divide_as_numpy(pairwise_sum(values), values.len() as f64))
     }
 
-    /// Every point it kept
+    /// Every value it kept
     pub fn get_values(&self) -> &[Complex64] {
         match self {
-            Self::PerShot(points) => points,
+            Self::PerShot(values) | Self::Trace { values, .. } => values,
             Self::Averaged(point) => std::slice::from_ref(point),
         }
     }

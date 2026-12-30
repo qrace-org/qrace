@@ -44,6 +44,9 @@ impl QasmCircuit {
     }
 }
 
+/// The meas_level of a job whose readouts are recorded as traces, not integrated
+pub(crate) const RAW_MEAS_LEVEL: i64 = 0;
+
 /// The params of a gate-level job: its circuits and how to measure them
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CircuitJobParams {

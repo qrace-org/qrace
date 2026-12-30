@@ -40,8 +40,9 @@ use super::stepped::Step;
 use super::time::to_grid_time;
 use super::waveforms::Shape;
 
-/// Nanoseconds the loop idles before the schedule starts.
-pub(crate) const SCHEDULE_START: i64 = 4;
+/// Nanoseconds from the start of a repetition, where the phase of each oscillator is zero, to the
+/// start of the schedule.
+pub const SCHEDULE_START: i64 = 4;
 /// The factor of a pulse that is played with the amplitude it has.
 const UNIT_FACTOR: Complex64 = Complex64::new(1.0, 0.0);
 

@@ -95,7 +95,7 @@ pub fn logger(executor: &QraceControlExecutor) -> ExperimentLogger {
     ExperimentLogger::new(executor.data_dir(), &tuid).expect("a logger")
 }
 
-/// Compiles and runs the circuit, and gets its duration and results
+/// Compiles and runs the circuit, and gets its duration and IQ points
 pub fn run(
     executor: &QraceControlExecutor,
     body: &str,
@@ -104,9 +104,19 @@ pub fn run(
     shots: u64,
 ) -> Result<(f64, Dataset), ExecutorError> {
     let native_config = NativeConfig::from_measurement_settings(1, meas_return, shots)?;
+    run_as(executor, body, num_clbits, &native_config)
+}
+
+/// Compiles and runs the circuit, and gets its duration and what it measured
+pub fn run_as(
+    executor: &QraceControlExecutor,
+    body: &str,
+    num_clbits: u64,
+    native_config: &NativeConfig,
+) -> Result<(f64, Dataset), ExecutorError> {
     let circuit = QasmCircuit::new("test", get_qasm(body, num_clbits), Some(num_clbits));
-    let experiments = executor.to_circuit_experiments(&[circuit], &native_config)?;
-    let dataset = executor.run_native(&experiments[0], &native_config, &logger(executor))?;
+    let experiments = executor.to_circuit_experiments(&[circuit], native_config)?;
+    let dataset = executor.run_native(&experiments[0], native_config, &logger(executor))?;
     Ok((experiments[0].duration, dataset))
 }
 

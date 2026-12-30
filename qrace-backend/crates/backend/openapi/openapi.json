@@ -243,7 +243,7 @@
       },
       "CircuitJobParams": {
         "additionalProperties": false,
-        "description": "The params of a gate-level job: its circuits and how to measure them\n\nmeas_return applies to meas_level 1 only; meas_level 2 returns every shot.",
+        "description": "The params of a gate-level job: its circuits and how to measure them\n\nmeas_return applies to meas_level 1 only; meas_level 2 returns every shot, and meas_level 0 their mean, which is then the default.",
         "properties": {
           "circuits": {
             "items": {
@@ -256,6 +256,7 @@
           "meas_level": {
             "default": 2,
             "enum": [
+              0,
               1,
               2
             ],
@@ -1305,6 +1306,7 @@
             "anyOf": [
               {
                 "enum": [
+                  0,
                   1,
                   2
                 ],

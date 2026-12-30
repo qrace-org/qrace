@@ -16,17 +16,20 @@
 mod common;
 
 use std::collections::BTreeMap;
+use std::f64::consts::PI;
 use std::time::Duration;
 
 use common::{
-    BELL_STATE, check_shares, chip_executor, chip_options, fixture, load_toml, on_large_stack, run,
-    save_toml,
+    BELL_STATE, SHOTS, check_shares, chip_executor, chip_options, fixture, load_toml,
+    on_large_stack, run, run_as, save_toml,
 };
+use num_complex::Complex64;
 use qrace_backend_config::Calibrator;
 use qrace_backend_config::device_parameters::SimulatorConfig;
 use qrace_backend_config::hardware::load_hardware_config;
 use qrace_backend_executor::QraceControlExecutor;
 use qrace_backend_executor::twin::{get_biases, get_chip, get_wiring};
+use qrace_backend_results::{Acquisitions, NativeConfig};
 use qrace_control::spirack::{ModuleType, SpiRack};
 use serde_json::json;
 
@@ -92,6 +95,52 @@ fn the_acquisitions_are_one_per_channel() {
             // each shot lasts the shot of its program, about the half millisecond it
             // idles
             assert!((duration - 200.0 * 503e-6).abs() <= 0.01 * 200.0 * 503e-6);
+        }
+    });
+}
+
+/// The IQ point that a trace integrates to
+fn integrate(acquisitions: &Acquisitions) -> Complex64 {
+    let Acquisitions::Trace {
+        values,
+        frequency,
+        start,
+    } = acquisitions
+    else {
+        panic!("{acquisitions:?} is no trace");
+    };
+    let mut sum = Complex64::default();
+    for (sample, value) in values.iter().enumerate() {
+        let time = start + sample as f64 * 1e-9;
+        sum += value * Complex64::from_polar(1.0, -2.0 * PI * frequency * time);
+    }
+    sum / values.len() as f64
+}
+
+#[test]
+fn a_trace_integrates_to_the_iq_point_of_its_measurement() {
+    on_large_stack(|| {
+        let folder = tempfile::tempdir().unwrap();
+        let executor = chip_executor(folder.path());
+        // q12 is measured twice, and q13 on the same feedline meanwhile
+        let measure = "c[0] = measure $0;\nc[1] = measure $1;\nc[2] = measure $0;";
+        let raw = NativeConfig::from_measurement_settings(0, "avg", SHOTS).unwrap();
+
+        for gates in ["", "x $0;\nx $1;\n"] {
+            let body = format!("{gates}{measure}");
+            let (points_duration, points) = run(&executor, &body, 3, "avg", SHOTS).unwrap();
+            let (traces_duration, traces) = run_as(&executor, &body, 3, &raw).unwrap();
+
+            assert_eq!(traces.len(), 3);
+            assert!((traces_duration - 3.0 * points_duration).abs() < 1e-9);
+            for (channel, trace) in &traces {
+                let point = points[channel].get_values()[0];
+                let integrated = integrate(trace);
+                assert!(
+                    (integrated - point).norm() <= 0.05 * point.norm(),
+                    "channel {channel} of {gates:?}: {integrated} is not {point}"
+                );
+            }
         }
     });
 }

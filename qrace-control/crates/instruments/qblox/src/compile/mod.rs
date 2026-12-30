@@ -45,6 +45,7 @@ pub use instructions::{
     CompiledInstructions, CountThreshold, ModuleInstructions, ModuleSettings, ScopeTraceType,
     SequencerInstructions, SequencerSettings, TimetagSettings, TriggerReadSettings,
 };
+pub use operations::SCHEDULE_START;
 
 use crate::config::{
     DistortionCorrection, DistortionFilter, HardwareConfig, HardwareOptions, InstrumentDescription,
