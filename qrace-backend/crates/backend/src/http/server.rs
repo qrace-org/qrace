@@ -14,6 +14,7 @@
 
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
+use std::time::Duration;
 
 use axum::Router;
 use axum::body::{Body, Bytes};
@@ -25,8 +26,10 @@ use indexmap::IndexMap;
 use qrace_backend_circuits::CircuitPool;
 use qrace_backend_config::Devices;
 use tokio::net::TcpListener;
+use tokio::task::JoinSet;
 
 use crate::http::device::{Device, StartError};
+use crate::http::link::Link;
 use crate::http::middleware::cors::Cors;
 use crate::http::openapi::Openapi;
 use crate::http::reply::{ApiError, Reply};
@@ -94,6 +97,19 @@ impl Api {
         Router::new()
             .fallback(serve_request)
             .with_state(Arc::new(self))
+    }
+
+    /// The links of the devices that a cloud shares
+    pub fn links(&self) -> Vec<Link> {
+        let links = self.devices.values().filter_map(|device| {
+            let endpoint = device.settings.cloud_link_endpoint()?;
+            let max_delay = device.settings.mss_max_reconnection_delay.max(0.0);
+            Some(Link::new(
+                device.mss.at(endpoint),
+                Duration::from_secs_f64(max_delay),
+            ))
+        });
+        links.collect()
     }
 
     /// The devices served
@@ -232,9 +248,14 @@ pub async fn serve(devices: &Devices, options: &ServeOptions) -> Result<(), Serv
         qrace_backend_config::datetime::utc_now_str()
     );
     tracing::info!("serving on http://{address}");
-    let service = api
-        .router()
-        .into_make_service_with_connect_info::<SocketAddr>();
+    let links = api.links();
+    let router = api.router();
+    // dropped with this set when serving ends
+    let mut open_links = JoinSet::new();
+    for link in links {
+        open_links.spawn(link.keep_open(router.clone()));
+    }
+    let service = router.into_make_service_with_connect_info::<SocketAddr>();
     axum::serve(listener, service)
         .with_graceful_shutdown(wait_for_stop_signal())
         .await

@@ -16,6 +16,7 @@
 //! and the clients cannot tell the two apart.
 
 mod device;
+mod link;
 mod middleware;
 mod openapi;
 mod reply;
@@ -25,4 +26,5 @@ mod routes;
 mod server;
 
 pub use device::StartError;
+pub use link::Link;
 pub use server::{Api, CLIENTS_LOG, ServeError, ServeOptions, serve};

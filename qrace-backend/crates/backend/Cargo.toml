@@ -27,7 +27,7 @@ chrono.workspace = true
 clap.workspace = true
 clap_complete = "4"
 clap_mangen = "0.3"
-futures-util = { version = "0.3", default-features = false, features = ["std"] }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 httpdate = "1"
 indexmap.workspace = true
 md-5 = "0.10"
@@ -36,14 +36,14 @@ serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["fs", "io-util", "net", "signal"] }
+tower = { version = "0.5", features = ["util"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["ansi", "fmt", "std"] }
-uuid = { version = "1", features = ["v4"] }
+uuid = { version = "1", features = ["serde", "v4"] }
 
 [dev-dependencies]
 base64 = "0.22"
 qrace-backend-results.workspace = true
-futures-util = { version = "0.3", default-features = false, features = ["sink"] }
 num-complex = "0.4"
 rsa = { version = "0.9", features = ["pem", "sha2"] }
 sha2 = "0.10"
@@ -52,7 +52,6 @@ tempfile.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
 tokio-tungstenite = "0.26"
 toml.workspace = true
-tower = { version = "0.5", features = ["util"] }
 
 [lints]
 workspace = true

@@ -116,6 +116,7 @@
   - [Executors](backend/executors.md)
   - [The dispatcher](backend/dispatcher.md)
   - [Events to MSS](backend/mss_events.md)
+  - [Sharing through a cloud](backend/cloud.md)
   - [Compared with tergite-backend](backend/rewrite_gains_and_costs.md)
     - [In behaviour](backend/python_parity.md)
 - [qrace-cloud: devices shared over the internet](cloud/design.md)

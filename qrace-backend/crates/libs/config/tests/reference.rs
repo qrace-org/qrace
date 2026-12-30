@@ -289,8 +289,10 @@ fn settings_are_read_as_python_reads_them() {
         let got = match qrace_backend_config::read_device_settings(&env_file, &context) {
             Ok(settings) => {
                 let mut settings = serde_json::to_value(settings).unwrap();
-                // the Python backend had no such setting
-                settings.as_object_mut().unwrap().remove("clients_file");
+                // the Python backend had no such settings
+                for name in ["clients_file", "cloud_url"] {
+                    settings.as_object_mut().unwrap().remove(name);
+                }
                 json!({"ok": settings})
             }
             Err(error) => refusal(error),

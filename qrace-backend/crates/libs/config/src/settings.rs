@@ -78,6 +78,8 @@ pub struct DeviceSettings {
     pub calibration_node_config_file: PathBuf,
     pub calibration_device_config_file: PathBuf,
     pub calibration_spi_config_file: PathBuf,
+    /// the address of the API of the cloud that shares the device, if one does
+    pub cloud_url: Option<String>,
     pub mss_machine_root_url: String,
     pub mss_device_events_endpoint: String,
     pub mss_connection_timeout: f64,
@@ -167,6 +169,13 @@ impl fmt::Debug for Secret {
 }
 
 impl DeviceSettings {
+    /// Where the device opens its link to its cloud, if it has one
+    pub fn cloud_link_endpoint(&self) -> Option<String> {
+        let url = self.cloud_url.as_deref()?;
+        let device = &self.default_prefix;
+        Some(format!("{}/devices/links/{device}", get_websocket_url(url)))
+    }
+
     /// The time now in UTC, or `QRACE_BACKEND_CURRENT_DATE` where set
     pub fn utc_now(&self) -> DateTime<Utc> {
         match self.current_date {
@@ -460,12 +469,22 @@ impl<'a> Source<'a> {
             }
             .into());
         }
+        if let Some(url) = &settings.cloud_url {
+            check_cloud_url(url).map_err(|message| ValidationError::value(TITLE, message))?;
+        }
         if settings.mss_device_events_endpoint.is_empty() {
-            settings.mss_device_events_endpoint = get_mss_device_events_endpoint(
-                &settings.mss_machine_root_url,
-                &settings.default_prefix,
-            )
-            .map_err(|message| ValidationError::value(TITLE, message))?;
+            settings.mss_device_events_endpoint = match &settings.cloud_url {
+                Some(url) => format!(
+                    "{}/devices/ws/{}",
+                    get_websocket_url(url),
+                    settings.default_prefix
+                ),
+                None => get_mss_device_events_endpoint(
+                    &settings.mss_machine_root_url,
+                    &settings.default_prefix,
+                )
+                .map_err(|message| ValidationError::value(TITLE, message))?,
+            };
         }
         if settings.app_settings == "production" {
             settings.current_date = None;
@@ -516,6 +535,10 @@ impl<'a> Source<'a> {
                 root.join("spi_config.calib.toml"),
                 context,
             ),
+            cloud_url: self
+                .get_raw("CLOUD_URL")
+                .map(|url| url.trim_end_matches('/').to_owned())
+                .filter(|url| !url.is_empty()),
             mss_machine_root_url: self.read_string("mss_machine_root_url", "http://localhost:8002"),
             // made from MSS's URL once every setting is read, where not given
             mss_device_events_endpoint: self
@@ -827,6 +850,27 @@ fn resolve_sqlite_path(url: String, folder: &Path) -> String {
         }
         _ => url,
     }
+}
+
+/// Refuses a cloud whose requests could be read or changed on the way, but for one on this machine
+fn check_cloud_url(url: &str) -> Result<(), String> {
+    let (scheme, rest) = split_scheme(url);
+    let (host, _) = split_netloc(rest);
+    let is_own_machine = matches!(host, "localhost" | "127.0.0.1" | "::1");
+    if !host.is_empty() && (scheme == "https" || (scheme == "http" && is_own_machine)) {
+        return Ok(());
+    }
+    Err(format!(
+        "CLOUD_URL is '{url}': it begins with https://, as in https://cloud.example.com/api/v1"
+    ))
+}
+
+/// The address of a server's websockets
+fn get_websocket_url(url: &str) -> String {
+    // "https" becomes "wss", and "http" "ws"
+    let (_, rest) = split_scheme(url);
+    let is_secure = url.to_lowercase().starts_with("https:");
+    format!("{}:{rest}", if is_secure { "wss" } else { "ws" })
 }
 
 /// MSS's websocket for a device's events, at the host of MSS's URL, as Python's `urlsplit`

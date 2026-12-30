@@ -16,7 +16,7 @@ use std::fmt::Display;
 use std::time::Duration;
 
 use futures_util::stream::SplitSink;
-use futures_util::{SinkExt, StreamExt};
+use futures_util::{Sink, SinkExt, Stream, StreamExt};
 use qrace_backend_config::DeviceSettings;
 use qrace_backend_config::pyjson::float_repr;
 use serde_json::Value;
@@ -29,7 +29,7 @@ use tokio_tungstenite::tungstenite::{Error as WsError, Message};
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, client_async_tls};
 
 use crate::PrivateKey;
-use crate::proxy::{self, Proxies, Stream};
+use crate::proxy::{self, Proxies};
 
 const PING_INTERVAL: Duration = Duration::from_secs(20);
 /// the seconds before the first reconnection, unless the most between them is less
@@ -100,9 +100,7 @@ enum Heard {
     End,
 }
 
-/// The websocket to MSS
-// `Box<dyn Stream>`: a plain TCP connection, or one through a proxy, with or without TLS
-type Websocket = WebSocketStream<MaybeTlsStream<Box<dyn Stream>>>;
+type Websocket = WebSocketStream<MaybeTlsStream<Box<dyn proxy::Stream>>>;
 
 impl Default for MssClientOptions {
     /// The waits and retries of the Python backend's defaults
@@ -170,6 +168,32 @@ impl MssClient {
         }
         *socket = self.open_socket().await.ok();
         socket.is_some()
+    }
+
+    /// The same client, whose websocket is at another address
+    pub fn at(&self, uri: impl Into<String>) -> Self {
+        Self::new(
+            uri,
+            &self.device,
+            self.private_key.clone(),
+            self.options.clone(),
+        )
+    }
+
+    /// Opens a websocket to use by oneself, signed as those that this client sends events on
+    pub async fn connect(
+        &self,
+    ) -> Result<
+        impl Stream<Item = Result<Message, WsError>> + Sink<Message, Error = WsError> + Send + Unpin,
+        MssError,
+    > {
+        let opened = match self.get_signed_request() {
+            Ok(request) => self.open_websocket(request).await,
+            Err(failure) => Err(failure),
+        };
+        opened.map_err(|failure| match failure {
+            Failure::Lost(reason) | Failure::TimedOut(reason) => MssError::Timeout(reason),
+        })
     }
 
     /// Closes the connection to MSS

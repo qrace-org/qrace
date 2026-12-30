@@ -50,7 +50,8 @@ MSS never sends requests on the socket. It only answers the backend's events.
   `QRACE_BACKEND_MSS_MAX_RECONNECTION_DELAY`, or once a job or recalibration the worker is busy with
   ends. Its attempts follow the kept events' (below).
 - **The URL** is `QRACE_BACKEND_MSS_DEVICE_EVENTS_ENDPOINT`. By default it is `ws://` (or `wss://` for an
-  `https` MSS) on the host and port of `QRACE_BACKEND_MSS_MACHINE_ROOT_URL`, path `/devices/ws/<prefix>`.
+  `https` MSS) on the host and port of `QRACE_BACKEND_MSS_MACHINE_ROOT_URL`, path `/devices/ws/<prefix>`. With
+  `QRACE_BACKEND_CLOUD_URL`, it is [the cloud's](cloud.md).
 - **The handshake is signed** with the backend's private key (`QRACE_BACKEND_PRIVATE_KEY_FILE`). See
   [auth.md](auth.md#how-mss-authenticates-backends) for the headers and what MSS checks. A
   refused handshake counts as a failed connection attempt.
