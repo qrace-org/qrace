@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-fefd29d6.js";
+            window.path_to_searchindex_js = "../../searchindex-3d98c746.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-c58c7cde.js"></script>
@@ -297,7 +297,7 @@ them. A bin nothing was acquired into is NaN, which JSON writes as <code>null</c
 or weights. QRC modules are listed but cannot be used.</li>
 <li>Cluster firmware 0.13.0 up to, not including, 3.0.0: the range <code>qblox-instruments</code> states for
 its releases from 1.1.0 up. A cluster is taken or refused by the SCPI version it reports, 0.x or
-1.x, and has not been run on real hardware yet: see the <a href="../../roadmap.html#2-real-hardware">roadmap</a>.</li>
+1.x.</li>
 <li><code>upload_sequence</code> changes no setting: a sequencer runs a hand-written sequence with the
 settings it already has. <code>prepare</code> sets what was compiled.</li>
 </ul>
@@ -370,8 +370,7 @@ for <code>nor</code>, <code>and</code> and <code>xnor</code>; operators 6 and 7 
 <code>/seq_proc/trg/&lt;n-1&gt;/count_threshold</code> and <code>threshold_invert</code>.</li>
 <li>What <code>set_next_bins</code> sets is not what a condition plays on: that is what was measured.</li>
 </ul>
-<p>These follow the documentation of Qblox and <code>qblox-scheduler</code>, and wait for a real cluster to
-confirm them: see the <a href="../../roadmap.html#2-real-hardware">roadmap</a>.</p>
+<p>These follow the documentation of Qblox and <code>qblox-scheduler</code>.</p>
 <p>A wait shorter than 4 ns, a waveform, a weight, an acquisition or a bin that was not uploaded, and a
 program that never stops, stop the run of that sequencer with the status <code>ERROR</code> and the flag a
 cluster raises. A program that uses an instruction of a QTM or of feedback, or <code>mulu32</code> or

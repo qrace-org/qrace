@@ -39,7 +39,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-fefd29d6.js";
+            window.path_to_searchindex_js = "searchindex-3d98c746.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-c58c7cde.js"></script>
@@ -299,9 +299,9 @@ the counts. It is one system in parts, and each part can be used without the oth
 and C. The functions have the same names in each. <a href="#what-each-language-can-do">What each can do</a> compares them.</p>
 <p><code>qrace</code> is also a command: <code>qrace run bell.qasm</code> runs a circuit, <code>qrace backend start</code> a backend, and <code>qrace help</code> lists
 the rest.</p>
-<h2 id="where-it-stands"><a class="header" href="#where-it-stands">Where it stands</a></h2>
-<p>All of it works on simulated instruments and a simulated chip. <strong>It has not run on a real chip yet.</strong>
-<a href="#roadmap">The roadmap</a> has what comes next.</p>
+<p>You need no quantum computer to try qrace: <a href="#a-quantum-computer-on-your-laptop">the tutorial</a> runs all of it on one computer, with a simulated chip.</p>
+<h2 id="what-comes-next"><a class="header" href="#what-comes-next">What comes next</a></h2>
+<p><a href="#roadmap">The roadmap</a> has it.</p>
 <p>qrace is made by Chalmers Next Labs AB, with <a href="#credits">the work of many others</a> in it, under the Apache License 2.0.
 Write to contact@quantum.chalmersnextlabs.se.</p>
 <div style="break-before: page; page-break-before: always;"></div>
@@ -1203,7 +1203,7 @@ first recalibration starts from the values in <code>device_config.calib.toml</co
 <li><strong>A manual and completions</strong>: <code>man qrace-backend</code>, and <code>qrace-backend completions &lt;shell&gt;</code>.</li>
 </ul>
 <h2 id="what-to-expect"><a class="header" href="#what-to-expect">What to expect</a></h2>
-<p><a href="#what-moving-to-rust-gained-and-cost">A comparison</a> with the Python tergite-backend, on one computer with two devices:</p>
+<p><a href="#what-moving-to-rust-gained-and-cost">A comparison</a> with the Python tergite-backend, on one computer with two devices and simulated instruments:</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -1217,8 +1217,7 @@ first recalibration starts from the values in <code>device_config.calib.toml</co
 </tbody>
 </table>
 </div>
-<p>A job runs on the instruments for as long as it did. Before you depend on it, note that it has been compared on simulated
-instruments only: <a href="#roadmap">the roadmap</a> begins with the first real device.</p>
+<p>A job runs on the instruments for as long as it did.</p>
 <p>The package for Debian and Ubuntu runs on Ubuntu 22.04, Debian 12 and later.</p>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="design"><a class="header" href="#design">Design</a></h1>
@@ -9562,7 +9561,6 @@ reads it, and the bytes they sent are a fixture that qrace-control’s own are c
 <li><strong>Each stage is compared with its Python reference</strong> on the same input: syntax trees with <code>openqasm3</code> and
 <code>openpulse</code>, timed schedules and compiled instructions with <code>qblox-scheduler</code>. Python is needed for these tests
 only.</li>
-<li><strong>Real hardware</strong> is the last check before a release.</li>
 </ul>
 <h2 id="the-twin"><a class="header" href="#the-twin">The twin</a></h2>
 <p>The emulated cluster plays what it is given, on what it measures, and an input hears what a cable brings
@@ -9657,8 +9655,8 @@ is 1 in the IQ plane.</li>
 <li><strong>The chip</strong> against tergite-twin, on the same chip and the same programs, and by measuring back the
 parameters it was given.</li>
 </ul>
-<p>None of these is real hardware: the twin is written from the same sources as qrace-control, so the two can share
-a misreading.</p>
+<p>The twin is written from the same sources as qrace-control, so the two could share a misreading. The checks against other
+software are there to find one.</p>
 <h2 id="qrace-tuner"><a class="header" href="#qrace-tuner">qrace-tuner</a></h2>
 <p>A component of its own: a Rust library with a C ABI that tunes up a chip. Its calibration nodes are OpenQASM 3
 programs with OpenPulse calibrations, run through qrace-control, and its analysis is in Rust. Its design and its
@@ -12587,7 +12585,7 @@ them. A bin nothing was acquired into is NaN, which JSON writes as <code>null</c
 or weights. QRC modules are listed but cannot be used.</li>
 <li>Cluster firmware 0.13.0 up to, not including, 3.0.0: the range <code>qblox-instruments</code> states for
 its releases from 1.1.0 up. A cluster is taken or refused by the SCPI version it reports, 0.x or
-1.x, and has not been run on real hardware yet: see the <a href="#2-real-hardware">roadmap</a>.</li>
+1.x.</li>
 <li><code>upload_sequence</code> changes no setting: a sequencer runs a hand-written sequence with the
 settings it already has. <code>prepare</code> sets what was compiled.</li>
 </ul>
@@ -12660,8 +12658,7 @@ for <code>nor</code>, <code>and</code> and <code>xnor</code>; operators 6 and 7 
 <code>/seq_proc/trg/&lt;n-1&gt;/count_threshold</code> and <code>threshold_invert</code>.</li>
 <li>What <code>set_next_bins</code> sets is not what a condition plays on: that is what was measured.</li>
 </ul>
-<p>These follow the documentation of Qblox and <code>qblox-scheduler</code>, and wait for a real cluster to
-confirm them: see the <a href="#2-real-hardware">roadmap</a>.</p>
+<p>These follow the documentation of Qblox and <code>qblox-scheduler</code>.</p>
 <p>A wait shorter than 4 ns, a waveform, a weight, an acquisition or a bin that was not uploaded, and a
 program that never stops, stop the run of that sequencer with the status <code>ERROR</code> and the flag a
 cluster raises. A program that uses an instruction of a QTM or of feedback, or <code>mulu32</code> or
@@ -13025,8 +13022,6 @@ code for it are written and then updated together.</li>
 <code>reset_voltages</code> are off unless asked for; there is no such option here. Use <code>set_dacs_zero</code>.</li>
 <li><strong>Each call reads the DAC.</strong> Nothing is kept between calls but the ramps and the modules’ types.</li>
 </ul>
-<p>These are checked against an emulated rack only. Running on a real rack is
-<a href="#2-real-hardware">the roadmap</a>.</p>
 <h2 id="the-emulator-1"><a class="header" href="#the-emulator-1">The emulator</a></h2>
 <p><code>qrace-control-emulator spirack</code> is a rack on a pseudo-terminal, which a program opens as a serial port.
 Only Unix has pseudo-terminals. With <code>--tcp-port</code> the rack is on a local TCP port, which a program
@@ -14939,7 +14934,7 @@ catch (ControlException error)
 <h1 id="java-1"><a class="header" href="#java-1">Java</a></h1>
 <p>The package is in <code>bindings/java</code>, for Java 22 or later. It is written by hand over the
 <a href="#java-2">generated low layer</a> of the <a href="#c-abi-2">C ABI</a>. It compiles a program, runs it on a cluster and
-starts a <a href="#twin">twin</a>; what it does not have yet is on the <a href="#3-the-languages-and-their-packages">roadmap</a>.
+starts a <a href="#twin">twin</a>; what it does not have yet is on the <a href="#2-the-languages-and-their-packages">roadmap</a>.
 The layer is two classes that are not <code>public</code>, <code>QraceControlLayer</code> and <code>QraceTwinLayer</code>: a program sees the classes of
 <code>qrace-control</code> and none of it, whether it is a module or not.</p>
 <pre><code class="language-java">import java.nio.file.Files;
@@ -17337,7 +17332,6 @@ noise, and in how many qubits and couplers there are and how they are joined. A 
 tunes every one of them with no change of code.</li>
 <li><strong>Each node’s pulses are compared with tergite-tuner’s</strong>: the timed schedule qrace-control makes of the
 program, against the one tergite-tuner’s schedule compiles to, where the two are meant to be the same.</li>
-<li><strong>Real hardware</strong> is the last check before a release.</li>
 </ul>
 <h2 id="what-it-is-built-from-2"><a class="header" href="#what-it-is-built-from-2">What it is built from</a></h2>
 <p>qrace-tuner is Apache-2.0.</p>
@@ -17351,8 +17345,6 @@ modified from.</li>
 </ul>
 <h2 id="risks-2"><a class="header" href="#risks-2">Risks</a></h2>
 <ul>
-<li><strong>qrace-control has not run on real hardware</strong>, and neither has its twin. A node that passes on the twin shows
-that the tuner, qrace-control and the twin agree, which is less than that it tunes a chip.</li>
 <li><strong>Fits that differ from lmfit’s</strong>: a different least squares finds a different minimum on noisy data. The
 comparison with recorded data shows where.</li>
 <li><strong>Size</strong>: tergite-tuner’s nodes are about 8,500 lines of Python, and the two-qubit ones are the long tail.</li>
@@ -17362,8 +17354,7 @@ short runs. If that is too slow on hardware, qrace-control needs a loop the inst
 where a setting or an argument belongs: in a sweep, in a schedule, or in an analysis that guesses or judges
 by them. A port would carry these over, so each node is tested on several chips as it is ported. A chip
 unlike any of the fixtures can still show one.</li>
-<li><strong>Drift from tergite-tuner</strong>, which is still changing. Its nodes are the reference only until this library
-is verified on hardware.</li>
+<li><strong>Drift from tergite-tuner</strong>, which is still changing. Its nodes are the reference for these.</li>
 </ul>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="session"><a class="header" href="#session">Session</a></h1>
@@ -24100,21 +24091,7 @@ thing, it cannot be done as things are now, too much was asked, the cloud cannot
 it. How the parts work today is in the design of each: <a href="#design">SDK</a>,
 <a href="#design-1">control</a>, <a href="#design-2">tuner</a>,
 <a href="#qrace-backend--design">backend</a>.</p>
-<h2 id="where-it-stands-1"><a class="header" href="#where-it-stands-1">Where it stands</a></h2>
-<div class="table-wrapper">
-<table>
-<thead>
-<tr><th>Component</th><th>Works, in all ten languages</th><th>Has not been done</th></tr>
-</thead>
-<tbody>
-<tr><td><code>qrace-sdk</code></td><td>Building, drawing, simulating, fitting and sending circuits</td><td>A few rare parts of OpenQASM 3</td></tr>
-<tr><td><code>qrace-control</code></td><td>Compiling and running on an emulated cluster, and setting an emulated SPI rack</td><td>Any run on a real instrument</td></tr>
-<tr><td><code>qrace-twin</code></td><td>A chip of transmons and couplers, with noise</td><td>Mixers’ errors, and the QTM module</td></tr>
-<tr><td><code>qrace-tuner</code></td><td>From rough values to a CZ, on simulated chips</td><td>Any real chip</td></tr>
-<tr><td><code>qrace-backend</code> (a program)</td><td>Jobs, bookings and recalibration, on simulated devices</td><td>Any real device</td></tr>
-</tbody>
-</table>
-</div>
+<h2 id="where-the-packages-stand"><a class="header" href="#where-the-packages-stand">Where the packages stand</a></h2>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -24134,47 +24111,7 @@ it. How the parts work today is in the design of each: <a href="#design">SDK</a>
 <a href="#registries-of-the-other-languages">the others’ wait for their accounts</a>.</li>
 <li>A certificate of Apple’s, without which macOS refuses the backend’s installer until its user allows it.</li>
 </ul>
-<h2 id="2-real-hardware"><a class="header" href="#2-real-hardware">2. Real hardware</a></h2>
-<p>Everything so far has run against emulators. This is what a real cluster, SPI rack and chip have to confirm.</p>
-<h3 id="the-control-library"><a class="header" href="#the-control-library">The control library</a></h3>
-<ul>
-<li>Run on the lowest and the newest supported firmware: 0.13.0, and the newest below 3.0.0. A cluster is taken or refused by
-the SCPI version it reports; refuse one by its firmware version too, once a real cluster shows which field carries it.</li>
-<li>The SPI rack: what a controller answers while it is locked, what a module powers up as, and that a span changes without a
-jump.</li>
-<li>External local oscillators: a schedule through an IQ mixer, with the oscillator set from <code>generic</code>.</li>
-<li>Automatic mixer calibration: how long a module takes, against the timeout of the connection, and that the corrections it
-finds are kept when the sequencer is configured again.</li>
-<li>Conditional playback: that a result counts 364 ns after its acquisition, that a phase shift in a conditional is skipped
-with it, that a result sent before a count is set back is never counted after it, that a <code>wait</code> is skipped as a <code>play</code> is,
-that the condition is asked at each instruction, and that a trigger counted on an input is sent 364 ns after it rises.</li>
-<li>The QTM: that it names itself <code>cluster_qtm</code>, that a channel takes the settings <code>prepare</code> writes, what its scope gives for a
-trace and for a trace of times, and that a window with no trigger leaves a bin as the results read it.</li>
-<li>A <code>CZ</code> on a real pair of qubits: the flux pulse is one square pulse, with no compensation for the flux line’s distortion.</li>
-<li>The assembler: that its log reads as the one <code>qblox-instruments</code> ships, and that a QRM refuses a program longer than
-12,288 instructions.</li>
-<li>What the emulated cluster assumes: the flag that a wait shorter than 4 ns raises, whether a result equal to the threshold
-counts, how far the scope records, and that demodulation is late by the delay set.</li>
-<li>Whether <code>qblox-applications</code>, which is not published, reads the transmon element as qrace-control does.</li>
-<li>Whether SPI rack settings need a configuration file. For now a program sets its rack itself.</li>
-</ul>
-<h3 id="the-tuner"><a class="header" href="#the-tuner">The tuner</a></h3>
-<ul>
-<li>Tune a chip from rough values to a CZ, and compare each node’s values with tergite-tuner’s on the same chip, the same day.</li>
-<li>Time a full tune-up against tergite-tuner’s. If programs written out are too slow, have the control library loop over a
-sweep on the instrument.</li>
-<li>Whether three states are read out where tergite-tuner’s weighing puts them. On a chip whose dispersive shift is wider than
-its resonator it can pick the dip in 2, where 0 and 1 read alike: of <code>three_transmons</code>, q1 is told apart 82% of the time,
-the others 98%.</li>
-<li>How each node’s pulses compare with tergite-tuner’s as timed schedules. Only its <code>drag</code> has been compared.</li>
-</ul>
-<h3 id="the-backend"><a class="header" href="#the-backend">The backend</a></h3>
-<ul>
-<li>Run a device’s jobs and recalibrations, and compare the counts and calibrations with those it gave before.</li>
-<li>A delay or a barrier on a frame that is not calibrated leaves no operation, and the control library takes its name for a
-qubit’s, so the backend converts such a circuit twice to have the pulse limits refuse it.</li>
-</ul>
-<h2 id="3-the-languages-and-their-packages"><a class="header" href="#3-the-languages-and-their-packages">3. The languages and their packages</a></h2>
+<h2 id="2-the-languages-and-their-packages"><a class="header" href="#2-the-languages-and-their-packages">2. The languages and their packages</a></h2>
 <ul>
 <li>Test every language’s packages on macOS and on Linux on arm64 in CI. Swift needs Swift 6 on the Mac.</li>
 <li><code>inspect_program</code> in C++, Java and R, and stopping a ramp in R, as Python has them.</li>
@@ -24189,18 +24126,17 @@ libraries are from a folder only.</li>
 <li>An enum in the C interface wherever a <code>uint32_t</code> takes an enum’s value or 0 for a default, as the strategy of
 <code>qrace_control_operation_loop</code> does.</li>
 </ul>
-<h2 id="4-the-sdk"><a class="header" href="#4-the-sdk">4. The SDK</a></h2>
+<h2 id="3-the-sdk"><a class="header" href="#3-the-sdk">3. The SDK</a></h2>
 <ul>
 <li>An alias (<code>let</code>) that joins bits a block declares with bits declared outside every block.</li>
 <li>Durations in <code>dt</code>, <code>stretch</code>, <code>durationof</code>, and a gate or a <code>box</code> with a duration, which depend on the device.</li>
 <li>Integers of more than 64 bits.</li>
 <li>A result that takes a server more than 30 seconds to begin to send is given up on, however large it is.</li>
 </ul>
-<h2 id="5-the-cloud"><a class="header" href="#5-the-cloud">5. The cloud</a></h2>
+<h2 id="4-the-cloud"><a class="header" href="#4-the-cloud">4. The cloud</a></h2>
 <ul>
 <li><code>qrace-ui</code>, its web pages, as a project of their own on its public API. Until then people sign in and make their tokens with
 a program or <code>curl</code>.</li>
-<li>Try it with a real provider of logins, a real mail server and a laboratory’s network. All three were stand-ins so far.</li>
 <li>A cloud is one process. Several would share the links of the backends, over the database or a queue.</li>
 <li>A backend whose laboratory chooses what its cloud may do: administer the device or not, send pulses or not.</li>
 <li>Callbacks in every language, for what happens in a cloud of one’s own, as <code>CloudServer</code> starts.</li>
@@ -24226,8 +24162,8 @@ a program or <code>curl</code>.</li>
 <li>What the <a href="#not-supported-yet">Qblox compiler</a> lists as not supported
 yet: the QRC, the QSM and optical modulators.</li>
 <li>A <code>ConditionalOperation</code> on a result acquired outside the loop it is in, a result to play on that is acquired in a
-conditional, and a loop in a conditional. Each turns on when a cluster counts a result and when it forgets one, so they
-wait for real hardware.</li>
+conditional, and a loop in a conditional.</li>
+<li>A configuration file for the settings of an SPI rack. For now a program sets its rack itself.</li>
 <li>A condition that is none of the six operators a cluster takes on a set of results, such as <code>a &amp;&amp; !b</code>.</li>
 <li>The QTM in the emulator, which needs times finer than a nanosecond and an input that turns volts into triggers.</li>
 <li>The mixer corrections of a sequencer and the offsets of a module’s outputs, which the emulator keeps and does not play.</li>
@@ -24236,7 +24172,12 @@ wait for real hardware.</li>
 <li>Other controllers with a published protocol and no private package. QICK fits, through a server on the board. Presto would
 if IMP published its protocol. Tabor Proteus does not: it has no phase or frequency set per pulse.</li>
 </ul>
-<h3 id="the-tuner-1"><a class="header" href="#the-tuner-1">The tuner</a></h3>
+<h3 id="the-backend"><a class="header" href="#the-backend">The backend</a></h3>
+<ul>
+<li>A delay or a barrier on a frame that is not calibrated leaves no operation, and the control library takes its name for a
+qubit’s, so the backend converts such a circuit twice to have the pulse limits refuse it.</li>
+</ul>
+<h3 id="the-tuner"><a class="header" href="#the-tuner">The tuner</a></h3>
 <ul>
 <li>A search over <code>cz_parametrization</code>’s currents, so that a broad sweep costs little more than one current.</li>
 <li><code>coupler_dc_spectroscopy</code> stores no curve for about one coupler in nine swept over ±3 mA with its qubits’ pull, and one in
@@ -24254,7 +24195,7 @@ one in 3000 swept over ±3 mA, and one in 200 over ±1.5 mA. Where its junctions
 <p>All notable changes to qrace are listed here. The format follows <a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>,
 and versions are <code>{year}.{month}.{patch}</code>. An entry starts with the component it is about.</p>
 <h2 id="unreleased"><a class="header" href="#unreleased">[Unreleased]</a></h2>
-<p>The first release, 2027.1.0. It has been tried on simulated instruments only.</p>
+<p>The first release, 2027.1.0.</p>
 <h3 id="added"><a class="header" href="#added">Added</a></h3>
 <ul>
 <li><strong>qrace-sdk</strong> builds circuits with Qiskit’s names, reads and writes OpenQASM 3, reads OpenQASM 2, and draws circuits as

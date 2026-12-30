@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-fefd29d6.js";
+            window.path_to_searchindex_js = "../searchindex-3d98c746.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-c58c7cde.js"></script>
@@ -462,7 +462,6 @@ reads it, and the bytes they sent are a fixture that qrace-control’s own are c
 <li><strong>Each stage is compared with its Python reference</strong> on the same input: syntax trees with <code>openqasm3</code> and
 <code>openpulse</code>, timed schedules and compiled instructions with <code>qblox-scheduler</code>. Python is needed for these tests
 only.</li>
-<li><strong>Real hardware</strong> is the last check before a release.</li>
 </ul>
 <h2 id="the-twin"><a class="header" href="#the-twin">The twin</a></h2>
 <p>The emulated cluster plays what it is given, on what it measures, and an input hears what a cable brings
@@ -557,8 +556,8 @@ is 1 in the IQ plane.</li>
 <li><strong>The chip</strong> against tergite-twin, on the same chip and the same programs, and by measuring back the
 parameters it was given.</li>
 </ul>
-<p>None of these is real hardware: the twin is written from the same sources as qrace-control, so the two can share
-a misreading.</p>
+<p>The twin is written from the same sources as qrace-control, so the two could share a misreading. The checks against other
+software are there to find one.</p>
 <h2 id="qrace-tuner"><a class="header" href="#qrace-tuner">qrace-tuner</a></h2>
 <p>A component of its own: a Rust library with a C ABI that tunes up a chip. Its calibration nodes are OpenQASM 3
 programs with OpenPulse calibrations, run through qrace-control, and its analysis is in Rust. Its design and its

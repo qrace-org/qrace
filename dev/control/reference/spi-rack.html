@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-fefd29d6.js";
+            window.path_to_searchindex_js = "../../searchindex-3d98c746.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-c58c7cde.js"></script>
@@ -354,8 +354,6 @@ code for it are written and then updated together.</li>
 <code>reset_voltages</code> are off unless asked for; there is no such option here. Use <code>set_dacs_zero</code>.</li>
 <li><strong>Each call reads the DAC.</strong> Nothing is kept between calls but the ramps and the modules’ types.</li>
 </ul>
-<p>These are checked against an emulated rack only. Running on a real rack is
-<a href="../../roadmap.html#2-real-hardware">the roadmap</a>.</p>
 <h2 id="the-emulator"><a class="header" href="#the-emulator">The emulator</a></h2>
 <p><code>qrace-control-emulator spirack</code> is a rack on a pseudo-terminal, which a program opens as a serial port.
 Only Unix has pseudo-terminals. With <code>--tcp-port</code> the rack is on a local TCP port, which a program

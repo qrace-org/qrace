@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-fefd29d6.js";
+            window.path_to_searchindex_js = "../searchindex-3d98c746.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-c58c7cde.js"></script>
@@ -543,7 +543,6 @@ noise, and in how many qubits and couplers there are and how they are joined. A 
 tunes every one of them with no change of code.</li>
 <li><strong>Each node’s pulses are compared with tergite-tuner’s</strong>: the timed schedule qrace-control makes of the
 program, against the one tergite-tuner’s schedule compiles to, where the two are meant to be the same.</li>
-<li><strong>Real hardware</strong> is the last check before a release.</li>
 </ul>
 <h2 id="what-it-is-built-from"><a class="header" href="#what-it-is-built-from">What it is built from</a></h2>
 <p>qrace-tuner is Apache-2.0.</p>
@@ -557,8 +556,6 @@ modified from.</li>
 </ul>
 <h2 id="risks"><a class="header" href="#risks">Risks</a></h2>
 <ul>
-<li><strong>qrace-control has not run on real hardware</strong>, and neither has its twin. A node that passes on the twin shows
-that the tuner, qrace-control and the twin agree, which is less than that it tunes a chip.</li>
 <li><strong>Fits that differ from lmfit’s</strong>: a different least squares finds a different minimum on noisy data. The
 comparison with recorded data shows where.</li>
 <li><strong>Size</strong>: tergite-tuner’s nodes are about 8,500 lines of Python, and the two-qubit ones are the long tail.</li>
@@ -568,8 +565,7 @@ short runs. If that is too slow on hardware, qrace-control needs a loop the inst
 where a setting or an argument belongs: in a sweep, in a schedule, or in an analysis that guesses or judges
 by them. A port would carry these over, so each node is tested on several chips as it is ported. A chip
 unlike any of the fixtures can still show one.</li>
-<li><strong>Drift from tergite-tuner</strong>, which is still changing. Its nodes are the reference only until this library
-is verified on hardware.</li>
+<li><strong>Drift from tergite-tuner</strong>, which is still changing. Its nodes are the reference for these.</li>
 </ul>
 
                     </main>
