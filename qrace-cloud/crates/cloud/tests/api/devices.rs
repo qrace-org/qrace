@@ -45,7 +45,10 @@ async fn a_device_is_what_its_backend_tells_and_online_while_it_has_a_link() {
     let mut events = Socket::open(address, "ws", "loke").await.unwrap();
     let reply = events.tell("initialized", describe_device("loke")).await;
     assert_eq!(reply["status"], "success");
-    let before = ada.get(LOKE).await.json();
+    let before = ada.get(LOKE).await;
+    // A strict reader takes no field twice, and the backend has a word for this one too.
+    assert_eq!(before.body.matches("\"is_online\"").count(), 1);
+    let before = before.json();
     let link = Socket::open(address, "links", "loke").await.unwrap();
     let linked = wait_for(&ada, true).await;
     link.close().await;

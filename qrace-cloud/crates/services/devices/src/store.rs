@@ -37,6 +37,9 @@ pub struct DeviceConfig {
     pub public_key: PathBuf,
 }
 
+/// The fields of [`Device`] that the cloud decides, whatever the backend says of them.
+const OWN_FIELDS: [&str; 3] = ["is_online", "last_online", "is_switched_off"];
+
 /// A device.
 #[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
 pub struct Device {
@@ -221,7 +224,10 @@ impl Devices {
 }
 
 fn read_device(row: &AnyRow, is_linked: impl Fn(&str) -> bool) -> Result<Device, DeviceError> {
-    let properties: Properties = read_json(row.try_get("properties")?)?;
+    let mut properties: Properties = read_json(row.try_get("properties")?)?;
+    for name in OWN_FIELDS {
+        properties.others.remove(name);
+    }
     let is_switched_off = row.try_get::<i64, _>("is_switched_off")? != 0;
     let is_online = !is_switched_off && is_linked(&properties.name);
     let last_online: Option<i64> = row.try_get("last_online_at")?;
