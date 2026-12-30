@@ -1,4 +1,4 @@
-# qrace
+# <img src="docs/src/logo.svg" width="40" align="absmiddle" alt=""> qrace
 
 Software for running a quantum computer, from a circuit in your program to the pulses on the chip and back to the counts.
 

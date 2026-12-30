@@ -165,6 +165,7 @@ uv run --project tools tools/check_capabilities.py --write   # and lists again w
 - **Links** name the file they lead to, as GitHub follows them. `tools/book/prepare.py` makes them links of the site.
 - **Drawings** are written in Python, in `tools/drawings`, and never by hand. Show one with
   `![what it shows](drawings/name.svg)` on a line of its own.
+- **The logo** is `docs/src/logo.svg`. The README and the site use that one file.
 - **The tutorial's commands are run by a test**, `tools/installed/check.sh`: the blocks marked `shell` are run, and those
   marked `text` are only shown.
 - **`docs/publish.sh <version>`** adds the built book to the site as a version. Those before it stay, and the menu leads to

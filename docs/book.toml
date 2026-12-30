@@ -13,7 +13,7 @@ command = "python3 ../tools/book/prepare.py"
 before = ["links"]
 
 [output.html]
-additional-css = ["theme/languages.css", "theme/drawings.css", "theme/versions.css"]
+additional-css = ["theme/languages.css", "theme/drawings.css", "theme/versions.css", "theme/logo.css"]
 additional-js = ["theme/languages.js", "theme/versions.js"]
 git-repository-url = "https://github.com/qrace-org/qrace"
 
