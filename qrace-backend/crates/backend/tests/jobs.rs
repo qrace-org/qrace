@@ -821,6 +821,36 @@ async fn booker_job_longer_than_the_time_left_fails() {
 }
 
 #[tokio::test]
+async fn a_job_cancelled_while_it_runs_tells_how_long_it_ran() {
+    let (api, mut worker, users) = with_worker(1).await;
+    let job_id = submit_timed(&api, &users[0], 0.5).await;
+    worker.run_one().await;
+    let cancel = async {
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        cancel_as(&api, &job_id, &mss_user(&users[0]), "enough").await
+    };
+    let ((), response) = tokio::join!(worker.run_one(), cancel);
+    assert_eq!(response.status, 200, "{}", response.json());
+
+    // from the API as it was cancelled and from the worker once it had run, whichever arrives first
+    let updates = job_updates(&api);
+    let cancelled = updates
+        .iter()
+        .filter(|update| update["status"] == "cancelled");
+    let durations: Vec<_> = cancelled
+        .map(|update| update["actual_duration"].as_f64())
+        .collect();
+    assert_eq!(durations.len(), 2, "{updates:?}");
+    assert!(durations.contains(&None), "{durations:?}");
+    assert!(
+        durations.iter().flatten().all(|seconds| *seconds >= 0.5),
+        "{durations:?}"
+    );
+    worker.run().await;
+    assert_eq!(job(&api, &job_id).await.status, JobStatus::Cancelled);
+}
+
+#[tokio::test]
 async fn others_jobs_run_once_a_booker_whose_execution_failed_is_idle() {
     let (api, mut worker, users) = with_worker(2).await;
     assert_eq!(api.book(&users[0], 0.0, 60.0).await.status, 200);

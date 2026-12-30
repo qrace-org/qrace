@@ -250,6 +250,9 @@ async fn execute_job(
             .await??
     };
     if store_of(device).get_one(&job_id).await?.status == JobStatus::Cancelled {
+        // the device ran it all the same, and its project pays for the time
+        let job = update_job_stage(&store_of(device), &job_id, Stage::PstProcQ).await?;
+        updates::send(&device.db, &device.mss, &job).await?;
         return Err(TaskError::Cancelled);
     }
     tracing::info!("Job executed successfully");
