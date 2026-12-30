@@ -150,7 +150,8 @@ status_error!(
     forbidden => FORBIDDEN,
     not_found => NOT_FOUND,
     conflict => CONFLICT,
-    unprocessable => UNPROCESSABLE_ENTITY
+    unprocessable => UNPROCESSABLE_ENTITY,
+    too_many_requests => TOO_MANY_REQUESTS
 );
 
 /// The body of an error

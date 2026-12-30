@@ -13,6 +13,7 @@
 //! The jobs: their upload, status, cancellation and removal
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use qrace_backend_access::Claims;
 use qrace_backend_access::clients::Client;
@@ -29,7 +30,9 @@ use crate::http::middleware::auth::{
     Caller, check_online, decode_token_claims, get_accessible_job, is_from_client,
     read_bearer_token, verify_caller, verify_client, verify_job_claims, verify_mss_user,
 };
-use crate::http::reply::{ApiError, Reply, bad_request, forbidden, model, success};
+use crate::http::reply::{
+    ApiError, Reply, bad_request, forbidden, model, success, too_many_requests,
+};
 use crate::http::request::Request;
 use crate::http::request::body::{self, Fields, Query};
 use crate::http::request::multipart::{FormValue, read_form};
@@ -48,6 +51,8 @@ pub(super) const ROUTES: &[Route] = routes![
 
 const PAGE_SIZE: i64 = 100;
 const MAX_PAGE_SIZE: i64 = 1000;
+/// How long a check may take, its wait included: a cloud waits for 20 seconds
+const MAX_CHECK_TIME: Duration = Duration::from_secs(15);
 const STATUSES: &str = "'pending', 'executing', 'failed', 'successful' or 'cancelled'";
 
 /// A page of the user's jobs
@@ -91,7 +96,8 @@ async fn submit_job(api: &Api, device: &Device, request: &Request) -> Result<Rep
     model(&job)
 }
 
-/// Finds what is wrong with circuits, as an upload does, and makes no job of them
+/// Finds what is wrong with circuits, as an upload does, and makes no job of them. Once nobody waits
+/// for the answer, the check ends too
 async fn check_job(api: &Api, device: &Device, request: &Request) -> Result<Reply, ApiError> {
     let client = find_client(device, request).await?;
     if client.is_none() {
@@ -102,11 +108,22 @@ async fn check_job(api: &Api, device: &Device, request: &Request) -> Result<Repl
     let is_pulse_allowed =
         client.map_or(file.is_pulse_allowed, |(client, _)| client.is_pulse_allowed);
     let config = Arc::clone(&device.backend_config);
-    let errors = api
-        .checks
-        .run(move || find_faults(&config, &file.params, is_pulse_allowed))
-        .await
-        .map_err(|error| ApiError::Internal(error.to_string()))?;
+    let refuse_check =
+        || too_many_requests("the device has too many circuits to check now: try again soon");
+    let place = Arc::clone(&api.check_places).try_acquire_owned();
+    let place = place.map_err(|_| refuse_check())?;
+    let waiting = Arc::new(());
+    let waiter = Arc::downgrade(&waiting);
+    let check = api.checks.run(move || {
+        let _place = place;
+        let is_wanted = || waiter.strong_count() > 0;
+        find_faults(&config, &file.params, is_pulse_allowed, is_wanted)
+    });
+    let checked = tokio::time::timeout(MAX_CHECK_TIME, check).await;
+    drop(waiting);
+    let errors = checked
+        .map_err(|_| refuse_check())?
+        .map_err(|error| ApiError::Internal(error.to_string()))??;
     let faults = errors.into_iter().map(Fault::from_error);
     model(&Faults {
         faults: faults.collect::<Result<_, _>>()?,

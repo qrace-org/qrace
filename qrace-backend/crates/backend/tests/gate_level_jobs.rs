@@ -144,6 +144,28 @@ async fn a_check_refuses_what_an_upload_does_of_pulses() {
 }
 
 #[tokio::test]
+async fn few_checks_wait_for_another() {
+    let api = TestApi::of(SYSTEM).await;
+    api.publish().await;
+    let user = api.new_user().await;
+    let long = "for int i in [1:30000] { rz(1.0) $0; }\nc[0] = measure $0;";
+    let file = json!({"params": params(&[circuit("long", long, 1)])});
+
+    let users: Vec<_> = (0..20).map(|_| mss_user(&user)).collect();
+    let checks = users
+        .iter()
+        .map(|from| api.json("/jobs/check", from, &file));
+    let answers = futures_util::future::join_all(checks).await;
+    let after = api.json("/jobs/check", &mss_user(&user), &file).await;
+
+    let count = |status: u16| answers.iter().filter(|one| one.status == status).count();
+    let (taken, refused) = (count(200), count(429));
+    assert!(taken >= 8 && refused > 0, "{taken} and {refused}");
+    assert_eq!(taken + refused, 20);
+    assert_eq!(after.status, 200);
+}
+
+#[tokio::test]
 async fn a_check_is_refused_to_a_stranger_without_circuits_and_while_the_device_is_off() {
     let api = TestApi::of(SYSTEM).await;
     api.publish().await;

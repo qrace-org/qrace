@@ -81,6 +81,9 @@ pub struct ReadCircuit {
     /// why it cannot run although it was read, for the device's limits to refuse in their words
     /// first; none if it can
     pub refusal: Option<String>,
+    /// how many operations it was read as, its loops written out
+    #[serde(skip)]
+    pub num_operations: u64,
 }
 
 /// Refuses a job of more traces than it may record
@@ -309,7 +312,9 @@ impl ReadingContext {
             .map_err(|error| to_circuit_error(&error, summary))?;
 
         let mut uses = Uses::default();
+        let mut num_operations = 0;
         for timed_operation in timed.get_leaf_operations() {
+            num_operations += 1;
             uses.add(&timed_operation.operation, self.dt)?;
         }
         if let Some(missing) = missing_frame {
@@ -337,6 +342,7 @@ impl ReadingContext {
             needs: uses.needs.into_iter().collect(),
             frames: uses.frames.into_iter().collect(),
             refusal: None,
+            num_operations,
         })
     }
 }
@@ -633,6 +639,7 @@ fn get_refused_setting(
         needs: Vec::new(),
         frames: vec![frame.to_owned()],
         refusal: Some(format!("qrace-control refuses the circuit: {reason}")),
+        num_operations: MAX_OPERATIONS,
     }
 }
 
