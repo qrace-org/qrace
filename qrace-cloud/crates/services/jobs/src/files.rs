@@ -99,7 +99,10 @@ impl JobFiles {
     ///
     /// Fails if one is there and cannot be removed.
     pub async fn remove(&self, job_id: &str) -> Result<(), JobError> {
-        for path in [self.circuits_of(job_id), self.data_of(job_id)] {
+        let whole = [self.circuits_of(job_id), self.data_of(job_id)];
+        // What broke off while it was written.
+        let parts = whole.each_ref().map(|path| path.with_extension("part"));
+        for path in whole.into_iter().chain(parts) {
             match fs::remove_file(path).await {
                 Err(error) if error.kind() != ErrorKind::NotFound => return Err(error.into()),
                 _ => {}

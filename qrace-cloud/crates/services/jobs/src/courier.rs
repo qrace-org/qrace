@@ -201,6 +201,16 @@ impl Courier {
         self.files.remove(&job.id).await
     }
 
+    /// Deletes a job and its files here, whatever becomes of it at its device.
+    ///
+    /// # Errors
+    ///
+    /// Fails if a file cannot be removed, and the job is there then to try again.
+    pub async fn forget(&self, job_id: &str) -> Result<(), JobError> {
+        self.files.remove(job_id).await?;
+        self.jobs.delete(job_id).await
+    }
+
     /// Sends what waits for a device, asks after what it is silent about, and fetches what it measured.
     async fn do_round(&self, device: &str) -> Result<(), JobError> {
         for job_id in self.jobs.find_waiting(device).await? {

@@ -30,6 +30,7 @@ async fn nothing_of_anyone_is_shown_to_a_stranger() {
         "/auth/{provider}/login",
         "/auth/{provider}/callback",
         "/public-key",
+        "/privacy",
     ];
     let mut count = 0;
     for (path, methods) in description["paths"].as_object().unwrap() {

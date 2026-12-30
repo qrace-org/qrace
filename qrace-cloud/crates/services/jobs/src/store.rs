@@ -393,6 +393,34 @@ impl Jobs {
         Ok(ids)
     }
 
+    /// The jobs that ended, and have not changed since a time.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the database does.
+    pub async fn find_ended(&self, before: DateTime<Utc>) -> Result<Vec<String>, JobError> {
+        let statement = format!(
+            "SELECT id FROM jobs WHERE updated_at < $1 AND NOT ({HAS_NOT_ENDED}) ORDER BY updated_at, id"
+        );
+        Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(statement))
+            .bind(to_millis(before))
+            .fetch_all(self.db.pool())
+            .await?)
+    }
+
+    /// The jobs of a user.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the database does.
+    pub async fn find_of_user(&self, user_id: &str) -> Result<Vec<String>, JobError> {
+        let statement = "SELECT id FROM jobs WHERE user_id = $1 ORDER BY created_at, id";
+        Ok(sqlx::query_scalar(statement)
+            .bind(user_id)
+            .fetch_all(self.db.pool())
+            .await?)
+    }
+
     /// Deletes the jobs whose circuits never came, and fails those whose device never did.
     ///
     /// # Errors

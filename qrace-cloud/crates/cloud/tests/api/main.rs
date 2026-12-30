@@ -19,6 +19,7 @@ mod jobs;
 mod logins;
 mod openapi;
 mod operator;
+mod privacy;
 mod requests;
 mod server;
 mod strangers;

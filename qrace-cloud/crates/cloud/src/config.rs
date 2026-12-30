@@ -18,8 +18,9 @@ use std::path::{Path, PathBuf};
 use qrace_cloud_accounts::login::ProviderConfig;
 use qrace_cloud_devices::DeviceConfig;
 use qrace_cloud_notices::MailConfig;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use url::Url;
+use utoipa::ToSchema;
 
 /// How a cloud is set up, as its file `cloud.toml` says.
 #[derive(Debug, Clone, Deserialize)]
@@ -37,6 +38,10 @@ pub struct Config {
     pub accounts: Accounts,
     #[serde(default)]
     pub limits: Limits,
+    #[serde(default)]
+    pub privacy: Privacy,
+    #[serde(default)]
+    pub retention: Retention,
     /// The server that sends its mail. Without one it sends none.
     pub mail: Option<MailConfig>,
 }
@@ -104,6 +109,41 @@ pub struct Limits {
     pub open_jobs_per_project: u32,
 }
 
+/// Who is responsible for what the cloud holds about people. The law of many countries has them told.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct Privacy {
+    /// Who runs the cloud, such as `The Lab, 1 Street, Town`.
+    pub controller: Option<String>,
+    /// Whom to ask about it, such as an email.
+    pub contact: Option<String>,
+    /// Where their whole policy is.
+    pub policy_url: Option<Url>,
+}
+
+/// How many days the cloud keeps things. What has no number is kept until someone deletes it.
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
+#[serde(deny_unknown_fields, default)]
+pub struct Retention {
+    /// An account that nobody uses, with its jobs. Not that of an administrator.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unused_account_days: Option<u32>,
+    /// How long before that its user is told.
+    pub warning_days: u32,
+    /// A job that has ended, with what it measured.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub job_days: Option<u32>,
+    /// A request that is decided.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub request_days: Option<u32>,
+    /// A notice.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notice_days: Option<u32>,
+    /// The line that says who changed something.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub audit_days: Option<u32>,
+}
+
 /// Why a configuration cannot be used.
 #[derive(Debug, thiserror::Error)]
 pub enum ConfigError {
@@ -116,6 +156,10 @@ pub enum ConfigError {
          let server.address be one of this machine only, or put a proxy with a certificate in front and name its URL"
     )]
     Unencrypted(Url),
+    #[error(
+        "retention: a user is told {0} days before, so an account, and a notice, is kept for longer"
+    )]
+    TooShort(u32),
 }
 
 impl Config {
@@ -134,12 +178,21 @@ impl Config {
     ///
     /// # Errors
     ///
-    /// Fails if a setting is unknown, missing or of another kind, or if the cloud would serve others without encryption.
+    /// Fails if a setting is unknown, missing or of another kind, if the cloud would serve others without encryption, or if it
+    /// would delete an account before its user was told.
     pub fn parse(text: &str) -> Result<Self, ConfigError> {
         let config: Self = toml::from_str(text)?;
         let server = &config.server;
         if server.url.scheme() != "https" && !server.address.ip().is_loopback() {
             return Err(ConfigError::Unencrypted(server.url.clone()));
+        }
+        let retention = &config.retention;
+        let warning_days = retention.warning_days;
+        let is_too_short = |days: Option<u32>| days.is_some_and(|days| days <= warning_days);
+        if retention.unused_account_days.is_some()
+            && (is_too_short(retention.unused_account_days) || is_too_short(retention.notice_days))
+        {
+            return Err(ConfigError::TooShort(warning_days));
         }
         Ok(config)
     }
@@ -153,6 +206,19 @@ impl Default for Accounts {
             low_qpu_seconds: 60.0,
             session_hours: 24 * 7,
             max_token_days: 365,
+        }
+    }
+}
+
+impl Default for Retention {
+    fn default() -> Self {
+        Self {
+            unused_account_days: None,
+            warning_days: 30,
+            job_days: None,
+            request_days: Some(365),
+            notice_days: Some(90),
+            audit_days: Some(365),
         }
     }
 }
@@ -210,6 +276,24 @@ mod tests {
     }
 
     #[test]
+    fn nobody_is_forgotten_without_being_told() {
+        let with = |retention: &str| {
+            parse(&format!(
+                "url = \"http://127.0.0.1\"\n[retention]\n{retention}"
+            ))
+        };
+
+        assert!(with("unused_account_days = 365").is_ok());
+        for retention in [
+            "unused_account_days = 30",
+            "unused_account_days = 365\nnotice_days = 10",
+        ] {
+            let error = with(retention).unwrap_err();
+            assert!(matches!(error, ConfigError::TooShort(30)), "{error}");
+        }
+    }
+
+    #[test]
     fn the_example_has_the_defaults() {
         let config = Config::parse(include_str!("../../../examples/cloud.toml")).unwrap();
 
@@ -217,6 +301,10 @@ mod tests {
         assert_eq!(
             format!("{:?}", config.limits),
             format!("{:?}", Limits::default())
+        );
+        assert_eq!(
+            format!("{:?}", config.retention),
+            format!("{:?}", Retention::default())
         );
         let accounts = Accounts {
             admins: Vec::new(),

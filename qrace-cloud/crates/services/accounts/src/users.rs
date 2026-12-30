@@ -191,10 +191,7 @@ impl Users {
     /// Fails if there is no such user, or if no active administrator would be left.
     pub async fn change(&self, id: &str, change: &UserChange) -> Result<User, AccountError> {
         let mut transaction = self.db.begin().await?;
-        // Changes no one, but another who takes the right from an administrator now waits.
-        sqlx::query("UPDATE users SET is_admin = 1 WHERE is_admin = 1")
-            .execute(&mut *transaction)
-            .await?;
+        lock_admins(&mut transaction).await?;
         let changed = sqlx::query(
             "UPDATE users SET is_admin = COALESCE($1, is_admin), is_active = COALESCE($2, is_active) WHERE id = $3",
         )
@@ -206,17 +203,27 @@ impl Users {
         if changed.rows_affected() == 0 {
             return Err(AccountError::NotFound("user"));
         }
-        let admins: i64 =
-            sqlx::query_scalar("SELECT COUNT(*) FROM users WHERE is_admin = 1 AND is_active = 1")
-                .fetch_one(&mut *transaction)
-                .await?;
-        if admins == 0 {
-            return Err(AccountError::Conflict(
-                "a cloud needs an administrator, and this is its last".to_owned(),
-            ));
-        }
+        check_admin_is_left(&mut transaction).await?;
         transaction.commit().await?;
         self.get(id).await
+    }
+
+    /// The providers that a user signs in with, and who they are there.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the database does.
+    pub async fn list_logins(&self, id: &str) -> Result<Vec<(String, String)>, AccountError> {
+        let statement =
+            "SELECT provider, subject FROM logins WHERE user_id = $1 ORDER BY provider, subject";
+        let rows = sqlx::query(statement)
+            .bind(id)
+            .fetch_all(self.db.pool())
+            .await?;
+        Ok(rows
+            .iter()
+            .map(|row| Ok((row.try_get("provider")?, row.try_get("subject")?)))
+            .collect::<Result<_, sqlx::Error>>()?)
     }
 
     /// Makes administrators of the users with these emails who have signed in. It takes the right from no one.
@@ -250,6 +257,32 @@ impl Users {
             .await?;
         Ok(())
     }
+}
+
+/// Has another transaction that takes the right from an administrator wait until this one ends.
+pub(crate) async fn lock_admins(
+    transaction: &mut Transaction<'static, Any>,
+) -> Result<(), AccountError> {
+    sqlx::query("UPDATE users SET is_admin = 1 WHERE is_admin = 1")
+        .execute(&mut **transaction)
+        .await?;
+    Ok(())
+}
+
+/// Refuses what would leave a cloud without an administrator.
+pub(crate) async fn check_admin_is_left(
+    transaction: &mut Transaction<'static, Any>,
+) -> Result<(), AccountError> {
+    let count: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM users WHERE is_admin = 1 AND is_active = 1")
+            .fetch_one(&mut **transaction)
+            .await?;
+    if count == 0 {
+        return Err(AccountError::Conflict(
+            "a cloud needs an administrator, and this is its last".to_owned(),
+        ));
+    }
+    Ok(())
 }
 
 /// The id of the user with an email in lower case, who is made if there is none.

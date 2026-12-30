@@ -20,10 +20,12 @@ mod caller;
 mod cookies;
 mod devices;
 mod events;
+mod forgetting;
 mod health;
 mod jobs;
 mod notices;
 mod page;
+mod privacy;
 mod projects;
 mod requests;
 mod telling;
@@ -47,7 +49,9 @@ use chrono::{TimeDelta, Utc};
 use cookies::Cookies;
 use events::Watchers;
 use qrace_cloud_accounts::login::Logins;
-use qrace_cloud_accounts::{AccountError, Projects, Requests, Sessions, Tokens, User, Users};
+use qrace_cloud_accounts::{
+    AccountError, Erasures, Projects, Requests, Sessions, Tokens, User, Users,
+};
 use qrace_cloud_db::time::to_millis;
 use qrace_cloud_db::{Db, DbError};
 use qrace_cloud_devices::{CloudKey, Devices, Handshakes, KeyError, Links};
@@ -111,6 +115,7 @@ struct Shared {
     logins: Logins,
     sessions: Sessions,
     users: Users,
+    erasures: Erasures,
     projects: Projects,
     tokens: Tokens,
     devices: Devices,
@@ -163,10 +168,15 @@ struct Description;
 impl Shared {
     /// Writes down who did what.
     async fn note(&self, user: &User, action: &str, subject: &str) -> Result<(), DbError> {
+        self.note_of(&user.id, action, subject).await
+    }
+
+    /// Writes down who did what, by the id of a user or as the cloud itself.
+    async fn note_of(&self, actor: &str, action: &str, subject: &str) -> Result<(), DbError> {
         sqlx::query("INSERT INTO audit (id, happened_at, actor, action, subject) VALUES ($1, $2, $3, $4, $5)")
             .bind(Uuid::new_v4().to_string())
             .bind(to_millis(Utc::now()))
-            .bind(&user.id)
+            .bind(actor)
             .bind(action)
             .bind(subject)
             .execute(self.db.pool())
@@ -217,6 +227,7 @@ impl Cloud {
                 TimeDelta::hours(config.accounts.session_hours.into()),
             ),
             users,
+            erasures: Erasures::new(db.clone()),
             projects: Projects::new(db.clone()),
             tokens: Tokens::new(db.clone()),
             devices: Devices::new(db.clone(), &config.devices),
@@ -236,6 +247,13 @@ impl Cloud {
         Ok(Self {
             shared: Arc::new(shared),
         })
+    }
+
+    /// Does once what a cloud that is served does every hour: it forgets what has ended, or is too old to be kept.
+    ///
+    /// What fails is logged, and is done the next time.
+    pub async fn clean_up(&self) {
+        clean_up(&self.shared).await;
     }
 
     /// All that a cloud answers, for a server of one's own. The server has to say where each request is from, as
@@ -293,7 +311,7 @@ impl Cloud {
             .router()
             .into_make_service_with_connect_info::<SocketAddr>();
         let chores = [
-            tokio::spawn(clean_up(self.shared.clone())),
+            tokio::spawn(clean_up_hourly(self.shared.clone())),
             tokio::spawn(tell_of_time(self.shared.clone())),
             tokio::spawn(send_mail(self.shared.clone())),
         ];
@@ -331,9 +349,11 @@ fn list_routes() -> OpenApiRouter<Arc<Shared>> {
         .routes(routes!(auth::begin_login))
         .routes(routes!(auth::finish_login))
         .routes(routes!(auth::log_out))
-        .routes(routes!(users::get_me))
+        .routes(routes!(users::get_me, privacy::delete_me))
         .routes(routes!(users::list_users))
-        .routes(routes!(users::change_user))
+        .routes(routes!(users::change_user, privacy::delete_user))
+        .routes(routes!(privacy::get_privacy))
+        .routes(routes!(privacy::get_my_data))
         .routes(routes!(projects::list_projects, projects::create_project))
         .routes(routes!(
             projects::get_project,
@@ -388,17 +408,25 @@ fn limit_time(seconds: u64) -> TimeoutLayer {
     TimeoutLayer::with_status_code(StatusCode::REQUEST_TIMEOUT, Duration::from_secs(seconds))
 }
 
-/// Forgets what has ended, from time to time.
-async fn clean_up(shared: Arc<Shared>) {
+/// Forgets what has ended or is too old, from time to time.
+async fn clean_up_hourly(shared: Arc<Shared>) {
     let mut times = tokio::time::interval(CLEANING_INTERVAL);
     loop {
         times.tick().await;
-        if let Err(error) = shared.sessions.forget_ended().await {
-            tracing::error!("what has ended is not cleaned up: {error}");
-        }
-        if let Err(error) = shared.jobs.give_up_on_old(MAX_AWAITED, MAX_WAITING).await {
-            tracing::error!("old jobs are not cleaned up: {error}");
-        }
+        clean_up(&shared).await;
+    }
+}
+
+/// Forgets what has ended or is too old. A fault is logged, and holds up nothing else.
+async fn clean_up(shared: &Arc<Shared>) {
+    if let Err(error) = shared.sessions.forget_ended().await {
+        tracing::error!("what has ended is not cleaned up: {error}");
+    }
+    if let Err(error) = shared.jobs.give_up_on_old(MAX_AWAITED, MAX_WAITING).await {
+        tracing::error!("old jobs are not cleaned up: {error}");
+    }
+    if let Err(error) = shared.forget_old().await {
+        tracing::error!("what is too old is not forgotten: {error}");
     }
 }
 

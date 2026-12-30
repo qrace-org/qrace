@@ -40,6 +40,7 @@ const CLIENT: ([u8; 4], u16) = ([203, 0, 113, 7], 50000);
 /// A cloud with a database of its own, which goes with it.
 pub struct TestCloud {
     pub config: Config,
+    pub cloud: Cloud,
     router: Router,
     folder: TempDir,
     database: TestDatabase,
@@ -77,6 +78,7 @@ impl TestCloud {
             .layer(MockConnectInfo(SocketAddr::from(CLIENT)));
         Self {
             config,
+            cloud,
             router,
             folder,
             database,

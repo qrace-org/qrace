@@ -115,7 +115,7 @@ pub struct Which {
 
 impl Shared {
     /// A job as people see it.
-    fn show(&self, job: qrace_cloud_jobs::Job) -> Job {
+    pub fn show(&self, job: qrace_cloud_jobs::Job) -> Job {
         let reason_if = |status| job.reason.clone().filter(|_| job.status == status);
         let has_data = matches!(job.data, Data::Remote | Data::Kept);
         Job {

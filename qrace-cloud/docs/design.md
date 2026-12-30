@@ -91,6 +91,22 @@ A mail waits in the database until the server takes it. One that it does not tak
 A page that is open need not ask again and again: `/api/v1/events` tells what has changed, as server-sent events. An event says
 only what to ask for again, so nothing is shown there that the one who listens may not see.
 
+## Privacy
+
+The cloud says at `/api/v1/privacy` who is responsible for what it holds about people, and how long it holds it. A user gets
+all of it about themselves at `/api/v1/me/data`, and deletes it with `DELETE /api/v1/me`, in a browser only. An administrator
+can delete a user too.
+
+Who is deleted is shut out first. Then go their jobs with the files, the project that is only theirs, and all else that has
+their name. Each device is asked to forget them as well: it cancels their jobs that have not ended and deletes their bookings
+to come. A device that is offline is asked when it is back. Whatever breaks off is done again within the hour.
+
+The owner of a project that others may need gives it to another member first, and the last administrator stays. What was
+changed and by which id stays in the table `audit` for its time, where the id leads to nobody any more.
+
+An operator chooses how long the cloud keeps things: [accounts that nobody uses](configuration.md#privacy), jobs, requests,
+notices and the audit.
+
 ## Safe on the open internet
 
 - **Encrypted, or on one machine only.** A cloud whose address is without `https` refuses to listen to other machines. A

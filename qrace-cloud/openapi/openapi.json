@@ -1733,6 +1733,75 @@
             }
           }
         }
+      },
+      "delete": {
+        "tags": [
+          "privacy"
+        ],
+        "summary": "Deletes oneself, with one's jobs and what they measured, for good. In a browser only.",
+        "description": "One's bookings go too, and jobs that run are cancelled, as soon as each device is online. Who owns a project that is not\nonly theirs gives it to another member first, or deletes it.",
+        "operationId": "delete_me",
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/data": {
+      "get": {
+        "tags": [
+          "privacy"
+        ],
+        "summary": "Gets all that the cloud holds about oneself. The bookings of a device are with the device.",
+        "operationId": "get_my_data",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalData"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/me/mail": {
@@ -2015,6 +2084,26 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/privacy": {
+      "get": {
+        "tags": [
+          "privacy"
+        ],
+        "summary": "Says who is responsible for what the cloud holds about people, and how long it holds it.",
+        "operationId": "get_privacy",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivacyInfo"
                 }
               }
             }
@@ -3125,6 +3214,55 @@
       }
     },
     "/users/{id}": {
+      "delete": {
+        "tags": [
+          "privacy"
+        ],
+        "summary": "Deletes a user, as they would themselves. For administrators.",
+        "operationId": "delete_user",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
       "patch": {
         "tags": [
           "users"
@@ -3688,6 +3826,23 @@
           "failed",
           "cancelled"
         ]
+      },
+      "Login": {
+        "type": "object",
+        "description": "How a user signs in.",
+        "required": [
+          "provider",
+          "subject"
+        ],
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string",
+            "description": "Who they are for the provider."
+          }
+        }
       },
       "MailChoice": {
         "type": "object",
@@ -4633,6 +4788,119 @@
           }
         }
       },
+      "PersonalData": {
+        "type": "object",
+        "description": "All that a cloud holds about a user, but for the files of their jobs, which are at the addresses given with them.",
+        "required": [
+          "user",
+          "logins",
+          "sessions_end_at",
+          "projects",
+          "tokens",
+          "jobs",
+          "requests",
+          "notices",
+          "refused_mail",
+          "changes"
+        ],
+        "properties": {
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Change"
+            },
+            "description": "What they have changed for others or in projects."
+          },
+          "jobs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Job"
+            }
+          },
+          "logins": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Login"
+            }
+          },
+          "notices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Notice"
+            }
+          },
+          "projects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Project"
+            },
+            "description": "Those that they are a member of."
+          },
+          "refused_mail": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NoticeKind"
+            },
+            "description": "The kinds of notices that they want no mail of."
+          },
+          "requests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Request"
+            }
+          },
+          "sessions_end_at": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "description": "When each of the browsers that they are signed in with will be signed out."
+          },
+          "tokens": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Token"
+            }
+          },
+          "user": {
+            "$ref": "#/components/schemas/User"
+          }
+        }
+      },
+      "PrivacyInfo": {
+        "type": "object",
+        "description": "Who is responsible for what the cloud holds about people, and how long it holds it.",
+        "required": [
+          "retention"
+        ],
+        "properties": {
+          "contact": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Whom to ask about it."
+          },
+          "controller": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Who runs the cloud."
+          },
+          "policy_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where their whole policy is."
+          },
+          "retention": {
+            "$ref": "#/components/schemas/Retention"
+          }
+        }
+      },
       "Project": {
         "type": "object",
         "description": "A group of users with time on the devices.",
@@ -5104,6 +5372,70 @@
             "minimum": 0
           }
         }
+      },
+      "Retention": {
+        "type": "object",
+        "description": "How many days the cloud keeps things. What has no number is kept until someone deletes it.",
+        "properties": {
+          "audit_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The line that says who changed something.",
+            "default": 365,
+            "minimum": 0
+          },
+          "job_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "A job that has ended, with what it measured.",
+            "default": null,
+            "minimum": 0
+          },
+          "notice_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "A notice.",
+            "default": 90,
+            "minimum": 0
+          },
+          "request_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "A request that is decided.",
+            "default": 365,
+            "minimum": 0
+          },
+          "unused_account_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "An account that nobody uses, with its jobs. Not that of an administrator.",
+            "default": null,
+            "minimum": 0
+          },
+          "warning_days": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How long before that its user is told.",
+            "default": 30,
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
       },
       "Schedule": {
         "type": "object",

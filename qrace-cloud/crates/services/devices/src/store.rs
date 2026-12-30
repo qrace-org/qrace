@@ -77,6 +77,12 @@ impl Devices {
         }
     }
 
+    /// The names of the devices that are configured.
+    #[must_use]
+    pub fn names(&self) -> &[String] {
+        &self.names
+    }
+
     /// The names of the devices that change, from now on.
     #[must_use]
     pub fn watch(&self) -> broadcast::Receiver<String> {

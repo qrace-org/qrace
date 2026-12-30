@@ -56,6 +56,19 @@ from = "The Lab <cloud@example.com>"
 `encryption` is `starttls`, or `tls` for a server that speaks it from the start, usually on port 465. It is `none` only for a
 server at `127.0.0.1`. Without `[mail]`, people read it on the cloud's pages only.
 
+## Privacy
+
+Many countries have a law on what one holds about people. `[privacy]` says who is responsible for it: `controller`, whom to
+ask with `contact`, and `policy_url` for the whole text. People read it at `/api/v1/privacy`.
+
+`[retention]` has the days for which the cloud keeps things:
+
+- `unused_account_days`: an account that nobody uses, with its jobs. Its user is told `warning_days` before, and keeps it by
+  signing in. An administrator's account stays, and so does one that is shut out. Without this line, all accounts stay.
+- `job_days`: a job after its end, with what it measured. Without this line, a job stays until its user deletes it. The
+  backend of the device deletes its own copies by its own settings.
+- `request_days`, `notice_days` and `audit_days`: a request after it was decided, a notice, and who changed what.
+
 ## Devices
 
 Each `[[devices]]` is a device whose backend may connect:

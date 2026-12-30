@@ -12,9 +12,9 @@
 
 //! The browsers that are signed in.
 
-use chrono::{TimeDelta, Utc};
+use chrono::{DateTime, TimeDelta, Utc};
 use qrace_cloud_db::Db;
-use qrace_cloud_db::time::to_millis;
+use qrace_cloud_db::time::{from_millis, to_millis};
 
 use crate::error::AccountError;
 use crate::secret::{generate_secret, hash_secret};
@@ -71,6 +71,20 @@ impl Sessions {
             .note_activity(&user, now)
             .await?;
         Ok(Some(user))
+    }
+
+    /// When the sessions of a user end, the first one first.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the database does.
+    pub async fn list_ends(&self, user_id: &str) -> Result<Vec<DateTime<Utc>>, AccountError> {
+        let statement = "SELECT expires_at FROM sessions WHERE user_id = $1 ORDER BY expires_at";
+        let ends: Vec<i64> = sqlx::query_scalar(statement)
+            .bind(user_id)
+            .fetch_all(self.db.pool())
+            .await?;
+        Ok(ends.into_iter().map(from_millis).collect())
     }
 
     /// Ends the session that a secret is of, if there is one.

@@ -1,0 +1,194 @@
+// This code is part of qrace.
+//
+// (C) Copyright Chalmers Next Labs AB 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! What people get of what is held about them, and how it is forgotten.
+
+use axum::http::{Method, StatusCode};
+use serde_json::{Value, json};
+
+use crate::utils::backend::{SETTINGS, Socket, describe_device};
+use crate::utils::browser::{Browser, SharedCloud};
+
+const POST: Method = Method::POST;
+const DELETE: Method = Method::DELETE;
+const ME: &str = "/api/v1/me";
+
+/// A cloud with a device that has told of itself, and the ends of its events and of its link.
+async fn start(more: &str) -> (SharedCloud, Socket, Socket) {
+    let shared = SharedCloud::start_with(&format!("{more}{SETTINGS}")).await;
+    let address = shared.cloud.serve().await;
+    let mut events = Socket::open(address, "ws", "loke").await.unwrap();
+    events.tell("initialized", describe_device("loke")).await;
+    let link = Socket::open(address, "links", "loke").await.unwrap();
+    (shared, events, link)
+}
+
+/// Has a user ask for a job in their own project, and gives its id.
+async fn create_job(user: &Browser<'_>) -> String {
+    let project = user.get("/api/v1/projects").await.json()["data"][0].clone();
+    let new = json!({"device": "loke", "project_id": project["id"]});
+    let answer = user.change(POST, "/api/v1/jobs", &new).await;
+    assert_eq!(answer.status, StatusCode::CREATED, "{}", answer.body);
+    answer.json()["job_id"].as_str().unwrap().to_owned()
+}
+
+async fn erase(user: &Browser<'_>, path: &str) -> StatusCode {
+    user.change(DELETE, path, &json!({})).await.status
+}
+
+#[tokio::test]
+async fn people_read_who_holds_what_about_them_and_for_how_long() {
+    let settings = "privacy.controller = \"The Lab\"\nretention.job_days = 7\n";
+    let shared = SharedCloud::start_with(settings).await;
+
+    let told = shared.cloud.get("/api/v1/privacy").await.json();
+
+    assert_eq!(told["controller"], "The Lab");
+    assert_eq!(told["contact"], Value::Null);
+    let retention = json!({
+        "warning_days": 30, "job_days": 7, "request_days": 365, "notice_days": 90, "audit_days": 365,
+    });
+    assert_eq!(told["retention"], retention);
+}
+
+#[tokio::test]
+async fn a_user_gets_all_that_is_held_about_them_and_nothing_of_another() {
+    let (shared, _events, _link) = start("").await;
+    let ada = shared.sign_in("ada").await;
+    let eve = shared.sign_in("eve").await;
+    let job = create_job(&ada).await;
+    create_job(&eve).await;
+    ada.create_token(None).await;
+
+    let data = ada.get(&format!("{ME}/data")).await.json();
+
+    assert_eq!(data["user"]["email"], "ada@example.com");
+    assert_eq!(data["logins"][0]["provider"], "university");
+    assert_eq!(data["sessions_end_at"].as_array().unwrap().len(), 1);
+    assert_eq!(data["projects"].as_array().unwrap().len(), 1);
+    assert_eq!(data["tokens"][0]["title"], "laptop");
+    let jobs = data["jobs"].as_array().unwrap();
+    assert_eq!((jobs.len(), &jobs[0]["job_id"]), (1, &json!(job)));
+    assert!(!data.to_string().contains("eve@"), "{data}");
+}
+
+#[tokio::test]
+async fn a_user_who_deletes_themselves_is_forgotten_here_and_at_the_device() {
+    let (shared, _events, mut link) = start("").await;
+    let ada = shared.sign_in("ada").await;
+    let id = ada.get(ME).await.json()["id"].as_str().unwrap().to_owned();
+    let job = create_job(&ada).await;
+    let token = ada.create_token(None).await;
+
+    let by_token = shared
+        .cloud
+        .send_with(&token, DELETE, ME, &json!({}))
+        .await
+        .status;
+    let deleted = erase(&ada, ME).await;
+    let asked = link.read_request().await;
+    // It could not, so it is asked again.
+    link.answer(&asked, 500, b"{}").await;
+    let (_, again) = tokio::join!(shared.cloud.cloud.clean_up(), async {
+        let asked = link.read_request().await;
+        link.answer(&asked, 404, b"{}").await;
+        asked
+    });
+    shared.cloud.cloud.clean_up().await;
+
+    assert_eq!(by_token, StatusCode::FORBIDDEN);
+    assert_eq!(deleted, StatusCode::NO_CONTENT);
+    assert_eq!(asked.what(), format!("DELETE /loke/users/{id}"));
+    assert_eq!(again.what(), asked.what());
+    assert_eq!(ada.get(ME).await.status, StatusCode::UNAUTHORIZED);
+    let root = shared.sign_in("root").await;
+    let job = root.get(&format!("/api/v1/jobs/{job}")).await;
+    assert_eq!(job.status, StatusCode::NOT_FOUND);
+    let users = root.get("/api/v1/users").await.body;
+    assert!(!users.contains("ada@example.com"), "{users}");
+    // Whoever comes back is somebody new.
+    let back = shared.sign_in("ada").await;
+    assert_ne!(back.get(ME).await.json()["id"], id);
+}
+
+#[tokio::test]
+async fn nobody_leaves_a_project_or_the_cloud_without_an_owner() {
+    let shared = SharedCloud::start().await;
+    let root = shared.sign_in("root").await;
+    let ada = shared.sign_in("ada").await;
+    let id = ada.get(ME).await.json()["id"].as_str().unwrap().to_owned();
+    let user = format!("/api/v1/users/{id}");
+    let new = json!({"name": "Notes", "owner_email": "ada@example.com"});
+    let project = root.change(POST, "/api/v1/projects", &new).await.json();
+
+    let owner = ada.change(DELETE, ME, &json!({})).await;
+
+    assert_eq!(owner.status, StatusCode::CONFLICT);
+    assert!(owner.body.contains("Notes"), "{}", owner.body);
+    assert_eq!(ada.get(ME).await.status, StatusCode::OK);
+    assert_eq!(erase(&root, ME).await, StatusCode::CONFLICT);
+    assert_eq!(erase(&ada, &user).await, StatusCode::FORBIDDEN);
+    let project = format!("/api/v1/projects/{}", project["id"].as_str().unwrap());
+    assert_eq!(erase(&ada, &project).await, StatusCode::NO_CONTENT);
+    assert_eq!(erase(&root, &user).await, StatusCode::NO_CONTENT);
+    assert_eq!(erase(&root, &user).await, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn an_unused_account_is_forgotten_once_its_user_was_told() {
+    let shared = SharedCloud::start_with("retention.unused_account_days = 100\n").await;
+    let ada = shared.sign_in("ada").await;
+    let root = shared.sign_in("root").await;
+    let cloud = &shared.cloud;
+    let list_users = async || root.get("/api/v1/users?email=ada").await.json()["data"].clone();
+    // Long ago, for both, but an administrator stays.
+    let leave = "UPDATE users SET last_active_at = 0";
+    cloud.run_sql(leave).await;
+
+    cloud.cloud.clean_up().await;
+    cloud.cloud.clean_up().await;
+    let told = ada.get("/api/v1/notices").await.json();
+    cloud.run_sql(leave).await;
+    cloud.cloud.clean_up().await;
+    let users_when_told = list_users().await;
+    cloud.run_sql("UPDATE notices SET starts_at = 1").await;
+    cloud.run_sql(leave).await;
+    cloud.cloud.clean_up().await;
+
+    let told = told["data"].as_array().unwrap();
+    assert_eq!(told.len(), 1, "{told:?}");
+    let title = told[0]["title"].as_str().unwrap();
+    assert!(title.starts_with("Your account will be deleted on"));
+    assert_eq!(users_when_told.as_array().unwrap().len(), 1);
+    assert_eq!(list_users().await, json!([]));
+}
+
+#[tokio::test]
+async fn what_is_too_old_goes_and_the_rest_stays() {
+    let (shared, mut events, _link) = start("retention.job_days = 7\n").await;
+    let ada = shared.sign_in("ada").await;
+    let ended = create_job(&ada).await;
+    let open = create_job(&ada).await;
+    let update = json!({"job_id": ended, "device": "loke", "status": "failed"});
+    events.tell("job_updated", update).await;
+    let cloud = &shared.cloud;
+    let get = async |id: &str| ada.get(&format!("/api/v1/jobs/{id}")).await.status;
+
+    cloud.cloud.clean_up().await;
+    let young = get(&ended).await;
+    cloud.run_sql("UPDATE jobs SET updated_at = 0").await;
+    cloud.cloud.clean_up().await;
+
+    assert_eq!(young, StatusCode::OK);
+    assert_eq!(get(&ended).await, StatusCode::NOT_FOUND);
+    assert_eq!(get(&open).await, StatusCode::OK);
+}
