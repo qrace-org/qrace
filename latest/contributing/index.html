@@ -12,8 +12,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="theme-color" content="#ffffff">
 
-        <link rel="icon" href="../favicon-de23e50b.svg">
-        <link rel="shortcut icon" href="../favicon-8114d1fc.png">
+        <link rel="icon" href="../favicon-f8207c32.svg">
         <link rel="stylesheet" href="../css/variables-8adf115d.css">
         <link rel="stylesheet" href="../css/general-e96d0476.css">
         <link rel="stylesheet" href="../css/chrome-d279d366.css">
@@ -31,6 +30,7 @@
         <link rel="stylesheet" href="../theme/languages-31ff9bf1.css">
         <link rel="stylesheet" href="../theme/drawings-30dadbf8.css">
         <link rel="stylesheet" href="../theme/versions-c23dcf9e.css">
+        <link rel="stylesheet" href="../theme/logo-de285605.css">
 
 
         <!-- Provide site root and default themes to javascript -->
@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-0950cf40.js";
+            window.path_to_searchindex_js = "../searchindex-1c6475bc.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-c58c7cde.js"></script>
@@ -255,7 +255,8 @@ those for several on Linux x86_64. GitHub has few Macs, so it leaves macOS out u
 the packages for several systems then lack its libraries. Try macOS on a Mac before you push a tag:
 <code>tools/release/build-macos.sh dist</code>, then the scripts that <code>.github/workflows/build.yml</code> runs after it, except
 <code>check-pkg.sh</code>, which adds a user to the system.</li>
-<li>Push the tag. After all tests and the builds on Linux it builds for macOS; if no Mac is free, choose “Re-run failed jobs”.
+<li>Push the tag. It tests what changed since the last commit that a release tested, and builds for all systems at the same
+time. If no Mac is free, choose “Re-run failed jobs”.
 Then the Python packages go to TestPyPI if the repository’s variable <code>SHOULD_PUBLISH_TO_STAGING</code> is <code>true</code>, and to PyPI if
 <code>SHOULD_PUBLISH_TO_PROD</code> is, which a release needs. Their tokens are the secrets <code>TEST_PYPI_API_TOKEN</code> and
 <code>PYPI_API_TOKEN</code>. The other packages and the installers are attached to the release, and
@@ -329,6 +330,7 @@ uv run --project tools tools/check_capabilities.py --write   # and lists again w
 <li><strong>Links</strong> name the file they lead to, as GitHub follows them. <code>tools/book/prepare.py</code> makes them links of the site.</li>
 <li><strong>Drawings</strong> are written in Python, in <code>tools/drawings</code>, and never by hand. Show one with
 <code>![what it shows](drawings/name.svg)</code> on a line of its own.</li>
+<li><strong>The logo</strong> is <code>docs/src/logo.svg</code>. The README and the site use that one file.</li>
 <li><strong>The tutorial’s commands are run by a test</strong>, <code>tools/installed/check.sh</code>: the blocks marked <code>shell</code> are run, and those
 marked <code>text</code> are only shown.</li>
 <li><strong><code>docs/publish.sh &lt;version&gt;</code></strong> adds the built book to the site as a version. Those before it stay, and the menu leads to
