@@ -212,7 +212,7 @@ impl Jobs {
         );
         sqlx::query(sqlx::AssertSqlSafe(statement))
             .bind(update.status.name())
-            .bind(reason)
+            .bind(reason.map(drop_nul))
             .bind(update.result.as_ref().map(|result| result.get()))
             .bind(timestamps)
             .bind(i64::from(has_data))
@@ -256,7 +256,7 @@ impl Jobs {
         );
         let user_id: Option<Option<String>> = sqlx::query_scalar(sqlx::AssertSqlSafe(statement))
             .bind(status.name())
-            .bind(reason)
+            .bind(drop_nul(reason))
             .bind(to_millis(Utc::now()))
             .bind(id)
             .fetch_optional(self.db.pool())
@@ -423,6 +423,11 @@ fn read_job(row: &AnyRow) -> Result<Job, JobError> {
         created_at: from_millis(row.try_get("created_at")?),
         updated_at: from_millis(row.try_get("updated_at")?),
     })
+}
+
+/// A text as PostgreSQL keeps it: every character but one.
+fn drop_nul(text: &str) -> String {
+    text.replace('\0', "")
 }
 
 /// The error of a column with something that this program did not write.

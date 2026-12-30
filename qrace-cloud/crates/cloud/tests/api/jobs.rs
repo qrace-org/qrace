@@ -416,6 +416,29 @@ async fn a_backend_tells_only_of_the_jobs_of_its_device() {
 }
 
 #[tokio::test]
+async fn a_text_that_no_database_keeps_harms_nothing() {
+    let mut lab = Lab::start("").await;
+    let job = lab.create_job().await;
+    let failure = json!({"failure_reason": "a\u{0}fault", "result": {"memory": ["\u{0}"]}});
+
+    let path = format!("/api/v1/uploads/{}/cancel", job.id);
+    let reason = json!({"reason": "a\u{0}mistake"});
+    let cloud = &lab.shared.cloud;
+    let refused = cloud.send_with(&job.token, POST, &path, &reason).await;
+    let sought = cloud
+        .get_with(&lab.token, &format!("{JOBS}?device=%00"))
+        .await;
+    let nameless = json!({"device": "loke", "name": "loke", "last_calibrated": "\u{0}"});
+    lab.events.tell("recalibrated", nameless).await;
+    let reply = lab.tell(&job, "failed", failure).await;
+
+    assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_ne!(sought.status, StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(reply["status"], "success", "{reply}");
+    assert_eq!(lab.get_job(&job).await["failure_reason"], "afault");
+}
+
+#[tokio::test]
 async fn a_deleted_job_is_gone_here_and_at_its_device() {
     let mut lab = Lab::start("").await;
     let mut link = lab.open_link().await;

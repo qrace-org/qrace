@@ -149,7 +149,7 @@ async fn answer_event(shared: &Shared, device: &str, text: &str) -> Result<Reply
             status: "success",
             detail: None,
         }),
-        Err(JobError::Database(error)) => Err(error),
+        Err(JobError::Database(error)) if !error.is_of_value() => Err(error),
         Err(error) => {
             tracing::warn!("{device}'s event {} is refused: {error}", event.name);
             Ok(Reply::refuse(event.id, error.to_string()))

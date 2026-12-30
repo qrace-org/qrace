@@ -35,17 +35,22 @@ impl<T: DeserializeOwned, S: Send + Sync> FromRequest<S> for Body<T> {
 
 /// Refuses a text that is empty or longer than `max` letters.
 pub fn check_length(name: &str, text: &str, max: usize) -> Result<(), ApiError> {
-    if text.trim().is_empty() || text.chars().count() > max {
+    if text.trim().is_empty() {
         return Err(ApiError::Invalid(format!("{name} has 1 to {max} letters")));
     }
-    Ok(())
+    check_max_length(name, text, max)
 }
 
-/// Refuses a text that is longer than `max` letters.
+/// Refuses a text that is longer than `max` letters, or has a character that no text has.
 pub fn check_max_length(name: &str, text: &str, max: usize) -> Result<(), ApiError> {
     if text.chars().count() > max {
         return Err(ApiError::Invalid(format!(
             "{name} has at most {max} letters"
+        )));
+    }
+    if text.contains('\0') {
+        return Err(ApiError::Invalid(format!(
+            "{name} has a character that is no letter"
         )));
     }
     Ok(())

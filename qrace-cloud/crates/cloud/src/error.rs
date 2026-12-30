@@ -55,7 +55,7 @@ pub enum ApiError {
     TooMany(Duration),
     /// A fault of the cloud, which is logged and not told.
     #[error(transparent)]
-    Internal(#[from] DbError),
+    Internal(DbError),
     /// A fault with the files of the jobs, which is logged and not told either.
     #[error("the files of the jobs: {0}")]
     Files(String),
@@ -66,6 +66,15 @@ pub enum ApiError {
 pub struct ErrorBody {
     /// What is wrong, for a person to read.
     pub detail: String,
+}
+
+impl From<DbError> for ApiError {
+    fn from(error: DbError) -> Self {
+        if error.is_of_value() {
+            return Self::Invalid("it has a character or a number that cannot be kept".to_owned());
+        }
+        Self::Internal(error)
+    }
 }
 
 impl From<AccountError> for ApiError {
@@ -81,7 +90,7 @@ impl From<AccountError> for ApiError {
                     "signing in with {provider} does not work now: try again later"
                 ))
             }
-            AccountError::Database(error) => Self::Internal(error),
+            AccountError::Database(error) => error.into(),
         }
     }
 }
@@ -107,7 +116,7 @@ impl From<DeviceError> for ApiError {
                 tracing::error!("{error}");
                 Self::BadGateway("the device's answer cannot be read".to_owned())
             }
-            DeviceError::Database(error) => Self::Internal(error),
+            DeviceError::Database(error) => error.into(),
         }
     }
 }
@@ -121,7 +130,7 @@ impl From<JobError> for ApiError {
             JobError::Rejected(reason) => Self::Rejected(StatusCode::BAD_REQUEST, reason),
             JobError::Device(error) => error.into(),
             JobError::File(error) => Self::Files(error.to_string()),
-            JobError::Database(error) => Self::Internal(error),
+            JobError::Database(error) => error.into(),
         }
     }
 }
@@ -130,7 +139,7 @@ impl From<NoticeError> for ApiError {
     fn from(error: NoticeError) -> Self {
         match error {
             NoticeError::NotFound => Self::NotFound("such notice"),
-            NoticeError::Database(error) => Self::Internal(error),
+            NoticeError::Database(error) => error.into(),
         }
     }
 }

@@ -39,6 +39,21 @@ pub enum DbError {
     Sqlx(#[from] sqlx::Error),
 }
 
+impl DbError {
+    /// Whether a value is at fault that no such database keeps, and trying again does not help.
+    #[must_use]
+    pub fn is_of_value(&self) -> bool {
+        /// Of the errors about data, in the SQL standard.
+        const DATA_EXCEPTIONS: &str = "22";
+        let Self::Sqlx(sqlx::Error::Database(error)) = self else {
+            return false;
+        };
+        error
+            .code()
+            .is_some_and(|code| code.len() == 5 && code.starts_with(DATA_EXCEPTIONS))
+    }
+}
+
 /// A pool of connections to the database of a cloud.
 #[derive(Debug, Clone)]
 pub struct Db {
