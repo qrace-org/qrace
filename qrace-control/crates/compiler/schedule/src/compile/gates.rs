@@ -393,7 +393,6 @@ fn get_fixed_phase_gate(
     get_fixed_phase_shift(&target, theta)
 }
 
-/// A CNOT is a controlled-Z between two Hadamards on the target.
 /// Refuses a gate on two qubits that no edge of the device configuration joins.
 pub(crate) fn check_coupling(gate: &GateOperation, device: &QuantumDevice) -> Result<()> {
     match gate {
@@ -404,6 +403,7 @@ pub(crate) fn check_coupling(gate: &GateOperation, device: &QuantumDevice) -> Re
     }
 }
 
+/// A CNOT is a controlled-Z between two Hadamards on the target.
 fn get_cnot(name: &'static str, gate: &TwoQubitGate, device: &QuantumDevice) -> Result<Node> {
     let controlled_z = get_controlled_z(name, gate, device)?;
     let target = get_target(name, &gate.target, &NO_OVERRIDES, device)?;
