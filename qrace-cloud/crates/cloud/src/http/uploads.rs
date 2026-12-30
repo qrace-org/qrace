@@ -23,7 +23,6 @@ use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use qrace_cloud_devices::Asker;
 use qrace_cloud_jobs::{Data, Delivery, Job, JobShape};
-use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 use tower_http::services::ServeFile;
@@ -63,14 +62,23 @@ struct JobFile {
     params: Option<Box<RawValue>>,
 }
 
-/// What a cloud reads of the parameters of a job, for the statistics.
+/// The longest name of a circuit that is kept, in letters.
+const MAX_NAME: usize = 200;
+
+/// What a cloud reads of the parameters of a job, for its list and the statistics.
 #[derive(Debug, Default, Deserialize)]
 struct JobParams {
     #[serde(default)]
-    circuits: Vec<IgnoredAny>,
+    circuits: Vec<JobCircuit>,
     shots: Option<i64>,
     meas_level: Option<i64>,
     meas_return: Option<String>,
+}
+
+/// What a cloud reads of a circuit.
+#[derive(Debug, Deserialize)]
+struct JobCircuit {
+    name: Option<String>,
 }
 
 impl FromRequestParts<Arc<Shared>> for TokenJob {
@@ -212,6 +220,11 @@ fn read_shape(params: Option<&RawValue>) -> JobShape {
     let params = params.and_then(|params| serde_json::from_str::<JobParams>(params.get()).ok());
     params
         .map(|params| JobShape {
+            circuit_name: params
+                .circuits
+                .first()
+                .and_then(|circuit| circuit.name.as_ref())
+                .map(|name| name.chars().take(MAX_NAME).collect()),
             circuit_count: i64::try_from(params.circuits.len()).ok(),
             shots: params.shots,
             meas_level: params.meas_level,

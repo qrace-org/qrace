@@ -87,6 +87,70 @@ async fn a_provider_that_is_away_is_said_so_without_its_reason() {
 }
 
 #[tokio::test]
+async fn a_cloud_with_pages_leads_a_login_that_failed_to_its_sign_in_page() {
+    let settings = "server.pages = \"{folder}/pages\"\n[[logins]]\nname = \"away\"\ntitle = \"Away\"\nkind = \"openid\"\n\
+                    issuer = \"http://127.0.0.1:9\"\nclient_id = \"a\"\nclient_secret = \"b\"\n";
+    let shared = SharedCloud::start_with(settings).await;
+    let callback = "/api/v1/auth/university/callback";
+    let refused = shared
+        .cloud
+        .get(&format!("{callback}?error=access_denied%26evil"))
+        .await;
+    let begun = shared.cloud.get("/api/v1/auth/university/login").await;
+    let back = visit(begun.headers[header::LOCATION].to_str().unwrap()).await;
+    let other = shared.cloud.send(ask(&back, "qrace-login=another")).await;
+    let away = shared.cloud.get("/api/v1/auth/away/login").await;
+    shared.sign_in("ada").await;
+    let close = "UPDATE users SET is_active = 0";
+    shared.cloud.run_sql(close).await;
+    let begun = shared.cloud.get("/api/v1/auth/university/login").await;
+    let back = visit(begun.headers[header::LOCATION].to_str().unwrap()).await;
+    let closed = ask(&back, &read_cookie(&begun, "qrace-login"));
+    let closed = shared.cloud.send(closed).await;
+    let unknown = shared.cloud.get("/api/v1/auth/unknown/login").await;
+
+    for (answer, code) in [
+        (refused, "given-up"),
+        (other, "expired"),
+        (away, "provider-failed"),
+        (closed, "not-allowed"),
+    ] {
+        assert_eq!(answer.status, StatusCode::SEE_OTHER, "{}", answer.body);
+        let page = format!("/login?error={code}");
+        assert_eq!(answer.headers[header::LOCATION], page.as_str());
+        assert!(answer.headers.get(header::SET_COOKIE).is_none());
+    }
+    assert_eq!(unknown.status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn one_who_gives_up_is_told_so_without_pages() {
+    let shared = SharedCloud::start().await;
+    let path = "/api/v1/auth/university/callback?error=access_denied";
+
+    let answer = shared.cloud.get(path).await;
+
+    assert_eq!(answer.status, StatusCode::FORBIDDEN);
+    let message = "you are not signed in: access_denied";
+    assert_eq!(answer.json()["detail"], message);
+}
+
+#[tokio::test]
+async fn a_cloud_that_others_reach_has_no_sign_in_without_a_provider() {
+    let own = TestCloud::start("").await;
+    let behind_a_proxy = TestCloud::start("server.trusted_proxies = [\"127.0.0.1\"]").await;
+
+    for query in ["", "?secret=guessed"] {
+        let path = format!("/api/v1/auth/sign-in{query}");
+        let guessed = own.get(&path).await;
+        let absent = behind_a_proxy.get(&path).await;
+
+        assert_eq!(guessed.status, StatusCode::FORBIDDEN, "{query}");
+        assert_eq!(absent.status, StatusCode::NOT_FOUND, "{query}");
+    }
+}
+
+#[tokio::test]
 async fn a_page_of_another_site_changes_nothing() {
     let shared = SharedCloud::start().await;
     let ada = shared.sign_in("ada").await;

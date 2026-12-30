@@ -61,12 +61,56 @@
         }
       }
     },
+    "/auth/sign-in": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Signs a browser in with an address that `qrace cloud sign-in` printed, which is good for once.",
+        "description": "It is there only while the cloud is for its own machine alone.",
+        "operationId": "sign_in",
+        "parameters": [
+          {
+            "name": "secret",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "To the first page, or back to the sign-in page"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/auth/{provider}/callback": {
       "get": {
         "tags": [
           "auth"
         ],
         "summary": "Takes a browser back from a provider, and signs it in.",
+        "description": "If that fails, a cloud that serves pages sends the browser to `/login?error=<code>`, and one without answers with an\nerror. The code is `given-up`, `expired`, `other-way`, `not-allowed` or `provider-failed`.",
         "operationId": "finish_login",
         "parameters": [
           {
@@ -105,7 +149,7 @@
         ],
         "responses": {
           "303": {
-            "description": "To where the login was to lead"
+            "description": "To where the login was to lead, or back to the sign-in page"
           },
           "403": {
             "content": {
@@ -134,6 +178,7 @@
           "auth"
         ],
         "summary": "Sends a browser to a provider, to sign in.",
+        "description": "If the provider does not answer, a cloud that serves pages sends the browser to `/login?error=provider-failed`, and one\nwithout answers with 502.",
         "operationId": "begin_login",
         "parameters": [
           {
@@ -157,7 +202,7 @@
         ],
         "responses": {
           "303": {
-            "description": "To the provider"
+            "description": "To the provider, or back to the sign-in page"
           },
           "404": {
             "content": {
@@ -409,7 +454,7 @@
           {
             "name": "since",
             "in": "query",
-            "description": "Those that start then or later.",
+            "description": "Those that end then or later, so one that is running then is there too.",
             "required": false,
             "schema": {
               "type": "string",
@@ -2703,6 +2748,55 @@
         }
       }
     },
+    "/projects/{id}/name": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Gets the name of a project by its id, for whoever was given the id to ask to join it.",
+        "description": "One that is closed, or that is a user's alone, is not found.",
+        "operationId": "get_project_name",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectName"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/public-key": {
       "get": {
         "tags": [
@@ -3088,6 +3182,35 @@
             }
           },
           "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/token-rules": {
+      "get": {
+        "tags": [
+          "tokens"
+        ],
+        "summary": "Gets what the cloud allows in a token.",
+        "operationId": "get_token_rules",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenRules"
+                }
+              }
+            }
+          },
+          "401": {
             "content": {
               "application/json": {
                 "schema": {
@@ -3649,9 +3772,102 @@
           }
         }
       },
+      "CalibratedCoupler": {
+        "type": "object",
+        "description": "The values of a coupler, as the API describes them. They are passed on as they come.",
+        "properties": {
+          "control_qubit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "full_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The names of its qubits, joined by an underscore."
+          },
+          "id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The number in the name."
+          },
+          "short_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its name, such as `u0`."
+          },
+          "target_qubit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": {
+          "$ref": "#/components/schemas/FoundValue",
+          "description": "Each value by its name, such as `cz_pulse_amplitude`."
+        }
+      },
+      "CalibratedPart": {
+        "type": "object",
+        "description": "The values of a qubit or a readout resonator, as the API describes them. They are passed on as they come.",
+        "properties": {
+          "id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The number in the name."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The name of the qubit, as in the device's `qubit_ids`."
+          }
+        },
+        "additionalProperties": {
+          "$ref": "#/components/schemas/FoundValue",
+          "description": "Each value by its name, such as `frequency`, `t1_decoherence` or `readout_assignment_error`."
+        }
+      },
+      "CalibratedValue": {
+        "type": "object",
+        "description": "A value that a calibration found.",
+        "required": [
+          "value",
+          "unit"
+        ],
+        "properties": {
+          "date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When it was found, in ISO 8601."
+          },
+          "unit": {
+            "type": "string",
+            "description": "The unit, such as `Hz`, or nothing."
+          },
+          "value": {
+            "description": "A number, or a text such as that of `pulse_type`."
+          }
+        }
+      },
       "Calibration": {
         "type": "object",
-        "description": "What the last calibration of a device found. Each value is an object with `value`, `unit` and `date`.",
+        "description": "What the last calibration of a device found.",
         "required": [
           "name",
           "version",
@@ -3665,9 +3881,9 @@
               "null"
             ],
             "items": {
-              "type": "object"
+              "$ref": "#/components/schemas/CalibratedCoupler"
             },
-            "description": "The values of each coupler, by name."
+            "description": "The values of each coupler, in no promised order: `short_name` says which it is."
           },
           "last_calibrated": {
             "type": "string",
@@ -3680,9 +3896,9 @@
           "qubits": {
             "type": "array",
             "items": {
-              "type": "object"
+              "$ref": "#/components/schemas/CalibratedPart"
             },
-            "description": "The values of each qubit, by name."
+            "description": "The values of each qubit, in no promised order: `name` says which it is. There may be more than the device has in\n`qubit_ids`."
           },
           "resonators": {
             "type": [
@@ -3690,9 +3906,9 @@
               "null"
             ],
             "items": {
-              "type": "object"
+              "$ref": "#/components/schemas/CalibratedPart"
             },
-            "description": "The values of each readout resonator, by name."
+            "description": "The values of each readout resonator, in no promised order: `name` says which it is."
           },
           "version": {
             "type": "string"
@@ -3764,6 +3980,45 @@
               },
               "name": {
                 "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A project that one is a member of, or was until now: what it is, or who is in it.",
+            "required": [
+              "id",
+              "kind"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "project"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A booking of a device was made or cancelled, or a user was deleted who may have had some.",
+            "required": [
+              "device",
+              "kind"
+            ],
+            "properties": {
+              "device": {
+                "type": "string",
+                "description": "The name of the device."
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "booking"
+                ]
               }
             }
           },
@@ -3874,7 +4129,8 @@
             "type": "object",
             "required": [
               "is_online",
-              "is_switched_off"
+              "is_switched_off",
+              "waiting_jobs"
             ],
             "properties": {
               "is_online": {
@@ -3892,6 +4148,11 @@
                 ],
                 "format": "date-time",
                 "description": "When it last did, if it does not now."
+              },
+              "waiting_jobs": {
+                "type": "integer",
+                "format": "int64",
+                "description": "How many jobs from this cloud wait for it. It may have others, of its own."
               }
             }
           }
@@ -4005,6 +4266,17 @@
           }
         }
       },
+      "FoundValue": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/CalibratedValue",
+            "description": "A value, or nothing where the calibration has none."
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
       "Health": {
         "type": "object",
         "description": "That a cloud runs.",
@@ -4045,6 +4317,21 @@
               "string",
               "null"
             ]
+          },
+          "circuit_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "How many circuits it has, once they are there."
+          },
+          "circuit_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The name of its first circuit, once the circuits are there."
           },
           "created_at": {
             "type": "string",
@@ -4095,6 +4382,14 @@
                 "type": "null"
               }
             ]
+          },
+          "shots": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "How often each circuit is run."
           },
           "status": {
             "$ref": "#/components/schemas/JobStatus"
@@ -4644,7 +4939,8 @@
                   "type": "object",
                   "required": [
                     "is_online",
-                    "is_switched_off"
+                    "is_switched_off",
+                    "waiting_jobs"
                   ],
                   "properties": {
                     "is_online": {
@@ -4662,6 +4958,11 @@
                       ],
                       "format": "date-time",
                       "description": "When it last did, if it does not now."
+                    },
+                    "waiting_jobs": {
+                      "type": "integer",
+                      "format": "int64",
+                      "description": "How many jobs from this cloud wait for it. It may have others, of its own."
                     }
                   }
                 }
@@ -4714,6 +5015,21 @@
                     "null"
                   ]
                 },
+                "circuit_count": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64",
+                  "description": "How many circuits it has, once they are there."
+                },
+                "circuit_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The name of its first circuit, once the circuits are there."
+                },
                 "created_at": {
                   "type": "string",
                   "format": "date-time"
@@ -4763,6 +5079,14 @@
                       "type": "null"
                     }
                   ]
+                },
+                "shots": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64",
+                  "description": "How often each circuit is run."
                 },
                 "status": {
                   "$ref": "#/components/schemas/JobStatus"
@@ -5409,6 +5733,22 @@
           }
         }
       },
+      "ProjectName": {
+        "type": "object",
+        "description": "What someone who has the id of a project learns of it.",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "ProjectPatch": {
         "type": "object",
         "description": "What to change of a project. What is left out stays.",
@@ -5547,6 +5887,16 @@
                 "type": "null"
               }
             ]
+          },
+          "qubit_ids": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "The names of its qubits: a circuit's qubit 0 is the first."
           },
           "version": {
             "type": "string"
@@ -6057,6 +6407,21 @@
           },
           "title": {
             "type": "string"
+          }
+        }
+      },
+      "TokenRules": {
+        "type": "object",
+        "description": "What the cloud allows in a token.",
+        "required": [
+          "max_days"
+        ],
+        "properties": {
+          "max_days": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The most days that one may live.",
+            "minimum": 0
           }
         }
       },

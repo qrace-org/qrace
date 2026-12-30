@@ -19,7 +19,7 @@ use qrace_cloud_accounts::login::ProviderConfig;
 use qrace_cloud_devices::DeviceConfig;
 use qrace_cloud_notices::MailConfig;
 use serde::{Deserialize, Serialize};
-use url::Url;
+use url::{Host, Url};
 use utoipa::ToSchema;
 
 /// How a cloud is set up, as its file `cloud.toml` says.
@@ -210,6 +210,19 @@ impl Config {
     }
 }
 
+impl Server {
+    /// Whether it is for its own machine alone: it listens there only, people reach it there, and no proxy is in front.
+    pub(crate) fn is_for_own_machine(&self) -> bool {
+        let is_reached_here = match self.url.host() {
+            Some(Host::Domain(name)) => name == "localhost",
+            Some(Host::Ipv4(address)) => address.is_loopback(),
+            Some(Host::Ipv6(address)) => address.is_loopback(),
+            None => false,
+        };
+        is_reached_here && self.address.ip().is_loopback() && self.trusted_proxies.is_empty()
+    }
+}
+
 impl Default for Accounts {
     fn default() -> Self {
         Self {
@@ -280,6 +293,31 @@ mod tests {
         assert!(own.is_ok());
         assert!(matches!(others, Err(ConfigError::Unencrypted(_))));
         assert!(behind_a_proxy.is_ok());
+    }
+
+    #[test]
+    fn a_cloud_that_others_may_reach_is_not_for_its_own_machine_alone() {
+        for (server, is_own) in [
+            ("url = \"http://127.0.0.1:8012\"", true),
+            (
+                "url = \"http://[::1]:8012\"\naddress = \"[::1]:8012\"",
+                true,
+            ),
+            ("url = \"http://localhost:8012\"", true),
+            ("url = \"https://cloud.example.com\"", false),
+            ("url = \"http://localhost.example.com\"", false),
+            (
+                "url = \"https://localhost\"\naddress = \"0.0.0.0:443\"",
+                false,
+            ),
+            (
+                "url = \"http://127.0.0.1\"\ntrusted_proxies = [\"127.0.0.1\"]",
+                false,
+            ),
+        ] {
+            let config = parse(server).unwrap();
+            assert_eq!(config.server.is_for_own_machine(), is_own, "{server}");
+        }
     }
 
     #[test]

@@ -15,6 +15,7 @@
 //! Every route, status code, header, body and message is the Python backend's, so that MSS
 //! and the clients cannot tell the two apart.
 
+mod checks;
 mod device;
 mod link;
 mod middleware;

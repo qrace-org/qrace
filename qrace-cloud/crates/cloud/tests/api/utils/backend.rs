@@ -159,6 +159,7 @@ pub fn describe_device(name: &str) -> Value {
         "version": "1.2.3",
         "description": "A chip",
         "number_of_qubits": 2,
+        "qubit_ids": ["q0", "q1"],
         "is_online": true,
         "is_simulator": true,
         "basis_gates": ["x", "cz"],

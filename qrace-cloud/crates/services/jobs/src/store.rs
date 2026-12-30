@@ -32,8 +32,8 @@ const MIN_TIME_PER_JOB_US: i64 = 10_000_000;
 /// How much news may wait for one who watches.
 const MAX_UNSEEN: usize = 1024;
 /// Every column but the result, which may be long.
-const SHORT_COLUMNS: &str = "id, device, project_id, user_id, calibration_date, is_pulse_allowed, status, reason, \
-     CAST(NULL AS TEXT) AS result, timestamps, qpu_us, delivery, data, created_at, updated_at";
+const SHORT_COLUMNS: &str = "id, device, project_id, user_id, calibration_date, is_pulse_allowed, circuit_name, circuit_count, shots, \
+     meas_level, meas_return, status, reason, CAST(NULL AS TEXT) AS result, timestamps, qpu_us, delivery, data, created_at, updated_at";
 const HAS_NOT_ENDED: &str = "status IN ('pending', 'executing')";
 
 /// A job to be.
@@ -367,14 +367,15 @@ impl Jobs {
         bytes: usize,
     ) -> Result<(), JobError> {
         sqlx::query(
-            "UPDATE jobs SET circuit_count = $1, shots = $2, meas_level = $3, meas_return = $4, kept_bytes = $5 \
-             WHERE id = $6",
+            "UPDATE jobs SET circuit_count = $1, shots = $2, meas_level = $3, meas_return = $4, kept_bytes = $5, \
+             circuit_name = $6 WHERE id = $7",
         )
         .bind(shape.circuit_count)
         .bind(shape.shots)
         .bind(shape.meas_level)
         .bind(shape.meas_return.as_deref().map(drop_nul))
         .bind(to_bigint(bytes))
+        .bind(shape.circuit_name.as_deref().map(drop_nul))
         .bind(id)
         .execute(self.db.pool())
         .await?;
@@ -532,6 +533,13 @@ fn read_job(row: &AnyRow) -> Result<Job, JobError> {
         user_id: row.try_get("user_id")?,
         calibration_date: row.try_get("calibration_date")?,
         is_pulse_allowed: row.try_get::<i64, _>("is_pulse_allowed")? != 0,
+        shape: JobShape {
+            circuit_name: row.try_get("circuit_name")?,
+            circuit_count: row.try_get("circuit_count")?,
+            shots: row.try_get("shots")?,
+            meas_level: row.try_get("meas_level")?,
+            meas_return: row.try_get("meas_return")?,
+        },
         status: JobStatus::from_name(&status).ok_or_else(|| spoiled("status"))?,
         reason: row.try_get("reason")?,
         result: result

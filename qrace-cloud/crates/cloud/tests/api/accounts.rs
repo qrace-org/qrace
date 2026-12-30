@@ -244,3 +244,19 @@ async fn what_makes_no_sense_is_refused_with_a_reason() {
         assert_eq!(answer.status, StatusCode::UNPROCESSABLE_ENTITY, "{query}");
     }
 }
+
+#[tokio::test]
+async fn the_longest_life_of_a_token_is_told_before_one_is_made() {
+    let shared = SharedCloud::start_with("accounts.max_token_days = 10\n").await;
+    let ada = shared.sign_in("ada").await;
+    let create = async |days: u64| {
+        let new = json!({"title": "laptop", "days": days});
+        ada.change(POST, "/api/v1/tokens", &new).await.status
+    };
+
+    let rules = ada.get("/api/v1/token-rules").await.json();
+
+    let max_days = rules["max_days"].as_u64().unwrap();
+    assert_eq!(create(max_days).await, StatusCode::CREATED);
+    assert_eq!(create(max_days + 1).await, StatusCode::UNPROCESSABLE_ENTITY);
+}

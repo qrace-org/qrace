@@ -2718,7 +2718,7 @@
     },
     "/bookings": {
       "get": {
-        "description": "Views the device's bookings\n\nArgs:\n    device: what the device runs on\n    skip: number of records to ignore at the top of the returned results; default is 0\n    limit: maximum number of records to return; default is None.\n    sort: fields to sort by; prepending \"-\" returns the records in descending order\n    user_id: the unique identifier of the owner of the given bookings\n    min_start_utc: the minimum start time in UTC\n    max_start_utc: the maximum start time in UTC\n\nReturns:\n    the paginated list of the available bookings",
+        "description": "Views the device's bookings\n\nArgs:\n    device: what the device runs on\n    skip: number of records to ignore at the top of the returned results; default is 0\n    limit: maximum number of records to return; default is None.\n    sort: fields to sort by; prepending \"-\" returns the records in descending order\n    user_id: the unique identifier of the owner of the given bookings\n    min_start_utc: the minimum start time in UTC\n    max_start_utc: the maximum start time in UTC\n    min_end_utc: the minimum end time in UTC\n\nReturns:\n    the paginated list of the available bookings",
         "operationId": "view_bookings_bookings_get",
         "parameters": [
           {
@@ -2792,6 +2792,23 @@
                 }
               ],
               "title": "Max Start Utc"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_end_utc",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min End Utc"
             }
           },
           {

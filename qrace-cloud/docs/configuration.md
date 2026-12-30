@@ -42,6 +42,15 @@ qrace cloud token ada@example.com --days 7 --config /etc/qrace-cloud/cloud.toml
 It runs jobs in the project that is only theirs. With `--everything` it does all that they may: an administrator rules over
 the cloud with it from a program.
 
+To try the cloud's pages on your own computer without a provider, print an address that signs your browser in, once and within
+five minutes:
+
+```shell
+qrace cloud sign-in ada@example.com
+```
+
+It [works only for a cloud](design.md#signing-in-without-a-provider) that nothing but its own machine reaches.
+
 ## Mail
 
 With a mail server, the cloud mails people what concerns them, such as an answer to a request:

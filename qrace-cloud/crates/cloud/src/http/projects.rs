@@ -68,6 +68,13 @@ impl From<qrace_cloud_accounts::Project> for Project {
     }
 }
 
+/// What someone who has the id of a project learns of it.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct ProjectName {
+    id: String,
+    name: String,
+}
+
 /// A user in a project.
 #[derive(Debug, Serialize, ToSchema)]
 pub struct Member {
@@ -186,6 +193,7 @@ pub async fn create_project(
         )
         .await?;
     shared.note(&admin, "create-project", &project.id).await?;
+    Shared::log_untold(shared.tell_members(&project.id).await);
     if owner.id != admin.id {
         Shared::log_untold(shared.tell_of_owning(&project).await);
     }
@@ -208,6 +216,25 @@ pub async fn get_project(
     Ok(Json(
         shared.projects.get_for(&caller.user, &id).await?.into(),
     ))
+}
+
+/// Gets the name of a project by its id, for whoever was given the id to ask to join it.
+///
+/// One that is closed, or that is a user's alone, is not found.
+#[utoipa::path(
+    get,
+    path = "/projects/{id}/name",
+    tag = "projects",
+    params(("id" = String, Path)),
+    responses((status = 200, body = ProjectName), (status = 401, body = ErrorBody), (status = 404, body = ErrorBody))
+)]
+pub async fn get_project_name(
+    State(shared): State<Arc<Shared>>,
+    _: Caller,
+    Path(id): Path<String>,
+) -> Result<Json<ProjectName>, ApiError> {
+    let name = shared.projects.get_name(&id).await?;
+    Ok(Json(ProjectName { id, name }))
 }
 
 /// Changes a project. For its owner, but for what only administrators may.
@@ -253,6 +280,7 @@ pub async fn change_project(
     shared
         .note(&caller.user, "change-project", &format!("{id} {change:?}"))
         .await?;
+    Shared::log_untold(shared.tell_members(&id).await);
     if project.owner_id != before.owner_id {
         Shared::log_untold(shared.tell_of_owning(&project).await);
     }
@@ -278,7 +306,10 @@ pub async fn delete_project(
     Path(id): Path<String>,
 ) -> Result<StatusCode, ApiError> {
     shared.projects.get_to_change(&caller.user, &id).await?;
+    let members = shared.projects.list_members(&id).await?;
     shared.projects.delete(&id).await?;
+    let member_ids = members.into_iter().map(|user| user.id).collect();
+    shared.watchers.tell_of_project(&id, member_ids);
     shared.note(&caller.user, "delete-project", &id).await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -324,6 +355,7 @@ pub async fn add_member(
         .note(&caller.user, "add-member", &format!("{id} {}", user.id))
         .await?;
     if is_new {
+        Shared::log_untold(shared.tell_members(&id).await);
         Shared::log_untold(shared.tell_of_joining(&user.id, &project).await);
     }
     Ok((StatusCode::CREATED, Json(user.into())))
@@ -358,6 +390,10 @@ pub async fn remove_member(
     shared
         .note(&caller.user, "remove-member", &format!("{id} {user_id}"))
         .await?;
+    if was_member {
+        Shared::log_untold(shared.tell_members(&id).await);
+        shared.watchers.tell_of_project(&id, vec![user_id.clone()]);
+    }
     if was_member && !is_leaving {
         Shared::log_untold(shared.tell_of_leaving(&user_id, &project).await);
     }

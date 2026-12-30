@@ -21,6 +21,7 @@ use clap_complete::Shell;
 use tokio::runtime::Runtime;
 use tracing_subscriber::EnvFilter;
 
+use crate::operator::create_sign_in;
 use crate::{Cloud, Config, TokenScope, create_token, write_openapi};
 
 /// Shares quantum devices over the internet.
@@ -55,6 +56,18 @@ enum Command {
         /// Let it do all that its user may, such as to rule over the cloud for an administrator, and not run jobs alone.
         #[arg(long)]
         everything: bool,
+        /// The file that configures the cloud.
+        #[arg(long, default_value = "cloud.toml", env = "QRACE_CLOUD_CONFIG")]
+        config: PathBuf,
+    },
+    /// Print an address that signs a browser in as a user, once and within five minutes.
+    ///
+    /// It is for trying the cloud's pages on one's own computer, without a provider to sign in with. It works only for a cloud
+    /// that nothing but its own machine reaches. Someone whom the cloud does not know becomes a user.
+    #[command(after_help = "Example:\n  qrace cloud sign-in ada@example.com")]
+    SignIn {
+        /// The email of the user.
+        email: String,
         /// The file that configures the cloud.
         #[arg(long, default_value = "cloud.toml", env = "QRACE_CLOUD_CONFIG")]
         config: PathBuf,
@@ -113,6 +126,10 @@ async fn run_command(command: Command) -> Result<(), Box<dyn std::error::Error>>
                 false => TokenScope::OwnProject,
             };
             print_token(&config, &email, scope, days).await
+        }
+        Command::SignIn { email, config } => {
+            println!("{}", create_sign_in(&Config::read(&config)?, &email).await?);
+            Ok(())
         }
         Command::Openapi => {
             println!("{}", write_openapi());

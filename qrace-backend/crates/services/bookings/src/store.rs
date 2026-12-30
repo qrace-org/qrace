@@ -75,6 +75,8 @@ pub struct BookingQuery {
     pub min_start_utc: Option<DateTime<Utc>>,
     /// those starting at or before
     pub max_start_utc: Option<DateTime<Utc>>,
+    /// those ending at or after
+    pub min_end_utc: Option<DateTime<Utc>>,
     pub user_id: Option<String>,
     pub skip: i64,
     pub limit: Option<i64>,
@@ -251,6 +253,9 @@ fn get_list_query(db: &Db, device_name: &str, query: &BookingQuery) -> (String, 
     }
     if let Some(time) = query.max_start_utc {
         filter("start_utc <=", time.into(), &mut sql);
+    }
+    if let Some(time) = query.min_end_utc {
+        filter("end_utc >=", time.into(), &mut sql);
     }
     if let Some(user_id) = &query.user_id {
         filter("user_id =", user_id.into(), &mut sql);

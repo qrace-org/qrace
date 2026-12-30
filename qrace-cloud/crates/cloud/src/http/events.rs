@@ -24,8 +24,8 @@ use futures_util::Stream;
 use futures_util::stream;
 use qrace_cloud_jobs::JobNews;
 use serde::Serialize;
-use tokio::sync::broadcast::Receiver;
 use tokio::sync::broadcast::error::RecvError;
+use tokio::sync::broadcast::{self, Receiver};
 use tokio::sync::watch;
 use tokio::time::{Instant, sleep_until};
 use utoipa::ToSchema;
@@ -38,6 +38,8 @@ use crate::error::{ApiError, ErrorBody};
 const MAX_AGE: Duration = Duration::from_secs(600);
 /// How many a user may have open, as each window of a browser has one.
 const MAX_OPEN: usize = 20;
+/// How much news may wait for one who watches.
+const MAX_UNSEEN: usize = 256;
 
 /// Something that changed, to be asked for again.
 #[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
@@ -52,14 +54,32 @@ pub enum Change {
     Device {
         name: String,
     },
+    /// A project that one is a member of, or was until now: what it is, or who is in it.
+    Project {
+        id: String,
+    },
+    /// A booking of a device was made or cancelled, or a user was deleted who may have had some.
+    Booking {
+        /// The name of the device.
+        device: String,
+    },
     /// So much changed at once that some of it is not told: ask for everything again.
     Everything,
 }
 
+/// A change, and the users it concerns.
+#[derive(Debug, Clone)]
+pub struct News {
+    /// All for `None`.
+    user_ids: Option<Vec<String>>,
+    change: Change,
+}
+
 /// How many connections each user has open.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Watchers {
     counts: Arc<Mutex<HashMap<String, usize>>>,
+    news: broadcast::Sender<News>,
 }
 
 /// One of the connections of a user, which is counted until this is dropped.
@@ -74,6 +94,7 @@ struct Watch {
     jobs: Receiver<JobNews>,
     notices: Receiver<Option<String>>,
     devices: Receiver<String>,
+    projects_and_bookings: Receiver<News>,
     is_stopping: watch::Receiver<bool>,
     ends_at: Instant,
     _place: Place,
@@ -100,6 +121,7 @@ pub async fn watch_changes(
         jobs: shared.jobs.watch(),
         notices: shared.notices.watch(),
         devices: shared.devices.watch(),
+        projects_and_bookings: shared.watchers.news.subscribe(),
         is_stopping: shared.is_stopping.subscribe(),
         ends_at: Instant::now() + MAX_AGE,
     };
@@ -113,7 +135,43 @@ pub async fn watch_changes(
     Ok(Sse::new(events).keep_alive(KeepAlive::default()))
 }
 
+impl Default for Watchers {
+    fn default() -> Self {
+        Self {
+            counts: Arc::default(),
+            news: broadcast::Sender::new(MAX_UNSEEN),
+        }
+    }
+}
+
+impl Shared {
+    /// Tells the members of a project who look that it has changed.
+    pub async fn tell_members(&self, project_id: &str) -> Result<(), ApiError> {
+        let members = self.projects.list_members(project_id).await?;
+        let user_ids = members.into_iter().map(|user| user.id).collect();
+        self.watchers.tell_of_project(project_id, user_ids);
+        Ok(())
+    }
+}
+
 impl Watchers {
+    /// Tells these users, if they look, that a project has changed.
+    pub fn tell_of_project(&self, id: &str, user_ids: Vec<String>) {
+        self.tell(Some(user_ids), Change::Project { id: id.to_owned() });
+    }
+
+    /// Tells everyone who looks that the bookings of a device have changed.
+    pub fn tell_of_booking(&self, device: &str) {
+        let device = device.to_owned();
+        self.tell(None, Change::Booking { device });
+    }
+
+    /// Tells those who look of a change that concerns them.
+    fn tell(&self, user_ids: Option<Vec<String>>, change: Change) {
+        // It fails if nobody watches.
+        let _ = self.news.send(News { user_ids, change });
+    }
+
     /// Takes one of the places that a user has for watching.
     fn take_place(&self, user_id: &str) -> Result<Place, ApiError> {
         let mut counts = self.counts.lock().expect("no holder of the lock panics");
@@ -157,6 +215,10 @@ impl Watch {
                     user_id.is_none_or(|user_id| user_id == self.user_id).then_some(Change::Notice)
                 }),
                 news = self.devices.recv() => news.map(|name| Some(Change::Device { name })),
+                news = self.projects_and_bookings.recv() => news.map(|news| {
+                    let is_theirs = |user_ids: Vec<String>| user_ids.contains(&self.user_id);
+                    news.user_ids.is_none_or(is_theirs).then_some(news.change)
+                }),
             };
             match heard {
                 Ok(Some(change)) => return Some(change),

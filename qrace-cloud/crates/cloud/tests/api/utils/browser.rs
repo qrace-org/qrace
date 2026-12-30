@@ -12,6 +12,8 @@
 
 //! Someone in a browser, who signed in with a provider.
 
+use std::net::SocketAddr;
+
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode, header};
 use qrace_cloud_test_login::{CLIENT_ID, CLIENT_SECRET, Fault, Person, TestProvider};
@@ -124,6 +126,19 @@ impl Browser<'_> {
         assert_eq!(answer.status, StatusCode::CREATED, "{}", answer.body);
         answer.json()["secret"].as_str().unwrap().to_owned()
     }
+}
+
+/// Opens a connection that tells of changes.
+pub async fn watch(address: SocketAddr, cookie: &str) -> reqwest::Response {
+    let url = format!("http://{address}/api/v1/events");
+    let request = reqwest::Client::new().get(url).header("cookie", cookie);
+    request.send().await.unwrap()
+}
+
+/// Reads the change that an event has.
+pub fn read_change(event: &[u8]) -> Value {
+    let text = std::str::from_utf8(event).unwrap();
+    serde_json::from_str(text.trim().strip_prefix("data: ").unwrap()).unwrap()
 }
 
 /// Goes to a provider, and gives the address on the cloud that it sends the browser back to.

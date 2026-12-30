@@ -389,6 +389,7 @@ fn list_routes() -> OpenApiRouter<Arc<Shared>> {
         .routes(routes!(auth::list_providers))
         .routes(routes!(auth::begin_login))
         .routes(routes!(auth::finish_login))
+        .routes(routes!(auth::sign_in))
         .routes(routes!(auth::log_out))
         .routes(routes!(users::get_me, privacy::delete_me))
         .routes(routes!(users::list_users))
@@ -403,10 +404,12 @@ fn list_routes() -> OpenApiRouter<Arc<Shared>> {
             projects::change_project,
             projects::delete_project
         ))
+        .routes(routes!(projects::get_project_name))
         .routes(routes!(projects::list_members, projects::add_member))
         .routes(routes!(projects::remove_member))
         .routes(routes!(tokens::list_tokens, tokens::create_token))
         .routes(routes!(tokens::delete_token))
+        .routes(routes!(tokens::get_token_rules))
         .routes(routes!(devices::list_devices))
         .routes(routes!(devices::get_device))
         .routes(routes!(devices::get_calibration))

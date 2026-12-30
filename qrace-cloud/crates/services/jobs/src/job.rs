@@ -68,6 +68,7 @@ pub struct Job {
     pub calibration_date: Option<String>,
     /// Whether it may have pulses of its own.
     pub is_pulse_allowed: bool,
+    pub shape: JobShape,
     pub status: JobStatus,
     /// Why it failed or was cancelled.
     pub reason: Option<String>,
@@ -83,9 +84,11 @@ pub struct Job {
     pub updated_at: DateTime<Utc>,
 }
 
-/// What the circuits of a job are like, for the statistics. What its program did not say is `None`.
+/// What the circuits of a job are like. What its program did not say is `None`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct JobShape {
+    /// The name of the first one. The statistics leave it out.
+    pub circuit_name: Option<String>,
     pub circuit_count: Option<i64>,
     pub shots: Option<i64>,
     pub meas_level: Option<i64>,

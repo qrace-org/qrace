@@ -73,6 +73,26 @@ pub struct CreatedToken {
     secret: String,
 }
 
+/// What the cloud allows in a token.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct TokenRules {
+    /// The most days that one may live.
+    max_days: u32,
+}
+
+/// Gets what the cloud allows in a token.
+#[utoipa::path(
+    get,
+    path = "/token-rules",
+    tag = "tokens",
+    responses((status = 200, body = TokenRules), (status = 401, body = ErrorBody))
+)]
+pub async fn get_token_rules(State(shared): State<Arc<Shared>>, _: Caller) -> Json<TokenRules> {
+    Json(TokenRules {
+        max_days: shared.config.accounts.max_token_days,
+    })
+}
+
 /// Lists one's tokens, the newest first.
 #[utoipa::path(
     get,

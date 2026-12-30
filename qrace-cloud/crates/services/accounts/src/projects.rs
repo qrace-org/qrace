@@ -152,6 +152,21 @@ impl Projects {
         self.get(id).await
     }
 
+    /// Gets the name of a project that anyone who has its id may ask to join: an active one that is no user's alone.
+    ///
+    /// # Errors
+    ///
+    /// Fails in the same way if there is none, if it is closed, and if it is a user's alone, whose name is their email.
+    pub async fn get_name(&self, id: &str) -> Result<String, AccountError> {
+        let statement =
+            "SELECT name FROM projects WHERE id = $1 AND is_active = 1 AND is_personal = 0";
+        sqlx::query_scalar(statement)
+            .bind(id)
+            .fetch_optional(self.db.pool())
+            .await?
+            .ok_or(AccountError::NotFound("project"))
+    }
+
     /// Gets a project that a user may change: the owner, or an administrator.
     ///
     /// # Errors

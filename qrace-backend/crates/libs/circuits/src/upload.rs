@@ -94,9 +94,9 @@ pub fn check_upload(
 /// Finds all that [`check_upload`] would refuse a job for: what is wrong with each circuit, or
 /// else with the job
 ///
-/// It stops after `MAX_CHECK_OPERATIONS`, with the faults it has found, and before the next
-/// circuit once `is_wanted` says that nobody waits for it. It is refused if it stopped and has
-/// found none.
+/// It stops after `MAX_CHECK_OPERATIONS`, and before the next circuit once `is_wanted` says that it
+/// is not to go on. It has the faults of the circuits it has read then, and is refused if there are
+/// none.
 ///
 /// This needs the stack of a [`CircuitPool`](crate::CircuitPool) thread.
 pub fn find_faults(
@@ -128,14 +128,14 @@ pub fn find_faults(
     if !faults.is_empty() {
         return Ok(faults);
     }
-    if circuits.len() < params.circuits.len() {
-        return Err(UploadError::BeyondLimit(format!(
-            "the circuits have more than {MAX_CHECK_OPERATIONS} operations together, which is too \
-             many for one check: check fewer at a time"
-        )));
+    let is_whole = circuits.len() == params.circuits.len();
+    match check_job(config, params, circuits, is_pulse_allowed) {
+        Err(fault) => Ok(vec![fault]),
+        Ok(()) if is_whole => Ok(faults),
+        Ok(()) => Err(UploadError::BeyondLimit(
+            "the circuits are too large to check together: check fewer at a time".to_owned(),
+        )),
     }
-    let fault = check_job(config, params, circuits, is_pulse_allowed).err();
-    Ok(fault.into_iter().collect())
 }
 
 /// Reads each circuit for the device, or says why it does not take it

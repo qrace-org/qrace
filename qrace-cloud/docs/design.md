@@ -97,8 +97,9 @@ All of this needs the device to have a link: what cannot be asked now is refused
 ## Requests and notices
 
 Who has no right to something asks for it: a project, more time, leave to send pulses, or a place in a project. An
-administrator decides, or for a place the owner of the project. To grant a request does what it asks for, in the same step, so a
-granted project is there. A user asks for at most 20 things a day, as each is a mail to someone.
+administrator decides, or for a place the owner of the project. Whoever has the id of a project, which nobody can guess, can
+ask for a place in it, and see its name before that: not its owner, members or time. To grant a request does what it asks for,
+in the same step, so a granted project is there. A user asks for at most 20 things a day, as each is a mail to someone.
 
 People are told what concerns them: a request that waits for them, what became of their own, that they are in a project now or
 no longer, that a project of theirs has little time left, and what an administrator announces. They read it at
@@ -107,7 +108,16 @@ no longer, that a project of theirs has little time left, and what an administra
 A mail waits in the database until the server takes it. One that it does not take is tried five times within half an hour.
 
 A page that is open need not ask again and again: `/api/v1/events` tells what has changed, as server-sent events. An event says
-only what to ask for again, so nothing is shown there that the one who listens may not see.
+only what to ask for again, so nothing is shown there that the one who listens may not see. Each has a `kind`:
+
+| `kind` | What has changed | Who hears of it |
+| --- | --- | --- |
+| `job` | The job `id` | The one whose it is |
+| `notice` | There is a new notice | The one it is for |
+| `device` | The device `name`, or its calibration | Everyone |
+| `project` | The project `id`, such as its name, its time or who is in it. Not that a job took time from it | Its members, and one who was until now |
+| `booking` | The bookings of the device `device`, by one that was made or cancelled here, or by a user who was deleted. Not by one that its backend takes from elsewhere | Everyone |
+| `everything` | So much at once that some of it is not told | |
 
 ## Privacy
 
@@ -136,6 +146,27 @@ deleted. A user can choose to have none, with `PUT /api/v1/me/statistics`.
 The jobs come in the order in which they last changed, so a program that asks again from its last row gets what is new or
 has changed since. What a user deletes comes no more, but a program keeps what it has.
 
+## Signing in without a provider
+
+`qrace cloud sign-in <email>` prints an address that signs a browser in as that user, for trying the pages on one's own
+computer. It is good for once and for five minutes, and the database has only the hash of its secret.
+
+It works only while nothing but its own machine reaches the cloud: `server.address` is `127.0.0.1` or `::1`, `server.url` is
+one of them or `localhost`, and there are no `trusted_proxies`. Else the command refuses, and there is no such path in the
+API. So a cloud behind a proxy, whose `server.url` is the address people type, has nothing of it.
+
+What an attacker could do with it:
+
+- **One who may run the command** has to read `cloud.toml` and write to the database. They could make a token that does
+  everything, or change the database, without it.
+- **One who reads the address before it is used**, in a terminal or in the list of programs that run, signs in as that user, if
+  they are on the same machine and faster. That is why it is good for so short a time and only once.
+- **One on another machine** reaches no such cloud. If its owner leads others to it all the same, as with a tunnel, they still
+  need an address that the command has just printed.
+
+It is not for a cloud that others reach, as whoever held such an address would be let in from anywhere, without the provider that
+says who they are.
+
 ## Safe on the open internet
 
 - **Encrypted, or on one machine only.** A cloud whose address is without `https` refuses to listen to other machines. A
@@ -162,6 +193,19 @@ in `openapi/openapi.json`, where a test keeps it right.
 
 `server.pages` may name a folder of web pages, which are served beside the API and use nothing else. The official ones will
 be a project of their own, `qrace-ui`.
+
+Such pages have one at `/login`, on which people choose how to sign in. A login that fails leads there, with a code of the
+reason in the address, as `/login?error=expired`. Nothing that the provider wrote goes into the address. The codes are:
+
+| `error` | Why nobody was signed in |
+| --- | --- |
+| `given-up` | The provider sent them back without signing them in, as when they gave up |
+| `expired` | The login was begun in another browser, or more than ten minutes ago |
+| `other-way` | Their email is that of a user who signs in with another provider |
+| `not-allowed` | The cloud does not let them in: their account is closed, their email is not of the `email_domains`, or their provider has not checked it |
+| `provider-failed` | The provider does not answer, or not as it should. The log of the cloud says more |
+
+Without `server.pages`, the answer is an error like that of every other route.
 
 ## Its parts
 

@@ -35,6 +35,17 @@ The first release, 2027.1.0.
 - **qrace-backend** gives the line and the column of an unknown gate, wrong parameters, a wrong qubit or an uncoupled pair, and
   not of faults of syntax alone.
 - **qrace-cloud** says which of one's circuits a chip would not run, in which line and why, before there is a job of them.
+- **qrace-cloud** leads someone whose sign-in failed back to the sign-in page, with the reason, if it serves web pages.
+- **qrace-cloud** tells the open pages of a project's members when its name, its time or its members change.
+- **qrace-cloud** says in the list of jobs how many circuits and shots each has, and the name of its first circuit.
+- **qrace-cloud** says of each chip how many jobs wait for it.
+- **qrace-cloud** tells open pages when a booking is made or cancelled, and lists the booking that is running now among those
+  from now on.
+- **qrace-cloud**: `qrace cloud sign-in` prints an address that signs a browser in without a provider, for trying the pages on
+  one's own computer.
+- **qrace-cloud** tells whoever has the id of a project its name, so that they see what they ask to join.
+- **qrace-cloud** tells the longest life of a token at `/api/v1/token-rules`, before one is asked for.
+- **qrace-cloud** describes `qubit_ids` and the values of a calibration in its OpenAPI description.
 - **qrace-cloud** takes jobs only for chips that are online, and says of another that it is not available now.
 - All libraries work in Python, JavaScript and TypeScript, Java, C#, C++, Go, R, Swift, Dart, Ruby, Rust and C, with
   [the same capabilities](./docs/src/languages.md).

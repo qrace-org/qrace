@@ -218,7 +218,7 @@ async fn a_login_is_finished_once_and_by_the_browser_that_began_it() {
         assert!(
             matches!(
                 logins.finish(PROVIDER, &back).await,
-                Err(AccountError::Refused(_))
+                Err(AccountError::OldLogin)
             ),
             "{back:?}"
         );
@@ -226,7 +226,7 @@ async fn a_login_is_finished_once_and_by_the_browser_that_began_it() {
     assert!(logins.finish(PROVIDER, &own).await.is_ok());
     assert!(matches!(
         logins.finish(PROVIDER, &own).await,
-        Err(AccountError::Refused(_))
+        Err(AccountError::OldLogin)
     ));
 }
 

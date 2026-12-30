@@ -102,8 +102,7 @@ impl Users {
                 .fetch_one(&mut *transaction)
                 .await?;
             if count > 0 && !is_linked_by_email {
-                let message = "your email is that of a user who signs in another way: sign in as you did before";
-                return Err(AccountError::Refused(message.to_owned()));
+                return Err(AccountError::OtherLogin);
             }
             sqlx::query("INSERT INTO logins (provider, subject, user_id) VALUES ($1, $2, $3)")
                 .bind(&identity.provider)

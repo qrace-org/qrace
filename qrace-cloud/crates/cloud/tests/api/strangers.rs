@@ -29,6 +29,7 @@ async fn nothing_of_anyone_is_shown_to_a_stranger() {
         "/auth/providers",
         "/auth/{provider}/login",
         "/auth/{provider}/callback",
+        "/auth/sign-in",
         "/public-key",
         "/privacy",
     ];

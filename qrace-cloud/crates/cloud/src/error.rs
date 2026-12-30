@@ -94,6 +94,7 @@ impl From<AccountError> for ApiError {
         match error {
             AccountError::NotFound(what) => Self::NotFound(what),
             AccountError::Refused(reason) => Self::Forbidden(reason),
+            AccountError::OldLogin | AccountError::OtherLogin => Self::Forbidden(error.to_string()),
             AccountError::Conflict(reason) => Self::Conflict(reason),
             AccountError::Provider { provider, reason } => {
                 // The reason is for the operator, who can do something about it.

@@ -13,14 +13,17 @@
 //! What the operator of a cloud does on its machine, without signing in.
 
 use chrono::{TimeDelta, Utc};
-use qrace_cloud_accounts::{AccountError, Projects, Tokens, Users};
+use qrace_cloud_accounts::{AccountError, Projects, Sessions, Tokens, User, Users};
 use qrace_cloud_db::time::to_millis;
 use qrace_cloud_db::{Db, DbError};
+use url::Url;
 use uuid::Uuid;
 
 use crate::config::Config;
 
 const TITLE: &str = "from the operator";
+/// Where an address that signs a browser in leads.
+const SIGN_IN_PATH: &str = "/api/v1/auth/sign-in";
 
 /// What a token is for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -48,6 +51,18 @@ pub enum TokenError {
     Database(#[from] DbError),
 }
 
+/// Why there is no address that signs a browser in.
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum SignInError {
+    #[error(
+        "this is for a cloud that only its own machine reaches: server.address has to be 127.0.0.1 or ::1, \
+         server.url one of them or localhost, and server.trusted_proxies empty"
+    )]
+    NotOwnMachine,
+    #[error(transparent)]
+    User(#[from] TokenError),
+}
+
 /// Makes a token of a user, and gives its secret, which is not kept.
 ///
 /// Someone whom the cloud does not know becomes a user. The cloud may be running.
@@ -61,27 +76,15 @@ pub async fn create_token(
     scope: TokenScope,
     days: u32,
 ) -> Result<String, TokenError> {
-    if !email.contains('@') {
-        return Err(TokenError::NoEmail(email.to_owned()));
-    }
+    check_email(email)?;
     let max_days = config.accounts.max_token_days;
     if !(1..=max_days).contains(&days) {
         return Err(TokenError::Lifetime(max_days));
     }
     let db = Db::connect(&config.database.url).await?;
-    let users = Users::new(db.clone());
-    let user = users.ensure(email).await?;
-    // As when they sign in.
-    users.make_admins(&config.accounts.admins).await?;
-    if !user.is_active {
-        return Err(TokenError::ShutOut(user.email));
-    }
-    let projects = Projects::new(db.clone());
-    projects
-        .ensure_personal(&user, config.accounts.qpu_seconds)
-        .await?;
+    let user = prepare_user(&db, config, email).await?;
     let project_id = match scope {
-        TokenScope::OwnProject => Some(projects.get_personal(&user).await?.id),
+        TokenScope::OwnProject => Some(Projects::new(db.clone()).get_personal(&user).await?.id),
         TokenScope::Everything => None,
     };
     let tokens = Tokens::new(db.clone());
@@ -89,13 +92,71 @@ pub async fn create_token(
     let (token, secret) = tokens
         .create(&user, project_id.as_deref(), TITLE, lifetime)
         .await?;
-    sqlx::query("INSERT INTO audit (id, happened_at, actor, action, subject) VALUES ($1, $2, 'operator', 'create-token', $3)")
-        .bind(Uuid::new_v4().to_string())
-        .bind(to_millis(Utc::now()))
-        .bind(&token.id)
-        .execute(db.pool())
-        .await
-        .map_err(DbError::from)?;
+    note(&db, "create-token", &token.id).await?;
     db.close().await;
     Ok(secret)
+}
+
+/// Makes an address that signs a browser in as a user, once and within five minutes.
+///
+/// Someone whom the cloud does not know becomes a user. The cloud may be running.
+///
+/// # Errors
+///
+/// Fails if others than its own machine may reach the cloud, if the email is none, if the user is shut out, or if the database
+/// cannot be used.
+pub(crate) async fn create_sign_in(config: &Config, email: &str) -> Result<Url, SignInError> {
+    if !config.server.is_for_own_machine() {
+        return Err(SignInError::NotOwnMachine);
+    }
+    let secret = offer_session(config, email).await?;
+    let mut url = config.server.url.clone();
+    url.set_path(SIGN_IN_PATH);
+    url.query_pairs_mut().append_pair("secret", &secret);
+    Ok(url)
+}
+
+/// Prepares a session of a user, and gives the secret that begins it.
+async fn offer_session(config: &Config, email: &str) -> Result<String, TokenError> {
+    check_email(email)?;
+    let db = Db::connect(&config.database.url).await?;
+    let user = prepare_user(&db, config, email).await?;
+    let lifetime = TimeDelta::hours(config.accounts.session_hours.into());
+    let secret = Sessions::new(db.clone(), lifetime).offer(&user).await?;
+    note(&db, "create-sign-in", &user.id).await?;
+    db.close().await;
+    Ok(secret)
+}
+
+fn check_email(email: &str) -> Result<(), TokenError> {
+    if email.contains('@') {
+        return Ok(());
+    }
+    Err(TokenError::NoEmail(email.to_owned()))
+}
+
+/// Finds the user with an email, or makes them one, as when they sign in.
+async fn prepare_user(db: &Db, config: &Config, email: &str) -> Result<User, TokenError> {
+    let users = Users::new(db.clone());
+    let user = users.ensure(email).await?;
+    users.make_admins(&config.accounts.admins).await?;
+    if !user.is_active {
+        return Err(TokenError::ShutOut(user.email));
+    }
+    Projects::new(db.clone())
+        .ensure_personal(&user, config.accounts.qpu_seconds)
+        .await?;
+    Ok(user)
+}
+
+/// Writes down what the operator did.
+async fn note(db: &Db, action: &str, subject: &str) -> Result<(), DbError> {
+    sqlx::query("INSERT INTO audit (id, happened_at, actor, action, subject) VALUES ($1, $2, 'operator', $3, $4)")
+        .bind(Uuid::new_v4().to_string())
+        .bind(to_millis(Utc::now()))
+        .bind(action)
+        .bind(subject)
+        .execute(db.pool())
+        .await?;
+    Ok(())
 }

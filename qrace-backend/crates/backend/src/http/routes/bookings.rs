@@ -133,10 +133,12 @@ fn read_booking_query(request: &Request) -> Result<BookingQuery, ApiError> {
     let limit = query.read("limit", to_int);
     let min_start_utc = query.read("min_start_utc", to_datetime);
     let max_start_utc = query.read("max_start_utc", to_datetime);
+    let min_end_utc = query.read("min_end_utc", to_datetime);
     query.finish()?;
     Ok(BookingQuery {
         min_start_utc: min_start_utc.map(|time| time.to_utc()),
         max_start_utc: max_start_utc.map(|time| time.to_utc()),
+        min_end_utc: min_end_utc.map(|time| time.to_utc()),
         user_id: request.query_value("user_id"),
         skip,
         limit,

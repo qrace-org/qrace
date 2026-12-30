@@ -17,7 +17,7 @@ mod workers;
 
 use std::sync::Arc;
 
-use chrono::{DateTime, Days, NaiveTime, TimeDelta, Utc};
+use chrono::{DateTime, Days, NaiveTime, SecondsFormat, TimeDelta, Utc};
 use common::*;
 use qrace_backend::http::Api;
 use qrace_backend_jobs::JobStatus;
@@ -181,6 +181,8 @@ async fn view_bookings() {
         records
     };
     let (first, second) = (&users[0], &users[1]);
+    // while the second one runs
+    let running = (midnight(1) + TimeDelta::minutes(65)).to_rfc3339_opts(SecondsFormat::Secs, true);
     let cases = [
         (String::new(), all.clone()),
         (
@@ -201,6 +203,11 @@ async fn view_bookings() {
         (
             format!("max_start_utc={}&user_id={second}", start(1)),
             of(&all[..2], second),
+        ),
+        (format!("min_end_utc={running}"), all[1..].to_vec()),
+        (
+            format!("min_end_utc={running}&max_start_utc={running}"),
+            all[1..2].to_vec(),
         ),
         (format!("user_id={second}"), of(&all, second)),
         (

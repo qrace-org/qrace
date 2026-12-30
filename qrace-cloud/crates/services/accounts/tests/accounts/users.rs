@@ -37,7 +37,7 @@ async fn an_email_opens_an_account_only_for_a_provider_that_is_trusted_with_it()
     let refused = accounts.users.sign_in(&from_elsewhere, false).await;
     let linked = accounts.users.sign_in(&from_elsewhere, true).await.unwrap();
 
-    assert!(matches!(refused, Err(AccountError::Refused(_))));
+    assert!(matches!(refused, Err(AccountError::OtherLogin)));
     assert_eq!(linked.id, ada.id);
 }
 
@@ -54,7 +54,7 @@ async fn an_account_that_an_operator_made_is_that_of_whoever_first_shows_its_ema
 
     assert_eq!(same.id, made.id);
     assert_eq!(first.id, made.id);
-    assert!(matches!(second, Err(AccountError::Refused(_))));
+    assert!(matches!(second, Err(AccountError::OtherLogin)));
 }
 
 #[tokio::test]
@@ -208,4 +208,33 @@ async fn a_session_ends_when_it_is_told_to_and_by_itself() {
     assert!(sessions.find_user(&secret).await.unwrap().is_some());
     sessions.end(&secret).await.unwrap();
     assert!(sessions.find_user(&secret).await.unwrap().is_none());
+}
+
+#[tokio::test]
+async fn a_sign_in_that_an_operator_prepares_is_good_once_and_for_a_short_time() {
+    let accounts = Accounts::create().await;
+    let sessions = Sessions::new(accounts.db.clone(), TimeDelta::hours(1));
+    let ada = accounts.add_user("ada@example.com").await;
+    let offer = sessions.offer(&ada).await.unwrap();
+
+    let session = sessions.accept(&offer).await.unwrap();
+    let again = sessions.accept(&offer).await;
+    let late = sessions.offer(&ada).await.unwrap();
+    sqlx::query("UPDATE sign_ins SET expires_at = 1")
+        .execute(accounts.db.pool())
+        .await
+        .unwrap();
+    let late = sessions.accept(&late).await;
+    let closed = sessions.offer(&ada).await.unwrap();
+    sqlx::query("UPDATE users SET is_active = 0")
+        .execute(accounts.db.pool())
+        .await
+        .unwrap();
+    let closed = sessions.accept(&closed).await;
+
+    assert!(sessions.find_user(&offer).await.unwrap().is_none());
+    for refused in [again, late, closed] {
+        assert!(matches!(refused, Err(AccountError::OldLogin)));
+    }
+    assert_ne!(session, offer);
 }
