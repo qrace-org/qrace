@@ -1,7 +1,7 @@
 # A quantum computer on your laptop
 
-In a quarter of an hour you draw a circuit, simulate it, start a backend with a simulated chip, send the circuit there as a
-job, and calibrate a chip yourself. It takes no knowledge of physics, but `git`, Python 3.12 or later, and either a Mac with Apple
+In a quarter of an hour you draw a circuit, simulate it, play it as pulses on a simulated chip, and calibrate a chip
+yourself. It takes no knowledge of physics, but `git`, Python 3.12 or later, and either a Mac with Apple
 silicon or Linux with glibc 2.34 or later, as Ubuntu 22.04 and Debian 12 have.
 
 ## 1. Install
@@ -12,7 +12,7 @@ python3 -m venv qrace-tutorial
 pip install "qrace[all]"
 ```
 
-This installs the libraries, the backend and the command `qrace`.
+This installs the libraries and the command `qrace`.
 
 ## 2. Draw and run a circuit
 
@@ -53,65 +53,67 @@ c: 2/═══════════╩══╩═
 
 Each qubit alone is a fair coin, yet the two always agree: there is no `01` and no `10`. They are **entangled**.
 
-## 3. Start a backend
+## 3. Run it on a chip
 
-So far a program worked out what a perfect quantum computer would do. A real one is a machine that others use too, behind a
-server. Make one, with a simulated chip of two qubits:
+So far a program worked out what a perfect quantum computer would do. A real one is a chip that is played with microwave
+pulses, by instruments that also listen to its answers. qrace has both simulated, so you need neither. The files that describe
+such a chip are in the repository:
 
 ```shell
-qrace backend provision sim_2q --device sim_2q --folder .
+git clone --depth 1 https://github.com/qrace-org/qrace.git
 ```
 
-The new folder `sim_2q` holds its settings, its chip and a key for you. Start it in another terminal, in the same folder
-and with the same environment active:
-
-```shell,background,port-8010
-qrace backend start --host 127.0.0.1 --env-file sim_2q/backend.env
-```
-
-`--host 127.0.0.1` keeps it to this computer.
-
-## 4. Send it the circuit
-
-Save this as `send.py`:
+Save this as `chip.py`:
 
 ```python
-from qrace import Provider, QuantumCircuit, transpile
+from pathlib import Path
 
-backend = Provider.with_key("http://localhost:8010", "me", "sim_2q/client.key").get_backend("sim_2q")
+from qrace import QuantumCircuit, Target, control, get_counts_of_shots, transpile
+from qrace.control.qblox import Cluster, HardwareConfig
+from qrace.twin import Chip, Twin, Wiring
 
-circuit = QuantumCircuit(2)
-circuit.h(0)
-circuit.cx(0, 1)
-circuit.measure_all()
+FILES = Path("qrace/qrace-sdk/examples/twin")
 
-fitted = transpile(circuit, backend.target()).circuit
+circuit = QuantumCircuit(2, 2).h(0).cx(0, 1).measure([0, 1], [0, 1])
+
+# Write the circuit with the gates that the chip has.
+target = Target.from_device_config((FILES / "device.json").read_text())
+fitted = transpile(circuit, target).circuit
 print(fitted.draw())
 
-job = backend.run(fitted, shots=1000)
-print(job.result().get_counts())
+# Compile it to pulses.
+device = control.DeviceConfig.from_file(FILES / "device.json")
+hardware = HardwareConfig.from_file(FILES / "hardware.json")
+compiled = control.compile(fitted.to_qasm(), device, hardware, repetitions=1000)
+instructions = compiled.clusters["cluster"]
+
+# Play them on the simulated chip.
+chip = Chip.from_file(FILES / "chip.toml")
+wiring = Wiring.from_file(FILES / "wiring.toml")
+with Twin.start(chip, wiring) as twin, Cluster.connect(twin.cluster_address) as cluster:
+    cluster.prepare(instructions)
+    cluster.start(instructions)
+    cluster.wait_done(instructions)
+    results = cluster.get_results(instructions)
+
+measured = {bit: result.values for bit, result in results.items()}
+print("On the chip:", get_counts_of_shots(fitted, measured))
 ```
 
 ```shell
-python send.py
+python chip.py
 ```
 
 ```text
-              ░ ┌─────────┐┌─────────┐     ┌─────────┐                      »
-    $0: ─|0>──░─┤ Rz(π/2) ├┤ Rx(π/2) ├──■──┤ Rz(π/2) ├──────────────────────»
-              ░ ├─────────┤├─────────┤┌─┴─┐└┬───────┬┘┌─────────┐┌─────────┐»
-    $1: ─|0>──░─┤ Rz(π/2) ├┤ Rx(π/2) ├┤ Z ├─┤ Rz(π) ├─┤ Rx(π/2) ├┤ Rz(π/2) ├»
-              ░ └─────────┘└─────────┘└───┘ └───────┘ └─────────┘└─────────┘»
-meas: 2/════════════════════════════════════════════════════════════════════»
-«         ░ ┌─┐
-«    $0: ─░─┤M├───
-«         ░ └╥┘┌─┐
-«    $1: ─░──╫─┤M├
-«         ░  ║ └╥┘
-«meas: 2/════╩══╩═
-«            0  1
+           ░ ┌───────┐┌─────────┐     ┌─┐
+ $0: ─|0>──░─┤ Rz(π) ├┤ Ry(π/2) ├──■──┤M├───────────────────────
+           ░ ├───────┤├─────────┤┌─┴─┐└╥┘┌───────┐┌─────────┐┌─┐
+ $1: ─|0>──░─┤ Rz(π) ├┤ Ry(π/2) ├┤ Z ├─╫─┤ Rz(π) ├┤ Ry(π/2) ├┤M├
+           ░ └───────┘└─────────┘└───┘ ║ └───────┘└─────────┘└╥┘
+c: 2/══════════════════════════════════╩══════════════════════╩═
+                                       0                      1
 
-{'00': 473, '01': 15, '10': 19, '11': 493}
+On the chip: {'00': 523, '01': 5, '10': 22, '11': 450}
 ```
 
 Two things changed on the way:
@@ -122,13 +124,12 @@ Two things changed on the way:
 
 What happened to the circuit between the two is in [How it works together](how-it-works.md#the-way-of-a-circuit).
 
-## 5. Calibrate a chip
+## 4. Calibrate a chip
 
-The backend's chip was calibrated for you. This one is not: its files say only roughly how its qubits are to be played. They
-are in the repository, with a program that calibrates one qubit:
+That chip was calibrated for you. The next one is not: its files say only roughly how its qubits are to be played. This
+program, from the repository too, calibrates one of them:
 
 ```shell
-git clone --depth 1 https://github.com/qrace-org/qrace.git
 python qrace/qrace-tuner/bindings/python/examples/tune_qubit.py
 ```
 
@@ -154,10 +155,10 @@ next for the frequency of the qubit itself, and `rabi_oscillations` for how stro
 
 ## Where to go next
 
-- Stop the backend with Ctrl+C, and delete the folder to remove all that this page made.
 - [Five small programs](sdk/tutorial.md) end with a search that needs one look where you would need three.
-- [Running on a backend](sdk/running-on-a-backend.md) has step 4 in every language.
-- [Deployment](backend/deployment.md) makes the backend a service, and [Configuration](backend/configuration.md) gives it
-  real instruments.
+- [Running on hardware](sdk/running-on-hardware.md) has step 3 in every language.
+- [Running on a backend](sdk/running-on-a-backend.md) sends a circuit to a quantum computer that others use too.
+- [qrace-cloud](https://qrace-org.github.io/qrace-cloud/latest/tutorial.html) makes your chip, or the simulated one, a
+  quantum computer that others send jobs to.
 - [The minimal backends](https://github.com/qrace-org/qrace/tree/main/qrace-tuner/examples/minimal-backend) show, in each
   of ten languages, how the libraries make a small backend together.

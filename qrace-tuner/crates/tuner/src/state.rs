@@ -74,7 +74,7 @@ impl DeviceState {
         serde_json::to_string_pretty(self).unwrap_or_default() + "\n"
     }
 
-    /// The state as the text of a calibration seed file, `calibration.seed.toml`, which qrace-backend starts from.
+    /// The state as the text of a calibration seed file, `calibration.seed.toml`, which qrace-runner starts from.
     /// The couplers are numbered from 0, in the order of their names.
     ///
     /// # Errors

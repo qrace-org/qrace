@@ -70,7 +70,7 @@ def test_a_release_that_is_there_is_left_alone(tmp_path, clone):
             [name for name in WHOLE if "linux_amd64" not in name],
             "tuner/internal/native/libqrace_tuner_ffi_linux_amd64.so",
         ),
-        ([name for name in WHOLE if name.startswith(("go.mod", "internal"))], "cloud"),
+        ([name for name in WHOLE if name.startswith(("go.mod", "internal"))], "control"),
     ],
 )
 def test_an_archive_that_is_not_whole_is_refused(names, missing, tmp_path, clone, capsys):

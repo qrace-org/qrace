@@ -151,7 +151,7 @@ public static unsafe class QraceTunerApi
     }
 
     /// <summary>
-    /// Writes a device state to `*toml` as a calibration seed file, `calibration.seed.toml`, which qrace-backend starts from.
+    /// Writes a device state to `*toml` as a calibration seed file, `calibration.seed.toml`, which qrace-runner starts from.
     /// The couplers are numbered from 0, in the order of their names. Free it with `qrace_tuner_free_string`.
     /// </summary>
     public static string? DeviceStateToCalibrationSeed(QraceTunerDeviceState? state)

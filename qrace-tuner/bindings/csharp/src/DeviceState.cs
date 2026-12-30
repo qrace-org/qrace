@@ -53,7 +53,7 @@ public sealed class DeviceState : IDisposable
     }
 
     /// <summary>
-    /// Gives it as the text of a calibration seed file, <c>calibration.seed.toml</c>, which qrace-backend starts from.
+    /// Gives it as the text of a calibration seed file, <c>calibration.seed.toml</c>, which qrace-runner starts from.
     /// </summary>
     public string ToCalibrationSeed()
     {

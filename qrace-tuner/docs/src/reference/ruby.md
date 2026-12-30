@@ -74,7 +74,7 @@ another thread, but for `stop`. An interrupt, as Ctrl-C, takes effect once the n
 | `run_nodes(nodes) { \|progress\| ... }` | Runs nodes in the order given, whatever they depend on. |
 | `run_node(node)` | Runs one node, calibrated or not, and gives its `NodeRun`. |
 | `stop` | Asks a tune to stop before its next node. Any thread may call it, and the block of `tune`. The tune then raises an `Error` of the kind `:stopped`. |
-| `device_state` | Gives what was found so far, to save with `to_json` or start a later session from. `to_calibration_seed` writes it as the seed file that qrace-backend starts from. |
+| `device_state` | Gives what was found so far, to save with `to_json` or start a later session from. `to_calibration_seed` writes it as the seed file that qrace-runner starts from. |
 | `device_file` | Gives the calibrated gates as OpenPulse, for a program of qrace-control to include as `device.inc`. |
 
 The block, which may be left out, is told as each node starts and as it ends. Its `Progress` has the `node`, its

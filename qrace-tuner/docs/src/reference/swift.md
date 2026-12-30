@@ -72,7 +72,7 @@ What waits for an instrument is `async`, and holds up no other task.
 | `runNodes(_:onProgress:)` | Runs nodes in the order given, whatever they depend on. |
 | `runNode(_:)` | Runs one node, calibrated or not, and gives its `NodeRun`. |
 | `stop()` | Asks a tune to stop before its next node. The tune then throws a `TunerError` of the kind `.stopped`. |
-| `getDeviceState()` | Gives what was found so far, to save with `toJSON()` or start a later session from. `toCalibrationSeed()` writes it as the seed file that qrace-backend starts from. |
+| `getDeviceState()` | Gives what was found so far, to save with `toJSON()` or start a later session from. `toCalibrationSeed()` writes it as the seed file that qrace-runner starts from. |
 | `getDeviceFile()` | Gives the calibrated gates as OpenPulse, for a program of qrace-control to include as `device.inc`. |
 
 `onProgress` is a closure told as each node starts and as it ends. Its `TuneProgress` has the `node`, its `elements` and its

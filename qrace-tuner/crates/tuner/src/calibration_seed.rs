@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! A device state as the calibration seed file of qrace-backend: what the backend starts from.
+//! A device state as the calibration seed file of qrace-runner: what the runner starts from.
 
 use std::collections::BTreeMap;
 

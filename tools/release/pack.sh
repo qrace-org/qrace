@@ -95,7 +95,7 @@ if [ "$language" = swift ]; then
     "$root_dir/tools/release/check-swift.sh" "$folder/packages"
     exit
 fi
-for component in sdk control tuner cloud; do
+for component in sdk control tuner; do
     package=$(build_package "$component")
     try_package "$component" "$package"
     collect_package "$package"

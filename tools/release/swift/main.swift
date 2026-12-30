@@ -10,11 +10,10 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-// Uses all parts at once, as each has a library with Rust's own code in it: a circuit simulated, and a chip tuned while a
-// cloud runs. It is run by check-swift.sh, in a folder with the files of a chip.
+// Uses all parts at once, as each has a library with Rust's own code in it: a circuit simulated, and a chip
+// tuned. It is run by check-swift.sh, in a folder with the files of a chip.
 
 import Qrace
-import QraceCloud
 import QraceTuner
 
 import struct QraceControl.Chip
@@ -26,14 +25,6 @@ var circuit = try QuantumCircuit(1, 1)
 try circuit.x(0)
 try circuit.measure(0, 0)
 print("Qrace: \(try await simulate(circuit).getCounts())")
-
-let config = """
-    server = { url = "http://127.0.0.1:8011", address = "127.0.0.1:8011", folder = "files" }
-    database.url = "sqlite://cloud.db"
-    accounts.admins = ["ada@example.com"]
-    """
-let server = try await CloudServer(config: config)
-let token = try await createToken(config: config, email: "ada@example.com", isForEverything: true)
 
 let twin = try Twin(
     chip: Chip(contentsOfFile: "chip.toml"),
@@ -52,7 +43,3 @@ defer { session.close() }
 for run in try await session.tune("rabi_oscillations") {
     print("QraceControl and QraceTuner: \(run.node)")
 }
-
-let me = try await Cloud(url: server.url, token: token).call("get_me") as? [String: Any]
-print("QraceCloud: \(me?["email"] ?? "nobody")")
-try await server.stop()

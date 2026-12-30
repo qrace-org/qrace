@@ -11,8 +11,8 @@
 // that they have been altered from the originals.
 //
 
-// Command go uses every component of the Go module in one program: it simulates a circuit, tunes a qubit of a
-// simulated chip, and starts a cloud.
+// Command go uses every component of the Go module in one program: it simulates a circuit, and tunes a qubit of a
+// simulated chip.
 //
 //	go run . CHIP_FOLDER
 package main
@@ -25,22 +25,14 @@ import (
 	"path/filepath"
 
 	qrace "github.com/qrace-org/qrace-go"
-	"github.com/qrace-org/qrace-go/cloud"
 	"github.com/qrace-org/qrace-go/control/qblox"
 	"github.com/qrace-org/qrace-go/control/twin"
 	"github.com/qrace-org/qrace-go/tuner"
 )
 
-const cloudConfig = `
-server = { url = "http://127.0.0.1:8000", address = "127.0.0.1:0", folder = "%[1]s/files" }
-database.url = "sqlite://%[1]s/cloud.db"
-accounts.admins = ["ada@example.com"]
-`
-
 func main() {
 	simulate()
 	tune(os.Args[1])
-	startCloud()
 }
 
 // simulate counts the outcomes of a pair of entangled qubits.
@@ -72,15 +64,6 @@ func tune(folder string) {
 	defer session.Close()
 	runs := must(session.Tune("resonator_spectroscopy", nil))
 	fmt.Println("tuner:", len(runs), "nodes run")
-}
-
-// startCloud starts a cloud with its files in a new folder.
-func startCloud() {
-	folder := must(os.MkdirTemp("", "cloud"))
-	defer os.RemoveAll(folder)
-	server := must(cloud.StartServer(fmt.Sprintf(cloudConfig, folder)))
-	defer server.Stop()
-	fmt.Println("cloud: at", server.URL())
 }
 
 // must gives a value, and ends the program if there is an error in place of it.

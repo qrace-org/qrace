@@ -39,7 +39,7 @@ jobs:
         run: |
           case "$RUNNER_OS" in
             Linux) tools/release/build-linux.sh dist ;;
-            macOS) tools/release/build-macos.sh dist ;;
+            macOS) tools/release/build.sh dist ;;
           esac
       - name: Try the Python packages and the tutorial
         run: tools/installed/check.sh dist/packages
@@ -47,12 +47,6 @@ jobs:
         run: |
           command -v pkg-config || sudo apt-get install -y pkg-config
           tools/release/check-cpp.sh dist/packages
-      - name: Try the installers
-        run: |
-          case "$RUNNER_OS" in
-            Linux) tools/release/check-deb.sh dist/packages/*.deb ;;
-            macOS) tools/release/check-pkg.sh dist/packages/*.pkg ;;
-          esac
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.3"

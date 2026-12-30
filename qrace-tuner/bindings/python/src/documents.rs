@@ -163,7 +163,7 @@ document!(
         }
 
         /// Gives the state as the text of a calibration seed file, `calibration.seed.toml`, which
-        /// qrace-backend starts from. The couplers are numbered from 0, in the order of their names.
+        /// qrace-runner starts from. The couplers are numbered from 0, in the order of their names.
         fn to_calibration_seed(&self) -> PyResult<String> {
             self.inner
                 .to_calibration_seed()

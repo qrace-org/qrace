@@ -20,9 +20,6 @@ from readers import Sources
 
 LANGUAGES = ("cpp", "csharp", "dart", "go", "java", "javascript", "python", "r", "ruby", "swift")
 
-# The components with a package in each language.
-WRAPPED = ("qrace-control", "qrace-tuner", "qrace-cloud", "qrace-sdk")
-
 # Those whose packages are tested with the control library's, which their scripts build, and on its twin.
 TESTED_WITH_CONTROL = ("qrace-tuner", "qrace-sdk")
 
@@ -74,7 +71,7 @@ class Plan:
 
 def plan_everything(crates: dict[str, Crate]) -> Plan:
     """Plans every test of the repository."""
-    languages = {component: set(LANGUAGES) for component in WRAPPED}
+    languages = {component: set(LANGUAGES) for component in COMPONENTS}
     return Plan(set(crates), {}, languages, is_docs_changed=True, are_tools_changed=True)
 
 
@@ -105,8 +102,8 @@ def plan_tests(paths: list[str], crates: dict[str, Crate], root: Path) -> Plan:
         elif component == "tools":
             plan.are_tools_changed = True
             if path.startswith("tools/toolchains/"):
-                for wrapped in WRAPPED:
-                    plan.add_languages(wrapped, set(LANGUAGES))
+                for one in COMPONENTS:
+                    plan.add_languages(one, set(LANGUAGES))
         elif path == ".gitlab-ci.yml":
             plan.are_tools_changed = True
         elif path.startswith(".cargo/"):
@@ -174,14 +171,12 @@ def _plan_other_reader(reader: str, plan: Plan) -> None:
     component, *folders = reader.split("/")
     if folders[0] == "docs":
         plan.is_docs_changed = True
-    elif folders[0] in ("bindings", "examples") and component in WRAPPED:
+    elif folders[0] in ("bindings", "examples"):
         plan.add_languages(component, _name_languages(folders) or set(LANGUAGES))
 
 
 def _plan_languages_of_file(component: str, folders: list[str], plan: Plan) -> None:
     """Adds the languages whose own files a change is to."""
-    if component not in WRAPPED:
-        return
     inside = "/".join(folders)
     named = _name_languages(folders)
     is_function_changed = inside.startswith(C_CRATES) and "/tests/" not in inside
@@ -212,7 +207,7 @@ def _plan_languages_of_code(plan: Plan, crates: dict[str, Crate]) -> None:
     """Adds Python where C functions run changed code: one language finds what Rust's tests miss."""
     for name in plan.crates:
         crate = crates[name]
-        if crate.component in WRAPPED and f"{crate.folder}/".endswith(C_CRATES):
+        if f"{crate.folder}/".endswith(C_CRATES):
             users = TESTED_WITH_CONTROL if crate.component == "qrace-control" else ()
             for component in (crate.component, *users):
                 plan.add_languages(component, {"python"})

@@ -75,7 +75,7 @@ java = "a qubit is tuned and each node is told as it starts and as it ends"
 javascript = "a qubit is tuned and each node is told as it starts and as it ends"
 
 [[qrace-tuner]]
-does = "Tune the CZ gate of two qubits, and write the seed file that qrace-backend starts from"
+does = "Tune the CZ gate of two qubits, and write the seed file that qrace-runner starts from"
 test = "a CZ is tuned and the seed file of the backend holds it"
 
 [[qrace-tuner]]
@@ -226,31 +226,3 @@ test = "the data of a job are saved and read"
 [[qrace-sdk]]
 does = "Send jobs with a key of one's own"
 test = "a client with a key sends jobs for its users"
-
-[[qrace-cloud]]
-does = "Ask a cloud for anything that its API does"
-test = "a program asks a cloud"
-
-[[qrace-cloud]]
-does = "Have a device check circuits before there is a job of them"
-test = "circuits are checked before there is a job"
-
-[[qrace-cloud]]
-does = "Write what a cloud gives into a file, such as all that a job measured"
-test = "what a cloud gives goes into a file"
-
-[[qrace-cloud]]
-does = "Say what a cloud refuses, and why"
-test = "a failure says what and why"
-
-[[qrace-cloud]]
-does = "List what a cloud can be asked"
-test = "the operations say what they take"
-
-[[qrace-cloud]]
-does = "Start a cloud of one's own, and stop it"
-test = "a cloud is there until it is stopped"
-
-[[qrace-cloud]]
-does = "Make a token for someone without a login"
-test = "a token is for jobs unless it is for everything"

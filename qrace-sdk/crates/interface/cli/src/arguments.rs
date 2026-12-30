@@ -13,7 +13,6 @@
 //! What is typed after `qrace`. The `derive` lines have clap write the code that reads them, and
 //! the comments on the fields are the help it prints.
 
-use std::ffi::OsString;
 use std::path::PathBuf;
 
 use clap::error::ErrorKind;
@@ -25,21 +24,11 @@ use crate::values::{Input, parse_chance, parse_input, parse_lifetime, parse_seco
 /// The name of the command that runs a program.
 const RUN: &str = "run";
 
-/// What the help says after the commands.
-const COMPONENTS_HELP: &str = "\
-Components, each installed on its own:
-  backend      Runs circuits on a quantum computer, or on a simulated one
-
-`qrace NAME ...` starts the program `qrace-NAME` of any other component too.";
-
 #[derive(Parser)]
 #[command(
     name = "qrace",
     version,
-    about = "Draws, runs, fits and formats OpenQASM 3 programs, and starts the components of qrace",
-    after_help = COMPONENTS_HELP,
-    // `help` below knows the components too.
-    disable_help_subcommand = true
+    about = "Draws, runs, fits and formats OpenQASM 3 programs"
 )]
 pub(crate) struct Arguments {
     #[command(subcommand)]
@@ -60,24 +49,11 @@ pub(crate) fn parse() -> Arguments {
     arguments
 }
 
-/// Describes the whole command line, for its help, its manual and the completions.
-pub(crate) fn describe() -> clap::Command {
+/// Ends the command as clap ends one typed wrongly, with how `qrace run` is used.
+fn refuse_run(message: String) -> ! {
     let mut command = Arguments::command();
     // Building the command gives its subcommands their full names, as `qrace run`.
     command.build();
-    command
-}
-
-/// Ends the command as clap ends one typed wrongly, with how `qrace` is used.
-pub(crate) fn refuse(message: String) -> ! {
-    describe()
-        .error(ErrorKind::InvalidSubcommand, message)
-        .exit()
-}
-
-/// The same, with how `qrace run` is used.
-fn refuse_run(message: String) -> ! {
-    let mut command = describe();
     match command.find_subcommand_mut(RUN) {
         Some(run_command) => run_command
             .error(ErrorKind::ValueValidation, message)
@@ -100,27 +76,18 @@ pub(crate) enum Command {
     /// Writes a program a statement a line, with its comments
     #[command(after_help = "Example:\n  qrace fmt bell.qasm --write")]
     Fmt(FmtArguments),
-    /// Prints the help of a command or of a component
-    #[command(after_help = "Example:\n  qrace help backend")]
-    Help {
-        /// The command or the component. Without one, the help of `qrace` itself is printed
-        name: Option<String>,
-    },
     /// Prints what lets a shell complete the commands of `qrace` as they are typed
     #[command(after_help = "Example:\n  source <(qrace completions zsh)")]
     Completions {
         /// The shell they are for
         shell: Shell,
     },
-    /// Writes the pages of the manual to a folder, for an installer to put in place
+    /// Writes the pages of the manual to a folder, for a package to install
     #[command(hide = true)]
     Manual {
         /// The folder, which must exist
         folder: PathBuf,
     },
-    // clap gives any other word here, with what comes after it.
-    #[command(external_subcommand)]
-    Component(Vec<OsString>),
 }
 
 #[derive(Args)]

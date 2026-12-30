@@ -6,8 +6,7 @@
 contact@quantum.chalmersnextlabs.se.
 
 Each component has a page of its own, for what differs there: [the control library's](./qrace-control/CONTRIBUTING.md),
-[the tuner's](./qrace-tuner/CONTRIBUTING.md), [the backend's](./qrace-backend/CONTRIBUTING.md),
-[the cloud's](./qrace-cloud/CONTRIBUTING.md) and [the SDK's](./qrace-sdk/CONTRIBUTING.md).
+[the tuner's](./qrace-tuner/CONTRIBUTING.md) and [the SDK's](./qrace-sdk/CONTRIBUTING.md).
 
 ## Layout
 
@@ -15,8 +14,6 @@ Each component has a page of its own, for what differs there: [the control libra
 | --- | --- |
 | `qrace-control` | The control library: compiles OpenQASM 3 and plays it on instruments. The twin, a simulated chip |
 | `qrace-tuner` | The tuner: calibrates qubits and couplers through the control library |
-| `qrace-backend` | The backend: takes jobs over HTTP and runs them on a chip |
-| `qrace-cloud` | The cloud: puts many chips behind one interface, to which people send jobs over the internet |
 | `qrace-sdk` | The SDK: builds, draws, simulates and sends circuits. Its Rust crate, `qrace`, has the other libraries too, each behind a feature |
 | `docs` | The documentation's site, with a link to each component's own pages |
 | `tools` | What checks all of them, and what draws the documentation's drawings |
@@ -31,11 +28,12 @@ names a path into another's folder. These are the dependencies there may be:
 | --- | --- |
 | `qrace-control` | none |
 | `qrace-tuner` | `qrace-control` |
-| `qrace-backend` | `qrace-control`, `qrace-tuner` |
-| `qrace-cloud` | none |
-| `qrace-sdk` | `qrace-control`, and the crate `qrace` alone also `qrace-tuner` and `qrace-cloud` |
+| `qrace-sdk` | `qrace-control`, and the crate `qrace` alone also `qrace-tuner` |
 
-The backend, the cloud and the SDK meet over the network only. `uv run --project tools tools/check_boundaries.py` checks all this.
+`uv run --project tools tools/check_boundaries.py` checks all this.
+
+What one calls from a program is here. What one starts and leaves running, as a server, is in the application
+[qrace-cloud](https://github.com/qrace-org/qrace-cloud), which uses these components as anybody does: from their packages.
 
 ## Languages
 
@@ -80,13 +78,12 @@ write those again.
 2. On GitHub, "Run workflow" builds the packages, and publishes nothing. It tries those for one system on that system, and
    those for several on Linux x86_64. GitHub has few Macs, so it leaves macOS out unless you tick it, and
    the packages for several systems then lack its libraries. Try macOS on a Mac before you push a tag:
-   `tools/release/build-macos.sh dist`, then the scripts that `.github/workflows/build.yml` runs after it, except
-   `check-pkg.sh`, which adds a user to the system.
+   `tools/release/build.sh dist`, then the scripts that `.github/workflows/build.yml` runs after it.
 3. Push the tag. It tests what changed since the last commit that a release tested, and builds for all systems at the same
    time. If no Mac is free, choose "Re-run failed jobs".
    Then the Python packages go to TestPyPI if the repository's variable `SHOULD_PUBLISH_TO_STAGING` is `true`, and to PyPI if
    `SHOULD_PUBLISH_TO_PROD` is, which a release needs. Their tokens are the secrets `TEST_PYPI_API_TOKEN` and
-   `PYPI_API_TOKEN`. The other packages and the installers are attached to the release, and
+   `PYPI_API_TOKEN`. The other packages are attached to the release, and
    [some go to registries](#registries-of-the-other-languages).
 4. If a job fails, choose "Re-run failed jobs". "Re-run all jobs" would build other files under the same version, which PyPI
    refuses once it has the first.
@@ -99,7 +96,6 @@ The scripts in `tools/release` do the work, so that it can be tried without GitH
 
 ```bash
 tools/release/build-linux.sh dist
-tools/release/check-deb.sh dist/packages/*.deb
 tools/toolchains/image.sh run java tools/release/pack.sh java dist
 tools/release/check-crates.sh
 ```
@@ -113,7 +109,7 @@ and the workflow `release.yml`: it then takes packages from that workflow, and t
 | Registry | Variable | To do first |
 | --- | --- | --- |
 | NuGet | `SHOULD_PUBLISH_TO_NUGET` | Add a trusted publisher for the organization, and the variable `NUGET_USER` with the name of the account that added it |
-| RubyGems | `SHOULD_PUBLISH_TO_RUBYGEMS` | Add a pending publisher for each of `qrace`, `qrace-control`, `qrace-tuner` and `qrace-cloud`, and the variable `RUBYGEMS_OWNER` with the account's id, which that page shows |
+| RubyGems | `SHOULD_PUBLISH_TO_RUBYGEMS` | Add a pending publisher for each of `qrace`, `qrace-control` and `qrace-tuner`, and the variable `RUBYGEMS_OWNER` with the account's id, which that page shows |
 | Maven Central | `SHOULD_PUBLISH_TO_MAVEN` | Make a token, for the secrets `MAVEN_CENTRAL_USERNAME` and `MAVEN_CENTRAL_PASSWORD`; and a GPG key, for `MAVEN_SIGNING_KEY` (`gpg --armor --export-secret-keys`) and `MAVEN_SIGNING_PASSPHRASE`. Send its public half to `keys.openpgp.org` |
 | crates.io | `SHOULD_PUBLISH_TO_CRATES` | Publish the first version with a token of the account in `CARGO_REGISTRY_TOKEN`, from a checkout of the tag: `uv run --project tools tools/release/publish_crates.py <checkout>`. If it stops, run it again. Then add a publisher to each of `qrace-control`, `qrace-twin`, `qrace-tuner` and `qrace` |
 | pub.dev | `SHOULD_PUBLISH_TO_PUB_DEV` | Publish the first version of each package with `dart pub publish`, from the release's files, and give it to the publisher `tergite.se`. Then allow the workflow, with the tag pattern `v{{version}}` |

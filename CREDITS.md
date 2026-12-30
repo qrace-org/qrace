@@ -111,8 +111,9 @@ Its twin of a chip is a port of [tergite-twin](https://github.com/tergite/tergit
 
 What it takes from qblox-scheduler is in its [NOTICE](./NOTICE).
 
-## qrace-backend
+## qrace-runner
 
+It was made here as `qrace-backend`, and is a part of [qrace-cloud](https://github.com/qrace-org/qrace-cloud) now.
 It is a rewrite of [tergite-backend](https://github.com/tergite/tergite-backend), whose history it continues.
 
 ### Miroslav Dobsicek

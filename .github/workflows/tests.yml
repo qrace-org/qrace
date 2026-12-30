@@ -61,12 +61,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     container: ${{ matrix.image }}
-    services:
-      # Only the jobs that name an image have one.
-      postgres:
-        image: ${{ matrix.postgres }}
-        env:
-          POSTGRES_HOST_AUTH_METHOD: trust
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.jobs) }}

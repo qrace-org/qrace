@@ -102,7 +102,7 @@ module Qrace::Tuner
     # Gives the state as the text of JSON.
     def to_json(*) = QraceTunerLayer.device_state_to_json(handle)
 
-    # Gives the state as the text of a calibration seed file, `calibration.seed.toml`, which qrace-backend starts from.
+    # Gives the state as the text of a calibration seed file, `calibration.seed.toml`, which qrace-runner starts from.
     def to_calibration_seed = QraceTunerLayer.device_state_to_calibration_seed(handle)
   end
 end

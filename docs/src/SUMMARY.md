@@ -6,7 +6,6 @@
 - [How it works together](how-it-works.md)
 - [A quantum computer on your laptop](tutorial.md)
 - [What each language can do](languages.md)
-- [Moving from tergite-backend](moving-from-tergite-backend.md)
 
 # The components
 
@@ -107,23 +106,6 @@
     - [Coupler spectroscopy](tuner/nodes/coupler-spectroscopy.md)
     - [Parking](tuner/nodes/parking.md)
     - [CZ](tuner/nodes/cz.md)
-- [qrace-backend: jobs](backend/design.md)
-  - [Deployment](backend/deployment.md)
-  - [Configuration](backend/configuration.md)
-  - [Access](backend/auth.md)
-  - [Bookings and the queue](backend/booking_and_queuing.md)
-  - [How circuits run](backend/how_circuits_run.md)
-  - [Executors](backend/executors.md)
-  - [The dispatcher](backend/dispatcher.md)
-  - [Events to MSS](backend/mss_events.md)
-  - [Sharing through a cloud](backend/cloud.md)
-  - [Compared with tergite-backend](backend/rewrite_gains_and_costs.md)
-    - [In behaviour](backend/python_parity.md)
-- [qrace-cloud: devices shared over the internet](cloud/design.md)
-  - [Tutorial](cloud/getting-started.md)
-  - [Deployment](cloud/deployment.md)
-  - [Configuration](cloud/configuration.md)
-  - [In each language](cloud/languages.md)
 
 # The project
 
@@ -133,6 +115,4 @@
   - [To qrace-sdk](contributing/sdk.md)
   - [To qrace-control](contributing/control.md)
   - [To qrace-tuner](contributing/tuner.md)
-  - [To qrace-backend](contributing/backend.md)
-  - [To qrace-cloud](contributing/cloud.md)
 - [Credits](credits.md)

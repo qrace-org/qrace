@@ -2,7 +2,7 @@
 
 A backend is a quantum computer, or a simulator of one, that takes jobs through a server. The server is
 [tergite-frontend](https://github.com/tergite/tergite-frontend)'s API, which knows the backends and who may use them,
-and each backend is a tergite-backend or a qrace-backend. qrace sends them jobs as the
+and each backend is a tergite-backend or a qrace-runner. qrace sends them jobs as the
 [tergite SDK](https://github.com/tergite/tergite) does for a circuit of Qiskit.
 
 ```rust
@@ -56,7 +56,7 @@ let provider = Provider::with_key("http://192.168.1.20:8010", "lab-laptop", "lab
    openssl pkey -in lab-laptop.key -pubout -out lab-laptop.pem
    ```
 
-2. The admin registers `lab-laptop.pem` under a name, as "Registered clients" of qrace-backend's `docs/auth.md`
+2. The admin registers `lab-laptop.pem` under a name, as ["Registered clients"](https://qrace-org.github.io/qrace-cloud/latest/runner/auth.html#registered-clients)
    says, with the networks it may be used from and the day it expires.
 3. Give `Provider::with_key` the URL of the backend, that name and the file of the private key. The rest is as with a
    frontend: the same `Backend` and `Job`.

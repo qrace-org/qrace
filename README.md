@@ -9,10 +9,11 @@ Software for running a quantum computer, from a circuit in your program to the p
 | [`qrace-sdk`](./qrace-sdk) | A library to build, draw, simulate and send quantum circuits, and the command `qrace` |
 | [`qrace-control`](./qrace-control) | A library that plays circuits on Qblox instruments, or on `qrace-twin`, a simulated chip |
 | [`qrace-tuner`](./qrace-tuner) | A library that calibrates a chip |
-| [`qrace-backend`](./qrace-backend) | A server that takes circuits as jobs and runs them |
-| [`qrace-cloud`](./qrace-cloud) | A server that puts many chips behind one interface, to which people send jobs over the internet |
 
 The libraries work in Python, JavaScript and TypeScript, Java, C#, C++, Go, R, Swift, Dart, Ruby, Rust and C.
+
+To share a quantum computer with others, there is the application [qrace-cloud](https://github.com/qrace-org/qrace-cloud), which is made with them:
+web pages, accounts and bookings, and a runner beside each chip.
 
 ```python
 from qrace import QuantumCircuit, simulate
@@ -37,10 +38,8 @@ simulated chip.
 
 - [Installing](./docs/src/installing.md)
 - [How it works together](./docs/src/how-it-works.md), with drawings
-- [A quantum computer on your laptop](./docs/src/tutorial.md), a tutorial through all of it
-- [A chip for others to use](./qrace-cloud/docs/getting-started.md), a tutorial of the cloud
+- [A quantum computer on your laptop](./docs/src/tutorial.md), a tutorial
 - [What each language can do](./docs/src/languages.md)
-- [Moving from tergite-backend](./docs/src/moving-from-tergite-backend.md)
 - [The roadmap](./ROADMAP.md) and [the changelog](./CHANGELOG.md)
 - [How to contribute](./CONTRIBUTING.md)
 

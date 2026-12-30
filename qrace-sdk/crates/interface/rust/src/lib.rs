@@ -18,8 +18,8 @@
 //! [`draw_histogram_svg`] draws the counts. [`transpile`] fits it to a device, and a [`Provider`]
 //! sends it to one.
 //!
-//! The rest of qrace is in modules that a feature of the same name adds: `control`, `twin`, `tuner`
-//! and `cloud`.
+//! The rest of qrace is in modules that a feature of the same name adds: `control`, `twin` and
+//! `tuner`.
 //!
 //! ```
 //! use qrace::{QuantumCircuit, SimulationOptions, simulate};
@@ -58,8 +58,6 @@ pub use diagram::{
 pub use evaluator::Register;
 pub use num_complex::Complex64;
 pub use observables::{SparsePauliOp, get_expectation_value_of_counts};
-#[cfg(feature = "cloud")]
-pub use qrace_cloud_client as cloud;
 #[cfg(feature = "control")]
 pub use qrace_control as control;
 pub use qrace_control::{Error, ErrorKind, Position, Result};

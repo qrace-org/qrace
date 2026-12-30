@@ -196,7 +196,7 @@ export class DeviceState {
     return native.deviceStateToJson(this.handle)!;
   }
 
-  /** Its text as a calibration seed file, `calibration.seed.toml`, which qrace-backend starts from. */
+  /** Its text as a calibration seed file, `calibration.seed.toml`, which qrace-runner starts from. */
   toCalibrationSeed(): string {
     return native.deviceStateToCalibrationSeed(this.handle)!;
   }

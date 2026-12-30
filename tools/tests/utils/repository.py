@@ -19,7 +19,7 @@ from crates import Crate
 
 
 def make_crates() -> dict[str, Crate]:
-    """Makes the crates of a control library, a tuner on it and a backend on both."""
+    """Makes the crates of a control library, and a tuner and an SDK on it."""
     crates = [
         Crate("qasm", "qrace-control", "qrace-control/crates/qasm", True, tests=["parse", "print"]),
         Crate("control", "qrace-control", "qrace-control/crates/rust", True, tests=["run"], uses={"qasm"}),
@@ -28,8 +28,8 @@ def make_crates() -> dict[str, Crate]:
         Crate("fit", "qrace-tuner", "qrace-tuner/crates/fit", True),
         Crate("tuner", "qrace-tuner", "qrace-tuner/crates/tuner", True, uses={"control", "fit"}, tested_with={"twin"}),
         Crate("tuner-ffi", "qrace-tuner", "qrace-tuner/crates/interface/c", True, tests=["bindings"], uses={"tuner"}),
-        Crate("jobs", "qrace-backend", "qrace-backend/crates/jobs", True, uses={"tuner"}),
-        Crate("users", "qrace-backend", "qrace-backend/crates/users", True, tests=["tokens"]),
+        Crate("circuits", "qrace-sdk", "qrace-sdk/crates/circuits", True, uses={"control"}),
+        Crate("command", "qrace-sdk", "qrace-sdk/crates/command", True, tests=["draw"]),
     ]
     return {crate.name: crate for crate in crates}
 

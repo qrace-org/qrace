@@ -1,6 +1,6 @@
 [package]
 name = "qrace"
-description = "Quantum circuits, and what runs them: the SDK of qrace with its control library, tuner and cloud"
+description = "Quantum circuits, and what runs them: the SDK of qrace with its control library and tuner"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -14,14 +14,11 @@ control = []
 twin = ["control", "dep:qrace-twin"]
 # Calibrates a chip.
 tuner = ["control", "dep:qrace-tuner"]
-# Asks a cloud for all that its API does.
-cloud = ["dep:qrace-cloud-client"]
 
 [dependencies]
 aws-lc-rs.workspace = true
 base64.workspace = true
 num-complex.workspace = true
-qrace-cloud-client = { path = "../../../../qrace-cloud/crates/client", version = "2027.1.0-rc.5", optional = true }
 qrace-control.workspace = true
 qrace-tuner = { path = "../../../../qrace-tuner/crates/tuner", version = "2027.1.0-rc.5", optional = true }
 qrace-twin = { workspace = true, optional = true }

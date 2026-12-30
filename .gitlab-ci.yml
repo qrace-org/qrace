@@ -45,21 +45,3 @@ tests:
       - artifact: tests.yml
         job: plan
     strategy: depend
-
-# Starts by hand: the speed and memory of the branch's backend against those of where it left main.
-performance:
-  stage: test
-  tags: [large]
-  image: tergite/qrace-toolchains:base-4287857583
-  timeout: 3h
-  variables:
-    GIT_DEPTH: 0
-  script:
-    - git fetch --quiet origin "$CI_DEFAULT_BRANCH"
-    - qrace-backend/dev/compare_performance.sh "$(git merge-base FETCH_HEAD HEAD)"
-  after_script:
-    - rm -rf target qrace-*/target
-  rules:
-    - if: $CI_COMMIT_BRANCH != $CI_DEFAULT_BRANCH
-      when: manual
-      allow_failure: true
