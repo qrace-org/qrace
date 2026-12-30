@@ -31,8 +31,8 @@ from email.utils import parsedate_to_datetime
 from pathlib import Path
 
 FILES = "https://static.crates.io/crates"
-# Each needs those before it.
-COMPONENTS = ("qrace-control", "qrace-tuner", "qrace-sdk", "qrace")
+# None needs one that comes after it.
+COMPONENTS = ("qrace-control", "qrace-tuner", "qrace-sdk", "qrace-cloud", "qrace")
 RETRY_TIME = re.compile(r"status 429 .*try again after (\w+, \d+ \w+ \d+ [\d:]+ GMT)")
 # In case the clock here is ahead of that of crates.io.
 MARGIN = datetime.timedelta(seconds=10)

@@ -31,11 +31,11 @@ unpack_crate() {
     echo '{"files":{}}' > "$crates_dir/$(basename "$1" .crate)/.cargo-checksum.json"
 }
 
-for component in control tuner sdk; do
+for component in control tuner sdk cloud; do
     cargo vendor --quiet --locked --manifest-path "$root_dir/qrace-$component/Cargo.toml" --versioned-dirs --no-delete \
         "$crates_dir" > /dev/null
 done
-for folder in qrace-control qrace-tuner qrace-sdk qrace; do
+for folder in qrace-control qrace-tuner qrace-sdk qrace-cloud qrace; do
     # The lock file of a package would name the versions on crates.io, where this one is not yet.
     cargo package --quiet --workspace --allow-dirty --no-verify --exclude-lockfile \
         --manifest-path "$root_dir/$folder/Cargo.toml" --target-dir "$work_dir/packed"
@@ -45,7 +45,7 @@ for package in "$work_dir"/packed/package/*-"$version".crate; do
 done
 
 mkdir -p "$work_dir/program/src" "$work_dir/program/.cargo"
-cp -R "$root_dir/qrace/tests" "$work_dir/program"
+cp -R "$root_dir/qrace/tests" "$root_dir/qrace-cloud/crates/client/examples" "$work_dir/program"
 touch "$work_dir/program/src/lib.rs"
 cd "$work_dir/program"
 cat > .cargo/config.toml <<END
@@ -65,10 +65,18 @@ edition = "2024"
 default = ["control"]
 control = []
 
-[dependencies]
+[dev-dependencies]
 qrace = { version = "=$version", features = ["control", "twin", "tuner"] }
+qrace-cloud = "=$version"
+qrace-cloud-client = "=$version"
+serde_json = "1"
 END
 cargo test --quiet
+cargo run --quiet --example share_time "$work_dir" 8765
+# It does not look for the configuration by itself.
+cargo install --quiet --debug --config .cargo/config.toml --root "$work_dir/installed" --target-dir target \
+    --version "=$version" qrace-cloud
+"$work_dir/installed/bin/qrace-cloud" --version
 # crates.io takes a crate of up to 10 MB.
 too_large=$(find "$work_dir/packed/package" -name '*.crate' -size +10240k)
 [ -z "$too_large" ] || { echo "too large: $too_large" >&2; exit 1; }

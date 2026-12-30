@@ -46,7 +46,6 @@ it. How the parts work today is in the design of each: [SDK](./qrace-sdk/docs/sr
 - A cloud is one process. Several would share the links of the backends, over the database or a queue.
 - A backend whose laboratory chooses what its cloud may do: administer the device or not, send pulses or not.
 - Callbacks in every language, for what happens in a cloud of one's own, as `CloudServer` starts.
-- Its crates on crates.io.
 
 ## Later
 

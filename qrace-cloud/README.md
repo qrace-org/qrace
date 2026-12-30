@@ -13,6 +13,12 @@ The backends connect to the cloud, and it never connects to them, so they open n
 - [In each language](./docs/languages.md)
 - [How to contribute](./CONTRIBUTING.md)
 
+[Installing](../docs/src/installing.md) says how to get it. With Rust, this builds the program `qrace-cloud`:
+
+```shell
+cargo install --git https://github.com/qrace-org/qrace --tag v2027.1.0-rc.5 qrace-cloud
+```
+
 It began as [tergite-frontend](https://github.com/tergite/tergite-frontend), whose history is in this repository, and is
 written anew in Rust. It has an API only; its web pages will be a project of their own, `qrace-ui`.
 
