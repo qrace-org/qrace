@@ -142,16 +142,22 @@ async fn a_personal_project_stays_with_its_user() {
     accounts.projects.ensure_personal(&ada, 10.0).await.unwrap();
 
     let own = accounts.projects.list(Some(&ada.id), 0, 10).await.unwrap();
-    let change = ProjectChange {
+    let to_ben = ProjectChange {
         owner_id: Some(ben.id.clone()),
+        ..Default::default()
+    };
+    let renamed = ProjectChange {
+        name: Some("ben@example.com".to_owned()),
         ..Default::default()
     };
 
     assert_eq!(own.len(), 1);
-    assert!(matches!(
-        accounts.projects.change(&own[0].id, &change).await,
-        Err(AccountError::Conflict(_))
-    ));
+    for change in [to_ben, renamed] {
+        assert!(matches!(
+            accounts.projects.change(&own[0].id, &change).await,
+            Err(AccountError::Conflict(_))
+        ));
+    }
     assert!(matches!(
         accounts.projects.delete(&own[0].id).await,
         Err(AccountError::Conflict(_))
@@ -160,6 +166,19 @@ async fn a_personal_project_stays_with_its_user() {
         accounts.projects.remove_member(&own[0].id, &ada.id).await,
         Err(AccountError::Conflict(_))
     ));
+}
+
+#[tokio::test]
+async fn nobody_takes_the_name_of_anothers_personal_project() {
+    let accounts = Accounts::create().await;
+    let ada = accounts.add_user("ada@example.com").await;
+    let ben = accounts.add_user("ben@example.com").await;
+    accounts.add_project("ben@example.com", &ada).await;
+
+    accounts.projects.ensure_personal(&ben, 10.0).await.unwrap();
+
+    let own = accounts.projects.get_personal(&ben).await.unwrap();
+    assert_eq!(own.name, "ben@example.com");
 }
 
 #[tokio::test]

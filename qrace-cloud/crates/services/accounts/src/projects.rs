@@ -96,12 +96,17 @@ impl Projects {
         .bind(&user.id)
         .fetch_one(self.db.pool())
         .await?;
-        if count == 0 {
-            // The email, as no two users have the same.
-            self.insert(&user.email, "", &user.id, qpu_seconds, true)
-                .await?;
+        if count > 0 {
+            return Ok(());
         }
-        Ok(())
+        match self
+            .insert(&user.email, "", &user.id, qpu_seconds, true)
+            .await
+        {
+            // Another login of theirs was faster.
+            Ok(_) | Err(AccountError::Conflict(_)) => Ok(()),
+            Err(error) => Err(error),
+        }
     }
 
     /// Gets the project that is a user's alone.
@@ -277,17 +282,16 @@ impl Projects {
     /// # Errors
     ///
     /// Fails if there is no such project or new owner, if another project has the new name, or if a personal project would
-    /// get another owner.
+    /// get another name or owner.
     pub async fn change(&self, id: &str, change: &ProjectChange) -> Result<Project, AccountError> {
         let project = self.get(id).await?;
+        let is_new =
+            |new: &Option<String>, old: &String| new.as_ref().is_some_and(|new| new != old);
         if project.is_personal
-            && change
-                .owner_id
-                .as_ref()
-                .is_some_and(|owner| *owner != project.owner_id)
+            && (is_new(&change.owner_id, &project.owner_id) || is_new(&change.name, &project.name))
         {
             return Err(AccountError::Conflict(
-                "a personal project keeps its owner".to_owned(),
+                "a personal project keeps its name and its owner".to_owned(),
             ));
         }
         if let Some(owner_id) = &change.owner_id {

@@ -40,7 +40,7 @@ CREATE INDEX sessions_user_id ON sessions (user_id);
 
 CREATE TABLE projects (
     id TEXT PRIMARY KEY,
-    name TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
     description TEXT NOT NULL,
     -- Who may change it, and is a member too.
     owner_id TEXT NOT NULL REFERENCES users (id),
@@ -55,6 +55,9 @@ CREATE TABLE projects (
 );
 
 CREATE INDEX projects_owner_id ON projects (owner_id);
+-- A personal project has the email of its user, whatever others call theirs.
+CREATE UNIQUE INDEX projects_shared_name ON projects (name) WHERE is_personal = 0;
+CREATE UNIQUE INDEX projects_personal_owner ON projects (owner_id) WHERE is_personal = 1;
 
 CREATE TABLE project_members (
     project_id TEXT NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
