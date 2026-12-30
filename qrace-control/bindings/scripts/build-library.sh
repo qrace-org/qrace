@@ -49,6 +49,10 @@ esac
 QRACE_LIBRARY_NAME=$(basename "$library_file")
 export QRACE_LIBRARY_NAME
 
+# The oldest macOS that what is built starts on. Rust takes this one for its own code, but C code is built for the newest
+# unless it is told.
+export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-11.0}"
+
 # A panic names the source it is in, by the path it had where it was built: the paths are written
 # without the folders of whoever builds the package.
 cargo_dir=${CARGO_HOME:-$HOME/.cargo}
