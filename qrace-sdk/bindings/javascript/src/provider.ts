@@ -19,8 +19,12 @@ import type {
   QraceBackendInfo,
   QraceCircuits,
   QraceJob,
+  QraceJobData,
   QraceJobResult,
   QraceJobStatus,
+  QraceMeasLevel,
+  QraceMeasReturnType,
+  QraceMeasurement,
   QraceProvider,
   QraceRunOptions,
 } from '../generated/qrace/index.js';
@@ -40,6 +44,7 @@ import {
 import { QuantumCircuit } from './circuit.js';
 import { type Counts, readCounts } from './counts.js';
 import { native } from './native.js';
+import type { Complex } from './statevector.js';
 import { Target } from './transpile.js';
 
 /** How long a wait sleeps before it asks again: longer each time, up to the longest. */
@@ -53,6 +58,11 @@ const JOB_STATUSES: Record<QraceJobStatus, JobStatus> = {
   3: 'cancelled',
   4: 'failed',
 };
+/** The return type of each number the C ABI has for one. */
+const MEAS_RETURN_TYPES: Record<QraceMeasReturnType, MeasReturnType> = {
+  0: 'single',
+  1: 'avg',
+};
 /** The statuses that nothing more happens after. */
 const FINAL_STATUSES: readonly JobStatus[] = ['done', 'cancelled', 'failed'];
 
@@ -64,10 +74,27 @@ export function isFinalStatus(status: JobStatus): boolean {
   return FINAL_STATUSES.includes(status);
 }
 
+/**
+ * How far a backend works out what it measures, as Qiskit numbers it: 0 is the signal itself, a
+ * complex number for each nanosecond of the readout, 1 is that signal as one point in the IQ plane,
+ * and 2 is whether the point is a 0 or a 1.
+ */
+export type MeasLevel = 0 | 1 | 2;
+
+/** Whether a backend sends each shot or the mean of the shots, as Qiskit names it. */
+export type MeasReturnType = 'single' | 'avg';
+
 /** How circuits are run. */
 export interface RunOptions {
   /** How many times each circuit is run: 1024 if left out. */
   shots?: number | bigint;
+  /** How far the backend works out what it measures: 2, the bits of each shot, if left out. */
+  measLevel?: MeasLevel;
+  /**
+   * Whether each shot is sent or their mean. Points come of each shot if it is left out. The signal
+   * comes as the mean only, and bits of each shot only.
+   */
+  measReturn?: MeasReturnType;
 }
 
 /** What cuts a wait short. */
@@ -229,22 +256,21 @@ export class Backend {
   }
 }
 
-/** What the circuits of a job measured. */
+/**
+ * What the circuits of a job measured. Each is asked for by its place in the job, the first unless
+ * one is given.
+ */
 export class JobResult {
   /** How many times each circuit was run. */
   readonly shots: number;
-  readonly #counts: readonly Counts[];
+  /** How far the backend worked out what it measured. */
+  readonly measLevel: MeasLevel;
+  readonly #handle: QraceJobResult;
 
   private constructor(handle: QraceJobResult) {
-    checkHandle(handle, native.QraceJobResult, 'JobResult', 'Job.result');
+    this.#handle = checkHandle(handle, native.QraceJobResult, 'JobResult', 'Job.result');
     this.shots = Number(native.jobResultGetShots(handle));
-    const counts: Counts[] = [];
-    const circuitCount = native.jobResultGetCircuitCount(handle);
-    for (let index = 0; index < circuitCount; index++) {
-      using circuitCounts = native.jobResultGetCounts(handle, index);
-      counts.push(readCounts(circuitCounts));
-    }
-    this.#counts = counts;
+    this.measLevel = native.jobResultGetMeasLevel(handle);
   }
 
   /** @internal */
@@ -253,16 +279,137 @@ export class JobResult {
   }
 
   /**
-   * How many shots measured each value of the bits of a circuit, of the first or of that at an
-   * index, in a `Map` of the caller's own.
+   * How many shots measured each value of the bits of a circuit, in a `Map` of the caller's own, at
+   * measurement level 2.
    */
   getCounts(circuit = 0): Counts {
-    const counts = this.#counts[checkCount(circuit, 'circuit')];
-    if (counts === undefined) {
-      const count = this.#counts.length;
-      throw refuse(`circuit must be below ${count}, the circuits of the job, not ${circuit}`);
+    const index = checkCount(circuit, 'circuit');
+    using counts = native.jobResultGetCounts(this.#openHandle, index);
+    return readCounts(counts);
+  }
+
+  /**
+   * The value of the bits of a circuit in each shot, in the order they were run, at measurement
+   * level 2.
+   */
+  getMemory(circuit = 0): string[] {
+    const index = checkCount(circuit, 'circuit');
+    return native.jobResultGetMemory(this.#openHandle, index)!.split('\n');
+  }
+
+  /**
+   * The points of each measured bit of a circuit, the lowest bit first, at measurement levels 1 and
+   * 0. A bit has a point for each shot, or only their mean; at level 0, the signal at each
+   * nanosecond.
+   */
+  getPoints(circuit = 0): Complex[][] {
+    const index = checkCount(circuit, 'circuit');
+    const handle = this.#openHandle;
+    const points: Complex[][] = [];
+    const bitCount = native.jobResultGetMeasuredBitCount(handle, index);
+    for (let bit = 0; bit < bitCount; bit++) {
+      points.push(native.jobResultGetPoints(handle, index, bit));
     }
-    return new Map(counts);
+    return points;
+  }
+
+  /** Gives the memory of the result back now. */
+  close(): void {
+    this.#handle.close();
+  }
+
+  [Symbol.dispose](): void {
+    this.close();
+  }
+
+  get #openHandle(): QraceJobResult {
+    return checkOpen(this.#handle, 'result');
+  }
+}
+
+/** What one measurement of a circuit gave. */
+export class Measurement {
+  /** The place of the circuit in the job, from 0. */
+  readonly circuit: number;
+  /** The number that the backend's owners know the qubit by, as 12 of `q12`. */
+  readonly qubit: number;
+  /** The bit of the circuit that it was measured into. */
+  readonly clbit: number;
+  /** The frequency that the signal is still at, in Hz: `undefined` unless the level is 0. */
+  readonly frequency: number | undefined;
+  /**
+   * The seconds from where the phase of that frequency is zero to the first point: `undefined`
+   * unless the level is 0.
+   */
+  readonly start: number | undefined;
+  readonly #data: QraceJobData;
+  readonly #index: number;
+
+  private constructor(data: QraceJobData, index: number, isRaw: boolean) {
+    this.#data = checkHandle(data, native.QraceJobData, 'Measurement', 'JobData.measurements');
+    this.#index = index;
+    const found: QraceMeasurement = native.jobDataGetMeasurement(data, index);
+    this.circuit = found.circuit;
+    this.qubit = Number(found.qubit);
+    this.clbit = found.clbit;
+    this.frequency = isRaw ? found.frequency : undefined;
+    this.start = isRaw ? found.start : undefined;
+  }
+
+  /** @internal */
+  static fromData(data: QraceJobData, index: number, isRaw: boolean): Measurement {
+    return new Measurement(data, index, isRaw);
+  }
+
+  /** A point for each shot, or only their mean; at level 0, the signal at each nanosecond. */
+  points(): Complex[] {
+    return native.jobDataGetPoints(checkOpen(this.#data, 'data of the job'), this.#index);
+  }
+}
+
+/** All that a job measured, whatever its level: the points of each measurement, or the signal. */
+export class JobData {
+  /** The id of the job. */
+  readonly jobId: string;
+  /** How far the backend was asked to work out what it measured. */
+  readonly measLevel: MeasLevel;
+  /** Whether there is a point for each shot or only their mean. */
+  readonly measReturn: MeasReturnType;
+  /** How many times each circuit was run. */
+  readonly shots: number;
+  /** Those of the first circuit in the order they were made, then those of the second. */
+  readonly measurements: readonly Measurement[];
+  readonly #handle: QraceJobData;
+
+  private constructor(handle: QraceJobData) {
+    this.#handle = checkHandle(handle, native.QraceJobData, 'JobData', 'Job.data');
+    const info = native.jobDataGetInfo(handle);
+    this.jobId = info.jobId ?? '';
+    this.measLevel = info.measLevel;
+    this.measReturn = MEAS_RETURN_TYPES[info.measReturn];
+    this.shots = Number(info.shots);
+    this.measurements = Array.from({ length: info.measurementCount }, (_, index) =>
+      Measurement.fromData(handle, index, info.measLevel === 0),
+    );
+  }
+
+  /** @internal */
+  static fromHandle(handle: QraceJobData): JobData {
+    return new JobData(handle);
+  }
+
+  /** Reads a file that `Job.saveData` wrote. */
+  static async read(path: string): Promise<JobData> {
+    return new JobData(await native.jobDataRead(checkText(path, 'path')));
+  }
+
+  /** Gives the memory of the data back now, after which no points are read. */
+  close(): void {
+    this.#handle.close();
+  }
+
+  [Symbol.dispose](): void {
+    this.close();
   }
 }
 
@@ -316,8 +463,30 @@ export class Job {
     // For everything there is a season, and a time for every purpose under heaven. (Ecclesiastes
     // 3:1)
     await this.wait(options);
-    using result = await untilAborted(() => native.jobGetResult(this.#openHandle), options.signal);
+    const result = await untilAborted(() => native.jobGetResult(this.#openHandle), options.signal);
     return JobResult.fromHandle(result);
+  }
+
+  /**
+   * Waits until the job has ended, and gets all that it measured: also at level 2, the points
+   * behind the bits. A job that a frontend knows gives it only to the program that sent it.
+   */
+  async data(options: ResultOptions = {}): Promise<JobData> {
+    checkOptions(options, 'options', ['signal']);
+    await this.wait(options);
+    const data = await untilAborted(() => native.jobGetData(this.#openHandle), options.signal);
+    return JobData.fromHandle(data);
+  }
+
+  /**
+   * Waits until the job has ended, and saves all that it measured to a `.npz` file, over any file
+   * there. `JobData.read` reads the file, and so does numpy.
+   */
+  async saveData(path: string, options: ResultOptions = {}): Promise<void> {
+    const checkedPath = checkText(path, 'path');
+    checkOptions(options, 'options', ['signal']);
+    await this.wait(options);
+    await untilAborted(() => native.jobSaveData(this.#openHandle, checkedPath), options.signal);
   }
 
   /** Asks the backend to cancel the job. At a frontend, only the program that sent a job can. */
@@ -353,12 +522,42 @@ function copyCircuits(circuits: QuantumCircuit | readonly QuantumCircuit[]): Qra
 
 /** Copies options into the library, for the caller to close. */
 function writeRunOptions(options: RunOptions): QraceRunOptions {
-  checkOptions(options, 'options', ['shots']);
+  checkOptions(options, 'options', ['shots', 'measLevel', 'measReturn']);
   const handle = native.runOptionsNew();
   if (options.shots !== undefined) {
     native.runOptionsSetShots(handle, checkBigCount(options.shots, 'shots'));
   }
+  if (options.measLevel !== undefined) {
+    native.runOptionsSetMeasLevel(handle, getMeasLevel(options.measLevel));
+  }
+  if (options.measReturn !== undefined) {
+    native.runOptionsSetMeasReturn(handle, getMeasReturn(options.measReturn));
+  }
   return handle;
+}
+
+function getMeasLevel(level: MeasLevel): QraceMeasLevel {
+  switch (level) {
+    case 0:
+      return native.QraceMeasLevel.RAW;
+    case 1:
+      return native.QraceMeasLevel.KERNELED;
+    case 2:
+      return native.QraceMeasLevel.CLASSIFIED;
+    default:
+      throw refuse(`measLevel must be 0, 1 or 2, not ${describe(level)}`);
+  }
+}
+
+function getMeasReturn(measReturn: MeasReturnType): QraceMeasReturnType {
+  switch (measReturn) {
+    case 'single':
+      return native.QraceMeasReturnType.SINGLE;
+    case 'avg':
+      return native.QraceMeasReturnType.AVERAGE;
+    default:
+      throw refuse(`measReturn must be 'single' or 'avg', not ${describe(measReturn)}`);
+  }
 }
 
 /** The seconds a wait may take: any number of them if `timeout` is left out. */

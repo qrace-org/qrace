@@ -48,6 +48,56 @@ public enum JobStatus: Sendable {
     }
 }
 
+/// How far a backend works out what it measures, as Qiskit names and numbers it.
+public enum MeasLevel: Int, Sendable {
+    /// The signal itself, a complex number for each nanosecond of the readout.
+    case raw = 0
+    /// The signal of a readout as one point in the IQ plane.
+    case kerneled = 1
+    /// Whether each point is a 0 or a 1.
+    case classified = 2
+
+    init(_ level: QraceLayer.MeasLevel) {
+        self =
+            switch level {
+            case .raw: .raw
+            case .kerneled: .kerneled
+            case .classified: .classified
+            }
+    }
+
+    var native: QraceLayer.MeasLevel {
+        switch self {
+        case .raw: .raw
+        case .kerneled: .kerneled
+        case .classified: .classified
+        }
+    }
+}
+
+/// Whether a backend sends each shot or the mean of the shots.
+public enum MeasReturnType: Sendable {
+    /// Each shot.
+    case single
+    /// The mean of the shots.
+    case average
+
+    init(_ measReturn: QraceLayer.MeasReturnType) {
+        self =
+            switch measReturn {
+            case .single: .single
+            case .average: .average
+            }
+    }
+
+    var native: QraceLayer.MeasReturnType {
+        switch self {
+        case .single: .single
+        case .average: .average
+        }
+    }
+}
+
 /// A server that knows some quantum computers.
 public struct Provider: @unchecked Sendable {
     // Several tasks may use it at once, as the library never changes it.
@@ -111,9 +161,16 @@ public struct Provider: @unchecked Sendable {
 public struct RunOptions: Hashable, Sendable {
     /// How many times each circuit is run.
     public var shots: Int
+    /// How far the backend works out what it measures: the bits of each shot unless told otherwise.
+    public var measLevel: MeasLevel
+    /// Whether each shot is sent or their mean. Points come of each shot if it is `nil`. The signal comes as the mean
+    /// only, and bits of each shot only.
+    public var measReturn: MeasReturnType?
 
-    public init(shots: Int = 1024) {
+    public init(shots: Int = 1024, measLevel: MeasLevel = .classified, measReturn: MeasReturnType? = nil) {
         self.shots = shots
+        self.measLevel = measLevel
+        self.measReturn = measReturn
     }
 
     /// Copies the options into the library.
@@ -121,6 +178,10 @@ public struct RunOptions: Hashable, Sendable {
         let handle = try QraceLayer.runOptionsNew()
         let shots = UInt64(try Checks.checkCount(shots, "shots"))
         try QraceLayer.runOptionsSetShots(options: handle, shots: shots)
+        try QraceLayer.runOptionsSetMeasLevel(options: handle, measLevel: measLevel.native)
+        if let measReturn {
+            try QraceLayer.runOptionsSetMeasReturn(options: handle, measReturn: measReturn.native)
+        }
         return handle
     }
 }
@@ -238,6 +299,24 @@ public struct Job: @unchecked Sendable {
         }
     }
 
+    /// Waits until the job has ended, and gets all that it measured: also at ``MeasLevel/classified``, the points
+    /// behind the bits. A job that a frontend knows gives it only to the program that sent it.
+    public func data() async throws -> JobData {
+        _ = try await wait()
+        return try await Background.run(taking: serverTurns) {
+            try JobData(try QraceLayer.jobGetData(job: handle))
+        }
+    }
+
+    /// Waits until the job has ended, and saves all that it measured to a `.npz` file, over any file at `path`.
+    /// ``JobData/read(_:)`` reads the file, and so does numpy.
+    public func saveData(_ path: String) async throws {
+        _ = try await wait()
+        try await Background.run(taking: serverTurns) {
+            try QraceLayer.jobSaveData(job: handle, path: path)
+        }
+    }
+
     /// Asks the backend to cancel the job. At a frontend, only the program that sent a job can.
     public func cancel() async throws {
         try await Background.run(taking: serverTurns) {
@@ -246,24 +325,116 @@ public struct Job: @unchecked Sendable {
     }
 }
 
-/// What the circuits of a job measured.
-public struct JobResult: Hashable, Sendable {
-    private let counts: [Counts]
+/// What the circuits of a job measured. Each is asked for by its index, from 0: the first unless one is given.
+public struct JobResult: @unchecked Sendable {
+    // Several tasks may use it at once, as the library never changes it.
+    private let handle: QraceLayer.JobResult
+
     /// How many times each circuit was run.
     public let shots: Int
+    /// How far the backend worked out what it measured.
+    public let measLevel: MeasLevel
 
     init(_ handle: QraceLayer.JobResult) throws {
-        counts = try (0..<QraceLayer.jobResultGetCircuitCount(result: handle)).map {
-            try readCounts(try QraceLayer.jobResultGetCounts(result: handle, index: $0))
-        }
+        self.handle = handle
         shots = Int(try QraceLayer.jobResultGetShots(result: handle))
+        measLevel = MeasLevel(try QraceLayer.jobResultGetMeasLevel(result: handle))
     }
 
-    /// Gives how many shots measured each value of the bits of the circuit at an index, from 0.
+    /// Gives how many shots measured each value of the bits of a circuit, at ``MeasLevel/classified``.
     public func getCounts(circuit: Int = 0) throws -> Counts {
-        guard counts.indices.contains(circuit) else {
-            throw QraceError(.invalidInput, "circuit is \(circuit), and must be below \(counts.count)")
-        }
-        return counts[circuit]
+        let index = try Checks.checkCount(circuit, "circuit")
+        return try readCounts(try QraceLayer.jobResultGetCounts(result: handle, index: index))
     }
+
+    /// Gives the value of the bits of a circuit in each shot, in the order they were run, at ``MeasLevel/classified``.
+    public func getMemory(circuit: Int = 0) throws -> [String] {
+        let index = try Checks.checkCount(circuit, "circuit")
+        let memory = try QraceLayer.jobResultGetMemory(result: handle, index: index) ?? ""
+        return memory.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+    }
+
+    /// Gives the points of each measured bit of a circuit, the lowest bit first, at ``MeasLevel/kerneled`` and
+    /// ``MeasLevel/raw``. A bit has a point for each shot, or only their mean; at ``MeasLevel/raw``, the signal at each
+    /// nanosecond.
+    public func getPoints(circuit: Int = 0) throws -> [[Complex]] {
+        let index = try Checks.checkCount(circuit, "circuit")
+        let bitCount = try QraceLayer.jobResultGetMeasuredBitCount(result: handle, index: index)
+        return try (0..<bitCount).map {
+            readPoints(try QraceLayer.jobResultGetPoints(result: handle, index: index, measuredBit: $0))
+        }
+    }
+}
+
+/// All that a job measured, whatever its level: the points of each measurement, or the signal itself.
+public struct JobData: Sendable {
+    /// The id of the job.
+    public let jobId: String
+    /// How far the backend was asked to work out what it measured.
+    public let measLevel: MeasLevel
+    /// Whether there is a point for each shot or only their mean.
+    public let measReturn: MeasReturnType
+    /// How many times each circuit was run.
+    public let shots: Int
+    /// Those of the first circuit in the order they were made, then those of the second.
+    public let measurements: [Measurement]
+
+    init(_ handle: QraceLayer.JobData) throws {
+        let info = try QraceLayer.jobDataGetInfo(data: handle)
+        jobId = info.jobId ?? ""
+        measLevel = MeasLevel(info.measLevel)
+        measReturn = MeasReturnType(info.measReturn)
+        shots = Int(info.shots)
+        measurements = try (0..<info.measurementCount).map {
+            try Measurement(handle, index: $0, isRaw: info.measLevel == .raw)
+        }
+    }
+
+    /// Reads a file that ``Job/saveData(_:)`` wrote.
+    public static func read(_ path: String) async throws -> JobData {
+        try await Background.run {
+            try JobData(try QraceLayer.jobDataRead(path: path))
+        }
+    }
+}
+
+extension JobData {
+    /// What one measurement of a circuit gave. It is in here as Foundation has a `Measurement` too.
+    public struct Measurement: @unchecked Sendable {
+        // Several tasks may use it at once, as the library never changes it.
+        private let data: QraceLayer.JobData
+        private let index: Int
+
+        /// The place of the circuit in the job, from 0.
+        public let circuit: Int
+        /// The number that the backend's owners know the qubit by, as 12 of `q12`.
+        public let qubit: Int
+        /// The bit of the circuit that it was measured into.
+        public let clbit: Int
+        /// The frequency that the signal is still at, in Hz: `nil` unless the level is ``MeasLevel/raw``.
+        public let frequency: Double?
+        /// The seconds from where the phase of that frequency is zero to the first point: `nil` unless the level is
+        /// ``MeasLevel/raw``.
+        public let start: Double?
+
+        init(_ data: QraceLayer.JobData, index: Int, isRaw: Bool) throws {
+            let found = try QraceLayer.jobDataGetMeasurement(data: data, index: index)
+            self.data = data
+            self.index = index
+            circuit = found.circuit
+            qubit = Int(found.qubit)
+            clbit = found.clbit
+            frequency = isRaw ? found.frequency : nil
+            start = isRaw ? found.start : nil
+        }
+
+        /// Gives a point for each shot, or only their mean; at ``MeasLevel/raw``, the signal at each nanosecond.
+        public func points() throws -> [Complex] {
+            readPoints(try QraceLayer.jobDataGetPoints(data: data, index: index))
+        }
+    }
+}
+
+private func readPoints(_ points: [QraceLayer.Complex]) -> [Complex] {
+    points.map { Complex($0.re, $0.im) }
 }

@@ -14,11 +14,14 @@
 
 #include <algorithm>
 #include <chrono>
+#include <complex>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <limits>
+#include <memory>
 #include <optional>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -40,38 +43,181 @@ inline bool is_final(JobStatus status) {
     return status == JobStatus::done || status == JobStatus::cancelled || status == JobStatus::failed;
 }
 
+/// How far a backend works out what it measures, as Qiskit names and numbers it: `raw`, the signal itself, `kerneled`,
+/// the signal of a readout as one point in the IQ plane, or `classified`, whether each point is a 0 or a 1.
+using MeasLevel = generated::MeasLevel;
+
+/// Whether a backend sends each shot, `single`, or the mean of the shots, `average`.
+using MeasReturnType = generated::MeasReturnType;
+
 /// How circuits are run on a backend.
 struct RunOptions {
     /// How many times each circuit is run: 1024 if left out.
     std::optional<WholeNumber> shots{};
+    /// How far the backend works out what it measures: the bits of each shot unless told otherwise.
+    MeasLevel meas_level = MeasLevel::classified;
+    /// Whether each shot is sent or their mean. Points come of each shot if it is left out. The signal comes as the
+    /// mean only, and bits of each shot only.
+    std::optional<MeasReturnType> meas_return{};
 };
 
-/// What the circuits of a job measured.
+namespace detail {
+
+inline std::vector<std::complex<double>> read_points(const std::vector<generated::Complex>& values) {
+    std::vector<std::complex<double>> points;
+    points.reserve(values.size());
+    for (const generated::Complex& value : values) {
+        points.emplace_back(value.re, value.im);
+    }
+    return points;
+}
+
+}  // namespace detail
+
+/// What the circuits of a job measured. A circuit is named by its index in those that were run, from 0. A result can be
+/// moved, and not copied.
 class JobResult {
 public:
-    /// Copies a result of the generated layer. A program has no use for it.
-    explicit JobResult(const generated::JobResult& handle)
-        : shots_(static_cast<std::int64_t>(generated::job_result_get_shots(handle))) {
-        const std::size_t count = generated::job_result_get_circuit_count(handle);
-        for (std::size_t index = 0; index < count; index++) {
-            counts_.push_back(detail::read_counts(generated::job_result_get_counts(handle, index)));
+    /// Takes a result of the generated layer. A program has no use for it: `Job::result` gives one.
+    explicit JobResult(generated::JobResult handle) : handle_(std::move(handle)) {}
+
+    /// Gives how many times each circuit was run.
+    std::int64_t shots() const {
+        return static_cast<std::int64_t>(generated::job_result_get_shots(handle_));
+    }
+
+    /// Gives how far the backend worked out what it measured.
+    MeasLevel meas_level() const {
+        return generated::job_result_get_meas_level(handle_);
+    }
+
+    /// Gives how many shots of a circuit measured each value of its bits, as `SimulationResult::get_counts` does, at
+    /// `MeasLevel::classified`.
+    Counts get_counts(WholeNumber circuit = 0) const {
+        return detail::read_counts(generated::job_result_get_counts(handle_, circuit.get_unsigned("circuit")));
+    }
+
+    /// Gives the value of the bits of a circuit in each shot, in the order they were run, at `MeasLevel::classified`.
+    std::vector<std::string> get_memory(WholeNumber circuit = 0) const {
+        const auto text = generated::job_result_get_memory(handle_, circuit.get_unsigned("circuit"));
+        std::istringstream lines(text.value());
+        std::vector<std::string> memory;
+        for (std::string line; std::getline(lines, line);) {
+            memory.push_back(line);
         }
+        return memory;
+    }
+
+    /// Gives the points of each measured bit of a circuit, the lowest bit first, at `MeasLevel::kerneled` and
+    /// `MeasLevel::raw`. A bit has a point for each shot, or only their mean; at `MeasLevel::raw`, the signal at each
+    /// nanosecond.
+    std::vector<std::vector<std::complex<double>>> get_points(WholeNumber circuit = 0) const {
+        const std::size_t index = circuit.get_unsigned("circuit");
+        const std::size_t bit_count = generated::job_result_get_measured_bit_count(handle_, index);
+        std::vector<std::vector<std::complex<double>>> points;
+        for (std::size_t bit = 0; bit < bit_count; bit++) {
+            points.push_back(detail::read_points(generated::job_result_get_points(handle_, index, bit)));
+        }
+        return points;
+    }
+
+private:
+    generated::JobResult handle_;
+};
+
+/// What one measurement of a circuit gave. It keeps the data of the job that it is from.
+class Measurement {
+public:
+    /// Reads a measurement of the generated layer. A program has no use for it: `JobData::measurements` gives them.
+    Measurement(std::shared_ptr<const generated::JobData> data, std::size_t index, bool is_raw)
+        : data_(std::move(data)),
+          index_(index),
+          is_raw_(is_raw),
+          found_(generated::job_data_get_measurement(*data_, index)) {}
+
+    /// Gives the place of the circuit in the job, from 0.
+    int circuit() const {
+        return static_cast<int>(found_.circuit);
+    }
+
+    /// Gives the number that the backend's owners know the qubit by, as 12 of `q12`.
+    std::int64_t qubit() const {
+        return found_.qubit;
+    }
+
+    /// Gives the bit of the circuit that it was measured into.
+    int clbit() const {
+        return static_cast<int>(found_.clbit);
+    }
+
+    /// Gives the frequency that the signal is still at, in Hz: none unless the level is `MeasLevel::raw`.
+    std::optional<double> frequency() const {
+        return is_raw_ ? std::optional(found_.frequency) : std::nullopt;
+    }
+
+    /// Gives the seconds from where the phase of that frequency is zero to the first point: none unless the level is
+    /// `MeasLevel::raw`.
+    std::optional<double> start() const {
+        return is_raw_ ? std::optional(found_.start) : std::nullopt;
+    }
+
+    /// Gives a point for each shot, or only their mean; at `MeasLevel::raw`, the signal at each nanosecond.
+    std::vector<std::complex<double>> points() const {
+        return detail::read_points(generated::job_data_get_points(*data_, index_));
+    }
+
+private:
+    std::shared_ptr<const generated::JobData> data_;
+    std::size_t index_;
+    bool is_raw_;
+    generated::Measurement found_;
+};
+
+/// All that a job measured, whatever its level: the points of each measurement, or the signal itself.
+class JobData {
+public:
+    /// Takes data of the generated layer. A program has no use for it: `Job::data` and `JobData::read` give them.
+    explicit JobData(generated::JobData handle)
+        : handle_(std::make_shared<const generated::JobData>(std::move(handle))),
+          info_(generated::job_data_get_info(*handle_)) {}
+
+    /// Reads a file that `Job::save_data` wrote.
+    static JobData read(const std::filesystem::path& path) {
+        return JobData(generated::job_data_read(path.string()));
+    }
+
+    /// Gives the id of the job.
+    std::string job_id() const {
+        return info_.job_id.value();
+    }
+
+    /// Gives how far the backend was asked to work out what it measured.
+    MeasLevel meas_level() const {
+        return info_.meas_level;
+    }
+
+    /// Gives whether there is a point for each shot or only their mean.
+    MeasReturnType meas_return() const {
+        return info_.meas_return;
     }
 
     /// Gives how many times each circuit was run.
     std::int64_t shots() const {
-        return shots_;
+        return static_cast<std::int64_t>(info_.shots);
     }
 
-    /// Gives how many shots of a circuit measured each value of its bits, as `SimulationResult::get_counts` does. The
-    /// circuit is named by its index in those that were run, from 0. Throws a `std::out_of_range` if there is none.
-    Counts get_counts(WholeNumber circuit = 0) const {
-        return counts_.at(circuit.get_unsigned("circuit"));
+    /// Gives those of the first circuit in the order they were made, then those of the second.
+    std::vector<Measurement> measurements() const {
+        std::vector<Measurement> measurements;
+        for (std::size_t index = 0; index < info_.measurement_count; index++) {
+            measurements.emplace_back(handle_, index, info_.meas_level == MeasLevel::raw);
+        }
+        return measurements;
     }
 
 private:
-    std::vector<Counts> counts_;
-    std::int64_t shots_;
+    std::shared_ptr<const generated::JobData> handle_;
+    generated::JobDataInfo info_;
 };
 
 /// Circuits that a server was sent to run.
@@ -121,6 +267,20 @@ public:
     JobResult result() const {
         wait();
         return JobResult(generated::job_get_result(handle_));
+    }
+
+    /// Waits until the job has ended, and gets all that it measured: also at `MeasLevel::classified`, the points behind
+    /// the bits. A job that a frontend knows gives it only to the program that sent it.
+    JobData data() const {
+        wait();
+        return JobData(generated::job_get_data(handle_));
+    }
+
+    /// Waits until the job has ended, and saves all that it measured to a `.npz` file, over any file at `path`.
+    /// `JobData::read` reads the file, and so does numpy.
+    void save_data(const std::filesystem::path& path) const {
+        wait();
+        generated::job_save_data(handle_, path.string());
     }
 
     /// Asks the backend to cancel the job. At a frontend, only the program that sent a job can.
@@ -195,6 +355,10 @@ private:
         const generated::RunOptions handle = generated::run_options_new();
         if (options.shots) {
             generated::run_options_set_shots(handle, options.shots->get_unsigned("shots"));
+        }
+        generated::run_options_set_meas_level(handle, options.meas_level);
+        if (options.meas_return) {
+            generated::run_options_set_meas_return(handle, *options.meas_return);
         }
         return Job(generated::backend_run(handle_, circuits, handle));
     }

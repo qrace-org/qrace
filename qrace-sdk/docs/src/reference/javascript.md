@@ -259,12 +259,17 @@ console.log((await job.result()).getCounts());
 | `provider.job(jobId)` | A job that was sent before |
 | `backend.name`, `version`, `description`, `numQubits`, `isOnline`, `isSimulator` | What the server said of it |
 | `backend.target()` | Its gates and couplings, asked of the server |
-| `backend.run(circuits, { shots })` | Sends one circuit or several, as one `Job` |
+| `backend.run(circuits, { shots, measLevel, measReturn })` | Sends one circuit or several, as one `Job`, [measured](provider.md#shots-points-and-signals) as `measLevel`, `0`, `1` or `2`, and `measReturn`, `'single'` or `'avg'`, say |
 | `job.jobId`, `job.status()` | Its id, and how far it is: a `JobStatus` |
 | `job.wait({ timeout, signal })` | The `JobStatus` once it has ended, or `timeout` seconds are over |
 | `job.result({ signal })` | Waits for its end, and gives a `JobResult` |
+| `job.data({ signal })`, `job.saveData(path, { signal })` | Waits for its end, and gives [all that it measured](provider.md#the-data-of-a-job) as `JobData`, or saves it |
 | `job.cancel()` | Asks the backend to cancel it |
 | `result.shots`, `result.getCounts(circuit)` | How many times each circuit was run, and what one of them measured |
+| `result.getMemory(circuit)` | The bits of each shot, in the order they were run |
+| `result.getPoints(circuit)` | At measurement levels 1 and 0, the points of each measured bit, as `Complex` numbers `{ re, im }` |
+| `JobData.read(path)` | The data of a job that `saveData` saved |
+| `data.measurements` | Each `Measurement`: its `circuit`, `qubit`, `clbit`, `points()`, and the `frequency` and `start` of a signal |
 
 An `AbortSignal` as `signal` ends a wait, and the job goes on. All that asks the server gives a promise.
 

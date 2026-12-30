@@ -561,7 +561,11 @@ result, err := job.Result(ctx)
 if err != nil {
 	log.Fatal(err)
 }
-fmt.Println(result.GetCounts())
+counts, err := result.GetCounts()
+if err != nil {
+	log.Fatal(err)
+}
+fmt.Println(counts)
 ```
 
 | | |
@@ -573,14 +577,19 @@ fmt.Println(result.GetCounts())
 | `provider.Job(jobID)` | A job that was sent before |
 | `backend.Name`, `Version`, `Description`, `NumQubits`, `IsOnline`, `IsSimulator` | What the server said of it |
 | `backend.Target()` | Its gates and couplings, asked of the server |
-| `backend.Run(circuits, options)` | Sends circuits as one `Job`, 1024 shots each unless the `RunOptions` say otherwise |
+| `backend.Run(circuits, options)` | Sends circuits as one `Job`, 1024 shots each unless the `RunOptions` say otherwise, [measured](provider.md#shots-points-and-signals) as their `MeasLevel` and `MeasReturn` say |
 | `job.JobID()`, `job.Status()` | Its id, and how far it is: a `JobStatus`, which `IsFinal()` once it has ended |
 | `job.Wait(ctx, options)` | The `JobStatus` once it has ended, or the `Timeout` of the `WaitOptions` is over |
 | `job.Result(ctx)` | Waits for its end, and gives a `JobResult` |
+| `job.Data(ctx)`, `job.SaveData(ctx, path)` | Waits for its end, and gives [all that it measured](provider.md#the-data-of-a-job) as `JobData`, or saves it |
 | `job.Cancel()` | Asks the backend to cancel it |
 | `result.Shots`, `result.GetCounts(circuit...)` | How many times each circuit was run, and what one of them measured: the first unless named |
+| `result.GetMemory(circuit...)` | The bits of each shot, in the order they were run |
+| `result.GetPoints(circuit...)` | At measurement levels 1 and 0, the points of each measured bit, as `complex128` numbers |
+| `ReadJobData(path)` | The data of a job that `SaveData` saved |
+| `data.Measurements` | Each `Measurement`: its `Circuit`, `Qubit`, `Clbit`, `Points()`, and the `Frequency` and `Start` of a signal |
 
-A context that is done ends `Wait` and `Result`, which return its error, and the job goes on.
+A context that is done ends `Wait`, `Result`, `Data` and `SaveData`, which return its error, and the job goes on.
 
 
 ## Errors

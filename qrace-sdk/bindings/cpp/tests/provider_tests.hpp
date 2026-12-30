@@ -13,9 +13,11 @@
 #pragma once
 
 #include <chrono>
+#include <complex>
 #include <filesystem>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -23,6 +25,7 @@
 #include <qrace.hpp>
 
 #include "utils/circuits.hpp"
+#include "utils/files.hpp"
 #include "utils/stand_in.hpp"
 #include "utils/testing.hpp"
 
@@ -38,10 +41,23 @@ inline std::vector<Test> provider_tests(const std::filesystem::path& repository)
     using qrace::Counts;
     using qrace::ErrorKind;
     using qrace::JobStatus;
+    using qrace::MeasLevel;
+    using qrace::MeasReturnType;
+    using Points = std::vector<std::complex<double>>;
     const auto stand_in = std::make_shared<StandIn>(repository);
     const auto client_key = repository / "crates/remote/stand-in/client_key.pem";
     const auto make_provider = [stand_in] { return qrace::Provider(stand_in->url(), "app-token"); };
     const auto get_simulator = [make_provider] { return make_provider().get_backend("sim_3q"); };
+
+    const auto run_bell_pair = [get_simulator](
+                                   int shots, MeasLevel level, std::optional<MeasReturnType> meas_return = {}) {
+        qrace::RunOptions options;
+        options.shots = shots;
+        options.meas_level = level;
+        options.meas_return = meas_return;
+        return get_simulator().run(make_bell_pair(), options);
+    };
+    const Points signal{{0, 0.5}, {1, 0.5}, {2, 0.5}, {3, 0.5}};
 
     return {
         {"the backends are listed with what they are",
@@ -80,8 +96,72 @@ inline std::vector<Test> provider_tests(const std::filesystem::path& repository)
 
              require_equal(std::int64_t{1024}, result.shots());
              require(result.get_counts(1) == Counts{{"00 00", 512}, {"11 11", 512}}, "the counts are others");
-             require_throws<std::out_of_range>([&] { result.get_counts(2); });
+             require_refused([&] { result.get_counts(2); }, ErrorKind::invalid_input, "there is no circuit 2");
              require_throws<std::invalid_argument>([&] { result.get_counts(-1); });
+         }},
+        {"the bits of each shot come in order",
+         [run_bell_pair] {
+             const auto result = run_bell_pair(3, MeasLevel::classified).result();
+
+             require(result.meas_level() == MeasLevel::classified, "the level is another");
+             require(result.get_memory() == std::vector<std::string>{"00", "11", "00"}, "the bits are others");
+             require_refused([&] { result.get_points(); }, ErrorKind::invalid_input, "levels 0 and 1 only");
+         }},
+        {"the points of each measured bit are read",
+         [run_bell_pair] {
+             const auto single = run_bell_pair(2, MeasLevel::kerneled).result();
+             const auto average = run_bell_pair(2, MeasLevel::kerneled, MeasReturnType::average).result();
+
+             require(single.meas_level() == MeasLevel::kerneled, "the level is another");
+             const Points points{{-1, 0.5}, {1, 0.5}};
+             const Points mean{{0, 0.5}};
+             require(single.get_points() == std::vector<Points>{points, points}, "the points are others");
+             require(average.get_points() == std::vector<Points>{mean, mean}, "the means are others");
+             require_refused([&] { single.get_counts(); }, ErrorKind::invalid_input, "level 2 only");
+         }},
+        {"the signal is read",
+         [run_bell_pair, signal] {
+             const auto result = run_bell_pair(2, MeasLevel::raw).result();
+
+             require(result.meas_level() == MeasLevel::raw, "the level is another");
+             require(result.get_points() == std::vector<Points>{signal, signal}, "the signal is another");
+         }},
+        {"the data of a job are saved and read",
+         [run_bell_pair, signal] {
+             const TemporaryFile file(".npz");
+             const auto job = run_bell_pair(2, MeasLevel::raw);
+
+             job.save_data(file.path());
+             const auto data = qrace::JobData::read(file.path());
+
+             require_equal(job.job_id(), data.job_id());
+             require_equal(std::int64_t{2}, data.shots());
+             require(data.meas_level() == MeasLevel::raw, "the level is another");
+             require(data.meas_return() == MeasReturnType::average, "it is not the mean");
+             const auto second = data.measurements().at(1);
+             require_equal(0, second.circuit());
+             require_equal(std::int64_t{7}, second.qubit());
+             require_equal(1, second.clbit());
+             require_equal(50e6, second.frequency().value());
+             require_equal(2e-6, second.start().value());
+             require(second.points() == signal, "the signal is another");
+             require_equal(data.measurements().size(), job.data().measurements().size());
+         }},
+        {"the points behind the bits are in the data",
+         [run_bell_pair] {
+             const auto data = run_bell_pair(2, MeasLevel::classified).data();
+
+             require(data.meas_level() == MeasLevel::classified, "the level is another");
+             const auto first = data.measurements().at(0);
+             require(first.points() == Points{{-1, 0.5}, {1, 0.5}}, "the points are others");
+             require(!first.frequency() && !first.start(), "bits have a frequency");
+         }},
+        {"a level or a file that there is not is refused",
+         [run_bell_pair] {
+             require_refused(
+                 [&] { run_bell_pair(2, MeasLevel::raw, MeasReturnType::single); }, ErrorKind::invalid_input, "mean");
+             require_refused(
+                 [] { qrace::JobData::read("nowhere.npz"); }, ErrorKind::invalid_input, "nowhere.npz");
          }},
         {"a job is found by its id",
          [get_simulator, make_provider] {

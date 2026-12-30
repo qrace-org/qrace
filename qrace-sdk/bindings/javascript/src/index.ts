@@ -54,7 +54,22 @@ export type {
   Theme,
 } from './drawing.js';
 export { convertQasm2, formatQasm } from './qasm.js';
-export { Backend, isFinalStatus, Job, JobResult, Provider } from './provider.js';
-export type { JobStatus, ResultOptions, RunOptions, WaitOptions } from './provider.js';
+export {
+  Backend,
+  isFinalStatus,
+  Job,
+  JobData,
+  JobResult,
+  Measurement,
+  Provider,
+} from './provider.js';
+export type {
+  JobStatus,
+  MeasLevel,
+  MeasReturnType,
+  ResultOptions,
+  RunOptions,
+  WaitOptions,
+} from './provider.js';
 export { QraceError, type ErrorKind } from './errors.js';
 export { version } from './native.js';

@@ -166,7 +166,7 @@ func main() {
 
 	options := &qrace.RunOptions{Shots: 1000}
 	job := must(backend.Run([]*qrace.QuantumCircuit{fitted.Circuit}, options))
-	fmt.Println(must(job.Result(ctx)).GetCounts())
+	fmt.Println(must(must(job.Result(ctx)).GetCounts()))
 }
 
 func must[Value any](value Value, err error) Value {

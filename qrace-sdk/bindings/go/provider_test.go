@@ -18,6 +18,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -30,6 +31,9 @@ import (
 
 // Kept, the server runs until this process ends: a pipe that nothing refers to is closed, and would stop it.
 var standIn = sync.OnceValues(StartStandIn)
+
+// The signal that the server gives of each measured bit.
+var standInSignal = []complex128{0.5i, 1 + 0.5i, 2 + 0.5i, 3 + 0.5i}
 
 func TestTheBackendsAreListedWithWhatTheyAre(t *testing.T) {
 	backends := Must(makeProvider(StandInToken).Backends())
@@ -53,7 +57,7 @@ func TestACircuitFittedToABackendIsRunOnIt(t *testing.T) {
 	RequireEqual(t, Must(job.Wait(t.Context(), nil)), qrace.JobStatusDone)
 	result := Must(job.Result(t.Context()))
 	RequireEqual(t, result.Shots, 100)
-	requireCounts(t, result.GetCounts(), map[string]int{"00": 50, "11": 50})
+	requireCounts(t, Must(result.GetCounts()), map[string]int{"00": 50, "11": 50})
 }
 
 func TestAClientWithAKeySendsJobsForItsUsers(t *testing.T) {
@@ -64,7 +68,7 @@ func TestAClientWithAKeySendsJobsForItsUsers(t *testing.T) {
 	job := Must(Must(ofAda.GetBackend("sim_3q")).Run(circuits, &qrace.RunOptions{Shots: 10}))
 
 	found := Must(Must(ofAda.Job(job.JobID())).Result(t.Context()))
-	requireCounts(t, found.GetCounts(), map[string]int{"00": 5, "11": 5})
+	requireCounts(t, Must(found.GetCounts()), map[string]int{"00": 5, "11": 5})
 	if _, err := Must(backendItself.ForUser("bob")).Job(job.JobID()); err == nil {
 		t.Error("a user got the job of another")
 	}
@@ -86,13 +90,85 @@ func TestTheCircuitsOfAJobHaveCountsOfTheirOwn(t *testing.T) {
 	result := Must(job.Result(t.Context()))
 
 	RequireEqual(t, result.Shots, 1024)
-	requireCounts(t, result.GetCounts(1), map[string]int{"00 00": 512, "11 11": 512})
-	defer func() {
-		if recover() == nil {
-			t.Error("there are counts of a circuit that the job did not have")
-		}
-	}()
-	result.GetCounts(2)
+	requireCounts(t, Must(result.GetCounts(1)), map[string]int{"00 00": 512, "11 11": 512})
+	_, err := result.GetCounts(2)
+	RequireRefused(t, err, qrace.InvalidInput, "there is no circuit 2")
+	_, err = result.GetCounts(0, 1)
+	RequireRefused(t, err, qrace.InvalidInput, "one circuit is asked for at a time")
+}
+
+func TestTheBitsOfEachShotComeInOrder(t *testing.T) {
+	result := runBellPair(t, qrace.RunOptions{Shots: 3})
+
+	RequireEqual(t, result.MeasLevel, qrace.MeasLevelClassified)
+	RequireEqual(t, Must(result.GetMemory()), []string{"00", "11", "00"})
+	_, err := result.GetPoints()
+	RequireRefused(t, err, qrace.InvalidInput, "levels 0 and 1 only")
+}
+
+func TestThePointsOfEachMeasuredBitAreRead(t *testing.T) {
+	level, average := qrace.MeasLevelKerneled, qrace.MeasReturnTypeAverage
+
+	single := runBellPair(t, qrace.RunOptions{Shots: 2, MeasLevel: &level})
+	mean := runBellPair(t, qrace.RunOptions{Shots: 2, MeasLevel: &level, MeasReturn: &average})
+
+	RequireEqual(t, single.MeasLevel, qrace.MeasLevelKerneled)
+	RequireEqual(t, Must(single.GetPoints()), [][]complex128{{-1 + 0.5i, 1 + 0.5i}, {-1 + 0.5i, 1 + 0.5i}})
+	RequireEqual(t, Must(mean.GetPoints()), [][]complex128{{0.5i}, {0.5i}})
+	_, err := single.GetCounts()
+	RequireRefused(t, err, qrace.InvalidInput, "level 2 only")
+}
+
+func TestTheSignalIsRead(t *testing.T) {
+	level := qrace.MeasLevelRaw
+
+	result := runBellPair(t, qrace.RunOptions{Shots: 2, MeasLevel: &level})
+
+	RequireEqual(t, result.MeasLevel, qrace.MeasLevelRaw)
+	RequireEqual(t, Must(result.GetPoints()), [][]complex128{standInSignal, standInSignal})
+}
+
+func TestTheDataOfAJobAreSavedAndRead(t *testing.T) {
+	level := qrace.MeasLevelRaw
+	job := Must(getSimulator().Run(makeBellPairs(), &qrace.RunOptions{Shots: 2, MeasLevel: &level}))
+	path := filepath.Join(t.TempDir(), "job.npz")
+
+	if err := job.SaveData(t.Context(), path); err != nil {
+		t.Fatal(err)
+	}
+	data := Must(qrace.ReadJobData(path))
+
+	RequireEqual(t, data.JobID, job.JobID())
+	RequireEqual(t, data.Shots, 2)
+	RequireEqual(t, data.MeasLevel, qrace.MeasLevelRaw)
+	RequireEqual(t, data.MeasReturn, qrace.MeasReturnTypeAverage)
+	second := data.Measurements[1]
+	RequireEqual(t, []int{second.Circuit, second.Qubit, second.Clbit}, []int{0, 7, 1})
+	RequireEqual(t, []float64{*second.Frequency, *second.Start}, []float64{50e6, 2e-6})
+	RequireEqual(t, Must(second.Points()), standInSignal)
+	RequireEqual(t, len(Must(job.Data(t.Context())).Measurements), len(data.Measurements))
+}
+
+func TestThePointsBehindTheBitsAreInTheData(t *testing.T) {
+	job := Must(getSimulator().Run(makeBellPairs(), &qrace.RunOptions{Shots: 2}))
+
+	data := Must(job.Data(t.Context()))
+
+	RequireEqual(t, data.MeasLevel, qrace.MeasLevelClassified)
+	first := data.Measurements[0]
+	RequireEqual(t, Must(first.Points()), []complex128{-1 + 0.5i, 1 + 0.5i})
+	RequireEqual(t, first.Frequency == nil && first.Start == nil, true)
+}
+
+func TestALevelOrAFileThatThereIsNotIsRefused(t *testing.T) {
+	unknown, raw, single := qrace.MeasLevel(3), qrace.MeasLevelRaw, qrace.MeasReturnTypeSingle
+
+	_, err := getSimulator().Run(makeBellPairs(), &qrace.RunOptions{MeasLevel: &unknown})
+	RequireRefused(t, err, qrace.InvalidInput, "3")
+	_, err = getSimulator().Run(makeBellPairs(), &qrace.RunOptions{MeasLevel: &raw, MeasReturn: &single})
+	RequireRefused(t, err, qrace.InvalidInput, "mean")
+	_, err = qrace.ReadJobData(filepath.Join(t.TempDir(), "nowhere.npz"))
+	RequireRefused(t, err, qrace.InvalidInput, "nowhere.npz")
 }
 
 func TestAJobIsFoundByItsID(t *testing.T) {
@@ -100,7 +176,7 @@ func TestAJobIsFoundByItsID(t *testing.T) {
 
 	found := Must(makeProvider(StandInToken).Job(sent.JobID()))
 
-	requireCounts(t, Must(found.Result(t.Context())).GetCounts(), map[string]int{"00": 5, "11": 5})
+	requireCounts(t, Must(Must(found.Result(t.Context())).GetCounts()), map[string]int{"00": 5, "11": 5})
 }
 
 func TestACancelledJobHasNoResult(t *testing.T) {
@@ -185,6 +261,11 @@ func getSimulator() *qrace.Backend {
 
 func makeBellPairs() []*qrace.QuantumCircuit {
 	return []*qrace.QuantumCircuit{MakeBellPair()}
+}
+
+func runBellPair(t *testing.T, options qrace.RunOptions) *qrace.JobResult {
+	t.Helper()
+	return Must(Must(getSimulator().Run(makeBellPairs(), &options)).Result(t.Context()))
 }
 
 func requireCounts(t *testing.T, counts, expected map[string]int) {

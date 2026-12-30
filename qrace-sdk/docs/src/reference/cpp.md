@@ -363,13 +363,18 @@ for (const auto& [bits, count] : job.result().get_counts()) {
 | `provider.job(job_id)` | A job that was sent before |
 | `backend.name()`, `version()`, `description()`, `num_qubits()`, `is_online()`, `is_simulator()` | What the server said of it |
 | `backend.target()` | Its gates and couplings, asked of the server |
-| `backend.run(circuits, options)` | Sends one circuit or a `std::vector` of them as one `Job`, 1024 shots each unless the `RunOptions` say otherwise |
+| `backend.run(circuits, options)` | Sends one circuit or a `std::vector` of them as one `Job`, 1024 shots each unless the `RunOptions` say otherwise, [measured](provider.md#shots-points-and-signals) as their `meas_level` and `meas_return` say |
 | `job.job_id()`, `job.status()` | Its id, and how far it is: a `JobStatus` |
 | `is_final(status)` | Whether a job of the status has ended |
 | `job.wait()`, `job.wait(timeout)` | The `JobStatus` once it has ended, or the `std::chrono` duration is over |
 | `job.result()` | Waits for its end, and gives a `JobResult` |
+| `job.data()`, `job.save_data(path)` | Waits for its end, and gives [all that it measured](provider.md#the-data-of-a-job) as `JobData`, or saves it |
 | `job.cancel()` | Asks the backend to cancel it |
 | `result.shots()`, `result.get_counts(circuit = 0)` | How many times each circuit was run, and what one of them measured |
+| `result.get_memory(circuit = 0)` | The bits of each shot, in the order they were run |
+| `result.get_points(circuit = 0)` | At measurement levels 1 and 0, the points of each measured bit, as `std::complex<double>` numbers |
+| `JobData::read(path)` | The data of a job that `save_data` saved |
+| `data.measurements()` | Each `Measurement`: its `circuit()`, `qubit()`, `clbit()`, `points()`, and the `frequency()` and `start()` of a signal |
 
 `wait()` blocks until the job has ended: give it a timeout, and call it again, where the program has other things to see
 to meanwhile.

@@ -15,7 +15,7 @@ package qrace
 
 import (
 	"context"
-	"maps"
+	"strings"
 	"time"
 
 	layer "github.com/qrace-org/qrace/qrace-sdk/bindings/go/internal/generated/qrace"
@@ -62,6 +62,28 @@ func (s JobStatus) String() string {
 func (s JobStatus) IsFinal() bool {
 	return s == JobStatusDone || s == JobStatusCancelled || s == JobStatusFailed
 }
+
+// MeasLevel is how far a backend works out what it measures, as Qiskit names and numbers it.
+type MeasLevel int32
+
+const (
+	// MeasLevelRaw: the signal itself, a complex number for each nanosecond of the readout.
+	MeasLevelRaw = MeasLevel(layer.MeasLevelRaw)
+	// MeasLevelKerneled: the signal of a readout as one point in the IQ plane.
+	MeasLevelKerneled = MeasLevel(layer.MeasLevelKerneled)
+	// MeasLevelClassified: whether each point is a 0 or a 1.
+	MeasLevelClassified = MeasLevel(layer.MeasLevelClassified)
+)
+
+// MeasReturnType is whether a backend sends each shot or the mean of the shots.
+type MeasReturnType int32
+
+const (
+	// MeasReturnTypeSingle: each shot.
+	MeasReturnTypeSingle = MeasReturnType(layer.MeasReturnTypeSingle)
+	// MeasReturnTypeAverage: the mean of the shots.
+	MeasReturnTypeAverage = MeasReturnType(layer.MeasReturnTypeAverage)
+)
 
 // Provider is a server that runs circuits on quantum computers. Several goroutines may use it at the same time. The
 // zero value cannot be used: NewProvider makes one.
@@ -156,6 +178,12 @@ func (b *Backend) Target() (*Target, error) {
 type RunOptions struct {
 	// Shots is how many times each circuit is run: 1024 if it is 0.
 	Shots int
+	// MeasLevel is how far the backend works out what it measures: MeasLevelClassified, the bits of each shot, if it
+	// is nil.
+	MeasLevel *MeasLevel
+	// MeasReturn is whether each shot is sent or their mean. Points come of each shot if it is nil. The signal comes as
+	// the mean only, and bits of each shot only.
+	MeasReturn *MeasReturnType
 }
 
 // Run sends circuits as one job, without waiting for it. Options that are nil are none.
@@ -237,14 +265,35 @@ func (j *Job) Result(ctx context.Context) (*JobResult, error) {
 		return nil, err
 	}
 	job := j.handle
-	handle, err := callUntilDone(ctx, func() (*layer.JobResult, error) {
+	return newJobResult(callUntilDone(ctx, func() (*layer.JobResult, error) {
 		return layer.JobGetResult(job)
-	})
-	if err != nil {
+	}))
+}
+
+// Data waits until the job has ended, and gets all that it measured: also at MeasLevelClassified, the points behind the
+// bits. A job that a frontend knows gives it only to the program that sent it. If ctx is done first, Data returns its
+// error.
+func (j *Job) Data(ctx context.Context) (*JobData, error) {
+	if _, err := j.Wait(ctx, nil); err != nil {
 		return nil, err
 	}
-	defer handle.Close()
-	return readJobResult(handle)
+	job := j.handle
+	return newJobData(callUntilDone(ctx, func() (*layer.JobData, error) {
+		return layer.JobGetData(job)
+	}))
+}
+
+// SaveData waits until the job has ended, and saves all that it measured to a .npz file, over any file at path.
+// ReadJobData reads the file, and so does numpy. If ctx is done first, SaveData returns its error.
+func (j *Job) SaveData(ctx context.Context, path string) error {
+	if _, err := j.Wait(ctx, nil); err != nil {
+		return err
+	}
+	job := j.handle
+	_, err := callUntilDone(ctx, func() (struct{}, error) {
+		return struct{}{}, layer.JobSaveData(job, &path)
+	})
+	return err
 }
 
 // Cancel asks the backend to cancel the job. At a frontend, only the program that sent a job can.
@@ -290,26 +339,113 @@ func callUntilDone[T any](ctx context.Context, call func() (T, error)) (T, error
 	}
 }
 
-// JobResult is what the circuits of a job measured.
+// JobResult is what the circuits of a job measured. A circuit is named by its index in those that were run, from 0: the
+// first if it is left out. Several goroutines may use it at the same time.
 type JobResult struct {
 	// Shots is how many times each circuit was run.
-	Shots  int
-	counts []map[string]int
+	Shots int
+	// MeasLevel is how far the backend worked out what it measured.
+	MeasLevel MeasLevel
+	handle    *layer.JobResult
 }
 
-// GetCounts gives how many shots of a circuit measured each value of its bits, as SimulationResult.GetCounts does. The
-// circuit is named by its index in those that were run, from 0: the first if it is left out. An index of no circuit
-// panics, as that of a slice does.
-func (r *JobResult) GetCounts(circuit ...int) map[string]int {
-	index := 0
-	switch len(circuit) {
-	case 0:
-	case 1:
-		index = circuit[0]
-	default:
-		panic("qrace: GetCounts takes one circuit at most")
+// GetCounts gives how many shots of a circuit measured each value of its bits, as SimulationResult.GetCounts does, at
+// MeasLevelClassified.
+func (r *JobResult) GetCounts(circuit ...int) (map[string]int, error) {
+	index, err := getCircuitIndex(circuit)
+	if err != nil {
+		return nil, err
 	}
-	return maps.Clone(r.counts[index])
+	return readCounts(layer.JobResultGetCounts(r.handle, index))
+}
+
+// GetMemory gives the value of the bits of a circuit in each shot, in the order they were run, at MeasLevelClassified.
+func (r *JobResult) GetMemory(circuit ...int) ([]string, error) {
+	index, err := getCircuitIndex(circuit)
+	if err != nil {
+		return nil, err
+	}
+	memory, err := layer.JobResultGetMemory(r.handle, index)
+	if err != nil {
+		return nil, err
+	}
+	return strings.Split(memory, "\n"), nil
+}
+
+// GetPoints gives the points of each measured bit of a circuit, the lowest bit first, at MeasLevelKerneled and
+// MeasLevelRaw. A bit has a point for each shot, or only their mean; at MeasLevelRaw, the signal at each nanosecond.
+func (r *JobResult) GetPoints(circuit ...int) ([][]complex128, error) {
+	index, err := getCircuitIndex(circuit)
+	if err != nil {
+		return nil, err
+	}
+	count, err := layer.JobResultGetMeasuredBitCount(r.handle, index)
+	if err != nil {
+		return nil, err
+	}
+	points := make([][]complex128, count)
+	for bit := range points {
+		points[bit], err = readComplexes(layer.JobResultGetPoints(r.handle, index, bit))
+		if err != nil {
+			return nil, err
+		}
+	}
+	return points, nil
+}
+
+// Close frees the result, which cannot be used any more. One that is not closed is freed some time after nothing refers
+// to it.
+func (r *JobResult) Close() {
+	r.handle.Close()
+}
+
+// JobData is all that a job measured, whatever its level: the points of each measurement, or the signal itself. Several
+// goroutines may use it at the same time.
+type JobData struct {
+	// JobID is the id of the job.
+	JobID string
+	// MeasLevel is how far the backend was asked to work out what it measured.
+	MeasLevel MeasLevel
+	// MeasReturn is whether there is a point for each shot or only their mean.
+	MeasReturn MeasReturnType
+	// Shots is how many times each circuit was run.
+	Shots int
+	// Measurements has those of the first circuit in the order they were made, then those of the second.
+	Measurements []Measurement
+	handle       *layer.JobData
+}
+
+// ReadJobData reads a file that Job.SaveData wrote.
+func ReadJobData(path string) (*JobData, error) {
+	return newJobData(layer.JobDataRead(&path))
+}
+
+// Close frees the data, whose points cannot be read any more. Those that are not closed are freed some time after
+// nothing refers to them.
+func (d *JobData) Close() {
+	d.handle.Close()
+}
+
+// Measurement is what one measurement of a circuit gave.
+type Measurement struct {
+	// Circuit is the place of the circuit in the job, from 0.
+	Circuit int
+	// Qubit is the number that the backend's owners know the qubit by, as 12 of q12.
+	Qubit int
+	// Clbit is the bit of the circuit that it was measured into.
+	Clbit int
+	// Frequency is what the signal is still at, in Hz: nil unless the level is MeasLevelRaw.
+	Frequency *float64
+	// Start is the seconds from where the phase of that frequency is zero to the first point: nil unless the level is
+	// MeasLevelRaw.
+	Start *float64
+	data  *layer.JobData
+	index int
+}
+
+// Points gives a point for each shot, or only their mean; at MeasLevelRaw, the signal at each nanosecond.
+func (m Measurement) Points() ([]complex128, error) {
+	return readComplexes(layer.JobDataGetPoints(m.data, m.index))
 }
 
 func newBackend(handle *layer.Backend, err error) (*Backend, error) {
@@ -345,14 +481,29 @@ func newJob(handle *layer.Job, err error) (*Job, error) {
 // newRunOptions copies options into the library.
 func newRunOptions(options *RunOptions) (*layer.RunOptions, error) {
 	handle, err := layer.RunOptionsNew()
-	if err != nil || options == nil || options.Shots == 0 {
+	if err != nil || options == nil {
 		return handle, err
 	}
-	shots, err := convert[uint64]("Shots", options.Shots)
-	if err != nil {
-		return nil, err
+	if options.Shots != 0 {
+		shots, err := convert[uint64]("Shots", options.Shots)
+		if err != nil {
+			return nil, err
+		}
+		if err := layer.RunOptionsSetShots(handle, shots); err != nil {
+			return nil, err
+		}
 	}
-	return handle, layer.RunOptionsSetShots(handle, shots)
+	if options.MeasLevel != nil {
+		if err := layer.RunOptionsSetMeasLevel(handle, layer.MeasLevel(*options.MeasLevel)); err != nil {
+			return nil, err
+		}
+	}
+	if options.MeasReturn != nil {
+		if err := layer.RunOptionsSetMeasReturn(handle, layer.MeasReturnType(*options.MeasReturn)); err != nil {
+			return nil, err
+		}
+	}
+	return handle, nil
 }
 
 // newCircuitList copies circuits into the library.
@@ -372,21 +523,73 @@ func newCircuitList(circuits []*QuantumCircuit) (*layer.Circuits, error) {
 	return list, nil
 }
 
-func readJobResult(handle *layer.JobResult) (*JobResult, error) {
+func newJobResult(handle *layer.JobResult, err error) (*JobResult, error) {
+	if err != nil {
+		return nil, err
+	}
 	shots, err := layer.JobResultGetShots(handle)
 	if err != nil {
 		return nil, err
 	}
-	count, err := layer.JobResultGetCircuitCount(handle)
+	level, err := layer.JobResultGetMeasLevel(handle)
 	if err != nil {
 		return nil, err
 	}
-	counts := make([]map[string]int, count)
-	for index := range counts {
-		counts[index], err = readCounts(layer.JobResultGetCounts(handle, index))
+	return &JobResult{Shots: int(shots), MeasLevel: MeasLevel(level), handle: handle}, nil
+}
+
+// getCircuitIndex gives the one circuit that is named, or the first.
+func getCircuitIndex(circuit []int) (int, error) {
+	switch len(circuit) {
+	case 0:
+		return 0, nil
+	case 1:
+		return circuit[0], nil
+	default:
+		return 0, newError(InvalidInput, "one circuit is asked for at a time, and not %d", len(circuit))
+	}
+}
+
+func newJobData(handle *layer.JobData, err error) (*JobData, error) {
+	if err != nil {
+		return nil, err
+	}
+	info, err := layer.JobDataGetInfo(handle)
+	if err != nil {
+		return nil, err
+	}
+	measurements := make([]Measurement, info.MeasurementCount)
+	for index := range measurements {
+		measurements[index], err = newMeasurement(handle, index, info.MeasLevel == layer.MeasLevelRaw)
 		if err != nil {
 			return nil, err
 		}
 	}
-	return &JobResult{Shots: int(shots), counts: counts}, nil
+	return &JobData{
+		JobID:        *info.JobId,
+		MeasLevel:    MeasLevel(info.MeasLevel),
+		MeasReturn:   MeasReturnType(info.MeasReturn),
+		Shots:        int(info.Shots),
+		Measurements: measurements,
+		handle:       handle,
+	}, nil
+}
+
+func newMeasurement(data *layer.JobData, index int, isRaw bool) (Measurement, error) {
+	found, err := layer.JobDataGetMeasurement(data, index)
+	if err != nil {
+		return Measurement{}, err
+	}
+	measurement := Measurement{
+		Circuit: found.Circuit,
+		Qubit:   int(found.Qubit),
+		Clbit:   found.Clbit,
+		data:    data,
+		index:   index,
+	}
+	if isRaw {
+		measurement.Frequency = &found.Frequency
+		measurement.Start = &found.Start
+	}
+	return measurement, nil
 }

@@ -58,12 +58,7 @@ func (s *Statevector) NumQubits() (int, error) {
 // Amplitudes gives the amplitude of each value of the qubits, at the index the value is as a number: bit q of the index
 // is qubit q.
 func (s *Statevector) Amplitudes() ([]complex128, error) {
-	values, err := layer.StatevectorGetAmplitudes(s.handle)
-	if err != nil {
-		return nil, err
-	}
-	// Both are two numbers of 64 bits, and a state may fill too much of the memory to be copied once more.
-	return unsafe.Slice((*complex128)(unsafe.Pointer(unsafe.SliceData(values))), len(values)), nil
+	return readComplexes(layer.StatevectorGetAmplitudes(s.handle))
 }
 
 // Amplitude gives one amplitude: the one at index of Amplitudes.
@@ -143,6 +138,15 @@ func (s *Statevector) Measure(ctx context.Context, qubits []int, seed *uint64) (
 		return measure(state, qubits, seed)
 	})
 	return measured.value, measured.Statevector, err
+}
+
+// readComplexes gives the complex numbers of the library as those of Go.
+func readComplexes(values []layer.Complex, err error) ([]complex128, error) {
+	if err != nil {
+		return nil, err
+	}
+	// Both are two numbers of 64 bits, and a state may fill too much of the memory to be copied once more.
+	return unsafe.Slice((*complex128)(unsafe.Pointer(unsafe.SliceData(values))), len(values)), nil
 }
 
 // measuredState is what qubits were measured as, and the state after that.

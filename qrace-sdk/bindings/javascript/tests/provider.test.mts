@@ -11,16 +11,21 @@
 // that they have been altered from the originals.
 
 import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 import {
   QraceError,
   isFinalStatus,
+  JobData,
   Provider,
   QuantumCircuit,
   simulate,
   transpile,
+  type Complex,
   type ErrorKind,
 } from 'qrace';
 
@@ -31,13 +36,18 @@ const TOKEN = 'app-token';
 
 let standIn: StandIn;
 let provider: Provider;
+let folder: string;
 
 before(async () => {
+  folder = await mkdtemp(join(tmpdir(), 'qrace-provider-'));
   standIn = await startStandIn();
   provider = new Provider(standIn.url, TOKEN);
 });
 
-after(() => standIn.stop());
+after(async () => {
+  await rm(folder, { recursive: true });
+  await standIn.stop();
+});
 
 test('the backends of a server are listed', async () => {
   const [simulator, offline, ...others] = await provider.backends();
@@ -75,7 +85,82 @@ test('several circuits are one job', async () => {
 
   assert.equal(result.shots, 1024);
   assert.deepEqual(result.getCounts(1), new Map([['00 00', 512], ['11 11', 512]]));
-  assert.throws(() => result.getCounts(2), isRefusal('invalid input', /below 2/));
+  assert.throws(() => result.getCounts(2), isRefusal('invalid input', /there is no circuit 2/));
+});
+
+test('the bits of each shot come in order', async () => {
+  const backend = await provider.getBackend('sim_3q');
+
+  const result = await (await backend.run(newBellPair(), { shots: 3 })).result();
+
+  assert.equal(result.measLevel, 2);
+  assert.deepEqual(result.getMemory(), ['00', '11', '00']);
+  assert.throws(() => result.getPoints(), isRefusal('invalid input', /levels 0 and 1 only/));
+});
+
+test('the points of each measured bit are read', async () => {
+  const backend = await provider.getBackend('sim_3q');
+  const options = { shots: 2, measLevel: 1 } as const;
+
+  const single = await (await backend.run(newBellPair(), options)).result();
+  const averaged = await backend.run(newBellPair(), { ...options, measReturn: 'avg' });
+  const average = await averaged.result();
+
+  assert.equal(single.measLevel, 1);
+  const points = [{ re: -1, im: 0.5 }, { re: 1, im: 0.5 }];
+  assert.deepEqual(single.getPoints(), [points, points]);
+  assert.deepEqual(average.getPoints(), [[{ re: 0, im: 0.5 }], [{ re: 0, im: 0.5 }]]);
+  assert.throws(() => single.getCounts(), isRefusal('invalid input', /level 2 only/));
+});
+
+test('the signal is read', async () => {
+  const backend = await provider.getBackend('sim_3q');
+
+  const result = await (await backend.run(newBellPair(), { shots: 2, measLevel: 0 })).result();
+
+  assert.equal(result.measLevel, 0);
+  assert.deepEqual(result.getPoints(), [newSignal(), newSignal()]);
+});
+
+test('the data of a job are saved and read', async () => {
+  const backend = await provider.getBackend('sim_3q');
+  const job = await backend.run(newBellPair(), { shots: 2, measLevel: 0 });
+  const path = join(folder, 'job.npz');
+
+  await job.saveData(path);
+  const data = await JobData.read(path);
+
+  assert.deepEqual([data.jobId, data.shots], [job.jobId, 2]);
+  assert.deepEqual([data.measLevel, data.measReturn], [0, 'avg']);
+  const second = data.measurements[1]!;
+  assert.deepEqual([second.circuit, second.qubit, second.clbit], [0, 7, 1]);
+  assert.deepEqual([second.frequency, second.start], [50e6, 2e-6]);
+  assert.deepEqual(second.points(), newSignal());
+  assert.deepEqual(data.measurements, (await job.data()).measurements);
+});
+
+test('the points behind the bits are in the data', async () => {
+  const backend = await provider.getBackend('sim_3q');
+
+  const data = await (await backend.run(newBellPair(), { shots: 2 })).data();
+
+  assert.equal(data.measLevel, 2);
+  const first = data.measurements[0]!;
+  assert.deepEqual(first.points(), [{ re: -1, im: 0.5 }, { re: 1, im: 0.5 }]);
+  assert.equal(first.frequency, undefined);
+  data.close();
+  assert.throws(() => first.points(), isRefusal('invalid input', /closed/));
+});
+
+test('a level or a file that there is not is refused', async () => {
+  const backend = await provider.getBackend('sim_3q');
+  const run = (options: object) => backend.run(newBellPair(), options);
+
+  await assert.rejects(run({ measLevel: 3 }), isRefusal('invalid input', /measLevel .* not 3/));
+  await assert.rejects(run({ measReturn: 'all' }), isRefusal('invalid input', /not "all"/));
+  const single = run({ measLevel: 0, measReturn: 'single' });
+  await assert.rejects(single, isRefusal('invalid input', /mean/));
+  await assert.rejects(JobData.read(join(folder, 'nowhere.npz')), /nowhere\.npz/);
 });
 
 test('a circuit is sent as it is when the job is made', async () => {
@@ -177,6 +262,11 @@ function newCounts(count: number): Map<string, number> {
     ['00', count],
     ['11', count],
   ]);
+}
+
+/** The signal that the stand-in gives of each measured bit. */
+function newSignal(): Complex[] {
+  return [0, 1, 2, 3].map((re) => ({ re, im: 0.5 }));
 }
 
 function isRefusal(kind: ErrorKind, message: RegExp): (error: unknown) => boolean {

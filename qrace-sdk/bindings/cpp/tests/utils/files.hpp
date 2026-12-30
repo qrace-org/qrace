@@ -15,8 +15,10 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <random>
 #include <stdexcept>
 #include <string>
+#include <system_error>
 
 /// Reads the text of a file.
 inline std::string read_file(const std::filesystem::path& path) {
@@ -26,3 +28,26 @@ inline std::string read_file(const std::filesystem::path& path) {
     }
     return {std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
 }
+
+/// A path of its own for a file in the system's folder for such files. The file is removed with this.
+class TemporaryFile {
+public:
+    explicit TemporaryFile(const std::string& extension)
+        : path_(std::filesystem::temp_directory_path()
+                / ("qrace-sdk-cpp-" + std::to_string(std::random_device()()) + extension)) {}
+
+    TemporaryFile(const TemporaryFile&) = delete;
+    TemporaryFile& operator=(const TemporaryFile&) = delete;
+
+    ~TemporaryFile() {
+        std::error_code ignored;
+        std::filesystem::remove(path_, ignored);
+    }
+
+    const std::filesystem::path& path() const {
+        return path_;
+    }
+
+private:
+    std::filesystem::path path_;
+};

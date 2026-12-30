@@ -10,11 +10,14 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
+import Foundation
 import Testing
 
 @testable import Qrace
 
 private let token = "app-token"
+/// The signal that the stand-in gives of each measured bit.
+private let signal = [Complex(0, 0.5), Complex(1, 0.5), Complex(2, 0.5), Complex(3, 0.5)]
 
 @Suite(.longCallLimit)
 struct ProviderTests {
@@ -62,7 +65,80 @@ struct ProviderTests {
 
         #expect(result.shots == 1024)
         #expect(try result.getCounts(circuit: 1) == ["00 00": 512, "11 11": 512])
-        #expect(throws: QraceError.self) { try result.getCounts(circuit: 2) }
+        await expectRefused(.invalidInput, "there is no circuit 2") { _ = try result.getCounts(circuit: 2) }
+        await expectRefused(.invalidInput, "circuit is -1") { _ = try result.getCounts(circuit: -1) }
+    }
+
+    @Test("The bits of each shot come in order")
+    func readsMemory() async throws {
+        let result = try await sendBellPair(RunOptions(shots: 3)).result()
+
+        #expect(result.measLevel == .classified)
+        #expect(try result.getMemory() == ["00", "11", "00"])
+        await expectRefused(.invalidInput, "levels 0 and 1 only") { _ = try result.getPoints() }
+    }
+
+    @Test("The points of each measured bit are read")
+    func readsPoints() async throws {
+        let single = try await sendBellPair(RunOptions(shots: 2, measLevel: .kerneled)).result()
+        let options = RunOptions(shots: 2, measLevel: .kerneled, measReturn: .average)
+        let average = try await sendBellPair(options).result()
+
+        #expect(single.measLevel == .kerneled)
+        let points = [Complex(-1, 0.5), Complex(1, 0.5)]
+        #expect(try single.getPoints() == [points, points])
+        #expect(try average.getPoints() == [[Complex(0, 0.5)], [Complex(0, 0.5)]])
+        await expectRefused(.invalidInput, "level 2 only") { _ = try single.getCounts() }
+    }
+
+    @Test("The signal is read")
+    func readsSignal() async throws {
+        let result = try await sendBellPair(RunOptions(shots: 2, measLevel: .raw)).result()
+
+        #expect(result.measLevel == .raw)
+        #expect(try result.getPoints() == [signal, signal])
+    }
+
+    @Test("The data of a job are saved and read")
+    func savesData() async throws {
+        let job = try await sendBellPair(RunOptions(shots: 2, measLevel: .raw))
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).npz")
+        defer { try? FileManager.default.removeItem(at: file) }
+
+        try await job.saveData(file.path)
+        let data = try await JobData.read(file.path)
+
+        #expect(data.jobId == job.jobId)
+        #expect(data.shots == 2)
+        #expect(data.measLevel == .raw)
+        #expect(data.measReturn == .average)
+        let second = try #require(data.measurements.last)
+        #expect(second.circuit == 0)
+        #expect(second.qubit == 7)
+        #expect(second.clbit == 1)
+        #expect(second.frequency == 50e6)
+        #expect(second.start == 2e-6)
+        #expect(try second.points() == signal)
+        #expect(try await job.data().measurements.map(\.qubit) == data.measurements.map(\.qubit))
+    }
+
+    @Test("The points behind the bits are in the data")
+    func readsPointsBehindBits() async throws {
+        let data = try await sendBellPair(RunOptions(shots: 2)).data()
+
+        #expect(data.measLevel == .classified)
+        let first = try #require(data.measurements.first)
+        #expect(try first.points() == [Complex(-1, 0.5), Complex(1, 0.5)])
+        #expect(first.frequency == nil)
+        #expect(first.start == nil)
+    }
+
+    @Test("A level or a file that there is not is refused")
+    func refusesLevelAndFile() async throws {
+        await expectRefused(.invalidInput, "mean") {
+            _ = try await sendBellPair(RunOptions(measLevel: .raw, measReturn: .single))
+        }
+        await expectRefused(.invalidInput, "nowhere.npz") { _ = try await JobData.read("nowhere.npz") }
     }
 
     @Test("A client with a key sends jobs for its users")
@@ -167,6 +243,10 @@ struct ProviderTests {
         }
         await expectRefused(.invalidInput, "the token is not valid") { _ = try await unknown.backends() }
         await expectRefused(.connectionError, "") { _ = try await unreachable.backends() }
+    }
+
+    private func sendBellPair(_ options: RunOptions) async throws -> Job {
+        try await provider.getBackend("sim_3q").run(try Circuits.makeBellPair(), options: options)
     }
 
     private func expectRefused(

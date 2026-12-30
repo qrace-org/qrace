@@ -308,12 +308,17 @@ print(try await job.result().getCounts())
 | `provider.job(jobId)` | A job that was sent before |
 | `backend.name`, `version`, `description`, `numQubits`, `isOnline`, `isSimulator` | What the server said of it |
 | `backend.target()` | Its gates and couplings, asked of the server |
-| `backend.run(circuits, options: RunOptions(shots: 1024))` | Sends one circuit or several, as one `Job` |
+| `backend.run(circuits, options: RunOptions(shots: 1024, measLevel: .classified, measReturn: nil))` | Sends one circuit or several, as one `Job`, [measured](provider.md#shots-points-and-signals) as `MeasLevel` and `MeasReturnType` say |
 | `job.jobId`, `job.status()` | Its id, and how far it is: a `JobStatus` |
 | `job.wait(timeout:)` | The `JobStatus` once it has ended, or the `Duration` is over |
 | `job.result()` | Waits for its end, and gives a `JobResult` |
+| `job.data()`, `job.saveData(path)` | Waits for its end, and gives [all that it measured](provider.md#the-data-of-a-job) as `JobData`, or saves it |
 | `job.cancel()` | Asks the backend to cancel it |
 | `result.shots`, `result.getCounts(circuit:)` | How many times each circuit was run, and what one of them measured |
+| `result.getMemory(circuit:)` | The bits of each shot, in the order they were run |
+| `result.getPoints(circuit:)` | At measurement levels 1 and 0, the points of each measured bit, as `Complex` numbers |
+| `JobData.read(path)` | The data of a job that `saveData` saved |
+| `data.measurements` | Each `JobData.Measurement`: its `circuit`, `qubit`, `clbit`, `points()`, and the `frequency` and `start` of a signal |
 
 A task that is cancelled waits no longer, and the job goes on.
 
