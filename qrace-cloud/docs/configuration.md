@@ -39,6 +39,9 @@ Whoever runs the cloud makes a token for someone without a login, to try the clo
 qrace cloud token ada@example.com --days 7 --config /etc/qrace-cloud/cloud.toml
 ```
 
+It runs jobs in the project that is only theirs. With `--everything` it does all that they may: an administrator rules over
+the cloud with it from a program.
+
 ## Mail
 
 With a mail server, the cloud mails people what concerns them, such as an answer to a request:

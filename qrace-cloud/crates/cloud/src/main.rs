@@ -16,7 +16,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
-use qrace_cloud::{Cloud, Config, create_token, write_openapi};
+use qrace_cloud::{Cloud, Config, TokenScope, create_token, write_openapi};
 use tracing_subscriber::EnvFilter;
 
 /// Shares quantum devices over the internet.
@@ -37,7 +37,7 @@ enum Command {
         #[arg(long, default_value = "cloud.toml", env = "QRACE_CLOUD_CONFIG")]
         config: PathBuf,
     },
-    /// Print a new token of a user, whose jobs take the time of the project that is theirs alone.
+    /// Print a new token of a user. Its jobs take the time of the project that is theirs alone.
     ///
     /// It is for whoever runs the cloud, and needs no login. Someone whom the cloud does not know becomes a user, and may
     /// sign in later with a provider that has checked the same email.
@@ -48,6 +48,9 @@ enum Command {
         /// How long the token lives.
         #[arg(long, default_value_t = 30)]
         days: u32,
+        /// Let it do all that its user may, such as to rule over the cloud for an administrator, and not run jobs alone.
+        #[arg(long)]
+        everything: bool,
         /// The file that configures the cloud.
         #[arg(long, default_value = "cloud.toml", env = "QRACE_CLOUD_CONFIG")]
         config: PathBuf,
@@ -65,8 +68,15 @@ async fn main() -> ExitCode {
         Command::Token {
             email,
             days,
+            everything,
             config,
-        } => print_token(&config, &email, days).await,
+        } => {
+            let scope = match everything {
+                true => TokenScope::Everything,
+                false => TokenScope::OwnProject,
+            };
+            print_token(&config, &email, scope, days).await
+        }
         Command::Openapi => {
             println!("{}", write_openapi());
             Ok(())
@@ -94,11 +104,12 @@ async fn start(config: &std::path::Path) -> Result<(), Box<dyn std::error::Error
 async fn print_token(
     config: &std::path::Path,
     email: &str,
+    scope: TokenScope,
     days: u32,
 ) -> Result<(), Box<dyn std::error::Error>> {
     println!(
         "{}",
-        create_token(&Config::read(config)?, email, days).await?
+        create_token(&Config::read(config)?, email, scope, days).await?
     );
     Ok(())
 }

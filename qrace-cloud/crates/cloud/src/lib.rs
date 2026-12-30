@@ -24,4 +24,4 @@ mod operator;
 
 pub use config::{Accounts, Config, ConfigError, Database, Limits, Server};
 pub use http::{API_PATH, Cloud, StartError, write_openapi};
-pub use operator::{TokenError, create_token};
+pub use operator::{TokenError, TokenScope, create_token};

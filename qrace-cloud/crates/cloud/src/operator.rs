@@ -22,6 +22,15 @@ use crate::config::Config;
 
 const TITLE: &str = "from the operator";
 
+/// What a token is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TokenScope {
+    /// The jobs of the project that is its user's alone.
+    OwnProject,
+    /// All that its user may do.
+    Everything,
+}
+
 /// Why no token was made.
 #[derive(Debug, thiserror::Error)]
 pub enum TokenError {
@@ -37,14 +46,19 @@ pub enum TokenError {
     Database(#[from] DbError),
 }
 
-/// Makes a token of a user for the project that is theirs alone, and gives its secret, which is not kept.
+/// Makes a token of a user, and gives its secret, which is not kept.
 ///
 /// Someone whom the cloud does not know becomes a user. The cloud may be running.
 ///
 /// # Errors
 ///
 /// Fails if the email is none, if the token would live too long, if the user is shut out, or if the database cannot be used.
-pub async fn create_token(config: &Config, email: &str, days: u32) -> Result<String, TokenError> {
+pub async fn create_token(
+    config: &Config,
+    email: &str,
+    scope: TokenScope,
+    days: u32,
+) -> Result<String, TokenError> {
     if !email.contains('@') {
         return Err(TokenError::NoEmail(email.to_owned()));
     }
@@ -61,11 +75,14 @@ pub async fn create_token(config: &Config, email: &str, days: u32) -> Result<Str
     projects
         .ensure_personal(&user, config.accounts.qpu_seconds)
         .await?;
-    let project = projects.get_personal(&user).await?;
+    let project_id = match scope {
+        TokenScope::OwnProject => Some(projects.get_personal(&user).await?.id),
+        TokenScope::Everything => None,
+    };
     let tokens = Tokens::new(db.clone());
     let lifetime = TimeDelta::days(days.into());
     let (token, secret) = tokens
-        .create(&user, Some(&project.id), TITLE, lifetime)
+        .create(&user, project_id.as_deref(), TITLE, lifetime)
         .await?;
     sqlx::query("INSERT INTO audit (id, happened_at, actor, action, subject) VALUES ($1, $2, 'operator', 'create-token', $3)")
         .bind(Uuid::new_v4().to_string())

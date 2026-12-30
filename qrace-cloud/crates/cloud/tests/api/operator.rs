@@ -12,7 +12,8 @@
 
 //! What the operator of a cloud does on its machine.
 
-use qrace_cloud::create_token;
+use axum::http::StatusCode;
+use qrace_cloud::{TokenScope, create_token};
 
 use crate::utils::TestCloud;
 
@@ -20,13 +21,22 @@ use crate::utils::TestCloud;
 async fn an_operator_makes_a_token_for_someone_who_never_signed_in() {
     let cloud = TestCloud::start("accounts.qpu_seconds = 60").await;
 
-    let token = create_token(&cloud.config, "ada@example.com", 7).await;
-    let again = create_token(&cloud.config, "Ada@example.com", 7).await;
+    let create = async |email, scope| {
+        let created = create_token(&cloud.config, email, scope, 7).await;
+        created.unwrap()
+    };
+    let token = create("ada@example.com", TokenScope::OwnProject).await;
+    let again = create("Ada@example.com", TokenScope::Everything).await;
 
-    for token in [token, again] {
-        let answer = cloud.get_with(&token.unwrap(), "/api/v1/jobs").await;
+    for token in [&token, &again] {
+        let answer = cloud.get_with(token, "/api/v1/jobs").await;
         assert_eq!(answer.json()["data"], serde_json::json!([]));
     }
+    // One for jobs alone sees no more than those.
+    let projects = "/api/v1/projects";
+    let refused = cloud.get_with(&token, projects).await.status;
+    let given = cloud.get_with(&again, projects).await.status;
+    assert_eq!((refused, given), (StatusCode::FORBIDDEN, StatusCode::OK));
 }
 
 #[tokio::test]
@@ -37,7 +47,7 @@ async fn an_operator_is_told_what_is_wrong_with_a_token() {
         ("ada", 7, "\"ada\" is no email"),
         ("ada@example.com", 11, "a token lives from 1 to 10 days"),
     ] {
-        let refused = create_token(&cloud.config, email, days).await;
+        let refused = create_token(&cloud.config, email, TokenScope::OwnProject, days).await;
         assert_eq!(refused.unwrap_err().to_string(), reason);
     }
 }
