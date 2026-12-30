@@ -15,7 +15,7 @@ use std::sync::Arc;
 
 use axum::Json;
 use axum::extract::{Query, State};
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDateTime, Utc};
 use qrace_cloud_jobs::{JobStatus, Timestamps};
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
@@ -141,7 +141,8 @@ impl From<qrace_cloud_jobs::JobStatistics> for JobStatistics {
             user: row.user,
             project: row.project,
             device: row.device,
-            calibration_date: row.calibration_date,
+            // A program may write anything there, a name too.
+            calibration_date: row.calibration_date.filter(|text| is_time(text)),
             status: row.status,
             circuit_count: row.shape.circuit_count,
             shots: row.shape.shots,
@@ -155,6 +156,30 @@ impl From<qrace_cloud_jobs::JobStatistics> for JobStatistics {
     }
 }
 
+/// Whether a text is a time as a device writes one, with or without its zone.
+fn is_time(text: &str) -> bool {
+    DateTime::parse_from_rfc3339(text).is_ok() || text.parse::<NaiveDateTime>().is_ok()
+}
+
 fn get_default_limit() -> i64 {
     200
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_time_is_told_as_one() {
+        for time in [
+            "2026-01-01T00:00:00Z",
+            "2026-12-23T00:00:00",
+            "2026-12-23T00:00:00.123456+01:00",
+        ] {
+            assert!(is_time(time), "{time}");
+        }
+        for other in ["Ada", "ada@example.com", "2026-01-01T00:00:00Z Ada", ""] {
+            assert!(!is_time(other), "{other}");
+        }
+    }
 }

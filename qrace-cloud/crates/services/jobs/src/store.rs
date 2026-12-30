@@ -264,12 +264,14 @@ impl Jobs {
         if let Some(seconds) = update.actual_duration.filter(|seconds| *seconds >= 0.0) {
             let age = Utc::now() - from_millis(row.try_get("created_at")?);
             let seconds = seconds.min(age.as_seconds_f64());
-            let charged =
-                sqlx::query("UPDATE jobs SET qpu_us = $1 WHERE id = $2 AND qpu_us IS NULL")
-                    .bind(to_microseconds(seconds))
-                    .bind(&update.job_id)
-                    .execute(&mut *transaction)
-                    .await?;
+            let charged = sqlx::query(
+                "UPDATE jobs SET qpu_us = $1, updated_at = $2 WHERE id = $3 AND qpu_us IS NULL",
+            )
+            .bind(to_microseconds(seconds))
+            .bind(to_millis(Utc::now()))
+            .bind(&update.job_id)
+            .execute(&mut *transaction)
+            .await?;
             if let (1, Some(project_id)) = (charged.rows_affected(), project_id) {
                 Projects::charge(&mut transaction, &project_id, seconds).await?;
             }

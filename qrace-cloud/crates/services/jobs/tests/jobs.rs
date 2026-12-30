@@ -24,6 +24,21 @@ use qrace_cloud_test_db::TestDatabase;
 const PASSED: TimeDelta = TimeDelta::days(-1);
 const DAY: TimeDelta = TimeDelta::days(1);
 
+/// The jobs of a database with a user and a project of hers, whose id is given.
+async fn start() -> (TestDatabase, Jobs, String) {
+    let database = TestDatabase::create().await;
+    let db = Db::connect(&database.url).await.unwrap();
+    sqlx::query(
+        "INSERT INTO users (id, email, is_admin, is_active, pseudonym, is_in_statistics, created_at, last_active_at) \
+         VALUES ('ada', 'ada@example.com', 0, 1, 'a', 1, 0, 0)",
+    )
+    .execute(db.pool())
+    .await
+    .unwrap();
+    let project = Projects::new(db.clone()).create("p", "", "ada", 60.0).await;
+    (database, Jobs::new(db), project.unwrap().id)
+}
+
 async fn create(jobs: &Jobs, project_id: &str) -> Job {
     let new = NewJob {
         device: "loke",
@@ -61,18 +76,7 @@ async fn nobody_else_on_the_machine_reads_the_files() {
 
 #[tokio::test]
 async fn a_job_does_not_wait_for_ever() {
-    let database = TestDatabase::create().await;
-    let db = Db::connect(&database.url).await.unwrap();
-    sqlx::query(
-        "INSERT INTO users (id, email, is_admin, is_active, pseudonym, is_in_statistics, created_at, last_active_at) \
-         VALUES ('ada', 'ada@example.com', 0, 1, 'a', 1, 0, 0)",
-    )
-    .execute(db.pool())
-    .await
-    .unwrap();
-    let project = Projects::new(db.clone()).create("p", "", "ada", 60.0).await;
-    let project = project.unwrap().id;
-    let jobs = Jobs::new(db);
+    let (_database, jobs, project) = start().await;
     let without_circuits = create(&jobs, &project).await;
     let waiting = create(&jobs, &project).await;
     let sent = create(&jobs, &project).await;
@@ -99,4 +103,24 @@ async fn a_job_does_not_wait_for_ever() {
     }
     let status = jobs.get(&delivered.id).await.unwrap().status;
     assert_eq!(status, JobStatus::Pending);
+}
+
+#[tokio::test]
+async fn a_job_changes_once_more_when_its_time_is_told_late() {
+    let (_database, jobs, project) = start().await;
+    let job = create(&jobs, &project).await;
+    jobs.end(&job.id, JobStatus::Cancelled, "").await.unwrap();
+    let cancelled = jobs.get(&job.id).await.unwrap();
+    tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+    let update = format!(
+        r#"{{"job_id": "{}", "status": "successful", "actual_duration": 0.001}}"#,
+        job.id
+    );
+
+    let update = serde_json::from_str(&update).unwrap();
+    jobs.apply("loke", &update).await.unwrap();
+
+    let charged = jobs.get(&job.id).await.unwrap();
+    assert_eq!(charged.status, JobStatus::Cancelled);
+    assert!(charged.updated_at > cancelled.updated_at, "{charged:?}");
 }
