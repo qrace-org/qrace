@@ -31,6 +31,8 @@ pub enum JobError {
     NotFound(String),
     #[error("job {0} is already {status}", status = .1.as_str())]
     AlreadyEnded(String, JobStatus),
+    #[error("the device runs job {0} now: cancel it, and delete it once it has run")]
+    Executing(String),
     #[error(transparent)]
     Json(#[from] serde_json::Error),
     #[error(transparent)]

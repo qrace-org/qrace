@@ -821,7 +821,7 @@ async fn booker_job_longer_than_the_time_left_fails() {
 }
 
 #[tokio::test]
-async fn a_job_cancelled_while_it_runs_tells_how_long_it_ran() {
+async fn a_job_cancelled_while_it_runs_stays_until_it_tells_how_long_it_ran() {
     let (api, mut worker, users) = with_worker(1).await;
     let job_id = submit_timed(&api, &users[0], 0.5).await;
     worker.run_one().await;
@@ -829,8 +829,12 @@ async fn a_job_cancelled_while_it_runs_tells_how_long_it_ran() {
         tokio::time::sleep(std::time::Duration::from_millis(200)).await;
         cancel_as(&api, &job_id, &mss_user(&users[0]), "enough").await
     };
-    let ((), response) = tokio::join!(worker.run_one(), cancel);
+    let path = format!("/jobs/{job_id}");
+    let delete = async || api.mss("DELETE", &path, &mss_user(&users[0])).await.status;
+    let cancel_and_delete = async { (cancel.await, delete().await) };
+    let ((), (response, deleted)) = tokio::join!(worker.run_one(), cancel_and_delete);
     assert_eq!(response.status, 200, "{}", response.json());
+    assert_eq!(deleted, 409);
 
     // from the API as it was cancelled and from the worker once it had run, whichever arrives first
     let updates = job_updates(&api);
@@ -848,6 +852,7 @@ async fn a_job_cancelled_while_it_runs_tells_how_long_it_ran() {
     );
     worker.run().await;
     assert_eq!(job(&api, &job_id).await.status, JobStatus::Cancelled);
+    assert_eq!(delete().await, 200);
 }
 
 #[tokio::test]

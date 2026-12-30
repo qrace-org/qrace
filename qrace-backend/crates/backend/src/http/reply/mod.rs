@@ -256,7 +256,7 @@ impl From<JobError> for ApiError {
     fn from(error: JobError) -> Self {
         let message = error.to_string();
         match error {
-            JobError::Exists(_) => conflict(message),
+            JobError::Exists(_) | JobError::Executing(_) => conflict(message),
             JobError::NotFound(_) => not_found(message),
             JobError::AlreadyEnded(..) => Self::Status(StatusCode::NOT_ACCEPTABLE, message),
             JobError::Json(_) => Self::Unexpected(message),
@@ -326,6 +326,7 @@ mod tests {
             ),
             (conflict(message()), 409),
             (JobError::Exists(message()).into(), 409),
+            (JobError::Executing(message()).into(), 409),
             (bad_request(message()), 400),
             (unprocessable(message()), 422),
             (ApiError::Unexpected(message()), 500),

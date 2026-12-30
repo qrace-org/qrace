@@ -14,6 +14,7 @@
 
 use std::path::PathBuf;
 
+use chrono::{DateTime, Utc};
 use qrace_backend_config::DeviceSettings;
 use qrace_backend_config::datetime::utc_now_str;
 use qrace_backend_config::folders::{delete_job_files, wake_workers};
@@ -108,7 +109,8 @@ pub async fn forget_user(jobs: &JobsStore, user_id: &str) -> Result<(), JobError
     Ok(())
 }
 
-/// Deletes the job and its files, having cancelled it unless it had ended
+/// Deletes the job and its files, having cancelled it unless it had ended. One that the device runs now is refused, even if
+/// it is cancelled, as the time that it takes is told only once it has run
 pub async fn delete(
     jobs: &JobsStore,
     db: &Db,
@@ -117,6 +119,9 @@ pub async fn delete(
     job: &Job,
 ) -> Result<(), JobError> {
     let job_id = job.job_id.as_str();
+    if is_executing(settings, job) {
+        return Err(JobError::Executing(job_id.to_owned()));
+    }
     if !job.status.is_terminal() {
         match cancel(jobs, db, mss, job_id, "Cancelled by a user".to_owned()).await {
             // it may end after it was found
@@ -127,6 +132,19 @@ pub async fn delete(
     let experiment_folder = jobs.delete(job_id).await?;
     delete_job_files(settings, job_id, experiment_folder.as_deref())?;
     Ok(())
+}
+
+/// Whether the device runs the job now, so far as one can tell: its worker may have died
+fn is_executing(settings: &DeviceSettings, job: &Job) -> bool {
+    let started = job
+        .timestamps
+        .as_ref()
+        .and_then(|timestamps| timestamps.execution.as_ref()?.started.as_deref());
+    let limit = settings.max_execution_time;
+    job.stage == Stage::ExecW
+        && started
+            .and_then(|started| started.parse::<DateTime<Utc>>().ok())
+            .is_some_and(|started| limit <= 0 || (Utc::now() - started).num_seconds() < limit)
 }
 
 /// Writes what was uploaded to a file of its own in the upload pool, so that uploads of the same

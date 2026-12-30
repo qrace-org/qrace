@@ -154,7 +154,8 @@ curl -L 'http://127.0.0.1:8010/jobs/17be2242-ebd1-46c4-b249-8bbe018d321c/cancel'
 }'
 ```
 
-- Through MSS, you can also delete a job you submitted (or if you are admin)
+- Through MSS, you can also delete a job you submitted (or if you are admin). One that the device runs at that moment is
+  refused with 409, also if it is cancelled: how long it ran is known only afterwards.
 
 ```shell
 curl -L -X DELETE 'http://127.0.0.1:8010/jobs/17be2242-ebd1-46c4-b249-8bbe018d321c' \
