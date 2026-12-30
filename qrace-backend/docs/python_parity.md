@@ -61,7 +61,8 @@ a circuit, medians:
 What the comparisons do not count:
 
 - A preprocessed job's metadata is JSON, not a pickle.
-- The results file is `.npz`, not HDF5: see [the results file](./executors.md#the-results-file).
+- The results file is `.npz`, not HDF5: see [the results file](./executors.md#the-results-file). The HDF5 files of jobs that
+  ran before an upgrade stay on disk until their jobs are deleted, and are not downloaded.
 - A shot's memory holds registers of 64 or more classical bits whole, where the Python
   backend's integers overflow.
 - Errors that the Python backend reported as a bare Python exception are worded differently in

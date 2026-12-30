@@ -53,7 +53,10 @@ declares; if not, the circuit has those.
 At level 0 the signal is not mixed down. The results file gives the `frequency` it is still at, and the time from where the
 phase of that frequency is zero to the first value, as `start`: integrated with them, it gives the IQ point of level 1. A
 readout module records one trace at a time, of at most 16,384 ns, so a circuit runs once for each of its measurements, and
-its duration is that many times as long.
+its duration is that many times as long. A job records at most 256 traces.
+
+Today's tergite-frontend takes the results of levels 1 and 2 only: a job of level 0 sent through it runs, but is never
+shown as finished. One of a [registered client](./auth.md#registered-clients) is.
 
 Each circuit goes to qrace-control as it was written, with a device configuration built from the
 device's calibration (`configuration.rs`). Circuit qubit `i` is the device's `i`-th

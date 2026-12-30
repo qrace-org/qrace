@@ -292,7 +292,7 @@ impl From<UploadError> for ApiError {
                 column,
             },
             UploadError::PulseNotAllowed => forbidden(message),
-            UploadError::PulseLimit(_) => bad_request(message),
+            UploadError::BeyondLimit(_) => bad_request(message),
             UploadError::Internal(_) => Self::Unexpected(message),
         }
     }

@@ -33,7 +33,9 @@ use crate::defcals::add_pulse_calibration;
 use crate::device::{Device, DeviceError, get_device, get_element_name, get_frame_frequencies};
 use crate::limits::{check_pulse_limits, get_calibrated_frame_frequencies};
 use crate::pulses::PulseOperation;
-use crate::reading::{GateNeed, MAX_OPERATIONS, NeedKind, ReadCircuit, ReadingContext};
+use crate::reading::{
+    GateNeed, MAX_OPERATIONS, NeedKind, ReadCircuit, ReadingContext, check_trace_count,
+};
 use crate::refusal::CircuitError;
 use crate::waveforms::python_sum;
 
@@ -148,6 +150,7 @@ impl Compiler {
     pub fn preprocess(&self, params: &CircuitJobParams) -> Result<Preprocessed, CircuitError> {
         let reads = self.read_all(&params.circuits)?;
         // checked again here, where the job runs, whatever way its file came
+        check_trace_count(&reads, params)?;
         self.check_job_limits(&reads, params)?;
         let experiments =
             self.compile_all(&params.circuits, reads, params.shots, params.meas_level)?;

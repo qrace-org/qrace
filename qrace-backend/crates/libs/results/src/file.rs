@@ -94,6 +94,7 @@ pub fn read_job(path: &Path) -> Result<QuantumJob, ResultsError> {
     })
 }
 
+/// How the job ran, as the file's attributes
 fn get_attributes(job: &QuantumJob) -> Result<Attributes, ResultsError> {
     let header = Header {
         job_id: job.job_id.clone(),
@@ -108,11 +109,13 @@ fn get_attributes(job: &QuantumJob) -> Result<Attributes, ResultsError> {
     attributes.map_err(|error| invalid(error.to_string()))
 }
 
+/// How the job of the file ran
 fn read_header(file: &File) -> Result<Header, ResultsError> {
     let attributes = serde_json::to_value(&file.attributes).and_then(serde_json::from_value);
     attributes.map_err(|error| invalid(error.to_string()))
 }
 
+/// The name of the variable that holds a measurement of a circuit
 fn get_variable_name(circuit: usize, channel: u32) -> String {
     format!("circuit{circuit}_measurement{channel}")
 }
@@ -164,6 +167,7 @@ fn add_values(file: &mut File, acquisitions: &Acquisitions) -> (Vec<String>, Vec
     }
 }
 
+/// Adds an axis to the file, unless it has it
 fn add_axis(file: &mut File, name: &str, values: Vec<f64>) {
     let axis = Axis {
         values,

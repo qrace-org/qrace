@@ -44,6 +44,8 @@ use crate::waveforms::python_sum;
 /// are run: a Q1 sequencer holds 16384 instructions, and 100000 operations take a few hundred MB
 /// to compile
 pub const MAX_OPERATIONS: u64 = 100_000;
+/// the most traces of a job: each takes a run of its circuit, compiled for it alone
+const MAX_TRACES: usize = 256;
 const UNKEPT_MEASUREMENT: &str = "a measurement that keeps no result is not supported";
 
 /// The line a calibrated pulse is needed on
@@ -80,6 +82,20 @@ pub struct ReadCircuit {
     pub refusal: Option<String>,
 }
 
+/// Refuses a job of more traces than it may record
+pub(crate) fn check_trace_count(
+    circuits: &[ReadCircuit],
+    params: &CircuitJobParams,
+) -> Result<(), CircuitError> {
+    let count: usize = circuits.iter().map(|circuit| circuit.labels.len()).sum();
+    if params.meas_level == RAW_MEAS_LEVEL && count > MAX_TRACES {
+        return Err(CircuitError::unsupported(format!(
+            "a job of meas_level 0 measures at most {MAX_TRACES} times a shot, not {count}"
+        )));
+    }
+    Ok(())
+}
+
 impl ReadCircuit {
     /// Its pulses, and the times that the job plays them: a trace is recorded in a run of its own
     pub(crate) fn get_played_pulses(&self, params: &CircuitJobParams) -> (Option<&PulseUse>, u64) {
@@ -88,7 +104,7 @@ impl ReadCircuit {
         } else {
             1
         };
-        (self.pulses.as_ref(), params.shots * runs)
+        (self.pulses.as_ref(), params.shots.saturating_mul(runs))
     }
 }
 

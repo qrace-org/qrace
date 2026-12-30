@@ -187,7 +187,29 @@ fn a_job_of_traces_plays_a_circuit_once_for_each_measurement() {
     params.meas_level = 0;
     let error = check_upload(&config(), &params, true).unwrap_err();
 
-    assert!(matches!(error, UploadError::PulseLimit(_)), "{error:?}");
+    assert!(matches!(error, UploadError::BeyondLimit(_)), "{error:?}");
+}
+
+#[test]
+fn a_job_records_no_more_traces_than_it_may() {
+    let params = |count: usize| CircuitJobParams {
+        circuits: vec![QasmCircuit::new(
+            "test",
+            get_qasm(&"c[0] = measure $0;\n".repeat(count), 1),
+            Some(1),
+        )],
+        shots: 1,
+        meas_level: 0,
+        meas_return: "avg".to_owned(),
+    };
+
+    check_upload(&config(), &params(256), false).unwrap();
+    let error = check_upload(&config(), &params(257), false).unwrap_err();
+
+    assert_eq!(
+        error.to_string(),
+        "a job of meas_level 0 measures at most 256 times a shot, not 257"
+    );
 }
 
 #[test]

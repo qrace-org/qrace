@@ -198,9 +198,15 @@ fn upload(user: &str, content: &str) -> Signed {
 
 /// Submits a job for the client's user, and gets its id
 async fn submit(api: &TestApi, user: &str) -> String {
+    submit_at_level(api, user, 2).await
+}
+
+/// Submits a job of the meas_level for the client's user, and gets its id
+async fn submit_at_level(api: &TestApi, user: &str, meas_level: u8) -> String {
     let job_id = uuid4();
     let job = json!({"job_id": job_id, "params": {
-        "circuits": [circuit("c", "c[0] = measure $0;", 1)], "shots": 10
+        "circuits": [circuit("c", "c[0] = measure $0;", 1)], "shots": 10,
+        "meas_level": meas_level
     }});
     let response = upload(user, &job.to_string()).send(api).await;
     assert_eq!(response.status, 200, "{}", response.json());
@@ -237,6 +243,26 @@ async fn a_client_runs_a_job_that_mss_is_told_nothing_of() {
     assert_eq!(job.json()["user_id"], "client:lab:ada");
     assert_eq!(results.status, 200);
     assert!(job_updates(&api).is_empty());
+}
+
+#[tokio::test]
+async fn a_client_gets_the_trace_of_each_measured_bit() {
+    let api = ready().await;
+    let mut worker = TestWorker::start(&api).await;
+
+    let job_id = submit_at_level(&api, "ada", 0).await;
+    worker.run_until_done().await;
+    let job = Signed::new("GET", &format!("/jobs/{job_id}"))
+        .of("ada")
+        .send(&api)
+        .await;
+
+    let result = &job.json()["result"];
+    assert_eq!(result["meas_level"], 0, "{}", job.json());
+    assert_eq!(result["meas_return"], "avg");
+    let traces = result["memory"][0].as_array().unwrap();
+    assert_eq!(traces.len(), 1);
+    assert!(traces[0].as_array().unwrap().len() > 100);
 }
 
 #[tokio::test]

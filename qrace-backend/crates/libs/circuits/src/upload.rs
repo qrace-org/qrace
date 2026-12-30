@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 
 use crate::circuit::CircuitJobParams;
 use crate::limits::{check_pulse_limits, get_calibrated_frame_frequencies};
-use crate::reading::{ReadCircuit, ReadingContext};
+use crate::reading::{ReadCircuit, ReadingContext, check_trace_count};
 use crate::refusal::{CircuitError, Refusal};
 
 /// Why an uploaded job is not taken
@@ -34,9 +34,9 @@ pub enum UploadError {
     /// pulse-level content in a job whose project may not send it: 403
     #[error("the job's project may not send pulse-level jobs")]
     PulseNotAllowed,
-    /// a pulse-level block beyond the device's limits: 400
+    /// a job beyond the device's limits, as for its pulses: 400
     #[error("{0}")]
-    PulseLimit(String),
+    BeyondLimit(String),
     /// an error the Python backend answers with 500 "Unexpected server error"
     #[error("{0}")]
     Internal(String),
@@ -48,7 +48,7 @@ impl UploadError {
         match self {
             Self::InvalidCircuit { .. } => 422,
             Self::PulseNotAllowed => 403,
-            Self::PulseLimit(_) => 400,
+            Self::BeyondLimit(_) => 400,
             Self::Internal(_) => 500,
         }
     }
@@ -85,6 +85,7 @@ pub fn check_upload(
     is_pulse_allowed: bool,
 ) -> Result<(), UploadError> {
     let circuits = read_circuits(config, params)?;
+    check_trace_count(&circuits, params).map_err(refuse_job)?;
     if circuits.iter().all(|circuit| circuit.pulses.is_none()) {
         return Ok(());
     }
@@ -137,10 +138,15 @@ fn check_uploaded_limits(
         config.pulse_limits.as_ref(),
         &frequencies,
     )
-    .map_err(|error| match error {
-        CircuitError::Unsupported(refusal) => UploadError::PulseLimit(refusal.message),
+    .map_err(refuse_job)
+}
+
+/// The error of a job beyond a limit
+fn refuse_job(error: CircuitError) -> UploadError {
+    match error {
+        CircuitError::Unsupported(refusal) => UploadError::BeyondLimit(refusal.message),
         CircuitError::Internal(message) => UploadError::Internal(message),
-    })
+    }
 }
 
 /// Refuses the first circuit that the limits let through and cannot run all the same

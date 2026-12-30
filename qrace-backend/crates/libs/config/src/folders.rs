@@ -81,7 +81,7 @@ fn read_port(file: &Path) -> Option<u16> {
 }
 
 /// The files the device may keep of the job
-fn list_job_files(settings: &DeviceSettings, job_id: &str) -> [PathBuf; 4] {
+fn list_job_files(settings: &DeviceSettings, job_id: &str) -> [PathBuf; 5] {
     let preprocessed = settings.preprocessed_job_pool();
     [
         settings.job_upload_pool().join(job_id),
@@ -89,6 +89,8 @@ fn list_job_files(settings: &DeviceSettings, job_id: &str) -> [PathBuf; 4] {
         // the Python backend's, which may have preprocessed the job before an upgrade
         preprocessed.join(format!("{job_id}-expt-metadata.pickle")),
         settings.log_file_pool().join(format!("{job_id}.npz")),
+        // the Python backend's results
+        settings.log_file_pool().join(format!("{job_id}.hdf5")),
     ]
 }
 
