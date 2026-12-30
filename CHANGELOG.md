@@ -39,6 +39,8 @@ The first release, 2027.1.0.
 - **qrace-cloud** tells the open pages of a project's members when its name, its time or its members change.
 - **qrace-cloud** says in the list of jobs how many circuits and shots each has, and the name of its first circuit.
 - **qrace-cloud** says of each chip how many jobs wait for it.
+- **qrace-cloud** tells open pages when a booking is made or cancelled, and lists the booking that is running now among those
+  from now on.
 - **qrace-cloud** takes jobs only for chips that are online, and says of another that it is not available now.
 - All libraries work in Python, JavaScript and TypeScript, Java, C#, C++, Go, R, Swift, Dart, Ruby, Rust and C, with
   [the same capabilities](./docs/src/languages.md).

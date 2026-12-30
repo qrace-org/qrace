@@ -68,7 +68,7 @@ pub struct BookingRules {
 #[derive(Debug, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
 pub struct Which {
-    /// Those that start then or later.
+    /// Those that end then or later, so one that is running then is there too.
     since: Option<DateTime<Utc>>,
     /// Those that start then or earlier.
     until: Option<DateTime<Utc>>,
@@ -189,6 +189,7 @@ pub async fn create_booking(
     }));
     let answer = shared.ask_device(&name, &signed_in, request).await?;
     let booking: BackendBooking = answer.read_json().await?;
+    shared.watchers.tell_of_booking(&name);
     Ok((StatusCode::CREATED, Json(booking.show_to(&signed_in))))
 }
 
@@ -215,6 +216,7 @@ pub async fn cancel_booking(
     let request = Request::new("POST", format!("/bookings/{id}/cancel"));
     let answer = shared.ask_device(&name, &caller.into(), request).await?;
     answer.read_success().await?;
+    shared.watchers.tell_of_booking(&name);
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -255,10 +257,7 @@ fn write_query(which: &Which, part: Part, asker: &SignedIn) -> String {
         .append_pair("sort", "start_utc")
         .append_pair("skip", &part.skip.to_string())
         .append_pair("limit", &part.limit.to_string());
-    for (field, time) in [
-        ("min_start_utc", which.since),
-        ("max_start_utc", which.until),
-    ] {
+    for (field, time) in [("min_end_utc", which.since), ("max_start_utc", which.until)] {
         if let Some(time) = time {
             query.append_pair(field, &write_time(time));
         }

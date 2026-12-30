@@ -13,11 +13,12 @@
 //! Bookings of a device and its upkeep, which its backend does for those who may ask.
 
 use axum::http::{Method, StatusCode};
+use futures_util::StreamExt;
 use serde_json::{Value, json};
 
 use crate::utils::Answer;
 use crate::utils::backend::{Asked, SETTINGS, Socket, describe_device};
-use crate::utils::browser::{Browser, SharedCloud};
+use crate::utils::browser::{Browser, SharedCloud, read_change, watch};
 
 const LOKE: &str = "/api/v1/devices/loke";
 const ID: &str = "68530559-b54d-4ffe-9f3b-d17bbf141c43";
@@ -104,6 +105,30 @@ async fn a_user_books_a_device_for_themselves() {
 }
 
 #[tokio::test]
+async fn everyone_who_looks_hears_of_a_booking() {
+    let (shared, mut link) = start().await;
+    let ada = shared.sign_in("ada").await;
+    let eve = shared.sign_in("eve").await;
+    let address = shared.cloud.serve().await;
+    let mut of_eve = watch(address, &eve.cookie).await.bytes_stream();
+    let times = json!({"starts_at": "2027-01-01T10:00:00Z", "ends_at": "2027-01-01T10:01:00Z"});
+    let new = (Method::POST, "/bookings", times);
+    let old = (Method::DELETE, &*format!("/bookings/{ID}"), json!({}));
+
+    let refusal = (409, json!({"detail": "another booking is there"}));
+    change(&ada, &mut link, new.clone(), refusal).await;
+    change(&ada, &mut link, new, (200, write_booking("ada"))).await;
+    change(&ada, &mut link, old, (200, json!({}))).await;
+
+    for _ in 0..2 {
+        let heard = read_change(&of_eve.next().await.unwrap().unwrap());
+        assert_eq!(heard, json!({"kind": "booking", "device": "loke"}));
+    }
+    let more = tokio::time::timeout(std::time::Duration::from_millis(200), of_eve.next()).await;
+    assert!(more.is_err(), "{more:?}");
+}
+
+#[tokio::test]
 async fn nobody_books_a_device_far_ahead() {
     let (shared, _link) = start().await;
     let ada = shared.sign_in("ada").await;
@@ -152,7 +177,7 @@ async fn whose_a_booking_is_only_they_and_administrators_see() {
     assert_eq!(
         asked.what(),
         format!(
-            "GET /loke/bookings?sort=start_utc&skip=0&limit=50&min_start_utc=2027-01-01T00%3A00%3A00.000Z&user_id={id}"
+            "GET /loke/bookings?sort=start_utc&skip=0&limit=50&min_end_utc=2027-01-01T00%3A00%3A00.000Z&user_id={id}"
         )
     );
 }

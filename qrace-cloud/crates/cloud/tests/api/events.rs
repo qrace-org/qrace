@@ -12,27 +12,13 @@
 
 //! Changes, told while someone looks.
 
-use std::net::SocketAddr;
 use std::time::Duration;
 
 use axum::http::{Method, StatusCode};
 use futures_util::StreamExt;
-use serde_json::{Value, json};
+use serde_json::json;
 
-use crate::utils::browser::SharedCloud;
-
-/// Opens a connection that tells of changes.
-async fn watch(address: SocketAddr, cookie: &str) -> reqwest::Response {
-    let url = format!("http://{address}/api/v1/events");
-    let request = reqwest::Client::new().get(url).header("cookie", cookie);
-    request.send().await.unwrap()
-}
-
-/// Reads the change that an event has.
-fn read_change(event: &[u8]) -> Value {
-    let text = std::str::from_utf8(event).unwrap();
-    serde_json::from_str(text.trim().strip_prefix("data: ").unwrap()).unwrap()
-}
+use crate::utils::browser::{SharedCloud, read_change, watch};
 
 #[tokio::test]
 async fn someone_who_looks_is_told_of_their_own_changes_only() {

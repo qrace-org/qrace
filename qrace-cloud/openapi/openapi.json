@@ -411,7 +411,7 @@
           {
             "name": "since",
             "in": "query",
-            "description": "Those that start then or later.",
+            "description": "Those that end then or later, so one that is running then is there too.",
             "required": false,
             "schema": {
               "type": "string",
@@ -3784,6 +3784,26 @@
                 "type": "string",
                 "enum": [
                   "project"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A booking of a device was made or cancelled.",
+            "required": [
+              "device",
+              "kind"
+            ],
+            "properties": {
+              "device": {
+                "type": "string",
+                "description": "The name of the device."
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "booking"
                 ]
               }
             }

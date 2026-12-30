@@ -58,6 +58,11 @@ pub enum Change {
     Project {
         id: String,
     },
+    /// A booking of a device was made or cancelled.
+    Booking {
+        /// The name of the device.
+        device: String,
+    },
     /// So much changed at once that some of it is not told: ask for everything again.
     Everything,
 }
@@ -65,7 +70,8 @@ pub enum Change {
 /// A change, and the users it concerns.
 #[derive(Debug, Clone)]
 pub struct News {
-    user_ids: Vec<String>,
+    /// All for `None`.
+    user_ids: Option<Vec<String>>,
     change: Change,
 }
 
@@ -151,7 +157,17 @@ impl Shared {
 impl Watchers {
     /// Tells these users, if they look, that a project has changed.
     pub fn tell_of_project(&self, id: &str, user_ids: Vec<String>) {
-        let change = Change::Project { id: id.to_owned() };
+        self.tell(Some(user_ids), Change::Project { id: id.to_owned() });
+    }
+
+    /// Tells everyone who looks that the bookings of a device have changed.
+    pub fn tell_of_booking(&self, device: &str) {
+        let device = device.to_owned();
+        self.tell(None, Change::Booking { device });
+    }
+
+    /// Tells those who look of a change that concerns them.
+    fn tell(&self, user_ids: Option<Vec<String>>, change: Change) {
         // It fails if nobody watches.
         let _ = self.news.send(News { user_ids, change });
     }
@@ -200,7 +216,8 @@ impl Watch {
                 }),
                 news = self.devices.recv() => news.map(|name| Some(Change::Device { name })),
                 news = self.others.recv() => news.map(|news| {
-                    news.user_ids.contains(&self.user_id).then_some(news.change)
+                    let is_theirs = |user_ids: Vec<String>| user_ids.contains(&self.user_id);
+                    news.user_ids.is_none_or(is_theirs).then_some(news.change)
                 }),
             };
             match heard {
