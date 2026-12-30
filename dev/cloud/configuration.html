@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-1c6475bc.js";
+            window.path_to_searchindex_js = "../searchindex-d6f723e7.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-c58c7cde.js"></script>
@@ -216,6 +216,11 @@ email there gets the account here, so set it only for a provider you trust as mu
 </code></pre>
 <p>It runs jobs in the project that is only theirs. With <code>--everything</code> it does all that they may: an administrator rules over
 the cloud with it from a program.</p>
+<p>To try the cloud’s pages on your own computer without a provider, print an address that signs your browser in, once and within
+five minutes:</p>
+<pre><code class="language-shell">qrace cloud sign-in ada@example.com
+</code></pre>
+<p>It <a href="design.html#signing-in-without-a-provider">works only for a cloud</a> that nothing but its own machine reaches.</p>
 <h2 id="mail"><a class="header" href="#mail">Mail</a></h2>
 <p>With a mail server, the cloud mails people what concerns them, such as an answer to a request:</p>
 <pre><code class="language-toml">[mail]

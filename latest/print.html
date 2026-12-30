@@ -39,7 +39,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-1c6475bc.js";
+            window.path_to_searchindex_js = "searchindex-d6f723e7.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-c58c7cde.js"></script>
@@ -1100,6 +1100,7 @@ that language does: exceptions in Java, promises in JavaScript, errors as values
 <h2 id="qrace-cloud-devices-shared-over-the-internet"><a class="header" href="#qrace-cloud-devices-shared-over-the-internet">qrace-cloud: devices shared over the internet</a></h2>
 <ul>
 <li>Ask a cloud for anything that its API does</li>
+<li>Have a device check circuits before there is a job of them</li>
 <li>Write what a cloud gives into a file, such as all that a job measured</li>
 <li>Say what a cloud refuses, and why</li>
 <li>List what a cloud can be asked</li>
@@ -10902,7 +10903,7 @@ so that the message need not be read.</p>
 <tr><th><code>kind</code></th><th>Python class</th><th>Fields</th><th>When</th></tr>
 </thead>
 <tbody>
-<tr><td><code>uncoupled_qubits</code></td><td><code>UncoupledQubits</code></td><td><code>gate</code>, <code>qubits</code> (two elements)</td><td>Compiling a two-qubit gate on qubits that no edge joins. <code>gate</code> is that of the schedule, as <code>CZ</code>.</td></tr>
+<tr><td><code>uncoupled_qubits</code></td><td><code>UncoupledQubits</code></td><td><code>gate</code>, <code>qubits</code> (two elements)</td><td>A two-qubit gate on qubits that no edge joins. It has a line and a column if a program is compiled, and none if a schedule is. <code>gate</code> is that of the schedule, as <code>CZ</code>.</td></tr>
 <tr><td><code>repeated_qubit</code></td><td><code>RepeatedQubit</code></td><td><code>gate</code>, <code>qubit</code></td><td>A gate on one qubit twice.</td></tr>
 <tr><td><code>gate_arity</code></td><td><code>GateArity</code></td><td><code>gate</code>, <code>takes_arguments</code>, <code>takes_qubits</code>, <code>given_arguments</code>, <code>given_qubits</code></td><td>A built-in, defined or <code>defcal</code> gate given another number of arguments or qubit operands; a register is one operand. With modifiers, the qubits that control the gate count among its qubits.</td></tr>
 <tr><td><code>no_calibration</code></td><td><code>NoCalibration</code></td><td><code>gate</code>, <code>qubits</code></td><td>A gate that only <code>defcal</code>s define, none for these qubits and arguments, though one takes as many.</td></tr>
@@ -21900,6 +21901,7 @@ Interactive docs are at <code>/docs</code>.
 <tr><td><code>/users</code>, <code>/users/{user_id}</code></td><td>MSS admin</td><td>create, list; <code>DELETE /users/{user_id}</code> erases the user: deletes them and their bookings that have not ended, keeps their ended bookings and jobs without them, and cancels their jobs that have not ended. It answers while the device is offline, and succeeds for an unknown user, so that MSS can retry it</td></tr>
 <tr><td><code>/bookings</code></td><td>MSS</td><td>create, list, <code>/{booking_id}/cancel</code>, <code>/config</code></td></tr>
 <tr><td><code>/jobs</code></td><td>job token, MSS or client</td><td><code>POST</code> uploads (token or client); <code>GET</code> lists, <code>GET</code>/<code>DELETE /{job_id}</code> (MSS or client); <code>/{job_id}/cancel</code> (any)</td></tr>
+<tr><td><code>POST /jobs/check</code></td><td>MSS or client</td><td>what is <a href="#executors">wrong with circuits</a>, without a job</td></tr>
 <tr><td><code>/logfiles/{job_id}</code></td><td>job token or client</td><td>the job’s <a href="#the-results-file">results file</a></td></tr>
 <tr><td><code>/recalibration</code></td><td>MSS admin</td><td><code>/init</code>, <code>/info</code>, <code>/cancel</code>, <code>/recipes</code>, <code>/recipes/{name}/run</code>, <code>/runs</code>, <code>/runs/{run_id}/cancel</code></td></tr>
 <tr><td><code>/switch</code></td><td>MSS admin, or MSS for <code>/status</code></td><td><code>/off</code>, <code>/on</code>, <code>/status</code></td></tr>
@@ -22309,8 +22311,9 @@ OpenQASM’s, more qubits than the device has, more classical bits than its <cod
 unless its backend config sets it), or a CZ on qubits no coupler couples. The qubits and
 classical bits are counted from the registers’ declared sizes before the program is
 converted, so a huge one, as <code>qubit[100000000] q;</code>, is refused at once. The <code>detail</code> gives the
-reason, the circuit’s index in the job file and, for a syntax error, its line (from 1) and
-column (from 0); they are <code>null</code> for any other error:</p>
+reason, the circuit’s index in the job file and the line (from 1) and column (from 0) of what is
+wrong. These two are <code>null</code> where no one place is at fault or qrace-control does not say it, as for a measurement
+that keeps no result:</p>
 <pre><code class="language-json">{
   "detail": {
     "message": "circuit bell is not valid OpenQASM 3: line 4, column 0: expected ';' after a gate, found 'cx'",
@@ -22320,6 +22323,18 @@ column (from 0); they are <code>null</code> for any other error:</p>
   }
 }
 </code></pre>
+<p><code>POST /jobs/check</code> checks circuits the same way and makes no job. It takes the <code>params</code> of a job file, and
+MSS says whether they may be pulse-level; for a registered client its entry says that:</p>
+<pre><code class="language-json">{"params": {"circuits": [{"name": "bell", "qasm": "…"}], "shots": 1024}, "is_pulse_allowed": false}
+</code></pre>
+<p>The answer is 200 with <code>{"faults": [...]}</code>, empty if an upload of the circuits would be taken. Each fault has the fields of
+the <code>detail</code> above. There is at most one for each circuit; if every circuit is fine and the job is not, as for its
+pulses, there is one whose <code>circuit_index</code> is <code>null</code>.</p>
+<p>Checks are done one after the other on a thread of their own, so uploads do not wait for them. Up to 8 are made or wait; the
+answer to another one, or to one that waits too long, is 429. A check ends after 1,000,000 operations, loops written out, or
+10 seconds: with the faults found until then, or with 400 if there are none, as its circuits are too large to check
+together. A faulty circuit counts as 100,000 operations, so at most ten are told of. A check that nobody waits for is given
+up.</p>
 <p>What depends on the calibration, as a gate on an uncalibrated qubit or a CZ whose coupler is
 not calibrated, is checked in preprocessing only: a job may wait in the queue, as behind a
 booking, while the device is recalibrated, so the calibration at upload need not be the one
@@ -23629,14 +23644,26 @@ sends it. If the device does not run such circuits, the program hears why at onc
 project’s, once. The last job of a project may take more than is left.</li>
 <li>The cloud fetches the file with every shot and signal from the backend, and keeps it.</li>
 </ol>
+<p>A program can hear sooner what is wrong with its circuits: <code>POST /api/v1/devices/&lt;device&gt;/check</code> takes the <code>params</code> of a job’s
+file and answers with <code>{"faults": [...]}</code>, empty if the device would take them. Each fault has a <code>message</code> and, as far as
+they are known, the <code>circuit_index</code> from 0, the <code>line</code> from 1 and the <code>column</code> from 0. The backend looks, as it does at an
+upload. There is no job then, and no time is taken. An upload that is refused has the same fields beside its <code>detail</code>.</p>
+<p>A check costs nothing, so a user has one at a time, with a body of at most 1 MiB. Another one gets the status 429 until
+the device is done with the first, even if nobody waits for that one any more. So does one that comes while the device has
+too many of others to do. A check tells of ten faulty circuits at most, and is refused if its circuits are too long together.</p>
 <p>Nobody knows beforehand how long a job runs. So a project has at most one job that has not ended, and one more for every ten
 seconds that it has left. Nor does a device charge for more time than has passed: all that it ran since a job was sent to it
 took no longer than that. What it may do is looked at again when a job is sent to its device: if its time has run out or its
 user is no member any more, the job fails.</p>
-<p>Any step may break off, so each may be done twice without harm:</p>
+<p>A device that is not online takes no jobs: whoever asks for one is told that the device is not available now, and there is no
+job. Any step may break off, and no job is sent twice:</p>
 <ul>
-<li><strong>The device is offline</strong>: the job waits, for a week at most, and is sent when the device has a link again.</li>
-<li><strong>The answer to a delivery is lost</strong>: the cloud sends the job again, and the backend says that it has it.</li>
+<li><strong>The device goes away before the circuits come</strong>: the upload is told the same, and the job has failed.</li>
+<li><strong>The answer to a delivery is lost</strong>: the device may have the job, so it goes on as pending. The cloud asks after it as soon as
+there is a link. If the device does not have it ten minutes after it was sent, the job has failed. If the device is not back
+within a week, the job has failed too, and what the device tells of it later still takes its time from the project,
+unless its owner has deleted it by then.</li>
+<li><strong>The device goes away while it has a job</strong>: the job goes on, and the backend tells of it when there is a link again.</li>
 <li><strong>A backend says nothing of a job for ten minutes</strong>: the cloud asks after it.</li>
 <li><strong>A job has ended</strong>: it stays as it ended, whatever its device tells later.</li>
 </ul>
@@ -23651,14 +23678,30 @@ booked, and only the one who booked it and administrators see by whom.</p>
 <p>All of this needs the device to have a link: what cannot be asked now is refused, and does not wait.</p>
 <h2 id="requests-and-notices"><a class="header" href="#requests-and-notices">Requests and notices</a></h2>
 <p>Who has no right to something asks for it: a project, more time, leave to send pulses, or a place in a project. An
-administrator decides, or for a place the owner of the project. To grant a request does what it asks for, in the same step, so a
-granted project is there. A user asks for at most 20 things a day, as each is a mail to someone.</p>
+administrator decides, or for a place the owner of the project. Whoever has the id of a project, which nobody can guess, can
+ask for a place in it, and see its name before that: not its owner, members or time. To grant a request does what it asks for,
+in the same step, so a granted project is there. A user asks for at most 20 things a day, as each is a mail to someone.</p>
 <p>People are told what concerns them: a request that waits for them, what became of their own, that they are in a project now or
 no longer, that a project of theirs has little time left, and what an administrator announces. They read it at
 <code>/api/v1/notices</code>, and get it by mail too if the cloud has a mail server and they have not refused mail of that kind.</p>
 <p>A mail waits in the database until the server takes it. One that it does not take is tried five times within half an hour.</p>
 <p>A page that is open need not ask again and again: <code>/api/v1/events</code> tells what has changed, as server-sent events. An event says
-only what to ask for again, so nothing is shown there that the one who listens may not see.</p>
+only what to ask for again, so nothing is shown there that the one who listens may not see. Each has a <code>kind</code>:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th><code>kind</code></th><th>What has changed</th><th>Who hears of it</th></tr>
+</thead>
+<tbody>
+<tr><td><code>job</code></td><td>The job <code>id</code></td><td>The one whose it is</td></tr>
+<tr><td><code>notice</code></td><td>There is a new notice</td><td>The one it is for</td></tr>
+<tr><td><code>device</code></td><td>The device <code>name</code>, or its calibration</td><td>Everyone</td></tr>
+<tr><td><code>project</code></td><td>The project <code>id</code>, such as its name, its time or who is in it. Not that a job took time from it</td><td>Its members, and one who was until now</td></tr>
+<tr><td><code>booking</code></td><td>The bookings of the device <code>device</code>, by one that was made or cancelled here, or by a user who was deleted. Not by one that its backend takes from elsewhere</td><td>Everyone</td></tr>
+<tr><td><code>everything</code></td><td>So much at once that some of it is not told</td><td></td></tr>
+</tbody>
+</table>
+</div>
 <h2 id="privacy"><a class="header" href="#privacy">Privacy</a></h2>
 <p>The cloud says at <code>/api/v1/privacy</code> who is responsible for what it holds about people, and how long it holds it. A user gets
 all of it about themselves at <code>/api/v1/me/data</code>, and deletes it with <code>DELETE /api/v1/me</code>, in a browser only. An administrator
@@ -23678,6 +23721,23 @@ random name stands for each user and project, by which the jobs of one belong to
 deleted. A user can choose to have none, with <code>PUT /api/v1/me/statistics</code>.</p>
 <p>The jobs come in the order in which they last changed, so a program that asks again from its last row gets what is new or
 has changed since. What a user deletes comes no more, but a program keeps what it has.</p>
+<h2 id="signing-in-without-a-provider"><a class="header" href="#signing-in-without-a-provider">Signing in without a provider</a></h2>
+<p><code>qrace cloud sign-in &lt;email&gt;</code> prints an address that signs a browser in as that user, for trying the pages on one’s own
+computer. It is good for once and for five minutes, and the database has only the hash of its secret.</p>
+<p>It works only while nothing but its own machine reaches the cloud: <code>server.address</code> is <code>127.0.0.1</code> or <code>::1</code>, <code>server.url</code> is
+one of them or <code>localhost</code>, and there are no <code>trusted_proxies</code>. Else the command refuses, and there is no such path in the
+API. So a cloud behind a proxy, whose <code>server.url</code> is the address people type, has nothing of it.</p>
+<p>What an attacker could do with it:</p>
+<ul>
+<li><strong>One who may run the command</strong> has to read <code>cloud.toml</code> and write to the database. They could make a token that does
+everything, or change the database, without it.</li>
+<li><strong>One who reads the address before it is used</strong>, in a terminal or in the list of programs that run, signs in as that user, if
+they are on the same machine and faster. That is why it is good for so short a time and only once.</li>
+<li><strong>One on another machine</strong> reaches no such cloud. If its owner leads others to it all the same, as with a tunnel, they still
+need an address that the command has just printed.</li>
+</ul>
+<p>It is not for a cloud that others reach, as whoever held such an address would be let in from anywhere, without the provider that
+says who they are.</p>
 <h2 id="safe-on-the-open-internet"><a class="header" href="#safe-on-the-open-internet">Safe on the open internet</a></h2>
 <ul>
 <li><strong>Encrypted, or on one machine only.</strong> A cloud whose address is without <code>https</code> refuses to listen to other machines. A
@@ -23702,6 +23762,23 @@ device’s backend says whose they are.</li>
 in <code>openapi/openapi.json</code>, where a test keeps it right.</p>
 <p><code>server.pages</code> may name a folder of web pages, which are served beside the API and use nothing else. The official ones will
 be a project of their own, <code>qrace-ui</code>.</p>
+<p>Such pages have one at <code>/login</code>, on which people choose how to sign in. A login that fails leads there, with a code of the
+reason in the address, as <code>/login?error=expired</code>. Nothing that the provider wrote goes into the address. The codes are:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th><code>error</code></th><th>Why nobody was signed in</th></tr>
+</thead>
+<tbody>
+<tr><td><code>given-up</code></td><td>The provider sent them back without signing them in, as when they gave up</td></tr>
+<tr><td><code>expired</code></td><td>The login was begun in another browser, or more than ten minutes ago</td></tr>
+<tr><td><code>other-way</code></td><td>Their email is that of a user who signs in with another provider</td></tr>
+<tr><td><code>not-allowed</code></td><td>The cloud does not let them in: their account is closed, their email is not of the <code>email_domains</code>, or their provider has not checked it</td></tr>
+<tr><td><code>provider-failed</code></td><td>The provider does not answer, or not as it should. The log of the cloud says more</td></tr>
+</tbody>
+</table>
+</div>
+<p>Without <code>server.pages</code>, the answer is an error like that of every other route.</p>
 <h2 id="its-parts"><a class="header" href="#its-parts">Its parts</a></h2>
 <div class="table-wrapper">
 <table>
@@ -23896,8 +23973,8 @@ key, every laboratory has to be given a new public one.</li>
 <li><strong>Update</strong> by installing the package of the next version. It changes the database when it starts, and an older version does
 not start with that database again, so back up first.</li>
 <li><strong>Its log</strong> has people’s addresses. The journal keeps it as long as <code>MaxRetentionSec</code> in <code>/etc/systemd/journald.conf</code> says.</li>
-<li><strong>A change of <code>cloud.toml</code></strong> counts after <code>sudo systemctl restart qrace-cloud</code>. Backends connect again by themselves, and
-jobs that wait are sent then.</li>
+<li><strong>A change of <code>cloud.toml</code></strong> counts after <code>sudo systemctl restart qrace-cloud</code>. Backends connect again by themselves.
+Jobs that they have go on meanwhile.</li>
 </ul>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="configuration-1"><a class="header" href="#configuration-1">Configuration</a></h1>
@@ -23936,6 +24013,11 @@ email there gets the account here, so set it only for a provider you trust as mu
 </code></pre>
 <p>It runs jobs in the project that is only theirs. With <code>--everything</code> it does all that they may: an administrator rules over
 the cloud with it from a program.</p>
+<p>To try the cloud’s pages on your own computer without a provider, print an address that signs your browser in, once and within
+five minutes:</p>
+<pre><code class="language-shell">qrace cloud sign-in ada@example.com
+</code></pre>
+<p>It <a href="#signing-in-without-a-provider">works only for a cloud</a> that nothing but its own machine reaches.</p>
 <h2 id="mail"><a class="header" href="#mail">Mail</a></h2>
 <p>With a mail server, the cloud mails people what concerns them, such as an answer to a request:</p>
 <pre><code class="language-toml">[mail]
@@ -24082,6 +24164,8 @@ it. How the parts work today is in the design of each: <a href="#design">SDK</a>
 <ul>
 <li><code>qrace-ui</code>, its web pages, as a project of their own on its public API. Until then people sign in and make their tokens with
 a program or <code>curl</code>.</li>
+<li>Lists of more than 200 entries in one answer.</li>
+<li>The number of members in the list of projects.</li>
 <li>A cloud is one process. Several would share the links of the backends, over the database or a queue.</li>
 <li>A backend whose laboratory chooses what its cloud may do: administer the device or not, send pulses or not.</li>
 <li>Callbacks in every language, for what happens in a cloud of one’s own, as <code>CloudServer</code> starts.</li>
@@ -24160,9 +24244,27 @@ currents and voltages of Qblox SPI racks.</li>
 for tergite-frontend or for clients with registered keys.</li>
 <li><strong>qrace-backend</strong> runs jobs at <code>meas_level</code> 0, 1 and 2, and keeps all that a job measured in a <code>.npz</code> file, which numpy
 opens.</li>
+<li><strong>qrace-backend</strong> says what is wrong with circuits before there is a job of them, at <code>POST /jobs/check</code>.</li>
 <li><strong>qrace-cloud</strong> puts many chips behind one interface on the internet, for people who sign in with their organization: with
 projects, time on the chips, bookings, requests and notices, over a documented HTTP API. The backends connect to it, and open
 no port.</li>
+<li><strong>qrace-sdk</strong> says in the message of a refused job which circuit is at fault, and in which line and column.</li>
+<li><strong>qrace-control</strong> says in which line and column of a program that it compiles a gate is on two qubits that the device does not join.</li>
+<li><strong>qrace-backend</strong> gives the line and the column of an unknown gate, wrong parameters, a wrong qubit or an uncoupled pair, and
+not of faults of syntax alone.</li>
+<li><strong>qrace-cloud</strong> says which of one’s circuits a chip would not run, in which line and why, before there is a job of them.</li>
+<li><strong>qrace-cloud</strong> leads someone whose sign-in failed back to the sign-in page, with the reason, if it serves web pages.</li>
+<li><strong>qrace-cloud</strong> tells the open pages of a project’s members when its name, its time or its members change.</li>
+<li><strong>qrace-cloud</strong> says in the list of jobs how many circuits and shots each has, and the name of its first circuit.</li>
+<li><strong>qrace-cloud</strong> says of each chip how many jobs wait for it.</li>
+<li><strong>qrace-cloud</strong> tells open pages when a booking is made or cancelled, and lists the booking that is running now among those
+from now on.</li>
+<li><strong>qrace-cloud</strong>: <code>qrace cloud sign-in</code> prints an address that signs a browser in without a provider, for trying the pages on
+one’s own computer.</li>
+<li><strong>qrace-cloud</strong> tells whoever has the id of a project its name, so that they see what they ask to join.</li>
+<li><strong>qrace-cloud</strong> tells the longest life of a token at <code>/api/v1/token-rules</code>, before one is asked for.</li>
+<li><strong>qrace-cloud</strong> describes <code>qubit_ids</code> and the values of a calibration in its OpenAPI description.</li>
+<li><strong>qrace-cloud</strong> takes jobs only for chips that are online, and says of another that it is not available now.</li>
 <li>All libraries work in Python, JavaScript and TypeScript, Java, C#, C++, Go, R, Swift, Dart, Ruby, Rust and C, with
 <a href="#what-each-language-can-do">the same capabilities</a>.</li>
 <li>The command <code>qrace</code> draws, runs and formats circuits and starts the other components, with help, a manual and

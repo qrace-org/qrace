@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-1c6475bc.js";
+            window.path_to_searchindex_js = "../../searchindex-d6f723e7.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-c58c7cde.js"></script>
@@ -198,7 +198,7 @@ so that the message need not be read.</p>
 <tr><th><code>kind</code></th><th>Python class</th><th>Fields</th><th>When</th></tr>
 </thead>
 <tbody>
-<tr><td><code>uncoupled_qubits</code></td><td><code>UncoupledQubits</code></td><td><code>gate</code>, <code>qubits</code> (two elements)</td><td>Compiling a two-qubit gate on qubits that no edge joins. <code>gate</code> is that of the schedule, as <code>CZ</code>.</td></tr>
+<tr><td><code>uncoupled_qubits</code></td><td><code>UncoupledQubits</code></td><td><code>gate</code>, <code>qubits</code> (two elements)</td><td>A two-qubit gate on qubits that no edge joins. It has a line and a column if a program is compiled, and none if a schedule is. <code>gate</code> is that of the schedule, as <code>CZ</code>.</td></tr>
 <tr><td><code>repeated_qubit</code></td><td><code>RepeatedQubit</code></td><td><code>gate</code>, <code>qubit</code></td><td>A gate on one qubit twice.</td></tr>
 <tr><td><code>gate_arity</code></td><td><code>GateArity</code></td><td><code>gate</code>, <code>takes_arguments</code>, <code>takes_qubits</code>, <code>given_arguments</code>, <code>given_qubits</code></td><td>A built-in, defined or <code>defcal</code> gate given another number of arguments or qubit operands; a register is one operand. With modifiers, the qubits that control the gate count among its qubits.</td></tr>
 <tr><td><code>no_calibration</code></td><td><code>NoCalibration</code></td><td><code>gate</code>, <code>qubits</code></td><td>A gate that only <code>defcal</code>s define, none for these qubits and arguments, though one takes as many.</td></tr>

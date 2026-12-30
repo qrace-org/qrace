@@ -38,7 +38,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-1c6475bc.js";
+            window.path_to_searchindex_js = "searchindex-d6f723e7.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-c58c7cde.js"></script>
@@ -204,9 +204,27 @@ currents and voltages of Qblox SPI racks.</li>
 for tergite-frontend or for clients with registered keys.</li>
 <li><strong>qrace-backend</strong> runs jobs at <code>meas_level</code> 0, 1 and 2, and keeps all that a job measured in a <code>.npz</code> file, which numpy
 opens.</li>
+<li><strong>qrace-backend</strong> says what is wrong with circuits before there is a job of them, at <code>POST /jobs/check</code>.</li>
 <li><strong>qrace-cloud</strong> puts many chips behind one interface on the internet, for people who sign in with their organization: with
 projects, time on the chips, bookings, requests and notices, over a documented HTTP API. The backends connect to it, and open
 no port.</li>
+<li><strong>qrace-sdk</strong> says in the message of a refused job which circuit is at fault, and in which line and column.</li>
+<li><strong>qrace-control</strong> says in which line and column of a program that it compiles a gate is on two qubits that the device does not join.</li>
+<li><strong>qrace-backend</strong> gives the line and the column of an unknown gate, wrong parameters, a wrong qubit or an uncoupled pair, and
+not of faults of syntax alone.</li>
+<li><strong>qrace-cloud</strong> says which of one’s circuits a chip would not run, in which line and why, before there is a job of them.</li>
+<li><strong>qrace-cloud</strong> leads someone whose sign-in failed back to the sign-in page, with the reason, if it serves web pages.</li>
+<li><strong>qrace-cloud</strong> tells the open pages of a project’s members when its name, its time or its members change.</li>
+<li><strong>qrace-cloud</strong> says in the list of jobs how many circuits and shots each has, and the name of its first circuit.</li>
+<li><strong>qrace-cloud</strong> says of each chip how many jobs wait for it.</li>
+<li><strong>qrace-cloud</strong> tells open pages when a booking is made or cancelled, and lists the booking that is running now among those
+from now on.</li>
+<li><strong>qrace-cloud</strong>: <code>qrace cloud sign-in</code> prints an address that signs a browser in without a provider, for trying the pages on
+one’s own computer.</li>
+<li><strong>qrace-cloud</strong> tells whoever has the id of a project its name, so that they see what they ask to join.</li>
+<li><strong>qrace-cloud</strong> tells the longest life of a token at <code>/api/v1/token-rules</code>, before one is asked for.</li>
+<li><strong>qrace-cloud</strong> describes <code>qubit_ids</code> and the values of a calibration in its OpenAPI description.</li>
+<li><strong>qrace-cloud</strong> takes jobs only for chips that are online, and says of another that it is not available now.</li>
 <li>All libraries work in Python, JavaScript and TypeScript, Java, C#, C++, Go, R, Swift, Dart, Ruby, Rust and C, with
 <a href="languages.html">the same capabilities</a>.</li>
 <li>The command <code>qrace</code> draws, runs and formats circuits and starts the other components, with help, a manual and

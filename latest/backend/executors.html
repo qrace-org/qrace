@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-1c6475bc.js";
+            window.path_to_searchindex_js = "../searchindex-d6f723e7.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-c58c7cde.js"></script>
@@ -269,8 +269,9 @@ OpenQASM’s, more qubits than the device has, more classical bits than its <cod
 unless its backend config sets it), or a CZ on qubits no coupler couples. The qubits and
 classical bits are counted from the registers’ declared sizes before the program is
 converted, so a huge one, as <code>qubit[100000000] q;</code>, is refused at once. The <code>detail</code> gives the
-reason, the circuit’s index in the job file and, for a syntax error, its line (from 1) and
-column (from 0); they are <code>null</code> for any other error:</p>
+reason, the circuit’s index in the job file and the line (from 1) and column (from 0) of what is
+wrong. These two are <code>null</code> where no one place is at fault or qrace-control does not say it, as for a measurement
+that keeps no result:</p>
 <pre><code class="language-json">{
   "detail": {
     "message": "circuit bell is not valid OpenQASM 3: line 4, column 0: expected ';' after a gate, found 'cx'",
@@ -280,6 +281,18 @@ column (from 0); they are <code>null</code> for any other error:</p>
   }
 }
 </code></pre>
+<p><code>POST /jobs/check</code> checks circuits the same way and makes no job. It takes the <code>params</code> of a job file, and
+MSS says whether they may be pulse-level; for a registered client its entry says that:</p>
+<pre><code class="language-json">{"params": {"circuits": [{"name": "bell", "qasm": "…"}], "shots": 1024}, "is_pulse_allowed": false}
+</code></pre>
+<p>The answer is 200 with <code>{"faults": [...]}</code>, empty if an upload of the circuits would be taken. Each fault has the fields of
+the <code>detail</code> above. There is at most one for each circuit; if every circuit is fine and the job is not, as for its
+pulses, there is one whose <code>circuit_index</code> is <code>null</code>.</p>
+<p>Checks are done one after the other on a thread of their own, so uploads do not wait for them. Up to 8 are made or wait; the
+answer to another one, or to one that waits too long, is 429. A check ends after 1,000,000 operations, loops written out, or
+10 seconds: with the faults found until then, or with 400 if there are none, as its circuits are too large to check
+together. A faulty circuit counts as 100,000 operations, so at most ten are told of. A check that nobody waits for is given
+up.</p>
 <p>What depends on the calibration, as a gate on an uncalibrated qubit or a CZ whose coupler is
 not calibrated, is checked in preprocessing only: a job may wait in the queue, as behind a
 booking, while the device is recalibrated, so the calibration at upload need not be the one
