@@ -39,7 +39,8 @@ hide_symbols() {
     built_library=$1
     work_dir=$(mktemp -d)
     trap 'rm -rf "$work_dir"' EXIT
-    functions=$(grep -o '\bqrace_[a-z0-9_]*(' "$header" | tr -d '(' | sort -u)
+    # Some of the header is for libraries with a feature that this one is built without.
+    functions=$(cc -E "$header" | grep -o '\bqrace_[a-z0-9_]*(' | tr -d '(' | sort -u)
     # What none of the functions needs is left out.
     if [ "$(uname -s)" = Darwin ]; then
         # A program on macOS can have few routines that clean up after a panic: all libraries are to share one.
