@@ -54,17 +54,19 @@ export QRACE_LIBRARY_NAME
 export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-11.0}"
 
 # A panic names the source it is in, by the path it had where it was built: the paths are written
-# without the folders of whoever builds the package.
-cargo_dir=${CARGO_HOME:-$HOME/.cargo}
-rust_dir=$(rustc --print sysroot)
-# Cargo takes its flags with this between them, so that a path may have a space in it.
-separator=$(printf '\037')
-given_flags=$(printf '%s' "${RUSTFLAGS:-}" | tr -s ' ' "$separator")
-export CARGO_ENCODED_RUSTFLAGS="${given_flags:+$given_flags$separator}\
+# without the folders of whoever builds the package, unless flags that do so are given, as in a release.
+if [ -z "${CARGO_ENCODED_RUSTFLAGS:-}" ]; then
+    cargo_dir=${CARGO_HOME:-$HOME/.cargo}
+    rust_dir=$(rustc --print sysroot)
+    # Cargo takes its flags with this between them, so that a path may have a space in it.
+    separator=$(printf '\037')
+    given_flags=$(printf '%s' "${RUSTFLAGS:-}" | tr -s ' ' "$separator")
+    export CARGO_ENCODED_RUSTFLAGS="${given_flags:+$given_flags$separator}\
 --remap-path-prefix=$(dirname "$repository_dir")=qrace$separator\
 --remap-path-prefix=$repository_dir=qrace-cloud$separator\
 --remap-path-prefix=$cargo_dir=cargo$separator\
 --remap-path-prefix=$rust_dir=rust"
+fi
 
 cargo rustc --release --locked --package "$crate" --lib --crate-type "$crate_type" \
     --manifest-path "$repository_dir/Cargo.toml" -- "$@"

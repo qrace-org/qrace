@@ -16,9 +16,6 @@
 
 set -e
 
-# the oldest macOS that the wheel says it is for, as pkg/build.sh has it
-export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-13.0}"
-
 pkg/build.sh >&2
 data=pkg/python/data
 rm -rf "$data"
@@ -27,4 +24,13 @@ cp -R build/share "$data/data/share/qrace-backend"
 cp build/manual/*.1 "$data/data/share/man/man1/"
 cp LICENSE.txt pkg/python/LICENSE
 cp NOTICE pkg/python/NOTICE
-uv build --wheel --out-dir "${1:-dist}" pkg/python
+# The oldest macOS that the wheel says it is for is the installer's. The program may be compiled for an older one: Cargo is
+# told so, or it would compile it again.
+macos_version=13.0
+if [ "$(uname -s)" = Darwin ] && [ -n "${MACOSX_DEPLOYMENT_TARGET:-}" ]; then
+	variable=env.MACOSX_DEPLOYMENT_TARGET
+	export MATURIN_PEP517_ARGS="${MATURIN_PEP517_ARGS:-} --config '$variable.value=\"$MACOSX_DEPLOYMENT_TARGET\"' \
+		--config $variable.force=true"
+	macos_version=$(printf '%s\n' "$macos_version" "$MACOSX_DEPLOYMENT_TARGET" | sort -V | tail -1)
+fi
+MACOSX_DEPLOYMENT_TARGET=$macos_version uv build --wheel --out-dir "${1:-dist}" pkg/python

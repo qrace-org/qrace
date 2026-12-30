@@ -30,7 +30,8 @@ if [ "$(uname -s)" = Darwin ]; then
 	export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-13.0}"
 fi
 
-cargo build --release --locked -p qrace-backend
+# Its symbols are left out here and not in the profile, with which Cargo would share nothing it built for the libraries.
+cargo rustc --release --locked -p qrace-backend --bin qrace-backend -- -C strip=symbols
 rm -rf "$out"
 mkdir -p "$out"
 install -m 0755 "${CARGO_TARGET_DIR:-target}/release/qrace-backend" "$out/qrace-backend"

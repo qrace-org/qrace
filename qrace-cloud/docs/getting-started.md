@@ -127,7 +127,7 @@ python manage.py
 ada@example.com has 60.000 seconds left
 Bell pairs has 600.000 seconds left
 bob@example.com has 58.767 seconds left
-a cloud can be asked 56 things
+a cloud can be asked 59 things
 ```
 
 ## Where to go next
