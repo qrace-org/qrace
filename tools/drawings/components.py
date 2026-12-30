@@ -95,3 +95,32 @@ def draw_tuner() -> Drawing:
     drawing.arrow([state.point("bottom"), outcomes[1].point("top")])
     drawing.arrow([state.point("right"), (621, 287), outcomes[2].point("top")])
     return drawing
+
+
+def draw_cloud() -> Drawing:
+    """Draws who connects to a cloud, and what it keeps."""
+    drawing = Drawing(
+        "cloud",
+        "People in browsers, their programs and the backends of the devices all connect to the cloud. It keeps people, "
+        "projects and jobs in a database, and circuits and results in files.",
+        760,
+        330,
+    )
+    browser = drawing.box(20, 30, 190, 56, "A browser", "signed in, by a provider", kind="other")
+    program = drawing.box(20, 130, 190, 56, "A program", "with a token", kind="sdk")
+    drawing.group(270, 16, 220, 298, "qrace-cloud")
+    api = drawing.box(290, 52, 180, 134, "The API", "who may do what,", "limits, bookings,", "requests, notices", kind="cloud")
+    database = drawing.box(290, 206, 180, 44, "The database", "people, projects, jobs")
+    files = drawing.box(290, 258, 180, 44, "Files", "circuits and results")
+    drawing.group(550, 16, 194, 104, "A laboratory")
+    first = drawing.box(566, 48, 162, 56, "qrace-backend", "and its devices", kind="backend")
+    drawing.group(550, 134, 194, 104, "Another")
+    second = drawing.box(566, 166, 162, 56, "qrace-backend", "and its devices", kind="backend")
+    drawing.arrow([browser.point("right"), (290, 58)])
+    drawing.arrow([program.point("right"), (290, 158)])
+    drawing.arrow([first.point("left"), (470, 76)])
+    drawing.arrow([second.point("left"), (518, 194), (518, 150), (470, 150)])
+    drawing.arrow([api.point("bottom"), database.point("top")], is_double=True)
+    drawing.text(647, 272, "Every arrow is a connection,")
+    drawing.text(647, 290, "from the one who opens it")
+    return drawing

@@ -120,7 +120,10 @@
   - [Compared with tergite-backend](backend/rewrite_gains_and_costs.md)
     - [In behaviour](backend/python_parity.md)
 - [qrace-cloud: devices shared over the internet](cloud/design.md)
+  - [Tutorial](cloud/getting-started.md)
+  - [Deployment](cloud/deployment.md)
   - [Configuration](cloud/configuration.md)
+  - [In each language](cloud/languages.md)
 
 # The project
 

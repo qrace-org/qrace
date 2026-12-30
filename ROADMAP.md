@@ -92,15 +92,21 @@ Everything so far has run against emulators. This is what a real cluster, SPI ra
 - Integers of more than 64 bits.
 - A result that takes a server more than 30 seconds to begin to send is given up on, however large it is.
 
+## 5. The cloud
+
+- `qrace-ui`, its web pages, as a project of their own on its public API. Until then people sign in and make their tokens with
+  a program or `curl`.
+- Try it with a real provider of logins, a real mail server and a laboratory's network. All three were stand-ins so far.
+- A cloud is one process. Several would share the links of the backends, over the database or a queue.
+- A backend whose laboratory chooses what its cloud may do: administer the device or not, send pulses or not.
+- Callbacks in every language, for what happens in a cloud of one's own, as `CloudServer` starts.
+- Its crates on crates.io.
+
 ## Later
 
 ### The system
 
 - Windows, then phones. Nothing is built for either.
-- `qrace-cloud`, which shares the devices of several backends over the internet. It is being built, as
-  [its design](./qrace-cloud/docs/design.md) says. Next: the link that backends open to it; jobs and results through
-  it; requests for projects and time; bookings; notices; the ten languages; installers. Its web pages are to be a project of
-  their own, `qrace-ui`, on its public API.
 - `qrace tuner`, a command that calibrates a chip from a terminal.
 
 ### The SDK

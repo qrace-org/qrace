@@ -1,6 +1,6 @@
 # What each language can do
 
-The three libraries are written in Rust and offer a C interface. Each language has a package on top of it that reads as
+The libraries are written in Rust and offer a C interface. Each language has a package on top of it that reads as
 that language does: exceptions in Java, promises in JavaScript, errors as values in Go.
 
 | Language | From version | qrace-sdk | qrace-control and the twin | qrace-tuner |
@@ -17,6 +17,8 @@ that language does: exceptions in Java, promises in JavaScript, errors as values
 | Ruby | 3.2 | [Reference](sdk/reference/ruby.md) | [Reference](control/reference/ruby.md) | [Reference](tuner/reference/ruby.md) |
 | C | C99 | [Reference](sdk/reference/c.md) | [Reference](control/reference/c-abi.md) | [Reference](tuner/reference/c-abi.md) |
 
-Rust itself has the crate `qrace`, whose features `control`, `twin` and `tuner` bring in the other parts.
+`qrace-cloud` has [a page for all languages](cloud/languages.md), as its packages do the same in each.
+
+Rust itself has the crate `qrace`, whose features `control`, `twin` and `tuner` bring in the other libraries.
 
 {{#include capabilities.md}}

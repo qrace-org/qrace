@@ -26,8 +26,8 @@ LINE_HEIGHT = 18
 CHARACTER_WIDTH = 0.52
 PADDING = 10
 
-LIGHT = "--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--other:#e9edf1"
-DARK = "--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--other:#37424f"
+LIGHT = "--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--cloud:#fbdfe7;--other:#e9edf1"
+DARK = "--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--cloud:#6b3048;--other:#37424f"
 STYLE = f"""<style>
 .drawing{{{LIGHT};max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:{FONT_SIZE}px}}
 @media (prefers-color-scheme:dark){{.drawing{{{DARK}}}}}
@@ -44,7 +44,7 @@ STYLE = f"""<style>
 .drawing .halo{{stroke:var(--paper);stroke-width:5;paint-order:stroke;stroke-linejoin:round}}
 .drawing .on-group{{stroke:var(--group)}}
 .drawing .sdk{{fill:var(--sdk)}}.drawing .control{{fill:var(--control)}}.drawing .tuner{{fill:var(--tuner)}}
-.drawing .backend{{fill:var(--backend)}}.drawing .other{{fill:var(--other)}}.drawing .plain{{fill:var(--paper)}}
+.drawing .backend{{fill:var(--backend)}}.drawing .cloud{{fill:var(--cloud)}}.drawing .other{{fill:var(--other)}}.drawing .plain{{fill:var(--paper)}}
 </style>"""
 
 

@@ -3,7 +3,7 @@
 `qrace-cloud` shares the devices of several `qrace-backend`s over the internet. People sign in to it, and send it circuits
 from their programs. It gives each circuit to the backend of the device it is for, and keeps the results.
 
-**It is being built.** What is not there yet is marked *to come*.
+![Who connects to a cloud, and what it keeps](drawings/cloud.svg)
 
 ## Who opens a connection to whom
 
@@ -53,7 +53,8 @@ A job is some circuits for one device, and what they measured.
 4. The cloud fetches the file with every shot and signal from the backend, and keeps it.
 
 Nobody knows beforehand how long a job runs. So a project has at most one job that has not ended, and one more for every ten
-seconds that it has left. What it may do is looked at again when a job is sent to its device: if its time has run out or its
+seconds that it has left. Nor does a device charge for more time than has passed: all that it ran since a job was sent to it
+took no longer than that. What it may do is looked at again when a job is sent to its device: if its time has run out or its
 user is no member any more, the job fails.
 
 Any step may break off, so each may be done twice without harm:
@@ -64,12 +65,13 @@ Any step may break off, so each may be done twice without harm:
 - **A job has ended**: it stays as it ended, whatever its device tells later.
 
 People see their own jobs, and an administrator sees all. The token of a project shows its user's jobs of that project.
-Whoever deletes a job deletes it at its device too. The files are in the folder `jobs` of `server.folder`.
+Whoever deletes a job deletes it at its device too. The files are in the folder `jobs` of `server.folder`. A project whose files
+have more than `limits.max_project_bytes` gets no further job until some are deleted.
 
 ## Bookings and upkeep
 
 A backend keeps the bookings of its device, and its rules hold; the cloud passes on who asks. Only someone with a project
-that has time left may book, or anyone who can sign in could keep a device from the others. Everyone sees when a device is
+that has time left may book, and only for the next days, or anyone who can sign in could keep a device from the others. Everyone sees when a device is
 booked, and only the one who booked it and administrators see by whom.
 
 Administrators switch a device off and on, and say when it is calibrated. Each is noted in the table `audit`.
@@ -142,8 +144,8 @@ has changed since. What a user deletes comes no more, but a program keeps what i
 It is below `/api/v1`, and describes itself in OpenAPI at `/api/v1/openapi.json`. The description is also in the repository,
 in `openapi/openapi.json`, where a test keeps it right.
 
-`server.pages` may name a folder of web pages, which are served beside the API and use nothing else. The official ones are
-to come in the repository `qrace-ui`.
+`server.pages` may name a folder of web pages, which are served beside the API and use nothing else. The official ones will
+be a project of their own, `qrace-ui`.
 
 ## Its parts
 
@@ -153,6 +155,8 @@ to come in the repository `qrace-ui`.
 | `crates/client` | `qrace-cloud-client` | What a program calls to use a cloud: every operation of the API by its name |
 | `crates/interface/c` | `qrace-cloud-ffi` | The C interface, from which the wrappers of the other languages are generated |
 | `bindings/python` | `qrace-cloud-python` | The Python package, which has the program too |
+| `bindings/javascript` and the others | | The packages of the other languages, each with its generated layer |
+| `pkg` | | The package for Debian and Ubuntu, with the service |
 | `crates/services/accounts` | `qrace-cloud-accounts` | Users, logins, projects and tokens |
 | `crates/services/devices` | `qrace-cloud-devices` | Devices, calibrations and the links to their backends |
 | `crates/services/jobs` | `qrace-cloud-jobs` | Jobs, their files, and their way to a device and back |

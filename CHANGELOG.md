@@ -26,10 +26,14 @@ The first release, 2027.1.0. It has been tried on simulated instruments only.
   for tergite-frontend or for clients with registered keys.
 - **qrace-backend** runs jobs at `meas_level` 0, 1 and 2, and keeps all that a job measured in a `.npz` file, which numpy
   opens.
+- **qrace-cloud** shares the devices of several backends over the internet, among people who sign in with their organization:
+  with projects, time on the devices, bookings, requests and notices, over a documented HTTP API. The backends connect to it, so
+  a laboratory opens no port.
 - All libraries work in Python, JavaScript and TypeScript, Java, C#, C++, Go, R, Swift, Dart, Ruby, Rust and C, with
   [the same capabilities](./docs/src/languages.md).
 - The command `qrace` draws, runs and formats circuits and starts the other components, with help, a manual and
   completions for bash, zsh and fish.
-- Python: `pip install "qrace[all]"` installs everything, and `qrace[control]`, `qrace[tuner]` and `qrace[backend]` a part.
-- [Packages of every language](./docs/src/installing.md), and installers of `qrace-backend`, for Linux with glibc 2.34 or
+- Python: `pip install "qrace[all]"` installs everything, and `qrace[control]`, `qrace[tuner]`, `qrace[backend]` and
+  `qrace[cloud]` a part.
+- [Packages of every language](./docs/src/installing.md), and installers of `qrace-backend` and `qrace-cloud`, for Linux with glibc 2.34 or
   later on x86_64 and arm64, and for macOS on Apple silicon (R: Linux only).

@@ -41,6 +41,18 @@ A cloud without `https` is refused, but for one on the same machine.
 
 A device has one frontend: this cloud, or a tergite-frontend.
 
+## What the cloud can do
+
+A backend believes its cloud, as it would tergite-frontend. The cloud says who a user is, whether they are an administrator and
+whether they may send pulses. So whoever runs the cloud, or breaks into it, can
+
+- run any job, with pulses too, within the limits of the device's configuration,
+- see, cancel and delete every job and booking, also those of [clients with keys](auth.md),
+- switch the device off and on, and recalibrate it.
+
+It gets nothing else of the laboratory: it reaches this API only, and no other program or file. Connect a device only to a
+cloud whose operators you would let do this. To end it, take `QRACE_BACKEND_CLOUD_URL` out and restart the backend.
+
 ## What goes over the link
 
 A text message is the head of a request, or of its answer, in JSON:

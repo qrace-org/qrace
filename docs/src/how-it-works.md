@@ -14,7 +14,8 @@ that comes back are weak microwaves. qrace is what stands between that chip and 
 - **qrace-tuner** is a library that finds out how the chip has to be played: how long, how loud and at which frequency.
 - **qrace-twin** stands in for the instruments and the chip. The programs above cannot tell the difference, so all of
   qrace runs on a laptop.
-- **tergite-frontend** is a system of its own. It gives people accounts, where a backend is to be used by many.
+- **qrace-cloud** is a server on the internet. It gives people accounts and projects, and passes their circuits on to the
+  backends of several laboratories.
 
 Each part knows only those below it. The SDK does not know the instruments, and the control library does not know who
 sent a circuit. What the SDK and the backend say to each other is [OpenQASM 3](https://openqasm.com), the common language
@@ -58,26 +59,34 @@ calibrate again by itself: at set times, or when an administrator asks.
   up.
 - **In one laboratory**, the backend is a service on the computer beside the instruments. Colleagues send jobs over the
   network, each with [a key](#who-may-send-a-job).
-- **With a cloud in front**, people have accounts at one address and choose among several backends, which can be in
-  different places.
+- **With a cloud**, people have accounts at one address and choose among several backends, which can be in different places.
+  Each backend connects to the cloud, so a laboratory opens no port to the internet.
+  [Its tutorial](cloud/getting-started.md) sets one up on a laptop.
 
 ## Who may send a job
 
-There are two ways in, and a backend can offer both.
+There are three ways in.
 
-### With an account
+### Through a cloud
 
-![A job allowed in by an account's token](drawings/access-by-token.svg)
+![A job on its way through a cloud](drawings/access-by-cloud.svg)
 
-tergite-frontend knows the people, and the backend knows tergite-frontend. For each job the backend gives a token that is
-good for that job only. The circuits go straight to the backend and not through the frontend.
+The cloud knows the people, and the backend knows its cloud. Circuits and results pass through the cloud, on a link that the
+backend has opened. The backend does only what its cloud has signed.
 
 ### With a key
 
 ![A job allowed in by a client's key](drawings/access-by-key.svg)
 
-Without a frontend, a program makes a pair of keys. It gives the public one to the backend's administrator and signs every
+Without a cloud, a program makes a pair of keys. It gives the public one to the backend's administrator and signs every
 request with the private one, which never leaves its computer. The backend checks that the request is signed by that key,
 is recent, has not been sent before and comes from an allowed network.
 
-[Access](backend/auth.md) has the details of both.
+### Through tergite-frontend
+
+![A job allowed in by the token of tergite-frontend](drawings/access-by-token.svg)
+
+A backend also works with [tergite-frontend](https://github.com/tergite/tergite-frontend), in place of a cloud. For each job
+the backend gives it a token that is good for that job only. The circuits go straight to the backend, which must be reachable.
+
+[Access](backend/auth.md) has the details of the last two.

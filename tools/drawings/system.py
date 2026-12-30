@@ -18,7 +18,7 @@ def draw_system() -> Drawing:
     """Draws the parts of qrace and what they say to each other."""
     drawing = Drawing(
         "system",
-        "A program uses the SDK, which sends circuits to a backend, through tergite-frontend or with a key of its own. "
+        "A program uses the SDK, which sends circuits to a backend, through a cloud or with a key of its own. "
         "The backend uses the tuner and the control library, which drives the instruments of the chip or their twin.",
         760,
         640,
@@ -30,15 +30,15 @@ def draw_system() -> Drawing:
     drawing.arrow([program.point("right"), sdk.point("left")])
     drawing.arrow([command.point("left"), sdk.point("right")])
 
-    frontend = drawing.box(36, 200, 230, 60, "tergite-frontend", "accounts, tokens, a dashboard", kind="other")
+    cloud = drawing.box(36, 200, 230, 60, "qrace-cloud", "people, projects, results", kind="cloud")
     drawing.group(16, 326, 728, 178, "Beside the instruments")
     backend = drawing.box(286, 350, 220, 52, "qrace-backend", "queue, bookings, results", kind="backend")
     tuner = drawing.box(60, 430, 220, 56, "qrace-tuner", "calibrates the chip", kind="tuner")
     control = drawing.box(420, 430, 270, 56, "qrace-control", "compiles to pulses and plays them", kind="control")
-    drawing.arrow([(330, 112), (330, 230), frontend.point("right")], "token", label_at=(330, 172))
-    drawing.arrow([(230, 260), (230, 376), backend.point("left")], "who may", "send a job", label_at=(230, 292))
-    drawing.arrow([(430, 112), (430, 350)], "circuits, as OpenQASM 3", label_at=(400, 256))
-    drawing.arrow([(484, 350), (484, 112)], "counts", label_at=(512, 200))
+    drawing.arrow([(330, 112), (330, 230), cloud.point("right")], "with a token", label_at=(330, 172), is_double=True)
+    drawing.arrow([backend.point("left"), (230, 376), (230, 260)], "a link that the", "backend opens", label_at=(230, 292))
+    drawing.arrow([(430, 112), (430, 350)], "circuits, as", "OpenQASM 3,", "with a key", label_at=(430, 240))
+    drawing.arrow([(490, 350), (490, 112)], "counts", label_at=(490, 172))
     drawing.arrow([(330, 402), (330, 416), (170, 416), tuner.point("top")])
     drawing.arrow([(462, 402), (462, 416), (555, 416), control.point("top")])
     drawing.arrow([tuner.point("right"), control.point("left")], "programs", on_group=True)
@@ -128,7 +128,7 @@ def draw_machines() -> Drawing:
     drawing = Drawing(
         "machines",
         "On one laptop, the SDK, a backend and the simulated chip. In one laboratory, a computer beside the instruments "
-        "with the backend, and the SDK on others with keys. With a cloud, tergite-frontend before several backends.",
+        "with the backend, and the SDK on others with keys. With a cloud, qrace-cloud between programs and several backends.",
         760,
         560,
     )
@@ -150,20 +150,31 @@ def draw_machines() -> Drawing:
 
     drawing.text(20, 334, "A cloud, with accounts and several chips", "name left")
     sdk = drawing.box(36, 410, 160, 60, "Their computers", "with qrace-sdk", kind="sdk")
-    frontend = drawing.box(276, 360, 190, 60, "tergite-frontend", "on the internet", kind="other")
+    cloud = drawing.box(276, 410, 190, 60, "qrace-cloud", "on the internet", kind="cloud")
     drawing.group(520, 346, 224, 90, "One laboratory")
     first = drawing.box(536, 374, 190, 50, "qrace-backend", "and its chip", kind="backend")
     drawing.group(520, 450, 224, 90, "Another")
     second = drawing.box(536, 478, 190, 50, "qrace-backend", "and its chip", kind="backend")
-    drawing.arrow([sdk.point("top"), (116, 390), frontend.point("left")], "accounts", label_at=(190, 390))
-    drawing.arrow([frontend.point("right"), first.point("left", 0.32)])
-    drawing.arrow([(420, 420), (420, 492), second.point("left", 0.28)])
-    drawing.arrow([sdk.point("bottom"), (116, 516), second.point("left", 0.76)], "the job itself", label_at=(300, 516))
+    drawing.arrow([sdk.point("right"), cloud.point("left")], "tokens")
+    drawing.arrow([first.point("left"), (494, 399), (494, 430), cloud.point("right", 0.33)])
+    drawing.arrow([second.point("left"), (494, 503), (494, 450), cloud.point("right", 0.67)])
+    drawing.text(320, 500, "The laboratories connect to it, and open no port")
     return drawing
 
 
 def draw_access() -> list[Drawing]:
-    """Draws the two ways a job is let in: with an account's token, and with a key."""
+    """Draws the ways a job is let in: through a cloud, with the token of tergite-frontend, and with a key."""
+    speakers = {"Your program": "sdk", "qrace-cloud": "cloud", "qrace-backend": "backend"}
+    cloud = Conversation("access-by-cloud", "How a job goes through a cloud", speakers, 253, 8)
+    cloud.say("qrace-backend", "qrace-cloud", "a link, opened with my key")
+    cloud.say("Your program", "qrace-cloud", "a new job, with my token")
+    cloud.say("qrace-cloud", "Your program", "a token for this job alone", is_answer=True)
+    cloud.say("Your program", "qrace-cloud", "the circuits, with that token")
+    cloud.say("qrace-cloud", "qrace-backend", "the circuits, signed with my key")
+    cloud.say("qrace-backend", "qrace-cloud", "it is done, and what it gave")
+    cloud.say("Your program", "qrace-cloud", "is it done?")
+    cloud.say("qrace-cloud", "Your program", "the results", is_answer=True)
+
     speakers = {"Your program": "sdk", "tergite-frontend": "other", "qrace-backend": "backend"}
     token = Conversation("access-by-token", "How a job is let in with the token of an account", speakers, 253, 8)
     token.say("Your program", "tergite-frontend", "a new job, with my app token")
@@ -183,4 +194,4 @@ def draw_access() -> list[Drawing]:
     key.note("qrace-backend", "checks signature, time and network")
     key.say("Your program", "qrace-backend", "is it done?")
     key.say("qrace-backend", "Your program", "the results", is_answer=True)
-    return [token.end(), key.end()]
+    return [cloud.end(), token.end(), key.end()]
