@@ -99,3 +99,33 @@ async fn the_members_of_a_project_hear_of_its_changes_and_others_do_not() {
     let count = heard.iter().filter(|change| **change == told).count();
     assert_eq!((count, heard.len()), (2, 4), "{heard:?}");
 }
+
+#[tokio::test]
+async fn the_members_of_a_project_hear_that_one_leaves_by_themselves() {
+    let shared = SharedCloud::start().await;
+    let root = shared.sign_in("root").await;
+    let ada = shared.sign_in("ada").await;
+    let eve = shared.sign_in("eve").await;
+    let bob = shared.sign_in("bob").await;
+    let eve_id = eve.get("/api/v1/me").await.json()["id"].clone();
+    let new = json!({"name": "Qubits", "owner_email": "ada@example.com"});
+    let project = root.change(Method::POST, "/api/v1/projects", &new).await;
+    let id = project.json()["id"].as_str().unwrap().to_owned();
+    let members = format!("/api/v1/projects/{id}/members");
+    for name in ["eve", "bob"] {
+        let email = json!({"email": format!("{name}@example.com")});
+        ada.change(Method::POST, &members, &email).await;
+    }
+    let address = shared.cloud.serve().await;
+    let mut of_ada = watch(address, &ada.cookie).await.bytes_stream();
+    let nothing = json!({});
+    let told = json!({"kind": "project", "id": id});
+
+    let place = format!("{members}/{}", eve_id.as_str().unwrap());
+    // Eve leaves the project, and Bob the cloud.
+    for (user, path) in [(&eve, &*place), (&bob, "/api/v1/me")] {
+        let left = user.change(Method::DELETE, path, &nothing).await;
+        assert_eq!(left.status, StatusCode::NO_CONTENT, "{}", left.body);
+        assert_eq!(read_change(&of_ada.next().await.unwrap().unwrap()), told);
+    }
+}

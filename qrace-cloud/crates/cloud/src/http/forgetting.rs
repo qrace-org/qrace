@@ -37,7 +37,11 @@ impl Shared {
         let devices = self.devices.names();
         self.erasures.begin(user_id, devices, unused_since).await?;
         self.note_of(actor, "erase-user", user_id).await?;
+        let projects = self.projects.list(Some(user_id), 0, i64::MAX).await?;
         self.finish_erasure(user_id).await?;
+        for project in projects {
+            Self::log_untold(self.tell_members(&project.id).await);
+        }
         // In a task of its own, as a device may take its time.
         let shared = self.clone();
         tokio::spawn(async move { shared.forget_at_devices().await });
