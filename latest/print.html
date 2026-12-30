@@ -39,7 +39,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-dc4f98f6.js";
+            window.path_to_searchindex_js = "searchindex-9c42153f.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-625ead74.js"></script>
@@ -23465,7 +23465,8 @@ it. How the parts work today is in the design of each: <a href="#design">SDK</a>
 </div>
 <h2 id="1-after-the-first-release"><a class="header" href="#1-after-the-first-release">1. After the first release</a></h2>
 <ul>
-<li>The packages of each language on its registry, as its account exists. Python’s are on PyPI.</li>
+<li>The packages of each language on its registry, after the first release. Python’s are on PyPI, and
+<a href="#registries-of-the-other-languages">the others’ wait for their accounts</a>.</li>
 <li>A certificate of Apple’s, without which macOS refuses the backend’s installer until its user allows it.</li>
 </ul>
 <h2 id="2-real-hardware"><a class="header" href="#2-real-hardware">2. Real hardware</a></h2>
@@ -23685,18 +23686,39 @@ the packages for several systems then lack its libraries. Try macOS on a Mac bef
 <li>Push the tag. After all tests and the builds on Linux it builds for macOS; if no Mac is free, choose “Re-run failed jobs”.
 Then the Python packages go to TestPyPI if the repository’s variable <code>SHOULD_PUBLISH_TO_STAGING</code> is <code>true</code>, and to PyPI if
 <code>SHOULD_PUBLISH_TO_PROD</code> is, which a release needs. Their tokens are the secrets <code>TEST_PYPI_API_TOKEN</code> and
-<code>PYPI_API_TOKEN</code>. The other packages and the installers are attached to the release.</li>
+<code>PYPI_API_TOKEN</code>. The other packages and the installers are attached to the release, and
+<a href="#registries-of-the-other-languages">some go to registries</a>.</li>
 <li>If a job fails, choose “Re-run failed jobs”. “Re-run all jobs” would build other files under the same version, which PyPI
 refuses once it has the first.</li>
 </ol>
 <p>The tag <code>v&lt;version&gt;-rc.&lt;number&gt;</code> makes a candidate, in the same way: the packages have its version too, and go where a
-release’s go. (R knows no candidates: its packages have the version without <code>-rc</code>.) It is a pre-release on GitHub and
+release’s go, but to no registry other than PyPI. (R knows no candidates: its packages have the version without <code>-rc</code>.) It is a pre-release on GitHub and
 PyPI, its section in the changelog needs no date, and the documentation leaves it out.</p>
 <p>The scripts in <code>tools/release</code> do the work, so that it can be tried without GitHub:</p>
 <pre><code class="language-bash">tools/release/build-linux.sh dist
 tools/release/check-deb.sh dist/packages/*.deb
 tools/toolchains/image.sh run java tools/release/pack.sh java dist
+tools/release/check-crates.sh
 </code></pre>
+<h3 id="registries-of-the-other-languages"><a class="header" href="#registries-of-the-other-languages">Registries of the other languages</a></h3>
+<p>A release goes to a registry once the repository’s variable for it is <code>true</code>. Before that, someone with the registry’s account
+does what is in the last column. Where it says “publisher”, tell the registry of the owner <code>qrace-org</code>, the repository <code>qrace</code>
+and the workflow <code>release.yml</code>: it then takes packages from that workflow, and there is no token to keep.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Registry</th><th>Variable</th><th>To do first</th></tr>
+</thead>
+<tbody>
+<tr><td>NuGet</td><td><code>SHOULD_PUBLISH_TO_NUGET</code></td><td>Add a trusted publisher for the organization, and the variable <code>NUGET_USER</code> with the name of the account that added it</td></tr>
+<tr><td>RubyGems</td><td><code>SHOULD_PUBLISH_TO_RUBYGEMS</code></td><td>Add a pending publisher for each of <code>qrace</code>, <code>qrace-control</code> and <code>qrace-tuner</code>, and the variable <code>RUBYGEMS_OWNER</code> with the account’s id, which that page shows</td></tr>
+<tr><td>Maven Central</td><td><code>SHOULD_PUBLISH_TO_MAVEN</code></td><td>Make a token, for the secrets <code>MAVEN_CENTRAL_USERNAME</code> and <code>MAVEN_CENTRAL_PASSWORD</code>; and a GPG key, for <code>MAVEN_SIGNING_KEY</code> (<code>gpg --armor --export-secret-keys</code>) and <code>MAVEN_SIGNING_PASSPHRASE</code>. Send its public half to <code>keys.openpgp.org</code></td></tr>
+<tr><td>crates.io</td><td><code>SHOULD_PUBLISH_TO_CRATES</code></td><td>Publish the first version with a token of the account: <code>CARGO_REGISTRY_TOKEN=… tools/release/publish-crates.sh</code>. Then add a publisher to each crate</td></tr>
+<tr><td>pub.dev</td><td><code>SHOULD_PUBLISH_TO_PUB_DEV</code></td><td>Publish the first version of each package with <code>dart pub publish</code>, from the release’s files, and give it to the publisher <code>tergite.se</code>. Then allow the workflow, with the tag pattern <code>v{{version}}</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>npm has no job yet, and Go and Swift need <a href="#roadmap">repositories of their own</a>.</p>
 <h2 id="commits-changelog-and-roadmap"><a class="header" href="#commits-changelog-and-roadmap">Commits, changelog and roadmap</a></h2>
 <ul>
 <li>One logical change per commit, with its tests, its documentation and its entry in the changelog.</li>
