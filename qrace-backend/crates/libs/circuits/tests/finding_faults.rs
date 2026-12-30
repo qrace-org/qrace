@@ -17,8 +17,11 @@ mod common;
 use std::cell::Cell;
 
 use common::{gate_level_config, get_qasm};
-use qrace_backend_circuits::{CircuitJobParams, MAX_OPERATIONS, QasmCircuit, find_faults};
+use qrace_backend_circuits::{
+    CircuitJobParams, MAX_OPERATIONS, QasmCircuit, check_upload, find_faults,
+};
 
+/// A job that has a circuit so many times
 fn get_params(circuits: usize, statements: &str) -> CircuitJobParams {
     let circuit = QasmCircuit::new("test", get_qasm(statements, 1), Some(1));
     CircuitJobParams {
@@ -68,4 +71,15 @@ fn a_check_of_too_many_operations_is_refused() {
     let message = "the circuits have more than 1000000 operations together, which is too many \
                    for one check: check fewer at a time";
     assert_eq!(refused.unwrap_err().to_string(), message);
+}
+
+#[test]
+fn a_frequency_below_zero_is_named_however_many_circuits_have_it() {
+    let below = "defcalgrammar \"openpulse\";\ncal { set_frequency(q12_drive, -1.0); }";
+    let params = get_params(12, &format!("{below}\nc[0] = measure $0;"));
+
+    let uploaded = check_upload(&gate_level_config(), &params, true).unwrap_err();
+    let checked = find_faults(&gate_level_config(), &params, true, || true);
+
+    assert_eq!(checked.unwrap(), [uploaded]);
 }
