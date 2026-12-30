@@ -107,6 +107,16 @@ changed and by which id stays in the table `audit` for its time, where the id le
 An operator chooses how long the cloud keeps things: [accounts that nobody uses](configuration.md#privacy), jobs, requests,
 notices and the audit.
 
+## Statistics
+
+`/api/v1/statistics/jobs` tells an administrator, or a program with the token of one, what the jobs did: on which device,
+when, for how long, with how many circuits and shots, and how it ended. It tells neither whose they were nor what they ran. A
+random name stands for each user and project, by which the jobs of one belong together, and goes with them when they are
+deleted. A user can choose to have none, with `PUT /api/v1/me/statistics`.
+
+The jobs come in the order in which they last changed, so a program that asks again from its last row gets what is new or
+has changed since. What a user deletes comes no more, but a program keeps what it has.
+
 ## Safe on the open internet
 
 - **Encrypted, or on one machine only.** A cloud whose address is without `https` refuses to listen to other machines. A

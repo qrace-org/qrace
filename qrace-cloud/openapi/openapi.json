@@ -1870,6 +1870,45 @@
         }
       }
     },
+    "/me/statistics": {
+      "put": {
+        "tags": [
+          "statistics"
+        ],
+        "summary": "Chooses whether the statistics tell which jobs are of the same user, for one's own.",
+        "operationId": "choose_statistics",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StatisticsChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/notices": {
       "get": {
         "tags": [
@@ -2861,6 +2900,82 @@
         }
       }
     },
+    "/statistics/jobs": {
+      "get": {
+        "tags": [
+          "statistics"
+        ],
+        "summary": "Lists what the jobs did, in the order in which they last changed. For administrators.",
+        "description": "A program that keeps statistics asks again from the last row of its last answer. It then gets each job once more after\nevery change, and misses none. A change is there after ten seconds.",
+        "operationId": "list_job_statistics",
+        "parameters": [
+          {
+            "name": "since",
+            "in": "query",
+            "description": "The `changed_at` of the last job that is known already. All of them if it is left out.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "The `job_id` of that job.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many to give.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "default": 200,
+              "maximum": 1000,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/JobStatistics"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/tokens": {
       "get": {
         "tags": [
@@ -3816,6 +3931,101 @@
           }
         }
       },
+      "JobStatistics": {
+        "type": "object",
+        "description": "What a job did, but neither whose it was nor what it ran.",
+        "required": [
+          "job_id",
+          "device",
+          "status",
+          "created_at",
+          "changed_at"
+        ],
+        "properties": {
+          "calibration_date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "changed_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Begin the next list here."
+          },
+          "circuit_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "device": {
+            "type": "string"
+          },
+          "job_id": {
+            "type": "string"
+          },
+          "meas_level": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "meas_return": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "project": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Stands for the project, and is left out where the user is."
+          },
+          "qpu_seconds": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "shots": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "status": {
+            "$ref": "#/components/schemas/JobStatus"
+          },
+          "timestamps": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Timestamps"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "user": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Stands for the user, and for the same one in every row. Left out once the user is gone, and for one who does not want\nto be told apart."
+          }
+        }
+      },
       "JobStatus": {
         "type": "string",
         "description": "How far a job is.",
@@ -4747,6 +4957,7 @@
                 "email",
                 "is_admin",
                 "is_active",
+                "is_in_statistics",
                 "created_at",
                 "last_active_at"
               ],
@@ -4768,6 +4979,10 @@
                 "is_admin": {
                   "type": "boolean",
                   "description": "Whether they may do everything."
+                },
+                "is_in_statistics": {
+                  "type": "boolean",
+                  "description": "Whether the statistics tell which jobs are of the same user, for theirs."
                 },
                 "last_active_at": {
                   "type": "string",
@@ -5488,6 +5703,19 @@
           }
         }
       },
+      "StatisticsChoice": {
+        "type": "object",
+        "description": "Whether to be told apart in the statistics.",
+        "required": [
+          "is_in_statistics"
+        ],
+        "properties": {
+          "is_in_statistics": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
       "Switch": {
         "type": "object",
         "description": "Whether a device is to take jobs.",
@@ -5613,6 +5841,7 @@
           "email",
           "is_admin",
           "is_active",
+          "is_in_statistics",
           "created_at",
           "last_active_at"
         ],
@@ -5634,6 +5863,10 @@
           "is_admin": {
             "type": "boolean",
             "description": "Whether they may do everything."
+          },
+          "is_in_statistics": {
+            "type": "boolean",
+            "description": "Whether the statistics tell which jobs are of the same user, for theirs."
           },
           "last_active_at": {
             "type": "string",

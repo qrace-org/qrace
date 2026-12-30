@@ -678,3 +678,65 @@ async fn a_device_is_asked_after_a_job_it_says_nothing_of() {
     assert_eq!(lost["failure_reason"], "the device has lost it");
     assert_eq!(lab.get_job(&done).await["failure_reason"], "it broke");
 }
+
+#[tokio::test]
+async fn the_statistics_tell_what_was_done_and_not_by_whom() {
+    let mut lab = Lab::start("").await;
+    let mut link = lab.open_link().await;
+    let first = lab.deliver_job(&mut link).await;
+    let second = lab.create_job().await;
+    lab.grow_old().await;
+    let times = json!({"execution": {"started": "2027-01-01T10:00:00Z", "finished": null}});
+    let update = json!({"actual_duration": 1.5, "timestamps": times});
+    lab.tell(&first, "successful", update).await;
+    let ada = lab.shared.sign_in("ada").await;
+    let root = lab.shared.sign_in("root").await;
+    let user = ada.get("/api/v1/me").await.json();
+    let list = async |query: &str| {
+        let path = format!("/api/v1/statistics/jobs{query}");
+        root.get(&path).await.json().as_array().unwrap().clone()
+    };
+    let cloud = &lab.shared.cloud;
+
+    let too_new = list("").await;
+    // Long ago, the first job before the second.
+    cloud
+        .run_sql("UPDATE jobs SET updated_at = CASE WHEN status = 'successful' THEN 0 ELSE 1 END")
+        .await;
+    let all = list("").await;
+    let rest = list(&format!("?since=1970-01-01T00:00:00Z&after={}", first.id)).await;
+    let choice = json!({"is_in_statistics": false});
+    let chosen = ada
+        .change(Method::PUT, "/api/v1/me/statistics", &choice)
+        .await;
+    let nameless = list("?limit=1").await;
+    let forbidden = ada.get("/api/v1/statistics/jobs").await;
+
+    assert!(too_new.is_empty(), "{too_new:?}");
+    let ids: Vec<_> = all.iter().map(|row| &row["job_id"]).collect();
+    assert_eq!(ids, [&first.id, &second.id]);
+    let row = &all[0];
+    assert_eq!(
+        (&row["status"], &row["qpu_seconds"]),
+        (&json!("successful"), &json!(1.5))
+    );
+    assert_eq!(
+        (&row["circuit_count"], &row["shots"]),
+        (&json!(1), &json!(2))
+    );
+    assert_eq!(
+        row["timestamps"]["execution"]["started"],
+        "2027-01-01T10:00:00Z"
+    );
+    assert_eq!(row["user"], all[1]["user"]);
+    assert!(row["user"].is_string() && row["project"].is_string());
+    let text = json!(all).to_string();
+    assert!(!text.contains(user["id"].as_str().unwrap()), "{text}");
+    assert_eq!(rest, all[1..]);
+    assert_eq!(chosen.json()["is_in_statistics"], false);
+    assert_eq!(
+        (&nameless[0]["user"], &nameless[0]["project"]),
+        (&Value::Null, &Value::Null)
+    );
+    assert_eq!(forbidden.status, StatusCode::FORBIDDEN);
+}

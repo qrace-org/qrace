@@ -447,8 +447,9 @@ pub(crate) async fn insert_project(
     let id = Uuid::new_v4().to_string();
     sqlx::query(
         "INSERT INTO projects \
-         (id, name, description, owner_id, is_personal, is_active, is_pulse_allowed, qpu_us, time_level, created_at) \
-         VALUES ($1, $2, $3, $4, $5, 1, 0, $6, CASE WHEN $6 <= 0 THEN 2 ELSE 1 END, $7)",
+         (id, name, description, owner_id, is_personal, is_active, is_pulse_allowed, qpu_us, time_level, \
+          pseudonym, created_at) \
+         VALUES ($1, $2, $3, $4, $5, 1, 0, $6, CASE WHEN $6 <= 0 THEN 2 ELSE 1 END, $7, $8)",
     )
     .bind(&id)
     .bind(name)
@@ -456,6 +457,7 @@ pub(crate) async fn insert_project(
     .bind(owner_id)
     .bind(i64::from(is_personal))
     .bind(to_microseconds(qpu_seconds))
+    .bind(Uuid::new_v4().to_string())
     .bind(to_millis(Utc::now()))
     .execute(&mut **transaction)
     .await

@@ -8,6 +8,11 @@ CREATE TABLE jobs (
     token_hash TEXT NOT NULL UNIQUE,
     calibration_date TEXT,
     is_pulse_allowed BIGINT NOT NULL,
+    -- What its circuits are like, once they are there.
+    circuit_count BIGINT,
+    shots BIGINT,
+    meas_level BIGINT,
+    meas_return TEXT,
     -- pending, executing, successful, failed or cancelled.
     status TEXT NOT NULL,
     -- Why it failed or was cancelled.
@@ -30,3 +35,4 @@ CREATE TABLE jobs (
 CREATE INDEX jobs_user_id ON jobs (user_id, created_at);
 CREATE INDEX jobs_project_id ON jobs (project_id, status);
 CREATE INDEX jobs_device ON jobs (device, status);
+CREATE INDEX jobs_updated_at ON jobs (updated_at, id);

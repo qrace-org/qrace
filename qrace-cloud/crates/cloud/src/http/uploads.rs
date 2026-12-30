@@ -22,8 +22,10 @@ use axum::http::request::Parts;
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use qrace_cloud_devices::Asker;
-use qrace_cloud_jobs::{Data, Delivery, Job};
+use qrace_cloud_jobs::{Data, Delivery, Job, JobShape};
+use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
+use serde_json::value::RawValue;
 use tower_http::services::ServeFile;
 use utoipa::ToSchema;
 
@@ -58,6 +60,17 @@ pub struct Upload {
 #[derive(Debug, Deserialize)]
 struct JobFile {
     job_id: String,
+    params: Option<Box<RawValue>>,
+}
+
+/// What a cloud reads of the parameters of a job, for the statistics.
+#[derive(Debug, Default, Deserialize)]
+struct JobParams {
+    #[serde(default)]
+    circuits: Vec<IgnoredAny>,
+    shots: Option<i64>,
+    meas_level: Option<i64>,
+    meas_return: Option<String>,
 }
 
 impl FromRequestParts<Arc<Shared>> for TokenJob {
@@ -98,7 +111,8 @@ pub async fn upload_circuits(
         let message = "the job_id in upload_file is not that of the token's job";
         return Err(ApiError::Invalid(message.to_owned()));
     }
-    shared.courier.accept(&job, &content).await?;
+    let shape = read_shape(file.params.as_deref());
+    shared.courier.accept(&job, &content, &shape).await?;
     Ok(Json(Done {
         detail: format!("the job {} is taken", job.id),
     }))
@@ -190,6 +204,21 @@ pub async fn get_circuits(
     }
     let path = shared.job_files.circuits_of(&job.id);
     serve_file(&path, &format!("{}.json", job.id), request).await
+}
+
+/// Reads what the circuits of a job are like. Whether that makes sense is for the device to say.
+fn read_shape(params: Option<&RawValue>) -> JobShape {
+    let params = params.and_then(|params| serde_json::from_str::<JobParams>(params.get()).ok());
+    params
+        .map(|params| JobShape {
+            circuit_count: i64::try_from(params.circuits.len()).ok(),
+            shots: params.shots,
+            meas_level: params.meas_level,
+            meas_return: params
+                .meas_return
+                .filter(|kind| ["single", "avg"].contains(&kind.as_str())),
+        })
+        .unwrap_or_default()
 }
 
 /// Finds a job for whoever shows its own token, or may see it.

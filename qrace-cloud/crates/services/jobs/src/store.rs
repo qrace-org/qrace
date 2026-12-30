@@ -22,7 +22,7 @@ use tokio::sync::broadcast;
 use uuid::Uuid;
 
 use crate::error::JobError;
-use crate::job::{Data, Delivery, Job, JobStatus, JobUpdate};
+use crate::job::{Data, Delivery, Job, JobShape, JobStatus, JobUpdate};
 
 /// What the token of a job begins with, by which it is told from that of a project.
 const TOKEN_PREFIX: &str = "qrace_job_";
@@ -77,6 +77,11 @@ impl Jobs {
             db,
             news: broadcast::Sender::new(MAX_UNSEEN),
         }
+    }
+
+    /// The database that they are in.
+    pub(crate) fn db(&self) -> &Db {
+        &self.db
     }
 
     /// The jobs that come further, from now on.
@@ -320,6 +325,21 @@ impl Jobs {
         Ok(updated.rows_affected() > 0)
     }
 
+    /// Notes what the circuits of a job are like.
+    pub(crate) async fn set_shape(&self, id: &str, shape: &JobShape) -> Result<(), JobError> {
+        sqlx::query(
+            "UPDATE jobs SET circuit_count = $1, shots = $2, meas_level = $3, meas_return = $4 WHERE id = $5",
+        )
+        .bind(shape.circuit_count)
+        .bind(shape.shots)
+        .bind(shape.meas_level)
+        .bind(shape.meas_return.as_deref().map(drop_nul))
+        .bind(id)
+        .execute(self.db.pool())
+        .await?;
+        Ok(())
+    }
+
     /// Notes where the file of what a job measured is.
     ///
     /// # Errors
@@ -509,6 +529,6 @@ fn to_microseconds(seconds: f64) -> i64 {
     clippy::cast_precision_loss,
     reason = "no job runs so long that a microsecond is lost"
 )]
-fn to_seconds(microseconds: i64) -> f64 {
+pub(crate) fn to_seconds(microseconds: i64) -> f64 {
     microseconds as f64 / MICROSECONDS
 }

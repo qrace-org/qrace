@@ -5,6 +5,10 @@ CREATE TABLE users (
     is_admin BIGINT NOT NULL,
     -- A user who is shut out keeps their account, and gets in nowhere.
     is_active BIGINT NOT NULL,
+    -- What stands for them in the statistics, and leads back to nobody once they are gone.
+    pseudonym TEXT NOT NULL,
+    -- Whether it is given there.
+    is_in_statistics BIGINT NOT NULL,
     created_at BIGINT NOT NULL,
     last_active_at BIGINT NOT NULL
 );
@@ -51,6 +55,8 @@ CREATE TABLE projects (
     qpu_us BIGINT NOT NULL,
     -- What its owner knows of that: 0 for enough, 1 for low, 2 for none. What it began with is no news.
     time_level BIGINT NOT NULL,
+    -- What stands for it in the statistics.
+    pseudonym TEXT NOT NULL,
     created_at BIGINT NOT NULL
 );
 

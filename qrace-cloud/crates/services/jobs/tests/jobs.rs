@@ -64,8 +64,8 @@ async fn a_job_does_not_wait_for_ever() {
     let database = TestDatabase::create().await;
     let db = Db::connect(&database.url).await.unwrap();
     sqlx::query(
-        "INSERT INTO users (id, email, is_admin, is_active, created_at, last_active_at) \
-         VALUES ('ada', 'ada@example.com', 0, 1, 0, 0)",
+        "INSERT INTO users (id, email, is_admin, is_active, pseudonym, is_in_statistics, created_at, last_active_at) \
+         VALUES ('ada', 'ada@example.com', 0, 1, 'a', 1, 0, 0)",
     )
     .execute(db.pool())
     .await

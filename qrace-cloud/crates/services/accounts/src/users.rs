@@ -34,6 +34,8 @@ pub struct User {
     pub is_admin: bool,
     /// Whether they may do anything.
     pub is_active: bool,
+    /// Whether the statistics tell which jobs are theirs, by a name that stands for them.
+    pub is_in_statistics: bool,
     pub created_at: DateTime<Utc>,
     pub last_active_at: DateTime<Utc>,
 }
@@ -208,6 +210,24 @@ impl Users {
         self.get(id).await
     }
 
+    /// Sets whether the statistics tell which jobs are a user's, by a name that stands for them.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the database does.
+    pub async fn set_in_statistics(
+        &self,
+        id: &str,
+        is_in_statistics: bool,
+    ) -> Result<(), AccountError> {
+        sqlx::query("UPDATE users SET is_in_statistics = $1 WHERE id = $2")
+            .bind(i64::from(is_in_statistics))
+            .bind(id)
+            .execute(self.db.pool())
+            .await?;
+        Ok(())
+    }
+
     /// The providers that a user signs in with, and who they are there.
     ///
     /// # Errors
@@ -292,11 +312,12 @@ async fn ensure_user(
     now: DateTime<Utc>,
 ) -> Result<String, AccountError> {
     sqlx::query(
-        "INSERT INTO users (id, email, is_admin, is_active, created_at, last_active_at) \
-         VALUES ($1, $2, 0, 1, $3, $3) ON CONFLICT DO NOTHING",
+        "INSERT INTO users (id, email, is_admin, is_active, pseudonym, is_in_statistics, created_at, last_active_at) \
+         VALUES ($1, $2, 0, 1, $3, 1, $4, $4) ON CONFLICT DO NOTHING",
     )
     .bind(Uuid::new_v4().to_string())
     .bind(email)
+    .bind(Uuid::new_v4().to_string())
     .bind(to_millis(now))
     .execute(&mut **transaction)
     .await?;
@@ -314,6 +335,7 @@ pub(crate) fn read_user(row: &AnyRow) -> Result<User, sqlx::Error> {
         email: row.try_get("email")?,
         is_admin: row.try_get::<i64, _>("is_admin")? != 0,
         is_active: row.try_get::<i64, _>("is_active")? != 0,
+        is_in_statistics: row.try_get::<i64, _>("is_in_statistics")? != 0,
         created_at: from_millis(row.try_get("created_at")?),
         last_active_at: from_millis(row.try_get("last_active_at")?),
     })

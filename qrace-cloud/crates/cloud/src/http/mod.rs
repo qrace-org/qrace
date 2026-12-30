@@ -28,6 +28,7 @@ mod page;
 mod privacy;
 mod projects;
 mod requests;
+mod statistics;
 mod telling;
 mod tokens;
 mod upkeep;
@@ -354,6 +355,8 @@ fn list_routes() -> OpenApiRouter<Arc<Shared>> {
         .routes(routes!(users::change_user, privacy::delete_user))
         .routes(routes!(privacy::get_privacy))
         .routes(routes!(privacy::get_my_data))
+        .routes(routes!(statistics::list_job_statistics))
+        .routes(routes!(statistics::choose_statistics))
         .routes(routes!(projects::list_projects, projects::create_project))
         .routes(routes!(
             projects::get_project,

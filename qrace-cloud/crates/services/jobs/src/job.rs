@@ -83,6 +83,15 @@ pub struct Job {
     pub updated_at: DateTime<Utc>,
 }
 
+/// What the circuits of a job are like, for the statistics. What its program did not say is `None`.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct JobShape {
+    pub circuit_count: Option<i64>,
+    pub shots: Option<i64>,
+    pub meas_level: Option<i64>,
+    pub meas_return: Option<String>,
+}
+
 /// What a device tells of a job.
 #[derive(Debug, Deserialize)]
 pub struct JobUpdate {

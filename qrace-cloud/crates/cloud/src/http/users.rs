@@ -36,6 +36,8 @@ pub struct User {
     is_admin: bool,
     /// Whether they may do anything.
     is_active: bool,
+    /// Whether the statistics tell which jobs are of the same user, for theirs.
+    is_in_statistics: bool,
     created_at: DateTime<Utc>,
     /// When they were last here, to the hour.
     last_active_at: DateTime<Utc>,
@@ -48,6 +50,7 @@ impl From<qrace_cloud_accounts::User> for User {
             email: user.email,
             is_admin: user.is_admin,
             is_active: user.is_active,
+            is_in_statistics: user.is_in_statistics,
             created_at: user.created_at,
             last_active_at: user.last_active_at,
         }

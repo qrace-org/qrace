@@ -25,7 +25,7 @@ use uuid::Uuid;
 
 use crate::error::JobError;
 use crate::files::JobFiles;
-use crate::job::{Data, Delivery, Job, JobStatus, JobUpdate};
+use crate::job::{Data, Delivery, Job, JobShape, JobStatus, JobUpdate};
 use crate::store::Jobs;
 
 /// How often a device with a link is looked after.
@@ -93,12 +93,18 @@ impl Courier {
     /// # Errors
     ///
     /// Fails if the job has its circuits already, or if the device does not run such a job, which has then failed.
-    pub async fn accept(&self, job: &Job, circuits: &[u8]) -> Result<(), JobError> {
+    pub async fn accept(
+        &self,
+        job: &Job,
+        circuits: &[u8],
+        shape: &JobShape,
+    ) -> Result<(), JobError> {
         let _turn = self.take_turn(&job.device, Way::ToDevice).await;
         if self.jobs.get(&job.id).await?.delivery != Delivery::Awaited {
             let message = "the job has its circuits already";
             return Err(JobError::Conflict(message.to_owned()));
         }
+        self.jobs.set_shape(&job.id, shape).await?;
         self.files.write_circuits(&job.id, circuits).await?;
         let (from, to) = (Delivery::Awaited, Delivery::Waiting);
         if !self.jobs.set_delivery(&job.id, from, to).await? {
