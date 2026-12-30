@@ -173,12 +173,17 @@ async fn with_worker() -> (TestApi, TestWorker, [String; 2]) {
 }
 
 /// Books two slots for the first user and one for the second, and submits jobs of both
-async fn book_and_submit(api: &TestApi, users: &[String; 2]) -> Vec<(String, String)> {
-    for (user, starts_in) in [(&users[0], 0.0), (&users[0], 3.0), (&users[1], 8.0)] {
-        assert_eq!(api.book(user, starts_in, 2.0).await.status, 200);
+async fn book_and_submit(
+    api: &TestApi,
+    worker: &TestWorker,
+    users: &[String; 2],
+) -> Vec<(String, String)> {
+    worker.start_booking(api, &users[0], 120.0).await;
+    for (user, starts_in) in [(&users[0], 180.0), (&users[1], 480.0)] {
+        assert_eq!(api.book(user, starts_in, 120.0).await.status, 200);
     }
     let mut jobs = Vec::new();
-    for (index, duration) in [0.23, 0.1, 0.23].into_iter().enumerate() {
+    for (index, duration) in [14.0, 6.0, 14.0].into_iter().enumerate() {
         let user = &users[index % 2];
         jobs.push((user.clone(), submit_timed(api, user, duration).await));
     }
@@ -188,7 +193,7 @@ async fn book_and_submit(api: &TestApi, users: &[String; 2]) -> Vec<(String, Str
 /// Removes the user with the route, then runs the jobs: theirs are cancelled, the other's run
 async fn removes_a_user(path: impl Fn(&str) -> (String, Mss), detail: &str) {
     let (api, mut worker, users) = with_worker().await;
-    let jobs = book_and_submit(&api, &users).await;
+    let jobs = book_and_submit(&api, &worker, &users).await;
 
     let (path, from) = path(&users[0]);
     let response = api.mss("DELETE", &path, &from).await;
@@ -251,7 +256,7 @@ async fn delete_profile_cancels_executing_jobs() {
 #[tokio::test]
 async fn delete_profile_during_booking_releases_the_waitlist() {
     let (api, mut worker, users) = with_worker().await;
-    assert_eq!(api.book(&users[0], 0.0, 60.0).await.status, 200);
+    worker.start_booking(&api, &users[0], 600.0).await;
     let job_id = submit_timed(&api, &users[1], 0.2).await;
     worker.run().await;
     assert_eq!(
@@ -266,7 +271,7 @@ async fn delete_profile_during_booking_releases_the_waitlist() {
 #[tokio::test]
 async fn non_admin_remove_user() {
     let (api, mut worker, users) = with_worker().await;
-    let jobs = book_and_submit(&api, &users).await;
+    let jobs = book_and_submit(&api, &worker, &users).await;
     for user in &users {
         let response = api
             .mss("DELETE", &format!("/users/{}", users[0]), &mss_user(user))
