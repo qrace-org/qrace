@@ -38,10 +38,10 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-7b04bed4.js";
+            window.path_to_searchindex_js = "../../searchindex-dc4f98f6.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../../toc-3f7a1497.js"></script>
+        <script src="../../toc-625ead74.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -466,12 +466,17 @@ foreach (var (bits, count) in job.Result().GetCounts())
 <tr><td><code>provider.Job(jobId)</code></td><td>A job that was sent before</td></tr>
 <tr><td><code>backend.Name</code>, <code>Version</code>, <code>Description</code>, <code>NumQubits</code>, <code>IsOnline</code>, <code>IsSimulator</code></td><td>What the server said of it</td></tr>
 <tr><td><code>backend.Target()</code></td><td>Its gates and couplings, asked of the server</td></tr>
-<tr><td><code>backend.Run(circuits, options)</code></td><td>Sends one circuit or several, as one <code>Job</code></td></tr>
+<tr><td><code>backend.Run(circuits, options)</code></td><td>Sends one circuit or several, as one <code>Job</code>, <a href="provider.html#shots-points-and-signals">measured</a> as the <code>MeasLevel</code> and <code>MeasReturn</code> of the <code>RunOptions</code> say</td></tr>
 <tr><td><code>job.JobId</code>, <code>job.Status()</code></td><td>Its id, and how far it is: a <code>JobStatus</code></td></tr>
 <tr><td><code>job.Wait(timeout, cancellationToken)</code></td><td>The <code>JobStatus</code> once it has ended, or the <code>TimeSpan</code> is over</td></tr>
 <tr><td><code>job.Result(cancellationToken)</code></td><td>Waits for its end, and gives a <code>JobResult</code></td></tr>
+<tr><td><code>job.Data(cancellationToken)</code>, <code>job.SaveData(path, cancellationToken)</code></td><td>Waits for its end, and gives <a href="provider.html#the-data-of-a-job">all that it measured</a> as <code>JobData</code>, or saves it</td></tr>
 <tr><td><code>job.Cancel()</code></td><td>Asks the backend to cancel it</td></tr>
 <tr><td><code>result.Shots</code>, <code>result.GetCounts(circuit)</code></td><td>How many times each circuit was run, and what one of them measured</td></tr>
+<tr><td><code>result.GetMemory(circuit)</code></td><td>The bits of each shot, in the order they were run</td></tr>
+<tr><td><code>result.GetPoints(circuit)</code></td><td>At <code>MeasLevel.Kerneled</code> and <code>Raw</code>, the points of each measured bit, as <code>Complex</code> numbers</td></tr>
+<tr><td><code>JobData.Read(path)</code></td><td>The data of a job that <code>SaveData</code> saved</td></tr>
+<tr><td><code>data.Measurements()</code></td><td>Each <code>Measurement</code>: its <code>Circuit</code>, <code>Qubit</code>, <code>Clbit</code>, <code>Points()</code>, and the <code>Frequency</code> and <code>Start</code> of a signal</td></tr>
 </tbody>
 </table>
 </div>

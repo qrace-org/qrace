@@ -38,10 +38,10 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-7b04bed4.js";
+            window.path_to_searchindex_js = "../searchindex-dc4f98f6.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-3f7a1497.js"></script>
+        <script src="../toc-625ead74.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -219,9 +219,28 @@ classical register.</li>
 uploaded with <code>qrace-backend-circuits</code>, which starts no instrument or twin.</p>
 <h2 id="gate-level-jobs"><a class="header" href="#gate-level-jobs">Gate-level jobs</a></h2>
 <p>A job file’s <code>params</code> (<code>CircuitJobParams</code>, in <code>crates/libs/circuits/src/circuit.rs</code>) hold OpenQASM 3
-circuits, with <code>shots</code>, <code>meas_level</code> (1 or 2) and <code>meas_return</code>. Each circuit has a <code>name</code>, its
+circuits, with <code>shots</code>, <code>meas_level</code> and <code>meas_return</code>. Each circuit has a <code>name</code>, its
 <code>qasm</code> and, optionally, <code>num_clbits</code>: if given, it must match the classical bits the OpenQASM
 declares; if not, the circuit has those.</p>
+<p><code>meas_level</code> says how far the measurements are worked out:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th><code>meas_level</code></th><th>Result</th><th><code>meas_return</code></th></tr>
+</thead>
+<tbody>
+<tr><td>2, the default</td><td>the bits of each shot</td><td>always <code>single</code></td></tr>
+<tr><td>1</td><td>an IQ point for each measured bit</td><td><code>single</code>, for each shot, or <code>avg</code>, for their mean</td></tr>
+<tr><td>0</td><td>the signal of each measured bit, a value each nanosecond</td><td>always <code>avg</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>At level 0 the signal is not mixed down. The results file gives the <code>frequency</code> it is still at, and the time from where the
+phase of that frequency is zero to the first value, as <code>start</code>: integrated with them, it gives the IQ point of level 1. A
+readout module records one trace at a time, of at most 16,384 ns, so a circuit runs once for each of its measurements, and
+its duration is that many times as long. A job records at most 256 traces.</p>
+<p>Today’s tergite-frontend takes the results of levels 1 and 2 only: a job of level 0 sent through it runs, but is never
+shown as finished. One of a <a href="auth.html#registered-clients">registered client</a> is.</p>
 <p>Each circuit goes to qrace-control as it was written, with a device configuration built from the
 device’s calibration (<code>configuration.rs</code>). Circuit qubit <code>i</code> is the device’s <code>i</code>-th
 qubit, by the number in its id. See <a href="how_circuits_run.html">how_circuits_run.md</a> for the timing
@@ -331,6 +350,28 @@ its compiled shot’s, times the shots.</p>
 and reads the acquisitions, which are saved as a variable per channel, its points by
 repetition, or their mean.</p>
 <p>A readout module with no input wired reads through its first input.</p>
+<h2 id="the-results-file"><a class="header" href="#the-results-file">The results file</a></h2>
+<p>Each job leaves one file with every point it measured, which its user downloads with <code>GET /logfiles/{job_id}</code>. It is a
+<a href="../control/reference/datasets.html">dataset</a> in the <code>.npz</code> format, so numpy opens it:</p>
+<pre><code class="language-python">import numpy as np
+
+results = np.load("job.npz")
+points = results["circuit0_measurement1"]  # the second measurement of the job's first circuit
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Variable or axis</th><th>Holds</th></tr>
+</thead>
+<tbody>
+<tr><td><code>circuit0_measurement1</code></td><td>a complex IQ point for each shot, or their mean with a <code>meas_return</code> of <code>avg</code></td></tr>
+<tr><td><code>shot</code></td><td>the numbers of the shots</td></tr>
+<tr><td><code>time_1000ns</code></td><td>the times in seconds of a trace of that length, at a <code>meas_level</code> of 0</td></tr>
+</tbody>
+</table>
+</div>
+<p>A variable’s attributes name its <code>circuit</code>, <code>qubit</code> and <code>clbit</code>, and the <code>frequency</code> in Hz and the <code>start</code> in seconds of a trace. The file’s own are the job’s <code>job_id</code>, <code>tuid</code>,
+<code>meas_level</code>, <code>meas_return</code> and <code>shots</code>, and its <code>circuits</code>, each with its measurements as pairs of a qubit and a bit.</p>
 <h2 id="simulated-devices"><a class="header" href="#simulated-devices">Simulated devices</a></h2>
 <p>A backend config’s <code>[simulator.chip]</code> section puts a simulated chip behind the device’s dummy
 cluster. The chip has true parameters that the device’s calibration does not see, so the

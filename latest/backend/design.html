@@ -38,10 +38,10 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-7b04bed4.js";
+            window.path_to_searchindex_js = "../searchindex-dc4f98f6.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-3f7a1497.js"></script>
+        <script src="../toc-625ead74.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -501,7 +501,7 @@ several: <a href="deployment.html#serve-several-devices-from-one-process">deploy
 <code>alembic_version</code>, as the Python backend did, so a database it left is taken over as it is.
 <code>crates/libs/db/tests/migrations.rs</code> checks the resulting schema. On SQLite the database runs in WAL mode, so it wants a local disk.</p>
 <p><strong>Files</strong>, under <code>&lt;QRACE_BACKEND_STORAGE_ROOT&gt;/&lt;device&gt;/</code>: each job’s upload, preprocessed experiments,
-results (as HDF5) and experiment folder in the executor’s data, kept until the job is deleted
+<a href="executors.html#the-results-file">results file</a> and experiment folder in the executor’s data, kept until the job is deleted
 or expires; the rest of the executor’s data and its lock, the workers’ wake-up port files and
 the job supervisor log, rotated as <code>QRACE_BACKEND_JOB_SUPERVISOR_LOG_MAX_BYTES</code> and
 <code>QRACE_BACKEND_JOB_SUPERVISOR_LOG_BACKUP_COUNT</code> say.</p>

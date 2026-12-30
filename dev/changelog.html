@@ -38,10 +38,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7b04bed4.js";
+            window.path_to_searchindex_js = "searchindex-dc4f98f6.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-3f7a1497.js"></script>
+        <script src="toc-625ead74.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -193,6 +193,8 @@ text, SVG or LaTeX.</li>
 circuits for search, phase estimation and arithmetic.</li>
 <li><strong>qrace-sdk</strong> fits a circuit to a device and sends it to a backend as a job, with a token of tergite-frontend or with a
 key of one’s own.</li>
+<li><strong>qrace-sdk</strong> gives a job’s counts, the bits of each shot, points in the IQ plane or the raw signal, by Qiskit’s
+measurement levels, and saves and reads all that the backend kept of the job.</li>
 <li><strong>qrace-control</strong> compiles OpenQASM 3 with OpenPulse for Qblox clusters, runs it and works out its outputs, and sets the
 currents and voltages of Qblox SPI racks.</li>
 <li><strong>qrace-control</strong>: <code>qrace-twin</code> simulates a chip behind emulated instruments, so that all of qrace runs without hardware.</li>
@@ -200,6 +202,8 @@ currents and voltages of Qblox SPI racks.</li>
 <code>qrace-backend</code> starts from.</li>
 <li><strong>qrace-backend</strong> runs jobs on one or more devices with bookings, a queue and recalibration on a schedule or by recipe,
 for tergite-frontend or for clients with registered keys.</li>
+<li><strong>qrace-backend</strong> runs jobs at <code>meas_level</code> 0, 1 and 2, and keeps all that a job measured in a <code>.npz</code> file, which numpy
+opens.</li>
 <li>All libraries work in Python, JavaScript and TypeScript, Java, C#, C++, Go, R, Swift, Dart, Ruby, Rust and C, with
 <a href="languages.html">the same capabilities</a>.</li>
 <li>The command <code>qrace</code> draws, runs and formats circuits and starts the other components, with help, a manual and

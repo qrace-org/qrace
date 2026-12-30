@@ -38,10 +38,10 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-7b04bed4.js";
+            window.path_to_searchindex_js = "../searchindex-dc4f98f6.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-3f7a1497.js"></script>
+        <script src="../toc-625ead74.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -258,6 +258,8 @@ a circuit, medians:</p>
 <p>What the comparisons do not count:</p>
 <ul>
 <li>A preprocessed job’s metadata is JSON, not a pickle.</li>
+<li>The results file is <code>.npz</code>, not HDF5: see <a href="executors.html#the-results-file">the results file</a>. The HDF5 files of jobs that
+ran before an upgrade stay on disk until their jobs are deleted, and are not downloaded.</li>
 <li>A shot’s memory holds registers of 64 or more classical bits whole, where the Python
 backend’s integers overflow.</li>
 <li>Errors that the Python backend reported as a bare Python exception are worded differently in

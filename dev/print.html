@@ -39,10 +39,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7b04bed4.js";
+            window.path_to_searchindex_js = "searchindex-dc4f98f6.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-3f7a1497.js"></script>
+        <script src="toc-625ead74.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -339,7 +339,7 @@ until you allow it, in System Settings under Privacy &amp; Security.</p>
 <tr><td>Dart</td><td><code>qrace-dart-&lt;version&gt;.tar.gz</code>, <code>qrace-control-dart-…</code>, <code>qrace-tuner-dart-…</code></td><td><code>path: &lt;its folder&gt;</code> in <code>pubspec.yaml</code></td></tr>
 <tr><td>Ruby</td><td><code>qrace-&lt;version&gt;-&lt;system&gt;.gem</code>, <code>qrace-control-…</code>, <code>qrace-tuner-…</code></td><td><code>gem install --local &lt;file&gt;</code></td></tr>
 <tr><td>Go</td><td><code>qrace-go-&lt;version&gt;.tar.gz</code>; the other two are <a href="#go-1">built from the repository</a></td><td>a <code>replace</code> directive to its folder</td></tr>
-<tr><td>Rust</td><td><a href="https://github.com/qrace-org/qrace">the repository</a></td><td><code>cargo add --git https://github.com/qrace-org/qrace --tag v2027.1.0-rc.2 qrace</code></td></tr>
+<tr><td>Rust</td><td><a href="https://github.com/qrace-org/qrace">the repository</a></td><td><code>cargo add --git https://github.com/qrace-org/qrace --tag v2027.1.0-rc.3 qrace</code></td></tr>
 </tbody>
 </table>
 </div>
@@ -970,6 +970,10 @@ that language does: exceptions in Java, promises in JavaScript, errors as values
 <li>Search with Grover’s algorithm</li>
 <li>Add and multiply numbers</li>
 <li>Fit a circuit to a backend, run it there and count</li>
+<li>Get the bits of each shot of a job</li>
+<li>Get the points in the IQ plane that a job measured</li>
+<li>Get the raw signal that a job measured</li>
+<li>Save all that a job measured to a file, and read it</li>
 <li>Send jobs with a key of one’s own</li>
 </ul>
 <h2 id="qrace-control-and-qrace-twin-pulses"><a class="header" href="#qrace-control-and-qrace-twin-pulses">qrace-control and qrace-twin: pulses</a></h2>
@@ -1260,6 +1264,8 @@ rightmost character of a count’s key. A circuit that flips qubit 0 of two and 
 <li><strong>A gate is named as <code>stdgates.inc</code> names it</strong> where Qiskit’s name differs.</li>
 <li><strong>There are no primitives.</strong> A circuit is simulated by one function, and a backend runs circuits and counts what
 they measure. <code>Provider</code>, <code>Backend</code> and <code>Job</code> are named as Qiskit’s, and a provider is given the URL of any server.</li>
+<li><strong>A result has its points apart from its bits</strong>, <code>get_points</code> beside <code>get_memory</code>, where Qiskit’s <code>get_memory</code> gives
+either. They are listed by the measured bit and then by the shot, so that those of one qubit are together.</li>
 <li><strong><code>u</code> is OpenQASM’s <code>U</code></strong>, which has a phase of half its first angle more than Qiskit’s. No measurement
 shows it; a controlled <code>U</code> does, and <code>cu</code> is Qiskit’s.</li>
 <li><strong>A qubit is a number.</strong> A circuit read from a program numbers its qubits in the order they are declared,
@@ -2744,7 +2750,8 @@ fn main() -&gt; qrace_sdk::Result&lt;()&gt; {
     circuit.measure_all()?;
     let fitted = transpile(&amp;circuit, &amp;backend.target()?, &amp;TranspileOptions::default())?;
 
-    let job = backend.run(&amp;[fitted.circuit], &amp;RunOptions { shots: 1000 })?;
+    let options = RunOptions { shots: 1000, ..RunOptions::default() };
+    let job = backend.run(&amp;[fitted.circuit], &amp;options)?;
     println!("{:?}", job.result()?.counts[0]);
     Ok(())
 }</code></pre>
@@ -2862,7 +2869,7 @@ func main() {
 
 	options := &amp;qrace.RunOptions{Shots: 1000}
 	job := must(backend.Run([]*qrace.QuantumCircuit{fitted.Circuit}, options))
-	fmt.Println(must(job.Result(ctx)).GetCounts())
+	fmt.Println(must(must(job.Result(ctx)).GetCounts()))
 }
 
 func must[Value any](value Value, err error) Value {
@@ -4636,7 +4643,8 @@ let provider = Provider::new("http://localhost:8002", Some(token))?;
 let backend = provider.get_backend("sim_2q")?;
 
 let fitted = transpile(&amp;circuit, &amp;backend.target()?, &amp;TranspileOptions::default())?;
-let job = backend.run(&amp;[fitted.circuit], &amp;RunOptions { shots: 1000 })?;
+let options = RunOptions { shots: 1000, ..RunOptions::default() };
+let job = backend.run(&amp;[fitted.circuit], &amp;options)?;
 
 println!("{:?}", job.result()?.counts[0]);
 <span class="boring">}</span></code></pre>
@@ -4722,9 +4730,20 @@ calibration. Qubit 0 is the first qubit of the backend, whatever the backend cal
 with a key says there whether its admin has it in use. One that is switched off for a while is still online, and refuses
 a job.</p>
 <h2 id="jobs"><a class="header" href="#jobs">Jobs</a></h2>
-<p><code>backend.run(circuits, options)</code> sends one circuit or several as one job, and gives the job without waiting for it. The
-one option is <code>shots</code>, how many times each circuit is run: 1024 unless told otherwise. A circuit whose
-<a href="#parameters">parameters</a> have no values is refused before anything is sent.</p>
+<p><code>backend.run(circuits, options)</code> sends one circuit or several as one job, and gives the job without waiting for it. A
+circuit whose <a href="#parameters">parameters</a> have no values is refused before anything is sent.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Option</th><th></th></tr>
+</thead>
+<tbody>
+<tr><td><code>shots</code></td><td>How many times each circuit is run: 1024 unless told otherwise</td></tr>
+<tr><td><code>meas_level</code></td><td><a href="#shots-points-and-signals">How far the backend works out what it measures</a>: bits unless told otherwise</td></tr>
+<tr><td><code>meas_return</code></td><td>Whether the points of each shot are sent, as they are unless told otherwise, or only their mean</td></tr>
+</tbody>
+</table>
+</div>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -4735,14 +4754,78 @@ one option is <code>shots</code>, how many times each circuit is run: 1024 unles
 <tr><td><code>job.status()</code></td><td><code>Queued</code>, <code>Running</code>, <code>Done</code>, <code>Cancelled</code> or <code>Failed</code>, asked of the server</td></tr>
 <tr><td><code>job.wait(timeout)</code></td><td>The same, once the job has ended or the time is over</td></tr>
 <tr><td><code>job.result()</code></td><td>What was measured. It waits for the end of the job</td></tr>
+<tr><td><code>job.data()</code>, <code>job.save_data(path)</code></td><td><a href="#the-data-of-a-job">All that was measured</a>, to read here or to keep in a file</td></tr>
 <tr><td><code>job.cancel()</code></td><td>Asks the backend to cancel it. At a frontend, only the program that sent a job can</td></tr>
 </tbody>
 </table>
 </div>
 <p>A result has the <code>shots</code>, and the <code>counts</code> of each circuit in the order they were sent, with the keys that
-<a href="#counts">a simulation</a> has.</p>
+<a href="#counts">a simulation</a> has. Its <code>memory</code> has the key of each shot, in the order the shots were run.</p>
 <p><strong>A job found by its id may have one register.</strong> The server keeps how many bits a circuit has and not how they are
 named, so the key <code>10 0</code> of two registers is <code>100</code> there.</p>
+<h2 id="shots-points-and-signals"><a class="header" href="#shots-points-and-signals">Shots, points and signals</a></h2>
+<p>A qubit is read by a signal that comes back from its resonator. The backend makes that signal one point in the IQ plane,
+and the point a 0 or a 1. <code>meas_level</code> says how far it goes, by Qiskit’s names and numbers:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Level</th><th>What a result has</th><th><code>meas_return</code></th></tr>
+</thead>
+<tbody>
+<tr><td>2, <code>Classified</code></td><td>The <code>counts</code> and the <code>memory</code> of each circuit</td><td>Always each shot</td></tr>
+<tr><td>1, <code>Kerneled</code></td><td>The <code>points</code> of each circuit: a list for each bit that was measured, the lowest first</td><td><code>Single</code> for each shot, or <code>Average</code> for their mean</td></tr>
+<tr><td>0, <code>Raw</code></td><td>The same, with the signal at each nanosecond</td><td>Always <code>Average</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>At level 0 the backend runs a circuit once for each of its measurements, as a module of a Qblox cluster records one
+signal at a time, of at most 16,384 ns. A tergite-backend refuses such a job. Today’s tergite-frontend cannot
+store its result, so there <code>result</code> would wait for ever: send it <a href="#straight-to-a-backend">straight to a backend</a>.</p>
+<p>A bit that is measured twice has the points of the last time in a result. The data of a job have both.</p>
+<h2 id="the-data-of-a-job"><a class="header" href="#the-data-of-a-job">The data of a job</a></h2>
+<p>A backend keeps all that a job measured in a file, whatever the level: at level 2 it has the points that the bits were
+worked out from. <code>job.data()</code> reads it, and <code>job.save_data(path)</code> saves it for <code>JobData::read(path)</code> to read later, in any
+of the languages.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th></th><th></th></tr>
+</thead>
+<tbody>
+<tr><td><code>data.job_id</code>, <code>shots</code>, <code>meas_level</code>, <code>meas_return</code></td><td>How the job was run</td></tr>
+<tr><td><code>data.measurements</code></td><td>Each measurement of the first circuit, in order, then those of the second</td></tr>
+<tr><td><code>measurement.circuit</code>, <code>qubit</code>, <code>clbit</code></td><td>The place of its circuit in the job, the number that the backend’s owners know the qubit by, as 12 of <code>q12</code>, and the bit</td></tr>
+<tr><td><code>measurement.points</code></td><td>A point for each shot, or only their mean, or the signal</td></tr>
+<tr><td><code>measurement.frequency</code>, <code>start</code></td><td>Of a signal, what makes it a point: see below</td></tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li><strong>At a frontend, only the program that sent a job gets its data</strong>, as the backend asks for the job’s own token. With
+<a href="#straight-to-a-backend">a key</a>, a program gets the data of every job of its user.</li>
+<li><strong>The file is a <code>.npz</code> file</strong>, as numpy writes them, laid out as
+<a href="https://github.com/qrace-org/qrace/blob/main/qrace-control/docs/src/reference/datasets.md">qrace-control’s datasets</a> are. A tergite-backend keeps HDF5
+files instead: <code>save_data</code> saves one as it is, and <code>data</code> refuses it.</li>
+</ul>
+<p>For analysis in Python, with numpy and xarray:</p>
+<pre><code class="language-python ignore">import numpy
+import xarray
+
+data = JobData.read("job.npz")
+points = {f"q{found.qubit}": ("shot", found.points()) for found in data.measurements if found.circuit == 0}
+print(xarray.Dataset(points).mean("shot"))
+
+# The same without qrace:
+print(numpy.load("job.npz")["circuit0_measurement0"])
+</code></pre>
+<p><strong>A signal is not mixed down.</strong> It is still at its <code>frequency</code>, the phase of which is zero <code>start</code> seconds before the first
+point. The mean of the signal, turned back by that phase, is the point of level 1:</p>
+<pre><code class="language-python ignore">signal = numpy.array(measurement.points())
+time = measurement.start + numpy.arange(len(signal)) * 1e-9
+point = numpy.mean(signal * numpy.exp(-2j * numpy.pi * measurement.frequency * time))
+</code></pre>
+<p>A result or a file of more than 2 GB is not read: that is some 40 million points in a result, so send fewer shots at a
+time, or ask for their mean.</p>
 <h2 id="what-goes-wrong"><a class="header" href="#what-goes-wrong">What goes wrong</a></h2>
 <div class="table-wrapper">
 <table>
@@ -5710,7 +5793,7 @@ may then be half changed: free it, and use it for nothing else.</li>
 <tr><td><code>qrace_job_result_get_shots(result, &amp;shots)</code>, <code>qrace_job_result_get_circuit_count(result, &amp;count)</code></td><td>How many times each circuit was run, and how many circuits there were.</td></tr>
 <tr><td><code>qrace_job_result_get_counts(result, index, &amp;counts)</code></td><td>What a circuit measured, as a <code>QraceCounts</code>.</td></tr>
 <tr><td><code>qrace_job_result_free(result)</code></td><td>Frees the result of a job.</td></tr>
-<tr><td><code>qrace_get_version(&amp;version)</code></td><td>The version of the library that is loaded, as <code>2027.1.0-rc.2</code>.</td></tr>
+<tr><td><code>qrace_get_version(&amp;version)</code></td><td>The version of the library that is loaded, as <code>2027.1.0-rc.3</code>.</td></tr>
 <tr><td><code>qrace_format_qasm(qasm, &amp;formatted)</code></td><td>A program written the one way the library writes OpenQASM 3, with its comments.</td></tr>
 <tr><td><code>qrace_convert_qasm2(qasm, &amp;converted)</code></td><td>An OpenQASM 2 program <a href="#openqasm-2">as OpenQASM 3</a>, each statement on the line it was on.</td></tr>
 <tr><td><code>qrace_last_error_message()</code></td><td>The message of the calling thread’s last failure, or an empty text. Never null.</td></tr>
@@ -5988,12 +6071,17 @@ console.log((await job.result()).getCounts());
 <tr><td><code>provider.job(jobId)</code></td><td>A job that was sent before</td></tr>
 <tr><td><code>backend.name</code>, <code>version</code>, <code>description</code>, <code>numQubits</code>, <code>isOnline</code>, <code>isSimulator</code></td><td>What the server said of it</td></tr>
 <tr><td><code>backend.target()</code></td><td>Its gates and couplings, asked of the server</td></tr>
-<tr><td><code>backend.run(circuits, { shots })</code></td><td>Sends one circuit or several, as one <code>Job</code></td></tr>
+<tr><td><code>backend.run(circuits, { shots, measLevel, measReturn })</code></td><td>Sends one circuit or several, as one <code>Job</code>, <a href="#shots-points-and-signals">measured</a> as <code>measLevel</code>, <code>0</code>, <code>1</code> or <code>2</code>, and <code>measReturn</code>, <code>'single'</code> or <code>'avg'</code>, say</td></tr>
 <tr><td><code>job.jobId</code>, <code>job.status()</code></td><td>Its id, and how far it is: a <code>JobStatus</code></td></tr>
 <tr><td><code>job.wait({ timeout, signal })</code></td><td>The <code>JobStatus</code> once it has ended, or <code>timeout</code> seconds are over</td></tr>
 <tr><td><code>job.result({ signal })</code></td><td>Waits for its end, and gives a <code>JobResult</code></td></tr>
+<tr><td><code>job.data({ signal })</code>, <code>job.saveData(path, { signal })</code></td><td>Waits for its end, and gives <a href="#the-data-of-a-job">all that it measured</a> as <code>JobData</code>, or saves it</td></tr>
 <tr><td><code>job.cancel()</code></td><td>Asks the backend to cancel it</td></tr>
 <tr><td><code>result.shots</code>, <code>result.getCounts(circuit)</code></td><td>How many times each circuit was run, and what one of them measured</td></tr>
+<tr><td><code>result.getMemory(circuit)</code></td><td>The bits of each shot, in the order they were run</td></tr>
+<tr><td><code>result.getPoints(circuit)</code></td><td>At measurement levels 1 and 0, the points of each measured bit, as <code>Complex</code> numbers <code>{ re, im }</code></td></tr>
+<tr><td><code>JobData.read(path)</code></td><td>The data of a job that <code>saveData</code> saved</td></tr>
+<tr><td><code>data.measurements</code></td><td>Each <code>Measurement</code>: its <code>circuit</code>, <code>qubit</code>, <code>clbit</code>, <code>points()</code>, and the <code>frequency</code> and <code>start</code> of a signal</td></tr>
 </tbody>
 </table>
 </div>
@@ -6325,12 +6413,17 @@ foreach (var (bits, count) in job.Result().GetCounts())
 <tr><td><code>provider.Job(jobId)</code></td><td>A job that was sent before</td></tr>
 <tr><td><code>backend.Name</code>, <code>Version</code>, <code>Description</code>, <code>NumQubits</code>, <code>IsOnline</code>, <code>IsSimulator</code></td><td>What the server said of it</td></tr>
 <tr><td><code>backend.Target()</code></td><td>Its gates and couplings, asked of the server</td></tr>
-<tr><td><code>backend.Run(circuits, options)</code></td><td>Sends one circuit or several, as one <code>Job</code></td></tr>
+<tr><td><code>backend.Run(circuits, options)</code></td><td>Sends one circuit or several, as one <code>Job</code>, <a href="#shots-points-and-signals">measured</a> as the <code>MeasLevel</code> and <code>MeasReturn</code> of the <code>RunOptions</code> say</td></tr>
 <tr><td><code>job.JobId</code>, <code>job.Status()</code></td><td>Its id, and how far it is: a <code>JobStatus</code></td></tr>
 <tr><td><code>job.Wait(timeout, cancellationToken)</code></td><td>The <code>JobStatus</code> once it has ended, or the <code>TimeSpan</code> is over</td></tr>
 <tr><td><code>job.Result(cancellationToken)</code></td><td>Waits for its end, and gives a <code>JobResult</code></td></tr>
+<tr><td><code>job.Data(cancellationToken)</code>, <code>job.SaveData(path, cancellationToken)</code></td><td>Waits for its end, and gives <a href="#the-data-of-a-job">all that it measured</a> as <code>JobData</code>, or saves it</td></tr>
 <tr><td><code>job.Cancel()</code></td><td>Asks the backend to cancel it</td></tr>
 <tr><td><code>result.Shots</code>, <code>result.GetCounts(circuit)</code></td><td>How many times each circuit was run, and what one of them measured</td></tr>
+<tr><td><code>result.GetMemory(circuit)</code></td><td>The bits of each shot, in the order they were run</td></tr>
+<tr><td><code>result.GetPoints(circuit)</code></td><td>At <code>MeasLevel.Kerneled</code> and <code>Raw</code>, the points of each measured bit, as <code>Complex</code> numbers</td></tr>
+<tr><td><code>JobData.Read(path)</code></td><td>The data of a job that <code>SaveData</code> saved</td></tr>
+<tr><td><code>data.Measurements()</code></td><td>Each <code>Measurement</code>: its <code>Circuit</code>, <code>Qubit</code>, <code>Clbit</code>, <code>Points()</code>, and the <code>Frequency</code> and <code>Start</code> of a signal</td></tr>
 </tbody>
 </table>
 </div>
@@ -6408,7 +6501,7 @@ public class Bell {
 }
 
 dependencies {
-    implementation("io.github.qrace-org:qrace:2027.1.0-rc.2")
+    implementation("io.github.qrace-org:qrace:2027.1.0-rc.3")
 }
 </code></pre>
 <p>Java asks that a program allows its packages to call a library of C, and warns of it from version 24 on, unless it is
@@ -6648,12 +6741,17 @@ measurement into it, shot by shot. <code>Counts.fromShots</code> counts them und
 <tr><td><code>provider.job(jobId)</code></td><td>A job that was sent before</td></tr>
 <tr><td><code>backend.name()</code>, <code>version()</code>, <code>description()</code>, <code>numQubits()</code>, <code>isOnline()</code>, <code>isSimulator()</code></td><td>What the server said of it</td></tr>
 <tr><td><code>backend.target()</code></td><td>Its gates and couplings, asked of the server</td></tr>
-<tr><td><code>backend.run(circuits, options)</code></td><td>Sends one circuit or several, as one <code>Job</code></td></tr>
+<tr><td><code>backend.run(circuits, options)</code></td><td>Sends one circuit or several, as one <code>Job</code>, <a href="#shots-points-and-signals">measured</a> as <code>withMeasLevel</code> and <code>withMeasReturn</code> of <code>RunOptions</code> say, by a <code>MeasLevel</code> and a <code>MeasReturnType</code></td></tr>
 <tr><td><code>job.jobId()</code>, <code>job.status()</code></td><td>Its id, and how far it is: a <code>JobStatus</code></td></tr>
 <tr><td><code>job.waitFor()</code>, <code>job.waitFor(timeout)</code></td><td>The <code>JobStatus</code> once it has ended, or the <code>Duration</code> is over</td></tr>
 <tr><td><code>job.result()</code></td><td>Waits for its end, and gives a <code>JobResult</code></td></tr>
+<tr><td><code>job.data()</code>, <code>job.saveData(path)</code></td><td>Waits for its end, and gives <a href="#the-data-of-a-job">all that it measured</a> as <code>JobData</code>, or saves it</td></tr>
 <tr><td><code>job.cancel()</code></td><td>Asks the backend to cancel it</td></tr>
 <tr><td><code>result.shots()</code>, <code>result.getCounts(circuit)</code></td><td>How many times each circuit was run, and what one of them measured</td></tr>
+<tr><td><code>result.getMemory(circuit)</code></td><td>The bits of each shot, in the order they were run</td></tr>
+<tr><td><code>result.getPoints(circuit)</code></td><td>At <code>MeasLevel.KERNELED</code> and <code>RAW</code>, the points of each measured bit, as <code>Complex</code> numbers</td></tr>
+<tr><td><code>JobData.read(path)</code></td><td>The data of a job that <code>saveData</code> saved</td></tr>
+<tr><td><code>data.measurements()</code></td><td>Each <code>Measurement</code>: its <code>circuit()</code>, <code>qubit()</code>, <code>clbit()</code>, <code>points()</code>, and the <code>frequency()</code> and <code>start()</code> of a signal</td></tr>
 </tbody>
 </table>
 </div>
@@ -7029,13 +7127,18 @@ for (const auto&amp; [bits, count] : job.result().get_counts()) {
 <tr><td><code>provider.job(job_id)</code></td><td>A job that was sent before</td></tr>
 <tr><td><code>backend.name()</code>, <code>version()</code>, <code>description()</code>, <code>num_qubits()</code>, <code>is_online()</code>, <code>is_simulator()</code></td><td>What the server said of it</td></tr>
 <tr><td><code>backend.target()</code></td><td>Its gates and couplings, asked of the server</td></tr>
-<tr><td><code>backend.run(circuits, options)</code></td><td>Sends one circuit or a <code>std::vector</code> of them as one <code>Job</code>, 1024 shots each unless the <code>RunOptions</code> say otherwise</td></tr>
+<tr><td><code>backend.run(circuits, options)</code></td><td>Sends one circuit or a <code>std::vector</code> of them as one <code>Job</code>, 1024 shots each unless the <code>RunOptions</code> say otherwise, <a href="#shots-points-and-signals">measured</a> as their <code>meas_level</code> and <code>meas_return</code> say</td></tr>
 <tr><td><code>job.job_id()</code>, <code>job.status()</code></td><td>Its id, and how far it is: a <code>JobStatus</code></td></tr>
 <tr><td><code>is_final(status)</code></td><td>Whether a job of the status has ended</td></tr>
 <tr><td><code>job.wait()</code>, <code>job.wait(timeout)</code></td><td>The <code>JobStatus</code> once it has ended, or the <code>std::chrono</code> duration is over</td></tr>
 <tr><td><code>job.result()</code></td><td>Waits for its end, and gives a <code>JobResult</code></td></tr>
+<tr><td><code>job.data()</code>, <code>job.save_data(path)</code></td><td>Waits for its end, and gives <a href="#the-data-of-a-job">all that it measured</a> as <code>JobData</code>, or saves it</td></tr>
 <tr><td><code>job.cancel()</code></td><td>Asks the backend to cancel it</td></tr>
 <tr><td><code>result.shots()</code>, <code>result.get_counts(circuit = 0)</code></td><td>How many times each circuit was run, and what one of them measured</td></tr>
+<tr><td><code>result.get_memory(circuit = 0)</code></td><td>The bits of each shot, in the order they were run</td></tr>
+<tr><td><code>result.get_points(circuit = 0)</code></td><td>At measurement levels 1 and 0, the points of each measured bit, as <code>std::complex&lt;double&gt;</code> numbers</td></tr>
+<tr><td><code>JobData::read(path)</code></td><td>The data of a job that <code>save_data</code> saved</td></tr>
+<tr><td><code>data.measurements()</code></td><td>Each <code>Measurement</code>: its <code>circuit()</code>, <code>qubit()</code>, <code>clbit()</code>, <code>points()</code>, and the <code>frequency()</code> and <code>start()</code> of a signal</td></tr>
 </tbody>
 </table>
 </div>
@@ -7356,12 +7459,17 @@ print(try await job.result().getCounts())
 <tr><td><code>provider.job(jobId)</code></td><td>A job that was sent before</td></tr>
 <tr><td><code>backend.name</code>, <code>version</code>, <code>description</code>, <code>numQubits</code>, <code>isOnline</code>, <code>isSimulator</code></td><td>What the server said of it</td></tr>
 <tr><td><code>backend.target()</code></td><td>Its gates and couplings, asked of the server</td></tr>
-<tr><td><code>backend.run(circuits, options: RunOptions(shots: 1024))</code></td><td>Sends one circuit or several, as one <code>Job</code></td></tr>
+<tr><td><code>backend.run(circuits, options: RunOptions(shots: 1024, measLevel: .classified, measReturn: nil))</code></td><td>Sends one circuit or several, as one <code>Job</code>, <a href="#shots-points-and-signals">measured</a> as <code>MeasLevel</code> and <code>MeasReturnType</code> say</td></tr>
 <tr><td><code>job.jobId</code>, <code>job.status()</code></td><td>Its id, and how far it is: a <code>JobStatus</code></td></tr>
 <tr><td><code>job.wait(timeout:)</code></td><td>The <code>JobStatus</code> once it has ended, or the <code>Duration</code> is over</td></tr>
 <tr><td><code>job.result()</code></td><td>Waits for its end, and gives a <code>JobResult</code></td></tr>
+<tr><td><code>job.data()</code>, <code>job.saveData(path)</code></td><td>Waits for its end, and gives <a href="#the-data-of-a-job">all that it measured</a> as <code>JobData</code>, or saves it</td></tr>
 <tr><td><code>job.cancel()</code></td><td>Asks the backend to cancel it</td></tr>
 <tr><td><code>result.shots</code>, <code>result.getCounts(circuit:)</code></td><td>How many times each circuit was run, and what one of them measured</td></tr>
+<tr><td><code>result.getMemory(circuit:)</code></td><td>The bits of each shot, in the order they were run</td></tr>
+<tr><td><code>result.getPoints(circuit:)</code></td><td>At measurement levels 1 and 0, the points of each measured bit, as <code>Complex</code> numbers</td></tr>
+<tr><td><code>JobData.read(path)</code></td><td>The data of a job that <code>saveData</code> saved</td></tr>
+<tr><td><code>data.measurements</code></td><td>Each <code>JobData.Measurement</code>: its <code>circuit</code>, <code>qubit</code>, <code>clbit</code>, <code>points()</code>, and the <code>frequency</code> and <code>start</code> of a signal</td></tr>
 </tbody>
 </table>
 </div>
@@ -7617,12 +7725,17 @@ print(job.result().get_counts())
 <tr><td><code>provider.job(job_id)</code></td><td>A job that was sent before</td></tr>
 <tr><td><code>backend.name</code>, <code>version</code>, <code>description</code>, <code>num_qubits</code>, <code>is_online</code>, <code>is_simulator</code></td><td>What the server said of it</td></tr>
 <tr><td><code>backend.target()</code></td><td>Its gates and couplings, asked of the server</td></tr>
-<tr><td><code>backend.run(circuits, shots=1024)</code></td><td>Sends one circuit or a list of them, as one <code>Job</code></td></tr>
+<tr><td><code>backend.run(circuits, shots=1024, meas_level=2, meas_return=None)</code></td><td>Sends one circuit or a list of them, as one <code>Job</code>, <a href="#shots-points-and-signals">measured</a> as <code>MeasLevel</code> and <code>MeasReturnType</code> say, or as <code>1</code> and <code>"avg"</code></td></tr>
 <tr><td><code>job.job_id</code>, <code>job.status()</code></td><td>Its id, and how far it is: a <code>JobStatus</code></td></tr>
 <tr><td><code>job.wait(timeout=None)</code></td><td>The <code>JobStatus</code> once it has ended, or <code>timeout</code> seconds are over</td></tr>
 <tr><td><code>job.result()</code></td><td>Waits for its end, and gives a <code>JobResult</code></td></tr>
+<tr><td><code>job.data()</code>, <code>job.save_data(path)</code></td><td>Waits for its end, and gives <a href="#the-data-of-a-job">all that it measured</a> as <code>JobData</code>, or saves it</td></tr>
 <tr><td><code>job.cancel()</code></td><td>Asks the backend to cancel it</td></tr>
 <tr><td><code>result.shots</code>, <code>result.get_counts(circuit=0)</code></td><td>How many times each circuit was run, and what one of them measured</td></tr>
+<tr><td><code>result.get_memory(circuit=0)</code></td><td>The bits of each shot, in the order they were run</td></tr>
+<tr><td><code>result.get_points(circuit=0)</code></td><td>At measurement levels 1 and 0, the points of each measured bit, as <code>complex</code> numbers</td></tr>
+<tr><td><code>JobData.read(path)</code></td><td>The data of a job that <code>save_data</code> saved</td></tr>
+<tr><td><code>data.measurements</code></td><td>Each <code>Measurement</code>: its <code>circuit</code>, <code>qubit</code>, <code>clbit</code>, <code>points()</code>, and the <code>frequency</code> and <code>start</code> of a signal</td></tr>
 </tbody>
 </table>
 </div>
@@ -7871,13 +7984,18 @@ puts job.result.get_counts
 <tr><td><code>provider.job(job_id)</code></td><td>A job that was sent before</td></tr>
 <tr><td><code>backend.name</code>, <code>version</code>, <code>description</code>, <code>num_qubits</code>, <code>online?</code>, <code>simulator?</code></td><td>What the server said of it</td></tr>
 <tr><td><code>backend.target</code></td><td>Its gates and couplings, asked of the server</td></tr>
-<tr><td><code>backend.run(circuits, shots: 1024)</code></td><td>Sends one circuit or an Array of them, as one job</td></tr>
+<tr><td><code>backend.run(circuits, shots: 1024, meas_level: 2, meas_return: nil)</code></td><td>Sends one circuit or an Array of them, as one job, <a href="#shots-points-and-signals">measured</a> at level <code>2</code>, <code>1</code> or <code>0</code>, with a <code>meas_return</code> of <code>:single</code> or <code>:avg</code></td></tr>
 <tr><td><code>job.job_id</code>, <code>job.status</code></td><td>Its id, and how far it is: <code>:queued</code>, <code>:running</code>, <code>:done</code>, <code>:cancelled</code> or <code>:failed</code></td></tr>
 <tr><td><code>Qrace::JobStatus.final?(status)</code></td><td>Whether a job of the status has ended</td></tr>
 <tr><td><code>job.wait(timeout: nil)</code></td><td>The status once it has ended, or <code>timeout</code> seconds are over</td></tr>
 <tr><td><code>job.result</code></td><td>Waits for its end, and gives a <code>JobResult</code></td></tr>
+<tr><td><code>job.data</code>, <code>job.save_data(path)</code></td><td>Waits for its end, and gives <a href="#the-data-of-a-job">all that it measured</a> as <code>JobData</code>, or saves it</td></tr>
 <tr><td><code>job.cancel</code></td><td>Asks the backend to cancel it</td></tr>
 <tr><td><code>result.shots</code>, <code>result.get_counts(circuit = 0)</code></td><td>How many times each circuit was run, and what one of them measured</td></tr>
+<tr><td><code>result.get_memory(circuit = 0)</code></td><td>The bits of each shot, in the order they were run</td></tr>
+<tr><td><code>result.get_points(circuit = 0)</code></td><td>At measurement levels 1 and 0, the points of each measured bit, as <code>Complex</code> numbers</td></tr>
+<tr><td><code>Qrace::JobData.read(path)</code></td><td>The data of a job that <code>save_data</code> saved</td></tr>
+<tr><td><code>data.measurements</code></td><td>Each <code>Measurement</code>: its <code>circuit</code>, <code>qubit</code>, <code>clbit</code>, <code>points</code>, and the <code>frequency</code> and <code>start</code> of a signal</td></tr>
 </tbody>
 </table>
 </div>
@@ -8170,12 +8288,17 @@ Future&lt;void&gt; main() async {
 <tr><td><code>provider.job(jobId)</code></td><td>A job that was sent before</td></tr>
 <tr><td><code>backend.name</code>, <code>version</code>, <code>description</code>, <code>numQubits</code>, <code>isOnline</code>, <code>isSimulator</code></td><td>What the server said of it</td></tr>
 <tr><td><code>backend.target()</code></td><td>Its gates and couplings, asked of the server</td></tr>
-<tr><td><code>backend.run(circuit, shots: 1024)</code>, <code>backend.runAll(circuits, shots: 1024)</code></td><td>Sends one circuit or several, as one <code>Job</code></td></tr>
+<tr><td><code>backend.run(circuit, shots: 1024)</code>, <code>backend.runAll(circuits, shots: 1024)</code></td><td>Sends one circuit or several, as one <code>Job</code>, <a href="#shots-points-and-signals">measured</a> as <code>measLevel: MeasLevel.kerneled</code> and <code>measReturn: MeasReturnType.average</code> say</td></tr>
 <tr><td><code>job.jobId</code>, <code>job.status()</code></td><td>Its id, and how far it is: a <code>JobStatus</code></td></tr>
 <tr><td><code>job.wait(timeout: timeout)</code></td><td>The <code>JobStatus</code> once it has ended, or the <code>Duration</code> is over</td></tr>
 <tr><td><code>job.result()</code></td><td>Waits for its end, and gives a <code>JobResult</code></td></tr>
+<tr><td><code>job.data()</code>, <code>job.saveData(path)</code></td><td>Waits for its end, and gives <a href="#the-data-of-a-job">all that it measured</a> as <code>JobData</code>, or saves it</td></tr>
 <tr><td><code>job.cancel()</code></td><td>Asks the backend to cancel it</td></tr>
 <tr><td><code>result.shots</code>, <code>result.getCounts(circuit)</code></td><td>How many times each circuit was run, and what one of them measured</td></tr>
+<tr><td><code>result.getMemory(circuit)</code></td><td>The bits of each shot, in the order they were run</td></tr>
+<tr><td><code>result.getPoints(circuit)</code></td><td>At <code>MeasLevel.kerneled</code> and <code>raw</code>, the points of each measured bit, as <code>Complex</code> numbers</td></tr>
+<tr><td><code>JobData.read(path)</code></td><td>The data of a job that <code>saveData</code> saved</td></tr>
+<tr><td><code>data.measurements</code></td><td>Each <code>Measurement</code>: its <code>circuit</code>, <code>qubit</code>, <code>clbit</code>, <code>points()</code>, and the <code>frequency</code> and <code>start</code> of a signal</td></tr>
 </tbody>
 </table>
 </div>
@@ -8434,13 +8557,18 @@ job$result()$get_counts()
 <tr><td><code>provider$job(job_id)</code></td><td>A job that was sent before</td></tr>
 <tr><td><code>backend$name</code>, <code>version</code>, <code>description</code>, <code>num_qubits</code>, <code>is_online</code>, <code>is_simulator</code></td><td>What the server said of it</td></tr>
 <tr><td><code>backend$target()</code></td><td>Its gates and couplings, asked of the server</td></tr>
-<tr><td><code>backend$run(circuits, shots = 1024)</code></td><td>Sends one circuit or a list of them, as one job</td></tr>
+<tr><td><code>backend$run(circuits, shots = 1024, meas_level = 2, meas_return = NULL)</code></td><td>Sends one circuit or a list of them, as one job, <a href="#shots-points-and-signals">measured</a> at level <code>2</code>, <code>1</code> or <code>0</code>, with a <code>meas_return</code> of <code>"single"</code> or <code>"avg"</code></td></tr>
 <tr><td><code>job$job_id</code>, <code>job$status()</code></td><td>Its id, and how far it is: <code>"queued"</code>, <code>"running"</code>, <code>"done"</code>, <code>"cancelled"</code> or <code>"failed"</code></td></tr>
 <tr><td><code>is_final_status(status)</code></td><td>Whether a job of the status has ended</td></tr>
 <tr><td><code>job$wait(timeout = NULL)</code></td><td>The status once it has ended, or <code>timeout</code> seconds are over</td></tr>
 <tr><td><code>job$result()</code></td><td>Waits for its end, and gives its result</td></tr>
+<tr><td><code>job$data()</code>, <code>job$save_data(file)</code></td><td>Waits for its end, and gives <a href="#the-data-of-a-job">all that it measured</a>, or saves it</td></tr>
 <tr><td><code>job$cancel()</code></td><td>Asks the backend to cancel it</td></tr>
 <tr><td><code>result$shots</code>, <code>result$get_counts(circuit = 1)</code></td><td>How many times each circuit was run, and what one of them measured</td></tr>
+<tr><td><code>result$get_memory(circuit = 1)</code></td><td>The bits of each shot, in the order they were run</td></tr>
+<tr><td><code>result$get_points(circuit = 1)</code></td><td>At measurement levels 1 and 0, a list of the points of each measured bit, as complex vectors</td></tr>
+<tr><td><code>read_job_data(file)</code></td><td>The data of a job that <code>save_data</code> saved</td></tr>
+<tr><td><code>data$measurements</code></td><td>Each measurement: its <code>circuit</code>, from 1, <code>qubit</code>, <code>clbit</code>, <code>points()</code>, and the <code>frequency</code> and <code>start</code> of a signal</td></tr>
 </tbody>
 </table>
 </div>
@@ -9008,7 +9136,11 @@ result, err := job.Result(ctx)
 if err != nil {
 	log.Fatal(err)
 }
-fmt.Println(result.GetCounts())
+counts, err := result.GetCounts()
+if err != nil {
+	log.Fatal(err)
+}
+fmt.Println(counts)
 </code></pre>
 <div class="table-wrapper">
 <table>
@@ -9023,16 +9155,21 @@ fmt.Println(result.GetCounts())
 <tr><td><code>provider.Job(jobID)</code></td><td>A job that was sent before</td></tr>
 <tr><td><code>backend.Name</code>, <code>Version</code>, <code>Description</code>, <code>NumQubits</code>, <code>IsOnline</code>, <code>IsSimulator</code></td><td>What the server said of it</td></tr>
 <tr><td><code>backend.Target()</code></td><td>Its gates and couplings, asked of the server</td></tr>
-<tr><td><code>backend.Run(circuits, options)</code></td><td>Sends circuits as one <code>Job</code>, 1024 shots each unless the <code>RunOptions</code> say otherwise</td></tr>
+<tr><td><code>backend.Run(circuits, options)</code></td><td>Sends circuits as one <code>Job</code>, 1024 shots each unless the <code>RunOptions</code> say otherwise, <a href="#shots-points-and-signals">measured</a> as their <code>MeasLevel</code> and <code>MeasReturn</code> say</td></tr>
 <tr><td><code>job.JobID()</code>, <code>job.Status()</code></td><td>Its id, and how far it is: a <code>JobStatus</code>, which <code>IsFinal()</code> once it has ended</td></tr>
 <tr><td><code>job.Wait(ctx, options)</code></td><td>The <code>JobStatus</code> once it has ended, or the <code>Timeout</code> of the <code>WaitOptions</code> is over</td></tr>
 <tr><td><code>job.Result(ctx)</code></td><td>Waits for its end, and gives a <code>JobResult</code></td></tr>
+<tr><td><code>job.Data(ctx)</code>, <code>job.SaveData(ctx, path)</code></td><td>Waits for its end, and gives <a href="#the-data-of-a-job">all that it measured</a> as <code>JobData</code>, or saves it</td></tr>
 <tr><td><code>job.Cancel()</code></td><td>Asks the backend to cancel it</td></tr>
 <tr><td><code>result.Shots</code>, <code>result.GetCounts(circuit...)</code></td><td>How many times each circuit was run, and what one of them measured: the first unless named</td></tr>
+<tr><td><code>result.GetMemory(circuit...)</code></td><td>The bits of each shot, in the order they were run</td></tr>
+<tr><td><code>result.GetPoints(circuit...)</code></td><td>At measurement levels 1 and 0, the points of each measured bit, as <code>complex128</code> numbers</td></tr>
+<tr><td><code>ReadJobData(path)</code></td><td>The data of a job that <code>SaveData</code> saved</td></tr>
+<tr><td><code>data.Measurements</code></td><td>Each <code>Measurement</code>: its <code>Circuit</code>, <code>Qubit</code>, <code>Clbit</code>, <code>Points()</code>, and the <code>Frequency</code> and <code>Start</code> of a signal</td></tr>
 </tbody>
 </table>
 </div>
-<p>A context that is done ends <code>Wait</code> and <code>Result</code>, which return its error, and the job goes on.</p>
+<p>A context that is done ends <code>Wait</code>, <code>Result</code>, <code>Data</code> and <code>SaveData</code>, which return its error, and the job goes on.</p>
 <h2 id="errors-10"><a class="header" href="#errors-10">Errors</a></h2>
 <p>What the library refuses is an <code>*Error</code>:</p>
 <pre><code class="language-go">package main
@@ -9235,6 +9372,7 @@ listed above it:</p>
 <tr><th>Folder</th><th>Crate</th><th>Does</th><th>Knows nothing of</th></tr>
 </thead>
 <tbody>
+<tr><td><code>libs/dataset</code></td><td><code>qrace-control-dataset</code></td><td>Measured values over named axes, in files that numpy reads</td><td>Everything else</td></tr>
 <tr><td><code>libs/error</code></td><td><code>qrace-control-error</code></td><td>The error type every crate returns</td><td>Everything else</td></tr>
 <tr><td><code>libs/gates</code></td><td><code>qrace-control-gates</code></td><td>The matrices of gates on one and two qubits, and the gates a matrix is taken apart into</td><td>Everything else</td></tr>
 <tr><td><code>libs/timeouts</code></td><td><code>qrace-control-timeouts</code></td><td>The timeouts of a connection, which hold though signals interrupt a wait</td><td>Everything else</td></tr>
@@ -12848,6 +12986,55 @@ pseudo-terminal and <code>TcpRackEmulator::start</code> one on a socket, and
 32-bit words: a command and which of its two DACs in the first byte, then a span, or an 18-bit code
 left-aligned in three bytes.</p>
 <div style="break-before: page; page-break-before: always;"></div>
+<h1 id="datasets"><a class="header" href="#datasets">Datasets</a></h1>
+<p>A dataset is measured values over named axes. The tuner keeps what its nodes measure in one, and a backend what a job
+measured. In Rust it is <code>qrace_control::dataset::Dataset</code>. On disk it is a few files that any language reads, in a folder
+or in one <code>.npz</code> file, which is a zip archive of them:</p>
+<pre><code class="language-text">dataset.json    the attributes, and each axis and variable by name
+frequency.npy   an axis: float64, one dimension
+q0.npy          a variable: complex128 or float64, one dimension per axis it is over, in C order
+</code></pre>
+<p><code>dataset.json</code>:</p>
+<pre><code class="language-json">{
+  "attributes": {"name": "resonator_spectroscopy"},
+  "axes": {
+    "frequency": {"attributes": {"unit": "Hz"}}
+  },
+  "variables": {
+    "q0": {"axes": ["frequency"], "attributes": {"qubit": "q06"}}
+  }
+}
+</code></pre>
+<ul>
+<li>Each name is a file name: letters, digits, <code>_</code>, <code>-</code> and <code>.</code>, not first. An axis and a variable never share one.</li>
+<li><code>attributes</code> hold any JSON, and may be left out.</li>
+<li>A variable has as many values as its axes have points together; the last axis varies fastest. One over no axis holds one
+value.</li>
+</ul>
+<h2 id="reading-one"><a class="header" href="#reading-one">Reading one</a></h2>
+<p>numpy opens either form:</p>
+<pre><code class="language-python">import json, numpy as np
+
+file = np.load("dataset.npz")
+s21, frequencies = file["q0"], file["frequency"]
+description = json.loads(file["dataset.json"])
+
+s21 = np.load("dataset/q0.npy")  # from a folder
+</code></pre>
+<p>In Rust:</p>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use qrace_control::dataset;
+
+let recorded = dataset::read_npz(Path::new("dataset.npz"))?;
+dataset::write(&amp;recorded, Path::new("folder"))?;
+<span class="boring">}</span></code></pre>
+<p><code>read</code> and <code>write</code> are for a folder, <code>read_npz</code> and <code>write_npz</code> for one file, and <code>from_npz</code> and <code>to_npz</code> for its bytes. All
+refuse numbers that are not float64 or complex128, an array in Fortran order, and a shape that is not its axes’.</p>
+<h2 id="why-not-hdf5"><a class="header" href="#why-not-hdf5">Why not HDF5</a></h2>
+<p>Reading HDF5 needs its C library, which every package in every language would have to carry. <code>.npy</code> files need nothing, and
+most languages have a small library that reads them.</p>
+<div style="break-before: page; page-break-before: always;"></div>
 <h1 id="twin"><a class="header" href="#twin">Twin</a></h1>
 <p><code>qrace-twin</code> puts a chip behind emulated Qblox clusters and SPI racks, for tests. A program
 connects to them as to real ones; what it measures is what the chip’s physics gives. A calibration can then be
@@ -14719,7 +14906,7 @@ scripts/build-libraries.sh   # the library and its twin
 }
 
 dependencies {
-    implementation("io.github.qrace-org:qrace-control:2027.1.0-rc.2")
+    implementation("io.github.qrace-org:qrace-control:2027.1.0-rc.3")
 }
 </code></pre>
 <p>It runs on Linux with glibc 2.34 or later (x86_64 or arm64) and on macOS (arm64). Java asks that a program allows its
@@ -16104,7 +16291,7 @@ cluster, and a chip and a wiring of the twin. Free it once none of them uses it.
 <tr><td><code>qrace_control_last_error_line()</code>, <code>qrace_control_last_error_column()</code></td><td>Where in a program that failure is, or 0.</td></tr>
 <tr><td><code>qrace_control_last_error_detail()</code></td><td>What that failure <a href="#what-a-program-is-refused-for">refuses a program for</a>, JSON, or null. The library owns it.</td></tr>
 <tr><td><code>qrace_control_free_string(text)</code></td><td>Frees a string the library returned.</td></tr>
-<tr><td><code>qrace_control_get_version(&amp;version)</code></td><td>The version of the library that is loaded, as <code>2027.1.0-rc.2</code>, which may be another than the one a program was built with.</td></tr>
+<tr><td><code>qrace_control_get_version(&amp;version)</code></td><td>The version of the library that is loaded, as <code>2027.1.0-rc.3</code>, which may be another than the one a program was built with.</td></tr>
 </tbody>
 </table>
 </div>
@@ -16150,7 +16337,7 @@ with its count. A number that may be left out is a pointer, null if it is.</p>
 <tr><td><code>qrace_twin_start(chip, wiring, options, &amp;twin)</code></td><td>Starts a twin of a chip and a wiring, which must fit each other. <code>options</code> is null or a <code>QraceTwinOptions</code>: <code>cluster</code> (null for <code>"cluster"</code>), <code>port</code> (0 for a free one), <code>seed</code> (null for the chip’s), <code>modules</code> and <code>module_count</code> (an array of <code>QraceTwinModule</code>, a <code>slot</code> and a <code>QraceTwinModuleType</code>), <code>idn</code> (null for the default), and <code>other_clusters</code> and <code>other_cluster_count</code> (an array of <code>QraceTwinCluster</code>, a <code>name</code>, a <code>port</code> and <code>modules</code> as above, for <a href="#several-clusters">a twin of several</a>).</td></tr>
 <tr><td><code>qrace_twin_get_addresses(twin, &amp;addresses)</code></td><td>Where it listens, as a <code>QraceTwinAddresses</code>: <code>cluster</code>, <code>HOST:PORT</code>, and <code>rack_count</code> of <code>racks</code>, each a <code>QraceTwinRack</code> of a <code>name</code> and an <code>address</code>, <code>socket://HOST:PORT</code>, and <code>other_cluster_count</code> of <code>other_clusters</code>, each a <code>name</code> and an <code>address</code>. Valid until the twin is stopped.</td></tr>
 <tr><td><code>qrace_twin_stop(twin)</code></td><td>Stops its instruments and frees the handle. Accepts null.</td></tr>
-<tr><td><code>qrace_twin_get_version(&amp;version)</code></td><td>The version of the twin’s library that is loaded, as <code>2027.1.0-rc.2</code>.</td></tr>
+<tr><td><code>qrace_twin_get_version(&amp;version)</code></td><td>The version of the twin’s library that is loaded, as <code>2027.1.0-rc.3</code>.</td></tr>
 </tbody>
 </table>
 </div>
@@ -16993,7 +17180,7 @@ that a build would have to carry.</li>
 <tr><th>Crate</th><th>Folder</th><th>Does</th><th>Knows nothing of</th></tr>
 </thead>
 <tbody>
-<tr><td><code>qrace-tuner-fit</code></td><td><code>crates/libs/fit</code></td><td>Datasets, models, least squares, discriminant analysis</td><td>Nodes, instruments, qrace-control</td></tr>
+<tr><td><code>qrace-tuner-fit</code></td><td><code>crates/libs/fit</code></td><td>Models, least squares, discriminant analysis, and qrace-control’s datasets</td><td>Nodes, instruments</td></tr>
 <tr><td><code>qrace-tuner</code></td><td><code>crates/tuner</code></td><td>The public Rust API: the session, the device state and its file, the nodes, the graph, running and analysing</td><td>The C ABI</td></tr>
 <tr><td><code>qrace-tuner-ffi</code></td><td><code>crates/interface/c</code></td><td>The C ABI and its generated header</td><td></td></tr>
 </tbody>
@@ -17497,7 +17684,7 @@ duration the instrument cannot play, such as a reset of a second, is its <code>I
 <tbody>
 <tr><td><code>results.json</code></td><td>The device state after the last node.</td></tr>
 <tr><td><code>device.inc</code></td><td>The device file of the device as calibrated after the last node, for a program of the caller’s.</td></tr>
-<tr><td><code>&lt;node&gt;/</code></td><td>The node’s <a href="#datasets-1">dataset</a>, and <code>device.inc</code>, the device file its program included.</td></tr>
+<tr><td><code>&lt;node&gt;/</code></td><td>The node’s <a href="#datasets-2">dataset</a>, and <code>device.inc</code>, the device file its program included.</td></tr>
 </tbody>
 </table>
 </div>
@@ -17736,7 +17923,7 @@ with <code>qrace_tuner_run_free</code>.</p>
 <code>value</code>, and its standard <code>error</code> where <code>has_error</code> is true. Fits are freed with <code>qrace_tuner_fits_free</code>. A
 list, such as a coupler’s crossings, is a fit <code>name[]</code>, its length, and a fit <code>name[i]</code> of each item:
 <code>control_qubit_crossing_points[]</code>, <code>control_qubit_crossing_points[0]</code>.</p>
-<h3 id="datasets"><a class="header" href="#datasets">Datasets</a></h3>
+<h3 id="datasets-1"><a class="header" href="#datasets-1">Datasets</a></h3>
 <p>A dataset, <code>QraceTunerDataset</code>, is what a node measured, from a run or read from the folder a session with an
 <code>output</code> recorded it in. <code>qrace_tuner_dataset_get_attributes</code> gives its attributes as a JSON object;
 <code>qrace_tuner_dataset_get_axis_count</code> and <code>qrace_tuner_dataset_get_axis</code> fill a <code>QraceTunerAxis</code>, its name, values
@@ -18408,7 +18595,7 @@ scripts/build-library.sh   # for the system this runs on
 }
 
 dependencies {
-    implementation("io.github.qrace-org:qrace-tuner:2027.1.0-rc.2")
+    implementation("io.github.qrace-org:qrace-tuner:2027.1.0-rc.3")
 }
 </code></pre>
 <p>Run a program with <code>--enable-native-access=ALL-UNNAMED</code>, or with <code>qrace.tuner</code> in its place where the package is a
@@ -18919,7 +19106,7 @@ print(fits["frequency"]!.value)
 which it is, as <code>.connection</code>, <code>.timeout</code>, <code>.invalidInput</code> or <code>.analysisFailed</code>. A file that cannot be opened is the error
 of Foundation.</p>
 <div style="break-before: page; page-break-before: always;"></div>
-<h1 id="datasets-1"><a class="header" href="#datasets-1">Datasets</a></h1>
+<h1 id="datasets-2"><a class="header" href="#datasets-2">Datasets</a></h1>
 <p>A dataset is what a node measured: variables over named axes, one axis for each sweep, and for a node that
 keeps each shot, a last axis <code>shots&lt;qubit&gt;</code>, numbered from 0. It is a plain
 struct, <code>qrace_tuner::fit::Dataset</code>, and on disk a folder any language reads.</p>
@@ -18939,12 +19126,6 @@ struct, <code>qrace_tuner::fit::Dataset</code>, and on disk a folder any languag
   }
 }
 </code></pre>
-<ul>
-<li>Each name is a file name: letters, digits, <code>_</code>, <code>-</code> and <code>.</code>, not first. An axis and a variable never share
-one.</li>
-<li><code>attributes</code> hold any JSON, and may be left out.</li>
-<li>A variable has as many values as its axes have points together; the last axis varies fastest.</li>
-</ul>
 <p>numpy reads each file as it is:</p>
 <pre><code class="language-python">import json, numpy as np
 
@@ -18961,11 +19142,10 @@ let recorded = dataset::read(Path::new("dataset"))?;
 dataset::write(&amp;recorded, Path::new("copy"))?;
 <span class="boring">}</span></code></pre>
 <p><code>read</code> refuses a file that is not float64 or complex128, an array in Fortran order, and a shape that is not
-its axes’. <code>write</code> checks the dataset before it writes a file.</p>
-<h2 id="why-not-hdf5"><a class="header" href="#why-not-hdf5">Why not HDF5</a></h2>
-<p>tergite-tuner writes HDF5 through xarray. Reading it needs the HDF5 C library, which every build of this
-library would have to carry; <code>.npy</code> files need nothing. tergite-tuner’s recorded datasets are converted by
-<code>scripts/convert_tergite_datasets.py</code>, as <a href="#contributing-to-qrace-tuner">Contributing</a> says.</p>
+its axes’. <code>write</code> checks the dataset before it writes a file. The rest of the format, and how to keep a dataset in
+one file, is in <a href="#datasets">qrace-control’s reference</a>.</p>
+<p>tergite-tuner’s recorded datasets, which are HDF5, are converted by <code>scripts/convert_tergite_datasets.py</code>, as
+<a href="#contributing-to-qrace-tuner">Contributing</a> says.</p>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="fitting"><a class="header" href="#fitting">Fitting</a></h1>
 <p><code>qrace-tuner-fit</code> is the part of lmfit the nodes use, and knows nothing of nodes or instruments.</p>
@@ -21100,7 +21280,7 @@ several: <a href="#serve-several-devices-from-one-process">deployment.md</a>.</p
 <code>alembic_version</code>, as the Python backend did, so a database it left is taken over as it is.
 <code>crates/libs/db/tests/migrations.rs</code> checks the resulting schema. On SQLite the database runs in WAL mode, so it wants a local disk.</p>
 <p><strong>Files</strong>, under <code>&lt;QRACE_BACKEND_STORAGE_ROOT&gt;/&lt;device&gt;/</code>: each job’s upload, preprocessed experiments,
-results (as HDF5) and experiment folder in the executor’s data, kept until the job is deleted
+<a href="#the-results-file">results file</a> and experiment folder in the executor’s data, kept until the job is deleted
 or expires; the rest of the executor’s data and its lock, the workers’ wake-up port files and
 the job supervisor log, rotated as <code>QRACE_BACKEND_JOB_SUPERVISOR_LOG_MAX_BYTES</code> and
 <code>QRACE_BACKEND_JOB_SUPERVISOR_LOG_BACKUP_COUNT</code> say.</p>
@@ -21201,7 +21381,7 @@ sudo tail -f /usr/local/var/log/qrace-backend/lab1.log
 <p>The deb runs on Ubuntu 22.04, Debian 12 and later.</p>
 <h2 id="build-from-source"><a class="header" href="#build-from-source">Build from source</a></h2>
 <p>Without the packages, build the <code>qrace-backend</code> binary with <a href="https://rustup.rs">Rust</a> (the version
-<code>Cargo.toml</code> names, or newer), a C compiler and <a href="https://cmake.org">cmake</a>, which builds HDF5.
+<code>Cargo.toml</code> names, or newer) and a C compiler.
 This runs the backend in the foreground, not as a service.</p>
 <pre><code class="language-shell">cargo install --locked \
   --git https://github.com/qrace-org/qrace --tag v&lt;version&gt; qrace-backend
@@ -21698,7 +21878,7 @@ Interactive docs are at <code>/docs</code>.
 <tr><td><code>/users</code>, <code>/users/{user_id}</code></td><td>MSS admin</td><td>create, list; <code>DELETE /users/{user_id}</code> erases the user: deletes them and their bookings that have not ended, keeps their ended bookings and jobs without them, and cancels their jobs that have not ended. It answers while the device is offline, and succeeds for an unknown user, so that MSS can retry it</td></tr>
 <tr><td><code>/bookings</code></td><td>MSS</td><td>create, list, <code>/{booking_id}/cancel</code>, <code>/config</code></td></tr>
 <tr><td><code>/jobs</code></td><td>job token, MSS or client</td><td><code>POST</code> uploads (token or client); <code>GET</code> lists, <code>GET</code>/<code>DELETE /{job_id}</code> (MSS or client); <code>/{job_id}/cancel</code> (any)</td></tr>
-<tr><td><code>/logfiles/{job_id}</code></td><td>job token or client</td><td>the job’s results, as HDF5</td></tr>
+<tr><td><code>/logfiles/{job_id}</code></td><td>job token or client</td><td>the job’s <a href="#the-results-file">results file</a></td></tr>
 <tr><td><code>/recalibration</code></td><td>MSS admin</td><td><code>/init</code>, <code>/info</code>, <code>/cancel</code>, <code>/recipes</code>, <code>/recipes/{name}/run</code>, <code>/runs</code>, <code>/runs/{run_id}/cancel</code></td></tr>
 <tr><td><code>/switch</code></td><td>MSS admin, or MSS for <code>/status</code></td><td><code>/off</code>, <code>/on</code>, <code>/status</code></td></tr>
 </tbody>
@@ -22056,9 +22236,28 @@ classical register.</li>
 uploaded with <code>qrace-backend-circuits</code>, which starts no instrument or twin.</p>
 <h2 id="gate-level-jobs"><a class="header" href="#gate-level-jobs">Gate-level jobs</a></h2>
 <p>A job file’s <code>params</code> (<code>CircuitJobParams</code>, in <code>crates/libs/circuits/src/circuit.rs</code>) hold OpenQASM 3
-circuits, with <code>shots</code>, <code>meas_level</code> (1 or 2) and <code>meas_return</code>. Each circuit has a <code>name</code>, its
+circuits, with <code>shots</code>, <code>meas_level</code> and <code>meas_return</code>. Each circuit has a <code>name</code>, its
 <code>qasm</code> and, optionally, <code>num_clbits</code>: if given, it must match the classical bits the OpenQASM
 declares; if not, the circuit has those.</p>
+<p><code>meas_level</code> says how far the measurements are worked out:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th><code>meas_level</code></th><th>Result</th><th><code>meas_return</code></th></tr>
+</thead>
+<tbody>
+<tr><td>2, the default</td><td>the bits of each shot</td><td>always <code>single</code></td></tr>
+<tr><td>1</td><td>an IQ point for each measured bit</td><td><code>single</code>, for each shot, or <code>avg</code>, for their mean</td></tr>
+<tr><td>0</td><td>the signal of each measured bit, a value each nanosecond</td><td>always <code>avg</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>At level 0 the signal is not mixed down. The results file gives the <code>frequency</code> it is still at, and the time from where the
+phase of that frequency is zero to the first value, as <code>start</code>: integrated with them, it gives the IQ point of level 1. A
+readout module records one trace at a time, of at most 16,384 ns, so a circuit runs once for each of its measurements, and
+its duration is that many times as long. A job records at most 256 traces.</p>
+<p>Today’s tergite-frontend takes the results of levels 1 and 2 only: a job of level 0 sent through it runs, but is never
+shown as finished. One of a <a href="#registered-clients">registered client</a> is.</p>
 <p>Each circuit goes to qrace-control as it was written, with a device configuration built from the
 device’s calibration (<code>configuration.rs</code>). Circuit qubit <code>i</code> is the device’s <code>i</code>-th
 qubit, by the number in its id. See <a href="#how-circuits-run">how_circuits_run.md</a> for the timing
@@ -22168,6 +22367,28 @@ its compiled shot’s, times the shots.</p>
 and reads the acquisitions, which are saved as a variable per channel, its points by
 repetition, or their mean.</p>
 <p>A readout module with no input wired reads through its first input.</p>
+<h2 id="the-results-file"><a class="header" href="#the-results-file">The results file</a></h2>
+<p>Each job leaves one file with every point it measured, which its user downloads with <code>GET /logfiles/{job_id}</code>. It is a
+<a href="#datasets">dataset</a> in the <code>.npz</code> format, so numpy opens it:</p>
+<pre><code class="language-python">import numpy as np
+
+results = np.load("job.npz")
+points = results["circuit0_measurement1"]  # the second measurement of the job's first circuit
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Variable or axis</th><th>Holds</th></tr>
+</thead>
+<tbody>
+<tr><td><code>circuit0_measurement1</code></td><td>a complex IQ point for each shot, or their mean with a <code>meas_return</code> of <code>avg</code></td></tr>
+<tr><td><code>shot</code></td><td>the numbers of the shots</td></tr>
+<tr><td><code>time_1000ns</code></td><td>the times in seconds of a trace of that length, at a <code>meas_level</code> of 0</td></tr>
+</tbody>
+</table>
+</div>
+<p>A variable’s attributes name its <code>circuit</code>, <code>qubit</code> and <code>clbit</code>, and the <code>frequency</code> in Hz and the <code>start</code> in seconds of a trace. The file’s own are the job’s <code>job_id</code>, <code>tuid</code>,
+<code>meas_level</code>, <code>meas_return</code> and <code>shots</code>, and its <code>circuits</code>, each with its measurements as pairs of a qubit and a bit.</p>
 <h2 id="simulated-devices-1"><a class="header" href="#simulated-devices-1">Simulated devices</a></h2>
 <p>A backend config’s <code>[simulator.chip]</code> section puts a simulated chip behind the device’s dummy
 cluster. The chip has true parameters that the device’s calibration does not see, so the
@@ -23197,6 +23418,8 @@ a circuit, medians:</p>
 <p>What the comparisons do not count:</p>
 <ul>
 <li>A preprocessed job’s metadata is JSON, not a pickle.</li>
+<li>The results file is <code>.npz</code>, not HDF5: see <a href="#the-results-file">the results file</a>. The HDF5 files of jobs that
+ran before an upgrade stay on disk until their jobs are deleted, and are not downloaded.</li>
 <li>A shot’s memory holds registers of 64 or more classical bits whole, where the Python
 backend’s integers overflow.</li>
 <li>Errors that the Python backend reported as a bare Python exception are worded differently in
@@ -23311,7 +23534,8 @@ libraries are from a folder only.</li>
 <h3 id="the-system"><a class="header" href="#the-system">The system</a></h3>
 <ul>
 <li>Windows, then phones. Nothing is built for either.</li>
-<li><code>qrace cloud</code>, a component that gives people accounts and a page to work on.</li>
+<li><code>qrace cloud</code>, a component that gives people accounts and a page to work on. It is to be tergite-frontend, written anew,
+and to take results of every measurement level.</li>
 <li><code>qrace tuner</code>, a command that calibrates a chip from a terminal.</li>
 </ul>
 <h3 id="the-sdk"><a class="header" href="#the-sdk">The SDK</a></h3>
@@ -23365,6 +23589,8 @@ text, SVG or LaTeX.</li>
 circuits for search, phase estimation and arithmetic.</li>
 <li><strong>qrace-sdk</strong> fits a circuit to a device and sends it to a backend as a job, with a token of tergite-frontend or with a
 key of one’s own.</li>
+<li><strong>qrace-sdk</strong> gives a job’s counts, the bits of each shot, points in the IQ plane or the raw signal, by Qiskit’s
+measurement levels, and saves and reads all that the backend kept of the job.</li>
 <li><strong>qrace-control</strong> compiles OpenQASM 3 with OpenPulse for Qblox clusters, runs it and works out its outputs, and sets the
 currents and voltages of Qblox SPI racks.</li>
 <li><strong>qrace-control</strong>: <code>qrace-twin</code> simulates a chip behind emulated instruments, so that all of qrace runs without hardware.</li>
@@ -23372,6 +23598,8 @@ currents and voltages of Qblox SPI racks.</li>
 <code>qrace-backend</code> starts from.</li>
 <li><strong>qrace-backend</strong> runs jobs on one or more devices with bookings, a queue and recalibration on a schedule or by recipe,
 for tergite-frontend or for clients with registered keys.</li>
+<li><strong>qrace-backend</strong> runs jobs at <code>meas_level</code> 0, 1 and 2, and keeps all that a job measured in a <code>.npz</code> file, which numpy
+opens.</li>
 <li>All libraries work in Python, JavaScript and TypeScript, Java, C#, C++, Go, R, Swift, Dart, Ruby, Rust and C, with
 <a href="#what-each-language-can-do">the same capabilities</a>.</li>
 <li>The command <code>qrace</code> draws, runs and formats circuits and starts the other components, with help, a manual and
@@ -23514,7 +23742,7 @@ uv run --project tools tools/affected --run --languages   # and those of the oth
 <p>GitLab and GitHub run the same: <code>tools/affected</code> writes their jobs. What takes long, and the languages other than Python
 when all ten are due, wait in GitLab for someone to press their button, and on GitHub for “Run workflow”. A pipeline started
 by hand, or by a tag, runs everything. Nothing runs on a schedule.</p>
-<p>Rust, <a href="https://docs.astral.sh/uv/">uv</a> and Docker are all it takes. The backend’s HDF5 also needs CMake. Each other
+<p>Rust, <a href="https://docs.astral.sh/uv/">uv</a> and Docker are all it takes. Each other
 language has an image, built once on one that they share, and one script in each component that checks all of it:</p>
 <pre><code class="language-shell">tools/toolchains/image.sh build ruby
 tools/toolchains/image.sh run ruby qrace-sdk/bindings/ruby/scripts/check.sh

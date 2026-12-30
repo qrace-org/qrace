@@ -38,10 +38,10 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-7b04bed4.js";
+            window.path_to_searchindex_js = "../../searchindex-dc4f98f6.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../../toc-3f7a1497.js"></script>
+        <script src="../../toc-625ead74.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -398,13 +398,18 @@ puts job.result.get_counts
 <tr><td><code>provider.job(job_id)</code></td><td>A job that was sent before</td></tr>
 <tr><td><code>backend.name</code>, <code>version</code>, <code>description</code>, <code>num_qubits</code>, <code>online?</code>, <code>simulator?</code></td><td>What the server said of it</td></tr>
 <tr><td><code>backend.target</code></td><td>Its gates and couplings, asked of the server</td></tr>
-<tr><td><code>backend.run(circuits, shots: 1024)</code></td><td>Sends one circuit or an Array of them, as one job</td></tr>
+<tr><td><code>backend.run(circuits, shots: 1024, meas_level: 2, meas_return: nil)</code></td><td>Sends one circuit or an Array of them, as one job, <a href="provider.html#shots-points-and-signals">measured</a> at level <code>2</code>, <code>1</code> or <code>0</code>, with a <code>meas_return</code> of <code>:single</code> or <code>:avg</code></td></tr>
 <tr><td><code>job.job_id</code>, <code>job.status</code></td><td>Its id, and how far it is: <code>:queued</code>, <code>:running</code>, <code>:done</code>, <code>:cancelled</code> or <code>:failed</code></td></tr>
 <tr><td><code>Qrace::JobStatus.final?(status)</code></td><td>Whether a job of the status has ended</td></tr>
 <tr><td><code>job.wait(timeout: nil)</code></td><td>The status once it has ended, or <code>timeout</code> seconds are over</td></tr>
 <tr><td><code>job.result</code></td><td>Waits for its end, and gives a <code>JobResult</code></td></tr>
+<tr><td><code>job.data</code>, <code>job.save_data(path)</code></td><td>Waits for its end, and gives <a href="provider.html#the-data-of-a-job">all that it measured</a> as <code>JobData</code>, or saves it</td></tr>
 <tr><td><code>job.cancel</code></td><td>Asks the backend to cancel it</td></tr>
 <tr><td><code>result.shots</code>, <code>result.get_counts(circuit = 0)</code></td><td>How many times each circuit was run, and what one of them measured</td></tr>
+<tr><td><code>result.get_memory(circuit = 0)</code></td><td>The bits of each shot, in the order they were run</td></tr>
+<tr><td><code>result.get_points(circuit = 0)</code></td><td>At measurement levels 1 and 0, the points of each measured bit, as <code>Complex</code> numbers</td></tr>
+<tr><td><code>Qrace::JobData.read(path)</code></td><td>The data of a job that <code>save_data</code> saved</td></tr>
+<tr><td><code>data.measurements</code></td><td>Each <code>Measurement</code>: its <code>circuit</code>, <code>qubit</code>, <code>clbit</code>, <code>points</code>, and the <code>frequency</code> and <code>start</code> of a signal</td></tr>
 </tbody>
 </table>
 </div>

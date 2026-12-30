@@ -38,10 +38,10 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-7b04bed4.js";
+            window.path_to_searchindex_js = "../../searchindex-dc4f98f6.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../../toc-3f7a1497.js"></script>
+        <script src="../../toc-625ead74.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -712,7 +712,11 @@ result, err := job.Result(ctx)
 if err != nil {
 	log.Fatal(err)
 }
-fmt.Println(result.GetCounts())
+counts, err := result.GetCounts()
+if err != nil {
+	log.Fatal(err)
+}
+fmt.Println(counts)
 </code></pre>
 <div class="table-wrapper">
 <table>
@@ -727,16 +731,21 @@ fmt.Println(result.GetCounts())
 <tr><td><code>provider.Job(jobID)</code></td><td>A job that was sent before</td></tr>
 <tr><td><code>backend.Name</code>, <code>Version</code>, <code>Description</code>, <code>NumQubits</code>, <code>IsOnline</code>, <code>IsSimulator</code></td><td>What the server said of it</td></tr>
 <tr><td><code>backend.Target()</code></td><td>Its gates and couplings, asked of the server</td></tr>
-<tr><td><code>backend.Run(circuits, options)</code></td><td>Sends circuits as one <code>Job</code>, 1024 shots each unless the <code>RunOptions</code> say otherwise</td></tr>
+<tr><td><code>backend.Run(circuits, options)</code></td><td>Sends circuits as one <code>Job</code>, 1024 shots each unless the <code>RunOptions</code> say otherwise, <a href="provider.html#shots-points-and-signals">measured</a> as their <code>MeasLevel</code> and <code>MeasReturn</code> say</td></tr>
 <tr><td><code>job.JobID()</code>, <code>job.Status()</code></td><td>Its id, and how far it is: a <code>JobStatus</code>, which <code>IsFinal()</code> once it has ended</td></tr>
 <tr><td><code>job.Wait(ctx, options)</code></td><td>The <code>JobStatus</code> once it has ended, or the <code>Timeout</code> of the <code>WaitOptions</code> is over</td></tr>
 <tr><td><code>job.Result(ctx)</code></td><td>Waits for its end, and gives a <code>JobResult</code></td></tr>
+<tr><td><code>job.Data(ctx)</code>, <code>job.SaveData(ctx, path)</code></td><td>Waits for its end, and gives <a href="provider.html#the-data-of-a-job">all that it measured</a> as <code>JobData</code>, or saves it</td></tr>
 <tr><td><code>job.Cancel()</code></td><td>Asks the backend to cancel it</td></tr>
 <tr><td><code>result.Shots</code>, <code>result.GetCounts(circuit...)</code></td><td>How many times each circuit was run, and what one of them measured: the first unless named</td></tr>
+<tr><td><code>result.GetMemory(circuit...)</code></td><td>The bits of each shot, in the order they were run</td></tr>
+<tr><td><code>result.GetPoints(circuit...)</code></td><td>At measurement levels 1 and 0, the points of each measured bit, as <code>complex128</code> numbers</td></tr>
+<tr><td><code>ReadJobData(path)</code></td><td>The data of a job that <code>SaveData</code> saved</td></tr>
+<tr><td><code>data.Measurements</code></td><td>Each <code>Measurement</code>: its <code>Circuit</code>, <code>Qubit</code>, <code>Clbit</code>, <code>Points()</code>, and the <code>Frequency</code> and <code>Start</code> of a signal</td></tr>
 </tbody>
 </table>
 </div>
-<p>A context that is done ends <code>Wait</code> and <code>Result</code>, which return its error, and the job goes on.</p>
+<p>A context that is done ends <code>Wait</code>, <code>Result</code>, <code>Data</code> and <code>SaveData</code>, which return its error, and the job goes on.</p>
 <h2 id="errors"><a class="header" href="#errors">Errors</a></h2>
 <p>What the library refuses is an <code>*Error</code>:</p>
 <pre><code class="language-go">package main

@@ -38,10 +38,10 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-7b04bed4.js";
+            window.path_to_searchindex_js = "../searchindex-dc4f98f6.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-3f7a1497.js"></script>
+        <script src="../toc-625ead74.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -313,7 +313,7 @@ uv run --project tools tools/affected --run --languages   # and those of the oth
 <p>GitLab and GitHub run the same: <code>tools/affected</code> writes their jobs. What takes long, and the languages other than Python
 when all ten are due, wait in GitLab for someone to press their button, and on GitHub for “Run workflow”. A pipeline started
 by hand, or by a tag, runs everything. Nothing runs on a schedule.</p>
-<p>Rust, <a href="https://docs.astral.sh/uv/">uv</a> and Docker are all it takes. The backend’s HDF5 also needs CMake. Each other
+<p>Rust, <a href="https://docs.astral.sh/uv/">uv</a> and Docker are all it takes. Each other
 language has an image, built once on one that they share, and one script in each component that checks all of it:</p>
 <pre><code class="language-shell">tools/toolchains/image.sh build ruby
 tools/toolchains/image.sh run ruby qrace-sdk/bindings/ruby/scripts/check.sh

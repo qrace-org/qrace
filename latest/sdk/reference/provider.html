@@ -38,10 +38,10 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-7b04bed4.js";
+            window.path_to_searchindex_js = "../../searchindex-dc4f98f6.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../../toc-3f7a1497.js"></script>
+        <script src="../../toc-625ead74.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -193,7 +193,8 @@ let provider = Provider::new("http://localhost:8002", Some(token))?;
 let backend = provider.get_backend("sim_2q")?;
 
 let fitted = transpile(&amp;circuit, &amp;backend.target()?, &amp;TranspileOptions::default())?;
-let job = backend.run(&amp;[fitted.circuit], &amp;RunOptions { shots: 1000 })?;
+let options = RunOptions { shots: 1000, ..RunOptions::default() };
+let job = backend.run(&amp;[fitted.circuit], &amp;options)?;
 
 println!("{:?}", job.result()?.counts[0]);
 <span class="boring">}</span></code></pre>
@@ -279,9 +280,20 @@ calibration. Qubit 0 is the first qubit of the backend, whatever the backend cal
 with a key says there whether its admin has it in use. One that is switched off for a while is still online, and refuses
 a job.</p>
 <h2 id="jobs"><a class="header" href="#jobs">Jobs</a></h2>
-<p><code>backend.run(circuits, options)</code> sends one circuit or several as one job, and gives the job without waiting for it. The
-one option is <code>shots</code>, how many times each circuit is run: 1024 unless told otherwise. A circuit whose
-<a href="circuit.html#parameters">parameters</a> have no values is refused before anything is sent.</p>
+<p><code>backend.run(circuits, options)</code> sends one circuit or several as one job, and gives the job without waiting for it. A
+circuit whose <a href="circuit.html#parameters">parameters</a> have no values is refused before anything is sent.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Option</th><th></th></tr>
+</thead>
+<tbody>
+<tr><td><code>shots</code></td><td>How many times each circuit is run: 1024 unless told otherwise</td></tr>
+<tr><td><code>meas_level</code></td><td><a href="#shots-points-and-signals">How far the backend works out what it measures</a>: bits unless told otherwise</td></tr>
+<tr><td><code>meas_return</code></td><td>Whether the points of each shot are sent, as they are unless told otherwise, or only their mean</td></tr>
+</tbody>
+</table>
+</div>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -292,14 +304,78 @@ one option is <code>shots</code>, how many times each circuit is run: 1024 unles
 <tr><td><code>job.status()</code></td><td><code>Queued</code>, <code>Running</code>, <code>Done</code>, <code>Cancelled</code> or <code>Failed</code>, asked of the server</td></tr>
 <tr><td><code>job.wait(timeout)</code></td><td>The same, once the job has ended or the time is over</td></tr>
 <tr><td><code>job.result()</code></td><td>What was measured. It waits for the end of the job</td></tr>
+<tr><td><code>job.data()</code>, <code>job.save_data(path)</code></td><td><a href="#the-data-of-a-job">All that was measured</a>, to read here or to keep in a file</td></tr>
 <tr><td><code>job.cancel()</code></td><td>Asks the backend to cancel it. At a frontend, only the program that sent a job can</td></tr>
 </tbody>
 </table>
 </div>
 <p>A result has the <code>shots</code>, and the <code>counts</code> of each circuit in the order they were sent, with the keys that
-<a href="simulator.html#counts">a simulation</a> has.</p>
+<a href="simulator.html#counts">a simulation</a> has. Its <code>memory</code> has the key of each shot, in the order the shots were run.</p>
 <p><strong>A job found by its id may have one register.</strong> The server keeps how many bits a circuit has and not how they are
 named, so the key <code>10 0</code> of two registers is <code>100</code> there.</p>
+<h2 id="shots-points-and-signals"><a class="header" href="#shots-points-and-signals">Shots, points and signals</a></h2>
+<p>A qubit is read by a signal that comes back from its resonator. The backend makes that signal one point in the IQ plane,
+and the point a 0 or a 1. <code>meas_level</code> says how far it goes, by Qiskit’s names and numbers:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Level</th><th>What a result has</th><th><code>meas_return</code></th></tr>
+</thead>
+<tbody>
+<tr><td>2, <code>Classified</code></td><td>The <code>counts</code> and the <code>memory</code> of each circuit</td><td>Always each shot</td></tr>
+<tr><td>1, <code>Kerneled</code></td><td>The <code>points</code> of each circuit: a list for each bit that was measured, the lowest first</td><td><code>Single</code> for each shot, or <code>Average</code> for their mean</td></tr>
+<tr><td>0, <code>Raw</code></td><td>The same, with the signal at each nanosecond</td><td>Always <code>Average</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>At level 0 the backend runs a circuit once for each of its measurements, as a module of a Qblox cluster records one
+signal at a time, of at most 16,384 ns. A tergite-backend refuses such a job. Today’s tergite-frontend cannot
+store its result, so there <code>result</code> would wait for ever: send it <a href="#straight-to-a-backend">straight to a backend</a>.</p>
+<p>A bit that is measured twice has the points of the last time in a result. The data of a job have both.</p>
+<h2 id="the-data-of-a-job"><a class="header" href="#the-data-of-a-job">The data of a job</a></h2>
+<p>A backend keeps all that a job measured in a file, whatever the level: at level 2 it has the points that the bits were
+worked out from. <code>job.data()</code> reads it, and <code>job.save_data(path)</code> saves it for <code>JobData::read(path)</code> to read later, in any
+of the languages.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th></th><th></th></tr>
+</thead>
+<tbody>
+<tr><td><code>data.job_id</code>, <code>shots</code>, <code>meas_level</code>, <code>meas_return</code></td><td>How the job was run</td></tr>
+<tr><td><code>data.measurements</code></td><td>Each measurement of the first circuit, in order, then those of the second</td></tr>
+<tr><td><code>measurement.circuit</code>, <code>qubit</code>, <code>clbit</code></td><td>The place of its circuit in the job, the number that the backend’s owners know the qubit by, as 12 of <code>q12</code>, and the bit</td></tr>
+<tr><td><code>measurement.points</code></td><td>A point for each shot, or only their mean, or the signal</td></tr>
+<tr><td><code>measurement.frequency</code>, <code>start</code></td><td>Of a signal, what makes it a point: see below</td></tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li><strong>At a frontend, only the program that sent a job gets its data</strong>, as the backend asks for the job’s own token. With
+<a href="#straight-to-a-backend">a key</a>, a program gets the data of every job of its user.</li>
+<li><strong>The file is a <code>.npz</code> file</strong>, as numpy writes them, laid out as
+<a href="https://github.com/qrace-org/qrace/blob/main/qrace-control/docs/src/reference/datasets.md">qrace-control’s datasets</a> are. A tergite-backend keeps HDF5
+files instead: <code>save_data</code> saves one as it is, and <code>data</code> refuses it.</li>
+</ul>
+<p>For analysis in Python, with numpy and xarray:</p>
+<pre><code class="language-python ignore">import numpy
+import xarray
+
+data = JobData.read("job.npz")
+points = {f"q{found.qubit}": ("shot", found.points()) for found in data.measurements if found.circuit == 0}
+print(xarray.Dataset(points).mean("shot"))
+
+# The same without qrace:
+print(numpy.load("job.npz")["circuit0_measurement0"])
+</code></pre>
+<p><strong>A signal is not mixed down.</strong> It is still at its <code>frequency</code>, the phase of which is zero <code>start</code> seconds before the first
+point. The mean of the signal, turned back by that phase, is the point of level 1:</p>
+<pre><code class="language-python ignore">signal = numpy.array(measurement.points())
+time = measurement.start + numpy.arange(len(signal)) * 1e-9
+point = numpy.mean(signal * numpy.exp(-2j * numpy.pi * measurement.frequency * time))
+</code></pre>
+<p>A result or a file of more than 2 GB is not read: that is some 40 million points in a result, so send fewer shots at a
+time, or ask for their mean.</p>
 <h2 id="what-goes-wrong"><a class="header" href="#what-goes-wrong">What goes wrong</a></h2>
 <div class="table-wrapper">
 <table>

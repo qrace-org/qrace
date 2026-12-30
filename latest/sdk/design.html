@@ -38,10 +38,10 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-7b04bed4.js";
+            window.path_to_searchindex_js = "../searchindex-dc4f98f6.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-3f7a1497.js"></script>
+        <script src="../toc-625ead74.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -306,6 +306,8 @@ rightmost character of a count’s key. A circuit that flips qubit 0 of two and 
 <li><strong>A gate is named as <code>stdgates.inc</code> names it</strong> where Qiskit’s name differs.</li>
 <li><strong>There are no primitives.</strong> A circuit is simulated by one function, and a backend runs circuits and counts what
 they measure. <code>Provider</code>, <code>Backend</code> and <code>Job</code> are named as Qiskit’s, and a provider is given the URL of any server.</li>
+<li><strong>A result has its points apart from its bits</strong>, <code>get_points</code> beside <code>get_memory</code>, where Qiskit’s <code>get_memory</code> gives
+either. They are listed by the measured bit and then by the shot, so that those of one qubit are together.</li>
 <li><strong><code>u</code> is OpenQASM’s <code>U</code></strong>, which has a phase of half its first angle more than Qiskit’s. No measurement
 shows it; a controlled <code>U</code> does, and <code>cu</code> is Qiskit’s.</li>
 <li><strong>A qubit is a number.</strong> A circuit read from a program numbers its qubits in the order they are declared,

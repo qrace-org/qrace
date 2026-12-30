@@ -38,10 +38,10 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-7b04bed4.js";
+            window.path_to_searchindex_js = "../../searchindex-dc4f98f6.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../../toc-3f7a1497.js"></script>
+        <script src="../../toc-625ead74.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -200,12 +200,6 @@ struct, <code>qrace_tuner::fit::Dataset</code>, and on disk a folder any languag
   }
 }
 </code></pre>
-<ul>
-<li>Each name is a file name: letters, digits, <code>_</code>, <code>-</code> and <code>.</code>, not first. An axis and a variable never share
-one.</li>
-<li><code>attributes</code> hold any JSON, and may be left out.</li>
-<li>A variable has as many values as its axes have points together; the last axis varies fastest.</li>
-</ul>
 <p>numpy reads each file as it is:</p>
 <pre><code class="language-python">import json, numpy as np
 
@@ -222,11 +216,10 @@ let recorded = dataset::read(Path::new("dataset"))?;
 dataset::write(&amp;recorded, Path::new("copy"))?;
 <span class="boring">}</span></code></pre>
 <p><code>read</code> refuses a file that is not float64 or complex128, an array in Fortran order, and a shape that is not
-its axes’. <code>write</code> checks the dataset before it writes a file.</p>
-<h2 id="why-not-hdf5"><a class="header" href="#why-not-hdf5">Why not HDF5</a></h2>
-<p>tergite-tuner writes HDF5 through xarray. Reading it needs the HDF5 C library, which every build of this
-library would have to carry; <code>.npy</code> files need nothing. tergite-tuner’s recorded datasets are converted by
-<code>scripts/convert_tergite_datasets.py</code>, as <a href="../../contributing/tuner.html">Contributing</a> says.</p>
+its axes’. <code>write</code> checks the dataset before it writes a file. The rest of the format, and how to keep a dataset in
+one file, is in <a href="../../control/reference/datasets.html">qrace-control’s reference</a>.</p>
+<p>tergite-tuner’s recorded datasets, which are HDF5, are converted by <code>scripts/convert_tergite_datasets.py</code>, as
+<a href="../../contributing/tuner.html">Contributing</a> says.</p>
 
                     </main>
 

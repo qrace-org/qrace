@@ -38,10 +38,10 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-7b04bed4.js";
+            window.path_to_searchindex_js = "../searchindex-dc4f98f6.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-3f7a1497.js"></script>
+        <script src="../toc-625ead74.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -356,7 +356,7 @@ Interactive docs are at <code>/docs</code>.
 <tr><td><code>/users</code>, <code>/users/{user_id}</code></td><td>MSS admin</td><td>create, list; <code>DELETE /users/{user_id}</code> erases the user: deletes them and their bookings that have not ended, keeps their ended bookings and jobs without them, and cancels their jobs that have not ended. It answers while the device is offline, and succeeds for an unknown user, so that MSS can retry it</td></tr>
 <tr><td><code>/bookings</code></td><td>MSS</td><td>create, list, <code>/{booking_id}/cancel</code>, <code>/config</code></td></tr>
 <tr><td><code>/jobs</code></td><td>job token, MSS or client</td><td><code>POST</code> uploads (token or client); <code>GET</code> lists, <code>GET</code>/<code>DELETE /{job_id}</code> (MSS or client); <code>/{job_id}/cancel</code> (any)</td></tr>
-<tr><td><code>/logfiles/{job_id}</code></td><td>job token or client</td><td>the job’s results, as HDF5</td></tr>
+<tr><td><code>/logfiles/{job_id}</code></td><td>job token or client</td><td>the job’s <a href="executors.html#the-results-file">results file</a></td></tr>
 <tr><td><code>/recalibration</code></td><td>MSS admin</td><td><code>/init</code>, <code>/info</code>, <code>/cancel</code>, <code>/recipes</code>, <code>/recipes/{name}/run</code>, <code>/runs</code>, <code>/runs/{run_id}/cancel</code></td></tr>
 <tr><td><code>/switch</code></td><td>MSS admin, or MSS for <code>/status</code></td><td><code>/off</code>, <code>/on</code>, <code>/status</code></td></tr>
 </tbody>

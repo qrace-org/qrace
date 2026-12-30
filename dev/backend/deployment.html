@@ -38,10 +38,10 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-7b04bed4.js";
+            window.path_to_searchindex_js = "../searchindex-dc4f98f6.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-3f7a1497.js"></script>
+        <script src="../toc-625ead74.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -243,7 +243,7 @@ sudo tail -f /usr/local/var/log/qrace-backend/lab1.log
 <p>The deb runs on Ubuntu 22.04, Debian 12 and later.</p>
 <h2 id="build-from-source"><a class="header" href="#build-from-source">Build from source</a></h2>
 <p>Without the packages, build the <code>qrace-backend</code> binary with <a href="https://rustup.rs">Rust</a> (the version
-<code>Cargo.toml</code> names, or newer), a C compiler and <a href="https://cmake.org">cmake</a>, which builds HDF5.
+<code>Cargo.toml</code> names, or newer) and a C compiler.
 This runs the backend in the foreground, not as a service.</p>
 <pre><code class="language-shell">cargo install --locked \
   --git https://github.com/qrace-org/qrace --tag v&lt;version&gt; qrace-backend

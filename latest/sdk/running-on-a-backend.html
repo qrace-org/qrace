@@ -38,10 +38,10 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-7b04bed4.js";
+            window.path_to_searchindex_js = "../searchindex-dc4f98f6.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-3f7a1497.js"></script>
+        <script src="../toc-625ead74.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -203,7 +203,8 @@ fn main() -&gt; qrace_sdk::Result&lt;()&gt; {
     circuit.measure_all()?;
     let fitted = transpile(&amp;circuit, &amp;backend.target()?, &amp;TranspileOptions::default())?;
 
-    let job = backend.run(&amp;[fitted.circuit], &amp;RunOptions { shots: 1000 })?;
+    let options = RunOptions { shots: 1000, ..RunOptions::default() };
+    let job = backend.run(&amp;[fitted.circuit], &amp;options)?;
     println!("{:?}", job.result()?.counts[0]);
     Ok(())
 }</code></pre>
@@ -321,7 +322,7 @@ func main() {
 
 	options := &amp;qrace.RunOptions{Shots: 1000}
 	job := must(backend.Run([]*qrace.QuantumCircuit{fitted.Circuit}, options))
-	fmt.Println(must(job.Result(ctx)).GetCounts())
+	fmt.Println(must(must(job.Result(ctx)).GetCounts()))
 }
 
 func must[Value any](value Value, err error) Value {
