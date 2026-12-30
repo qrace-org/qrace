@@ -15,7 +15,7 @@
 use std::ffi::OsString;
 use std::io::{Read, Write};
 use std::net::TcpListener;
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::symlink;
 use std::os::unix::net::UnixDatagram;
 use std::path::PathBuf;
 use std::process::Command as Process;
@@ -29,6 +29,8 @@ use qrace_backend_config::{Devices, SettingsContext};
 use qrace_backend_supervisor::{
     ApiHealth, ApiProcess, RestartBackOff, SupervisedWorker, Timing, supervise, terminate,
 };
+
+const PROVISION_SCRIPT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/scripts/provision.sh");
 
 /// The arguments as the process gets them
 fn arguments(arguments: &[&str]) -> Vec<OsString> {
@@ -144,12 +146,13 @@ fn arguments_argparse_refuses_exit_with_2() {
 
 #[test]
 fn provision_gives_the_script_of_the_package_what_it_was_given() {
-    let folder = tempfile::tempdir().unwrap();
+    let folder = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let program = folder.path().join("bin/qrace-backend");
     let share = folder.path().join("share/qrace-backend");
     std::fs::create_dir_all(folder.path().join("bin")).unwrap();
     std::fs::create_dir_all(&share).unwrap();
-    std::fs::copy(env!("CARGO_BIN_EXE_qrace-backend"), &program).unwrap();
+    // Links, as Linux starts no program that is still being written, by a process that another test starts.
+    std::fs::hard_link(env!("CARGO_BIN_EXE_qrace-backend"), &program).unwrap();
     let provision = || {
         Process::new(&program)
             .args(["provision", "sim1", "--device", "sim_2q", "--port", "8011"])
@@ -159,8 +162,7 @@ fn provision_gives_the_script_of_the_package_what_it_was_given() {
 
     let refused = provision();
     let script = share.join("provision.sh");
-    std::fs::write(&script, "#!/bin/sh\necho \"$*\"\n").unwrap();
-    std::fs::set_permissions(&script, PermissionsExt::from_mode(0o755)).unwrap();
+    symlink(PROVISION_SCRIPT, &script).unwrap();
     let provisioned = provision();
 
     assert_eq!(refused.status.code(), Some(1));
