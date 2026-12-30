@@ -10,8 +10,17 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-# Rust's flags for the packages of a release, to be read at the root of the repository. Cargo compiles anew what is built
-# with other flags, so all packages have these.
+# What Cargo builds all packages of a release with, to be read at the root of the repository. Cargo compiles anew what it
+# is to build with other settings, so the scripts of the components take these in place of their own.
 
-# The programs name their source files without the folders of whoever builds them.
-export RUSTFLAGS="--remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=cargo --remap-path-prefix=$PWD=qrace"
+# The programs name their source files without the folders of whoever builds them. Cargo takes its flags with this between
+# them, so that a path may have a space in it.
+separator=$(printf '\037')
+export CARGO_ENCODED_RUSTFLAGS="--remap-path-prefix=$PWD=qrace$separator\
+--remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=cargo$separator\
+--remap-path-prefix=$(rustc --print sysroot)=rust"
+
+if [ "$(uname -s)" = Darwin ]; then
+    # The oldest macOS that any of the packages is for.
+    export MACOSX_DEPLOYMENT_TARGET=11.0
+fi

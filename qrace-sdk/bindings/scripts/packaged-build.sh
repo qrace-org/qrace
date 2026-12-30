@@ -25,8 +25,9 @@ release_dir="${CARGO_TARGET_DIR:-$repository_dir/target}/release"
 export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-11.0}"
 
 # A panic names the source it is in, by the path it had where it was built: the paths are written
-# without the folders of whoever builds the package.
+# without the folders of whoever builds the package, unless flags that do so are given, as in a release.
 hide_paths() {
+    [ -z "${CARGO_ENCODED_RUSTFLAGS:-}" ] || return 0
     cargo_dir=${CARGO_HOME:-$HOME/.cargo}
     rust_dir=$(rustc --print sysroot)
     # Cargo takes its flags with this between them, so that a path may have a space in it.
