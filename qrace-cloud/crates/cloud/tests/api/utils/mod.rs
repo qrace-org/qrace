@@ -39,6 +39,7 @@ const CLIENT: ([u8; 4], u16) = ([203, 0, 113, 7], 50000);
 
 /// A cloud with a database of its own, which goes with it.
 pub struct TestCloud {
+    pub config: Config,
     router: Router,
     folder: TempDir,
     database: TestDatabase,
@@ -69,11 +70,13 @@ impl TestCloud {
             folder.path().display()
         );
         std::fs::copy(CLOUD_KEY, folder.path().join("private-key.pem")).unwrap();
-        let cloud = Cloud::start(Config::parse(&config).unwrap()).await.unwrap();
+        let config = Config::parse(&config).unwrap();
+        let cloud = Cloud::start(config.clone()).await.unwrap();
         let router = cloud
             .router()
             .layer(MockConnectInfo(SocketAddr::from(CLIENT)));
         Self {
+            config,
             router,
             folder,
             database,

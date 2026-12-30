@@ -104,6 +104,21 @@ impl Projects {
         Ok(())
     }
 
+    /// Gets the project that is a user's alone.
+    ///
+    /// # Errors
+    ///
+    /// Fails if they have none yet.
+    pub async fn get_personal(&self, user: &User) -> Result<Project, AccountError> {
+        let row = sqlx::query("SELECT * FROM projects WHERE owner_id = $1 AND is_personal = 1")
+            .bind(&user.id)
+            .fetch_optional(self.db.pool())
+            .await?;
+        Ok(read_project(
+            &row.ok_or(AccountError::NotFound("project"))?,
+        )?)
+    }
+
     /// Gets a project by id.
     ///
     /// # Errors

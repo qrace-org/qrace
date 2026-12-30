@@ -17,5 +17,6 @@ mod devices;
 mod jobs;
 mod logins;
 mod openapi;
+mod operator;
 mod server;
 mod utils;

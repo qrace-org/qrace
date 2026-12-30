@@ -16,7 +16,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
-use qrace_cloud::{Cloud, Config, write_openapi};
+use qrace_cloud::{Cloud, Config, create_token, write_openapi};
 use tracing_subscriber::EnvFilter;
 
 /// Shares quantum devices over the internet.
@@ -36,6 +36,21 @@ enum Command {
         #[arg(long, default_value = "cloud.toml", env = "QRACE_CLOUD_CONFIG")]
         config: PathBuf,
     },
+    /// Print a new token of a user, whose jobs take the time of the project that is theirs alone.
+    ///
+    /// It is for whoever runs the cloud, and needs no login. Someone whom the cloud does not know becomes a user, and may
+    /// sign in later with a provider that has checked the same email.
+    #[command(after_help = "Example:\n  qrace cloud token ada@example.com --days 7")]
+    Token {
+        /// The email of the user.
+        email: String,
+        /// How long the token lives.
+        #[arg(long, default_value_t = 30)]
+        days: u32,
+        /// The file that configures the cloud.
+        #[arg(long, default_value = "cloud.toml", env = "QRACE_CLOUD_CONFIG")]
+        config: PathBuf,
+    },
     /// Print the OpenAPI description of the API.
     #[command(after_help = "Example:\n  qrace cloud openapi > openapi.json")]
     Openapi,
@@ -45,6 +60,11 @@ enum Command {
 async fn main() -> ExitCode {
     let result = match Arguments::parse().command {
         Command::Start { config } => start(&config).await,
+        Command::Token {
+            email,
+            days,
+            config,
+        } => print_token(&config, &email, days).await,
         Command::Openapi => {
             println!("{}", write_openapi());
             Ok(())
@@ -64,6 +84,18 @@ async fn start(config: &std::path::Path) -> Result<(), Box<dyn std::error::Error
     tracing_subscriber::fmt().with_env_filter(filter).init();
     let cloud = Cloud::start(Config::read(config)?).await?;
     cloud.serve(wait_for_stop_signal()).await?;
+    Ok(())
+}
+
+async fn print_token(
+    config: &std::path::Path,
+    email: &str,
+    days: u32,
+) -> Result<(), Box<dyn std::error::Error>> {
+    println!(
+        "{}",
+        create_token(&Config::read(config)?, email, days).await?
+    );
     Ok(())
 }
 

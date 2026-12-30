@@ -15,8 +15,8 @@
 use chrono::{DateTime, TimeDelta, Utc};
 use qrace_cloud_db::Db;
 use qrace_cloud_db::time::{from_millis, to_millis};
-use sqlx::Row;
 use sqlx::any::AnyRow;
+use sqlx::{Any, Row, Transaction};
 use uuid::Uuid;
 
 use crate::error::AccountError;
@@ -71,7 +71,7 @@ impl Users {
     /// Finds the user who signed in, who is new if neither the provider's name for them nor their email is known.
     ///
     /// Someone known by email only is taken for the same person if `is_linked_by_email`, for a provider that is trusted as
-    /// much as the one they came with.
+    /// much as the one they came with. An account that nobody has signed in to yet is theirs too.
     ///
     /// # Errors
     ///
@@ -93,31 +93,15 @@ impl Users {
         let id = if let Some(id) = known {
             id
         } else {
-            let same_email: Option<String> =
-                sqlx::query_scalar("SELECT id FROM users WHERE email = $1")
-                    .bind(&email)
-                    .fetch_optional(&mut *transaction)
-                    .await?;
-            let id = match same_email {
-                Some(id) if is_linked_by_email => id,
-                Some(_) => {
-                    let message = "your email is that of a user who signs in another way: sign in as you did before";
-                    return Err(AccountError::Refused(message.to_owned()));
-                }
-                None => {
-                    let id = Uuid::new_v4().to_string();
-                    sqlx::query(
-                        "INSERT INTO users (id, email, is_admin, is_active, created_at, last_active_at) \
-                         VALUES ($1, $2, 0, 1, $3, $3)",
-                    )
-                    .bind(&id)
-                    .bind(&email)
-                    .bind(to_millis(now))
-                    .execute(&mut *transaction)
-                    .await?;
-                    id
-                }
-            };
+            let id = ensure_user(&mut transaction, &email, now).await?;
+            let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM logins WHERE user_id = $1")
+                .bind(&id)
+                .fetch_one(&mut *transaction)
+                .await?;
+            if count > 0 && !is_linked_by_email {
+                let message = "your email is that of a user who signs in another way: sign in as you did before";
+                return Err(AccountError::Refused(message.to_owned()));
+            }
             sqlx::query("INSERT INTO logins (provider, subject, user_id) VALUES ($1, $2, $3)")
                 .bind(&identity.provider)
                 .bind(&identity.subject)
@@ -135,6 +119,19 @@ impl Users {
         }
         self.note_activity(&user, now).await?;
         Ok(user)
+    }
+
+    /// Gets the user with an email, who is new if there is none. Whoever first signs in with it takes a new account over.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the database does.
+    pub async fn ensure(&self, email: &str) -> Result<User, AccountError> {
+        let email = email.trim().to_lowercase();
+        let mut transaction = self.db.begin().await?;
+        let id = ensure_user(&mut transaction, &email, Utc::now()).await?;
+        transaction.commit().await?;
+        self.get(&id).await
     }
 
     /// Gets a user by id.
@@ -248,6 +245,28 @@ impl Users {
             .await?;
         Ok(())
     }
+}
+
+/// The id of the user with an email in lower case, who is made if there is none.
+async fn ensure_user(
+    transaction: &mut Transaction<'static, Any>,
+    email: &str,
+    now: DateTime<Utc>,
+) -> Result<String, AccountError> {
+    sqlx::query(
+        "INSERT INTO users (id, email, is_admin, is_active, created_at, last_active_at) \
+         VALUES ($1, $2, 0, 1, $3, $3) ON CONFLICT DO NOTHING",
+    )
+    .bind(Uuid::new_v4().to_string())
+    .bind(email)
+    .bind(to_millis(now))
+    .execute(&mut **transaction)
+    .await?;
+    let id = sqlx::query_scalar("SELECT id FROM users WHERE email = $1")
+        .bind(email)
+        .fetch_one(&mut **transaction)
+        .await?;
+    Ok(id)
 }
 
 /// Reads a user from a row of `users`.

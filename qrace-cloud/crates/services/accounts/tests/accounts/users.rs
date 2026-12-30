@@ -42,6 +42,22 @@ async fn an_email_opens_an_account_only_for_a_provider_that_is_trusted_with_it()
 }
 
 #[tokio::test]
+async fn an_account_that_an_operator_made_is_that_of_whoever_first_shows_its_email() {
+    let accounts = Accounts::create().await;
+    let made = accounts.users.ensure(" Ada@example.com").await.unwrap();
+    let same = accounts.users.ensure("ada@example.com").await.unwrap();
+
+    let first = get_identity("university", "ada@example.com");
+    let first = accounts.users.sign_in(&first, false).await.unwrap();
+    let second = get_identity("elsewhere", "ada@example.com");
+    let second = accounts.users.sign_in(&second, false).await;
+
+    assert_eq!(same.id, made.id);
+    assert_eq!(first.id, made.id);
+    assert!(matches!(second, Err(AccountError::Refused(_))));
+}
+
+#[tokio::test]
 async fn a_user_who_is_shut_out_gets_in_nowhere() {
     let accounts = Accounts::create().await;
     let sessions = Sessions::new(accounts.db.clone(), TimeDelta::hours(1));

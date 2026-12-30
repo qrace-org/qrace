@@ -33,6 +33,12 @@ An email counts only if the provider has checked that it is the person's:
 
 `accounts.admins` names the first administrators. They make others, over the API.
 
+Whoever runs the cloud makes a token for someone without a login, to try the cloud or for a program that nobody signs in for:
+
+```shell
+qrace cloud token ada@example.com --days 7 --config /etc/qrace-cloud/cloud.toml
+```
+
 ## Devices
 
 Each `[[devices]]` is a device whose backend may connect:
