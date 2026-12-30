@@ -180,23 +180,23 @@ def test_what_the_documentation_is_made_of_needs_its_checks(path, needed, tmp_pa
     assert json.loads(write_pipeline(plan, make_crates())).keys() - {"include"} == needed
 
 
-@pytest.mark.parametrize("is_everything_asked_for", [False, True])
-def test_what_takes_long_waits_unless_everything_is_asked_for(is_everything_asked_for, monkeypatch):
+@pytest.mark.parametrize("is_complete", [False, True])
+def test_what_takes_long_waits_unless_the_plan_is_complete(is_complete, monkeypatch):
     monkeypatch.setattr("commands.LONG_JOBS", (("qrace-control long", "qasm", "cargo test -- --ignored"),))
     crates = make_crates()
     plan = plan_everything(crates)
-    plan.is_everything_asked_for = is_everything_asked_for
+    plan.is_complete = is_complete
     jobs = json.loads(write_pipeline(plan, crates))
     waiting = {name for name, job in jobs.items() if name != "include" and job.get("when") == "manual"}
-    assert waiting == (set() if is_everything_asked_for else {"qrace-control long", *LANGUAGES} - {"python"})
+    assert waiting == (set() if is_complete else {"qrace-control long", *LANGUAGES} - {"python"})
 
 
-@pytest.mark.parametrize("is_everything_asked_for", [False, True])
-def test_github_runs_what_does_not_wait_in_gitlab(is_everything_asked_for, monkeypatch):
+@pytest.mark.parametrize("is_complete", [False, True])
+def test_github_runs_what_does_not_wait_in_gitlab(is_complete, monkeypatch):
     monkeypatch.setattr("commands.LONG_JOBS", (("qrace-control long", "qasm", "cargo test -- --ignored"),))
     crates = make_crates()
     plan = plan_everything(crates)
-    plan.is_everything_asked_for = is_everything_asked_for
+    plan.is_complete = is_complete
     rows = json.loads(write_matrix(plan, crates))["include"]
     pipeline = json.loads(write_pipeline(plan, crates))
     started = {name for name, job in pipeline.items() if name != "include" and "when" not in job}

@@ -16,6 +16,7 @@ uv run --project tools tools/affected                      what differs from mai
 uv run --project tools tools/affected --run                runs its Rust tests
 uv run --project tools tools/affected --run --languages    and those of the other languages, in the toolchain image
 uv run --project tools tools/affected --everything --run   all tests
+uv run --project tools tools/affected --complete --github  writes those that a release needs, also what takes long
 uv run --project tools tools/affected --gitlab             writes them as a pipeline of GitLab
 uv run --project tools tools/affected --github             writes them as a matrix of jobs of GitHub
 """
@@ -36,11 +37,14 @@ def main() -> int:
     """Plans the tests, and shows, writes or runs them."""
     arguments = _read_arguments()
     crates = read_crates(ROOT)
-    if arguments.everything:
+    changes = [] if arguments.everything else find_changes(ROOT, arguments.since)
+    # Another toolchain compiles all code anew.
+    has_new_toolchain = any(path.startswith("tools/toolchains/") for path in changes)
+    if arguments.everything or (arguments.complete and has_new_toolchain):
         plan = plan_everything(crates)
-        plan.is_everything_asked_for = True
     else:
-        plan = plan_tests(find_changes(ROOT, arguments.since), crates, ROOT)
+        plan = plan_tests(changes, crates, ROOT)
+    plan.is_complete = arguments.everything or arguments.complete
     if arguments.gitlab:
         print(write_pipeline(plan, crates), end="")
         return 0
@@ -51,7 +55,7 @@ def main() -> int:
     long_commands = write_long_commands(plan)
     language_commands = write_language_commands(plan)
     if arguments.run:
-        if arguments.everything:
+        if plan.is_complete:
             rust_commands |= {name: [command] for name, command in long_commands.items()}
         else:
             for command in long_commands.values():
@@ -83,6 +87,7 @@ def _read_arguments() -> argparse.Namespace:
     )
     parser.add_argument("--since", default="origin/main", metavar="COMMIT", help="compare with this (origin/main)")
     parser.add_argument("--everything", action="store_true", help="take all tests, whatever changed")
+    parser.add_argument("--complete", action="store_true", help="leave nothing out that waits for someone otherwise")
     parser.add_argument("--run", action="store_true", help="run the tests of Rust")
     parser.add_argument("--languages", action="store_true", help="with --run: the other languages too")
     parser.add_argument("--gitlab", action="store_true", help="write a pipeline of GitLab")

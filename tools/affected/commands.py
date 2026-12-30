@@ -137,7 +137,7 @@ def write_pipeline(plan: Plan, crates: dict[str, Crate]) -> str:
     What takes long waits for someone to start it, and so do the languages but Python when all are due, unless
     everything was asked for.
     """
-    waiting = {} if plan.is_everything_asked_for else {"when": "manual", "allow_failure": True}
+    waiting = {} if plan.is_complete else {"when": "manual", "allow_failure": True}
     jobs: dict[str, dict] = {}
     for component, commands in _write_rust_scripts(plan, crates).items():
         jobs[component] = {"extends": ".heavy", "script": commands}
@@ -163,18 +163,18 @@ def write_pipeline(plan: Plan, crates: dict[str, Crate]) -> str:
 def write_matrix(plan: Plan, crates: dict[str, Crate]) -> str:
     """Writes a plan as a matrix of jobs of GitHub, for `.github/workflows/tests.yml`.
 
-    No job of GitHub can wait for someone to start it: what waits in GitLab is left out, unless all was asked for.
+    No job of GitHub can wait for someone to start it: what waits in GitLab is left out, unless the plan is complete.
     """
     jobs: dict[str, tuple[str, list[str]]] = {}
     for component, commands in _write_rust_scripts(plan, crates).items():
         jobs[component] = ("base", commands)
-    if plan.is_everything_asked_for:
+    if plan.is_complete:
         for name, command in write_long_commands(plan).items():
             jobs[name] = ("base", [f"cd {name.split()[0]}", command])
     language_commands = write_language_commands(plan)
     are_all_languages_due = set(language_commands) == set(LANGUAGES)
     for language, commands in sorted(language_commands.items()):
-        if plan.is_everything_asked_for or not are_all_languages_due or language == "python":
+        if plan.is_complete or not are_all_languages_due or language == "python":
             jobs[language] = (language, commands)
     if plan.is_docs_changed:
         jobs["docs"] = ("base", DOCS_COMMANDS)

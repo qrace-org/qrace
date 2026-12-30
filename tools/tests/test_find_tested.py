@@ -16,6 +16,7 @@ import pytest
 
 import find_tested
 
+PLANNED = {"name": "tests / plan", "conclusion": "success"}
 PASSED = {"name": "tests / go", "conclusion": "success"}
 FAILED = {"name": "tests / r", "conclusion": "failure"}
 RUNNING = {"name": "tests / r", "conclusion": None}
@@ -25,10 +26,10 @@ FAILED_BUILD = {"name": "Build on macos-arm64 / build", "conclusion": "failure"}
 @pytest.mark.parametrize(
     ("jobs", "expected"),
     [
-        ([PASSED, FAILED_BUILD], True),
+        ([PLANNED, PASSED, FAILED_BUILD], True),
         ([PASSED, FAILED], False),
         ([PASSED, RUNNING], False),
-        ([FAILED_BUILD], False),
+        ([PLANNED], False),
     ],
 )
 def test_only_tests_that_all_passed_count(jobs, expected):

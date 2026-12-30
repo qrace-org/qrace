@@ -22,6 +22,8 @@ import subprocess
 import sys
 
 TESTS = "tests / "
+# It decides which tests run, and tests nothing.
+PLAN = "tests / plan"
 
 
 def main(repository: str) -> int:
@@ -39,7 +41,7 @@ def main(repository: str) -> int:
 
 def have_tests_passed(jobs: list[dict]) -> bool:
     """Whether a release ran tests, and all of them passed."""
-    results = [job["conclusion"] for job in jobs if job["name"].startswith(TESTS)]
+    results = [job["conclusion"] for job in jobs if job["name"].startswith(TESTS) and job["name"] != PLAN]
     return bool(results) and all(result == "success" for result in results)
 
 

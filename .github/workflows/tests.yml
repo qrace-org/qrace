@@ -44,7 +44,7 @@ jobs:
               if git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then set -- --since "$BEFORE"; else set -- --everything; fi ;;
             push:tag)
               tested=$(uv run --project tools tools/release/find_tested.py "$GITHUB_REPOSITORY")
-              if [ -n "$tested" ]; then set -- --since "$tested"; else set -- --everything; fi ;;
+              if [ -n "$tested" ]; then set -- --since "$tested" --complete; else set -- --everything; fi ;;
             *) set -- --everything ;;
           esac
           uv run --project tools tools/affected "$@"

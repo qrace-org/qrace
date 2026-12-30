@@ -56,7 +56,7 @@ class Plan:
         is_docs_changed: Whether the documentation has to be built.
         are_tools_changed: Whether the tests of `tools` have to run.
         is_installation_changed: Whether the packages have to be tried as a user installs them.
-        is_everything_asked_for: Whether someone asked for all tests, and not a change.
+        is_complete: Whether all that is due has to run, also what takes long and waits for someone otherwise.
     """
 
     crates: set[str] = field(default_factory=set)
@@ -65,7 +65,7 @@ class Plan:
     is_docs_changed: bool = False
     are_tools_changed: bool = False
     is_installation_changed: bool = False
-    is_everything_asked_for: bool = False
+    is_complete: bool = False
 
     def add_languages(self, component: str, languages: set[str]) -> None:
         """Adds languages to those tested of a component."""
