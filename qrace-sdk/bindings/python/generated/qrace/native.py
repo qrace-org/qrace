@@ -51,6 +51,26 @@ class QraceCoupling(ctypes.Structure):
     ]
 
 
+class QraceJobDataInfo(ctypes.Structure):
+    _fields_ = [
+        ("job_id", ctypes.c_char_p),
+        ("meas_level", ctypes.c_int32),
+        ("meas_return", ctypes.c_int32),
+        ("shots", ctypes.c_uint64),
+        ("measurement_count", ctypes.c_size_t),
+    ]
+
+
+class QraceMeasurement(ctypes.Structure):
+    _fields_ = [
+        ("circuit", ctypes.c_size_t),
+        ("qubit", ctypes.c_int64),
+        ("clbit", ctypes.c_size_t),
+        ("frequency", ctypes.c_double),
+        ("start", ctypes.c_double),
+    ]
+
+
 class QracePauliTerm(ctypes.Structure):
     _fields_ = [
         ("label", ctypes.c_char_p),
@@ -292,9 +312,33 @@ qrace_job_cancel = LIBRARY.qrace_job_cancel
 qrace_job_cancel.argtypes = [ctypes.c_void_p]
 qrace_job_cancel.restype = ctypes.c_int32
 
+qrace_job_data_free = LIBRARY.qrace_job_data_free
+qrace_job_data_free.argtypes = [ctypes.c_void_p]
+qrace_job_data_free.restype = None
+
+qrace_job_data_get_info = LIBRARY.qrace_job_data_get_info
+qrace_job_data_get_info.argtypes = [ctypes.c_void_p, ctypes.POINTER(QraceJobDataInfo)]
+qrace_job_data_get_info.restype = ctypes.c_int32
+
+qrace_job_data_get_measurement = LIBRARY.qrace_job_data_get_measurement
+qrace_job_data_get_measurement.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(QraceMeasurement)]
+qrace_job_data_get_measurement.restype = ctypes.c_int32
+
+qrace_job_data_get_points = LIBRARY.qrace_job_data_get_points
+qrace_job_data_get_points.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(ctypes.POINTER(QraceComplex)), ctypes.POINTER(ctypes.c_size_t)]
+qrace_job_data_get_points.restype = ctypes.c_int32
+
+qrace_job_data_read = LIBRARY.qrace_job_data_read
+qrace_job_data_read.argtypes = [ctypes.c_char_p, ctypes.POINTER(ctypes.c_void_p)]
+qrace_job_data_read.restype = ctypes.c_int32
+
 qrace_job_free = LIBRARY.qrace_job_free
 qrace_job_free.argtypes = [ctypes.c_void_p]
 qrace_job_free.restype = None
+
+qrace_job_get_data = LIBRARY.qrace_job_get_data
+qrace_job_get_data.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
+qrace_job_get_data.restype = ctypes.c_int32
 
 qrace_job_get_id = LIBRARY.qrace_job_get_id
 qrace_job_get_id.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_char_p)]
@@ -320,9 +364,29 @@ qrace_job_result_get_counts = LIBRARY.qrace_job_result_get_counts
 qrace_job_result_get_counts.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(ctypes.c_void_p)]
 qrace_job_result_get_counts.restype = ctypes.c_int32
 
+qrace_job_result_get_meas_level = LIBRARY.qrace_job_result_get_meas_level
+qrace_job_result_get_meas_level.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_int32)]
+qrace_job_result_get_meas_level.restype = ctypes.c_int32
+
+qrace_job_result_get_measured_bit_count = LIBRARY.qrace_job_result_get_measured_bit_count
+qrace_job_result_get_measured_bit_count.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(ctypes.c_size_t)]
+qrace_job_result_get_measured_bit_count.restype = ctypes.c_int32
+
+qrace_job_result_get_memory = LIBRARY.qrace_job_result_get_memory
+qrace_job_result_get_memory.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(ctypes.c_void_p)]
+qrace_job_result_get_memory.restype = ctypes.c_int32
+
+qrace_job_result_get_points = LIBRARY.qrace_job_result_get_points
+qrace_job_result_get_points.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_size_t, ctypes.POINTER(ctypes.POINTER(QraceComplex)), ctypes.POINTER(ctypes.c_size_t)]
+qrace_job_result_get_points.restype = ctypes.c_int32
+
 qrace_job_result_get_shots = LIBRARY.qrace_job_result_get_shots
 qrace_job_result_get_shots.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint64)]
 qrace_job_result_get_shots.restype = ctypes.c_int32
+
+qrace_job_save_data = LIBRARY.qrace_job_save_data
+qrace_job_save_data.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
+qrace_job_save_data.restype = ctypes.c_int32
 
 qrace_job_wait = LIBRARY.qrace_job_wait
 qrace_job_wait.argtypes = [ctypes.c_void_p, ctypes.c_double, ctypes.POINTER(ctypes.c_int32)]
@@ -611,6 +675,14 @@ qrace_run_options_free.restype = None
 qrace_run_options_new = LIBRARY.qrace_run_options_new
 qrace_run_options_new.argtypes = [ctypes.POINTER(ctypes.c_void_p)]
 qrace_run_options_new.restype = ctypes.c_int32
+
+qrace_run_options_set_meas_level = LIBRARY.qrace_run_options_set_meas_level
+qrace_run_options_set_meas_level.argtypes = [ctypes.c_void_p, ctypes.c_int32]
+qrace_run_options_set_meas_level.restype = ctypes.c_int32
+
+qrace_run_options_set_meas_return = LIBRARY.qrace_run_options_set_meas_return
+qrace_run_options_set_meas_return.argtypes = [ctypes.c_void_p, ctypes.c_int32]
+qrace_run_options_set_meas_return.restype = ctypes.c_int32
 
 qrace_run_options_set_shots = LIBRARY.qrace_run_options_set_shots
 qrace_run_options_set_shots.argtypes = [ctypes.c_void_p, ctypes.c_uint64]

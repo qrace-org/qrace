@@ -61,6 +61,46 @@ extension QraceLayer {
         }
     }
 
+    /// How far a backend works out what it measures, as Qiskit names and numbers it.
+    enum MeasLevel: Int {
+        /// The signal itself, a complex number for each nanosecond of the readout.
+        case raw = 0
+        /// The signal of a readout as one point in the IQ plane.
+        case kerneled = 1
+        /// Whether each point is a 0 or a 1.
+        case classified = 2
+
+        static func read(_ native: CQrace.QraceMeasLevel) -> MeasLevel {
+            guard let value = MeasLevel(rawValue: Int(native.rawValue)) else {
+                fatalError("the library gave \(native.rawValue), which is no MeasLevel: it is of another version")
+            }
+            return value
+        }
+
+        var native: CQrace.QraceMeasLevel {
+            CQrace.QraceMeasLevel(rawValue: numericCast(rawValue))
+        }
+    }
+
+    /// Whether a backend sends each shot or their mean.
+    enum MeasReturnType: Int {
+        /// Each shot.
+        case single = 0
+        /// The mean of the shots.
+        case average = 1
+
+        static func read(_ native: CQrace.QraceMeasReturnType) -> MeasReturnType {
+            guard let value = MeasReturnType(rawValue: Int(native.rawValue)) else {
+                fatalError("the library gave \(native.rawValue), which is no MeasReturnType: it is of another version")
+            }
+            return value
+        }
+
+        var native: CQrace.QraceMeasReturnType {
+            CQrace.QraceMeasReturnType(rawValue: numericCast(rawValue))
+        }
+    }
+
     /// What a call came to. Anything but `QRACE_OK` is a failure.
     ///
     /// The numbers are those of qrace-control's `QraceControlStatus`, which has more of them: qrace has no

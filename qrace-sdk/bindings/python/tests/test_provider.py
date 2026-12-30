@@ -20,7 +20,7 @@ from utils.files import get_path
 from utils.stand_in import start_stand_in
 
 import qrace
-from qrace import ErrorKind, JobStatus, Provider, QraceError
+from qrace import ErrorKind, JobData, JobStatus, MeasLevel, MeasReturnType, Provider, QraceError
 
 TOKEN = "app-token"
 
@@ -65,8 +65,72 @@ def test_several_circuits_are_one_job(provider):
 
     assert result.shots == 1024
     assert result.get_counts(1) == {"00 00": 512, "11 11": 512}
-    with pytest.raises(IndexError):
+    with pytest.raises(QraceError, match="there is no circuit 2"):
         result.get_counts(2)
+
+
+def test_the_bits_of_each_shot_come_in_order(provider):
+    result = provider.get_backend("sim_3q").run(make_bell_pair(), shots=3).result()
+
+    assert result.meas_level == MeasLevel.CLASSIFIED
+    assert result.get_memory() == ["00", "11", "00"]
+    with pytest.raises(QraceError, match="levels 0 and 1 only"):
+        result.get_points()
+
+
+def test_the_points_of_each_measured_bit_are_read(provider):
+    backend = provider.get_backend("sim_3q")
+
+    single = backend.run(make_bell_pair(), shots=2, meas_level=1).result()
+    average = backend.run(make_bell_pair(), shots=2, meas_level=1, meas_return="avg").result()
+
+    assert single.meas_level == MeasLevel.KERNELED
+    assert single.get_points() == [[-1 + 0.5j, 1 + 0.5j]] * 2
+    assert average.get_points() == [[0.5j]] * 2
+    with pytest.raises(QraceError, match="level 2 only"):
+        single.get_counts()
+
+
+def test_the_signal_is_read(provider):
+    result = provider.get_backend("sim_3q").run(make_bell_pair(), shots=2, meas_level=MeasLevel.RAW).result()
+
+    assert result.meas_level == MeasLevel.RAW
+    assert result.get_points() == [[0.5j, 1 + 0.5j, 2 + 0.5j, 3 + 0.5j]] * 2
+
+
+def test_the_data_of_a_job_are_saved_and_read(provider, tmp_path):
+    job = provider.get_backend("sim_3q").run(make_bell_pair(), shots=2, meas_level=0)
+
+    job.save_data(tmp_path / "job.npz")
+    data = JobData.read(tmp_path / "job.npz")
+
+    assert (data.job_id, data.shots) == (job.job_id, 2)
+    assert (data.meas_level, data.meas_return) == (MeasLevel.RAW, MeasReturnType.AVERAGE)
+    second = data.measurements[1]
+    assert (second.circuit, second.qubit, second.clbit) == (0, 7, 1)
+    assert (second.frequency, second.start) == (50e6, 2e-6)
+    assert second.points() == [0.5j, 1 + 0.5j, 2 + 0.5j, 3 + 0.5j]
+    assert data.measurements == job.data().measurements
+
+
+def test_the_points_behind_the_bits_are_in_the_data(provider):
+    data = provider.get_backend("sim_3q").run(make_bell_pair(), shots=2).data()
+
+    assert data.meas_level == MeasLevel.CLASSIFIED
+    first = data.measurements[0]
+    assert first.points() == [-1 + 0.5j, 1 + 0.5j]
+    assert first.frequency is None
+
+
+def test_a_level_or_a_file_that_there_is_not_is_refused(provider, tmp_path):
+    backend = provider.get_backend("sim_3q")
+
+    with pytest.raises(ValueError, match="3"):
+        backend.run(make_bell_pair(), meas_level=3)
+    with pytest.raises(QraceError, match="mean"):
+        backend.run(make_bell_pair(), meas_level=0, meas_return="single")
+    with pytest.raises(QraceError, match="nowhere.npz"):
+        JobData.read(tmp_path / "nowhere.npz")
 
 
 def test_a_job_is_found_by_its_id(provider):

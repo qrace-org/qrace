@@ -25,6 +25,8 @@ from ..errors import make_library_error
 from . import native, runtime, structs
 from .enums import Entanglement as Entanglement
 from .enums import JobStatus as JobStatus
+from .enums import MeasLevel as MeasLevel
+from .enums import MeasReturnType as MeasReturnType
 from .enums import Status as Status
 from .enums import Theme as Theme
 from .handles import Backend as Backend
@@ -37,6 +39,7 @@ from .handles import Gradient as Gradient
 from .handles import HistogramOptions as HistogramOptions
 from .handles import Instructions as Instructions
 from .handles import Job as Job
+from .handles import JobData as JobData
 from .handles import JobResult as JobResult
 from .handles import LatexOptions as LatexOptions
 from .handles import MeasuredBits as MeasuredBits
@@ -56,6 +59,8 @@ from .structs import BackendInfo as BackendInfo
 from .structs import Complex as Complex
 from .structs import Count as Count
 from .structs import Coupling as Coupling
+from .structs import JobDataInfo as JobDataInfo
+from .structs import Measurement as Measurement
 from .structs import PauliTerm as PauliTerm
 from .structs import Register as Register
 
@@ -662,6 +667,64 @@ def job_cancel(job: Job | None) -> None:
         check(native.qrace_job_cancel(job_native))
 
 
+def job_data_get_info(data: JobData | None) -> JobDataInfo:
+    """Writes to `*info` how the job was measured."""
+    with runtime.use_handles((data, JobData)) as (data_native,):
+        info_native = native.QraceJobDataInfo()
+        check(native.qrace_job_data_get_info(data_native, ctypes.byref(info_native)))
+        return structs.read_job_data_info(info_native)
+
+
+def job_data_get_measurement(data: JobData | None, index: int) -> Measurement:
+    """Writes to `*measurement` what the measurement at `index`, from 0, was of. Those of the first
+    circuit come first, in the order they were made.
+    """
+    with runtime.use_handles((data, JobData)) as (data_native,):
+        index_native = runtime.check_integer(index, 0, 0xFFFF_FFFF_FFFF_FFFF, "index")
+        measurement_native = native.QraceMeasurement()
+        check(native.qrace_job_data_get_measurement(data_native, index_native, ctypes.byref(measurement_native)))
+        return structs.read_measurement(measurement_native)
+
+
+def job_data_get_points(data: JobData | None, index: int) -> list[Complex]:
+    """Gives the points of the measurement at `index`, from 0: one for each shot, or only their mean;
+    at `QRACE_MEAS_RAW`, the signal at each nanosecond.
+
+    `*points` is an array of the data's, of `*point_count` points: do not free it. It is valid until
+    the data are freed.
+    """
+    with runtime.use_handles((data, JobData)) as (data_native,):
+        index_native = runtime.check_integer(index, 0, 0xFFFF_FFFF_FFFF_FFFF, "index")
+        points_native = ctypes.POINTER(native.QraceComplex)()
+        point_count_native = ctypes.c_size_t()
+        check(native.qrace_job_data_get_points(data_native, index_native, ctypes.byref(points_native), ctypes.byref(point_count_native)))
+        return runtime.read_array(points_native, point_count_native.value, structs.read_complex)
+
+
+def job_data_read(path: str | None) -> JobData:
+    """Reads a file that `qrace_job_save_data` wrote.
+
+    On success `*data` is a handle to free with `qrace_job_data_free`; on failure it is null.
+    """
+    path_native = runtime.encode_text(path, "path")
+    data_native = ctypes.c_void_p()
+    check(native.qrace_job_data_read(path_native, ctypes.byref(data_native)))
+    return JobData(data_native.value)
+
+
+def job_get_data(job: Job | None) -> JobData:
+    """Waits until the job has ended, and gets all that it measured: also at `QRACE_MEAS_CLASSIFIED`,
+    the points that the bits were worked out from. A job that a frontend knows gives it only to the
+    program that sent it.
+
+    On success `*data` is a handle to free with `qrace_job_data_free`; on failure it is null.
+    """
+    with runtime.use_handles((job, Job)) as (job_native,):
+        data_native = ctypes.c_void_p()
+        check(native.qrace_job_get_data(job_native, ctypes.byref(data_native)))
+        return JobData(data_native.value)
+
+
 def job_get_id(job: Job | None) -> str | None:
     """Writes to `*job_id` the id that the server knows the job by, for `qrace_provider_get_job`.
 
@@ -702,7 +765,8 @@ def job_result_get_circuit_count(result: JobResult | None) -> int:
 
 
 def job_result_get_counts(result: JobResult | None, index: int) -> Counts:
-    """Gives how many shots gave each value of the bits of the circuit at `index`, from 0.
+    """Gives how many shots gave each value of the bits of the circuit at `index`, from 0. There are
+    counts at `QRACE_MEAS_CLASSIFIED` only.
 
     On success `*counts` is a handle to free with `qrace_counts_free`; on failure it is null.
     """
@@ -713,12 +777,70 @@ def job_result_get_counts(result: JobResult | None, index: int) -> Counts:
         return Counts(counts_native.value)
 
 
+def job_result_get_meas_level(result: JobResult | None) -> MeasLevel:
+    """Writes to `*meas_level` how far the backend worked out what it measured."""
+    with runtime.use_handles((result, JobResult)) as (result_native,):
+        meas_level_native = ctypes.c_int32()
+        check(native.qrace_job_result_get_meas_level(result_native, ctypes.byref(meas_level_native)))
+        return MeasLevel(meas_level_native.value)
+
+
+def job_result_get_measured_bit_count(result: JobResult | None, index: int) -> int:
+    """Writes to `*count` how many bits of the circuit at `index`, from 0, have points: those that it
+    measured. There are points at `QRACE_MEAS_KERNELED` and at `QRACE_MEAS_RAW` only.
+    """
+    with runtime.use_handles((result, JobResult)) as (result_native,):
+        index_native = runtime.check_integer(index, 0, 0xFFFF_FFFF_FFFF_FFFF, "index")
+        count_native = ctypes.c_size_t()
+        check(native.qrace_job_result_get_measured_bit_count(result_native, index_native, ctypes.byref(count_native)))
+        return count_native.value
+
+
+def job_result_get_memory(result: JobResult | None, index: int) -> str:
+    """Gives the value of the bits of each shot of the circuit at `index`, from 0, as a line of text
+    for each, in the order the shots were run. They are at `QRACE_MEAS_CLASSIFIED` only.
+
+    On success `*memory` is text to free with `qrace_free_string`; on failure it is null.
+    """
+    with runtime.use_handles((result, JobResult)) as (result_native,):
+        index_native = runtime.check_integer(index, 0, 0xFFFF_FFFF_FFFF_FFFF, "index")
+        memory_native = ctypes.c_void_p()
+        check(native.qrace_job_result_get_memory(result_native, index_native, ctypes.byref(memory_native)))
+        return take_text(memory_native.value)
+
+
+def job_result_get_points(result: JobResult | None, index: int, measured_bit: int) -> list[Complex]:
+    """Gives the points of a measured bit of the circuit at `index`, both from 0, the lowest bit first:
+    at `QRACE_MEAS_KERNELED` a point for each shot, or only their mean; at `QRACE_MEAS_RAW` the
+    signal at each nanosecond.
+
+    `*points` is an array of the result's, of `*point_count` points: do not free it. It is valid
+    until the result is freed.
+    """
+    with runtime.use_handles((result, JobResult)) as (result_native,):
+        index_native = runtime.check_integer(index, 0, 0xFFFF_FFFF_FFFF_FFFF, "index")
+        measured_bit_native = runtime.check_integer(measured_bit, 0, 0xFFFF_FFFF_FFFF_FFFF, "measured_bit")
+        points_native = ctypes.POINTER(native.QraceComplex)()
+        point_count_native = ctypes.c_size_t()
+        check(native.qrace_job_result_get_points(result_native, index_native, measured_bit_native, ctypes.byref(points_native), ctypes.byref(point_count_native)))
+        return runtime.read_array(points_native, point_count_native.value, structs.read_complex)
+
+
 def job_result_get_shots(result: JobResult | None) -> int:
     """Writes to `*shots` how many times each circuit was run."""
     with runtime.use_handles((result, JobResult)) as (result_native,):
         shots_native = ctypes.c_uint64()
         check(native.qrace_job_result_get_shots(result_native, ctypes.byref(shots_native)))
         return shots_native.value
+
+
+def job_save_data(job: Job | None, path: str | None) -> None:
+    """Waits until the job has ended, and saves the file of all that it measured, over any file at
+    `path`. It is a `.npz` file, which `qrace_job_data_read` reads, and so does numpy.
+    """
+    with runtime.use_handles((job, Job)) as (job_native,):
+        path_native = runtime.encode_text(path, "path")
+        check(native.qrace_job_save_data(job_native, path_native))
 
 
 def job_wait(job: Job | None, timeout: float) -> JobStatus:
@@ -1457,13 +1579,32 @@ def real_amplitudes(num_qubits: int, entanglement: Entanglement, reps: int) -> Q
 
 
 def run_options_new() -> RunOptions:
-    """Makes the options of a job: 1024 shots.
+    """Makes the options of a job: 1024 shots, of which the bits are sent.
 
     On success `*options` is a handle to free with `qrace_run_options_free`; on failure it is null.
     """
     options_native = ctypes.c_void_p()
     check(native.qrace_run_options_new(ctypes.byref(options_native)))
     return RunOptions(options_native.value)
+
+
+def run_options_set_meas_level(options: RunOptions | None, meas_level: MeasLevel) -> None:
+    """Sets how far the backend works out what it measures: `QRACE_MEAS_CLASSIFIED` unless this is
+    called.
+    """
+    with runtime.use_handles((options, RunOptions)) as (options_native,):
+        meas_level_native = runtime.get_number(meas_level, MeasLevel, "meas_level")
+        check(native.qrace_run_options_set_meas_level(options_native, meas_level_native))
+
+
+def run_options_set_meas_return(options: RunOptions | None, meas_return: MeasReturnType) -> None:
+    """Sets whether the backend sends the points of each shot, as it does at
+    `QRACE_MEAS_KERNELED` unless this is called, or only their mean, which is all there is at
+    `QRACE_MEAS_RAW`. Bits always come shot by shot.
+    """
+    with runtime.use_handles((options, RunOptions)) as (options_native,):
+        meas_return_native = runtime.get_number(meas_return, MeasReturnType, "meas_return")
+        check(native.qrace_run_options_set_meas_return(options_native, meas_return_native))
 
 
 def run_options_set_shots(options: RunOptions | None, shots: int) -> None:

@@ -149,6 +149,94 @@ internal sealed record QraceCoupling
 }
 
 /// <summary>
+/// How a job was measured.
+/// </summary>
+internal sealed record QraceJobDataInfo
+{
+    /// <summary>
+    /// Zero-terminated text the data own, valid until they are freed.
+    /// </summary>
+    public string? JobId { get; init; }
+
+    public QraceMeasLevel MeasLevel { get; init; }
+
+    public QraceMeasReturnType MeasReturn { get; init; }
+
+    /// <summary>
+    /// How many times each circuit was run.
+    /// </summary>
+    public ulong Shots { get; init; }
+
+    public nuint MeasurementCount { get; init; }
+
+    internal static unsafe QraceJobDataInfo FromNative(QraceJobDataInfoNative native)
+    {
+        var jobIdNativeRead = Arena.ReadText(native.job_id);
+        var measLevelNativeRead = (QraceMeasLevel)native.meas_level;
+        var measReturnNativeRead = (QraceMeasReturnType)native.meas_return;
+        var shotsNativeRead = native.shots;
+        var measurementCountNativeRead = native.measurement_count;
+        return new QraceJobDataInfo
+        {
+            JobId = jobIdNativeRead,
+            MeasLevel = measLevelNativeRead,
+            MeasReturn = measReturnNativeRead,
+            Shots = shotsNativeRead,
+            MeasurementCount = measurementCountNativeRead,
+        };
+    }
+}
+
+/// <summary>
+/// One measurement of a circuit.
+/// </summary>
+internal sealed record QraceMeasurement
+{
+    /// <summary>
+    /// The place of the circuit in the job, from 0.
+    /// </summary>
+    public nuint Circuit { get; init; }
+
+    /// <summary>
+    /// The number that the backend's owners know the qubit by, as 12 of `q12`.
+    /// </summary>
+    public long Qubit { get; init; }
+
+    /// <summary>
+    /// The bit of the circuit that it was measured into.
+    /// </summary>
+    public nuint Clbit { get; init; }
+
+    /// <summary>
+    /// At `QRACE_MEAS_RAW`, the frequency that the signal is still at, in Hz; 0 at the others.
+    /// </summary>
+    public double Frequency { get; init; }
+
+    /// <summary>
+    /// At `QRACE_MEAS_RAW`, the seconds from where the phase of that frequency is zero to the
+    /// first point; 0 at the others.
+    /// </summary>
+    public double Start { get; init; }
+
+    internal static unsafe QraceMeasurement FromNative(QraceMeasurementNative native)
+    {
+        var circuitNativeRead = native.circuit;
+        var qubitNativeRead = native.qubit;
+        var clbitNativeRead = native.clbit;
+        var frequencyNativeRead = native.frequency;
+        var startNativeRead = native.start;
+        return new QraceMeasurement
+        {
+            Circuit = circuitNativeRead,
+            Qubit = qubitNativeRead,
+            Clbit = clbitNativeRead,
+            Frequency = frequencyNativeRead,
+            Start = startNativeRead,
+        };
+    }
+}
+
+/// <summary>
 /// One Pauli string of an observable, and the number it is multiplied by.
 /// </summary>
 internal sealed record QracePauliTerm

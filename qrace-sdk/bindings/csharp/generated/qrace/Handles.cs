@@ -186,6 +186,23 @@ internal sealed class QraceJob : QraceHandle
 }
 
 /// <summary>
+/// All that a job measured, whatever its level: a point in the IQ plane of each shot, or the
+/// signal itself.
+/// </summary>
+internal sealed class QraceJobData : QraceHandle
+{
+    internal QraceJobData(nint pointer)
+        : base(pointer, isShared: true)
+    {
+    }
+
+    private protected override void Free(nint pointer)
+    {
+        Native.qrace_job_data_free(pointer);
+    }
+}
+
+/// <summary>
 /// What the circuits of a job measured.
 /// </summary>
 internal sealed class QraceJobResult : QraceHandle

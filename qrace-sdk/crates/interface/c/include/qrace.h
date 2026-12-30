@@ -66,6 +66,24 @@ typedef enum QraceEntanglement {
   QRACE_ENTANGLEMENT_FULL = 3,
 } QraceEntanglement;
 
+// How far a backend works out what it measures, as Qiskit names and numbers it.
+typedef enum QraceMeasLevel {
+  // The signal itself, a complex number for each nanosecond of the readout.
+  QRACE_MEAS_RAW = 0,
+  // The signal of a readout as one point in the IQ plane.
+  QRACE_MEAS_KERNELED = 1,
+  // Whether each point is a 0 or a 1.
+  QRACE_MEAS_CLASSIFIED = 2,
+} QraceMeasLevel;
+
+// Whether a backend sends each shot or their mean.
+typedef enum QraceMeasReturnType {
+  // Each shot.
+  QRACE_MEAS_SINGLE = 0,
+  // The mean of the shots.
+  QRACE_MEAS_AVERAGE = 1,
+} QraceMeasReturnType;
+
 // How far a job is.
 typedef enum QraceJobStatus {
   // It waits for its turn.
@@ -119,6 +137,10 @@ typedef struct QraceInstructions QraceInstructions;
 
 // Circuits that were sent to a quantum computer.
 typedef struct QraceJob QraceJob;
+
+// All that a job measured, whatever its level: a point in the IQ plane of each shot, or the
+// signal itself.
+typedef struct QraceJobData QraceJobData;
 
 // What the circuits of a job measured.
 typedef struct QraceJobResult QraceJobResult;
@@ -204,6 +226,32 @@ typedef struct QraceCount {
   const char *key;
   uint64_t count;
 } QraceCount;
+
+// How a job was measured.
+typedef struct QraceJobDataInfo {
+  // Zero-terminated text the data own, valid until they are freed.
+  const char *job_id;
+  enum QraceMeasLevel meas_level;
+  enum QraceMeasReturnType meas_return;
+  // How many times each circuit was run.
+  uint64_t shots;
+  size_t measurement_count;
+} QraceJobDataInfo;
+
+// One measurement of a circuit.
+typedef struct QraceMeasurement {
+  // The place of the circuit in the job, from 0.
+  size_t circuit;
+  // The number that the backend's owners know the qubit by, as 12 of q12.
+  int64_t qubit;
+  // The bit of the circuit that it was measured into.
+  size_t clbit;
+  // At QRACE_MEAS_RAW, the frequency that the signal is still at, in Hz; 0 at the others.
+  double frequency;
+  // At QRACE_MEAS_RAW, the seconds from where the phase of that frequency is zero to the
+  // first point; 0 at the others.
+  double start;
+} QraceMeasurement;
 
 // One Pauli string of an observable, and the number it is multiplied by.
 typedef struct QracePauliTerm {
@@ -418,7 +466,7 @@ QraceStatus qrace_circuits_new(struct QraceCircuits **circuits);
 QraceStatus qrace_circuits_add(struct QraceCircuits *circuits,
                                const struct QraceQuantumCircuit *circuit);
 
-// Makes the options of a job: 1024 shots.
+// Makes the options of a job: 1024 shots, of which the bits are sent.
 //
 // On success *options is a handle to free with qrace_run_options_free; on failure it is null.
 //
@@ -429,6 +477,21 @@ QraceStatus qrace_run_options_new(struct QraceRunOptions **options);
 //
 // options must be a handle of options that nothing else uses meanwhile.
 QraceStatus qrace_run_options_set_shots(struct QraceRunOptions *options, uint64_t shots);
+
+// Sets how far the backend works out what it measures: QRACE_MEAS_CLASSIFIED unless this is
+// called.
+//
+// options must be a handle of options that nothing else uses meanwhile.
+QraceStatus qrace_run_options_set_meas_level(struct QraceRunOptions *options,
+                                             enum QraceMeasLevel meas_level);
+
+// Sets whether the backend sends the points of each shot, as it does at
+// QRACE_MEAS_KERNELED unless this is called, or only their mean, which is all there is at
+// QRACE_MEAS_RAW. Bits always come shot by shot.
+//
+// options must be a handle of options that nothing else uses meanwhile.
+QraceStatus qrace_run_options_set_meas_return(struct QraceRunOptions *options,
+                                              enum QraceMeasReturnType meas_return);
 
 // Sends circuits to be run, as one job, without waiting for it. options may be null for the
 // default ones.
@@ -707,6 +770,62 @@ QraceStatus qrace_counts_get(const struct QraceCounts *counts,
 // counts must be null or a handle of counts that was not freed before.
 void qrace_counts_free(struct QraceCounts *counts);
 
+// Waits until the job has ended, and gets all that it measured: also at QRACE_MEAS_CLASSIFIED,
+// the points that the bits were worked out from. A job that a frontend knows gives it only to the
+// program that sent it.
+//
+// On success *data is a handle to free with qrace_job_data_free; on failure it is null.
+//
+// job must be a handle of a job, and data must point to memory a pointer can be written to.
+QraceStatus qrace_job_get_data(const struct QraceJob *job, struct QraceJobData **data);
+
+// Waits until the job has ended, and saves the file of all that it measured, over any file at
+// path. It is a .npz file, which qrace_job_data_read reads, and so does numpy.
+//
+// job must be a handle of a job, and path zero-terminated text.
+QraceStatus qrace_job_save_data(const struct QraceJob *job, const char *path);
+
+// Reads a file that qrace_job_save_data wrote.
+//
+// On success *data is a handle to free with qrace_job_data_free; on failure it is null.
+//
+// path must be zero-terminated text, and data must point to memory a pointer can be written
+// to.
+QraceStatus qrace_job_data_read(const char *path, struct QraceJobData **data);
+
+// Writes to *info how the job was measured.
+//
+// data must be a handle of the data of a job, and info must point to memory a
+// QraceJobDataInfo can be written to.
+QraceStatus qrace_job_data_get_info(const struct QraceJobData *data, struct QraceJobDataInfo *info);
+
+// Writes to *measurement what the measurement at index, from 0, was of. Those of the first
+// circuit come first, in the order they were made.
+//
+// data must be a handle of the data of a job, and measurement must point to memory a
+// QraceMeasurement can be written to.
+QraceStatus qrace_job_data_get_measurement(const struct QraceJobData *data,
+                                           size_t index,
+                                           struct QraceMeasurement *measurement);
+
+// Gives the points of the measurement at index, from 0: one for each shot, or only their mean;
+// at QRACE_MEAS_RAW, the signal at each nanosecond.
+//
+// *points is an array of the data's, of *point_count points: do not free it. It is valid until
+// the data are freed.
+//
+// data must be a handle of the data of a job, and points and point_count must point to
+// memory a pointer and a size_t can be written to.
+QraceStatus qrace_job_data_get_points(const struct QraceJobData *data,
+                                      size_t index,
+                                      const struct QraceComplex **points,
+                                      size_t *point_count);
+
+// Frees the data of a job. Passing null does nothing.
+//
+// data must be null or a handle of the data of a job that was not freed before.
+void qrace_job_data_free(struct QraceJobData *data);
+
 // Makes the options a drawing has unless told otherwise: lines of at most 80 characters.
 //
 // On success *options is a handle to free with qrace_draw_options_free; on failure it is
@@ -951,7 +1070,8 @@ QraceStatus qrace_job_cancel(const struct QraceJob *job);
 // can be written to.
 QraceStatus qrace_job_result_get_circuit_count(const struct QraceJobResult *result, size_t *count);
 
-// Gives how many shots gave each value of the bits of the circuit at index, from 0.
+// Gives how many shots gave each value of the bits of the circuit at index, from 0. There are
+// counts at QRACE_MEAS_CLASSIFIED only.
 //
 // On success *counts is a handle to free with qrace_counts_free; on failure it is null.
 //
@@ -960,6 +1080,48 @@ QraceStatus qrace_job_result_get_circuit_count(const struct QraceJobResult *resu
 QraceStatus qrace_job_result_get_counts(const struct QraceJobResult *result,
                                         size_t index,
                                         struct QraceCounts **counts);
+
+// Gives the value of the bits of each shot of the circuit at index, from 0, as a line of text
+// for each, in the order the shots were run. They are at QRACE_MEAS_CLASSIFIED only.
+//
+// On success *memory is text to free with qrace_free_string; on failure it is null.
+//
+// result must be a handle of the result of a job, and memory must point to memory a pointer
+// can be written to.
+QraceStatus qrace_job_result_get_memory(const struct QraceJobResult *result,
+                                        size_t index,
+                                        char **memory);
+
+// Writes to *count how many bits of the circuit at index, from 0, have points: those that it
+// measured. There are points at QRACE_MEAS_KERNELED and at QRACE_MEAS_RAW only.
+//
+// result must be a handle of the result of a job, and count must point to memory a size_t
+// can be written to.
+QraceStatus qrace_job_result_get_measured_bit_count(const struct QraceJobResult *result,
+                                                    size_t index,
+                                                    size_t *count);
+
+// Gives the points of a measured bit of the circuit at index, both from 0, the lowest bit first:
+// at QRACE_MEAS_KERNELED a point for each shot, or only their mean; at QRACE_MEAS_RAW the
+// signal at each nanosecond.
+//
+// *points is an array of the result's, of *point_count points: do not free it. It is valid
+// until the result is freed.
+//
+// result must be a handle of the result of a job, and points and point_count must point to
+// memory a pointer and a size_t can be written to.
+QraceStatus qrace_job_result_get_points(const struct QraceJobResult *result,
+                                        size_t index,
+                                        size_t measured_bit,
+                                        const struct QraceComplex **points,
+                                        size_t *point_count);
+
+// Writes to *meas_level how far the backend worked out what it measured.
+//
+// result must be a handle of the result of a job, and meas_level must point to memory a
+// QraceMeasLevel can be written to.
+QraceStatus qrace_job_result_get_meas_level(const struct QraceJobResult *result,
+                                            enum QraceMeasLevel *meas_level);
 
 // Writes to *shots how many times each circuit was run.
 //

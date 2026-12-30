@@ -737,6 +737,82 @@ internal static unsafe class QraceApi
     }
 
     /// <summary>
+    /// Writes to `*info` how the job was measured.
+    /// </summary>
+    public static QraceJobDataInfo JobDataGetInfo(QraceJobData? data)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(data);
+        QraceJobDataInfoNative infoNative = default;
+        Check(Native.qrace_job_data_get_info(uses.GetPointer(data), &infoNative));
+        return QraceJobDataInfo.FromNative(infoNative);
+    }
+
+    /// <summary>
+    /// Writes to `*measurement` what the measurement at `index`, from 0, was of. Those of the first
+    /// circuit come first, in the order they were made.
+    /// </summary>
+    public static QraceMeasurement JobDataGetMeasurement(QraceJobData? data, nuint index)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(data);
+        QraceMeasurementNative measurementNative = default;
+        Check(Native.qrace_job_data_get_measurement(uses.GetPointer(data), index, &measurementNative));
+        return QraceMeasurement.FromNative(measurementNative);
+    }
+
+    /// <summary>
+    /// Gives the points of the measurement at `index`, from 0: one for each shot, or only their mean;
+    /// at `QRACE_MEAS_RAW`, the signal at each nanosecond.
+    ///
+    /// `*points` is an array of the data's, of `*point_count` points: do not free it. It is valid until
+    /// the data are freed.
+    /// </summary>
+    public static QraceComplex[] JobDataGetPoints(QraceJobData? data, nuint index)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(data);
+        QraceComplexNative* pointsNative = null;
+        nuint pointCountNative = 0;
+        Check(Native.qrace_job_data_get_points(uses.GetPointer(data), index, &pointsNative, &pointCountNative));
+        var pointsNativeRead = new QraceComplex[pointsNative == null ? 0 : checked((int)pointCountNative)];
+        for (var i = 0; i < pointsNativeRead.Length; i++)
+        {
+            pointsNativeRead[i] = QraceComplex.FromNative(pointsNative[i]);
+        }
+        return pointsNativeRead;
+    }
+
+    /// <summary>
+    /// Reads a file that `qrace_job_save_data` wrote.
+    ///
+    /// On success `*data` is a handle to free with `qrace_job_data_free`; on failure it is null.
+    /// </summary>
+    public static QraceJobData JobDataRead(string? path)
+    {
+        using var arena = new Arena();
+        nint dataNative = default;
+        Check(Native.qrace_job_data_read(arena.Text(path), &dataNative));
+        return new QraceJobData(dataNative);
+    }
+
+    /// <summary>
+    /// Waits until the job has ended, and gets all that it measured: also at `QRACE_MEAS_CLASSIFIED`,
+    /// the points that the bits were worked out from. A job that a frontend knows gives it only to the
+    /// program that sent it.
+    ///
+    /// On success `*data` is a handle to free with `qrace_job_data_free`; on failure it is null.
+    /// </summary>
+    public static QraceJobData JobGetData(QraceJob? job)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(job);
+        nint dataNative = default;
+        Check(Native.qrace_job_get_data(uses.GetPointer(job), &dataNative));
+        return new QraceJobData(dataNative);
+    }
+
+    /// <summary>
     /// Writes to `*job_id` the id that the server knows the job by, for `qrace_provider_get_job`.
     ///
     /// It is zero-terminated text the job owns: do not free it. It is valid until the job is freed.
@@ -790,7 +866,8 @@ internal static unsafe class QraceApi
     }
 
     /// <summary>
-    /// Gives how many shots gave each value of the bits of the circuit at `index`, from 0.
+    /// Gives how many shots gave each value of the bits of the circuit at `index`, from 0. There are
+    /// counts at `QRACE_MEAS_CLASSIFIED` only.
     ///
     /// On success `*counts` is a handle to free with `qrace_counts_free`; on failure it is null.
     /// </summary>
@@ -804,6 +881,69 @@ internal static unsafe class QraceApi
     }
 
     /// <summary>
+    /// Writes to `*meas_level` how far the backend worked out what it measured.
+    /// </summary>
+    public static QraceMeasLevel JobResultGetMeasLevel(QraceJobResult? result)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(result);
+        int measLevelNative = default;
+        Check(Native.qrace_job_result_get_meas_level(uses.GetPointer(result), &measLevelNative));
+        return (QraceMeasLevel)measLevelNative;
+    }
+
+    /// <summary>
+    /// Writes to `*count` how many bits of the circuit at `index`, from 0, have points: those that it
+    /// measured. There are points at `QRACE_MEAS_KERNELED` and at `QRACE_MEAS_RAW` only.
+    /// </summary>
+    public static nuint JobResultGetMeasuredBitCount(QraceJobResult? result, nuint index)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(result);
+        nuint countNative = default;
+        Check(Native.qrace_job_result_get_measured_bit_count(uses.GetPointer(result), index, &countNative));
+        return countNative;
+    }
+
+    /// <summary>
+    /// Gives the value of the bits of each shot of the circuit at `index`, from 0, as a line of text
+    /// for each, in the order the shots were run. They are at `QRACE_MEAS_CLASSIFIED` only.
+    ///
+    /// On success `*memory` is text to free with `qrace_free_string`; on failure it is null.
+    /// </summary>
+    public static string? JobResultGetMemory(QraceJobResult? result, nuint index)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(result);
+        byte* memoryNative = null;
+        Check(Native.qrace_job_result_get_memory(uses.GetPointer(result), index, &memoryNative));
+        return TakeText(memoryNative);
+    }
+
+    /// <summary>
+    /// Gives the points of a measured bit of the circuit at `index`, both from 0, the lowest bit first:
+    /// at `QRACE_MEAS_KERNELED` a point for each shot, or only their mean; at `QRACE_MEAS_RAW` the
+    /// signal at each nanosecond.
+    ///
+    /// `*points` is an array of the result's, of `*point_count` points: do not free it. It is valid
+    /// until the result is freed.
+    /// </summary>
+    public static QraceComplex[] JobResultGetPoints(QraceJobResult? result, nuint index, nuint measuredBit)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(result);
+        QraceComplexNative* pointsNative = null;
+        nuint pointCountNative = 0;
+        Check(Native.qrace_job_result_get_points(uses.GetPointer(result), index, measuredBit, &pointsNative, &pointCountNative));
+        var pointsNativeRead = new QraceComplex[pointsNative == null ? 0 : checked((int)pointCountNative)];
+        for (var i = 0; i < pointsNativeRead.Length; i++)
+        {
+            pointsNativeRead[i] = QraceComplex.FromNative(pointsNative[i]);
+        }
+        return pointsNativeRead;
+    }
+
+    /// <summary>
     /// Writes to `*shots` how many times each circuit was run.
     /// </summary>
     public static ulong JobResultGetShots(QraceJobResult? result)
@@ -813,6 +953,17 @@ internal static unsafe class QraceApi
         ulong shotsNative = default;
         Check(Native.qrace_job_result_get_shots(uses.GetPointer(result), &shotsNative));
         return shotsNative;
+    }
+
+    /// <summary>
+    /// Waits until the job has ended, and saves the file of all that it measured, over any file at
+    /// `path`. It is a `.npz` file, which `qrace_job_data_read` reads, and so does numpy.
+    /// </summary>
+    public static void JobSaveData(QraceJob? job, string? path)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(job);
+        Check(Native.qrace_job_save_data(uses.GetPointer(job), arena.Text(path)));
     }
 
     /// <summary>
@@ -1701,7 +1852,7 @@ internal static unsafe class QraceApi
     }
 
     /// <summary>
-    /// Makes the options of a job: 1024 shots.
+    /// Makes the options of a job: 1024 shots, of which the bits are sent.
     ///
     /// On success `*options` is a handle to free with `qrace_run_options_free`; on failure it is null.
     /// </summary>
@@ -1711,6 +1862,29 @@ internal static unsafe class QraceApi
         nint optionsNative = default;
         Check(Native.qrace_run_options_new(&optionsNative));
         return new QraceRunOptions(optionsNative);
+    }
+
+    /// <summary>
+    /// Sets how far the backend works out what it measures: `QRACE_MEAS_CLASSIFIED` unless this is
+    /// called.
+    /// </summary>
+    public static void RunOptionsSetMeasLevel(QraceRunOptions? options, QraceMeasLevel measLevel)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(options);
+        Check(Native.qrace_run_options_set_meas_level(uses.GetPointer(options), (int)Arena.Checked(measLevel)));
+    }
+
+    /// <summary>
+    /// Sets whether the backend sends the points of each shot, as it does at
+    /// `QRACE_MEAS_KERNELED` unless this is called, or only their mean, which is all there is at
+    /// `QRACE_MEAS_RAW`. Bits always come shot by shot.
+    /// </summary>
+    public static void RunOptionsSetMeasReturn(QraceRunOptions? options, QraceMeasReturnType measReturn)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(options);
+        Check(Native.qrace_run_options_set_meas_return(uses.GetPointer(options), (int)Arena.Checked(measReturn)));
     }
 
     /// <summary>

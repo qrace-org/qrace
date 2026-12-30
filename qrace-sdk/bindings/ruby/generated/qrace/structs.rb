@@ -116,6 +116,58 @@ module QraceLayer
     )
   end
 
+  # How a job was measured.
+  JobDataInfo = Struct.new(
+    # Zero-terminated text the data own, valid until they are freed.
+    :job_id,
+    :meas_level,
+    :meas_return,
+    # How many times each circuit was run.
+    :shots,
+    :measurement_count,
+    keyword_init: true
+  )
+
+  # Makes JobDataInfo of the bytes C has for it.
+  def self.read_job_data_info(bytes)
+    job_id, meas_level, meas_return, shots, measurement_count = bytes.unpack('JllQJ')
+    JobDataInfo.new(
+      job_id: read_text(job_id),
+      meas_level: get_choice(MEAS_LEVEL, meas_level),
+      meas_return: get_choice(MEAS_RETURN_TYPE, meas_return),
+      shots: shots,
+      measurement_count: measurement_count,
+    )
+  end
+
+  # One measurement of a circuit.
+  Measurement = Struct.new(
+    # The place of the circuit in the job, from 0.
+    :circuit,
+    # The number that the backend's owners know the qubit by, as 12 of `q12`.
+    :qubit,
+    # The bit of the circuit that it was measured into.
+    :clbit,
+    # At `QRACE_MEAS_RAW`, the frequency that the signal is still at, in Hz; 0 at the others.
+    :frequency,
+    # At `QRACE_MEAS_RAW`, the seconds from where the phase of that frequency is zero to the
+    # first point; 0 at the others.
+    :start,
+    keyword_init: true
+  )
+
+  # Makes Measurement of the bytes C has for it.
+  def self.read_measurement(bytes)
+    circuit, qubit, clbit, frequency, start = bytes.unpack('JqJdd')
+    Measurement.new(
+      circuit: circuit,
+      qubit: qubit,
+      clbit: clbit,
+      frequency: frequency,
+      start: start,
+    )
+  end
+
   # One Pauli string of an observable, and the number it is multiplied by.
   PauliTerm = Struct.new(
     # Zero-terminated text the observable owns, valid until the observable is freed.

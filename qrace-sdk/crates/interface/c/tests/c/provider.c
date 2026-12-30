@@ -51,18 +51,25 @@ static QraceCircuits *new_circuits(size_t count) {
     return circuits;
 }
 
-static QraceJob *send_job(const char *url, size_t circuit_count, uint64_t shots) {
+static QraceJob *send_measured_job(const char *url, size_t circuit_count, uint64_t shots,
+                                   QraceMeasLevel level, QraceMeasReturnType meas_return) {
     QraceBackend *backend = get_simulator(url);
     QraceCircuits *circuits = new_circuits(circuit_count);
     QraceRunOptions *options = NULL;
     QraceJob *job = NULL;
     CHECK(qrace_run_options_new(&options) == QRACE_OK);
     CHECK(qrace_run_options_set_shots(options, shots) == QRACE_OK);
+    CHECK(qrace_run_options_set_meas_level(options, level) == QRACE_OK);
+    CHECK(qrace_run_options_set_meas_return(options, meas_return) == QRACE_OK);
     CHECK(qrace_backend_run(backend, circuits, options, &job) == QRACE_OK);
     qrace_run_options_free(options);
     qrace_circuits_free(circuits);
     qrace_backend_free(backend);
     return job;
+}
+
+static QraceJob *send_job(const char *url, size_t circuit_count, uint64_t shots) {
+    return send_measured_job(url, circuit_count, shots, QRACE_MEAS_CLASSIFIED, QRACE_MEAS_SINGLE);
 }
 
 static void the_backends_of_a_server_are_listed(const char *url) {
@@ -126,6 +133,85 @@ static void the_circuits_of_a_job_are_run_and_counted(const char *url) {
     CHECK(qrace_counts_get(counts, 1, &entry) == QRACE_OK);
     CHECK(strcmp(entry.key, "11") == 0 && entry.count == 50);
     qrace_counts_free(counts);
+}
+
+static void the_bits_of_each_shot_come_in_order(const char *url) {
+    QraceJob *job = send_job(url, 1, 3);
+    QraceJobResult *result = NULL;
+    QraceMeasLevel level = QRACE_MEAS_RAW;
+    char *memory = NULL;
+    size_t bit_count = 0;
+
+    CHECK(qrace_job_get_result(job, &result) == QRACE_OK);
+    CHECK(qrace_job_result_get_meas_level(result, &level) == QRACE_OK);
+    CHECK(level == QRACE_MEAS_CLASSIFIED);
+    CHECK(qrace_job_result_get_memory(result, 0, &memory) == QRACE_OK);
+    CHECK(strcmp(memory, "00\n11\n00") == 0);
+    qrace_free_string(memory);
+    CHECK(qrace_job_result_get_memory(result, 1, &memory) == QRACE_INVALID_INPUT);
+    CHECK(memory == NULL);
+    CHECK(qrace_job_result_get_measured_bit_count(result, 0, &bit_count) == QRACE_INVALID_INPUT);
+    qrace_job_result_free(result);
+    qrace_job_free(job);
+}
+
+static void the_points_of_each_measured_bit_are_read(const char *url) {
+    QraceJob *job = send_measured_job(url, 1, 2, QRACE_MEAS_KERNELED, QRACE_MEAS_SINGLE);
+    QraceJob *average = send_measured_job(url, 1, 2, QRACE_MEAS_KERNELED, QRACE_MEAS_AVERAGE);
+    QraceJobResult *result = NULL;
+    QraceCounts *counts = NULL;
+    const QraceComplex *points = NULL;
+    size_t bit_count = 0;
+    size_t point_count = 0;
+
+    CHECK(qrace_job_get_result(job, &result) == QRACE_OK);
+    CHECK(qrace_job_result_get_measured_bit_count(result, 0, &bit_count) == QRACE_OK);
+    CHECK(bit_count == 2);
+    CHECK(qrace_job_result_get_points(result, 0, 1, &points, &point_count) == QRACE_OK);
+    CHECK(point_count == 2);
+    CHECK(points[0].re == -1 && points[0].im == 0.5 && points[1].re == 1);
+    CHECK(qrace_job_result_get_points(result, 0, 2, &points, &point_count) == QRACE_INVALID_INPUT);
+    CHECK(qrace_job_result_get_counts(result, 0, &counts) == QRACE_INVALID_INPUT);
+    qrace_job_result_free(result);
+    CHECK(qrace_job_get_result(average, &result) == QRACE_OK);
+    CHECK(qrace_job_result_get_points(result, 0, 0, &points, &point_count) == QRACE_OK);
+    CHECK(point_count == 1 && points[0].re == 0 && points[0].im == 0.5);
+    qrace_job_result_free(result);
+    qrace_job_free(average);
+    qrace_job_free(job);
+}
+
+static void the_data_of_a_job_are_saved_and_read(const char *url) {
+    const char *path = "qrace-test-job.npz";
+    QraceJob *job = send_measured_job(url, 1, 2, QRACE_MEAS_RAW, QRACE_MEAS_AVERAGE);
+    QraceJobData *data = NULL;
+    QraceJobData *read = NULL;
+    QraceJobDataInfo info;
+    QraceMeasurement measurement;
+    const char *job_id = NULL;
+    const QraceComplex *points = NULL;
+    size_t point_count = 0;
+
+    CHECK(qrace_job_get_data(job, &data) == QRACE_OK);
+    CHECK(qrace_job_save_data(job, path) == QRACE_OK);
+    CHECK(qrace_job_data_read(path, &read) == QRACE_OK);
+    CHECK(remove(path) == 0);
+    CHECK(qrace_job_data_get_info(read, &info) == QRACE_OK);
+    CHECK(qrace_job_get_id(job, &job_id) == QRACE_OK);
+    CHECK(strcmp(info.job_id, job_id) == 0);
+    CHECK(info.meas_level == QRACE_MEAS_RAW && info.meas_return == QRACE_MEAS_AVERAGE);
+    CHECK(info.shots == 2 && info.measurement_count == 2);
+    CHECK(qrace_job_data_get_measurement(read, 1, &measurement) == QRACE_OK);
+    CHECK(measurement.circuit == 0 && measurement.qubit == 7 && measurement.clbit == 1);
+    CHECK(measurement.frequency == 50e6 && measurement.start == 2e-6);
+    CHECK(qrace_job_data_get_points(data, 1, &points, &point_count) == QRACE_OK);
+    CHECK(point_count == 4 && points[3].re == 3 && points[3].im == 0.5);
+    CHECK(qrace_job_data_get_points(data, 2, &points, &point_count) == QRACE_INVALID_INPUT);
+    qrace_job_data_free(read);
+    qrace_job_data_free(data);
+    CHECK(qrace_job_data_read(path, &data) == QRACE_INVALID_INPUT);
+    CHECK(data == NULL);
+    qrace_job_free(job);
 }
 
 static void a_job_is_found_by_its_id(const char *url) {
@@ -226,6 +312,9 @@ int main(int argc, char **argv) {
     the_backends_of_a_server_are_listed(argv[1]);
     a_backend_gives_the_target_of_its_circuits(argv[1]);
     the_circuits_of_a_job_are_run_and_counted(argv[1]);
+    the_bits_of_each_shot_come_in_order(argv[1]);
+    the_points_of_each_measured_bit_are_read(argv[1]);
+    the_data_of_a_job_are_saved_and_read(argv[1]);
     a_job_is_found_by_its_id(argv[1]);
     a_job_is_cancelled(argv[1]);
     a_job_that_does_not_end_is_waited_for_no_longer_than_asked(argv[1]);

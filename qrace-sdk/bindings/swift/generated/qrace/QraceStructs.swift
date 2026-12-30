@@ -95,6 +95,52 @@ extension QraceLayer {
         }
     }
 
+    /// How a job was measured.
+    struct JobDataInfo: Equatable {
+        /// Zero-terminated text the data own, valid until they are freed.
+        var jobId: String? = nil
+        var measLevel: MeasLevel = .raw
+        var measReturn: MeasReturnType = .single
+        /// How many times each circuit was run.
+        var shots: UInt64 = 0
+        var measurementCount: Int = 0
+
+        static func read(_ native: CQrace.QraceJobDataInfo) -> JobDataInfo {
+            var value = JobDataInfo()
+            value.jobId = readText(native.job_id)
+            value.measLevel = MeasLevel.read(native.meas_level)
+            value.measReturn = MeasReturnType.read(native.meas_return)
+            value.shots = native.shots
+            value.measurementCount = native.measurement_count
+            return value
+        }
+    }
+
+    /// One measurement of a circuit.
+    struct Measurement: Equatable {
+        /// The place of the circuit in the job, from 0.
+        var circuit: Int = 0
+        /// The number that the backend's owners know the qubit by, as 12 of `q12`.
+        var qubit: Int64 = 0
+        /// The bit of the circuit that it was measured into.
+        var clbit: Int = 0
+        /// At `QRACE_MEAS_RAW`, the frequency that the signal is still at, in Hz; 0 at the others.
+        var frequency: Double = 0
+        /// At `QRACE_MEAS_RAW`, the seconds from where the phase of that frequency is zero to the
+        /// first point; 0 at the others.
+        var start: Double = 0
+
+        static func read(_ native: CQrace.QraceMeasurement) -> Measurement {
+            var value = Measurement()
+            value.circuit = native.circuit
+            value.qubit = native.qubit
+            value.clbit = native.clbit
+            value.frequency = native.frequency
+            value.start = native.start
+            return value
+        }
+    }
+
     /// One Pauli string of an observable, and the number it is multiplied by.
     struct PauliTerm: Equatable {
         /// Zero-terminated text the observable owns, valid until the observable is freed.

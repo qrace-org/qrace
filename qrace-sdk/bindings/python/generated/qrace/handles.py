@@ -96,6 +96,15 @@ class Job(NativeHandle):
     IS_SHARED = True
 
 
+class JobData(NativeHandle):
+    """All that a job measured, whatever its level: a point in the IQ plane of each shot, or the
+    signal itself.
+    """
+
+    FREE = native.qrace_job_data_free
+    IS_SHARED = True
+
+
 class JobResult(NativeHandle):
     """What the circuits of a job measured."""
 

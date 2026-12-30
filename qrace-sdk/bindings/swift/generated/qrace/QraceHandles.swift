@@ -150,6 +150,20 @@ extension QraceLayer {
         }
     }
 
+    /// All that a job measured, whatever its level: a point in the IQ plane of each shot, or the
+    /// signal itself.
+    final class JobData {
+        let pointer: OpaquePointer?
+
+        init(_ pointer: OpaquePointer?) {
+            self.pointer = pointer
+        }
+
+        deinit {
+            qrace_job_data_free(pointer)
+        }
+    }
+
     /// What the circuits of a job measured.
     final class JobResult {
         let pointer: OpaquePointer?

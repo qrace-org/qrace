@@ -51,6 +51,31 @@ final class Coupling extends Struct {
   external int qubit2;
 }
 
+final class JobDataInfo extends Struct {
+  external Pointer<Char> jobId;
+  @Int32()
+  external int measLevel;
+  @Int32()
+  external int measReturn;
+  @Uint64()
+  external int shots;
+  @Size()
+  external int measurementCount;
+}
+
+final class Measurement extends Struct {
+  @Size()
+  external int circuit;
+  @Int64()
+  external int qubit;
+  @Size()
+  external int clbit;
+  @Double()
+  external double frequency;
+  @Double()
+  external double start;
+}
+
 final class PauliTerm extends Struct {
   external Pointer<Char> label;
   @Double()
@@ -345,10 +370,40 @@ final jobCancel = library.lookupFunction<
   int Function(Pointer<Void>)
 >('qrace_job_cancel');
 
+final jobDataFree = library.lookupFunction<
+  Void Function(Pointer<Void>),
+  void Function(Pointer<Void>)
+>('qrace_job_data_free');
+
+final jobDataGetInfo = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<JobDataInfo>),
+  int Function(Pointer<Void>, Pointer<JobDataInfo>)
+>('qrace_job_data_get_info');
+
+final jobDataGetMeasurement = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Size, Pointer<Measurement>),
+  int Function(Pointer<Void>, int, Pointer<Measurement>)
+>('qrace_job_data_get_measurement');
+
+final jobDataGetPoints = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Size, Pointer<Pointer<Complex>>, Pointer<Size>),
+  int Function(Pointer<Void>, int, Pointer<Pointer<Complex>>, Pointer<Size>)
+>('qrace_job_data_get_points');
+
+final jobDataRead = library.lookupFunction<
+  Int32 Function(Pointer<Char>, Pointer<Pointer<Void>>),
+  int Function(Pointer<Char>, Pointer<Pointer<Void>>)
+>('qrace_job_data_read');
+
 final jobFree = library.lookupFunction<
   Void Function(Pointer<Void>),
   void Function(Pointer<Void>)
 >('qrace_job_free');
+
+final jobGetData = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, Pointer<Pointer<Void>>)
+>('qrace_job_get_data');
 
 final jobGetId = library.lookupFunction<
   Int32 Function(Pointer<Void>, Pointer<Pointer<Char>>),
@@ -380,10 +435,35 @@ final jobResultGetCounts = library.lookupFunction<
   int Function(Pointer<Void>, int, Pointer<Pointer<Void>>)
 >('qrace_job_result_get_counts');
 
+final jobResultGetMeasLevel = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Int32>),
+  int Function(Pointer<Void>, Pointer<Int32>)
+>('qrace_job_result_get_meas_level');
+
+final jobResultGetMeasuredBitCount = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Size, Pointer<Size>),
+  int Function(Pointer<Void>, int, Pointer<Size>)
+>('qrace_job_result_get_measured_bit_count');
+
+final jobResultGetMemory = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Size, Pointer<Pointer<Char>>),
+  int Function(Pointer<Void>, int, Pointer<Pointer<Char>>)
+>('qrace_job_result_get_memory');
+
+final jobResultGetPoints = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Size, Size, Pointer<Pointer<Complex>>, Pointer<Size>),
+  int Function(Pointer<Void>, int, int, Pointer<Pointer<Complex>>, Pointer<Size>)
+>('qrace_job_result_get_points');
+
 final jobResultGetShots = library.lookupFunction<
   Int32 Function(Pointer<Void>, Pointer<Uint64>),
   int Function(Pointer<Void>, Pointer<Uint64>)
 >('qrace_job_result_get_shots');
+
+final jobSaveData = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Char>),
+  int Function(Pointer<Void>, Pointer<Char>)
+>('qrace_job_save_data');
 
 final jobWait = library.lookupFunction<
   Int32 Function(Pointer<Void>, Double, Pointer<Int32>),
@@ -744,6 +824,16 @@ final runOptionsNew = library.lookupFunction<
   Int32 Function(Pointer<Pointer<Void>>),
   int Function(Pointer<Pointer<Void>>)
 >('qrace_run_options_new');
+
+final runOptionsSetMeasLevel = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Int32),
+  int Function(Pointer<Void>, int)
+>('qrace_run_options_set_meas_level');
+
+final runOptionsSetMeasReturn = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Int32),
+  int Function(Pointer<Void>, int)
+>('qrace_run_options_set_meas_return');
 
 final runOptionsSetShots = library.lookupFunction<
   Int32 Function(Pointer<Void>, Uint64),

@@ -101,6 +101,17 @@ const QraceJobStatus = Object.freeze({
   FAILED: 4,
 });
 
+const QraceMeasLevel = Object.freeze({
+  RAW: 0,
+  KERNELED: 1,
+  CLASSIFIED: 2,
+});
+
+const QraceMeasReturnType = Object.freeze({
+  SINGLE: 0,
+  AVERAGE: 1,
+});
+
 const QraceStatus = Object.freeze({
   OK: 0,
   CONNECTION_ERROR: 1,
@@ -135,6 +146,8 @@ class QraceHistogramOptions extends QraceHandle {}
 class QraceInstructions extends QraceHandle {}
 
 class QraceJob extends QraceHandle {}
+
+class QraceJobData extends QraceHandle {}
 
 class QraceJobResult extends QraceHandle {}
 
@@ -539,6 +552,46 @@ async function jobCancel(job) {
   }
 }
 
+function jobDataGetInfo(data) {
+  try {
+    return addon.qraceJobDataGetInfo(unwrap(data, QraceJobData, 'data'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function jobDataGetMeasurement(data, index) {
+  try {
+    return addon.qraceJobDataGetMeasurement(unwrap(data, QraceJobData, 'data'), index);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function jobDataGetPoints(data, index) {
+  try {
+    return addon.qraceJobDataGetPoints(unwrap(data, QraceJobData, 'data'), index);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+async function jobDataRead(path) {
+  try {
+    return new QraceJobData(await addon.qraceJobDataRead(path));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+async function jobGetData(job) {
+  try {
+    return new QraceJobData(await addon.qraceJobGetData(unwrap(job, QraceJob, 'job')));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
 function jobGetId(job) {
   try {
     return addon.qraceJobGetId(unwrap(job, QraceJob, 'job'));
@@ -579,9 +632,49 @@ function jobResultGetCounts(result, index) {
   }
 }
 
+function jobResultGetMeasLevel(result) {
+  try {
+    return addon.qraceJobResultGetMeasLevel(unwrap(result, QraceJobResult, 'result'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function jobResultGetMeasuredBitCount(result, index) {
+  try {
+    return addon.qraceJobResultGetMeasuredBitCount(unwrap(result, QraceJobResult, 'result'), index);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function jobResultGetMemory(result, index) {
+  try {
+    return addon.qraceJobResultGetMemory(unwrap(result, QraceJobResult, 'result'), index);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function jobResultGetPoints(result, index, measuredBit) {
+  try {
+    return addon.qraceJobResultGetPoints(unwrap(result, QraceJobResult, 'result'), index, measuredBit);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
 function jobResultGetShots(result) {
   try {
     return addon.qraceJobResultGetShots(unwrap(result, QraceJobResult, 'result'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+async function jobSaveData(job, path) {
+  try {
+    return await addon.qraceJobSaveData(unwrap(job, QraceJob, 'job'), path);
   } catch (error) {
     throw convert(error);
   }
@@ -1083,6 +1176,22 @@ function runOptionsNew() {
   }
 }
 
+function runOptionsSetMeasLevel(options, measLevel) {
+  try {
+    return addon.qraceRunOptionsSetMeasLevel(unwrap(options, QraceRunOptions, 'options'), measLevel);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function runOptionsSetMeasReturn(options, measReturn) {
+  try {
+    return addon.qraceRunOptionsSetMeasReturn(unwrap(options, QraceRunOptions, 'options'), measReturn);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
 function runOptionsSetShots(options, shots) {
   try {
     return addon.qraceRunOptionsSetShots(unwrap(options, QraceRunOptions, 'options'), shots);
@@ -1408,6 +1517,8 @@ module.exports = {
   QraceHandle,
   QraceEntanglement,
   QraceJobStatus,
+  QraceMeasLevel,
+  QraceMeasReturnType,
   QraceStatus,
   QraceTheme,
   QraceBackend,
@@ -1420,6 +1531,7 @@ module.exports = {
   QraceHistogramOptions,
   QraceInstructions,
   QraceJob,
+  QraceJobData,
   QraceJobResult,
   QraceLatexOptions,
   QraceMeasuredBits,
@@ -1481,12 +1593,22 @@ module.exports = {
   instructionsGetParams,
   instructionsGetQubits,
   jobCancel,
+  jobDataGetInfo,
+  jobDataGetMeasurement,
+  jobDataGetPoints,
+  jobDataRead,
+  jobGetData,
   jobGetId,
   jobGetResult,
   jobGetStatus,
   jobResultGetCircuitCount,
   jobResultGetCounts,
+  jobResultGetMeasLevel,
+  jobResultGetMeasuredBitCount,
+  jobResultGetMemory,
+  jobResultGetPoints,
   jobResultGetShots,
+  jobSaveData,
   jobWait,
   latexOptionsNew,
   latexOptionsSetFold,
@@ -1549,6 +1671,8 @@ module.exports = {
   quantumCircuitToQasm,
   realAmplitudes,
   runOptionsNew,
+  runOptionsSetMeasLevel,
+  runOptionsSetMeasReturn,
   runOptionsSetShots,
   simulate,
   simulationOptionsNew,

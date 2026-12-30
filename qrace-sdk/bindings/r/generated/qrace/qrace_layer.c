@@ -212,6 +212,35 @@ static inline const char *get_QraceJobStatus_name(QraceJobStatus variant) {
     Rf_error("the library gave %d, which is no QraceJobStatus: it is of another version", (int)variant);
 }
 
+static inline QraceMeasLevel read_QraceMeasLevel(SEXP value, R_xlen_t index, const char *name) {
+    static const char *const choices[] = {"raw", "kerneled", "classified"};
+    static const QraceMeasLevel variants[] = {QRACE_MEAS_RAW, QRACE_MEAS_KERNELED, QRACE_MEAS_CLASSIFIED};
+    return variants[read_choice(value, index, name, choices, 3)];
+}
+
+static inline const char *get_QraceMeasLevel_name(QraceMeasLevel variant) {
+    switch (variant) {
+    case QRACE_MEAS_RAW: return "raw";
+    case QRACE_MEAS_KERNELED: return "kerneled";
+    case QRACE_MEAS_CLASSIFIED: return "classified";
+    }
+    Rf_error("the library gave %d, which is no QraceMeasLevel: it is of another version", (int)variant);
+}
+
+static inline QraceMeasReturnType read_QraceMeasReturnType(SEXP value, R_xlen_t index, const char *name) {
+    static const char *const choices[] = {"single", "average"};
+    static const QraceMeasReturnType variants[] = {QRACE_MEAS_SINGLE, QRACE_MEAS_AVERAGE};
+    return variants[read_choice(value, index, name, choices, 2)];
+}
+
+static inline const char *get_QraceMeasReturnType_name(QraceMeasReturnType variant) {
+    switch (variant) {
+    case QRACE_MEAS_SINGLE: return "single";
+    case QRACE_MEAS_AVERAGE: return "average";
+    }
+    Rf_error("the library gave %d, which is no QraceMeasReturnType: it is of another version", (int)variant);
+}
+
 static inline const char *get_QraceStatus_name(QraceStatus variant) {
     switch (variant) {
     case QRACE_OK: return "ok";
@@ -255,6 +284,8 @@ static inline SEXP make_QraceComplex(const QraceComplex *native);
 static inline SEXP make_QraceCount(const QraceCount *native);
 static inline QraceCoupling read_QraceCoupling(SEXP list, const char *name);
 static inline SEXP make_QraceCoupling(const QraceCoupling *native);
+static inline SEXP make_QraceJobDataInfo(const QraceJobDataInfo *native);
+static inline SEXP make_QraceMeasurement(const QraceMeasurement *native);
 static inline SEXP make_QracePauliTerm(const QracePauliTerm *native);
 static inline SEXP make_QraceRegister(const QraceRegister *native);
 
@@ -444,6 +475,30 @@ static inline SEXP make_QraceCoupling(const QraceCoupling *native) {
     return list;
 }
 
+static inline SEXP make_QraceJobDataInfo(const QraceJobDataInfo *native) {
+    const char *names[] = {"job_id", "meas_level", "meas_return", "shots", "measurement_count", ""};
+    SEXP list = PROTECT(Rf_mkNamed(VECSXP, names));
+    SET_VECTOR_ELT(list, 0, make_text(native->job_id));
+    SET_VECTOR_ELT(list, 1, make_text(get_QraceMeasLevel_name(native->meas_level)));
+    SET_VECTOR_ELT(list, 2, make_text(get_QraceMeasReturnType_name(native->meas_return)));
+    SET_VECTOR_ELT(list, 3, Rf_ScalarReal(get_exact((double)native->shots)));
+    SET_VECTOR_ELT(list, 4, Rf_ScalarReal(get_exact((double)native->measurement_count)));
+    UNPROTECT(1);
+    return list;
+}
+
+static inline SEXP make_QraceMeasurement(const QraceMeasurement *native) {
+    const char *names[] = {"circuit", "qubit", "clbit", "frequency", "start", ""};
+    SEXP list = PROTECT(Rf_mkNamed(VECSXP, names));
+    SET_VECTOR_ELT(list, 0, Rf_ScalarReal(get_exact((double)native->circuit)));
+    SET_VECTOR_ELT(list, 1, Rf_ScalarReal(get_exact((double)native->qubit)));
+    SET_VECTOR_ELT(list, 2, Rf_ScalarReal(get_exact((double)native->clbit)));
+    SET_VECTOR_ELT(list, 3, Rf_ScalarReal(native->frequency));
+    SET_VECTOR_ELT(list, 4, Rf_ScalarReal(native->start));
+    UNPROTECT(1);
+    return list;
+}
+
 static inline SEXP make_QracePauliTerm(const QracePauliTerm *native) {
     const char *names[] = {"label", "coefficient", ""};
     SEXP list = PROTECT(Rf_mkNamed(VECSXP, names));
@@ -625,6 +680,20 @@ static SEXP C_qrace_job_free(SEXP handle) {
         Rf_error("it must be a handle of the type QraceJob");
     }
     free_QraceJob(handle);
+    return R_NilValue;
+}
+
+static void free_QraceJobData(SEXP owner) {
+    QraceJobData *content = (QraceJobData *)R_ExternalPtrAddr(owner);
+    R_ClearExternalPtr(owner);
+    qrace_job_data_free(content);
+}
+
+static SEXP C_qrace_job_data_free(SEXP handle) {
+    if (TYPEOF(handle) != EXTPTRSXP || R_ExternalPtrTag(handle) != Rf_install("QraceJobData")) {
+        Rf_error("it must be a handle of the type QraceJobData");
+    }
+    free_QraceJobData(handle);
     return R_NilValue;
 }
 
@@ -1502,6 +1571,77 @@ static SEXP C_qrace_job_cancel(SEXP job_value) {
     return R_NilValue;
 }
 
+static SEXP C_qrace_job_data_get_info(SEXP data_value) {
+    QraceJobData *data_native = read_handle(data_value, "data", "QraceJobData");
+    QraceJobDataInfo info_native;
+    memset(&info_native, 0, sizeof(info_native));
+    QraceStatus status = qrace_job_data_get_info(data_native, &info_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(make_QraceJobDataInfo(&info_native));
+    UNPROTECT(1);
+    return result;
+}
+
+static SEXP C_qrace_job_data_get_measurement(SEXP data_value, SEXP index_value) {
+    QraceJobData *data_native = read_handle(data_value, "data", "QraceJobData");
+    size_t index_native = (size_t)read_whole(get_only(index_value, "index"), 0, "index", 0, MAX_WHOLE);
+    QraceMeasurement measurement_native;
+    memset(&measurement_native, 0, sizeof(measurement_native));
+    QraceStatus status = qrace_job_data_get_measurement(data_native, index_native, &measurement_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(make_QraceMeasurement(&measurement_native));
+    UNPROTECT(1);
+    return result;
+}
+
+static SEXP C_qrace_job_data_get_points(SEXP data_value, SEXP index_value) {
+    QraceJobData *data_native = read_handle(data_value, "data", "QraceJobData");
+    size_t index_native = (size_t)read_whole(get_only(index_value, "index"), 0, "index", 0, MAX_WHOLE);
+    const QraceComplex *points_native = NULL;
+    size_t point_count_native = 0;
+    QraceStatus status = qrace_job_data_get_points(data_native, index_native, &points_native, &point_count_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(make_QraceComplex_array(points_native, point_count_native));
+    UNPROTECT(1);
+    return result;
+}
+
+static SEXP C_qrace_job_data_read(SEXP path_value) {
+    const char *path_native = read_text_or_null(path_value, "path");
+    QraceJobData *data_native = NULL;
+    SEXP data_owner = PROTECT(make_owner("QraceJobData", free_QraceJobData));
+    QraceStatus status = qrace_job_data_read(path_native, &data_native);
+    R_SetExternalPtrAddr(data_owner, data_native);
+    if (status != 0) {
+        UNPROTECT(1);
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(data_owner);
+    UNPROTECT(2);
+    return result;
+}
+
+static SEXP C_qrace_job_get_data(SEXP job_value) {
+    QraceJob *job_native = read_handle(job_value, "job", "QraceJob");
+    QraceJobData *data_native = NULL;
+    SEXP data_owner = PROTECT(make_owner("QraceJobData", free_QraceJobData));
+    QraceStatus status = qrace_job_get_data(job_native, &data_native);
+    R_SetExternalPtrAddr(data_owner, data_native);
+    if (status != 0) {
+        UNPROTECT(1);
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(data_owner);
+    UNPROTECT(2);
+    return result;
+}
+
 static SEXP C_qrace_job_get_id(SEXP job_value) {
     QraceJob *job_native = read_handle(job_value, "job", "QraceJob");
     const char *job_id_native = NULL;
@@ -1569,6 +1709,63 @@ static SEXP C_qrace_job_result_get_counts(SEXP result_value, SEXP index_value) {
     return result;
 }
 
+static SEXP C_qrace_job_result_get_meas_level(SEXP result_value) {
+    QraceJobResult *result_native = read_handle(result_value, "result", "QraceJobResult");
+    QraceMeasLevel meas_level_native = (QraceMeasLevel)0;
+    QraceStatus status = qrace_job_result_get_meas_level(result_native, &meas_level_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(make_text(get_QraceMeasLevel_name(meas_level_native)));
+    UNPROTECT(1);
+    return result;
+}
+
+static SEXP C_qrace_job_result_get_measured_bit_count(SEXP result_value, SEXP index_value) {
+    QraceJobResult *result_native = read_handle(result_value, "result", "QraceJobResult");
+    size_t index_native = (size_t)read_whole(get_only(index_value, "index"), 0, "index", 0, MAX_WHOLE);
+    size_t count_native = 0;
+    QraceStatus status = qrace_job_result_get_measured_bit_count(result_native, index_native, &count_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(Rf_ScalarReal(get_exact((double)count_native)));
+    UNPROTECT(1);
+    return result;
+}
+
+static SEXP C_qrace_job_result_get_memory(SEXP result_value, SEXP index_value) {
+    QraceJobResult *result_native = read_handle(result_value, "result", "QraceJobResult");
+    size_t index_native = (size_t)read_whole(get_only(index_value, "index"), 0, "index", 0, MAX_WHOLE);
+    char *memory_native = NULL;
+    SEXP memory_owner = PROTECT(make_owner("text", free_text));
+    QraceStatus status = qrace_job_result_get_memory(result_native, index_native, &memory_native);
+    R_SetExternalPtrAddr(memory_owner, memory_native);
+    if (status != 0) {
+        UNPROTECT(1);
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(make_text(memory_native));
+    free_text(memory_owner);
+    UNPROTECT(2);
+    return result;
+}
+
+static SEXP C_qrace_job_result_get_points(SEXP result_value, SEXP index_value, SEXP measured_bit_value) {
+    QraceJobResult *result_native = read_handle(result_value, "result", "QraceJobResult");
+    size_t index_native = (size_t)read_whole(get_only(index_value, "index"), 0, "index", 0, MAX_WHOLE);
+    size_t measured_bit_native = (size_t)read_whole(get_only(measured_bit_value, "measured_bit"), 0, "measured_bit", 0, MAX_WHOLE);
+    const QraceComplex *points_native = NULL;
+    size_t point_count_native = 0;
+    QraceStatus status = qrace_job_result_get_points(result_native, index_native, measured_bit_native, &points_native, &point_count_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(make_QraceComplex_array(points_native, point_count_native));
+    UNPROTECT(1);
+    return result;
+}
+
 static SEXP C_qrace_job_result_get_shots(SEXP result_value) {
     QraceJobResult *result_native = read_handle(result_value, "result", "QraceJobResult");
     uint64_t shots_native = 0;
@@ -1579,6 +1776,16 @@ static SEXP C_qrace_job_result_get_shots(SEXP result_value) {
     SEXP result = PROTECT(Rf_ScalarReal(get_exact((double)shots_native)));
     UNPROTECT(1);
     return result;
+}
+
+static SEXP C_qrace_job_save_data(SEXP job_value, SEXP path_value) {
+    QraceJob *job_native = read_handle(job_value, "job", "QraceJob");
+    const char *path_native = read_text_or_null(path_value, "path");
+    QraceStatus status = qrace_job_save_data(job_native, path_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    return R_NilValue;
 }
 
 static SEXP C_qrace_job_wait(SEXP job_value, SEXP timeout_value) {
@@ -2437,6 +2644,26 @@ static SEXP C_qrace_run_options_new(void) {
     return result;
 }
 
+static SEXP C_qrace_run_options_set_meas_level(SEXP options_value, SEXP meas_level_value) {
+    QraceRunOptions *options_native = read_handle(options_value, "options", "QraceRunOptions");
+    QraceMeasLevel meas_level_native = read_QraceMeasLevel(get_only(meas_level_value, "meas_level"), 0, "meas_level");
+    QraceStatus status = qrace_run_options_set_meas_level(options_native, meas_level_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    return R_NilValue;
+}
+
+static SEXP C_qrace_run_options_set_meas_return(SEXP options_value, SEXP meas_return_value) {
+    QraceRunOptions *options_native = read_handle(options_value, "options", "QraceRunOptions");
+    QraceMeasReturnType meas_return_native = read_QraceMeasReturnType(get_only(meas_return_value, "meas_return"), 0, "meas_return");
+    QraceStatus status = qrace_run_options_set_meas_return(options_native, meas_return_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    return R_NilValue;
+}
+
 static SEXP C_qrace_run_options_set_shots(SEXP options_value, SEXP shots_value) {
     QraceRunOptions *options_native = read_handle(options_value, "options", "QraceRunOptions");
     uint64_t shots_native = (uint64_t)read_whole(get_only(shots_value, "shots"), 0, "shots", 0, MAX_WHOLE);
@@ -2975,6 +3202,7 @@ const R_CallMethodDef qrace_functions[] = {
     {"C_qrace_histogram_options_free", (DL_FUNC)&C_qrace_histogram_options_free, 1},
     {"C_qrace_instructions_free", (DL_FUNC)&C_qrace_instructions_free, 1},
     {"C_qrace_job_free", (DL_FUNC)&C_qrace_job_free, 1},
+    {"C_qrace_job_data_free", (DL_FUNC)&C_qrace_job_data_free, 1},
     {"C_qrace_job_result_free", (DL_FUNC)&C_qrace_job_result_free, 1},
     {"C_qrace_latex_options_free", (DL_FUNC)&C_qrace_latex_options_free, 1},
     {"C_qrace_measured_bits_free", (DL_FUNC)&C_qrace_measured_bits_free, 1},
@@ -3036,12 +3264,22 @@ const R_CallMethodDef qrace_functions[] = {
     {"C_qrace_instructions_get_params", (DL_FUNC)&C_qrace_instructions_get_params, 2},
     {"C_qrace_instructions_get_qubits", (DL_FUNC)&C_qrace_instructions_get_qubits, 2},
     {"C_qrace_job_cancel", (DL_FUNC)&C_qrace_job_cancel, 1},
+    {"C_qrace_job_data_get_info", (DL_FUNC)&C_qrace_job_data_get_info, 1},
+    {"C_qrace_job_data_get_measurement", (DL_FUNC)&C_qrace_job_data_get_measurement, 2},
+    {"C_qrace_job_data_get_points", (DL_FUNC)&C_qrace_job_data_get_points, 2},
+    {"C_qrace_job_data_read", (DL_FUNC)&C_qrace_job_data_read, 1},
+    {"C_qrace_job_get_data", (DL_FUNC)&C_qrace_job_get_data, 1},
     {"C_qrace_job_get_id", (DL_FUNC)&C_qrace_job_get_id, 1},
     {"C_qrace_job_get_result", (DL_FUNC)&C_qrace_job_get_result, 1},
     {"C_qrace_job_get_status", (DL_FUNC)&C_qrace_job_get_status, 1},
     {"C_qrace_job_result_get_circuit_count", (DL_FUNC)&C_qrace_job_result_get_circuit_count, 1},
     {"C_qrace_job_result_get_counts", (DL_FUNC)&C_qrace_job_result_get_counts, 2},
+    {"C_qrace_job_result_get_meas_level", (DL_FUNC)&C_qrace_job_result_get_meas_level, 1},
+    {"C_qrace_job_result_get_measured_bit_count", (DL_FUNC)&C_qrace_job_result_get_measured_bit_count, 2},
+    {"C_qrace_job_result_get_memory", (DL_FUNC)&C_qrace_job_result_get_memory, 2},
+    {"C_qrace_job_result_get_points", (DL_FUNC)&C_qrace_job_result_get_points, 3},
     {"C_qrace_job_result_get_shots", (DL_FUNC)&C_qrace_job_result_get_shots, 1},
+    {"C_qrace_job_save_data", (DL_FUNC)&C_qrace_job_save_data, 2},
     {"C_qrace_job_wait", (DL_FUNC)&C_qrace_job_wait, 2},
     {"C_qrace_latex_options_new", (DL_FUNC)&C_qrace_latex_options_new, 0},
     {"C_qrace_latex_options_set_fold", (DL_FUNC)&C_qrace_latex_options_set_fold, 2},
@@ -3104,6 +3342,8 @@ const R_CallMethodDef qrace_functions[] = {
     {"C_qrace_quantum_circuit_to_qasm", (DL_FUNC)&C_qrace_quantum_circuit_to_qasm, 1},
     {"C_qrace_real_amplitudes", (DL_FUNC)&C_qrace_real_amplitudes, 3},
     {"C_qrace_run_options_new", (DL_FUNC)&C_qrace_run_options_new, 0},
+    {"C_qrace_run_options_set_meas_level", (DL_FUNC)&C_qrace_run_options_set_meas_level, 2},
+    {"C_qrace_run_options_set_meas_return", (DL_FUNC)&C_qrace_run_options_set_meas_return, 2},
     {"C_qrace_run_options_set_shots", (DL_FUNC)&C_qrace_run_options_set_shots, 2},
     {"C_qrace_simulate", (DL_FUNC)&C_qrace_simulate, 2},
     {"C_qrace_simulation_options_new", (DL_FUNC)&C_qrace_simulation_options_new, 0},

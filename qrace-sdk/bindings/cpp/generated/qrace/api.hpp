@@ -639,6 +639,63 @@ inline void job_cancel(const Job& job) {
     check(::qrace_job_cancel(job_native));
 }
 
+/// Writes to `*info` how the job was measured.
+inline JobDataInfo job_data_get_info(const JobData& data) {
+    auto* data_native = data.get();
+    Native<JobDataInfo> info_native{};
+    check(::qrace_job_data_get_info(data_native, &info_native));
+    return from_native<JobDataInfo>(info_native);
+}
+
+/// Writes to `*measurement` what the measurement at `index`, from 0, was of. Those of the first
+/// circuit come first, in the order they were made.
+inline Measurement job_data_get_measurement(const JobData& data, std::size_t index) {
+    Arena arena;
+    auto* data_native = data.get();
+    const auto index_native = to_native(index, arena);
+    Native<Measurement> measurement_native{};
+    check(::qrace_job_data_get_measurement(data_native, index_native, &measurement_native));
+    return from_native<Measurement>(measurement_native);
+}
+
+/// Gives the points of the measurement at `index`, from 0: one for each shot, or only their mean;
+/// at `QRACE_MEAS_RAW`, the signal at each nanosecond.
+///
+/// `*points` is an array of the data's, of `*point_count` points: do not free it. It is valid until
+/// the data are freed.
+inline std::vector<Complex> job_data_get_points(const JobData& data, std::size_t index) {
+    Arena arena;
+    auto* data_native = data.get();
+    const auto index_native = to_native(index, arena);
+    const Native<Complex>* points_native = nullptr;
+    std::size_t point_count_native = 0;
+    check(::qrace_job_data_get_points(data_native, index_native, &points_native, &point_count_native));
+    return read_array<Complex>(points_native, point_count_native);
+}
+
+/// Reads a file that `qrace_job_save_data` wrote.
+///
+/// On success `*data` is a handle to free with `qrace_job_data_free`; on failure it is null.
+inline JobData job_data_read(const std::optional<std::string>& path) {
+    Arena arena;
+    const auto path_native = to_native(path, arena);
+    ::QraceJobData* data_native = nullptr;
+    check(::qrace_job_data_read(path_native, &data_native));
+    return JobData(data_native);
+}
+
+/// Waits until the job has ended, and gets all that it measured: also at `QRACE_MEAS_CLASSIFIED`,
+/// the points that the bits were worked out from. A job that a frontend knows gives it only to the
+/// program that sent it.
+///
+/// On success `*data` is a handle to free with `qrace_job_data_free`; on failure it is null.
+inline JobData job_get_data(const Job& job) {
+    auto* job_native = job.get();
+    ::QraceJobData* data_native = nullptr;
+    check(::qrace_job_get_data(job_native, &data_native));
+    return JobData(data_native);
+}
+
 /// Writes to `*job_id` the id that the server knows the job by, for `qrace_provider_get_job`.
 ///
 /// It is zero-terminated text the job owns: do not free it. It is valid until the job is freed.
@@ -676,7 +733,8 @@ inline std::size_t job_result_get_circuit_count(const JobResult& result) {
     return from_native<std::size_t>(count_native);
 }
 
-/// Gives how many shots gave each value of the bits of the circuit at `index`, from 0.
+/// Gives how many shots gave each value of the bits of the circuit at `index`, from 0. There are
+/// counts at `QRACE_MEAS_CLASSIFIED` only.
 ///
 /// On success `*counts` is a handle to free with `qrace_counts_free`; on failure it is null.
 inline Counts job_result_get_counts(const JobResult& result, std::size_t index) {
@@ -688,12 +746,74 @@ inline Counts job_result_get_counts(const JobResult& result, std::size_t index) 
     return Counts(counts_native);
 }
 
+/// Writes to `*meas_level` how far the backend worked out what it measured.
+inline MeasLevel job_result_get_meas_level(const JobResult& result) {
+    auto* result_native = result.get();
+    Native<MeasLevel> meas_level_native{};
+    check(::qrace_job_result_get_meas_level(result_native, &meas_level_native));
+    return from_native<MeasLevel>(meas_level_native);
+}
+
+/// Writes to `*count` how many bits of the circuit at `index`, from 0, have points: those that it
+/// measured. There are points at `QRACE_MEAS_KERNELED` and at `QRACE_MEAS_RAW` only.
+inline std::size_t job_result_get_measured_bit_count(const JobResult& result, std::size_t index) {
+    Arena arena;
+    auto* result_native = result.get();
+    const auto index_native = to_native(index, arena);
+    Native<std::size_t> count_native{};
+    check(::qrace_job_result_get_measured_bit_count(result_native, index_native, &count_native));
+    return from_native<std::size_t>(count_native);
+}
+
+/// Gives the value of the bits of each shot of the circuit at `index`, from 0, as a line of text
+/// for each, in the order the shots were run. They are at `QRACE_MEAS_CLASSIFIED` only.
+///
+/// On success `*memory` is text to free with `qrace_free_string`; on failure it is null.
+inline std::optional<std::string> job_result_get_memory(const JobResult& result, std::size_t index) {
+    Arena arena;
+    auto* result_native = result.get();
+    const auto index_native = to_native(index, arena);
+    char* memory_native = nullptr;
+    check(::qrace_job_result_get_memory(result_native, index_native, &memory_native));
+    return take_text(memory_native);
+}
+
+/// Gives the points of a measured bit of the circuit at `index`, both from 0, the lowest bit first:
+/// at `QRACE_MEAS_KERNELED` a point for each shot, or only their mean; at `QRACE_MEAS_RAW` the
+/// signal at each nanosecond.
+///
+/// `*points` is an array of the result's, of `*point_count` points: do not free it. It is valid
+/// until the result is freed.
+inline std::vector<Complex> job_result_get_points(
+    const JobResult& result,
+    std::size_t index,
+    std::size_t measured_bit
+) {
+    Arena arena;
+    auto* result_native = result.get();
+    const auto index_native = to_native(index, arena);
+    const auto measured_bit_native = to_native(measured_bit, arena);
+    const Native<Complex>* points_native = nullptr;
+    std::size_t point_count_native = 0;
+    check(::qrace_job_result_get_points(result_native, index_native, measured_bit_native, &points_native, &point_count_native));
+    return read_array<Complex>(points_native, point_count_native);
+}
+
 /// Writes to `*shots` how many times each circuit was run.
 inline std::uint64_t job_result_get_shots(const JobResult& result) {
     auto* result_native = result.get();
     Native<std::uint64_t> shots_native{};
     check(::qrace_job_result_get_shots(result_native, &shots_native));
     return from_native<std::uint64_t>(shots_native);
+}
+
+/// Waits until the job has ended, and saves the file of all that it measured, over any file at
+/// `path`. It is a `.npz` file, which `qrace_job_data_read` reads, and so does numpy.
+inline void job_save_data(const Job& job, const std::optional<std::string>& path) {
+    Arena arena;
+    auto* job_native = job.get();
+    const auto path_native = to_native(path, arena);
+    check(::qrace_job_save_data(job_native, path_native));
 }
 
 /// Waits until the job has ended, or for `timeout` seconds, and writes to `*job_status` how far it
@@ -1473,13 +1593,32 @@ inline QuantumCircuit real_amplitudes(std::size_t num_qubits, Entanglement entan
     return QuantumCircuit(circuit_native);
 }
 
-/// Makes the options of a job: 1024 shots.
+/// Makes the options of a job: 1024 shots, of which the bits are sent.
 ///
 /// On success `*options` is a handle to free with `qrace_run_options_free`; on failure it is null.
 inline RunOptions run_options_new() {
     ::QraceRunOptions* options_native = nullptr;
     check(::qrace_run_options_new(&options_native));
     return RunOptions(options_native);
+}
+
+/// Sets how far the backend works out what it measures: `QRACE_MEAS_CLASSIFIED` unless this is
+/// called.
+inline void run_options_set_meas_level(const RunOptions& options, MeasLevel meas_level) {
+    Arena arena;
+    auto* options_native = options.get();
+    const auto meas_level_native = to_native(meas_level, arena);
+    check(::qrace_run_options_set_meas_level(options_native, meas_level_native));
+}
+
+/// Sets whether the backend sends the points of each shot, as it does at
+/// `QRACE_MEAS_KERNELED` unless this is called, or only their mean, which is all there is at
+/// `QRACE_MEAS_RAW`. Bits always come shot by shot.
+inline void run_options_set_meas_return(const RunOptions& options, MeasReturnType meas_return) {
+    Arena arena;
+    auto* options_native = options.get();
+    const auto meas_return_native = to_native(meas_return, arena);
+    check(::qrace_run_options_set_meas_return(options_native, meas_return_native));
 }
 
 /// Sets how many times each circuit is run.

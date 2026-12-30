@@ -63,6 +63,40 @@ internal enum QraceJobStatus
 }
 
 /// <summary>
+/// How far a backend works out what it measures, as Qiskit names and numbers it.
+/// </summary>
+internal enum QraceMeasLevel
+{
+    /// <summary>
+    /// The signal itself, a complex number for each nanosecond of the readout.
+    /// </summary>
+    Raw = 0,
+    /// <summary>
+    /// The signal of a readout as one point in the IQ plane.
+    /// </summary>
+    Kerneled = 1,
+    /// <summary>
+    /// Whether each point is a 0 or a 1.
+    /// </summary>
+    Classified = 2,
+}
+
+/// <summary>
+/// Whether a backend sends each shot or their mean.
+/// </summary>
+internal enum QraceMeasReturnType
+{
+    /// <summary>
+    /// Each shot.
+    /// </summary>
+    Single = 0,
+    /// <summary>
+    /// The mean of the shots.
+    /// </summary>
+    Average = 1,
+}
+
+/// <summary>
 /// What a call came to. Anything but `QRACE_OK` is a failure.
 ///
 /// The numbers are those of qrace-control's `QraceControlStatus`, which has more of them: qrace has no

@@ -856,14 +856,25 @@ mod library {
         pub fn qrace_instructions_get_params(instructions: *mut c_void, index: usize, params: *mut *const f64, param_count: *mut usize) -> i32;
         pub fn qrace_instructions_get_qubits(instructions: *mut c_void, index: usize, qubits: *mut *const usize, qubit_count: *mut usize) -> i32;
         pub fn qrace_job_cancel(job: *mut c_void) -> i32;
+        pub fn qrace_job_data_free(data: *mut c_void);
+        pub fn qrace_job_data_get_info(data: *mut c_void, info: *mut QraceJobDataInfoNative) -> i32;
+        pub fn qrace_job_data_get_measurement(data: *mut c_void, index: usize, measurement: *mut QraceMeasurementNative) -> i32;
+        pub fn qrace_job_data_get_points(data: *mut c_void, index: usize, points: *mut *const QraceComplexNative, point_count: *mut usize) -> i32;
+        pub fn qrace_job_data_read(path: *const c_char, data: *mut *mut c_void) -> i32;
         pub fn qrace_job_free(job: *mut c_void);
+        pub fn qrace_job_get_data(job: *mut c_void, data: *mut *mut c_void) -> i32;
         pub fn qrace_job_get_id(job: *mut c_void, job_id: *mut *const c_char) -> i32;
         pub fn qrace_job_get_result(job: *mut c_void, result: *mut *mut c_void) -> i32;
         pub fn qrace_job_get_status(job: *mut c_void, job_status: *mut i32) -> i32;
         pub fn qrace_job_result_free(result: *mut c_void);
         pub fn qrace_job_result_get_circuit_count(result: *mut c_void, count: *mut usize) -> i32;
         pub fn qrace_job_result_get_counts(result: *mut c_void, index: usize, counts: *mut *mut c_void) -> i32;
+        pub fn qrace_job_result_get_meas_level(result: *mut c_void, meas_level: *mut i32) -> i32;
+        pub fn qrace_job_result_get_measured_bit_count(result: *mut c_void, index: usize, count: *mut usize) -> i32;
+        pub fn qrace_job_result_get_memory(result: *mut c_void, index: usize, memory: *mut *mut c_char) -> i32;
+        pub fn qrace_job_result_get_points(result: *mut c_void, index: usize, measured_bit: usize, points: *mut *const QraceComplexNative, point_count: *mut usize) -> i32;
         pub fn qrace_job_result_get_shots(result: *mut c_void, shots: *mut u64) -> i32;
+        pub fn qrace_job_save_data(job: *mut c_void, path: *const c_char) -> i32;
         pub fn qrace_job_wait(job: *mut c_void, timeout: f64, job_status: *mut i32) -> i32;
         pub fn qrace_last_error_column() -> u32;
         pub fn qrace_last_error_line() -> u32;
@@ -936,6 +947,8 @@ mod library {
         pub fn qrace_real_amplitudes(num_qubits: usize, entanglement: i32, reps: usize, circuit: *mut *mut c_void) -> i32;
         pub fn qrace_run_options_free(options: *mut c_void);
         pub fn qrace_run_options_new(options: *mut *mut c_void) -> i32;
+        pub fn qrace_run_options_set_meas_level(options: *mut c_void, meas_level: i32) -> i32;
+        pub fn qrace_run_options_set_meas_return(options: *mut c_void, meas_return: i32) -> i32;
         pub fn qrace_run_options_set_shots(options: *mut c_void, shots: u64) -> i32;
         pub fn qrace_simulate(circuit: *mut c_void, options: *mut c_void, result: *mut *mut c_void) -> i32;
         pub fn qrace_simulation_options_free(options: *mut c_void);
@@ -989,6 +1002,10 @@ mod library {
 const QRACE_ENTANGLEMENT_VALUES: [i32; 4] = [0, 1, 2, 3];
 
 const QRACE_JOB_STATUS_VALUES: [i32; 5] = [0, 1, 2, 3, 4];
+
+const QRACE_MEAS_LEVEL_VALUES: [i32; 3] = [0, 1, 2];
+
+const QRACE_MEAS_RETURN_TYPE_VALUES: [i32; 2] = [0, 1];
 
 const QRACE_STATUS_VALUES: [i32; 7] = [0, 1, 2, 4, 5, 6, 7];
 
@@ -1186,6 +1203,113 @@ impl QraceCoupling {
         Ok(Self {
             qubit1: qubit1_read,
             qubit2: qubit2_read,
+        })
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct QraceJobDataInfoNative {
+    job_id: *const c_char,
+    meas_level: i32,
+    meas_return: i32,
+    shots: u64,
+    measurement_count: usize,
+}
+
+impl QraceJobDataInfoNative {
+    fn zeroed() -> Self {
+        // SAFETY: every field is a number, a bool or a pointer, and all zeros is one of each.
+        unsafe { std::mem::zeroed() }
+    }
+}
+
+#[napi(object)]
+pub struct QraceJobDataInfo {
+    #[napi(js_name = "jobId")]
+    pub job_id: Option<String>,
+    #[napi(js_name = "measLevel")]
+    pub meas_level: f64,
+    #[napi(js_name = "measReturn")]
+    pub meas_return: f64,
+    #[napi(js_name = "shots")]
+    pub shots: BigInt,
+    #[napi(js_name = "measurementCount")]
+    pub measurement_count: f64,
+}
+
+impl QraceJobDataInfo {
+    /// A copy of the struct C wrote, and of all it points to.
+    ///
+    /// # Safety
+    ///
+    /// The library wrote the struct, and what it points to is still there.
+    unsafe fn from_native(native: &QraceJobDataInfoNative) -> Result<Self> {
+        // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
+        let job_id_read = unsafe { read_text(native.job_id) };
+        let meas_level_read = f64::from(native.meas_level);
+        let meas_return_read = f64::from(native.meas_return);
+        let shots_read = BigInt::from(native.shots);
+        let measurement_count_read = from_usize(native.measurement_count);
+        Ok(Self {
+            job_id: job_id_read,
+            meas_level: meas_level_read,
+            meas_return: meas_return_read,
+            shots: shots_read,
+            measurement_count: measurement_count_read,
+        })
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct QraceMeasurementNative {
+    circuit: usize,
+    qubit: i64,
+    clbit: usize,
+    frequency: f64,
+    start: f64,
+}
+
+impl QraceMeasurementNative {
+    fn zeroed() -> Self {
+        // SAFETY: every field is a number, a bool or a pointer, and all zeros is one of each.
+        unsafe { std::mem::zeroed() }
+    }
+}
+
+#[napi(object)]
+pub struct QraceMeasurement {
+    #[napi(js_name = "circuit")]
+    pub circuit: f64,
+    #[napi(js_name = "qubit")]
+    pub qubit: BigInt,
+    #[napi(js_name = "clbit")]
+    pub clbit: f64,
+    #[napi(js_name = "frequency")]
+    pub frequency: f64,
+    #[napi(js_name = "start")]
+    pub start: f64,
+}
+
+impl QraceMeasurement {
+    /// A copy of the struct C wrote, and of all it points to.
+    ///
+    /// # Safety
+    ///
+    /// The library wrote the struct, and what it points to is still there.
+    unsafe fn from_native(native: &QraceMeasurementNative) -> Result<Self> {
+        let circuit_read = from_usize(native.circuit);
+        let qubit_read = BigInt::from(native.qubit);
+        let clbit_read = from_usize(native.clbit);
+        let frequency_read = native.frequency;
+        let start_read = native.start;
+        Ok(Self {
+            circuit: circuit_read,
+            qubit: qubit_read,
+            clbit: clbit_read,
+            frequency: frequency_read,
+            start: start_read,
         })
     }
 }
@@ -2191,6 +2315,104 @@ fn call_qrace_job_cancel(job: Option<Arc<Handle>>, is_waiting: bool) -> Result<(
     Ok(())
 }
 
+#[napi(js_name = "qraceJobDataGetInfo")]
+pub fn qrace_job_data_get_info(data: Option<&NativeHandle>) -> Result<QraceJobDataInfo> {
+    let data = share(data);
+    call_qrace_job_data_get_info(data, false)
+}
+
+fn call_qrace_job_data_get_info(data: Option<Arc<Handle>>, is_waiting: bool) -> Result<QraceJobDataInfo> {
+    let holds = Holds::new(&[(&data, "QraceJobData")], is_waiting)?;
+    let data_native = holds.get_pointer(&data);
+    let mut info_native: QraceJobDataInfoNative = QraceJobDataInfoNative::zeroed();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::qrace_job_data_get_info(data_native, &mut info_native) };
+    check(status)?;
+    // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
+    let info_read = unsafe { QraceJobDataInfo::from_native(&info_native)? };
+    Ok(info_read)
+}
+
+#[napi(js_name = "qraceJobDataGetMeasurement")]
+pub fn qrace_job_data_get_measurement(data: Option<&NativeHandle>, index: f64) -> Result<QraceMeasurement> {
+    let data = share(data);
+    call_qrace_job_data_get_measurement(data, index, false)
+}
+
+fn call_qrace_job_data_get_measurement(data: Option<Arc<Handle>>, index: f64, is_waiting: bool) -> Result<QraceMeasurement> {
+    let holds = Holds::new(&[(&data, "QraceJobData")], is_waiting)?;
+    let data_native = holds.get_pointer(&data);
+    let index_native = to_usize("index", index)?;
+    let mut measurement_native: QraceMeasurementNative = QraceMeasurementNative::zeroed();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::qrace_job_data_get_measurement(data_native, index_native, &mut measurement_native) };
+    check(status)?;
+    // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
+    let measurement_read = unsafe { QraceMeasurement::from_native(&measurement_native)? };
+    Ok(measurement_read)
+}
+
+#[napi(js_name = "qraceJobDataGetPoints")]
+pub fn qrace_job_data_get_points(data: Option<&NativeHandle>, index: f64) -> Result<Vec<QraceComplex>> {
+    let data = share(data);
+    call_qrace_job_data_get_points(data, index, false)
+}
+
+fn call_qrace_job_data_get_points(data: Option<Arc<Handle>>, index: f64, is_waiting: bool) -> Result<Vec<QraceComplex>> {
+    let holds = Holds::new(&[(&data, "QraceJobData")], is_waiting)?;
+    let data_native = holds.get_pointer(&data);
+    let index_native = to_usize("index", index)?;
+    let mut points_native: *const QraceComplexNative = ptr::null();
+    let mut point_count_native: usize = 0;
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::qrace_job_data_get_points(data_native, index_native, &mut points_native, &mut point_count_native) };
+    check(status)?;
+    // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
+    let points_read_native = unsafe { read_array(points_native, point_count_native) };
+    let mut points_read = Vec::new();
+    for item in &points_read_native {
+        // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
+        let read = unsafe { QraceComplex::from_native(item)? };
+        points_read.push(read);
+    }
+    Ok(points_read)
+}
+
+#[napi(js_name = "qraceJobDataRead")]
+pub fn qrace_job_data_read<'env>(env: &'env Env, path: Option<String>) -> Result<Object<'env>> {
+    let handles = vec![];
+    LongCall::start(env, handles, move || call_qrace_job_data_read(path))
+}
+
+fn call_qrace_job_data_read(path: Option<String>) -> Result<NativeHandle> {
+    let arena = &mut Arena::default();
+    let path_native = arena.text(&path)?;
+    let mut data_native: *mut c_void = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::qrace_job_data_read(path_native, &mut data_native) };
+    check(status)?;
+    let data_read = make_handle(data_native, library::qrace_job_data_free, "QraceJobData", true, None);
+    Ok(data_read)
+}
+
+#[napi(js_name = "qraceJobGetData")]
+pub fn qrace_job_get_data<'env>(env: &'env Env, job: Option<&NativeHandle>) -> Result<Object<'env>> {
+    let job = share(job);
+    let handles = vec![job.clone()];
+    LongCall::start(env, handles, move || call_qrace_job_get_data(job, true))
+}
+
+fn call_qrace_job_get_data(job: Option<Arc<Handle>>, is_waiting: bool) -> Result<NativeHandle> {
+    let holds = Holds::new(&[(&job, "QraceJob")], is_waiting)?;
+    let job_native = holds.get_pointer(&job);
+    let mut data_native: *mut c_void = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::qrace_job_get_data(job_native, &mut data_native) };
+    check(status)?;
+    let data_read = make_handle(data_native, library::qrace_job_data_free, "QraceJobData", true, None);
+    Ok(data_read)
+}
+
 #[napi(js_name = "qraceJobGetId")]
 pub fn qrace_job_get_id(job: Option<&NativeHandle>) -> Result<Option<String>> {
     let job = share(job);
@@ -2280,6 +2502,87 @@ fn call_qrace_job_result_get_counts(result: Option<Arc<Handle>>, index: f64, is_
     Ok(counts_read)
 }
 
+#[napi(js_name = "qraceJobResultGetMeasLevel")]
+pub fn qrace_job_result_get_meas_level(result: Option<&NativeHandle>) -> Result<f64> {
+    let result = share(result);
+    call_qrace_job_result_get_meas_level(result, false)
+}
+
+fn call_qrace_job_result_get_meas_level(result: Option<Arc<Handle>>, is_waiting: bool) -> Result<f64> {
+    let holds = Holds::new(&[(&result, "QraceJobResult")], is_waiting)?;
+    let result_native = holds.get_pointer(&result);
+    let mut meas_level_native: i32 = 0;
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::qrace_job_result_get_meas_level(result_native, &mut meas_level_native) };
+    check(status)?;
+    let meas_level_read = f64::from(meas_level_native);
+    Ok(meas_level_read)
+}
+
+#[napi(js_name = "qraceJobResultGetMeasuredBitCount")]
+pub fn qrace_job_result_get_measured_bit_count(result: Option<&NativeHandle>, index: f64) -> Result<f64> {
+    let result = share(result);
+    call_qrace_job_result_get_measured_bit_count(result, index, false)
+}
+
+fn call_qrace_job_result_get_measured_bit_count(result: Option<Arc<Handle>>, index: f64, is_waiting: bool) -> Result<f64> {
+    let holds = Holds::new(&[(&result, "QraceJobResult")], is_waiting)?;
+    let result_native = holds.get_pointer(&result);
+    let index_native = to_usize("index", index)?;
+    let mut count_native: usize = 0;
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::qrace_job_result_get_measured_bit_count(result_native, index_native, &mut count_native) };
+    check(status)?;
+    let count_read = from_usize(count_native);
+    Ok(count_read)
+}
+
+#[napi(js_name = "qraceJobResultGetMemory")]
+pub fn qrace_job_result_get_memory(result: Option<&NativeHandle>, index: f64) -> Result<Option<String>> {
+    let result = share(result);
+    call_qrace_job_result_get_memory(result, index, false)
+}
+
+fn call_qrace_job_result_get_memory(result: Option<Arc<Handle>>, index: f64, is_waiting: bool) -> Result<Option<String>> {
+    let holds = Holds::new(&[(&result, "QraceJobResult")], is_waiting)?;
+    let result_native = holds.get_pointer(&result);
+    let index_native = to_usize("index", index)?;
+    let mut memory_native: *mut c_char = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::qrace_job_result_get_memory(result_native, index_native, &mut memory_native) };
+    check(status)?;
+    // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
+    let memory_read = unsafe { take_text(memory_native) };
+    Ok(memory_read)
+}
+
+#[napi(js_name = "qraceJobResultGetPoints")]
+pub fn qrace_job_result_get_points(result: Option<&NativeHandle>, index: f64, measured_bit: f64) -> Result<Vec<QraceComplex>> {
+    let result = share(result);
+    call_qrace_job_result_get_points(result, index, measured_bit, false)
+}
+
+fn call_qrace_job_result_get_points(result: Option<Arc<Handle>>, index: f64, measured_bit: f64, is_waiting: bool) -> Result<Vec<QraceComplex>> {
+    let holds = Holds::new(&[(&result, "QraceJobResult")], is_waiting)?;
+    let result_native = holds.get_pointer(&result);
+    let index_native = to_usize("index", index)?;
+    let measured_bit_native = to_usize("measured_bit", measured_bit)?;
+    let mut points_native: *const QraceComplexNative = ptr::null();
+    let mut point_count_native: usize = 0;
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::qrace_job_result_get_points(result_native, index_native, measured_bit_native, &mut points_native, &mut point_count_native) };
+    check(status)?;
+    // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
+    let points_read_native = unsafe { read_array(points_native, point_count_native) };
+    let mut points_read = Vec::new();
+    for item in &points_read_native {
+        // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
+        let read = unsafe { QraceComplex::from_native(item)? };
+        points_read.push(read);
+    }
+    Ok(points_read)
+}
+
 #[napi(js_name = "qraceJobResultGetShots")]
 pub fn qrace_job_result_get_shots(result: Option<&NativeHandle>) -> Result<BigInt> {
     let result = share(result);
@@ -2295,6 +2598,24 @@ fn call_qrace_job_result_get_shots(result: Option<Arc<Handle>>, is_waiting: bool
     check(status)?;
     let shots_read = BigInt::from(shots_native);
     Ok(shots_read)
+}
+
+#[napi(js_name = "qraceJobSaveData")]
+pub fn qrace_job_save_data<'env>(env: &'env Env, job: Option<&NativeHandle>, path: Option<String>) -> Result<Object<'env>> {
+    let job = share(job);
+    let handles = vec![job.clone()];
+    LongCall::start(env, handles, move || call_qrace_job_save_data(job, path, true))
+}
+
+fn call_qrace_job_save_data(job: Option<Arc<Handle>>, path: Option<String>, is_waiting: bool) -> Result<()> {
+    let arena = &mut Arena::default();
+    let holds = Holds::new(&[(&job, "QraceJob")], is_waiting)?;
+    let job_native = holds.get_pointer(&job);
+    let path_native = arena.text(&path)?;
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::qrace_job_save_data(job_native, path_native) };
+    check(status)?;
+    Ok(())
 }
 
 #[napi(js_name = "qraceJobWait")]
@@ -3427,6 +3748,38 @@ fn call_qrace_run_options_new() -> Result<NativeHandle> {
     check(status)?;
     let options_read = make_handle(options_native, library::qrace_run_options_free, "QraceRunOptions", false, None);
     Ok(options_read)
+}
+
+#[napi(js_name = "qraceRunOptionsSetMeasLevel")]
+pub fn qrace_run_options_set_meas_level(options: Option<&NativeHandle>, meas_level: f64) -> Result<()> {
+    let options = share(options);
+    call_qrace_run_options_set_meas_level(options, meas_level, false)
+}
+
+fn call_qrace_run_options_set_meas_level(options: Option<Arc<Handle>>, meas_level: f64, is_waiting: bool) -> Result<()> {
+    let holds = Holds::new(&[(&options, "QraceRunOptions")], is_waiting)?;
+    let options_native = holds.get_pointer(&options);
+    let meas_level_native = check_enum("QraceMeasLevel", &QRACE_MEAS_LEVEL_VALUES, meas_level)?;
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::qrace_run_options_set_meas_level(options_native, meas_level_native) };
+    check(status)?;
+    Ok(())
+}
+
+#[napi(js_name = "qraceRunOptionsSetMeasReturn")]
+pub fn qrace_run_options_set_meas_return(options: Option<&NativeHandle>, meas_return: f64) -> Result<()> {
+    let options = share(options);
+    call_qrace_run_options_set_meas_return(options, meas_return, false)
+}
+
+fn call_qrace_run_options_set_meas_return(options: Option<Arc<Handle>>, meas_return: f64, is_waiting: bool) -> Result<()> {
+    let holds = Holds::new(&[(&options, "QraceRunOptions")], is_waiting)?;
+    let options_native = holds.get_pointer(&options);
+    let meas_return_native = check_enum("QraceMeasReturnType", &QRACE_MEAS_RETURN_TYPE_VALUES, meas_return)?;
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::qrace_run_options_set_meas_return(options_native, meas_return_native) };
+    check(status)?;
+    Ok(())
 }
 
 #[napi(js_name = "qraceRunOptionsSetShots")]

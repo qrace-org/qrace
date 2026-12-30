@@ -690,6 +690,70 @@ module QraceLayer
     end
   end
 
+  # Writes to `*info` how the job was measured.
+  def self.job_data_get_info(data)
+    call([check_handle(data, JobData)]) do |arena|
+      data_native = (data&.address || 0)
+      info_native = arena.allocate(32)
+      check(Native::JOB_DATA_GET_INFO.call(data_native, info_native))
+      read_job_data_info(read_bytes(info_native, 32))
+    end
+  end
+
+  # Writes to `*measurement` what the measurement at `index`, from 0, was of. Those of the first
+  # circuit come first, in the order they were made.
+  def self.job_data_get_measurement(data, index)
+    call([check_handle(data, JobData)]) do |arena|
+      data_native = (data&.address || 0)
+      index_native = check_range(index, 0, 0xFFFF_FFFF_FFFF_FFFF, 'index')
+      measurement_native = arena.allocate(40)
+      check(Native::JOB_DATA_GET_MEASUREMENT.call(data_native, index_native, measurement_native))
+      read_measurement(read_bytes(measurement_native, 40))
+    end
+  end
+
+  # Gives the points of the measurement at `index`, from 0: one for each shot, or only their mean;
+  # at `QRACE_MEAS_RAW`, the signal at each nanosecond.
+  #
+  # `*points` is an array of the data's, of `*point_count` points: do not free it. It is valid until
+  # the data are freed.
+  def self.job_data_get_points(data, index)
+    call([check_handle(data, JobData)]) do |arena|
+      data_native = (data&.address || 0)
+      index_native = check_range(index, 0, 0xFFFF_FFFF_FFFF_FFFF, 'index')
+      points_native = arena.allocate(8)
+      point_count_native = arena.allocate(8)
+      check(Native::JOB_DATA_GET_POINTS.call(data_native, index_native, points_native, point_count_native))
+      read_structs(read_numbers(points_native, 1, 8, 'J').first, read_numbers(point_count_native, 1, 8, 'J').first, 16).map { |value| read_complex(value) }
+    end
+  end
+
+  # Reads a file that `qrace_job_save_data` wrote.
+  #
+  # On success `*data` is a handle to free with `qrace_job_data_free`; on failure it is null.
+  def self.job_data_read(path)
+    call([]) do |arena|
+      path_native = arena.copy_text(path)
+      data_native = arena.allocate(8)
+      check(Native::JOB_DATA_READ.call(path_native, data_native))
+      JobData.new(read_numbers(data_native, 1, 8, 'J').first)
+    end
+  end
+
+  # Waits until the job has ended, and gets all that it measured: also at `QRACE_MEAS_CLASSIFIED`,
+  # the points that the bits were worked out from. A job that a frontend knows gives it only to the
+  # program that sent it.
+  #
+  # On success `*data` is a handle to free with `qrace_job_data_free`; on failure it is null.
+  def self.job_get_data(job)
+    call([check_handle(job, Job)]) do |arena|
+      job_native = (job&.address || 0)
+      data_native = arena.allocate(8)
+      check(Native::JOB_GET_DATA.call(job_native, data_native))
+      JobData.new(read_numbers(data_native, 1, 8, 'J').first)
+    end
+  end
+
   # Writes to `*job_id` the id that the server knows the job by, for `qrace_provider_get_job`.
   #
   # It is zero-terminated text the job owns: do not free it. It is valid until the job is freed.
@@ -735,7 +799,8 @@ module QraceLayer
     end
   end
 
-  # Gives how many shots gave each value of the bits of the circuit at `index`, from 0.
+  # Gives how many shots gave each value of the bits of the circuit at `index`, from 0. There are
+  # counts at `QRACE_MEAS_CLASSIFIED` only.
   #
   # On success `*counts` is a handle to free with `qrace_counts_free`; on failure it is null.
   def self.job_result_get_counts(result, index)
@@ -748,6 +813,60 @@ module QraceLayer
     end
   end
 
+  # Writes to `*meas_level` how far the backend worked out what it measured.
+  def self.job_result_get_meas_level(result)
+    call([check_handle(result, JobResult)]) do |arena|
+      result_native = (result&.address || 0)
+      meas_level_native = arena.allocate(4)
+      check(Native::JOB_RESULT_GET_MEAS_LEVEL.call(result_native, meas_level_native))
+      get_choice(MEAS_LEVEL, read_numbers(meas_level_native, 1, 4, 'l').first)
+    end
+  end
+
+  # Writes to `*count` how many bits of the circuit at `index`, from 0, have points: those that it
+  # measured. There are points at `QRACE_MEAS_KERNELED` and at `QRACE_MEAS_RAW` only.
+  def self.job_result_get_measured_bit_count(result, index)
+    call([check_handle(result, JobResult)]) do |arena|
+      result_native = (result&.address || 0)
+      index_native = check_range(index, 0, 0xFFFF_FFFF_FFFF_FFFF, 'index')
+      count_native = arena.allocate(8)
+      check(Native::JOB_RESULT_GET_MEASURED_BIT_COUNT.call(result_native, index_native, count_native))
+      read_numbers(count_native, 1, 8, 'J').first
+    end
+  end
+
+  # Gives the value of the bits of each shot of the circuit at `index`, from 0, as a line of text
+  # for each, in the order the shots were run. They are at `QRACE_MEAS_CLASSIFIED` only.
+  #
+  # On success `*memory` is text to free with `qrace_free_string`; on failure it is null.
+  def self.job_result_get_memory(result, index)
+    call([check_handle(result, JobResult)]) do |arena|
+      result_native = (result&.address || 0)
+      index_native = check_range(index, 0, 0xFFFF_FFFF_FFFF_FFFF, 'index')
+      memory_native = arena.allocate(8)
+      check(Native::JOB_RESULT_GET_MEMORY.call(result_native, index_native, memory_native))
+      take_text(read_numbers(memory_native, 1, 8, 'J').first)
+    end
+  end
+
+  # Gives the points of a measured bit of the circuit at `index`, both from 0, the lowest bit first:
+  # at `QRACE_MEAS_KERNELED` a point for each shot, or only their mean; at `QRACE_MEAS_RAW` the
+  # signal at each nanosecond.
+  #
+  # `*points` is an array of the result's, of `*point_count` points: do not free it. It is valid
+  # until the result is freed.
+  def self.job_result_get_points(result, index, measured_bit)
+    call([check_handle(result, JobResult)]) do |arena|
+      result_native = (result&.address || 0)
+      index_native = check_range(index, 0, 0xFFFF_FFFF_FFFF_FFFF, 'index')
+      measured_bit_native = check_range(measured_bit, 0, 0xFFFF_FFFF_FFFF_FFFF, 'measured_bit')
+      points_native = arena.allocate(8)
+      point_count_native = arena.allocate(8)
+      check(Native::JOB_RESULT_GET_POINTS.call(result_native, index_native, measured_bit_native, points_native, point_count_native))
+      read_structs(read_numbers(points_native, 1, 8, 'J').first, read_numbers(point_count_native, 1, 8, 'J').first, 16).map { |value| read_complex(value) }
+    end
+  end
+
   # Writes to `*shots` how many times each circuit was run.
   def self.job_result_get_shots(result)
     call([check_handle(result, JobResult)]) do |arena|
@@ -755,6 +874,17 @@ module QraceLayer
       shots_native = arena.allocate(8)
       check(Native::JOB_RESULT_GET_SHOTS.call(result_native, shots_native))
       read_numbers(shots_native, 1, 8, 'Q').first
+    end
+  end
+
+  # Waits until the job has ended, and saves the file of all that it measured, over any file at
+  # `path`. It is a `.npz` file, which `qrace_job_data_read` reads, and so does numpy.
+  def self.job_save_data(job, path)
+    call([check_handle(job, Job)]) do |arena|
+      job_native = (job&.address || 0)
+      path_native = arena.copy_text(path)
+      check(Native::JOB_SAVE_DATA.call(job_native, path_native))
+      nil
     end
   end
 
@@ -1590,7 +1720,7 @@ module QraceLayer
     end
   end
 
-  # Makes the options of a job: 1024 shots.
+  # Makes the options of a job: 1024 shots, of which the bits are sent.
   #
   # On success `*options` is a handle to free with `qrace_run_options_free`; on failure it is null.
   def self.run_options_new
@@ -1598,6 +1728,29 @@ module QraceLayer
       options_native = arena.allocate(8)
       check(Native::RUN_OPTIONS_NEW.call(options_native))
       RunOptions.new(read_numbers(options_native, 1, 8, 'J').first)
+    end
+  end
+
+  # Sets how far the backend works out what it measures: `QRACE_MEAS_CLASSIFIED` unless this is
+  # called.
+  def self.run_options_set_meas_level(options, meas_level)
+    call([check_handle(options, RunOptions)]) do
+      options_native = (options&.address || 0)
+      meas_level_native = get_number(MEAS_LEVEL, meas_level, 'meas_level')
+      check(Native::RUN_OPTIONS_SET_MEAS_LEVEL.call(options_native, meas_level_native))
+      nil
+    end
+  end
+
+  # Sets whether the backend sends the points of each shot, as it does at
+  # `QRACE_MEAS_KERNELED` unless this is called, or only their mean, which is all there is at
+  # `QRACE_MEAS_RAW`. Bits always come shot by shot.
+  def self.run_options_set_meas_return(options, meas_return)
+    call([check_handle(options, RunOptions)]) do
+      options_native = (options&.address || 0)
+      meas_return_native = get_number(MEAS_RETURN_TYPE, meas_return, 'meas_return')
+      check(Native::RUN_OPTIONS_SET_MEAS_RETURN.call(options_native, meas_return_native))
+      nil
     end
   end
 

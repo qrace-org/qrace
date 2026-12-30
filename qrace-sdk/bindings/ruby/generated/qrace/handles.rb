@@ -91,6 +91,14 @@ module QraceLayer
     IS_SHARED = true
   end
 
+  # All that a job measured, whatever its level: a point in the IQ plane of each shot, or the
+  # signal itself.
+  class JobData < NativeHandle
+    FREE = Native::JOB_DATA_FREE
+    # Whether several threads may read one at the same time.
+    IS_SHARED = true
+  end
+
   # What the circuits of a job measured.
   class JobResult < NativeHandle
     FREE = Native::JOB_RESULT_FREE

@@ -129,6 +129,62 @@ struct Convert<Coupling> {
     }
 };
 
+/// How a job was measured.
+struct JobDataInfo {
+    /// Zero-terminated text the data own, valid until they are freed.
+    std::optional<std::string> job_id{};
+    MeasLevel meas_level{};
+    MeasReturnType meas_return{};
+    /// How many times each circuit was run.
+    std::uint64_t shots{};
+    std::size_t measurement_count{};
+};
+
+template <>
+struct Convert<JobDataInfo> {
+    using Native = ::QraceJobDataInfo;
+
+    static JobDataInfo from_native(const Native& native) {
+        JobDataInfo value;
+        value.job_id = generated::from_native<std::optional<std::string>>(native.job_id);
+        value.meas_level = generated::from_native<MeasLevel>(native.meas_level);
+        value.meas_return = generated::from_native<MeasReturnType>(native.meas_return);
+        value.shots = generated::from_native<std::uint64_t>(native.shots);
+        value.measurement_count = generated::from_native<std::size_t>(native.measurement_count);
+        return value;
+    }
+};
+
+/// One measurement of a circuit.
+struct Measurement {
+    /// The place of the circuit in the job, from 0.
+    std::size_t circuit{};
+    /// The number that the backend's owners know the qubit by, as 12 of `q12`.
+    std::int64_t qubit{};
+    /// The bit of the circuit that it was measured into.
+    std::size_t clbit{};
+    /// At `QRACE_MEAS_RAW`, the frequency that the signal is still at, in Hz; 0 at the others.
+    double frequency{};
+    /// At `QRACE_MEAS_RAW`, the seconds from where the phase of that frequency is zero to the
+    /// first point; 0 at the others.
+    double start{};
+};
+
+template <>
+struct Convert<Measurement> {
+    using Native = ::QraceMeasurement;
+
+    static Measurement from_native(const Native& native) {
+        Measurement value;
+        value.circuit = generated::from_native<std::size_t>(native.circuit);
+        value.qubit = generated::from_native<std::int64_t>(native.qubit);
+        value.clbit = generated::from_native<std::size_t>(native.clbit);
+        value.frequency = generated::from_native<double>(native.frequency);
+        value.start = generated::from_native<double>(native.start);
+        return value;
+    }
+};
+
 /// One Pauli string of an observable, and the number it is multiplied by.
 struct PauliTerm {
     /// Zero-terminated text the observable owns, valid until the observable is freed.

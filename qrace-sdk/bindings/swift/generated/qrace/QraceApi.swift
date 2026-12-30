@@ -656,6 +656,66 @@ extension QraceLayer {
         try check(qrace_job_cancel(jobNative))
     }
 
+    /// Writes to `*info` how the job was measured.
+    static func jobDataGetInfo(data: JobData?) throws -> JobDataInfo {
+        defer { withExtendedLifetime(data) {} }
+        let dataNative = data?.pointer
+        var infoNative = CQrace.QraceJobDataInfo()
+        try check(qrace_job_data_get_info(dataNative, &infoNative))
+        return JobDataInfo.read(infoNative)
+    }
+
+    /// Writes to `*measurement` what the measurement at `index`, from 0, was of. Those of the first
+    /// circuit come first, in the order they were made.
+    static func jobDataGetMeasurement(data: JobData?, index: Int) throws -> Measurement {
+        defer { withExtendedLifetime(data) {} }
+        let dataNative = data?.pointer
+        let indexNative = index
+        var measurementNative = CQrace.QraceMeasurement()
+        try check(qrace_job_data_get_measurement(dataNative, indexNative, &measurementNative))
+        return Measurement.read(measurementNative)
+    }
+
+    /// Gives the points of the measurement at `index`, from 0: one for each shot, or only their mean;
+    /// at `QRACE_MEAS_RAW`, the signal at each nanosecond.
+    ///
+    /// `*points` is an array of the data's, of `*point_count` points: do not free it. It is valid until
+    /// the data are freed.
+    static func jobDataGetPoints(data: JobData?, index: Int) throws -> [Complex] {
+        defer { withExtendedLifetime(data) {} }
+        let dataNative = data?.pointer
+        let indexNative = index
+        var pointsNative: UnsafePointer<CQrace.QraceComplex>?
+        var pointCountNative = 0
+        try check(qrace_job_data_get_points(dataNative, indexNative, &pointsNative, &pointCountNative))
+        return readArray(pointsNative, pointCountNative).map { Complex.read($0) }
+    }
+
+    /// Reads a file that `qrace_job_save_data` wrote.
+    ///
+    /// On success `*data` is a handle to free with `qrace_job_data_free`; on failure it is null.
+    static func jobDataRead(path: String?) throws -> JobData {
+        let arena = Arena()
+        defer { arena.free() }
+        let pathNative = try arena.copyText(path)
+        var dataNative: OpaquePointer?
+        try check(qrace_job_data_read(pathNative, &dataNative))
+        return JobData(dataNative)
+    }
+
+    /// Waits until the job has ended, and gets all that it measured: also at `QRACE_MEAS_CLASSIFIED`,
+    /// the points that the bits were worked out from. A job that a frontend knows gives it only to the
+    /// program that sent it.
+    ///
+    /// On success `*data` is a handle to free with `qrace_job_data_free`; on failure it is null.
+    static func jobGetData(job: Job?) throws -> JobData {
+        defer { withExtendedLifetime(job) {} }
+        let jobNative = job?.pointer
+        var dataNative: OpaquePointer?
+        try check(qrace_job_get_data(jobNative, &dataNative))
+        return JobData(dataNative)
+    }
+
     /// Writes to `*job_id` the id that the server knows the job by, for `qrace_provider_get_job`.
     ///
     /// It is zero-terminated text the job owns: do not free it. It is valid until the job is freed.
@@ -697,7 +757,8 @@ extension QraceLayer {
         return countNative
     }
 
-    /// Gives how many shots gave each value of the bits of the circuit at `index`, from 0.
+    /// Gives how many shots gave each value of the bits of the circuit at `index`, from 0. There are
+    /// counts at `QRACE_MEAS_CLASSIFIED` only.
     ///
     /// On success `*counts` is a handle to free with `qrace_counts_free`; on failure it is null.
     static func jobResultGetCounts(result: JobResult?, index: Int) throws -> Counts {
@@ -709,6 +770,56 @@ extension QraceLayer {
         return Counts(countsNative)
     }
 
+    /// Writes to `*meas_level` how far the backend worked out what it measured.
+    static func jobResultGetMeasLevel(result: JobResult?) throws -> MeasLevel {
+        defer { withExtendedLifetime(result) {} }
+        let resultNative = result?.pointer
+        var measLevelNative = CQrace.QraceMeasLevel(rawValue: 0)
+        try check(qrace_job_result_get_meas_level(resultNative, &measLevelNative))
+        return MeasLevel.read(measLevelNative)
+    }
+
+    /// Writes to `*count` how many bits of the circuit at `index`, from 0, have points: those that it
+    /// measured. There are points at `QRACE_MEAS_KERNELED` and at `QRACE_MEAS_RAW` only.
+    static func jobResultGetMeasuredBitCount(result: JobResult?, index: Int) throws -> Int {
+        defer { withExtendedLifetime(result) {} }
+        let resultNative = result?.pointer
+        let indexNative = index
+        var countNative = Int()
+        try check(qrace_job_result_get_measured_bit_count(resultNative, indexNative, &countNative))
+        return countNative
+    }
+
+    /// Gives the value of the bits of each shot of the circuit at `index`, from 0, as a line of text
+    /// for each, in the order the shots were run. They are at `QRACE_MEAS_CLASSIFIED` only.
+    ///
+    /// On success `*memory` is text to free with `qrace_free_string`; on failure it is null.
+    static func jobResultGetMemory(result: JobResult?, index: Int) throws -> String? {
+        defer { withExtendedLifetime(result) {} }
+        let resultNative = result?.pointer
+        let indexNative = index
+        var memoryNative: UnsafeMutablePointer<CChar>?
+        try check(qrace_job_result_get_memory(resultNative, indexNative, &memoryNative))
+        return takeText(memoryNative)
+    }
+
+    /// Gives the points of a measured bit of the circuit at `index`, both from 0, the lowest bit first:
+    /// at `QRACE_MEAS_KERNELED` a point for each shot, or only their mean; at `QRACE_MEAS_RAW` the
+    /// signal at each nanosecond.
+    ///
+    /// `*points` is an array of the result's, of `*point_count` points: do not free it. It is valid
+    /// until the result is freed.
+    static func jobResultGetPoints(result: JobResult?, index: Int, measuredBit: Int) throws -> [Complex] {
+        defer { withExtendedLifetime(result) {} }
+        let resultNative = result?.pointer
+        let indexNative = index
+        let measuredBitNative = measuredBit
+        var pointsNative: UnsafePointer<CQrace.QraceComplex>?
+        var pointCountNative = 0
+        try check(qrace_job_result_get_points(resultNative, indexNative, measuredBitNative, &pointsNative, &pointCountNative))
+        return readArray(pointsNative, pointCountNative).map { Complex.read($0) }
+    }
+
     /// Writes to `*shots` how many times each circuit was run.
     static func jobResultGetShots(result: JobResult?) throws -> UInt64 {
         defer { withExtendedLifetime(result) {} }
@@ -716,6 +827,17 @@ extension QraceLayer {
         var shotsNative = UInt64()
         try check(qrace_job_result_get_shots(resultNative, &shotsNative))
         return shotsNative
+    }
+
+    /// Waits until the job has ended, and saves the file of all that it measured, over any file at
+    /// `path`. It is a `.npz` file, which `qrace_job_data_read` reads, and so does numpy.
+    static func jobSaveData(job: Job?, path: String?) throws {
+        let arena = Arena()
+        defer { arena.free() }
+        defer { withExtendedLifetime(job) {} }
+        let jobNative = job?.pointer
+        let pathNative = try arena.copyText(path)
+        try check(qrace_job_save_data(jobNative, pathNative))
     }
 
     /// Waits until the job has ended, or for `timeout` seconds, and writes to `*job_status` how far it
@@ -1508,13 +1630,32 @@ extension QraceLayer {
         return QuantumCircuit(circuitNative)
     }
 
-    /// Makes the options of a job: 1024 shots.
+    /// Makes the options of a job: 1024 shots, of which the bits are sent.
     ///
     /// On success `*options` is a handle to free with `qrace_run_options_free`; on failure it is null.
     static func runOptionsNew() throws -> RunOptions {
         var optionsNative: OpaquePointer?
         try check(qrace_run_options_new(&optionsNative))
         return RunOptions(optionsNative)
+    }
+
+    /// Sets how far the backend works out what it measures: `QRACE_MEAS_CLASSIFIED` unless this is
+    /// called.
+    static func runOptionsSetMeasLevel(options: RunOptions?, measLevel: MeasLevel) throws {
+        defer { withExtendedLifetime(options) {} }
+        let optionsNative = options?.pointer
+        let measLevelNative = measLevel.native
+        try check(qrace_run_options_set_meas_level(optionsNative, measLevelNative))
+    }
+
+    /// Sets whether the backend sends the points of each shot, as it does at
+    /// `QRACE_MEAS_KERNELED` unless this is called, or only their mean, which is all there is at
+    /// `QRACE_MEAS_RAW`. Bits always come shot by shot.
+    static func runOptionsSetMeasReturn(options: RunOptions?, measReturn: MeasReturnType) throws {
+        defer { withExtendedLifetime(options) {} }
+        let optionsNative = options?.pointer
+        let measReturnNative = measReturn.native
+        try check(qrace_run_options_set_meas_return(optionsNative, measReturnNative))
     }
 
     /// Sets how many times each circuit is run.

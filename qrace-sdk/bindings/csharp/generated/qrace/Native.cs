@@ -193,7 +193,25 @@ internal static unsafe class Native
     internal static extern int qrace_job_cancel(nint @job);
 
     [DllImport(Library, ExactSpelling = true)]
+    internal static extern void qrace_job_data_free(nint @data);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int qrace_job_data_get_info(nint @data, QraceJobDataInfoNative* @info);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int qrace_job_data_get_measurement(nint @data, nuint @index, QraceMeasurementNative* @measurement);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int qrace_job_data_get_points(nint @data, nuint @index, QraceComplexNative** @points, nuint* @point_count);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int qrace_job_data_read(byte* @path, nint* @data);
+
+    [DllImport(Library, ExactSpelling = true)]
     internal static extern void qrace_job_free(nint @job);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int qrace_job_get_data(nint @job, nint* @data);
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern int qrace_job_get_id(nint @job, byte** @job_id);
@@ -214,7 +232,22 @@ internal static unsafe class Native
     internal static extern int qrace_job_result_get_counts(nint @result, nuint @index, nint* @counts);
 
     [DllImport(Library, ExactSpelling = true)]
+    internal static extern int qrace_job_result_get_meas_level(nint @result, int* @meas_level);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int qrace_job_result_get_measured_bit_count(nint @result, nuint @index, nuint* @count);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int qrace_job_result_get_memory(nint @result, nuint @index, byte** @memory);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int qrace_job_result_get_points(nint @result, nuint @index, nuint @measured_bit, QraceComplexNative** @points, nuint* @point_count);
+
+    [DllImport(Library, ExactSpelling = true)]
     internal static extern int qrace_job_result_get_shots(nint @result, ulong* @shots);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int qrace_job_save_data(nint @job, byte* @path);
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern int qrace_job_wait(nint @job, double @timeout, int* @job_status);
@@ -433,6 +466,12 @@ internal static unsafe class Native
     internal static extern int qrace_run_options_new(nint* @options);
 
     [DllImport(Library, ExactSpelling = true)]
+    internal static extern int qrace_run_options_set_meas_level(nint @options, int @meas_level);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int qrace_run_options_set_meas_return(nint @options, int @meas_return);
+
+    [DllImport(Library, ExactSpelling = true)]
     internal static extern int qrace_run_options_set_shots(nint @options, ulong @shots);
 
     [DllImport(Library, ExactSpelling = true)]
@@ -604,6 +643,26 @@ internal unsafe struct QraceCouplingNative
 {
     public nuint qubit1;
     public nuint qubit2;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct QraceJobDataInfoNative
+{
+    public byte* job_id;
+    public int meas_level;
+    public int meas_return;
+    public ulong shots;
+    public nuint measurement_count;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct QraceMeasurementNative
+{
+    public nuint circuit;
+    public long qubit;
+    public nuint clbit;
+    public double frequency;
+    public double start;
 }
 
 [StructLayout(LayoutKind.Sequential)]

@@ -37,6 +37,24 @@ module QraceLayer
     failed: 4,
   }.freeze
 
+  # How far a backend works out what it measures, as Qiskit names and numbers it.
+  MEAS_LEVEL = {
+    # The signal itself, a complex number for each nanosecond of the readout.
+    raw: 0,
+    # The signal of a readout as one point in the IQ plane.
+    kerneled: 1,
+    # Whether each point is a 0 or a 1.
+    classified: 2,
+  }.freeze
+
+  # Whether a backend sends each shot or their mean.
+  MEAS_RETURN_TYPE = {
+    # Each shot.
+    single: 0,
+    # The mean of the shots.
+    average: 1,
+  }.freeze
+
   # What a call came to. Anything but `QRACE_OK` is a failure.
   #
   # The numbers are those of qrace-control's `QraceControlStatus`, which has more of them: qrace has no

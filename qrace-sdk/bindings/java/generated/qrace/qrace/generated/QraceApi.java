@@ -810,6 +810,82 @@ public final class QraceApi {
     }
 
     /**
+     * Writes to `*info` how the job was measured.
+     */
+    public static QraceJobDataInfo jobDataGetInfo(QraceJobData data) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(data)) {
+            MemorySegment dataNative = uses.getPointer(data);
+            MemorySegment infoNative = arena.allocate(QraceJobDataInfo.SIZE, QraceJobDataInfo.ALIGNMENT);
+            check(Native.qrace_job_data_get_info(dataNative, infoNative));
+            return QraceJobDataInfo.read(infoNative, 0);
+        }
+    }
+
+    /**
+     * Writes to `*measurement` what the measurement at `index`, from 0, was of. Those of the first
+     * circuit come first, in the order they were made.
+     */
+    public static QraceMeasurement jobDataGetMeasurement(QraceJobData data, long index) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(data)) {
+            MemorySegment dataNative = uses.getPointer(data);
+            MemorySegment measurementNative = arena.allocate(QraceMeasurement.SIZE, QraceMeasurement.ALIGNMENT);
+            check(Native.qrace_job_data_get_measurement(dataNative, index, measurementNative));
+            return QraceMeasurement.read(measurementNative, 0);
+        }
+    }
+
+    /**
+     * Gives the points of the measurement at `index`, from 0: one for each shot, or only their mean;
+     * at `QRACE_MEAS_RAW`, the signal at each nanosecond.
+     *
+     * `*points` is an array of the data's, of `*point_count` points: do not free it. It is valid until
+     * the data are freed.
+     */
+    public static QraceComplex[] jobDataGetPoints(QraceJobData data, long index) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(data)) {
+            MemorySegment dataNative = uses.getPointer(data);
+            MemorySegment pointsNative = arena.allocate(8L, 8L);
+            MemorySegment pointCountNative = arena.allocate(8L, 8L);
+            check(Native.qrace_job_data_get_points(dataNative, index, pointsNative, pointCountNative));
+            QraceComplex[] pointsNativeRead = new QraceComplex[Memory.count(pointsNative.get(ADDRESS, 0), pointCountNative.get(JAVA_LONG, 0))];
+            MemorySegment pointsNativeReadView = Memory.view(pointsNative.get(ADDRESS, 0), pointsNativeRead.length * QraceComplex.SIZE);
+            for (int i = 0; i < pointsNativeRead.length; i++) {
+                pointsNativeRead[i] = QraceComplex.read(pointsNativeReadView, i * QraceComplex.SIZE);
+            }
+            return pointsNativeRead;
+        }
+    }
+
+    /**
+     * Reads a file that `qrace_job_save_data` wrote.
+     *
+     * On success `*data` is a handle to free with `qrace_job_data_free`; on failure it is null.
+     */
+    public static QraceJobData jobDataRead(String path) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment dataNative = arena.allocate(8L, 8L);
+            check(Native.qrace_job_data_read(Memory.text(arena, path), dataNative));
+            return new QraceJobData(dataNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Waits until the job has ended, and gets all that it measured: also at `QRACE_MEAS_CLASSIFIED`,
+     * the points that the bits were worked out from. A job that a frontend knows gives it only to the
+     * program that sent it.
+     *
+     * On success `*data` is a handle to free with `qrace_job_data_free`; on failure it is null.
+     */
+    public static QraceJobData jobGetData(QraceJob job) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(job)) {
+            MemorySegment jobNative = uses.getPointer(job);
+            MemorySegment dataNative = arena.allocate(8L, 8L);
+            check(Native.qrace_job_get_data(jobNative, dataNative));
+            return new QraceJobData(dataNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
      * Writes to `*job_id` the id that the server knows the job by, for `qrace_provider_get_job`.
      *
      * It is zero-terminated text the job owns: do not free it. It is valid until the job is freed.
@@ -863,7 +939,8 @@ public final class QraceApi {
     }
 
     /**
-     * Gives how many shots gave each value of the bits of the circuit at `index`, from 0.
+     * Gives how many shots gave each value of the bits of the circuit at `index`, from 0. There are
+     * counts at `QRACE_MEAS_CLASSIFIED` only.
      *
      * On success `*counts` is a handle to free with `qrace_counts_free`; on failure it is null.
      */
@@ -877,6 +954,69 @@ public final class QraceApi {
     }
 
     /**
+     * Writes to `*meas_level` how far the backend worked out what it measured.
+     */
+    public static QraceMeasLevel jobResultGetMeasLevel(QraceJobResult result) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(result)) {
+            MemorySegment resultNative = uses.getPointer(result);
+            MemorySegment measLevelNative = arena.allocate(4L, 4L);
+            check(Native.qrace_job_result_get_meas_level(resultNative, measLevelNative));
+            return QraceMeasLevel.of(measLevelNative.get(JAVA_INT, 0));
+        }
+    }
+
+    /**
+     * Writes to `*count` how many bits of the circuit at `index`, from 0, have points: those that it
+     * measured. There are points at `QRACE_MEAS_KERNELED` and at `QRACE_MEAS_RAW` only.
+     */
+    public static long jobResultGetMeasuredBitCount(QraceJobResult result, long index) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(result)) {
+            MemorySegment resultNative = uses.getPointer(result);
+            MemorySegment countNative = arena.allocate(8L, 8L);
+            check(Native.qrace_job_result_get_measured_bit_count(resultNative, index, countNative));
+            return countNative.get(JAVA_LONG, 0);
+        }
+    }
+
+    /**
+     * Gives the value of the bits of each shot of the circuit at `index`, from 0, as a line of text
+     * for each, in the order the shots were run. They are at `QRACE_MEAS_CLASSIFIED` only.
+     *
+     * On success `*memory` is text to free with `qrace_free_string`; on failure it is null.
+     */
+    public static String jobResultGetMemory(QraceJobResult result, long index) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(result)) {
+            MemorySegment resultNative = uses.getPointer(result);
+            MemorySegment memoryNative = arena.allocate(8L, 8L);
+            check(Native.qrace_job_result_get_memory(resultNative, index, memoryNative));
+            return takeText(memoryNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Gives the points of a measured bit of the circuit at `index`, both from 0, the lowest bit first:
+     * at `QRACE_MEAS_KERNELED` a point for each shot, or only their mean; at `QRACE_MEAS_RAW` the
+     * signal at each nanosecond.
+     *
+     * `*points` is an array of the result's, of `*point_count` points: do not free it. It is valid
+     * until the result is freed.
+     */
+    public static QraceComplex[] jobResultGetPoints(QraceJobResult result, long index, long measuredBit) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(result)) {
+            MemorySegment resultNative = uses.getPointer(result);
+            MemorySegment pointsNative = arena.allocate(8L, 8L);
+            MemorySegment pointCountNative = arena.allocate(8L, 8L);
+            check(Native.qrace_job_result_get_points(resultNative, index, measuredBit, pointsNative, pointCountNative));
+            QraceComplex[] pointsNativeRead = new QraceComplex[Memory.count(pointsNative.get(ADDRESS, 0), pointCountNative.get(JAVA_LONG, 0))];
+            MemorySegment pointsNativeReadView = Memory.view(pointsNative.get(ADDRESS, 0), pointsNativeRead.length * QraceComplex.SIZE);
+            for (int i = 0; i < pointsNativeRead.length; i++) {
+                pointsNativeRead[i] = QraceComplex.read(pointsNativeReadView, i * QraceComplex.SIZE);
+            }
+            return pointsNativeRead;
+        }
+    }
+
+    /**
      * Writes to `*shots` how many times each circuit was run.
      */
     public static long jobResultGetShots(QraceJobResult result) {
@@ -885,6 +1025,17 @@ public final class QraceApi {
             MemorySegment shotsNative = arena.allocate(8L, 8L);
             check(Native.qrace_job_result_get_shots(resultNative, shotsNative));
             return shotsNative.get(JAVA_LONG, 0);
+        }
+    }
+
+    /**
+     * Waits until the job has ended, and saves the file of all that it measured, over any file at
+     * `path`. It is a `.npz` file, which `qrace_job_data_read` reads, and so does numpy.
+     */
+    public static void jobSaveData(QraceJob job, String path) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(job)) {
+            MemorySegment jobNative = uses.getPointer(job);
+            check(Native.qrace_job_save_data(jobNative, Memory.text(arena, path)));
         }
     }
 
@@ -1811,7 +1962,7 @@ public final class QraceApi {
     }
 
     /**
-     * Makes the options of a job: 1024 shots.
+     * Makes the options of a job: 1024 shots, of which the bits are sent.
      *
      * On success `*options` is a handle to free with `qrace_run_options_free`; on failure it is null.
      */
@@ -1820,6 +1971,29 @@ public final class QraceApi {
             MemorySegment optionsNative = arena.allocate(8L, 8L);
             check(Native.qrace_run_options_new(optionsNative));
             return new QraceRunOptions(optionsNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Sets how far the backend works out what it measures: `QRACE_MEAS_CLASSIFIED` unless this is
+     * called.
+     */
+    public static void runOptionsSetMeasLevel(QraceRunOptions options, QraceMeasLevel measLevel) {
+        try (Memory.Uses uses = new Memory.Uses(options)) {
+            MemorySegment optionsNative = uses.getPointer(options);
+            check(Native.qrace_run_options_set_meas_level(optionsNative, measLevel.value));
+        }
+    }
+
+    /**
+     * Sets whether the backend sends the points of each shot, as it does at
+     * `QRACE_MEAS_KERNELED` unless this is called, or only their mean, which is all there is at
+     * `QRACE_MEAS_RAW`. Bits always come shot by shot.
+     */
+    public static void runOptionsSetMeasReturn(QraceRunOptions options, QraceMeasReturnType measReturn) {
+        try (Memory.Uses uses = new Memory.Uses(options)) {
+            MemorySegment optionsNative = uses.getPointer(options);
+            check(Native.qrace_run_options_set_meas_return(optionsNative, measReturn.value));
         }
     }
 

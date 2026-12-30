@@ -92,6 +92,14 @@ final class Job extends NativeHandle {
   static final _finalizer = NativeFinalizer(library.lookup('qrace_job_free'));
 }
 
+/// All that a job measured, whatever its level: a point in the IQ plane of each shot, or the
+/// signal itself.
+final class JobData extends NativeHandle {
+  JobData(int address) : super(address, _finalizer, native.jobDataFree, isShared: true);
+
+  static final _finalizer = NativeFinalizer(library.lookup('qrace_job_data_free'));
+}
+
 /// What the circuits of a job measured.
 final class JobResult extends NativeHandle {
   JobResult(int address) : super(address, _finalizer, native.jobResultFree, isShared: true);

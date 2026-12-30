@@ -36,7 +36,17 @@ from qrace.counts import draw_histogram_svg, get_counts_of_shots, get_expectatio
 from qrace.errors import ErrorKind, QraceError
 from qrace.instructions import Condition, Instruction
 from qrace.observable import SparsePauliOp
-from qrace.provider import Backend, Job, JobResult, JobStatus, Provider
+from qrace.provider import (
+    Backend,
+    Job,
+    JobData,
+    JobResult,
+    JobStatus,
+    MeasLevel,
+    MeasReturnType,
+    Measurement,
+    Provider,
+)
 from qrace.qasm import convert_qasm2, format_qasm
 from qrace.simulation import (
     LocalNoise,
@@ -59,9 +69,13 @@ __all__ = [
     "FittedCircuit",
     "Instruction",
     "Job",
+    "JobData",
     "JobResult",
     "JobStatus",
     "LocalNoise",
+    "MeasLevel",
+    "MeasReturnType",
+    "Measurement",
     "NoiseModel",
     "Provider",
     "QraceError",

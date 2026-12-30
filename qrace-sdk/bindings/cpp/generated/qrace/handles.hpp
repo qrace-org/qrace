@@ -115,6 +115,16 @@ struct FreeJob {
 /// Circuits that were sent to a quantum computer.
 using Job = std::unique_ptr<::QraceJob, FreeJob>;
 
+struct FreeJobData {
+    void operator()(::QraceJobData* pointer) const {
+        ::qrace_job_data_free(pointer);
+    }
+};
+
+/// All that a job measured, whatever its level: a point in the IQ plane of each shot, or the
+/// signal itself.
+using JobData = std::unique_ptr<::QraceJobData, FreeJobData>;
+
 struct FreeJobResult {
     void operator()(::QraceJobResult* pointer) const {
         ::qrace_job_result_free(pointer);

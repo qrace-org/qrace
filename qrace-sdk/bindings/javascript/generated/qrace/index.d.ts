@@ -70,6 +70,40 @@ export declare const QraceJobStatus: {
 export type QraceJobStatus = (typeof QraceJobStatus)[keyof typeof QraceJobStatus];
 
 /**
+ * How far a backend works out what it measures, as Qiskit names and numbers it.
+ */
+export declare const QraceMeasLevel: {
+  /**
+   * The signal itself, a complex number for each nanosecond of the readout.
+   */
+  readonly RAW: 0;
+  /**
+   * The signal of a readout as one point in the IQ plane.
+   */
+  readonly KERNELED: 1;
+  /**
+   * Whether each point is a 0 or a 1.
+   */
+  readonly CLASSIFIED: 2;
+};
+export type QraceMeasLevel = (typeof QraceMeasLevel)[keyof typeof QraceMeasLevel];
+
+/**
+ * Whether a backend sends each shot or their mean.
+ */
+export declare const QraceMeasReturnType: {
+  /**
+   * Each shot.
+   */
+  readonly SINGLE: 0;
+  /**
+   * The mean of the shots.
+   */
+  readonly AVERAGE: 1;
+};
+export type QraceMeasReturnType = (typeof QraceMeasReturnType)[keyof typeof QraceMeasReturnType];
+
+/**
  * What a call came to. Anything but `QRACE_OK` is a failure.
  *
  * The numbers are those of qrace-control's `QraceControlStatus`, which has more of them: qrace has no
@@ -193,6 +227,14 @@ export declare class QraceInstructions extends QraceHandle {
  */
 export declare class QraceJob extends QraceHandle {
   private readonly type: 'QraceJob';
+}
+
+/**
+ * All that a job measured, whatever its level: a point in the IQ plane of each shot, or the
+ * signal itself.
+ */
+export declare class QraceJobData extends QraceHandle {
+  private readonly type: 'QraceJobData';
 }
 
 /**
@@ -358,6 +400,50 @@ export interface QraceCount {
 export interface QraceCoupling {
   qubit1: number;
   qubit2: number;
+}
+
+/**
+ * How a job was measured.
+ */
+export interface QraceJobDataInfo {
+  /**
+   * Zero-terminated text the data own, valid until they are freed.
+   */
+  jobId?: string;
+  measLevel: QraceMeasLevel;
+  measReturn: QraceMeasReturnType;
+  /**
+   * How many times each circuit was run.
+   */
+  shots: bigint;
+  measurementCount: number;
+}
+
+/**
+ * One measurement of a circuit.
+ */
+export interface QraceMeasurement {
+  /**
+   * The place of the circuit in the job, from 0.
+   */
+  circuit: number;
+  /**
+   * The number that the backend's owners know the qubit by, as 12 of `q12`.
+   */
+  qubit: bigint;
+  /**
+   * The bit of the circuit that it was measured into.
+   */
+  clbit: number;
+  /**
+   * At `QRACE_MEAS_RAW`, the frequency that the signal is still at, in Hz; 0 at the others.
+   */
+  frequency: number;
+  /**
+   * At `QRACE_MEAS_RAW`, the seconds from where the phase of that frequency is zero to the
+   * first point; 0 at the others.
+   */
+  start: number;
 }
 
 /**
@@ -770,6 +856,42 @@ export declare function instructionsGetQubits(instructions: QraceInstructions | 
 export declare function jobCancel(job: QraceJob | null): Promise<void>;
 
 /**
+ * Writes to `*info` how the job was measured.
+ */
+export declare function jobDataGetInfo(data: QraceJobData | null): QraceJobDataInfo;
+
+/**
+ * Writes to `*measurement` what the measurement at `index`, from 0, was of. Those of the first
+ * circuit come first, in the order they were made.
+ */
+export declare function jobDataGetMeasurement(data: QraceJobData | null, index: number): QraceMeasurement;
+
+/**
+ * Gives the points of the measurement at `index`, from 0: one for each shot, or only their mean;
+ * at `QRACE_MEAS_RAW`, the signal at each nanosecond.
+ *
+ * `*points` is an array of the data's, of `*point_count` points: do not free it. It is valid until
+ * the data are freed.
+ */
+export declare function jobDataGetPoints(data: QraceJobData | null, index: number): QraceComplex[];
+
+/**
+ * Reads a file that `qrace_job_save_data` wrote.
+ *
+ * On success `*data` is a handle to free with `qrace_job_data_free`; on failure it is null.
+ */
+export declare function jobDataRead(path: string | null): Promise<QraceJobData>;
+
+/**
+ * Waits until the job has ended, and gets all that it measured: also at `QRACE_MEAS_CLASSIFIED`,
+ * the points that the bits were worked out from. A job that a frontend knows gives it only to the
+ * program that sent it.
+ *
+ * On success `*data` is a handle to free with `qrace_job_data_free`; on failure it is null.
+ */
+export declare function jobGetData(job: QraceJob | null): Promise<QraceJobData>;
+
+/**
  * Writes to `*job_id` the id that the server knows the job by, for `qrace_provider_get_job`.
  *
  * It is zero-terminated text the job owns: do not free it. It is valid until the job is freed.
@@ -795,16 +917,52 @@ export declare function jobGetStatus(job: QraceJob | null): Promise<QraceJobStat
 export declare function jobResultGetCircuitCount(result: QraceJobResult | null): number;
 
 /**
- * Gives how many shots gave each value of the bits of the circuit at `index`, from 0.
+ * Gives how many shots gave each value of the bits of the circuit at `index`, from 0. There are
+ * counts at `QRACE_MEAS_CLASSIFIED` only.
  *
  * On success `*counts` is a handle to free with `qrace_counts_free`; on failure it is null.
  */
 export declare function jobResultGetCounts(result: QraceJobResult | null, index: number): QraceCounts;
 
 /**
+ * Writes to `*meas_level` how far the backend worked out what it measured.
+ */
+export declare function jobResultGetMeasLevel(result: QraceJobResult | null): QraceMeasLevel;
+
+/**
+ * Writes to `*count` how many bits of the circuit at `index`, from 0, have points: those that it
+ * measured. There are points at `QRACE_MEAS_KERNELED` and at `QRACE_MEAS_RAW` only.
+ */
+export declare function jobResultGetMeasuredBitCount(result: QraceJobResult | null, index: number): number;
+
+/**
+ * Gives the value of the bits of each shot of the circuit at `index`, from 0, as a line of text
+ * for each, in the order the shots were run. They are at `QRACE_MEAS_CLASSIFIED` only.
+ *
+ * On success `*memory` is text to free with `qrace_free_string`; on failure it is null.
+ */
+export declare function jobResultGetMemory(result: QraceJobResult | null, index: number): string | null;
+
+/**
+ * Gives the points of a measured bit of the circuit at `index`, both from 0, the lowest bit first:
+ * at `QRACE_MEAS_KERNELED` a point for each shot, or only their mean; at `QRACE_MEAS_RAW` the
+ * signal at each nanosecond.
+ *
+ * `*points` is an array of the result's, of `*point_count` points: do not free it. It is valid
+ * until the result is freed.
+ */
+export declare function jobResultGetPoints(result: QraceJobResult | null, index: number, measuredBit: number): QraceComplex[];
+
+/**
  * Writes to `*shots` how many times each circuit was run.
  */
 export declare function jobResultGetShots(result: QraceJobResult | null): bigint;
+
+/**
+ * Waits until the job has ended, and saves the file of all that it measured, over any file at
+ * `path`. It is a `.npz` file, which `qrace_job_data_read` reads, and so does numpy.
+ */
+export declare function jobSaveData(job: QraceJob | null, path: string | null): Promise<void>;
 
 /**
  * Waits until the job has ended, or for `timeout` seconds, and writes to `*job_status` how far it
@@ -1288,11 +1446,24 @@ export declare function quantumCircuitToQasm(circuit: QraceQuantumCircuit | null
 export declare function realAmplitudes(numQubits: number, entanglement: QraceEntanglement, reps: number): QraceQuantumCircuit;
 
 /**
- * Makes the options of a job: 1024 shots.
+ * Makes the options of a job: 1024 shots, of which the bits are sent.
  *
  * On success `*options` is a handle to free with `qrace_run_options_free`; on failure it is null.
  */
 export declare function runOptionsNew(): QraceRunOptions;
+
+/**
+ * Sets how far the backend works out what it measures: `QRACE_MEAS_CLASSIFIED` unless this is
+ * called.
+ */
+export declare function runOptionsSetMeasLevel(options: QraceRunOptions | null, measLevel: QraceMeasLevel): void;
+
+/**
+ * Sets whether the backend sends the points of each shot, as it does at
+ * `QRACE_MEAS_KERNELED` unless this is called, or only their mean, which is all there is at
+ * `QRACE_MEAS_RAW`. Bits always come shot by shot.
+ */
+export declare function runOptionsSetMeasReturn(options: QraceRunOptions | null, measReturn: QraceMeasReturnType): void;
 
 /**
  * Sets how many times each circuit is run.

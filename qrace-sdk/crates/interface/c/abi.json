@@ -88,6 +88,43 @@
       ]
     },
     {
+      "name": "QraceMeasLevel",
+      "docs": "How far a backend works out what it measures, as Qiskit names and numbers it.",
+      "variants": [
+        {
+          "name": "QRACE_MEAS_RAW",
+          "docs": "The signal itself, a complex number for each nanosecond of the readout.",
+          "value": 0
+        },
+        {
+          "name": "QRACE_MEAS_KERNELED",
+          "docs": "The signal of a readout as one point in the IQ plane.",
+          "value": 1
+        },
+        {
+          "name": "QRACE_MEAS_CLASSIFIED",
+          "docs": "Whether each point is a 0 or a 1.",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "name": "QraceMeasReturnType",
+      "docs": "Whether a backend sends each shot or their mean.",
+      "variants": [
+        {
+          "name": "QRACE_MEAS_SINGLE",
+          "docs": "Each shot.",
+          "value": 0
+        },
+        {
+          "name": "QRACE_MEAS_AVERAGE",
+          "docs": "The mean of the shots.",
+          "value": 1
+        }
+      ]
+    },
+    {
       "name": "QraceStatus",
       "docs": "What a call came to. Anything but `QRACE_OK` is a failure.\n\nThe numbers are those of qrace-control's `QraceControlStatus`, which has more of them: qrace has no\ninstrument to fail.",
       "variants": [
@@ -251,6 +288,86 @@
       ]
     },
     {
+      "name": "QraceJobDataInfo",
+      "docs": "How a job was measured.",
+      "is_input": false,
+      "is_output": true,
+      "fields": [
+        {
+          "name": "job_id",
+          "docs": "Zero-terminated text the data own, valid until they are freed.",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "meas_level",
+          "docs": "",
+          "type": {
+            "enum": "QraceMeasLevel"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "meas_return",
+          "docs": "",
+          "type": {
+            "enum": "QraceMeasReturnType"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "shots",
+          "docs": "How many times each circuit was run.",
+          "type": "u64",
+          "pass": "value"
+        },
+        {
+          "name": "measurement_count",
+          "docs": "",
+          "type": "usize",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "QraceMeasurement",
+      "docs": "One measurement of a circuit.",
+      "is_input": false,
+      "is_output": true,
+      "fields": [
+        {
+          "name": "circuit",
+          "docs": "The place of the circuit in the job, from 0.",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "qubit",
+          "docs": "The number that the backend's owners know the qubit by, as 12 of `q12`.",
+          "type": "i64",
+          "pass": "value"
+        },
+        {
+          "name": "clbit",
+          "docs": "The bit of the circuit that it was measured into.",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "frequency",
+          "docs": "At `QRACE_MEAS_RAW`, the frequency that the signal is still at, in Hz; 0 at the others.",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "start",
+          "docs": "At `QRACE_MEAS_RAW`, the seconds from where the phase of that frequency is zero to the\nfirst point; 0 at the others.",
+          "type": "f64",
+          "pass": "value"
+        }
+      ]
+    },
+    {
       "name": "QracePauliTerm",
       "docs": "One Pauli string of an observable, and the number it is multiplied by.",
       "is_input": false,
@@ -356,6 +473,12 @@
       "name": "QraceJob",
       "docs": "Circuits that were sent to a quantum computer.",
       "free": "qrace_job_free",
+      "is_shared": true
+    },
+    {
+      "name": "QraceJobData",
+      "docs": "All that a job measured, whatever its level: a point in the IQ plane of each shot, or the\nsignal itself.",
+      "free": "qrace_job_data_free",
       "is_shared": true
     },
     {
@@ -1802,6 +1925,126 @@
       ]
     },
     {
+      "name": "qrace_job_data_free",
+      "docs": "Frees the data of a job. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "data",
+          "type": {
+            "handle": "QraceJobData"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "qrace_job_data_get_info",
+      "docs": "Writes to `*info` how the job was measured.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "data",
+          "type": {
+            "handle": "QraceJobData"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "info",
+          "type": {
+            "struct": "QraceJobDataInfo"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "qrace_job_data_get_measurement",
+      "docs": "Writes to `*measurement` what the measurement at `index`, from 0, was of. Those of the first\ncircuit come first, in the order they were made.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "data",
+          "type": {
+            "handle": "QraceJobData"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "index",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "measurement",
+          "type": {
+            "struct": "QraceMeasurement"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "qrace_job_data_get_points",
+      "docs": "Gives the points of the measurement at `index`, from 0: one for each shot, or only their mean;\nat `QRACE_MEAS_RAW`, the signal at each nanosecond.\n\n`*points` is an array of the data's, of `*point_count` points: do not free it. It is valid until\nthe data are freed.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "data",
+          "type": {
+            "handle": "QraceJobData"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "index",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "points",
+          "type": {
+            "struct": "QraceComplex"
+          },
+          "pass": {
+            "out_array": {
+              "length": "point_count"
+            }
+          }
+        },
+        {
+          "name": "point_count",
+          "type": "usize",
+          "pass": "out_length"
+        }
+      ]
+    },
+    {
+      "name": "qrace_job_data_read",
+      "docs": "Reads a file that `qrace_job_save_data` wrote.\n\nOn success `*data` is a handle to free with `qrace_job_data_free`; on failure it is null.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "path",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "data",
+          "type": {
+            "handle": "QraceJobData"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
       "name": "qrace_job_free",
       "docs": "Frees a job, which goes on running. Passing null does nothing.",
       "is_long": false,
@@ -1813,6 +2056,28 @@
             "handle": "QraceJob"
           },
           "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "qrace_job_get_data",
+      "docs": "Waits until the job has ended, and gets all that it measured: also at `QRACE_MEAS_CLASSIFIED`,\nthe points that the bits were worked out from. A job that a frontend knows gives it only to the\nprogram that sent it.\n\nOn success `*data` is a handle to free with `qrace_job_data_free`; on failure it is null.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "job",
+          "type": {
+            "handle": "QraceJob"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "data",
+          "type": {
+            "handle": "QraceJobData"
+          },
+          "pass": "out"
         }
       ]
     },
@@ -1917,7 +2182,7 @@
     },
     {
       "name": "qrace_job_result_get_counts",
-      "docs": "Gives how many shots gave each value of the bits of the circuit at `index`, from 0.\n\nOn success `*counts` is a handle to free with `qrace_counts_free`; on failure it is null.",
+      "docs": "Gives how many shots gave each value of the bits of the circuit at `index`, from 0. There are\ncounts at `QRACE_MEAS_CLASSIFIED` only.\n\nOn success `*counts` is a handle to free with `qrace_counts_free`; on failure it is null.",
       "is_long": false,
       "returns": "status",
       "parameters": [
@@ -1943,6 +2208,119 @@
       ]
     },
     {
+      "name": "qrace_job_result_get_meas_level",
+      "docs": "Writes to `*meas_level` how far the backend worked out what it measured.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "result",
+          "type": {
+            "handle": "QraceJobResult"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "meas_level",
+          "type": {
+            "enum": "QraceMeasLevel"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "qrace_job_result_get_measured_bit_count",
+      "docs": "Writes to `*count` how many bits of the circuit at `index`, from 0, have points: those that it\nmeasured. There are points at `QRACE_MEAS_KERNELED` and at `QRACE_MEAS_RAW` only.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "result",
+          "type": {
+            "handle": "QraceJobResult"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "index",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "count",
+          "type": "usize",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "qrace_job_result_get_memory",
+      "docs": "Gives the value of the bits of each shot of the circuit at `index`, from 0, as a line of text\nfor each, in the order the shots were run. They are at `QRACE_MEAS_CLASSIFIED` only.\n\nOn success `*memory` is text to free with `qrace_free_string`; on failure it is null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "result",
+          "type": {
+            "handle": "QraceJobResult"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "index",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "memory",
+          "type": "owned_text",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "qrace_job_result_get_points",
+      "docs": "Gives the points of a measured bit of the circuit at `index`, both from 0, the lowest bit first:\nat `QRACE_MEAS_KERNELED` a point for each shot, or only their mean; at `QRACE_MEAS_RAW` the\nsignal at each nanosecond.\n\n`*points` is an array of the result's, of `*point_count` points: do not free it. It is valid\nuntil the result is freed.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "result",
+          "type": {
+            "handle": "QraceJobResult"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "index",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "measured_bit",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "points",
+          "type": {
+            "struct": "QraceComplex"
+          },
+          "pass": {
+            "out_array": {
+              "length": "point_count"
+            }
+          }
+        },
+        {
+          "name": "point_count",
+          "type": "usize",
+          "pass": "out_length"
+        }
+      ]
+    },
+    {
       "name": "qrace_job_result_get_shots",
       "docs": "Writes to `*shots` how many times each circuit was run.",
       "is_long": false,
@@ -1959,6 +2337,26 @@
           "name": "shots",
           "type": "u64",
           "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "qrace_job_save_data",
+      "docs": "Waits until the job has ended, and saves the file of all that it measured, over any file at\n`path`. It is a `.npz` file, which `qrace_job_data_read` reads, and so does numpy.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "job",
+          "type": {
+            "handle": "QraceJob"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "path",
+          "type": "text",
+          "pass": "value"
         }
       ]
     },
@@ -3640,7 +4038,7 @@
     },
     {
       "name": "qrace_run_options_new",
-      "docs": "Makes the options of a job: 1024 shots.\n\nOn success `*options` is a handle to free with `qrace_run_options_free`; on failure it is null.",
+      "docs": "Makes the options of a job: 1024 shots, of which the bits are sent.\n\nOn success `*options` is a handle to free with `qrace_run_options_free`; on failure it is null.",
       "is_long": false,
       "returns": "status",
       "parameters": [
@@ -3650,6 +4048,50 @@
             "handle": "QraceRunOptions"
           },
           "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "qrace_run_options_set_meas_level",
+      "docs": "Sets how far the backend works out what it measures: `QRACE_MEAS_CLASSIFIED` unless this is\ncalled.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "QraceRunOptions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "meas_level",
+          "type": {
+            "enum": "QraceMeasLevel"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "qrace_run_options_set_meas_return",
+      "docs": "Sets whether the backend sends the points of each shot, as it does at\n`QRACE_MEAS_KERNELED` unless this is called, or only their mean, which is all there is at\n`QRACE_MEAS_RAW`. Bits always come shot by shot.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "QraceRunOptions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "meas_return",
+          "type": {
+            "enum": "QraceMeasReturnType"
+          },
+          "pass": "value"
         }
       ]
     },

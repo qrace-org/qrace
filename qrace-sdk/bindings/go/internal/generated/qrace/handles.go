@@ -217,6 +217,26 @@ func newJob(pointer *C.QraceJob) *Job {
 	return (*Job)(newHandle("Job", true, unsafe.Pointer(pointer), free))
 }
 
+// All that a job measured, whatever its level: a point in the IQ plane of each shot, or the
+// signal itself.
+type JobData handle
+
+// Close frees it, or has the last call that uses it free it. It is freed too once nothing refers to it.
+func (value *JobData) Close() {
+	(*handle)(value).close()
+}
+
+func (value *JobData) native() *C.QraceJobData {
+	return (*C.QraceJobData)((*handle)(value).get())
+}
+
+func newJobData(pointer *C.QraceJobData) *JobData {
+	free := func(pointer unsafe.Pointer) {
+		C.qrace_job_data_free((*C.QraceJobData)(pointer))
+	}
+	return (*JobData)(newHandle("JobData", true, unsafe.Pointer(pointer), free))
+}
+
 // What the circuits of a job measured.
 type JobResult handle
 

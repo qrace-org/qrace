@@ -43,6 +43,26 @@ class JobStatus(enum.Enum):
     FAILED = 4
 
 
+class MeasLevel(enum.Enum):
+    """How far a backend works out what it measures, as Qiskit names and numbers it."""
+
+    # The signal itself, a complex number for each nanosecond of the readout.
+    RAW = 0
+    # The signal of a readout as one point in the IQ plane.
+    KERNELED = 1
+    # Whether each point is a 0 or a 1.
+    CLASSIFIED = 2
+
+
+class MeasReturnType(enum.Enum):
+    """Whether a backend sends each shot or their mean."""
+
+    # Each shot.
+    SINGLE = 0
+    # The mean of the shots.
+    AVERAGE = 1
+
+
 class Status(enum.Enum):
     """What a call came to. Anything but `QRACE_OK` is a failure.
 

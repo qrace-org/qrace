@@ -14,6 +14,7 @@
 
 import 'dart:ffi';
 
+import 'enums.dart';
 import 'native.dart' as native;
 import 'runtime.dart';
 
@@ -135,6 +136,68 @@ final class Coupling {
     return Coupling(
       qubit1: source.qubit1,
       qubit2: source.qubit2,
+    );
+  }
+}
+
+/// How a job was measured.
+final class JobDataInfo {
+  const JobDataInfo({
+    this.jobId,
+    this.measLevel = MeasLevel.raw,
+    this.measReturn = MeasReturnType.single,
+    this.shots = 0,
+    this.measurementCount = 0,
+  });
+
+  /// Zero-terminated text the data own, valid until they are freed.
+  final String? jobId;
+  final MeasLevel measLevel;
+  final MeasReturnType measReturn;
+  /// How many times each circuit was run.
+  final int shots;
+  final int measurementCount;
+
+  static JobDataInfo read(native.JobDataInfo source) {
+    return JobDataInfo(
+      jobId: readText(source.jobId),
+      measLevel: MeasLevel.read(source.measLevel),
+      measReturn: MeasReturnType.read(source.measReturn),
+      shots: source.shots,
+      measurementCount: source.measurementCount,
+    );
+  }
+}
+
+/// One measurement of a circuit.
+final class Measurement {
+  const Measurement({
+    this.circuit = 0,
+    this.qubit = 0,
+    this.clbit = 0,
+    this.frequency = 0,
+    this.start = 0,
+  });
+
+  /// The place of the circuit in the job, from 0.
+  final int circuit;
+  /// The number that the backend's owners know the qubit by, as 12 of `q12`.
+  final int qubit;
+  /// The bit of the circuit that it was measured into.
+  final int clbit;
+  /// At `QRACE_MEAS_RAW`, the frequency that the signal is still at, in Hz; 0 at the others.
+  final double frequency;
+  /// At `QRACE_MEAS_RAW`, the seconds from where the phase of that frequency is zero to the
+  /// first point; 0 at the others.
+  final double start;
+
+  static Measurement read(native.Measurement source) {
+    return Measurement(
+      circuit: source.circuit,
+      qubit: source.qubit,
+      clbit: source.clbit,
+      frequency: source.frequency,
+      start: source.start,
     );
   }
 }

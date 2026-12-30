@@ -100,6 +100,52 @@ func readCoupling(native C.QraceCoupling) Coupling {
 	return value
 }
 
+// How a job was measured.
+type JobDataInfo struct {
+	// Zero-terminated text the data own, valid until they are freed.
+	JobId      *string
+	MeasLevel  MeasLevel
+	MeasReturn MeasReturnType
+	// How many times each circuit was run.
+	Shots            uint64
+	MeasurementCount int
+}
+
+func readJobDataInfo(native C.QraceJobDataInfo) JobDataInfo {
+	var value JobDataInfo
+	value.JobId = readText(native.job_id)
+	value.MeasLevel = MeasLevel(native.meas_level)
+	value.MeasReturn = MeasReturnType(native.meas_return)
+	value.Shots = uint64(native.shots)
+	value.MeasurementCount = int(native.measurement_count)
+	return value
+}
+
+// One measurement of a circuit.
+type Measurement struct {
+	// The place of the circuit in the job, from 0.
+	Circuit int
+	// The number that the backend's owners know the qubit by, as 12 of `q12`.
+	Qubit int64
+	// The bit of the circuit that it was measured into.
+	Clbit int
+	// At `QRACE_MEAS_RAW`, the frequency that the signal is still at, in Hz; 0 at the others.
+	Frequency float64
+	// At `QRACE_MEAS_RAW`, the seconds from where the phase of that frequency is zero to the
+	// first point; 0 at the others.
+	Start float64
+}
+
+func readMeasurement(native C.QraceMeasurement) Measurement {
+	var value Measurement
+	value.Circuit = int(native.circuit)
+	value.Qubit = int64(native.qubit)
+	value.Clbit = int(native.clbit)
+	value.Frequency = float64(native.frequency)
+	value.Start = float64(native.start)
+	return value
+}
+
 // One Pauli string of an observable, and the number it is multiplied by.
 type PauliTerm struct {
 	// Zero-terminated text the observable owns, valid until the observable is freed.

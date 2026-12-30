@@ -59,6 +59,44 @@ func (value JobStatus) isKnown() bool {
 	return false
 }
 
+// How far a backend works out what it measures, as Qiskit names and numbers it.
+type MeasLevel int32
+
+const (
+	// The signal itself, a complex number for each nanosecond of the readout.
+	MeasLevelRaw MeasLevel = 0
+	// The signal of a readout as one point in the IQ plane.
+	MeasLevelKerneled MeasLevel = 1
+	// Whether each point is a 0 or a 1.
+	MeasLevelClassified MeasLevel = 2
+)
+
+func (value MeasLevel) isKnown() bool {
+	switch value {
+	case MeasLevelRaw, MeasLevelKerneled, MeasLevelClassified:
+		return true
+	}
+	return false
+}
+
+// Whether a backend sends each shot or their mean.
+type MeasReturnType int32
+
+const (
+	// Each shot.
+	MeasReturnTypeSingle MeasReturnType = 0
+	// The mean of the shots.
+	MeasReturnTypeAverage MeasReturnType = 1
+)
+
+func (value MeasReturnType) isKnown() bool {
+	switch value {
+	case MeasReturnTypeSingle, MeasReturnTypeAverage:
+		return true
+	}
+	return false
+}
+
 // What a call came to. Anything but `QRACE_OK` is a failure.
 //
 // The numbers are those of qrace-control's `QraceControlStatus`, which has more of them: qrace has no

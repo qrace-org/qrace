@@ -23,6 +23,8 @@ from collections.abc import Sequence
 from . import native, runtime
 from .enums import Entanglement
 from .enums import JobStatus
+from .enums import MeasLevel
+from .enums import MeasReturnType
 from .enums import Status
 from .enums import Theme
 
@@ -115,6 +117,56 @@ def read_coupling(item: native.QraceCoupling) -> Coupling:
     return Coupling(
         qubit1=item.qubit1,
         qubit2=item.qubit2,
+    )
+
+
+@dataclasses.dataclass
+class JobDataInfo:
+    """How a job was measured."""
+
+    # Zero-terminated text the data own, valid until they are freed.
+    job_id: str | None = None
+    meas_level: MeasLevel = MeasLevel.RAW
+    meas_return: MeasReturnType = MeasReturnType.SINGLE
+    # How many times each circuit was run.
+    shots: int = 0
+    measurement_count: int = 0
+
+
+def read_job_data_info(item: native.QraceJobDataInfo) -> JobDataInfo:
+    return JobDataInfo(
+        job_id=runtime.read_text(item.job_id),
+        meas_level=MeasLevel(item.meas_level),
+        meas_return=MeasReturnType(item.meas_return),
+        shots=item.shots,
+        measurement_count=item.measurement_count,
+    )
+
+
+@dataclasses.dataclass
+class Measurement:
+    """One measurement of a circuit."""
+
+    # The place of the circuit in the job, from 0.
+    circuit: int = 0
+    # The number that the backend's owners know the qubit by, as 12 of `q12`.
+    qubit: int = 0
+    # The bit of the circuit that it was measured into.
+    clbit: int = 0
+    # At `QRACE_MEAS_RAW`, the frequency that the signal is still at, in Hz; 0 at the others.
+    frequency: float = 0.0
+    # At `QRACE_MEAS_RAW`, the seconds from where the phase of that frequency is zero to the
+    # first point; 0 at the others.
+    start: float = 0.0
+
+
+def read_measurement(item: native.QraceMeasurement) -> Measurement:
+    return Measurement(
+        circuit=item.circuit,
+        qubit=item.qubit,
+        clbit=item.clbit,
+        frequency=item.frequency,
+        start=item.start,
     )
 
 

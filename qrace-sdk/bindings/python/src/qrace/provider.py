@@ -22,13 +22,31 @@ from collections.abc import Iterable
 
 from qrace._arguments import list_values
 from qrace._held import Held
-from qrace._layer import api
+from qrace._layer import api, enums
 from qrace._layer.runtime import check_number
 from qrace.circuit import QuantumCircuit, read_counts
 from qrace.transpiler import Target
 
 # How many seconds the library waits at a time. Python heeds an interrupt, as Ctrl-C is, only in between.
 WAIT_SECONDS = 1.0
+
+
+class MeasLevel(enum.IntEnum):
+    """How far a backend works out what it measures, as Qiskit names and numbers it."""
+
+    # The signal itself, a complex number for each nanosecond of the readout.
+    RAW = 0
+    # The signal of a readout as one point in the IQ plane.
+    KERNELED = 1
+    # Whether each point is a 0 or a 1.
+    CLASSIFIED = 2
+
+
+class MeasReturnType(str, enum.Enum):
+    """Whether a backend sends each shot or the mean of the shots, as Qiskit names it."""
+
+    SINGLE = "single"
+    AVERAGE = "avg"
 
 
 class Provider(Held[api.Provider]):
@@ -110,17 +128,30 @@ class Backend(Held[api.Backend]):
         """Asks the server for its gates and which qubits it couples, to `transpile` a circuit to before it is run."""
         return Target._hold(api.backend_get_target(self._handle))
 
-    def run(self, circuits: QuantumCircuit | Iterable[QuantumCircuit], *, shots: int | None = None) -> Job:
+    def run(
+        self,
+        circuits: QuantumCircuit | Iterable[QuantumCircuit],
+        *,
+        shots: int | None = None,
+        meas_level: MeasLevel | int = MeasLevel.CLASSIFIED,
+        meas_return: MeasReturnType | str | None = None,
+    ) -> Job:
         """Sends one circuit or several to be run, as one job, and gives the job without waiting for it.
 
         Args:
             circuits: what is run. Qubit 0 of a circuit is qubit 0 of the backend, which refuses a gate on two qubits
                 that it does not couple: a circuit of several qubits is best transpiled to `target()` first.
             shots: how many times each is run: 1024 if left out.
+            meas_level: 2 for the bits of each shot, 1 for their points in the IQ plane, 0 for the signal itself.
+            meas_return: whether each shot is sent, `"single"`, or their mean, `"avg"`. Points come of each shot if it
+                is left out. The signal comes as the mean only, and bits of each shot only.
         """
         options = api.run_options_new()
         if shots is not None:
             api.run_options_set_shots(options, shots)
+        api.run_options_set_meas_level(options, enums.MeasLevel[MeasLevel(meas_level).name])
+        if meas_return is not None:
+            api.run_options_set_meas_return(options, enums.MeasReturnType[MeasReturnType(meas_return).name])
         listed = [circuits] if isinstance(circuits, QuantumCircuit) else list_values(circuits, "circuits")
         with api.circuits_new() as copies:
             for circuit in listed:
@@ -151,17 +182,112 @@ class JobStatus(enum.Enum):
         return self in (JobStatus.DONE, JobStatus.CANCELLED, JobStatus.FAILED)
 
 
-@dataclasses.dataclass(frozen=True)
-class JobResult:
-    """What the circuits of a job measured."""
+class JobResult(Held[api.JobResult]):
+    """What the circuits of a job measured. Each is asked for by its place in the job, the first unless one is given."""
 
-    # How many times each circuit was run.
-    shots: int
-    _counts: tuple[dict[str, int], ...] = dataclasses.field(repr=False, hash=False)
+    @property
+    def shots(self) -> int:
+        """How many times each circuit was run."""
+        return api.job_result_get_shots(self._handle)
+
+    @property
+    def meas_level(self) -> MeasLevel:
+        """How far the backend worked out what it measured."""
+        return MeasLevel[api.job_result_get_meas_level(self._handle).name]
 
     def get_counts(self, circuit: int = 0) -> dict[str, int]:
-        """Gives how many shots measured each value of the bits of a circuit: of the first, or of that at an index."""
-        return dict(self._counts[circuit])
+        """Gives how many shots measured each value of the bits of a circuit, at measurement level 2."""
+        return read_counts(api.job_result_get_counts(self._handle, circuit))
+
+    def get_memory(self, circuit: int = 0) -> list[str]:
+        """Gives the value of the bits of a circuit in each shot, in the order they were run, at measurement level 2."""
+        return api.job_result_get_memory(self._handle, circuit).split("\n")
+
+    def get_points(self, circuit: int = 0) -> list[list[complex]]:
+        """Gives the points of each measured bit of a circuit, the lowest bit first, at measurement levels 1 and 0.
+
+        A bit has a point for each shot, or only their mean; at level 0, the signal at each nanosecond.
+        """
+        count = api.job_result_get_measured_bit_count(self._handle, circuit)
+        return [_read_points(api.job_result_get_points(self._handle, circuit, bit)) for bit in range(count)]
+
+    def __repr__(self) -> str:
+        return f"<JobResult of {self.shots} shots>"
+
+
+@dataclasses.dataclass(frozen=True)
+class Measurement:
+    """What one measurement of a circuit gave."""
+
+    # The place of the circuit in the job, from 0.
+    circuit: int
+    # The number that the backend's owners know the qubit by, as 12 of `q12`.
+    qubit: int
+    # The bit of the circuit that it was measured into.
+    clbit: int
+    # At measurement level 0, the frequency that the signal is still at, in Hz, and the seconds from where the phase
+    # of that frequency is zero to the first point.
+    frequency: float | None
+    start: float | None
+    _data: api.JobData = dataclasses.field(repr=False, compare=False)
+    _index: int = dataclasses.field(repr=False, compare=False)
+
+    def points(self) -> list[complex]:
+        """Gives a point for each shot, or only their mean; at measurement level 0, the signal at each nanosecond."""
+        return _read_points(api.job_data_get_points(self._data, self._index))
+
+
+class JobData(Held[api.JobData]):
+    """All that a job measured, whatever its level: the points of each measurement, or the signal itself."""
+
+    @classmethod
+    def read(cls, path: str | os.PathLike[str]) -> JobData:
+        """Reads a file that `Job.save_data` wrote."""
+        return cls._hold(api.job_data_read(os.fspath(path)))
+
+    @property
+    def job_id(self) -> str:
+        """The id of the job."""
+        return self._get_info().job_id or ""
+
+    @property
+    def meas_level(self) -> MeasLevel:
+        """How far the backend was asked to work out what it measured."""
+        return MeasLevel[self._get_info().meas_level.name]
+
+    @property
+    def meas_return(self) -> MeasReturnType:
+        """Whether there is a point for each shot or only their mean."""
+        return MeasReturnType[self._get_info().meas_return.name]
+
+    @property
+    def shots(self) -> int:
+        """How many times each circuit was run."""
+        return self._get_info().shots
+
+    @property
+    def measurements(self) -> list[Measurement]:
+        """Those of the first circuit in the order they were made, then those of the second."""
+        return [self._get_measurement(index) for index in range(self._get_info().measurement_count)]
+
+    def __repr__(self) -> str:
+        return f"<JobData of {self.job_id}>"
+
+    def _get_info(self) -> api.JobDataInfo:
+        return api.job_data_get_info(self._handle)
+
+    def _get_measurement(self, index: int) -> Measurement:
+        found = api.job_data_get_measurement(self._handle, index)
+        is_raw = self.meas_level == MeasLevel.RAW
+        return Measurement(
+            circuit=found.circuit,
+            qubit=found.qubit,
+            clbit=found.clbit,
+            frequency=found.frequency if is_raw else None,
+            start=found.start if is_raw else None,
+            _data=self._handle,
+            _index=index,
+        )
 
 
 class Job(Held[api.Job]):
@@ -195,10 +321,23 @@ class Job(Held[api.Job]):
         # Let us not be weary in doing good, for we will reap in due season, if we don't give up.
         # (Galatians 6:9)
         self.wait()
-        with api.job_get_result(self._handle) as result:
-            count = api.job_result_get_circuit_count(result)
-            counts = tuple(read_counts(api.job_result_get_counts(result, index)) for index in range(count))
-            return JobResult(api.job_result_get_shots(result), counts)
+        return JobResult._hold(api.job_get_result(self._handle))
+
+    def data(self) -> JobData:
+        """Waits until the job has ended, and gets all that it measured: also at level 2, the points behind the bits.
+
+        A job that a frontend knows gives it only to the program that sent it.
+        """
+        self.wait()
+        return JobData._hold(api.job_get_data(self._handle))
+
+    def save_data(self, path: str | os.PathLike[str]) -> None:
+        """Waits until the job has ended, and saves all that it measured to a `.npz` file, over any file there.
+
+        `JobData.read` reads the file, and so does `numpy.load`.
+        """
+        self.wait()
+        api.job_save_data(self._handle, os.fspath(path))
 
     def cancel(self) -> None:
         """Asks the backend to cancel the job. At a frontend, only the program that sent a job can."""
@@ -206,3 +345,7 @@ class Job(Held[api.Job]):
 
     def __repr__(self) -> str:
         return f"<Job {self.job_id}>"
+
+
+def _read_points(points: list[api.Complex]) -> list[complex]:
+    return [complex(point.re, point.im) for point in points]

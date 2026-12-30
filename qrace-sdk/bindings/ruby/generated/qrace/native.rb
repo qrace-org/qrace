@@ -355,10 +355,46 @@ module QraceLayer
       Fiddle::TYPE_INT
     )
 
+    JOB_DATA_FREE = Fiddle::Function.new(
+      LIBRARY['qrace_job_data_free'],
+      [Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_VOID
+    )
+
+    JOB_DATA_GET_INFO = Fiddle::Function.new(
+      LIBRARY['qrace_job_data_get_info'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    JOB_DATA_GET_MEASUREMENT = Fiddle::Function.new(
+      LIBRARY['qrace_job_data_get_measurement'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_SIZE_T, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    JOB_DATA_GET_POINTS = Fiddle::Function.new(
+      LIBRARY['qrace_job_data_get_points'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_SIZE_T, Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    JOB_DATA_READ = Fiddle::Function.new(
+      LIBRARY['qrace_job_data_read'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
     JOB_FREE = Fiddle::Function.new(
       LIBRARY['qrace_job_free'],
       [Fiddle::TYPE_VOIDP],
       Fiddle::TYPE_VOID
+    )
+
+    JOB_GET_DATA = Fiddle::Function.new(
+      LIBRARY['qrace_job_get_data'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
     )
 
     JOB_GET_ID = Fiddle::Function.new(
@@ -397,8 +433,38 @@ module QraceLayer
       Fiddle::TYPE_INT
     )
 
+    JOB_RESULT_GET_MEAS_LEVEL = Fiddle::Function.new(
+      LIBRARY['qrace_job_result_get_meas_level'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    JOB_RESULT_GET_MEASURED_BIT_COUNT = Fiddle::Function.new(
+      LIBRARY['qrace_job_result_get_measured_bit_count'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_SIZE_T, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    JOB_RESULT_GET_MEMORY = Fiddle::Function.new(
+      LIBRARY['qrace_job_result_get_memory'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_SIZE_T, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    JOB_RESULT_GET_POINTS = Fiddle::Function.new(
+      LIBRARY['qrace_job_result_get_points'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_SIZE_T, Fiddle::TYPE_SIZE_T, Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
     JOB_RESULT_GET_SHOTS = Fiddle::Function.new(
       LIBRARY['qrace_job_result_get_shots'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    JOB_SAVE_DATA = Fiddle::Function.new(
+      LIBRARY['qrace_job_save_data'],
       [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
       Fiddle::TYPE_INT
     )
@@ -832,6 +898,18 @@ module QraceLayer
     RUN_OPTIONS_NEW = Fiddle::Function.new(
       LIBRARY['qrace_run_options_new'],
       [Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    RUN_OPTIONS_SET_MEAS_LEVEL = Fiddle::Function.new(
+      LIBRARY['qrace_run_options_set_meas_level'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_INT],
+      Fiddle::TYPE_INT
+    )
+
+    RUN_OPTIONS_SET_MEAS_RETURN = Fiddle::Function.new(
+      LIBRARY['qrace_run_options_set_meas_return'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_INT],
       Fiddle::TYPE_INT
     )
 

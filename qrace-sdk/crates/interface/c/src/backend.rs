@@ -20,6 +20,7 @@ use crate::circuit::QraceQuantumCircuit;
 use crate::error::{QraceStatus, run};
 use crate::handles::{free, get, get_mut, put, set};
 use crate::job::QraceJob;
+use crate::measurement::{QraceMeasLevel, QraceMeasReturnType};
 use crate::target::QraceTarget;
 use crate::text::get_c_string;
 
@@ -147,7 +148,7 @@ pub unsafe extern "C" fn qrace_circuits_add(
     })
 }
 
-/// Makes the options of a job: 1024 shots.
+/// Makes the options of a job: 1024 shots, of which the bits are sent.
 ///
 /// On success `*options` is a handle to free with `qrace_run_options_free`; on failure it is null.
 ///
@@ -178,6 +179,45 @@ pub unsafe extern "C" fn qrace_run_options_set_shots(
         // SAFETY: as the caller guarantees.
         let options = unsafe { get_mut(options, "options") }?;
         options.0.shots = shots;
+        Ok(())
+    })
+}
+
+/// Sets how far the backend works out what it measures: `QRACE_MEAS_CLASSIFIED` unless this is
+/// called.
+///
+/// # Safety
+///
+/// `options` must be a handle of options that nothing else uses meanwhile.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn qrace_run_options_set_meas_level(
+    options: *mut QraceRunOptions,
+    meas_level: QraceMeasLevel,
+) -> QraceStatus {
+    run(|| {
+        // SAFETY: as the caller guarantees.
+        let options = unsafe { get_mut(options, "options") }?;
+        options.0.meas_level = meas_level.into();
+        Ok(())
+    })
+}
+
+/// Sets whether the backend sends the points of each shot, as it does at
+/// `QRACE_MEAS_KERNELED` unless this is called, or only their mean, which is all there is at
+/// `QRACE_MEAS_RAW`. Bits always come shot by shot.
+///
+/// # Safety
+///
+/// `options` must be a handle of options that nothing else uses meanwhile.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn qrace_run_options_set_meas_return(
+    options: *mut QraceRunOptions,
+    meas_return: QraceMeasReturnType,
+) -> QraceStatus {
+    run(|| {
+        // SAFETY: as the caller guarantees.
+        let options = unsafe { get_mut(options, "options") }?;
+        options.0.meas_return = Some(meas_return.into());
         Ok(())
     })
 }

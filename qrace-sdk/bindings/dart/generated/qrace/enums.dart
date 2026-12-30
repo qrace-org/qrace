@@ -58,6 +58,46 @@ enum JobStatus {
   }
 }
 
+/// How far a backend works out what it measures, as Qiskit names and numbers it.
+enum MeasLevel {
+  /// The signal itself, a complex number for each nanosecond of the readout.
+  raw(0),
+  /// The signal of a readout as one point in the IQ plane.
+  kerneled(1),
+  /// Whether each point is a 0 or a 1.
+  classified(2);
+
+  const MeasLevel(this.value);
+
+  final int value;
+
+  static MeasLevel read(int value) {
+    return values.firstWhere(
+      (item) => item.value == value,
+      orElse: () => throw StateError('the library gave $value, which is no MeasLevel: it is of another version'),
+    );
+  }
+}
+
+/// Whether a backend sends each shot or their mean.
+enum MeasReturnType {
+  /// Each shot.
+  single(0),
+  /// The mean of the shots.
+  average(1);
+
+  const MeasReturnType(this.value);
+
+  final int value;
+
+  static MeasReturnType read(int value) {
+    return values.firstWhere(
+      (item) => item.value == value,
+      orElse: () => throw StateError('the library gave $value, which is no MeasReturnType: it is of another version'),
+    );
+  }
+}
+
 /// What a call came to. Anything but `QRACE_OK` is a failure.
 ///
 /// The numbers are those of qrace-control's `QraceControlStatus`, which has more of them: qrace has no

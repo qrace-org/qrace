@@ -898,6 +898,95 @@ func JobCancel(job *Job) (err error) {
 	return err
 }
 
+// Writes to `*info` how the job was measured.
+func JobDataGetInfo(data *JobData) (info JobDataInfo, err error) {
+	call := newCall((*handle)(data))
+	defer call.end()
+	dataNative := data.native()
+	var infoNative C.QraceJobDataInfo
+	err = call.run(func() int32 {
+		return int32(C.qrace_job_data_get_info(dataNative, &infoNative))
+	})
+	if err != nil {
+		return
+	}
+	return readJobDataInfo(infoNative), nil
+}
+
+// Writes to `*measurement` what the measurement at `index`, from 0, was of. Those of the first
+// circuit come first, in the order they were made.
+func JobDataGetMeasurement(data *JobData, index_ int) (measurement Measurement, err error) {
+	call := newCall((*handle)(data))
+	defer call.end()
+	dataNative := data.native()
+	indexNative := call.size("index", index_)
+	var measurementNative C.QraceMeasurement
+	err = call.run(func() int32 {
+		return int32(C.qrace_job_data_get_measurement(dataNative, indexNative, &measurementNative))
+	})
+	if err != nil {
+		return
+	}
+	return readMeasurement(measurementNative), nil
+}
+
+// Gives the points of the measurement at `index`, from 0: one for each shot, or only their mean;
+// at `QRACE_MEAS_RAW`, the signal at each nanosecond.
+//
+// `*points` is an array of the data's, of `*point_count` points: do not free it. It is valid until
+// the data are freed.
+func JobDataGetPoints(data *JobData, index_ int) (points []Complex, err error) {
+	call := newCall((*handle)(data))
+	defer call.end()
+	dataNative := data.native()
+	indexNative := call.size("index", index_)
+	var pointsNative *C.QraceComplex
+	var pointCountNative C.size_t
+	err = call.run(func() int32 {
+		return int32(C.qrace_job_data_get_points(dataNative, indexNative, &pointsNative, &pointCountNative))
+	})
+	if err != nil {
+		return
+	}
+	return readAll(pointsNative, pointCountNative, func(item C.QraceComplex) Complex { return readComplex(item) }), nil
+}
+
+// Reads a file that `qrace_job_save_data` wrote.
+//
+// On success `*data` is a handle to free with `qrace_job_data_free`; on failure it is null.
+func JobDataRead(path *string) (data *JobData, err error) {
+	call := newCall()
+	defer call.end()
+	pathNative := call.text("path", path)
+	var dataNative *C.QraceJobData
+	err = call.run(func() int32 {
+		return int32(C.qrace_job_data_read(pathNative, &dataNative))
+	})
+	if err != nil {
+		return
+	}
+	return newJobData(dataNative), nil
+}
+
+// Waits until the job has ended, and gets all that it measured: also at `QRACE_MEAS_CLASSIFIED`,
+// the points that the bits were worked out from. A job that a frontend knows gives it only to the
+// program that sent it.
+//
+// On success `*data` is a handle to free with `qrace_job_data_free`; on failure it is null.
+func JobGetData(job *Job) (data *JobData, err error) {
+	call := newCall((*handle)(job))
+	defer call.end()
+	jobNative := job.native()
+	var dataNative *C.QraceJobData
+	err = call.run(func() int32 {
+		return int32(C.qrace_job_get_data(jobNative, &dataNative))
+	})
+	if err != nil {
+		return
+	}
+	return newJobData(dataNative), nil
+}
+
 // Writes to `*job_id` the id that the server knows the job by, for `qrace_provider_get_job`.
 //
 // It is zero-terminated text the job owns: do not free it. It is valid until the job is freed.
@@ -963,7 +1052,8 @@ func JobResultGetCircuitCount(result *JobResult) (count int, err error) {
 	return int(countNative), nil
 }
 
-// Gives how many shots gave each value of the bits of the circuit at `index`, from 0.
+// Gives how many shots gave each value of the bits of the circuit at `index`, from 0. There are
+// counts at `QRACE_MEAS_CLASSIFIED` only.
 //
 // On success `*counts` is a handle to free with `qrace_counts_free`; on failure it is null.
 func JobResultGetCounts(result *JobResult, index_ int) (counts *Counts, err error) {
@@ -981,6 +1071,80 @@ func JobResultGetCounts(result *JobResult, index_ int) (counts *Counts, err erro
 	return newCounts(countsNative), nil
 }
 
+// Writes to `*meas_level` how far the backend worked out what it measured.
+func JobResultGetMeasLevel(result *JobResult) (measLevel MeasLevel, err error) {
+	call := newCall((*handle)(result))
+	defer call.end()
+	resultNative := result.native()
+	var measLevelNative C.enum_QraceMeasLevel
+	err = call.run(func() int32 {
+		return int32(C.qrace_job_result_get_meas_level(resultNative, &measLevelNative))
+	})
+	if err != nil {
+		return
+	}
+	return MeasLevel(measLevelNative), nil
+}
+
+// Writes to `*count` how many bits of the circuit at `index`, from 0, have points: those that it
+// measured. There are points at `QRACE_MEAS_KERNELED` and at `QRACE_MEAS_RAW` only.
+func JobResultGetMeasuredBitCount(result *JobResult, index_ int) (count int, err error) {
+	call := newCall((*handle)(result))
+	defer call.end()
+	resultNative := result.native()
+	indexNative := call.size("index", index_)
+	var countNative C.size_t
+	err = call.run(func() int32 {
+		return int32(C.qrace_job_result_get_measured_bit_count(resultNative, indexNative, &countNative))
+	})
+	if err != nil {
+		return
+	}
+	return int(countNative), nil
+}
+
+// Gives the value of the bits of each shot of the circuit at `index`, from 0, as a line of text
+// for each, in the order the shots were run. They are at `QRACE_MEAS_CLASSIFIED` only.
+//
+// On success `*memory` is text to free with `qrace_free_string`; on failure it is null.
+func JobResultGetMemory(result *JobResult, index_ int) (memory string, err error) {
+	call := newCall((*handle)(result))
+	defer call.end()
+	resultNative := result.native()
+	indexNative := call.size("index", index_)
+	var memoryNative *C.char
+	err = call.run(func() int32 {
+		return int32(C.qrace_job_result_get_memory(resultNative, indexNative, &memoryNative))
+	})
+	if err != nil {
+		return
+	}
+	return takeText(memoryNative), nil
+}
+
+// Gives the points of a measured bit of the circuit at `index`, both from 0, the lowest bit first:
+// at `QRACE_MEAS_KERNELED` a point for each shot, or only their mean; at `QRACE_MEAS_RAW` the
+// signal at each nanosecond.
+//
+// `*points` is an array of the result's, of `*point_count` points: do not free it. It is valid
+// until the result is freed.
+func JobResultGetPoints(result *JobResult, index_ int, measuredBit int) (points []Complex, err error) {
+	call := newCall((*handle)(result))
+	defer call.end()
+	resultNative := result.native()
+	indexNative := call.size("index", index_)
+	measuredBitNative := call.size("measured_bit", measuredBit)
+	var pointsNative *C.QraceComplex
+	var pointCountNative C.size_t
+	err = call.run(func() int32 {
+		return int32(C.qrace_job_result_get_points(resultNative, indexNative, measuredBitNative, &pointsNative, &pointCountNative))
+	})
+	if err != nil {
+		return
+	}
+	return readAll(pointsNative, pointCountNative, func(item C.QraceComplex) Complex { return readComplex(item) }), nil
+}
+
 // Writes to `*shots` how many times each circuit was run.
 func JobResultGetShots(result *JobResult) (shots uint64, err error) {
 	call := newCall((*handle)(result))
@@ -994,6 +1158,19 @@ func JobResultGetShots(result *JobResult) (shots uint64, err error) {
 		return
 	}
 	return uint64(shotsNative), nil
+}
+
+// Waits until the job has ended, and saves the file of all that it measured, over any file at
+// `path`. It is a `.npz` file, which `qrace_job_data_read` reads, and so does numpy.
+func JobSaveData(job *Job, path *string) (err error) {
+	call := newCall((*handle)(job))
+	defer call.end()
+	jobNative := job.native()
+	pathNative := call.text("path", path)
+	err = call.run(func() int32 {
+		return int32(C.qrace_job_save_data(jobNative, pathNative))
+	})
+	return err
 }
 
 // Waits until the job has ended, or for `timeout` seconds, and writes to `*job_status` how far it
@@ -2073,7 +2250,7 @@ func RealAmplitudes(numQubits int, entanglement Entanglement, reps int) (circuit
 	return newQuantumCircuit(circuitNative), nil
 }
 
-// Makes the options of a job: 1024 shots.
+// Makes the options of a job: 1024 shots, of which the bits are sent.
 //
 // On success `*options` is a handle to free with `qrace_run_options_free`; on failure it is null.
 func RunOptionsNew() (options *RunOptions, err error) {
@@ -2087,6 +2264,33 @@ func RunOptionsNew() (options *RunOptions, err error) {
 		return
 	}
 	return newRunOptions(optionsNative), nil
+}
+
+// Sets how far the backend works out what it measures: `QRACE_MEAS_CLASSIFIED` unless this is
+// called.
+func RunOptionsSetMeasLevel(options *RunOptions, measLevel MeasLevel) (err error) {
+	call := newCall((*handle)(options))
+	defer call.end()
+	optionsNative := options.native()
+	measLevelNative := C.enum_QraceMeasLevel(checkEnum(call, "meas_level", measLevel))
+	err = call.run(func() int32 {
+		return int32(C.qrace_run_options_set_meas_level(optionsNative, measLevelNative))
+	})
+	return err
+}
+
+// Sets whether the backend sends the points of each shot, as it does at
+// `QRACE_MEAS_KERNELED` unless this is called, or only their mean, which is all there is at
+// `QRACE_MEAS_RAW`. Bits always come shot by shot.
+func RunOptionsSetMeasReturn(options *RunOptions, measReturn MeasReturnType) (err error) {
+	call := newCall((*handle)(options))
+	defer call.end()
+	optionsNative := options.native()
+	measReturnNative := C.enum_QraceMeasReturnType(checkEnum(call, "meas_return", measReturn))
+	err = call.run(func() int32 {
+		return int32(C.qrace_run_options_set_meas_return(optionsNative, measReturnNative))
+	})
+	return err
 }
 
 // Sets how many times each circuit is run.

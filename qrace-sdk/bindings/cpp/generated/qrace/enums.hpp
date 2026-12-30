@@ -94,6 +94,64 @@ struct Convert<JobStatus> {
     }
 };
 
+/// How far a backend works out what it measures, as Qiskit names and numbers it.
+enum class MeasLevel {
+    /// The signal itself, a complex number for each nanosecond of the readout.
+    raw = 0,
+    /// The signal of a readout as one point in the IQ plane.
+    kerneled = 1,
+    /// Whether each point is a 0 or a 1.
+    classified = 2,
+};
+
+template <>
+struct Convert<MeasLevel> {
+    using Native = ::QraceMeasLevel;
+
+    static ::QraceMeasLevel to_native(MeasLevel value, Arena&) {
+        switch (value) {
+        case MeasLevel::raw:
+            return ::QRACE_MEAS_RAW;
+        case MeasLevel::kerneled:
+            return ::QRACE_MEAS_KERNELED;
+        case MeasLevel::classified:
+            return ::QRACE_MEAS_CLASSIFIED;
+        }
+        throw std::invalid_argument("no value of MeasLevel is " + std::to_string(static_cast<int>(value)));
+    }
+
+    static MeasLevel from_native(::QraceMeasLevel native) {
+        return static_cast<MeasLevel>(native);
+    }
+};
+
+/// Whether a backend sends each shot or their mean.
+enum class MeasReturnType {
+    /// Each shot.
+    single = 0,
+    /// The mean of the shots.
+    average = 1,
+};
+
+template <>
+struct Convert<MeasReturnType> {
+    using Native = ::QraceMeasReturnType;
+
+    static ::QraceMeasReturnType to_native(MeasReturnType value, Arena&) {
+        switch (value) {
+        case MeasReturnType::single:
+            return ::QRACE_MEAS_SINGLE;
+        case MeasReturnType::average:
+            return ::QRACE_MEAS_AVERAGE;
+        }
+        throw std::invalid_argument("no value of MeasReturnType is " + std::to_string(static_cast<int>(value)));
+    }
+
+    static MeasReturnType from_native(::QraceMeasReturnType native) {
+        return static_cast<MeasReturnType>(native);
+    }
+};
+
 /// What a call came to. Anything but `QRACE_OK` is a failure.
 ///
 /// The numbers are those of qrace-control's `QraceControlStatus`, which has more of them: qrace has no
