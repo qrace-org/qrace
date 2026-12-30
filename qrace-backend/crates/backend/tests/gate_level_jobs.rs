@@ -92,6 +92,75 @@ async fn a_circuit_that_does_not_fit_the_device_is_refused_at_upload() {
 }
 
 #[tokio::test]
+async fn a_check_tells_what_is_wrong_with_each_circuit_and_makes_no_job() {
+    let api = TestApi::of(SYSTEM).await;
+    api.publish().await;
+    let user = api.new_user().await;
+    let circuits = [
+        circuit("fine", "x $0;\nc[0] = measure $0;", 1),
+        circuit("broken", "h $0\nx $0;\nc[0] = measure $0;", 1),
+        circuit("wide", "x $3;\nc[0] = measure $0;", 1),
+    ];
+
+    let faulty = json!({"params": params(&circuits)});
+    let faulty = api.json("/jobs/check", &mss_user(&user), &faulty).await;
+    let fine = json!({"params": params(&circuits[..1])});
+    let fine = api.json("/jobs/check", &mss_user(&user), &fine).await;
+
+    let syntax = "circuit broken is not valid OpenQASM 3: \
+                  line 5, column 0: expected ';' after a gate, found 'x'";
+    let width = "circuit wide has 4 qubits, but the device has 3";
+    let faults = [
+        refusal(syntax, 1, Some(5), Some(0))["detail"].clone(),
+        refusal(width, 2, None, None)["detail"].clone(),
+    ];
+    assert_eq!(faulty.both(), (200, json!({"faults": faults})));
+    assert_eq!(fine.both(), (200, json!({"faults": []})));
+    assert_nothing_stored(&api).await;
+}
+
+#[tokio::test]
+async fn a_check_refuses_what_an_upload_does_of_pulses() {
+    let api = TestApi::of(SYSTEM).await;
+    api.publish().await;
+    let user = api.new_user().await;
+    let mut messages = Vec::new();
+    for (amplitude, is_pulse_allowed) in [(0.1, false), (0.9, true), (0.1, true)] {
+        let circuits = params(&[pulse_circuit(amplitude)]);
+        let file = json!({"params": circuits, "is_pulse_allowed": is_pulse_allowed});
+        let response = api.json("/jobs/check", &mss_user(&user), &file).await;
+        let fault = &response.json()["faults"][0];
+        assert_eq!(fault["circuit_index"], Value::Null);
+        messages.push(fault["message"].clone());
+    }
+
+    let project = "the job's project may not send pulse-level jobs";
+    let limit = "the amplitude of a waveform on q12_drive, 0.9, is beyond the device's \
+                 limit of 0.8";
+    assert_eq!(messages, [json!(project), json!(limit), Value::Null]);
+}
+
+#[tokio::test]
+async fn a_check_is_refused_to_a_stranger_without_circuits_and_while_the_device_is_off() {
+    let api = TestApi::of(SYSTEM).await;
+    api.publish().await;
+    let user = api.new_user().await;
+    let circuits = params(&[circuit("fine", "c[0] = measure $0;", 1)]);
+    let file = json!({"params": circuits});
+
+    let stranger = api.anonymous("POST", "/jobs/check").await;
+    let empty = api.json("/jobs/check", &mss_user(&user), &json!({})).await;
+    api.switch_off().await;
+    let off = api.json("/jobs/check", &mss_user(&user), &file).await;
+
+    assert_eq!(stranger.status, 401);
+    assert_eq!(empty.status, 400);
+    let detail = empty.detail().as_str().unwrap().to_owned();
+    assert!(detail.starts_with("Invalid file: 1 validation error for CheckFile\nparams"));
+    assert_eq!(off.status, 503);
+}
+
+#[tokio::test]
 async fn a_huge_register_is_refused_at_upload_without_being_made() {
     let qubits = "circuit huge has 100000000 qubits, but the device has 3";
     let clbits = "circuit huge has 100000001 classical bits, but the device takes at most 1024";

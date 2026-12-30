@@ -26,6 +26,7 @@ The first release, 2027.1.0.
   for tergite-frontend or for clients with registered keys.
 - **qrace-backend** runs jobs at `meas_level` 0, 1 and 2, and keeps all that a job measured in a `.npz` file, which numpy
   opens.
+- **qrace-backend** says what is wrong with circuits before there is a job of them, at `POST /jobs/check`.
 - **qrace-cloud** puts many chips behind one interface on the internet, for people who sign in with their organization: with
   projects, time on the chips, bookings, requests and notices, over a documented HTTP API. The backends connect to it, and open
   no port.

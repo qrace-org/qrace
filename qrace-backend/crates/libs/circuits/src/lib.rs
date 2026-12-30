@@ -50,7 +50,7 @@ pub use pool::{CircuitPool, PoolError, STACK_SIZE};
 pub use pulses::{PulseOperation, PulseUse};
 pub use reading::{GateNeed, MAX_OPERATIONS, NeedKind, ReadCircuit, ReadingContext, read_circuit};
 pub use refusal::{CircuitError, Refusal};
-pub use upload::{UploadError, check_upload};
+pub use upload::{UploadError, check_upload, find_faults};
 pub use waveforms::{
     SAMPLE_TIME, format_number, format_samples, get_drag_samples, get_soft_square_samples,
 };

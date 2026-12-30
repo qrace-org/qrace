@@ -102,6 +102,17 @@ column (from 0); they are `null` for any other error:
 }
 ```
 
+`POST /jobs/check` checks circuits the same way and makes no job. It takes the `params` of a job file, and
+MSS says whether they may be pulse-level; for a registered client its entry says that:
+
+```json
+{"params": {"circuits": [{"name": "bell", "qasm": "…"}], "shots": 1024}, "is_pulse_allowed": false}
+```
+
+The answer is 200 with `{"faults": [...]}`, empty if an upload of the circuits would be taken. Each fault has the fields of
+the `detail` above. There is at most one for each circuit; if every circuit is fine and the job is not, as for its
+pulses, there is one whose `circuit_index` is `null`.
+
 What depends on the calibration, as a gate on an uncalibrated qubit or a CZ whose coupler is
 not calibrated, is checked in preprocessing only: a job may wait in the queue, as behind a
 booking, while the device is recalibrated, so the calibration at upload need not be the one

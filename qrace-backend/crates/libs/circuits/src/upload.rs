@@ -84,7 +84,55 @@ pub fn check_upload(
     params: &CircuitJobParams,
     is_pulse_allowed: bool,
 ) -> Result<(), UploadError> {
-    let circuits = read_circuits(config, params)?;
+    let circuits = read_circuits(config, params).collect::<Result<_, _>>()?;
+    check_job(config, params, circuits, is_pulse_allowed)
+}
+
+/// Finds all that [`check_upload`] would refuse a job for: what is wrong with each circuit, or
+/// else with the job
+///
+/// This needs the stack of a [`CircuitPool`](crate::CircuitPool) thread.
+pub fn find_faults(
+    config: &BackendConfig,
+    params: &CircuitJobParams,
+    is_pulse_allowed: bool,
+) -> Vec<UploadError> {
+    let mut circuits = Vec::with_capacity(params.circuits.len());
+    let mut faults = Vec::new();
+    for read in read_circuits(config, params) {
+        match read {
+            Ok(circuit) => circuits.push(circuit),
+            Err(fault) => faults.push(fault),
+        }
+    }
+    if faults.is_empty() {
+        faults.extend(check_job(config, params, circuits, is_pulse_allowed).err());
+    }
+    faults
+}
+
+/// Reads each circuit for the device, or says why it does not take it
+fn read_circuits(
+    config: &BackendConfig,
+    params: &CircuitJobParams,
+) -> impl Iterator<Item = Result<ReadCircuit, UploadError>> {
+    let reading = ReadingContext::new(config);
+    let circuits = params.circuits.iter().enumerate();
+    circuits.map(move |(index, circuit)| {
+        reading.read(circuit).map_err(|error| match error {
+            CircuitError::Unsupported(refusal) => refuse_circuit(index, refusal),
+            CircuitError::Internal(message) => UploadError::Internal(message),
+        })
+    })
+}
+
+/// Refuses a job for what its circuits, each of which the device takes, are together
+fn check_job(
+    config: &BackendConfig,
+    params: &CircuitJobParams,
+    circuits: Vec<ReadCircuit>,
+    is_pulse_allowed: bool,
+) -> Result<(), UploadError> {
     check_trace_count(&circuits, params).map_err(refuse_job)?;
     if circuits.iter().all(|circuit| circuit.pulses.is_none()) {
         return Ok(());
@@ -94,23 +142,6 @@ pub fn check_upload(
     }
     check_uploaded_limits(config, params, &circuits)?;
     refuse_unrunnable(circuits)
-}
-
-/// Reads each circuit for the device, refusing the first it does not take
-fn read_circuits(
-    config: &BackendConfig,
-    params: &CircuitJobParams,
-) -> Result<Vec<ReadCircuit>, UploadError> {
-    let reading = ReadingContext::new(config);
-    let mut circuits = Vec::with_capacity(params.circuits.len());
-    for (index, circuit) in params.circuits.iter().enumerate() {
-        let read = reading.read(circuit).map_err(|error| match error {
-            CircuitError::Unsupported(refusal) => refuse_circuit(index, refusal),
-            CircuitError::Internal(message) => UploadError::Internal(message),
-        })?;
-        circuits.push(read);
-    }
-    Ok(circuits)
 }
 
 /// The error of the job's circuit at the index

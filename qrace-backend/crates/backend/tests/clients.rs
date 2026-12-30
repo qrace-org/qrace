@@ -414,16 +414,23 @@ async fn only_a_client_that_may_submits_pulse_level_jobs() {
                 defcal x $0 { play(q12_drive, gaussian(0.3, 40ns, 10ns)); }\n\
                 x $0;\nc[0] = measure $0;";
     let mut statuses = Vec::new();
+    let mut fault_counts = Vec::new();
     for client in ["lab", "pulses"] {
-        let job = json!({"job_id": uuid4(), "params": {
-            "circuits": [circuit("c", body, 1)], "shots": 10
-        }});
+        let params = json!({"circuits": [circuit("c", body, 1)], "shots": 10});
+        let mut check = Signed::new("POST", "/jobs/check");
+        client.clone_into(&mut check.client);
+        // what a client may do is not for it to say
+        check.body = json!({"params": params, "is_pulse_allowed": true}).to_string();
+        let faults = check.send(&api).await.json()["faults"].clone();
+        fault_counts.push(faults.as_array().unwrap().len());
+        let job = json!({"job_id": uuid4(), "params": params});
         let mut request = upload("", &job.to_string());
         request.client = client.to_owned();
         statuses.push(request.send(&api).await.status.as_u16());
     }
 
     assert_eq!(statuses, [403, 200]);
+    assert_eq!(fault_counts, [1, 0]);
 }
 
 #[tokio::test]
