@@ -47,11 +47,16 @@ A backend believes its cloud, as it would tergite-frontend. The cloud says who a
 whether they may send pulses. So whoever runs the cloud, or breaks into it, can
 
 - run any job, with pulses too, within the limits of the device's configuration,
-- see, cancel and delete every job and booking, also those of [clients with keys](auth.md),
+- see every job and what it measured, and cancel and delete it, also those of [clients with keys](auth.md),
+- see and cancel every booking,
+- make and delete users, and make them administrators of the device,
 - switch the device off and on, and recalibrate it.
 
 It gets nothing else of the laboratory: it reaches this API only, and no other program or file. Connect a device only to a
-cloud whose operators you would let do this. To end it, take `QRACE_BACKEND_CLOUD_URL` out and restart the backend.
+cloud whose operators you would let do this.
+
+To end it, take `QRACE_BACKEND_CLOUD_URL` out, name another key in `QRACE_BACKEND_MSS_PUBLIC_KEY_PATH`, as the backend believes
+whatever that key has signed, and restart the backend.
 
 ## What goes over the link
 
