@@ -17,6 +17,8 @@
 //!
 //! - A job is queued when it is first asked about, and done from then on.
 //! - Half the shots of a circuit measure 0 on every bit, and the others measure 1.
+//! - Of a job of `meas_level` 1, the points of the two halves are -1+0.5i and 1+0.5i. Of one of
+//!   `meas_level` 0, the signal is 0+0.5i, 1+0.5i, 2+0.5i and 3+0.5i.
 //! - A job of more than 1,000,000 shots is refused.
 //! - The job `failed-job` has failed, and `queued-job` waits forever.
 //!
@@ -25,6 +27,7 @@
 //! their own.
 
 mod http;
+mod measuring;
 
 use std::collections::HashMap;
 use std::fs::{self, Permissions};
@@ -33,7 +36,8 @@ use std::net::TcpListener;
 use std::os::unix::fs::PermissionsExt;
 use std::thread;
 
-use http::{Request, read_request, write_answer};
+use http::{Body, Request, read_request, write_answer};
+use measuring::{get_data_file, measure_circuits};
 use serde_json::{Value, json};
 
 const APP_TOKEN: &str = "Bearer app-token";
@@ -42,8 +46,8 @@ const CLIENT: &str = "lab";
 const CLIENT_KEY: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/client_key.pem");
 const MAX_SHOTS: u64 = 1_000_000;
 
-/// An HTTP status and the JSON that goes with it.
-type Answer = (u16, Value);
+/// An HTTP status and what goes with it.
+type Answer = (u16, Body);
 
 /// Starts a stand-in on a free port of this computer, and gives its URL. It runs until the
 /// program ends.
@@ -60,7 +64,8 @@ pub fn start() -> io::Result<String> {
         for stream in listener.incoming().flatten() {
             // A client that goes away in the middle of a request is no matter for the next one.
             if let Ok(request) = read_request(&stream) {
-                let _ = write_answer(&stream, server.get_answer(&request));
+                let (status, body) = server.get_answer(&request);
+                let _ = write_answer(&stream, status, &body);
             }
         }
     });
@@ -97,13 +102,14 @@ impl Server {
             return refuse(401, "the token is not valid");
         }
         match (request.method.as_str(), path.as_slice()) {
-            ("GET", ["devices"]) => (200, json!({"data": get_devices()})),
-            ("GET", ["calibrations", "sim_3q"]) => (200, get_calibration()),
+            ("GET", ["devices"]) => reply(200, json!({"data": get_devices()})),
+            ("GET", ["calibrations", "sim_3q"]) => reply(200, get_calibration()),
             ("POST", ["jobs"]) => self.make_job(),
             ("GET", ["jobs", job_id]) => self.get_job(job_id),
             ("DELETE", ["jobs", job_id]) => self.delete_job(job_id),
             ("POST", ["backend", "jobs"]) => self.upload_job(&request.body),
             ("POST", ["backend", "jobs", job_id, "cancel"]) => self.cancel_job(job_id),
+            ("GET", ["backend", "logfiles", job_id]) => self.get_file(job_id),
             _ => refuse(404, &format!("there is no {}", request.path)),
         }
     }
@@ -114,21 +120,22 @@ impl Server {
             return refuse(401, "user not authenticated");
         }
         let path: Vec<&str> = request.path.trim_matches('/').split('/').collect();
-        if let ["sim_3q", "jobs", job_id, ..] = path.as_slice()
+        if let ["sim_3q", "jobs" | "logfiles", job_id, ..] = path.as_slice()
             && let Some(job) = self.jobs.get(*job_id)
             && job.user != request.user
         {
             return refuse(404, "there is no such job");
         }
         match (request.method.as_str(), path.as_slice()) {
-            ("GET", ["devices"]) => (200, json!(["sim_3q", "offline"])),
-            ("GET", ["sim_3q", "static-properties"]) => (200, get_simulator()),
-            ("GET", ["offline", "static-properties"]) => (200, get_offline_device()),
-            ("GET", ["sim_3q", "dynamic-properties"]) => (200, get_calibration()),
+            ("GET", ["devices"]) => reply(200, json!(["sim_3q", "offline"])),
+            ("GET", ["sim_3q", "static-properties"]) => reply(200, get_simulator()),
+            ("GET", ["offline", "static-properties"]) => reply(200, get_offline_device()),
+            ("GET", ["sim_3q", "dynamic-properties"]) => reply(200, get_calibration()),
             ("POST", ["sim_3q", "jobs"]) => self.take_job(request),
             ("GET", ["sim_3q", "jobs", job_id]) => self.get_job(job_id),
             ("DELETE", ["sim_3q", "jobs", job_id]) => self.delete_job(job_id),
             ("POST", ["sim_3q", "jobs", job_id, "cancel"]) => self.cancel_job(job_id),
+            ("GET", ["sim_3q", "logfiles", job_id]) => self.get_file(job_id),
             _ => refuse(404, &format!("there is no {}", request.path)),
         }
     }
@@ -153,7 +160,7 @@ impl Server {
             "access_token": "job-token",
         });
         self.jobs.insert(job_id, Job::default());
-        (201, answer)
+        reply(201, answer)
     }
 
     /// Takes the file of a job, which comes as one part of a form.
@@ -166,18 +173,18 @@ impl Server {
             return refuse(404, "there is no such job");
         };
         job.params = uploaded["params"].clone();
-        if get_shots(job) > MAX_SHOTS {
+        if job.params["shots"].as_u64() > Some(MAX_SHOTS) {
             return refuse(422, &format!("a job has at most {MAX_SHOTS} shots"));
         }
-        (201, json!({}))
+        reply(201, json!({}))
     }
 
     fn get_job(&mut self, job_id: &str) -> Answer {
         match job_id {
-            "queued-job" => return (200, json!({"status": "pending"})),
+            "queued-job" => return reply(200, json!({"status": "pending"})),
             "failed-job" => {
                 let reason = "qubit 0 is not calibrated";
-                return (200, json!({"status": "failed", "failure_reason": reason}));
+                return reply(200, json!({"status": "failed", "failure_reason": reason}));
             }
             _ => {}
         }
@@ -185,22 +192,38 @@ impl Server {
             return refuse(404, "there is no such job");
         };
         if job.is_cancelled {
-            return (200, json!({"status": "cancelled"}));
+            return reply(200, json!({"status": "cancelled"}));
         }
         if !job.was_asked_about {
             job.was_asked_about = true;
-            return (200, json!({"status": "pending"}));
+            return reply(200, json!({"status": "pending"}));
         }
         let circuits = &job.params["circuits"];
-        let result = json!({"memory": measure_circuits(job), "shots": get_shots(job)});
+        let result = json!({
+            "memory": measure_circuits(&job.params),
+            "shots": job.params["shots"],
+            "meas_level": job.params["meas_level"],
+        });
         let source = json!({"circuits": circuits});
-        let done = json!({"status": "successful", "source": source, "result": result});
-        (200, done)
+        let done = json!({
+            "status": "successful",
+            "source": source,
+            "result": result,
+            "download_url": format!("{}/backend/logfiles/{job_id}", self.url),
+        });
+        reply(200, done)
+    }
+
+    fn get_file(&self, job_id: &str) -> Answer {
+        match self.jobs.get(job_id) {
+            Some(job) => (200, Body::File(get_data_file(job_id, &job.params))),
+            None => refuse(404, "there is no such job"),
+        }
     }
 
     fn delete_job(&mut self, job_id: &str) -> Answer {
         match self.jobs.remove(job_id) {
-            Some(_) => (200, json!({})),
+            Some(_) => reply(200, json!({})),
             None => refuse(404, "there is no such job"),
         }
     }
@@ -209,15 +232,19 @@ impl Server {
         match self.jobs.get_mut(job_id) {
             Some(job) => {
                 job.is_cancelled = true;
-                (200, json!({}))
+                reply(200, json!({}))
             }
             None => refuse(404, "there is no such job"),
         }
     }
 }
 
+fn reply(status: u16, json: Value) -> Answer {
+    (status, Body::Json(json))
+}
+
 fn refuse(status: u16, reason: &str) -> Answer {
-    (status, json!({"detail": reason}))
+    reply(status, json!({"detail": reason}))
 }
 
 fn get_devices() -> Value {
@@ -262,28 +289,4 @@ fn read_json_part(form: &str) -> Option<Value> {
     let start = form.find('{')?;
     let end = form.rfind('}')?;
     serde_json::from_str(&form[start..=end]).ok()
-}
-
-fn get_shots(job: &Job) -> u64 {
-    job.params["shots"].as_u64().unwrap_or_default()
-}
-
-/// What each circuit measured, shot by shot, as hexadecimal numbers.
-fn measure_circuits(job: &Job) -> Vec<Vec<String>> {
-    let circuits = job.params["circuits"].as_array();
-    let mut memory = Vec::new();
-    for circuit in circuits.into_iter().flatten() {
-        let num_clbits = circuit["num_clbits"].as_u64().unwrap_or_default();
-        let ones = format!("{:#x}", (1_u64 << num_clbits) - 1);
-        let mut shots = Vec::new();
-        for shot in 0..get_shots(job) {
-            shots.push(if shot % 2 == 0 {
-                "0x0".to_owned()
-            } else {
-                ones.clone()
-            });
-        }
-        memory.push(shots);
-    }
-    memory
 }

@@ -17,6 +17,12 @@ use std::net::TcpStream;
 
 use serde_json::Value;
 
+/// What an answer holds.
+pub(crate) enum Body {
+    Json(Value),
+    File(Vec<u8>),
+}
+
 /// A request that was sent.
 pub(crate) struct Request {
     pub method: String,
@@ -68,13 +74,17 @@ pub(crate) fn read_request(stream: &TcpStream) -> io::Result<Request> {
     })
 }
 
-pub(crate) fn write_answer(mut stream: &TcpStream, answer: (u16, Value)) -> io::Result<()> {
-    let (status, json) = answer;
-    let body = json.to_string();
+/// Answers with an HTTP status and a body.
+pub(crate) fn write_answer(mut stream: &TcpStream, status: u16, body: &Body) -> io::Result<()> {
+    let (content_type, bytes) = match body {
+        Body::Json(json) => ("application/json", json.to_string().into_bytes()),
+        Body::File(bytes) => ("application/octet-stream", bytes.clone()),
+    };
     write!(
         stream,
-        "HTTP/1.1 {status} Any\r\nContent-Type: application/json\r\n\
-         Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
-        body.len()
-    )
+        "HTTP/1.1 {status} Any\r\nContent-Type: {content_type}\r\n\
+         Content-Length: {}\r\nConnection: close\r\n\r\n",
+        bytes.len()
+    )?;
+    stream.write_all(&bytes)
 }

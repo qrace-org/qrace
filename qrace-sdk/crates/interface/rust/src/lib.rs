@@ -44,7 +44,10 @@ pub use qrace_sdk_diagram::{
     DrawOptions, HistogramOptions, LatexOptions, SvgOptions, Theme, draw_histogram_svg,
 };
 pub use qrace_sdk_observables::{SparsePauliOp, get_expectation_value_of_counts};
-pub use qrace_sdk_provider::{Backend, Job, JobResult, JobStatus, Provider, RunOptions};
+pub use qrace_sdk_provider::{
+    Backend, Job, JobData, JobResult, JobStatus, MeasLevel, MeasReturnType, Measurement, Provider,
+    RunOptions,
+};
 pub use qrace_sdk_simulator::{
     Complex64, Counts, LocalNoise, NoiseModel, Relaxation, SimulationOptions, SimulationResult,
     Statevector,

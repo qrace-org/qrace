@@ -12,16 +12,21 @@
 
 //! Circuits that were sent to a backend, and what they measured.
 
+use std::fs;
+use std::path::Path;
 use std::thread;
 use std::time::{Duration, Instant};
 
 use qrace_control_error::{Error, ErrorKind, Result};
 use qrace_sdk_circuit::{QuantumCircuit, Register};
-use qrace_sdk_simulator::Counts;
+use qrace_sdk_simulator::{Complex64, Counts};
+use serde_json::value::RawValue;
 
 use crate::connection::{Connection, JobRoute};
-use crate::memory::get_counts;
-use crate::messages::{CreatedJob, JobFile, JobMemory, JobParams, JobState, ResultCircuit};
+use crate::data::JobData;
+use crate::measurement::MeasLevel;
+use crate::memory::{count_shots, get_points_by_bit, get_shots, get_traces};
+use crate::messages::{CreatedJob, JobFile, JobMemory, JobParams, JobState, Points, ResultCircuit};
 
 /// The pause between two questions about a job is this part of the time it has taken, so that a
 /// short job is not waited for long, and a long one is not asked about often.
@@ -30,7 +35,8 @@ const SHORTEST_PAUSE: Duration = Duration::from_millis(100);
 const LONGEST_PAUSE: Duration = Duration::from_secs(2);
 /// The register of a circuit that is known only by how many bits it has.
 const CLBITS_NAME: &str = "c";
-const FRONTEND_JOBS_PATH: &str = "/jobs";
+/// The path of the jobs of a frontend, and below its name of those of a backend.
+const JOBS_PATH: &str = "/jobs";
 
 /// Circuits that were sent to a backend.
 #[derive(Debug, Clone)]
@@ -60,10 +66,19 @@ pub enum JobStatus {
 }
 
 /// What the circuits of a job measured.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct JobResult {
-    /// How many shots gave each value of the bits, circuit by circuit.
+    /// How many shots gave each value of the bits, circuit by circuit. There are none unless the
+    /// level is [`MeasLevel::Classified`].
     pub counts: Vec<Counts>,
+    /// The value of the bits of each shot, circuit by circuit, in the order the shots were run.
+    /// Its texts are the keys of `counts`.
+    pub memory: Vec<Vec<String>>,
+    /// At the other levels, the points of each circuit, and there of each bit that was measured,
+    /// the lowest bit first: a point for each shot, or their mean, or at level 0 the signal at
+    /// each nanosecond.
+    pub points: Vec<Vec<Vec<Complex64>>>,
+    pub meas_level: MeasLevel,
     /// How many times each circuit was run.
     pub shots: u64,
 }
@@ -104,7 +119,7 @@ impl Job {
         Self {
             job_id,
             cregs: None,
-            jobs_path: FRONTEND_JOBS_PATH.to_owned(),
+            jobs_path: JOBS_PATH.to_owned(),
             route: None,
             known_since: Instant::now(),
             connection,
@@ -175,29 +190,32 @@ impl Job {
     pub fn result(&self) -> Result<JobResult> {
         let state = self.wait_for_state(None)?;
         self.check_done(&state)?;
-        let cregs = self.get_cregs(&state)?;
-        let Some(JobMemory {
-            shots,
-            memory: Some(memory),
-            ..
-        }) = state.result
-        else {
+        let result = state.result.as_ref();
+        let Some((result, sent)) = result.and_then(|it| Some((it, it.memory.as_deref()?))) else {
             return Err(get_unreadable(
                 "a job that is done, without what it measured",
             ));
         };
-        if memory.len() != cregs.len() {
-            let found = format!("{} results of {} circuits", memory.len(), cregs.len());
-            return Err(get_unreadable(&found));
+        match serde_json::from_str::<Vec<Vec<&str>>>(sent.get()) {
+            Ok(memory) => self.get_bits_result(&state, result, &memory),
+            Err(_) => get_points_result(result, sent),
         }
-        let mut counts = Vec::new();
-        for (circuit_shots, circuit_cregs) in memory.iter().zip(&cregs) {
-            counts.push(get_counts(circuit_shots, circuit_cregs)?);
-        }
-        let measured = memory.first().map_or(0, Vec::len) as u64;
-        Ok(JobResult {
-            counts,
-            shots: shots.unwrap_or(measured),
+    }
+
+    /// Waits until the job has ended, and gets the file of all that it measured: also at level 2,
+    /// the points that the bits were worked out from. A job that a frontend knows gives it only to
+    /// the program that sent it.
+    pub fn data(&self) -> Result<JobData> {
+        JobData::from_bytes(&self.get_data_file()?)
+    }
+
+    /// Waits until the job has ended, and saves the file of all that it measured, over any file at
+    /// `path`. [`JobData::read`] reads it, and so does numpy.
+    pub fn save_data(&self, path: impl AsRef<Path>) -> Result<()> {
+        let path = path.as_ref();
+        fs::write(path, self.get_data_file()?).map_err(|error| {
+            let message = format!("{}: {error}", path.display());
+            Error::new(ErrorKind::InvalidInput, message)
         })
     }
 
@@ -205,6 +223,57 @@ impl Job {
     /// program that sent it.
     pub fn cancel(&self) -> Result<()> {
         self.connection.cancel(self.get_route()?, &self.job_id)
+    }
+
+    /// The result of a job whose bits were worked out.
+    fn get_bits_result(
+        &self,
+        state: &JobState,
+        result: &JobMemory,
+        memory: &[Vec<&str>],
+    ) -> Result<JobResult> {
+        let cregs = self.get_cregs(state)?;
+        if memory.len() != cregs.len() {
+            let found = format!("{} results of {} circuits", memory.len(), cregs.len());
+            return Err(get_unreadable(&found));
+        }
+        let mut texts = Vec::new();
+        for (shots, circuit_cregs) in memory.iter().zip(&cregs) {
+            texts.push(get_shots(shots, circuit_cregs)?);
+        }
+        let measured = memory.first().map_or(0, Vec::len) as u64;
+        Ok(JobResult {
+            counts: texts.iter().map(|shots| count_shots(shots)).collect(),
+            memory: texts,
+            points: Vec::new(),
+            meas_level: MeasLevel::Classified,
+            shots: result.shots.unwrap_or(measured),
+        })
+    }
+
+    fn get_data_file(&self) -> Result<Vec<u8>> {
+        let state = self.wait_for_state(None)?;
+        self.check_done(&state)?;
+        let action = "what the job measured could not be read";
+        match &self.route {
+            Some(JobRoute::Key { path }) => {
+                // The files are beside the jobs: /device/jobs and /device/logfiles.
+                let folder = path.trim_end_matches(JOBS_PATH);
+                let path = format!("{folder}/logfiles/{}", self.job_id);
+                self.connection.get_file(&path, action)
+            }
+            Some(JobRoute::Token { token, .. }) => {
+                let address = state.download_url.ok_or_else(|| {
+                    get_unreadable("a job that is done, without where its data are")
+                })?;
+                self.connection.get_file_at(&address, token, action)
+            }
+            None => {
+                let message =
+                    "a frontend gives the data of a job only to the program that sent the job";
+                Err(Error::new(ErrorKind::Unsupported, message))
+            }
+        }
     }
 
     /// What the server says of the job once it has ended, or once `timeout` is over.
@@ -276,7 +345,7 @@ impl Job {
 
 /// The path of the jobs of a backend that is asked directly.
 pub(crate) fn get_jobs_path(backend: &str) -> String {
-    format!("/{backend}/jobs")
+    format!("/{backend}{JOBS_PATH}")
 }
 
 /// Refuses an id that cannot be one, before it is made part of a path.
@@ -287,6 +356,31 @@ pub(crate) fn check_job_id(job_id: &str) -> Result<()> {
         return Err(Error::new(ErrorKind::InvalidInput, message));
     }
     Ok(())
+}
+
+/// The result of a job whose points were not told apart.
+fn get_points_result(result: &JobMemory, sent: &RawValue) -> Result<JobResult> {
+    let circuits: Points = serde_json::from_str(sent.get())
+        .map_err(|error| get_unreadable(&format!("points that cannot be read: {error}")))?;
+    let meas_level = match result.meas_level {
+        Some(number) => MeasLevel::from_number(number)?,
+        None => MeasLevel::Kerneled,
+    };
+    let mut points = Vec::new();
+    for circuit in &circuits {
+        points.push(match meas_level {
+            MeasLevel::Raw => get_traces(circuit),
+            _ => get_points_by_bit(circuit)?,
+        });
+    }
+    let measured = circuits.first().map_or(0, Vec::len) as u64;
+    Ok(JobResult {
+        counts: Vec::new(),
+        memory: Vec::new(),
+        points,
+        meas_level,
+        shots: result.shots.unwrap_or(measured),
+    })
 }
 
 fn get_only_register(circuit: &ResultCircuit) -> Vec<Register> {

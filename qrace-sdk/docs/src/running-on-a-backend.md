@@ -28,7 +28,8 @@ fn main() -> qrace_sdk::Result<()> {
     circuit.measure_all()?;
     let fitted = transpile(&circuit, &backend.target()?, &TranspileOptions::default())?;
 
-    let job = backend.run(&[fitted.circuit], &RunOptions { shots: 1000 })?;
+    let options = RunOptions { shots: 1000, ..RunOptions::default() };
+    let job = backend.run(&[fitted.circuit], &options)?;
     println!("{:?}", job.result()?.counts[0]);
     Ok(())
 }

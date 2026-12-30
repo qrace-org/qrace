@@ -129,6 +129,19 @@ impl Connection {
         body.read_json().map_err(|error| get_failure(error, action))
     }
 
+    /// Gets a file that the server has at a path.
+    pub(crate) fn get_file(&self, path: &str, action: &str) -> Result<Vec<u8>> {
+        let response = self.ask("GET", path, None, action)?;
+        read_file(response, action)
+    }
+
+    /// Gets a file that a backend has at an address, which a job's own token opens.
+    pub(crate) fn get_file_at(&self, address: &str, token: &str, action: &str) -> Result<Vec<u8>> {
+        let headers = vec![get_authorization(token)];
+        let response = self.send("GET", address, headers, None, action)?;
+        read_file(response, action)
+    }
+
     /// Sends a message to a path of the server, and gives what it answers.
     pub(crate) fn post<T: DeserializeOwned>(
         &self,
@@ -305,6 +318,12 @@ fn get_agent() -> Agent {
 
 fn get_authorization(token: &str) -> (&'static str, String) {
     ("Authorization", format!("Bearer {token}"))
+}
+
+fn read_file(mut response: Response<Body>, action: &str) -> Result<Vec<u8>> {
+    let body = response.body_mut().with_config().limit(MAX_ANSWER_BYTES);
+    body.read_to_vec()
+        .map_err(|error| get_failure(error, action))
 }
 
 /// The answer to a request that the server did as it was asked.

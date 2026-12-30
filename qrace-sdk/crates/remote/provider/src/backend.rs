@@ -19,14 +19,13 @@ use qrace_sdk_transpiler::{MAX_TARGET_QUBITS, Target};
 use crate::connection::Connection;
 use crate::job::{Job, get_jobs_path};
 use crate::key::get_random_uuid;
+use crate::measurement::{MeasLevel, MeasReturnType};
 use crate::messages::{Calibration, CreatedJob, Device, JobCircuit, JobParams, NewJob};
 
 const DEFAULT_SHOTS: u64 = 1024;
 /// What a backend plays as one pulse or none on one qubit.
 const SINGLE_QUBIT_GATES: [&str; 4] = ["rz", "sx", "x", "rx"];
 const TWO_QUBIT_GATE: &str = "cz";
-const COUNTS_LEVEL: u8 = 2;
-const EACH_SHOT: &str = "single";
 
 /// A quantum computer that a server knows.
 #[derive(Debug, Clone)]
@@ -47,13 +46,32 @@ pub struct Backend {
 pub struct RunOptions {
     /// How many times each circuit is run.
     pub shots: u64,
+    /// How far the backend works out what it measures.
+    pub meas_level: MeasLevel,
+    /// Whether it sends each shot or their mean. If left out, each shot, or at level 0 their mean,
+    /// which is all that can be recorded there. Bits are always sent shot by shot.
+    pub meas_return: Option<MeasReturnType>,
 }
 
 impl Default for RunOptions {
     fn default() -> Self {
         Self {
             shots: DEFAULT_SHOTS,
+            meas_level: MeasLevel::default(),
+            meas_return: None,
         }
+    }
+}
+
+impl RunOptions {
+    fn get_meas_return(&self) -> Result<MeasReturnType> {
+        let default = self.meas_level.get_default_return();
+        let meas_return = self.meas_return.unwrap_or(default);
+        if self.meas_level == MeasLevel::Raw && meas_return == MeasReturnType::Single {
+            let message = "at level 0 a backend records the mean of the shots, and not each";
+            return Err(Error::new(ErrorKind::InvalidInput, message));
+        }
+        Ok(meas_return)
     }
 }
 
@@ -108,11 +126,12 @@ impl Backend {
             let message = "a job needs a circuit to run";
             return Err(Error::new(ErrorKind::InvalidInput, message));
         }
+        let meas_return = options.get_meas_return()?;
         let params = JobParams {
             circuits: job_circuits,
             shots: options.shots,
-            meas_level: COUNTS_LEVEL,
-            meas_return: EACH_SHOT,
+            meas_level: options.meas_level as u8,
+            meas_return: meas_return.get_name(),
         };
         let job = self.make_job(cregs)?;
         job.upload(params)?;

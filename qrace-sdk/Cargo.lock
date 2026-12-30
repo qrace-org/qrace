@@ -1456,14 +1456,17 @@ version = "2027.1.0-rc.2"
 dependencies = [
  "aws-lc-rs",
  "base64",
+ "qrace-control-dataset",
  "qrace-control-error",
  "qrace-sdk-circuit",
  "qrace-sdk-evaluator",
  "qrace-sdk-simulator",
+ "qrace-sdk-stand-in",
  "qrace-sdk-transpiler",
  "rustls-pki-types",
  "serde",
  "serde_json",
+ "tempfile",
  "ureq",
 ]
 
@@ -1484,6 +1487,8 @@ dependencies = [
 name = "qrace-sdk-stand-in"
 version = "2027.1.0-rc.2"
 dependencies = [
+ "num-complex",
+ "qrace-control-dataset",
  "serde_json",
 ]
 

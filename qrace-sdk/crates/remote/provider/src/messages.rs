@@ -13,6 +13,7 @@
 //! What is sent to a server and what it answers, as JSON. Only the fields that are used are here.
 
 use serde::{Deserialize, Serialize};
+use serde_json::value::RawValue;
 
 /// The answer to `GET /devices/`.
 #[derive(Debug, Deserialize)]
@@ -75,9 +76,7 @@ pub(crate) struct JobFile<'a> {
 pub(crate) struct JobParams {
     pub circuits: Vec<JobCircuit>,
     pub shots: u64,
-    /// 2, which asks for bits rather than for points in the IQ plane.
     pub meas_level: u8,
-    /// `single`, which asks for each shot rather than for their mean.
     pub meas_return: &'static str,
 }
 
@@ -96,6 +95,8 @@ pub(crate) struct JobState {
     pub cancellation_reason: Option<String>,
     pub source: Option<JobSource>,
     pub result: Option<JobMemory>,
+    /// Where the backend keeps the file of what was measured, if a frontend was told.
+    pub download_url: Option<String>,
 }
 
 /// The circuits of a job, as the server kept them.
@@ -113,8 +114,11 @@ pub(crate) struct SourceCircuit {
 #[derive(Debug, Deserialize)]
 pub(crate) struct JobMemory {
     pub shots: Option<u64>,
-    /// Of each circuit, the bits of each shot as a number in hexadecimal: `0x3`.
-    pub memory: Option<Vec<Vec<String>>>,
+    /// Of each circuit, the bits of each shot as a number in hexadecimal: `0x3`. Of one whose bits
+    /// were not worked out, [`Points`].
+    // As it was sent, to be read once: it may be long.
+    pub memory: Option<Box<RawValue>>,
+    pub meas_level: Option<u64>,
     pub circuits: Option<Vec<ResultCircuit>>,
 }
 
@@ -122,6 +126,10 @@ pub(crate) struct JobMemory {
 pub(crate) struct ResultCircuit {
     pub num_clbits: usize,
 }
+
+/// Of each circuit, at level 1, the points of each shot, one for each bit that was measured; at
+/// level 0, the signal of each bit that was measured, a point for each nanosecond.
+pub(crate) type Points = Vec<Vec<Vec<(f64, f64)>>>;
 
 /// What a server answers a request it refuses.
 #[derive(Debug, Deserialize)]

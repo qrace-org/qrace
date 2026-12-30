@@ -71,7 +71,10 @@ fn get_circuit() -> QuantumCircuit {
 }
 
 fn send_job(server: &StandIn) -> Job {
-    let options = RunOptions { shots: 3 };
+    let options = RunOptions {
+        shots: 3,
+        ..RunOptions::default()
+    };
     get_backend(server).run(&[get_circuit()], &options).unwrap()
 }
 

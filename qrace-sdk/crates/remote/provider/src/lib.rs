@@ -35,12 +35,16 @@
 
 mod backend;
 mod connection;
+mod data;
 mod job;
 mod key;
+mod measurement;
 mod memory;
 mod messages;
 mod provider;
 
 pub use backend::{Backend, RunOptions};
+pub use data::{JobData, Measurement};
 pub use job::{Job, JobResult, JobStatus};
+pub use measurement::{MeasLevel, MeasReturnType};
 pub use provider::Provider;

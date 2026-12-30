@@ -12,7 +12,8 @@ let provider = Provider::new("http://localhost:8002", Some(token))?;
 let backend = provider.get_backend("sim_2q")?;
 
 let fitted = transpile(&circuit, &backend.target()?, &TranspileOptions::default())?;
-let job = backend.run(&[fitted.circuit], &RunOptions { shots: 1000 })?;
+let options = RunOptions { shots: 1000, ..RunOptions::default() };
+let job = backend.run(&[fitted.circuit], &options)?;
 
 println!("{:?}", job.result()?.counts[0]);
 ```
@@ -93,9 +94,14 @@ a job.
 
 ## Jobs
 
-`backend.run(circuits, options)` sends one circuit or several as one job, and gives the job without waiting for it. The
-one option is `shots`, how many times each circuit is run: 1024 unless told otherwise. A circuit whose
-[parameters](circuit.md#parameters) have no values is refused before anything is sent.
+`backend.run(circuits, options)` sends one circuit or several as one job, and gives the job without waiting for it. A
+circuit whose [parameters](circuit.md#parameters) have no values is refused before anything is sent.
+
+| Option | |
+| --- | --- |
+| `shots` | How many times each circuit is run: 1024 unless told otherwise |
+| `meas_level` | [How far the backend works out what it measures](#shots-points-and-signals): bits unless told otherwise |
+| `meas_return` | Whether the points of each shot are sent, as they are unless told otherwise, or only their mean |
 
 | | |
 | --- | --- |
@@ -103,13 +109,73 @@ one option is `shots`, how many times each circuit is run: 1024 unless told othe
 | `job.status()` | `Queued`, `Running`, `Done`, `Cancelled` or `Failed`, asked of the server |
 | `job.wait(timeout)` | The same, once the job has ended or the time is over |
 | `job.result()` | What was measured. It waits for the end of the job |
+| `job.data()`, `job.save_data(path)` | [All that was measured](#the-data-of-a-job), to read here or to keep in a file |
 | `job.cancel()` | Asks the backend to cancel it. At a frontend, only the program that sent a job can |
 
 A result has the `shots`, and the `counts` of each circuit in the order they were sent, with the keys that
-[a simulation](simulator.md#counts) has.
+[a simulation](simulator.md#counts) has. Its `memory` has the key of each shot, in the order the shots were run.
 
 **A job found by its id may have one register.** The server keeps how many bits a circuit has and not how they are
 named, so the key `10 0` of two registers is `100` there.
+
+## Shots, points and signals
+
+A qubit is read by a signal that comes back from its resonator. The backend makes that signal one point in the IQ plane,
+and the point a 0 or a 1. `meas_level` says how far it goes, by Qiskit's names and numbers:
+
+| Level | What a result has | `meas_return` |
+| --- | --- | --- |
+| 2, `Classified` | The `counts` and the `memory` of each circuit | Always each shot |
+| 1, `Kerneled` | The `points` of each circuit: a list for each bit that was measured, the lowest first | `Single` for each shot, or `Average` for their mean |
+| 0, `Raw` | The same, with the signal at each nanosecond | Always `Average` |
+
+At level 0 the backend runs a circuit once for each of its measurements, as a module of a Qblox cluster records one
+signal at a time, of at most 16,384 ns. Not every backend has that level: a tergite-backend refuses it.
+
+A bit that is measured twice has the points of the last time in a result. The data of a job have both.
+
+## The data of a job
+
+A backend keeps all that a job measured in a file, whatever the level: at level 2 it has the points that the bits were
+worked out from. `job.data()` reads it, and `job.save_data(path)` saves it for `JobData::read(path)` to read later, in any
+of the languages.
+
+| | |
+| --- | --- |
+| `data.job_id`, `shots`, `meas_level`, `meas_return` | How the job was run |
+| `data.measurements` | Each measurement of the first circuit, in order, then those of the second |
+| `measurement.circuit`, `qubit`, `clbit` | The place of its circuit in the job, the number that the backend's owners know the qubit by, as 12 of `q12`, and the bit |
+| `measurement.points` | A point for each shot, or only their mean, or the signal |
+| `measurement.frequency`, `start` | Of a signal, what makes it a point: see below |
+
+- **At a frontend, only the program that sent a job gets its data**, as the backend asks for the job's own token. With
+  [a key](#straight-to-a-backend), a program gets the data of every job of its user.
+- **The file is a `.npz` file**, as numpy writes them, laid out as
+  [qrace-control's datasets](https://github.com/qrace-org/qrace/blob/main/qrace-control/docs/src/reference/datasets.md) are. A tergite-backend keeps HDF5
+  files instead: `save_data` saves one as it is, and `data` refuses it.
+
+For analysis in Python, with numpy and xarray:
+
+```python,ignore
+import numpy
+import xarray
+
+data = JobData.read("job.npz")
+points = {f"q{found.qubit}": ("shot", found.points()) for found in data.measurements if found.circuit == 0}
+print(xarray.Dataset(points).mean("shot"))
+
+# The same without qrace:
+print(numpy.load("job.npz")["circuit0_measurement0"])
+```
+
+**A signal is not mixed down.** It is still at its `frequency`, the phase of which is zero `start` seconds before the first
+point. The mean of the signal, turned back by that phase, is the point of level 1:
+
+```python,ignore
+signal = numpy.array(measurement.points())
+time = measurement.start + numpy.arange(len(signal)) * 1e-9
+point = numpy.mean(signal * numpy.exp(-2j * numpy.pi * measurement.frequency * time))
+```
 
 ## What goes wrong
 

@@ -46,7 +46,11 @@ fn main() -> Result<()> {
     circuit.measure(1, 1)?;
     let fitted = transpile(&circuit, &backend.target()?, &TranspileOptions::default())?;
 
-    let job = backend.run(&[fitted.circuit], &RunOptions { shots: 1000 })?;
+    let options = RunOptions {
+        shots: 1000,
+        ..RunOptions::default()
+    };
+    let job = backend.run(&[fitted.circuit], &options)?;
     println!("job {} was sent to {name}", job.job_id());
     for (bits, count) in &job.result()?.counts[0] {
         println!("{bits}: {count}");
