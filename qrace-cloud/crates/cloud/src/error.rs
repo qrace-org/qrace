@@ -116,7 +116,7 @@ impl From<DeviceError> for ApiError {
             }
             DeviceError::Refused { status, fault } => match StatusCode::from_u16(status) {
                 // What the user asked for is wrong, and the device says how.
-                Ok(status) if matches!(status.as_u16(), 400 | 404 | 409 | 422 | 503) => {
+                Ok(status) if matches!(status.as_u16(), 400 | 404 | 409 | 422 | 429 | 503) => {
                     Self::Faulty(status, fault)
                 }
                 _ => {

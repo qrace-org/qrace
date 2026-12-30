@@ -370,6 +370,8 @@ async fn circuits_are_checked_without_a_job() {
     let nonsense = json!({"detail": "Invalid file: params"});
     let (nonsense, _) = tokio::join!(check(), answer(&mut link, 400, &nonsense));
     let (old, _) = tokio::join!(check(), answer(&mut link, 405, &nothing));
+    let busy = json!({"detail": "too many circuits to check"});
+    let (busy, _) = tokio::join!(check(), answer(&mut link, 429, &busy));
     let (off, _) = tokio::join!(check(), answer(&mut link, 503, &nothing));
     lab.close_link(link).await;
     let gone = check().await;
@@ -386,6 +388,8 @@ async fn circuits_are_checked_without_a_job() {
     assert_eq!(old.status, StatusCode::BAD_GATEWAY);
     let too_old = "the backend of loke is too old to check circuits";
     assert_eq!(old.json()["detail"], too_old);
+    assert_eq!(busy.status, StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(busy.json()["detail"], "too many circuits to check");
     for unavailable in [off, gone] {
         assert_eq!(unavailable.status, StatusCode::SERVICE_UNAVAILABLE);
         assert_eq!(unavailable.json()["detail"], "loke is not available now");
@@ -444,6 +448,21 @@ async fn a_user_has_one_check_of_circuits_at_a_time() {
     assert_eq!(first.status, StatusCode::OK, "{}", first.body);
     assert_eq!(second.status, StatusCode::TOO_MANY_REQUESTS);
     assert_eq!(third.status, StatusCode::OK, "{}", third.body);
+}
+
+#[tokio::test]
+async fn one_who_hangs_up_has_no_other_check_while_the_device_makes_theirs() {
+    let lab = Lab::start("").await;
+    let mut link = lab.open_link().await;
+    let body = json!({"params": {}});
+
+    tokio::select! {
+        _ = link.read_request() => {}
+        _ = lab.check(&lab.token, &body) => panic!("the device has not answered"),
+    }
+    let second = lab.check(&lab.token, &body).await;
+
+    assert_eq!(second.status, StatusCode::TOO_MANY_REQUESTS);
 }
 
 #[tokio::test]

@@ -60,7 +60,8 @@ they are known, the `circuit_index` from 0, the `line` from 1 and the `column` f
 upload. There is no job then, and no time is taken. An upload that is refused has the same fields beside its `detail`.
 
 A check costs nothing, so a user has one at a time, with a body of at most 1 MiB. Another one gets the status 429 until
-the first is answered.
+the device is done with the first, even if nobody waits for that one any more. So does one that comes while the device has
+too many of others to do. A check tells of ten faulty circuits at most, and is refused if its circuits are too long together.
 
 Nobody knows beforehand how long a job runs. So a project has at most one job that has not ended, and one more for every ten
 seconds that it has left. Nor does a device charge for more time than has passed: all that it ran since a job was sent to it

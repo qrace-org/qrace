@@ -668,7 +668,7 @@
           "jobs"
         ],
         "summary": "Finds what is wrong with circuits, before there is a job of them. It takes no time from the project.",
-        "description": "`faults` is empty if the device would take them. If not, it has the first fault of each circuit, or what is wrong with them\ntogether. A user has one check at a time, of at most 1 MiB.",
+        "description": "`faults` is empty if the device would take them. If not, it has the first fault of each circuit, or what is wrong with them\ntogether, and tells of ten circuits at most. A user has one check at a time, of at most 1 MiB.",
         "operationId": "check_circuits",
         "parameters": [
           {

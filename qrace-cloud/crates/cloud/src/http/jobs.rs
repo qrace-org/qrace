@@ -289,7 +289,7 @@ pub async fn create_job(
 /// Finds what is wrong with circuits, before there is a job of them. It takes no time from the project.
 ///
 /// `faults` is empty if the device would take them. If not, it has the first fault of each circuit, or what is wrong with them
-/// together. A user has one check at a time, of at most 1 MiB.
+/// together, and tells of ten circuits at most. A user has one check at a time, of at most 1 MiB.
 #[utoipa::path(
     post,
     path = "/devices/{name}/check",
@@ -314,25 +314,9 @@ pub async fn check_circuits(
     Path(name): Path<String>,
     Body(check): Body<CheckBody>,
 ) -> Result<Json<Faults>, ApiError> {
-    let _turn = shared
-        .checks
-        .take(&signed_in.user.id)
-        .ok_or(ApiError::TooMany(Duration::ZERO))?;
-    let project = shared
-        .find_project_to_run(&signed_in, check.project_id.as_deref(), &name)
-        .await?;
-    let asker = signed_in.to_asker();
-    let is_pulse_allowed = project.is_pulse_allowed;
-    let faults = find_faults(
-        &shared.links,
-        &name,
-        &asker,
-        &check.params,
-        is_pulse_allowed,
-    );
-    Ok(Json(Faults {
-        faults: faults.await?,
-    }))
+    // In a task of its own, so that one who hangs up has no other check while the device makes this one.
+    let check = tokio::spawn(check_in_turn(shared, signed_in, name, check));
+    check.await.expect("a check does not panic").map(Json)
 }
 
 /// Gets a job, with what it measured.
@@ -416,4 +400,32 @@ pub async fn cancel(
     let reason = reason.unwrap_or("cancelled by its user");
     shared.courier.cancel(job, asker, reason).await?;
     Ok(shared.jobs.get(&job.id).await?)
+}
+
+/// Has a device check circuits, unless it does so for the user already.
+async fn check_in_turn(
+    shared: Arc<Shared>,
+    signed_in: SignedIn,
+    name: String,
+    check: CheckBody,
+) -> Result<Faults, ApiError> {
+    let _turn = shared
+        .checks
+        .take(&signed_in.user.id)
+        .ok_or(ApiError::TooMany(Duration::ZERO))?;
+    let project = shared
+        .find_project_to_run(&signed_in, check.project_id.as_deref(), &name)
+        .await?;
+    let asker = signed_in.to_asker();
+    let is_pulse_allowed = project.is_pulse_allowed;
+    let faults = find_faults(
+        &shared.links,
+        &name,
+        &asker,
+        &check.params,
+        is_pulse_allowed,
+    );
+    Ok(Faults {
+        faults: faults.await?,
+    })
 }
