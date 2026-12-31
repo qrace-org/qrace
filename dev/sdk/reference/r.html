@@ -38,10 +38,10 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-d5a96b5e.js";
+            window.path_to_searchindex_js = "../../searchindex-b8d44328.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../../toc-c58c7cde.js"></script>
+        <script src="../../toc-dc0a4640.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -383,7 +383,7 @@ get_counts_of_shots(circuit, measured)
 <p>The circuit is the one that ran, that of <code>transpile</code>.</p>
 <h2 id="running-on-a-backend"><a class="header" href="#running-on-a-backend">Running on a backend</a></h2>
 <p>A <a href="provider.html">backend</a> is a quantum computer that takes circuits as jobs, through a server at any address:</p>
-<pre><code class="language-r ignore">backend &lt;- provider("http://localhost:8002", "my-app-token")$get_backend("sim_2q")
+<pre><code class="language-r ignore">backend &lt;- provider("http://localhost:8012/api/v1", "my-token")$get_backend("sim_2q")
 job &lt;- backend$run(transpile(circuit, backend$target())$circuit, shots = 1000)
 job$result()$get_counts()
 </code></pre>
@@ -393,14 +393,19 @@ job$result()$get_counts()
 <tr><th></th><th></th></tr>
 </thead>
 <tbody>
-<tr><td><code>provider(url, token = NULL)</code></td><td>The server, and the app token of an account on it</td></tr>
-<tr><td><code>provider_with_key(url, client, key_file)</code></td><td><a href="provider.html#straight-to-a-backend">A backend itself</a>, with a private key it knows the public one of</td></tr>
-<tr><td><code>provider$for_user(user)</code></td><td>The same backend for one of your own users</td></tr>
+<tr><td><code>provider(url, token)</code></td><td>The cloud, and a token from its page Tokens</td></tr>
+<tr><td><code>provider_with_key(url, client, key_file)</code></td><td><a href="provider.html#straight-to-a-runner">A runner itself</a>, with a private key it knows the public one of</td></tr>
+<tr><td><code>provider$for_user(user)</code></td><td>The same runner for one of your own users</td></tr>
 <tr><td><code>provider$backends()</code>, <code>provider$get_backend(name)</code></td><td>The backends it knows, or the one of a name</td></tr>
 <tr><td><code>provider$job(job_id)</code></td><td>A job that was sent before</td></tr>
+<tr><td><code>provider$projects()</code>, <code>provider$requests()</code></td><td>Each project <a href="provider.html#projects-and-their-time">with the time left</a>, and each request, as lists, with the answer</td></tr>
+<tr><td><code>provider$create_time_request(project_id, qpu_seconds, reason)</code></td><td>Asks for more time, and gives the request’s id</td></tr>
 <tr><td><code>backend$name</code>, <code>version</code>, <code>description</code>, <code>num_qubits</code>, <code>is_online</code>, <code>is_simulator</code></td><td>What the server said of it</td></tr>
 <tr><td><code>backend$target()</code></td><td>Its gates and couplings, asked of the server</td></tr>
-<tr><td><code>backend$run(circuits, shots = 1024, meas_level = 2, meas_return = NULL)</code></td><td>Sends one circuit or a list of them, as one job, <a href="provider.html#shots-points-and-signals">measured</a> at level <code>2</code>, <code>1</code> or <code>0</code>, with a <code>meas_return</code> of <code>"single"</code> or <code>"avg"</code></td></tr>
+<tr><td><code>backend$run(circuits, shots = 1024, meas_level = 2, meas_return = NULL, project_id = NULL)</code></td><td>Sends one circuit or a list of them, as one job, <a href="provider.html#shots-points-and-signals">measured</a> at level <code>2</code>, <code>1</code> or <code>0</code>, with a <code>meas_return</code> of <code>"single"</code> or <code>"avg"</code>. <code>project_id</code> is <a href="provider.html#projects-and-their-time">the project</a> whose time it takes</td></tr>
+<tr><td><code>backend$booking_rules()</code></td><td>A list, with lengths in seconds: <a href="provider.html#bookings">what a booking may be</a></td></tr>
+<tr><td><code>backend$bookings()</code>, <code>backend$my_bookings()</code></td><td>The bookings that have not ended, or your own, each a list</td></tr>
+<tr><td><code>backend$create_booking(starts_at, ends_at)</code>, <code>backend$change_booking(booking_id, starts_at, ends_at)</code>, <code>backend$cancel_booking(booking_id)</code></td><td>Books the backend and gives the booking’s id, moves the booking, or cancels it. The times are as <code>as.POSIXct</code> gives them</td></tr>
 <tr><td><code>job$job_id</code>, <code>job$status()</code></td><td>Its id, and how far it is: <code>"queued"</code>, <code>"running"</code>, <code>"done"</code>, <code>"cancelled"</code> or <code>"failed"</code></td></tr>
 <tr><td><code>is_final_status(status)</code></td><td>Whether a job of the status has ended</td></tr>
 <tr><td><code>job$wait(timeout = NULL)</code></td><td>The status once it has ended, or <code>timeout</code> seconds are over</td></tr>

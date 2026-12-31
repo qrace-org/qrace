@@ -10,7 +10,6 @@
 .drawing .box{stroke:var(--line);stroke-width:1}
 .drawing .group{fill:var(--group);stroke:var(--edge)}
 .drawing .line{fill:none;stroke:var(--line);stroke-width:1.6}
-.drawing .dashed{stroke-dasharray:5 4}
 .drawing .tip{fill:var(--line)}
 .drawing .halo{stroke:var(--paper);stroke-width:5;paint-order:stroke;stroke-linejoin:round}
 .drawing .on-group{stroke:var(--group)}
@@ -21,7 +20,7 @@
 <rect class="box group" x="16" y="16" width="728" height="112" rx="12"/>
 <text class="name left" x="30" y="38">qrace-sdk</text>
 <rect class="box group" x="16" y="160" width="728" height="184" rx="12"/>
-<text class="name left" x="30" y="182">qrace-backend, with qrace-control in it</text>
+<text class="name left" x="30" y="182">qrace-runner, with qrace-control in it</text>
 <rect class="box sdk" x="36" y="50" width="200" height="60" rx="8"/>
 <text class="name" x="136" y="76">Your circuit</text>
 <text class="soft" x="136" y="94">h, cx, measure</text>

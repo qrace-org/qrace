@@ -38,10 +38,10 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-d5a96b5e.js";
+            window.path_to_searchindex_js = "../../searchindex-b8d44328.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../../toc-c58c7cde.js"></script>
+        <script src="../../toc-dc0a4640.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -262,7 +262,7 @@ and the others TOML, with <code>from_toml(text)</code>.</p>
 <tr><td><code>run_nodes(nodes, on_progress)</code></td><td>Runs nodes in the order given, whatever they depend on.</td></tr>
 <tr><td><code>run_node(node)</code></td><td>Runs one node, calibrated or not, and gives its <code>NodeRun</code>.</td></tr>
 <tr><td><code>stop()</code></td><td>Asks a tune to stop before its next node. Any thread may call it, and <code>on_progress</code>. The tune then throws an <code>Error</code> of the kind <code>stopped</code>.</td></tr>
-<tr><td><code>device_state()</code></td><td>Gives what was found so far, to save with <code>to_json()</code> or start a later session from. <code>to_calibration_seed()</code> writes it as the seed file that qrace-backend starts from.</td></tr>
+<tr><td><code>device_state()</code></td><td>Gives what was found so far, to save with <code>to_json()</code> or start a later session from. <code>to_calibration_seed()</code> writes it as the seed file that qrace-runner starts from.</td></tr>
 <tr><td><code>device_file()</code></td><td>Gives the calibrated gates as OpenPulse, for a program of qrace-control to include as <code>device.inc</code>.</td></tr>
 </tbody>
 </table>

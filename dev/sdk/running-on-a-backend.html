@@ -38,10 +38,10 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-d5a96b5e.js";
+            window.path_to_searchindex_js = "../searchindex-b8d44328.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-c58c7cde.js"></script>
+        <script src="../toc-dc0a4640.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -183,18 +183,18 @@
                         <h1 id="running-on-a-backend"><a class="header" href="#running-on-a-backend">Running on a backend</a></h1>
 <p>A quantum computer that others use too is run through a server: you send it a circuit as a job, the job waits for its
 turn, and you ask for what it measured. The server can be anywhere, also on this computer.</p>
-<pre><code class="language-text"> your program ──► qrace ──► tergite-frontend: who may use what
-                      │
-                      └───────► qrace-backend: compiles the job with qrace-control ──► instruments, or their twin
+<pre><code class="language-text"> your program ──► qrace ──► qrace-cloud: who may use what
+                               │
+                               └──► qrace-runner: compiles the job with qrace-control ──► instruments, or their twin
 </code></pre>
-<p>You need the URL of the server, an app token from its dashboard, and the name of a backend. Each program below
+<p>You need the URL of the server, a token from its page Tokens, and the name of a backend. Each program below
 <a href="reference/transpiler.html">fits</a> a Bell pair to the backend, runs it 1000 times and prints the counts: mostly <code>00</code> and
 <code>11</code>, and a few others as a real device has noise.</p>
 <p>In Rust:</p>
 <pre class="playground"><code class="language-rust">use qrace::{Provider, QuantumCircuit, RunOptions, TranspileOptions, transpile};
 
 fn main() -&gt; qrace::Result&lt;()&gt; {
-    let provider = Provider::new("http://localhost:8002", Some("my-app-token"))?;
+    let provider = Provider::new("http://localhost:8012/api/v1", "my-token")?;
     let backend = provider.get_backend("sim_2q")?;
 
     let mut circuit = QuantumCircuit::new(2, 0)?;
@@ -216,7 +216,7 @@ circuit.h(0)
 circuit.cx(0, 1)
 circuit.measure_all()
 
-backend = Provider("http://localhost:8002", "my-app-token").get_backend("sim_2q")
+backend = Provider("http://localhost:8012/api/v1", "my-token").get_backend("sim_2q")
 fitted = transpile(circuit, backend.target())
 
 job = backend.run(fitted.circuit, shots=1000)
@@ -230,7 +230,7 @@ circuit.h(0);
 circuit.cx(0, 1);
 circuit.measureAll();
 
-const backend = await new Provider('http://localhost:8002', 'my-app-token').getBackend('sim_2q');
+const backend = await new Provider('http://localhost:8012/api/v1', 'my-token').getBackend('sim_2q');
 const fitted = await transpile(circuit, await backend.target());
 
 const job = await backend.run(fitted.circuit, { shots: 1000 });
@@ -241,7 +241,7 @@ console.log((await job.result()).getCounts());
 
 public class Bell {
     public static void main(String[] args) throws InterruptedException {
-        try (Provider provider = new Provider("http://localhost:8002", "my-app-token");
+        try (Provider provider = new Provider("http://localhost:8012/api/v1", "my-token");
                 Backend backend = provider.getBackend("sim_2q");
                 QuantumCircuit circuit = new QuantumCircuit(2)) {
             circuit.h(0);
@@ -259,7 +259,7 @@ public class Bell {
 <p>In C#:</p>
 <pre><code class="language-csharp ignore">using Qrace;
 
-using var provider = new Provider("http://localhost:8002", "my-app-token");
+using var provider = new Provider("http://localhost:8012/api/v1", "my-token");
 using var backend = provider.GetBackend("sim_2q");
 
 using var circuit = new QuantumCircuit(2);
@@ -286,7 +286,7 @@ int main() {
     circuit.cx(0, 1);
     circuit.measure({0, 1}, {0, 1});
 
-    const qrace::Provider provider("http://localhost:8002", "my-app-token");
+    const qrace::Provider provider("http://localhost:8012/api/v1", "my-token");
     const auto backend = provider.get_backend("sim_2q");
     const auto fitted = qrace::transpile(circuit, backend.target());
 
@@ -316,7 +316,7 @@ func main() {
 	circuit.CX(0, 1)
 	circuit.Measure([]int{0, 1}, []int{0, 1})
 
-	provider := must(qrace.NewProvider("http://localhost:8002", "my-app-token"))
+	provider := must(qrace.NewProvider("http://localhost:8012/api/v1", "my-token"))
 	backend := must(provider.GetBackend("sim_2q"))
 	fitted := must(qrace.Transpile(ctx, circuit, must(backend.Target()), nil))
 
@@ -337,7 +337,7 @@ func must[Value any](value Value, err error) Value {
 
 circuit &lt;- quantum_circuit(2, 2)$h(0)$cx(0, 1)$measure(c(0, 1), c(0, 1))
 
-backend &lt;- provider("http://localhost:8002", "my-app-token")$get_backend("sim_2q")
+backend &lt;- provider("http://localhost:8012/api/v1", "my-token")$get_backend("sim_2q")
 fitted &lt;- transpile(circuit, backend$target())
 
 job &lt;- backend$run(fitted$circuit, shots = 1000)
@@ -346,7 +346,7 @@ print(job$result()$get_counts())
 <p>In Swift:</p>
 <pre><code class="language-swift ignore">import Qrace
 
-let provider = try Provider(url: "http://localhost:8002", token: "my-app-token")
+let provider = try Provider(url: "http://localhost:8012/api/v1", token: "my-token")
 let backend = try await provider.getBackend("sim_2q")
 
 var circuit = try QuantumCircuit(2)
@@ -364,7 +364,7 @@ print(try await job.result().getCounts())
 circuit = Qrace::QuantumCircuit.new(2, 2)
 circuit.h(0).cx(0, 1).measure([0, 1], [0, 1])
 
-provider = Qrace::Provider.new('http://localhost:8002', token: 'my-app-token')
+provider = Qrace::Provider.new('http://localhost:8012/api/v1', token: 'my-token')
 backend = provider.get_backend('sim_2q')
 fitted = Qrace.transpile(circuit, backend.target)
 
@@ -375,7 +375,7 @@ job.result.get_counts.each { |bits, count| puts "#{bits}: #{count}" }
 <pre><code class="language-dart ignore">import 'package:qrace/qrace.dart';
 
 Future&lt;void&gt; main() async {
-  final provider = Provider('http://localhost:8002', token: 'my-app-token');
+  final provider = Provider('http://localhost:8012/api/v1', token: 'my-token');
   final backend = await provider.getBackend('sim_2q');
 
   final circuit = QuantumCircuit(2)

@@ -38,10 +38,10 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-d5a96b5e.js";
+            window.path_to_searchindex_js = "../../searchindex-b8d44328.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../../toc-c58c7cde.js"></script>
+        <script src="../../toc-dc0a4640.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -233,7 +233,7 @@ scripts/build-library.sh   # for the system this runs on
 }
 
 dependencies {
-    implementation("io.github.qrace-org:qrace-tuner:2027.1.0-rc.5")
+    implementation("io.github.qrace-org:qrace-tuner:2027.1.0-rc.6")
 }
 </code></pre>
 <p>Run a program with <code>--enable-native-access=ALL-UNNAMED</code>, or with <code>qrace.tuner</code> in its place where the package is a
@@ -276,7 +276,7 @@ Threads may share a session. A call waits for the one before it, but while a tun
 <tr><td><code>runNodes(nodes, onProgress)</code></td><td>Runs nodes in the order given, whatever they depend on.</td></tr>
 <tr><td><code>runNode(node)</code></td><td>Runs one node, calibrated or not, and gives its <code>NodeRun</code>.</td></tr>
 <tr><td><code>stop()</code></td><td>Asks a tune to stop before its next node, and a coupler’s node, of a tune or of <code>runNode</code>, before its next current. The call that runs it then throws an exception of the kind <code>STOPPED</code>.</td></tr>
-<tr><td><code>getDeviceState()</code></td><td>Gives what was found so far, to save with <code>toJson()</code> or start a later session from. <code>toCalibrationSeed()</code> writes it as the seed file that qrace-backend starts from.</td></tr>
+<tr><td><code>getDeviceState()</code></td><td>Gives what was found so far, to save with <code>toJson()</code> or start a later session from. <code>toCalibrationSeed()</code> writes it as the seed file that qrace-runner starts from.</td></tr>
 <tr><td><code>getDeviceFile()</code></td><td>Gives the calibrated gates as OpenPulse, for a program of qrace-control to include as <code>device.inc</code>.</td></tr>
 <tr><td><code>close()</code></td><td>Closes the connections. A tune is stopped, as by <code>stop()</code>, and they close as it ends.</td></tr>
 </tbody>

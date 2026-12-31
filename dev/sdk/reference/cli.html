@@ -38,10 +38,10 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-d5a96b5e.js";
+            window.path_to_searchindex_js = "../../searchindex-b8d44328.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../../toc-c58c7cde.js"></script>
+        <script src="../../toc-dc0a4640.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -181,8 +181,7 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="the-qrace-command"><a class="header" href="#the-qrace-command">The qrace command</a></h1>
-<p><code>qrace</code> draws, runs, fits to a device and formats an OpenQASM 3 program from a terminal. It also starts the other
-<a href="#components">components</a>.</p>
+<p><code>qrace</code> draws, runs, fits to a device and formats an OpenQASM 3 program from a terminal.</p>
 <p>The <a href="python.html">Python wheel</a> installs it, and so does Rust:</p>
 <pre><code class="language-bash">cargo install --path crates/interface/cli
 </code></pre>
@@ -315,15 +314,8 @@ where it has any between two statements.</p>
 </div>
 <p>Several files may be given. If one has a mistake, none is written, and each that has one is named. An OpenQASM 2 program is written back as OpenQASM 3.
 Lines end as on Linux and macOS, also where they ended as on Windows.</p>
-<h2 id="components"><a class="header" href="#components">Components</a></h2>
-<p>The other components of qrace are programs of their own, installed apart, which <code>qrace</code> starts by their names:</p>
-<pre><code class="language-bash">qrace backend start
-</code></pre>
-<p>runs <code>qrace-backend start</code>. The program is looked for beside <code>qrace</code> first and then on the <code>PATH</code>, and what it ends
-with is what <code>qrace</code> ends with. A program <code>qrace-lab</code> that you write is started by <code>qrace lab</code> in the same way.</p>
 <h2 id="help"><a class="header" href="#help">Help</a></h2>
-<p><code>qrace help run</code>, or <code>qrace run --help</code>, prints the options of a command with an example, and <code>qrace help backend</code>
-those of a component.</p>
+<p><code>qrace help run</code>, or <code>qrace run --help</code>, prints the options of a command with an example.</p>
 <p><code>qrace completions bash</code> prints a script that completes the commands as you type them. There is one for <code>zsh</code> and
 <code>fish</code> too:</p>
 <pre><code class="language-bash">source &lt;(qrace completions bash)

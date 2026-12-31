@@ -38,10 +38,10 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-d5a96b5e.js";
+            window.path_to_searchindex_js = "../../searchindex-b8d44328.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../../toc-c58c7cde.js"></script>
+        <script src="../../toc-dc0a4640.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -416,7 +416,7 @@ void main() {
 <pre><code class="language-dart ignore">import 'package:qrace/qrace.dart';
 
 Future&lt;void&gt; main() async {
-  final backend = await Provider('http://localhost:8002', token: 'my-app-token').getBackend('sim_2q');
+  final backend = await Provider('http://localhost:8012/api/v1', token: 'my-token').getBackend('sim_2q');
   final fitted = await transpile(circuit, await backend.target());
   final job = await backend.run(fitted.circuit, shots: 1000);
   print((await job.result()).getCounts());
@@ -428,14 +428,19 @@ Future&lt;void&gt; main() async {
 <tr><th></th><th></th></tr>
 </thead>
 <tbody>
-<tr><td><code>Provider(url, token: token)</code></td><td>The server, and the app token of an account on it</td></tr>
-<tr><td><code>Provider.withKey(url, client: client, keyFile: keyFile)</code></td><td><a href="provider.html#straight-to-a-backend">A backend itself</a>, with a private key it knows the public one of</td></tr>
-<tr><td><code>provider.forUser(user)</code></td><td>The same backend for one of your own users</td></tr>
+<tr><td><code>Provider(url, token: token)</code></td><td>The cloud, and a token from its page Tokens</td></tr>
+<tr><td><code>Provider.withKey(url, client: client, keyFile: keyFile)</code></td><td><a href="provider.html#straight-to-a-runner">A runner itself</a>, with a private key it knows the public one of</td></tr>
+<tr><td><code>provider.forUser(user)</code></td><td>The same runner for one of your own users</td></tr>
 <tr><td><code>provider.backends()</code>, <code>provider.getBackend(name)</code></td><td>The backends it knows, or the one of a name</td></tr>
 <tr><td><code>provider.job(jobId)</code></td><td>A job that was sent before</td></tr>
+<tr><td><code>provider.projects()</code>, <code>provider.requests()</code></td><td>Each <code>Project</code> <a href="provider.html#projects-and-their-time">with the time left</a>, and each <code>Request</code>, with the answer</td></tr>
+<tr><td><code>provider.createTimeRequest(projectId, qpuSeconds, reason)</code></td><td>Asks for more time, and gives the request’s id</td></tr>
 <tr><td><code>backend.name</code>, <code>version</code>, <code>description</code>, <code>numQubits</code>, <code>isOnline</code>, <code>isSimulator</code></td><td>What the server said of it</td></tr>
 <tr><td><code>backend.target()</code></td><td>Its gates and couplings, asked of the server</td></tr>
-<tr><td><code>backend.run(circuit, shots: 1024)</code>, <code>backend.runAll(circuits, shots: 1024)</code></td><td>Sends one circuit or several, as one <code>Job</code>, <a href="provider.html#shots-points-and-signals">measured</a> as <code>measLevel: MeasLevel.kerneled</code> and <code>measReturn: MeasReturnType.average</code> say</td></tr>
+<tr><td><code>backend.run(circuit, shots: 1024)</code>, <code>backend.runAll(circuits, shots: 1024)</code></td><td>Sends one circuit or several, as one <code>Job</code>, <a href="provider.html#shots-points-and-signals">measured</a> as <code>measLevel: MeasLevel.kerneled</code> and <code>measReturn: MeasReturnType.average</code> say. <code>projectId</code> is <a href="provider.html#projects-and-their-time">the project</a> whose time it takes</td></tr>
+<tr><td><code>backend.bookingRules()</code></td><td>A <code>BookingRules</code>: <a href="provider.html#bookings">what a booking may be</a></td></tr>
+<tr><td><code>backend.bookings()</code>, <code>backend.myBookings()</code></td><td>The bookings that have not ended, or your own, each a <code>Booking</code></td></tr>
+<tr><td><code>backend.createBooking(startsAt, endsAt)</code>, <code>backend.changeBooking(bookingId, startsAt, endsAt)</code>, <code>backend.cancelBooking(bookingId)</code></td><td>Books the backend and gives the booking’s id, moves the booking, or cancels it. The times are <code>DateTime</code>s</td></tr>
 <tr><td><code>job.jobId</code>, <code>job.status()</code></td><td>Its id, and how far it is: a <code>JobStatus</code></td></tr>
 <tr><td><code>job.wait(timeout: timeout)</code></td><td>The <code>JobStatus</code> once it has ended, or the <code>Duration</code> is over</td></tr>
 <tr><td><code>job.result()</code></td><td>Waits for its end, and gives a <code>JobResult</code></td></tr>

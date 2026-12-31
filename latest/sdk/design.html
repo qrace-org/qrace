@@ -38,10 +38,10 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-d5a96b5e.js";
+            window.path_to_searchindex_js = "../searchindex-b8d44328.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-c58c7cde.js"></script>
+        <script src="../toc-dc0a4640.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -186,7 +186,7 @@
 that exposes a C ABI, so any language that can call C can use it, and no Python runs at any point.</p>
 <p>It is for the programmer who does not work in Python. Qiskit has a C API, but one that builds and transpiles
 circuits only: it reads and writes no OpenQASM 3, draws nothing and simulates nothing.</p>
-<p>To run on hardware, a circuit is sent as a job to a server, whose backend runs it, as the tergite SDK does for Python.
+<p>To run on hardware, a circuit is sent as a job to a server, which has a chip run it.
 What is sent is the OpenQASM 3 the circuit is, and <a href="https://github.com/qrace-org/qrace/tree/main/qrace-control">qrace-control</a> turns
 it into what a controller plays. qrace knows no instrument.</p>
 <svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 760 300" width="760" height="300" role="img" aria-label="A circuit is built or read from OpenQASM 3. It is drawn, simulated, or fitted to a device and sent to a backend.">
@@ -201,7 +201,6 @@ it into what a controller plays. qrace knows no instrument.</p>
 .drawing .box{stroke:var(--line);stroke-width:1}
 .drawing .group{fill:var(--group);stroke:var(--edge)}
 .drawing .line{fill:none;stroke:var(--line);stroke-width:1.6}
-.drawing .dashed{stroke-dasharray:5 4}
 .drawing .tip{fill:var(--line)}
 .drawing .halo{stroke:var(--paper);stroke-width:5;paint-order:stroke;stroke-linejoin:round}
 .drawing .on-group{stroke:var(--group)}
@@ -253,7 +252,7 @@ noise.</li>
 <li><strong>Drawing</strong>: a circuit, and what a run counted, as text for a terminal and as SVG for a page. A circuit also
 as LaTeX for a paper.</li>
 <li><strong>Fitting a circuit to a device</strong>: its gates, and which qubits are coupled.</li>
-<li><strong>Sending circuits to a backend</strong> as jobs, through a <a href="https://github.com/tergite">Tergite</a> server, and reading
+<li><strong>Sending circuits to a backend</strong> as jobs, through a <a href="https://qrace-org.github.io/qrace-cloud/latest/">qrace-cloud</a> or its runner, and reading
 what they measured.</li>
 </ul>
 <p>It leaves out:</p>
@@ -268,7 +267,7 @@ chip.</li>
 <pre><code> your language ──► qrace: build, draw, simulate, fit to a device
                        │  a job: OpenQASM 3 text
                        ▼
-                   a server and its backend, qrace-backend, which has
+                   a cloud and its runner, qrace-runner, which has
                    qrace-control: compile, run on a cluster or its twin ──► bits ──► qrace: counts, drawings
 </code></pre>
 <p>A program on the computer that has the instruments can also <a href="running-on-hardware.html">give qrace-control the circuit</a>
@@ -306,6 +305,7 @@ rightmost character of a count’s key. A circuit that flips qubit 0 of two and 
 <li><strong>A gate is named as <code>stdgates.inc</code> names it</strong> where Qiskit’s name differs.</li>
 <li><strong>There are no primitives.</strong> A circuit is simulated by one function, and a backend runs circuits and counts what
 they measure. <code>Provider</code>, <code>Backend</code> and <code>Job</code> are named as Qiskit’s, and a provider is given the URL of any server.</li>
+<li><strong>A cloud’s projects, requests and bookings have the cloud’s names</strong>, as Qiskit has none for them.</li>
 <li><strong>A result has its points apart from its bits</strong>, <code>get_points</code> beside <code>get_memory</code>, where Qiskit’s <code>get_memory</code> gives
 either. They are listed by the measured bit and then by the shot, so that those of one qubit are together.</li>
 <li><strong><code>u</code> is OpenQASM’s <code>U</code></strong>, which has a phase of half its first angle more than Qiskit’s. No measurement
@@ -413,7 +413,7 @@ something needs it:</p>
 <p>Of these users see <code>evaluator</code> by its name, and of the others what <code>lib.rs</code> shows. The simulator, the transpiler and
 the diagrams call circuits, and not one another. The remote part calls circuits, and has the counts of a simulation
 and the target of the transpiler, so that what a backend measured and what it is are the same types.</p>
-<p>The features <code>control</code>, <code>twin</code>, <code>tuner</code> and <code>cloud</code> add the crates of the other components as modules of the same
+<p>The features <code>control</code>, <code>twin</code> and <code>tuner</code> add the crates of the other components as modules of the same
 names, so that one crate has all of qrace. None is on by default.</p>
 <p>From qrace-control it uses the parser (<code>qasm</code>), the matrices and decompositions of gates (<code>gates</code>), the datasets
 (<code>dataset</code>) and the error type. The transpiler also uses its reader of device configurations (<code>schedule</code>), so that
@@ -443,12 +443,11 @@ Python, C++, R, Go, Dart, Swift and Ruby. Kotlin and Scala use the Java package,
 <h2 id="behaviour-as-a-library"><a class="header" href="#behaviour-as-a-library">Behaviour as a library</a></h2>
 <ul>
 <li><strong>Calls block.</strong> A long simulation is the caller’s to put on a thread.</li>
-<li><strong>Only a provider uses the network</strong>, and only with the server it is given and the backend that server names, through
-the proxy that the environment names, if any. It follows no redirect. The backend is sent the token of the job, and
-never that of the account. No token or key is printed.</li>
-<li><strong>A key signs and is never sent.</strong> A provider of a backend itself signs each request with the caller’s private key, as
-qrace-backend’s <code>docs/auth.md</code> says. The key stays in the library, so a frontend written in any language can
-leave the signing to it.</li>
+<li><strong>Only a provider uses the network</strong>, and only with the server it is given, through the proxy that the environment names,
+if any. It follows no redirect. No token or key is printed.</li>
+<li><strong>A key signs and is never sent.</strong> A provider of a runner itself signs each request with the caller’s private key, as
+<a href="https://qrace-org.github.io/qrace-cloud/latest/runner/auth.html">qrace-runner</a> wants it. The key stays
+in the library, so a server written in any language can leave the signing to it.</li>
 <li><strong>A circuit is changed by one thread at a time</strong>, and read by any number of them while none changes it. Simulating
 holds no state between calls.</li>
 <li><strong>Errors are one type</strong>, qrace-control’s: a kind, a message, and the line and column of what a program is refused
@@ -487,7 +486,7 @@ place where speed comes first.</li>
 
                     <nav class="nav-wrapper" aria-label="Page navigation">
                         <!-- Mobile navigation buttons -->
-                            <a rel="prev" href="../moving-from-tergite-backend.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                            <a rel="prev" href="../languages.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
                                 <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                             </a>
 
@@ -501,7 +500,7 @@ place where speed comes first.</li>
             </div>
 
             <nav class="nav-wide-wrapper" aria-label="Page navigation">
-                    <a rel="prev" href="../moving-from-tergite-backend.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                    <a rel="prev" href="../languages.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
                         <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                     </a>
 

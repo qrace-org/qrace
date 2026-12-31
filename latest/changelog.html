@@ -38,10 +38,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-d5a96b5e.js";
+            window.path_to_searchindex_js = "searchindex-b8d44328.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c58c7cde.js"></script>
+        <script src="toc-dc0a4640.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -184,58 +184,36 @@
 <p>All notable changes to qrace are listed here. The format follows <a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>,
 and versions are <code>{year}.{month}.{patch}</code>. An entry starts with the component it is about.</p>
 <h2 id="unreleased"><a class="header" href="#unreleased">[Unreleased]</a></h2>
-<p>The first release, 2027.1.0.</p>
+<p>The first release, 2027.1.0. Its candidates up to rc.5 had the servers <code>qrace-backend</code> and <code>qrace-cloud</code> too, which are now the
+application <a href="https://github.com/qrace-org/qrace-cloud">qrace-cloud</a>.</p>
 <h3 id="added"><a class="header" href="#added">Added</a></h3>
 <ul>
 <li><strong>qrace-sdk</strong> builds circuits with Qiskit’s names, reads and writes OpenQASM 3, reads OpenQASM 2, and draws circuits as
 text, SVG or LaTeX.</li>
 <li><strong>qrace-sdk</strong> simulates circuits exactly or with noise, computes states, observables and gradients, and has ready-made
 circuits for search, phase estimation and arithmetic.</li>
-<li><strong>qrace-sdk</strong> fits a circuit to a device and sends it to a backend as a job, with a token of tergite-frontend or with a
-key of one’s own.</li>
+<li><strong>qrace-sdk</strong> fits a circuit to a device and sends it to a backend as a job, with a token of a <code>qrace-cloud</code> or with a key
+that a <code>qrace-runner</code> knows.</li>
+<li><strong>qrace-sdk</strong> lists one’s projects of a <code>qrace-cloud</code> with the time left, asks for more of it, books chips, and runs a job on the
+time of a project that it names.</li>
 <li><strong>qrace-sdk</strong> gives a job’s counts, the bits of each shot, points in the IQ plane or the raw signal, by Qiskit’s
 measurement levels, and saves and reads all that the backend kept of the job.</li>
 <li><strong>qrace-control</strong> compiles OpenQASM 3 with OpenPulse for Qblox clusters, runs it and works out its outputs, and sets the
 currents and voltages of Qblox SPI racks.</li>
 <li><strong>qrace-control</strong>: <code>qrace-twin</code> simulates a chip behind emulated instruments, so that all of qrace runs without hardware.</li>
 <li><strong>qrace-tuner</strong> calibrates qubits, readout and couplers up to a CZ gate, from rough values, and writes the seed file that
-<code>qrace-backend</code> starts from.</li>
-<li><strong>qrace-backend</strong> runs jobs on one or more devices with bookings, a queue and recalibration on a schedule or by recipe,
-for tergite-frontend or for clients with registered keys.</li>
-<li><strong>qrace-backend</strong> runs jobs at <code>meas_level</code> 0, 1 and 2, and keeps all that a job measured in a <code>.npz</code> file, which numpy
-opens.</li>
-<li><strong>qrace-backend</strong> says what is wrong with circuits before there is a job of them, at <code>POST /jobs/check</code>.</li>
-<li><strong>qrace-cloud</strong> puts many chips behind one interface on the internet, for people who sign in with their organization: with
-projects, time on the chips, bookings, requests and notices, over a documented HTTP API. The backends connect to it, and open
-no port.</li>
+<code>qrace-runner</code> starts from.</li>
 <li><strong>qrace-sdk</strong> says in the message of a refused job which circuit is at fault, and in which line and column.</li>
 <li><strong>qrace-control</strong> says in which line and column of a program that it compiles a gate is on two qubits that the device does not join.</li>
-<li><strong>qrace-backend</strong> gives the line and the column of an unknown gate, wrong parameters, a wrong qubit or an uncoupled pair, and
-not of faults of syntax alone.</li>
-<li><strong>qrace-cloud</strong> says which of one’s circuits a chip would not run, in which line and why, before there is a job of them.</li>
-<li><strong>qrace-cloud</strong> leads someone whose sign-in failed back to the sign-in page, with the reason, if it serves web pages.</li>
-<li><strong>qrace-cloud</strong> tells the open pages of a project’s members when its name, its time or its members change.</li>
-<li><strong>qrace-cloud</strong> says in the list of jobs how many circuits and shots each has, and the name of its first circuit.</li>
-<li><strong>qrace-cloud</strong> says of each chip how many jobs wait for it.</li>
-<li><strong>qrace-cloud</strong> tells open pages when a booking is made or cancelled, and lists the booking that is running now among those
-from now on.</li>
-<li><strong>qrace-cloud</strong>: <code>qrace cloud sign-in</code> prints an address that signs a browser in without a provider, for trying the pages on
-one’s own computer.</li>
-<li><strong>qrace-cloud</strong> tells whoever has the id of a project its name, so that they see what they ask to join.</li>
-<li><strong>qrace-cloud</strong> tells the longest life of a token at <code>/api/v1/token-rules</code>, before one is asked for.</li>
-<li><strong>qrace-cloud</strong> describes <code>qubit_ids</code> and the values of a calibration in its OpenAPI description.</li>
-<li><strong>qrace-cloud</strong> takes jobs only for chips that are online, and says of another that it is not available now.</li>
 <li>All libraries work in Python, JavaScript and TypeScript, Java, C#, C++, Go, R, Swift, Dart, Ruby, Rust and C, with
 <a href="languages.html">the same capabilities</a>.</li>
-<li>The command <code>qrace</code> draws, runs and formats circuits and starts the other components, with help, a manual and
-completions for bash, zsh and fish.</li>
-<li>Python: <code>pip install "qrace[all]"</code> installs everything, and <code>qrace[control]</code>, <code>qrace[tuner]</code>, <code>qrace[backend]</code> and
-<code>qrace[cloud]</code> a part.</li>
+<li>The command <code>qrace</code> draws, runs, fits and formats circuits, with help, a manual and completions for bash, zsh and fish.</li>
+<li>Python: <code>pip install "qrace[all]"</code> installs everything, and <code>qrace[control]</code> and <code>qrace[tuner]</code> a part.</li>
 <li>Rust: the crate <code>qrace</code> is the SDK, and its features <code>control</code>, <code>twin</code> and <code>tuner</code> add the other libraries. <code>qrace-control</code>,
 <code>qrace-twin</code> and <code>qrace-tuner</code> are also crates of their own.</li>
 <li>Go: <code>go get github.com/qrace-org/qrace-go</code> fetches all components, as one module.</li>
-<li><a href="installing.html">Packages of every language</a>, and installers of <code>qrace-backend</code> and <code>qrace-cloud</code>, for Linux with glibc 2.34 or
-later on x86_64 and arm64, and for macOS on Apple silicon (R: Linux only).</li>
+<li><a href="installing.html">Packages of every language</a>, for Linux with glibc 2.34 or later on x86_64 and arm64, and for
+macOS on Apple silicon (R: Linux only).</li>
 </ul>
 
                     </main>

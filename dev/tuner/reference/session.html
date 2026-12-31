@@ -38,10 +38,10 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-d5a96b5e.js";
+            window.path_to_searchindex_js = "../../searchindex-b8d44328.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../../toc-c58c7cde.js"></script>
+        <script src="../../toc-dc0a4640.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -467,7 +467,7 @@ together.</p>
 measured, gets the status <code>not_calibrated</code> and keeps the values it had.</li>
 <li>The state changes only once the run’s folder is written: a run that cannot write it changes nothing.</li>
 <li><code>DeviceState::from_json</code>, <code>parse</code> and <code>read</code> read a <code>results.json</code>, for the <code>start</code> of a later session.</li>
-<li><code>to_calibration_seed()</code> writes it as <code>calibration.seed.toml</code>, which qrace-backend starts from: each qubit’s pulse and
+<li><code>to_calibration_seed()</code> writes it as <code>calibration.seed.toml</code>, which qrace-runner starts from: each qubit’s pulse and
 readout, the line that tells its states apart, and each coupler’s CZ. Qubits are to be named <code>q</code> and a number, and
 couplers are numbered from 0 by name: give them the ids of the backend’s <code>coupling_dict</code>, if they differ there.</li>
 </ul>

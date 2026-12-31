@@ -38,10 +38,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-d5a96b5e.js";
+            window.path_to_searchindex_js = "searchindex-b8d44328.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c58c7cde.js"></script>
+        <script src="toc-dc0a4640.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -203,8 +203,7 @@ that language does: exceptions in Java, promises in JavaScript, errors as values
 </tbody>
 </table>
 </div>
-<p><code>qrace-cloud</code> has <a href="cloud/languages.html">a page for all languages</a>, as its packages do the same in each.</p>
-<p>Rust itself has the crate <code>qrace</code>, whose features <code>control</code>, <code>twin</code>, <code>tuner</code> and <code>cloud</code> bring in the other libraries.</p>
+<p>Rust itself has the crate <code>qrace</code>, whose features <code>control</code>, <code>twin</code> and <code>tuner</code> bring in the other libraries.</p>
 <!-- Written by tools/check_capabilities.py from capabilities.toml: do not change it here. -->
 <p>Each of the ten languages does all of the following, and a test in each language shows it.</p>
 <h2 id="qrace-sdk-circuits"><a class="header" href="#qrace-sdk-circuits">qrace-sdk: circuits</a></h2>
@@ -232,6 +231,11 @@ that language does: exceptions in Java, promises in JavaScript, errors as values
 <li>Get the points in the IQ plane that a job measured</li>
 <li>Get the raw signal that a job measured</li>
 <li>Save all that a job measured to a file, and read it</li>
+<li>Book a chip of a cloud, and move or cancel the booking</li>
+<li>See what a chip allows in a booking</li>
+<li>See one’s projects, with the time that is left</li>
+<li>Ask for more time, and read the answer</li>
+<li>Run a job on the time of a project</li>
 <li>Send jobs with a key of one’s own</li>
 </ul>
 <h2 id="qrace-control-and-qrace-twin-pulses"><a class="header" href="#qrace-control-and-qrace-twin-pulses">qrace-control and qrace-twin: pulses</a></h2>
@@ -250,20 +254,10 @@ that language does: exceptions in Java, promises in JavaScript, errors as values
 <h2 id="qrace-tuner-calibration"><a class="header" href="#qrace-tuner-calibration">qrace-tuner: calibration</a></h2>
 <ul>
 <li>Tune a qubit, and follow each step as it runs</li>
-<li>Tune the CZ gate of two qubits, and write the seed file that qrace-backend starts from</li>
+<li>Tune the CZ gate of two qubits, and write the seed file that qrace-runner starts from</li>
 <li>Run chosen steps in a chosen order</li>
 <li>Go on from what an earlier session found</li>
 <li>Analyse a recorded dataset without an instrument</li>
-</ul>
-<h2 id="qrace-cloud-devices-shared-over-the-internet"><a class="header" href="#qrace-cloud-devices-shared-over-the-internet">qrace-cloud: devices shared over the internet</a></h2>
-<ul>
-<li>Ask a cloud for anything that its API does</li>
-<li>Have a device check circuits before there is a job of them</li>
-<li>Write what a cloud gives into a file, such as all that a job measured</li>
-<li>Say what a cloud refuses, and why</li>
-<li>List what a cloud can be asked</li>
-<li>Start a cloud of one’s own, and stop it</li>
-<li>Make a token for someone without a login</li>
 </ul>
 
                     </main>
@@ -274,7 +268,7 @@ that language does: exceptions in Java, promises in JavaScript, errors as values
                                 <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                             </a>
 
-                            <a rel="next prefetch" href="moving-from-tergite-backend.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                            <a rel="next prefetch" href="sdk/design.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
                                 <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
                             </a>
 
@@ -288,7 +282,7 @@ that language does: exceptions in Java, promises in JavaScript, errors as values
                         <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                     </a>
 
-                    <a rel="next prefetch" href="moving-from-tergite-backend.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                    <a rel="next prefetch" href="sdk/design.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
                         <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
                     </a>
             </nav>

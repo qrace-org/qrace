@@ -38,10 +38,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-d5a96b5e.js";
+            window.path_to_searchindex_js = "searchindex-b8d44328.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c58c7cde.js"></script>
+        <script src="toc-dc0a4640.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -183,8 +183,7 @@
                         <h1 id="roadmap"><a class="header" href="#roadmap">Roadmap</a></h1>
 <p>What is left to do in all of qrace. The commit that finishes an item deletes it here, and one that finds or leaves a gap adds
 it. How the parts work today is in the design of each: <a href="sdk/design.html">SDK</a>,
-<a href="control/design.html">control</a>, <a href="tuner/design.html">tuner</a>,
-<a href="backend/design.html">backend</a>.</p>
+<a href="control/design.html">control</a>, <a href="tuner/design.html">tuner</a>.</p>
 <h2 id="where-the-packages-stand"><a class="header" href="#where-the-packages-stand">Where the packages stand</a></h2>
 <div class="table-wrapper">
 <table>
@@ -203,7 +202,6 @@ it. How the parts work today is in the design of each: <a href="sdk/design.html"
 <ul>
 <li>The packages of each language on its registry, after the first release. Python’s are on PyPI, and
 <a href="contributing/index.html#registries-of-the-other-languages">the others’ wait for their accounts</a>.</li>
-<li>A certificate of Apple’s, without which macOS refuses the backend’s installer until its user allows it.</li>
 </ul>
 <h2 id="2-the-languages-and-their-packages"><a class="header" href="#2-the-languages-and-their-packages">2. The languages and their packages</a></h2>
 <ul>
@@ -224,16 +222,6 @@ it. How the parts work today is in the design of each: <a href="sdk/design.html"
 <li>Integers of more than 64 bits.</li>
 <li>A result that takes a server more than 30 seconds to begin to send is given up on, however large it is.</li>
 </ul>
-<h2 id="4-the-cloud"><a class="header" href="#4-the-cloud">4. The cloud</a></h2>
-<ul>
-<li><code>qrace-ui</code>, its web pages, as a project of their own on its public API. Until then people sign in and make their tokens with
-a program or <code>curl</code>.</li>
-<li>Lists of more than 200 entries in one answer.</li>
-<li>The number of members in the list of projects.</li>
-<li>A cloud is one process. Several would share the links of the backends, over the database or a queue.</li>
-<li>A backend whose laboratory chooses what its cloud may do: administer the device or not, send pulses or not.</li>
-<li>Callbacks in every language, for what happens in a cloud of one’s own, as <code>CloudServer</code> starts.</li>
-</ul>
 <h2 id="later"><a class="header" href="#later">Later</a></h2>
 <h3 id="the-system"><a class="header" href="#the-system">The system</a></h3>
 <ul>
@@ -248,7 +236,7 @@ a program or <code>curl</code>.</li>
 <li>An SVG drawing with a colour for each kind of gate, folded to the width of a page.</li>
 <li>Several runs side by side in one histogram, and probabilities in place of counts.</li>
 <li>Julia, MATLAB, PHP, Perl, Fortran and OCaml, each when someone needs it.</li>
-<li>Simulators on a GPU and by tensor networks, error mitigation, QIR, and the servers of others than tergite.</li>
+<li>Simulators on a GPU and by tensor networks, error mitigation, QIR, and the servers of others.</li>
 </ul>
 <h3 id="the-control-library-and-the-twin"><a class="header" href="#the-control-library-and-the-twin">The control library and the twin</a></h3>
 <ul>
@@ -264,11 +252,6 @@ conditional, and a loop in a conditional.</li>
 <code>ramsey_correction</code> takes 185 s at 1024 shots and 37 s at 200.</li>
 <li>Other controllers with a published protocol and no private package. QICK fits, through a server on the board. Presto would
 if IMP published its protocol. Tabor Proteus does not: it has no phase or frequency set per pulse.</li>
-</ul>
-<h3 id="the-backend"><a class="header" href="#the-backend">The backend</a></h3>
-<ul>
-<li>A delay or a barrier on a frame that is not calibrated leaves no operation, and the control library takes its name for a
-qubit’s, so the backend converts such a circuit twice to have the pulse limits refuse it.</li>
 </ul>
 <h3 id="the-tuner"><a class="header" href="#the-tuner">The tuner</a></h3>
 <ul>
@@ -288,7 +271,7 @@ one in 3000 swept over ±3 mA, and one in 200 over ±1.5 mA. Where its junctions
 
                     <nav class="nav-wrapper" aria-label="Page navigation">
                         <!-- Mobile navigation buttons -->
-                            <a rel="prev" href="cloud/languages.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                            <a rel="prev" href="tuner/nodes/cz.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
                                 <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                             </a>
 
@@ -302,7 +285,7 @@ one in 3000 swept over ±3 mA, and one in 200 over ±1.5 mA. Where its junctions
             </div>
 
             <nav class="nav-wide-wrapper" aria-label="Page navigation">
-                    <a rel="prev" href="cloud/languages.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                    <a rel="prev" href="tuner/nodes/cz.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
                         <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                     </a>
 

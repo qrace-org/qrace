@@ -38,10 +38,10 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-d5a96b5e.js";
+            window.path_to_searchindex_js = "../../searchindex-b8d44328.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../../toc-c58c7cde.js"></script>
+        <script src="../../toc-dc0a4640.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -251,7 +251,7 @@ says.</p>
 <tr><th>Name</th><th>Is</th></tr>
 </thead>
 <tbody>
-<tr><td><code>DeviceConfig</code>, <code>NodeConfig</code>, <code>SpiConfig</code>, <code>DeviceState</code></td><td>tergite-tuner’s <code>device_config.toml</code>, <code>node_config.toml</code>, <code>spi_config.toml</code> and <code>results.json</code>, frozen. Each is read with <code>from_toml(text)</code>, <code>from_json(text)</code>, <code>from_dict(mapping)</code> or <code>from_file(path)</code>, by its extension, and written with <code>to_dict()</code> and <code>to_json()</code>; two are equal if what they hold is, and they pickle. <code>DeviceState.to_calibration_seed()</code> gives the seed file that qrace-backend starts from.</td></tr>
+<tr><td><code>DeviceConfig</code>, <code>NodeConfig</code>, <code>SpiConfig</code>, <code>DeviceState</code></td><td>tergite-tuner’s <code>device_config.toml</code>, <code>node_config.toml</code>, <code>spi_config.toml</code> and <code>results.json</code>, frozen. Each is read with <code>from_toml(text)</code>, <code>from_json(text)</code>, <code>from_dict(mapping)</code> or <code>from_file(path)</code>, by its extension, and written with <code>to_dict()</code> and <code>to_json()</code>; two are equal if what they hold is, and they pickle. <code>DeviceState.to_calibration_seed()</code> gives the seed file that qrace-runner starts from.</td></tr>
 <tr><td><code>DeviceState.transmons</code>, <code>.couplers</code>, <code>.statuses</code></td><td>Each qubit’s and coupler’s values, and each element’s <code>Status</code> by node.</td></tr>
 <tr><td><code>Session.open(*, qubits, device_config, hardware_config, clusters, ...)</code></td><td>Opens a session. The arguments are the fields of <a href="c-abi.html#the-sessions-configuration">the session’s configuration</a>: the documents above, qrace-control’s <code>HardwareConfig</code>, names, a <code>start</code> <code>DeviceState</code>, an <code>output</code> path; <code>timeout</code> is in seconds.</td></tr>
 <tr><td><code>Session.tune(target, on_progress=None)</code></td><td>Runs <code>target</code> and the nodes before it: each node’s <code>NodeRun</code>, by name, in the order they ran.</td></tr>
@@ -337,7 +337,7 @@ fmt.Println(state.Statuses()["q06"]["rabi_oscillations"] == tuner.Calibrated)
 <tr><th>Name</th><th>Is</th></tr>
 </thead>
 <tbody>
-<tr><td><code>DeviceConfig</code>, <code>NodeConfig</code>, <code>SPIConfig</code>, <code>DeviceState</code></td><td>The documents, held by the library, which checked them as they were made: <code>ParseX(text, format)</code> and <code>ReadX(path)</code> by its extension. They cannot change; <code>JSON()</code> and <code>MarshalJSON</code> write them, and <code>DeviceState.CalibrationSeed()</code> the seed file that qrace-backend starts from. A zero value is none, which <code>Open</code> refuses where one is needed.</td></tr>
+<tr><td><code>DeviceConfig</code>, <code>NodeConfig</code>, <code>SPIConfig</code>, <code>DeviceState</code></td><td>The documents, held by the library, which checked them as they were made: <code>ParseX(text, format)</code> and <code>ReadX(path)</code> by its extension. They cannot change; <code>JSON()</code> and <code>MarshalJSON</code> write them, and <code>DeviceState.CalibrationSeed()</code> the seed file that qrace-runner starts from. A zero value is none, which <code>Open</code> refuses where one is needed.</td></tr>
 <tr><td><code>(DeviceState).Transmons()</code>, <code>Couplers()</code>, <code>Statuses()</code></td><td>Each qubit’s and coupler’s values, and each element’s <code>Status</code> by node, <code>Calibrated</code> or <code>NotCalibrated</code>.</td></tr>
 <tr><td><code>Open(Config)</code></td><td>Opens a session. <code>Config</code>’s fields are those of <a href="c-abi.html#the-sessions-configuration">the session’s configuration</a>; <code>Timeout</code> is a <code>time.Duration</code>.</td></tr>
 <tr><td><code>(*Session).Tune(target, onProgress)</code></td><td>Runs <code>target</code> and the nodes before it: each node’s <code>*Run</code>, in the order they ran. On failure, those that ended before it.</td></tr>

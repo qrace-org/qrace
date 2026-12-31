@@ -38,10 +38,10 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-d5a96b5e.js";
+            window.path_to_searchindex_js = "../../searchindex-b8d44328.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../../toc-c58c7cde.js"></script>
+        <script src="../../toc-dc0a4640.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -443,7 +443,7 @@ foreach (var (bits, count) in Counts.FromShots(circuit, measured))
 <p>A <a href="provider.html">backend</a> is a quantum computer that takes circuits as jobs, through a server at any address:</p>
 <pre><code class="language-csharp ignore">using Qrace;
 
-using var provider = new Provider("http://localhost:8002", "my-app-token");
+using var provider = new Provider("http://localhost:8012/api/v1", "my-token");
 using var backend = provider.GetBackend("sim_2q");
 using var target = backend.Target();
 var fitted = Transpiler.Transpile(circuit, target);
@@ -459,14 +459,19 @@ foreach (var (bits, count) in job.Result().GetCounts())
 <tr><th></th><th></th></tr>
 </thead>
 <tbody>
-<tr><td><code>new Provider(url, token)</code></td><td>The server, and the app token of an account on it</td></tr>
-<tr><td><code>Provider.WithKey(url, client, keyFile)</code></td><td><a href="provider.html#straight-to-a-backend">A backend itself</a>, with a private key it knows the public one of</td></tr>
-<tr><td><code>provider.ForUser(user)</code></td><td>The same backend for one of your own users</td></tr>
+<tr><td><code>new Provider(url, token)</code></td><td>The cloud, and a token from its page Tokens</td></tr>
+<tr><td><code>Provider.WithKey(url, client, keyFile)</code></td><td><a href="provider.html#straight-to-a-runner">A runner itself</a>, with a private key it knows the public one of</td></tr>
+<tr><td><code>provider.ForUser(user)</code></td><td>The same runner for one of your own users</td></tr>
 <tr><td><code>provider.Backends()</code>, <code>provider.GetBackend(name)</code></td><td>The backends it knows, or the one of a name</td></tr>
 <tr><td><code>provider.Job(jobId)</code></td><td>A job that was sent before</td></tr>
+<tr><td><code>provider.Projects()</code>, <code>provider.Requests()</code></td><td>Each <code>Project</code> <a href="provider.html#projects-and-their-time">with the time left</a>, and each <code>Request</code>, with the answer</td></tr>
+<tr><td><code>provider.CreateTimeRequest(projectId, qpuSeconds, reason)</code></td><td>Asks for more time, and gives the request’s id</td></tr>
 <tr><td><code>backend.Name</code>, <code>Version</code>, <code>Description</code>, <code>NumQubits</code>, <code>IsOnline</code>, <code>IsSimulator</code></td><td>What the server said of it</td></tr>
 <tr><td><code>backend.Target()</code></td><td>Its gates and couplings, asked of the server</td></tr>
-<tr><td><code>backend.Run(circuits, options)</code></td><td>Sends one circuit or several, as one <code>Job</code>, <a href="provider.html#shots-points-and-signals">measured</a> as the <code>MeasLevel</code> and <code>MeasReturn</code> of the <code>RunOptions</code> say</td></tr>
+<tr><td><code>backend.Run(circuits, options)</code></td><td>Sends one circuit or several, as one <code>Job</code>, <a href="provider.html#shots-points-and-signals">measured</a> as the <code>MeasLevel</code> and <code>MeasReturn</code> of the <code>RunOptions</code> say. The <code>ProjectId</code> is <a href="provider.html#projects-and-their-time">the project</a> whose time it takes</td></tr>
+<tr><td><code>backend.BookingRules()</code></td><td>A <code>BookingRules</code>: <a href="provider.html#bookings">what a booking may be</a></td></tr>
+<tr><td><code>backend.Bookings()</code>, <code>backend.MyBookings()</code></td><td>The bookings that have not ended, or your own, each a <code>Booking</code></td></tr>
+<tr><td><code>backend.CreateBooking(startsAt, endsAt)</code>, <code>backend.ChangeBooking(bookingId, startsAt, endsAt)</code>, <code>backend.CancelBooking(bookingId)</code></td><td>Books the backend and gives the booking’s id, moves the booking, or cancels it. The times are <code>DateTimeOffset</code>s</td></tr>
 <tr><td><code>job.JobId</code>, <code>job.Status()</code></td><td>Its id, and how far it is: a <code>JobStatus</code></td></tr>
 <tr><td><code>job.Wait(timeout, cancellationToken)</code></td><td>The <code>JobStatus</code> once it has ended, or the <code>TimeSpan</code> is over</td></tr>
 <tr><td><code>job.Result(cancellationToken)</code></td><td>Waits for its end, and gives a <code>JobResult</code></td></tr>

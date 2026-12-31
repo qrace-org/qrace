@@ -38,10 +38,10 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-d5a96b5e.js";
+            window.path_to_searchindex_js = "../../searchindex-b8d44328.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../../toc-c58c7cde.js"></script>
+        <script src="../../toc-dc0a4640.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -181,15 +181,14 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="running-on-a-backend"><a class="header" href="#running-on-a-backend">Running on a backend</a></h1>
-<p>A backend is a quantum computer, or a simulator of one, that takes jobs through a server. The server is
-<a href="https://github.com/tergite/tergite-frontend">tergite-frontend</a>’s API, which knows the backends and who may use them,
-and each backend is a tergite-backend or a qrace-backend. qrace sends them jobs as the
-<a href="https://github.com/tergite/tergite">tergite SDK</a> does for a circuit of Qiskit.</p>
+<p>A backend is a quantum computer, or a simulator of one, that takes jobs through a server. The server is a
+<a href="https://qrace-org.github.io/qrace-cloud/latest/">qrace-cloud</a>, which knows some backends and who may use them, or
+<a href="#straight-to-a-runner">a qrace-runner</a>, which has the backend itself.</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
 </span>use qrace::{Provider, RunOptions, TranspileOptions, transpile};
 
-let provider = Provider::new("http://localhost:8002", Some(token))?;
+let provider = Provider::new("https://cloud.example.com/api/v1", token)?;
 let backend = provider.get_backend("sim_2q")?;
 
 let fitted = transpile(&amp;circuit, &amp;backend.target()?, &amp;TranspileOptions::default())?;
@@ -200,33 +199,30 @@ println!("{:?}", job.result()?.counts[0]);
 <span class="boring">}</span></code></pre>
 <p><code>crates/interface/rust/examples/run_on_backend.rs</code> is a whole program, and
 <a href="../running-on-a-backend.html">each language</a> has one too.</p>
-<h2 id="the-server"><a class="header" href="#the-server">The server</a></h2>
-<p><code>Provider::new(url, token)</code> takes the address of the server, wherever it is:</p>
+<h2 id="the-cloud"><a class="header" href="#the-cloud">The cloud</a></h2>
+<p><code>Provider::new(url, token)</code> takes the address of the cloud’s API, wherever it is:</p>
 <div class="table-wrapper">
 <table>
 <thead>
-<tr><th>The server is</th><th>URL</th></tr>
+<tr><th>The cloud is</th><th>URL</th></tr>
 </thead>
 <tbody>
-<tr><td>On the internet</td><td><code>https://api.example.com</code></td></tr>
-<tr><td>On another computer of the network</td><td><code>http://192.168.1.20:8002</code></td></tr>
-<tr><td>On this computer</td><td><code>http://localhost:8002</code></td></tr>
+<tr><td>On the internet</td><td><code>https://cloud.example.com/api/v1</code></td></tr>
+<tr><td>On another computer of the network</td><td><code>http://192.168.1.20:8012/api/v1</code></td></tr>
+<tr><td>On this computer</td><td><code>http://localhost:8012/api/v1</code></td></tr>
 </tbody>
 </table>
 </div>
 <ul>
-<li><strong>The token</strong> is the app token that the server’s dashboard gives an account. One that asks for none is given none.</li>
-<li><strong>Use <code>https</code></strong> for a server that is not on this computer: with <code>http</code>, anyone on the way can read the token. The
+<li><strong>The token</strong> is one that you make on the cloud’s page Tokens, for one of your projects. Its jobs take the time of that
+project. A token that is for no project is needed to <a href="#projects-and-their-time">see projects and ask for time</a>, and to
+<a href="#bookings">book</a>. Its jobs must name <a href="#jobs">a <code>project_id</code></a>.</li>
+<li><strong>Use <code>https</code></strong> for a cloud that is not on this computer: with <code>http</code>, anyone on the way can read the token. The
 certificates that the operating system trusts are trusted here.</li>
-<li><strong>The backend is reached too.</strong> The server says where a job is to be sent, which is the URL that the backend
-told it. A backend that calls itself <code>http://localhost:8010</code> can only be sent jobs from its own computer: its
-settings must name an address that yours can reach.</li>
-<li><strong>The frontend and the backend both run</strong>, also when all is on one computer: the backend takes a job only with the
-token that the server asked it for. Without a frontend, a program needs <a href="#straight-to-a-backend">a key</a>.</li>
 </ul>
-<h2 id="straight-to-a-backend"><a class="header" href="#straight-to-a-backend">Straight to a backend</a></h2>
-<p>A backend also takes jobs from a program whose public key its admin has registered, with no frontend in between. A key
-is to a backend what an API key is to a web service, except that it is never sent: each request is signed with it.</p>
+<h2 id="straight-to-a-runner"><a class="header" href="#straight-to-a-runner">Straight to a runner</a></h2>
+<p>A runner also takes jobs from a program whose public key its admin has registered, with no cloud in between. A key
+is to a runner what an API key is to a web service, except that it is never sent: each request is signed with it.</p>
 <pre><code class="language-rust ignore">let provider = Provider::with_key("http://192.168.1.20:8010", "lab-laptop", "lab-laptop.key")?;</code></pre>
 <ol>
 <li>
@@ -236,27 +232,27 @@ openssl pkey -in lab-laptop.key -pubout -out lab-laptop.pem
 </code></pre>
 </li>
 <li>
-<p>The admin registers <code>lab-laptop.pem</code> under a name, as “Registered clients” of qrace-backend’s <code>docs/auth.md</code>
+<p>The admin registers <code>lab-laptop.pem</code> under a name, as <a href="https://qrace-org.github.io/qrace-cloud/latest/runner/auth.html#registered-clients">“Registered clients”</a>
 says, with the networks it may be used from and the day it expires.</p>
 </li>
 <li>
-<p>Give <code>Provider::with_key</code> the URL of the backend, that name and the file of the private key. The rest is as with a
-frontend: the same <code>Backend</code> and <code>Job</code>.</p>
+<p>Give <code>Provider::with_key</code> the URL of the runner, that name and the file of the private key. The rest is as with a
+cloud: the same <code>Backend</code> and <code>Job</code>.</p>
 </li>
 </ol>
 <ul>
-<li><strong><code>provider.for_user(user)</code></strong> is the same backend asked for one of your own users, whose jobs no other user sees. With
-it a server sends jobs for the people who use it, as a frontend does. Check who they are first: the backend takes your
-word for it. A user is named with letters, digits and any of <code>-_.@</code>.</li>
+<li><strong><code>provider.for_user(user)</code></strong> is the same runner asked for one of your own users, whose jobs no other user sees. With
+it a server sends jobs for the people who use it. Check who they are first: the runner takes your word for it. A
+user is named with letters, digits and any of <code>-_.@</code>.</li>
 <li><strong>Keep the private key to yourself</strong>: readable by its owner only, out of version control, and one for each program at
-each backend. A key that every user of the computer can read is refused. The admin cuts one off by taking it out of
-the backend’s file.</li>
+each runner. A key that every user of the computer can read is refused. The admin cuts one off by taking it out of
+the runner’s file.</li>
 <li><strong>Use <code>https</code></strong> here too, unless all is on one computer. A signature keeps a request from being changed or sent again,
 not from being read, and the answers are not signed.</li>
-<li><strong>The URL is that of the backend’s root.</strong> A path in it is not signed, so it works only behind a proxy that takes it
+<li><strong>The URL is that of the runner’s root.</strong> A path in it is not signed, so it works only behind a proxy that takes it
 away again.</li>
 <li><strong>The clock must be right</strong>, as a request holds for a short time only.</li>
-<li><strong>A refusal says only <code>user not authenticated</code></strong>, whatever is wrong. The reason is in the backend’s log: a name or a
+<li><strong>A refusal says only <code>user not authenticated</code></strong>, whatever is wrong. The reason is in the runner’s log: a name or a
 key it does not know, a key that has expired, a network that is not allowed, or a clock that is off.</li>
 </ul>
 <h2 id="backends"><a class="header" href="#backends">Backends</a></h2>
@@ -291,6 +287,7 @@ circuit whose <a href="circuit.html#parameters">parameters</a> have no values is
 <tr><td><code>shots</code></td><td>How many times each circuit is run: 1024 unless told otherwise</td></tr>
 <tr><td><code>meas_level</code></td><td><a href="#shots-points-and-signals">How far the backend works out what it measures</a>: bits unless told otherwise</td></tr>
 <tr><td><code>meas_return</code></td><td>Whether the points of each shot are sent, as they are unless told otherwise, or only their mean</td></tr>
+<tr><td><code>project_id</code></td><td>The <a href="#projects-and-their-time">project</a> whose time the job takes, for a token that is for none</td></tr>
 </tbody>
 </table>
 </div>
@@ -311,8 +308,57 @@ circuit whose <a href="circuit.html#parameters">parameters</a> have no values is
 </div>
 <p>A result has the <code>shots</code>, and the <code>counts</code> of each circuit in the order they were sent, with the keys that
 <a href="simulator.html#counts">a simulation</a> has. Its <code>memory</code> has the key of each shot, in the order the shots were run.</p>
-<p><strong>A job found by its id may have one register.</strong> The server keeps how many bits a circuit has and not how they are
+<p><strong>A job found by its id has one register.</strong> The server keeps how many bits a circuit has and not how they are
 named, so the key <code>10 0</code> of two registers is <code>100</code> there.</p>
+<h2 id="projects-and-their-time"><a class="header" href="#projects-and-their-time">Projects and their time</a></h2>
+<p>A cloud takes the time of a job from a project. A runner has no projects.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th></th><th></th></tr>
+</thead>
+<tbody>
+<tr><td><code>provider.projects()</code></td><td>Your projects, by name</td></tr>
+<tr><td><code>project.id</code>, <code>name</code>, <code>description</code></td><td>Which one it is</td></tr>
+<tr><td><code>project.qpu_seconds</code></td><td>The time left. The last job may have made it negative</td></tr>
+<tr><td><code>project.is_active</code>, <code>is_personal</code>, <code>is_pulse_allowed</code></td><td>Whether it may run jobs, whether it is yours alone, and whether its jobs may have pulses of their own</td></tr>
+<tr><td><code>provider.create_time_request(project_id, qpu_seconds, reason)</code></td><td>Asks the administrators for more time, and gives the id of the request</td></tr>
+<tr><td><code>provider.requests()</code></td><td>All that you asked for, the newest first</td></tr>
+<tr><td><code>request.status</code>, <code>answer</code>, <code>granted_qpu_seconds</code></td><td><code>Pending</code>, <code>Granted</code>, <code>Declined</code> or <code>Withdrawn</code>, what the administrators said, and the time they gave</td></tr>
+<tr><td><code>request.id</code>, <code>kind</code>, <code>project_name</code>, <code>qpu_seconds</code>, <code>reason</code>, <code>created_at</code></td><td>What you asked for, and when</td></tr>
+</tbody>
+</table>
+</div>
+<pre><code class="language-rust ignore">for project in provider.projects()? {
+    if project.qpu_seconds &lt; 60.0 {
+        provider.create_time_request(&amp;project.id, 3600.0, "One more sweep of the couplers")?;
+    }
+}</code></pre>
+<h2 id="bookings"><a class="header" href="#bookings">Bookings</a></h2>
+<p>A booking keeps a backend of a cloud for one user: meanwhile it runs only their jobs. A runner takes no bookings.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th></th><th></th></tr>
+</thead>
+<tbody>
+<tr><td><code>backend.booking_rules()</code></td><td>What the backend allows: the <code>min_length</code> and <code>max_length</code> of a booking, how many start on one day, <code>max_per_day</code>, and how far ahead, <code>max_days_ahead</code></td></tr>
+<tr><td><code>backend.bookings()</code>, <code>backend.my_bookings()</code></td><td>Those that have not ended, of everyone or your own, by when they start</td></tr>
+<tr><td><code>booking.id</code>, <code>starts_at</code>, <code>ends_at</code></td><td>Which one it is, and when</td></tr>
+<tr><td><code>booking.user_id</code></td><td>Whose it is. It is empty for a booking of someone else, unless you are an administrator</td></tr>
+<tr><td><code>backend.create_booking(starts_at, ends_at)</code></td><td>Books the backend, and gives the id of the booking</td></tr>
+<tr><td><code>backend.change_booking(booking_id, starts_at, ends_at)</code></td><td>Moves one that has not started</td></tr>
+<tr><td><code>backend.cancel_booking(booking_id)</code></td><td>Cancels one that has not started</td></tr>
+</tbody>
+</table>
+</div>
+<pre><code class="language-rust ignore">let starts_at = SystemTime::now() + Duration::from_secs(3600);
+let booking_id = backend.create_booking(starts_at, starts_at + Duration::from_secs(1800))?;</code></pre>
+<ul>
+<li><strong>A booking that cannot be is refused</strong>, and the error says why: another is in the way, or the rules do not allow it.</li>
+<li><strong>An idle booking is lent out.</strong> Once its user has run nothing for the <code>max_idle_time</code> of the rules, the backend runs jobs
+of others too.</li>
+</ul>
 <h2 id="shots-points-and-signals"><a class="header" href="#shots-points-and-signals">Shots, points and signals</a></h2>
 <p>A qubit is read by a signal that comes back from its resonator. The backend makes that signal one point in the IQ plane,
 and the point a 0 or a 1. <code>meas_level</code> says how far it goes, by Qiskit’s names and numbers:</p>
@@ -329,8 +375,7 @@ and the point a 0 or a 1. <code>meas_level</code> says how far it goes, by Qiski
 </table>
 </div>
 <p>At level 0 the backend runs a circuit once for each of its measurements, as a module of a Qblox cluster records one
-signal at a time, of at most 16,384 ns. A tergite-backend refuses such a job. Today’s tergite-frontend cannot
-store its result, so there <code>result</code> would wait for ever: send it <a href="#straight-to-a-backend">straight to a backend</a>.</p>
+signal at a time, of at most 16,384 ns.</p>
 <p>A bit that is measured twice has the points of the last time in a result. The data of a job have both.</p>
 <h2 id="the-data-of-a-job"><a class="header" href="#the-data-of-a-job">The data of a job</a></h2>
 <p>A backend keeps all that a job measured in a file, whatever the level: at level 2 it has the points that the bits were
@@ -351,11 +396,9 @@ of the languages.</p>
 </table>
 </div>
 <ul>
-<li><strong>A program gets the data of every job of its user</strong>, and cancels it, also of one that another program sent. A
-tergite-frontend lets only the program that sent the job do so.</li>
+<li><strong>A program gets the data of every job of its user</strong>, and cancels it, also of one that another program sent.</li>
 <li><strong>The file is a <code>.npz</code> file</strong>, as numpy writes them, laid out as
-<a href="https://github.com/qrace-org/qrace/blob/main/qrace-control/docs/src/reference/datasets.md">qrace-control’s datasets</a> are. A tergite-backend keeps HDF5
-files instead: <code>save_data</code> saves one as it is, and <code>data</code> refuses it.</li>
+<a href="https://github.com/qrace-org/qrace/blob/main/qrace-control/docs/src/reference/datasets.md">qrace-control’s datasets</a> are.</li>
 </ul>
 <p>For analysis in Python, with numpy and xarray:</p>
 <pre><code class="language-python ignore">import numpy
@@ -383,7 +426,7 @@ time, or ask for their mean.</p>
 <tr><th>Kind</th><th>When</th></tr>
 </thead>
 <tbody>
-<tr><td><code>Connection</code></td><td>The server or the backend cannot be reached</td></tr>
+<tr><td><code>Connection</code></td><td>The server cannot be reached</td></tr>
 <tr><td><code>Timeout</code></td><td>It took too long: 30 seconds to begin an answer, 5 minutes to take a job or to send a result</td></tr>
 <tr><td><code>InvalidInput</code></td><td>It refused what it was asked, and says why: a token or a key it does not know, too many shots, a gate it lacks</td></tr>
 <tr><td><code>Instrument</code></td><td>It failed itself, or the job did or was cancelled</td></tr>
@@ -393,7 +436,7 @@ time, or ask for their mean.</p>
 <p><strong>A server that sends its callers to another address is not followed</strong>, as whoever is there could use the token or the
 signature. The error says which address: give the provider that one, if it is right.</p>
 <p><strong>A proxy is used if the environment names one</strong>, in <code>HTTPS_PROXY</code>, <code>HTTP_PROXY</code> or <code>ALL_PROXY</code>, but for the hosts in
-<code>NO_PROXY</code>. A backend that is asked with a key then sees the proxy’s address, which must be in the networks its admin
+<code>NO_PROXY</code>. A runner then sees the proxy’s address, which must be in the networks its admin
 allows.</p>
 <p>A job that could not be sent is deleted at the server, so that none is left there waiting for good.</p>
 
