@@ -97,6 +97,23 @@ internal enum QraceMeasReturnType
 }
 
 /// <summary>
+/// Where a request is.
+/// </summary>
+internal enum QraceRequestStatus
+{
+    /// <summary>
+    /// Nobody has decided on it yet.
+    /// </summary>
+    Pending = 0,
+    Granted = 1,
+    Declined = 2,
+    /// <summary>
+    /// The one who asked took it back.
+    /// </summary>
+    Withdrawn = 3,
+}
+
+/// <summary>
 /// What a call came to. Anything but `QRACE_OK` is a failure.
 ///
 /// The numbers are those of qrace-control's `QraceControlStatus`, which has more of them: qrace has no

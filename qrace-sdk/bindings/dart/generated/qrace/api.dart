@@ -75,6 +75,105 @@ int _adder(int numStateQubits) {
   }
 }
 
+/// Cancels a booking of the backend that has not started.
+Future<void> backendCancelBooking(Backend? backend, String? bookingId) async {
+  final backendAddress = getAddress(backend);
+  return await runApart([backend], () => _backendCancelBooking(backendAddress, bookingId));
+}
+
+void _backendCancelBooking(int backendAddress, String? bookingId) {
+  final arena = Arena();
+  try {
+    final backendNative = Pointer<Void>.fromAddress(backendAddress);
+    final bookingIdNative = arena.copyText(bookingId);
+    check(native.backendCancelBooking(backendNative, bookingIdNative));
+  } finally {
+    arena.freeAll();
+  }
+}
+
+/// Moves a booking of the backend that has not started to other times, in seconds since 1970, in
+/// UTC. One that cannot be moved there stays as it is.
+Future<void> backendChangeBooking(Backend? backend, String? bookingId, double startsAt, double endsAt) async {
+  final backendAddress = getAddress(backend);
+  return await runApart([backend], () => _backendChangeBooking(backendAddress, bookingId, startsAt, endsAt));
+}
+
+void _backendChangeBooking(int backendAddress, String? bookingId, double startsAt, double endsAt) {
+  final arena = Arena();
+  try {
+    final backendNative = Pointer<Void>.fromAddress(backendAddress);
+    final bookingIdNative = arena.copyText(bookingId);
+    final startsAtNative = startsAt;
+    final endsAtNative = endsAt;
+    check(native.backendChangeBooking(backendNative, bookingIdNative, startsAtNative, endsAtNative));
+  } finally {
+    arena.freeAll();
+  }
+}
+
+/// Books the backend from `starts_at` to `ends_at`, in seconds since 1970, in UTC. Meanwhile it runs
+/// only the jobs of the token's user. The token must be for no project.
+///
+/// On success `*booking_id` is the id of the booking, text to free with `qrace_free_string`; on
+/// failure it is null.
+Future<String?> backendCreateBooking(Backend? backend, double startsAt, double endsAt) async {
+  final backendAddress = getAddress(backend);
+  return await runApart([backend], () => _backendCreateBooking(backendAddress, startsAt, endsAt));
+}
+
+String? _backendCreateBooking(int backendAddress, double startsAt, double endsAt) {
+  final arena = Arena();
+  try {
+    final backendNative = Pointer<Void>.fromAddress(backendAddress);
+    final startsAtNative = startsAt;
+    final endsAtNative = endsAt;
+    final bookingIdNative = arena<Pointer<Char>>();
+    check(native.backendCreateBooking(backendNative, startsAtNative, endsAtNative, bookingIdNative));
+    return takeText(bookingIdNative.value);
+  } finally {
+    arena.freeAll();
+  }
+}
+
+/// Asks the cloud what the backend allows in a booking, and writes it to `*rules`.
+Future<BookingRules> backendGetBookingRules(Backend? backend) async {
+  final backendAddress = getAddress(backend);
+  return await runApart([backend], () => _backendGetBookingRules(backendAddress));
+}
+
+BookingRules _backendGetBookingRules(int backendAddress) {
+  final arena = Arena();
+  try {
+    final backendNative = Pointer<Void>.fromAddress(backendAddress);
+    final rulesNative = arena<native.BookingRules>();
+    check(native.backendGetBookingRules(backendNative, rulesNative));
+    return BookingRules.read(rulesNative.ref);
+  } finally {
+    arena.freeAll();
+  }
+}
+
+/// Asks the cloud for the bookings of the backend that have not ended, by when they start.
+///
+/// On success `*bookings` is a handle to free with `qrace_bookings_free`; on failure it is null.
+Future<Bookings> backendGetBookings(Backend? backend) async {
+  final backendAddress = getAddress(backend);
+  return Bookings(await runApart([backend], () => _backendGetBookings(backendAddress)));
+}
+
+int _backendGetBookings(int backendAddress) {
+  final arena = Arena();
+  try {
+    final backendNative = Pointer<Void>.fromAddress(backendAddress);
+    final bookingsNative = arena<Pointer<Void>>();
+    check(native.backendGetBookings(backendNative, bookingsNative));
+    return bookingsNative.value.address;
+  } finally {
+    arena.freeAll();
+  }
+}
+
 /// Writes to `*info` what the server said of the backend when it was asked for it.
 BackendInfo backendGetInfo(Backend? backend) {
   final backendAddress = getAddress(backend);
@@ -88,6 +187,27 @@ BackendInfo _backendGetInfo(int backendAddress) {
     final infoNative = arena<native.BackendInfo>();
     check(native.backendGetInfo(backendNative, infoNative));
     return BackendInfo.read(infoNative.ref);
+  } finally {
+    arena.freeAll();
+  }
+}
+
+/// Asks the cloud for those bookings of the backend that are the token's user's own and have not
+/// ended, by when they start.
+///
+/// On success `*bookings` is a handle to free with `qrace_bookings_free`; on failure it is null.
+Future<Bookings> backendGetMyBookings(Backend? backend) async {
+  final backendAddress = getAddress(backend);
+  return Bookings(await runApart([backend], () => _backendGetMyBookings(backendAddress)));
+}
+
+int _backendGetMyBookings(int backendAddress) {
+  final arena = Arena();
+  try {
+    final backendNative = Pointer<Void>.fromAddress(backendAddress);
+    final bookingsNative = arena<Pointer<Void>>();
+    check(native.backendGetMyBookings(backendNative, bookingsNative));
+    return bookingsNative.value.address;
   } finally {
     arena.freeAll();
   }
@@ -175,6 +295,43 @@ int _backendsGetCount(int backendsAddress) {
     final backendsNative = Pointer<Void>.fromAddress(backendsAddress);
     final countNative = arena<Size>();
     check(native.backendsGetCount(backendsNative, countNative));
+    return countNative.value;
+  } finally {
+    arena.freeAll();
+  }
+}
+
+/// Writes to `*booking` the booking at `index`, from 0.
+Booking bookingsGetBooking(Bookings? bookings, int index_) {
+  final bookingsAddress = getAddress(bookings);
+  return runNow([bookings], () => _bookingsGetBooking(bookingsAddress, index_));
+}
+
+Booking _bookingsGetBooking(int bookingsAddress, int index_) {
+  final arena = Arena();
+  try {
+    final bookingsNative = Pointer<Void>.fromAddress(bookingsAddress);
+    final indexNative = checkRange(index_, 0, maxSize, 'index');
+    final bookingNative = arena<native.Booking>();
+    check(native.bookingsGetBooking(bookingsNative, indexNative, bookingNative));
+    return Booking.read(bookingNative.ref);
+  } finally {
+    arena.freeAll();
+  }
+}
+
+/// Writes to `*count` how many bookings there are.
+int bookingsGetCount(Bookings? bookings) {
+  final bookingsAddress = getAddress(bookings);
+  return runNow([bookings], () => _bookingsGetCount(bookingsAddress));
+}
+
+int _bookingsGetCount(int bookingsAddress) {
+  final arena = Arena();
+  try {
+    final bookingsNative = Pointer<Void>.fromAddress(bookingsAddress);
+    final countNative = arena<Size>();
+    check(native.bookingsGetCount(bookingsNative, countNative));
     return countNative.value;
   } finally {
     arena.freeAll();
@@ -1753,6 +1910,79 @@ int _prepareState(List<Complex> amplitudes) {
   }
 }
 
+/// Writes to `*count` how many projects there are.
+int projectsGetCount(Projects? projects) {
+  final projectsAddress = getAddress(projects);
+  return runNow([projects], () => _projectsGetCount(projectsAddress));
+}
+
+int _projectsGetCount(int projectsAddress) {
+  final arena = Arena();
+  try {
+    final projectsNative = Pointer<Void>.fromAddress(projectsAddress);
+    final countNative = arena<Size>();
+    check(native.projectsGetCount(projectsNative, countNative));
+    return countNative.value;
+  } finally {
+    arena.freeAll();
+  }
+}
+
+/// Writes to `*project` the project at `index`, from 0.
+Project projectsGetProject(Projects? projects, int index_) {
+  final projectsAddress = getAddress(projects);
+  return runNow([projects], () => _projectsGetProject(projectsAddress, index_));
+}
+
+Project _projectsGetProject(int projectsAddress, int index_) {
+  final arena = Arena();
+  try {
+    final projectsNative = Pointer<Void>.fromAddress(projectsAddress);
+    final indexNative = checkRange(index_, 0, maxSize, 'index');
+    final projectNative = arena<native.Project>();
+    check(native.projectsGetProject(projectsNative, indexNative, projectNative));
+    return Project.read(projectNative.ref);
+  } finally {
+    arena.freeAll();
+  }
+}
+
+/// Asks the administrators of the cloud for `qpu_seconds` more for a project, for a reason that they
+/// read. Their answer is in `qrace_provider_get_requests`, once they have decided. The token must be
+/// for no project.
+///
+/// On success `*request_id` is the id of the request, text to free with `qrace_free_string`; on
+/// failure it is null.
+Future<String?> providerCreateTimeRequest(
+  Provider? provider,
+  String? projectId,
+  double qpuSeconds,
+  String? reason,
+) async {
+  final providerAddress = getAddress(provider);
+  return await runApart([provider], () => _providerCreateTimeRequest(providerAddress, projectId, qpuSeconds, reason));
+}
+
+String? _providerCreateTimeRequest(
+  int providerAddress,
+  String? projectId,
+  double qpuSeconds,
+  String? reason,
+) {
+  final arena = Arena();
+  try {
+    final providerNative = Pointer<Void>.fromAddress(providerAddress);
+    final projectIdNative = arena.copyText(projectId);
+    final qpuSecondsNative = qpuSeconds;
+    final reasonNative = arena.copyText(reason);
+    final requestIdNative = arena<Pointer<Char>>();
+    check(native.providerCreateTimeRequest(providerNative, projectIdNative, qpuSecondsNative, reasonNative, requestIdNative));
+    return takeText(requestIdNative.value);
+  } finally {
+    arena.freeAll();
+  }
+}
+
 /// Asks the server for the quantum computer of a name.
 ///
 /// On success `*backend` is a handle to free with `qrace_backend_free`; on failure it is null.
@@ -1794,8 +2024,8 @@ int _providerGetBackends(int providerAddress) {
   }
 }
 
-/// Gives the same backend as a provider for one of the client's own users: the jobs that it sends and
-/// finds are that user's alone. It is for a program that sends jobs for others, as a frontend does.
+/// Gives the same runner as a provider for one of the client's own users: the jobs that it sends and
+/// finds are that user's alone. It is for a program that sends jobs for others, as a server does.
 /// `provider` must have been made with a key.
 ///
 /// On success `*user_provider` is a handle to free with `qrace_provider_free`; on failure it is null.
@@ -1818,7 +2048,7 @@ int _providerGetForUser(int providerAddress, String? user) {
 }
 
 /// Asks the server for a job that was sent before, by its id, from this program or another. The
-/// bits of its counts are in one register, unless the server has kept the circuits.
+/// bits of its counts are in one register, as the server does not know the names of others.
 ///
 /// On success `*job` is a handle to free with `qrace_job_free`; on failure it is null.
 Future<Job> providerGetJob(Provider? provider, String? jobId) async {
@@ -1839,9 +2069,49 @@ int _providerGetJob(int providerAddress, String? jobId) {
   }
 }
 
-/// Makes a provider of the server at `url`, such as `https://api.example.com` or
-/// `http://localhost:8002`. `token` is the app token of an account on it, or null for a server
-/// that asks for none. Nothing is sent yet.
+/// Asks the cloud for the projects of the token's user, by name. The token must be for no project.
+///
+/// On success `*projects` is a handle to free with `qrace_projects_free`; on failure it is null.
+Future<Projects> providerGetProjects(Provider? provider) async {
+  final providerAddress = getAddress(provider);
+  return Projects(await runApart([provider], () => _providerGetProjects(providerAddress)));
+}
+
+int _providerGetProjects(int providerAddress) {
+  final arena = Arena();
+  try {
+    final providerNative = Pointer<Void>.fromAddress(providerAddress);
+    final projectsNative = arena<Pointer<Void>>();
+    check(native.providerGetProjects(providerNative, projectsNative));
+    return projectsNative.value.address;
+  } finally {
+    arena.freeAll();
+  }
+}
+
+/// Asks the cloud for what the token's user asked for, the newest first, with the answers. The token
+/// must be for no project.
+///
+/// On success `*requests` is a handle to free with `qrace_requests_free`; on failure it is null.
+Future<Requests> providerGetRequests(Provider? provider) async {
+  final providerAddress = getAddress(provider);
+  return Requests(await runApart([provider], () => _providerGetRequests(providerAddress)));
+}
+
+int _providerGetRequests(int providerAddress) {
+  final arena = Arena();
+  try {
+    final providerNative = Pointer<Void>.fromAddress(providerAddress);
+    final requestsNative = arena<Pointer<Void>>();
+    check(native.providerGetRequests(providerNative, requestsNative));
+    return requestsNative.value.address;
+  } finally {
+    arena.freeAll();
+  }
+}
+
+/// Makes a provider of the cloud at `url`, such as `https://cloud.example.com/api/v1`. `token` is one
+/// that its page Tokens gave. Nothing is sent yet.
 ///
 /// On success `*provider` is a handle to free with `qrace_provider_free`; on failure it is null.
 Provider providerNew(String? url, String? token) {
@@ -1861,8 +2131,8 @@ int _providerNew(String? url, String? token) {
   }
 }
 
-/// Makes a provider of the backend at `url`, such as `http://192.168.1.20:8010`, with no frontend
-/// in between. The admin of the backend must have registered the public key of `client`; `key_file`
+/// Makes a provider of the runner at `url`, such as `http://192.168.1.20:8010`, with no cloud in
+/// between. The admin of the runner must have registered the public key of `client`; `key_file`
 /// is the path of the PEM file of its private key: RSA, of 3072 to 4096 bits, without a password,
 /// that not every user of this computer can read. The key signs each request and is never sent.
 /// Nothing is sent yet.
@@ -2619,6 +2889,43 @@ int _realAmplitudes(int numQubits, Entanglement entanglement, int reps) {
   }
 }
 
+/// Writes to `*count` how many requests there are.
+int requestsGetCount(Requests? requests) {
+  final requestsAddress = getAddress(requests);
+  return runNow([requests], () => _requestsGetCount(requestsAddress));
+}
+
+int _requestsGetCount(int requestsAddress) {
+  final arena = Arena();
+  try {
+    final requestsNative = Pointer<Void>.fromAddress(requestsAddress);
+    final countNative = arena<Size>();
+    check(native.requestsGetCount(requestsNative, countNative));
+    return countNative.value;
+  } finally {
+    arena.freeAll();
+  }
+}
+
+/// Writes to `*request` the request at `index`, from 0.
+Request requestsGetRequest(Requests? requests, int index_) {
+  final requestsAddress = getAddress(requests);
+  return runNow([requests], () => _requestsGetRequest(requestsAddress, index_));
+}
+
+Request _requestsGetRequest(int requestsAddress, int index_) {
+  final arena = Arena();
+  try {
+    final requestsNative = Pointer<Void>.fromAddress(requestsAddress);
+    final indexNative = checkRange(index_, 0, maxSize, 'index');
+    final requestNative = arena<native.Request>();
+    check(native.requestsGetRequest(requestsNative, indexNative, requestNative));
+    return Request.read(requestNative.ref);
+  } finally {
+    arena.freeAll();
+  }
+}
+
 /// Makes the options of a job: 1024 shots, of which the bits are sent.
 ///
 /// On success `*options` is a handle to free with `qrace_run_options_free`; on failure it is null.
@@ -2662,6 +2969,24 @@ void _runOptionsSetMeasReturn(int optionsAddress, MeasReturnType measReturn) {
   final optionsNative = Pointer<Void>.fromAddress(optionsAddress);
   final measReturnNative = measReturn.value;
   check(native.runOptionsSetMeasReturn(optionsNative, measReturnNative));
+}
+
+/// Sets the project whose time the job takes, by its id. A token that is for a project says it already,
+/// and a runner has no projects.
+void runOptionsSetProjectId(RunOptions? options, String? projectId) {
+  final optionsAddress = getAddress(options);
+  return runNow([options], () => _runOptionsSetProjectId(optionsAddress, projectId));
+}
+
+void _runOptionsSetProjectId(int optionsAddress, String? projectId) {
+  final arena = Arena();
+  try {
+    final optionsNative = Pointer<Void>.fromAddress(optionsAddress);
+    final projectIdNative = arena.copyText(projectId);
+    check(native.runOptionsSetProjectId(optionsNative, projectIdNative));
+  } finally {
+    arena.freeAll();
+  }
 }
 
 /// Sets how many times each circuit is run.

@@ -31,6 +31,13 @@ final class Backends extends NativeHandle {
   static final _finalizer = NativeFinalizer(library.lookup('qrace_backends_free'));
 }
 
+/// The bookings a quantum computer had when it was asked.
+final class Bookings extends NativeHandle {
+  Bookings(int address) : super(address, _finalizer, native.bookingsFree, isShared: true);
+
+  static final _finalizer = NativeFinalizer(library.lookup('qrace_bookings_free'));
+}
+
 /// Circuits to be sent as one job.
 final class Circuits extends NativeHandle {
   Circuits(int address) : super(address, _finalizer, native.circuitsFree, isShared: false);
@@ -138,6 +145,13 @@ final class NoiseModel extends NativeHandle {
   static final _finalizer = NativeFinalizer(library.lookup('qrace_noise_model_free'));
 }
 
+/// The projects a user had when the cloud was asked.
+final class Projects extends NativeHandle {
+  Projects(int address) : super(address, _finalizer, native.projectsFree, isShared: true);
+
+  static final _finalizer = NativeFinalizer(library.lookup('qrace_projects_free'));
+}
+
 /// A server that knows some quantum computers, and the token or the key it is asked with.
 final class Provider extends NativeHandle {
   Provider(int address) : super(address, _finalizer, native.providerFree, isShared: true);
@@ -153,6 +167,13 @@ final class QuantumCircuit extends NativeHandle {
   QuantumCircuit(int address) : super(address, _finalizer, native.quantumCircuitFree, isShared: false);
 
   static final _finalizer = NativeFinalizer(library.lookup('qrace_quantum_circuit_free'));
+}
+
+/// What a user had asked a cloud for when it was asked.
+final class Requests extends NativeHandle {
+  Requests(int address) : super(address, _finalizer, native.requestsFree, isShared: true);
+
+  static final _finalizer = NativeFinalizer(library.lookup('qrace_requests_free'));
 }
 
 /// How the circuits of a job are run.

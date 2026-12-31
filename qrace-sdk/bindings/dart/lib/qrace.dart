@@ -14,12 +14,15 @@
 library;
 
 export 'src/algorithms.dart';
+export 'src/booking.dart' show Booking, BookingRules;
 export 'src/circuit.dart' show QuantumCircuit, Register;
 export 'src/counts.dart' show drawHistogramSvg, getCountsOfShots, getExpectationValueOfCounts;
 export 'src/errors.dart' show QraceException, ErrorKind;
-export 'src/generated/qrace/enums.dart' show Entanglement, JobStatus, MeasLevel, MeasReturnType, Theme;
+export 'src/generated/qrace/enums.dart'
+    show Entanglement, JobStatus, MeasLevel, MeasReturnType, RequestStatus, Theme;
 export 'src/instructions.dart' show Condition, Instruction;
 export 'src/observable.dart' show SparsePauliOp;
+export 'src/project.dart' show Project, Request;
 export 'src/provider.dart';
 export 'src/qasm.dart';
 export 'src/simulation.dart';

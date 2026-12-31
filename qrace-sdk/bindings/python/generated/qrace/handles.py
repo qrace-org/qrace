@@ -32,6 +32,13 @@ class Backends(NativeHandle):
     IS_SHARED = True
 
 
+class Bookings(NativeHandle):
+    """The bookings a quantum computer had when it was asked."""
+
+    FREE = native.qrace_bookings_free
+    IS_SHARED = True
+
+
 class Circuits(NativeHandle):
     """Circuits to be sent as one job."""
 
@@ -144,6 +151,13 @@ class NoiseModel(NativeHandle):
     IS_SHARED = False
 
 
+class Projects(NativeHandle):
+    """The projects a user had when the cloud was asked."""
+
+    FREE = native.qrace_projects_free
+    IS_SHARED = True
+
+
 class Provider(NativeHandle):
     """A server that knows some quantum computers, and the token or the key it is asked with."""
 
@@ -160,6 +174,13 @@ class QuantumCircuit(NativeHandle):
 
     FREE = native.qrace_quantum_circuit_free
     IS_SHARED = False
+
+
+class Requests(NativeHandle):
+    """What a user had asked a cloud for when it was asked."""
+
+    FREE = native.qrace_requests_free
+    IS_SHARED = True
 
 
 class RunOptions(NativeHandle):

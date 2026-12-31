@@ -547,7 +547,7 @@ A [backend](provider.md) is a quantum computer that takes circuits as jobs, thro
 
 ```go,ignore
 ctx := context.Background()
-provider, err := qrace.NewProvider("http://localhost:8002", "my-app-token")
+provider, err := qrace.NewProvider("http://localhost:8012/api/v1", "my-token")
 if err != nil {
 	log.Fatal(err)
 }
@@ -580,14 +580,19 @@ fmt.Println(counts)
 
 | | |
 |---|---|
-| `NewProvider(url, token)` | The server, and the app token of an account on it, or `""` |
-| `NewProviderWithKey(url, client, keyFile)` | [A backend itself](provider.md#straight-to-a-backend), with a private key it knows the public one of |
-| `provider.ForUser(user)` | The same backend for one of your own users |
+| `NewProvider(url, token)` | The cloud, and a token from its page Tokens |
+| `NewProviderWithKey(url, client, keyFile)` | [A runner itself](provider.md#straight-to-a-runner), with a private key it knows the public one of |
+| `provider.ForUser(user)` | The same runner for one of your own users |
 | `provider.Backends()`, `provider.GetBackend(name)` | The backends it knows, or the one of a name |
 | `provider.Job(jobID)` | A job that was sent before |
+| `provider.Projects()`, `provider.Requests()` | Each `Project` [with the time left](provider.md#projects-and-their-time), and each `Request`, with the answer |
+| `provider.CreateTimeRequest(projectID, qpuSeconds, reason)` | Asks for more time, and gives the request's id |
 | `backend.Name`, `Version`, `Description`, `NumQubits`, `IsOnline`, `IsSimulator` | What the server said of it |
 | `backend.Target()` | Its gates and couplings, asked of the server |
-| `backend.Run(circuits, options)` | Sends circuits as one `Job`, 1024 shots each unless the `RunOptions` say otherwise, [measured](provider.md#shots-points-and-signals) as their `MeasLevel` and `MeasReturn` say |
+| `backend.Run(circuits, options)` | Sends circuits as one `Job`, 1024 shots each unless the `RunOptions` say otherwise, [measured](provider.md#shots-points-and-signals) as their `MeasLevel` and `MeasReturn` say. The `ProjectID` is [the project](provider.md#projects-and-their-time) whose time it takes |
+| `backend.BookingRules()` | A `BookingRules`: [what a booking may be](provider.md#bookings) |
+| `backend.Bookings()`, `backend.MyBookings()` | The bookings that have not ended, or your own, each a `Booking` |
+| `backend.CreateBooking(startsAt, endsAt)`, `backend.ChangeBooking(bookingID, startsAt, endsAt)`, `backend.CancelBooking(bookingID)` | Books the backend and gives the booking's id, moves the booking, or cancels it. The times are `time.Time`s |
 | `job.JobID()`, `job.Status()` | Its id, and how far it is: a `JobStatus`, which `IsFinal()` once it has ended |
 | `job.Wait(ctx, options)` | The `JobStatus` once it has ended, or the `Timeout` of the `WaitOptions` is over |
 | `job.Result(ctx)` | Waits for its end, and gives a `JobResult` |

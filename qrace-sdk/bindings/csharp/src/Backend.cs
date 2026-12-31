@@ -91,6 +91,54 @@ public sealed class Backend : IDisposable
         return new Job(QraceApi.BackendRun(Handle, copies, handleOfOptions));
     }
 
+    /// <summary>Asks the cloud what the backend allows in a booking.</summary>
+    public BookingRules BookingRules()
+    {
+        return Qrace.BookingRules.Read(QraceApi.BackendGetBookingRules(Handle));
+    }
+
+    /// <summary>
+    /// Asks the cloud for the bookings of the backend that have not ended, by when they start.
+    /// </summary>
+    public IReadOnlyList<Booking> Bookings()
+    {
+        return Booking.ReadAll(QraceApi.BackendGetBookings(Handle));
+    }
+
+    /// <summary>
+    /// Asks the cloud for those of the <see cref="Bookings"/> that are the token's user's own.
+    /// </summary>
+    public IReadOnlyList<Booking> MyBookings()
+    {
+        return Booking.ReadAll(QraceApi.BackendGetMyBookings(Handle));
+    }
+
+    /// <summary>
+    /// Books the backend, and gives the id of the booking. Meanwhile it runs only the jobs of the token's user.
+    /// The token must be for no project.
+    /// </summary>
+    public string CreateBooking(DateTimeOffset startsAt, DateTimeOffset endsAt)
+    {
+        var bookingId = QraceApi.BackendCreateBooking(Handle, UnixTime.GetSeconds(startsAt), UnixTime.GetSeconds(endsAt));
+        return bookingId ?? "";
+    }
+
+    /// <summary>
+    /// Moves a booking that has not started to other times. One that cannot be moved there stays as it is. The
+    /// token must be for no project.
+    /// </summary>
+    public void ChangeBooking(string bookingId, DateTimeOffset startsAt, DateTimeOffset endsAt)
+    {
+        var checkedId = Arguments.CheckText(bookingId, nameof(bookingId));
+        QraceApi.BackendChangeBooking(Handle, checkedId, UnixTime.GetSeconds(startsAt), UnixTime.GetSeconds(endsAt));
+    }
+
+    /// <summary>Cancels a booking that has not started. The token must be for no project.</summary>
+    public void CancelBooking(string bookingId)
+    {
+        QraceApi.BackendCancelBooking(Handle, Arguments.CheckText(bookingId, nameof(bookingId)));
+    }
+
     /// <summary>Gives the memory of the backend back now.</summary>
     public void Dispose()
     {
@@ -126,6 +174,10 @@ public sealed class Backend : IDisposable
         if (options.MeasReturn is MeasReturnType measReturn)
         {
             QraceApi.RunOptionsSetMeasReturn(handle, measReturn.ToNative());
+        }
+        if (options.ProjectId is string projectId)
+        {
+            QraceApi.RunOptionsSetProjectId(handle, Arguments.CheckText(projectId, nameof(options.ProjectId)));
         }
         return handle;
     }

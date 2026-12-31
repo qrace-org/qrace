@@ -104,6 +104,23 @@ export declare const QraceMeasReturnType: {
 export type QraceMeasReturnType = (typeof QraceMeasReturnType)[keyof typeof QraceMeasReturnType];
 
 /**
+ * Where a request is.
+ */
+export declare const QraceRequestStatus: {
+  /**
+   * Nobody has decided on it yet.
+   */
+  readonly PENDING: 0;
+  readonly GRANTED: 1;
+  readonly DECLINED: 2;
+  /**
+   * The one who asked took it back.
+   */
+  readonly WITHDRAWN: 3;
+};
+export type QraceRequestStatus = (typeof QraceRequestStatus)[keyof typeof QraceRequestStatus];
+
+/**
  * What a call came to. Anything but `QRACE_OK` is a failure.
  *
  * The numbers are those of qrace-control's `QraceControlStatus`, which has more of them: qrace has no
@@ -166,6 +183,13 @@ export declare class QraceBackend extends QraceHandle {
  */
 export declare class QraceBackends extends QraceHandle {
   private readonly type: 'QraceBackends';
+}
+
+/**
+ * The bookings a quantum computer had when it was asked.
+ */
+export declare class QraceBookings extends QraceHandle {
+  private readonly type: 'QraceBookings';
 }
 
 /**
@@ -276,6 +300,13 @@ export declare class QraceNoiseModel extends QraceHandle {
 }
 
 /**
+ * The projects a user had when the cloud was asked.
+ */
+export declare class QraceProjects extends QraceHandle {
+  private readonly type: 'QraceProjects';
+}
+
+/**
  * A server that knows some quantum computers, and the token or the key it is asked with.
  */
 export declare class QraceProvider extends QraceHandle {
@@ -290,6 +321,13 @@ export declare class QraceProvider extends QraceHandle {
  */
 export declare class QraceQuantumCircuit extends QraceHandle {
   private readonly type: 'QraceQuantumCircuit';
+}
+
+/**
+ * What a user had asked a cloud for when it was asked.
+ */
+export declare class QraceRequests extends QraceHandle {
+  private readonly type: 'QraceRequests';
 }
 
 /**
@@ -370,6 +408,48 @@ export interface QraceBackendInfo {
   numQubits: number;
   isOnline: boolean;
   isSimulator: boolean;
+}
+
+/**
+ * A time in which a quantum computer runs the jobs of one user.
+ */
+export interface QraceBooking {
+  /**
+   * Zero-terminated text the bookings own, valid until they are freed, as is the one below.
+   */
+  id?: string;
+  /**
+   * Whose it is, or empty text: only they and administrators are told.
+   */
+  userId?: string;
+  /**
+   * In seconds since 1970, in UTC, as is the one below.
+   */
+  startsAt: number;
+  endsAt: number;
+}
+
+/**
+ * What a quantum computer allows in a booking.
+ */
+export interface QraceBookingRules {
+  /**
+   * In seconds, as is the one below.
+   */
+  minLength: number;
+  maxLength: number;
+  /**
+   * The bookings of one user that may start on a day, in UTC.
+   */
+  maxPerDay: bigint;
+  /**
+   * How many seconds the user may run nothing before jobs of others are run meanwhile.
+   */
+  maxIdleTime: number;
+  /**
+   * How far ahead a booking may start, in days.
+   */
+  maxDaysAhead: bigint;
 }
 
 /**
@@ -458,6 +538,37 @@ export interface QracePauliTerm {
 }
 
 /**
+ * A group of users with time on the backends of a cloud.
+ */
+export interface QraceProject {
+  /**
+   * Zero-terminated text the projects own, valid until they are freed, as are the two below.
+   */
+  id?: string;
+  name?: string;
+  /**
+   * It may be empty text.
+   */
+  description?: string;
+  /**
+   * Whether it is the one that a user has to themselves.
+   */
+  isPersonal: boolean;
+  /**
+   * Whether it may run jobs.
+   */
+  isActive: boolean;
+  /**
+   * Whether its jobs may have pulses of their own.
+   */
+  isPulseAllowed: boolean;
+  /**
+   * The seconds left on the backends, which its last job may have made negative.
+   */
+  qpuSeconds: number;
+}
+
+/**
  * Qubits or bits declared under one name.
  */
 export interface QraceRegister {
@@ -471,6 +582,45 @@ export interface QraceRegister {
    * `q[1]`. One declared without, as `qubit q;`, is `q`.
    */
   isIndexed: boolean;
+}
+
+/**
+ * What a user asked a cloud for, and what became of it.
+ */
+export interface QraceRequest {
+  /**
+   * Zero-terminated text the requests own, valid until they are freed, as is each below.
+   */
+  id?: string;
+  /**
+   * What it asks for, as the cloud names it: `time`, `new-project`, `pulses` or `membership`.
+   */
+  kind?: string;
+  /**
+   * The name of the project it is about.
+   */
+  projectName?: string;
+  /**
+   * The seconds that it asks for, or 0 if it is for something else.
+   */
+  qpuSeconds: number;
+  /**
+   * Why, as its user said.
+   */
+  reason?: string;
+  status: QraceRequestStatus;
+  /**
+   * What the one who decided had to say, or empty text.
+   */
+  answer?: string;
+  /**
+   * The seconds that it was granted, or 0.
+   */
+  grantedQpuSeconds: number;
+  /**
+   * In seconds since 1970, in UTC.
+   */
+  createdAt: number;
 }
 
 /**
@@ -488,9 +638,49 @@ export interface QraceRegister {
 export declare function adder(numStateQubits: number): QraceQuantumCircuit;
 
 /**
+ * Cancels a booking of the backend that has not started.
+ */
+export declare function backendCancelBooking(backend: QraceBackend | null, bookingId: string | null): Promise<void>;
+
+/**
+ * Moves a booking of the backend that has not started to other times, in seconds since 1970, in
+ * UTC. One that cannot be moved there stays as it is.
+ */
+export declare function backendChangeBooking(backend: QraceBackend | null, bookingId: string | null, startsAt: number, endsAt: number): Promise<void>;
+
+/**
+ * Books the backend from `starts_at` to `ends_at`, in seconds since 1970, in UTC. Meanwhile it runs
+ * only the jobs of the token's user. The token must be for no project.
+ *
+ * On success `*booking_id` is the id of the booking, text to free with `qrace_free_string`; on
+ * failure it is null.
+ */
+export declare function backendCreateBooking(backend: QraceBackend | null, startsAt: number, endsAt: number): Promise<string | null>;
+
+/**
+ * Asks the cloud what the backend allows in a booking, and writes it to `*rules`.
+ */
+export declare function backendGetBookingRules(backend: QraceBackend | null): Promise<QraceBookingRules>;
+
+/**
+ * Asks the cloud for the bookings of the backend that have not ended, by when they start.
+ *
+ * On success `*bookings` is a handle to free with `qrace_bookings_free`; on failure it is null.
+ */
+export declare function backendGetBookings(backend: QraceBackend | null): Promise<QraceBookings>;
+
+/**
  * Writes to `*info` what the server said of the backend when it was asked for it.
  */
 export declare function backendGetInfo(backend: QraceBackend | null): QraceBackendInfo;
+
+/**
+ * Asks the cloud for those bookings of the backend that are the token's user's own and have not
+ * ended, by when they start.
+ *
+ * On success `*bookings` is a handle to free with `qrace_bookings_free`; on failure it is null.
+ */
+export declare function backendGetMyBookings(backend: QraceBackend | null): Promise<QraceBookings>;
 
 /**
  * Asks the server for the gates of the backend and the qubits it couples, as its latest
@@ -522,6 +712,16 @@ export declare function backendsGetBackend(backends: QraceBackends | null, index
  * Writes to `*count` how many backends there are.
  */
 export declare function backendsGetCount(backends: QraceBackends | null): number;
+
+/**
+ * Writes to `*booking` the booking at `index`, from 0.
+ */
+export declare function bookingsGetBooking(bookings: QraceBookings | null, index: number): QraceBooking;
+
+/**
+ * Writes to `*count` how many bookings there are.
+ */
+export declare function bookingsGetCount(bookings: QraceBookings | null): number;
 
 /**
  * Adds a copy of a circuit to the end of the list.
@@ -1126,6 +1326,26 @@ export declare function phaseEstimation(numEvaluationQubits: number, unitary: Qr
 export declare function prepareState(amplitudes: QraceComplex[]): QraceQuantumCircuit;
 
 /**
+ * Writes to `*count` how many projects there are.
+ */
+export declare function projectsGetCount(projects: QraceProjects | null): number;
+
+/**
+ * Writes to `*project` the project at `index`, from 0.
+ */
+export declare function projectsGetProject(projects: QraceProjects | null, index: number): QraceProject;
+
+/**
+ * Asks the administrators of the cloud for `qpu_seconds` more for a project, for a reason that they
+ * read. Their answer is in `qrace_provider_get_requests`, once they have decided. The token must be
+ * for no project.
+ *
+ * On success `*request_id` is the id of the request, text to free with `qrace_free_string`; on
+ * failure it is null.
+ */
+export declare function providerCreateTimeRequest(provider: QraceProvider | null, projectId: string | null, qpuSeconds: number, reason: string | null): Promise<string | null>;
+
+/**
  * Asks the server for the quantum computer of a name.
  *
  * On success `*backend` is a handle to free with `qrace_backend_free`; on failure it is null.
@@ -1140,8 +1360,8 @@ export declare function providerGetBackend(provider: QraceProvider | null, name:
 export declare function providerGetBackends(provider: QraceProvider | null): Promise<QraceBackends>;
 
 /**
- * Gives the same backend as a provider for one of the client's own users: the jobs that it sends and
- * finds are that user's alone. It is for a program that sends jobs for others, as a frontend does.
+ * Gives the same runner as a provider for one of the client's own users: the jobs that it sends and
+ * finds are that user's alone. It is for a program that sends jobs for others, as a server does.
  * `provider` must have been made with a key.
  *
  * On success `*user_provider` is a handle to free with `qrace_provider_free`; on failure it is null.
@@ -1150,24 +1370,38 @@ export declare function providerGetForUser(provider: QraceProvider | null, user:
 
 /**
  * Asks the server for a job that was sent before, by its id, from this program or another. The
- * bits of its counts are in one register, unless the server has kept the circuits.
+ * bits of its counts are in one register, as the server does not know the names of others.
  *
  * On success `*job` is a handle to free with `qrace_job_free`; on failure it is null.
  */
 export declare function providerGetJob(provider: QraceProvider | null, jobId: string | null): Promise<QraceJob>;
 
 /**
- * Makes a provider of the server at `url`, such as `https://api.example.com` or
- * `http://localhost:8002`. `token` is the app token of an account on it, or null for a server
- * that asks for none. Nothing is sent yet.
+ * Asks the cloud for the projects of the token's user, by name. The token must be for no project.
+ *
+ * On success `*projects` is a handle to free with `qrace_projects_free`; on failure it is null.
+ */
+export declare function providerGetProjects(provider: QraceProvider | null): Promise<QraceProjects>;
+
+/**
+ * Asks the cloud for what the token's user asked for, the newest first, with the answers. The token
+ * must be for no project.
+ *
+ * On success `*requests` is a handle to free with `qrace_requests_free`; on failure it is null.
+ */
+export declare function providerGetRequests(provider: QraceProvider | null): Promise<QraceRequests>;
+
+/**
+ * Makes a provider of the cloud at `url`, such as `https://cloud.example.com/api/v1`. `token` is one
+ * that its page Tokens gave. Nothing is sent yet.
  *
  * On success `*provider` is a handle to free with `qrace_provider_free`; on failure it is null.
  */
 export declare function providerNew(url: string | null, token: string | null): QraceProvider;
 
 /**
- * Makes a provider of the backend at `url`, such as `http://192.168.1.20:8010`, with no frontend
- * in between. The admin of the backend must have registered the public key of `client`; `key_file`
+ * Makes a provider of the runner at `url`, such as `http://192.168.1.20:8010`, with no cloud in
+ * between. The admin of the runner must have registered the public key of `client`; `key_file`
  * is the path of the PEM file of its private key: RSA, of 3072 to 4096 bits, without a password,
  * that not every user of this computer can read. The key signs each request and is never sent.
  * Nothing is sent yet.
@@ -1445,6 +1679,16 @@ export declare function quantumCircuitToQasm(circuit: QraceQuantumCircuit | null
 export declare function realAmplitudes(numQubits: number, entanglement: QraceEntanglement, reps: number): QraceQuantumCircuit;
 
 /**
+ * Writes to `*count` how many requests there are.
+ */
+export declare function requestsGetCount(requests: QraceRequests | null): number;
+
+/**
+ * Writes to `*request` the request at `index`, from 0.
+ */
+export declare function requestsGetRequest(requests: QraceRequests | null, index: number): QraceRequest;
+
+/**
  * Makes the options of a job: 1024 shots, of which the bits are sent.
  *
  * On success `*options` is a handle to free with `qrace_run_options_free`; on failure it is null.
@@ -1463,6 +1707,12 @@ export declare function runOptionsSetMeasLevel(options: QraceRunOptions | null, 
  * `QRACE_MEAS_RAW`. Bits always come shot by shot.
  */
 export declare function runOptionsSetMeasReturn(options: QraceRunOptions | null, measReturn: QraceMeasReturnType): void;
+
+/**
+ * Sets the project whose time the job takes, by its id. A token that is for a project says it already,
+ * and a runner has no projects.
+ */
+export declare function runOptionsSetProjectId(options: QraceRunOptions | null, projectId: string | null): void;
 
 /**
  * Sets how many times each circuit is run.

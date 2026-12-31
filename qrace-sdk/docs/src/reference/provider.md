@@ -1,14 +1,13 @@
 # Running on a backend
 
-A backend is a quantum computer, or a simulator of one, that takes jobs through a server. The server is
-[tergite-frontend](https://github.com/tergite/tergite-frontend)'s API, which knows the backends and who may use them,
-and each backend is a tergite-backend or a qrace-runner. qrace sends them jobs as the
-[tergite SDK](https://github.com/tergite/tergite) does for a circuit of Qiskit.
+A backend is a quantum computer, or a simulator of one, that takes jobs through a server. The server is a
+[qrace-cloud](https://qrace-org.github.io/qrace-cloud/latest/), which knows some backends and who may use them, or
+[a qrace-runner](#straight-to-a-runner), which has the backend itself.
 
 ```rust
 use qrace::{Provider, RunOptions, TranspileOptions, transpile};
 
-let provider = Provider::new("http://localhost:8002", Some(token))?;
+let provider = Provider::new("https://cloud.example.com/api/v1", token)?;
 let backend = provider.get_backend("sim_2q")?;
 
 let fitted = transpile(&circuit, &backend.target()?, &TranspileOptions::default())?;
@@ -21,29 +20,26 @@ println!("{:?}", job.result()?.counts[0]);
 `crates/interface/rust/examples/run_on_backend.rs` is a whole program, and
 [each language](../running-on-a-backend.md) has one too.
 
-## The server
+## The cloud
 
-`Provider::new(url, token)` takes the address of the server, wherever it is:
+`Provider::new(url, token)` takes the address of the cloud's API, wherever it is:
 
-| The server is | URL |
+| The cloud is | URL |
 | --- | --- |
-| On the internet | `https://api.example.com` |
-| On another computer of the network | `http://192.168.1.20:8002` |
-| On this computer | `http://localhost:8002` |
+| On the internet | `https://cloud.example.com/api/v1` |
+| On another computer of the network | `http://192.168.1.20:8012/api/v1` |
+| On this computer | `http://localhost:8012/api/v1` |
 
-- **The token** is the app token that the server's dashboard gives an account. One that asks for none is given none.
-- **Use `https`** for a server that is not on this computer: with `http`, anyone on the way can read the token. The
+- **The token** is one that you make on the cloud's page Tokens, for one of your projects. Its jobs take the time of that
+  project. A token that is for no project is needed to [see projects and ask for time](#projects-and-their-time), and to
+  [book](#bookings). Its jobs must name [a `project_id`](#jobs).
+- **Use `https`** for a cloud that is not on this computer: with `http`, anyone on the way can read the token. The
   certificates that the operating system trusts are trusted here.
-- **The backend is reached too.** The server says where a job is to be sent, which is the URL that the backend
-  told it. A backend that calls itself `http://localhost:8010` can only be sent jobs from its own computer: its
-  settings must name an address that yours can reach.
-- **The frontend and the backend both run**, also when all is on one computer: the backend takes a job only with the
-  token that the server asked it for. Without a frontend, a program needs [a key](#straight-to-a-backend).
 
-## Straight to a backend
+## Straight to a runner
 
-A backend also takes jobs from a program whose public key its admin has registered, with no frontend in between. A key
-is to a backend what an API key is to a web service, except that it is never sent: each request is signed with it.
+A runner also takes jobs from a program whose public key its admin has registered, with no cloud in between. A key
+is to a runner what an API key is to a web service, except that it is never sent: each request is signed with it.
 
 ```rust,ignore
 let provider = Provider::with_key("http://192.168.1.20:8010", "lab-laptop", "lab-laptop.key")?;
@@ -58,21 +54,21 @@ let provider = Provider::with_key("http://192.168.1.20:8010", "lab-laptop", "lab
 
 2. The admin registers `lab-laptop.pem` under a name, as ["Registered clients"](https://qrace-org.github.io/qrace-cloud/latest/runner/auth.html#registered-clients)
    says, with the networks it may be used from and the day it expires.
-3. Give `Provider::with_key` the URL of the backend, that name and the file of the private key. The rest is as with a
-   frontend: the same `Backend` and `Job`.
+3. Give `Provider::with_key` the URL of the runner, that name and the file of the private key. The rest is as with a
+   cloud: the same `Backend` and `Job`.
 
-- **`provider.for_user(user)`** is the same backend asked for one of your own users, whose jobs no other user sees. With
-  it a server sends jobs for the people who use it, as a frontend does. Check who they are first: the backend takes your
-  word for it. A user is named with letters, digits and any of `-_.@`.
+- **`provider.for_user(user)`** is the same runner asked for one of your own users, whose jobs no other user sees. With
+  it a server sends jobs for the people who use it. Check who they are first: the runner takes your word for it. A
+  user is named with letters, digits and any of `-_.@`.
 - **Keep the private key to yourself**: readable by its owner only, out of version control, and one for each program at
-  each backend. A key that every user of the computer can read is refused. The admin cuts one off by taking it out of
-  the backend's file.
+  each runner. A key that every user of the computer can read is refused. The admin cuts one off by taking it out of
+  the runner's file.
 - **Use `https`** here too, unless all is on one computer. A signature keeps a request from being changed or sent again,
   not from being read, and the answers are not signed.
-- **The URL is that of the backend's root.** A path in it is not signed, so it works only behind a proxy that takes it
+- **The URL is that of the runner's root.** A path in it is not signed, so it works only behind a proxy that takes it
   away again.
 - **The clock must be right**, as a request holds for a short time only.
-- **A refusal says only `user not authenticated`**, whatever is wrong. The reason is in the backend's log: a name or a
+- **A refusal says only `user not authenticated`**, whatever is wrong. The reason is in the runner's log: a name or a
   key it does not know, a key that has expired, a network that is not allowed, or a clock that is off.
 
 ## Backends
@@ -102,6 +98,7 @@ circuit whose [parameters](circuit.md#parameters) have no values is refused befo
 | `shots` | How many times each circuit is run: 1024 unless told otherwise |
 | `meas_level` | [How far the backend works out what it measures](#shots-points-and-signals): bits unless told otherwise |
 | `meas_return` | Whether the points of each shot are sent, as they are unless told otherwise, or only their mean |
+| `project_id` | The [project](#projects-and-their-time) whose time the job takes, for a token that is for none |
 
 | | |
 | --- | --- |
@@ -115,8 +112,54 @@ circuit whose [parameters](circuit.md#parameters) have no values is refused befo
 A result has the `shots`, and the `counts` of each circuit in the order they were sent, with the keys that
 [a simulation](simulator.md#counts) has. Its `memory` has the key of each shot, in the order the shots were run.
 
-**A job found by its id may have one register.** The server keeps how many bits a circuit has and not how they are
+**A job found by its id has one register.** The server keeps how many bits a circuit has and not how they are
 named, so the key `10 0` of two registers is `100` there.
+
+## Projects and their time
+
+A cloud takes the time of a job from a project. A runner has no projects.
+
+| | |
+| --- | --- |
+| `provider.projects()` | Your projects, by name |
+| `project.id`, `name`, `description` | Which one it is |
+| `project.qpu_seconds` | The time left. The last job may have made it negative |
+| `project.is_active`, `is_personal`, `is_pulse_allowed` | Whether it may run jobs, whether it is yours alone, and whether its jobs may have pulses of their own |
+| `provider.create_time_request(project_id, qpu_seconds, reason)` | Asks the administrators for more time, and gives the id of the request |
+| `provider.requests()` | All that you asked for, the newest first |
+| `request.status`, `answer`, `granted_qpu_seconds` | `Pending`, `Granted`, `Declined` or `Withdrawn`, what the administrators said, and the time they gave |
+| `request.id`, `kind`, `project_name`, `qpu_seconds`, `reason`, `created_at` | What you asked for, and when |
+
+```rust,ignore
+for project in provider.projects()? {
+    if project.qpu_seconds < 60.0 {
+        provider.create_time_request(&project.id, 3600.0, "One more sweep of the couplers")?;
+    }
+}
+```
+
+## Bookings
+
+A booking keeps a backend of a cloud for one user: meanwhile it runs only their jobs. A runner takes no bookings.
+
+| | |
+| --- | --- |
+| `backend.booking_rules()` | What the backend allows: the `min_length` and `max_length` of a booking, how many start on one day, `max_per_day`, and how far ahead, `max_days_ahead` |
+| `backend.bookings()`, `backend.my_bookings()` | Those that have not ended, of everyone or your own, by when they start |
+| `booking.id`, `starts_at`, `ends_at` | Which one it is, and when |
+| `booking.user_id` | Whose it is. It is empty for a booking of someone else, unless you are an administrator |
+| `backend.create_booking(starts_at, ends_at)` | Books the backend, and gives the id of the booking |
+| `backend.change_booking(booking_id, starts_at, ends_at)` | Moves one that has not started |
+| `backend.cancel_booking(booking_id)` | Cancels one that has not started |
+
+```rust,ignore
+let starts_at = SystemTime::now() + Duration::from_secs(3600);
+let booking_id = backend.create_booking(starts_at, starts_at + Duration::from_secs(1800))?;
+```
+
+- **A booking that cannot be is refused**, and the error says why: another is in the way, or the rules do not allow it.
+- **An idle booking is lent out.** Once its user has run nothing for the `max_idle_time` of the rules, the backend runs jobs
+  of others too.
 
 ## Shots, points and signals
 
@@ -130,8 +173,7 @@ and the point a 0 or a 1. `meas_level` says how far it goes, by Qiskit's names a
 | 0, `Raw` | The same, with the signal at each nanosecond | Always `Average` |
 
 At level 0 the backend runs a circuit once for each of its measurements, as a module of a Qblox cluster records one
-signal at a time, of at most 16,384 ns. A tergite-backend refuses such a job. Today's tergite-frontend cannot
-store its result, so there `result` would wait for ever: send it [straight to a backend](#straight-to-a-backend).
+signal at a time, of at most 16,384 ns.
 
 A bit that is measured twice has the points of the last time in a result. The data of a job have both.
 
@@ -149,11 +191,9 @@ of the languages.
 | `measurement.points` | A point for each shot, or only their mean, or the signal |
 | `measurement.frequency`, `start` | Of a signal, what makes it a point: see below |
 
-- **A program gets the data of every job of its user**, and cancels it, also of one that another program sent. A
-  tergite-frontend lets only the program that sent the job do so.
+- **A program gets the data of every job of its user**, and cancels it, also of one that another program sent.
 - **The file is a `.npz` file**, as numpy writes them, laid out as
-  [qrace-control's datasets](https://github.com/qrace-org/qrace/blob/main/qrace-control/docs/src/reference/datasets.md) are. A tergite-backend keeps HDF5
-  files instead: `save_data` saves one as it is, and `data` refuses it.
+  [qrace-control's datasets](https://github.com/qrace-org/qrace/blob/main/qrace-control/docs/src/reference/datasets.md) are.
 
 For analysis in Python, with numpy and xarray:
 
@@ -185,7 +225,7 @@ time, or ask for their mean.
 
 | Kind | When |
 | --- | --- |
-| `Connection` | The server or the backend cannot be reached |
+| `Connection` | The server cannot be reached |
 | `Timeout` | It took too long: 30 seconds to begin an answer, 5 minutes to take a job or to send a result |
 | `InvalidInput` | It refused what it was asked, and says why: a token or a key it does not know, too many shots, a gate it lacks |
 | `Instrument` | It failed itself, or the job did or was cancelled |
@@ -194,7 +234,7 @@ time, or ask for their mean.
 signature. The error says which address: give the provider that one, if it is right.
 
 **A proxy is used if the environment names one**, in `HTTPS_PROXY`, `HTTP_PROXY` or `ALL_PROXY`, but for the hosts in
-`NO_PROXY`. A backend that is asked with a key then sees the proxy's address, which must be in the networks its admin
+`NO_PROXY`. A runner then sees the proxy's address, which must be in the networks its admin
 allows.
 
 A job that could not be sent is deleted at the server, so that none is left there waiting for good.

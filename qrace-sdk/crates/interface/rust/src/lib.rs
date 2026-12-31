@@ -66,8 +66,8 @@ pub use qrace_tuner as tuner;
 #[cfg(feature = "twin")]
 pub use qrace_twin as twin;
 pub use remote::{
-    Backend, Job, JobData, JobResult, JobStatus, MeasLevel, MeasReturnType, Measurement, Provider,
-    RunOptions,
+    Backend, Booking, BookingRules, Job, JobData, JobResult, JobStatus, MeasLevel, MeasReturnType,
+    Measurement, Project, Provider, Request, RequestStatus, RunOptions,
 };
 pub use simulator::{
     Counts, LocalNoise, NoiseModel, Relaxation, SimulationOptions, SimulationResult, Statevector,

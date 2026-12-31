@@ -59,6 +59,69 @@ public final class QraceApi {
     }
 
     /**
+     * Cancels a booking of the backend that has not started.
+     */
+    public static void backendCancelBooking(QraceBackend backend, String bookingId) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(backend)) {
+            MemorySegment backendNative = uses.getPointer(backend);
+            check(Native.qrace_backend_cancel_booking(backendNative, Memory.text(arena, bookingId)));
+        }
+    }
+
+    /**
+     * Moves a booking of the backend that has not started to other times, in seconds since 1970, in
+     * UTC. One that cannot be moved there stays as it is.
+     */
+    public static void backendChangeBooking(QraceBackend backend, String bookingId, double startsAt, double endsAt) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(backend)) {
+            MemorySegment backendNative = uses.getPointer(backend);
+            check(Native.qrace_backend_change_booking(backendNative, Memory.text(arena, bookingId), startsAt, endsAt));
+        }
+    }
+
+    /**
+     * Books the backend from `starts_at` to `ends_at`, in seconds since 1970, in UTC. Meanwhile it runs
+     * only the jobs of the token's user. The token must be for no project.
+     *
+     * On success `*booking_id` is the id of the booking, text to free with `qrace_free_string`; on
+     * failure it is null.
+     */
+    public static String backendCreateBooking(QraceBackend backend, double startsAt, double endsAt) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(backend)) {
+            MemorySegment backendNative = uses.getPointer(backend);
+            MemorySegment bookingIdNative = arena.allocate(8L, 8L);
+            check(Native.qrace_backend_create_booking(backendNative, startsAt, endsAt, bookingIdNative));
+            return takeText(bookingIdNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Asks the cloud what the backend allows in a booking, and writes it to `*rules`.
+     */
+    public static QraceBookingRules backendGetBookingRules(QraceBackend backend) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(backend)) {
+            MemorySegment backendNative = uses.getPointer(backend);
+            MemorySegment rulesNative = arena.allocate(QraceBookingRules.SIZE, QraceBookingRules.ALIGNMENT);
+            check(Native.qrace_backend_get_booking_rules(backendNative, rulesNative));
+            return QraceBookingRules.read(rulesNative, 0);
+        }
+    }
+
+    /**
+     * Asks the cloud for the bookings of the backend that have not ended, by when they start.
+     *
+     * On success `*bookings` is a handle to free with `qrace_bookings_free`; on failure it is null.
+     */
+    public static QraceBookings backendGetBookings(QraceBackend backend) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(backend)) {
+            MemorySegment backendNative = uses.getPointer(backend);
+            MemorySegment bookingsNative = arena.allocate(8L, 8L);
+            check(Native.qrace_backend_get_bookings(backendNative, bookingsNative));
+            return new QraceBookings(bookingsNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
      * Writes to `*info` what the server said of the backend when it was asked for it.
      */
     public static QraceBackendInfo backendGetInfo(QraceBackend backend) {
@@ -67,6 +130,21 @@ public final class QraceApi {
             MemorySegment infoNative = arena.allocate(QraceBackendInfo.SIZE, QraceBackendInfo.ALIGNMENT);
             check(Native.qrace_backend_get_info(backendNative, infoNative));
             return QraceBackendInfo.read(infoNative, 0);
+        }
+    }
+
+    /**
+     * Asks the cloud for those bookings of the backend that are the token's user's own and have not
+     * ended, by when they start.
+     *
+     * On success `*bookings` is a handle to free with `qrace_bookings_free`; on failure it is null.
+     */
+    public static QraceBookings backendGetMyBookings(QraceBackend backend) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(backend)) {
+            MemorySegment backendNative = uses.getPointer(backend);
+            MemorySegment bookingsNative = arena.allocate(8L, 8L);
+            check(Native.qrace_backend_get_my_bookings(backendNative, bookingsNative));
+            return new QraceBookings(bookingsNative.get(ADDRESS, 0));
         }
     }
 
@@ -127,6 +205,30 @@ public final class QraceApi {
             MemorySegment backendsNative = uses.getPointer(backends);
             MemorySegment countNative = arena.allocate(8L, 8L);
             check(Native.qrace_backends_get_count(backendsNative, countNative));
+            return countNative.get(JAVA_LONG, 0);
+        }
+    }
+
+    /**
+     * Writes to `*booking` the booking at `index`, from 0.
+     */
+    public static QraceBooking bookingsGetBooking(QraceBookings bookings, long index) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(bookings)) {
+            MemorySegment bookingsNative = uses.getPointer(bookings);
+            MemorySegment bookingNative = arena.allocate(QraceBooking.SIZE, QraceBooking.ALIGNMENT);
+            check(Native.qrace_bookings_get_booking(bookingsNative, index, bookingNative));
+            return QraceBooking.read(bookingNative, 0);
+        }
+    }
+
+    /**
+     * Writes to `*count` how many bookings there are.
+     */
+    public static long bookingsGetCount(QraceBookings bookings) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(bookings)) {
+            MemorySegment bookingsNative = uses.getPointer(bookings);
+            MemorySegment countNative = arena.allocate(8L, 8L);
+            check(Native.qrace_bookings_get_count(bookingsNative, countNative));
             return countNative.get(JAVA_LONG, 0);
         }
     }
@@ -1336,6 +1438,47 @@ public final class QraceApi {
     }
 
     /**
+     * Writes to `*count` how many projects there are.
+     */
+    public static long projectsGetCount(QraceProjects projects) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(projects)) {
+            MemorySegment projectsNative = uses.getPointer(projects);
+            MemorySegment countNative = arena.allocate(8L, 8L);
+            check(Native.qrace_projects_get_count(projectsNative, countNative));
+            return countNative.get(JAVA_LONG, 0);
+        }
+    }
+
+    /**
+     * Writes to `*project` the project at `index`, from 0.
+     */
+    public static QraceProject projectsGetProject(QraceProjects projects, long index) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(projects)) {
+            MemorySegment projectsNative = uses.getPointer(projects);
+            MemorySegment projectNative = arena.allocate(QraceProject.SIZE, QraceProject.ALIGNMENT);
+            check(Native.qrace_projects_get_project(projectsNative, index, projectNative));
+            return QraceProject.read(projectNative, 0);
+        }
+    }
+
+    /**
+     * Asks the administrators of the cloud for `qpu_seconds` more for a project, for a reason that they
+     * read. Their answer is in `qrace_provider_get_requests`, once they have decided. The token must be
+     * for no project.
+     *
+     * On success `*request_id` is the id of the request, text to free with `qrace_free_string`; on
+     * failure it is null.
+     */
+    public static String providerCreateTimeRequest(QraceProvider provider, String projectId, double qpuSeconds, String reason) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(provider)) {
+            MemorySegment providerNative = uses.getPointer(provider);
+            MemorySegment requestIdNative = arena.allocate(8L, 8L);
+            check(Native.qrace_provider_create_time_request(providerNative, Memory.text(arena, projectId), qpuSeconds, Memory.text(arena, reason), requestIdNative));
+            return takeText(requestIdNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
      * Asks the server for the quantum computer of a name.
      *
      * On success `*backend` is a handle to free with `qrace_backend_free`; on failure it is null.
@@ -1364,8 +1507,8 @@ public final class QraceApi {
     }
 
     /**
-     * Gives the same backend as a provider for one of the client's own users: the jobs that it sends and
-     * finds are that user's alone. It is for a program that sends jobs for others, as a frontend does.
+     * Gives the same runner as a provider for one of the client's own users: the jobs that it sends and
+     * finds are that user's alone. It is for a program that sends jobs for others, as a server does.
      * `provider` must have been made with a key.
      *
      * On success `*user_provider` is a handle to free with `qrace_provider_free`; on failure it is null.
@@ -1381,7 +1524,7 @@ public final class QraceApi {
 
     /**
      * Asks the server for a job that was sent before, by its id, from this program or another. The
-     * bits of its counts are in one register, unless the server has kept the circuits.
+     * bits of its counts are in one register, as the server does not know the names of others.
      *
      * On success `*job` is a handle to free with `qrace_job_free`; on failure it is null.
      */
@@ -1395,9 +1538,37 @@ public final class QraceApi {
     }
 
     /**
-     * Makes a provider of the server at `url`, such as `https://api.example.com` or
-     * `http://localhost:8002`. `token` is the app token of an account on it, or null for a server
-     * that asks for none. Nothing is sent yet.
+     * Asks the cloud for the projects of the token's user, by name. The token must be for no project.
+     *
+     * On success `*projects` is a handle to free with `qrace_projects_free`; on failure it is null.
+     */
+    public static QraceProjects providerGetProjects(QraceProvider provider) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(provider)) {
+            MemorySegment providerNative = uses.getPointer(provider);
+            MemorySegment projectsNative = arena.allocate(8L, 8L);
+            check(Native.qrace_provider_get_projects(providerNative, projectsNative));
+            return new QraceProjects(projectsNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Asks the cloud for what the token's user asked for, the newest first, with the answers. The token
+     * must be for no project.
+     *
+     * On success `*requests` is a handle to free with `qrace_requests_free`; on failure it is null.
+     */
+    public static QraceRequests providerGetRequests(QraceProvider provider) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(provider)) {
+            MemorySegment providerNative = uses.getPointer(provider);
+            MemorySegment requestsNative = arena.allocate(8L, 8L);
+            check(Native.qrace_provider_get_requests(providerNative, requestsNative));
+            return new QraceRequests(requestsNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Makes a provider of the cloud at `url`, such as `https://cloud.example.com/api/v1`. `token` is one
+     * that its page Tokens gave. Nothing is sent yet.
      *
      * On success `*provider` is a handle to free with `qrace_provider_free`; on failure it is null.
      */
@@ -1410,8 +1581,8 @@ public final class QraceApi {
     }
 
     /**
-     * Makes a provider of the backend at `url`, such as `http://192.168.1.20:8010`, with no frontend
-     * in between. The admin of the backend must have registered the public key of `client`; `key_file`
+     * Makes a provider of the runner at `url`, such as `http://192.168.1.20:8010`, with no cloud in
+     * between. The admin of the runner must have registered the public key of `client`; `key_file`
      * is the path of the PEM file of its private key: RSA, of 3072 to 4096 bits, without a password,
      * that not every user of this computer can read. The key signs each request and is never sent.
      * Nothing is sent yet.
@@ -1961,6 +2132,30 @@ public final class QraceApi {
     }
 
     /**
+     * Writes to `*count` how many requests there are.
+     */
+    public static long requestsGetCount(QraceRequests requests) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(requests)) {
+            MemorySegment requestsNative = uses.getPointer(requests);
+            MemorySegment countNative = arena.allocate(8L, 8L);
+            check(Native.qrace_requests_get_count(requestsNative, countNative));
+            return countNative.get(JAVA_LONG, 0);
+        }
+    }
+
+    /**
+     * Writes to `*request` the request at `index`, from 0.
+     */
+    public static QraceRequest requestsGetRequest(QraceRequests requests, long index) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(requests)) {
+            MemorySegment requestsNative = uses.getPointer(requests);
+            MemorySegment requestNative = arena.allocate(QraceRequest.SIZE, QraceRequest.ALIGNMENT);
+            check(Native.qrace_requests_get_request(requestsNative, index, requestNative));
+            return QraceRequest.read(requestNative, 0);
+        }
+    }
+
+    /**
      * Makes the options of a job: 1024 shots, of which the bits are sent.
      *
      * On success `*options` is a handle to free with `qrace_run_options_free`; on failure it is null.
@@ -1993,6 +2188,17 @@ public final class QraceApi {
         try (Memory.Uses uses = new Memory.Uses(options)) {
             MemorySegment optionsNative = uses.getPointer(options);
             check(Native.qrace_run_options_set_meas_return(optionsNative, measReturn.value));
+        }
+    }
+
+    /**
+     * Sets the project whose time the job takes, by its id. A token that is for a project says it already,
+     * and a runner has no projects.
+     */
+    public static void runOptionsSetProjectId(QraceRunOptions options, String projectId) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(options)) {
+            MemorySegment optionsNative = uses.getPointer(options);
+            check(Native.qrace_run_options_set_project_id(optionsNative, Memory.text(arena, projectId)));
         }
     }
 

@@ -27,10 +27,12 @@ from .enums import Entanglement as Entanglement
 from .enums import JobStatus as JobStatus
 from .enums import MeasLevel as MeasLevel
 from .enums import MeasReturnType as MeasReturnType
+from .enums import RequestStatus as RequestStatus
 from .enums import Status as Status
 from .enums import Theme as Theme
 from .handles import Backend as Backend
 from .handles import Backends as Backends
+from .handles import Bookings as Bookings
 from .handles import Circuits as Circuits
 from .handles import Counts as Counts
 from .handles import DrawOptions as DrawOptions
@@ -45,8 +47,10 @@ from .handles import LatexOptions as LatexOptions
 from .handles import MeasuredBits as MeasuredBits
 from .handles import MeasuredState as MeasuredState
 from .handles import NoiseModel as NoiseModel
+from .handles import Projects as Projects
 from .handles import Provider as Provider
 from .handles import QuantumCircuit as QuantumCircuit
+from .handles import Requests as Requests
 from .handles import RunOptions as RunOptions
 from .handles import SimulationOptions as SimulationOptions
 from .handles import SimulationResult as SimulationResult
@@ -56,13 +60,17 @@ from .handles import SvgOptions as SvgOptions
 from .handles import Target as Target
 from .handles import TranspileOptions as TranspileOptions
 from .structs import BackendInfo as BackendInfo
+from .structs import Booking as Booking
+from .structs import BookingRules as BookingRules
 from .structs import Complex as Complex
 from .structs import Count as Count
 from .structs import Coupling as Coupling
 from .structs import JobDataInfo as JobDataInfo
 from .structs import Measurement as Measurement
 from .structs import PauliTerm as PauliTerm
+from .structs import Project as Project
 from .structs import Register as Register
+from .structs import Request as Request
 
 # The version of the library this was generated from.
 VERSION = "2027.1.0-rc.5"
@@ -108,12 +116,76 @@ def adder(num_state_qubits: int) -> QuantumCircuit:
     return QuantumCircuit(circuit_native.value)
 
 
+def backend_cancel_booking(backend: Backend | None, booking_id: str | None) -> None:
+    """Cancels a booking of the backend that has not started."""
+    with runtime.use_handles((backend, Backend)) as (backend_native,):
+        booking_id_native = runtime.encode_text(booking_id, "booking_id")
+        check(native.qrace_backend_cancel_booking(backend_native, booking_id_native))
+
+
+def backend_change_booking(backend: Backend | None, booking_id: str | None, starts_at: float, ends_at: float) -> None:
+    """Moves a booking of the backend that has not started to other times, in seconds since 1970, in
+    UTC. One that cannot be moved there stays as it is.
+    """
+    with runtime.use_handles((backend, Backend)) as (backend_native,):
+        booking_id_native = runtime.encode_text(booking_id, "booking_id")
+        starts_at_native = runtime.check_number(starts_at, "starts_at")
+        ends_at_native = runtime.check_number(ends_at, "ends_at")
+        check(native.qrace_backend_change_booking(backend_native, booking_id_native, starts_at_native, ends_at_native))
+
+
+def backend_create_booking(backend: Backend | None, starts_at: float, ends_at: float) -> str:
+    """Books the backend from `starts_at` to `ends_at`, in seconds since 1970, in UTC. Meanwhile it runs
+    only the jobs of the token's user. The token must be for no project.
+
+    On success `*booking_id` is the id of the booking, text to free with `qrace_free_string`; on
+    failure it is null.
+    """
+    with runtime.use_handles((backend, Backend)) as (backend_native,):
+        starts_at_native = runtime.check_number(starts_at, "starts_at")
+        ends_at_native = runtime.check_number(ends_at, "ends_at")
+        booking_id_native = ctypes.c_void_p()
+        check(native.qrace_backend_create_booking(backend_native, starts_at_native, ends_at_native, ctypes.byref(booking_id_native)))
+        return take_text(booking_id_native.value)
+
+
+def backend_get_booking_rules(backend: Backend | None) -> BookingRules:
+    """Asks the cloud what the backend allows in a booking, and writes it to `*rules`."""
+    with runtime.use_handles((backend, Backend)) as (backend_native,):
+        rules_native = native.QraceBookingRules()
+        check(native.qrace_backend_get_booking_rules(backend_native, ctypes.byref(rules_native)))
+        return structs.read_booking_rules(rules_native)
+
+
+def backend_get_bookings(backend: Backend | None) -> Bookings:
+    """Asks the cloud for the bookings of the backend that have not ended, by when they start.
+
+    On success `*bookings` is a handle to free with `qrace_bookings_free`; on failure it is null.
+    """
+    with runtime.use_handles((backend, Backend)) as (backend_native,):
+        bookings_native = ctypes.c_void_p()
+        check(native.qrace_backend_get_bookings(backend_native, ctypes.byref(bookings_native)))
+        return Bookings(bookings_native.value)
+
+
 def backend_get_info(backend: Backend | None) -> BackendInfo:
     """Writes to `*info` what the server said of the backend when it was asked for it."""
     with runtime.use_handles((backend, Backend)) as (backend_native,):
         info_native = native.QraceBackendInfo()
         check(native.qrace_backend_get_info(backend_native, ctypes.byref(info_native)))
         return structs.read_backend_info(info_native)
+
+
+def backend_get_my_bookings(backend: Backend | None) -> Bookings:
+    """Asks the cloud for those bookings of the backend that are the token's user's own and have not
+    ended, by when they start.
+
+    On success `*bookings` is a handle to free with `qrace_bookings_free`; on failure it is null.
+    """
+    with runtime.use_handles((backend, Backend)) as (backend_native,):
+        bookings_native = ctypes.c_void_p()
+        check(native.qrace_backend_get_my_bookings(backend_native, ctypes.byref(bookings_native)))
+        return Bookings(bookings_native.value)
 
 
 def backend_get_target(backend: Backend | None) -> Target:
@@ -160,6 +232,23 @@ def backends_get_count(backends: Backends | None) -> int:
     with runtime.use_handles((backends, Backends)) as (backends_native,):
         count_native = ctypes.c_size_t()
         check(native.qrace_backends_get_count(backends_native, ctypes.byref(count_native)))
+        return count_native.value
+
+
+def bookings_get_booking(bookings: Bookings | None, index: int) -> Booking:
+    """Writes to `*booking` the booking at `index`, from 0."""
+    with runtime.use_handles((bookings, Bookings)) as (bookings_native,):
+        index_native = runtime.check_integer(index, 0, 0xFFFF_FFFF_FFFF_FFFF, "index")
+        booking_native = native.QraceBooking()
+        check(native.qrace_bookings_get_booking(bookings_native, index_native, ctypes.byref(booking_native)))
+        return structs.read_booking(booking_native)
+
+
+def bookings_get_count(bookings: Bookings | None) -> int:
+    """Writes to `*count` how many bookings there are."""
+    with runtime.use_handles((bookings, Bookings)) as (bookings_native,):
+        count_native = ctypes.c_size_t()
+        check(native.qrace_bookings_get_count(bookings_native, ctypes.byref(count_native)))
         return count_native.value
 
 
@@ -1079,6 +1168,40 @@ def prepare_state(amplitudes: Sequence[Complex]) -> QuantumCircuit:
     return QuantumCircuit(circuit_native.value)
 
 
+def projects_get_count(projects: Projects | None) -> int:
+    """Writes to `*count` how many projects there are."""
+    with runtime.use_handles((projects, Projects)) as (projects_native,):
+        count_native = ctypes.c_size_t()
+        check(native.qrace_projects_get_count(projects_native, ctypes.byref(count_native)))
+        return count_native.value
+
+
+def projects_get_project(projects: Projects | None, index: int) -> Project:
+    """Writes to `*project` the project at `index`, from 0."""
+    with runtime.use_handles((projects, Projects)) as (projects_native,):
+        index_native = runtime.check_integer(index, 0, 0xFFFF_FFFF_FFFF_FFFF, "index")
+        project_native = native.QraceProject()
+        check(native.qrace_projects_get_project(projects_native, index_native, ctypes.byref(project_native)))
+        return structs.read_project(project_native)
+
+
+def provider_create_time_request(provider: Provider | None, project_id: str | None, qpu_seconds: float, reason: str | None) -> str:
+    """Asks the administrators of the cloud for `qpu_seconds` more for a project, for a reason that they
+    read. Their answer is in `qrace_provider_get_requests`, once they have decided. The token must be
+    for no project.
+
+    On success `*request_id` is the id of the request, text to free with `qrace_free_string`; on
+    failure it is null.
+    """
+    with runtime.use_handles((provider, Provider)) as (provider_native,):
+        project_id_native = runtime.encode_text(project_id, "project_id")
+        qpu_seconds_native = runtime.check_number(qpu_seconds, "qpu_seconds")
+        reason_native = runtime.encode_text(reason, "reason")
+        request_id_native = ctypes.c_void_p()
+        check(native.qrace_provider_create_time_request(provider_native, project_id_native, qpu_seconds_native, reason_native, ctypes.byref(request_id_native)))
+        return take_text(request_id_native.value)
+
+
 def provider_get_backend(provider: Provider | None, name: str | None) -> Backend:
     """Asks the server for the quantum computer of a name.
 
@@ -1103,8 +1226,8 @@ def provider_get_backends(provider: Provider | None) -> Backends:
 
 
 def provider_get_for_user(provider: Provider | None, user: str | None) -> Provider:
-    """Gives the same backend as a provider for one of the client's own users: the jobs that it sends and
-    finds are that user's alone. It is for a program that sends jobs for others, as a frontend does.
+    """Gives the same runner as a provider for one of the client's own users: the jobs that it sends and
+    finds are that user's alone. It is for a program that sends jobs for others, as a server does.
     `provider` must have been made with a key.
 
     On success `*user_provider` is a handle to free with `qrace_provider_free`; on failure it is null.
@@ -1118,7 +1241,7 @@ def provider_get_for_user(provider: Provider | None, user: str | None) -> Provid
 
 def provider_get_job(provider: Provider | None, job_id: str | None) -> Job:
     """Asks the server for a job that was sent before, by its id, from this program or another. The
-    bits of its counts are in one register, unless the server has kept the circuits.
+    bits of its counts are in one register, as the server does not know the names of others.
 
     On success `*job` is a handle to free with `qrace_job_free`; on failure it is null.
     """
@@ -1129,10 +1252,32 @@ def provider_get_job(provider: Provider | None, job_id: str | None) -> Job:
         return Job(job_native.value)
 
 
+def provider_get_projects(provider: Provider | None) -> Projects:
+    """Asks the cloud for the projects of the token's user, by name. The token must be for no project.
+
+    On success `*projects` is a handle to free with `qrace_projects_free`; on failure it is null.
+    """
+    with runtime.use_handles((provider, Provider)) as (provider_native,):
+        projects_native = ctypes.c_void_p()
+        check(native.qrace_provider_get_projects(provider_native, ctypes.byref(projects_native)))
+        return Projects(projects_native.value)
+
+
+def provider_get_requests(provider: Provider | None) -> Requests:
+    """Asks the cloud for what the token's user asked for, the newest first, with the answers. The token
+    must be for no project.
+
+    On success `*requests` is a handle to free with `qrace_requests_free`; on failure it is null.
+    """
+    with runtime.use_handles((provider, Provider)) as (provider_native,):
+        requests_native = ctypes.c_void_p()
+        check(native.qrace_provider_get_requests(provider_native, ctypes.byref(requests_native)))
+        return Requests(requests_native.value)
+
+
 def provider_new(url: str | None, token: str | None) -> Provider:
-    """Makes a provider of the server at `url`, such as `https://api.example.com` or
-    `http://localhost:8002`. `token` is the app token of an account on it, or null for a server
-    that asks for none. Nothing is sent yet.
+    """Makes a provider of the cloud at `url`, such as `https://cloud.example.com/api/v1`. `token` is one
+    that its page Tokens gave. Nothing is sent yet.
 
     On success `*provider` is a handle to free with `qrace_provider_free`; on failure it is null.
     """
@@ -1144,8 +1289,8 @@ def provider_new(url: str | None, token: str | None) -> Provider:
 
 
 def provider_new_with_key(url: str | None, client: str | None, key_file: str | None) -> Provider:
-    """Makes a provider of the backend at `url`, such as `http://192.168.1.20:8010`, with no frontend
-    in between. The admin of the backend must have registered the public key of `client`; `key_file`
+    """Makes a provider of the runner at `url`, such as `http://192.168.1.20:8010`, with no cloud in
+    between. The admin of the runner must have registered the public key of `client`; `key_file`
     is the path of the PEM file of its private key: RSA, of 3072 to 4096 bits, without a password,
     that not every user of this computer can read. The key signs each request and is never sent.
     Nothing is sent yet.
@@ -1577,6 +1722,23 @@ def real_amplitudes(num_qubits: int, entanglement: Entanglement, reps: int) -> Q
     return QuantumCircuit(circuit_native.value)
 
 
+def requests_get_count(requests: Requests | None) -> int:
+    """Writes to `*count` how many requests there are."""
+    with runtime.use_handles((requests, Requests)) as (requests_native,):
+        count_native = ctypes.c_size_t()
+        check(native.qrace_requests_get_count(requests_native, ctypes.byref(count_native)))
+        return count_native.value
+
+
+def requests_get_request(requests: Requests | None, index: int) -> Request:
+    """Writes to `*request` the request at `index`, from 0."""
+    with runtime.use_handles((requests, Requests)) as (requests_native,):
+        index_native = runtime.check_integer(index, 0, 0xFFFF_FFFF_FFFF_FFFF, "index")
+        request_native = native.QraceRequest()
+        check(native.qrace_requests_get_request(requests_native, index_native, ctypes.byref(request_native)))
+        return structs.read_request(request_native)
+
+
 def run_options_new() -> RunOptions:
     """Makes the options of a job: 1024 shots, of which the bits are sent.
 
@@ -1604,6 +1766,15 @@ def run_options_set_meas_return(options: RunOptions | None, meas_return: MeasRet
     with runtime.use_handles((options, RunOptions)) as (options_native,):
         meas_return_native = runtime.get_number(meas_return, MeasReturnType, "meas_return")
         check(native.qrace_run_options_set_meas_return(options_native, meas_return_native))
+
+
+def run_options_set_project_id(options: RunOptions | None, project_id: str | None) -> None:
+    """Sets the project whose time the job takes, by its id. A token that is for a project says it already,
+    and a runner has no projects.
+    """
+    with runtime.use_handles((options, RunOptions)) as (options_native,):
+        project_id_native = runtime.encode_text(project_id, "project_id")
+        check(native.qrace_run_options_set_project_id(options_native, project_id_native))
 
 
 def run_options_set_shots(options: RunOptions | None, shots: int) -> None:

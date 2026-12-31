@@ -7,7 +7,7 @@ that exposes a C ABI, so any language that can call C can use it, and no Python 
 It is for the programmer who does not work in Python. Qiskit has a C API, but one that builds and transpiles
 circuits only: it reads and writes no OpenQASM 3, draws nothing and simulates nothing.
 
-To run on hardware, a circuit is sent as a job to a server, whose backend runs it, as the tergite SDK does for Python.
+To run on hardware, a circuit is sent as a job to a server, which has a chip run it.
 What is sent is the OpenQASM 3 the circuit is, and [qrace-control](https://github.com/qrace-org/qrace/tree/main/qrace-control) turns
 it into what a controller plays. qrace knows no instrument.
 
@@ -28,7 +28,7 @@ The first version covers:
 - **Drawing**: a circuit, and what a run counted, as text for a terminal and as SVG for a page. A circuit also
   as LaTeX for a paper.
 - **Fitting a circuit to a device**: its gates, and which qubits are coupled.
-- **Sending circuits to a backend** as jobs, through a [Tergite](https://github.com/tergite) server, and reading
+- **Sending circuits to a backend** as jobs, through a [qrace-cloud](https://qrace-org.github.io/qrace-cloud/latest/) or its runner, and reading
   what they measured.
 
 It leaves out:
@@ -94,6 +94,7 @@ Where qrace departs:
 - **A gate is named as `stdgates.inc` names it** where Qiskit's name differs.
 - **There are no primitives.** A circuit is simulated by one function, and a backend runs circuits and counts what
   they measure. `Provider`, `Backend` and `Job` are named as Qiskit's, and a provider is given the URL of any server.
+- **A cloud's projects, requests and bookings have the cloud's names**, as Qiskit has none for them.
 - **A result has its points apart from its bits**, `get_points` beside `get_memory`, where Qiskit's `get_memory` gives
   either. They are listed by the measured bit and then by the shot, so that those of one qubit are together.
 - **`u` is OpenQASM's `U`**, which has a phase of half its first angle more than Qiskit's. No measurement
@@ -230,12 +231,11 @@ the two read a file alike. The rest of qrace-control is for tests and examples o
 ## Behaviour as a library
 
 - **Calls block.** A long simulation is the caller's to put on a thread.
-- **Only a provider uses the network**, and only with the server it is given and the backend that server names, through
-  the proxy that the environment names, if any. It follows no redirect. The backend is sent the token of the job, and
-  never that of the account. No token or key is printed.
-- **A key signs and is never sent.** A provider of a backend itself signs each request with the caller's private key, as
+- **Only a provider uses the network**, and only with the server it is given, through the proxy that the environment names,
+  if any. It follows no redirect. No token or key is printed.
+- **A key signs and is never sent.** A provider of a runner itself signs each request with the caller's private key, as
   [qrace-runner](https://qrace-org.github.io/qrace-cloud/latest/runner/auth.html) wants it. The key stays
-  in the library, so a frontend written in any language can leave the signing to it.
+  in the library, so a server written in any language can leave the signing to it.
 - **A circuit is changed by one thread at a time**, and read by any number of them while none changes it. Simulating
   holds no state between calls.
 - **Errors are one type**, qrace-control's: a kind, a message, and the line and column of what a program is refused

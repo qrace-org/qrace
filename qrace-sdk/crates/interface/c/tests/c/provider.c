@@ -277,7 +277,7 @@ static void what_goes_wrong_has_a_status_of_its_own(const char *url) {
     CHECK(qrace_backend_run(backend, circuits, NULL, &job) == QRACE_INVALID_INPUT);
     CHECK(job == NULL);
     /* Nothing listens on port 1. */
-    CHECK(qrace_provider_new("http://127.0.0.1:1", NULL, &nowhere) == QRACE_OK);
+    CHECK(qrace_provider_new("http://127.0.0.1:1", "app-token", &nowhere) == QRACE_OK);
     CHECK(qrace_provider_get_backends(nowhere, &backends) == QRACE_CONNECTION_ERROR);
     qrace_provider_free(nowhere);
     qrace_circuits_free(circuits);

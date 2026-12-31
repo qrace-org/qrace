@@ -44,6 +44,11 @@ qrace_backends_free <- function(handle) {
 }
 
 # Frees it now, and not once R finds that nothing holds it. A second time does nothing.
+qrace_bookings_free <- function(handle) {
+  invisible(.Call(C_qrace_bookings_free, handle))
+}
+
+# Frees it now, and not once R finds that nothing holds it. A second time does nothing.
 qrace_circuits_free <- function(handle) {
   invisible(.Call(C_qrace_circuits_free, handle))
 }
@@ -114,6 +119,11 @@ qrace_noise_model_free <- function(handle) {
 }
 
 # Frees it now, and not once R finds that nothing holds it. A second time does nothing.
+qrace_projects_free <- function(handle) {
+  invisible(.Call(C_qrace_projects_free, handle))
+}
+
+# Frees it now, and not once R finds that nothing holds it. A second time does nothing.
 qrace_provider_free <- function(handle) {
   invisible(.Call(C_qrace_provider_free, handle))
 }
@@ -121,6 +131,11 @@ qrace_provider_free <- function(handle) {
 # Frees it now, and not once R finds that nothing holds it. A second time does nothing.
 qrace_quantum_circuit_free <- function(handle) {
   invisible(.Call(C_qrace_quantum_circuit_free, handle))
+}
+
+# Frees it now, and not once R finds that nothing holds it. A second time does nothing.
+qrace_requests_free <- function(handle) {
+  invisible(.Call(C_qrace_requests_free, handle))
 }
 
 # Frees it now, and not once R finds that nothing holds it. A second time does nothing.
@@ -177,9 +192,49 @@ qrace_adder <- function(num_state_qubits) {
   qrace_check(.Call(C_qrace_adder, num_state_qubits))
 }
 
+# Cancels a booking of the backend that has not started.
+qrace_backend_cancel_booking <- function(backend, booking_id) {
+  qrace_check(.Call(C_qrace_backend_cancel_booking, backend, booking_id))
+}
+
+# Moves a booking of the backend that has not started to other times, in seconds since 1970, in
+# UTC. One that cannot be moved there stays as it is.
+qrace_backend_change_booking <- function(backend, booking_id, starts_at, ends_at) {
+  qrace_check(.Call(C_qrace_backend_change_booking, backend, booking_id, starts_at, ends_at))
+}
+
+# Books the backend from `starts_at` to `ends_at`, in seconds since 1970, in UTC. Meanwhile it runs
+# only the jobs of the token's user. The token must be for no project.
+#
+# On success `*booking_id` is the id of the booking, text to free with `qrace_free_string`; on
+# failure it is null.
+qrace_backend_create_booking <- function(backend, starts_at, ends_at) {
+  qrace_check(.Call(C_qrace_backend_create_booking, backend, starts_at, ends_at))
+}
+
+# Asks the cloud what the backend allows in a booking, and writes it to `*rules`.
+qrace_backend_get_booking_rules <- function(backend) {
+  qrace_check(.Call(C_qrace_backend_get_booking_rules, backend))
+}
+
+# Asks the cloud for the bookings of the backend that have not ended, by when they start.
+#
+# On success `*bookings` is a handle to free with `qrace_bookings_free`; on failure it is null.
+qrace_backend_get_bookings <- function(backend) {
+  qrace_check(.Call(C_qrace_backend_get_bookings, backend))
+}
+
 # Writes to `*info` what the server said of the backend when it was asked for it.
 qrace_backend_get_info <- function(backend) {
   qrace_check(.Call(C_qrace_backend_get_info, backend))
+}
+
+# Asks the cloud for those bookings of the backend that are the token's user's own and have not
+# ended, by when they start.
+#
+# On success `*bookings` is a handle to free with `qrace_bookings_free`; on failure it is null.
+qrace_backend_get_my_bookings <- function(backend) {
+  qrace_check(.Call(C_qrace_backend_get_my_bookings, backend))
 }
 
 # Asks the server for the gates of the backend and the qubits it couples, as its latest
@@ -211,6 +266,16 @@ qrace_backends_get_backend <- function(backends, index) {
 # Writes to `*count` how many backends there are.
 qrace_backends_get_count <- function(backends) {
   qrace_check(.Call(C_qrace_backends_get_count, backends))
+}
+
+# Writes to `*booking` the booking at `index`, from 0.
+qrace_bookings_get_booking <- function(bookings, index) {
+  qrace_check(.Call(C_qrace_bookings_get_booking, bookings, index))
+}
+
+# Writes to `*count` how many bookings there are.
+qrace_bookings_get_count <- function(bookings) {
+  qrace_check(.Call(C_qrace_bookings_get_count, bookings))
 }
 
 # Adds a copy of a circuit to the end of the list.
@@ -815,6 +880,26 @@ qrace_prepare_state <- function(amplitudes) {
   qrace_check(.Call(C_qrace_prepare_state, amplitudes))
 }
 
+# Writes to `*count` how many projects there are.
+qrace_projects_get_count <- function(projects) {
+  qrace_check(.Call(C_qrace_projects_get_count, projects))
+}
+
+# Writes to `*project` the project at `index`, from 0.
+qrace_projects_get_project <- function(projects, index) {
+  qrace_check(.Call(C_qrace_projects_get_project, projects, index))
+}
+
+# Asks the administrators of the cloud for `qpu_seconds` more for a project, for a reason that they
+# read. Their answer is in `qrace_provider_get_requests`, once they have decided. The token must be
+# for no project.
+#
+# On success `*request_id` is the id of the request, text to free with `qrace_free_string`; on
+# failure it is null.
+qrace_provider_create_time_request <- function(provider, project_id, qpu_seconds, reason) {
+  qrace_check(.Call(C_qrace_provider_create_time_request, provider, project_id, qpu_seconds, reason))
+}
+
 # Asks the server for the quantum computer of a name.
 #
 # On success `*backend` is a handle to free with `qrace_backend_free`; on failure it is null.
@@ -829,8 +914,8 @@ qrace_provider_get_backends <- function(provider) {
   qrace_check(.Call(C_qrace_provider_get_backends, provider))
 }
 
-# Gives the same backend as a provider for one of the client's own users: the jobs that it sends and
-# finds are that user's alone. It is for a program that sends jobs for others, as a frontend does.
+# Gives the same runner as a provider for one of the client's own users: the jobs that it sends and
+# finds are that user's alone. It is for a program that sends jobs for others, as a server does.
 # `provider` must have been made with a key.
 #
 # On success `*user_provider` is a handle to free with `qrace_provider_free`; on failure it is null.
@@ -839,24 +924,38 @@ qrace_provider_get_for_user <- function(provider, user) {
 }
 
 # Asks the server for a job that was sent before, by its id, from this program or another. The
-# bits of its counts are in one register, unless the server has kept the circuits.
+# bits of its counts are in one register, as the server does not know the names of others.
 #
 # On success `*job` is a handle to free with `qrace_job_free`; on failure it is null.
 qrace_provider_get_job <- function(provider, job_id) {
   qrace_check(.Call(C_qrace_provider_get_job, provider, job_id))
 }
 
-# Makes a provider of the server at `url`, such as `https://api.example.com` or
-# `http://localhost:8002`. `token` is the app token of an account on it, or null for a server
-# that asks for none. Nothing is sent yet.
+# Asks the cloud for the projects of the token's user, by name. The token must be for no project.
+#
+# On success `*projects` is a handle to free with `qrace_projects_free`; on failure it is null.
+qrace_provider_get_projects <- function(provider) {
+  qrace_check(.Call(C_qrace_provider_get_projects, provider))
+}
+
+# Asks the cloud for what the token's user asked for, the newest first, with the answers. The token
+# must be for no project.
+#
+# On success `*requests` is a handle to free with `qrace_requests_free`; on failure it is null.
+qrace_provider_get_requests <- function(provider) {
+  qrace_check(.Call(C_qrace_provider_get_requests, provider))
+}
+
+# Makes a provider of the cloud at `url`, such as `https://cloud.example.com/api/v1`. `token` is one
+# that its page Tokens gave. Nothing is sent yet.
 #
 # On success `*provider` is a handle to free with `qrace_provider_free`; on failure it is null.
 qrace_provider_new <- function(url, token) {
   qrace_check(.Call(C_qrace_provider_new, url, token))
 }
 
-# Makes a provider of the backend at `url`, such as `http://192.168.1.20:8010`, with no frontend
-# in between. The admin of the backend must have registered the public key of `client`; `key_file`
+# Makes a provider of the runner at `url`, such as `http://192.168.1.20:8010`, with no cloud in
+# between. The admin of the runner must have registered the public key of `client`; `key_file`
 # is the path of the PEM file of its private key: RSA, of 3072 to 4096 bits, without a password,
 # that not every user of this computer can read. The key signs each request and is never sent.
 # Nothing is sent yet.
@@ -1134,6 +1233,16 @@ qrace_real_amplitudes <- function(num_qubits, entanglement, reps) {
   qrace_check(.Call(C_qrace_real_amplitudes, num_qubits, entanglement, reps))
 }
 
+# Writes to `*count` how many requests there are.
+qrace_requests_get_count <- function(requests) {
+  qrace_check(.Call(C_qrace_requests_get_count, requests))
+}
+
+# Writes to `*request` the request at `index`, from 0.
+qrace_requests_get_request <- function(requests, index) {
+  qrace_check(.Call(C_qrace_requests_get_request, requests, index))
+}
+
 # Makes the options of a job: 1024 shots, of which the bits are sent.
 #
 # On success `*options` is a handle to free with `qrace_run_options_free`; on failure it is null.
@@ -1152,6 +1261,12 @@ qrace_run_options_set_meas_level <- function(options, meas_level) {
 # `QRACE_MEAS_RAW`. Bits always come shot by shot.
 qrace_run_options_set_meas_return <- function(options, meas_return) {
   qrace_check(.Call(C_qrace_run_options_set_meas_return, options, meas_return))
+}
+
+# Sets the project whose time the job takes, by its id. A token that is for a project says it already,
+# and a runner has no projects.
+qrace_run_options_set_project_id <- function(options, project_id) {
+  qrace_check(.Call(C_qrace_run_options_set_project_id, options, project_id))
 }
 
 # Sets how many times each circuit is run.

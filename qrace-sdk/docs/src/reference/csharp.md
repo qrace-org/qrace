@@ -284,7 +284,7 @@ A [backend](provider.md) is a quantum computer that takes circuits as jobs, thro
 ```csharp,ignore
 using Qrace;
 
-using var provider = new Provider("http://localhost:8002", "my-app-token");
+using var provider = new Provider("http://localhost:8012/api/v1", "my-token");
 using var backend = provider.GetBackend("sim_2q");
 using var target = backend.Target();
 var fitted = Transpiler.Transpile(circuit, target);
@@ -297,14 +297,19 @@ foreach (var (bits, count) in job.Result().GetCounts())
 
 | | |
 |---|---|
-| `new Provider(url, token)` | The server, and the app token of an account on it |
-| `Provider.WithKey(url, client, keyFile)` | [A backend itself](provider.md#straight-to-a-backend), with a private key it knows the public one of |
-| `provider.ForUser(user)` | The same backend for one of your own users |
+| `new Provider(url, token)` | The cloud, and a token from its page Tokens |
+| `Provider.WithKey(url, client, keyFile)` | [A runner itself](provider.md#straight-to-a-runner), with a private key it knows the public one of |
+| `provider.ForUser(user)` | The same runner for one of your own users |
 | `provider.Backends()`, `provider.GetBackend(name)` | The backends it knows, or the one of a name |
 | `provider.Job(jobId)` | A job that was sent before |
+| `provider.Projects()`, `provider.Requests()` | Each `Project` [with the time left](provider.md#projects-and-their-time), and each `Request`, with the answer |
+| `provider.CreateTimeRequest(projectId, qpuSeconds, reason)` | Asks for more time, and gives the request's id |
 | `backend.Name`, `Version`, `Description`, `NumQubits`, `IsOnline`, `IsSimulator` | What the server said of it |
 | `backend.Target()` | Its gates and couplings, asked of the server |
-| `backend.Run(circuits, options)` | Sends one circuit or several, as one `Job`, [measured](provider.md#shots-points-and-signals) as the `MeasLevel` and `MeasReturn` of the `RunOptions` say |
+| `backend.Run(circuits, options)` | Sends one circuit or several, as one `Job`, [measured](provider.md#shots-points-and-signals) as the `MeasLevel` and `MeasReturn` of the `RunOptions` say. The `ProjectId` is [the project](provider.md#projects-and-their-time) whose time it takes |
+| `backend.BookingRules()` | A `BookingRules`: [what a booking may be](provider.md#bookings) |
+| `backend.Bookings()`, `backend.MyBookings()` | The bookings that have not ended, or your own, each a `Booking` |
+| `backend.CreateBooking(startsAt, endsAt)`, `backend.ChangeBooking(bookingId, startsAt, endsAt)`, `backend.CancelBooking(bookingId)` | Books the backend and gives the booking's id, moves the booking, or cancels it. The times are `DateTimeOffset`s |
 | `job.JobId`, `job.Status()` | Its id, and how far it is: a `JobStatus` |
 | `job.Wait(timeout, cancellationToken)` | The `JobStatus` once it has ended, or the `TimeSpan` is over |
 | `job.Result(cancellationToken)` | Waits for its end, and gives a `JobResult` |

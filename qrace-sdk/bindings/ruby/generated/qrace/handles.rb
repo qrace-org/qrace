@@ -30,6 +30,13 @@ module QraceLayer
     IS_SHARED = true
   end
 
+  # The bookings a quantum computer had when it was asked.
+  class Bookings < NativeHandle
+    FREE = Native::BOOKINGS_FREE
+    # Whether several threads may read one at the same time.
+    IS_SHARED = true
+  end
+
   # Circuits to be sent as one job.
   class Circuits < NativeHandle
     FREE = Native::CIRCUITS_FREE
@@ -137,6 +144,13 @@ module QraceLayer
     IS_SHARED = false
   end
 
+  # The projects a user had when the cloud was asked.
+  class Projects < NativeHandle
+    FREE = Native::PROJECTS_FREE
+    # Whether several threads may read one at the same time.
+    IS_SHARED = true
+  end
+
   # A server that knows some quantum computers, and the token or the key it is asked with.
   class Provider < NativeHandle
     FREE = Native::PROVIDER_FREE
@@ -152,6 +166,13 @@ module QraceLayer
     FREE = Native::QUANTUM_CIRCUIT_FREE
     # Whether several threads may read one at the same time.
     IS_SHARED = false
+  end
+
+  # What a user had asked a cloud for when it was asked.
+  class Requests < NativeHandle
+    FREE = Native::REQUESTS_FREE
+    # Whether several threads may read one at the same time.
+    IS_SHARED = true
   end
 
   # How the circuits of a job are run.

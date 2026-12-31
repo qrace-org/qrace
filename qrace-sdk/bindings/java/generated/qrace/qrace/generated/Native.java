@@ -61,6 +61,42 @@ final class Native {
         }
     }
 
+    private static final MethodHandle qrace_backend_cancel_booking_handle = find("qrace_backend_cancel_booking", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS));
+
+    static int qrace_backend_cancel_booking(MemorySegment backend, MemorySegment bookingId) {
+        try {
+            return (int) qrace_backend_cancel_booking_handle.invokeExact(backend, bookingId);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle qrace_backend_change_booking_handle = find("qrace_backend_change_booking", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_DOUBLE, JAVA_DOUBLE));
+
+    static int qrace_backend_change_booking(MemorySegment backend, MemorySegment bookingId, double startsAt, double endsAt) {
+        try {
+            return (int) qrace_backend_change_booking_handle.invokeExact(backend, bookingId, startsAt, endsAt);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle qrace_backend_create_booking_handle = find("qrace_backend_create_booking", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_DOUBLE, JAVA_DOUBLE, ADDRESS));
+
+    static int qrace_backend_create_booking(MemorySegment backend, double startsAt, double endsAt, MemorySegment bookingId) {
+        try {
+            return (int) qrace_backend_create_booking_handle.invokeExact(backend, startsAt, endsAt, bookingId);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
     private static final MethodHandle qrace_backend_free_handle = find("qrace_backend_free", FunctionDescriptor.ofVoid(ADDRESS));
 
     static void qrace_backend_free(MemorySegment backend) {
@@ -73,11 +109,47 @@ final class Native {
         }
     }
 
+    private static final MethodHandle qrace_backend_get_booking_rules_handle = find("qrace_backend_get_booking_rules", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS));
+
+    static int qrace_backend_get_booking_rules(MemorySegment backend, MemorySegment rules) {
+        try {
+            return (int) qrace_backend_get_booking_rules_handle.invokeExact(backend, rules);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle qrace_backend_get_bookings_handle = find("qrace_backend_get_bookings", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS));
+
+    static int qrace_backend_get_bookings(MemorySegment backend, MemorySegment bookings) {
+        try {
+            return (int) qrace_backend_get_bookings_handle.invokeExact(backend, bookings);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
     private static final MethodHandle qrace_backend_get_info_handle = find("qrace_backend_get_info", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS));
 
     static int qrace_backend_get_info(MemorySegment backend, MemorySegment info) {
         try {
             return (int) qrace_backend_get_info_handle.invokeExact(backend, info);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle qrace_backend_get_my_bookings_handle = find("qrace_backend_get_my_bookings", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS));
+
+    static int qrace_backend_get_my_bookings(MemorySegment backend, MemorySegment bookings) {
+        try {
+            return (int) qrace_backend_get_my_bookings_handle.invokeExact(backend, bookings);
         } catch (RuntimeException | Error error) {
             throw error;
         } catch (Throwable error) {
@@ -138,6 +210,42 @@ final class Native {
     static int qrace_backends_get_count(MemorySegment backends, MemorySegment count) {
         try {
             return (int) qrace_backends_get_count_handle.invokeExact(backends, count);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle qrace_bookings_free_handle = find("qrace_bookings_free", FunctionDescriptor.ofVoid(ADDRESS));
+
+    static void qrace_bookings_free(MemorySegment bookings) {
+        try {
+            qrace_bookings_free_handle.invokeExact(bookings);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle qrace_bookings_get_booking_handle = find("qrace_bookings_get_booking", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, ADDRESS));
+
+    static int qrace_bookings_get_booking(MemorySegment bookings, long index, MemorySegment booking) {
+        try {
+            return (int) qrace_bookings_get_booking_handle.invokeExact(bookings, index, booking);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle qrace_bookings_get_count_handle = find("qrace_bookings_get_count", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS));
+
+    static int qrace_bookings_get_count(MemorySegment bookings, MemorySegment count) {
+        try {
+            return (int) qrace_bookings_get_count_handle.invokeExact(bookings, count);
         } catch (RuntimeException | Error error) {
             throw error;
         } catch (Throwable error) {
@@ -1285,6 +1393,54 @@ final class Native {
         }
     }
 
+    private static final MethodHandle qrace_projects_free_handle = find("qrace_projects_free", FunctionDescriptor.ofVoid(ADDRESS));
+
+    static void qrace_projects_free(MemorySegment projects) {
+        try {
+            qrace_projects_free_handle.invokeExact(projects);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle qrace_projects_get_count_handle = find("qrace_projects_get_count", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS));
+
+    static int qrace_projects_get_count(MemorySegment projects, MemorySegment count) {
+        try {
+            return (int) qrace_projects_get_count_handle.invokeExact(projects, count);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle qrace_projects_get_project_handle = find("qrace_projects_get_project", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, ADDRESS));
+
+    static int qrace_projects_get_project(MemorySegment projects, long index, MemorySegment project) {
+        try {
+            return (int) qrace_projects_get_project_handle.invokeExact(projects, index, project);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle qrace_provider_create_time_request_handle = find("qrace_provider_create_time_request", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_DOUBLE, ADDRESS, ADDRESS));
+
+    static int qrace_provider_create_time_request(MemorySegment provider, MemorySegment projectId, double qpuSeconds, MemorySegment reason, MemorySegment requestId) {
+        try {
+            return (int) qrace_provider_create_time_request_handle.invokeExact(provider, projectId, qpuSeconds, reason, requestId);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
     private static final MethodHandle qrace_provider_free_handle = find("qrace_provider_free", FunctionDescriptor.ofVoid(ADDRESS));
 
     static void qrace_provider_free(MemorySegment provider) {
@@ -1338,6 +1494,30 @@ final class Native {
     static int qrace_provider_get_job(MemorySegment provider, MemorySegment jobId, MemorySegment job) {
         try {
             return (int) qrace_provider_get_job_handle.invokeExact(provider, jobId, job);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle qrace_provider_get_projects_handle = find("qrace_provider_get_projects", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS));
+
+    static int qrace_provider_get_projects(MemorySegment provider, MemorySegment projects) {
+        try {
+            return (int) qrace_provider_get_projects_handle.invokeExact(provider, projects);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle qrace_provider_get_requests_handle = find("qrace_provider_get_requests", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS));
+
+    static int qrace_provider_get_requests(MemorySegment provider, MemorySegment requests) {
+        try {
+            return (int) qrace_provider_get_requests_handle.invokeExact(provider, requests);
         } catch (RuntimeException | Error error) {
             throw error;
         } catch (Throwable error) {
@@ -1789,6 +1969,42 @@ final class Native {
         }
     }
 
+    private static final MethodHandle qrace_requests_free_handle = find("qrace_requests_free", FunctionDescriptor.ofVoid(ADDRESS));
+
+    static void qrace_requests_free(MemorySegment requests) {
+        try {
+            qrace_requests_free_handle.invokeExact(requests);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle qrace_requests_get_count_handle = find("qrace_requests_get_count", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS));
+
+    static int qrace_requests_get_count(MemorySegment requests, MemorySegment count) {
+        try {
+            return (int) qrace_requests_get_count_handle.invokeExact(requests, count);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle qrace_requests_get_request_handle = find("qrace_requests_get_request", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, ADDRESS));
+
+    static int qrace_requests_get_request(MemorySegment requests, long index, MemorySegment request) {
+        try {
+            return (int) qrace_requests_get_request_handle.invokeExact(requests, index, request);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
     private static final MethodHandle qrace_run_options_free_handle = find("qrace_run_options_free", FunctionDescriptor.ofVoid(ADDRESS));
 
     static void qrace_run_options_free(MemorySegment options) {
@@ -1830,6 +2046,18 @@ final class Native {
     static int qrace_run_options_set_meas_return(MemorySegment options, int measReturn) {
         try {
             return (int) qrace_run_options_set_meas_return_handle.invokeExact(options, measReturn);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle qrace_run_options_set_project_id_handle = find("qrace_run_options_set_project_id", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS));
+
+    static int qrace_run_options_set_project_id(MemorySegment options, MemorySegment projectId) {
+        try {
+            return (int) qrace_run_options_set_project_id_handle.invokeExact(options, projectId);
         } catch (RuntimeException | Error error) {
             throw error;
         } catch (Throwable error) {

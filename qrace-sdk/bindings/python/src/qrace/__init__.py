@@ -31,11 +31,13 @@ from qrace.algorithms import (
     qft,
     real_amplitudes,
 )
+from qrace.booking import Booking, BookingRules
 from qrace.circuit import QuantumCircuit, Register
 from qrace.counts import draw_histogram_svg, get_counts_of_shots, get_expectation_value_of_counts
 from qrace.errors import ErrorKind, QraceError
 from qrace.instructions import Condition, Instruction
 from qrace.observable import SparsePauliOp
+from qrace.project import Project, Request, RequestStatus
 from qrace.provider import (
     Backend,
     Job,
@@ -64,6 +66,8 @@ from qrace.transpiler import FittedCircuit, Target, transpile
 
 __all__ = [
     "Backend",
+    "Booking",
+    "BookingRules",
     "Condition",
     "ErrorKind",
     "FittedCircuit",
@@ -77,11 +81,14 @@ __all__ = [
     "MeasReturnType",
     "Measurement",
     "NoiseModel",
+    "Project",
     "Provider",
     "QraceError",
     "QuantumCircuit",
     "Register",
     "Relaxation",
+    "Request",
+    "RequestStatus",
     "SimulationResult",
     "SparsePauliOp",
     "Statevector",

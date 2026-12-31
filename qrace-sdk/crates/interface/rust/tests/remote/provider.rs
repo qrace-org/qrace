@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! Jobs sent to a stand-in for a server and its backend.
+//! Jobs sent to a stand-in for a cloud.
 
 use std::net::TcpListener;
 use std::time::Duration;
@@ -21,9 +21,9 @@ use qrace_control::ErrorKind;
 use crate::utils::StandIn;
 
 const DEVICES: (&str, u16, &str) = (
-    "GET /devices/",
+    "GET /devices?skip=0&limit=200",
     200,
-    r#"{"skip": 0, "limit": null, "data": [{
+    r#"{"skip": 0, "limit": 200, "data": [{
         "name": "sim_2q", "version": "1.0", "description": "A chip", "number_of_qubits": 3,
         "is_online": true, "is_simulator": true, "characterized": true,
         "coupling_map": [[0, 1], [1, 0], [1, 2]],
@@ -37,11 +37,11 @@ const CALIBRATION: (&str, u16, &str) = (
         "qubits": [{"id": 6}, {"id": 7}, {"id": 8}], "couplers": [{"id": 0}]}"#,
 );
 const CREATED: (&str, u16, &str) = (
-    "POST /jobs/",
+    "POST /jobs",
     201,
-    r#"{"job_id": "job-1", "upload_url": "{url}/backend/jobs", "access_token": "job-token"}"#,
+    r#"{"job_id": "job-1", "upload_url": "{url}/uploads", "access_token": "job-token"}"#,
 );
-const UPLOADED: (&str, u16, &str) = ("POST /backend/jobs", 201, "{}");
+const UPLOADED: (&str, u16, &str) = ("POST /uploads", 201, "{}");
 const PENDING: (&str, u16, &str) = ("GET /jobs/job-1", 200, r#"{"status": "pending"}"#);
 const DONE: (&str, u16, &str) = (
     "GET /jobs/job-1",
@@ -52,7 +52,7 @@ const DONE: (&str, u16, &str) = (
 );
 
 fn get_provider(server: &StandIn) -> Provider {
-    Provider::new(&server.url, Some("app-token")).unwrap()
+    Provider::new(&server.url, "app-token").unwrap()
 }
 
 fn get_backend(server: &StandIn) -> Backend {
@@ -88,7 +88,7 @@ fn a_job_is_sent_to_the_backend_and_its_shots_are_counted() {
 }
 
 #[test]
-fn the_backend_is_given_the_token_of_the_job_and_not_that_of_the_account() {
+fn the_circuits_are_sent_with_the_token_of_the_job() {
     let server = StandIn::start(&[DEVICES, CALIBRATION, CREATED, UPLOADED]);
 
     send_job(&server);
@@ -107,7 +107,7 @@ fn the_backend_is_given_the_token_of_the_job_and_not_that_of_the_account() {
 #[test]
 fn a_job_the_backend_refuses_is_deleted_and_says_why() {
     let refusal = r#"{"detail": {"message": "circuit 0 has too many qubits", "circuit_index": 0}}"#;
-    let refused = ("POST /backend/jobs", 422, refusal);
+    let refused = ("POST /uploads", 422, refusal);
     let deleted = ("DELETE /jobs/job-1", 200, "{}");
     let server = StandIn::start(&[DEVICES, CALIBRATION, CREATED, refused, deleted]);
 
@@ -130,7 +130,7 @@ fn a_circuit_that_is_refused_is_named_with_the_place_of_its_fault() {
     let syntax_text = "circuit circuit_0 is not valid OpenQASM 3: line 5, column 0: expected ';'";
     let whole = r#""too many shots", "circuit_index": null, "line": null, "column": null"#;
     for (answer, expected) in [
-        // As a backend answers, and then as a cloud does.
+        // As a runner answers, and then as a cloud does.
         (format!(r#"{{"detail": {{"message": {gate}}}}}"#), gate_text),
         (format!(r#"{{"detail": {gate}}}"#), gate_text),
         (format!(r#"{{"detail": {width}}}"#), width_text),
@@ -141,7 +141,7 @@ fn a_circuit_that_is_refused_is_named_with_the_place_of_its_fault() {
             DEVICES,
             CALIBRATION,
             CREATED,
-            ("POST /backend/jobs", 422, &answer),
+            ("POST /uploads", 422, &answer),
             ("DELETE /jobs/job-1", 200, "{}"),
         ]);
 
@@ -155,7 +155,7 @@ fn a_circuit_that_is_refused_is_named_with_the_place_of_its_fault() {
 #[test]
 fn a_device_that_is_not_available_is_named() {
     let refusal = r#"{"detail": "sim_3q is not available now"}"#;
-    let server = StandIn::start(&[DEVICES, CALIBRATION, ("POST /jobs/", 503, refusal)]);
+    let server = StandIn::start(&[DEVICES, CALIBRATION, ("POST /jobs", 503, refusal)]);
 
     let sent = get_backend(&server).run(&[get_circuit()], &RunOptions::default());
 
@@ -171,7 +171,7 @@ fn a_circuit_with_a_parameter_left_is_refused_before_a_job_is_made() {
     let sent = get_backend(&server).run(&[circuit], &RunOptions::default());
 
     assert_eq!(sent.unwrap_err().kind, ErrorKind::InvalidInput);
-    assert_eq!(server.get_lines(), ["GET /devices/"]);
+    assert_eq!(server.get_lines(), ["GET /devices?skip=0&limit=200"]);
 }
 
 #[test]
@@ -186,23 +186,7 @@ fn a_target_has_the_pairs_whose_coupler_is_calibrated() {
 }
 
 #[test]
-fn a_job_found_by_its_id_has_the_registers_of_the_circuits_the_server_kept() {
-    let kept = r#"{"status": "successful", "source": {"circuits": [
-        {"name": "a", "qasm": "qubit q; bit[2] c; bit[1] flag; c[0] = measure q;"}
-    ]}, "result": {"memory": [["0x5"]]}}"#;
-    let server = StandIn::start(&[("GET /jobs/job-1", 200, kept)]);
-
-    let result = get_provider(&server)
-        .job("job-1")
-        .unwrap()
-        .result()
-        .unwrap();
-
-    assert_eq!(result.counts, [[("1 01".to_owned(), 1)].into()]);
-}
-
-#[test]
-fn a_job_found_by_its_id_without_its_circuits_has_one_register() {
+fn a_job_found_by_its_id_has_one_register() {
     let server = StandIn::start(&[DONE]);
 
     let result = get_provider(&server)
@@ -239,19 +223,7 @@ fn waiting_ends_at_the_timeout_with_the_job_as_it_is() {
 }
 
 #[test]
-fn a_job_is_cancelled_at_the_backend_with_its_own_token() {
-    let cancelled = ("POST /backend/jobs/job-1/cancel", 200, "{}");
-    let server = StandIn::start(&[DEVICES, CALIBRATION, CREATED, UPLOADED, cancelled]);
-
-    send_job(&server).cancel().unwrap();
-
-    let last = server.get_requests().pop().unwrap();
-    assert_eq!(last.line, "POST /backend/jobs/job-1/cancel");
-    assert_eq!(last.authorization, "Bearer job-token");
-}
-
-#[test]
-fn a_job_found_by_its_id_is_cancelled_and_gives_its_data_with_the_users_token() {
+fn a_job_is_cancelled_and_gives_its_data_with_the_token_of_the_account() {
     let cancelled = ("POST /jobs/job-1/cancel", 200, "{}");
     let no_data = ("GET /jobs/job-1/data", 409, r#"{"detail": "not yet"}"#);
     let server = StandIn::start(&[DONE, cancelled, no_data]);
@@ -285,7 +257,7 @@ fn a_backend_of_more_qubits_than_there_can_be_is_refused() {
             "is_simulator": true, "coupling_map": [], "qubit_ids_coupler_map": []}}]}}"#,
         u64::MAX
     );
-    let server = StandIn::start(&[("GET /devices/", 200, &device)]);
+    let server = StandIn::start(&[("GET /devices?skip=0&limit=200", 200, &device)]);
 
     let error = get_provider(&server).backends().unwrap_err();
 
@@ -294,9 +266,31 @@ fn a_backend_of_more_qubits_than_there_can_be_is_refused() {
 }
 
 #[test]
+fn a_list_that_comes_in_parts_is_read_to_its_end() {
+    let device = |index: usize| {
+        format!(
+            r#"{{"name": "chip-{index}", "version": "1", "number_of_qubits": 1, "is_online": true,
+                "is_simulator": true, "coupling_map": []}}"#
+        )
+    };
+    let first: Vec<String> = (0..200).map(device).collect();
+    let first = format!(r#"{{"data": [{}]}}"#, first.join(","));
+    let second = format!(r#"{{"data": [{}]}}"#, device(200));
+    let server = StandIn::start(&[
+        ("GET /devices?skip=0&limit=200", 200, &first),
+        ("GET /devices?skip=200&limit=200", 200, &second),
+    ]);
+
+    let backends = get_provider(&server).backends().unwrap();
+
+    assert_eq!(backends.len(), 201);
+    assert_eq!(backends[200].name, "chip-200");
+}
+
+#[test]
 fn a_server_that_does_not_answer_is_a_connection_error() {
     let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr();
-    let provider = Provider::new(&format!("http://{}", port.unwrap()), None).unwrap();
+    let provider = Provider::new(&format!("http://{}", port.unwrap()), "app-token").unwrap();
 
     let error = provider.backends().unwrap_err();
 
@@ -305,10 +299,10 @@ fn a_server_that_does_not_answer_is_a_connection_error() {
 
 #[test]
 fn a_url_or_a_job_id_that_cannot_be_one_is_refused() {
-    let url = Provider::new("localhost:8002", None).unwrap_err();
+    let url = Provider::new("localhost:8002", "app-token").unwrap_err();
     assert_eq!(url.kind, ErrorKind::InvalidInput);
 
-    let provider = Provider::new("http://localhost:1", None).unwrap();
+    let provider = Provider::new("http://localhost:1", "app-token").unwrap();
     let job = provider.job("../devices").unwrap_err();
     assert_eq!(job.kind, ErrorKind::InvalidInput);
 }

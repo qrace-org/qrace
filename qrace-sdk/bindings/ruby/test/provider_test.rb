@@ -48,13 +48,13 @@ class ProviderTest < Minitest::Test
   end
 
   def test_a_client_with_a_key_sends_jobs_for_its_users
-    backend_itself = Qrace::Provider.with_key(StandIn.url, client: 'lab', key_file: StandIn::CLIENT_KEY)
-    of_ada = backend_itself.for_user('ada')
+    runner = Qrace::Provider.with_key(StandIn.url, client: 'lab', key_file: StandIn::CLIENT_KEY)
+    of_ada = runner.for_user('ada')
 
     job = of_ada.get_backend('sim_3q').run(Circuits.make_bell_pair, shots: 10)
 
     assert_equal({ '00' => 5, '11' => 5 }, of_ada.job(job.job_id).result.get_counts)
-    assert_raises(Qrace::Error) { backend_itself.for_user('bob').job(job.job_id) }
+    assert_raises(Qrace::Error) { runner.for_user('bob').job(job.job_id) }
   end
 
   def test_a_key_that_cannot_be_read_is_refused
@@ -209,7 +209,7 @@ class ProviderTest < Minitest::Test
   def test_what_the_server_refuses_is_raised_with_its_kind
     bell = Circuits.make_bell_pair
     stranger = Qrace::Provider.new(StandIn.url, token: 'another')
-    nobody = Qrace::Provider.new('http://127.0.0.1:1')
+    nobody = Qrace::Provider.new('http://127.0.0.1:1', token: StandIn::TOKEN)
 
     assert_refused(:backend_error, 'qubit 0 is not calibrated') { @provider.job('failed-job').result }
     assert_refused(:invalid_input, 'at most 1000000 shots') { @backend.run(bell, shots: 1_000_001) }

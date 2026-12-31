@@ -180,14 +180,14 @@ Future<void> runTests(String url) async {
   });
 
   await test('A client with a key sends jobs for its users', () async {
-    final backendItself = Provider.withKey(url, client: 'lab', keyFile: clientKey);
-    final ofAda = backendItself.forUser('ada');
+    final runner = Provider.withKey(url, client: 'lab', keyFile: clientKey);
+    final ofAda = runner.forUser('ada');
 
     final job = await (await ofAda.getBackend('sim_3q')).run(makeBellPair(), shots: 10);
 
     final found = await ofAda.job(job.jobId);
     expectSame((await found.result()).getCounts(), {'00': 5, '11': 5});
-    await getThrown<QraceException>(() => backendItself.forUser('bob').job(job.jobId));
+    await getThrown<QraceException>(() => runner.forUser('bob').job(job.jobId));
   });
 
   await test('A key that cannot be read is refused', () async {
@@ -250,7 +250,7 @@ Future<void> runTests(String url) async {
       'token is not valid',
     );
     // Nothing listens on port 1.
-    await expectRefused(Provider('http://127.0.0.1:1').backends, ErrorKind.connectionError, '');
+    await expectRefused(Provider('http://127.0.0.1:1', token: token).backends, ErrorKind.connectionError, '');
     await getThrown<RangeError>(() => backend.run(makeBellPair(), shots: -1));
   });
 

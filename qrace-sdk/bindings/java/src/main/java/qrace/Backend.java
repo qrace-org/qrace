@@ -19,6 +19,7 @@ import qrace.generated.QraceCircuits;
 import qrace.generated.QraceMeasLevel;
 import qrace.generated.QraceMeasReturnType;
 import qrace.generated.QraceRunOptions;
+import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 
@@ -104,6 +105,47 @@ public final class Backend implements AutoCloseable {
         }
     }
 
+    /** Asks the cloud what the backend allows in a booking. */
+    public BookingRules bookingRules() {
+        return BookingRules.read(QraceApi.backendGetBookingRules(getHandle()));
+    }
+
+    /** Asks the cloud for the bookings of the backend that have not ended, by when they start. */
+    public List<Booking> bookings() {
+        return Booking.readAll(QraceApi.backendGetBookings(getHandle()));
+    }
+
+    /** Asks the cloud for those of the {@link #bookings} that are the token's user's own. */
+    public List<Booking> myBookings() {
+        return Booking.readAll(QraceApi.backendGetMyBookings(getHandle()));
+    }
+
+    /**
+     * Books the backend, and gives the id of the booking. Meanwhile it runs only the jobs of the token's user. The token
+     * must be for no project.
+     */
+    public String createBooking(Instant startsAt, Instant endsAt) {
+        return QraceApi.backendCreateBooking(
+            getHandle(), Times.getSeconds(startsAt, "startsAt"), Times.getSeconds(endsAt, "endsAt"));
+    }
+
+    /**
+     * Moves a booking that has not started to other times. One that cannot be moved there stays as it is. The token must
+     * be for no project.
+     */
+    public void changeBooking(String bookingId, Instant startsAt, Instant endsAt) {
+        QraceApi.backendChangeBooking(
+            getHandle(),
+            Arguments.checkText(bookingId, "bookingId"),
+            Times.getSeconds(startsAt, "startsAt"),
+            Times.getSeconds(endsAt, "endsAt"));
+    }
+
+    /** Cancels a booking that has not started. The token must be for no project. */
+    public void cancelBooking(String bookingId) {
+        QraceApi.backendCancelBooking(getHandle(), Arguments.checkText(bookingId, "bookingId"));
+    }
+
     /** Gives the memory of the backend back now. */
     @Override
     public void close() {
@@ -129,6 +171,9 @@ public final class Backend implements AutoCloseable {
         }
         if (options.measReturn() != null) {
             QraceApi.runOptionsSetMeasReturn(handle, QraceMeasReturnType.valueOf(options.measReturn().name()));
+        }
+        if (options.projectId() != null) {
+            QraceApi.runOptionsSetProjectId(handle, Arguments.checkText(options.projectId(), "projectId"));
         }
     }
 }

@@ -30,6 +30,25 @@ class QraceBackendInfo(ctypes.Structure):
     ]
 
 
+class QraceBooking(ctypes.Structure):
+    _fields_ = [
+        ("id", ctypes.c_char_p),
+        ("user_id", ctypes.c_char_p),
+        ("starts_at", ctypes.c_double),
+        ("ends_at", ctypes.c_double),
+    ]
+
+
+class QraceBookingRules(ctypes.Structure):
+    _fields_ = [
+        ("min_length", ctypes.c_double),
+        ("max_length", ctypes.c_double),
+        ("max_per_day", ctypes.c_uint64),
+        ("max_idle_time", ctypes.c_double),
+        ("max_days_ahead", ctypes.c_uint64),
+    ]
+
+
 class QraceComplex(ctypes.Structure):
     _fields_ = [
         ("re", ctypes.c_double),
@@ -78,11 +97,37 @@ class QracePauliTerm(ctypes.Structure):
     ]
 
 
+class QraceProject(ctypes.Structure):
+    _fields_ = [
+        ("id", ctypes.c_char_p),
+        ("name", ctypes.c_char_p),
+        ("description", ctypes.c_char_p),
+        ("is_personal", ctypes.c_bool),
+        ("is_active", ctypes.c_bool),
+        ("is_pulse_allowed", ctypes.c_bool),
+        ("qpu_seconds", ctypes.c_double),
+    ]
+
+
 class QraceRegister(ctypes.Structure):
     _fields_ = [
         ("name", ctypes.c_char_p),
         ("size", ctypes.c_size_t),
         ("is_indexed", ctypes.c_bool),
+    ]
+
+
+class QraceRequest(ctypes.Structure):
+    _fields_ = [
+        ("id", ctypes.c_char_p),
+        ("kind", ctypes.c_char_p),
+        ("project_name", ctypes.c_char_p),
+        ("qpu_seconds", ctypes.c_double),
+        ("reason", ctypes.c_char_p),
+        ("status", ctypes.c_int32),
+        ("answer", ctypes.c_char_p),
+        ("granted_qpu_seconds", ctypes.c_double),
+        ("created_at", ctypes.c_double),
     ]
 
 
@@ -92,13 +137,37 @@ qrace_adder = LIBRARY.qrace_adder
 qrace_adder.argtypes = [ctypes.c_size_t, ctypes.POINTER(ctypes.c_void_p)]
 qrace_adder.restype = ctypes.c_int32
 
+qrace_backend_cancel_booking = LIBRARY.qrace_backend_cancel_booking
+qrace_backend_cancel_booking.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
+qrace_backend_cancel_booking.restype = ctypes.c_int32
+
+qrace_backend_change_booking = LIBRARY.qrace_backend_change_booking
+qrace_backend_change_booking.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_double, ctypes.c_double]
+qrace_backend_change_booking.restype = ctypes.c_int32
+
+qrace_backend_create_booking = LIBRARY.qrace_backend_create_booking
+qrace_backend_create_booking.argtypes = [ctypes.c_void_p, ctypes.c_double, ctypes.c_double, ctypes.POINTER(ctypes.c_void_p)]
+qrace_backend_create_booking.restype = ctypes.c_int32
+
 qrace_backend_free = LIBRARY.qrace_backend_free
 qrace_backend_free.argtypes = [ctypes.c_void_p]
 qrace_backend_free.restype = None
 
+qrace_backend_get_booking_rules = LIBRARY.qrace_backend_get_booking_rules
+qrace_backend_get_booking_rules.argtypes = [ctypes.c_void_p, ctypes.POINTER(QraceBookingRules)]
+qrace_backend_get_booking_rules.restype = ctypes.c_int32
+
+qrace_backend_get_bookings = LIBRARY.qrace_backend_get_bookings
+qrace_backend_get_bookings.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
+qrace_backend_get_bookings.restype = ctypes.c_int32
+
 qrace_backend_get_info = LIBRARY.qrace_backend_get_info
 qrace_backend_get_info.argtypes = [ctypes.c_void_p, ctypes.POINTER(QraceBackendInfo)]
 qrace_backend_get_info.restype = ctypes.c_int32
+
+qrace_backend_get_my_bookings = LIBRARY.qrace_backend_get_my_bookings
+qrace_backend_get_my_bookings.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
+qrace_backend_get_my_bookings.restype = ctypes.c_int32
 
 qrace_backend_get_target = LIBRARY.qrace_backend_get_target
 qrace_backend_get_target.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
@@ -119,6 +188,18 @@ qrace_backends_get_backend.restype = ctypes.c_int32
 qrace_backends_get_count = LIBRARY.qrace_backends_get_count
 qrace_backends_get_count.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_size_t)]
 qrace_backends_get_count.restype = ctypes.c_int32
+
+qrace_bookings_free = LIBRARY.qrace_bookings_free
+qrace_bookings_free.argtypes = [ctypes.c_void_p]
+qrace_bookings_free.restype = None
+
+qrace_bookings_get_booking = LIBRARY.qrace_bookings_get_booking
+qrace_bookings_get_booking.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(QraceBooking)]
+qrace_bookings_get_booking.restype = ctypes.c_int32
+
+qrace_bookings_get_count = LIBRARY.qrace_bookings_get_count
+qrace_bookings_get_count.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_size_t)]
+qrace_bookings_get_count.restype = ctypes.c_int32
 
 qrace_circuits_add = LIBRARY.qrace_circuits_add
 qrace_circuits_add.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
@@ -500,6 +581,22 @@ qrace_prepare_state = LIBRARY.qrace_prepare_state
 qrace_prepare_state.argtypes = [ctypes.POINTER(QraceComplex), ctypes.c_size_t, ctypes.POINTER(ctypes.c_void_p)]
 qrace_prepare_state.restype = ctypes.c_int32
 
+qrace_projects_free = LIBRARY.qrace_projects_free
+qrace_projects_free.argtypes = [ctypes.c_void_p]
+qrace_projects_free.restype = None
+
+qrace_projects_get_count = LIBRARY.qrace_projects_get_count
+qrace_projects_get_count.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_size_t)]
+qrace_projects_get_count.restype = ctypes.c_int32
+
+qrace_projects_get_project = LIBRARY.qrace_projects_get_project
+qrace_projects_get_project.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(QraceProject)]
+qrace_projects_get_project.restype = ctypes.c_int32
+
+qrace_provider_create_time_request = LIBRARY.qrace_provider_create_time_request
+qrace_provider_create_time_request.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_double, ctypes.c_char_p, ctypes.POINTER(ctypes.c_void_p)]
+qrace_provider_create_time_request.restype = ctypes.c_int32
+
 qrace_provider_free = LIBRARY.qrace_provider_free
 qrace_provider_free.argtypes = [ctypes.c_void_p]
 qrace_provider_free.restype = None
@@ -519,6 +616,14 @@ qrace_provider_get_for_user.restype = ctypes.c_int32
 qrace_provider_get_job = LIBRARY.qrace_provider_get_job
 qrace_provider_get_job.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.POINTER(ctypes.c_void_p)]
 qrace_provider_get_job.restype = ctypes.c_int32
+
+qrace_provider_get_projects = LIBRARY.qrace_provider_get_projects
+qrace_provider_get_projects.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
+qrace_provider_get_projects.restype = ctypes.c_int32
+
+qrace_provider_get_requests = LIBRARY.qrace_provider_get_requests
+qrace_provider_get_requests.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
+qrace_provider_get_requests.restype = ctypes.c_int32
 
 qrace_provider_new = LIBRARY.qrace_provider_new
 qrace_provider_new.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.POINTER(ctypes.c_void_p)]
@@ -668,6 +773,18 @@ qrace_real_amplitudes = LIBRARY.qrace_real_amplitudes
 qrace_real_amplitudes.argtypes = [ctypes.c_size_t, ctypes.c_int32, ctypes.c_size_t, ctypes.POINTER(ctypes.c_void_p)]
 qrace_real_amplitudes.restype = ctypes.c_int32
 
+qrace_requests_free = LIBRARY.qrace_requests_free
+qrace_requests_free.argtypes = [ctypes.c_void_p]
+qrace_requests_free.restype = None
+
+qrace_requests_get_count = LIBRARY.qrace_requests_get_count
+qrace_requests_get_count.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_size_t)]
+qrace_requests_get_count.restype = ctypes.c_int32
+
+qrace_requests_get_request = LIBRARY.qrace_requests_get_request
+qrace_requests_get_request.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(QraceRequest)]
+qrace_requests_get_request.restype = ctypes.c_int32
+
 qrace_run_options_free = LIBRARY.qrace_run_options_free
 qrace_run_options_free.argtypes = [ctypes.c_void_p]
 qrace_run_options_free.restype = None
@@ -683,6 +800,10 @@ qrace_run_options_set_meas_level.restype = ctypes.c_int32
 qrace_run_options_set_meas_return = LIBRARY.qrace_run_options_set_meas_return
 qrace_run_options_set_meas_return.argtypes = [ctypes.c_void_p, ctypes.c_int32]
 qrace_run_options_set_meas_return.restype = ctypes.c_int32
+
+qrace_run_options_set_project_id = LIBRARY.qrace_run_options_set_project_id
+qrace_run_options_set_project_id.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
+qrace_run_options_set_project_id.restype = ctypes.c_int32
 
 qrace_run_options_set_shots = LIBRARY.qrace_run_options_set_shots
 qrace_run_options_set_shots.argtypes = [ctypes.c_void_p, ctypes.c_uint64]

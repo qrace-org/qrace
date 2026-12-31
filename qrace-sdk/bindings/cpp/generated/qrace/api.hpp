@@ -71,12 +71,80 @@ inline QuantumCircuit adder(std::size_t num_state_qubits) {
     return QuantumCircuit(circuit_native);
 }
 
+/// Cancels a booking of the backend that has not started.
+inline void backend_cancel_booking(const Backend& backend, const std::optional<std::string>& booking_id) {
+    Arena arena;
+    auto* backend_native = backend.get();
+    const auto booking_id_native = to_native(booking_id, arena);
+    check(::qrace_backend_cancel_booking(backend_native, booking_id_native));
+}
+
+/// Moves a booking of the backend that has not started to other times, in seconds since 1970, in
+/// UTC. One that cannot be moved there stays as it is.
+inline void backend_change_booking(
+    const Backend& backend,
+    const std::optional<std::string>& booking_id,
+    double starts_at,
+    double ends_at
+) {
+    Arena arena;
+    auto* backend_native = backend.get();
+    const auto booking_id_native = to_native(booking_id, arena);
+    const auto starts_at_native = to_native(starts_at, arena);
+    const auto ends_at_native = to_native(ends_at, arena);
+    check(::qrace_backend_change_booking(backend_native, booking_id_native, starts_at_native, ends_at_native));
+}
+
+/// Books the backend from `starts_at` to `ends_at`, in seconds since 1970, in UTC. Meanwhile it runs
+/// only the jobs of the token's user. The token must be for no project.
+///
+/// On success `*booking_id` is the id of the booking, text to free with `qrace_free_string`; on
+/// failure it is null.
+inline std::optional<std::string> backend_create_booking(const Backend& backend, double starts_at, double ends_at) {
+    Arena arena;
+    auto* backend_native = backend.get();
+    const auto starts_at_native = to_native(starts_at, arena);
+    const auto ends_at_native = to_native(ends_at, arena);
+    char* booking_id_native = nullptr;
+    check(::qrace_backend_create_booking(backend_native, starts_at_native, ends_at_native, &booking_id_native));
+    return take_text(booking_id_native);
+}
+
+/// Asks the cloud what the backend allows in a booking, and writes it to `*rules`.
+inline BookingRules backend_get_booking_rules(const Backend& backend) {
+    auto* backend_native = backend.get();
+    Native<BookingRules> rules_native{};
+    check(::qrace_backend_get_booking_rules(backend_native, &rules_native));
+    return from_native<BookingRules>(rules_native);
+}
+
+/// Asks the cloud for the bookings of the backend that have not ended, by when they start.
+///
+/// On success `*bookings` is a handle to free with `qrace_bookings_free`; on failure it is null.
+inline Bookings backend_get_bookings(const Backend& backend) {
+    auto* backend_native = backend.get();
+    ::QraceBookings* bookings_native = nullptr;
+    check(::qrace_backend_get_bookings(backend_native, &bookings_native));
+    return Bookings(bookings_native);
+}
+
 /// Writes to `*info` what the server said of the backend when it was asked for it.
 inline BackendInfo backend_get_info(const Backend& backend) {
     auto* backend_native = backend.get();
     Native<BackendInfo> info_native{};
     check(::qrace_backend_get_info(backend_native, &info_native));
     return from_native<BackendInfo>(info_native);
+}
+
+/// Asks the cloud for those bookings of the backend that are the token's user's own and have not
+/// ended, by when they start.
+///
+/// On success `*bookings` is a handle to free with `qrace_bookings_free`; on failure it is null.
+inline Bookings backend_get_my_bookings(const Backend& backend) {
+    auto* backend_native = backend.get();
+    ::QraceBookings* bookings_native = nullptr;
+    check(::qrace_backend_get_my_bookings(backend_native, &bookings_native));
+    return Bookings(bookings_native);
 }
 
 /// Asks the server for the gates of the backend and the qubits it couples, as its latest
@@ -123,6 +191,24 @@ inline std::size_t backends_get_count(const Backends& backends) {
     auto* backends_native = backends.get();
     Native<std::size_t> count_native{};
     check(::qrace_backends_get_count(backends_native, &count_native));
+    return from_native<std::size_t>(count_native);
+}
+
+/// Writes to `*booking` the booking at `index`, from 0.
+inline Booking bookings_get_booking(const Bookings& bookings, std::size_t index) {
+    Arena arena;
+    auto* bookings_native = bookings.get();
+    const auto index_native = to_native(index, arena);
+    Native<Booking> booking_native{};
+    check(::qrace_bookings_get_booking(bookings_native, index_native, &booking_native));
+    return from_native<Booking>(booking_native);
+}
+
+/// Writes to `*count` how many bookings there are.
+inline std::size_t bookings_get_count(const Bookings& bookings) {
+    auto* bookings_native = bookings.get();
+    Native<std::size_t> count_native{};
+    check(::qrace_bookings_get_count(bookings_native, &count_native));
     return from_native<std::size_t>(count_native);
 }
 
@@ -1062,6 +1148,46 @@ inline QuantumCircuit prepare_state(const std::vector<Complex>& amplitudes) {
     return QuantumCircuit(circuit_native);
 }
 
+/// Writes to `*count` how many projects there are.
+inline std::size_t projects_get_count(const Projects& projects) {
+    auto* projects_native = projects.get();
+    Native<std::size_t> count_native{};
+    check(::qrace_projects_get_count(projects_native, &count_native));
+    return from_native<std::size_t>(count_native);
+}
+
+/// Writes to `*project` the project at `index`, from 0.
+inline Project projects_get_project(const Projects& projects, std::size_t index) {
+    Arena arena;
+    auto* projects_native = projects.get();
+    const auto index_native = to_native(index, arena);
+    Native<Project> project_native{};
+    check(::qrace_projects_get_project(projects_native, index_native, &project_native));
+    return from_native<Project>(project_native);
+}
+
+/// Asks the administrators of the cloud for `qpu_seconds` more for a project, for a reason that they
+/// read. Their answer is in `qrace_provider_get_requests`, once they have decided. The token must be
+/// for no project.
+///
+/// On success `*request_id` is the id of the request, text to free with `qrace_free_string`; on
+/// failure it is null.
+inline std::optional<std::string> provider_create_time_request(
+    const Provider& provider,
+    const std::optional<std::string>& project_id,
+    double qpu_seconds,
+    const std::optional<std::string>& reason
+) {
+    Arena arena;
+    auto* provider_native = provider.get();
+    const auto project_id_native = to_native(project_id, arena);
+    const auto qpu_seconds_native = to_native(qpu_seconds, arena);
+    const auto reason_native = to_native(reason, arena);
+    char* request_id_native = nullptr;
+    check(::qrace_provider_create_time_request(provider_native, project_id_native, qpu_seconds_native, reason_native, &request_id_native));
+    return take_text(request_id_native);
+}
+
 /// Asks the server for the quantum computer of a name.
 ///
 /// On success `*backend` is a handle to free with `qrace_backend_free`; on failure it is null.
@@ -1084,8 +1210,8 @@ inline Backends provider_get_backends(const Provider& provider) {
     return Backends(backends_native);
 }
 
-/// Gives the same backend as a provider for one of the client's own users: the jobs that it sends and
-/// finds are that user's alone. It is for a program that sends jobs for others, as a frontend does.
+/// Gives the same runner as a provider for one of the client's own users: the jobs that it sends and
+/// finds are that user's alone. It is for a program that sends jobs for others, as a server does.
 /// `provider` must have been made with a key.
 ///
 /// On success `*user_provider` is a handle to free with `qrace_provider_free`; on failure it is null.
@@ -1099,7 +1225,7 @@ inline Provider provider_get_for_user(const Provider& provider, const std::optio
 }
 
 /// Asks the server for a job that was sent before, by its id, from this program or another. The
-/// bits of its counts are in one register, unless the server has kept the circuits.
+/// bits of its counts are in one register, as the server does not know the names of others.
 ///
 /// On success `*job` is a handle to free with `qrace_job_free`; on failure it is null.
 inline Job provider_get_job(const Provider& provider, const std::optional<std::string>& job_id) {
@@ -1111,9 +1237,29 @@ inline Job provider_get_job(const Provider& provider, const std::optional<std::s
     return Job(job_native);
 }
 
-/// Makes a provider of the server at `url`, such as `https://api.example.com` or
-/// `http://localhost:8002`. `token` is the app token of an account on it, or null for a server
-/// that asks for none. Nothing is sent yet.
+/// Asks the cloud for the projects of the token's user, by name. The token must be for no project.
+///
+/// On success `*projects` is a handle to free with `qrace_projects_free`; on failure it is null.
+inline Projects provider_get_projects(const Provider& provider) {
+    auto* provider_native = provider.get();
+    ::QraceProjects* projects_native = nullptr;
+    check(::qrace_provider_get_projects(provider_native, &projects_native));
+    return Projects(projects_native);
+}
+
+/// Asks the cloud for what the token's user asked for, the newest first, with the answers. The token
+/// must be for no project.
+///
+/// On success `*requests` is a handle to free with `qrace_requests_free`; on failure it is null.
+inline Requests provider_get_requests(const Provider& provider) {
+    auto* provider_native = provider.get();
+    ::QraceRequests* requests_native = nullptr;
+    check(::qrace_provider_get_requests(provider_native, &requests_native));
+    return Requests(requests_native);
+}
+
+/// Makes a provider of the cloud at `url`, such as `https://cloud.example.com/api/v1`. `token` is one
+/// that its page Tokens gave. Nothing is sent yet.
 ///
 /// On success `*provider` is a handle to free with `qrace_provider_free`; on failure it is null.
 inline Provider provider_new(const std::optional<std::string>& url, const std::optional<std::string>& token) {
@@ -1125,8 +1271,8 @@ inline Provider provider_new(const std::optional<std::string>& url, const std::o
     return Provider(provider_native);
 }
 
-/// Makes a provider of the backend at `url`, such as `http://192.168.1.20:8010`, with no frontend
-/// in between. The admin of the backend must have registered the public key of `client`; `key_file`
+/// Makes a provider of the runner at `url`, such as `http://192.168.1.20:8010`, with no cloud in
+/// between. The admin of the runner must have registered the public key of `client`; `key_file`
 /// is the path of the PEM file of its private key: RSA, of 3072 to 4096 bits, without a password,
 /// that not every user of this computer can read. The key signs each request and is never sent.
 /// Nothing is sent yet.
@@ -1592,6 +1738,24 @@ inline QuantumCircuit real_amplitudes(std::size_t num_qubits, Entanglement entan
     return QuantumCircuit(circuit_native);
 }
 
+/// Writes to `*count` how many requests there are.
+inline std::size_t requests_get_count(const Requests& requests) {
+    auto* requests_native = requests.get();
+    Native<std::size_t> count_native{};
+    check(::qrace_requests_get_count(requests_native, &count_native));
+    return from_native<std::size_t>(count_native);
+}
+
+/// Writes to `*request` the request at `index`, from 0.
+inline Request requests_get_request(const Requests& requests, std::size_t index) {
+    Arena arena;
+    auto* requests_native = requests.get();
+    const auto index_native = to_native(index, arena);
+    Native<Request> request_native{};
+    check(::qrace_requests_get_request(requests_native, index_native, &request_native));
+    return from_native<Request>(request_native);
+}
+
 /// Makes the options of a job: 1024 shots, of which the bits are sent.
 ///
 /// On success `*options` is a handle to free with `qrace_run_options_free`; on failure it is null.
@@ -1618,6 +1782,15 @@ inline void run_options_set_meas_return(const RunOptions& options, MeasReturnTyp
     auto* options_native = options.get();
     const auto meas_return_native = to_native(meas_return, arena);
     check(::qrace_run_options_set_meas_return(options_native, meas_return_native));
+}
+
+/// Sets the project whose time the job takes, by its id. A token that is for a project says it already,
+/// and a runner has no projects.
+inline void run_options_set_project_id(const RunOptions& options, const std::optional<std::string>& project_id) {
+    Arena arena;
+    auto* options_native = options.get();
+    const auto project_id_native = to_native(project_id, arena);
+    check(::qrace_run_options_set_project_id(options_native, project_id_native));
 }
 
 /// Sets how many times each circuit is run.

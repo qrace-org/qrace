@@ -247,7 +247,7 @@ func TestWhatTheServerRefusesIsAnErrorOfItsKind(t *testing.T) {
 	_, stranger := makeProvider("another").Backends()
 	RequireRefused(t, stranger, qrace.InvalidInput, "the token is not valid")
 
-	_, nobody := Must(qrace.NewProvider("http://127.0.0.1:1", "")).Backends()
+	_, nobody := Must(qrace.NewProvider("http://127.0.0.1:1", StandInToken)).Backends()
 	RequireRefused(t, nobody, qrace.ConnectionError, "")
 }
 

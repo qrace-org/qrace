@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import dataclasses
+import datetime
 import enum
 import os
 import time
@@ -24,7 +25,9 @@ from qrace._arguments import list_values
 from qrace._held import Held
 from qrace._layer import api, enums
 from qrace._layer.runtime import check_number
+from qrace.booking import Booking, BookingRules, read_booking_rules, read_bookings
 from qrace.circuit import QuantumCircuit, read_counts
+from qrace.project import Project, Request, read_projects, read_requests
 from qrace.transpiler import Target
 
 # How many seconds the library waits at a time. Python heeds an interrupt, as Ctrl-C is, only in between.
@@ -52,28 +55,30 @@ class MeasReturnType(str, enum.Enum):
 class Provider(Held[api.Provider]):
     """A server that knows some quantum computers."""
 
-    def __init__(self, url: str, token: str | None = None) -> None:
-        """Makes a provider of the server at an address: `Provider("http://localhost:8002", token)`. Nothing is sent yet.
+    def __init__(self, url: str, token: str) -> None:
+        """Makes a provider of the cloud at an address: `Provider("https://cloud.example.com/api/v1", token)`.
+
+        Nothing is sent yet.
 
         Args:
-            url: where the server is, on the internet, on a network or on this computer.
-            token: the app token of an account on it. A server without accounts needs none.
+            url: where the cloud is, on the internet, on a network or on this computer.
+            token: one that its page Tokens gave.
         """
         self._handle = api.provider_new(url, token)
 
     @classmethod
     def with_key(cls, url: str, client: str, key_file: str | os.PathLike[str]) -> Provider:
-        """Makes a provider of a backend itself, with no frontend in between. Nothing is sent yet.
+        """Makes a provider of a runner itself, with no cloud in between. Nothing is sent yet.
 
         Args:
-            url: where the backend is.
-            client: the name that the backend's admin registered this program's public key under.
+            url: where the runner is.
+            client: the name that the runner's admin registered this program's public key under.
             key_file: the PEM file of its private key, which signs each request and is never sent.
         """
         return cls._hold(api.provider_new_with_key(url, client, os.fspath(key_file)))
 
     def for_user(self, user: str) -> Provider:
-        """Gives the same backend for one of the client's own users, whose jobs no other user sees."""
+        """Gives the same runner for one of the client's own users, whose jobs no other user sees."""
         return Provider._hold(api.provider_get_for_user(self._handle, user))
 
     def backends(self) -> list[Backend]:
@@ -89,6 +94,29 @@ class Provider(Held[api.Provider]):
     def job(self, job_id: str) -> Job:
         """Asks the server for a job that was sent before, from this program or another."""
         return Job._hold(api.provider_get_job(self._handle, job_id))
+
+    def projects(self) -> list[Project]:
+        """Asks the cloud for the projects of the token's user, by name. The token must be for no project."""
+        return read_projects(api.provider_get_projects(self._handle))
+
+    def requests(self) -> list[Request]:
+        """Asks the cloud for what the token's user asked for, the newest first, with the answers.
+
+        The token must be for no project.
+        """
+        return read_requests(api.provider_get_requests(self._handle))
+
+    def create_time_request(self, project_id: str, qpu_seconds: float, reason: str) -> str:
+        """Asks the administrators of the cloud for more time for a project, and gives the id of the request.
+
+        Their answer is in `requests()`, once they have decided. The token must be for no project.
+
+        Args:
+            project_id: the id of a project of `projects()`.
+            qpu_seconds: how many seconds more.
+            reason: why, for the administrators to read.
+        """
+        return api.provider_create_time_request(self._handle, project_id, qpu_seconds, reason)
 
 
 class Backend(Held[api.Backend]):
@@ -135,6 +163,7 @@ class Backend(Held[api.Backend]):
         shots: int | None = None,
         meas_level: MeasLevel | int = MeasLevel.CLASSIFIED,
         meas_return: MeasReturnType | str | None = None,
+        project_id: str | None = None,
     ) -> Job:
         """Sends one circuit or several to be run, as one job, and gives the job without waiting for it.
 
@@ -145,6 +174,7 @@ class Backend(Held[api.Backend]):
             meas_level: 2 for the bits of each shot, 1 for their points in the IQ plane, 0 for the signal itself.
             meas_return: whether each shot is sent, `"single"`, or their mean, `"avg"`. Points come of each shot if it
                 is left out. The signal comes as the mean only, and bits of each shot only.
+            project_id: the project whose time the job takes. A token that is for a project says it already.
         """
         options = api.run_options_new()
         if shots is not None:
@@ -152,11 +182,52 @@ class Backend(Held[api.Backend]):
         api.run_options_set_meas_level(options, enums.MeasLevel[MeasLevel(meas_level).name])
         if meas_return is not None:
             api.run_options_set_meas_return(options, enums.MeasReturnType[MeasReturnType(meas_return).name])
+        if project_id is not None:
+            api.run_options_set_project_id(options, project_id)
         listed = [circuits] if isinstance(circuits, QuantumCircuit) else list_values(circuits, "circuits")
         with api.circuits_new() as copies:
             for circuit in listed:
                 api.circuits_add(copies, circuit._handle)
             return Job._hold(api.backend_run(self._handle, copies, options))
+
+    def booking_rules(self) -> BookingRules:
+        """Asks the cloud what the backend allows in a booking."""
+        return read_booking_rules(api.backend_get_booking_rules(self._handle))
+
+    def bookings(self) -> list[Booking]:
+        """Asks the cloud for the bookings of the backend that have not ended, by when they start."""
+        return read_bookings(api.backend_get_bookings(self._handle))
+
+    def my_bookings(self) -> list[Booking]:
+        """Asks the cloud for those of `bookings()` that are the token's user's own."""
+        return read_bookings(api.backend_get_my_bookings(self._handle))
+
+    def create_booking(self, starts_at: datetime.datetime, ends_at: datetime.datetime) -> str:
+        """Books the backend, and gives the id of the booking. Meanwhile it runs only the jobs of the token's user.
+
+        The token must be for no project. A time without a time zone is in that of the computer.
+
+        Args:
+            starts_at: when the booking starts.
+            ends_at: when it ends.
+        """
+        return api.backend_create_booking(self._handle, starts_at.timestamp(), ends_at.timestamp())
+
+    def change_booking(self, booking_id: str, starts_at: datetime.datetime, ends_at: datetime.datetime) -> None:
+        """Moves a booking that has not started to other times. One that cannot be moved there stays as it is.
+
+        The token and the times are as for `create_booking`.
+
+        Args:
+            booking_id: the id of a booking of `my_bookings()`.
+            starts_at: when it is to start.
+            ends_at: when it is to end.
+        """
+        api.backend_change_booking(self._handle, booking_id, starts_at.timestamp(), ends_at.timestamp())
+
+    def cancel_booking(self, booking_id: str) -> None:
+        """Cancels a booking that has not started. The token must be for no project."""
+        api.backend_cancel_booking(self._handle, booking_id)
 
     def __repr__(self) -> str:
         return f"<Backend {self.name}>"

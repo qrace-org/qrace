@@ -10,10 +10,10 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! Stands in for a Tergite server and the backend beside it, in the tests of every language.
+//! Stands in for a cloud in the tests of every language.
 //!
-//! It knows two backends: `sim_3q`, whose qubits 0 and 1 are coupled and 1 and 2 are, and
-//! `offline`. The token of its one account is `app-token`.
+//! It knows two chips: `sim_3q`, whose qubits 0 and 1 are coupled and 1 and 2 are, and
+//! `offline`. The token of its one user is `app-token`.
 //!
 //! - A job is queued when it is first asked about, and done from then on.
 //! - Half the shots of a circuit measure 0 on every bit, and the others measure 1.
@@ -21,11 +21,15 @@
 //!   `meas_level` 0, the signal is 0+0.5i, 1+0.5i, 2+0.5i and 3+0.5i.
 //! - A job of more than 1,000,000 shots is refused.
 //! - The job `failed-job` has failed, and `queued-job` waits forever.
+//! - Its user is in the projects `project-1` and `project-2`, and was granted time for the second.
+//! - Someone else has booked `sim_3q` from 9 to 10 on 1 January 2100, UTC. A booking that starts
+//!   then too is refused.
 //!
-//! It is also a backend that can be asked directly, by the client `lab` with the key in
+//! It is also a runner that can be asked directly, by the client `lab` with the key in
 //! `client_key.pem`, whose signatures it does not check. Each user of the client has jobs of
 //! their own.
 
+mod account;
 mod http;
 mod measuring;
 
@@ -36,6 +40,7 @@ use std::net::TcpListener;
 use std::os::unix::fs::PermissionsExt;
 use std::thread;
 
+use account::{Account, get_booking_rules, get_projects, is_project};
 use http::{Body, Request, read_request, write_answer};
 use measuring::{get_data_file, measure_circuits};
 use serde_json::{Value, json};
@@ -59,6 +64,7 @@ pub fn start() -> io::Result<String> {
     let mut server = Server {
         url: url.clone(),
         jobs: HashMap::new(),
+        account: Account::default(),
     };
     thread::spawn(move || {
         for stream in listener.incoming().flatten() {
@@ -75,6 +81,7 @@ pub fn start() -> io::Result<String> {
 struct Server {
     url: String,
     jobs: HashMap<String, Job>,
+    account: Account,
 }
 
 /// A job that was made here.
@@ -95,7 +102,7 @@ impl Server {
         }
         let path: Vec<&str> = request.path.trim_matches('/').split('/').collect();
         let expected_token = match path[0] {
-            "backend" => JOB_TOKEN,
+            "uploads" => JOB_TOKEN,
             _ => APP_TOKEN,
         };
         if request.authorization != expected_token {
@@ -104,19 +111,27 @@ impl Server {
         match (request.method.as_str(), path.as_slice()) {
             ("GET", ["devices"]) => reply(200, json!({"data": get_devices()})),
             ("GET", ["calibrations", "sim_3q"]) => reply(200, get_calibration()),
-            ("POST", ["jobs"]) => self.make_job(),
+            ("POST", ["jobs"]) => self.make_job(request),
             ("GET", ["jobs", job_id]) => self.get_job(job_id),
             ("GET", ["jobs", job_id, "data"]) => self.get_file(job_id),
             ("POST", ["jobs", job_id, "cancel"]) => self.cancel_job(job_id),
             ("DELETE", ["jobs", job_id]) => self.delete_job(job_id),
-            ("POST", ["backend", "jobs"]) => self.upload_job(&request.body),
-            ("POST", ["backend", "jobs", job_id, "cancel"]) => self.cancel_job(job_id),
-            ("GET", ["backend", "logfiles", job_id]) => self.get_file(job_id),
+            ("GET", ["projects"]) => reply(200, get_projects()),
+            ("GET", ["requests"]) => self.account.list_requests(request),
+            ("POST", ["requests"]) => self.account.create_request(request),
+            ("GET", ["devices", "sim_3q", "booking-rules"]) => reply(200, get_booking_rules()),
+            ("GET", ["devices", "sim_3q", "bookings"]) => self.account.list_bookings(request),
+            ("POST", ["devices", "sim_3q", "bookings"]) => self.account.create_booking(request),
+            ("PUT", ["devices", "sim_3q", "bookings", id]) => {
+                self.account.change_booking(id, request)
+            }
+            ("DELETE", ["devices", "sim_3q", "bookings", id]) => self.account.cancel_booking(id),
+            ("POST", ["uploads"]) => self.upload_job(&request.body),
             _ => refuse(404, &format!("there is no {}", request.path)),
         }
     }
 
-    /// Answers as a backend with no frontend.
+    /// Answers as a runner with no cloud.
     fn get_answer_to_client(&mut self, request: &Request) -> Answer {
         if request.client != CLIENT {
             return refuse(401, "user not authenticated");
@@ -154,11 +169,15 @@ impl Server {
         self.upload_job(&request.body)
     }
 
-    fn make_job(&mut self) -> Answer {
+    fn make_job(&mut self, request: &Request) -> Answer {
+        let new: Value = serde_json::from_str(&request.body).unwrap_or_default();
+        if !new["project_id"].is_null() && !is_project(&new["project_id"]) {
+            return refuse(404, "there is no such project");
+        }
         let job_id = format!("job-{}", self.jobs.len() + 1);
         let answer = json!({
             "job_id": job_id,
-            "upload_url": format!("{}/backend/jobs", self.url),
+            "upload_url": format!("{}/uploads", self.url),
             "access_token": "job-token",
         });
         self.jobs.insert(job_id, Job::default());
@@ -200,20 +219,13 @@ impl Server {
             job.was_asked_about = true;
             return reply(200, json!({"status": "pending"}));
         }
-        let circuits = &job.params["circuits"];
         let result = json!({
             "memory": measure_circuits(&job.params),
             "shots": job.params["shots"],
             "meas_level": job.params["meas_level"],
+            "circuits": job.params["circuits"],
         });
-        let source = json!({"circuits": circuits});
-        let done = json!({
-            "status": "successful",
-            "source": source,
-            "result": result,
-            "download_url": format!("{}/backend/logfiles/{job_id}", self.url),
-        });
-        reply(200, done)
+        reply(200, json!({"status": "successful", "result": result}))
     }
 
     fn get_file(&self, job_id: &str) -> Answer {

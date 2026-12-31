@@ -344,7 +344,7 @@ The circuit is the one that ran, that of `transpile`.
 A [backend](provider.md) is a quantum computer that takes circuits as jobs, through a server at any address:
 
 ```cpp,ignore
-const qrace::Provider provider("http://localhost:8002", "my-app-token");
+const qrace::Provider provider("http://localhost:8012/api/v1", "my-token");
 const auto backend = provider.get_backend("sim_2q");
 qrace::RunOptions options;
 options.shots = 1000;
@@ -356,14 +356,19 @@ for (const auto& [bits, count] : job.result().get_counts()) {
 
 | | |
 |---|---|
-| `Provider(url, token = std::nullopt)` | The server, and the app token of an account on it |
-| `Provider::with_key(url, client, key_file)` | [A backend itself](provider.md#straight-to-a-backend), with a private key it knows the public one of |
-| `provider.for_user(user)` | The same backend for one of your own users |
+| `Provider(url, token)` | The cloud, and a token from its page Tokens |
+| `Provider::with_key(url, client, key_file)` | [A runner itself](provider.md#straight-to-a-runner), with a private key it knows the public one of |
+| `provider.for_user(user)` | The same runner for one of your own users |
 | `provider.backends()`, `provider.get_backend(name)` | The backends it knows, or the one of a name |
 | `provider.job(job_id)` | A job that was sent before |
+| `provider.projects()`, `provider.requests()` | Each `Project` [with the time left](provider.md#projects-and-their-time), and each `Request`, with the answer |
+| `provider.create_time_request(project_id, qpu_seconds, reason)` | Asks for more time, and gives the request's id |
 | `backend.name()`, `version()`, `description()`, `num_qubits()`, `is_online()`, `is_simulator()` | What the server said of it |
 | `backend.target()` | Its gates and couplings, asked of the server |
-| `backend.run(circuits, options)` | Sends one circuit or a `std::vector` of them as one `Job`, 1024 shots each unless the `RunOptions` say otherwise, [measured](provider.md#shots-points-and-signals) as their `meas_level` and `meas_return` say |
+| `backend.run(circuits, options)` | Sends one circuit or a `std::vector` of them as one `Job`, 1024 shots each unless the `RunOptions` say otherwise, [measured](provider.md#shots-points-and-signals) as their `meas_level` and `meas_return` say. The `project_id` is [the project](provider.md#projects-and-their-time) whose time it takes |
+| `backend.booking_rules()` | A `BookingRules`: [what a booking may be](provider.md#bookings) |
+| `backend.bookings()`, `backend.my_bookings()` | The bookings that have not ended, or your own, each a `Booking` |
+| `backend.create_booking(starts_at, ends_at)`, `backend.change_booking(booking_id, starts_at, ends_at)`, `backend.cancel_booking(booking_id)` | Books the backend and gives the booking's id, moves the booking, or cancels it. The times are those of `std::chrono::system_clock` |
 | `job.job_id()`, `job.status()` | Its id, and how far it is: a `JobStatus` |
 | `is_final(status)` | Whether a job of the status has ended |
 | `job.wait()`, `job.wait(timeout)` | The `JobStatus` once it has ended, or the `std::chrono` duration is over |

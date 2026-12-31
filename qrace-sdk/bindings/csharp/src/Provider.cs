@@ -22,13 +22,13 @@ public sealed class Provider : IDisposable
 {
     private readonly QraceProvider handle;
 
-    /// <summary>Makes a provider of the server at an address. Nothing is sent yet.</summary>
-    /// <param name="url">Where the server is, on the internet, on a network or on this computer.</param>
-    /// <param name="token">The app token of an account on it. A server without accounts needs none.</param>
-    public Provider(string url, string? token = null)
+    /// <summary>Makes a provider of the cloud at an address. Nothing is sent yet.</summary>
+    /// <param name="url">Where the cloud is, on the internet, on a network or on this computer.</param>
+    /// <param name="token">One that its page Tokens gave.</param>
+    public Provider(string url, string token)
     {
         var checkedUrl = Arguments.CheckText(url, nameof(url));
-        var checkedToken = token is null ? null : Arguments.CheckText(token, nameof(token));
+        var checkedToken = Arguments.CheckText(token, nameof(token));
         handle = QraceApi.ProviderNew(checkedUrl, checkedToken);
     }
 
@@ -38,9 +38,9 @@ public sealed class Provider : IDisposable
     }
 
     /// <summary>
-    /// Makes a provider of a backend itself, with no frontend in between. Nothing is sent yet.
+    /// Makes a provider of a runner itself, with no cloud in between. Nothing is sent yet.
     /// </summary>
-    /// <param name="url">Where the backend is.</param>
+    /// <param name="url">Where the runner is.</param>
     /// <param name="client">The name that its admin registered this program's public key under.</param>
     /// <param name="keyFile">
     /// The PEM file of its private key, which signs each request and is never sent.
@@ -63,7 +63,7 @@ public sealed class Provider : IDisposable
     }
 
     /// <summary>
-    /// Gives the same backend for one of the client's own users, whose jobs no other user sees.
+    /// Gives the same runner for one of the client's own users, whose jobs no other user sees.
     /// </summary>
     public Provider ForUser(string user)
     {
@@ -93,6 +93,37 @@ public sealed class Provider : IDisposable
     public Job Job(string jobId)
     {
         return new Job(QraceApi.ProviderGetJob(Handle, Arguments.CheckText(jobId, nameof(jobId))));
+    }
+
+    /// <summary>
+    /// Asks the cloud for the projects of the token's user, by name. The token must be for no project.
+    /// </summary>
+    public IReadOnlyList<Project> Projects()
+    {
+        return Project.ReadAll(QraceApi.ProviderGetProjects(Handle));
+    }
+
+    /// <summary>
+    /// Asks the cloud for what the token's user asked for, the newest first, with the answers. The token must be
+    /// for no project.
+    /// </summary>
+    public IReadOnlyList<Request> Requests()
+    {
+        return Request.ReadAll(QraceApi.ProviderGetRequests(Handle));
+    }
+
+    /// <summary>
+    /// Asks the administrators of the cloud for more time for a project, and gives the id of the request. Their
+    /// answer is in <see cref="Requests"/>, once they have decided. The token must be for no project.
+    /// </summary>
+    /// <param name="projectId">The id of one of the <see cref="Projects"/>.</param>
+    /// <param name="qpuSeconds">How many seconds more.</param>
+    /// <param name="reason">Why, for the administrators to read.</param>
+    public string CreateTimeRequest(string projectId, double qpuSeconds, string reason)
+    {
+        var checkedId = Arguments.CheckText(projectId, nameof(projectId));
+        var checkedReason = Arguments.CheckText(reason, nameof(reason));
+        return QraceApi.ProviderCreateTimeRequest(Handle, checkedId, qpuSeconds, checkedReason) ?? "";
     }
 
     /// <summary>Gives the memory of the provider back now.</summary>

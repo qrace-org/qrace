@@ -47,6 +47,69 @@ internal static unsafe class QraceApi
     }
 
     /// <summary>
+    /// Cancels a booking of the backend that has not started.
+    /// </summary>
+    public static void BackendCancelBooking(QraceBackend? backend, string? bookingId)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(backend);
+        Check(Native.qrace_backend_cancel_booking(uses.GetPointer(backend), arena.Text(bookingId)));
+    }
+
+    /// <summary>
+    /// Moves a booking of the backend that has not started to other times, in seconds since 1970, in
+    /// UTC. One that cannot be moved there stays as it is.
+    /// </summary>
+    public static void BackendChangeBooking(QraceBackend? backend, string? bookingId, double startsAt, double endsAt)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(backend);
+        Check(Native.qrace_backend_change_booking(uses.GetPointer(backend), arena.Text(bookingId), startsAt, endsAt));
+    }
+
+    /// <summary>
+    /// Books the backend from `starts_at` to `ends_at`, in seconds since 1970, in UTC. Meanwhile it runs
+    /// only the jobs of the token's user. The token must be for no project.
+    ///
+    /// On success `*booking_id` is the id of the booking, text to free with `qrace_free_string`; on
+    /// failure it is null.
+    /// </summary>
+    public static string? BackendCreateBooking(QraceBackend? backend, double startsAt, double endsAt)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(backend);
+        byte* bookingIdNative = null;
+        Check(Native.qrace_backend_create_booking(uses.GetPointer(backend), startsAt, endsAt, &bookingIdNative));
+        return TakeText(bookingIdNative);
+    }
+
+    /// <summary>
+    /// Asks the cloud what the backend allows in a booking, and writes it to `*rules`.
+    /// </summary>
+    public static QraceBookingRules BackendGetBookingRules(QraceBackend? backend)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(backend);
+        QraceBookingRulesNative rulesNative = default;
+        Check(Native.qrace_backend_get_booking_rules(uses.GetPointer(backend), &rulesNative));
+        return QraceBookingRules.FromNative(rulesNative);
+    }
+
+    /// <summary>
+    /// Asks the cloud for the bookings of the backend that have not ended, by when they start.
+    ///
+    /// On success `*bookings` is a handle to free with `qrace_bookings_free`; on failure it is null.
+    /// </summary>
+    public static QraceBookings BackendGetBookings(QraceBackend? backend)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(backend);
+        nint bookingsNative = default;
+        Check(Native.qrace_backend_get_bookings(uses.GetPointer(backend), &bookingsNative));
+        return new QraceBookings(bookingsNative);
+    }
+
+    /// <summary>
     /// Writes to `*info` what the server said of the backend when it was asked for it.
     /// </summary>
     public static QraceBackendInfo BackendGetInfo(QraceBackend? backend)
@@ -56,6 +119,21 @@ internal static unsafe class QraceApi
         QraceBackendInfoNative infoNative = default;
         Check(Native.qrace_backend_get_info(uses.GetPointer(backend), &infoNative));
         return QraceBackendInfo.FromNative(infoNative);
+    }
+
+    /// <summary>
+    /// Asks the cloud for those bookings of the backend that are the token's user's own and have not
+    /// ended, by when they start.
+    ///
+    /// On success `*bookings` is a handle to free with `qrace_bookings_free`; on failure it is null.
+    /// </summary>
+    public static QraceBookings BackendGetMyBookings(QraceBackend? backend)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(backend);
+        nint bookingsNative = default;
+        Check(Native.qrace_backend_get_my_bookings(uses.GetPointer(backend), &bookingsNative));
+        return new QraceBookings(bookingsNative);
     }
 
     /// <summary>
@@ -114,6 +192,30 @@ internal static unsafe class QraceApi
         using var uses = new HandleUses(backends);
         nuint countNative = default;
         Check(Native.qrace_backends_get_count(uses.GetPointer(backends), &countNative));
+        return countNative;
+    }
+
+    /// <summary>
+    /// Writes to `*booking` the booking at `index`, from 0.
+    /// </summary>
+    public static QraceBooking BookingsGetBooking(QraceBookings? bookings, nuint index)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(bookings);
+        QraceBookingNative bookingNative = default;
+        Check(Native.qrace_bookings_get_booking(uses.GetPointer(bookings), index, &bookingNative));
+        return QraceBooking.FromNative(bookingNative);
+    }
+
+    /// <summary>
+    /// Writes to `*count` how many bookings there are.
+    /// </summary>
+    public static nuint BookingsGetCount(QraceBookings? bookings)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(bookings);
+        nuint countNative = default;
+        Check(Native.qrace_bookings_get_count(uses.GetPointer(bookings), &countNative));
         return countNative;
     }
 
@@ -1257,6 +1359,47 @@ internal static unsafe class QraceApi
     }
 
     /// <summary>
+    /// Writes to `*count` how many projects there are.
+    /// </summary>
+    public static nuint ProjectsGetCount(QraceProjects? projects)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(projects);
+        nuint countNative = default;
+        Check(Native.qrace_projects_get_count(uses.GetPointer(projects), &countNative));
+        return countNative;
+    }
+
+    /// <summary>
+    /// Writes to `*project` the project at `index`, from 0.
+    /// </summary>
+    public static QraceProject ProjectsGetProject(QraceProjects? projects, nuint index)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(projects);
+        QraceProjectNative projectNative = default;
+        Check(Native.qrace_projects_get_project(uses.GetPointer(projects), index, &projectNative));
+        return QraceProject.FromNative(projectNative);
+    }
+
+    /// <summary>
+    /// Asks the administrators of the cloud for `qpu_seconds` more for a project, for a reason that they
+    /// read. Their answer is in `qrace_provider_get_requests`, once they have decided. The token must be
+    /// for no project.
+    ///
+    /// On success `*request_id` is the id of the request, text to free with `qrace_free_string`; on
+    /// failure it is null.
+    /// </summary>
+    public static string? ProviderCreateTimeRequest(QraceProvider? provider, string? projectId, double qpuSeconds, string? reason)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(provider);
+        byte* requestIdNative = null;
+        Check(Native.qrace_provider_create_time_request(uses.GetPointer(provider), arena.Text(projectId), qpuSeconds, arena.Text(reason), &requestIdNative));
+        return TakeText(requestIdNative);
+    }
+
+    /// <summary>
     /// Asks the server for the quantum computer of a name.
     ///
     /// On success `*backend` is a handle to free with `qrace_backend_free`; on failure it is null.
@@ -1285,8 +1428,8 @@ internal static unsafe class QraceApi
     }
 
     /// <summary>
-    /// Gives the same backend as a provider for one of the client's own users: the jobs that it sends and
-    /// finds are that user's alone. It is for a program that sends jobs for others, as a frontend does.
+    /// Gives the same runner as a provider for one of the client's own users: the jobs that it sends and
+    /// finds are that user's alone. It is for a program that sends jobs for others, as a server does.
     /// `provider` must have been made with a key.
     ///
     /// On success `*user_provider` is a handle to free with `qrace_provider_free`; on failure it is null.
@@ -1302,7 +1445,7 @@ internal static unsafe class QraceApi
 
     /// <summary>
     /// Asks the server for a job that was sent before, by its id, from this program or another. The
-    /// bits of its counts are in one register, unless the server has kept the circuits.
+    /// bits of its counts are in one register, as the server does not know the names of others.
     ///
     /// On success `*job` is a handle to free with `qrace_job_free`; on failure it is null.
     /// </summary>
@@ -1316,9 +1459,37 @@ internal static unsafe class QraceApi
     }
 
     /// <summary>
-    /// Makes a provider of the server at `url`, such as `https://api.example.com` or
-    /// `http://localhost:8002`. `token` is the app token of an account on it, or null for a server
-    /// that asks for none. Nothing is sent yet.
+    /// Asks the cloud for the projects of the token's user, by name. The token must be for no project.
+    ///
+    /// On success `*projects` is a handle to free with `qrace_projects_free`; on failure it is null.
+    /// </summary>
+    public static QraceProjects ProviderGetProjects(QraceProvider? provider)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(provider);
+        nint projectsNative = default;
+        Check(Native.qrace_provider_get_projects(uses.GetPointer(provider), &projectsNative));
+        return new QraceProjects(projectsNative);
+    }
+
+    /// <summary>
+    /// Asks the cloud for what the token's user asked for, the newest first, with the answers. The token
+    /// must be for no project.
+    ///
+    /// On success `*requests` is a handle to free with `qrace_requests_free`; on failure it is null.
+    /// </summary>
+    public static QraceRequests ProviderGetRequests(QraceProvider? provider)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(provider);
+        nint requestsNative = default;
+        Check(Native.qrace_provider_get_requests(uses.GetPointer(provider), &requestsNative));
+        return new QraceRequests(requestsNative);
+    }
+
+    /// <summary>
+    /// Makes a provider of the cloud at `url`, such as `https://cloud.example.com/api/v1`. `token` is one
+    /// that its page Tokens gave. Nothing is sent yet.
     ///
     /// On success `*provider` is a handle to free with `qrace_provider_free`; on failure it is null.
     /// </summary>
@@ -1331,8 +1502,8 @@ internal static unsafe class QraceApi
     }
 
     /// <summary>
-    /// Makes a provider of the backend at `url`, such as `http://192.168.1.20:8010`, with no frontend
-    /// in between. The admin of the backend must have registered the public key of `client`; `key_file`
+    /// Makes a provider of the runner at `url`, such as `http://192.168.1.20:8010`, with no cloud in
+    /// between. The admin of the runner must have registered the public key of `client`; `key_file`
     /// is the path of the PEM file of its private key: RSA, of 3072 to 4096 bits, without a password,
     /// that not every user of this computer can read. The key signs each request and is never sent.
     /// Nothing is sent yet.
@@ -1851,6 +2022,30 @@ internal static unsafe class QraceApi
     }
 
     /// <summary>
+    /// Writes to `*count` how many requests there are.
+    /// </summary>
+    public static nuint RequestsGetCount(QraceRequests? requests)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(requests);
+        nuint countNative = default;
+        Check(Native.qrace_requests_get_count(uses.GetPointer(requests), &countNative));
+        return countNative;
+    }
+
+    /// <summary>
+    /// Writes to `*request` the request at `index`, from 0.
+    /// </summary>
+    public static QraceRequest RequestsGetRequest(QraceRequests? requests, nuint index)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(requests);
+        QraceRequestNative requestNative = default;
+        Check(Native.qrace_requests_get_request(uses.GetPointer(requests), index, &requestNative));
+        return QraceRequest.FromNative(requestNative);
+    }
+
+    /// <summary>
     /// Makes the options of a job: 1024 shots, of which the bits are sent.
     ///
     /// On success `*options` is a handle to free with `qrace_run_options_free`; on failure it is null.
@@ -1884,6 +2079,17 @@ internal static unsafe class QraceApi
         using var arena = new Arena();
         using var uses = new HandleUses(options);
         Check(Native.qrace_run_options_set_meas_return(uses.GetPointer(options), (int)Arena.Checked(measReturn)));
+    }
+
+    /// <summary>
+    /// Sets the project whose time the job takes, by its id. A token that is for a project says it already,
+    /// and a runner has no projects.
+    /// </summary>
+    public static void RunOptionsSetProjectId(QraceRunOptions? options, string? projectId)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(options);
+        Check(Native.qrace_run_options_set_project_id(uses.GetPointer(options), arena.Text(projectId)));
     }
 
     /// <summary>

@@ -50,6 +50,64 @@ final class BackendInfo {
   }
 }
 
+/// A time in which a quantum computer runs the jobs of one user.
+final class Booking {
+  const Booking({
+    this.id,
+    this.userId,
+    this.startsAt = 0,
+    this.endsAt = 0,
+  });
+
+  /// Zero-terminated text the bookings own, valid until they are freed, as is the one below.
+  final String? id;
+  /// Whose it is, or empty text: only they and administrators are told.
+  final String? userId;
+  /// In seconds since 1970, in UTC, as is the one below.
+  final double startsAt;
+  final double endsAt;
+
+  static Booking read(native.Booking source) {
+    return Booking(
+      id: readText(source.id),
+      userId: readText(source.userId),
+      startsAt: source.startsAt,
+      endsAt: source.endsAt,
+    );
+  }
+}
+
+/// What a quantum computer allows in a booking.
+final class BookingRules {
+  const BookingRules({
+    this.minLength = 0,
+    this.maxLength = 0,
+    this.maxPerDay = 0,
+    this.maxIdleTime = 0,
+    this.maxDaysAhead = 0,
+  });
+
+  /// In seconds, as is the one below.
+  final double minLength;
+  final double maxLength;
+  /// The bookings of one user that may start on a day, in UTC.
+  final int maxPerDay;
+  /// How many seconds the user may run nothing before jobs of others are run meanwhile.
+  final double maxIdleTime;
+  /// How far ahead a booking may start, in days.
+  final int maxDaysAhead;
+
+  static BookingRules read(native.BookingRules source) {
+    return BookingRules(
+      minLength: source.minLength,
+      maxLength: source.maxLength,
+      maxPerDay: source.maxPerDay,
+      maxIdleTime: source.maxIdleTime,
+      maxDaysAhead: source.maxDaysAhead,
+    );
+  }
+}
+
 /// A complex number: a real and an imaginary part.
 final class Complex {
   const Complex({
@@ -221,6 +279,45 @@ final class PauliTerm {
   }
 }
 
+/// A group of users with time on the backends of a cloud.
+final class Project {
+  const Project({
+    this.id,
+    this.name,
+    this.description,
+    this.isPersonal = false,
+    this.isActive = false,
+    this.isPulseAllowed = false,
+    this.qpuSeconds = 0,
+  });
+
+  /// Zero-terminated text the projects own, valid until they are freed, as are the two below.
+  final String? id;
+  final String? name;
+  /// It may be empty text.
+  final String? description;
+  /// Whether it is the one that a user has to themselves.
+  final bool isPersonal;
+  /// Whether it may run jobs.
+  final bool isActive;
+  /// Whether its jobs may have pulses of their own.
+  final bool isPulseAllowed;
+  /// The seconds left on the backends, which its last job may have made negative.
+  final double qpuSeconds;
+
+  static Project read(native.Project source) {
+    return Project(
+      id: readText(source.id),
+      name: readText(source.name),
+      description: readText(source.description),
+      isPersonal: source.isPersonal,
+      isActive: source.isActive,
+      isPulseAllowed: source.isPulseAllowed,
+      qpuSeconds: source.qpuSeconds,
+    );
+  }
+}
+
 /// Qubits or bits declared under one name.
 final class Register {
   const Register({
@@ -241,6 +338,53 @@ final class Register {
       name: readText(source.name),
       size: source.size,
       isIndexed: source.isIndexed,
+    );
+  }
+}
+
+/// What a user asked a cloud for, and what became of it.
+final class Request {
+  const Request({
+    this.id,
+    this.kind,
+    this.projectName,
+    this.qpuSeconds = 0,
+    this.reason,
+    this.status = RequestStatus.pending,
+    this.answer,
+    this.grantedQpuSeconds = 0,
+    this.createdAt = 0,
+  });
+
+  /// Zero-terminated text the requests own, valid until they are freed, as is each below.
+  final String? id;
+  /// What it asks for, as the cloud names it: `time`, `new-project`, `pulses` or `membership`.
+  final String? kind;
+  /// The name of the project it is about.
+  final String? projectName;
+  /// The seconds that it asks for, or 0 if it is for something else.
+  final double qpuSeconds;
+  /// Why, as its user said.
+  final String? reason;
+  final RequestStatus status;
+  /// What the one who decided had to say, or empty text.
+  final String? answer;
+  /// The seconds that it was granted, or 0.
+  final double grantedQpuSeconds;
+  /// In seconds since 1970, in UTC.
+  final double createdAt;
+
+  static Request read(native.Request source) {
+    return Request(
+      id: readText(source.id),
+      kind: readText(source.kind),
+      projectName: readText(source.projectName),
+      qpuSeconds: source.qpuSeconds,
+      reason: readText(source.reason),
+      status: RequestStatus.read(source.status),
+      answer: readText(source.answer),
+      grantedQpuSeconds: source.grantedQpuSeconds,
+      createdAt: source.createdAt,
     );
   }
 }

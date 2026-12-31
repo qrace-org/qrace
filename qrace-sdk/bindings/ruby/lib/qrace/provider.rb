@@ -27,12 +27,12 @@ module Qrace
 
   # A server that runs circuits on quantum computers.
   class Provider
-    # Reaches the server at `url`, with the `token` it asks for, if it asks for one.
-    def initialize(url, token: nil)
+    # Reaches the cloud at `url`, such as `https://cloud.example.com/api/v1`, with a `token` that its page Tokens gave.
+    def initialize(url, token:)
       @handle = QraceLayer.provider_new(url, token)
     end
 
-    # Reaches the backend at `url` itself, with no frontend in between. Its admin registered this program's public key
+    # Reaches the runner at `url` itself, with no cloud in between. Its admin registered this program's public key
     # under the name `client`. `key_file` is the PEM file of the private key, which signs each request and is never sent.
     def self.with_key(url, client:, key_file:)
       wrap(QraceLayer.provider_new_with_key(url, client, key_file.to_s))
@@ -43,7 +43,7 @@ module Qrace
       allocate.tap { |provider| provider.instance_variable_set(:@handle, handle) }
     end
 
-    # Gives the same backend for one of the client's own users, whose jobs no other user sees.
+    # Gives the same runner for one of the client's own users, whose jobs no other user sees.
     def for_user(user) = Provider.wrap(QraceLayer.provider_get_for_user(@handle, user))
 
     # Lists the quantum computers of the server.
@@ -60,6 +60,19 @@ module Qrace
 
     # Gets a job by its id, such as one that another program sent.
     def job(job_id) = Job.new(QraceLayer.provider_get_job(@handle, job_id))
+
+    # Lists the projects of the token's user, by name. The token must be for no project, as for `requests` and
+    # `create_time_request`.
+    def projects = Project.read_all(QraceLayer.provider_get_projects(@handle))
+
+    # Lists what the token's user asked for, the newest first, with the answers.
+    def requests = Request.read_all(QraceLayer.provider_get_requests(@handle))
+
+    # Asks the administrators for `qpu_seconds` more for a project, for a reason that they read, and gives the id of the
+    # request. Their answer is in `requests`, once they have decided.
+    def create_time_request(project_id, qpu_seconds, reason)
+      QraceLayer.provider_create_time_request(@handle, project_id, qpu_seconds, reason)
+    end
 
     # Gives the memory of the provider back now, and not once nothing holds it.
     def close = @handle.close
@@ -98,8 +111,11 @@ module Qrace
     # `meas_level` is 2 for the bits of each shot, 1 for their points in the IQ plane, and 0 for the signal itself.
     # `meas_return` is `:single` for each shot or `:avg` for their mean. Points come of each shot if it is left out. The
     # signal comes as the mean only, and bits of each shot only.
-    def run(circuits, shots: nil, meas_level: 2, meas_return: nil)
+    #
+    # `project_id` is the project whose time the job takes. A token that is for a project says it already.
+    def run(circuits, shots: nil, meas_level: 2, meas_return: nil, project_id: nil)
       options = make_options(shots, meas_level, meas_return)
+      QraceLayer.run_options_set_project_id(options, project_id) unless project_id.nil?
       list = QraceLayer.circuits_new
       Array(circuits).each { |circuit| QraceLayer.circuits_add(list, circuit.handle) }
       Job.new(QraceLayer.backend_run(@handle, list, options))
@@ -107,6 +123,31 @@ module Qrace
       list&.close
       options&.close
     end
+
+    # Asks the cloud what the backend allows in a booking.
+    def booking_rules = BookingRules.new(**QraceLayer.backend_get_booking_rules(@handle).to_h)
+
+    # Lists the bookings of the backend that have not ended, by when they start.
+    def bookings = Booking.read_all(QraceLayer.backend_get_bookings(@handle))
+
+    # Lists those of `bookings` that are the token's user's own.
+    def my_bookings = Booking.read_all(QraceLayer.backend_get_my_bookings(@handle))
+
+    # Books the backend from one Time to another, and gives the id of the booking. Meanwhile it runs only the jobs of the
+    # token's user. The token must be for no project, as for `change_booking` and `cancel_booking`.
+    def create_booking(starts_at, ends_at)
+      seconds = [Times.get_seconds(starts_at, 'starts_at'), Times.get_seconds(ends_at, 'ends_at')]
+      QraceLayer.backend_create_booking(@handle, *seconds)
+    end
+
+    # Moves a booking that has not started to other times. One that cannot be moved there stays as it is.
+    def change_booking(booking_id, starts_at, ends_at)
+      seconds = [Times.get_seconds(starts_at, 'starts_at'), Times.get_seconds(ends_at, 'ends_at')]
+      QraceLayer.backend_change_booking(@handle, booking_id, *seconds)
+    end
+
+    # Cancels a booking that has not started.
+    def cancel_booking(booking_id) = QraceLayer.backend_cancel_booking(@handle, booking_id)
 
     # Gives the memory of the backend back now, and not once nothing holds it.
     def close = @handle.close

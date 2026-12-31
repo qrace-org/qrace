@@ -112,6 +112,13 @@ const QraceMeasReturnType = Object.freeze({
   AVERAGE: 1,
 });
 
+const QraceRequestStatus = Object.freeze({
+  PENDING: 0,
+  GRANTED: 1,
+  DECLINED: 2,
+  WITHDRAWN: 3,
+});
+
 const QraceStatus = Object.freeze({
   OK: 0,
   CONNECTION_ERROR: 1,
@@ -130,6 +137,8 @@ const QraceTheme = Object.freeze({
 class QraceBackend extends QraceHandle {}
 
 class QraceBackends extends QraceHandle {}
+
+class QraceBookings extends QraceHandle {}
 
 class QraceCircuits extends QraceHandle {}
 
@@ -159,9 +168,13 @@ class QraceMeasuredState extends QraceHandle {}
 
 class QraceNoiseModel extends QraceHandle {}
 
+class QraceProjects extends QraceHandle {}
+
 class QraceProvider extends QraceHandle {}
 
 class QraceQuantumCircuit extends QraceHandle {}
+
+class QraceRequests extends QraceHandle {}
 
 class QraceRunOptions extends QraceHandle {}
 
@@ -192,9 +205,57 @@ function adder(numStateQubits) {
   }
 }
 
+async function backendCancelBooking(backend, bookingId) {
+  try {
+    return await addon.qraceBackendCancelBooking(unwrap(backend, QraceBackend, 'backend'), bookingId);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+async function backendChangeBooking(backend, bookingId, startsAt, endsAt) {
+  try {
+    return await addon.qraceBackendChangeBooking(unwrap(backend, QraceBackend, 'backend'), bookingId, startsAt, endsAt);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+async function backendCreateBooking(backend, startsAt, endsAt) {
+  try {
+    return await addon.qraceBackendCreateBooking(unwrap(backend, QraceBackend, 'backend'), startsAt, endsAt);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+async function backendGetBookingRules(backend) {
+  try {
+    return await addon.qraceBackendGetBookingRules(unwrap(backend, QraceBackend, 'backend'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+async function backendGetBookings(backend) {
+  try {
+    return new QraceBookings(await addon.qraceBackendGetBookings(unwrap(backend, QraceBackend, 'backend')));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
 function backendGetInfo(backend) {
   try {
     return addon.qraceBackendGetInfo(unwrap(backend, QraceBackend, 'backend'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+async function backendGetMyBookings(backend) {
+  try {
+    return new QraceBookings(await addon.qraceBackendGetMyBookings(unwrap(backend, QraceBackend, 'backend')));
   } catch (error) {
     throw convert(error);
   }
@@ -227,6 +288,22 @@ function backendsGetBackend(backends, index) {
 function backendsGetCount(backends) {
   try {
     return addon.qraceBackendsGetCount(unwrap(backends, QraceBackends, 'backends'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function bookingsGetBooking(bookings, index) {
+  try {
+    return addon.qraceBookingsGetBooking(unwrap(bookings, QraceBookings, 'bookings'), index);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function bookingsGetCount(bookings) {
+  try {
+    return addon.qraceBookingsGetCount(unwrap(bookings, QraceBookings, 'bookings'));
   } catch (error) {
     throw convert(error);
   }
@@ -848,6 +925,30 @@ function prepareState(amplitudes) {
   }
 }
 
+function projectsGetCount(projects) {
+  try {
+    return addon.qraceProjectsGetCount(unwrap(projects, QraceProjects, 'projects'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function projectsGetProject(projects, index) {
+  try {
+    return addon.qraceProjectsGetProject(unwrap(projects, QraceProjects, 'projects'), index);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+async function providerCreateTimeRequest(provider, projectId, qpuSeconds, reason) {
+  try {
+    return await addon.qraceProviderCreateTimeRequest(unwrap(provider, QraceProvider, 'provider'), projectId, qpuSeconds, reason);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
 async function providerGetBackend(provider, name) {
   try {
     return new QraceBackend(await addon.qraceProviderGetBackend(unwrap(provider, QraceProvider, 'provider'), name));
@@ -875,6 +976,22 @@ function providerGetForUser(provider, user) {
 async function providerGetJob(provider, jobId) {
   try {
     return new QraceJob(await addon.qraceProviderGetJob(unwrap(provider, QraceProvider, 'provider'), jobId));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+async function providerGetProjects(provider) {
+  try {
+    return new QraceProjects(await addon.qraceProviderGetProjects(unwrap(provider, QraceProvider, 'provider')));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+async function providerGetRequests(provider) {
+  try {
+    return new QraceRequests(await addon.qraceProviderGetRequests(unwrap(provider, QraceProvider, 'provider')));
   } catch (error) {
     throw convert(error);
   }
@@ -1168,6 +1285,22 @@ function realAmplitudes(numQubits, entanglement, reps) {
   }
 }
 
+function requestsGetCount(requests) {
+  try {
+    return addon.qraceRequestsGetCount(unwrap(requests, QraceRequests, 'requests'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function requestsGetRequest(requests, index) {
+  try {
+    return addon.qraceRequestsGetRequest(unwrap(requests, QraceRequests, 'requests'), index);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
 function runOptionsNew() {
   try {
     return new QraceRunOptions(addon.qraceRunOptionsNew());
@@ -1187,6 +1320,14 @@ function runOptionsSetMeasLevel(options, measLevel) {
 function runOptionsSetMeasReturn(options, measReturn) {
   try {
     return addon.qraceRunOptionsSetMeasReturn(unwrap(options, QraceRunOptions, 'options'), measReturn);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function runOptionsSetProjectId(options, projectId) {
+  try {
+    return addon.qraceRunOptionsSetProjectId(unwrap(options, QraceRunOptions, 'options'), projectId);
   } catch (error) {
     throw convert(error);
   }
@@ -1519,10 +1660,12 @@ module.exports = {
   QraceJobStatus,
   QraceMeasLevel,
   QraceMeasReturnType,
+  QraceRequestStatus,
   QraceStatus,
   QraceTheme,
   QraceBackend,
   QraceBackends,
+  QraceBookings,
   QraceCircuits,
   QraceCounts,
   QraceDrawOptions,
@@ -1537,8 +1680,10 @@ module.exports = {
   QraceMeasuredBits,
   QraceMeasuredState,
   QraceNoiseModel,
+  QraceProjects,
   QraceProvider,
   QraceQuantumCircuit,
+  QraceRequests,
   QraceRunOptions,
   QraceSimulationOptions,
   QraceSimulationResult,
@@ -1548,11 +1693,19 @@ module.exports = {
   QraceTarget,
   QraceTranspileOptions,
   adder,
+  backendCancelBooking,
+  backendChangeBooking,
+  backendCreateBooking,
+  backendGetBookingRules,
+  backendGetBookings,
   backendGetInfo,
+  backendGetMyBookings,
   backendGetTarget,
   backendRun,
   backendsGetBackend,
   backendsGetCount,
+  bookingsGetBooking,
+  bookingsGetCount,
   circuitsAdd,
   circuitsNew,
   convertQasm2,
@@ -1630,10 +1783,15 @@ module.exports = {
   optimalNumIterations,
   phaseEstimation,
   prepareState,
+  projectsGetCount,
+  projectsGetProject,
+  providerCreateTimeRequest,
   providerGetBackend,
   providerGetBackends,
   providerGetForUser,
   providerGetJob,
+  providerGetProjects,
+  providerGetRequests,
   providerNew,
   providerNewWithKey,
   qaoaAnsatz,
@@ -1670,9 +1828,12 @@ module.exports = {
   quantumCircuitSize,
   quantumCircuitToQasm,
   realAmplitudes,
+  requestsGetCount,
+  requestsGetRequest,
   runOptionsNew,
   runOptionsSetMeasLevel,
   runOptionsSetMeasReturn,
+  runOptionsSetProjectId,
   runOptionsSetShots,
   simulate,
   simulationOptionsNew,

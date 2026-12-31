@@ -265,7 +265,7 @@ A [backend](provider.md) is a quantum computer that takes circuits as jobs, thro
 ```swift,ignore
 import Qrace
 
-let backend = try await Provider(url: "http://localhost:8002", token: "my-app-token").getBackend("sim_2q")
+let backend = try await Provider(url: "http://localhost:8012/api/v1", token: "my-token").getBackend("sim_2q")
 let fitted = try await transpile(circuit, target: try await backend.target())
 let job = try await backend.run(fitted.circuit, options: RunOptions(shots: 1000))
 print(try await job.result().getCounts())
@@ -273,14 +273,19 @@ print(try await job.result().getCounts())
 
 | | |
 |---|---|
-| `Provider(url:token:)` | The server, and the app token of an account on it |
-| `Provider(url:client:keyFile:)` | [A backend itself](provider.md#straight-to-a-backend), with a private key it knows the public one of |
-| `provider.forUser(user)` | The same backend for one of your own users |
+| `Provider(url:token:)` | The cloud, and a token from its page Tokens |
+| `Provider(url:client:keyFile:)` | [A runner itself](provider.md#straight-to-a-runner), with a private key it knows the public one of |
+| `provider.forUser(user)` | The same runner for one of your own users |
 | `provider.backends()`, `provider.getBackend(name)` | The backends it knows, or the one of a name |
 | `provider.job(jobId)` | A job that was sent before |
+| `provider.projects()`, `provider.requests()` | Each `Project` [with the time left](provider.md#projects-and-their-time), and each `Request`, with the answer |
+| `provider.createTimeRequest(projectId:qpuSeconds:reason:)` | Asks for more time, and gives the request's id |
 | `backend.name`, `version`, `description`, `numQubits`, `isOnline`, `isSimulator` | What the server said of it |
 | `backend.target()` | Its gates and couplings, asked of the server |
-| `backend.run(circuits, options: RunOptions(shots: 1024, measLevel: .classified, measReturn: nil))` | Sends one circuit or several, as one `Job`, [measured](provider.md#shots-points-and-signals) as `MeasLevel` and `MeasReturnType` say |
+| `backend.run(circuits, options: RunOptions(shots: 1024, measLevel: .classified, measReturn: nil, projectId: nil))` | Sends one circuit or several, as one `Job`, [measured](provider.md#shots-points-and-signals) as `MeasLevel` and `MeasReturnType` say. `projectId` is [the project](provider.md#projects-and-their-time) whose time it takes |
+| `backend.bookingRules()` | A `BookingRules`: [what a booking may be](provider.md#bookings) |
+| `backend.bookings()`, `backend.myBookings()` | The bookings that have not ended, or your own, each a `Booking` |
+| `backend.createBooking(startsAt:endsAt:)`, `backend.changeBooking(bookingId, startsAt:endsAt:)`, `backend.cancelBooking(bookingId)` | Books the backend and gives the booking's id, moves the booking, or cancels it. The times are `Date`s |
 | `job.jobId`, `job.status()` | Its id, and how far it is: a `JobStatus` |
 | `job.wait(timeout:)` | The `JobStatus` once it has ended, or the `Duration` is over |
 | `job.result()` | Waits for its end, and gives a `JobResult` |

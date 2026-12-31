@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The requests to a server and to the backends it names, over HTTP.
+//! The requests to a server, over HTTP.
 
 use std::fmt;
 use std::time::Duration;
@@ -23,13 +23,16 @@ use ureq::tls::{RootCerts, TlsConfig};
 use ureq::{Agent, AsSendBody, Body};
 
 use crate::remote::key::{ClientKey, Question};
-use crate::remote::messages::{Fault, JobFile, Refusal};
+use crate::remote::messages::{Fault, JobFile, Page, Refusal};
 
+const UPLOAD: &str = "the job could not be sent to the backend";
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
-/// How long the backend may take over a job, and what it measured to download.
+/// How long the server may take over a job, and what it measured to download.
 const TRANSFER_TIMEOUT: Duration = Duration::from_secs(300);
 /// The points of some 40 million shots as JSON: an answer without an end would fill the memory.
 const MAX_ANSWER_BYTES: u64 = 2 << 30;
+/// How many of a list a cloud gives at once, at most.
+const PAGE_LENGTH: usize = 200;
 
 /// A server, what proves who asks it, and the connections that are open.
 #[derive(Clone)]
@@ -43,21 +46,10 @@ pub(crate) struct Connection {
 /// What proves who sends a request.
 #[derive(Clone)]
 pub(crate) enum Account {
-    /// Nothing: the server lets anyone in.
-    Anyone,
-    /// A token that a frontend gave.
+    /// A token that a cloud gave.
     Token(String),
-    /// A key that a backend knows, which signs each request.
+    /// A key that a runner knows, which signs each request.
     Key(ClientKey),
-}
-
-/// Where a backend takes a job, and what proves whose it is.
-#[derive(Clone)]
-pub(crate) enum JobRoute {
-    /// The URL that a frontend named, with the token it gave for this job alone.
-    Token { url: String, token: String },
-    /// A path of the server itself, asked with the account.
-    Account { path: String },
 }
 
 /// What a request carries.
@@ -74,16 +66,6 @@ type Answer = std::result::Result<Response<Body>, ureq::Error>;
 impl fmt::Debug for Connection {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(formatter, "Connection({})", self.url)
-    }
-}
-
-// Written by hand so that no token is ever printed.
-impl fmt::Debug for JobRoute {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Token { url, .. } => write!(formatter, "JobRoute({url})"),
-            Self::Account { path } => write!(formatter, "JobRoute({path})"),
-        }
     }
 }
 
@@ -117,9 +99,19 @@ impl Connection {
         }
     }
 
-    /// Whether the server is a backend itself, rather than a frontend that knows some.
-    pub(crate) fn is_to_backend(&self) -> bool {
+    /// Whether the server is a runner, rather than a cloud that knows some.
+    pub(crate) fn is_to_runner(&self) -> bool {
         matches!(self.account, Account::Key(_))
+    }
+
+    /// Refuses what only a cloud has, if the server is a runner.
+    pub(crate) fn check_is_to_cloud(&self) -> Result<()> {
+        if self.is_to_runner() {
+            let message =
+                "a runner has no projects, requests or bookings for a program: ask a cloud";
+            return Err(Error::new(ErrorKind::Unsupported, message));
+        }
+        Ok(())
     }
 
     /// Gets what the server has at a path. `action` starts the message of an error.
@@ -135,11 +127,20 @@ impl Connection {
         read_file(response, action)
     }
 
-    /// Gets a file that a backend has at an address, which a job's own token opens.
-    pub(crate) fn get_file_at(&self, address: &str, token: &str, action: &str) -> Result<Vec<u8>> {
-        let headers = vec![get_authorization(token)];
-        let response = self.send("GET", address, headers, None, action)?;
-        read_file(response, action)
+    /// Gets the whole of a list that a cloud gives in parts.
+    pub(crate) fn get_list<T: DeserializeOwned>(&self, path: &str, action: &str) -> Result<Vec<T>> {
+        self.check_is_to_cloud()?;
+        let joint = if path.contains('?') { '&' } else { '?' };
+        let mut listed = Vec::new();
+        loop {
+            let part = format!("{path}{joint}skip={}&limit={PAGE_LENGTH}", listed.len());
+            let page: Page<T> = self.get(&part, action)?;
+            let is_last = page.data.len() < PAGE_LENGTH;
+            listed.extend(page.data);
+            if is_last {
+                return Ok(listed);
+            }
+        }
     }
 
     /// Sends a message to a path of the server, and gives what it answers.
@@ -155,43 +156,34 @@ impl Connection {
         answer.map_err(|error| get_failure(error, action))
     }
 
+    /// Puts a message in place of what a path of the server has.
+    pub(crate) fn put(&self, path: &str, message: &impl Serialize, action: &str) -> Result<()> {
+        self.ask("PUT", path, Some(Content::json(message)?), action)?;
+        Ok(())
+    }
+
+    /// Sends a path of the server a message without content.
+    pub(crate) fn post_empty(&self, path: &str, action: &str) -> Result<()> {
+        let content = Content::json(&serde_json::json!({}))?;
+        self.ask("POST", path, Some(content), action)?;
+        Ok(())
+    }
+
     pub(crate) fn delete(&self, path: &str, action: &str) -> Result<()> {
         self.ask("DELETE", path, None, action)?;
         Ok(())
     }
 
-    /// Uploads a job to the backend that runs it.
-    pub(crate) fn upload(&self, route: &JobRoute, file: &JobFile) -> Result<()> {
-        let content = Content::form(file)?;
-        let action = "the job could not be sent to the backend";
-        self.ask_backend(route, "", content, action)
+    /// Uploads a job to a path of the server.
+    pub(crate) fn upload(&self, path: &str, file: &JobFile) -> Result<()> {
+        self.ask("POST", path, Some(Content::form(file)?), UPLOAD)?;
+        Ok(())
     }
 
-    /// Asks the backend that runs a job to cancel it.
-    pub(crate) fn cancel(&self, route: &JobRoute, job_id: &str) -> Result<()> {
-        let content = Content::json(&serde_json::json!({}))?;
-        let action = "the job could not be cancelled";
-        self.ask_backend(route, &format!("/{job_id}/cancel"), content, action)
-    }
-
-    /// Sends a request about a job to where its backend takes them, or to a path below that.
-    fn ask_backend(
-        &self,
-        route: &JobRoute,
-        path: &str,
-        content: Content,
-        action: &str,
-    ) -> Result<()> {
-        match route {
-            JobRoute::Token { url, token } => {
-                let address = format!("{url}{path}");
-                let headers = vec![get_authorization(token)];
-                self.send("POST", &address, headers, Some(content), action)?;
-            }
-            JobRoute::Account { path: root } => {
-                self.ask("POST", &format!("{root}{path}"), Some(content), action)?;
-            }
-        }
+    /// Uploads a job to the address that a cloud gave for it, with the token that is for it alone.
+    pub(crate) fn upload_to(&self, address: &str, token: &str, file: &JobFile) -> Result<()> {
+        let headers = vec![get_authorization(token)];
+        self.send("POST", address, headers, Some(Content::form(file)?), UPLOAD)?;
         Ok(())
     }
 
@@ -215,7 +207,6 @@ impl Connection {
         content: Option<&Content>,
     ) -> Result<Headers> {
         match &self.account {
-            Account::Anyone => Ok(Vec::new()),
             Account::Token(token) => Ok(vec![get_authorization(token)]),
             Account::Key(key) => {
                 let body = content.map_or("", |content| &content.body).as_bytes();

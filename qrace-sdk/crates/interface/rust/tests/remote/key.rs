@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! Jobs sent to a stand-in for a backend, with no frontend in between.
+//! Jobs sent to a stand-in for a runner, with no cloud in between.
 
 use std::fs::{self, Permissions};
 use std::os::unix::fs::PermissionsExt;
@@ -196,9 +196,34 @@ fn requests_can_be_made_for_a_user_of_the_client() {
         assert_eq!(request.client_headers["x-client-user"], "ada");
     }
     assert!(provider.for_user("a b").is_err());
-    let frontend = Provider::new(&server.url, Some("app-token")).unwrap();
-    let refused = frontend.for_user("ada").unwrap_err();
+    let cloud = Provider::new(&server.url, "app-token").unwrap();
+    let refused = cloud.for_user("ada").unwrap_err();
     assert_eq!(refused.kind, ErrorKind::Unsupported);
+}
+
+#[test]
+fn a_runner_is_not_asked_for_what_only_a_cloud_has() {
+    let server = StandIn::start(&[NAMES, DEVICE]);
+    let provider = get_provider(&server);
+    let backend = provider.get_backend("sim_1q").unwrap();
+    let options = RunOptions {
+        project_id: Some("project-1".to_owned()),
+        ..RunOptions::default()
+    };
+
+    let refusals = [
+        provider.projects().unwrap_err(),
+        provider.requests().unwrap_err(),
+        backend.bookings().unwrap_err(),
+        backend.booking_rules().unwrap_err(),
+        backend.cancel_booking("a-booking").unwrap_err(),
+        backend.run(&[get_circuit()], &options).unwrap_err(),
+    ];
+
+    for refusal in refusals {
+        assert_eq!(refusal.kind, ErrorKind::Unsupported);
+    }
+    assert_eq!(server.get_requests().len(), 2);
 }
 
 #[test]
