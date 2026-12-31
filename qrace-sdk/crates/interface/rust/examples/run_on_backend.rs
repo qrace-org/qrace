@@ -64,6 +64,7 @@ fn get_provider() -> Result<Provider> {
         let key_file = env::var("QRACE_KEY").unwrap_or_default();
         return Provider::with_key(&url, &client, key_file);
     }
-    let token = env::var("QRACE_TOKEN").unwrap_or_default();
+    let token = env::var("QRACE_TOKEN")
+        .map_err(|_| Error::new(ErrorKind::InvalidInput, "set QRACE_TOKEN to a token"))?;
     Provider::new(&url, &token)
 }
