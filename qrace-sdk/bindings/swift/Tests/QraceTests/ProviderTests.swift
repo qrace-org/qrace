@@ -38,7 +38,7 @@ struct ProviderTests {
         let simulator = try #require(backends.first)
         #expect(simulator.numQubits == 3)
         #expect(simulator.isSimulator)
-        #expect(simulator.version == "2027.1.0-rc.5")
+        #expect(simulator.version == "2027.1.0-rc.6")
         #expect(simulator.description == "Three qubits in a row")
     }
 

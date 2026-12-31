@@ -50,7 +50,7 @@ func main() {
 ## Install
 
 ```sh
-go get github.com/qrace-org/qrace-go@v0.2701.0-rc.5
+go get github.com/qrace-org/qrace-go@v0.2701.0-rc.6
 ```
 
 All components are packages of that module, which holds their libraries. The SDK's page says

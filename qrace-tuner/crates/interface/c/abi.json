@@ -2,7 +2,7 @@
   "name": "qrace_tuner",
   "library": "qrace_tuner_ffi",
   "package": "qrace-tuner-ffi",
-  "version": "2027.1.0-rc.5",
+  "version": "2027.1.0-rc.6",
   "prefix": "qrace_tuner_",
   "header": "This code is part of qrace.\n\n(C) Copyright Chalmers Next Labs AB 2026\n\nThis code is licensed under the Apache License, Version 2.0. You may\nobtain a copy of this license in the LICENSE file in the root directory\nof this source tree or at http://www.apache.org/licenses/LICENSE-2.0.\n\nAny modifications or derivative works of this code must retain this\ncopyright notice, and modified files need to carry a notice indicating\nthat they have been altered from the originals.",
   "status": "QraceTunerStatus",
