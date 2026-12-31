@@ -86,6 +86,35 @@ public final class Provider implements AutoCloseable {
         return new Job(QraceApi.providerGetJob(getHandle(), Arguments.checkText(jobId, "jobId")));
     }
 
+    /** Asks the cloud for the projects of the token's user, by name. The token must be for no project. */
+    public List<Project> projects() {
+        return Project.readAll(QraceApi.providerGetProjects(getHandle()));
+    }
+
+    /**
+     * Asks the cloud for what the token's user asked for, the newest first, with the answers. The token must be for no
+     * project.
+     */
+    public List<Request> requests() {
+        return Request.readAll(QraceApi.providerGetRequests(getHandle()));
+    }
+
+    /**
+     * Asks the administrators of the cloud for more time for a project, and gives the id of the request. Their answer is
+     * in {@link #requests}, once they have decided. The token must be for no project.
+     *
+     * @param projectId The id of one of the {@link #projects}.
+     * @param qpuSeconds How many seconds more.
+     * @param reason Why, for the administrators to read.
+     */
+    public String createTimeRequest(String projectId, double qpuSeconds, String reason) {
+        return QraceApi.providerCreateTimeRequest(
+            getHandle(),
+            Arguments.checkText(projectId, "projectId"),
+            qpuSeconds,
+            Arguments.checkText(reason, "reason"));
+    }
+
     /** Gives the memory of the provider back now. */
     @Override
     public void close() {

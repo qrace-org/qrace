@@ -181,6 +181,9 @@ type RunOptions struct {
 	// MeasReturn is whether each shot is sent or their mean. Points come of each shot if it is nil. The signal comes as
 	// the mean only, and bits of each shot only.
 	MeasReturn *MeasReturnType
+	// ProjectID is the project whose time the job takes. A token that is for a project says it already.
+	// Empty names none.
+	ProjectID string
 }
 
 // Run sends circuits as one job, without waiting for it. Options that are nil are none.
@@ -496,6 +499,11 @@ func newRunOptions(options *RunOptions) (*layer.RunOptions, error) {
 	}
 	if options.MeasReturn != nil {
 		if err := layer.RunOptionsSetMeasReturn(handle, layer.MeasReturnType(*options.MeasReturn)); err != nil {
+			return nil, err
+		}
+	}
+	if options.ProjectID != "" {
+		if err := layer.RunOptionsSetProjectId(handle, &options.ProjectID); err != nil {
 			return nil, err
 		}
 	}

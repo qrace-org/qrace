@@ -28,10 +28,28 @@ internal static unsafe class Native
     internal static extern int qrace_adder(nuint @num_state_qubits, nint* @circuit);
 
     [DllImport(Library, ExactSpelling = true)]
+    internal static extern int qrace_backend_cancel_booking(nint @backend, byte* @booking_id);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int qrace_backend_change_booking(nint @backend, byte* @booking_id, double @starts_at, double @ends_at);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int qrace_backend_create_booking(nint @backend, double @starts_at, double @ends_at, byte** @booking_id);
+
+    [DllImport(Library, ExactSpelling = true)]
     internal static extern void qrace_backend_free(nint @backend);
 
     [DllImport(Library, ExactSpelling = true)]
+    internal static extern int qrace_backend_get_booking_rules(nint @backend, QraceBookingRulesNative* @rules);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int qrace_backend_get_bookings(nint @backend, nint* @bookings);
+
+    [DllImport(Library, ExactSpelling = true)]
     internal static extern int qrace_backend_get_info(nint @backend, QraceBackendInfoNative* @info);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int qrace_backend_get_my_bookings(nint @backend, nint* @bookings);
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern int qrace_backend_get_target(nint @backend, nint* @target);
@@ -47,6 +65,15 @@ internal static unsafe class Native
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern int qrace_backends_get_count(nint @backends, nuint* @count);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern void qrace_bookings_free(nint @bookings);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int qrace_bookings_get_booking(nint @bookings, nuint @index, QraceBookingNative* @booking);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int qrace_bookings_get_count(nint @bookings, nuint* @count);
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern int qrace_circuits_add(nint @circuits, nint @circuit);
@@ -334,6 +361,18 @@ internal static unsafe class Native
     internal static extern int qrace_prepare_state(QraceComplexNative* @amplitudes, nuint @amplitude_count, nint* @circuit);
 
     [DllImport(Library, ExactSpelling = true)]
+    internal static extern void qrace_projects_free(nint @projects);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int qrace_projects_get_count(nint @projects, nuint* @count);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int qrace_projects_get_project(nint @projects, nuint @index, QraceProjectNative* @project);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int qrace_provider_create_time_request(nint @provider, byte* @project_id, double @qpu_seconds, byte* @reason, byte** @request_id);
+
+    [DllImport(Library, ExactSpelling = true)]
     internal static extern void qrace_provider_free(nint @provider);
 
     [DllImport(Library, ExactSpelling = true)]
@@ -347,6 +386,12 @@ internal static unsafe class Native
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern int qrace_provider_get_job(nint @provider, byte* @job_id, nint* @job);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int qrace_provider_get_projects(nint @provider, nint* @projects);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int qrace_provider_get_requests(nint @provider, nint* @requests);
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern int qrace_provider_new(byte* @url, byte* @token, nint* @provider);
@@ -460,6 +505,15 @@ internal static unsafe class Native
     internal static extern int qrace_real_amplitudes(nuint @num_qubits, int @entanglement, nuint @reps, nint* @circuit);
 
     [DllImport(Library, ExactSpelling = true)]
+    internal static extern void qrace_requests_free(nint @requests);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int qrace_requests_get_count(nint @requests, nuint* @count);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int qrace_requests_get_request(nint @requests, nuint @index, QraceRequestNative* @request);
+
+    [DllImport(Library, ExactSpelling = true)]
     internal static extern void qrace_run_options_free(nint @options);
 
     [DllImport(Library, ExactSpelling = true)]
@@ -470,6 +524,9 @@ internal static unsafe class Native
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern int qrace_run_options_set_meas_return(nint @options, int @meas_return);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int qrace_run_options_set_project_id(nint @options, byte* @project_id);
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern int qrace_run_options_set_shots(nint @options, ulong @shots);
@@ -625,6 +682,25 @@ internal unsafe struct QraceBackendInfoNative
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal unsafe struct QraceBookingNative
+{
+    public byte* id;
+    public byte* user_id;
+    public double starts_at;
+    public double ends_at;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct QraceBookingRulesNative
+{
+    public double min_length;
+    public double max_length;
+    public ulong max_per_day;
+    public double max_idle_time;
+    public ulong max_days_ahead;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal unsafe struct QraceComplexNative
 {
     public double re;
@@ -673,9 +749,35 @@ internal unsafe struct QracePauliTermNative
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal unsafe struct QraceProjectNative
+{
+    public byte* id;
+    public byte* name;
+    public byte* description;
+    public byte is_personal;
+    public byte is_active;
+    public byte is_pulse_allowed;
+    public double qpu_seconds;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal unsafe struct QraceRegisterNative
 {
     public byte* name;
     public nuint size;
     public byte is_indexed;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct QraceRequestNative
+{
+    public byte* id;
+    public byte* kind;
+    public byte* project_name;
+    public double qpu_seconds;
+    public byte* reason;
+    public int status;
+    public byte* answer;
+    public double granted_qpu_seconds;
+    public double created_at;
 }

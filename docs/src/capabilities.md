@@ -27,6 +27,11 @@ Each of the ten languages does all of the following, and a test in each language
 - Get the points in the IQ plane that a job measured
 - Get the raw signal that a job measured
 - Save all that a job measured to a file, and read it
+- Book a chip of a cloud, and move or cancel the booking
+- See what a chip allows in a booking
+- See one's projects, with the time that is left
+- Ask for more time, and read the answer
+- Run a job on the time of a project
 - Send jobs with a key of one's own
 
 ## qrace-control and qrace-twin: pulses

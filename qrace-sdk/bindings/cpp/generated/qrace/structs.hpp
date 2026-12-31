@@ -57,6 +57,59 @@ struct Convert<BackendInfo> {
     }
 };
 
+/// A time in which a quantum computer runs the jobs of one user.
+struct Booking {
+    /// Zero-terminated text the bookings own, valid until they are freed, as is the one below.
+    std::optional<std::string> id{};
+    /// Whose it is, or empty text: only they and administrators are told.
+    std::optional<std::string> user_id{};
+    /// In seconds since 1970, in UTC, as is the one below.
+    double starts_at{};
+    double ends_at{};
+};
+
+template <>
+struct Convert<Booking> {
+    using Native = ::QraceBooking;
+
+    static Booking from_native(const Native& native) {
+        Booking value;
+        value.id = generated::from_native<std::optional<std::string>>(native.id);
+        value.user_id = generated::from_native<std::optional<std::string>>(native.user_id);
+        value.starts_at = generated::from_native<double>(native.starts_at);
+        value.ends_at = generated::from_native<double>(native.ends_at);
+        return value;
+    }
+};
+
+/// What a quantum computer allows in a booking.
+struct BookingRules {
+    /// In seconds, as is the one below.
+    double min_length{};
+    double max_length{};
+    /// The bookings of one user that may start on a day, in UTC.
+    std::uint64_t max_per_day{};
+    /// How many seconds the user may run nothing before jobs of others are run meanwhile.
+    double max_idle_time{};
+    /// How far ahead a booking may start, in days.
+    std::uint64_t max_days_ahead{};
+};
+
+template <>
+struct Convert<BookingRules> {
+    using Native = ::QraceBookingRules;
+
+    static BookingRules from_native(const Native& native) {
+        BookingRules value;
+        value.min_length = generated::from_native<double>(native.min_length);
+        value.max_length = generated::from_native<double>(native.max_length);
+        value.max_per_day = generated::from_native<std::uint64_t>(native.max_per_day);
+        value.max_idle_time = generated::from_native<double>(native.max_idle_time);
+        value.max_days_ahead = generated::from_native<std::uint64_t>(native.max_days_ahead);
+        return value;
+    }
+};
+
 /// A complex number: a real and an imaginary part.
 struct Complex {
     double re{};
@@ -204,6 +257,40 @@ struct Convert<PauliTerm> {
     }
 };
 
+/// A group of users with time on the backends of a cloud.
+struct Project {
+    /// Zero-terminated text the projects own, valid until they are freed, as are the two below.
+    std::optional<std::string> id{};
+    std::optional<std::string> name{};
+    /// It may be empty text.
+    std::optional<std::string> description{};
+    /// Whether it is the one that a user has to themselves.
+    bool is_personal{};
+    /// Whether it may run jobs.
+    bool is_active{};
+    /// Whether its jobs may have pulses of their own.
+    bool is_pulse_allowed{};
+    /// The seconds left on the backends, which its last job may have made negative.
+    double qpu_seconds{};
+};
+
+template <>
+struct Convert<Project> {
+    using Native = ::QraceProject;
+
+    static Project from_native(const Native& native) {
+        Project value;
+        value.id = generated::from_native<std::optional<std::string>>(native.id);
+        value.name = generated::from_native<std::optional<std::string>>(native.name);
+        value.description = generated::from_native<std::optional<std::string>>(native.description);
+        value.is_personal = generated::from_native<bool>(native.is_personal);
+        value.is_active = generated::from_native<bool>(native.is_active);
+        value.is_pulse_allowed = generated::from_native<bool>(native.is_pulse_allowed);
+        value.qpu_seconds = generated::from_native<double>(native.qpu_seconds);
+        return value;
+    }
+};
+
 /// Qubits or bits declared under one name.
 struct Register {
     /// Zero-terminated text the circuit owns, valid until the circuit is freed.
@@ -223,6 +310,46 @@ struct Convert<Register> {
         value.name = generated::from_native<std::optional<std::string>>(native.name);
         value.size = generated::from_native<std::size_t>(native.size);
         value.is_indexed = generated::from_native<bool>(native.is_indexed);
+        return value;
+    }
+};
+
+/// What a user asked a cloud for, and what became of it.
+struct Request {
+    /// Zero-terminated text the requests own, valid until they are freed, as is each below.
+    std::optional<std::string> id{};
+    /// What it asks for, as the cloud names it: `time`, `new-project`, `pulses` or `membership`.
+    std::optional<std::string> kind{};
+    /// The name of the project it is about.
+    std::optional<std::string> project_name{};
+    /// The seconds that it asks for, or 0 if it is for something else.
+    double qpu_seconds{};
+    /// Why, as its user said.
+    std::optional<std::string> reason{};
+    RequestStatus status{};
+    /// What the one who decided had to say, or empty text.
+    std::optional<std::string> answer{};
+    /// The seconds that it was granted, or 0.
+    double granted_qpu_seconds{};
+    /// In seconds since 1970, in UTC.
+    double created_at{};
+};
+
+template <>
+struct Convert<Request> {
+    using Native = ::QraceRequest;
+
+    static Request from_native(const Native& native) {
+        Request value;
+        value.id = generated::from_native<std::optional<std::string>>(native.id);
+        value.kind = generated::from_native<std::optional<std::string>>(native.kind);
+        value.project_name = generated::from_native<std::optional<std::string>>(native.project_name);
+        value.qpu_seconds = generated::from_native<double>(native.qpu_seconds);
+        value.reason = generated::from_native<std::optional<std::string>>(native.reason);
+        value.status = generated::from_native<RequestStatus>(native.status);
+        value.answer = generated::from_native<std::optional<std::string>>(native.answer);
+        value.granted_qpu_seconds = generated::from_native<double>(native.granted_qpu_seconds);
+        value.created_at = generated::from_native<double>(native.created_at);
         return value;
     }
 };

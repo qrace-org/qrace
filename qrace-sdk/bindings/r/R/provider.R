@@ -88,6 +88,30 @@ set_measurement <- function(options, meas_level, meas_return) {
   qrace_run_options_set_meas_return(options, MEAS_RETURNS[[meas_return]])
 }
 
+# The bookings that the library has, which are freed.
+read_bookings <- function(list) {
+  bookings <- read_each(qrace_bookings_get_count(list), function(index) {
+    booking <- qrace_bookings_get_booking(list, index)
+    booking$starts_at <- read_time(booking$starts_at)
+    booking$ends_at <- read_time(booking$ends_at)
+    booking
+  })
+  qrace_bookings_free(list)
+  bookings
+}
+
+read_time <- function(seconds) {
+  as.POSIXct(seconds, origin = "1970-01-01", tz = "UTC")
+}
+
+# The seconds from 1970 to a time.
+get_seconds <- function(time, name) {
+  if (!(inherits(time, "POSIXct") && length(time) == 1 && !is.na(time))) {
+    stop("`", name, "` must be one time, as `as.POSIXct` gives it", call. = FALSE)
+  }
+  as.numeric(time)
+}
+
 # The number that Qiskit has for a measurement level of the library.
 get_level_number <- function(name) {
   match(name, MEAS_LEVELS) - 1
@@ -134,6 +158,25 @@ provider_methods <- list(
   job = function(self, job_id) {
     new_job(qrace_provider_get_job(self[["handle"]], job_id))
   },
+  projects = function(self) {
+    list <- qrace_provider_get_projects(self[["handle"]])
+    projects <- read_each(qrace_projects_get_count(list), function(index) qrace_projects_get_project(list, index))
+    qrace_projects_free(list)
+    projects
+  },
+  requests = function(self) {
+    list <- qrace_provider_get_requests(self[["handle"]])
+    requests <- read_each(qrace_requests_get_count(list), function(index) {
+      request <- qrace_requests_get_request(list, index)
+      request$created_at <- read_time(request$created_at)
+      request
+    })
+    qrace_requests_free(list)
+    requests
+  },
+  create_time_request = function(self, project_id, qpu_seconds, reason) {
+    qrace_provider_create_time_request(self[["handle"]], project_id, qpu_seconds, reason)
+  },
   for_user = function(self, user) {
     new_object("provider", qrace_provider_get_for_user(self[["handle"]], user), list(), provider_methods)
   }
@@ -150,13 +193,16 @@ backend_fields <- list(
 
 backend_methods <- list(
   target = function(self) new_target(qrace_backend_get_target(self[["handle"]])),
-  run = function(self, circuits, shots = 1024, meas_level = 2, meas_return = NULL) {
+  run = function(self, circuits, shots = 1024, meas_level = 2, meas_return = NULL, project_id = NULL) {
     if (inherits(circuits, "qrace_quantum_circuit")) {
       circuits <- list(circuits)
     }
     options <- qrace_run_options_new()
     qrace_run_options_set_shots(options, shots)
     set_measurement(options, meas_level, meas_return)
+    if (!is.null(project_id)) {
+      qrace_run_options_set_project_id(options, project_id)
+    }
     list <- qrace_circuits_new()
     for (circuit in circuits) {
       qrace_circuits_add(list, get_handle(circuit, "quantum_circuit", "circuits"))
@@ -164,6 +210,21 @@ backend_methods <- list(
     job <- new_job(qrace_backend_run(self[["handle"]], list, options))
     qrace_circuits_free(list)
     job
+  },
+  booking_rules = function(self) qrace_backend_get_booking_rules(self[["handle"]]),
+  bookings = function(self) read_bookings(qrace_backend_get_bookings(self[["handle"]])),
+  my_bookings = function(self) read_bookings(qrace_backend_get_my_bookings(self[["handle"]])),
+  create_booking = function(self, starts_at, ends_at) {
+    starts_at <- get_seconds(starts_at, "starts_at")
+    qrace_backend_create_booking(self[["handle"]], starts_at, get_seconds(ends_at, "ends_at"))
+  },
+  change_booking = function(self, booking_id, starts_at, ends_at) {
+    starts_at <- get_seconds(starts_at, "starts_at")
+    ends_at <- get_seconds(ends_at, "ends_at")
+    invisible(qrace_backend_change_booking(self[["handle"]], booking_id, starts_at, ends_at))
+  },
+  cancel_booking = function(self, booking_id) {
+    invisible(qrace_backend_cancel_booking(self[["handle"]], booking_id))
   }
 )
 

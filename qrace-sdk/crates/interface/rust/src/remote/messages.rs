@@ -54,6 +54,13 @@ pub(crate) struct CalibratedElement {
 pub(crate) struct NewJob<'a> {
     pub device: &'a str,
     pub calibration_date: Option<&'a str>,
+    pub project_id: Option<&'a str>,
+}
+
+/// The answer to what makes something else, of which only the id is new.
+#[derive(Debug, Deserialize)]
+pub(crate) struct Created {
+    pub id: String,
 }
 
 /// The answer to `POST /jobs`.

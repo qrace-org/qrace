@@ -55,6 +55,16 @@ module QraceLayer
     average: 1,
   }.freeze
 
+  # Where a request is.
+  REQUEST_STATUS = {
+    # Nobody has decided on it yet.
+    pending: 0,
+    granted: 1,
+    declined: 2,
+    # The one who asked took it back.
+    withdrawn: 3,
+  }.freeze
+
   # What a call came to. Anything but `QRACE_OK` is a failure.
   #
   # The numbers are those of qrace-control's `QraceControlStatus`, which has more of them: qrace has no

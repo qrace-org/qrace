@@ -63,6 +63,17 @@ class MeasReturnType(enum.Enum):
     AVERAGE = 1
 
 
+class RequestStatus(enum.Enum):
+    """Where a request is."""
+
+    # Nobody has decided on it yet.
+    PENDING = 0
+    GRANTED = 1
+    DECLINED = 2
+    # The one who asked took it back.
+    WITHDRAWN = 3
+
+
 class Status(enum.Enum):
     """What a call came to. Anything but `QRACE_OK` is a failure.
 

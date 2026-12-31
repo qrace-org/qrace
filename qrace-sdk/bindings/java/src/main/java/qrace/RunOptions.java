@@ -19,25 +19,31 @@ package qrace;
  * @param measLevel How far the backend works out what it measures: to the bits of each shot if left out.
  * @param measReturn Whether each shot is sent or their mean. Points come of each shot if it is left out. The signal
  *     comes as the mean only, and bits of each shot only.
+ * @param projectId The id of the project whose time the job takes. A token that is for a project says it already.
  */
-public record RunOptions(Long shots, MeasLevel measLevel, MeasReturnType measReturn) {
+public record RunOptions(Long shots, MeasLevel measLevel, MeasReturnType measReturn, String projectId) {
     /** Leaves every option out. */
     public RunOptions() {
-        this(null, null, null);
+        this(null, null, null, null);
     }
 
     /** The same options with another {@link #shots}. */
     public RunOptions withShots(long shots) {
-        return new RunOptions(shots, measLevel, measReturn);
+        return new RunOptions(shots, measLevel, measReturn, projectId);
     }
 
     /** The same options with another {@link #measLevel}. */
     public RunOptions withMeasLevel(MeasLevel measLevel) {
-        return new RunOptions(shots, measLevel, measReturn);
+        return new RunOptions(shots, measLevel, measReturn, projectId);
     }
 
     /** The same options with another {@link #measReturn}. */
     public RunOptions withMeasReturn(MeasReturnType measReturn) {
-        return new RunOptions(shots, measLevel, measReturn);
+        return new RunOptions(shots, measLevel, measReturn, projectId);
+    }
+
+    /** The same options with another {@link #projectId}. */
+    public RunOptions withProjectId(String projectId) {
+        return new RunOptions(shots, measLevel, measReturn, projectId);
     }
 }

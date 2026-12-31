@@ -38,6 +38,15 @@ struct FreeBackends {
 /// The quantum computers a server knew when it was asked.
 using Backends = std::unique_ptr<::QraceBackends, FreeBackends>;
 
+struct FreeBookings {
+    void operator()(::QraceBookings* pointer) const {
+        ::qrace_bookings_free(pointer);
+    }
+};
+
+/// The bookings a quantum computer had when it was asked.
+using Bookings = std::unique_ptr<::QraceBookings, FreeBookings>;
+
 struct FreeCircuits {
     void operator()(::QraceCircuits* pointer) const {
         ::qrace_circuits_free(pointer);
@@ -173,6 +182,15 @@ struct FreeNoiseModel {
 /// A chance is from 0 to 1. What is set is checked when a circuit is simulated with it.
 using NoiseModel = std::unique_ptr<::QraceNoiseModel, FreeNoiseModel>;
 
+struct FreeProjects {
+    void operator()(::QraceProjects* pointer) const {
+        ::qrace_projects_free(pointer);
+    }
+};
+
+/// The projects a user had when the cloud was asked.
+using Projects = std::unique_ptr<::QraceProjects, FreeProjects>;
+
 struct FreeProvider {
     void operator()(::QraceProvider* pointer) const {
         ::qrace_provider_free(pointer);
@@ -193,6 +211,15 @@ struct FreeQuantumCircuit {
 /// A qubit is the number of its place among the qubits of the circuit, from 0, and a bit that
 /// of its place among the bits.
 using QuantumCircuit = std::unique_ptr<::QraceQuantumCircuit, FreeQuantumCircuit>;
+
+struct FreeRequests {
+    void operator()(::QraceRequests* pointer) const {
+        ::qrace_requests_free(pointer);
+    }
+};
+
+/// What a user had asked a cloud for when it was asked.
+using Requests = std::unique_ptr<::QraceRequests, FreeRequests>;
 
 struct FreeRunOptions {
     void operator()(::QraceRunOptions* pointer) const {

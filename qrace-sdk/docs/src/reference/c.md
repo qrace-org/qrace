@@ -242,9 +242,17 @@ reads both libraries.
 | `qrace_backend_get_info(backend, &info)` | What the server said of it, a `QraceBackendInfo`: its `name`, `version`, `description`, `num_qubits`, `is_online` and `is_simulator`. The texts are the backend's. |
 | `qrace_backend_get_target(backend, &target)` | Its gates and couplings, to transpile a circuit to. |
 | `qrace_circuits_new(&circuits)`, `qrace_circuits_add(circuits, circuit)`, `qrace_circuits_free(circuits)` | The circuits of one job. Each is copied. |
-| `qrace_run_options_new(&options)`, `qrace_run_options_set_shots(options, shots)`, `qrace_run_options_free(options)` | How they are run: 1024 shots unless told otherwise. |
+| `qrace_run_options_new(&options)`, `qrace_run_options_set_shots(options, shots)`, `_set_project_id(options, project_id)`, `qrace_run_options_free(options)` | How they are run: 1024 shots unless told otherwise, on the time of [the project](./provider.md#projects-and-their-time) of the token or of this one. |
 | `qrace_backend_run(backend, circuits, options, &job)` | Sends them as a [job](./provider.md#jobs), without waiting for it. `options` may be null. |
+| `qrace_backend_get_booking_rules(backend, &rules)` | [What a booking may be](./provider.md#bookings), a `QraceBookingRules` with lengths in seconds. |
+| `qrace_backend_get_bookings(backend, &bookings)`, `qrace_backend_get_my_bookings(backend, &bookings)` | The bookings that have not ended, or those of the token's user, as a `QraceBookings`. |
+| `qrace_bookings_get_count(bookings, &count)`, `qrace_bookings_get_booking(bookings, index, &booking)`, `qrace_bookings_free(bookings)` | How many they are, and each `QraceBooking`: its `id`, `user_id`, `starts_at` and `ends_at`. The texts are the bookings'. |
+| `qrace_backend_create_booking(backend, starts_at, ends_at, &booking_id)` | Books the backend, and gives the booking's id. Times are seconds since 1970, in UTC. |
+| `qrace_backend_change_booking(backend, booking_id, starts_at, ends_at)`, `qrace_backend_cancel_booking(backend, booking_id)` | Moves a booking that has not started, or cancels it. |
 | `qrace_backend_free(backend)` | Frees a backend. |
+| `qrace_provider_get_projects(provider, &projects)`, `qrace_projects_get_count(projects, &count)`, `qrace_projects_get_project(projects, index, &project)`, `qrace_projects_free(projects)` | The [projects](./provider.md#projects-and-their-time) of the token's user, each a `QraceProject`. The texts are the projects'. |
+| `qrace_provider_create_time_request(provider, project_id, qpu_seconds, reason, &request_id)` | Asks for more time, and gives the request's id. |
+| `qrace_provider_get_requests(provider, &requests)`, `qrace_requests_get_count(requests, &count)`, `qrace_requests_get_request(requests, index, &request)`, `qrace_requests_free(requests)` | What the token's user asked for, each a `QraceRequest`, whose `status` is `QRACE_REQUEST_PENDING`, `_GRANTED`, `_DECLINED` or `_WITHDRAWN`. The texts are the requests'. |
 | `qrace_provider_get_job(provider, job_id, &job)` | A job that was sent before. |
 | `qrace_job_get_id(job, &job_id)` | The id it is found by, a text of the job's. |
 | `qrace_job_get_status(job, &job_status)` | How far it is: `QRACE_JOB_QUEUED`, `_RUNNING`, `_DONE`, `_CANCELLED` or `_FAILED`. |

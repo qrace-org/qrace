@@ -71,5 +71,7 @@ export type {
   RunOptions,
   WaitOptions,
 } from './provider.js';
+export type { Booking, BookingRules } from './booking.js';
+export type { Project, Request, RequestStatus } from './project.js';
 export { QraceError, type ErrorKind } from './errors.js';
 export { version } from './native.js';

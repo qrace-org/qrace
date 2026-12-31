@@ -26,4 +26,9 @@ public sealed record RunOptions
     /// the mean only, and bits of each shot only.
     /// </summary>
     public MeasReturnType? MeasReturn { get; init; }
+
+    /// <summary>
+    /// The id of the project whose time the job takes. A token that is for a project says it already.
+    /// </summary>
+    public string? ProjectId { get; init; }
 }

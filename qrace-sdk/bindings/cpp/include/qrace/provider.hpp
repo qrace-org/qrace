@@ -59,6 +59,66 @@ struct RunOptions {
     /// Whether each shot is sent or their mean. Points come of each shot if it is left out. The signal comes as the
     /// mean only, and bits of each shot only.
     std::optional<MeasReturnType> meas_return{};
+    /// The id of the project whose time the job takes. A token that is for a project says it already.
+    std::optional<std::string> project_id{};
+};
+
+/// A time in which a backend runs the jobs of one user.
+struct Booking {
+    std::string id;
+    /// Whose it is, or empty: only they and administrators are told.
+    std::string user_id;
+    std::chrono::system_clock::time_point starts_at;
+    std::chrono::system_clock::time_point ends_at;
+};
+
+/// What a backend allows in a booking.
+struct BookingRules {
+    std::chrono::duration<double> min_length;
+    std::chrono::duration<double> max_length;
+    /// The bookings of one user that may start on a day, in UTC.
+    int max_per_day;
+    /// How long the user may run nothing before the backend runs jobs of others meanwhile.
+    std::chrono::duration<double> max_idle_time;
+    /// How far ahead a booking may start, in days.
+    int max_days_ahead;
+};
+
+/// A group of users with time on the backends of a cloud.
+struct Project {
+    std::string id;
+    std::string name;
+    std::string description;
+    /// Whether it is the one that a user has to themselves.
+    bool is_personal;
+    /// Whether it may run jobs.
+    bool is_active;
+    /// Whether its jobs may have pulses of their own.
+    bool is_pulse_allowed;
+    /// The seconds left on the backends, which its last job may have made negative.
+    double qpu_seconds;
+};
+
+/// Where a request is: `pending`, `granted`, `declined`, or `withdrawn` by the one who asked.
+using RequestStatus = generated::RequestStatus;
+
+/// What a user asked a cloud for, and what became of it.
+struct Request {
+    std::string id;
+    /// What it asks for, as the cloud names it: `time`, `new-project`, `pulses` or `membership`.
+    std::string kind;
+    /// The name of the project it is about.
+    std::string project_name;
+    /// The seconds that it asks for, or 0 if it is for something else.
+    double qpu_seconds;
+    /// Why, as its user said.
+    std::string reason;
+    RequestStatus status;
+    /// What the one who decided had to say, or empty.
+    std::string answer;
+    /// The seconds that it was granted, or 0.
+    double granted_qpu_seconds;
+    std::chrono::system_clock::time_point created_at;
 };
 
 namespace detail {
@@ -70,6 +130,29 @@ inline std::vector<std::complex<double>> read_points(const std::vector<generated
         points.emplace_back(value.re, value.im);
     }
     return points;
+}
+
+/// Makes a time of the seconds since 1970.
+inline std::chrono::system_clock::time_point read_time(double seconds) {
+    const auto since_1970 = std::chrono::round<std::chrono::microseconds>(std::chrono::duration<double>(seconds));
+    return std::chrono::system_clock::time_point(since_1970);
+}
+
+/// Gives the seconds from 1970 to a time.
+inline double get_seconds(std::chrono::system_clock::time_point time) {
+    return std::chrono::duration<double>(time.time_since_epoch()).count();
+}
+
+/// Reads a list of bookings that the library gives.
+inline std::vector<Booking> read_bookings(const generated::Bookings& list) {
+    std::vector<Booking> bookings;
+    const std::size_t count = generated::bookings_get_count(list);
+    for (std::size_t index = 0; index < count; index++) {
+        const auto found = generated::bookings_get_booking(list, index);
+        bookings.push_back(
+            {found.id.value(), found.user_id.value(), read_time(found.starts_at), read_time(found.ends_at)});
+    }
+    return bookings;
 }
 
 }  // namespace detail
@@ -350,6 +433,50 @@ public:
         return send(list, options);
     }
 
+    /// Asks the cloud what the backend allows in a booking.
+    BookingRules booking_rules() const {
+        const auto rules = generated::backend_get_booking_rules(handle_);
+        return {
+            std::chrono::duration<double>(rules.min_length),
+            std::chrono::duration<double>(rules.max_length),
+            static_cast<int>(rules.max_per_day),
+            std::chrono::duration<double>(rules.max_idle_time),
+            static_cast<int>(rules.max_days_ahead),
+        };
+    }
+
+    /// Lists the bookings of the backend that have not ended, by when they start.
+    std::vector<Booking> bookings() const {
+        return detail::read_bookings(generated::backend_get_bookings(handle_));
+    }
+
+    /// Lists those of `bookings` that are the token's user's own.
+    std::vector<Booking> my_bookings() const {
+        return detail::read_bookings(generated::backend_get_my_bookings(handle_));
+    }
+
+    /// Books the backend, and gives the id of the booking. Meanwhile it runs only the jobs of the token's user. The
+    /// token must be for no project, as for the two below.
+    std::string create_booking(
+        std::chrono::system_clock::time_point starts_at, std::chrono::system_clock::time_point ends_at) const {
+        return generated::backend_create_booking(
+                   handle_, detail::get_seconds(starts_at), detail::get_seconds(ends_at))
+            .value();
+    }
+
+    /// Moves a booking that has not started to other times. One that cannot be moved there stays as it is.
+    void change_booking(
+        const std::string& booking_id, std::chrono::system_clock::time_point starts_at,
+        std::chrono::system_clock::time_point ends_at) const {
+        generated::backend_change_booking(
+            handle_, booking_id, detail::get_seconds(starts_at), detail::get_seconds(ends_at));
+    }
+
+    /// Cancels a booking that has not started.
+    void cancel_booking(const std::string& booking_id) const {
+        generated::backend_cancel_booking(handle_, booking_id);
+    }
+
 private:
     Job send(const generated::Circuits& circuits, const RunOptions& options) const {
         const generated::RunOptions handle = generated::run_options_new();
@@ -359,6 +486,9 @@ private:
         generated::run_options_set_meas_level(handle, options.meas_level);
         if (options.meas_return) {
             generated::run_options_set_meas_return(handle, *options.meas_return);
+        }
+        if (options.project_id) {
+            generated::run_options_set_project_id(handle, *options.project_id);
         }
         return Job(generated::backend_run(handle_, circuits, handle));
     }
@@ -402,6 +532,42 @@ public:
     /// Gets the quantum computer of a name.
     Backend get_backend(const std::string& name) const {
         return Backend(generated::provider_get_backend(handle_, name));
+    }
+
+    /// Lists the projects of the token's user, by name. The token must be for no project, as for the two below.
+    std::vector<Project> projects() const {
+        const generated::Projects list = generated::provider_get_projects(handle_);
+        const std::size_t count = generated::projects_get_count(list);
+        std::vector<Project> projects;
+        for (std::size_t index = 0; index < count; index++) {
+            const auto found = generated::projects_get_project(list, index);
+            projects.push_back(
+                {found.id.value(), found.name.value(), found.description.value(), found.is_personal, found.is_active,
+                 found.is_pulse_allowed, found.qpu_seconds});
+        }
+        return projects;
+    }
+
+    /// Lists what the token's user asked for, the newest first, with the answers.
+    std::vector<Request> requests() const {
+        const generated::Requests list = generated::provider_get_requests(handle_);
+        const std::size_t count = generated::requests_get_count(list);
+        std::vector<Request> requests;
+        for (std::size_t index = 0; index < count; index++) {
+            const auto found = generated::requests_get_request(list, index);
+            requests.push_back(
+                {found.id.value(), found.kind.value(), found.project_name.value(), found.qpu_seconds,
+                 found.reason.value(), found.status, found.answer.value(), found.granted_qpu_seconds,
+                 detail::read_time(found.created_at)});
+        }
+        return requests;
+    }
+
+    /// Asks the administrators for more time for a project, for a reason that they read, and gives the id of the
+    /// request. Their answer is in `requests`, once they have decided.
+    std::string create_time_request(
+        const std::string& project_id, double qpu_seconds, const std::string& reason) const {
+        return generated::provider_create_time_request(handle_, project_id, qpu_seconds, reason).value();
     }
 
     /// Gets a job by its id, such as one that another program sent.

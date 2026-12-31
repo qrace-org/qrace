@@ -12,6 +12,7 @@
 
 //! Circuits sent to a backend, and what comes back.
 
+mod account;
 mod data;
 mod key;
 mod provider;

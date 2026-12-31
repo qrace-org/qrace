@@ -202,6 +202,31 @@ fn requests_can_be_made_for_a_user_of_the_client() {
 }
 
 #[test]
+fn a_runner_is_not_asked_for_what_only_a_cloud_has() {
+    let server = StandIn::start(&[NAMES, DEVICE]);
+    let provider = get_provider(&server);
+    let backend = provider.get_backend("sim_1q").unwrap();
+    let options = RunOptions {
+        project_id: Some("project-1".to_owned()),
+        ..RunOptions::default()
+    };
+
+    let refusals = [
+        provider.projects().unwrap_err(),
+        provider.requests().unwrap_err(),
+        backend.bookings().unwrap_err(),
+        backend.booking_rules().unwrap_err(),
+        backend.cancel_booking("a-booking").unwrap_err(),
+        backend.run(&[get_circuit()], &options).unwrap_err(),
+    ];
+
+    for refusal in refusals {
+        assert_eq!(refusal.kind, ErrorKind::Unsupported);
+    }
+    assert_eq!(server.get_requests().len(), 2);
+}
+
+#[test]
 fn a_key_that_cannot_be_used_is_refused_before_anything_is_sent() {
     let folder = std::env::temp_dir().join(format!("qrace-key-{}", std::process::id()));
     fs::create_dir_all(&folder).unwrap();

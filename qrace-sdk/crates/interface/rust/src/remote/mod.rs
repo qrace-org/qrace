@@ -33,6 +33,7 @@
 //! ```
 
 mod backend;
+mod booking;
 mod connection;
 mod data;
 mod job;
@@ -40,10 +41,14 @@ mod key;
 mod measurement;
 mod memory;
 mod messages;
+mod project;
 mod provider;
+mod time;
 
 pub use backend::{Backend, RunOptions};
+pub use booking::{Booking, BookingRules};
 pub use data::{JobData, Measurement};
 pub use job::{Job, JobResult, JobStatus};
 pub use measurement::{MeasLevel, MeasReturnType};
+pub use project::{Project, Request, RequestStatus};
 pub use provider::Provider;

@@ -18,9 +18,10 @@ use qrace_control::{Error, ErrorKind, Result};
 
 use crate::remote::backend::Backend;
 use crate::remote::connection::{Account, Connection};
-use crate::remote::job::{JOBS_PATH, Job, check_job_id, get_jobs_path};
+use crate::remote::job::{JOBS_PATH, Job, check_id, get_jobs_path};
 use crate::remote::key::ClientKey;
-use crate::remote::messages::Device;
+use crate::remote::messages::{Created, Device};
+use crate::remote::project::{NewTimeRequest, Project, Request, RequestMessage};
 
 const LISTING: &str = "the backends could not be listed";
 
@@ -100,12 +101,41 @@ impl Provider {
     ///
     /// The bits of its counts are in one register, as the server does not know the names of others.
     pub fn job(&self, job_id: &str) -> Result<Job> {
-        check_job_id(job_id)?;
+        check_id(job_id, "a job")?;
         if self.connection.is_to_runner() {
             return self.find_job_at_runner(job_id);
         }
         let path = JOBS_PATH.to_owned();
         Job::new(job_id.to_owned(), path, self.connection.clone()).check_known()
+    }
+
+    /// The projects of the token's user, by name. The token must be for no project, as for
+    /// [`requests`](Self::requests).
+    pub fn projects(&self) -> Result<Vec<Project>> {
+        let action = "the projects could not be listed";
+        self.connection.get_list("/projects", action)
+    }
+
+    /// What the token's user asked for, the newest first, with the answers.
+    pub fn requests(&self) -> Result<Vec<Request>> {
+        let action = "the requests could not be listed";
+        let found: Vec<RequestMessage> = self.connection.get_list("/requests", action)?;
+        Ok(found.into_iter().map(Request::from).collect())
+    }
+
+    /// Asks for more time for a project, and gives the id of the request. Its answer is in
+    /// [`requests`](Self::requests), once an administrator has decided. The token must be for no project.
+    pub fn create_time_request(
+        &self,
+        project_id: &str,
+        qpu_seconds: f64,
+        reason: &str,
+    ) -> Result<String> {
+        self.connection.check_is_to_cloud()?;
+        let new = NewTimeRequest::new(project_id, qpu_seconds, reason)?;
+        let action = "the time could not be asked for";
+        let created: Created = self.connection.post("/requests", &new, action)?;
+        Ok(created.id)
     }
 
     /// The devices of a runner, which gives their names first. One that has not told what it is

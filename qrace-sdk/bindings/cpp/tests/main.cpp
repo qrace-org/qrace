@@ -17,6 +17,7 @@
 #include <iostream>
 #include <vector>
 
+#include "account_tests.hpp"
 #include "algorithm_tests.hpp"
 #include "argument_tests.hpp"
 #include "case_tests.hpp"
@@ -35,6 +36,7 @@ int main(int argument_count, char** arguments) {
     const std::filesystem::path repository = arguments[1];
     std::vector<Test> tests;
     for (const auto& group : {
+             account_tests(repository),
              case_tests(repository),
              circuit_tests(repository),
              argument_tests(),

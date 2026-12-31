@@ -64,6 +64,89 @@ internal sealed record QraceBackendInfo
 }
 
 /// <summary>
+/// A time in which a quantum computer runs the jobs of one user.
+/// </summary>
+internal sealed record QraceBooking
+{
+    /// <summary>
+    /// Zero-terminated text the bookings own, valid until they are freed, as is the one below.
+    /// </summary>
+    public string? Id { get; init; }
+
+    /// <summary>
+    /// Whose it is, or empty text: only they and administrators are told.
+    /// </summary>
+    public string? UserId { get; init; }
+
+    /// <summary>
+    /// In seconds since 1970, in UTC, as is the one below.
+    /// </summary>
+    public double StartsAt { get; init; }
+
+    public double EndsAt { get; init; }
+
+    internal static unsafe QraceBooking FromNative(QraceBookingNative native)
+    {
+        var idNativeRead = Arena.ReadText(native.id);
+        var userIdNativeRead = Arena.ReadText(native.user_id);
+        var startsAtNativeRead = native.starts_at;
+        var endsAtNativeRead = native.ends_at;
+        return new QraceBooking
+        {
+            Id = idNativeRead,
+            UserId = userIdNativeRead,
+            StartsAt = startsAtNativeRead,
+            EndsAt = endsAtNativeRead,
+        };
+    }
+}
+
+/// <summary>
+/// What a quantum computer allows in a booking.
+/// </summary>
+internal sealed record QraceBookingRules
+{
+    /// <summary>
+    /// In seconds, as is the one below.
+    /// </summary>
+    public double MinLength { get; init; }
+
+    public double MaxLength { get; init; }
+
+    /// <summary>
+    /// The bookings of one user that may start on a day, in UTC.
+    /// </summary>
+    public ulong MaxPerDay { get; init; }
+
+    /// <summary>
+    /// How many seconds the user may run nothing before jobs of others are run meanwhile.
+    /// </summary>
+    public double MaxIdleTime { get; init; }
+
+    /// <summary>
+    /// How far ahead a booking may start, in days.
+    /// </summary>
+    public ulong MaxDaysAhead { get; init; }
+
+    internal static unsafe QraceBookingRules FromNative(QraceBookingRulesNative native)
+    {
+        var minLengthNativeRead = native.min_length;
+        var maxLengthNativeRead = native.max_length;
+        var maxPerDayNativeRead = native.max_per_day;
+        var maxIdleTimeNativeRead = native.max_idle_time;
+        var maxDaysAheadNativeRead = native.max_days_ahead;
+        return new QraceBookingRules
+        {
+            MinLength = minLengthNativeRead,
+            MaxLength = maxLengthNativeRead,
+            MaxPerDay = maxPerDayNativeRead,
+            MaxIdleTime = maxIdleTimeNativeRead,
+            MaxDaysAhead = maxDaysAheadNativeRead,
+        };
+    }
+}
+
+/// <summary>
 /// A complex number: a real and an imaginary part.
 /// </summary>
 internal sealed record QraceComplex
@@ -261,6 +344,65 @@ internal sealed record QracePauliTerm
 }
 
 /// <summary>
+/// A group of users with time on the backends of a cloud.
+/// </summary>
+internal sealed record QraceProject
+{
+    /// <summary>
+    /// Zero-terminated text the projects own, valid until they are freed, as are the two below.
+    /// </summary>
+    public string? Id { get; init; }
+
+    public string? Name { get; init; }
+
+    /// <summary>
+    /// It may be empty text.
+    /// </summary>
+    public string? Description { get; init; }
+
+    /// <summary>
+    /// Whether it is the one that a user has to themselves.
+    /// </summary>
+    public bool IsPersonal { get; init; }
+
+    /// <summary>
+    /// Whether it may run jobs.
+    /// </summary>
+    public bool IsActive { get; init; }
+
+    /// <summary>
+    /// Whether its jobs may have pulses of their own.
+    /// </summary>
+    public bool IsPulseAllowed { get; init; }
+
+    /// <summary>
+    /// The seconds left on the backends, which its last job may have made negative.
+    /// </summary>
+    public double QpuSeconds { get; init; }
+
+    internal static unsafe QraceProject FromNative(QraceProjectNative native)
+    {
+        var idNativeRead = Arena.ReadText(native.id);
+        var nameNativeRead = Arena.ReadText(native.name);
+        var descriptionNativeRead = Arena.ReadText(native.description);
+        var isPersonalNativeRead = native.is_personal != 0;
+        var isActiveNativeRead = native.is_active != 0;
+        var isPulseAllowedNativeRead = native.is_pulse_allowed != 0;
+        var qpuSecondsNativeRead = native.qpu_seconds;
+        return new QraceProject
+        {
+            Id = idNativeRead,
+            Name = nameNativeRead,
+            Description = descriptionNativeRead,
+            IsPersonal = isPersonalNativeRead,
+            IsActive = isActiveNativeRead,
+            IsPulseAllowed = isPulseAllowedNativeRead,
+            QpuSeconds = qpuSecondsNativeRead,
+        };
+    }
+}
+
+/// <summary>
 /// Qubits or bits declared under one name.
 /// </summary>
 internal sealed record QraceRegister
@@ -288,6 +430,79 @@ internal sealed record QraceRegister
             Name = nameNativeRead,
             Size = sizeNativeRead,
             IsIndexed = isIndexedNativeRead,
+        };
+    }
+}
+
+/// <summary>
+/// What a user asked a cloud for, and what became of it.
+/// </summary>
+internal sealed record QraceRequest
+{
+    /// <summary>
+    /// Zero-terminated text the requests own, valid until they are freed, as is each below.
+    /// </summary>
+    public string? Id { get; init; }
+
+    /// <summary>
+    /// What it asks for, as the cloud names it: `time`, `new-project`, `pulses` or `membership`.
+    /// </summary>
+    public string? Kind { get; init; }
+
+    /// <summary>
+    /// The name of the project it is about.
+    /// </summary>
+    public string? ProjectName { get; init; }
+
+    /// <summary>
+    /// The seconds that it asks for, or 0 if it is for something else.
+    /// </summary>
+    public double QpuSeconds { get; init; }
+
+    /// <summary>
+    /// Why, as its user said.
+    /// </summary>
+    public string? Reason { get; init; }
+
+    public QraceRequestStatus Status { get; init; }
+
+    /// <summary>
+    /// What the one who decided had to say, or empty text.
+    /// </summary>
+    public string? Answer { get; init; }
+
+    /// <summary>
+    /// The seconds that it was granted, or 0.
+    /// </summary>
+    public double GrantedQpuSeconds { get; init; }
+
+    /// <summary>
+    /// In seconds since 1970, in UTC.
+    /// </summary>
+    public double CreatedAt { get; init; }
+
+    internal static unsafe QraceRequest FromNative(QraceRequestNative native)
+    {
+        var idNativeRead = Arena.ReadText(native.id);
+        var kindNativeRead = Arena.ReadText(native.kind);
+        var projectNameNativeRead = Arena.ReadText(native.project_name);
+        var qpuSecondsNativeRead = native.qpu_seconds;
+        var reasonNativeRead = Arena.ReadText(native.reason);
+        var statusNativeRead = (QraceRequestStatus)native.status;
+        var answerNativeRead = Arena.ReadText(native.answer);
+        var grantedQpuSecondsNativeRead = native.granted_qpu_seconds;
+        var createdAtNativeRead = native.created_at;
+        return new QraceRequest
+        {
+            Id = idNativeRead,
+            Kind = kindNativeRead,
+            ProjectName = projectNameNativeRead,
+            QpuSeconds = qpuSecondsNativeRead,
+            Reason = reasonNativeRead,
+            Status = statusNativeRead,
+            Answer = answerNativeRead,
+            GrantedQpuSeconds = grantedQpuSecondsNativeRead,
+            CreatedAt = createdAtNativeRead,
         };
     }
 }

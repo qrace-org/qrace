@@ -95,6 +95,37 @@ public sealed class Provider : IDisposable
         return new Job(QraceApi.ProviderGetJob(Handle, Arguments.CheckText(jobId, nameof(jobId))));
     }
 
+    /// <summary>
+    /// Asks the cloud for the projects of the token's user, by name. The token must be for no project.
+    /// </summary>
+    public IReadOnlyList<Project> Projects()
+    {
+        return Project.ReadAll(QraceApi.ProviderGetProjects(Handle));
+    }
+
+    /// <summary>
+    /// Asks the cloud for what the token's user asked for, the newest first, with the answers. The token must be
+    /// for no project.
+    /// </summary>
+    public IReadOnlyList<Request> Requests()
+    {
+        return Request.ReadAll(QraceApi.ProviderGetRequests(Handle));
+    }
+
+    /// <summary>
+    /// Asks the administrators of the cloud for more time for a project, and gives the id of the request. Their
+    /// answer is in <see cref="Requests"/>, once they have decided. The token must be for no project.
+    /// </summary>
+    /// <param name="projectId">The id of one of the <see cref="Projects"/>.</param>
+    /// <param name="qpuSeconds">How many seconds more.</param>
+    /// <param name="reason">Why, for the administrators to read.</param>
+    public string CreateTimeRequest(string projectId, double qpuSeconds, string reason)
+    {
+        var checkedId = Arguments.CheckText(projectId, nameof(projectId));
+        var checkedReason = Arguments.CheckText(reason, nameof(reason));
+        return QraceApi.ProviderCreateTimeRequest(Handle, checkedId, qpuSeconds, checkedReason) ?? "";
+    }
+
     /// <summary>Gives the memory of the provider back now.</summary>
     public void Dispose()
     {

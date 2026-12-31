@@ -28,6 +28,8 @@ pub(crate) struct Request {
     pub method: String,
     /// Without what follows a `?`.
     pub path: String,
+    /// What follows the `?`, if there is one.
+    pub query: String,
     pub authorization: String,
     /// The name and the user of a client that signed the request.
     pub client: String,
@@ -42,7 +44,8 @@ pub(crate) fn read_request(stream: &TcpStream) -> io::Result<Request> {
     let mut words = first_line.split_whitespace();
     let method = words.next().unwrap_or_default().to_owned();
     let address = words.next().unwrap_or_default();
-    let path = address.split('?').next().unwrap_or_default().to_owned();
+    let (path, query) = address.split_once('?').unwrap_or((address, ""));
+    let (path, query) = (path.to_owned(), query.to_owned());
 
     let mut authorization = String::new();
     let mut client = String::new();
@@ -69,6 +72,7 @@ pub(crate) fn read_request(stream: &TcpStream) -> io::Result<Request> {
     Ok(Request {
         method,
         path,
+        query,
         authorization,
         client,
         user,

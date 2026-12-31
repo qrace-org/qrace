@@ -224,5 +224,25 @@ does = "Save all that a job measured to a file, and read it"
 test = "the data of a job are saved and read"
 
 [[qrace-sdk]]
+does = "Book a chip of a cloud, and move or cancel the booking"
+test = "a backend is booked and the booking moved and cancelled"
+
+[[qrace-sdk]]
+does = "See what a chip allows in a booking"
+test = "the rules for bookings are read"
+
+[[qrace-sdk]]
+does = "See one's projects, with the time that is left"
+test = "the projects of a user are listed with the time left"
+
+[[qrace-sdk]]
+does = "Ask for more time, and read the answer"
+test = "time is asked for and the answer read"
+
+[[qrace-sdk]]
+does = "Run a job on the time of a project"
+test = "a job takes the time of the project it names"
+
+[[qrace-sdk]]
 does = "Send jobs with a key of one's own"
 test = "a client with a key sends jobs for its users"

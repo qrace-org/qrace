@@ -94,6 +94,7 @@ Where qrace departs:
 - **A gate is named as `stdgates.inc` names it** where Qiskit's name differs.
 - **There are no primitives.** A circuit is simulated by one function, and a backend runs circuits and counts what
   they measure. `Provider`, `Backend` and `Job` are named as Qiskit's, and a provider is given the URL of any server.
+- **A cloud's projects, requests and bookings have the cloud's names**, as Qiskit has none for them.
 - **A result has its points apart from its bits**, `get_points` beside `get_memory`, where Qiskit's `get_memory` gives
   either. They are listed by the measured bit and then by the shot, so that those of one qubit are together.
 - **`u` is OpenQASM's `U`**, which has a phase of half its first angle more than Qiskit's. No measurement

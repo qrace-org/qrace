@@ -281,11 +281,11 @@ pub(crate) fn get_jobs_path(device: &str) -> String {
     format!("/{device}{JOBS_PATH}")
 }
 
-/// Refuses an id that cannot be one, before it is made part of a path.
-pub(crate) fn check_job_id(job_id: &str) -> Result<()> {
+/// Refuses an id that cannot be one of `what`, before it is made part of a path.
+pub(crate) fn check_id(id: &str, what: &str) -> Result<()> {
     let is_plain = |character: char| character.is_ascii_alphanumeric() || character == '-';
-    if job_id.is_empty() || !job_id.chars().all(is_plain) {
-        let message = format!("'{job_id}' is not the id of a job");
+    if id.is_empty() || !id.chars().all(is_plain) {
+        let message = format!("'{id}' is not the id of {what}");
         return Err(Error::new(ErrorKind::InvalidInput, message));
     }
     Ok(())

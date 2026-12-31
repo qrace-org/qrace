@@ -35,6 +35,7 @@ fn run(meas_level: MeasLevel, meas_return: Option<MeasReturnType>) -> Job {
         shots: 2,
         meas_level,
         meas_return,
+        ..RunOptions::default()
     };
     let backend = provider.get_backend("sim_3q").unwrap();
     backend.run(&[circuit], &options).unwrap()

@@ -302,9 +302,14 @@ foreach (var (bits, count) in job.Result().GetCounts())
 | `provider.ForUser(user)` | The same runner for one of your own users |
 | `provider.Backends()`, `provider.GetBackend(name)` | The backends it knows, or the one of a name |
 | `provider.Job(jobId)` | A job that was sent before |
+| `provider.Projects()`, `provider.Requests()` | Each `Project` [with the time left](provider.md#projects-and-their-time), and each `Request`, with the answer |
+| `provider.CreateTimeRequest(projectId, qpuSeconds, reason)` | Asks for more time, and gives the request's id |
 | `backend.Name`, `Version`, `Description`, `NumQubits`, `IsOnline`, `IsSimulator` | What the server said of it |
 | `backend.Target()` | Its gates and couplings, asked of the server |
-| `backend.Run(circuits, options)` | Sends one circuit or several, as one `Job`, [measured](provider.md#shots-points-and-signals) as the `MeasLevel` and `MeasReturn` of the `RunOptions` say |
+| `backend.Run(circuits, options)` | Sends one circuit or several, as one `Job`, [measured](provider.md#shots-points-and-signals) as the `MeasLevel` and `MeasReturn` of the `RunOptions` say. The `ProjectId` is [the project](provider.md#projects-and-their-time) whose time it takes |
+| `backend.BookingRules()` | A `BookingRules`: [what a booking may be](provider.md#bookings) |
+| `backend.Bookings()`, `backend.MyBookings()` | The bookings that have not ended, or your own, each a `Booking` |
+| `backend.CreateBooking(startsAt, endsAt)`, `backend.ChangeBooking(bookingId, startsAt, endsAt)`, `backend.CancelBooking(bookingId)` | Books the backend and gives the booking's id, moves the booking, or cancels it. The times are `DateTimeOffset`s |
 | `job.JobId`, `job.Status()` | Its id, and how far it is: a `JobStatus` |
 | `job.Wait(timeout, cancellationToken)` | The `JobStatus` once it has ended, or the `TimeSpan` is over |
 | `job.Result(cancellationToken)` | Waits for its end, and gives a `JobResult` |

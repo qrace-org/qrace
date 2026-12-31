@@ -152,6 +152,39 @@ struct Convert<MeasReturnType> {
     }
 };
 
+/// Where a request is.
+enum class RequestStatus {
+    /// Nobody has decided on it yet.
+    pending = 0,
+    granted = 1,
+    declined = 2,
+    /// The one who asked took it back.
+    withdrawn = 3,
+};
+
+template <>
+struct Convert<RequestStatus> {
+    using Native = ::QraceRequestStatus;
+
+    static ::QraceRequestStatus to_native(RequestStatus value, Arena&) {
+        switch (value) {
+        case RequestStatus::pending:
+            return ::QRACE_REQUEST_PENDING;
+        case RequestStatus::granted:
+            return ::QRACE_REQUEST_GRANTED;
+        case RequestStatus::declined:
+            return ::QRACE_REQUEST_DECLINED;
+        case RequestStatus::withdrawn:
+            return ::QRACE_REQUEST_WITHDRAWN;
+        }
+        throw std::invalid_argument("no value of RequestStatus is " + std::to_string(static_cast<int>(value)));
+    }
+
+    static RequestStatus from_native(::QraceRequestStatus native) {
+        return static_cast<RequestStatus>(native);
+    }
+};
+
 /// What a call came to. Anything but `QRACE_OK` is a failure.
 ///
 /// The numbers are those of qrace-control's `QraceControlStatus`, which has more of them: qrace has no

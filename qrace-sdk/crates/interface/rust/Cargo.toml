@@ -26,6 +26,7 @@ rustls-pki-types.workspace = true
 serde.workspace = true
 # What was measured is read once it is known whether it is bits or points.
 serde_json = { workspace = true, features = ["raw_value"] }
+time.workspace = true
 ureq.workspace = true
 
 [dev-dependencies]

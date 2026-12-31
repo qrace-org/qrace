@@ -137,6 +137,13 @@ fn circuits_are_sent_to_a_backend_as_a_job() {
 }
 
 #[test]
+fn bookings_projects_and_requests_are_made_and_read() {
+    let url = qrace_sdk_stand_in::start().expect("a free port");
+
+    run_program_with("account", OsStr::new(&url));
+}
+
+#[test]
 fn null_and_text_that_is_not_utf8_are_refused() {
     run_program("nulls");
 }

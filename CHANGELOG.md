@@ -16,6 +16,8 @@ application [qrace-cloud](https://github.com/qrace-org/qrace-cloud).
   circuits for search, phase estimation and arithmetic.
 - **qrace-sdk** fits a circuit to a device and sends it to a backend as a job, with a token of a `qrace-cloud` or with a key
   that a `qrace-runner` knows.
+- **qrace-sdk** lists one's projects of a `qrace-cloud` with the time left, asks for more of it, books chips, and runs a job on the
+  time of a project that it names.
 - **qrace-sdk** gives a job's counts, the bits of each shot, points in the IQ plane or the raw signal, by Qiskit's
   measurement levels, and saves and reads all that the backend kept of the job.
 - **qrace-control** compiles OpenQASM 3 with OpenPulse for Qblox clusters, runs it and works out its outputs, and sets the

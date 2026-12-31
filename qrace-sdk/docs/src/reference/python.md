@@ -235,9 +235,14 @@ print(job.result().get_counts())
 | `provider.for_user(user)` | The same runner for one of your own users |
 | `provider.backends()`, `provider.get_backend(name)` | The backends it knows, or the one of a name |
 | `provider.job(job_id)` | A job that was sent before |
+| `provider.projects()`, `provider.requests()` | Each `Project` [with the time left](provider.md#projects-and-their-time), and each `Request`, with the answer |
+| `provider.create_time_request(project_id, qpu_seconds, reason)` | Asks for more time, and gives the request's id |
 | `backend.name`, `version`, `description`, `num_qubits`, `is_online`, `is_simulator` | What the server said of it |
 | `backend.target()` | Its gates and couplings, asked of the server |
-| `backend.run(circuits, shots=1024, meas_level=2, meas_return=None)` | Sends one circuit or a list of them, as one `Job`, [measured](provider.md#shots-points-and-signals) as `MeasLevel` and `MeasReturnType` say, or as `1` and `"avg"` |
+| `backend.run(circuits, shots=1024, meas_level=2, meas_return=None, project_id=None)` | Sends one circuit or a list of them, as one `Job`, [measured](provider.md#shots-points-and-signals) as `MeasLevel` and `MeasReturnType` say, or as `1` and `"avg"`. `project_id` is [the project](provider.md#projects-and-their-time) whose time it takes |
+| `backend.booking_rules()` | A `BookingRules`, with lengths in seconds: [what a booking may be](provider.md#bookings) |
+| `backend.bookings()`, `backend.my_bookings()` | The bookings that have not ended, or your own, each a `Booking` |
+| `backend.create_booking(starts_at, ends_at)`, `backend.change_booking(booking_id, starts_at, ends_at)`, `backend.cancel_booking(booking_id)` | Books the backend and gives the booking's id, moves the booking, or cancels it. The times are `datetime`s |
 | `job.job_id`, `job.status()` | Its id, and how far it is: a `JobStatus` |
 | `job.wait(timeout=None)` | The `JobStatus` once it has ended, or `timeout` seconds are over |
 | `job.result()` | Waits for its end, and gives a `JobResult` |

@@ -104,6 +104,16 @@ impl Connection {
         matches!(self.account, Account::Key(_))
     }
 
+    /// Refuses what only a cloud has, if the server is a runner.
+    pub(crate) fn check_is_to_cloud(&self) -> Result<()> {
+        if self.is_to_runner() {
+            let message =
+                "a runner has no projects, requests or bookings for a program: ask a cloud";
+            return Err(Error::new(ErrorKind::Unsupported, message));
+        }
+        Ok(())
+    }
+
     /// Gets what the server has at a path. `action` starts the message of an error.
     pub(crate) fn get<T: DeserializeOwned>(&self, path: &str, action: &str) -> Result<T> {
         let mut response = self.ask("GET", path, None, action)?;
@@ -119,9 +129,11 @@ impl Connection {
 
     /// Gets the whole of a list that a cloud gives in parts.
     pub(crate) fn get_list<T: DeserializeOwned>(&self, path: &str, action: &str) -> Result<Vec<T>> {
+        self.check_is_to_cloud()?;
+        let joint = if path.contains('?') { '&' } else { '?' };
         let mut listed = Vec::new();
         loop {
-            let part = format!("{path}?skip={}&limit={PAGE_LENGTH}", listed.len());
+            let part = format!("{path}{joint}skip={}&limit={PAGE_LENGTH}", listed.len());
             let page: Page<T> = self.get(&part, action)?;
             let is_last = page.data.len() < PAGE_LENGTH;
             listed.extend(page.data);
@@ -142,6 +154,12 @@ impl Connection {
         let mut response = self.ask("POST", path, Some(content), action)?;
         let answer = response.body_mut().read_json();
         answer.map_err(|error| get_failure(error, action))
+    }
+
+    /// Puts a message in place of what a path of the server has.
+    pub(crate) fn put(&self, path: &str, message: &impl Serialize, action: &str) -> Result<()> {
+        self.ask("PUT", path, Some(Content::json(message)?), action)?;
+        Ok(())
     }
 
     /// Sends a path of the server a message without content.

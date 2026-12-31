@@ -42,6 +42,15 @@ no cloud in between. The methods of both are
   \item{\code{backends()}}{A list of the backends the server knows.}
   \item{\code{get_backend(name)}}{The backend of a name.}
   \item{\code{job(job_id)}}{A job that was sent before.}
+  \item{\code{projects()}}{A list of the projects of the token's user, by name. Each has its \code{id}, \code{name},
+    \code{description}, \code{is_personal}, \code{is_active}, \code{is_pulse_allowed} and \code{qpu_seconds}, the time
+    left on the backends.}
+  \item{\code{requests()}}{A list of what the token's user asked for, the newest first. Each has its \code{id},
+    \code{kind}, \code{project_name}, \code{qpu_seconds}, \code{reason}, \code{status}, \code{answer},
+    \code{granted_qpu_seconds} and \code{created_at}. The status is \code{"pending"}, \code{"granted"},
+    \code{"declined"} or \code{"withdrawn"}.}
+  \item{\code{create_time_request(project_id, qpu_seconds, reason)}}{Asks the administrators for more time for a
+    project, and gives the id of the request.}
   \item{\code{for_user(user)}}{The same runner for one of the client's own users, whose jobs no other user sees. The
     provider must have a key.}
 }
@@ -49,11 +58,24 @@ A backend has its \code{name}, \code{version}, \code{description}, \code{num_qub
 \code{is_simulator}, as the server said when it was asked for it, and the methods
 \describe{
   \item{\code{target()}}{Its gates and couplings, asked of the server: see \code{\link{transpile}}.}
-  \item{\code{run(circuits, shots = 1024, meas_level = 2, meas_return = NULL)}}{Sends one circuit or a list of them as
-    one job, without waiting for it. \code{meas_level} is 2 for the bits of each shot, 1 for their points in the IQ
+  \item{\code{run(circuits, shots = 1024, meas_level = 2, meas_return = NULL, project_id = NULL)}}{Sends one circuit
+    or a list of them as one job, without waiting for it. \code{meas_level} is 2 for the bits of each shot, 1 for their points in the IQ
     plane, and 0 for the signal itself. \code{meas_return} is \code{"single"} for each shot or \code{"avg"} for their
-    mean. Points come of each shot if it is left out. The signal comes as the mean only, and bits of each shot only.}
+    mean. Points come of each shot if it is left out. The signal comes as the mean only, and bits of each shot only.
+    \code{project_id} is the project whose time the job takes. A token that is for a project says it already.}
+  \item{\code{booking_rules()}}{What the backend allows in a booking: its \code{min_length} and \code{max_length} in
+    seconds, \code{max_per_day}, \code{max_idle_time} in seconds, after which jobs of others are run meanwhile, and
+    \code{max_days_ahead}.}
+  \item{\code{bookings()}, \code{my_bookings()}}{A list of the bookings that have not ended, or of the token's user's
+    own, by when they start. Each has its \code{id}, \code{user_id}, \code{starts_at} and \code{ends_at}. The user is
+    told only to themselves and to administrators.}
+  \item{\code{create_booking(starts_at, ends_at)}}{Books the backend, and gives the id of the booking. Meanwhile it runs
+    only the jobs of the token's user. The times are as \code{\link{as.POSIXct}} gives them.}
+  \item{\code{change_booking(booking_id, starts_at, ends_at)}}{Moves a booking that has not started.}
+  \item{\code{cancel_booking(booking_id)}}{Cancels a booking that has not started.}
 }
+Projects, requests and changes of bookings need a token that is for no project.
+
 A job has its \code{job_id} and the methods
 \describe{
   \item{\code{status()}}{How far it is, asked of the server.}

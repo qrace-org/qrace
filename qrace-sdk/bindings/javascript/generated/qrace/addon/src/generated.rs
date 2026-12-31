@@ -801,13 +801,22 @@ mod library {
 
     unsafe extern "C" {
         pub fn qrace_adder(num_state_qubits: usize, circuit: *mut *mut c_void) -> i32;
+        pub fn qrace_backend_cancel_booking(backend: *mut c_void, booking_id: *const c_char) -> i32;
+        pub fn qrace_backend_change_booking(backend: *mut c_void, booking_id: *const c_char, starts_at: f64, ends_at: f64) -> i32;
+        pub fn qrace_backend_create_booking(backend: *mut c_void, starts_at: f64, ends_at: f64, booking_id: *mut *mut c_char) -> i32;
         pub fn qrace_backend_free(backend: *mut c_void);
+        pub fn qrace_backend_get_booking_rules(backend: *mut c_void, rules: *mut QraceBookingRulesNative) -> i32;
+        pub fn qrace_backend_get_bookings(backend: *mut c_void, bookings: *mut *mut c_void) -> i32;
         pub fn qrace_backend_get_info(backend: *mut c_void, info: *mut QraceBackendInfoNative) -> i32;
+        pub fn qrace_backend_get_my_bookings(backend: *mut c_void, bookings: *mut *mut c_void) -> i32;
         pub fn qrace_backend_get_target(backend: *mut c_void, target: *mut *mut c_void) -> i32;
         pub fn qrace_backend_run(backend: *mut c_void, circuits: *mut c_void, options: *mut c_void, job: *mut *mut c_void) -> i32;
         pub fn qrace_backends_free(backends: *mut c_void);
         pub fn qrace_backends_get_backend(backends: *mut c_void, index: usize, backend: *mut *mut c_void) -> i32;
         pub fn qrace_backends_get_count(backends: *mut c_void, count: *mut usize) -> i32;
+        pub fn qrace_bookings_free(bookings: *mut c_void);
+        pub fn qrace_bookings_get_booking(bookings: *mut c_void, index: usize, booking: *mut QraceBookingNative) -> i32;
+        pub fn qrace_bookings_get_count(bookings: *mut c_void, count: *mut usize) -> i32;
         pub fn qrace_circuits_add(circuits: *mut c_void, circuit: *mut c_void) -> i32;
         pub fn qrace_circuits_free(circuits: *mut c_void);
         pub fn qrace_circuits_new(circuits: *mut *mut c_void) -> i32;
@@ -903,11 +912,17 @@ mod library {
         pub fn qrace_optimal_num_iterations(num_solutions: u64, num_qubits: usize, num_iterations: *mut u32) -> i32;
         pub fn qrace_phase_estimation(num_evaluation_qubits: usize, unitary: *mut c_void, circuit: *mut *mut c_void) -> i32;
         pub fn qrace_prepare_state(amplitudes: *const QraceComplexNative, amplitude_count: usize, circuit: *mut *mut c_void) -> i32;
+        pub fn qrace_projects_free(projects: *mut c_void);
+        pub fn qrace_projects_get_count(projects: *mut c_void, count: *mut usize) -> i32;
+        pub fn qrace_projects_get_project(projects: *mut c_void, index: usize, project: *mut QraceProjectNative) -> i32;
+        pub fn qrace_provider_create_time_request(provider: *mut c_void, project_id: *const c_char, qpu_seconds: f64, reason: *const c_char, request_id: *mut *mut c_char) -> i32;
         pub fn qrace_provider_free(provider: *mut c_void);
         pub fn qrace_provider_get_backend(provider: *mut c_void, name: *const c_char, backend: *mut *mut c_void) -> i32;
         pub fn qrace_provider_get_backends(provider: *mut c_void, backends: *mut *mut c_void) -> i32;
         pub fn qrace_provider_get_for_user(provider: *mut c_void, user: *const c_char, user_provider: *mut *mut c_void) -> i32;
         pub fn qrace_provider_get_job(provider: *mut c_void, job_id: *const c_char, job: *mut *mut c_void) -> i32;
+        pub fn qrace_provider_get_projects(provider: *mut c_void, projects: *mut *mut c_void) -> i32;
+        pub fn qrace_provider_get_requests(provider: *mut c_void, requests: *mut *mut c_void) -> i32;
         pub fn qrace_provider_new(url: *const c_char, token: *const c_char, provider: *mut *mut c_void) -> i32;
         pub fn qrace_provider_new_with_key(url: *const c_char, client: *const c_char, key_file: *const c_char, provider: *mut *mut c_void) -> i32;
         pub fn qrace_qaoa_ansatz(cost_operator: *mut c_void, reps: usize, circuit: *mut *mut c_void) -> i32;
@@ -945,10 +960,14 @@ mod library {
         pub fn qrace_quantum_circuit_size(circuit: *mut c_void, size: *mut usize) -> i32;
         pub fn qrace_quantum_circuit_to_qasm(circuit: *mut c_void, qasm: *mut *mut c_char) -> i32;
         pub fn qrace_real_amplitudes(num_qubits: usize, entanglement: i32, reps: usize, circuit: *mut *mut c_void) -> i32;
+        pub fn qrace_requests_free(requests: *mut c_void);
+        pub fn qrace_requests_get_count(requests: *mut c_void, count: *mut usize) -> i32;
+        pub fn qrace_requests_get_request(requests: *mut c_void, index: usize, request: *mut QraceRequestNative) -> i32;
         pub fn qrace_run_options_free(options: *mut c_void);
         pub fn qrace_run_options_new(options: *mut *mut c_void) -> i32;
         pub fn qrace_run_options_set_meas_level(options: *mut c_void, meas_level: i32) -> i32;
         pub fn qrace_run_options_set_meas_return(options: *mut c_void, meas_return: i32) -> i32;
+        pub fn qrace_run_options_set_project_id(options: *mut c_void, project_id: *const c_char) -> i32;
         pub fn qrace_run_options_set_shots(options: *mut c_void, shots: u64) -> i32;
         pub fn qrace_simulate(circuit: *mut c_void, options: *mut c_void, result: *mut *mut c_void) -> i32;
         pub fn qrace_simulation_options_free(options: *mut c_void);
@@ -1006,6 +1025,8 @@ const QRACE_JOB_STATUS_VALUES: [i32; 5] = [0, 1, 2, 3, 4];
 const QRACE_MEAS_LEVEL_VALUES: [i32; 3] = [0, 1, 2];
 
 const QRACE_MEAS_RETURN_TYPE_VALUES: [i32; 2] = [0, 1];
+
+const QRACE_REQUEST_STATUS_VALUES: [i32; 4] = [0, 1, 2, 3];
 
 const QRACE_STATUS_VALUES: [i32; 7] = [0, 1, 2, 4, 5, 6, 7];
 
@@ -1068,6 +1089,109 @@ impl QraceBackendInfo {
             num_qubits: num_qubits_read,
             is_online: is_online_read,
             is_simulator: is_simulator_read,
+        })
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct QraceBookingNative {
+    id: *const c_char,
+    user_id: *const c_char,
+    starts_at: f64,
+    ends_at: f64,
+}
+
+impl QraceBookingNative {
+    fn zeroed() -> Self {
+        // SAFETY: every field is a number, a bool or a pointer, and all zeros is one of each.
+        unsafe { std::mem::zeroed() }
+    }
+}
+
+#[napi(object)]
+pub struct QraceBooking {
+    #[napi(js_name = "id")]
+    pub id: Option<String>,
+    #[napi(js_name = "userId")]
+    pub user_id: Option<String>,
+    #[napi(js_name = "startsAt")]
+    pub starts_at: f64,
+    #[napi(js_name = "endsAt")]
+    pub ends_at: f64,
+}
+
+impl QraceBooking {
+    /// A copy of the struct C wrote, and of all it points to.
+    ///
+    /// # Safety
+    ///
+    /// The library wrote the struct, and what it points to is still there.
+    unsafe fn from_native(native: &QraceBookingNative) -> Result<Self> {
+        // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
+        let id_read = unsafe { read_text(native.id) };
+        // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
+        let user_id_read = unsafe { read_text(native.user_id) };
+        let starts_at_read = native.starts_at;
+        let ends_at_read = native.ends_at;
+        Ok(Self {
+            id: id_read,
+            user_id: user_id_read,
+            starts_at: starts_at_read,
+            ends_at: ends_at_read,
+        })
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct QraceBookingRulesNative {
+    min_length: f64,
+    max_length: f64,
+    max_per_day: u64,
+    max_idle_time: f64,
+    max_days_ahead: u64,
+}
+
+impl QraceBookingRulesNative {
+    fn zeroed() -> Self {
+        // SAFETY: every field is a number, a bool or a pointer, and all zeros is one of each.
+        unsafe { std::mem::zeroed() }
+    }
+}
+
+#[napi(object)]
+pub struct QraceBookingRules {
+    #[napi(js_name = "minLength")]
+    pub min_length: f64,
+    #[napi(js_name = "maxLength")]
+    pub max_length: f64,
+    #[napi(js_name = "maxPerDay")]
+    pub max_per_day: BigInt,
+    #[napi(js_name = "maxIdleTime")]
+    pub max_idle_time: f64,
+    #[napi(js_name = "maxDaysAhead")]
+    pub max_days_ahead: BigInt,
+}
+
+impl QraceBookingRules {
+    /// A copy of the struct C wrote, and of all it points to.
+    ///
+    /// # Safety
+    ///
+    /// The library wrote the struct, and what it points to is still there.
+    unsafe fn from_native(native: &QraceBookingRulesNative) -> Result<Self> {
+        let min_length_read = native.min_length;
+        let max_length_read = native.max_length;
+        let max_per_day_read = BigInt::from(native.max_per_day);
+        let max_idle_time_read = native.max_idle_time;
+        let max_days_ahead_read = BigInt::from(native.max_days_ahead);
+        Ok(Self {
+            min_length: min_length_read,
+            max_length: max_length_read,
+            max_per_day: max_per_day_read,
+            max_idle_time: max_idle_time_read,
+            max_days_ahead: max_days_ahead_read,
         })
     }
 }
@@ -1355,6 +1479,72 @@ impl QracePauliTerm {
 
 #[repr(C)]
 #[derive(Clone, Copy)]
+pub struct QraceProjectNative {
+    id: *const c_char,
+    name: *const c_char,
+    description: *const c_char,
+    is_personal: bool,
+    is_active: bool,
+    is_pulse_allowed: bool,
+    qpu_seconds: f64,
+}
+
+impl QraceProjectNative {
+    fn zeroed() -> Self {
+        // SAFETY: every field is a number, a bool or a pointer, and all zeros is one of each.
+        unsafe { std::mem::zeroed() }
+    }
+}
+
+#[napi(object)]
+pub struct QraceProject {
+    #[napi(js_name = "id")]
+    pub id: Option<String>,
+    #[napi(js_name = "name")]
+    pub name: Option<String>,
+    #[napi(js_name = "description")]
+    pub description: Option<String>,
+    #[napi(js_name = "isPersonal")]
+    pub is_personal: bool,
+    #[napi(js_name = "isActive")]
+    pub is_active: bool,
+    #[napi(js_name = "isPulseAllowed")]
+    pub is_pulse_allowed: bool,
+    #[napi(js_name = "qpuSeconds")]
+    pub qpu_seconds: f64,
+}
+
+impl QraceProject {
+    /// A copy of the struct C wrote, and of all it points to.
+    ///
+    /// # Safety
+    ///
+    /// The library wrote the struct, and what it points to is still there.
+    unsafe fn from_native(native: &QraceProjectNative) -> Result<Self> {
+        // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
+        let id_read = unsafe { read_text(native.id) };
+        // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
+        let name_read = unsafe { read_text(native.name) };
+        // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
+        let description_read = unsafe { read_text(native.description) };
+        let is_personal_read = native.is_personal;
+        let is_active_read = native.is_active;
+        let is_pulse_allowed_read = native.is_pulse_allowed;
+        let qpu_seconds_read = native.qpu_seconds;
+        Ok(Self {
+            id: id_read,
+            name: name_read,
+            description: description_read,
+            is_personal: is_personal_read,
+            is_active: is_active_read,
+            is_pulse_allowed: is_pulse_allowed_read,
+            qpu_seconds: qpu_seconds_read,
+        })
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
 pub struct QraceRegisterNative {
     name: *const c_char,
     size: usize,
@@ -1393,6 +1583,84 @@ impl QraceRegister {
             name: name_read,
             size: size_read,
             is_indexed: is_indexed_read,
+        })
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct QraceRequestNative {
+    id: *const c_char,
+    kind: *const c_char,
+    project_name: *const c_char,
+    qpu_seconds: f64,
+    reason: *const c_char,
+    status: i32,
+    answer: *const c_char,
+    granted_qpu_seconds: f64,
+    created_at: f64,
+}
+
+impl QraceRequestNative {
+    fn zeroed() -> Self {
+        // SAFETY: every field is a number, a bool or a pointer, and all zeros is one of each.
+        unsafe { std::mem::zeroed() }
+    }
+}
+
+#[napi(object)]
+pub struct QraceRequest {
+    #[napi(js_name = "id")]
+    pub id: Option<String>,
+    #[napi(js_name = "kind")]
+    pub kind: Option<String>,
+    #[napi(js_name = "projectName")]
+    pub project_name: Option<String>,
+    #[napi(js_name = "qpuSeconds")]
+    pub qpu_seconds: f64,
+    #[napi(js_name = "reason")]
+    pub reason: Option<String>,
+    #[napi(js_name = "status")]
+    pub status: f64,
+    #[napi(js_name = "answer")]
+    pub answer: Option<String>,
+    #[napi(js_name = "grantedQpuSeconds")]
+    pub granted_qpu_seconds: f64,
+    #[napi(js_name = "createdAt")]
+    pub created_at: f64,
+}
+
+impl QraceRequest {
+    /// A copy of the struct C wrote, and of all it points to.
+    ///
+    /// # Safety
+    ///
+    /// The library wrote the struct, and what it points to is still there.
+    unsafe fn from_native(native: &QraceRequestNative) -> Result<Self> {
+        // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
+        let id_read = unsafe { read_text(native.id) };
+        // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
+        let kind_read = unsafe { read_text(native.kind) };
+        // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
+        let project_name_read = unsafe { read_text(native.project_name) };
+        let qpu_seconds_read = native.qpu_seconds;
+        // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
+        let reason_read = unsafe { read_text(native.reason) };
+        let status_read = f64::from(native.status);
+        // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
+        let answer_read = unsafe { read_text(native.answer) };
+        let granted_qpu_seconds_read = native.granted_qpu_seconds;
+        let created_at_read = native.created_at;
+        Ok(Self {
+            id: id_read,
+            kind: kind_read,
+            project_name: project_name_read,
+            qpu_seconds: qpu_seconds_read,
+            reason: reason_read,
+            status: status_read,
+            answer: answer_read,
+            granted_qpu_seconds: granted_qpu_seconds_read,
+            created_at: created_at_read,
         })
     }
 }
@@ -1443,6 +1711,102 @@ fn call_qrace_adder(num_state_qubits: f64) -> Result<NativeHandle> {
     Ok(circuit_read)
 }
 
+#[napi(js_name = "qraceBackendCancelBooking")]
+pub fn qrace_backend_cancel_booking<'env>(env: &'env Env, backend: Option<&NativeHandle>, booking_id: Option<String>) -> Result<Object<'env>> {
+    let backend = share(backend);
+    let handles = vec![backend.clone()];
+    LongCall::start(env, handles, move || call_qrace_backend_cancel_booking(backend, booking_id, true))
+}
+
+fn call_qrace_backend_cancel_booking(backend: Option<Arc<Handle>>, booking_id: Option<String>, is_waiting: bool) -> Result<()> {
+    let arena = &mut Arena::default();
+    let holds = Holds::new(&[(&backend, "QraceBackend")], is_waiting)?;
+    let backend_native = holds.get_pointer(&backend);
+    let booking_id_native = arena.text(&booking_id)?;
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::qrace_backend_cancel_booking(backend_native, booking_id_native) };
+    check(status)?;
+    Ok(())
+}
+
+#[napi(js_name = "qraceBackendChangeBooking")]
+pub fn qrace_backend_change_booking<'env>(env: &'env Env, backend: Option<&NativeHandle>, booking_id: Option<String>, starts_at: f64, ends_at: f64) -> Result<Object<'env>> {
+    let backend = share(backend);
+    let handles = vec![backend.clone()];
+    LongCall::start(env, handles, move || call_qrace_backend_change_booking(backend, booking_id, starts_at, ends_at, true))
+}
+
+fn call_qrace_backend_change_booking(backend: Option<Arc<Handle>>, booking_id: Option<String>, starts_at: f64, ends_at: f64, is_waiting: bool) -> Result<()> {
+    let arena = &mut Arena::default();
+    let holds = Holds::new(&[(&backend, "QraceBackend")], is_waiting)?;
+    let backend_native = holds.get_pointer(&backend);
+    let booking_id_native = arena.text(&booking_id)?;
+    let starts_at_native = starts_at;
+    let ends_at_native = ends_at;
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::qrace_backend_change_booking(backend_native, booking_id_native, starts_at_native, ends_at_native) };
+    check(status)?;
+    Ok(())
+}
+
+#[napi(js_name = "qraceBackendCreateBooking")]
+pub fn qrace_backend_create_booking<'env>(env: &'env Env, backend: Option<&NativeHandle>, starts_at: f64, ends_at: f64) -> Result<Object<'env>> {
+    let backend = share(backend);
+    let handles = vec![backend.clone()];
+    LongCall::start(env, handles, move || call_qrace_backend_create_booking(backend, starts_at, ends_at, true))
+}
+
+fn call_qrace_backend_create_booking(backend: Option<Arc<Handle>>, starts_at: f64, ends_at: f64, is_waiting: bool) -> Result<Option<String>> {
+    let holds = Holds::new(&[(&backend, "QraceBackend")], is_waiting)?;
+    let backend_native = holds.get_pointer(&backend);
+    let starts_at_native = starts_at;
+    let ends_at_native = ends_at;
+    let mut booking_id_native: *mut c_char = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::qrace_backend_create_booking(backend_native, starts_at_native, ends_at_native, &mut booking_id_native) };
+    check(status)?;
+    // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
+    let booking_id_read = unsafe { take_text(booking_id_native) };
+    Ok(booking_id_read)
+}
+
+#[napi(js_name = "qraceBackendGetBookingRules")]
+pub fn qrace_backend_get_booking_rules<'env>(env: &'env Env, backend: Option<&NativeHandle>) -> Result<Object<'env>> {
+    let backend = share(backend);
+    let handles = vec![backend.clone()];
+    LongCall::start(env, handles, move || call_qrace_backend_get_booking_rules(backend, true))
+}
+
+fn call_qrace_backend_get_booking_rules(backend: Option<Arc<Handle>>, is_waiting: bool) -> Result<QraceBookingRules> {
+    let holds = Holds::new(&[(&backend, "QraceBackend")], is_waiting)?;
+    let backend_native = holds.get_pointer(&backend);
+    let mut rules_native: QraceBookingRulesNative = QraceBookingRulesNative::zeroed();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::qrace_backend_get_booking_rules(backend_native, &mut rules_native) };
+    check(status)?;
+    // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
+    let rules_read = unsafe { QraceBookingRules::from_native(&rules_native)? };
+    Ok(rules_read)
+}
+
+#[napi(js_name = "qraceBackendGetBookings")]
+pub fn qrace_backend_get_bookings<'env>(env: &'env Env, backend: Option<&NativeHandle>) -> Result<Object<'env>> {
+    let backend = share(backend);
+    let handles = vec![backend.clone()];
+    LongCall::start(env, handles, move || call_qrace_backend_get_bookings(backend, true))
+}
+
+fn call_qrace_backend_get_bookings(backend: Option<Arc<Handle>>, is_waiting: bool) -> Result<NativeHandle> {
+    let holds = Holds::new(&[(&backend, "QraceBackend")], is_waiting)?;
+    let backend_native = holds.get_pointer(&backend);
+    let mut bookings_native: *mut c_void = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::qrace_backend_get_bookings(backend_native, &mut bookings_native) };
+    check(status)?;
+    let bookings_read = make_handle(bookings_native, library::qrace_bookings_free, "QraceBookings", true, None);
+    Ok(bookings_read)
+}
+
 #[napi(js_name = "qraceBackendGetInfo")]
 pub fn qrace_backend_get_info(backend: Option<&NativeHandle>) -> Result<QraceBackendInfo> {
     let backend = share(backend);
@@ -1459,6 +1823,24 @@ fn call_qrace_backend_get_info(backend: Option<Arc<Handle>>, is_waiting: bool) -
     // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
     let info_read = unsafe { QraceBackendInfo::from_native(&info_native)? };
     Ok(info_read)
+}
+
+#[napi(js_name = "qraceBackendGetMyBookings")]
+pub fn qrace_backend_get_my_bookings<'env>(env: &'env Env, backend: Option<&NativeHandle>) -> Result<Object<'env>> {
+    let backend = share(backend);
+    let handles = vec![backend.clone()];
+    LongCall::start(env, handles, move || call_qrace_backend_get_my_bookings(backend, true))
+}
+
+fn call_qrace_backend_get_my_bookings(backend: Option<Arc<Handle>>, is_waiting: bool) -> Result<NativeHandle> {
+    let holds = Holds::new(&[(&backend, "QraceBackend")], is_waiting)?;
+    let backend_native = holds.get_pointer(&backend);
+    let mut bookings_native: *mut c_void = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::qrace_backend_get_my_bookings(backend_native, &mut bookings_native) };
+    check(status)?;
+    let bookings_read = make_handle(bookings_native, library::qrace_bookings_free, "QraceBookings", true, None);
+    Ok(bookings_read)
 }
 
 #[napi(js_name = "qraceBackendGetTarget")]
@@ -1531,6 +1913,42 @@ fn call_qrace_backends_get_count(backends: Option<Arc<Handle>>, is_waiting: bool
     let mut count_native: usize = 0;
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::qrace_backends_get_count(backends_native, &mut count_native) };
+    check(status)?;
+    let count_read = from_usize(count_native);
+    Ok(count_read)
+}
+
+#[napi(js_name = "qraceBookingsGetBooking")]
+pub fn qrace_bookings_get_booking(bookings: Option<&NativeHandle>, index: f64) -> Result<QraceBooking> {
+    let bookings = share(bookings);
+    call_qrace_bookings_get_booking(bookings, index, false)
+}
+
+fn call_qrace_bookings_get_booking(bookings: Option<Arc<Handle>>, index: f64, is_waiting: bool) -> Result<QraceBooking> {
+    let holds = Holds::new(&[(&bookings, "QraceBookings")], is_waiting)?;
+    let bookings_native = holds.get_pointer(&bookings);
+    let index_native = to_usize("index", index)?;
+    let mut booking_native: QraceBookingNative = QraceBookingNative::zeroed();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::qrace_bookings_get_booking(bookings_native, index_native, &mut booking_native) };
+    check(status)?;
+    // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
+    let booking_read = unsafe { QraceBooking::from_native(&booking_native)? };
+    Ok(booking_read)
+}
+
+#[napi(js_name = "qraceBookingsGetCount")]
+pub fn qrace_bookings_get_count(bookings: Option<&NativeHandle>) -> Result<f64> {
+    let bookings = share(bookings);
+    call_qrace_bookings_get_count(bookings, false)
+}
+
+fn call_qrace_bookings_get_count(bookings: Option<Arc<Handle>>, is_waiting: bool) -> Result<f64> {
+    let holds = Holds::new(&[(&bookings, "QraceBookings")], is_waiting)?;
+    let bookings_native = holds.get_pointer(&bookings);
+    let mut count_native: usize = 0;
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::qrace_bookings_get_count(bookings_native, &mut count_native) };
     check(status)?;
     let count_read = from_usize(count_native);
     Ok(count_read)
@@ -2978,6 +3396,65 @@ fn call_qrace_prepare_state(amplitudes: Vec<QraceComplex>) -> Result<NativeHandl
     Ok(circuit_read)
 }
 
+#[napi(js_name = "qraceProjectsGetCount")]
+pub fn qrace_projects_get_count(projects: Option<&NativeHandle>) -> Result<f64> {
+    let projects = share(projects);
+    call_qrace_projects_get_count(projects, false)
+}
+
+fn call_qrace_projects_get_count(projects: Option<Arc<Handle>>, is_waiting: bool) -> Result<f64> {
+    let holds = Holds::new(&[(&projects, "QraceProjects")], is_waiting)?;
+    let projects_native = holds.get_pointer(&projects);
+    let mut count_native: usize = 0;
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::qrace_projects_get_count(projects_native, &mut count_native) };
+    check(status)?;
+    let count_read = from_usize(count_native);
+    Ok(count_read)
+}
+
+#[napi(js_name = "qraceProjectsGetProject")]
+pub fn qrace_projects_get_project(projects: Option<&NativeHandle>, index: f64) -> Result<QraceProject> {
+    let projects = share(projects);
+    call_qrace_projects_get_project(projects, index, false)
+}
+
+fn call_qrace_projects_get_project(projects: Option<Arc<Handle>>, index: f64, is_waiting: bool) -> Result<QraceProject> {
+    let holds = Holds::new(&[(&projects, "QraceProjects")], is_waiting)?;
+    let projects_native = holds.get_pointer(&projects);
+    let index_native = to_usize("index", index)?;
+    let mut project_native: QraceProjectNative = QraceProjectNative::zeroed();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::qrace_projects_get_project(projects_native, index_native, &mut project_native) };
+    check(status)?;
+    // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
+    let project_read = unsafe { QraceProject::from_native(&project_native)? };
+    Ok(project_read)
+}
+
+#[napi(js_name = "qraceProviderCreateTimeRequest")]
+pub fn qrace_provider_create_time_request<'env>(env: &'env Env, provider: Option<&NativeHandle>, project_id: Option<String>, qpu_seconds: f64, reason: Option<String>) -> Result<Object<'env>> {
+    let provider = share(provider);
+    let handles = vec![provider.clone()];
+    LongCall::start(env, handles, move || call_qrace_provider_create_time_request(provider, project_id, qpu_seconds, reason, true))
+}
+
+fn call_qrace_provider_create_time_request(provider: Option<Arc<Handle>>, project_id: Option<String>, qpu_seconds: f64, reason: Option<String>, is_waiting: bool) -> Result<Option<String>> {
+    let arena = &mut Arena::default();
+    let holds = Holds::new(&[(&provider, "QraceProvider")], is_waiting)?;
+    let provider_native = holds.get_pointer(&provider);
+    let project_id_native = arena.text(&project_id)?;
+    let qpu_seconds_native = qpu_seconds;
+    let reason_native = arena.text(&reason)?;
+    let mut request_id_native: *mut c_char = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::qrace_provider_create_time_request(provider_native, project_id_native, qpu_seconds_native, reason_native, &mut request_id_native) };
+    check(status)?;
+    // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
+    let request_id_read = unsafe { take_text(request_id_native) };
+    Ok(request_id_read)
+}
+
 #[napi(js_name = "qraceProviderGetBackend")]
 pub fn qrace_provider_get_backend<'env>(env: &'env Env, provider: Option<&NativeHandle>, name: Option<String>) -> Result<Object<'env>> {
     let provider = share(provider);
@@ -3053,6 +3530,42 @@ fn call_qrace_provider_get_job(provider: Option<Arc<Handle>>, job_id: Option<Str
     check(status)?;
     let job_read = make_handle(job_native, library::qrace_job_free, "QraceJob", true, None);
     Ok(job_read)
+}
+
+#[napi(js_name = "qraceProviderGetProjects")]
+pub fn qrace_provider_get_projects<'env>(env: &'env Env, provider: Option<&NativeHandle>) -> Result<Object<'env>> {
+    let provider = share(provider);
+    let handles = vec![provider.clone()];
+    LongCall::start(env, handles, move || call_qrace_provider_get_projects(provider, true))
+}
+
+fn call_qrace_provider_get_projects(provider: Option<Arc<Handle>>, is_waiting: bool) -> Result<NativeHandle> {
+    let holds = Holds::new(&[(&provider, "QraceProvider")], is_waiting)?;
+    let provider_native = holds.get_pointer(&provider);
+    let mut projects_native: *mut c_void = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::qrace_provider_get_projects(provider_native, &mut projects_native) };
+    check(status)?;
+    let projects_read = make_handle(projects_native, library::qrace_projects_free, "QraceProjects", true, None);
+    Ok(projects_read)
+}
+
+#[napi(js_name = "qraceProviderGetRequests")]
+pub fn qrace_provider_get_requests<'env>(env: &'env Env, provider: Option<&NativeHandle>) -> Result<Object<'env>> {
+    let provider = share(provider);
+    let handles = vec![provider.clone()];
+    LongCall::start(env, handles, move || call_qrace_provider_get_requests(provider, true))
+}
+
+fn call_qrace_provider_get_requests(provider: Option<Arc<Handle>>, is_waiting: bool) -> Result<NativeHandle> {
+    let holds = Holds::new(&[(&provider, "QraceProvider")], is_waiting)?;
+    let provider_native = holds.get_pointer(&provider);
+    let mut requests_native: *mut c_void = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::qrace_provider_get_requests(provider_native, &mut requests_native) };
+    check(status)?;
+    let requests_read = make_handle(requests_native, library::qrace_requests_free, "QraceRequests", true, None);
+    Ok(requests_read)
 }
 
 #[napi(js_name = "qraceProviderNew")]
@@ -3736,6 +4249,42 @@ fn call_qrace_real_amplitudes(num_qubits: f64, entanglement: f64, reps: f64) -> 
     Ok(circuit_read)
 }
 
+#[napi(js_name = "qraceRequestsGetCount")]
+pub fn qrace_requests_get_count(requests: Option<&NativeHandle>) -> Result<f64> {
+    let requests = share(requests);
+    call_qrace_requests_get_count(requests, false)
+}
+
+fn call_qrace_requests_get_count(requests: Option<Arc<Handle>>, is_waiting: bool) -> Result<f64> {
+    let holds = Holds::new(&[(&requests, "QraceRequests")], is_waiting)?;
+    let requests_native = holds.get_pointer(&requests);
+    let mut count_native: usize = 0;
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::qrace_requests_get_count(requests_native, &mut count_native) };
+    check(status)?;
+    let count_read = from_usize(count_native);
+    Ok(count_read)
+}
+
+#[napi(js_name = "qraceRequestsGetRequest")]
+pub fn qrace_requests_get_request(requests: Option<&NativeHandle>, index: f64) -> Result<QraceRequest> {
+    let requests = share(requests);
+    call_qrace_requests_get_request(requests, index, false)
+}
+
+fn call_qrace_requests_get_request(requests: Option<Arc<Handle>>, index: f64, is_waiting: bool) -> Result<QraceRequest> {
+    let holds = Holds::new(&[(&requests, "QraceRequests")], is_waiting)?;
+    let requests_native = holds.get_pointer(&requests);
+    let index_native = to_usize("index", index)?;
+    let mut request_native: QraceRequestNative = QraceRequestNative::zeroed();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::qrace_requests_get_request(requests_native, index_native, &mut request_native) };
+    check(status)?;
+    // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
+    let request_read = unsafe { QraceRequest::from_native(&request_native)? };
+    Ok(request_read)
+}
+
 #[napi(js_name = "qraceRunOptionsNew")]
 pub fn qrace_run_options_new() -> Result<NativeHandle> {
     call_qrace_run_options_new()
@@ -3778,6 +4327,23 @@ fn call_qrace_run_options_set_meas_return(options: Option<Arc<Handle>>, meas_ret
     let meas_return_native = check_enum("QraceMeasReturnType", &QRACE_MEAS_RETURN_TYPE_VALUES, meas_return)?;
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::qrace_run_options_set_meas_return(options_native, meas_return_native) };
+    check(status)?;
+    Ok(())
+}
+
+#[napi(js_name = "qraceRunOptionsSetProjectId")]
+pub fn qrace_run_options_set_project_id(options: Option<&NativeHandle>, project_id: Option<String>) -> Result<()> {
+    let options = share(options);
+    call_qrace_run_options_set_project_id(options, project_id, false)
+}
+
+fn call_qrace_run_options_set_project_id(options: Option<Arc<Handle>>, project_id: Option<String>, is_waiting: bool) -> Result<()> {
+    let arena = &mut Arena::default();
+    let holds = Holds::new(&[(&options, "QraceRunOptions")], is_waiting)?;
+    let options_native = holds.get_pointer(&options);
+    let project_id_native = arena.text(&project_id)?;
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::qrace_run_options_set_project_id(options_native, project_id_native) };
     check(status)?;
     Ok(())
 }

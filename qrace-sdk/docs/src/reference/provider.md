@@ -30,7 +30,9 @@ println!("{:?}", job.result()?.counts[0]);
 | On another computer of the network | `http://192.168.1.20:8012/api/v1` |
 | On this computer | `http://localhost:8012/api/v1` |
 
-- **The token** is one that you make on the cloud's page Tokens, for one of your projects.
+- **The token** is one that you make on the cloud's page Tokens, for one of your projects. Its jobs take the time of that
+  project. A token that is for no project is needed to [see projects and ask for time](#projects-and-their-time), and to
+  [book](#bookings). Its jobs must name [a `project_id`](#jobs).
 - **Use `https`** for a cloud that is not on this computer: with `http`, anyone on the way can read the token. The
   certificates that the operating system trusts are trusted here.
 
@@ -96,6 +98,7 @@ circuit whose [parameters](circuit.md#parameters) have no values is refused befo
 | `shots` | How many times each circuit is run: 1024 unless told otherwise |
 | `meas_level` | [How far the backend works out what it measures](#shots-points-and-signals): bits unless told otherwise |
 | `meas_return` | Whether the points of each shot are sent, as they are unless told otherwise, or only their mean |
+| `project_id` | The [project](#projects-and-their-time) whose time the job takes, for a token that is for none |
 
 | | |
 | --- | --- |
@@ -111,6 +114,52 @@ A result has the `shots`, and the `counts` of each circuit in the order they wer
 
 **A job found by its id has one register.** The server keeps how many bits a circuit has and not how they are
 named, so the key `10 0` of two registers is `100` there.
+
+## Projects and their time
+
+A cloud takes the time of a job from a project. A runner has no projects.
+
+| | |
+| --- | --- |
+| `provider.projects()` | Your projects, by name |
+| `project.id`, `name`, `description` | Which one it is |
+| `project.qpu_seconds` | The time left. The last job may have made it negative |
+| `project.is_active`, `is_personal`, `is_pulse_allowed` | Whether it may run jobs, whether it is yours alone, and whether its jobs may have pulses of their own |
+| `provider.create_time_request(project_id, qpu_seconds, reason)` | Asks the administrators for more time, and gives the id of the request |
+| `provider.requests()` | All that you asked for, the newest first |
+| `request.status`, `answer`, `granted_qpu_seconds` | `Pending`, `Granted`, `Declined` or `Withdrawn`, what the administrators said, and the time they gave |
+| `request.id`, `kind`, `project_name`, `qpu_seconds`, `reason`, `created_at` | What you asked for, and when |
+
+```rust,ignore
+for project in provider.projects()? {
+    if project.qpu_seconds < 60.0 {
+        provider.create_time_request(&project.id, 3600.0, "One more sweep of the couplers")?;
+    }
+}
+```
+
+## Bookings
+
+A booking keeps a backend of a cloud for one user: meanwhile it runs only their jobs. A runner takes no bookings.
+
+| | |
+| --- | --- |
+| `backend.booking_rules()` | What the backend allows: the `min_length` and `max_length` of a booking, how many start on one day, `max_per_day`, and how far ahead, `max_days_ahead` |
+| `backend.bookings()`, `backend.my_bookings()` | Those that have not ended, of everyone or your own, by when they start |
+| `booking.id`, `starts_at`, `ends_at` | Which one it is, and when |
+| `booking.user_id` | Whose it is. It is empty for a booking of someone else, unless you are an administrator |
+| `backend.create_booking(starts_at, ends_at)` | Books the backend, and gives the id of the booking |
+| `backend.change_booking(booking_id, starts_at, ends_at)` | Moves one that has not started |
+| `backend.cancel_booking(booking_id)` | Cancels one that has not started |
+
+```rust,ignore
+let starts_at = SystemTime::now() + Duration::from_secs(3600);
+let booking_id = backend.create_booking(starts_at, starts_at + Duration::from_secs(1800))?;
+```
+
+- **A booking that cannot be is refused**, and the error says why: another is in the way, or the rules do not allow it.
+- **An idle booking is lent out.** Once its user has run nothing for the `max_idle_time` of the rules, the backend runs jobs
+  of others too.
 
 ## Shots, points and signals
 

@@ -21,6 +21,12 @@ internal = ["csharp"]
 # The functions that may take long, as they work on the state of every qubit or look for the
 # shortest of many circuits, or ask a server: a wrapper for a language with an event loop runs them off it.
 long = [
+  "qrace_backend_cancel_booking",
+  "qrace_backend_change_booking",
+  "qrace_backend_create_booking",
+  "qrace_backend_get_booking_rules",
+  "qrace_backend_get_bookings",
+  "qrace_backend_get_my_bookings",
   "qrace_backend_get_target",
   "qrace_backend_run",
   "qrace_estimate_expectation_value",
@@ -34,9 +40,12 @@ long = [
   "qrace_job_get_status",
   "qrace_job_save_data",
   "qrace_job_wait",
+  "qrace_provider_create_time_request",
   "qrace_provider_get_backend",
   "qrace_provider_get_backends",
   "qrace_provider_get_job",
+  "qrace_provider_get_projects",
+  "qrace_provider_get_requests",
   "qrace_simulate",
   "qrace_statevector_evolve",
   "qrace_statevector_measure",
@@ -48,6 +57,7 @@ long = [
 shared = [
   "QraceBackend",
   "QraceBackends",
+  "QraceBookings",
   "QraceCounts",
   "QraceFittedCircuit",
   "QraceGradient",
@@ -55,7 +65,9 @@ shared = [
   "QraceJobData",
   "QraceJobResult",
   "QraceMeasuredState",
+  "QraceProjects",
   "QraceProvider",
+  "QraceRequests",
   "QraceSimulationResult",
   "QraceSparsePauliOp",
   "QraceStatevector",

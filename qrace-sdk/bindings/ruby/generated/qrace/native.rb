@@ -25,14 +25,50 @@ module QraceLayer
       Fiddle::TYPE_INT
     )
 
+    BACKEND_CANCEL_BOOKING = Fiddle::Function.new(
+      LIBRARY['qrace_backend_cancel_booking'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    BACKEND_CHANGE_BOOKING = Fiddle::Function.new(
+      LIBRARY['qrace_backend_change_booking'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP, Fiddle::TYPE_DOUBLE, Fiddle::TYPE_DOUBLE],
+      Fiddle::TYPE_INT
+    )
+
+    BACKEND_CREATE_BOOKING = Fiddle::Function.new(
+      LIBRARY['qrace_backend_create_booking'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_DOUBLE, Fiddle::TYPE_DOUBLE, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
     BACKEND_FREE = Fiddle::Function.new(
       LIBRARY['qrace_backend_free'],
       [Fiddle::TYPE_VOIDP],
       Fiddle::TYPE_VOID
     )
 
+    BACKEND_GET_BOOKING_RULES = Fiddle::Function.new(
+      LIBRARY['qrace_backend_get_booking_rules'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    BACKEND_GET_BOOKINGS = Fiddle::Function.new(
+      LIBRARY['qrace_backend_get_bookings'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
     BACKEND_GET_INFO = Fiddle::Function.new(
       LIBRARY['qrace_backend_get_info'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    BACKEND_GET_MY_BOOKINGS = Fiddle::Function.new(
+      LIBRARY['qrace_backend_get_my_bookings'],
       [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
       Fiddle::TYPE_INT
     )
@@ -63,6 +99,24 @@ module QraceLayer
 
     BACKENDS_GET_COUNT = Fiddle::Function.new(
       LIBRARY['qrace_backends_get_count'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    BOOKINGS_FREE = Fiddle::Function.new(
+      LIBRARY['qrace_bookings_free'],
+      [Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_VOID
+    )
+
+    BOOKINGS_GET_BOOKING = Fiddle::Function.new(
+      LIBRARY['qrace_bookings_get_booking'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_SIZE_T, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    BOOKINGS_GET_COUNT = Fiddle::Function.new(
+      LIBRARY['qrace_bookings_get_count'],
       [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
       Fiddle::TYPE_INT
     )
@@ -637,6 +691,30 @@ module QraceLayer
       Fiddle::TYPE_INT
     )
 
+    PROJECTS_FREE = Fiddle::Function.new(
+      LIBRARY['qrace_projects_free'],
+      [Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_VOID
+    )
+
+    PROJECTS_GET_COUNT = Fiddle::Function.new(
+      LIBRARY['qrace_projects_get_count'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    PROJECTS_GET_PROJECT = Fiddle::Function.new(
+      LIBRARY['qrace_projects_get_project'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_SIZE_T, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    PROVIDER_CREATE_TIME_REQUEST = Fiddle::Function.new(
+      LIBRARY['qrace_provider_create_time_request'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP, Fiddle::TYPE_DOUBLE, Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
     PROVIDER_FREE = Fiddle::Function.new(
       LIBRARY['qrace_provider_free'],
       [Fiddle::TYPE_VOIDP],
@@ -664,6 +742,18 @@ module QraceLayer
     PROVIDER_GET_JOB = Fiddle::Function.new(
       LIBRARY['qrace_provider_get_job'],
       [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    PROVIDER_GET_PROJECTS = Fiddle::Function.new(
+      LIBRARY['qrace_provider_get_projects'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    PROVIDER_GET_REQUESTS = Fiddle::Function.new(
+      LIBRARY['qrace_provider_get_requests'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
       Fiddle::TYPE_INT
     )
 
@@ -889,6 +979,24 @@ module QraceLayer
       Fiddle::TYPE_INT
     )
 
+    REQUESTS_FREE = Fiddle::Function.new(
+      LIBRARY['qrace_requests_free'],
+      [Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_VOID
+    )
+
+    REQUESTS_GET_COUNT = Fiddle::Function.new(
+      LIBRARY['qrace_requests_get_count'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    REQUESTS_GET_REQUEST = Fiddle::Function.new(
+      LIBRARY['qrace_requests_get_request'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_SIZE_T, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
     RUN_OPTIONS_FREE = Fiddle::Function.new(
       LIBRARY['qrace_run_options_free'],
       [Fiddle::TYPE_VOIDP],
@@ -910,6 +1018,12 @@ module QraceLayer
     RUN_OPTIONS_SET_MEAS_RETURN = Fiddle::Function.new(
       LIBRARY['qrace_run_options_set_meas_return'],
       [Fiddle::TYPE_VOIDP, Fiddle::TYPE_INT],
+      Fiddle::TYPE_INT
+    )
+
+    RUN_OPTIONS_SET_PROJECT_ID = Fiddle::Function.new(
+      LIBRARY['qrace_run_options_set_project_id'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
       Fiddle::TYPE_INT
     )
 

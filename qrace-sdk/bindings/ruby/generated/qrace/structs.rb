@@ -42,6 +42,55 @@ module QraceLayer
     )
   end
 
+  # A time in which a quantum computer runs the jobs of one user.
+  Booking = Struct.new(
+    # Zero-terminated text the bookings own, valid until they are freed, as is the one below.
+    :id,
+    # Whose it is, or empty text: only they and administrators are told.
+    :user_id,
+    # In seconds since 1970, in UTC, as is the one below.
+    :starts_at,
+    :ends_at,
+    keyword_init: true
+  )
+
+  # Makes Booking of the bytes C has for it.
+  def self.read_booking(bytes)
+    id, user_id, starts_at, ends_at = bytes.unpack('JJdd')
+    Booking.new(
+      id: read_text(id),
+      user_id: read_text(user_id),
+      starts_at: starts_at,
+      ends_at: ends_at,
+    )
+  end
+
+  # What a quantum computer allows in a booking.
+  BookingRules = Struct.new(
+    # In seconds, as is the one below.
+    :min_length,
+    :max_length,
+    # The bookings of one user that may start on a day, in UTC.
+    :max_per_day,
+    # How many seconds the user may run nothing before jobs of others are run meanwhile.
+    :max_idle_time,
+    # How far ahead a booking may start, in days.
+    :max_days_ahead,
+    keyword_init: true
+  )
+
+  # Makes BookingRules of the bytes C has for it.
+  def self.read_booking_rules(bytes)
+    min_length, max_length, max_per_day, max_idle_time, max_days_ahead = bytes.unpack('ddQdQ')
+    BookingRules.new(
+      min_length: min_length,
+      max_length: max_length,
+      max_per_day: max_per_day,
+      max_idle_time: max_idle_time,
+      max_days_ahead: max_days_ahead,
+    )
+  end
+
   # A complex number: a real and an imaginary part.
   Complex = Struct.new(
     :re,
@@ -185,6 +234,38 @@ module QraceLayer
     )
   end
 
+  # A group of users with time on the backends of a cloud.
+  Project = Struct.new(
+    # Zero-terminated text the projects own, valid until they are freed, as are the two below.
+    :id,
+    :name,
+    # It may be empty text.
+    :description,
+    # Whether it is the one that a user has to themselves.
+    :is_personal,
+    # Whether it may run jobs.
+    :is_active,
+    # Whether its jobs may have pulses of their own.
+    :is_pulse_allowed,
+    # The seconds left on the backends, which its last job may have made negative.
+    :qpu_seconds,
+    keyword_init: true
+  )
+
+  # Makes Project of the bytes C has for it.
+  def self.read_project(bytes)
+    id, name_, description, is_personal, is_active, is_pulse_allowed, qpu_seconds = bytes.unpack('JJJCCCx5d')
+    Project.new(
+      id: read_text(id),
+      name: read_text(name_),
+      description: read_text(description),
+      is_personal: (is_personal != 0),
+      is_active: (is_active != 0),
+      is_pulse_allowed: (is_pulse_allowed != 0),
+      qpu_seconds: qpu_seconds,
+    )
+  end
+
   # Qubits or bits declared under one name.
   Register = Struct.new(
     # Zero-terminated text the circuit owns, valid until the circuit is freed.
@@ -203,6 +284,44 @@ module QraceLayer
       name: read_text(name_),
       size: size,
       is_indexed: (is_indexed != 0),
+    )
+  end
+
+  # What a user asked a cloud for, and what became of it.
+  Request = Struct.new(
+    # Zero-terminated text the requests own, valid until they are freed, as is each below.
+    :id,
+    # What it asks for, as the cloud names it: `time`, `new-project`, `pulses` or `membership`.
+    :kind,
+    # The name of the project it is about.
+    :project_name,
+    # The seconds that it asks for, or 0 if it is for something else.
+    :qpu_seconds,
+    # Why, as its user said.
+    :reason,
+    :status,
+    # What the one who decided had to say, or empty text.
+    :answer,
+    # The seconds that it was granted, or 0.
+    :granted_qpu_seconds,
+    # In seconds since 1970, in UTC.
+    :created_at,
+    keyword_init: true
+  )
+
+  # Makes Request of the bytes C has for it.
+  def self.read_request(bytes)
+    id, kind, project_name, qpu_seconds, reason, status, answer, granted_qpu_seconds, created_at = bytes.unpack('JJJdJlx4Jdd')
+    Request.new(
+      id: read_text(id),
+      kind: read_text(kind),
+      project_name: read_text(project_name),
+      qpu_seconds: qpu_seconds,
+      reason: read_text(reason),
+      status: get_choice(REQUEST_STATUS, status),
+      answer: read_text(answer),
+      granted_qpu_seconds: granted_qpu_seconds,
+      created_at: created_at,
     )
   end
 end

@@ -53,6 +53,22 @@ internal sealed class QraceBackends : QraceHandle
 }
 
 /// <summary>
+/// The bookings a quantum computer had when it was asked.
+/// </summary>
+internal sealed class QraceBookings : QraceHandle
+{
+    internal QraceBookings(nint pointer)
+        : base(pointer, isShared: true)
+    {
+    }
+
+    private protected override void Free(nint pointer)
+    {
+        Native.qrace_bookings_free(pointer);
+    }
+}
+
+/// <summary>
 /// Circuits to be sent as one job.
 /// </summary>
 internal sealed class QraceCircuits : QraceHandle
@@ -286,6 +302,22 @@ internal sealed class QraceNoiseModel : QraceHandle
 }
 
 /// <summary>
+/// The projects a user had when the cloud was asked.
+/// </summary>
+internal sealed class QraceProjects : QraceHandle
+{
+    internal QraceProjects(nint pointer)
+        : base(pointer, isShared: true)
+    {
+    }
+
+    private protected override void Free(nint pointer)
+    {
+        Native.qrace_projects_free(pointer);
+    }
+}
+
+/// <summary>
 /// A server that knows some quantum computers, and the token or the key it is asked with.
 /// </summary>
 internal sealed class QraceProvider : QraceHandle
@@ -317,6 +349,22 @@ internal sealed class QraceQuantumCircuit : QraceHandle
     private protected override void Free(nint pointer)
     {
         Native.qrace_quantum_circuit_free(pointer);
+    }
+}
+
+/// <summary>
+/// What a user had asked a cloud for when it was asked.
+/// </summary>
+internal sealed class QraceRequests : QraceHandle
+{
+    internal QraceRequests(nint pointer)
+        : base(pointer, isShared: true)
+    {
+    }
+
+    private protected override void Free(nint pointer)
+    {
+        Native.qrace_requests_free(pointer);
     }
 }
 

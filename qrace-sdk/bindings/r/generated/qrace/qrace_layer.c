@@ -241,6 +241,22 @@ static inline const char *get_QraceMeasReturnType_name(QraceMeasReturnType varia
     Rf_error("the library gave %d, which is no QraceMeasReturnType: it is of another version", (int)variant);
 }
 
+static inline QraceRequestStatus read_QraceRequestStatus(SEXP value, R_xlen_t index, const char *name) {
+    static const char *const choices[] = {"pending", "granted", "declined", "withdrawn"};
+    static const QraceRequestStatus variants[] = {QRACE_REQUEST_PENDING, QRACE_REQUEST_GRANTED, QRACE_REQUEST_DECLINED, QRACE_REQUEST_WITHDRAWN};
+    return variants[read_choice(value, index, name, choices, 4)];
+}
+
+static inline const char *get_QraceRequestStatus_name(QraceRequestStatus variant) {
+    switch (variant) {
+    case QRACE_REQUEST_PENDING: return "pending";
+    case QRACE_REQUEST_GRANTED: return "granted";
+    case QRACE_REQUEST_DECLINED: return "declined";
+    case QRACE_REQUEST_WITHDRAWN: return "withdrawn";
+    }
+    Rf_error("the library gave %d, which is no QraceRequestStatus: it is of another version", (int)variant);
+}
+
 static inline const char *get_QraceStatus_name(QraceStatus variant) {
     switch (variant) {
     case QRACE_OK: return "ok";
@@ -279,6 +295,8 @@ static inline SEXP make_double_array(const double *values, size_t count);
 static inline SEXP make_uint64_array(const uint64_t *values, size_t count);
 static inline SEXP make_QraceComplex_array(const QraceComplex *values, size_t count);
 static inline SEXP make_QraceBackendInfo(const QraceBackendInfo *native);
+static inline SEXP make_QraceBooking(const QraceBooking *native);
+static inline SEXP make_QraceBookingRules(const QraceBookingRules *native);
 static inline QraceComplex read_QraceComplex(SEXP list, const char *name);
 static inline SEXP make_QraceComplex(const QraceComplex *native);
 static inline SEXP make_QraceCount(const QraceCount *native);
@@ -287,7 +305,9 @@ static inline SEXP make_QraceCoupling(const QraceCoupling *native);
 static inline SEXP make_QraceJobDataInfo(const QraceJobDataInfo *native);
 static inline SEXP make_QraceMeasurement(const QraceMeasurement *native);
 static inline SEXP make_QracePauliTerm(const QracePauliTerm *native);
+static inline SEXP make_QraceProject(const QraceProject *native);
 static inline SEXP make_QraceRegister(const QraceRegister *native);
+static inline SEXP make_QraceRequest(const QraceRequest *native);
 
 static inline const char *const *read_text_array(SEXP array, const char *name) {
     if (Rf_xlength(array) == 0) {
@@ -418,6 +438,29 @@ static inline SEXP make_QraceBackendInfo(const QraceBackendInfo *native) {
     return list;
 }
 
+static inline SEXP make_QraceBooking(const QraceBooking *native) {
+    const char *names[] = {"id", "user_id", "starts_at", "ends_at", ""};
+    SEXP list = PROTECT(Rf_mkNamed(VECSXP, names));
+    SET_VECTOR_ELT(list, 0, make_text(native->id));
+    SET_VECTOR_ELT(list, 1, make_text(native->user_id));
+    SET_VECTOR_ELT(list, 2, Rf_ScalarReal(native->starts_at));
+    SET_VECTOR_ELT(list, 3, Rf_ScalarReal(native->ends_at));
+    UNPROTECT(1);
+    return list;
+}
+
+static inline SEXP make_QraceBookingRules(const QraceBookingRules *native) {
+    const char *names[] = {"min_length", "max_length", "max_per_day", "max_idle_time", "max_days_ahead", ""};
+    SEXP list = PROTECT(Rf_mkNamed(VECSXP, names));
+    SET_VECTOR_ELT(list, 0, Rf_ScalarReal(native->min_length));
+    SET_VECTOR_ELT(list, 1, Rf_ScalarReal(native->max_length));
+    SET_VECTOR_ELT(list, 2, Rf_ScalarReal(get_exact((double)native->max_per_day)));
+    SET_VECTOR_ELT(list, 3, Rf_ScalarReal(native->max_idle_time));
+    SET_VECTOR_ELT(list, 4, Rf_ScalarReal(get_exact((double)native->max_days_ahead)));
+    UNPROTECT(1);
+    return list;
+}
+
 static inline QraceComplex read_QraceComplex(SEXP list, const char *name) {
     read_list(list, name);
     QraceComplex native;
@@ -508,12 +551,42 @@ static inline SEXP make_QracePauliTerm(const QracePauliTerm *native) {
     return list;
 }
 
+static inline SEXP make_QraceProject(const QraceProject *native) {
+    const char *names[] = {"id", "name", "description", "is_personal", "is_active", "is_pulse_allowed", "qpu_seconds", ""};
+    SEXP list = PROTECT(Rf_mkNamed(VECSXP, names));
+    SET_VECTOR_ELT(list, 0, make_text(native->id));
+    SET_VECTOR_ELT(list, 1, make_text(native->name));
+    SET_VECTOR_ELT(list, 2, make_text(native->description));
+    SET_VECTOR_ELT(list, 3, Rf_ScalarLogical(native->is_personal));
+    SET_VECTOR_ELT(list, 4, Rf_ScalarLogical(native->is_active));
+    SET_VECTOR_ELT(list, 5, Rf_ScalarLogical(native->is_pulse_allowed));
+    SET_VECTOR_ELT(list, 6, Rf_ScalarReal(native->qpu_seconds));
+    UNPROTECT(1);
+    return list;
+}
+
 static inline SEXP make_QraceRegister(const QraceRegister *native) {
     const char *names[] = {"name", "size", "is_indexed", ""};
     SEXP list = PROTECT(Rf_mkNamed(VECSXP, names));
     SET_VECTOR_ELT(list, 0, make_text(native->name));
     SET_VECTOR_ELT(list, 1, Rf_ScalarReal(get_exact((double)native->size)));
     SET_VECTOR_ELT(list, 2, Rf_ScalarLogical(native->is_indexed));
+    UNPROTECT(1);
+    return list;
+}
+
+static inline SEXP make_QraceRequest(const QraceRequest *native) {
+    const char *names[] = {"id", "kind", "project_name", "qpu_seconds", "reason", "status", "answer", "granted_qpu_seconds", "created_at", ""};
+    SEXP list = PROTECT(Rf_mkNamed(VECSXP, names));
+    SET_VECTOR_ELT(list, 0, make_text(native->id));
+    SET_VECTOR_ELT(list, 1, make_text(native->kind));
+    SET_VECTOR_ELT(list, 2, make_text(native->project_name));
+    SET_VECTOR_ELT(list, 3, Rf_ScalarReal(native->qpu_seconds));
+    SET_VECTOR_ELT(list, 4, make_text(native->reason));
+    SET_VECTOR_ELT(list, 5, make_text(get_QraceRequestStatus_name(native->status)));
+    SET_VECTOR_ELT(list, 6, make_text(native->answer));
+    SET_VECTOR_ELT(list, 7, Rf_ScalarReal(native->granted_qpu_seconds));
+    SET_VECTOR_ELT(list, 8, Rf_ScalarReal(native->created_at));
     UNPROTECT(1);
     return list;
 }
@@ -568,6 +641,20 @@ static SEXP C_qrace_backends_free(SEXP handle) {
         Rf_error("it must be a handle of the type QraceBackends");
     }
     free_QraceBackends(handle);
+    return R_NilValue;
+}
+
+static void free_QraceBookings(SEXP owner) {
+    QraceBookings *content = (QraceBookings *)R_ExternalPtrAddr(owner);
+    R_ClearExternalPtr(owner);
+    qrace_bookings_free(content);
+}
+
+static SEXP C_qrace_bookings_free(SEXP handle) {
+    if (TYPEOF(handle) != EXTPTRSXP || R_ExternalPtrTag(handle) != Rf_install("QraceBookings")) {
+        Rf_error("it must be a handle of the type QraceBookings");
+    }
+    free_QraceBookings(handle);
     return R_NilValue;
 }
 
@@ -767,6 +854,20 @@ static SEXP C_qrace_noise_model_free(SEXP handle) {
     return R_NilValue;
 }
 
+static void free_QraceProjects(SEXP owner) {
+    QraceProjects *content = (QraceProjects *)R_ExternalPtrAddr(owner);
+    R_ClearExternalPtr(owner);
+    qrace_projects_free(content);
+}
+
+static SEXP C_qrace_projects_free(SEXP handle) {
+    if (TYPEOF(handle) != EXTPTRSXP || R_ExternalPtrTag(handle) != Rf_install("QraceProjects")) {
+        Rf_error("it must be a handle of the type QraceProjects");
+    }
+    free_QraceProjects(handle);
+    return R_NilValue;
+}
+
 static void free_QraceProvider(SEXP owner) {
     QraceProvider *content = (QraceProvider *)R_ExternalPtrAddr(owner);
     R_ClearExternalPtr(owner);
@@ -792,6 +893,20 @@ static SEXP C_qrace_quantum_circuit_free(SEXP handle) {
         Rf_error("it must be a handle of the type QraceQuantumCircuit");
     }
     free_QraceQuantumCircuit(handle);
+    return R_NilValue;
+}
+
+static void free_QraceRequests(SEXP owner) {
+    QraceRequests *content = (QraceRequests *)R_ExternalPtrAddr(owner);
+    R_ClearExternalPtr(owner);
+    qrace_requests_free(content);
+}
+
+static SEXP C_qrace_requests_free(SEXP handle) {
+    if (TYPEOF(handle) != EXTPTRSXP || R_ExternalPtrTag(handle) != Rf_install("QraceRequests")) {
+        Rf_error("it must be a handle of the type QraceRequests");
+    }
+    free_QraceRequests(handle);
     return R_NilValue;
 }
 
@@ -922,6 +1037,74 @@ static SEXP C_qrace_adder(SEXP num_state_qubits_value) {
     return result;
 }
 
+static SEXP C_qrace_backend_cancel_booking(SEXP backend_value, SEXP booking_id_value) {
+    QraceBackend *backend_native = read_handle(backend_value, "backend", "QraceBackend");
+    const char *booking_id_native = read_text_or_null(booking_id_value, "booking_id");
+    QraceStatus status = qrace_backend_cancel_booking(backend_native, booking_id_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    return R_NilValue;
+}
+
+static SEXP C_qrace_backend_change_booking(SEXP backend_value, SEXP booking_id_value, SEXP starts_at_value, SEXP ends_at_value) {
+    QraceBackend *backend_native = read_handle(backend_value, "backend", "QraceBackend");
+    const char *booking_id_native = read_text_or_null(booking_id_value, "booking_id");
+    double starts_at_native = read_number(get_only(starts_at_value, "starts_at"), 0, "starts_at");
+    double ends_at_native = read_number(get_only(ends_at_value, "ends_at"), 0, "ends_at");
+    QraceStatus status = qrace_backend_change_booking(backend_native, booking_id_native, starts_at_native, ends_at_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    return R_NilValue;
+}
+
+static SEXP C_qrace_backend_create_booking(SEXP backend_value, SEXP starts_at_value, SEXP ends_at_value) {
+    QraceBackend *backend_native = read_handle(backend_value, "backend", "QraceBackend");
+    double starts_at_native = read_number(get_only(starts_at_value, "starts_at"), 0, "starts_at");
+    double ends_at_native = read_number(get_only(ends_at_value, "ends_at"), 0, "ends_at");
+    char *booking_id_native = NULL;
+    SEXP booking_id_owner = PROTECT(make_owner("text", free_text));
+    QraceStatus status = qrace_backend_create_booking(backend_native, starts_at_native, ends_at_native, &booking_id_native);
+    R_SetExternalPtrAddr(booking_id_owner, booking_id_native);
+    if (status != 0) {
+        UNPROTECT(1);
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(make_text(booking_id_native));
+    free_text(booking_id_owner);
+    UNPROTECT(2);
+    return result;
+}
+
+static SEXP C_qrace_backend_get_booking_rules(SEXP backend_value) {
+    QraceBackend *backend_native = read_handle(backend_value, "backend", "QraceBackend");
+    QraceBookingRules rules_native;
+    memset(&rules_native, 0, sizeof(rules_native));
+    QraceStatus status = qrace_backend_get_booking_rules(backend_native, &rules_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(make_QraceBookingRules(&rules_native));
+    UNPROTECT(1);
+    return result;
+}
+
+static SEXP C_qrace_backend_get_bookings(SEXP backend_value) {
+    QraceBackend *backend_native = read_handle(backend_value, "backend", "QraceBackend");
+    QraceBookings *bookings_native = NULL;
+    SEXP bookings_owner = PROTECT(make_owner("QraceBookings", free_QraceBookings));
+    QraceStatus status = qrace_backend_get_bookings(backend_native, &bookings_native);
+    R_SetExternalPtrAddr(bookings_owner, bookings_native);
+    if (status != 0) {
+        UNPROTECT(1);
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(bookings_owner);
+    UNPROTECT(2);
+    return result;
+}
+
 static SEXP C_qrace_backend_get_info(SEXP backend_value) {
     QraceBackend *backend_native = read_handle(backend_value, "backend", "QraceBackend");
     QraceBackendInfo info_native;
@@ -932,6 +1115,21 @@ static SEXP C_qrace_backend_get_info(SEXP backend_value) {
     }
     SEXP result = PROTECT(make_QraceBackendInfo(&info_native));
     UNPROTECT(1);
+    return result;
+}
+
+static SEXP C_qrace_backend_get_my_bookings(SEXP backend_value) {
+    QraceBackend *backend_native = read_handle(backend_value, "backend", "QraceBackend");
+    QraceBookings *bookings_native = NULL;
+    SEXP bookings_owner = PROTECT(make_owner("QraceBookings", free_QraceBookings));
+    QraceStatus status = qrace_backend_get_my_bookings(backend_native, &bookings_native);
+    R_SetExternalPtrAddr(bookings_owner, bookings_native);
+    if (status != 0) {
+        UNPROTECT(1);
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(bookings_owner);
+    UNPROTECT(2);
     return result;
 }
 
@@ -987,6 +1185,32 @@ static SEXP C_qrace_backends_get_count(SEXP backends_value) {
     QraceBackends *backends_native = read_handle(backends_value, "backends", "QraceBackends");
     size_t count_native = 0;
     QraceStatus status = qrace_backends_get_count(backends_native, &count_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(Rf_ScalarReal(get_exact((double)count_native)));
+    UNPROTECT(1);
+    return result;
+}
+
+static SEXP C_qrace_bookings_get_booking(SEXP bookings_value, SEXP index_value) {
+    QraceBookings *bookings_native = read_handle(bookings_value, "bookings", "QraceBookings");
+    size_t index_native = (size_t)read_whole(get_only(index_value, "index"), 0, "index", 0, MAX_WHOLE);
+    QraceBooking booking_native;
+    memset(&booking_native, 0, sizeof(booking_native));
+    QraceStatus status = qrace_bookings_get_booking(bookings_native, index_native, &booking_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(make_QraceBooking(&booking_native));
+    UNPROTECT(1);
+    return result;
+}
+
+static SEXP C_qrace_bookings_get_count(SEXP bookings_value) {
+    QraceBookings *bookings_native = read_handle(bookings_value, "bookings", "QraceBookings");
+    size_t count_native = 0;
+    QraceStatus status = qrace_bookings_get_count(bookings_native, &count_native);
     if (status != 0) {
         return make_failure(status);
     }
@@ -2054,6 +2278,51 @@ static SEXP C_qrace_prepare_state(SEXP amplitudes_value) {
     return result;
 }
 
+static SEXP C_qrace_projects_get_count(SEXP projects_value) {
+    QraceProjects *projects_native = read_handle(projects_value, "projects", "QraceProjects");
+    size_t count_native = 0;
+    QraceStatus status = qrace_projects_get_count(projects_native, &count_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(Rf_ScalarReal(get_exact((double)count_native)));
+    UNPROTECT(1);
+    return result;
+}
+
+static SEXP C_qrace_projects_get_project(SEXP projects_value, SEXP index_value) {
+    QraceProjects *projects_native = read_handle(projects_value, "projects", "QraceProjects");
+    size_t index_native = (size_t)read_whole(get_only(index_value, "index"), 0, "index", 0, MAX_WHOLE);
+    QraceProject project_native;
+    memset(&project_native, 0, sizeof(project_native));
+    QraceStatus status = qrace_projects_get_project(projects_native, index_native, &project_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(make_QraceProject(&project_native));
+    UNPROTECT(1);
+    return result;
+}
+
+static SEXP C_qrace_provider_create_time_request(SEXP provider_value, SEXP project_id_value, SEXP qpu_seconds_value, SEXP reason_value) {
+    QraceProvider *provider_native = read_handle(provider_value, "provider", "QraceProvider");
+    const char *project_id_native = read_text_or_null(project_id_value, "project_id");
+    double qpu_seconds_native = read_number(get_only(qpu_seconds_value, "qpu_seconds"), 0, "qpu_seconds");
+    const char *reason_native = read_text_or_null(reason_value, "reason");
+    char *request_id_native = NULL;
+    SEXP request_id_owner = PROTECT(make_owner("text", free_text));
+    QraceStatus status = qrace_provider_create_time_request(provider_native, project_id_native, qpu_seconds_native, reason_native, &request_id_native);
+    R_SetExternalPtrAddr(request_id_owner, request_id_native);
+    if (status != 0) {
+        UNPROTECT(1);
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(make_text(request_id_native));
+    free_text(request_id_owner);
+    UNPROTECT(2);
+    return result;
+}
+
 static SEXP C_qrace_provider_get_backend(SEXP provider_value, SEXP name_value) {
     QraceProvider *provider_native = read_handle(provider_value, "provider", "QraceProvider");
     const char *name_native = read_text_or_null(name_value, "name");
@@ -2113,6 +2382,36 @@ static SEXP C_qrace_provider_get_job(SEXP provider_value, SEXP job_id_value) {
         return make_failure(status);
     }
     SEXP result = PROTECT(job_owner);
+    UNPROTECT(2);
+    return result;
+}
+
+static SEXP C_qrace_provider_get_projects(SEXP provider_value) {
+    QraceProvider *provider_native = read_handle(provider_value, "provider", "QraceProvider");
+    QraceProjects *projects_native = NULL;
+    SEXP projects_owner = PROTECT(make_owner("QraceProjects", free_QraceProjects));
+    QraceStatus status = qrace_provider_get_projects(provider_native, &projects_native);
+    R_SetExternalPtrAddr(projects_owner, projects_native);
+    if (status != 0) {
+        UNPROTECT(1);
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(projects_owner);
+    UNPROTECT(2);
+    return result;
+}
+
+static SEXP C_qrace_provider_get_requests(SEXP provider_value) {
+    QraceProvider *provider_native = read_handle(provider_value, "provider", "QraceProvider");
+    QraceRequests *requests_native = NULL;
+    SEXP requests_owner = PROTECT(make_owner("QraceRequests", free_QraceRequests));
+    QraceStatus status = qrace_provider_get_requests(provider_native, &requests_native);
+    R_SetExternalPtrAddr(requests_owner, requests_native);
+    if (status != 0) {
+        UNPROTECT(1);
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(requests_owner);
     UNPROTECT(2);
     return result;
 }
@@ -2630,6 +2929,32 @@ static SEXP C_qrace_real_amplitudes(SEXP num_qubits_value, SEXP entanglement_val
     return result;
 }
 
+static SEXP C_qrace_requests_get_count(SEXP requests_value) {
+    QraceRequests *requests_native = read_handle(requests_value, "requests", "QraceRequests");
+    size_t count_native = 0;
+    QraceStatus status = qrace_requests_get_count(requests_native, &count_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(Rf_ScalarReal(get_exact((double)count_native)));
+    UNPROTECT(1);
+    return result;
+}
+
+static SEXP C_qrace_requests_get_request(SEXP requests_value, SEXP index_value) {
+    QraceRequests *requests_native = read_handle(requests_value, "requests", "QraceRequests");
+    size_t index_native = (size_t)read_whole(get_only(index_value, "index"), 0, "index", 0, MAX_WHOLE);
+    QraceRequest request_native;
+    memset(&request_native, 0, sizeof(request_native));
+    QraceStatus status = qrace_requests_get_request(requests_native, index_native, &request_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(make_QraceRequest(&request_native));
+    UNPROTECT(1);
+    return result;
+}
+
 static SEXP C_qrace_run_options_new(void) {
     QraceRunOptions *options_native = NULL;
     SEXP options_owner = PROTECT(make_owner("QraceRunOptions", free_QraceRunOptions));
@@ -2658,6 +2983,16 @@ static SEXP C_qrace_run_options_set_meas_return(SEXP options_value, SEXP meas_re
     QraceRunOptions *options_native = read_handle(options_value, "options", "QraceRunOptions");
     QraceMeasReturnType meas_return_native = read_QraceMeasReturnType(get_only(meas_return_value, "meas_return"), 0, "meas_return");
     QraceStatus status = qrace_run_options_set_meas_return(options_native, meas_return_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    return R_NilValue;
+}
+
+static SEXP C_qrace_run_options_set_project_id(SEXP options_value, SEXP project_id_value) {
+    QraceRunOptions *options_native = read_handle(options_value, "options", "QraceRunOptions");
+    const char *project_id_native = read_text_or_null(project_id_value, "project_id");
+    QraceStatus status = qrace_run_options_set_project_id(options_native, project_id_native);
     if (status != 0) {
         return make_failure(status);
     }
@@ -3194,6 +3529,7 @@ static SEXP C_qrace_transpile_options_set_should_reset_qubits(SEXP options_value
 const R_CallMethodDef qrace_functions[] = {
     {"C_qrace_backend_free", (DL_FUNC)&C_qrace_backend_free, 1},
     {"C_qrace_backends_free", (DL_FUNC)&C_qrace_backends_free, 1},
+    {"C_qrace_bookings_free", (DL_FUNC)&C_qrace_bookings_free, 1},
     {"C_qrace_circuits_free", (DL_FUNC)&C_qrace_circuits_free, 1},
     {"C_qrace_counts_free", (DL_FUNC)&C_qrace_counts_free, 1},
     {"C_qrace_draw_options_free", (DL_FUNC)&C_qrace_draw_options_free, 1},
@@ -3208,8 +3544,10 @@ const R_CallMethodDef qrace_functions[] = {
     {"C_qrace_measured_bits_free", (DL_FUNC)&C_qrace_measured_bits_free, 1},
     {"C_qrace_measured_state_free", (DL_FUNC)&C_qrace_measured_state_free, 1},
     {"C_qrace_noise_model_free", (DL_FUNC)&C_qrace_noise_model_free, 1},
+    {"C_qrace_projects_free", (DL_FUNC)&C_qrace_projects_free, 1},
     {"C_qrace_provider_free", (DL_FUNC)&C_qrace_provider_free, 1},
     {"C_qrace_quantum_circuit_free", (DL_FUNC)&C_qrace_quantum_circuit_free, 1},
+    {"C_qrace_requests_free", (DL_FUNC)&C_qrace_requests_free, 1},
     {"C_qrace_run_options_free", (DL_FUNC)&C_qrace_run_options_free, 1},
     {"C_qrace_simulation_options_free", (DL_FUNC)&C_qrace_simulation_options_free, 1},
     {"C_qrace_simulation_result_free", (DL_FUNC)&C_qrace_simulation_result_free, 1},
@@ -3219,11 +3557,19 @@ const R_CallMethodDef qrace_functions[] = {
     {"C_qrace_target_free", (DL_FUNC)&C_qrace_target_free, 1},
     {"C_qrace_transpile_options_free", (DL_FUNC)&C_qrace_transpile_options_free, 1},
     {"C_qrace_adder", (DL_FUNC)&C_qrace_adder, 1},
+    {"C_qrace_backend_cancel_booking", (DL_FUNC)&C_qrace_backend_cancel_booking, 2},
+    {"C_qrace_backend_change_booking", (DL_FUNC)&C_qrace_backend_change_booking, 4},
+    {"C_qrace_backend_create_booking", (DL_FUNC)&C_qrace_backend_create_booking, 3},
+    {"C_qrace_backend_get_booking_rules", (DL_FUNC)&C_qrace_backend_get_booking_rules, 1},
+    {"C_qrace_backend_get_bookings", (DL_FUNC)&C_qrace_backend_get_bookings, 1},
     {"C_qrace_backend_get_info", (DL_FUNC)&C_qrace_backend_get_info, 1},
+    {"C_qrace_backend_get_my_bookings", (DL_FUNC)&C_qrace_backend_get_my_bookings, 1},
     {"C_qrace_backend_get_target", (DL_FUNC)&C_qrace_backend_get_target, 1},
     {"C_qrace_backend_run", (DL_FUNC)&C_qrace_backend_run, 3},
     {"C_qrace_backends_get_backend", (DL_FUNC)&C_qrace_backends_get_backend, 2},
     {"C_qrace_backends_get_count", (DL_FUNC)&C_qrace_backends_get_count, 1},
+    {"C_qrace_bookings_get_booking", (DL_FUNC)&C_qrace_bookings_get_booking, 2},
+    {"C_qrace_bookings_get_count", (DL_FUNC)&C_qrace_bookings_get_count, 1},
     {"C_qrace_circuits_add", (DL_FUNC)&C_qrace_circuits_add, 2},
     {"C_qrace_circuits_new", (DL_FUNC)&C_qrace_circuits_new, 0},
     {"C_qrace_convert_qasm2", (DL_FUNC)&C_qrace_convert_qasm2, 1},
@@ -3301,10 +3647,15 @@ const R_CallMethodDef qrace_functions[] = {
     {"C_qrace_optimal_num_iterations", (DL_FUNC)&C_qrace_optimal_num_iterations, 2},
     {"C_qrace_phase_estimation", (DL_FUNC)&C_qrace_phase_estimation, 2},
     {"C_qrace_prepare_state", (DL_FUNC)&C_qrace_prepare_state, 1},
+    {"C_qrace_projects_get_count", (DL_FUNC)&C_qrace_projects_get_count, 1},
+    {"C_qrace_projects_get_project", (DL_FUNC)&C_qrace_projects_get_project, 2},
+    {"C_qrace_provider_create_time_request", (DL_FUNC)&C_qrace_provider_create_time_request, 4},
     {"C_qrace_provider_get_backend", (DL_FUNC)&C_qrace_provider_get_backend, 2},
     {"C_qrace_provider_get_backends", (DL_FUNC)&C_qrace_provider_get_backends, 1},
     {"C_qrace_provider_get_for_user", (DL_FUNC)&C_qrace_provider_get_for_user, 2},
     {"C_qrace_provider_get_job", (DL_FUNC)&C_qrace_provider_get_job, 2},
+    {"C_qrace_provider_get_projects", (DL_FUNC)&C_qrace_provider_get_projects, 1},
+    {"C_qrace_provider_get_requests", (DL_FUNC)&C_qrace_provider_get_requests, 1},
     {"C_qrace_provider_new", (DL_FUNC)&C_qrace_provider_new, 2},
     {"C_qrace_provider_new_with_key", (DL_FUNC)&C_qrace_provider_new_with_key, 3},
     {"C_qrace_qaoa_ansatz", (DL_FUNC)&C_qrace_qaoa_ansatz, 2},
@@ -3341,9 +3692,12 @@ const R_CallMethodDef qrace_functions[] = {
     {"C_qrace_quantum_circuit_size", (DL_FUNC)&C_qrace_quantum_circuit_size, 1},
     {"C_qrace_quantum_circuit_to_qasm", (DL_FUNC)&C_qrace_quantum_circuit_to_qasm, 1},
     {"C_qrace_real_amplitudes", (DL_FUNC)&C_qrace_real_amplitudes, 3},
+    {"C_qrace_requests_get_count", (DL_FUNC)&C_qrace_requests_get_count, 1},
+    {"C_qrace_requests_get_request", (DL_FUNC)&C_qrace_requests_get_request, 2},
     {"C_qrace_run_options_new", (DL_FUNC)&C_qrace_run_options_new, 0},
     {"C_qrace_run_options_set_meas_level", (DL_FUNC)&C_qrace_run_options_set_meas_level, 2},
     {"C_qrace_run_options_set_meas_return", (DL_FUNC)&C_qrace_run_options_set_meas_return, 2},
+    {"C_qrace_run_options_set_project_id", (DL_FUNC)&C_qrace_run_options_set_project_id, 2},
     {"C_qrace_run_options_set_shots", (DL_FUNC)&C_qrace_run_options_set_shots, 2},
     {"C_qrace_simulate", (DL_FUNC)&C_qrace_simulate, 2},
     {"C_qrace_simulation_options_new", (DL_FUNC)&C_qrace_simulation_options_new, 0},

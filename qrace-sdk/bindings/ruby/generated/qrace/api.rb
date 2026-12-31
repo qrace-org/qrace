@@ -61,6 +61,67 @@ module QraceLayer
     end
   end
 
+  # Cancels a booking of the backend that has not started.
+  def self.backend_cancel_booking(backend, booking_id)
+    call([check_handle(backend, Backend)]) do |arena|
+      backend_native = (backend&.address || 0)
+      booking_id_native = arena.copy_text(booking_id)
+      check(Native::BACKEND_CANCEL_BOOKING.call(backend_native, booking_id_native))
+      nil
+    end
+  end
+
+  # Moves a booking of the backend that has not started to other times, in seconds since 1970, in
+  # UTC. One that cannot be moved there stays as it is.
+  def self.backend_change_booking(backend, booking_id, starts_at, ends_at)
+    call([check_handle(backend, Backend)]) do |arena|
+      backend_native = (backend&.address || 0)
+      booking_id_native = arena.copy_text(booking_id)
+      starts_at_native = check_number(starts_at, 'starts_at')
+      ends_at_native = check_number(ends_at, 'ends_at')
+      check(Native::BACKEND_CHANGE_BOOKING.call(backend_native, booking_id_native, starts_at_native, ends_at_native))
+      nil
+    end
+  end
+
+  # Books the backend from `starts_at` to `ends_at`, in seconds since 1970, in UTC. Meanwhile it runs
+  # only the jobs of the token's user. The token must be for no project.
+  #
+  # On success `*booking_id` is the id of the booking, text to free with `qrace_free_string`; on
+  # failure it is null.
+  def self.backend_create_booking(backend, starts_at, ends_at)
+    call([check_handle(backend, Backend)]) do |arena|
+      backend_native = (backend&.address || 0)
+      starts_at_native = check_number(starts_at, 'starts_at')
+      ends_at_native = check_number(ends_at, 'ends_at')
+      booking_id_native = arena.allocate(8)
+      check(Native::BACKEND_CREATE_BOOKING.call(backend_native, starts_at_native, ends_at_native, booking_id_native))
+      take_text(read_numbers(booking_id_native, 1, 8, 'J').first)
+    end
+  end
+
+  # Asks the cloud what the backend allows in a booking, and writes it to `*rules`.
+  def self.backend_get_booking_rules(backend)
+    call([check_handle(backend, Backend)]) do |arena|
+      backend_native = (backend&.address || 0)
+      rules_native = arena.allocate(40)
+      check(Native::BACKEND_GET_BOOKING_RULES.call(backend_native, rules_native))
+      read_booking_rules(read_bytes(rules_native, 40))
+    end
+  end
+
+  # Asks the cloud for the bookings of the backend that have not ended, by when they start.
+  #
+  # On success `*bookings` is a handle to free with `qrace_bookings_free`; on failure it is null.
+  def self.backend_get_bookings(backend)
+    call([check_handle(backend, Backend)]) do |arena|
+      backend_native = (backend&.address || 0)
+      bookings_native = arena.allocate(8)
+      check(Native::BACKEND_GET_BOOKINGS.call(backend_native, bookings_native))
+      Bookings.new(read_numbers(bookings_native, 1, 8, 'J').first)
+    end
+  end
+
   # Writes to `*info` what the server said of the backend when it was asked for it.
   def self.backend_get_info(backend)
     call([check_handle(backend, Backend)]) do |arena|
@@ -68,6 +129,19 @@ module QraceLayer
       info_native = arena.allocate(40)
       check(Native::BACKEND_GET_INFO.call(backend_native, info_native))
       read_backend_info(read_bytes(info_native, 40))
+    end
+  end
+
+  # Asks the cloud for those bookings of the backend that are the token's user's own and have not
+  # ended, by when they start.
+  #
+  # On success `*bookings` is a handle to free with `qrace_bookings_free`; on failure it is null.
+  def self.backend_get_my_bookings(backend)
+    call([check_handle(backend, Backend)]) do |arena|
+      backend_native = (backend&.address || 0)
+      bookings_native = arena.allocate(8)
+      check(Native::BACKEND_GET_MY_BOOKINGS.call(backend_native, bookings_native))
+      Bookings.new(read_numbers(bookings_native, 1, 8, 'J').first)
     end
   end
 
@@ -121,6 +195,27 @@ module QraceLayer
       backends_native = (backends&.address || 0)
       count_native = arena.allocate(8)
       check(Native::BACKENDS_GET_COUNT.call(backends_native, count_native))
+      read_numbers(count_native, 1, 8, 'J').first
+    end
+  end
+
+  # Writes to `*booking` the booking at `index`, from 0.
+  def self.bookings_get_booking(bookings, index)
+    call([check_handle(bookings, Bookings)]) do |arena|
+      bookings_native = (bookings&.address || 0)
+      index_native = check_range(index, 0, 0xFFFF_FFFF_FFFF_FFFF, 'index')
+      booking_native = arena.allocate(32)
+      check(Native::BOOKINGS_GET_BOOKING.call(bookings_native, index_native, booking_native))
+      read_booking(read_bytes(booking_native, 32))
+    end
+  end
+
+  # Writes to `*count` how many bookings there are.
+  def self.bookings_get_count(bookings)
+    call([check_handle(bookings, Bookings)]) do |arena|
+      bookings_native = (bookings&.address || 0)
+      count_native = arena.allocate(8)
+      check(Native::BOOKINGS_GET_COUNT.call(bookings_native, count_native))
       read_numbers(count_native, 1, 8, 'J').first
     end
   end
@@ -1162,6 +1257,45 @@ module QraceLayer
     end
   end
 
+  # Writes to `*count` how many projects there are.
+  def self.projects_get_count(projects)
+    call([check_handle(projects, Projects)]) do |arena|
+      projects_native = (projects&.address || 0)
+      count_native = arena.allocate(8)
+      check(Native::PROJECTS_GET_COUNT.call(projects_native, count_native))
+      read_numbers(count_native, 1, 8, 'J').first
+    end
+  end
+
+  # Writes to `*project` the project at `index`, from 0.
+  def self.projects_get_project(projects, index)
+    call([check_handle(projects, Projects)]) do |arena|
+      projects_native = (projects&.address || 0)
+      index_native = check_range(index, 0, 0xFFFF_FFFF_FFFF_FFFF, 'index')
+      project_native = arena.allocate(40)
+      check(Native::PROJECTS_GET_PROJECT.call(projects_native, index_native, project_native))
+      read_project(read_bytes(project_native, 40))
+    end
+  end
+
+  # Asks the administrators of the cloud for `qpu_seconds` more for a project, for a reason that they
+  # read. Their answer is in `qrace_provider_get_requests`, once they have decided. The token must be
+  # for no project.
+  #
+  # On success `*request_id` is the id of the request, text to free with `qrace_free_string`; on
+  # failure it is null.
+  def self.provider_create_time_request(provider, project_id, qpu_seconds, reason)
+    call([check_handle(provider, Provider)]) do |arena|
+      provider_native = (provider&.address || 0)
+      project_id_native = arena.copy_text(project_id)
+      qpu_seconds_native = check_number(qpu_seconds, 'qpu_seconds')
+      reason_native = arena.copy_text(reason)
+      request_id_native = arena.allocate(8)
+      check(Native::PROVIDER_CREATE_TIME_REQUEST.call(provider_native, project_id_native, qpu_seconds_native, reason_native, request_id_native))
+      take_text(read_numbers(request_id_native, 1, 8, 'J').first)
+    end
+  end
+
   # Asks the server for the quantum computer of a name.
   #
   # On success `*backend` is a handle to free with `qrace_backend_free`; on failure it is null.
@@ -1213,6 +1347,31 @@ module QraceLayer
       job_native = arena.allocate(8)
       check(Native::PROVIDER_GET_JOB.call(provider_native, job_id_native, job_native))
       Job.new(read_numbers(job_native, 1, 8, 'J').first)
+    end
+  end
+
+  # Asks the cloud for the projects of the token's user, by name. The token must be for no project.
+  #
+  # On success `*projects` is a handle to free with `qrace_projects_free`; on failure it is null.
+  def self.provider_get_projects(provider)
+    call([check_handle(provider, Provider)]) do |arena|
+      provider_native = (provider&.address || 0)
+      projects_native = arena.allocate(8)
+      check(Native::PROVIDER_GET_PROJECTS.call(provider_native, projects_native))
+      Projects.new(read_numbers(projects_native, 1, 8, 'J').first)
+    end
+  end
+
+  # Asks the cloud for what the token's user asked for, the newest first, with the answers. The token
+  # must be for no project.
+  #
+  # On success `*requests` is a handle to free with `qrace_requests_free`; on failure it is null.
+  def self.provider_get_requests(provider)
+    call([check_handle(provider, Provider)]) do |arena|
+      provider_native = (provider&.address || 0)
+      requests_native = arena.allocate(8)
+      check(Native::PROVIDER_GET_REQUESTS.call(provider_native, requests_native))
+      Requests.new(read_numbers(requests_native, 1, 8, 'J').first)
     end
   end
 
@@ -1718,6 +1877,27 @@ module QraceLayer
     end
   end
 
+  # Writes to `*count` how many requests there are.
+  def self.requests_get_count(requests)
+    call([check_handle(requests, Requests)]) do |arena|
+      requests_native = (requests&.address || 0)
+      count_native = arena.allocate(8)
+      check(Native::REQUESTS_GET_COUNT.call(requests_native, count_native))
+      read_numbers(count_native, 1, 8, 'J').first
+    end
+  end
+
+  # Writes to `*request` the request at `index`, from 0.
+  def self.requests_get_request(requests, index)
+    call([check_handle(requests, Requests)]) do |arena|
+      requests_native = (requests&.address || 0)
+      index_native = check_range(index, 0, 0xFFFF_FFFF_FFFF_FFFF, 'index')
+      request_native = arena.allocate(72)
+      check(Native::REQUESTS_GET_REQUEST.call(requests_native, index_native, request_native))
+      read_request(read_bytes(request_native, 72))
+    end
+  end
+
   # Makes the options of a job: 1024 shots, of which the bits are sent.
   #
   # On success `*options` is a handle to free with `qrace_run_options_free`; on failure it is null.
@@ -1748,6 +1928,17 @@ module QraceLayer
       options_native = (options&.address || 0)
       meas_return_native = get_number(MEAS_RETURN_TYPE, meas_return, 'meas_return')
       check(Native::RUN_OPTIONS_SET_MEAS_RETURN.call(options_native, meas_return_native))
+      nil
+    end
+  end
+
+  # Sets the project whose time the job takes, by its id. A token that is for a project says it already,
+  # and a runner has no projects.
+  def self.run_options_set_project_id(options, project_id)
+    call([check_handle(options, RunOptions)]) do |arena|
+      options_native = (options&.address || 0)
+      project_id_native = arena.copy_text(project_id)
+      check(Native::RUN_OPTIONS_SET_PROJECT_ID.call(options_native, project_id_native))
       nil
     end
   end

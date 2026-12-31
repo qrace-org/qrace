@@ -125,6 +125,32 @@
       ]
     },
     {
+      "name": "QraceRequestStatus",
+      "docs": "Where a request is.",
+      "variants": [
+        {
+          "name": "QRACE_REQUEST_PENDING",
+          "docs": "Nobody has decided on it yet.",
+          "value": 0
+        },
+        {
+          "name": "QRACE_REQUEST_GRANTED",
+          "docs": "",
+          "value": 1
+        },
+        {
+          "name": "QRACE_REQUEST_DECLINED",
+          "docs": "",
+          "value": 2
+        },
+        {
+          "name": "QRACE_REQUEST_WITHDRAWN",
+          "docs": "The one who asked took it back.",
+          "value": 3
+        }
+      ]
+    },
+    {
       "name": "QraceStatus",
       "docs": "What a call came to. Anything but `QRACE_OK` is a failure.\n\nThe numbers are those of qrace-control's `QraceControlStatus`, which has more of them: qrace has no\ninstrument to fail.",
       "variants": [
@@ -223,6 +249,76 @@
           "name": "is_simulator",
           "docs": "",
           "type": "bool",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "QraceBooking",
+      "docs": "A time in which a quantum computer runs the jobs of one user.",
+      "is_input": false,
+      "is_output": true,
+      "fields": [
+        {
+          "name": "id",
+          "docs": "Zero-terminated text the bookings own, valid until they are freed, as is the one below.",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "user_id",
+          "docs": "Whose it is, or empty text: only they and administrators are told.",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "starts_at",
+          "docs": "In seconds since 1970, in UTC, as is the one below.",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "ends_at",
+          "docs": "",
+          "type": "f64",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "QraceBookingRules",
+      "docs": "What a quantum computer allows in a booking.",
+      "is_input": false,
+      "is_output": true,
+      "fields": [
+        {
+          "name": "min_length",
+          "docs": "In seconds, as is the one below.",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "max_length",
+          "docs": "",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "max_per_day",
+          "docs": "The bookings of one user that may start on a day, in UTC.",
+          "type": "u64",
+          "pass": "value"
+        },
+        {
+          "name": "max_idle_time",
+          "docs": "How many seconds the user may run nothing before jobs of others are run meanwhile.",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "max_days_ahead",
+          "docs": "How far ahead a booking may start, in days.",
+          "type": "u64",
           "pass": "value"
         }
       ]
@@ -388,6 +484,56 @@
       ]
     },
     {
+      "name": "QraceProject",
+      "docs": "A group of users with time on the backends of a cloud.",
+      "is_input": false,
+      "is_output": true,
+      "fields": [
+        {
+          "name": "id",
+          "docs": "Zero-terminated text the projects own, valid until they are freed, as are the two below.",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "name",
+          "docs": "",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "description",
+          "docs": "It may be empty text.",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "is_personal",
+          "docs": "Whether it is the one that a user has to themselves.",
+          "type": "bool",
+          "pass": "value"
+        },
+        {
+          "name": "is_active",
+          "docs": "Whether it may run jobs.",
+          "type": "bool",
+          "pass": "value"
+        },
+        {
+          "name": "is_pulse_allowed",
+          "docs": "Whether its jobs may have pulses of their own.",
+          "type": "bool",
+          "pass": "value"
+        },
+        {
+          "name": "qpu_seconds",
+          "docs": "The seconds left on the backends, which its last job may have made negative.",
+          "type": "f64",
+          "pass": "value"
+        }
+      ]
+    },
+    {
       "name": "QraceRegister",
       "docs": "Qubits or bits declared under one name.",
       "is_input": false,
@@ -412,6 +558,70 @@
           "pass": "value"
         }
       ]
+    },
+    {
+      "name": "QraceRequest",
+      "docs": "What a user asked a cloud for, and what became of it.",
+      "is_input": false,
+      "is_output": true,
+      "fields": [
+        {
+          "name": "id",
+          "docs": "Zero-terminated text the requests own, valid until they are freed, as is each below.",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "kind",
+          "docs": "What it asks for, as the cloud names it: `time`, `new-project`, `pulses` or `membership`.",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "project_name",
+          "docs": "The name of the project it is about.",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "qpu_seconds",
+          "docs": "The seconds that it asks for, or 0 if it is for something else.",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "reason",
+          "docs": "Why, as its user said.",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "status",
+          "docs": "",
+          "type": {
+            "enum": "QraceRequestStatus"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "answer",
+          "docs": "What the one who decided had to say, or empty text.",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "granted_qpu_seconds",
+          "docs": "The seconds that it was granted, or 0.",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "created_at",
+          "docs": "In seconds since 1970, in UTC.",
+          "type": "f64",
+          "pass": "value"
+        }
+      ]
     }
   ],
   "handles": [
@@ -425,6 +635,12 @@
       "name": "QraceBackends",
       "docs": "The quantum computers a server knew when it was asked.",
       "free": "qrace_backends_free",
+      "is_shared": true
+    },
+    {
+      "name": "QraceBookings",
+      "docs": "The bookings a quantum computer had when it was asked.",
+      "free": "qrace_bookings_free",
       "is_shared": true
     },
     {
@@ -512,6 +728,12 @@
       "is_shared": false
     },
     {
+      "name": "QraceProjects",
+      "docs": "The projects a user had when the cloud was asked.",
+      "free": "qrace_projects_free",
+      "is_shared": true
+    },
+    {
       "name": "QraceProvider",
       "docs": "A server that knows some quantum computers, and the token or the key it is asked with.",
       "free": "qrace_provider_free",
@@ -522,6 +744,12 @@
       "docs": "A quantum circuit: an OpenQASM 3 program, and what is added to it.\n\nA qubit is the number of its place among the qubits of the circuit, from 0, and a bit that\nof its place among the bits.",
       "free": "qrace_quantum_circuit_free",
       "is_shared": false
+    },
+    {
+      "name": "QraceRequests",
+      "docs": "What a user had asked a cloud for when it was asked.",
+      "free": "qrace_requests_free",
+      "is_shared": true
     },
     {
       "name": "QraceRunOptions",
@@ -595,6 +823,86 @@
       ]
     },
     {
+      "name": "qrace_backend_cancel_booking",
+      "docs": "Cancels a booking of the backend that has not started.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "backend",
+          "type": {
+            "handle": "QraceBackend"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "booking_id",
+          "type": "text",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "qrace_backend_change_booking",
+      "docs": "Moves a booking of the backend that has not started to other times, in seconds since 1970, in\nUTC. One that cannot be moved there stays as it is.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "backend",
+          "type": {
+            "handle": "QraceBackend"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "booking_id",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "starts_at",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "ends_at",
+          "type": "f64",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "qrace_backend_create_booking",
+      "docs": "Books the backend from `starts_at` to `ends_at`, in seconds since 1970, in UTC. Meanwhile it runs\nonly the jobs of the token's user. The token must be for no project.\n\nOn success `*booking_id` is the id of the booking, text to free with `qrace_free_string`; on\nfailure it is null.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "backend",
+          "type": {
+            "handle": "QraceBackend"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "starts_at",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "ends_at",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "booking_id",
+          "type": "owned_text",
+          "pass": "out"
+        }
+      ]
+    },
+    {
       "name": "qrace_backend_free",
       "docs": "Frees a backend. Passing null does nothing.",
       "is_long": false,
@@ -606,6 +914,50 @@
             "handle": "QraceBackend"
           },
           "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "qrace_backend_get_booking_rules",
+      "docs": "Asks the cloud what the backend allows in a booking, and writes it to `*rules`.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "backend",
+          "type": {
+            "handle": "QraceBackend"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "rules",
+          "type": {
+            "struct": "QraceBookingRules"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "qrace_backend_get_bookings",
+      "docs": "Asks the cloud for the bookings of the backend that have not ended, by when they start.\n\nOn success `*bookings` is a handle to free with `qrace_bookings_free`; on failure it is null.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "backend",
+          "type": {
+            "handle": "QraceBackend"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "bookings",
+          "type": {
+            "handle": "QraceBookings"
+          },
+          "pass": "out"
         }
       ]
     },
@@ -626,6 +978,28 @@
           "name": "info",
           "type": {
             "struct": "QraceBackendInfo"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "qrace_backend_get_my_bookings",
+      "docs": "Asks the cloud for those bookings of the backend that are the token's user's own and have not\nended, by when they start.\n\nOn success `*bookings` is a handle to free with `qrace_bookings_free`; on failure it is null.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "backend",
+          "type": {
+            "handle": "QraceBackend"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "bookings",
+          "type": {
+            "handle": "QraceBookings"
           },
           "pass": "out"
         }
@@ -741,6 +1115,68 @@
           "name": "backends",
           "type": {
             "handle": "QraceBackends"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "count",
+          "type": "usize",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "qrace_bookings_free",
+      "docs": "Frees bookings. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "bookings",
+          "type": {
+            "handle": "QraceBookings"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "qrace_bookings_get_booking",
+      "docs": "Writes to `*booking` the booking at `index`, from 0.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "bookings",
+          "type": {
+            "handle": "QraceBookings"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "index",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "booking",
+          "type": {
+            "struct": "QraceBooking"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "qrace_bookings_get_count",
+      "docs": "Writes to `*count` how many bookings there are.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "bookings",
+          "type": {
+            "handle": "QraceBookings"
           },
           "pass": "value"
         },
@@ -2928,6 +3364,103 @@
       ]
     },
     {
+      "name": "qrace_projects_free",
+      "docs": "Frees projects. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "projects",
+          "type": {
+            "handle": "QraceProjects"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "qrace_projects_get_count",
+      "docs": "Writes to `*count` how many projects there are.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "projects",
+          "type": {
+            "handle": "QraceProjects"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "count",
+          "type": "usize",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "qrace_projects_get_project",
+      "docs": "Writes to `*project` the project at `index`, from 0.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "projects",
+          "type": {
+            "handle": "QraceProjects"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "index",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "project",
+          "type": {
+            "struct": "QraceProject"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "qrace_provider_create_time_request",
+      "docs": "Asks the administrators of the cloud for `qpu_seconds` more for a project, for a reason that they\nread. Their answer is in `qrace_provider_get_requests`, once they have decided. The token must be\nfor no project.\n\nOn success `*request_id` is the id of the request, text to free with `qrace_free_string`; on\nfailure it is null.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "provider",
+          "type": {
+            "handle": "QraceProvider"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "project_id",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "qpu_seconds",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "request_id",
+          "type": "owned_text",
+          "pass": "out"
+        }
+      ]
+    },
+    {
       "name": "qrace_provider_free",
       "docs": "Frees a provider. What it gave stays as it is. Passing null does nothing.",
       "is_long": false,
@@ -3040,6 +3573,50 @@
           "name": "job",
           "type": {
             "handle": "QraceJob"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "qrace_provider_get_projects",
+      "docs": "Asks the cloud for the projects of the token's user, by name. The token must be for no project.\n\nOn success `*projects` is a handle to free with `qrace_projects_free`; on failure it is null.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "provider",
+          "type": {
+            "handle": "QraceProvider"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "projects",
+          "type": {
+            "handle": "QraceProjects"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "qrace_provider_get_requests",
+      "docs": "Asks the cloud for what the token's user asked for, the newest first, with the answers. The token\nmust be for no project.\n\nOn success `*requests` is a handle to free with `qrace_requests_free`; on failure it is null.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "provider",
+          "type": {
+            "handle": "QraceProvider"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "requests",
+          "type": {
+            "handle": "QraceRequests"
           },
           "pass": "out"
         }
@@ -4022,6 +4599,68 @@
       ]
     },
     {
+      "name": "qrace_requests_free",
+      "docs": "Frees requests. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "requests",
+          "type": {
+            "handle": "QraceRequests"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "qrace_requests_get_count",
+      "docs": "Writes to `*count` how many requests there are.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "requests",
+          "type": {
+            "handle": "QraceRequests"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "count",
+          "type": "usize",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "qrace_requests_get_request",
+      "docs": "Writes to `*request` the request at `index`, from 0.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "requests",
+          "type": {
+            "handle": "QraceRequests"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "index",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "request",
+          "type": {
+            "struct": "QraceRequest"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
       "name": "qrace_run_options_free",
       "docs": "Frees the options of a job. Passing null does nothing.",
       "is_long": false,
@@ -4091,6 +4730,26 @@
           "type": {
             "enum": "QraceMeasReturnType"
           },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "qrace_run_options_set_project_id",
+      "docs": "Sets the project whose time the job takes, by its id. A token that is for a project says it already,\nand a runner has no projects.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "QraceRunOptions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "project_id",
+          "type": "text",
           "pass": "value"
         }
       ]

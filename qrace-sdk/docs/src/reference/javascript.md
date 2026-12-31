@@ -257,9 +257,14 @@ console.log((await job.result()).getCounts());
 | `provider.forUser(user)` | The same runner for one of your own users |
 | `provider.backends()`, `provider.getBackend(name)` | The backends it knows, or the one of a name |
 | `provider.job(jobId)` | A job that was sent before |
+| `provider.projects()`, `provider.requests()` | Each `Project` [with the time left](provider.md#projects-and-their-time), and each `Request`, with the answer |
+| `provider.createTimeRequest(projectId, qpuSeconds, reason)` | Asks for more time, and gives the request's id |
 | `backend.name`, `version`, `description`, `numQubits`, `isOnline`, `isSimulator` | What the server said of it |
 | `backend.target()` | Its gates and couplings, asked of the server |
-| `backend.run(circuits, { shots, measLevel, measReturn })` | Sends one circuit or several, as one `Job`, [measured](provider.md#shots-points-and-signals) as `measLevel`, `0`, `1` or `2`, and `measReturn`, `'single'` or `'avg'`, say |
+| `backend.run(circuits, { shots, measLevel, measReturn, projectId })` | Sends one circuit or several, as one `Job`, [measured](provider.md#shots-points-and-signals) as `measLevel`, `0`, `1` or `2`, and `measReturn`, `'single'` or `'avg'`, say. `projectId` is [the project](provider.md#projects-and-their-time) whose time it takes |
+| `backend.bookingRules()` | A `BookingRules`, with lengths in seconds: [what a booking may be](provider.md#bookings) |
+| `backend.bookings()`, `backend.myBookings()` | The bookings that have not ended, or your own, each a `Booking` |
+| `backend.createBooking(startsAt, endsAt)`, `backend.changeBooking(bookingId, startsAt, endsAt)`, `backend.cancelBooking(bookingId)` | Books the backend and gives the booking's id, moves the booking, or cancels it. The times are `Date`s |
 | `job.jobId`, `job.status()` | Its id, and how far it is: a `JobStatus` |
 | `job.wait({ timeout, signal })` | The `JobStatus` once it has ended, or `timeout` seconds are over |
 | `job.result({ signal })` | Waits for its end, and gives a `JobResult` |

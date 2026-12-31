@@ -13,10 +13,12 @@
 /// Circuits sent to quantum computers, through a server that knows them.
 library;
 
+import 'booking.dart';
 import 'circuit.dart';
 import 'counts.dart';
 import 'generated/qrace/api.dart' as layer;
 import 'generated/qrace/enums.dart';
+import 'project.dart';
 import 'statevector.dart';
 import 'transpiler.dart';
 
@@ -66,6 +68,20 @@ final class Provider {
   /// Asks the server for a job that was sent before, from this program or another.
   Future<Job> job(String jobId) async => Job._(await layer.providerGetJob(_handle, jobId));
 
+  /// Asks the cloud for the projects of the token's user, by name. The token must be for no project.
+  Future<List<Project>> projects() async => readProjects(await layer.providerGetProjects(_handle));
+
+  /// Asks the cloud for what the token's user asked for, the newest first, with the answers. The token must be for no
+  /// project.
+  Future<List<Request>> requests() async => readRequests(await layer.providerGetRequests(_handle));
+
+  /// Asks the administrators of the cloud for [qpuSeconds] more for a project, for a [reason] that they read, and
+  /// gives the id of the request.
+  ///
+  /// Their answer is in [requests], once they have decided. The token must be for no project.
+  Future<String> createTimeRequest(String projectId, double qpuSeconds, String reason) async =>
+      (await layer.providerCreateTimeRequest(_handle, projectId, qpuSeconds, reason))!;
+
   /// Gives the memory of the provider back now, and not once nothing holds it.
   Future<void> close() => _handle.close();
 }
@@ -104,7 +120,8 @@ final class Backend {
     int shots = 1024,
     MeasLevel measLevel = MeasLevel.classified,
     MeasReturnType? measReturn,
-  }) => runAll([circuit], shots: shots, measLevel: measLevel, measReturn: measReturn);
+    String? projectId,
+  }) => runAll([circuit], shots: shots, measLevel: measLevel, measReturn: measReturn, projectId: projectId);
 
   /// Sends circuits to be run [shots] times each, as one job, and gives the job without waiting for it.
   ///
@@ -114,11 +131,14 @@ final class Backend {
   /// [measLevel] is how far the backend works out what it measures, and [measReturn] whether each shot is sent or
   /// their mean. Points come of each shot if it is left out. The signal comes as the mean only, and bits of each
   /// shot only.
+  ///
+  /// [projectId] is the project whose time the job takes. A token that is for a project says it already.
   Future<Job> runAll(
     List<QuantumCircuit> circuits, {
     int shots = 1024,
     MeasLevel measLevel = MeasLevel.classified,
     MeasReturnType? measReturn,
+    String? projectId,
   }) async {
     final options = layer.runOptionsNew();
     layer.runOptionsSetShots(options, RangeError.checkNotNegative(shots, 'shots'));
@@ -126,12 +146,37 @@ final class Backend {
     if (measReturn != null) {
       layer.runOptionsSetMeasReturn(options, measReturn);
     }
+    if (projectId != null) {
+      layer.runOptionsSetProjectId(options, projectId);
+    }
     final copies = layer.circuitsNew();
     for (final circuit in circuits) {
       layer.circuitsAdd(copies, getCircuitHandle(circuit));
     }
     return Job._(await layer.backendRun(_handle, copies, options));
   }
+
+  /// Asks the cloud what the backend allows in a booking.
+  Future<BookingRules> bookingRules() async => readBookingRules(await layer.backendGetBookingRules(_handle));
+
+  /// Asks the cloud for the bookings of the backend that have not ended, by when they start.
+  Future<List<Booking>> bookings() async => readBookings(await layer.backendGetBookings(_handle));
+
+  /// Asks the cloud for those of [bookings] that are the token's user's own.
+  Future<List<Booking>> myBookings() async => readBookings(await layer.backendGetMyBookings(_handle));
+
+  /// Books the backend, and gives the id of the booking. Meanwhile it runs only the jobs of the token's user. The
+  /// token must be for no project.
+  Future<String> createBooking(DateTime startsAt, DateTime endsAt) async =>
+      (await layer.backendCreateBooking(_handle, getSeconds(startsAt), getSeconds(endsAt)))!;
+
+  /// Moves a booking that has not started to other times. One that cannot be moved there stays as it is. The token
+  /// must be for no project.
+  Future<void> changeBooking(String bookingId, DateTime startsAt, DateTime endsAt) =>
+      layer.backendChangeBooking(_handle, bookingId, getSeconds(startsAt), getSeconds(endsAt));
+
+  /// Cancels a booking that has not started. The token must be for no project.
+  Future<void> cancelBooking(String bookingId) => layer.backendCancelBooking(_handle, bookingId);
 
   /// Gives the memory of the backend back now, and not once nothing holds it.
   Future<void> close() => _handle.close();

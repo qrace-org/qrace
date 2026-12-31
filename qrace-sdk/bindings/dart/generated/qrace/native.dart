@@ -31,6 +31,28 @@ final class BackendInfo extends Struct {
   external bool isSimulator;
 }
 
+final class Booking extends Struct {
+  external Pointer<Char> id;
+  external Pointer<Char> userId;
+  @Double()
+  external double startsAt;
+  @Double()
+  external double endsAt;
+}
+
+final class BookingRules extends Struct {
+  @Double()
+  external double minLength;
+  @Double()
+  external double maxLength;
+  @Uint64()
+  external int maxPerDay;
+  @Double()
+  external double maxIdleTime;
+  @Uint64()
+  external int maxDaysAhead;
+}
+
 final class Complex extends Struct {
   @Double()
   external double re;
@@ -82,6 +104,20 @@ final class PauliTerm extends Struct {
   external double coefficient;
 }
 
+final class Project extends Struct {
+  external Pointer<Char> id;
+  external Pointer<Char> name;
+  external Pointer<Char> description;
+  @Bool()
+  external bool isPersonal;
+  @Bool()
+  external bool isActive;
+  @Bool()
+  external bool isPulseAllowed;
+  @Double()
+  external double qpuSeconds;
+}
+
 final class Register extends Struct {
   external Pointer<Char> name;
   @Size()
@@ -90,20 +126,66 @@ final class Register extends Struct {
   external bool isIndexed;
 }
 
+final class Request extends Struct {
+  external Pointer<Char> id;
+  external Pointer<Char> kind;
+  external Pointer<Char> projectName;
+  @Double()
+  external double qpuSeconds;
+  external Pointer<Char> reason;
+  @Int32()
+  external int status;
+  external Pointer<Char> answer;
+  @Double()
+  external double grantedQpuSeconds;
+  @Double()
+  external double createdAt;
+}
+
 final adder = library.lookupFunction<
   Int32 Function(Size, Pointer<Pointer<Void>>),
   int Function(int, Pointer<Pointer<Void>>)
 >('qrace_adder');
+
+final backendCancelBooking = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Char>),
+  int Function(Pointer<Void>, Pointer<Char>)
+>('qrace_backend_cancel_booking');
+
+final backendChangeBooking = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Char>, Double, Double),
+  int Function(Pointer<Void>, Pointer<Char>, double, double)
+>('qrace_backend_change_booking');
+
+final backendCreateBooking = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Double, Double, Pointer<Pointer<Char>>),
+  int Function(Pointer<Void>, double, double, Pointer<Pointer<Char>>)
+>('qrace_backend_create_booking');
 
 final backendFree = library.lookupFunction<
   Void Function(Pointer<Void>),
   void Function(Pointer<Void>)
 >('qrace_backend_free');
 
+final backendGetBookingRules = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<BookingRules>),
+  int Function(Pointer<Void>, Pointer<BookingRules>)
+>('qrace_backend_get_booking_rules');
+
+final backendGetBookings = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, Pointer<Pointer<Void>>)
+>('qrace_backend_get_bookings');
+
 final backendGetInfo = library.lookupFunction<
   Int32 Function(Pointer<Void>, Pointer<BackendInfo>),
   int Function(Pointer<Void>, Pointer<BackendInfo>)
 >('qrace_backend_get_info');
+
+final backendGetMyBookings = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, Pointer<Pointer<Void>>)
+>('qrace_backend_get_my_bookings');
 
 final backendGetTarget = library.lookupFunction<
   Int32 Function(Pointer<Void>, Pointer<Pointer<Void>>),
@@ -129,6 +211,21 @@ final backendsGetCount = library.lookupFunction<
   Int32 Function(Pointer<Void>, Pointer<Size>),
   int Function(Pointer<Void>, Pointer<Size>)
 >('qrace_backends_get_count');
+
+final bookingsFree = library.lookupFunction<
+  Void Function(Pointer<Void>),
+  void Function(Pointer<Void>)
+>('qrace_bookings_free');
+
+final bookingsGetBooking = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Size, Pointer<Booking>),
+  int Function(Pointer<Void>, int, Pointer<Booking>)
+>('qrace_bookings_get_booking');
+
+final bookingsGetCount = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Size>),
+  int Function(Pointer<Void>, Pointer<Size>)
+>('qrace_bookings_get_count');
 
 final circuitsAdd = library.lookupFunction<
   Int32 Function(Pointer<Void>, Pointer<Void>),
@@ -605,6 +702,26 @@ final prepareState = library.lookupFunction<
   int Function(Pointer<Complex>, int, Pointer<Pointer<Void>>)
 >('qrace_prepare_state');
 
+final projectsFree = library.lookupFunction<
+  Void Function(Pointer<Void>),
+  void Function(Pointer<Void>)
+>('qrace_projects_free');
+
+final projectsGetCount = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Size>),
+  int Function(Pointer<Void>, Pointer<Size>)
+>('qrace_projects_get_count');
+
+final projectsGetProject = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Size, Pointer<Project>),
+  int Function(Pointer<Void>, int, Pointer<Project>)
+>('qrace_projects_get_project');
+
+final providerCreateTimeRequest = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Char>, Double, Pointer<Char>, Pointer<Pointer<Char>>),
+  int Function(Pointer<Void>, Pointer<Char>, double, Pointer<Char>, Pointer<Pointer<Char>>)
+>('qrace_provider_create_time_request');
+
 final providerFree = library.lookupFunction<
   Void Function(Pointer<Void>),
   void Function(Pointer<Void>)
@@ -629,6 +746,16 @@ final providerGetJob = library.lookupFunction<
   Int32 Function(Pointer<Void>, Pointer<Char>, Pointer<Pointer<Void>>),
   int Function(Pointer<Void>, Pointer<Char>, Pointer<Pointer<Void>>)
 >('qrace_provider_get_job');
+
+final providerGetProjects = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, Pointer<Pointer<Void>>)
+>('qrace_provider_get_projects');
+
+final providerGetRequests = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, Pointer<Pointer<Void>>)
+>('qrace_provider_get_requests');
 
 final providerNew = library.lookupFunction<
   Int32 Function(Pointer<Char>, Pointer<Char>, Pointer<Pointer<Void>>),
@@ -815,6 +942,21 @@ final realAmplitudes = library.lookupFunction<
   int Function(int, int, int, Pointer<Pointer<Void>>)
 >('qrace_real_amplitudes');
 
+final requestsFree = library.lookupFunction<
+  Void Function(Pointer<Void>),
+  void Function(Pointer<Void>)
+>('qrace_requests_free');
+
+final requestsGetCount = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Size>),
+  int Function(Pointer<Void>, Pointer<Size>)
+>('qrace_requests_get_count');
+
+final requestsGetRequest = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Size, Pointer<Request>),
+  int Function(Pointer<Void>, int, Pointer<Request>)
+>('qrace_requests_get_request');
+
 final runOptionsFree = library.lookupFunction<
   Void Function(Pointer<Void>),
   void Function(Pointer<Void>)
@@ -834,6 +976,11 @@ final runOptionsSetMeasReturn = library.lookupFunction<
   Int32 Function(Pointer<Void>, Int32),
   int Function(Pointer<Void>, int)
 >('qrace_run_options_set_meas_return');
+
+final runOptionsSetProjectId = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Char>),
+  int Function(Pointer<Void>, Pointer<Char>)
+>('qrace_run_options_set_project_id');
 
 final runOptionsSetShots = library.lookupFunction<
   Int32 Function(Pointer<Void>, Uint64),

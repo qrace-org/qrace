@@ -22,11 +22,11 @@ use crate::handles::{free, get, get_mut, put, set};
 use crate::job::QraceJob;
 use crate::measurement::{QraceMeasLevel, QraceMeasReturnType};
 use crate::target::QraceTarget;
-use crate::text::get_c_string;
+use crate::text::{get_c_string, get_text};
 
 /// A quantum computer that a server knows.
 pub struct QraceBackend {
-    backend: Backend,
+    pub(crate) backend: Backend,
     // C reads text that ends in a zero byte, which Rust's own has not.
     name: CString,
     version: CString,
@@ -218,6 +218,28 @@ pub unsafe extern "C" fn qrace_run_options_set_meas_return(
         // SAFETY: as the caller guarantees.
         let options = unsafe { get_mut(options, "options") }?;
         options.0.meas_return = Some(meas_return.into());
+        Ok(())
+    })
+}
+
+/// Sets the project whose time the job takes, by its id. A token that is for a project says it already,
+/// and a runner has no projects.
+///
+/// # Safety
+///
+/// `options` must be a handle of options that nothing else uses meanwhile, and `project_id`
+/// zero-terminated text.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn qrace_run_options_set_project_id(
+    options: *mut QraceRunOptions,
+    project_id: *const c_char,
+) -> QraceStatus {
+    run(|| {
+        // SAFETY: as the caller guarantees.
+        let options = unsafe { get_mut(options, "options") }?;
+        // SAFETY: as the caller guarantees.
+        let project_id = unsafe { get_text(project_id, "project_id") }?;
+        options.0.project_id = Some(project_id.to_owned());
         Ok(())
     })
 }

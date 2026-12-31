@@ -23,7 +23,7 @@ use crate::job::QraceJob;
 use crate::text::get_text;
 
 /// A server that knows some quantum computers, and the token or the key it is asked with.
-pub struct QraceProvider(Provider);
+pub struct QraceProvider(pub(crate) Provider);
 
 /// The quantum computers a server knew when it was asked.
 pub struct QraceBackends(Vec<Backend>);

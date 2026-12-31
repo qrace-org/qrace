@@ -41,9 +41,17 @@ import {
   describe,
   refuse,
 } from './arguments.js';
+import {
+  type Booking,
+  type BookingRules,
+  getSeconds,
+  readBookingRules,
+  readBookings,
+} from './booking.js';
 import { QuantumCircuit } from './circuit.js';
 import { type Counts, readCounts } from './counts.js';
 import { native } from './native.js';
+import { type Project, type Request, readProjects, readRequests } from './project.js';
 import type { Complex } from './statevector.js';
 import { Target } from './transpile.js';
 
@@ -95,6 +103,10 @@ export interface RunOptions {
    * comes as the mean only, and bits of each shot only.
    */
   measReturn?: MeasReturnType;
+  /**
+   * The id of the project whose time the job takes. A token that is for a project says it already.
+   */
+  projectId?: string;
 }
 
 /** What cuts a wait short. */
@@ -171,6 +183,38 @@ export class Provider {
     return Job.fromHandle(await native.providerGetJob(this.#openHandle, checkedId));
   }
 
+  /**
+   * Asks the cloud for the projects of the token's user, by name. The token must be for no project.
+   */
+  async projects(): Promise<Project[]> {
+    using list = await native.providerGetProjects(this.#openHandle);
+    return readProjects(list);
+  }
+
+  /**
+   * Asks the cloud for what the token's user asked for, the newest first, with the answers. The
+   * token must be for no project.
+   */
+  async requests(): Promise<Request[]> {
+    using list = await native.providerGetRequests(this.#openHandle);
+    return readRequests(list);
+  }
+
+  /**
+   * Asks the administrators of the cloud for `qpuSeconds` more for a project, for a reason that
+   * they read, and gives the id of the request. Their answer is in `requests()`, once they have
+   * decided. The token must be for no project.
+   */
+  async createTimeRequest(projectId: string, qpuSeconds: number, reason: string): Promise<string> {
+    const requestId = await native.providerCreateTimeRequest(
+      this.#openHandle,
+      checkText(projectId, 'projectId'),
+      checkNumber(qpuSeconds, 'qpuSeconds'),
+      checkText(reason, 'reason'),
+    );
+    return requestId!;
+  }
+
   /** Gives the memory of the provider back now. */
   close(): void {
     this.#handle.close();
@@ -237,6 +281,54 @@ export class Backend {
     using copies = copyCircuits(circuits);
     using handle = writeRunOptions(options);
     return Job.fromHandle(await native.backendRun(this.#openHandle, copies, handle));
+  }
+
+  /** Asks the cloud what the backend allows in a booking. */
+  async bookingRules(): Promise<BookingRules> {
+    return readBookingRules(await native.backendGetBookingRules(this.#openHandle));
+  }
+
+  /** Asks the cloud for the bookings of the backend that have not ended, by when they start. */
+  async bookings(): Promise<Booking[]> {
+    using list = await native.backendGetBookings(this.#openHandle);
+    return readBookings(list);
+  }
+
+  /** Asks the cloud for those of `bookings()` that are the token's user's own. */
+  async myBookings(): Promise<Booking[]> {
+    using list = await native.backendGetMyBookings(this.#openHandle);
+    return readBookings(list);
+  }
+
+  /**
+   * Books the backend, and gives the id of the booking. Meanwhile it runs only the jobs of the
+   * token's user. The token must be for no project.
+   */
+  async createBooking(startsAt: Date, endsAt: Date): Promise<string> {
+    const bookingId = await native.backendCreateBooking(
+      this.#openHandle,
+      getSeconds(startsAt, 'startsAt'),
+      getSeconds(endsAt, 'endsAt'),
+    );
+    return bookingId!;
+  }
+
+  /**
+   * Moves a booking that has not started to other times. One that cannot be moved there stays as it
+   * is. The token must be for no project.
+   */
+  async changeBooking(bookingId: string, startsAt: Date, endsAt: Date): Promise<void> {
+    await native.backendChangeBooking(
+      this.#openHandle,
+      checkText(bookingId, 'bookingId'),
+      getSeconds(startsAt, 'startsAt'),
+      getSeconds(endsAt, 'endsAt'),
+    );
+  }
+
+  /** Cancels a booking that has not started. The token must be for no project. */
+  async cancelBooking(bookingId: string): Promise<void> {
+    await native.backendCancelBooking(this.#openHandle, checkText(bookingId, 'bookingId'));
   }
 
   /** Gives the memory of the backend back now. */
@@ -519,7 +611,7 @@ function copyCircuits(circuits: QuantumCircuit | readonly QuantumCircuit[]): Qra
 
 /** Copies options into the library, for the caller to close. */
 function writeRunOptions(options: RunOptions): QraceRunOptions {
-  checkOptions(options, 'options', ['shots', 'measLevel', 'measReturn']);
+  checkOptions(options, 'options', ['shots', 'measLevel', 'measReturn', 'projectId']);
   const handle = native.runOptionsNew();
   if (options.shots !== undefined) {
     native.runOptionsSetShots(handle, checkBigCount(options.shots, 'shots'));
@@ -529,6 +621,9 @@ function writeRunOptions(options: RunOptions): QraceRunOptions {
   }
   if (options.measReturn !== undefined) {
     native.runOptionsSetMeasReturn(handle, getMeasReturn(options.measReturn));
+  }
+  if (options.projectId !== undefined) {
+    native.runOptionsSetProjectId(handle, checkText(options.projectId, 'projectId'));
   }
   return handle;
 }

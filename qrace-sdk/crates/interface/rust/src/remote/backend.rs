@@ -12,16 +12,20 @@
 
 //! A quantum computer that runs circuits.
 
+use std::time::SystemTime;
+
 use qrace_control::{Error, ErrorKind, Result};
 
 use crate::circuit::QuantumCircuit;
+use crate::remote::booking::{Booking, BookingRules, NewBooking};
 use crate::remote::connection::Connection;
-use crate::remote::job::{JOBS_PATH, Job, get_jobs_path};
+use crate::remote::job::{JOBS_PATH, Job, check_id, get_jobs_path};
 use crate::remote::key::get_random_uuid;
 use crate::remote::measurement::{MeasLevel, MeasReturnType};
 use crate::remote::messages::{
-    Calibration, CreatedJob, Device, JobCircuit, JobFile, JobParams, NewJob,
+    Calibration, Created, CreatedJob, Device, JobCircuit, JobFile, JobParams, NewJob,
 };
+use crate::remote::time::format_time;
 use crate::transpiler::{MAX_TARGET_QUBITS, Target};
 
 const DEFAULT_SHOTS: u64 = 1024;
@@ -53,6 +57,9 @@ pub struct RunOptions {
     /// Whether it sends each shot or their mean. If left out, each shot, or at level 0 their mean,
     /// which is all that can be recorded there. Bits are always sent shot by shot.
     pub meas_return: Option<MeasReturnType>,
+    /// The id of the project whose time the job takes. A token that is for a project says it already,
+    /// and a runner has no projects.
+    pub project_id: Option<String>,
 }
 
 impl Default for RunOptions {
@@ -61,6 +68,7 @@ impl Default for RunOptions {
             shots: DEFAULT_SHOTS,
             meas_level: MeasLevel::default(),
             meas_return: None,
+            project_id: None,
         }
     }
 }
@@ -128,6 +136,9 @@ impl Backend {
             let message = "a job needs a circuit to run";
             return Err(Error::new(ErrorKind::InvalidInput, message));
         }
+        if options.project_id.is_some() {
+            self.connection.check_is_to_cloud()?;
+        }
         let meas_return = options.get_meas_return()?;
         let params = JobParams {
             circuits: job_circuits,
@@ -137,9 +148,74 @@ impl Backend {
         };
         let job = match self.connection.is_to_runner() {
             true => self.send_to_runner(params)?,
-            false => self.send_to_cloud(params)?,
+            false => self.send_to_cloud(params, options.project_id.as_deref())?,
         };
         Ok(job.with_cregs(cregs))
+    }
+
+    /// What the backend allows in a booking.
+    pub fn booking_rules(&self) -> Result<BookingRules> {
+        self.connection.check_is_to_cloud()?;
+        let action = "the rules for bookings could not be read";
+        self.connection.get(&self.get_path("booking-rules"), action)
+    }
+
+    /// The bookings of the backend that have not ended, by when they start.
+    pub fn bookings(&self) -> Result<Vec<Booking>> {
+        self.list_bookings("")
+    }
+
+    /// Those of them that are the token's user's own.
+    pub fn my_bookings(&self) -> Result<Vec<Booking>> {
+        self.list_bookings("&mine=true")
+    }
+
+    /// Books the backend, and gives the id of the booking. Meanwhile it runs only the jobs of the
+    /// token's user. The token must be for no project, as for the two below.
+    pub fn create_booking(&self, starts_at: SystemTime, ends_at: SystemTime) -> Result<String> {
+        self.connection.check_is_to_cloud()?;
+        let new = NewBooking::new(starts_at, ends_at)?;
+        let action = "the backend could not be booked";
+        let created: Created = (self.connection).post(&self.get_path("bookings"), &new, action)?;
+        Ok(created.id)
+    }
+
+    /// Moves a booking that has not started to other times. One that cannot be moved there stays
+    /// as it is.
+    pub fn change_booking(
+        &self,
+        booking_id: &str,
+        starts_at: SystemTime,
+        ends_at: SystemTime,
+    ) -> Result<()> {
+        self.connection.check_is_to_cloud()?;
+        check_id(booking_id, "a booking")?;
+        let new = NewBooking::new(starts_at, ends_at)?;
+        let path = self.get_path(&format!("bookings/{booking_id}"));
+        let action = "the booking could not be moved";
+        self.connection.put(&path, &new, action)
+    }
+
+    /// Cancels a booking that has not started.
+    pub fn cancel_booking(&self, booking_id: &str) -> Result<()> {
+        self.connection.check_is_to_cloud()?;
+        check_id(booking_id, "a booking")?;
+        let path = self.get_path(&format!("bookings/{booking_id}"));
+        let action = "the booking could not be cancelled";
+        self.connection.delete(&path, action)
+    }
+
+    /// The bookings that have not ended and that a filter of the query leaves.
+    fn list_bookings(&self, filter: &str) -> Result<Vec<Booking>> {
+        let now = format_time(SystemTime::now())?;
+        let path = format!("{}?since={now}{filter}", self.get_path("bookings"));
+        let action = "the bookings could not be listed";
+        self.connection.get_list(&path, action)
+    }
+
+    /// The path of something that a cloud has of the backend.
+    fn get_path(&self, what: &str) -> String {
+        format!("/devices/{}/{what}", self.name)
     }
 
     /// Sends a runner a job, which takes the id it is given.
@@ -155,12 +231,13 @@ impl Backend {
     }
 
     /// Asks a cloud for a job, and sends its circuits to the address that it gives.
-    fn send_to_cloud(&self, params: JobParams) -> Result<Job> {
+    fn send_to_cloud(&self, params: JobParams, project_id: Option<&str>) -> Result<Job> {
         let calibration = self.get_calibration()?;
         let calibration_date = calibration.and_then(|found| found.last_calibrated);
         let new = NewJob {
             device: &self.name,
             calibration_date: calibration_date.as_deref(),
+            project_id,
         };
         let action = "the server did not take the job";
         let created: CreatedJob = self.connection.post(JOBS_PATH, &new, action)?;

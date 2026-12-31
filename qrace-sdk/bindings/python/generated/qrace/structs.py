@@ -25,6 +25,7 @@ from .enums import Entanglement
 from .enums import JobStatus
 from .enums import MeasLevel
 from .enums import MeasReturnType
+from .enums import RequestStatus
 from .enums import Status
 from .enums import Theme
 
@@ -51,6 +52,53 @@ def read_backend_info(item: native.QraceBackendInfo) -> BackendInfo:
         num_qubits=item.num_qubits,
         is_online=item.is_online,
         is_simulator=item.is_simulator,
+    )
+
+
+@dataclasses.dataclass
+class Booking:
+    """A time in which a quantum computer runs the jobs of one user."""
+
+    # Zero-terminated text the bookings own, valid until they are freed, as is the one below.
+    id: str | None = None
+    # Whose it is, or empty text: only they and administrators are told.
+    user_id: str | None = None
+    # In seconds since 1970, in UTC, as is the one below.
+    starts_at: float = 0.0
+    ends_at: float = 0.0
+
+
+def read_booking(item: native.QraceBooking) -> Booking:
+    return Booking(
+        id=runtime.read_text(item.id),
+        user_id=runtime.read_text(item.user_id),
+        starts_at=item.starts_at,
+        ends_at=item.ends_at,
+    )
+
+
+@dataclasses.dataclass
+class BookingRules:
+    """What a quantum computer allows in a booking."""
+
+    # In seconds, as is the one below.
+    min_length: float = 0.0
+    max_length: float = 0.0
+    # The bookings of one user that may start on a day, in UTC.
+    max_per_day: int = 0
+    # How many seconds the user may run nothing before jobs of others are run meanwhile.
+    max_idle_time: float = 0.0
+    # How far ahead a booking may start, in days.
+    max_days_ahead: int = 0
+
+
+def read_booking_rules(item: native.QraceBookingRules) -> BookingRules:
+    return BookingRules(
+        min_length=item.min_length,
+        max_length=item.max_length,
+        max_per_day=item.max_per_day,
+        max_idle_time=item.max_idle_time,
+        max_days_ahead=item.max_days_ahead,
     )
 
 
@@ -187,6 +235,37 @@ def read_pauli_term(item: native.QracePauliTerm) -> PauliTerm:
 
 
 @dataclasses.dataclass
+class Project:
+    """A group of users with time on the backends of a cloud."""
+
+    # Zero-terminated text the projects own, valid until they are freed, as are the two below.
+    id: str | None = None
+    name: str | None = None
+    # It may be empty text.
+    description: str | None = None
+    # Whether it is the one that a user has to themselves.
+    is_personal: bool = False
+    # Whether it may run jobs.
+    is_active: bool = False
+    # Whether its jobs may have pulses of their own.
+    is_pulse_allowed: bool = False
+    # The seconds left on the backends, which its last job may have made negative.
+    qpu_seconds: float = 0.0
+
+
+def read_project(item: native.QraceProject) -> Project:
+    return Project(
+        id=runtime.read_text(item.id),
+        name=runtime.read_text(item.name),
+        description=runtime.read_text(item.description),
+        is_personal=item.is_personal,
+        is_active=item.is_active,
+        is_pulse_allowed=item.is_pulse_allowed,
+        qpu_seconds=item.qpu_seconds,
+    )
+
+
+@dataclasses.dataclass
 class Register:
     """Qubits or bits declared under one name."""
 
@@ -203,4 +282,41 @@ def read_register(item: native.QraceRegister) -> Register:
         name=runtime.read_text(item.name),
         size=item.size,
         is_indexed=item.is_indexed,
+    )
+
+
+@dataclasses.dataclass
+class Request:
+    """What a user asked a cloud for, and what became of it."""
+
+    # Zero-terminated text the requests own, valid until they are freed, as is each below.
+    id: str | None = None
+    # What it asks for, as the cloud names it: `time`, `new-project`, `pulses` or `membership`.
+    kind: str | None = None
+    # The name of the project it is about.
+    project_name: str | None = None
+    # The seconds that it asks for, or 0 if it is for something else.
+    qpu_seconds: float = 0.0
+    # Why, as its user said.
+    reason: str | None = None
+    status: RequestStatus = RequestStatus.PENDING
+    # What the one who decided had to say, or empty text.
+    answer: str | None = None
+    # The seconds that it was granted, or 0.
+    granted_qpu_seconds: float = 0.0
+    # In seconds since 1970, in UTC.
+    created_at: float = 0.0
+
+
+def read_request(item: native.QraceRequest) -> Request:
+    return Request(
+        id=runtime.read_text(item.id),
+        kind=runtime.read_text(item.kind),
+        project_name=runtime.read_text(item.project_name),
+        qpu_seconds=item.qpu_seconds,
+        reason=runtime.read_text(item.reason),
+        status=RequestStatus(item.status),
+        answer=runtime.read_text(item.answer),
+        granted_qpu_seconds=item.granted_qpu_seconds,
+        created_at=item.created_at,
     )
