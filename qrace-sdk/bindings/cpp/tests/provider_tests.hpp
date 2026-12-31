@@ -208,8 +208,8 @@ inline std::vector<Test> provider_tests(const std::filesystem::path& repository)
          }},
         {"a client with a key sends jobs for its users",
          [stand_in, client_key] {
-             const auto backend_itself = qrace::Provider::with_key(stand_in->url(), "lab", client_key);
-             const auto of_ada = backend_itself.for_user("ada");
+             const auto runner = qrace::Provider::with_key(stand_in->url(), "lab", client_key);
+             const auto of_ada = runner.for_user("ada");
              qrace::RunOptions options;
              options.shots = 10;
 
@@ -218,7 +218,7 @@ inline std::vector<Test> provider_tests(const std::filesystem::path& repository)
              const auto counts = of_ada.job(job.job_id()).result().get_counts();
              require(counts == Counts{{"00", 5}, {"11", 5}}, "the counts are others");
              require_refused(
-                 [&] { backend_itself.for_user("bob").job(job.job_id()); }, ErrorKind::invalid_input, job.job_id());
+                 [&] { runner.for_user("bob").job(job.job_id()); }, ErrorKind::invalid_input, job.job_id());
          }},
         {"a key that cannot be read is refused",
          [stand_in] {
@@ -241,7 +241,7 @@ inline std::vector<Test> provider_tests(const std::filesystem::path& repository)
                  [&] { qrace::Provider(stand_in->url(), "another").backends(); },
                  ErrorKind::invalid_input, "the token is not valid");
              require_refused(
-                 [] { qrace::Provider("http://127.0.0.1:1").backends(); }, ErrorKind::connection_error, "");
+                 [] { qrace::Provider("http://127.0.0.1:1", "app-token").backends(); }, ErrorKind::connection_error, "");
          }},
     };
 }

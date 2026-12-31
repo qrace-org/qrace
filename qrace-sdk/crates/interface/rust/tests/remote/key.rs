@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! Jobs sent to a stand-in for a backend, with no frontend in between.
+//! Jobs sent to a stand-in for a runner, with no cloud in between.
 
 use std::fs::{self, Permissions};
 use std::os::unix::fs::PermissionsExt;
@@ -196,8 +196,8 @@ fn requests_can_be_made_for_a_user_of_the_client() {
         assert_eq!(request.client_headers["x-client-user"], "ada");
     }
     assert!(provider.for_user("a b").is_err());
-    let frontend = Provider::new(&server.url, Some("app-token")).unwrap();
-    let refused = frontend.for_user("ada").unwrap_err();
+    let cloud = Provider::new(&server.url, "app-token").unwrap();
+    let refused = cloud.for_user("ada").unwrap_err();
     assert_eq!(refused.kind, ErrorKind::Unsupported);
 }
 

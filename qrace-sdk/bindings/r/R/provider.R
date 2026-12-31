@@ -17,7 +17,7 @@ WAIT_SECONDS <- 1
 MEAS_LEVELS <- c("raw", "kerneled", "classified")
 MEAS_RETURNS <- c(single = "single", avg = "average")
 
-provider <- function(url, token = NULL) {
+provider <- function(url, token) {
   new_object("provider", qrace_provider_new(url, token), list(), provider_methods)
 }
 

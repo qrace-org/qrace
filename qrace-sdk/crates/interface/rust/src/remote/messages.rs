@@ -15,10 +15,10 @@
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 
-/// The answer to `GET /devices/`.
+/// A part of a list of a cloud's.
 #[derive(Debug, Deserialize)]
-pub(crate) struct DeviceList {
-    pub data: Vec<Device>,
+pub(crate) struct Page<T> {
+    pub data: Vec<T>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -49,14 +49,14 @@ pub(crate) struct CalibratedElement {
     pub id: Option<i64>,
 }
 
-/// What is sent to `POST /jobs/`, to be given a job's id.
+/// What is sent to `POST /jobs`, to be given a job's id.
 #[derive(Debug, Serialize)]
 pub(crate) struct NewJob<'a> {
     pub device: &'a str,
     pub calibration_date: Option<&'a str>,
 }
 
-/// The answer to `POST /jobs/`.
+/// The answer to `POST /jobs`.
 // Without `Debug`, so that its token is never printed.
 #[derive(Deserialize)]
 pub(crate) struct CreatedJob {
@@ -65,7 +65,7 @@ pub(crate) struct CreatedJob {
     pub access_token: String,
 }
 
-/// The file that is uploaded to the backend itself.
+/// The file of a job that is uploaded.
 #[derive(Debug, Serialize)]
 pub(crate) struct JobFile<'a> {
     pub job_id: &'a str,
@@ -93,21 +93,7 @@ pub(crate) struct JobState {
     pub status: String,
     pub failure_reason: Option<String>,
     pub cancellation_reason: Option<String>,
-    pub source: Option<JobSource>,
     pub result: Option<JobMemory>,
-    /// Where the backend keeps the file of what was measured, if a frontend was told.
-    pub download_url: Option<String>,
-}
-
-/// The circuits of a job, as the server kept them.
-#[derive(Debug, Deserialize)]
-pub(crate) struct JobSource {
-    pub circuits: Vec<SourceCircuit>,
-}
-
-#[derive(Debug, Deserialize)]
-pub(crate) struct SourceCircuit {
-    pub qasm: String,
 }
 
 /// What a job measured.
@@ -135,11 +121,11 @@ pub(crate) type Points = Vec<Vec<Vec<(f64, f64)>>>;
 #[derive(Debug, Deserialize)]
 #[serde(untagged)]
 pub(crate) enum Refusal {
-    /// A backend's, of a circuit.
+    /// A runner's, of a circuit.
     Nested {
         detail: Fault,
     },
-    /// A cloud's, and most others.
+    /// A cloud's, and most of a runner's.
     Flat(Fault),
     Other {
         detail: serde_json::Value,

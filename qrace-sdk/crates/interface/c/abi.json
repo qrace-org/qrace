@@ -2993,7 +2993,7 @@
     },
     {
       "name": "qrace_provider_get_for_user",
-      "docs": "Gives the same backend as a provider for one of the client's own users: the jobs that it sends and\nfinds are that user's alone. It is for a program that sends jobs for others, as a frontend does.\n`provider` must have been made with a key.\n\nOn success `*user_provider` is a handle to free with `qrace_provider_free`; on failure it is null.",
+      "docs": "Gives the same runner as a provider for one of the client's own users: the jobs that it sends and\nfinds are that user's alone. It is for a program that sends jobs for others, as a server does.\n`provider` must have been made with a key.\n\nOn success `*user_provider` is a handle to free with `qrace_provider_free`; on failure it is null.",
       "is_long": false,
       "returns": "status",
       "parameters": [
@@ -3020,7 +3020,7 @@
     },
     {
       "name": "qrace_provider_get_job",
-      "docs": "Asks the server for a job that was sent before, by its id, from this program or another. The\nbits of its counts are in one register, unless the server has kept the circuits.\n\nOn success `*job` is a handle to free with `qrace_job_free`; on failure it is null.",
+      "docs": "Asks the server for a job that was sent before, by its id, from this program or another. The\nbits of its counts are in one register, as the server does not know the names of others.\n\nOn success `*job` is a handle to free with `qrace_job_free`; on failure it is null.",
       "is_long": true,
       "returns": "status",
       "parameters": [
@@ -3047,7 +3047,7 @@
     },
     {
       "name": "qrace_provider_new",
-      "docs": "Makes a provider of the server at `url`, such as `https://api.example.com` or\n`http://localhost:8002`. `token` is the app token of an account on it, or null for a server\nthat asks for none. Nothing is sent yet.\n\nOn success `*provider` is a handle to free with `qrace_provider_free`; on failure it is null.",
+      "docs": "Makes a provider of the cloud at `url`, such as `https://cloud.example.com/api/v1`. `token` is one\nthat its page Tokens gave. Nothing is sent yet.\n\nOn success `*provider` is a handle to free with `qrace_provider_free`; on failure it is null.",
       "is_long": false,
       "returns": "status",
       "parameters": [
@@ -3072,7 +3072,7 @@
     },
     {
       "name": "qrace_provider_new_with_key",
-      "docs": "Makes a provider of the backend at `url`, such as `http://192.168.1.20:8010`, with no frontend\nin between. The admin of the backend must have registered the public key of `client`; `key_file`\nis the path of the PEM file of its private key: RSA, of 3072 to 4096 bits, without a password,\nthat not every user of this computer can read. The key signs each request and is never sent.\nNothing is sent yet.\n\nOn success `*provider` is a handle to free with `qrace_provider_free`; on failure it is null.",
+      "docs": "Makes a provider of the runner at `url`, such as `http://192.168.1.20:8010`, with no cloud in\nbetween. The admin of the runner must have registered the public key of `client`; `key_file`\nis the path of the PEM file of its private key: RSA, of 3072 to 4096 bits, without a password,\nthat not every user of this computer can read. The key signs each request and is never sent.\nNothing is sent yet.\n\nOn success `*provider` is a handle to free with `qrace_provider_free`; on failure it is null.",
       "is_long": false,
       "returns": "status",
       "parameters": [

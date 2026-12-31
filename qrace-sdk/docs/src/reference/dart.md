@@ -250,7 +250,7 @@ A [backend](provider.md) is a quantum computer that takes circuits as jobs, thro
 import 'package:qrace/qrace.dart';
 
 Future<void> main() async {
-  final backend = await Provider('http://localhost:8002', token: 'my-app-token').getBackend('sim_2q');
+  final backend = await Provider('http://localhost:8012/api/v1', token: 'my-token').getBackend('sim_2q');
   final fitted = await transpile(circuit, await backend.target());
   final job = await backend.run(fitted.circuit, shots: 1000);
   print((await job.result()).getCounts());
@@ -259,9 +259,9 @@ Future<void> main() async {
 
 | | |
 |---|---|
-| `Provider(url, token: token)` | The server, and the app token of an account on it |
-| `Provider.withKey(url, client: client, keyFile: keyFile)` | [A backend itself](provider.md#straight-to-a-backend), with a private key it knows the public one of |
-| `provider.forUser(user)` | The same backend for one of your own users |
+| `Provider(url, token: token)` | The cloud, and a token from its page Tokens |
+| `Provider.withKey(url, client: client, keyFile: keyFile)` | [A runner itself](provider.md#straight-to-a-runner), with a private key it knows the public one of |
+| `provider.forUser(user)` | The same runner for one of your own users |
 | `provider.backends()`, `provider.getBackend(name)` | The backends it knows, or the one of a name |
 | `provider.job(jobId)` | A job that was sent before |
 | `backend.name`, `version`, `description`, `numQubits`, `isOnline`, `isSimulator` | What the server said of it |

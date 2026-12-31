@@ -10,10 +10,10 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! Stands in for a Tergite server and the backend beside it, in the tests of every language.
+//! Stands in for a cloud in the tests of every language.
 //!
-//! It knows two backends: `sim_3q`, whose qubits 0 and 1 are coupled and 1 and 2 are, and
-//! `offline`. The token of its one account is `app-token`.
+//! It knows two chips: `sim_3q`, whose qubits 0 and 1 are coupled and 1 and 2 are, and
+//! `offline`. The token of its one user is `app-token`.
 //!
 //! - A job is queued when it is first asked about, and done from then on.
 //! - Half the shots of a circuit measure 0 on every bit, and the others measure 1.
@@ -22,7 +22,7 @@
 //! - A job of more than 1,000,000 shots is refused.
 //! - The job `failed-job` has failed, and `queued-job` waits forever.
 //!
-//! It is also a backend that can be asked directly, by the client `lab` with the key in
+//! It is also a runner that can be asked directly, by the client `lab` with the key in
 //! `client_key.pem`, whose signatures it does not check. Each user of the client has jobs of
 //! their own.
 
@@ -95,7 +95,7 @@ impl Server {
         }
         let path: Vec<&str> = request.path.trim_matches('/').split('/').collect();
         let expected_token = match path[0] {
-            "backend" => JOB_TOKEN,
+            "uploads" => JOB_TOKEN,
             _ => APP_TOKEN,
         };
         if request.authorization != expected_token {
@@ -109,14 +109,12 @@ impl Server {
             ("GET", ["jobs", job_id, "data"]) => self.get_file(job_id),
             ("POST", ["jobs", job_id, "cancel"]) => self.cancel_job(job_id),
             ("DELETE", ["jobs", job_id]) => self.delete_job(job_id),
-            ("POST", ["backend", "jobs"]) => self.upload_job(&request.body),
-            ("POST", ["backend", "jobs", job_id, "cancel"]) => self.cancel_job(job_id),
-            ("GET", ["backend", "logfiles", job_id]) => self.get_file(job_id),
+            ("POST", ["uploads"]) => self.upload_job(&request.body),
             _ => refuse(404, &format!("there is no {}", request.path)),
         }
     }
 
-    /// Answers as a backend with no frontend.
+    /// Answers as a runner with no cloud.
     fn get_answer_to_client(&mut self, request: &Request) -> Answer {
         if request.client != CLIENT {
             return refuse(401, "user not authenticated");
@@ -158,7 +156,7 @@ impl Server {
         let job_id = format!("job-{}", self.jobs.len() + 1);
         let answer = json!({
             "job_id": job_id,
-            "upload_url": format!("{}/backend/jobs", self.url),
+            "upload_url": format!("{}/uploads", self.url),
             "access_token": "job-token",
         });
         self.jobs.insert(job_id, Job::default());
@@ -200,20 +198,13 @@ impl Server {
             job.was_asked_about = true;
             return reply(200, json!({"status": "pending"}));
         }
-        let circuits = &job.params["circuits"];
         let result = json!({
             "memory": measure_circuits(&job.params),
             "shots": job.params["shots"],
             "meas_level": job.params["meas_level"],
+            "circuits": job.params["circuits"],
         });
-        let source = json!({"circuits": circuits});
-        let done = json!({
-            "status": "successful",
-            "source": source,
-            "result": result,
-            "download_url": format!("{}/backend/logfiles/{job_id}", self.url),
-        });
-        reply(200, done)
+        reply(200, json!({"status": "successful", "result": result}))
     }
 
     fn get_file(&self, job_id: &str) -> Answer {

@@ -190,19 +190,19 @@ def test_what_goes_wrong_has_a_kind_of_its_own(url, provider):
 
     with pytest.raises(QraceError) as unreachable:
         # Nothing listens on port 1.
-        Provider("http://127.0.0.1:1").backends()
+        Provider("http://127.0.0.1:1", TOKEN).backends()
     assert unreachable.value.kind == ErrorKind.CONNECTION_ERROR
 
 
 def test_a_client_with_a_key_sends_jobs_for_its_users(url):
-    backend_itself = Provider.with_key(url, "lab", get_path("crates/remote/stand-in/client_key.pem"))
-    of_ada = backend_itself.for_user("ada")
+    runner = Provider.with_key(url, "lab", get_path("crates/remote/stand-in/client_key.pem"))
+    of_ada = runner.for_user("ada")
 
     job = of_ada.get_backend("sim_3q").run(make_bell_pair(), shots=10)
 
     assert of_ada.job(job.job_id).result().get_counts() == {"00": 5, "11": 5}
     with pytest.raises(QraceError):
-        backend_itself.for_user("bob").job(job.job_id)
+        runner.for_user("bob").job(job.job_id)
 
 
 def test_a_key_that_cannot_be_read_is_refused(url, tmp_path):

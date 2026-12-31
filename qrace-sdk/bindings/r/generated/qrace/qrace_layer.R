@@ -829,8 +829,8 @@ qrace_provider_get_backends <- function(provider) {
   qrace_check(.Call(C_qrace_provider_get_backends, provider))
 }
 
-# Gives the same backend as a provider for one of the client's own users: the jobs that it sends and
-# finds are that user's alone. It is for a program that sends jobs for others, as a frontend does.
+# Gives the same runner as a provider for one of the client's own users: the jobs that it sends and
+# finds are that user's alone. It is for a program that sends jobs for others, as a server does.
 # `provider` must have been made with a key.
 #
 # On success `*user_provider` is a handle to free with `qrace_provider_free`; on failure it is null.
@@ -839,24 +839,23 @@ qrace_provider_get_for_user <- function(provider, user) {
 }
 
 # Asks the server for a job that was sent before, by its id, from this program or another. The
-# bits of its counts are in one register, unless the server has kept the circuits.
+# bits of its counts are in one register, as the server does not know the names of others.
 #
 # On success `*job` is a handle to free with `qrace_job_free`; on failure it is null.
 qrace_provider_get_job <- function(provider, job_id) {
   qrace_check(.Call(C_qrace_provider_get_job, provider, job_id))
 }
 
-# Makes a provider of the server at `url`, such as `https://api.example.com` or
-# `http://localhost:8002`. `token` is the app token of an account on it, or null for a server
-# that asks for none. Nothing is sent yet.
+# Makes a provider of the cloud at `url`, such as `https://cloud.example.com/api/v1`. `token` is one
+# that its page Tokens gave. Nothing is sent yet.
 #
 # On success `*provider` is a handle to free with `qrace_provider_free`; on failure it is null.
 qrace_provider_new <- function(url, token) {
   qrace_check(.Call(C_qrace_provider_new, url, token))
 }
 
-# Makes a provider of the backend at `url`, such as `http://192.168.1.20:8010`, with no frontend
-# in between. The admin of the backend must have registered the public key of `client`; `key_file`
+# Makes a provider of the runner at `url`, such as `http://192.168.1.20:8010`, with no cloud in
+# between. The admin of the runner must have registered the public key of `client`; `key_file`
 # is the path of the PEM file of its private key: RSA, of 3072 to 4096 bits, without a password,
 # that not every user of this computer can read. The key signs each request and is never sent.
 # Nothing is sent yet.

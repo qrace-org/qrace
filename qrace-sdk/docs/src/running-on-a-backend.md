@@ -19,7 +19,7 @@ In Rust:
 use qrace::{Provider, QuantumCircuit, RunOptions, TranspileOptions, transpile};
 
 fn main() -> qrace::Result<()> {
-    let provider = Provider::new("http://localhost:8002", Some("my-app-token"))?;
+    let provider = Provider::new("http://localhost:8012/api/v1", "my-token")?;
     let backend = provider.get_backend("sim_2q")?;
 
     let mut circuit = QuantumCircuit::new(2, 0)?;
@@ -45,7 +45,7 @@ circuit.h(0)
 circuit.cx(0, 1)
 circuit.measure_all()
 
-backend = Provider("http://localhost:8002", "my-app-token").get_backend("sim_2q")
+backend = Provider("http://localhost:8012/api/v1", "my-token").get_backend("sim_2q")
 fitted = transpile(circuit, backend.target())
 
 job = backend.run(fitted.circuit, shots=1000)
@@ -62,7 +62,7 @@ circuit.h(0);
 circuit.cx(0, 1);
 circuit.measureAll();
 
-const backend = await new Provider('http://localhost:8002', 'my-app-token').getBackend('sim_2q');
+const backend = await new Provider('http://localhost:8012/api/v1', 'my-token').getBackend('sim_2q');
 const fitted = await transpile(circuit, await backend.target());
 
 const job = await backend.run(fitted.circuit, { shots: 1000 });
@@ -76,7 +76,7 @@ import qrace.*;
 
 public class Bell {
     public static void main(String[] args) throws InterruptedException {
-        try (Provider provider = new Provider("http://localhost:8002", "my-app-token");
+        try (Provider provider = new Provider("http://localhost:8012/api/v1", "my-token");
                 Backend backend = provider.getBackend("sim_2q");
                 QuantumCircuit circuit = new QuantumCircuit(2)) {
             circuit.h(0);
@@ -97,7 +97,7 @@ In C#:
 ```csharp,ignore
 using Qrace;
 
-using var provider = new Provider("http://localhost:8002", "my-app-token");
+using var provider = new Provider("http://localhost:8012/api/v1", "my-token");
 using var backend = provider.GetBackend("sim_2q");
 
 using var circuit = new QuantumCircuit(2);
@@ -127,7 +127,7 @@ int main() {
     circuit.cx(0, 1);
     circuit.measure({0, 1}, {0, 1});
 
-    const qrace::Provider provider("http://localhost:8002", "my-app-token");
+    const qrace::Provider provider("http://localhost:8012/api/v1", "my-token");
     const auto backend = provider.get_backend("sim_2q");
     const auto fitted = qrace::transpile(circuit, backend.target());
 
@@ -160,7 +160,7 @@ func main() {
 	circuit.CX(0, 1)
 	circuit.Measure([]int{0, 1}, []int{0, 1})
 
-	provider := must(qrace.NewProvider("http://localhost:8002", "my-app-token"))
+	provider := must(qrace.NewProvider("http://localhost:8012/api/v1", "my-token"))
 	backend := must(provider.GetBackend("sim_2q"))
 	fitted := must(qrace.Transpile(ctx, circuit, must(backend.Target()), nil))
 
@@ -184,7 +184,7 @@ library(qrace)
 
 circuit <- quantum_circuit(2, 2)$h(0)$cx(0, 1)$measure(c(0, 1), c(0, 1))
 
-backend <- provider("http://localhost:8002", "my-app-token")$get_backend("sim_2q")
+backend <- provider("http://localhost:8012/api/v1", "my-token")$get_backend("sim_2q")
 fitted <- transpile(circuit, backend$target())
 
 job <- backend$run(fitted$circuit, shots = 1000)
@@ -196,7 +196,7 @@ In Swift:
 ```swift,ignore
 import Qrace
 
-let provider = try Provider(url: "http://localhost:8002", token: "my-app-token")
+let provider = try Provider(url: "http://localhost:8012/api/v1", token: "my-token")
 let backend = try await provider.getBackend("sim_2q")
 
 var circuit = try QuantumCircuit(2)
@@ -217,7 +217,7 @@ require 'qrace'
 circuit = Qrace::QuantumCircuit.new(2, 2)
 circuit.h(0).cx(0, 1).measure([0, 1], [0, 1])
 
-provider = Qrace::Provider.new('http://localhost:8002', token: 'my-app-token')
+provider = Qrace::Provider.new('http://localhost:8012/api/v1', token: 'my-token')
 backend = provider.get_backend('sim_2q')
 fitted = Qrace.transpile(circuit, backend.target)
 
@@ -231,7 +231,7 @@ In Dart:
 import 'package:qrace/qrace.dart';
 
 Future<void> main() async {
-  final provider = Provider('http://localhost:8002', token: 'my-app-token');
+  final provider = Provider('http://localhost:8012/api/v1', token: 'my-token');
   final backend = await provider.getBackend('sim_2q');
 
   final circuit = QuantumCircuit(2)

@@ -370,11 +370,12 @@ private:
 /// A server that runs circuits on quantum computers.
 class Provider {
 public:
-    /// Reaches the server at `url`, with the token it asks for, if it asks for one. Nothing is sent yet.
-    explicit Provider(const std::string& url, const std::optional<std::string>& token = std::nullopt)
+    /// Reaches the cloud at `url`, such as `https://cloud.example.com/api/v1`, with a token that its page Tokens gave.
+    /// Nothing is sent yet.
+    Provider(const std::string& url, const std::string& token)
         : handle_(generated::provider_new(url, token)) {}
 
-    /// Reaches the backend at `url` itself, with no frontend in between. Its admin registered this program's public
+    /// Reaches the runner at `url` itself, with no cloud in between. Its admin registered this program's public
     /// key under the name `client`. `key_file` is the PEM file of the private key, which signs each request and is
     /// never sent. Nothing is sent yet.
     static Provider with_key(
@@ -382,7 +383,7 @@ public:
         return Provider(generated::provider_new_with_key(url, client, key_file.string()));
     }
 
-    /// Gives the same backend for one of the client's own users, whose jobs no other user sees.
+    /// Gives the same runner for one of the client's own users, whose jobs no other user sees.
     Provider for_user(const std::string& user) const {
         return Provider(generated::provider_get_for_user(handle_, user));
     }

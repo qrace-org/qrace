@@ -27,12 +27,12 @@ module Qrace
 
   # A server that runs circuits on quantum computers.
   class Provider
-    # Reaches the server at `url`, with the `token` it asks for, if it asks for one.
-    def initialize(url, token: nil)
+    # Reaches the cloud at `url`, such as `https://cloud.example.com/api/v1`, with a `token` that its page Tokens gave.
+    def initialize(url, token:)
       @handle = QraceLayer.provider_new(url, token)
     end
 
-    # Reaches the backend at `url` itself, with no frontend in between. Its admin registered this program's public key
+    # Reaches the runner at `url` itself, with no cloud in between. Its admin registered this program's public key
     # under the name `client`. `key_file` is the PEM file of the private key, which signs each request and is never sent.
     def self.with_key(url, client:, key_file:)
       wrap(QraceLayer.provider_new_with_key(url, client, key_file.to_s))
@@ -43,7 +43,7 @@ module Qrace
       allocate.tap { |provider| provider.instance_variable_set(:@handle, handle) }
     end
 
-    # Gives the same backend for one of the client's own users, whose jobs no other user sees.
+    # Gives the same runner for one of the client's own users, whose jobs no other user sees.
     def for_user(user) = Provider.wrap(QraceLayer.provider_get_for_user(@handle, user))
 
     # Lists the quantum computers of the server.

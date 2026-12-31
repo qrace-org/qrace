@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! A stand-in for a server and the backend beside it.
+//! A stand-in for a cloud or a runner.
 
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -21,7 +21,7 @@ use std::thread;
 /// A request that a stand-in was sent.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Request {
-    /// The method and the path: `GET /devices/`.
+    /// The method and the path: `GET /devices?skip=0&limit=200`.
     pub line: String,
     pub authorization: String,
     /// The headers that a client's key signs a request with, by their names.

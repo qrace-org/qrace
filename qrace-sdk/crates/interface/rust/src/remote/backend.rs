@@ -15,12 +15,13 @@
 use qrace_control::{Error, ErrorKind, Result};
 
 use crate::circuit::QuantumCircuit;
-use crate::evaluator::Register;
 use crate::remote::connection::Connection;
-use crate::remote::job::{Job, get_jobs_path};
+use crate::remote::job::{JOBS_PATH, Job, get_jobs_path};
 use crate::remote::key::get_random_uuid;
 use crate::remote::measurement::{MeasLevel, MeasReturnType};
-use crate::remote::messages::{Calibration, CreatedJob, Device, JobCircuit, JobParams, NewJob};
+use crate::remote::messages::{
+    Calibration, CreatedJob, Device, JobCircuit, JobFile, JobParams, NewJob,
+};
 use crate::transpiler::{MAX_TARGET_QUBITS, Target};
 
 const DEFAULT_SHOTS: u64 = 1024;
@@ -134,34 +135,44 @@ impl Backend {
             meas_level: options.meas_level as u8,
             meas_return: meas_return.get_name(),
         };
-        let job = self.make_job(cregs)?;
-        job.upload(params)?;
-        Ok(job)
+        let job = match self.connection.is_to_runner() {
+            true => self.send_to_runner(params)?,
+            false => self.send_to_cloud(params)?,
+        };
+        Ok(job.with_cregs(cregs))
     }
 
-    /// A job that is yet to be uploaded. A frontend gives it an id and a token to send it with;
-    /// a backend takes the id it is given.
-    fn make_job(&self, cregs: Vec<Vec<Register>>) -> Result<Job> {
-        let connection = self.connection.clone();
-        if self.connection.is_to_backend() {
-            let path = get_jobs_path(&self.name);
-            let job = Job::at_backend(get_random_uuid()?, path, connection);
-            return Ok(job.with_cregs(cregs));
-        }
-        let created = self.create_job()?;
-        Ok(Job::at_frontend(created, connection).with_cregs(cregs))
+    /// Sends a runner a job, which takes the id it is given.
+    fn send_to_runner(&self, params: JobParams) -> Result<Job> {
+        let path = get_jobs_path(&self.name);
+        let job = Job::new(get_random_uuid()?, path.clone(), self.connection.clone());
+        let file = JobFile {
+            job_id: job.job_id(),
+            params,
+        };
+        let sent = self.connection.upload(&path, &file);
+        check_sent(job, sent)
     }
 
-    /// Asks a frontend for a job.
-    fn create_job(&self) -> Result<CreatedJob> {
+    /// Asks a cloud for a job, and sends its circuits to the address that it gives.
+    fn send_to_cloud(&self, params: JobParams) -> Result<Job> {
         let calibration = self.get_calibration()?;
         let calibration_date = calibration.and_then(|found| found.last_calibrated);
-        let message = NewJob {
+        let new = NewJob {
             device: &self.name,
             calibration_date: calibration_date.as_deref(),
         };
         let action = "the server did not take the job";
-        self.connection.post("/jobs/", &message, action)
+        let created: CreatedJob = self.connection.post(JOBS_PATH, &new, action)?;
+        let file = JobFile {
+            job_id: &created.job_id,
+            params,
+        };
+        let (address, token) = (&created.upload_url, &created.access_token);
+        let sent = self.connection.upload_to(address, token, &file);
+        let path = JOBS_PATH.to_owned();
+        let job = Job::new(created.job_id, path, self.connection.clone());
+        check_sent(job, sent)
     }
 
     /// The latest calibration, or `None` if the backend has not been calibrated yet.
@@ -169,7 +180,7 @@ impl Backend {
         if !self.device.characterized {
             return Ok(None);
         }
-        let path = match self.connection.is_to_backend() {
+        let path = match self.connection.is_to_runner() {
             true => format!("/{}/dynamic-properties", self.name),
             false => format!("/calibrations/{}", self.name),
         };
@@ -177,6 +188,18 @@ impl Backend {
         let calibration = self.connection.get(&path, action)?;
         Ok(Some(calibration))
     }
+}
+
+/// The job, if its circuits were sent. If not, the server is to forget it, as it would wait for
+/// them for good.
+fn check_sent(job: Job, sent: Result<()>) -> Result<Job> {
+    if let Err(error) = sent {
+        // What went wrong with sending them is what the caller needs to know, and not whether
+        // the deletion does.
+        let _ = job.delete();
+        return Err(error);
+    }
+    Ok(job)
 }
 
 fn get_job_circuit(circuit: &QuantumCircuit, index: usize) -> Result<JobCircuit> {

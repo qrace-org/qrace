@@ -12,15 +12,15 @@
 
 //! Sends circuits to quantum computers as jobs, and reads what they measured.
 //!
-//! A [`Provider`] is a server that knows some quantum computers: tergite-frontend's API, or a
-//! backend itself, asked with a key. Each of them is a [`Backend`], which runs circuits as a
-//! [`Job`]. The server may be anywhere: on the internet, on the network of a lab, or on this
+//! A [`Provider`] is a server that knows some quantum computers: a `qrace-cloud`, or a
+//! `qrace-runner` itself, asked with a key. Each of them is a [`Backend`], which runs circuits as
+//! a [`Job`]. The server may be anywhere: on the internet, on the network of a lab, or on this
 //! computer.
 //!
 //! ```no_run
 //! use qrace::{Provider, QuantumCircuit, RunOptions};
 //!
-//! let provider = Provider::new("http://localhost:8002", Some("my-app-token"))?;
+//! let provider = Provider::new("http://localhost:8012/api/v1", "my-token")?;
 //! let backend = provider.get_backend("sim_2q")?;
 //!
 //! let mut circuit = QuantumCircuit::new(1, 0)?;

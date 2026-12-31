@@ -28,7 +28,7 @@ fn get_points<const COUNT: usize>(real_parts: [f64; COUNT], clbit: u32) -> [Comp
 
 /// Runs a circuit of two bits twice.
 fn run(meas_level: MeasLevel, meas_return: Option<MeasReturnType>) -> Job {
-    let provider = Provider::new(&qrace_sdk_stand_in::start().unwrap(), Some("app-token")).unwrap();
+    let provider = Provider::new(&qrace_sdk_stand_in::start().unwrap(), "app-token").unwrap();
     let mut circuit = QuantumCircuit::new(2, 0).unwrap();
     circuit.measure_all().unwrap();
     let options = RunOptions {
@@ -80,7 +80,7 @@ fn the_signal_comes_bit_by_bit_for_each_nanosecond() {
 
 #[test]
 fn the_signal_of_each_shot_is_refused_before_a_job_is_made() {
-    let provider = Provider::new(&qrace_sdk_stand_in::start().unwrap(), Some("app-token")).unwrap();
+    let provider = Provider::new(&qrace_sdk_stand_in::start().unwrap(), "app-token").unwrap();
     let options = RunOptions {
         meas_level: MeasLevel::Raw,
         meas_return: Some(MeasReturnType::Single),

@@ -28,20 +28,15 @@ public final class Provider implements AutoCloseable {
 
     private final QraceProvider handle;
 
-    /** Makes a provider of a server that has no accounts. Nothing is sent yet. */
-    public Provider(String url) {
-        this(url, null);
-    }
-
     /**
-     * Makes a provider of the server at an address. Nothing is sent yet.
+     * Makes a provider of the cloud at an address. Nothing is sent yet.
      *
-     * @param url Where the server is, on the internet, on a network or on this computer.
-     * @param token The app token of an account on it, or null for a server without accounts.
+     * @param url Where the cloud is, on the internet, on a network or on this computer.
+     * @param token One that its page Tokens gave.
      */
     public Provider(String url, String token) {
         String checkedUrl = Arguments.checkText(url, "url");
-        String checkedToken = token == null ? null : Arguments.checkText(token, "token");
+        String checkedToken = Arguments.checkText(token, "token");
         handle = QraceApi.providerNew(checkedUrl, checkedToken);
     }
 
@@ -50,9 +45,9 @@ public final class Provider implements AutoCloseable {
     }
 
     /**
-     * Makes a provider of a backend itself, with no frontend in between. Nothing is sent yet.
+     * Makes a provider of a runner itself, with no cloud in between. Nothing is sent yet.
      *
-     * @param url Where the backend is.
+     * @param url Where the runner is.
      * @param client The name that its admin registered this program's public key under.
      * @param keyFile The PEM file of its private key, which signs each request and is never sent.
      */
@@ -62,7 +57,7 @@ public final class Provider implements AutoCloseable {
         return new Provider(QraceApi.providerNewWithKey(checkedUrl, checkedClient, keyFile.toString()));
     }
 
-    /** Gives the same backend for one of the client's own users, whose jobs no other user sees. */
+    /** Gives the same runner for one of the client's own users, whose jobs no other user sees. */
     public Provider forUser(String user) {
         return new Provider(QraceApi.providerGetForUser(getHandle(), Arguments.checkText(user, "user")));
     }

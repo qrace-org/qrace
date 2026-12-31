@@ -273,7 +273,7 @@ public sealed class ProviderTests(StandIn standIn) : IClassFixture<StandIn>, IDi
         AssertRefused(ErrorKind.InvalidInput, "the token is not valid", () => unknown.Backends());
 
         // Nothing listens on port 1.
-        using var unreachable = new Provider("http://127.0.0.1:1");
+        using var unreachable = new Provider("http://127.0.0.1:1", AppToken);
         AssertRefused(ErrorKind.ConnectionError, "", () => unreachable.Backends());
     }
 
@@ -305,9 +305,9 @@ public sealed class ProviderTests(StandIn standIn) : IClassFixture<StandIn>, IDi
     [Fact]
     public void A_client_with_a_key_sends_jobs_for_its_users()
     {
-        using var backendItself = Provider.WithKey(standIn.Url, "lab", StandIn.ClientKey);
-        using var ofAda = backendItself.ForUser("ada");
-        using var ofBob = backendItself.ForUser("bob");
+        using var runner = Provider.WithKey(standIn.Url, "lab", StandIn.ClientKey);
+        using var ofAda = runner.ForUser("ada");
+        using var ofBob = runner.ForUser("bob");
         using var backend = ofAda.GetBackend("sim_3q");
         using var circuit = Circuits.NewBellPair();
 

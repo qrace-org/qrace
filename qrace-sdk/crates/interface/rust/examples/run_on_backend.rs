@@ -12,11 +12,11 @@
 
 //! Runs a Bell pair on a quantum computer, or on a backend that simulates one.
 //!
-//! The server and the token are read from the environment:
+//! The cloud and the token are read from the environment:
 //!
-//! `QRACE_URL=http://localhost:8002 QRACE_TOKEN=... cargo run -p qrace-sdk --example run_on_backend sim_2q`
+//! `QRACE_URL=https://cloud.example.com/api/v1 QRACE_TOKEN=... cargo run -p qrace --example run_on_backend sim_2q`
 //!
-//! With `QRACE_CLIENT` and `QRACE_KEY`, the URL is that of a backend itself, which knows
+//! With `QRACE_CLIENT` and `QRACE_KEY`, the URL is that of a runner itself, which knows
 //! the client of that name by the public key of the one in that file:
 //!
 //! `QRACE_URL=http://localhost:8010 QRACE_CLIENT=lab QRACE_KEY=lab.key cargo run ...`
@@ -26,7 +26,7 @@ use std::env;
 use qrace::{Error, ErrorKind, Provider, QuantumCircuit, Result, RunOptions};
 use qrace::{TranspileOptions, transpile};
 
-const DEFAULT_URL: &str = "http://localhost:8002";
+const DEFAULT_URL: &str = "http://localhost:8012/api/v1";
 const DEFAULT_BACKEND: &str = "sim_2q";
 
 fn main() -> Result<()> {
@@ -64,6 +64,6 @@ fn get_provider() -> Result<Provider> {
         let key_file = env::var("QRACE_KEY").unwrap_or_default();
         return Provider::with_key(&url, &client, key_file);
     }
-    let token = env::var("QRACE_TOKEN").ok();
-    Provider::new(&url, token.as_deref())
+    let token = env::var("QRACE_TOKEN").unwrap_or_default();
+    Provider::new(&url, &token)
 }

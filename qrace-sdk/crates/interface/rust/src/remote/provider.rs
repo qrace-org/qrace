@@ -18,36 +18,31 @@ use qrace_control::{Error, ErrorKind, Result};
 
 use crate::remote::backend::Backend;
 use crate::remote::connection::{Account, Connection};
-use crate::remote::job::{Job, check_job_id, get_jobs_path};
+use crate::remote::job::{JOBS_PATH, Job, check_job_id, get_jobs_path};
 use crate::remote::key::ClientKey;
-use crate::remote::messages::{Device, DeviceList};
+use crate::remote::messages::Device;
 
 const LISTING: &str = "the backends could not be listed";
 
-/// A server that knows some quantum computers: tergite-frontend's API, or a backend itself.
+/// A server that knows some quantum computers: a `qrace-cloud`, or a `qrace-runner` itself.
 #[derive(Debug, Clone)]
 pub struct Provider {
     connection: Connection,
 }
 
 impl Provider {
-    /// The server at a URL, such as `https://api.example.com` or `http://localhost:8002`.
+    /// The cloud at a URL, such as `https://cloud.example.com/api/v1`.
     ///
-    /// The token is the app token that the server's dashboard gave, or `None` for a server that
-    /// asks for none. It is sent with every request, so a server that is not on this computer
-    /// should have a URL that starts with `https`. Nothing is sent yet.
-    pub fn new(url: &str, token: Option<&str>) -> Result<Self> {
-        let account = match token {
-            Some(token) => Account::Token(token.to_owned()),
-            None => Account::Anyone,
-        };
-        let connection = Connection::new(url, account)?;
+    /// The token is one that its page Tokens gave. It is sent with every request, so a cloud that
+    /// is not on this computer should have a URL that starts with `https`. Nothing is sent yet.
+    pub fn new(url: &str, token: &str) -> Result<Self> {
+        let connection = Connection::new(url, Account::Token(token.to_owned()))?;
         Ok(Self { connection })
     }
 
-    /// The backend at a URL, such as `http://192.168.1.20:8010`, with no frontend in between.
+    /// The runner at a URL, such as `http://192.168.1.20:8010`, with no cloud in between.
     ///
-    /// The backend's admin must have registered the public key of `client`, and `key_file` is the
+    /// The runner's admin must have registered the public key of `client`, and `key_file` is the
     /// PEM file of its private key: RSA, of 3072 to 4096 bits, without a password, that not every
     /// user of this computer can read. The key stays in this program, which signs each request with
     /// it. Nothing is sent yet.
@@ -57,8 +52,8 @@ impl Provider {
         Ok(Self { connection })
     }
 
-    /// The same backend, asked for one of the client's own users: the jobs that it sends and finds
-    /// are that user's alone. It is for a program that sends jobs for others, as a frontend does.
+    /// The same runner, asked for one of the client's own users: the jobs that it sends and finds
+    /// are that user's alone. It is for a program that sends jobs for others, as a server does.
     pub fn for_user(&self, user: &str) -> Result<Self> {
         let Account::Key(key) = self.connection.account() else {
             let message = "only a provider with a key can send jobs for its users";
@@ -76,9 +71,9 @@ impl Provider {
 
     /// The quantum computers the server knows, those that are offline too.
     pub fn backends(&self) -> Result<Vec<Backend>> {
-        let devices = match self.connection.is_to_backend() {
-            true => self.get_devices_of_backend()?,
-            false => self.get_devices_of_frontend()?,
+        let devices = match self.connection.is_to_runner() {
+            true => self.get_devices_of_runner()?,
+            false => self.connection.get_list("/devices", LISTING)?,
         };
         let mut backends = Vec::new();
         for device in devices {
@@ -103,23 +98,19 @@ impl Provider {
 
     /// A job that was sent before, by its id, from this program or another.
     ///
-    /// The bits of its counts are in one register, unless the server has kept the circuits.
+    /// The bits of its counts are in one register, as the server does not know the names of others.
     pub fn job(&self, job_id: &str) -> Result<Job> {
         check_job_id(job_id)?;
-        if self.connection.is_to_backend() {
-            return self.find_job_at_backend(job_id);
+        if self.connection.is_to_runner() {
+            return self.find_job_at_runner(job_id);
         }
-        Job::found_at_frontend(job_id.to_owned(), self.connection.clone()).check_known()
+        let path = JOBS_PATH.to_owned();
+        Job::new(job_id.to_owned(), path, self.connection.clone()).check_known()
     }
 
-    fn get_devices_of_frontend(&self) -> Result<Vec<Device>> {
-        let devices: DeviceList = self.connection.get("/devices/", LISTING)?;
-        Ok(devices.data)
-    }
-
-    /// The devices of a backend, which gives their names first. One that has not told what it is
+    /// The devices of a runner, which gives their names first. One that has not told what it is
     /// yet is left out.
-    fn get_devices_of_backend(&self) -> Result<Vec<Device>> {
+    fn get_devices_of_runner(&self) -> Result<Vec<Device>> {
         let mut devices = Vec::new();
         for name in self.get_device_names()? {
             let path = format!("/{name}/static-properties");
@@ -140,13 +131,13 @@ impl Provider {
         Ok(names)
     }
 
-    /// The job, at whichever of the backend's devices knows it. One that cannot be asked matters
+    /// The job, at whichever of the runner's devices knows it. One that cannot be asked matters
     /// only if no other has the job.
-    fn find_job_at_backend(&self, job_id: &str) -> Result<Job> {
+    fn find_job_at_runner(&self, job_id: &str) -> Result<Job> {
         let mut failure = None;
         for name in self.get_device_names()? {
             let path = get_jobs_path(&name);
-            let job = Job::at_backend(job_id.to_owned(), path, self.connection.clone());
+            let job = Job::new(job_id.to_owned(), path, self.connection.clone());
             match job.check_known() {
                 Ok(job) => return Ok(job),
                 Err(error) if error.kind == ErrorKind::InvalidInput => {}

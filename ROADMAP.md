@@ -52,7 +52,7 @@ it. How the parts work today is in the design of each: [SDK](./qrace-sdk/docs/sr
 - An SVG drawing with a colour for each kind of gate, folded to the width of a page.
 - Several runs side by side in one histogram, and probabilities in place of counts.
 - Julia, MATLAB, PHP, Perl, Fortran and OCaml, each when someone needs it.
-- Simulators on a GPU and by tensor networks, error mitigation, QIR, and the servers of others than tergite.
+- Simulators on a GPU and by tensor networks, error mitigation, QIR, and the servers of others.
 
 ### The control library and the twin
 

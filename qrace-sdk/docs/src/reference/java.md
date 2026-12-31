@@ -282,7 +282,7 @@ The circuit is the one that ran, that of `Transpiler.transpile`.
 A [backend](provider.md) is a quantum computer that takes circuits as jobs, through a server at any address:
 
 ```java,ignore
-try (Provider provider = new Provider("http://localhost:8002", "my-app-token");
+try (Provider provider = new Provider("http://localhost:8012/api/v1", "my-token");
         Backend backend = provider.getBackend("sim_2q");
         Target target = backend.target();
         FittedCircuit fitted = Transpiler.transpile(circuit, target);
@@ -293,9 +293,9 @@ try (Provider provider = new Provider("http://localhost:8002", "my-app-token");
 
 | | |
 |---|---|
-| `new Provider(url, token)` | The server, and the app token of an account on it |
-| `Provider.withKey(url, client, keyFile)` | [A backend itself](provider.md#straight-to-a-backend), with a private key it knows the public one of |
-| `provider.forUser(user)` | The same backend for one of your own users |
+| `new Provider(url, token)` | The cloud, and a token from its page Tokens |
+| `Provider.withKey(url, client, keyFile)` | [A runner itself](provider.md#straight-to-a-runner), with a private key it knows the public one of |
+| `provider.forUser(user)` | The same runner for one of your own users |
 | `provider.backends()`, `provider.getBackend(name)` | The backends it knows, or the one of a name |
 | `provider.job(jobId)` | A job that was sent before |
 | `backend.name()`, `version()`, `description()`, `numQubits()`, `isOnline()`, `isSimulator()` | What the server said of it |

@@ -103,20 +103,20 @@ public struct Provider: @unchecked Sendable {
     // Several tasks may use it at once, as the library never changes it.
     private let handle: QraceLayer.Provider
 
-    /// Makes a provider of the server at an address: on the internet, on a network or on this computer. Nothing is
+    /// Makes a provider of the cloud at an address: on the internet, on a network or on this computer. Nothing is
     /// sent yet.
     ///
     /// - Parameters:
-    ///   - url: Where the server is.
-    ///   - token: The app token of an account on it, left out for a server without accounts.
-    public init(url: String, token: String? = nil) throws {
+    ///   - url: Where the cloud is.
+    ///   - token: One that its page Tokens gave.
+    public init(url: String, token: String) throws {
         handle = try QraceLayer.providerNew(url: url, token: token)
     }
 
-    /// Makes a provider of a backend itself, with no frontend in between. Nothing is sent yet.
+    /// Makes a provider of a runner itself, with no cloud in between. Nothing is sent yet.
     ///
     /// - Parameters:
-    ///   - url: Where the backend is.
+    ///   - url: Where the runner is.
     ///   - client: The name that its admin registered this program's public key under.
     ///   - keyFile: The path of the PEM file of its private key, which signs each request and is never sent.
     public init(url: String, client: String, keyFile: String) throws {
@@ -127,7 +127,7 @@ public struct Provider: @unchecked Sendable {
         self.handle = handle
     }
 
-    /// Gives the same backend for one of the client's own users, whose jobs no other user sees.
+    /// Gives the same runner for one of the client's own users, whose jobs no other user sees.
     public func forUser(_ user: String) throws -> Provider {
         Provider(handle: try QraceLayer.providerGetForUser(provider: handle, user: user))
     }

@@ -233,9 +233,9 @@ reads both libraries.
 | `qrace_measured_bits_new(&measured)`, `qrace_measured_bits_free(measured)` | What a device measured, with no bit in it yet. |
 | `qrace_measured_bits_set(measured, name, values, value_count)` | What a bit was measured as, by its name, `c[0]`: a 0 or a 1 for every shot. |
 | `qrace_get_counts_of_shots(circuit, measured, &counts)` | The [counts](../running-on-hardware.md) of what a device measured, as a `QraceCounts`. `circuit` is the one that ran. |
-| `qrace_provider_new(url, token, &provider)`, `qrace_provider_free(provider)` | The [server](./provider.md#the-server) at a URL. `token` may be null. Nothing is sent yet. |
-| `qrace_provider_new_with_key(url, client, key_file, &provider)` | A [backend itself](./provider.md#straight-to-a-backend), with the file of a private key it knows the public one of. |
-| `qrace_provider_get_for_user(provider, user, &user_provider)` | The same backend for one of the client's own users. |
+| `qrace_provider_new(url, token, &provider)`, `qrace_provider_free(provider)` | The [cloud](./provider.md#the-cloud) at a URL, and a token from its page Tokens. Nothing is sent yet. |
+| `qrace_provider_new_with_key(url, client, key_file, &provider)` | A [runner itself](./provider.md#straight-to-a-runner), with the file of a private key it knows the public one of. |
+| `qrace_provider_get_for_user(provider, user, &user_provider)` | The same runner for one of the client's own users. |
 | `qrace_provider_get_backends(provider, &backends)` | The [backends](./provider.md#backends) the server knows, as a `QraceBackends`. |
 | `qrace_backends_get_count(backends, &count)`, `qrace_backends_get_backend(backends, index, &backend)`, `qrace_backends_free(backends)` | How many they are, and each of them. |
 | `qrace_provider_get_backend(provider, name, &backend)` | The backend of a name. |

@@ -547,7 +547,7 @@ A [backend](provider.md) is a quantum computer that takes circuits as jobs, thro
 
 ```go,ignore
 ctx := context.Background()
-provider, err := qrace.NewProvider("http://localhost:8002", "my-app-token")
+provider, err := qrace.NewProvider("http://localhost:8012/api/v1", "my-token")
 if err != nil {
 	log.Fatal(err)
 }
@@ -580,9 +580,9 @@ fmt.Println(counts)
 
 | | |
 |---|---|
-| `NewProvider(url, token)` | The server, and the app token of an account on it, or `""` |
-| `NewProviderWithKey(url, client, keyFile)` | [A backend itself](provider.md#straight-to-a-backend), with a private key it knows the public one of |
-| `provider.ForUser(user)` | The same backend for one of your own users |
+| `NewProvider(url, token)` | The cloud, and a token from its page Tokens |
+| `NewProviderWithKey(url, client, keyFile)` | [A runner itself](provider.md#straight-to-a-runner), with a private key it knows the public one of |
+| `provider.ForUser(user)` | The same runner for one of your own users |
 | `provider.Backends()`, `provider.GetBackend(name)` | The backends it knows, or the one of a name |
 | `provider.Job(jobID)` | A job that was sent before |
 | `backend.Name`, `Version`, `Description`, `NumQubits`, `IsOnline`, `IsSimulator` | What the server said of it |

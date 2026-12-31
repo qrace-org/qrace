@@ -284,7 +284,7 @@ A [backend](provider.md) is a quantum computer that takes circuits as jobs, thro
 ```csharp,ignore
 using Qrace;
 
-using var provider = new Provider("http://localhost:8002", "my-app-token");
+using var provider = new Provider("http://localhost:8012/api/v1", "my-token");
 using var backend = provider.GetBackend("sim_2q");
 using var target = backend.Target();
 var fitted = Transpiler.Transpile(circuit, target);
@@ -297,9 +297,9 @@ foreach (var (bits, count) in job.Result().GetCounts())
 
 | | |
 |---|---|
-| `new Provider(url, token)` | The server, and the app token of an account on it |
-| `Provider.WithKey(url, client, keyFile)` | [A backend itself](provider.md#straight-to-a-backend), with a private key it knows the public one of |
-| `provider.ForUser(user)` | The same backend for one of your own users |
+| `new Provider(url, token)` | The cloud, and a token from its page Tokens |
+| `Provider.WithKey(url, client, keyFile)` | [A runner itself](provider.md#straight-to-a-runner), with a private key it knows the public one of |
+| `provider.ForUser(user)` | The same runner for one of your own users |
 | `provider.Backends()`, `provider.GetBackend(name)` | The backends it knows, or the one of a name |
 | `provider.Job(jobId)` | A job that was sent before |
 | `backend.Name`, `Version`, `Description`, `NumQubits`, `IsOnline`, `IsSimulator` | What the server said of it |

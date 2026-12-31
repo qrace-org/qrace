@@ -285,7 +285,7 @@ class ProviderTests {
                 QuantumCircuit circuit = Circuits.newBellPair();
                 Provider unknown = new Provider(standIn.url(), "another");
                 // Nothing listens on port 1.
-                Provider unreachable = new Provider("http://127.0.0.1:1")) {
+                Provider unreachable = new Provider("http://127.0.0.1:1", TOKEN)) {
             RunOptions tooMany = new RunOptions().withShots(1_000_001);
 
             assertRefused(ErrorKind.BACKEND_ERROR, "qubit 0 is not calibrated", failed::result);
@@ -318,9 +318,9 @@ class ProviderTests {
 
     @Test
     void a_client_with_a_key_sends_jobs_for_its_users() throws InterruptedException {
-        try (Provider backendItself = Provider.withKey(standIn.url(), "lab", StandIn.CLIENT_KEY);
-                Provider ofAda = backendItself.forUser("ada");
-                Provider ofBob = backendItself.forUser("bob");
+        try (Provider runner = Provider.withKey(standIn.url(), "lab", StandIn.CLIENT_KEY);
+                Provider ofAda = runner.forUser("ada");
+                Provider ofBob = runner.forUser("bob");
                 Backend backend = ofAda.getBackend("sim_3q");
                 QuantumCircuit circuit = Circuits.newBellPair();
                 Job job = backend.run(circuit, new RunOptions().withShots(10));

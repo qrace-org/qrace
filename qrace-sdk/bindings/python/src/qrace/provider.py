@@ -52,28 +52,30 @@ class MeasReturnType(str, enum.Enum):
 class Provider(Held[api.Provider]):
     """A server that knows some quantum computers."""
 
-    def __init__(self, url: str, token: str | None = None) -> None:
-        """Makes a provider of the server at an address: `Provider("http://localhost:8002", token)`. Nothing is sent yet.
+    def __init__(self, url: str, token: str) -> None:
+        """Makes a provider of the cloud at an address: `Provider("https://cloud.example.com/api/v1", token)`.
+
+        Nothing is sent yet.
 
         Args:
-            url: where the server is, on the internet, on a network or on this computer.
-            token: the app token of an account on it. A server without accounts needs none.
+            url: where the cloud is, on the internet, on a network or on this computer.
+            token: one that its page Tokens gave.
         """
         self._handle = api.provider_new(url, token)
 
     @classmethod
     def with_key(cls, url: str, client: str, key_file: str | os.PathLike[str]) -> Provider:
-        """Makes a provider of a backend itself, with no frontend in between. Nothing is sent yet.
+        """Makes a provider of a runner itself, with no cloud in between. Nothing is sent yet.
 
         Args:
-            url: where the backend is.
-            client: the name that the backend's admin registered this program's public key under.
+            url: where the runner is.
+            client: the name that the runner's admin registered this program's public key under.
             key_file: the PEM file of its private key, which signs each request and is never sent.
         """
         return cls._hold(api.provider_new_with_key(url, client, os.fspath(key_file)))
 
     def for_user(self, user: str) -> Provider:
-        """Gives the same backend for one of the client's own users, whose jobs no other user sees."""
+        """Gives the same runner for one of the client's own users, whose jobs no other user sees."""
         return Provider._hold(api.provider_get_for_user(self._handle, user))
 
     def backends(self) -> list[Backend]:

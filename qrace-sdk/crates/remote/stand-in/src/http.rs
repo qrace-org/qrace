@@ -26,6 +26,7 @@ pub(crate) enum Body {
 /// A request that was sent.
 pub(crate) struct Request {
     pub method: String,
+    /// Without what follows a `?`.
     pub path: String,
     pub authorization: String,
     /// The name and the user of a client that signed the request.
@@ -40,7 +41,8 @@ pub(crate) fn read_request(stream: &TcpStream) -> io::Result<Request> {
     reader.read_line(&mut first_line)?;
     let mut words = first_line.split_whitespace();
     let method = words.next().unwrap_or_default().to_owned();
-    let path = words.next().unwrap_or_default().to_owned();
+    let address = words.next().unwrap_or_default();
+    let path = address.split('?').next().unwrap_or_default().to_owned();
 
     let mut authorization = String::new();
     let mut client = String::new();

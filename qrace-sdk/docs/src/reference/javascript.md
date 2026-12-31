@@ -244,7 +244,7 @@ A [backend](provider.md) is a quantum computer that takes circuits as jobs, thro
 ```js,ignore
 import { Provider, transpile } from 'qrace';
 
-const backend = await new Provider('http://localhost:8002', 'my-app-token').getBackend('sim_2q');
+const backend = await new Provider('http://localhost:8012/api/v1', 'my-token').getBackend('sim_2q');
 const fitted = await transpile(circuit, await backend.target());
 const job = await backend.run(fitted.circuit, { shots: 1000 });
 console.log((await job.result()).getCounts());
@@ -252,9 +252,9 @@ console.log((await job.result()).getCounts());
 
 | | |
 |---|---|
-| `new Provider(url, token?)` | The server, and the app token of an account on it |
-| `Provider.withKey(url, client, keyFile)` | [A backend itself](provider.md#straight-to-a-backend), with a private key it knows the public one of |
-| `provider.forUser(user)` | The same backend for one of your own users |
+| `new Provider(url, token)` | The cloud, and a token from its page Tokens |
+| `Provider.withKey(url, client, keyFile)` | [A runner itself](provider.md#straight-to-a-runner), with a private key it knows the public one of |
+| `provider.forUser(user)` | The same runner for one of your own users |
 | `provider.backends()`, `provider.getBackend(name)` | The backends it knows, or the one of a name |
 | `provider.job(jobId)` | A job that was sent before |
 | `backend.name`, `version`, `description`, `numQubits`, `isOnline`, `isSimulator` | What the server said of it |

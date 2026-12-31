@@ -254,7 +254,7 @@ test('what goes wrong has a kind of its own', async () => {
   const unknown = new Provider(standIn.url, 'another').backends();
   await assert.rejects(unknown, isRefusal('invalid input', /the token is not valid/));
   // Nothing listens on port 1.
-  const unreachable = new Provider('http://127.0.0.1:1').backends();
+  const unreachable = new Provider('http://127.0.0.1:1', TOKEN).backends();
   await assert.rejects(unreachable, isRefusal('connection error', /./));
 });
 
@@ -277,14 +277,14 @@ function isRefusal(kind: ErrorKind, message: RegExp): (error: unknown) => boolea
 }
 
 test('a client with a key sends jobs for its users', async () => {
-  const backendItself = Provider.withKey(standIn.url, 'lab', CLIENT_KEY);
-  const ofAda = backendItself.forUser('ada');
+  const runner = Provider.withKey(standIn.url, 'lab', CLIENT_KEY);
+  const ofAda = runner.forUser('ada');
 
   const job = await (await ofAda.getBackend('sim_3q')).run(newBellPair(), { shots: 10 });
 
   const found = await ofAda.job(job.jobId);
   assert.deepEqual((await found.result()).getCounts(), newCounts(5));
-  await assert.rejects(backendItself.forUser('bob').job(job.jobId), QraceError);
+  await assert.rejects(runner.forUser('bob').job(job.jobId), QraceError);
 });
 
 test('a key that cannot be read is refused', () => {

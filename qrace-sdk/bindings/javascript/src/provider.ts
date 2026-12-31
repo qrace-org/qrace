@@ -114,10 +114,10 @@ export class Provider {
   readonly #handle: QraceProvider;
 
   /**
-   * The server at `url`, on the internet, on a network or on this computer. `token` is the app
-   * token of an account on it; a server without accounts needs none. Nothing is sent yet.
+   * The cloud at `url`, on the internet, on a network or on this computer. `token` is one that its
+   * page Tokens gave. Nothing is sent yet.
    */
-  constructor(url: string, token?: string);
+  constructor(url: string, token: string);
   /** @internal */
   constructor(handle: QraceProvider);
   constructor(urlOrHandle: string | QraceProvider, token?: string) {
@@ -125,14 +125,11 @@ export class Provider {
       this.#handle = urlOrHandle;
       return;
     }
-    this.#handle = native.providerNew(
-      checkText(urlOrHandle, 'url'),
-      token === undefined ? null : checkText(token, 'token'),
-    );
+    this.#handle = native.providerNew(checkText(urlOrHandle, 'url'), checkText(token, 'token'));
   }
 
   /**
-   * The backend at `url` itself, with no frontend in between. Its admin registered this program's
+   * The runner at `url` itself, with no cloud in between. Its admin registered this program's
    * public key under the name `client`. `keyFile` is the PEM file of the private key, which signs
    * each request and is never sent. Nothing is sent yet.
    */
@@ -146,7 +143,7 @@ export class Provider {
     );
   }
 
-  /** The same backend for one of the client's own users, whose jobs no other user sees. */
+  /** The same runner for one of the client's own users, whose jobs no other user sees. */
   forUser(user: string): Provider {
     return new Provider(native.providerGetForUser(this.#openHandle, checkText(user, 'user')));
   }

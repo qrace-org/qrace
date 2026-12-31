@@ -45,13 +45,13 @@ test("The backends are listed with what they are", {
 })
 
 test("A client with a key sends jobs for its users", {
-  backend_itself <- provider_with_key(stand_in$url, "lab", "../../../crates/remote/stand-in/client_key.pem")
-  of_ada <- backend_itself$for_user("ada")
+  runner <- provider_with_key(stand_in$url, "lab", "../../../crates/remote/stand-in/client_key.pem")
+  of_ada <- runner$for_user("ada")
 
   job <- of_ada$get_backend("sim_3q")$run(make_bell_pair(), shots = 10)
 
   stopifnot(identical(of_ada$job(job$job_id)$result()$get_counts(), c("00" = 5, "11" = 5)))
-  get_error(backend_itself$for_user("bob")$job(job$job_id), job$job_id)
+  get_error(runner$for_user("bob")$job(job$job_id), job$job_id)
   get_error(provider_with_key(stand_in$url, "lab", "missing.key"), "missing.key")
 })
 
@@ -194,7 +194,7 @@ test("What the server refuses is an error of its kind", {
   refused(server$job("failed-job")$result(), "backend_error", "qubit 0 is not calibrated")
   refused(backend$run(make_bell_pair(), shots = 1000001), "invalid_input", "at most 1000000 shots")
   refused(provider(stand_in$url, "another")$backends(), "invalid_input", "the token is not valid")
-  refused(provider("http://127.0.0.1:1")$backends(), "connection_error", "")
+  refused(provider("http://127.0.0.1:1", "app-token")$backends(), "connection_error", "")
 })
 
 test("A backend that is closed is refused", {

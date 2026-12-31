@@ -211,7 +211,7 @@ The circuit is the one that ran, that of `transpile`.
 A [backend](provider.md) is a quantum computer that takes circuits as jobs, through a server at any address:
 
 ```ruby,ignore
-provider = Qrace::Provider.new('http://localhost:8002', token: 'my-app-token')
+provider = Qrace::Provider.new('http://localhost:8012/api/v1', token: 'my-token')
 backend = provider.get_backend('sim_2q')
 job = backend.run(Qrace.transpile(circuit, backend.target).circuit, shots: 1000)
 puts job.result.get_counts
@@ -219,9 +219,9 @@ puts job.result.get_counts
 
 | | |
 |---|---|
-| `Qrace::Provider.new(url, token: nil)` | The server, and the app token of an account on it |
-| `Qrace::Provider.with_key(url, client:, key_file:)` | [A backend itself](provider.md#straight-to-a-backend), with a private key it knows the public one of |
-| `provider.for_user(user)` | The same backend for one of your own users |
+| `Qrace::Provider.new(url, token:)` | The cloud, and a token from its page Tokens |
+| `Qrace::Provider.with_key(url, client:, key_file:)` | [A runner itself](provider.md#straight-to-a-runner), with a private key it knows the public one of |
+| `provider.for_user(user)` | The same runner for one of your own users |
 | `provider.backends`, `provider.get_backend(name)` | The backends it knows, or the one of a name |
 | `provider.job(job_id)` | A job that was sent before |
 | `backend.name`, `version`, `description`, `num_qubits`, `online?`, `simulator?` | What the server said of it |

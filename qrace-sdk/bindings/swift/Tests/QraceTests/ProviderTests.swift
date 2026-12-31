@@ -144,14 +144,14 @@ struct ProviderTests {
     @Test("A client with a key sends jobs for its users")
     func sendsJobsForUsers() async throws {
         let keyFile = Repository.getPath("crates/remote/stand-in/client_key.pem")
-        let backendItself = try Provider(url: url, client: "lab", keyFile: keyFile)
-        let ofAda = try backendItself.forUser("ada")
+        let runner = try Provider(url: url, client: "lab", keyFile: keyFile)
+        let ofAda = try runner.forUser("ada")
         let backend = try await ofAda.getBackend("sim_3q")
 
         let job = try await backend.run(try Circuits.makeBellPair(), options: RunOptions(shots: 10))
 
         #expect(try await ofAda.job(job.jobId).result().getCounts() == ["00": 5, "11": 5])
-        await #expect(throws: QraceError.self) { try await backendItself.forUser("bob").job(job.jobId) }
+        await #expect(throws: QraceError.self) { try await runner.forUser("bob").job(job.jobId) }
     }
 
     @Test("A key that cannot be read is refused")
@@ -232,7 +232,7 @@ struct ProviderTests {
         let circuit = try Circuits.makeBellPair()
         let unknown = try Provider(url: url, token: "another")
         // Nothing listens on port 1.
-        let unreachable = try Provider(url: "http://127.0.0.1:1")
+        let unreachable = try Provider(url: "http://127.0.0.1:1", token: token)
 
         await expectRefused(.backendError, "qubit 0 is not calibrated") { _ = try await failed.result() }
         await expectRefused(.invalidInput, "at most 1000000 shots") {

@@ -31,15 +31,15 @@ extension JobStatusEnd on JobStatus {
 
 /// A server that knows some quantum computers.
 final class Provider {
-  /// Makes a provider of the server at an address: on the internet, on a network or on this computer.
+  /// Makes a provider of the cloud at an address: on the internet, on a network or on this computer.
   /// Nothing is sent yet.
   ///
-  /// [token] is the app token of an account on it, and is left out for a server without accounts.
-  Provider(String url, {String? token}) : _handle = layer.providerNew(url, token);
+  /// [token] is one that its page Tokens gave.
+  Provider(String url, {required String token}) : _handle = layer.providerNew(url, token);
 
-  /// Makes a provider of the backend at [url] itself, with no frontend in between. Nothing is sent yet.
+  /// Makes a provider of the runner at [url] itself, with no cloud in between. Nothing is sent yet.
   ///
-  /// The backend's admin registered this program's public key under the name [client]. [keyFile] is the path of
+  /// The runner's admin registered this program's public key under the name [client]. [keyFile] is the path of
   /// the PEM file of the private key, which signs each request and is never sent.
   Provider.withKey(String url, {required String client, required String keyFile})
     : _handle = layer.providerNewWithKey(url, client, keyFile);
@@ -48,7 +48,7 @@ final class Provider {
 
   final layer.Provider _handle;
 
-  /// Gives the same backend for one of the client's own users, whose jobs no other user sees.
+  /// Gives the same runner for one of the client's own users, whose jobs no other user sees.
   Provider forUser(String user) => Provider._(layer.providerGetForUser(_handle, user));
 
   /// Asks the server for the quantum computers it knows, those that are offline too.
