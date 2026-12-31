@@ -125,7 +125,8 @@ uv run --project tools tools/release/publish_to_repository.py qrace-go-<version>
 uv run --project tools tools/release/publish_to_repository.py qrace-swift-<version>.tar.gz <clone of qrace-swift>
 ```
 
-That commits and tags each, and says how to push it. Look at it first: once a tag is pushed it can never be moved, as Go's
+That commits and tags each, and says how to push it. Tags are signed: set `git config tag.gpgsign true` in the clones before.
+Look at it first: once a tag is pushed it can never be moved, as Go's
 servers and the computers of Swift's users keep what they were given.
 
 - **Go's tag** of 2027.1.0-rc.6 is `v0.2701.0-rc.6`: from 2 on, Go wants the first number of a version in every import, and
