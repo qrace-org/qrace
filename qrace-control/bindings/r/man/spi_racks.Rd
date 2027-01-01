@@ -32,7 +32,7 @@
 \title{Set the currents and voltages of an SPI rack}
 \description{
   Connects to an SPI rack of QuTech over its serial port and sets its S4g and D5a modules. R waits while a ramp
-  goes, and cannot be interrupted until it is done.
+  goes. An interrupt, such as Ctrl+C, stops it, and the DAC stays at the step it is on.
 }
 \usage{
 spi_rack_connect(port, timeout = 1)

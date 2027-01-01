@@ -15,4 +15,5 @@
 #include <Rinternals.h>
 
 SEXP C_watch_run(SEXP control);
+SEXP C_watch_ramp(SEXP control);
 SEXP C_end_watch(void);

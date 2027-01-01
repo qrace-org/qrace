@@ -68,6 +68,19 @@ test("a ramp takes its time", with_rack(function(rack) {
   stopifnot(is.null(spi_rack_ramp(rack, D5A, 2)))
 }))
 
+test("an interrupt stops a ramp where it is", with_rack(function(rack) {
+  spi_rack_set_ramp(rack, D5A, 2, rate = 1, max_step = 0.01)
+  interrupt_soon()
+
+  set <- tryCatch(spi_rack_set_voltage(rack, D5A, 2, 3.5), interrupt = function(interrupt) "interrupted")
+
+  reached <- spi_rack_voltage(rack, D5A, 2)
+  stopifnot(identical(set, "interrupted"), reached > 0, reached < 3)
+  spi_rack_clear_ramp(rack, D5A, 2)
+  spi_rack_set_voltage(rack, D5A, 2, 0)
+  stopifnot(spi_rack_voltage(rack, D5A, 2) == 0)
+}))
+
 test("every DAC goes to zero", with_rack(function(rack) {
   spi_rack_set_current(rack, S4G, 3, -20e-3)
   spi_rack_set_voltage(rack, D5A, 15, 3.5)

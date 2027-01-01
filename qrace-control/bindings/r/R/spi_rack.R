@@ -11,7 +11,8 @@
 # that they have been altered from the originals.
 
 spi_rack_connect <- function(port, timeout = 1) {
-  new_object("spi_rack", qrace_control_spi_rack_connect(port, get_milliseconds(timeout)))
+  handle <- qrace_control_spi_rack_connect(port, get_milliseconds(timeout))
+  new_object("spi_rack", handle, ramp_control = qrace_control_spi_rack_get_ramp_control(handle))
 }
 
 close.qrace_control_spi_rack <- function(con, ...) {
@@ -44,7 +45,8 @@ spi_rack_modules <- function(rack) {
 }
 
 spi_rack_set_current <- function(rack, module, dac, current) {
-  qrace_control_spi_rack_set_current(get_rack_handle(rack), module, dac, current)
+  handle <- get_rack_handle(rack)
+  wait_for_ramp(rack, qrace_control_spi_rack_set_current(handle, module, dac, current))
   invisible(rack)
 }
 
@@ -53,7 +55,8 @@ spi_rack_current <- function(rack, module, dac) {
 }
 
 spi_rack_set_voltage <- function(rack, module, dac, voltage) {
-  qrace_control_spi_rack_set_voltage(get_rack_handle(rack), module, dac, voltage)
+  handle <- get_rack_handle(rack)
+  wait_for_ramp(rack, qrace_control_spi_rack_set_voltage(handle, module, dac, voltage))
   invisible(rack)
 }
 
@@ -94,8 +97,14 @@ spi_rack_ramp <- function(rack, module, dac) {
 }
 
 spi_rack_set_dacs_zero <- function(rack) {
-  qrace_control_spi_rack_set_dacs_zero(get_rack_handle(rack))
+  handle <- get_rack_handle(rack)
+  wait_for_ramp(rack, qrace_control_spi_rack_set_dacs_zero(handle))
   invisible(rack)
+}
+
+# Gives what `call` gives, which may ramp. An interrupt stops the ramp, and the DAC stays at the step it is on.
+wait_for_ramp <- function(rack, call) {
+  call_until_interrupted(C_watch_ramp, rack$ramp_control, call)
 }
 
 get_rack_handle <- function(rack) {

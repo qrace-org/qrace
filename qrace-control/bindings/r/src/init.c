@@ -27,6 +27,7 @@ extern const R_CallMethodDef qrace_twin_functions[];
 
 static const R_CallMethodDef interrupt_functions[] = {
     {"C_watch_run", (DL_FUNC)&C_watch_run, 1},
+    {"C_watch_ramp", (DL_FUNC)&C_watch_ramp, 1},
     {"C_end_watch", (DL_FUNC)&C_end_watch, 0},
     {NULL, NULL, 0},
 };

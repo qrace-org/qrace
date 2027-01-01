@@ -167,7 +167,7 @@ The [S4g and D5a modules](./spi-rack.md) of a rack are set over its serial port.
 | `spi_rack_set_ramp(rack, module, dac, rate, max_step)`, `spi_rack_ramp`, `spi_rack_clear_ramp` | How fast a DAC goes to a value. |
 | `spi_rack_set_dacs_zero`, `spi_rack_firmware_version`, `spi_rack_temperature`, `spi_rack_battery_voltages` | As named. |
 
-R waits while a ramp goes, which cannot be stopped from R.
+R waits while a ramp goes. Ctrl+C [stops it](./spi-rack.md#stopping-a-ramp), and the DAC stays at the step it is on.
 
 ```r
 library(qrace.control)
