@@ -21,3 +21,4 @@ for (bits, count) in result.getCounts().sorted(by: <) {
 ```
 
 It needs Swift 6.2 or later, on Linux with glibc 2.34 or later (x86_64 or arm64) or on macOS 14 or later (arm64).
+[The reference](https://qrace-org.github.io/qrace/latest/sdk/reference/swift.html) has the rest.

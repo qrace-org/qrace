@@ -99,7 +99,7 @@ use qrace::{
     NoiseModel, QuantumCircuit, SimulationOptions, SparsePauliOp, estimate_expectation_value,
 };
 
-let mut circuit = QuantumCircuit::new(1, 0);
+let mut circuit = QuantumCircuit::new(1, 0)?;
 circuit.h(0)?;
 
 let noise = NoiseModel { phase_flip: 0.1, ..NoiseModel::default() };

@@ -453,7 +453,7 @@ func makeSearch(marked string) (*qrace.QuantumCircuit, error) {
 | `QFT(numQubits)`, `PhaseEstimation(numEvaluationQubits, unitary)` | |
 | `GroverOracle(markedStates)`, `GroverOperator(oracle, statePreparation)` | The values are texts, as keys of counts. The search starts from every value alike if `statePreparation` is `nil` |
 | `OptimalNumIterations(numSolutions, numQubits)` | An `int` |
-| `RealAmplitudes(numQubits, entanglement, reps)`, `EfficientSU2(numQubits, entanglement, reps)` | `EntanglementReverseLinear`, `EntanglementLinear`, `EntanglementCircular` or `EntanglementFull`. Qiskit has the first and 3 `reps` where none are given |
+| `RealAmplitudes(numQubits, entanglement, reps)`, `EfficientSU2(numQubits, entanglement, reps)` | `EntanglementReverseLinear`, `EntanglementLinear`, `EntanglementCircular` or `EntanglementFull`. Both are to be given: Qiskit's defaults are the first, and 3 `reps` |
 | `QAOAAnsatz(costOperator, reps)` | The cost is a `*SparsePauliOp` |
 | `Adder(numStateQubits)`, `Multiplier(numStateQubits)` | |
 | `PrepareState(amplitudes)` | A `[]complex128`, such as what `state.Amplitudes()` gives |

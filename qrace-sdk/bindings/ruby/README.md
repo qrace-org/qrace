@@ -13,8 +13,8 @@ puts circuit.draw
 p Qrace.simulate(circuit, shots: 1000).get_counts
 ```
 
-It runs on Linux with glibc 2.34 or later (x86_64 or arm64), and on macOS (arm64). The reference,
-`docs/src/reference/ruby.md`, has the rest.
+It runs on Linux with glibc 2.34 or later (x86_64 or arm64), and on macOS (arm64).
+[The reference](https://qrace-org.github.io/qrace/latest/sdk/reference/ruby.html) has the rest.
 
 | Folder | What it is |
 | --- | --- |

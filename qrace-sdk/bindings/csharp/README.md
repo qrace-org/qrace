@@ -21,3 +21,4 @@ foreach (var (bits, count) in result.GetCounts())
 ```
 
 It needs .NET 8 or later, on Linux with glibc 2.34 or later (x86_64 or arm64) or on macOS (arm64).
+[The reference](https://qrace-org.github.io/qrace/latest/sdk/reference/csharp.html) has the rest.

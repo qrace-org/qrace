@@ -243,7 +243,7 @@ print(job.result().get_counts())
 | `backend.booking_rules()` | A `BookingRules`, with lengths in seconds: [what a booking may be](provider.md#bookings) |
 | `backend.bookings()`, `backend.my_bookings()` | The bookings that have not ended, or your own, each a `Booking` |
 | `backend.create_booking(starts_at, ends_at)`, `backend.change_booking(booking_id, starts_at, ends_at)`, `backend.cancel_booking(booking_id)` | Books the backend and gives the booking's id, moves the booking, or cancels it. The times are `datetime`s |
-| `job.job_id`, `job.status()` | Its id, and how far it is: a `JobStatus` |
+| `job.job_id`, `job.status()` | Its id, and how far it is: a `JobStatus`, of which `status.is_final` says whether the job has ended |
 | `job.wait(timeout=None)` | The `JobStatus` once it has ended, or `timeout` seconds are over |
 | `job.result()` | Waits for its end, and gives a `JobResult` |
 | `job.data()`, `job.save_data(path)` | Waits for its end, and gives [all that it measured](provider.md#the-data-of-a-job) as `JobData`, or saves it |
