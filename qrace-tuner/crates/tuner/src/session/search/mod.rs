@@ -17,13 +17,14 @@ mod round;
 mod strategies;
 
 use crate::Error;
-use crate::nodes::{Node, Search, SearchAxis, Strategy};
+use crate::nodes::{FindCurrent, Node, Search, SearchAxis, Strategy};
 
 use super::Session;
 use super::coupler::Plan;
 use super::datasets::DatasetElement;
 
-use self::round::Round;
+pub(super) use self::round::get_every;
+use self::round::{Round, get_stride};
 
 impl Session {
     /// Measures a round of couplers, none of which share a qubit, and gives each of its qubits' part of the
@@ -37,6 +38,12 @@ impl Session {
         plans: &[&Plan],
         search: Option<Search>,
     ) -> Result<(Vec<DatasetElement>, String), Error> {
+        if let Some(search) = search
+            && let Some(find_current) = search.find_current
+            && is_broad(plans)
+        {
+            return self.measure_broad_round(node, plans, search, find_current);
+        }
         let mut round = Round::new(self, node, plans, search)?;
         match round.search {
             None => round.measure_grid(self)?,
@@ -46,8 +53,51 @@ impl Session {
             {
                 round.sweep_adaptively(self, search)?
             }
-            Some(search) => round.search_in_passes(self, search)?,
+            Some(search) => {
+                let first = round.get_coarse_points();
+                round.search_in_passes(self, search, &first)?;
+            }
         }
         Ok(round.finish())
     }
+
+    /// Measures a round of many currents, each coupler's only near the one its analysis would keep. A first
+    /// round finds that one, over every `stride`-th current and point of the outer sweep. The second starts from
+    /// the points of the outer sweep the search flags in the first.
+    fn measure_broad_round(
+        &mut self,
+        node: &'static Node,
+        plans: &[&Plan],
+        search: Search,
+        find_current: FindCurrent,
+    ) -> Result<(Vec<DatasetElement>, String), Error> {
+        let stride = get_stride(plans, plans[0].currents.len());
+        let mut coarse_plans = Vec::new();
+        for plan in plans {
+            coarse_plans.push(plan.with_every(stride));
+        }
+        let coarse_plans: Vec<&Plan> = coarse_plans.iter().collect();
+        let mut coarse = Round::new(self, node, &coarse_plans, Some(search))?;
+        coarse.measure_at(self, &coarse.get_coarse_points())?;
+
+        let dataset = coarse.get_dataset();
+        let mut near_plans = Vec::new();
+        for plan in plans {
+            let current = find_current(&dataset, &plan.coupler)?;
+            near_plans.push(plan.with_currents_near(current, stride));
+        }
+        let near_plans: Vec<&Plan> = near_plans.iter().collect();
+        let mut near = Round::new(self, node, &near_plans, Some(search))?;
+        let mut first = coarse.get_flagged_ends(search)?;
+        if first.is_empty() {
+            first = near.get_coarse_points();
+        }
+        near.search_in_passes(self, search, &first)?;
+        Ok(near.finish())
+    }
+}
+
+/// Whether a round searches, and sweeps enough currents for a first pass to skip some.
+fn is_broad(plans: &[&Plan]) -> bool {
+    plans[0].strategy != Strategy::Grid && get_stride(plans, plans[0].currents.len()) > 1
 }

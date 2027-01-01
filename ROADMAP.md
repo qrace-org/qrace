@@ -64,7 +64,6 @@ it. How the parts work today is in the design of each: [SDK](./qrace-sdk/docs/sr
 
 ### The tuner
 
-- A search over `cz_parametrization`'s currents, so that a broad sweep costs little more than one current.
 - `coupler_dc_spectroscopy` stores no curve for about one coupler in nine swept over ±3 mA with its qubits' pull, and one in
   six if their peaks are off by up to two steps. A sweep that follows the qubit would pull more and keep to the crossings.
 - `coupler_dc_spectroscopy` stores a wrong curve for a few couplers whose qubits' peaks are off by up to two steps: about

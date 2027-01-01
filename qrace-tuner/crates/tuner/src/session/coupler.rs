@@ -22,6 +22,7 @@ use crate::state::{Record, get_value};
 
 use super::datasets::{DatasetElement, get_coupler_dataset};
 use super::node::analyse_elements;
+use super::search::get_every;
 use super::stop::lock;
 use super::{NodeRun, SIDES, Session};
 
@@ -30,6 +31,7 @@ pub(super) const STRIDE: &str = "coarse_stride";
 const STRATEGY: &str = "search";
 
 /// A coupler of a node's run.
+#[derive(Clone)]
 pub(super) struct Plan {
     pub(super) coupler: String,
     /// Its control and its target qubit.
@@ -39,6 +41,31 @@ pub(super) struct Plan {
     pub(super) record: Record,
     pub(super) stride: usize,
     pub(super) strategy: Strategy,
+}
+
+impl Plan {
+    /// The plan over every `stride`-th of its currents and the last.
+    pub(super) fn with_every(&self, stride: usize) -> Self {
+        let mut plan = self.clone();
+        plan.currents = (get_every(stride, self.currents.len()).iter())
+            .map(|index| self.currents[*index])
+            .collect();
+        plan
+    }
+
+    /// The plan over the currents less than `stride` steps from `current`, one of its own. At an end of the
+    /// sweep it goes on further to the other side, as couplers measured together sweep as many currents each.
+    pub(super) fn with_currents_near(&self, current: f64, stride: usize) -> Self {
+        let count = self.currents.len();
+        let width = (2 * stride - 1).min(count);
+        let index = (self.currents.iter())
+            .position(|own| *own == current)
+            .unwrap_or(0);
+        let start = index.saturating_sub(stride - 1).min(count - width);
+        let mut plan = self.clone();
+        plan.currents = self.currents[start..start + width].to_vec();
+        plan
+    }
 }
 
 impl Session {

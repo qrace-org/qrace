@@ -18,7 +18,7 @@ use crate::Error;
 use crate::nodes::{Levels, Search, Strategy, coupler_spectroscopy};
 
 use super::super::Session;
-use super::round::{Round, get_stride};
+use super::round::{Round, get_every, get_stride};
 
 /// What the last stride of an adaptive sweep showed.
 struct Stride {
@@ -71,21 +71,34 @@ impl Round<'_> {
         self.settle(session, search, count - 1)
     }
 
-    /// Measures the first pass, then the fit's prediction or each pass's flagged points, each pass from the end
-    /// of its points nearer the last measured, until a pass has none.
+    /// The points of a first pass: every `stride`-th and the last.
+    pub(super) fn get_coarse_points(&self) -> Vec<usize> {
+        let count = self.get_point_count();
+        get_every(get_stride(self.plans, count), count)
+    }
+
+    /// The measured points at either end of each interval the search flags for any of the round's couplers.
+    pub(super) fn get_flagged_ends(&self, search: Search) -> Result<Vec<usize>, Error> {
+        let mut ends = BTreeSet::new();
+        for [start, stop] in self.get_flagged_intervals(search)? {
+            ends.extend([start, stop]);
+        }
+        Ok(ends.into_iter().collect())
+    }
+
+    /// Measures the points `first`, then the fit's prediction or each pass's flagged points, each pass from the
+    /// end of its points nearer the last measured, until a pass has none.
     pub(super) fn search_in_passes(
         &mut self,
         session: &mut Session,
         search: Search,
+        first: &[usize],
     ) -> Result<(), Error> {
         let count = self.get_point_count();
         let stride = get_stride(self.plans, count);
-        let coarse: Vec<usize> = (0..count)
-            .filter(|index| index % stride == 0 || *index == count - 1)
-            .collect();
-        self.measure_at(session, &coarse)?;
+        self.measure_at(session, first)?;
         let (strategy, mut next) = self.plan_second_pass(search, stride)?;
-        let mut last = count - 1;
+        let mut last = first[first.len() - 1];
         while !next.is_empty() {
             if next[0].abs_diff(last) > next[next.len() - 1].abs_diff(last) {
                 next.reverse();
@@ -175,29 +188,39 @@ impl Round<'_> {
         strategy: Strategy,
         limit: usize,
     ) -> Result<Vec<usize>, Error> {
+        let mut more = BTreeSet::new();
+        for [start, stop] in self.get_flagged_intervals(search)? {
+            if stop > limit {
+                continue;
+            }
+            match strategy {
+                Strategy::Adaptive if stop > start + 1 => {
+                    more.insert((start + stop) / 2);
+                }
+                _ => more.extend(start + 1..stop),
+            }
+        }
+        more.retain(|index| !self.blocks[0].contains_key(index));
+        Ok(more.into_iter().collect())
+    }
+
+    /// The intervals the search flags for any of the round's couplers, each between two measured points.
+    fn get_flagged_intervals(&self, search: Search) -> Result<Vec<[usize; 2]>, Error> {
         let dataset = self.get_dataset();
         let measured = self.get_measured();
-        let mut more = BTreeSet::new();
+        let mut intervals = Vec::new();
         for (position, plan) in self.plans.iter().enumerate() {
             let points = self.get_axis(2 * position);
             let step = get_grid_step(points);
             for [start, stop] in (search.refine)(&dataset, &plan.coupler, step)? {
                 let start = find_measured(points, &measured, start, step);
                 let stop = find_measured(points, &measured, stop, step);
-                if let (Some(start), Some(stop)) = (start, stop)
-                    && stop <= limit
-                {
-                    match strategy {
-                        Strategy::Adaptive if stop > start + 1 => {
-                            more.insert((start + stop) / 2);
-                        }
-                        _ => more.extend(start + 1..stop),
-                    }
+                if let (Some(start), Some(stop)) = (start, stop) {
+                    intervals.push([start, stop]);
                 }
             }
         }
-        more.retain(|index| !self.blocks[0].contains_key(index));
-        Ok(more.into_iter().collect())
+        Ok(intervals)
     }
 
     /// The `fit` strategy's points: those within `stride` of each prediction, of each of the round's

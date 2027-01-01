@@ -232,6 +232,13 @@ impl<'a> Round<'a> {
     }
 }
 
+/// Every `stride`-th index below `count`, and the last.
+pub(in super::super) fn get_every(stride: usize, count: usize) -> Vec<usize> {
+    (0..count)
+        .filter(|index| index % stride == 0 || *index == count - 1)
+        .collect()
+}
+
 /// The stride of a search's first pass, over `count` points of the grid. A search follows a level from its
 /// first pass: one of too few points sees no trend, and finds nothing where the grid finds crossings, so the
 /// stride is narrowed to give it enough.

@@ -81,6 +81,7 @@ pub const CZ_PARAMETRIZATION: Node = Node {
             refine: refine_parametrization,
             predict: predict_parametrization,
             get_levels: |_, _| Ok(Vec::new()),
+            find_current: Some(find_parametrization_current),
         }),
     },
     keeps_fields: &SECTORS,
@@ -197,6 +198,13 @@ pub fn predict_parametrization(dataset: &Dataset, coupler: &str) -> Result<Vec<f
     })
     .map_err(get_analysis_error)?;
     Ok(vec![fitted.parameters["centre"].value])
+}
+
+/// The current whose lead holds best over its neighbours, which the analysis keeps.
+fn find_parametrization_current(dataset: &Dataset, coupler: &str) -> Result<f64, Error> {
+    let grid = get_lead_grid(dataset, coupler)?;
+    let (current, _) = find_held_best(&grid);
+    Ok(current)
 }
 
 /// `cz_parametrization`'s currents: `current_points` over `current_span` around `parking_current`, or the

@@ -314,3 +314,42 @@ fn get_parametrization_tolerance(step: f64) -> impl Fn(&str) -> f64 {
         _ => 0.0,
     }
 }
+
+/// Over tergite-autocalibration's broad sweep, 14 currents over about 90 µA, 40 µA off the coupler's design: a search
+/// measures 5 of the currents at its frequencies, and parks the coupler where the CZ scores as well.
+#[test]
+fn a_broad_parametrization_search_scores_as_the_grid_over_fewer_currents() {
+    let compared = compare_with(
+        "two_transmons",
+        &["q06", "q07"],
+        &["q06_q07"],
+        "three_state_discrimination",
+        "cz_parametrization",
+        "cz_frequencies",
+        &|config| {
+            let coupler = config.device.couplers.get_mut("q06_q07").unwrap();
+            coupler.insert("parking_current".into(), json!(40e-6));
+            let section = (config.nodes.nodes)
+                .entry("cz_parametrization".into())
+                .or_default()
+                .entry("q06_q07".into())
+                .or_default();
+            section.insert("current_span".into(), json!(91e-6));
+            section.insert("current_points".into(), json!(14));
+        },
+        |chip| chip,
+    );
+
+    let get_score = |run: &NodeRun| run.fits["q06_q07"].as_ref().unwrap()["score"].value;
+    let count_currents = |run: &NodeRun| {
+        (run.dataset.axes.iter())
+            .find(|(name, _)| name.starts_with("dc_currents"))
+            .map(|(_, axis)| axis.values.len())
+    };
+    assert_eq!(count_currents(&compared.grid), Some(14));
+    for (strategy, search) in &compared.searches {
+        assert_eq!(count_currents(search), Some(5), "{strategy}");
+        let (score, grid) = (get_score(search), get_score(&compared.grid));
+        assert!(score > grid - 0.1, "{strategy}: {score}, the grid's {grid}");
+    }
+}

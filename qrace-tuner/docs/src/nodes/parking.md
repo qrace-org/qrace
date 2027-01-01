@@ -127,12 +127,15 @@ currents over 10 µA, its broad 14 over about 90 µA.
 | `coupler_frequency` | The coupler's frequency there, from `coupler_dc_spectroscopy`'s curve, once it has one. tergite-autocalibration computes it and does not store it. |
 
 From a parking current 40 µA off the test chips' design, 0 A, the broad sweep parks two_transmons at
--5.5 µA and tergite_v8a at 8.5 µA, where their CZs benchmark at 0.78 and 0.85. These are the two test
+78.5 µA and tergite_v8a at 1.5 µA, where their CZs benchmark at 0.925 and 0.986. These are the two test
 chips with a CZ: three_transmons has no CZ configured. The DAC sets a current to its step, 0.76 µA.
 
-Its search measures each frequency at every current: a frequency is flagged by its best lead over the
-currents and amplitudes. tergite-autocalibration measures every frequency at every current; a broad sweep
-costs as many currents of the search's frequencies.
+Its [search](cz.md#the-search) of many currents is in two rounds. The first measures every
+`coarse_stride`-th current and the last, or more of them where those would be fewer than 5, at every
+`coarse_stride`-th frequency, and finds the current that the analysis would keep. The second searches the frequencies at the currents less than `coarse_stride` steps
+from that one, and the analysis keeps one of these. Of 14 currents it measures 5 at the search's frequencies,
+in half to a third of the grid's time, and its CZ scores within 0.05 of the grid's. tergite-autocalibration measures
+every frequency at every current, as `grid` does.
 
 ### After a coupler is parked elsewhere
 

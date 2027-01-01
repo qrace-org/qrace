@@ -157,7 +157,13 @@ pub struct Search {
     /// Of the dataset of the points measured so far, each of the coupler's levels the analysis follows along
     /// the axis: `adaptive`'s sweep of the currents steps by them.
     pub get_levels: fn(dataset: &Dataset, coupler: &str) -> Result<Vec<Levels>, Error>,
+    /// For a search of the outer sweep: of a dataset over a part of the currents, the one the analysis would
+    /// keep. A sweep of many currents then measures every `stride`-th first, and goes on near that one.
+    pub find_current: Option<FindCurrent>,
 }
+
+/// The current a node's analysis would keep, of those in a dataset.
+pub type FindCurrent = fn(dataset: &Dataset, coupler: &str) -> Result<f64, Error>;
 
 /// A level the analysis follows along a search's axis: its frequency at each point measured, NaN where it is
 /// not found, and the jump the analysis looks for between neighbours of the grid.

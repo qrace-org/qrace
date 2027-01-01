@@ -64,7 +64,7 @@ Each prepares both qubits in 1, unless it says otherwise, plays the coupler's pu
 | `phase_points` | `cz_calibration`, `cz_local_phases` | How many Ramsey phases. | tergite-tuner's 30 over 420 degrees, and 31 over 360. |
 | `seeds`, `number_of_cliffords` | `cz_rb` | As `randomized_benchmarking`'s. | tergite-tuner's 7 seeds, and 0, 1, 2, 3, 4, 8, 16, 32, 48 and 64 Cliffords. |
 | `current_span`, `current_points` | `cz_parametrization` | The coupler's currents around `parking_current`: see [Parking](parking.md). | One, `parking_current`. |
-| `search`, `coarse_stride` | `cz_parametrization` | How it measures a part of its frequencies, and every how many the first pass measures: see [below](#the-search). | `coarse`, 4. |
+| `search`, `coarse_stride` | `cz_parametrization` | How it measures a part of its frequencies, and of its currents where it sweeps many, and every how many the first pass measures: see [below](#the-search). | `coarse`, 4. |
 | `repetitions` | each | Shots, in the `all` section. | tergite-tuner's: 128, then 512 for the Ramseys and 500 for `cz_rb`. |
 
 ## The search
@@ -150,5 +150,6 @@ test chips take, `cz_phase` moves by up to 9 degrees from run to run, and the lo
 
 `cz_rb` runs on the twin: of one seed, lengths up to 32 Cliffords and 32 shots, as the test chips take, adding
 about six minutes to the tests; a pair decays by 0.91 to 0.94 a Clifford, and the CZs come out at 0.90 and
-0.99. Shorter sequences are refused: up to 4 Cliffords, the decay is not known to within 1 - p. Its analysis
+0.99. Shorter sequences are refused: up to 4 Cliffords, the decay is not known to within 1 - p. A better CZ needs longer
+ones than the default: a pair that decays by 0.98 is refused at up to 64 Cliffords, and known at up to 192. Its analysis
 is also tested on data of known decays.

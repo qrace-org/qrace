@@ -13,6 +13,8 @@ and versions are `{year}.{month}.{patch}`. An entry starts with the component it
 
 ### Changed
 
+- **qrace-tuner**: `cz_parametrization` searches its currents as it does its frequencies, so a broad sweep takes half to a
+  third of the time. `search = "grid"` still measures them all.
 - **qrace-tuner** in Rust: `SpiConfig` and `SpiDac` are those of `qrace_control::spirack`, read by `parse_spi_config` and
   `read_spi_config`. The other languages read them as before.
 
