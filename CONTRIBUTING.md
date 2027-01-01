@@ -131,7 +131,8 @@ To see what they will hold, run `uv run --project tools tools/release/write_repo
 
 Once the variable `SHOULD_PUBLISH_TO_REPOSITORIES` is `true`, each release and candidate commits it to both, with a signed tag.
 "Run workflow" of `repositories.yml` does it for the latest, if it is out already. It pushes to GitHub only. It needs
-three SSH keys without a passphrase, made for this alone, as secrets:
+three SSH keys without a passphrase, made for this alone, as secrets. Add the deploy keys on the settings page of each repository: one that is added with `gh` may not push the
+repository's workflows.
 
 | Secret | Its public half |
 | --- | --- |
