@@ -12,7 +12,7 @@ Each component has a page of its own, for what differs there: [the control libra
 
 | Folder | What is in it |
 | --- | --- |
-| `qrace-control` | The control library: compiles OpenQASM 3 and plays it on instruments. The twin, a simulated chip |
+| `qrace-control` | The control library: compiles OpenQASM 3 and plays it on instruments. The digital twin of the instruments, the wiring and the chip |
 | `qrace-tuner` | The tuner: calibrates qubits and couplers through the control library |
 | `qrace-sdk` | The SDK: builds, draws, simulates and sends circuits. Its Rust crate, `qrace`, has the other libraries too, each behind a feature |
 | `docs` | The documentation's site, with a link to each component's own pages |

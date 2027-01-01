@@ -94,7 +94,7 @@ It is a port of [tergite-tuner](https://github.com/tergite/tergite-tuner), which
 
 ## qrace-control
 
-Its twin of a chip is a port of [tergite-twin](https://github.com/tergite/tergite-twin).
+Its digital twin is a port of [tergite-twin](https://github.com/tergite/tergite-twin).
 
 ### Martin Ahindura
 

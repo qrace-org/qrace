@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! A circuit gives the same counts simulated and on qrace-control's twin of a chip, from
+//! A circuit gives the same counts simulated and on qrace-control's twin, from
 //! `examples/twin/`.
 
 use std::collections::BTreeMap;

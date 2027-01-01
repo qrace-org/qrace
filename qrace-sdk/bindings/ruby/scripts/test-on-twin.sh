@@ -11,7 +11,7 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-# Runs circuits on qrace-control's twin of a chip, with this gem and that of qrace-control. The gem is the one given,
+# Runs circuits on qrace-control's twin, with this gem and that of qrace-control. The gem is the one given,
 # or else one made now.
 #
 #   scripts/test-on-twin.sh [gem]

@@ -11,13 +11,14 @@ pip install "qrace[all]"
 
 It needs Python 3.10 or later, and on most systems a virtual environment.
 
-`qrace` alone has the circuits and the command `qrace`. `qrace[control]` adds pulses, and the simulated chip as `qrace.twin`.
+`qrace` alone has the circuits and the command `qrace`. `qrace[control]` adds pulses, and the digital
+twin of the instruments and the chip as `qrace.twin`.
 `qrace[tuner]` adds calibration.
 
 ## Other languages
 
 Their packages are files of [the releases on GitHub](https://github.com/qrace-org/qrace/releases). Download those that you need;
-`qrace` is for circuits, `control` for pulses and the simulated chip, and `tuner` for calibration.
+`qrace` is for circuits, `control` for pulses and the twin, and `tuner` for calibration.
 
 | Language | Files | Install with |
 | --- | --- | --- |

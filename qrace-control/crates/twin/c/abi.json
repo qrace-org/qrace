@@ -1134,7 +1134,7 @@
     },
     {
       "name": "qrace_twin_start",
-      "docs": "Starts a twin of a chip and the wiring of the instruments to it, on free local ports, and\nwrites its handle to `*twin`, or null if it fails. The chip and the wiring are copied: they may\nbe freed once it returns.\n\n`options` is null for the defaults. A chip and a wiring that do not fit each other, or a module\nthat does not fit the wiring, are `QRACE_TWIN_INVALID_INPUT`.",
+      "docs": "Starts the digital twin of a chip, its wiring and its instruments, on free local ports, and\nwrites its handle to `*twin`, or null if it fails. The chip and the wiring are copied: they may\nbe freed once it returns.\n\n`options` is null for the defaults. A chip and a wiring that do not fit each other, or a module\nthat does not fit the wiring, are `QRACE_TWIN_INVALID_INPUT`.",
       "is_long": true,
       "returns": "status",
       "parameters": [

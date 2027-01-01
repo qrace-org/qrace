@@ -11,7 +11,7 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-# Runs circuits on qrace-control's twin of a chip, from this package and that of qrace-control, both installed in a
+# Runs circuits on qrace-control's twin, from this package and that of qrace-control, both installed in a
 # project of their own.
 
 set -eu

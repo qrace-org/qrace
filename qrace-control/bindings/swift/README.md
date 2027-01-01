@@ -1,7 +1,7 @@
 # qrace-control for Swift
 
-OpenQASM 3 programs compiled for Qblox clusters and run on them, in Swift 6.2, with no Python. A twin of a chip stands
-in where there is no hardware.
+OpenQASM 3 programs compiled for Qblox clusters and run on them, in Swift 6.2, with no Python. A digital twin of the
+instruments and the chip stands in where there is no hardware.
 
 > [Installing](https://qrace-org.github.io/qrace/latest/installing.html#swift) has the `Package.swift` to use it with.
 
@@ -27,7 +27,8 @@ if case .thresholded(let bits) = results["c[0]"]!.values {
 ```
 
 The files are in qrace-control's `crates/twin/twin/examples/data`. It runs on Linux with glibc 2.34 or later
-(x86_64 or arm64) and on macOS 14 or later (arm64). The reference, `docs/src/reference/swift.md`, has the rest.
+(x86_64 or arm64) and on macOS 14 or later (arm64).
+[The reference](https://qrace-org.github.io/qrace/latest/control/reference/swift.html) has the rest.
 
 | Folder | What it is |
 | --- | --- |

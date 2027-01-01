@@ -58,7 +58,7 @@ Settings:
 | Call | What it does |
 | --- | --- |
 | `set_reference_source(is_internal)` | Picks the cluster's 10 MHz reference. |
-| `set_module_parameter(slot, parameter, value)`, `get_module_parameter(slot, parameter)` | One number of a module. `ModuleParameter` is `OutputAttenuation(n)`, `InputAttenuation(n)`, `InputGain(n)`, `DacOffset(n)`, `OutputAmplifierOffset(n)`, `InputOffset(n)`, `LoFrequency(n)` or `LoEnabled(n)`; `ModuleParameter::from_name("output_attenuation", n)` makes one from a name, as the C ABI does; Python has the enum `ModuleParameter`, and Go the type of its own. A QCM-RF has local oscillator 0 for output 0 and 1 for output 1; a QRM-RF has only oscillator 1. |
+| `set_module_parameter(slot, parameter, value)`, `get_module_parameter(slot, parameter)` | One number of a module. `ModuleParameter` is `OutputAttenuation(n)`, `InputAttenuation(n)`, `InputGain(n)`, `DacOffset(n)`, `OutputAmplifierOffset(n)`, `InputOffset(n)`, `LoFrequency(n)` or `LoEnabled(n)`; `ModuleParameter::from_name("output_attenuation", n)` makes one from a name, as the C ABI does; Python takes `n` apart, as `set_module_parameter(slot, parameter, index, value)` with the enum `ModuleParameter`, and Go has a type of its own. A QCM-RF has local oscillator 0 for output 0 and 1 for output 1; a QRM-RF has only oscillator 1. |
 | `calibrate_lo(slot, index)`, `calibrate_sidebands(slot, sequencer)` | Has an RF module calibrate the leakage of a local oscillator, or the unwanted sideband of a sequencer, and set the corrections itself. Rust only; [`prepare`](./qblox-compiler.md#automatic-mixer-calibration) does both where the hardware options ask for it. |
 | `get_sequencer_config(slot, sequencer)`, `update_sequencer_config(slot, sequencer, &changes)` | A sequencer's settings, as the JSON the cluster keeps. A change is a JSON pointer and a value, such as `("/awg/0/nco/freq_hz", json!(50e6))`; the rest is kept. |
 | `get_channel_map`, `set_channel_map`, `get_acquisition_channel_map`, `set_acquisition_channel_map` | Which outputs, or inputs, each of a sequencer's two paths is connected to. |
@@ -124,7 +124,9 @@ A program that does not assemble fails with the assembler's log, which runs over
 
 ## The emulator
 
-`qrace-control-emulator` answers SCPI on a local port as a cluster does. It assembles a program as a
+[The twin](./twin.md) emulates the clusters, the SPI racks, the wiring and the chip. One of its clusters can also run
+alone, with no chip, to test what is sent to it. The command for that, `qrace-control-emulator`, is in the twin's crate.
+It answers SCPI on a local port as a cluster does. It assembles a program as a
 cluster does, and refuses what one refuses with the same log: see the [Q1 assembler](./q1asm.md).
 It keeps what is uploaded and set, plays what is started, and measures what comes back. Its error
 queue answers as the dummy cluster of qblox-instruments does: `0,<message>`.

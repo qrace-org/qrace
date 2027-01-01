@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! Runs an emulated Qblox cluster with a chip behind it, until it is stopped.
+//! Runs the digital twin, its Qblox clusters, SPI racks, wiring and chip, until it is stopped.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;

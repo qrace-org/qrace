@@ -366,7 +366,7 @@ QraceTwinStatus qrace_twin_wiring_to_json(const struct QraceTwinWiring *wiring, 
 // `wiring` must be null or a handle that was not freed before.
 void qrace_twin_wiring_free(struct QraceTwinWiring *wiring);
 
-// Starts a twin of a chip and the wiring of the instruments to it, on free local ports, and
+// Starts the digital twin of a chip, its wiring and its instruments, on free local ports, and
 // writes its handle to `*twin`, or null if it fails. The chip and the wiring are copied: they may
 // be freed once it returns.
 //

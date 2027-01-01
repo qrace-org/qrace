@@ -26,7 +26,7 @@ import java.util.Locale;
 enum NativeLibrary {
     /** What compiles programs and runs them. */
     QRACE_CONTROL("qrace_control_ffi", "qrace.control.library", "qrace.control.QraceControlLayer$Native"),
-    /** The twin of a chip. */
+    /** The digital twin. */
     TWIN("qrace_twin_ffi", "qrace.twin.library", "qrace.control.QraceTwinLayer$Native");
 
     private final String fileName;

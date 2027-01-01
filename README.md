@@ -7,7 +7,7 @@ Software for running a quantum computer, from a circuit in your program to the p
 | Part | What it is |
 | --- | --- |
 | [`qrace-sdk`](./qrace-sdk) | A library to build, draw, simulate and send quantum circuits, and the command `qrace` |
-| [`qrace-control`](./qrace-control) | A library that plays circuits on Qblox instruments, or on `qrace-twin`, a simulated chip |
+| [`qrace-control`](./qrace-control) | A library that plays circuits on Qblox instruments, or on `qrace-twin`, a digital twin of the instruments and the chip |
 | [`qrace-tuner`](./qrace-tuner) | A library that calibrates a chip |
 
 The libraries work in Python, JavaScript and TypeScript, Java, C#, C++, Go, R, Swift, Dart, Ruby, Rust and C.
@@ -35,6 +35,8 @@ You need no quantum computer to try it: [the tutorial](./docs/src/tutorial.md) r
 simulated chip.
 
 ## Documentation
+
+It is all on [qrace-org.github.io/qrace](https://qrace-org.github.io/qrace/latest/). Start here:
 
 - [Installing](./docs/src/installing.md)
 - [How it works together](./docs/src/how-it-works.md), with drawings

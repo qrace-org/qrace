@@ -17,14 +17,14 @@ import 'generated/qrace_twin/handles.dart' as handles;
 import 'generated/qrace_twin/structs.dart' as structs;
 import 'twin_values.dart';
 
-/// A chip behind an emulated cluster and SPI racks, which are connected to as real ones are.
+/// A digital twin of the instruments, the wiring and the chip. A program connects to it as to real instruments.
 ///
 /// Call [stop] once its instruments are used no more. A twin that nothing holds any more is stopped too, so keep
 /// it for as long as a cluster is connected to it.
 final class Twin {
   Twin._(this._handle, this.clusterAddress, this.rackAddresses, this.otherClusterAddresses);
 
-  /// Starts a chip behind the instruments that the wiring names.
+  /// Starts the chip and the instruments that the wiring names.
   ///
   /// [cluster] is the name the wiring gives the cluster: `cluster` if left out. The cluster listens on [port], or
   /// on a free one. The noise starts from [seed], or from that of the chip. [modules] are those of the slots that

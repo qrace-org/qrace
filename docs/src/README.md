@@ -14,7 +14,7 @@ the counts. It is libraries, and each can be used without the others.
 | Try all of it on one computer | all of it | [The tutorial](tutorial.md) |
 | Calibrate a chip | `qrace-tuner` | [A tuning session](tuner/reference/session.md) |
 | Drive Qblox instruments from any language | `qrace-control` | [Its design](control/design.md) |
-| Write software for a chip you do not have | `qrace-twin`, a simulated one | [The twin](control/reference/twin.md) |
+| Write software for a chip you do not have | `qrace-twin`, which simulates the instruments and the chip | [The twin](control/reference/twin.md) |
 | Share a quantum computer with others | the application [qrace-cloud](https://github.com/qrace-org/qrace-cloud), which is made with qrace | [Its tutorial](https://qrace-org.github.io/qrace-cloud/latest/tutorial.html) |
 
 [How it works together](how-it-works.md) explains the parts with a drawing each.

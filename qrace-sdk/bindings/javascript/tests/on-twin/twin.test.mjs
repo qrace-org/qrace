@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-// A circuit gives the same counts simulated and on qrace-control's twin of a chip.
+// A circuit gives the same counts simulated and on qrace-control's twin.
 // scripts/test-on-twin.sh runs this, beside the files of `examples/twin/`.
 
 import assert from 'node:assert/strict';

@@ -63,7 +63,7 @@ does = "Set currents and voltages on an SPI rack"
 test = "a current and a voltage are set and read back"
 
 [[qrace-control]]
-does = "Start a simulated chip behind emulated instruments"
+does = "Start a digital twin of the instruments and the chip"
 test = "a twin of two clusters listens on each"
 
 [[qrace-tuner]]

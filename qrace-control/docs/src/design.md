@@ -9,23 +9,21 @@ qblox-scheduler's names and configuration files, so what is written for one work
 
 This opens quantum control to languages other than Python. Libraries that work at the level of quantum
 abstractions (Qiskit and the like) reach it through the OpenQASM 3 they already export, so none needs its own
-adapter. Applications such as tergite-backend sit a level above and call it; qrace-control knows nothing of them.
+adapter. Applications such as
+[qrace-runner](https://github.com/qrace-org/qrace-cloud) sit a level above and call it; qrace-control knows nothing of them.
 
 Two things are built on it:
 
-- **A digital twin**, in this repository: a chip behind emulated instruments, for tests. See
+- **`qrace-twin`**, a digital twin of the whole setup: the clusters, the SPI racks, the wiring and the chip. See
   [The twin](#the-twin).
 - **`qrace-tuner`**, a component of its own: a calibration toolkit, a level above. See
   [qrace-tuner](#qrace-tuner).
 
 ![The parts of qrace-control](drawings/control.svg)
 
-What is left to build is in [the roadmap](../../../ROADMAP.md).
-
 ## Scope
 
-The long-term aim is every common controller (Qblox clusters, Qblox SPI racks, IMP's Presto, ...). The first
-version covers:
+It covers:
 
 - **An OpenQASM 3 subset**: gates, `measure`, `reset`, `delay`, `barrier`, classical registers, shots, and `cal`
   and `defcal` blocks in OpenPulse.
@@ -121,13 +119,14 @@ instrument outside the range.
 
 ## Crates
 
-One Cargo workspace. The folders of `crates/` say what each crate is for:
+A program in Rust uses the crate `qrace-control`, and `qrace-twin` if it runs without hardware. These two are published. The
+others are parts of this repository only: from them the packages of the other languages are built.
 
-| Folder | Crate | Does | Knows nothing of |
+| Folder of `crates/` | Crate | Does | Knows nothing of |
 |---|---|---|---|
 | `interface/rust` | `qrace-control` | The library, and its public Rust API: the pipeline's functions | The C ABI |
 | `interface/c` | `qrace-control-ffi` | The C ABI and its generated header | |
-| `twin/twin` | `qrace-twin` | Emulated instruments, a chip and its wiring behind them, for tests; not part of the library | Schedules, the library |
+| `twin/twin` | `qrace-twin` | The twin: clusters, SPI racks, wiring and chip; not part of the library | Schedules, the library |
 | `twin/c` | `qrace-twin-ffi` | The twin's C ABI and its generated header | |
 | `tools/bindgen` | `qrace-control-bindgen` | Reads the Rust source of a C ABI and writes `abi.json`, and from it the low layer of each wrapper in another language; not part of the library | Every crate above: it reads source, and links none |
 
@@ -145,13 +144,13 @@ The library's parts are modules of its crate, which users find by these names. A
 | `spirack` | The SPI rack's serial protocol | Schedules, other instruments |
 
 - **`interface/`** is how a caller reaches the library: the Rust API and the C ABI. The wrappers in
-  `bindings/` are the same for Python and Go.
-- **`twin/`** is the second thing built here: emulated instruments, a chip behind them, and its own C ABI.
+  `bindings/` are built on these.
+- **`twin/`** is the digital twin, with a C ABI of its own.
 - **`tools/`** holds what is run while developing and is in no library: the
   [wrapper generator](reference/bindgen.md).
 
-The emulator and the twin know an instrument by its wire protocol only, as a real one does: they share no
-code with the library they check, so a mistake in one is not repeated in the other. The library uses them
+The twin knows the library by what it sends over the wire only, as a real instrument does: it shares no
+code with the library it checks, so a mistake in one is not repeated in the other. The library uses it
 in tests only.
 
 Inside `qblox`, compilation and transport are separate modules: compilation does no input or output,
@@ -159,10 +158,9 @@ and the transport knows nothing of schedules.
 
 ## C ABI
 
-- **Text, numbers and handles cross the boundary, not Rust's structs.** Source and documents go in as UTF-8
-  text, read once into handles; the results of a run come out as arrays, and other measured values as
-  JSON text. No language has to mirror a Rust
-  struct's layout. The one `#[repr(C)]` struct is the twin's options, a few plain fields.
+- **Text, numbers, handles and structs of C cross the boundary.** Source and documents go in as UTF-8
+  text, read once into handles. Results and what an instrument answers come out as arrays and plain structs, and
+  only what has no fixed shape as JSON text. No language has to know how Rust lays out a struct of its own.
 - **Stateful things are opaque handles**: a connection to an instrument is created, used and closed through
   functions.
 - **Documents are opaque handles too**: a configuration, a schedule or instructions is read from text once,
@@ -179,7 +177,7 @@ The shape:
 ```c
 QraceControlStatus qrace_control_qblox_connect(const char *address, uint32_t timeout_ms, QraceControlQbloxCluster **cluster);
 QraceControlStatus qrace_control_qblox_upload_sequence(QraceControlQbloxCluster *cluster, uint32_t slot, uint32_t sequencer,
-                                    const char *sequence_json);
+                                    const QraceControlSequence *sequence);
 QraceControlStatus qrace_control_hardware_config_read(const char *text, QraceControlFormat format, QraceControlHardwareConfig **config);
 QraceControlStatus qrace_control_compile_to_device(const QraceControlSchedule *schedule, const QraceControlDeviceConfig *device,
                                 QraceControlTimedSchedule **timed);
@@ -204,12 +202,9 @@ void qrace_control_qblox_close(QraceControlQbloxCluster *cluster);
   the language's own idiom. C++, C#, Dart, Java, Ruby, Swift, R, and JavaScript with TypeScript have both. The
   [wrapper generator](reference/bindgen.md) reads the source of a C ABI and writes what it is to `abi.json`,
   beside the crate's `Cargo.toml`: its functions, handles, structs and enums, and who frees what. From that it
-  writes each language's low layer to `bindings/<language>/generated`: so far C++, in `bindings/cpp`, C#, in
-  `bindings/csharp`, Dart, in `bindings/dart`, Java, in `bindings/java`, Ruby, in `bindings/ruby`, Swift, in
-  `bindings/swift`, R, in `bindings/r`, and JavaScript with TypeScript, in `bindings/javascript`, whose layer
-  is an addon in Rust that links the C ABI. It writes those of Go and Python too, for other libraries. It serves any
-  library whose C ABI keeps to the same conventions, which those of qrace and `qrace-tuner` are to be given
-  to it for.
+  writes each language's low layer to `bindings/<language>/generated`. That of JavaScript is an addon in Rust that
+  links the C ABI. It can write those of Go and Python too, and serves any library whose C ABI keeps to the same
+  conventions, as those of `qrace` and `qrace-tuner` do.
 
 A wrapper adds its language's idioms (exceptions or error values, native arrays) and no behaviour.
 
@@ -238,16 +233,15 @@ A wrapper adds its language's idioms (exceptions or error values, native arrays)
 
 ## The twin
 
-The emulated cluster plays what it is given, on what it measures, and an input hears what a cable brings
-back to it. The twin puts a
-chip behind it, so that what a program measures is what the physics gives. It is for tests, of qrace-control and of
-what is built on it, and is not part of the library. Its transmons, resonators and couplers are in;
-the rest is in [the roadmap](../../../ROADMAP.md). How to use it is in [the reference](reference/twin.md).
+`qrace-twin` is a digital twin of all that is behind the library: the Qblox clusters, the SPI racks, the wiring and the
+chip. A program connects to it as to the real setup, and what it measures is what the physics gives. It is for tests, of
+qrace-control and of what is built on it, and is not part of the library. How to use it is in
+[the reference](reference/twin.md).
 
-It is two layers.
+It has two layers: the instruments, and the chip with its wiring.
 
-**The emulated cluster plays programs**, in `qrace_twin::emulator`. This is what the instrument does, whatever
-is wired to it:
+**The instruments**, in `qrace_twin::emulator`. An SPI rack keeps what is set. A cluster plays programs, which is what
+it does whatever is wired to it:
 
 - It assembles an uploaded Q1 program as a cluster does, and refuses what a cluster refuses.
 - When sequencers are started, every started sequencer of every module runs from one common start, each to a
@@ -257,13 +251,13 @@ is wired to it:
 - It acquires what arrives at each input: delayed, demodulated, integrated or weighted, thresholded and
   binned, or recorded by the scope. A result goes to the sequencers that play on it.
 
-**The chip and its wiring**, in `qrace-twin`: the true parameters of the transmons, resonators and
+**The chip and its wiring**, in the rest of the crate: the true parameters of the transmons, resonators and
 couplers, and which output drives which line. It takes what the outputs play and the currents of the emulated
 SPI rack, and gives what comes back to each input.
 
-What joins the two is one trait of the emulator: given what every output played in a run, what arrives at each
-input. The emulator has two of its own: nothing, where an input hears silence, and a cable from an output to
-an input. The twin is the third.
+What joins the two is one trait, `Link`: given what every output played in a run, what arrives at each
+input. Instruments without a chip have two others: nothing, where an input hears silence, and a cable from an output to
+an input.
 
 - **Time is not real.** A run is played when it is started, and is done when it is played. Nothing waits a
   repetition time.
@@ -291,7 +285,7 @@ The chip is tergite-twin's, ported by hand:
 Its files are tergite-twin's models, read as TOML, JSON or YAML: the chip (`transmons`, `resonators`,
 `couplers`) and the wiring (`drives`, `feedlines`, `fluxes`, `biases`).
 
-The twin is a `Link`: it is asked what reaches an input over a stretch. An acquisition on a feedline's input
+The chip is a `Link`: it is asked what reaches an input over a stretch. An acquisition on a feedline's input
 is a reading, and the emulator asks for them the earliest first across the cluster, so the chip is played
 forward from one reading to the next. Its linear algebra is nalgebra's. Idling is exact, by the
 exponential of the superoperator split by how many excitations an element of the density matrix
@@ -372,16 +366,3 @@ qrace-control is Apache-2.0.
 
 Code derived from any of them keeps its notices. BSD 4-Clause carries an advertising clause, so the Qblox
 transport is written from the protocol the driver speaks, not translated from the driver's code.
-
-## Risks
-
-- **Size**: the compiler is most of the work. The Qblox part of the deprecated quantify-scheduler alone was about
-  11,000 lines of Python.
-- **Firmware tracking**: a Qblox firmware release may change commands or Q1ASM, and qrace-control must follow.
-- **Drift from `qblox-scheduler`**: Qblox keeps improving its compiler, and its documentation calls it a public
-  beta, so names and file formats may still move. The comparison tests show where qrace-control falls behind.
-- **A twin that agrees with a wrong library**: the twin and the library are written from the same reading of
-  Qblox's documentation and source. Comparing with tergite-twin and with the vendor's assembler narrows this;
-  only hardware closes it.
-- **The assembler**: tergite-twin uses the one `qblox-instruments` ships. The twin here has its own, and its
-  limits and messages must be the cluster's.

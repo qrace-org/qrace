@@ -2799,7 +2799,7 @@ class OtherCluster:
     ) -> "OtherCluster": ...
 
 class Twin:
-    """A twin that runs until it is stopped: a chip behind an emulated cluster and SPI racks."""
+    """A digital twin of the instruments, the wiring and the chip, which runs until it is stopped."""
 
     @staticmethod
     def start(
@@ -2813,7 +2813,7 @@ class Twin:
         idn: str | None = None,
         other_clusters: abc.Mapping[str, OtherCluster] | None = None,
     ) -> "Twin":
-        """Starts a twin of a chip and the wiring of the instruments to it.
+        """Starts the digital twin of a chip, its wiring and its instruments.
 
         `cluster` is the name the wiring calls the cluster by, `port` the cluster's TCP port (any
         free one if None), `seed` seeds its noise, `modules` adds modules to the cluster by slot,

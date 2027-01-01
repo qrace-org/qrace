@@ -2,7 +2,7 @@ prefix=${pcfiledir}/../..
 libdir=${prefix}/lib
 
 Name: qrace-twin
-Description: A twin of a chip and its instruments, for qrace-control without hardware
+Description: A digital twin of the instruments, the wiring and the chip, for qrace-control without hardware
 Version: @version@
 Requires: qrace-control
 Libs: -L${libdir} -lqrace_twin_ffi

@@ -52,7 +52,7 @@ def draw_system() -> Drawing:
 
     cluster = drawing.box(60, 564, 180, 56, "Qblox cluster", "microwaves and readout", kind="other")
     rack = drawing.box(260, 564, 180, 56, "Qblox SPI rack", "currents of the couplers", kind="other")
-    twin = drawing.box(520, 564, 200, 56, "or qrace-twin", "a simulated chip", kind="control")
+    twin = drawing.box(520, 564, 200, 56, "or qrace-twin", "instruments and chip", kind="control")
     for box in (cluster, rack):
         drawing.arrow([(470, 486), (470, 534), (box.center[0], 534), box.point("top")])
     drawing.arrow([(620, 486), twin.point("top")])
