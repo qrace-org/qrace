@@ -16,7 +16,7 @@ package qrace
 import (
 	"context"
 
-	layer "github.com/qrace-org/qrace-go/internal/generated/qrace"
+	layer "github.com/qrace-org/qrace-go/sdk/internal/generated/qrace"
 )
 
 // NumTurns is how many calls that may take long run at once.

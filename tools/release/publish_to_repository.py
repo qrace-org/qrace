@@ -59,11 +59,11 @@ GO = Repository(
     name="qrace-go",
     manifest="go.mod",
     line="module github.com/qrace-org/qrace-go",
-    folders=(".github/workflows", "control", "tuner"),
+    folders=(".github/workflows", "control", "sdk", "tuner"),
     libraries=tuple(
         f"{library}_{system}"
         for library in (
-            "internal/native/libqrace_ffi",
+            "sdk/internal/native/libqrace_ffi",
             "control/internal/native/control/libqrace_control_ffi",
             "control/internal/native/twin/libqrace_twin_ffi",
             "tuner/internal/native/libqrace_tuner_ffi",

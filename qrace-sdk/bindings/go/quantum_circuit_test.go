@@ -17,8 +17,8 @@ import (
 	"strings"
 	"testing"
 
-	qrace "github.com/qrace-org/qrace-go"
-	. "github.com/qrace-org/qrace-go/internal/testutils"
+	qrace "github.com/qrace-org/qrace-go/sdk"
+	. "github.com/qrace-org/qrace-go/sdk/internal/testutils"
 )
 
 func TestACircuitHasAsManyQubitsAndBitsAsItIsGiven(t *testing.T) {

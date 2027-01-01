@@ -14,7 +14,7 @@ The module has three packages, or groups of them:
 
 | Import | For |
 | --- | --- |
-| `github.com/qrace-org/qrace-go` | Circuits: this page and [its reference](https://qrace-org.github.io/qrace/latest/sdk/reference/go.html) |
+| `github.com/qrace-org/qrace-go/sdk` | Circuits: this page and [its reference](https://qrace-org.github.io/qrace/latest/sdk/reference/go.html) |
 | `…/qrace-go/control/qblox` and those beside it | [Pulses, and a simulated chip](https://qrace-org.github.io/qrace/latest/control/reference/go.html) |
 | `…/qrace-go/tuner` | [Calibration](https://qrace-org.github.io/qrace/latest/tuner/reference/go.html) |
 
@@ -26,7 +26,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace-go"
+	qrace "github.com/qrace-org/qrace-go/sdk"
 )
 
 func main() {

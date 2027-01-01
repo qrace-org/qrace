@@ -1,3 +1,3 @@
-module github.com/qrace-org/qrace-go
+module github.com/qrace-org/qrace-go/sdk
 
 go 1.24

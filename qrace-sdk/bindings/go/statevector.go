@@ -19,7 +19,7 @@ import (
 	"slices"
 	"unsafe"
 
-	layer "github.com/qrace-org/qrace-go/internal/generated/qrace"
+	layer "github.com/qrace-org/qrace-go/sdk/internal/generated/qrace"
 )
 
 // maxListedQubits is the most qubits a state may have to be given as a key for each value: about a million.

@@ -24,9 +24,9 @@ import (
 	"os"
 	"path/filepath"
 
-	qrace "github.com/qrace-org/qrace-go"
 	"github.com/qrace-org/qrace-go/control/qblox"
 	"github.com/qrace-org/qrace-go/control/twin"
+	qrace "github.com/qrace-org/qrace-go/sdk"
 	"github.com/qrace-org/qrace-go/tuner"
 )
 

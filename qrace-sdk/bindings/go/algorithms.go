@@ -14,7 +14,7 @@
 package qrace
 
 import (
-	layer "github.com/qrace-org/qrace-go/internal/generated/qrace"
+	layer "github.com/qrace-org/qrace-go/sdk/internal/generated/qrace"
 )
 
 // Entanglement is which qubits a layer of an ansatz ties together.

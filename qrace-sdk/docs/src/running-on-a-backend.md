@@ -156,7 +156,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace-go"
+	qrace "github.com/qrace-org/qrace-go/sdk"
 )
 
 func main() {

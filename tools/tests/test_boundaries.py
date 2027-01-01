@@ -62,7 +62,7 @@ def test_what_is_allowed_passes(name, text, tmp_path):
         ),
         (
             "qrace-tuner/bindings/go/go.go",
-            'import qrace "github.com/qrace-org/qrace-go"',
+            'import "github.com/qrace-org/qrace-go/sdk"',
             "qrace-tuner may not depend on qrace-sdk",
         ),
         (

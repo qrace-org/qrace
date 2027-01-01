@@ -5,6 +5,11 @@ and versions are `{year}.{month}.{patch}`. An entry starts with the component it
 
 ## [Unreleased]
 
+### Changed
+
+- Go: **qrace-sdk** is imported as `qrace "github.com/qrace-org/qrace-go/sdk"`, beside `control` and `tuner`, where it was the root
+  of the module. Nothing else in a program changes.
+
 ### Fixed
 
 - **qrace-control**: the twin no longer plays the mixer corrections of a sequencer. In 2027.1.3 they put a second sideband out,

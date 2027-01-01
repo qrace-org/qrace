@@ -11,7 +11,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace-go"
+	qrace "github.com/qrace-org/qrace-go/sdk"
 )
 
 func main() {
@@ -61,8 +61,8 @@ A program looks for the library in the folder that the package was in when the p
 was built with nothing to set. `go mod vendor` copies the library too.
 
 To take a program to another computer, put the library beside it. It is in the folder of the module, which
-`go list -m -f '{{.Dir}}' github.com/qrace-org/qrace-go` prints: the file in `internal/native` whose name ends in the system,
-as `libqrace_ffi_linux_amd64.so`. Those of the other packages are in `tuner/internal/native`,
+`go list -m -f '{{.Dir}}' github.com/qrace-org/qrace-go` prints: the file in `sdk/internal/native` whose name ends in
+the system, as `libqrace_ffi_linux_amd64.so`. Those of the other packages are in `tuner/internal/native`,
 `control/internal/native/control` and `control/internal/native/twin`. On macOS, the program has to be built to look there:
 
 ```shell
@@ -109,7 +109,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace-go"
+	qrace "github.com/qrace-org/qrace-go/sdk"
 )
 
 func main() {
@@ -135,7 +135,7 @@ import (
 	"log"
 	"math"
 
-	qrace "github.com/qrace-org/qrace-go"
+	qrace "github.com/qrace-org/qrace-go/sdk"
 )
 
 func main() {
@@ -167,7 +167,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace-go"
+	qrace "github.com/qrace-org/qrace-go/sdk"
 )
 
 func main() {
@@ -228,7 +228,7 @@ import (
 	"sync"
 	"time"
 
-	qrace "github.com/qrace-org/qrace-go"
+	qrace "github.com/qrace-org/qrace-go/sdk"
 )
 
 func main() {
@@ -271,7 +271,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace-go"
+	qrace "github.com/qrace-org/qrace-go/sdk"
 )
 
 func main() {
@@ -333,7 +333,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace-go"
+	qrace "github.com/qrace-org/qrace-go/sdk"
 )
 
 func main() {
@@ -387,7 +387,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace-go"
+	qrace "github.com/qrace-org/qrace-go/sdk"
 )
 
 func main() {
@@ -457,7 +457,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace-go"
+	qrace "github.com/qrace-org/qrace-go/sdk"
 )
 
 func main() {
@@ -511,7 +511,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace-go"
+	qrace "github.com/qrace-org/qrace-go/sdk"
 )
 
 func main() {
@@ -607,7 +607,7 @@ import (
 	"errors"
 	"fmt"
 
-	qrace "github.com/qrace-org/qrace-go"
+	qrace "github.com/qrace-org/qrace-go/sdk"
 )
 
 func main() {

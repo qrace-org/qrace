@@ -14,7 +14,7 @@
 package qrace
 
 import (
-	layer "github.com/qrace-org/qrace-go/internal/generated/qrace"
+	layer "github.com/qrace-org/qrace-go/sdk/internal/generated/qrace"
 )
 
 // PauliTerm is a Pauli string of an observable, and the number it is multiplied by.

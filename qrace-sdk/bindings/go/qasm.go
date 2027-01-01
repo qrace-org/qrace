@@ -14,7 +14,7 @@
 package qrace
 
 import (
-	layer "github.com/qrace-org/qrace-go/internal/generated/qrace"
+	layer "github.com/qrace-org/qrace-go/sdk/internal/generated/qrace"
 )
 
 // FormatQASM writes a program the one way the library writes OpenQASM 3: a statement a line, blocks indented by four

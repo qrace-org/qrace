@@ -18,7 +18,7 @@ import (
 	"strings"
 	"time"
 
-	layer "github.com/qrace-org/qrace-go/internal/generated/qrace"
+	layer "github.com/qrace-org/qrace-go/sdk/internal/generated/qrace"
 )
 
 // A job can take hours, and a call of the library cannot be stopped, so a wait is made of short ones.

@@ -18,7 +18,7 @@ import (
 	"context"
 	"maps"
 
-	layer "github.com/qrace-org/qrace-go/internal/generated/qrace"
+	layer "github.com/qrace-org/qrace-go/sdk/internal/generated/qrace"
 )
 
 // Relaxation is how a qubit loses its state as time passes, in seconds.

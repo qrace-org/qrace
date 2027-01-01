@@ -25,11 +25,13 @@ work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
 package_dir="$work_dir/qrace-go"
 
-mkdir -p "$go_dir/packages" "$package_dir/internal"
+mkdir -p "$go_dir/packages" "$package_dir/sdk/internal"
 cd "$go_dir"
-cp go.mod README.md "$repository_dir/LICENSE" "$repository_dir/NOTICE" "$package_dir"
+# Here the package is a module of its own, and in a release a folder of the one that has all components.
+sed 's|^\(module .*\)/sdk$|\1|' go.mod > "$package_dir/go.mod"
+cp README.md "$repository_dir/LICENSE" "$repository_dir/NOTICE" "$package_dir"
 # The tests need the repository, and stay in it.
-find . -maxdepth 1 -name '*.go' ! -name '*_test.go' -exec cp {} "$package_dir" \;
-cp -R internal/failure internal/generated internal/native "$package_dir/internal"
+find . -maxdepth 1 -name '*.go' ! -name '*_test.go' -exec cp {} "$package_dir/sdk" \;
+cp -R internal/failure internal/generated internal/native "$package_dir/sdk/internal"
 "$go_dir/../scripts/pack-folder.sh" "$package_dir" "$archive"
 echo "$archive"

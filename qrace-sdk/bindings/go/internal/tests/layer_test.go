@@ -22,9 +22,9 @@ import (
 	"testing"
 	"time"
 
-	layer "github.com/qrace-org/qrace-go/internal/generated/qrace"
-	_ "github.com/qrace-org/qrace-go/internal/native"
-	. "github.com/qrace-org/qrace-go/internal/testutils"
+	layer "github.com/qrace-org/qrace-go/sdk/internal/generated/qrace"
+	_ "github.com/qrace-org/qrace-go/sdk/internal/native"
+	. "github.com/qrace-org/qrace-go/sdk/internal/testutils"
 )
 
 const (

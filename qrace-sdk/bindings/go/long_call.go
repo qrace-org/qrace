@@ -17,7 +17,7 @@ import (
 	"context"
 	"runtime"
 
-	layer "github.com/qrace-org/qrace-go/internal/generated/qrace"
+	layer "github.com/qrace-org/qrace-go/sdk/internal/generated/qrace"
 )
 
 // turns has a place for each call that may take long and runs now. Every one has a thread of the system to itself, and

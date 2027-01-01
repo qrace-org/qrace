@@ -16,7 +16,7 @@ package qrace
 import (
 	"context"
 
-	layer "github.com/qrace-org/qrace-go/internal/generated/qrace"
+	layer "github.com/qrace-org/qrace-go/sdk/internal/generated/qrace"
 )
 
 // Target is a device, as a circuit is fitted to it: its qubits, its gates and which qubits are coupled. Several

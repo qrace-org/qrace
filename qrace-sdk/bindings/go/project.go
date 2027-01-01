@@ -17,7 +17,7 @@ import (
 	"context"
 	"time"
 
-	layer "github.com/qrace-org/qrace-go/internal/generated/qrace"
+	layer "github.com/qrace-org/qrace-go/sdk/internal/generated/qrace"
 )
 
 // Project is a group of users with time on the backends of a cloud.
