@@ -38,7 +38,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-4ddad642.js";
+            window.path_to_searchindex_js = "searchindex-69e02f18.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-56ae02a3.js"></script>
@@ -184,10 +184,30 @@
 <p>All notable changes to qrace are listed here. The format follows <a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>,
 and versions are <code>{year}.{month}.{patch}</code>. An entry starts with the component it is about.</p>
 <h2 id="unreleased"><a class="header" href="#unreleased">[Unreleased]</a></h2>
+<h2 id="202711---2027-01-01"><a class="header" href="#202711---2027-01-01">[2027.1.1] - 2027-01-01</a></h2>
+<h3 id="added"><a class="header" href="#added">Added</a></h3>
+<ul>
+<li><strong>qrace-control</strong> stops a run while another thread waits for it, by <code>stop_run</code> of a cluster, and by Ctrl-C in Python, Ruby and R.</li>
+<li><strong>qrace-control</strong> in C++, Java and R reads what a program declares, by <code>inspect_program</code> (<code>inspectProgram</code> in Java), as JSON.</li>
+<li><strong>qrace-control</strong> in R stops the ramp of an SPI rack by Ctrl+C. One that had begun could not be stopped.</li>
+<li><strong>qrace-control</strong> says of each calibration of a converted program which frames it uses, also those that it only waits on.</li>
+</ul>
+<h3 id="changed"><a class="header" href="#changed">Changed</a></h3>
+<ul>
+<li><strong>qrace-sdk</strong>, <strong>qrace-control</strong> and <strong>qrace-tuner</strong> in Go: every call that reaches a server or an instrument takes a
+<code>context.Context</code> first, and ends once it is done. It takes the place of <code>StopRamp</code> of a rack and <code>Stop</code> of a tuner’s session.</li>
+</ul>
+<h3 id="fixed"><a class="header" href="#fixed">Fixed</a></h3>
+<ul>
+<li><strong>qrace-sdk</strong> downloads what a job measured once. Every language downloaded it twice, and again for each <code>status()</code> afterwards.</li>
+<li><strong>qrace-sdk</strong> gives up on a download when nothing has come for 30 seconds, and no longer when all of it takes more than 5 minutes.</li>
+<li><strong>qrace-control</strong> says that a name in a <code>delay</code> or a <code>barrier</code> of a calibration is neither a frame nor a qubit. It said that no
+qubit of the name was declared.</li>
+</ul>
 <h2 id="202710---2027-01-01"><a class="header" href="#202710---2027-01-01">[2027.1.0] - 2027-01-01</a></h2>
 <p>The first release, 2027.1.0. Its candidates up to rc.5 had the servers <code>qrace-backend</code> and <code>qrace-cloud</code> too, which are now the
 application <a href="https://github.com/qrace-org/qrace-cloud">qrace-cloud</a>.</p>
-<h3 id="added"><a class="header" href="#added">Added</a></h3>
+<h3 id="added-1"><a class="header" href="#added-1">Added</a></h3>
 <ul>
 <li><strong>qrace-sdk</strong> builds circuits with Qiskit’s names, reads and writes OpenQASM 3, reads OpenQASM 2, and draws circuits as
 text, SVG or LaTeX.</li>

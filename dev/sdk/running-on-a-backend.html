@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-4ddad642.js";
+            window.path_to_searchindex_js = "../searchindex-69e02f18.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-56ae02a3.js"></script>
@@ -322,11 +322,11 @@ func main() {
 	circuit.Measure([]int{0, 1}, []int{0, 1})
 
 	provider := must(qrace.NewProvider("http://localhost:8012/api/v1", "my-token"))
-	backend := must(provider.GetBackend("sim_2q"))
-	fitted := must(qrace.Transpile(ctx, circuit, must(backend.Target()), nil))
+	backend := must(provider.GetBackend(ctx, "sim_2q"))
+	fitted := must(qrace.Transpile(ctx, circuit, must(backend.Target(ctx)), nil))
 
 	options := &amp;qrace.RunOptions{Shots: 1000}
-	job := must(backend.Run([]*qrace.QuantumCircuit{fitted.Circuit}, options))
+	job := must(backend.Run(ctx, []*qrace.QuantumCircuit{fitted.Circuit}, options))
 	fmt.Println(must(must(job.Result(ctx)).GetCounts()))
 }
 

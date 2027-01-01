@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-4ddad642.js";
+            window.path_to_searchindex_js = "../../searchindex-69e02f18.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-56ae02a3.js"></script>
@@ -303,6 +303,7 @@ work to do meanwhile gives the cluster to one thread. A timeout is of <code>std:
 <tr><td><code>get_modules()</code></td><td>Each <code>ClusterModule</code> by its slot: <code>slot</code>, <code>model</code> and <code>is_rf</code>.</td></tr>
 <tr><td><code>prepare(instructions)</code>, <code>start(instructions)</code></td><td>Nothing. Sets the cluster up, and starts all its sequencers together.</td></tr>
 <tr><td><code>wait_done(instructions, timeout)</code></td><td>Nothing, once every sequencer has stopped.</td></tr>
+<tr><td><code>stop_run()</code></td><td>Nothing. Stops the run from another thread: see <a href="qblox-compiler.html#stopping-a-run">Stopping a run</a>.</td></tr>
 <tr><td><code>get_results(instructions)</code></td><td>The <a href="#results">results</a>.</td></tr>
 <tr><td><code>run(instructions, timeout)</code></td><td>The results, after the four steps above. The timeout is that of <code>wait_done</code>.</td></tr>
 </tbody>
@@ -343,11 +344,11 @@ may be left out of a call is in a struct that is its last argument, such as <cod
 <tr><td><code>Operation::schedule(schedule)</code>, <code>loop</code>, <code>conditional</code></td><td>A schedule as one operation, and control flow.</td></tr>
 <tr><td><code>compile_to_device(schedule, device)</code></td><td>A <code>TimedSchedule</code>.</td></tr>
 <tr><td><code>compile_timed_schedule(timed, hardware)</code></td><td>A <code>CompiledInstructions</code>, for <code>Cluster::run</code>.</td></tr>
+<tr><td><code>inspect_program(program, includes)</code></td><td>The text of JSON of <a href="python.html#run-a-program">what a program declares</a>, without converting it.</td></tr>
 </tbody>
 </table>
 </div>
 <p><code>Schedule</code> and <code>TimedSchedule</code> have <code>from_file(path)</code>, <code>from_json(text)</code> and <code>to_json()</code>. <code>schedule.with_repetitions(n)</code> is a copy run <code>n</code> times.</p>
-<p>The Python wrapper’s <code>inspect_program</code> is not here: C++ has no reader of the JSON the C ABI gives it as.</p>
 <pre><code class="language-cpp">#include &lt;iostream&gt;
 
 #include &lt;qrace_control.hpp&gt;

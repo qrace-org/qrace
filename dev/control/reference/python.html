@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-4ddad642.js";
+            window.path_to_searchindex_js = "../../searchindex-69e02f18.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-56ae02a3.js"></script>
@@ -247,6 +247,7 @@ Timeouts are seconds, as floats, and default to 10.</p>
 <tr><td><code>set_channel_map(slot, sequencer, channel_map)</code>, <code>set_acquisition_channel_map(slot, sequencer, channel_map)</code></td><td>Nothing. <code>channel_map</code> is two sequences of whole numbers, <code>([0], [1])</code>.</td></tr>
 <tr><td><code>prepare(instructions)</code>, <code>start(instructions)</code></td><td>Nothing. <code>instructions</code> is a <code>ClusterInstructions</code>: one cluster’s entry of what <code>compile</code> returned.</td></tr>
 <tr><td><code>wait_done(instructions, timeout=10.0)</code></td><td>Nothing; raises if a sequencer is still running, or stopped on an error.</td></tr>
+<tr><td><code>stop_run()</code></td><td>Nothing. Stops the run from another thread: see <a href="qblox-compiler.html#stopping-a-run">Stopping a run</a>.</td></tr>
 <tr><td><code>get_results(instructions)</code></td><td>A mapping by acquisition label to an <code>AcquisitionResult</code>: <code>protocol</code> (an <code>AcquisitionProtocol</code>), <code>bin_mode</code> (a <code>BinMode</code>), <code>repetitions</code> and <code>values</code>: a tuple of <code>complex</code>, of <code>float</code> for a thresholded acquisition, a count of triggers or a <code>Timetag</code> (nanoseconds), of tuples of <code>float</code> for a <code>TimetagTrace</code>, or a <code>Distribution</code> of <code>counts</code> and <code>occurrences</code> for a distribution of counts. See <a href="qblox-compiler.html#results">Results</a>.</td></tr>
 </tbody>
 </table>

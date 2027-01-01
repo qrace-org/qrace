@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-4ddad642.js";
+            window.path_to_searchindex_js = "../../searchindex-69e02f18.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-56ae02a3.js"></script>
@@ -327,9 +327,10 @@ after it are as they were.</li>
 <li>Any other call on the rack waits for a ramp, closing it among them: stop the ramp first to close
 at once.</li>
 <li>In Python, <code>rack.stop_ramp()</code> and <code>rack.is_ramping()</code> are called from another thread, and
-<a href="python.html#set-an-spi-rack">Ctrl-C</a> stops a ramp and raises <code>KeyboardInterrupt</code>. In Go, <code>rack.StopRamp()</code> and
-<code>rack.IsRamping()</code> are called from another goroutine. In C, <code>qrace_control_spi_rack_get_ramp_control</code>
-gives a handle of its own for <code>qrace_control_ramp_control_stop</code> and <code>qrace_control_ramp_control_is_ramping</code>.</li>
+<a href="python.html#set-an-spi-rack">Ctrl-C</a> stops a ramp and raises <code>KeyboardInterrupt</code>. So does Ctrl-C in
+<a href="r.html#spi-racks">R</a>, as an interrupt. In Go, the <code>context.Context</code> of the call that ramps stops it, and
+<code>rack.IsRamping()</code> is called from another goroutine. In C, <code>qrace_control_spi_rack_get_ramp_control</code> gives a handle
+of its own for <code>qrace_control_ramp_control_stop</code> and <code>qrace_control_ramp_control_is_ramping</code>.</li>
 </ul>
 <p><code>set_dacs_zero()</code> sets every DAC of every module that was added to 0, each by its ramp if it has one.
 It cannot tell a module that was added at an address with nothing at it: zeros are what such an

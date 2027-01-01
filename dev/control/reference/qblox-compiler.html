@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-4ddad642.js";
+            window.path_to_searchindex_js = "../../searchindex-69e02f18.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-56ae02a3.js"></script>
@@ -223,12 +223,28 @@ cargo run --example run_schedule -- 127.0.0.1:5025 \
 <tr><td><code>compile(&amp;schedule, &amp;config)</code></td><td>Returns <code>CompiledInstructions</code>: <code>clusters</code>, by cluster name. Touches no instrument.</td></tr>
 <tr><td><code>cluster.prepare(&amp;instructions)</code></td><td>Sets the reference source, the module and sequencer settings, the channel maps and the scope, uploads each sequence, then has the modules <a href="#automatic-mixer-calibration">calibrate the mixers</a> that call for it. Fails with <code>InvalidInput</code> if the cluster lacks a module that was compiled for.</td></tr>
 <tr><td><code>cluster.start(&amp;instructions)</code></td><td>Stops everything on the cluster, clears what the sequencers acquired, arms them and starts them together.</td></tr>
-<tr><td><code>cluster.wait_done(&amp;instructions, timeout)</code></td><td>Waits for every sequencer. Fails with <code>Timeout</code>, or with <code>Instrument</code> if one stopped on an error. Stores a recorded trace with its acquisition.</td></tr>
+<tr><td><code>cluster.wait_done(&amp;instructions, timeout)</code></td><td>Waits for every sequencer. Fails with <code>Timeout</code>, with <code>Instrument</code> if one stopped on an error, or with <code>Stopped</code> if the run was <a href="#stopping-a-run">stopped</a>. Stores a recorded trace with its acquisition.</td></tr>
 <tr><td><code>cluster.get_results(&amp;instructions)</code></td><td>Returns what was measured, by acquisition label: see <a href="#results">Results</a>.</td></tr>
 </tbody>
 </table>
 </div>
 <p>To run again, call <code>start</code> and <code>wait_done</code> again; <code>prepare</code> is needed once per set of instructions.</p>
+<h3 id="stopping-a-run"><a class="header" href="#stopping-a-run">Stopping a run</a></h3>
+<p>A run is stopped from another thread, through what <code>get_run_control</code> gives:</p>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>let control = cluster.get_run_control();    // before the wait, which holds the cluster until it is done
+let waiting = thread::spawn(move || cluster.wait_done(&amp;instructions, timeout));
+// ...
+control.stop();
+let result = waiting.join().unwrap();    // Err, of the kind Stopped
+<span class="boring">}</span></code></pre>
+<ul>
+<li><code>stop()</code> stops every sequencer of the cluster, and <code>wait_done</code> or <code>wait_for_sequencer</code> fails with <code>Stopped</code>.</li>
+<li>It is of the run that was armed last: the next <code>start</code>, <code>arm</code> or <code>arm_sequencer</code> is not stopped.</li>
+<li>In Python, Ruby and R an interrupt, such as Ctrl-C, stops the run too. In Go the <code>context.Context</code> of the call does. In C,
+<code>qrace_control_qblox_get_run_control</code> gives the handle that <code>qrace_control_run_control_stop</code> takes.</li>
+</ul>
 <p>On a cluster each repetition starts with 4 ns in which the clock phases are reset, so it lasts
 4 ns longer than the schedule.</p>
 <h2 id="hardware-configuration"><a class="header" href="#hardware-configuration">Hardware configuration</a></h2>

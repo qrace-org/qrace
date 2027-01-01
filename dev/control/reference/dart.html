@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-4ddad642.js";
+            window.path_to_searchindex_js = "../../searchindex-69e02f18.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-56ae02a3.js"></script>
@@ -286,6 +286,7 @@ made in. A timeout is a <code>Duration</code>, and 10 seconds if left out.</p>
 <tr><td><code>getModules()</code></td><td>Each <code>ClusterModule</code> by its slot: its <code>model</code> and <code>isRf</code>.</td></tr>
 <tr><td><code>prepare(instructions)</code>, <code>start(instructions)</code></td><td>Nothing. Sets the cluster up, and starts all its sequencers together.</td></tr>
 <tr><td><code>waitUntilDone(instructions, timeout:)</code></td><td>Nothing, once every sequencer has stopped.</td></tr>
+<tr><td><code>stopRun()</code></td><td>Nothing, at once. Stops the run that is waited for: see <a href="qblox-compiler.html#stopping-a-run">Stopping a run</a>.</td></tr>
 <tr><td><code>getResults(instructions)</code></td><td>The <a href="#results">results</a>.</td></tr>
 <tr><td><code>run(instructions, timeout:)</code></td><td>The results, after the four steps above with no other call between them. The timeout is that of <code>waitUntilDone</code>.</td></tr>
 <tr><td><code>close()</code></td><td>Nothing. Closes the connection, once the calls before it are done. It is closed too when nothing holds the cluster any more.</td></tr>

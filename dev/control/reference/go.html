@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-4ddad642.js";
+            window.path_to_searchindex_js = "../../searchindex-69e02f18.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-56ae02a3.js"></script>
@@ -187,6 +187,7 @@ sequencer:</p>
 <pre><code class="language-go">package main
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"time"
@@ -195,7 +196,8 @@ import (
 )
 
 func main() {
-	cluster, err := qblox.Connect("192.168.0.2", 10*time.Second)
+	ctx := context.Background()
+	cluster, err := qblox.Connect(ctx, "192.168.0.2", 10*time.Second)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -211,16 +213,16 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	if err := cluster.UploadSequence(2, 0, sequence); err != nil { // slot 2, sequencer 0
+	if err := cluster.UploadSequence(ctx, 2, 0, sequence); err != nil { // slot 2, sequencer 0
 		log.Fatal(err)
 	}
-	if err := cluster.ArmSequencer(2, 0); err != nil {
+	if err := cluster.ArmSequencer(ctx, 2, 0); err != nil {
 		log.Fatal(err)
 	}
-	if err := cluster.StartSequencer(2, 0); err != nil {
+	if err := cluster.StartSequencer(ctx, 2, 0); err != nil {
 		log.Fatal(err)
 	}
-	status, err := cluster.WaitForSequencer(2, 0, 10*time.Second)
+	status, err := cluster.WaitForSequencer(ctx, 2, 0, 10*time.Second)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -228,7 +230,7 @@ func main() {
 }
 </code></pre>
 <h2 id="install"><a class="header" href="#install">Install</a></h2>
-<pre><code class="language-sh">go get github.com/qrace-org/qrace-go@v0.2701.0
+<pre><code class="language-sh">go get github.com/qrace-org/qrace-go@v0.2701.1
 </code></pre>
 <p>It needs Go 1.24 or later and a C compiler, on Linux (x86_64 or arm64) with glibc 2.34 or later, or on macOS 13 or later
 on Apple silicon.</p>
@@ -250,11 +252,14 @@ go run ./examples/run_sequence &lt;address&gt; &lt;slot&gt; &lt;sequencer&gt; &l
 <code>SetAcquisitionChannelMap</code>, <code>GetScopeConfig</code>, <code>UpdateScopeConfig</code>, and for a channel of a
 <a href="qblox-compiler.html#the-qtm">QTM</a> <code>GetIOChannelConfig</code>, <code>UpdateIOChannelConfig</code> and
 <code>GetIOChannelScopeData</code>. <code>qblox.Compile</code> is a function.
+<code>Connect</code> and every method that asks something of the cluster take a <code>context.Context</code> first, and return its
+error once it is done. <code>WaitDone</code> and <code>WaitForSequencer</code> <a href="qblox-compiler.html#stopping-a-run">stop the run</a> then.
+Any other call that has begun is done first, which takes the timeout of <code>Connect</code> at most.
 <code>calibrate_lo</code> and <code>calibrate_sidebands</code> are of Rust alone: <code>Prepare</code> calibrates the mixers that the
 <a href="qblox-compiler.html#automatic-mixer-calibration">hardware configuration</a> asks for.</p>
-<pre><code class="language-go">err := cluster.SetModuleParameter(4, qblox.InputGain, 0, 6)
-err = cluster.UpdateSequencerConfig(2, 0, map[string]any{"/awg/0/nco/freq_hz": 50e6})
-err = cluster.SetChannelMap(2, 0, qblox.ChannelMap{{0}, {1}})
+<pre><code class="language-go">err := cluster.SetModuleParameter(ctx, 4, qblox.InputGain, 0, 6)
+err = cluster.UpdateSequencerConfig(ctx, 2, 0, map[string]any{"/awg/0/nco/freq_hz": 50e6})
+err = cluster.SetChannelMap(ctx, 2, 0, qblox.ChannelMap{{0}, {1}})
 </code></pre>
 <div class="table-wrapper">
 <table>
@@ -300,7 +305,7 @@ if err != nil {
 }
 instructions := compiled.Clusters["cluster0"] // by cluster name
 // Prepare, Start and WaitDone as below.
-results, err := cluster.GetResults(instructions)
+results, err := cluster.GetResults(ctx, instructions)
 bits := results["c"].Thresholded // 0 or 1 for every repetition
 </code></pre>
 <p>For a register, <code>bit[2] c;</code>, the results are <code>c[0]</code> and <code>c[1]</code>, and <code>qblox.JoinBits(results, "c")</code>
@@ -334,36 +339,32 @@ run otherwise.
 <h2 id="set-an-spi-rack"><a class="header" href="#set-an-spi-rack">Set an SPI rack</a></h2>
 <p>The package <code>github.com/qrace-org/qrace-go/control/spirack</code> sets and reads the currents
 and voltages of a <a href="spi-rack.html">Qblox SPI rack</a>.</p>
-<pre><code class="language-go">rack, err := spirack.Connect("/dev/ttyACM0", time.Second)
+<pre><code class="language-go">rack, err := spirack.Connect(ctx, "/dev/ttyACM0", time.Second)
 if err != nil {
 	return err
 }
 defer rack.Close()
-if err := rack.AddSpiModule(2, spirack.S4g); err != nil { // the module at address 2 is an S4g
+if err := rack.AddSpiModule(ctx, 2, spirack.S4g); err != nil { // the module at address 2 is an S4g
 	return err
 }
-if err := rack.SetCurrent(2, 0, 1.5e-3); err != nil { // module 2, dac 0, in amperes
+if err := rack.SetCurrent(ctx, 2, 0, 1.5e-3); err != nil { // module 2, dac 0, in amperes
 	return err
 }
-current, err := rack.GetCurrent(2, 0)
+current, err := rack.GetCurrent(ctx, 2, 0)
 </code></pre>
 <p>Its methods are those of the Rust <code>SpiRack</code>. A module’s type is a <code>spirack.ModuleType</code>, <code>S4g</code> or
 <code>D5a</code>, a span a <code>spirack.Span</code>, such as <code>spirack.RangeMaxBi</code>, and a ramp a <code>*spirack.Ramp</code>, nil for none. A <code>SpiRack</code> is safe for use by
 several goroutines, whose calls are made one at a time: a ramp makes the others wait, <code>Close</code>
 among them. <code>Connect</code> takes the serial port of the rack, or the <code>socket://host:port</code> of an
 <a href="spi-rack.html#the-emulator">emulated one</a>.
-<code>rack.StopRamp()</code> <a href="spi-rack.html#stopping-a-ramp">stops the ramp</a> that is under way, and
-<code>rack.IsRamping()</code> says whether one is; neither waits. The call that ramps then fails with
-<code>control.Stopped</code>, and the DAC stays at the step it is on:</p>
-<pre><code class="language-go">interrupt := make(chan os.Signal, 1)
-signal.Notify(interrupt, os.Interrupt)
-go func() {
-	&lt;-interrupt
-	rack.StopRamp()
-}()
-err := rack.SetCurrent(2, 0, 10e-3)
-if errors.Is(err, &amp;control.Error{Kind: control.Stopped}) {
-	// Stopped part of the way: read where with rack.GetCurrent(2, 0).
+Each call that reaches the rack takes a <code>context.Context</code> first. Once it is done, a call that ramps
+<a href="spi-rack.html#stopping-a-ramp">stops the ramp</a> and returns the error of the context, and the DAC stays at the step
+it is on. <code>rack.IsRamping()</code> says whether a ramp is under way, without waiting for it:</p>
+<pre><code class="language-go">ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+defer stop()
+err := rack.SetCurrent(ctx, 2, 0, 10e-3)
+if errors.Is(err, context.Canceled) {
+	// Stopped part of the way: read where with rack.GetCurrent and a context of its own.
 }
 </code></pre>
 <p><code>examples/set_spi_rack</code> sets one DAC and reads it back.</p>
@@ -441,16 +442,16 @@ if err != nil {
 instructions := compiled.Clusters["cluster0"] // by cluster name
 // compiled.Generic is what to set the local oscillators outside the clusters to, if any.
 
-if err := cluster.Prepare(instructions); err != nil { // settings, programs, waveforms
+if err := cluster.Prepare(ctx, instructions); err != nil { // settings, programs, waveforms
 	return err
 }
-if err := cluster.Start(instructions); err != nil { // all sequencers together
+if err := cluster.Start(ctx, instructions); err != nil { // all sequencers together
 	return err
 }
-if err := cluster.WaitDone(instructions, 10*time.Second); err != nil {
+if err := cluster.WaitDone(ctx, instructions, 10*time.Second); err != nil {
 	return err
 }
-results, err := cluster.GetResults(instructions) // by acquisition label
+results, err := cluster.GetResults(ctx, instructions) // by acquisition label
 </code></pre>
 <p>A <code>ClusterInstructions</code> is held by the library, as a configuration is, and the run calls pass it
 to the library as it is: nothing is written or read on the way. <code>View()</code> shows what it holds as

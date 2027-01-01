@@ -38,7 +38,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-4ddad642.js";
+            window.path_to_searchindex_js = "searchindex-69e02f18.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-56ae02a3.js"></script>
@@ -192,9 +192,9 @@ it. How the parts work today is in the design of each: <a href="sdk/design.html"
 </thead>
 <tbody>
 <tr><td>Every language</td><td>Linux on x86_64</td><td>JavaScript’s on npm</td></tr>
-<tr><td>Python, JavaScript, Java, C#, C++, Go</td><td>macOS on Apple silicon, by hand</td><td>Tested there by CI</td></tr>
-<tr><td>Swift, Ruby, Dart</td><td>Scripts that build them on macOS</td><td>Tested there</td></tr>
-<tr><td>R</td><td>Linux</td><td>macOS</td></tr>
+<tr><td>Python, C++, Ruby</td><td>Linux on arm64 and macOS on Apple silicon, by each release</td><td></td></tr>
+<tr><td>JavaScript, Java, C#, Go, Swift, Dart</td><td>Built for both by each release</td><td>Tested there by CI</td></tr>
+<tr><td>R</td><td>Built for Linux on arm64</td><td>macOS</td></tr>
 </tbody>
 </table>
 </div>
@@ -205,10 +205,7 @@ it. How the parts work today is in the design of each: <a href="sdk/design.html"
 <h2 id="2-the-languages-and-their-packages"><a class="header" href="#2-the-languages-and-their-packages">2. The languages and their packages</a></h2>
 <ul>
 <li>Test every language’s packages on macOS and on Linux on arm64 in CI. Swift needs Swift 6.2 on the Mac.</li>
-<li><code>inspect_program</code> in C++, Java and R, and stopping a ramp in R, as Python has them.</li>
-<li>Every language downloads the result of a finished job twice.</li>
-<li>Go: calls take no <code>context</code> but for the two that wait for a job.</li>
-<li>R: a package on macOS, and a maintainer’s address, which R demands; it has one of <code>example.org</code>.</li>
+<li>R: a package on macOS.</li>
 <li>Dart: a build hook, so that <code>dart build</code> puts the libraries beside a program, and a trial in a Flutter app.</li>
 <li>Linux with musl, as Alpine has.</li>
 <li>An enum in the C interface wherever a <code>uint32_t</code> takes an enum’s value or 0 for a default, as the strategy of
@@ -219,7 +216,6 @@ it. How the parts work today is in the design of each: <a href="sdk/design.html"
 <li>An alias (<code>let</code>) that joins bits a block declares with bits declared outside every block.</li>
 <li>Durations in <code>dt</code>, <code>stretch</code>, <code>durationof</code>, and a gate or a <code>box</code> with a duration, which depend on the device.</li>
 <li>Integers of more than 64 bits.</li>
-<li>A result that takes a server more than 30 seconds to begin to send is given up on, however large it is.</li>
 </ul>
 <h2 id="later"><a class="header" href="#later">Later</a></h2>
 <h3 id="the-system"><a class="header" href="#the-system">The system</a></h3>
@@ -260,8 +256,6 @@ six if their peaks are off by up to two steps. A sweep that follows the qubit wo
 <li><code>coupler_dc_spectroscopy</code> stores a wrong curve for a few couplers whose qubits’ peaks are off by up to two steps: about
 one in 3000 swept over ±3 mA, and one in 200 over ±1.5 mA. Where its junctions are unequal by 0.3, about one in 60.</li>
 <li>A node that measures how far the currents of couplers reach each other’s SQUIDs.</li>
-<li>What <code>tof</code>, the time of flight, measures: tergite-tuner names the node and does not implement it.</li>
-<li>The faster searches in tergite-tuner itself, whose nodes these follow.</li>
 <li>A plot of each node, outside the library.</li>
 <li>Other elements than a fixed-frequency transmon with a tunable coupler.</li>
 </ul>

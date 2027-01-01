@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-4ddad642.js";
+            window.path_to_searchindex_js = "../../searchindex-69e02f18.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-56ae02a3.js"></script>
@@ -255,7 +255,7 @@ started, err := twin.Start(chip, wiring, twin.Options{Seed: &amp;seed})
 // ...
 defer started.Stop()
 addresses, err := started.Addresses()
-cluster, err := qblox.Connect(addresses.Cluster, 5*time.Second)
+cluster, err := qblox.Connect(ctx, addresses.Cluster, 5*time.Second)
 </code></pre>
 <p>In C, <code>qrace_twin_chip_new</code> and <code>qrace_twin_wiring_new</code> of <code>qrace-twin-ffi</code> make a chip and a
 wiring of structs of their values, and <code>qrace_twin_chip_read</code> and <code>qrace_twin_wiring_read</code> read them

@@ -39,7 +39,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-4ddad642.js";
+            window.path_to_searchindex_js = "searchindex-69e02f18.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-56ae02a3.js"></script>
@@ -322,11 +322,11 @@ twin of the instruments and the chip as <code>qrace.twin</code>.
 </thead>
 <tbody>
 <tr><td>Rust</td><td><code>cargo add qrace</code></td><td>Features of the same crate: <code>cargo add qrace --features control,twin,tuner</code></td></tr>
-<tr><td>Java</td><td><code>implementation("io.github.qrace-org:qrace:2027.1.0")</code> in Gradle, from Maven Central</td><td><code>…:qrace-control:…</code> and <code>…:qrace-tuner:…</code></td></tr>
+<tr><td>Java</td><td><code>implementation("io.github.qrace-org:qrace:2027.1.1")</code> in Gradle, from Maven Central</td><td><code>…:qrace-control:…</code> and <code>…:qrace-tuner:…</code></td></tr>
 <tr><td>C#</td><td><code>dotnet add package Qrace</code></td><td><code>Qrace.Control</code> and <code>Qrace.Tuner</code></td></tr>
 <tr><td>Ruby</td><td><code>gem install qrace</code></td><td><code>qrace-control</code> and <code>qrace-tuner</code></td></tr>
 <tr><td>Dart</td><td><code>dart pub add qrace</code></td><td><code>qrace_control</code> and <code>qrace_tuner</code></td></tr>
-<tr><td>Go</td><td><code>go get github.com/qrace-org/qrace-go@v0.2701.0</code>, which is <a href="#go">Go’s form of 2027.1.0</a></td><td>In the same module</td></tr>
+<tr><td>Go</td><td><code>go get github.com/qrace-org/qrace-go@v0.2701.1</code>, which is <a href="#go">Go’s form of 2027.1.1</a></td><td>In the same module</td></tr>
 <tr><td>Swift</td><td><a href="#swift">A <code>Package.swift</code></a> that names <a href="https://github.com/qrace-org/qrace-swift">qrace-swift</a></td><td>In the same package</td></tr>
 </tbody>
 </table>
@@ -355,7 +355,7 @@ import PackageDescription
 let package = Package(
     name: "program",
     platforms: [.macOS(.v14)],
-    dependencies: [.package(url: "https://github.com/qrace-org/qrace-swift", exact: "2027.1.0")],
+    dependencies: [.package(url: "https://github.com/qrace-org/qrace-swift", exact: "2027.1.1")],
     targets: [
         .executableTarget(
             name: "program",
@@ -837,7 +837,9 @@ that language does: exceptions in Java, promises in JavaScript, errors as values
 <li>Convert an OpenQASM 3 program to a schedule</li>
 <li>Build a schedule in code</li>
 <li>Say where a mistake in a program is</li>
+<li>Read what a program declares, without converting it</li>
 <li>Run a program on a cluster, and get its results</li>
+<li>Stop a run that is waited for</li>
 <li>Work out a program’s outputs from what was measured</li>
 <li>Upload a sequence to one sequencer and run it</li>
 <li>Change a sequencer’s settings</li>
@@ -2587,11 +2589,11 @@ func main() {
 	circuit.Measure([]int{0, 1}, []int{0, 1})
 
 	provider := must(qrace.NewProvider("http://localhost:8012/api/v1", "my-token"))
-	backend := must(provider.GetBackend("sim_2q"))
-	fitted := must(qrace.Transpile(ctx, circuit, must(backend.Target()), nil))
+	backend := must(provider.GetBackend(ctx, "sim_2q"))
+	fitted := must(qrace.Transpile(ctx, circuit, must(backend.Target(ctx)), nil))
 
 	options := &amp;qrace.RunOptions{Shots: 1000}
-	job := must(backend.Run([]*qrace.QuantumCircuit{fitted.Circuit}, options))
+	job := must(backend.Run(ctx, []*qrace.QuantumCircuit{fitted.Circuit}, options))
 	fmt.Println(must(must(job.Result(ctx)).GetCounts()))
 }
 
@@ -3087,7 +3089,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	results, err := run(addresses.Cluster, instructions)
+	results, err := run(context.Background(), addresses.Cluster, instructions)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -3150,22 +3152,24 @@ func startTwin() (*twin.Twin, error) {
 	return twin.Start(chip, wiring, twin.Options{})
 }
 
-func run(address string, instructions qblox.ClusterInstructions) (map[string]qblox.AcquisitionResult, error) {
-	cluster, err := qblox.Connect(address, timeout)
+func run(
+	ctx context.Context, address string, instructions qblox.ClusterInstructions,
+) (map[string]qblox.AcquisitionResult, error) {
+	cluster, err := qblox.Connect(ctx, address, timeout)
 	if err != nil {
 		return nil, err
 	}
 	defer cluster.Close()
-	if err := cluster.Prepare(instructions); err != nil {
+	if err := cluster.Prepare(ctx, instructions); err != nil {
 		return nil, err
 	}
-	if err := cluster.Start(instructions); err != nil {
+	if err := cluster.Start(ctx, instructions); err != nil {
 		return nil, err
 	}
-	if err := cluster.WaitDone(instructions, timeout); err != nil {
+	if err := cluster.WaitDone(ctx, instructions, timeout); err != nil {
 		return nil, err
 	}
-	return cluster.GetResults(instructions)
+	return cluster.GetResults(ctx, instructions)
 }
 </code></pre>
 <p>The counts have the keys that <a href="#counts">a simulation</a> has, so the two are compared as they are.</p>
@@ -4475,7 +4479,7 @@ circuit whose <a href="#parameters">parameters</a> have no values is refused bef
 </thead>
 <tbody>
 <tr><td><code>job.job_id()</code></td><td>The id that <code>provider.job(job_id)</code> finds it by, from this program or another</td></tr>
-<tr><td><code>job.status()</code></td><td><code>Queued</code>, <code>Running</code>, <code>Done</code>, <code>Cancelled</code> or <code>Failed</code>, asked of the server. <code>is_final()</code> of it says whether the job has ended</td></tr>
+<tr><td><code>job.status()</code></td><td><code>Queued</code>, <code>Running</code>, <code>Done</code>, <code>Cancelled</code> or <code>Failed</code>, asked of the server until the job has ended. <code>is_final()</code> of it says whether the job has ended</td></tr>
 <tr><td><code>job.wait(timeout)</code></td><td>The same, once the job has ended or the time is over</td></tr>
 <tr><td><code>job.result()</code></td><td>What was measured. It waits for the end of the job</td></tr>
 <tr><td><code>job.data()</code>, <code>job.save_data(path)</code></td><td><a href="#the-data-of-a-job">All that was measured</a>, to read here or to keep in a file</td></tr>
@@ -4604,7 +4608,7 @@ time, or ask for their mean.</p>
 </thead>
 <tbody>
 <tr><td><code>Connection</code></td><td>The server cannot be reached</td></tr>
-<tr><td><code>Timeout</code></td><td>It took too long: 30 seconds to begin an answer, 5 minutes to take a job or to send a result</td></tr>
+<tr><td><code>Timeout</code></td><td>It was silent for 30 seconds, or took more than 5 minutes to check a job that it was sent. A long download may take longer, as long as more of it keeps coming</td></tr>
 <tr><td><code>InvalidInput</code></td><td>It refused what it was asked, and says why: a token or a key it does not know, too many shots, a gate it lacks</td></tr>
 <tr><td><code>Instrument</code></td><td>It failed itself, or the job did or was cancelled</td></tr>
 <tr><td><code>Unsupported</code></td><td>The provider cannot do it: a runner has no projects, requests and bookings, and only a provider with a key has <code>for_user</code></td></tr>
@@ -5571,7 +5575,7 @@ may then be half changed: free it, and use it for nothing else.</li>
 <tr><td><code>qrace_job_result_get_meas_level(result, &amp;meas_level)</code></td><td>How far the backend worked out what it measured.</td></tr>
 <tr><td><code>qrace_job_result_get_measured_bit_count(result, index, &amp;count)</code>, <code>qrace_job_result_get_points(result, index, measured_bit, &amp;points, &amp;point_count)</code></td><td>The points of each measured bit, at the other levels. They are the result’s.</td></tr>
 <tr><td><code>qrace_job_result_free(result)</code></td><td>Frees the result of a job.</td></tr>
-<tr><td><code>qrace_get_version(&amp;version)</code></td><td>The version of the library that is loaded, as <code>2027.1.0</code>.</td></tr>
+<tr><td><code>qrace_get_version(&amp;version)</code></td><td>The version of the library that is loaded, as <code>2027.1.1</code>.</td></tr>
 <tr><td><code>qrace_format_qasm(qasm, &amp;formatted)</code></td><td>A program written the one way the library writes OpenQASM 3, with its comments.</td></tr>
 <tr><td><code>qrace_convert_qasm2(qasm, &amp;converted)</code></td><td>An OpenQASM 2 program <a href="#openqasm-2">as OpenQASM 3</a>, each statement on the line it was on.</td></tr>
 <tr><td><code>qrace_last_error_message()</code></td><td>The message of the calling thread’s last failure, or an empty text. Never null.</td></tr>
@@ -6289,7 +6293,7 @@ public class Bell {
 }
 
 dependencies {
-    implementation("io.github.qrace-org:qrace:2027.1.0")
+    implementation("io.github.qrace-org:qrace:2027.1.1")
 }
 </code></pre>
 <p>Java asks that a program allows its packages to call a library of C, and warns of it from version 24 on, unless it is
@@ -8446,10 +8450,10 @@ has, or on macOS (arm64).</p>
 <p><code>go get</code> fetches it, with <a href="#go-1">control</a> and
 <a href="#go-3">tuner</a>, which are packages of the same module:</p>
 <pre><code class="language-bash">go mod init program
-go get github.com/qrace-org/qrace-go@v0.2701.0
+go get github.com/qrace-org/qrace-go@v0.2701.1
 </code></pre>
 <p>Go writes qrace’s versions in its own way: <code>v0</code>, then two digits for the year and two for the release in it, then the
-fix. So qrace 2027.1.0 is <code>v0.2701.0</code> there.</p>
+fix. So qrace 2027.1.1 is <code>v0.2701.1</code> there.</p>
 <p>A package of this component alone can be made from the repository, for the system it is made on, with Rust:</p>
 <pre><code class="language-shell">bindings/go/scripts/build-library.sh
 bindings/go/scripts/build-package.sh
@@ -8923,11 +8927,11 @@ provider, err := qrace.NewProvider("http://localhost:8012/api/v1", "my-token")
 if err != nil {
 	log.Fatal(err)
 }
-backend, err := provider.GetBackend("sim_2q")
+backend, err := provider.GetBackend(ctx, "sim_2q")
 if err != nil {
 	log.Fatal(err)
 }
-target, err := backend.Target()
+target, err := backend.Target(ctx)
 if err != nil {
 	log.Fatal(err)
 }
@@ -8935,7 +8939,7 @@ fitted, err := qrace.Transpile(ctx, circuit, target, nil)
 if err != nil {
 	log.Fatal(err)
 }
-job, err := backend.Run([]*qrace.QuantumCircuit{fitted.Circuit}, &amp;qrace.RunOptions{Shots: 1000})
+job, err := backend.Run(ctx, []*qrace.QuantumCircuit{fitted.Circuit}, &amp;qrace.RunOptions{Shots: 1000})
 if err != nil {
 	log.Fatal(err)
 }
@@ -8958,21 +8962,21 @@ fmt.Println(counts)
 <tr><td><code>NewProvider(url, token)</code></td><td>The cloud, and a token from its page Tokens</td></tr>
 <tr><td><code>NewProviderWithKey(url, client, keyFile)</code></td><td><a href="#straight-to-a-runner">A runner itself</a>, with a private key it knows the public one of</td></tr>
 <tr><td><code>provider.ForUser(user)</code></td><td>The same runner for one of your own users</td></tr>
-<tr><td><code>provider.Backends()</code>, <code>provider.GetBackend(name)</code></td><td>The backends it knows, or the one of a name</td></tr>
-<tr><td><code>provider.Job(jobID)</code></td><td>A job that was sent before</td></tr>
-<tr><td><code>provider.Projects()</code>, <code>provider.Requests()</code></td><td>Each <code>Project</code> <a href="#projects-and-their-time">with the time left</a>, and each <code>Request</code>, with the answer</td></tr>
-<tr><td><code>provider.CreateTimeRequest(projectID, qpuSeconds, reason)</code></td><td>Asks for more time, and gives the request’s id</td></tr>
+<tr><td><code>provider.Backends(ctx)</code>, <code>provider.GetBackend(ctx, name)</code></td><td>The backends it knows, or the one of a name</td></tr>
+<tr><td><code>provider.Job(ctx, jobID)</code></td><td>A job that was sent before</td></tr>
+<tr><td><code>provider.Projects(ctx)</code>, <code>provider.Requests(ctx)</code></td><td>Each <code>Project</code> <a href="#projects-and-their-time">with the time left</a>, and each <code>Request</code>, with the answer</td></tr>
+<tr><td><code>provider.CreateTimeRequest(ctx, projectID, qpuSeconds, reason)</code></td><td>Asks for more time, and gives the request’s id</td></tr>
 <tr><td><code>backend.Name</code>, <code>Version</code>, <code>Description</code>, <code>NumQubits</code>, <code>IsOnline</code>, <code>IsSimulator</code></td><td>What the server said of it</td></tr>
-<tr><td><code>backend.Target()</code></td><td>Its gates and couplings, asked of the server</td></tr>
-<tr><td><code>backend.Run(circuits, options)</code></td><td>Sends circuits as one <code>Job</code>, 1024 shots each unless the <code>RunOptions</code> say otherwise, <a href="#shots-points-and-signals">measured</a> as their <code>MeasLevel</code> and <code>MeasReturn</code> say. The <code>ProjectID</code> is <a href="#projects-and-their-time">the project</a> whose time it takes</td></tr>
-<tr><td><code>backend.BookingRules()</code></td><td>A <code>BookingRules</code>: <a href="#bookings">what a booking may be</a></td></tr>
-<tr><td><code>backend.Bookings()</code>, <code>backend.MyBookings()</code></td><td>The bookings that have not ended, or your own, each a <code>Booking</code></td></tr>
-<tr><td><code>backend.CreateBooking(startsAt, endsAt)</code>, <code>backend.ChangeBooking(bookingID, startsAt, endsAt)</code>, <code>backend.CancelBooking(bookingID)</code></td><td>Books the backend and gives the booking’s id, moves the booking, or cancels it. The times are <code>time.Time</code>s</td></tr>
-<tr><td><code>job.JobID()</code>, <code>job.Status()</code></td><td>Its id, and how far it is: a <code>JobStatus</code>, which <code>IsFinal()</code> once it has ended</td></tr>
+<tr><td><code>backend.Target(ctx)</code></td><td>Its gates and couplings, asked of the server</td></tr>
+<tr><td><code>backend.Run(ctx, circuits, options)</code></td><td>Sends circuits as one <code>Job</code>, 1024 shots each unless the <code>RunOptions</code> say otherwise, <a href="#shots-points-and-signals">measured</a> as their <code>MeasLevel</code> and <code>MeasReturn</code> say. The <code>ProjectID</code> is <a href="#projects-and-their-time">the project</a> whose time it takes</td></tr>
+<tr><td><code>backend.BookingRules(ctx)</code></td><td>A <code>BookingRules</code>: <a href="#bookings">what a booking may be</a></td></tr>
+<tr><td><code>backend.Bookings(ctx)</code>, <code>backend.MyBookings(ctx)</code></td><td>The bookings that have not ended, or your own, each a <code>Booking</code></td></tr>
+<tr><td><code>backend.CreateBooking(ctx, startsAt, endsAt)</code>, <code>backend.ChangeBooking(ctx, bookingID, startsAt, endsAt)</code>, <code>backend.CancelBooking(ctx, bookingID)</code></td><td>Books the backend and gives the booking’s id, moves the booking, or cancels it. The times are <code>time.Time</code>s</td></tr>
+<tr><td><code>job.JobID()</code>, <code>job.Status(ctx)</code></td><td>Its id, and how far it is: a <code>JobStatus</code>, which <code>IsFinal()</code> once it has ended</td></tr>
 <tr><td><code>job.Wait(ctx, options)</code></td><td>The <code>JobStatus</code> once it has ended, or the <code>Timeout</code> of the <code>WaitOptions</code> is over</td></tr>
 <tr><td><code>job.Result(ctx)</code></td><td>Waits for its end, and gives a <code>JobResult</code></td></tr>
 <tr><td><code>job.Data(ctx)</code>, <code>job.SaveData(ctx, path)</code></td><td>Waits for its end, and gives <a href="#the-data-of-a-job">all that it measured</a> as <code>JobData</code>, or saves it</td></tr>
-<tr><td><code>job.Cancel()</code></td><td>Asks the backend to cancel it</td></tr>
+<tr><td><code>job.Cancel(ctx)</code></td><td>Asks the backend to cancel it</td></tr>
 <tr><td><code>result.Shots</code>, <code>result.GetCounts(circuit...)</code></td><td>How many times each circuit was run, and what one of them measured: the first unless named</td></tr>
 <tr><td><code>result.GetMemory(circuit...)</code></td><td>The bits of each shot, in the order they were run</td></tr>
 <tr><td><code>result.GetPoints(circuit...)</code></td><td>At measurement levels 1 and 0, the points of each measured bit, as <code>complex128</code> numbers</td></tr>
@@ -8981,7 +8985,8 @@ fmt.Println(counts)
 </tbody>
 </table>
 </div>
-<p>A context that is done ends <code>Wait</code>, <code>Result</code>, <code>Data</code> and <code>SaveData</code>, which return its error, and the job goes on.</p>
+<p>A context that is done ends the call, which returns its error. The job goes on, and what was sent by then, such as a new
+job, may have reached the server.</p>
 <h2 id="errors-10"><a class="header" href="#errors-10">Errors</a></h2>
 <p>What the library refuses is an <code>*Error</code>:</p>
 <pre><code class="language-go">package main
@@ -11014,7 +11019,8 @@ for, or null.</p>
 <h3 id="calibrations-of-a-program"><a class="header" href="#calibrations-of-a-program">Calibrations of a program</a></h3>
 <p>A schedule converted for a device with <code>program_rules</code> also has <code>calibration_blocks</code>: for each
 <code>cal</code>, and each use of a <code>defcal</code>, in the order of the program, the <code>gate</code> and <code>qubits</code> of the
-<code>defcal</code> and the <code>duration</code> its longest frame takes. Each frame plays, waits (<code>delay</code>) and
+<code>defcal</code>, the <code>duration</code> its longest frame takes and the <code>frames</code> it names, those that it only waits on
+among them. Each frame plays, waits (<code>delay</code>) and
 captures one thing after the other, and a <code>barrier</code> makes the frames it names, or all, meet. The
 times are as the program writes them, before any grid, and a change of phase or frequency takes
 none. A loop that the instrument runs has its calibrations once; under numbered acquisitions every
@@ -11484,12 +11490,28 @@ cargo run --example run_schedule -- 127.0.0.1:5025 \
 <tr><td><code>compile(&amp;schedule, &amp;config)</code></td><td>Returns <code>CompiledInstructions</code>: <code>clusters</code>, by cluster name. Touches no instrument.</td></tr>
 <tr><td><code>cluster.prepare(&amp;instructions)</code></td><td>Sets the reference source, the module and sequencer settings, the channel maps and the scope, uploads each sequence, then has the modules <a href="#automatic-mixer-calibration">calibrate the mixers</a> that call for it. Fails with <code>InvalidInput</code> if the cluster lacks a module that was compiled for.</td></tr>
 <tr><td><code>cluster.start(&amp;instructions)</code></td><td>Stops everything on the cluster, clears what the sequencers acquired, arms them and starts them together.</td></tr>
-<tr><td><code>cluster.wait_done(&amp;instructions, timeout)</code></td><td>Waits for every sequencer. Fails with <code>Timeout</code>, or with <code>Instrument</code> if one stopped on an error. Stores a recorded trace with its acquisition.</td></tr>
+<tr><td><code>cluster.wait_done(&amp;instructions, timeout)</code></td><td>Waits for every sequencer. Fails with <code>Timeout</code>, with <code>Instrument</code> if one stopped on an error, or with <code>Stopped</code> if the run was <a href="#stopping-a-run">stopped</a>. Stores a recorded trace with its acquisition.</td></tr>
 <tr><td><code>cluster.get_results(&amp;instructions)</code></td><td>Returns what was measured, by acquisition label: see <a href="#results">Results</a>.</td></tr>
 </tbody>
 </table>
 </div>
 <p>To run again, call <code>start</code> and <code>wait_done</code> again; <code>prepare</code> is needed once per set of instructions.</p>
+<h3 id="stopping-a-run"><a class="header" href="#stopping-a-run">Stopping a run</a></h3>
+<p>A run is stopped from another thread, through what <code>get_run_control</code> gives:</p>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>let control = cluster.get_run_control();    // before the wait, which holds the cluster until it is done
+let waiting = thread::spawn(move || cluster.wait_done(&amp;instructions, timeout));
+// ...
+control.stop();
+let result = waiting.join().unwrap();    // Err, of the kind Stopped
+<span class="boring">}</span></code></pre>
+<ul>
+<li><code>stop()</code> stops every sequencer of the cluster, and <code>wait_done</code> or <code>wait_for_sequencer</code> fails with <code>Stopped</code>.</li>
+<li>It is of the run that was armed last: the next <code>start</code>, <code>arm</code> or <code>arm_sequencer</code> is not stopped.</li>
+<li>In Python, Ruby and R an interrupt, such as Ctrl-C, stops the run too. In Go the <code>context.Context</code> of the call does. In C,
+<code>qrace_control_qblox_get_run_control</code> gives the handle that <code>qrace_control_run_control_stop</code> takes.</li>
+</ul>
 <p>On a cluster each repetition starts with 4 ns in which the clock phases are reset, so it lasts
 4 ns longer than the schedule.</p>
 <h2 id="hardware-configuration"><a class="header" href="#hardware-configuration">Hardware configuration</a></h2>
@@ -12716,9 +12738,10 @@ after it are as they were.</li>
 <li>Any other call on the rack waits for a ramp, closing it among them: stop the ramp first to close
 at once.</li>
 <li>In Python, <code>rack.stop_ramp()</code> and <code>rack.is_ramping()</code> are called from another thread, and
-<a href="#set-an-spi-rack">Ctrl-C</a> stops a ramp and raises <code>KeyboardInterrupt</code>. In Go, <code>rack.StopRamp()</code> and
-<code>rack.IsRamping()</code> are called from another goroutine. In C, <code>qrace_control_spi_rack_get_ramp_control</code>
-gives a handle of its own for <code>qrace_control_ramp_control_stop</code> and <code>qrace_control_ramp_control_is_ramping</code>.</li>
+<a href="#set-an-spi-rack">Ctrl-C</a> stops a ramp and raises <code>KeyboardInterrupt</code>. So does Ctrl-C in
+<a href="#spi-racks-5">R</a>, as an interrupt. In Go, the <code>context.Context</code> of the call that ramps stops it, and
+<code>rack.IsRamping()</code> is called from another goroutine. In C, <code>qrace_control_spi_rack_get_ramp_control</code> gives a handle
+of its own for <code>qrace_control_ramp_control_stop</code> and <code>qrace_control_ramp_control_is_ramping</code>.</li>
 </ul>
 <p><code>set_dacs_zero()</code> sets every DAC of every module that was added to 0, each by its ramp if it has one.
 It cannot tell a module that was added at an address with nothing at it: zeros are what such an
@@ -12912,7 +12935,7 @@ started, err := twin.Start(chip, wiring, twin.Options{Seed: &amp;seed})
 // ...
 defer started.Stop()
 addresses, err := started.Addresses()
-cluster, err := qblox.Connect(addresses.Cluster, 5*time.Second)
+cluster, err := qblox.Connect(ctx, addresses.Cluster, 5*time.Second)
 </code></pre>
 <p>In C, <code>qrace_twin_chip_new</code> and <code>qrace_twin_wiring_new</code> of <code>qrace-twin-ffi</code> make a chip and a
 wiring of structs of their values, and <code>qrace_twin_chip_read</code> and <code>qrace_twin_wiring_read</code> read them
@@ -13253,6 +13276,7 @@ Timeouts are seconds, as floats, and default to 10.</p>
 <tr><td><code>set_channel_map(slot, sequencer, channel_map)</code>, <code>set_acquisition_channel_map(slot, sequencer, channel_map)</code></td><td>Nothing. <code>channel_map</code> is two sequences of whole numbers, <code>([0], [1])</code>.</td></tr>
 <tr><td><code>prepare(instructions)</code>, <code>start(instructions)</code></td><td>Nothing. <code>instructions</code> is a <code>ClusterInstructions</code>: one cluster’s entry of what <code>compile</code> returned.</td></tr>
 <tr><td><code>wait_done(instructions, timeout=10.0)</code></td><td>Nothing; raises if a sequencer is still running, or stopped on an error.</td></tr>
+<tr><td><code>stop_run()</code></td><td>Nothing. Stops the run from another thread: see <a href="#stopping-a-run">Stopping a run</a>.</td></tr>
 <tr><td><code>get_results(instructions)</code></td><td>A mapping by acquisition label to an <code>AcquisitionResult</code>: <code>protocol</code> (an <code>AcquisitionProtocol</code>), <code>bin_mode</code> (a <code>BinMode</code>), <code>repetitions</code> and <code>values</code>: a tuple of <code>complex</code>, of <code>float</code> for a thresholded acquisition, a count of triggers or a <code>Timetag</code> (nanoseconds), of tuples of <code>float</code> for a <code>TimetagTrace</code>, or a <code>Distribution</code> of <code>counts</code> and <code>occurrences</code> for a distribution of counts. See <a href="#results">Results</a>.</td></tr>
 </tbody>
 </table>
@@ -13532,6 +13556,7 @@ sequencer:</p>
 <pre><code class="language-go">package main
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"time"
@@ -13540,7 +13565,8 @@ import (
 )
 
 func main() {
-	cluster, err := qblox.Connect("192.168.0.2", 10*time.Second)
+	ctx := context.Background()
+	cluster, err := qblox.Connect(ctx, "192.168.0.2", 10*time.Second)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -13556,16 +13582,16 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	if err := cluster.UploadSequence(2, 0, sequence); err != nil { // slot 2, sequencer 0
+	if err := cluster.UploadSequence(ctx, 2, 0, sequence); err != nil { // slot 2, sequencer 0
 		log.Fatal(err)
 	}
-	if err := cluster.ArmSequencer(2, 0); err != nil {
+	if err := cluster.ArmSequencer(ctx, 2, 0); err != nil {
 		log.Fatal(err)
 	}
-	if err := cluster.StartSequencer(2, 0); err != nil {
+	if err := cluster.StartSequencer(ctx, 2, 0); err != nil {
 		log.Fatal(err)
 	}
-	status, err := cluster.WaitForSequencer(2, 0, 10*time.Second)
+	status, err := cluster.WaitForSequencer(ctx, 2, 0, 10*time.Second)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -13573,7 +13599,7 @@ func main() {
 }
 </code></pre>
 <h2 id="install-1"><a class="header" href="#install-1">Install</a></h2>
-<pre><code class="language-sh">go get github.com/qrace-org/qrace-go@v0.2701.0
+<pre><code class="language-sh">go get github.com/qrace-org/qrace-go@v0.2701.1
 </code></pre>
 <p>It needs Go 1.24 or later and a C compiler, on Linux (x86_64 or arm64) with glibc 2.34 or later, or on macOS 13 or later
 on Apple silicon.</p>
@@ -13595,11 +13621,14 @@ go run ./examples/run_sequence &lt;address&gt; &lt;slot&gt; &lt;sequencer&gt; &l
 <code>SetAcquisitionChannelMap</code>, <code>GetScopeConfig</code>, <code>UpdateScopeConfig</code>, and for a channel of a
 <a href="#the-qtm">QTM</a> <code>GetIOChannelConfig</code>, <code>UpdateIOChannelConfig</code> and
 <code>GetIOChannelScopeData</code>. <code>qblox.Compile</code> is a function.
+<code>Connect</code> and every method that asks something of the cluster take a <code>context.Context</code> first, and return its
+error once it is done. <code>WaitDone</code> and <code>WaitForSequencer</code> <a href="#stopping-a-run">stop the run</a> then.
+Any other call that has begun is done first, which takes the timeout of <code>Connect</code> at most.
 <code>calibrate_lo</code> and <code>calibrate_sidebands</code> are of Rust alone: <code>Prepare</code> calibrates the mixers that the
 <a href="#automatic-mixer-calibration">hardware configuration</a> asks for.</p>
-<pre><code class="language-go">err := cluster.SetModuleParameter(4, qblox.InputGain, 0, 6)
-err = cluster.UpdateSequencerConfig(2, 0, map[string]any{"/awg/0/nco/freq_hz": 50e6})
-err = cluster.SetChannelMap(2, 0, qblox.ChannelMap{{0}, {1}})
+<pre><code class="language-go">err := cluster.SetModuleParameter(ctx, 4, qblox.InputGain, 0, 6)
+err = cluster.UpdateSequencerConfig(ctx, 2, 0, map[string]any{"/awg/0/nco/freq_hz": 50e6})
+err = cluster.SetChannelMap(ctx, 2, 0, qblox.ChannelMap{{0}, {1}})
 </code></pre>
 <div class="table-wrapper">
 <table>
@@ -13645,7 +13674,7 @@ if err != nil {
 }
 instructions := compiled.Clusters["cluster0"] // by cluster name
 // Prepare, Start and WaitDone as below.
-results, err := cluster.GetResults(instructions)
+results, err := cluster.GetResults(ctx, instructions)
 bits := results["c"].Thresholded // 0 or 1 for every repetition
 </code></pre>
 <p>For a register, <code>bit[2] c;</code>, the results are <code>c[0]</code> and <code>c[1]</code>, and <code>qblox.JoinBits(results, "c")</code>
@@ -13679,36 +13708,32 @@ run otherwise.
 <h2 id="set-an-spi-rack-1"><a class="header" href="#set-an-spi-rack-1">Set an SPI rack</a></h2>
 <p>The package <code>github.com/qrace-org/qrace-go/control/spirack</code> sets and reads the currents
 and voltages of a <a href="#qblox-spi-rack">Qblox SPI rack</a>.</p>
-<pre><code class="language-go">rack, err := spirack.Connect("/dev/ttyACM0", time.Second)
+<pre><code class="language-go">rack, err := spirack.Connect(ctx, "/dev/ttyACM0", time.Second)
 if err != nil {
 	return err
 }
 defer rack.Close()
-if err := rack.AddSpiModule(2, spirack.S4g); err != nil { // the module at address 2 is an S4g
+if err := rack.AddSpiModule(ctx, 2, spirack.S4g); err != nil { // the module at address 2 is an S4g
 	return err
 }
-if err := rack.SetCurrent(2, 0, 1.5e-3); err != nil { // module 2, dac 0, in amperes
+if err := rack.SetCurrent(ctx, 2, 0, 1.5e-3); err != nil { // module 2, dac 0, in amperes
 	return err
 }
-current, err := rack.GetCurrent(2, 0)
+current, err := rack.GetCurrent(ctx, 2, 0)
 </code></pre>
 <p>Its methods are those of the Rust <code>SpiRack</code>. A module’s type is a <code>spirack.ModuleType</code>, <code>S4g</code> or
 <code>D5a</code>, a span a <code>spirack.Span</code>, such as <code>spirack.RangeMaxBi</code>, and a ramp a <code>*spirack.Ramp</code>, nil for none. A <code>SpiRack</code> is safe for use by
 several goroutines, whose calls are made one at a time: a ramp makes the others wait, <code>Close</code>
 among them. <code>Connect</code> takes the serial port of the rack, or the <code>socket://host:port</code> of an
 <a href="#the-emulator-1">emulated one</a>.
-<code>rack.StopRamp()</code> <a href="#stopping-a-ramp">stops the ramp</a> that is under way, and
-<code>rack.IsRamping()</code> says whether one is; neither waits. The call that ramps then fails with
-<code>control.Stopped</code>, and the DAC stays at the step it is on:</p>
-<pre><code class="language-go">interrupt := make(chan os.Signal, 1)
-signal.Notify(interrupt, os.Interrupt)
-go func() {
-	&lt;-interrupt
-	rack.StopRamp()
-}()
-err := rack.SetCurrent(2, 0, 10e-3)
-if errors.Is(err, &amp;control.Error{Kind: control.Stopped}) {
-	// Stopped part of the way: read where with rack.GetCurrent(2, 0).
+Each call that reaches the rack takes a <code>context.Context</code> first. Once it is done, a call that ramps
+<a href="#stopping-a-ramp">stops the ramp</a> and returns the error of the context, and the DAC stays at the step
+it is on. <code>rack.IsRamping()</code> says whether a ramp is under way, without waiting for it:</p>
+<pre><code class="language-go">ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+defer stop()
+err := rack.SetCurrent(ctx, 2, 0, 10e-3)
+if errors.Is(err, context.Canceled) {
+	// Stopped part of the way: read where with rack.GetCurrent and a context of its own.
 }
 </code></pre>
 <p><code>examples/set_spi_rack</code> sets one DAC and reads it back.</p>
@@ -13786,16 +13811,16 @@ if err != nil {
 instructions := compiled.Clusters["cluster0"] // by cluster name
 // compiled.Generic is what to set the local oscillators outside the clusters to, if any.
 
-if err := cluster.Prepare(instructions); err != nil { // settings, programs, waveforms
+if err := cluster.Prepare(ctx, instructions); err != nil { // settings, programs, waveforms
 	return err
 }
-if err := cluster.Start(instructions); err != nil { // all sequencers together
+if err := cluster.Start(ctx, instructions); err != nil { // all sequencers together
 	return err
 }
-if err := cluster.WaitDone(instructions, 10*time.Second); err != nil {
+if err := cluster.WaitDone(ctx, instructions, 10*time.Second); err != nil {
 	return err
 }
-results, err := cluster.GetResults(instructions) // by acquisition label
+results, err := cluster.GetResults(ctx, instructions) // by acquisition label
 </code></pre>
 <p>A <code>ClusterInstructions</code> is held by the library, as a configuration is, and the run calls pass it
 to the library as it is: nothing is written or read on the way. <code>View()</code> shows what it holds as
@@ -13999,6 +14024,7 @@ are done one after the other, in the order they are made. Timeouts are in second
 <tr><td><code>getModules()</code></td><td>A <code>Map</code> from a slot to the <code>slot</code>, the <code>model</code> and whether it <code>isRf</code>.</td></tr>
 <tr><td><code>prepare(instructions)</code>, <code>start(instructions)</code></td><td>Nothing. Sets the cluster up, and starts all its sequencers together.</td></tr>
 <tr><td><code>waitDone(instructions, timeout = 10)</code></td><td>Nothing, once every sequencer has stopped.</td></tr>
+<tr><td><code>stopRun()</code></td><td>Nothing, at once. Stops the run that is waited for: see <a href="#stopping-a-run">Stopping a run</a>.</td></tr>
 <tr><td><code>getResults(instructions)</code></td><td>The <a href="#results-1">results</a>.</td></tr>
 <tr><td><code>run(instructions, timeout = 10)</code></td><td>The results, after the four steps above with no other call between them, so that several may be asked for at one time. The timeout is that of <code>waitDone</code>.</td></tr>
 <tr><td><code>close()</code></td><td>Nothing, and no promise. Closing twice does nothing.</td></tr>
@@ -14282,6 +14308,7 @@ work to do meanwhile gives the cluster to one thread. A timeout is of <code>std:
 <tr><td><code>get_modules()</code></td><td>Each <code>ClusterModule</code> by its slot: <code>slot</code>, <code>model</code> and <code>is_rf</code>.</td></tr>
 <tr><td><code>prepare(instructions)</code>, <code>start(instructions)</code></td><td>Nothing. Sets the cluster up, and starts all its sequencers together.</td></tr>
 <tr><td><code>wait_done(instructions, timeout)</code></td><td>Nothing, once every sequencer has stopped.</td></tr>
+<tr><td><code>stop_run()</code></td><td>Nothing. Stops the run from another thread: see <a href="#stopping-a-run">Stopping a run</a>.</td></tr>
 <tr><td><code>get_results(instructions)</code></td><td>The <a href="#results-2">results</a>.</td></tr>
 <tr><td><code>run(instructions, timeout)</code></td><td>The results, after the four steps above. The timeout is that of <code>wait_done</code>.</td></tr>
 </tbody>
@@ -14322,11 +14349,11 @@ may be left out of a call is in a struct that is its last argument, such as <cod
 <tr><td><code>Operation::schedule(schedule)</code>, <code>loop</code>, <code>conditional</code></td><td>A schedule as one operation, and control flow.</td></tr>
 <tr><td><code>compile_to_device(schedule, device)</code></td><td>A <code>TimedSchedule</code>.</td></tr>
 <tr><td><code>compile_timed_schedule(timed, hardware)</code></td><td>A <code>CompiledInstructions</code>, for <code>Cluster::run</code>.</td></tr>
+<tr><td><code>inspect_program(program, includes)</code></td><td>The text of JSON of <a href="#run-a-program">what a program declares</a>, without converting it.</td></tr>
 </tbody>
 </table>
 </div>
 <p><code>Schedule</code> and <code>TimedSchedule</code> have <code>from_file(path)</code>, <code>from_json(text)</code> and <code>to_json()</code>. <code>schedule.with_repetitions(n)</code> is a copy run <code>n</code> times.</p>
-<p>The Python wrapper’s <code>inspect_program</code> is not here: C++ has no reader of the JSON the C ABI gives it as.</p>
 <pre><code class="language-cpp">#include &lt;iostream&gt;
 
 #include &lt;qrace_control.hpp&gt;
@@ -14524,6 +14551,7 @@ seconds if left out.</p>
 <tr><td><code>GetModules()</code></td><td>Each <code>ClusterModule</code> by its slot: <code>Slot</code>, <code>Model</code> and <code>IsRf</code>.</td></tr>
 <tr><td><code>Prepare(instructions)</code>, <code>Start(instructions)</code></td><td>Nothing. Sets the cluster up, and starts all its sequencers together.</td></tr>
 <tr><td><code>WaitDone(instructions, timeout)</code></td><td>Nothing, once every sequencer has stopped.</td></tr>
+<tr><td><code>StopRun()</code></td><td>Nothing. Stops the run from another thread: see <a href="#stopping-a-run">Stopping a run</a>.</td></tr>
 <tr><td><code>GetResults(instructions)</code></td><td>The <a href="#results-3">results</a>.</td></tr>
 <tr><td><code>Run(instructions, timeout)</code></td><td>The results, after the four steps above with no other call between them. The timeout is that of <code>WaitDone</code>.</td></tr>
 <tr><td><code>Dispose()</code></td><td>Nothing. Closes the connection. A run under way on another thread fails at its next step.</td></tr>
@@ -14724,7 +14752,7 @@ scripts/build-libraries.sh   # the library and its twin
 }
 
 dependencies {
-    implementation("io.github.qrace-org:qrace-control:2027.1.0")
+    implementation("io.github.qrace-org:qrace-control:2027.1.1")
 }
 </code></pre>
 <p>It runs on Linux with glibc 2.34 or later (x86_64 or arm64) and on macOS (arm64). Java asks that a program allows its
@@ -14798,6 +14826,7 @@ seconds if left out.</p>
 <tr><td><code>getModules()</code></td><td>Each <code>ClusterModule</code> by its slot: <code>slot</code>, <code>model</code> and <code>isRf</code>.</td></tr>
 <tr><td><code>prepare(instructions)</code>, <code>start(instructions)</code></td><td>Nothing. Sets the cluster up, and starts all its sequencers together.</td></tr>
 <tr><td><code>waitDone(instructions, timeout)</code></td><td>Nothing, once every sequencer has stopped.</td></tr>
+<tr><td><code>stopRun()</code></td><td>Nothing. Stops the run from another thread: see <a href="#stopping-a-run">Stopping a run</a>.</td></tr>
 <tr><td><code>getResults(instructions)</code></td><td>The <a href="#results-4">results</a>.</td></tr>
 <tr><td><code>run(instructions, timeout)</code></td><td>The results, after the four steps above with no other call between them. The timeout is that of <code>waitDone</code>.</td></tr>
 <tr><td><code>close()</code></td><td>Nothing. Closes the connection. A run under way on another thread fails at its next step.</td></tr>
@@ -14864,10 +14893,10 @@ try (var schedule = builder.build();
 <tr><td><code>Compiler.convertToSchedule(program, options, device)</code></td><td>The <code>Schedule</code> a program is, run as many times as the options say. The options are those of <code>compile</code>; they and the device, which a <code>durationof</code> or a <code>stretch</code> of gates needs, may be left out.</td></tr>
 <tr><td><code>Compiler.compileToDevice(schedule, device)</code></td><td>The <code>TimedSchedule</code> of a schedule.</td></tr>
 <tr><td><code>Compiler.compileTimedSchedule(timed, hardware)</code></td><td>What <code>compile</code> gives.</td></tr>
+<tr><td><code>Compiler.inspectProgram(program, includes)</code></td><td>The text of JSON of <a href="#run-a-program">what a program declares</a>, without converting it.</td></tr>
 </tbody>
 </table>
 </div>
-<p>The <code>inspect_program</code> of the <a href="#python-2">Python package</a> is not in this one.</p>
 <h2 id="sequencers-3"><a class="header" href="#sequencers-3">Sequencers</a></h2>
 <p>A <code>Cluster</code> also runs its sequencers one by one, under Python’s names: <code>uploadSequence(slot, sequencer, sequence)</code>,
 <code>armSequencer</code>, <code>startSequencer</code>, <code>stopSequencer</code>, <code>startAllSequencers</code>, <code>stopAllSequencers</code>, <code>arm</code>,
@@ -15039,6 +15068,7 @@ left out.</p>
 <tr><td><code>getModules()</code></td><td>Each <code>ClusterModule</code> by its slot: <code>slot</code>, <code>model</code> and <code>isRF</code>.</td></tr>
 <tr><td><code>prepare(_:)</code>, <code>start(_:)</code></td><td>Nothing. Sets the cluster up, and starts all its sequencers together.</td></tr>
 <tr><td><code>waitUntilDone(_:timeout:)</code></td><td>Nothing, once every sequencer has stopped.</td></tr>
+<tr><td><code>stopRun()</code></td><td>Nothing, at once. Stops the run that is waited for: see <a href="#stopping-a-run">Stopping a run</a>.</td></tr>
 <tr><td><code>getResults(_:)</code></td><td>The <a href="#results-5">results</a>.</td></tr>
 <tr><td><code>run(_:timeout:)</code></td><td>The results, after the four steps above with no other call between them. The timeout is that of <code>waitUntilDone</code>.</td></tr>
 <tr><td><code>close()</code></td><td>Nothing. Closes the connection, once the calls before it are done. A call after it is an <a href="#errors-17">error</a> of the kind <code>.connection</code>. It is closed too when nothing holds the cluster any more.</td></tr>
@@ -15277,7 +15307,6 @@ print(names(compiled$clusters))
 </tbody>
 </table>
 </div>
-<p>The Python wrapper’s <code>inspect_program</code> is not here: the package has no reader of the JSON the C ABI gives it as.</p>
 <h2 id="schedules-5"><a class="header" href="#schedules-5">Schedules</a></h2>
 <p>A schedule is built from <a href="#schedule">operations</a>, which have the names and units of qblox-scheduler:
 <code>operation_x(qubit)</code>, <code>operation_square_pulse(amplitude, duration, port, clock)</code>, <code>operation_loop(body, repetitions)</code>
@@ -15294,6 +15323,7 @@ and so on.</p>
 <tr><td><code>read_schedule(file)</code>, <code>read_timed_schedule(file)</code></td><td>A schedule from a file. <code>parse_schedule(text, format)</code> and <code>parse_timed_schedule(text, format)</code> take the text.</td></tr>
 <tr><td><code>compile_to_device(schedule, device)</code></td><td>The timed schedule of a schedule of gates.</td></tr>
 <tr><td><code>compile_timed_schedule(schedule, hardware)</code></td><td>The <code>clusters</code> and <code>generic</code> settings, as of <code>compile_program</code>.</td></tr>
+<tr><td><code>inspect_program(program, includes)</code></td><td>The text of JSON of <a href="#run-a-program">what a program declares</a>, without converting it.</td></tr>
 </tbody>
 </table>
 </div>
@@ -15326,8 +15356,9 @@ print(names(compiled$clusters))
 </tbody>
 </table>
 </div>
-<p>A timeout is in seconds, and 10 if left out. R waits while a call does, and cannot be interrupted until the call is
-done or its timeout is over.</p>
+<p>A timeout is in seconds, and 10 if left out. R waits while a call does. Ctrl+C
+<a href="#stopping-a-run">stops the run</a> that <code>cluster_wait</code>, <code>cluster_run</code> or <code>cluster_wait_for_sequencer</code> waits
+for; any other call is done first.</p>
 <h2 id="sequencers-5"><a class="header" href="#sequencers-5">Sequencers</a></h2>
 <p>Each sequencer may be <a href="#qblox-cluster">run on its own</a> with Q1ASM that was written by hand. Slots and
 sequencers are numbers, a timeout is in seconds, and a setting is named by a string, as <code>"dac_offset"</code>.</p>
@@ -15366,7 +15397,7 @@ sequencers are numbers, a timeout is in seconds, and a setting is named by a str
 </tbody>
 </table>
 </div>
-<p>R waits while a ramp goes, which cannot be stopped from R.</p>
+<p>R waits while a ramp goes. Ctrl+C <a href="#stopping-a-ramp">stops it</a>, and the DAC stays at the step it is on.</p>
 <pre><code class="language-r">library(qrace.control)
 
 twin &lt;- twin_start(read_chip("chip.toml"), read_wiring("wiring.toml"))
@@ -15539,6 +15570,7 @@ made in. A timeout is a <code>Duration</code>, and 10 seconds if left out.</p>
 <tr><td><code>getModules()</code></td><td>Each <code>ClusterModule</code> by its slot: its <code>model</code> and <code>isRf</code>.</td></tr>
 <tr><td><code>prepare(instructions)</code>, <code>start(instructions)</code></td><td>Nothing. Sets the cluster up, and starts all its sequencers together.</td></tr>
 <tr><td><code>waitUntilDone(instructions, timeout:)</code></td><td>Nothing, once every sequencer has stopped.</td></tr>
+<tr><td><code>stopRun()</code></td><td>Nothing, at once. Stops the run that is waited for: see <a href="#stopping-a-run">Stopping a run</a>.</td></tr>
 <tr><td><code>getResults(instructions)</code></td><td>The <a href="#results-7">results</a>.</td></tr>
 <tr><td><code>run(instructions, timeout:)</code></td><td>The results, after the four steps above with no other call between them. The timeout is that of <code>waitUntilDone</code>.</td></tr>
 <tr><td><code>close()</code></td><td>Nothing. Closes the connection, once the calls before it are done. It is closed too when nothing holds the cluster any more.</td></tr>
@@ -15777,6 +15809,7 @@ p compiled.clusters.keys
 <tr><td><code>modules</code></td><td>Each <code>ClusterModule</code> by its slot: its <code>model</code>, and <code>rf?</code>.</td></tr>
 <tr><td><code>prepare(instructions)</code>, <code>start(instructions)</code></td><td>nil. Sets the cluster up, and starts all its sequencers together.</td></tr>
 <tr><td><code>wait_until_done(instructions, timeout:)</code></td><td>nil, once every sequencer has stopped.</td></tr>
+<tr><td><code>stop_run</code></td><td>nil. Stops the run from another thread: see <a href="#stopping-a-run">Stopping a run</a>.</td></tr>
 <tr><td><code>get_results(instructions)</code></td><td>The <a href="#results-8">results</a>.</td></tr>
 <tr><td><code>run(instructions, timeout:)</code></td><td>The results, after the four steps above with no call of another thread between them. The timeout is that of <code>wait_until_done</code>.</td></tr>
 <tr><td><code>close</code></td><td>nil. Closes the connection, once the calls of other threads are done. It is closed too when nothing holds the cluster any more.</td></tr>
@@ -15784,8 +15817,8 @@ p compiled.clusters.keys
 </table>
 </div>
 <p>Other threads run while one compiles a program or waits for a cluster, and several may use one cluster. What interrupts
-a thread, such as Ctrl-C, <code>Timeout.timeout</code> or <code>Thread#kill</code>, does so once the call it is in is done, so give the call a
-timeout of its own. A block of <code>trap</code> can make no call: Ruby lets it wait for nothing. Have it tell a thread to.</p>
+a thread, such as Ctrl-C, <code>Timeout.timeout</code> or <code>Thread#kill</code>, stops a run that it waits for. Any other call is done first,
+so give that a timeout of its own. A block of <code>trap</code> can make no call: Ruby lets it wait for nothing. Have it tell a thread to.</p>
 <h2 id="results-8"><a class="header" href="#results-8">Results</a></h2>
 <p>The results are by the label of an acquisition, <code>c</code> for a bit and <code>c[0]</code> for one of a register. Each is an
 <code>AcquisitionResult</code>, with the <code>protocol</code> it was acquired with, the <code>bin_mode</code>, the <code>repetitions</code> its values hold and the
@@ -16070,6 +16103,8 @@ cluster, and a chip and a wiring of the twin. Free it once none of them uses it.
 <tr><td><code>qrace_control_qblox_prepare(cluster, instructions)</code></td><td>Sets the cluster up for one cluster’s instructions: settings, programs, waveforms.</td></tr>
 <tr><td><code>qrace_control_qblox_start(cluster, instructions)</code></td><td>Starts the instructions’ sequencers together.</td></tr>
 <tr><td><code>qrace_control_qblox_wait_done(cluster, instructions, timeout_ms)</code></td><td>Waits until every one of them has stopped.</td></tr>
+<tr><td><code>qrace_control_qblox_get_run_control(cluster, &amp;control)</code>, <code>qrace_control_run_control_free(control)</code></td><td>A handle to what <a href="#stopping-a-run">stops a run</a>. Ask for it before the wait, and use it from another thread, also after the cluster is closed; free it.</td></tr>
+<tr><td><code>qrace_control_run_control_stop(control)</code></td><td>Stops the run: the call that waits for it returns <code>QRACE_CONTROL_STOPPED</code>.</td></tr>
 <tr><td><code>qrace_control_qblox_get_results(cluster, instructions, &amp;results)</code></td><td>What was measured, by acquisition label, as a <code>QraceControlResults</code>: see <a href="#results">Results</a>.</td></tr>
 <tr><td><code>qrace_control_results_get_count(results, &amp;count)</code>, <code>qrace_control_results_get(results, index, &amp;result)</code></td><td>How many labels the results hold, and the label at an index, in the order of the labels, as a <code>QraceControlAcquisitionResult</code>: its <code>label</code>, <code>protocol</code> (a <code>QraceControlAcquisitionProtocol</code>), <code>bin_mode</code> (a <code>QraceControlBinMode</code>), <code>repetitions</code>, and its values as arrays the results hold until freed, by its <code>kind</code> (a <code>QraceControlValuesKind</code>). Points in the IQ plane are <code>values</code> (I) and <code>imaginary</code> (Q), <code>length</code> of each; thresholded values, counts and times are <code>values</code>; a distribution is <code>counts</code> and <code>occurrences</code>, <code>distribution_length</code> of each; time traces are <code>values</code> one after the other, the window <code>k</code> ending at <code>trace_ends[k]</code>, of <code>trace_count</code>. A value nothing was acquired for is NaN.</td></tr>
 <tr><td><code>qrace_control_results_free(results)</code></td><td>Frees results.</td></tr>
@@ -16097,7 +16132,7 @@ cluster, and a chip and a wiring of the twin. Free it once none of them uses it.
 <tr><td><code>qrace_control_last_error_line()</code>, <code>qrace_control_last_error_column()</code></td><td>Where in a program that failure is, or 0.</td></tr>
 <tr><td><code>qrace_control_last_error_detail()</code></td><td>What that failure <a href="#what-a-program-is-refused-for">refuses a program for</a>, JSON, or null. The library owns it.</td></tr>
 <tr><td><code>qrace_control_free_string(text)</code></td><td>Frees a string the library returned.</td></tr>
-<tr><td><code>qrace_control_get_version(&amp;version)</code></td><td>The version of the library that is loaded, as <code>2027.1.0</code>, which may be another than the one a program was built with.</td></tr>
+<tr><td><code>qrace_control_get_version(&amp;version)</code></td><td>The version of the library that is loaded, as <code>2027.1.1</code>, which may be another than the one a program was built with.</td></tr>
 </tbody>
 </table>
 </div>
@@ -16143,7 +16178,7 @@ with its count. A number that may be left out is a pointer, null if it is.</p>
 <tr><td><code>qrace_twin_start(chip, wiring, options, &amp;twin)</code></td><td>Starts the digital twin of a chip, its wiring and its instruments. The chip and the wiring must fit each other. <code>options</code> is null or a <code>QraceTwinOptions</code>: <code>cluster</code> (null for <code>"cluster"</code>), <code>port</code> (0 for a free one), <code>seed</code> (null for the chip’s), <code>modules</code> and <code>module_count</code> (an array of <code>QraceTwinModule</code>, a <code>slot</code> and a <code>QraceTwinModuleType</code>), <code>idn</code> (null for the default), and <code>other_clusters</code> and <code>other_cluster_count</code> (an array of <code>QraceTwinCluster</code>, a <code>name</code>, a <code>port</code> and <code>modules</code> as above, for <a href="#several-clusters">a twin of several</a>).</td></tr>
 <tr><td><code>qrace_twin_get_addresses(twin, &amp;addresses)</code></td><td>Where it listens, as a <code>QraceTwinAddresses</code>: <code>cluster</code>, <code>HOST:PORT</code>, and <code>rack_count</code> of <code>racks</code>, each a <code>QraceTwinRack</code> of a <code>name</code> and an <code>address</code>, <code>socket://HOST:PORT</code>, and <code>other_cluster_count</code> of <code>other_clusters</code>, each a <code>name</code> and an <code>address</code>. Valid until the twin is stopped.</td></tr>
 <tr><td><code>qrace_twin_stop(twin)</code></td><td>Stops its instruments and frees the handle. Accepts null.</td></tr>
-<tr><td><code>qrace_twin_get_version(&amp;version)</code></td><td>The version of the twin’s library that is loaded, as <code>2027.1.0</code>.</td></tr>
+<tr><td><code>qrace_twin_get_version(&amp;version)</code></td><td>The version of the twin’s library that is loaded, as <code>2027.1.1</code>.</td></tr>
 </tbody>
 </table>
 </div>
@@ -17946,7 +17981,7 @@ if err != nil {
 }
 deviceConfig, err := tuner.ReadDeviceConfig("device_config.toml")
 // ... nodeConfig with tuner.ReadNodeConfig, and hardwareConfig with qblox.ReadHardwareConfig
-session, err := tuner.Open(tuner.Config{
+session, err := tuner.Open(ctx, tuner.Config{
 	Qubits:         []string{"q06"},
 	DeviceConfig:   deviceConfig,
 	NodeConfig:     nodeConfig,
@@ -17957,7 +17992,7 @@ if err != nil {
 	return err
 }
 defer session.Close()
-runs, err := session.Tune("rabi_oscillations", func(event tuner.Progress) {
+runs, err := session.Tune(ctx, "rabi_oscillations", func(event tuner.Progress) {
 	fmt.Println(event.Event, event.Node, event.Elements)
 })
 if err != nil {
@@ -17978,21 +18013,22 @@ fmt.Println(state.Statuses()["q06"]["rabi_oscillations"] == tuner.Calibrated)
 <tbody>
 <tr><td><code>DeviceConfig</code>, <code>NodeConfig</code>, <code>SPIConfig</code>, <code>DeviceState</code></td><td>The documents, held by the library, which checked them as they were made: <code>ParseX(text, format)</code> and <code>ReadX(path)</code> by its extension. They cannot change; <code>JSON()</code> and <code>MarshalJSON</code> write them, and <code>DeviceState.CalibrationSeed()</code> the seed file that qrace-runner starts from. A zero value is none, which <code>Open</code> refuses where one is needed.</td></tr>
 <tr><td><code>(DeviceState).Transmons()</code>, <code>Couplers()</code>, <code>Statuses()</code></td><td>Each qubit’s and coupler’s values, and each element’s <code>Status</code> by node, <code>Calibrated</code> or <code>NotCalibrated</code>.</td></tr>
-<tr><td><code>Open(Config)</code></td><td>Opens a session. <code>Config</code>’s fields are those of <a href="#the-sessions-configuration">the session’s configuration</a>; <code>Timeout</code> is a <code>time.Duration</code>.</td></tr>
-<tr><td><code>(*Session).Tune(target, onProgress)</code></td><td>Runs <code>target</code> and the nodes before it: each node’s <code>*Run</code>, in the order they ran. On failure, those that ended before it.</td></tr>
-<tr><td><code>(*Session).RunNode(node)</code></td><td>Runs one node for every element.</td></tr>
-<tr><td><code>(*Session).RunNodes(nodes, onProgress)</code></td><td>Runs <code>nodes</code> in that order, for every element, whatever they depend on; one that fails a node is not run for the nodes after it. Returns as <code>Tune</code>.</td></tr>
-<tr><td><code>(*Session).Stop()</code></td><td>Ends a tune before its next node, and a coupler’s node before its next current; from any goroutine, or from <code>onProgress</code>.</td></tr>
+<tr><td><code>Open(ctx, Config)</code></td><td>Opens a session. <code>Config</code>’s fields are those of <a href="#the-sessions-configuration">the session’s configuration</a>; <code>Timeout</code> is a <code>time.Duration</code>.</td></tr>
+<tr><td><code>(*Session).Tune(ctx, target, onProgress)</code></td><td>Runs <code>target</code> and the nodes before it: each node’s <code>*Run</code>, in the order they ran. On failure, those that ended before it.</td></tr>
+<tr><td><code>(*Session).RunNode(ctx, node)</code></td><td>Runs one node for every element.</td></tr>
+<tr><td><code>(*Session).RunNodes(ctx, nodes, onProgress)</code></td><td>Runs <code>nodes</code> in that order, for every element, whatever they depend on; one that fails a node is not run for the nodes after it. Returns as <code>Tune</code>.</td></tr>
 <tr><td><code>(*Session).DeviceState()</code>, <code>DeviceFile()</code></td><td>The device state, which a later session’s <code>Config.Start</code> takes, and the device file.</td></tr>
 <tr><td><code>(*Session).Close()</code></td><td>Closes it, once a call in hand returns.</td></tr>
 <tr><td><code>Run</code></td><td><code>Node</code>, <code>Dataset</code>, <code>Fits</code> of each calibrated element, and <code>Failures</code>, an <code>*Error</code> for each other one.</td></tr>
 <tr><td><code>Progress</code></td><td><code>Event</code>, <code>Started</code> or <code>Finished</code>, <code>Node</code>, <code>Elements</code>, and the <code>Run</code>, with its dataset, once finished.</td></tr>
 <tr><td><code>Dataset</code></td><td><code>Axes</code> and <code>Variables</code> by name, and <code>Attributes</code>. A <code>Variable</code> has its <code>Axes</code>, their <code>Shape</code>, and its values in C order: <code>Real</code>, or <code>Complex</code> for I and Q.</td></tr>
 <tr><td><code>ReadDataset(path)</code>, <code>Analyse(node, path, element)</code></td><td>A recorded dataset, and one element’s fits of it.</td></tr>
-<tr><td><code>*Error</code></td><td>Returned by every failing call; <code>errors.Is(err, &amp;tuner.Error{Kind: tuner.Stopped})</code> tests its kind.</td></tr>
+<tr><td><code>*Error</code></td><td>Returned by every failing call; <code>errors.Is(err, &amp;tuner.Error{Kind: tuner.AnalysisFailed})</code> tests its kind.</td></tr>
 </tbody>
 </table>
 </div>
+<p>Once its context is done, a tune ends before its next node, and a coupler’s node before its next current. The call
+returns the error of the context, and the runs that ended before it.</p>
 <p>A session’s calls run one at a time; <code>onProgress</code> runs on the goroutine that called <code>Tune</code>. A panic in it
 stops the tune after the node in hand, and goes on once <code>Tune</code> has stopped. A call to the session from
 <code>onProgress</code> returns an <code>*Error</code> of kind <code>InvalidInput</code>; <code>Close</code> from it closes the session as <code>Tune</code>
@@ -18398,7 +18434,7 @@ scripts/build-library.sh   # for the system this runs on
 }
 
 dependencies {
-    implementation("io.github.qrace-org:qrace-tuner:2027.1.0")
+    implementation("io.github.qrace-org:qrace-tuner:2027.1.1")
 }
 </code></pre>
 <p>Run a program with <code>--enable-native-access=ALL-UNNAMED</code>, or with <code>qrace.tuner</code> in its place where the package is a
@@ -20750,9 +20786,9 @@ it. How the parts work today is in the design of each: <a href="#design">SDK</a>
 </thead>
 <tbody>
 <tr><td>Every language</td><td>Linux on x86_64</td><td>JavaScript’s on npm</td></tr>
-<tr><td>Python, JavaScript, Java, C#, C++, Go</td><td>macOS on Apple silicon, by hand</td><td>Tested there by CI</td></tr>
-<tr><td>Swift, Ruby, Dart</td><td>Scripts that build them on macOS</td><td>Tested there</td></tr>
-<tr><td>R</td><td>Linux</td><td>macOS</td></tr>
+<tr><td>Python, C++, Ruby</td><td>Linux on arm64 and macOS on Apple silicon, by each release</td><td></td></tr>
+<tr><td>JavaScript, Java, C#, Go, Swift, Dart</td><td>Built for both by each release</td><td>Tested there by CI</td></tr>
+<tr><td>R</td><td>Built for Linux on arm64</td><td>macOS</td></tr>
 </tbody>
 </table>
 </div>
@@ -20763,10 +20799,7 @@ it. How the parts work today is in the design of each: <a href="#design">SDK</a>
 <h2 id="2-the-languages-and-their-packages"><a class="header" href="#2-the-languages-and-their-packages">2. The languages and their packages</a></h2>
 <ul>
 <li>Test every language’s packages on macOS and on Linux on arm64 in CI. Swift needs Swift 6.2 on the Mac.</li>
-<li><code>inspect_program</code> in C++, Java and R, and stopping a ramp in R, as Python has them.</li>
-<li>Every language downloads the result of a finished job twice.</li>
-<li>Go: calls take no <code>context</code> but for the two that wait for a job.</li>
-<li>R: a package on macOS, and a maintainer’s address, which R demands; it has one of <code>example.org</code>.</li>
+<li>R: a package on macOS.</li>
 <li>Dart: a build hook, so that <code>dart build</code> puts the libraries beside a program, and a trial in a Flutter app.</li>
 <li>Linux with musl, as Alpine has.</li>
 <li>An enum in the C interface wherever a <code>uint32_t</code> takes an enum’s value or 0 for a default, as the strategy of
@@ -20777,7 +20810,6 @@ it. How the parts work today is in the design of each: <a href="#design">SDK</a>
 <li>An alias (<code>let</code>) that joins bits a block declares with bits declared outside every block.</li>
 <li>Durations in <code>dt</code>, <code>stretch</code>, <code>durationof</code>, and a gate or a <code>box</code> with a duration, which depend on the device.</li>
 <li>Integers of more than 64 bits.</li>
-<li>A result that takes a server more than 30 seconds to begin to send is given up on, however large it is.</li>
 </ul>
 <h2 id="later"><a class="header" href="#later">Later</a></h2>
 <h3 id="the-system"><a class="header" href="#the-system">The system</a></h3>
@@ -20818,8 +20850,6 @@ six if their peaks are off by up to two steps. A sweep that follows the qubit wo
 <li><code>coupler_dc_spectroscopy</code> stores a wrong curve for a few couplers whose qubits’ peaks are off by up to two steps: about
 one in 3000 swept over ±3 mA, and one in 200 over ±1.5 mA. Where its junctions are unequal by 0.3, about one in 60.</li>
 <li>A node that measures how far the currents of couplers reach each other’s SQUIDs.</li>
-<li>What <code>tof</code>, the time of flight, measures: tergite-tuner names the node and does not implement it.</li>
-<li>The faster searches in tergite-tuner itself, whose nodes these follow.</li>
 <li>A plot of each node, outside the library.</li>
 <li>Other elements than a fixed-frequency transmon with a tunable coupler.</li>
 </ul>
@@ -20828,10 +20858,30 @@ one in 3000 swept over ±3 mA, and one in 200 over ±1.5 mA. Where its junctions
 <p>All notable changes to qrace are listed here. The format follows <a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>,
 and versions are <code>{year}.{month}.{patch}</code>. An entry starts with the component it is about.</p>
 <h2 id="unreleased"><a class="header" href="#unreleased">[Unreleased]</a></h2>
+<h2 id="202711---2027-01-01"><a class="header" href="#202711---2027-01-01">[2027.1.1] - 2027-01-01</a></h2>
+<h3 id="added"><a class="header" href="#added">Added</a></h3>
+<ul>
+<li><strong>qrace-control</strong> stops a run while another thread waits for it, by <code>stop_run</code> of a cluster, and by Ctrl-C in Python, Ruby and R.</li>
+<li><strong>qrace-control</strong> in C++, Java and R reads what a program declares, by <code>inspect_program</code> (<code>inspectProgram</code> in Java), as JSON.</li>
+<li><strong>qrace-control</strong> in R stops the ramp of an SPI rack by Ctrl+C. One that had begun could not be stopped.</li>
+<li><strong>qrace-control</strong> says of each calibration of a converted program which frames it uses, also those that it only waits on.</li>
+</ul>
+<h3 id="changed"><a class="header" href="#changed">Changed</a></h3>
+<ul>
+<li><strong>qrace-sdk</strong>, <strong>qrace-control</strong> and <strong>qrace-tuner</strong> in Go: every call that reaches a server or an instrument takes a
+<code>context.Context</code> first, and ends once it is done. It takes the place of <code>StopRamp</code> of a rack and <code>Stop</code> of a tuner’s session.</li>
+</ul>
+<h3 id="fixed"><a class="header" href="#fixed">Fixed</a></h3>
+<ul>
+<li><strong>qrace-sdk</strong> downloads what a job measured once. Every language downloaded it twice, and again for each <code>status()</code> afterwards.</li>
+<li><strong>qrace-sdk</strong> gives up on a download when nothing has come for 30 seconds, and no longer when all of it takes more than 5 minutes.</li>
+<li><strong>qrace-control</strong> says that a name in a <code>delay</code> or a <code>barrier</code> of a calibration is neither a frame nor a qubit. It said that no
+qubit of the name was declared.</li>
+</ul>
 <h2 id="202710---2027-01-01"><a class="header" href="#202710---2027-01-01">[2027.1.0] - 2027-01-01</a></h2>
 <p>The first release, 2027.1.0. Its candidates up to rc.5 had the servers <code>qrace-backend</code> and <code>qrace-cloud</code> too, which are now the
 application <a href="https://github.com/qrace-org/qrace-cloud">qrace-cloud</a>.</p>
-<h3 id="added"><a class="header" href="#added">Added</a></h3>
+<h3 id="added-1"><a class="header" href="#added-1">Added</a></h3>
 <ul>
 <li><strong>qrace-sdk</strong> builds circuits with Qiskit’s names, reads and writes OpenQASM 3, reads OpenQASM 2, and draws circuits as
 text, SVG or LaTeX.</li>
@@ -20977,7 +21027,7 @@ uv run --project tools tools/release/publish_to_repository.py qrace-swift-&lt;ve
 Look at it first: once a tag is pushed it can never be moved, as Go’s
 servers and the computers of Swift’s users keep what they were given.</p>
 <ul>
-<li><strong>Go’s tag</strong> of 2027.1.0 is <code>v0.2701.0</code>: from 2 on, Go wants the first number of a version in every import, and
+<li><strong>Go’s tag</strong> of 2027.1.1 is <code>v0.2701.1</code>: from 2 on, Go wants the first number of a version in every import, and
 with a year there they would all change each January.</li>
 <li><strong>Swift’s C libraries</strong> stay in the release, as <code>&lt;library&gt;-&lt;version&gt;.artifactbundle.zip</code>. The package names them with their
 checksums, which the script compares, so never replace them in a release.</li>

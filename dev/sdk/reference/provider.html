@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-4ddad642.js";
+            window.path_to_searchindex_js = "../../searchindex-69e02f18.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-56ae02a3.js"></script>
@@ -298,7 +298,7 @@ circuit whose <a href="circuit.html#parameters">parameters</a> have no values is
 </thead>
 <tbody>
 <tr><td><code>job.job_id()</code></td><td>The id that <code>provider.job(job_id)</code> finds it by, from this program or another</td></tr>
-<tr><td><code>job.status()</code></td><td><code>Queued</code>, <code>Running</code>, <code>Done</code>, <code>Cancelled</code> or <code>Failed</code>, asked of the server. <code>is_final()</code> of it says whether the job has ended</td></tr>
+<tr><td><code>job.status()</code></td><td><code>Queued</code>, <code>Running</code>, <code>Done</code>, <code>Cancelled</code> or <code>Failed</code>, asked of the server until the job has ended. <code>is_final()</code> of it says whether the job has ended</td></tr>
 <tr><td><code>job.wait(timeout)</code></td><td>The same, once the job has ended or the time is over</td></tr>
 <tr><td><code>job.result()</code></td><td>What was measured. It waits for the end of the job</td></tr>
 <tr><td><code>job.data()</code>, <code>job.save_data(path)</code></td><td><a href="#the-data-of-a-job">All that was measured</a>, to read here or to keep in a file</td></tr>
@@ -427,7 +427,7 @@ time, or ask for their mean.</p>
 </thead>
 <tbody>
 <tr><td><code>Connection</code></td><td>The server cannot be reached</td></tr>
-<tr><td><code>Timeout</code></td><td>It took too long: 30 seconds to begin an answer, 5 minutes to take a job or to send a result</td></tr>
+<tr><td><code>Timeout</code></td><td>It was silent for 30 seconds, or took more than 5 minutes to check a job that it was sent. A long download may take longer, as long as more of it keeps coming</td></tr>
 <tr><td><code>InvalidInput</code></td><td>It refused what it was asked, and says why: a token or a key it does not know, too many shots, a gate it lacks</td></tr>
 <tr><td><code>Instrument</code></td><td>It failed itself, or the job did or was cancelled</td></tr>
 <tr><td><code>Unsupported</code></td><td>The provider cannot do it: a runner has no projects, requests and bookings, and only a provider with a key has <code>for_user</code></td></tr>

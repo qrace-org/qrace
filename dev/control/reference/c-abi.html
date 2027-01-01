@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-4ddad642.js";
+            window.path_to_searchindex_js = "../../searchindex-69e02f18.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-56ae02a3.js"></script>
@@ -323,6 +323,8 @@ cluster, and a chip and a wiring of the twin. Free it once none of them uses it.
 <tr><td><code>qrace_control_qblox_prepare(cluster, instructions)</code></td><td>Sets the cluster up for one cluster’s instructions: settings, programs, waveforms.</td></tr>
 <tr><td><code>qrace_control_qblox_start(cluster, instructions)</code></td><td>Starts the instructions’ sequencers together.</td></tr>
 <tr><td><code>qrace_control_qblox_wait_done(cluster, instructions, timeout_ms)</code></td><td>Waits until every one of them has stopped.</td></tr>
+<tr><td><code>qrace_control_qblox_get_run_control(cluster, &amp;control)</code>, <code>qrace_control_run_control_free(control)</code></td><td>A handle to what <a href="qblox-compiler.html#stopping-a-run">stops a run</a>. Ask for it before the wait, and use it from another thread, also after the cluster is closed; free it.</td></tr>
+<tr><td><code>qrace_control_run_control_stop(control)</code></td><td>Stops the run: the call that waits for it returns <code>QRACE_CONTROL_STOPPED</code>.</td></tr>
 <tr><td><code>qrace_control_qblox_get_results(cluster, instructions, &amp;results)</code></td><td>What was measured, by acquisition label, as a <code>QraceControlResults</code>: see <a href="qblox-compiler.html#results">Results</a>.</td></tr>
 <tr><td><code>qrace_control_results_get_count(results, &amp;count)</code>, <code>qrace_control_results_get(results, index, &amp;result)</code></td><td>How many labels the results hold, and the label at an index, in the order of the labels, as a <code>QraceControlAcquisitionResult</code>: its <code>label</code>, <code>protocol</code> (a <code>QraceControlAcquisitionProtocol</code>), <code>bin_mode</code> (a <code>QraceControlBinMode</code>), <code>repetitions</code>, and its values as arrays the results hold until freed, by its <code>kind</code> (a <code>QraceControlValuesKind</code>). Points in the IQ plane are <code>values</code> (I) and <code>imaginary</code> (Q), <code>length</code> of each; thresholded values, counts and times are <code>values</code>; a distribution is <code>counts</code> and <code>occurrences</code>, <code>distribution_length</code> of each; time traces are <code>values</code> one after the other, the window <code>k</code> ending at <code>trace_ends[k]</code>, of <code>trace_count</code>. A value nothing was acquired for is NaN.</td></tr>
 <tr><td><code>qrace_control_results_free(results)</code></td><td>Frees results.</td></tr>
@@ -350,7 +352,7 @@ cluster, and a chip and a wiring of the twin. Free it once none of them uses it.
 <tr><td><code>qrace_control_last_error_line()</code>, <code>qrace_control_last_error_column()</code></td><td>Where in a program that failure is, or 0.</td></tr>
 <tr><td><code>qrace_control_last_error_detail()</code></td><td>What that failure <a href="errors.html">refuses a program for</a>, JSON, or null. The library owns it.</td></tr>
 <tr><td><code>qrace_control_free_string(text)</code></td><td>Frees a string the library returned.</td></tr>
-<tr><td><code>qrace_control_get_version(&amp;version)</code></td><td>The version of the library that is loaded, as <code>2027.1.0</code>, which may be another than the one a program was built with.</td></tr>
+<tr><td><code>qrace_control_get_version(&amp;version)</code></td><td>The version of the library that is loaded, as <code>2027.1.1</code>, which may be another than the one a program was built with.</td></tr>
 </tbody>
 </table>
 </div>
@@ -396,7 +398,7 @@ with its count. A number that may be left out is a pointer, null if it is.</p>
 <tr><td><code>qrace_twin_start(chip, wiring, options, &amp;twin)</code></td><td>Starts the digital twin of a chip, its wiring and its instruments. The chip and the wiring must fit each other. <code>options</code> is null or a <code>QraceTwinOptions</code>: <code>cluster</code> (null for <code>"cluster"</code>), <code>port</code> (0 for a free one), <code>seed</code> (null for the chip’s), <code>modules</code> and <code>module_count</code> (an array of <code>QraceTwinModule</code>, a <code>slot</code> and a <code>QraceTwinModuleType</code>), <code>idn</code> (null for the default), and <code>other_clusters</code> and <code>other_cluster_count</code> (an array of <code>QraceTwinCluster</code>, a <code>name</code>, a <code>port</code> and <code>modules</code> as above, for <a href="twin.html#several-clusters">a twin of several</a>).</td></tr>
 <tr><td><code>qrace_twin_get_addresses(twin, &amp;addresses)</code></td><td>Where it listens, as a <code>QraceTwinAddresses</code>: <code>cluster</code>, <code>HOST:PORT</code>, and <code>rack_count</code> of <code>racks</code>, each a <code>QraceTwinRack</code> of a <code>name</code> and an <code>address</code>, <code>socket://HOST:PORT</code>, and <code>other_cluster_count</code> of <code>other_clusters</code>, each a <code>name</code> and an <code>address</code>. Valid until the twin is stopped.</td></tr>
 <tr><td><code>qrace_twin_stop(twin)</code></td><td>Stops its instruments and frees the handle. Accepts null.</td></tr>
-<tr><td><code>qrace_twin_get_version(&amp;version)</code></td><td>The version of the twin’s library that is loaded, as <code>2027.1.0</code>.</td></tr>
+<tr><td><code>qrace_twin_get_version(&amp;version)</code></td><td>The version of the twin’s library that is loaded, as <code>2027.1.1</code>.</td></tr>
 </tbody>
 </table>
 </div>

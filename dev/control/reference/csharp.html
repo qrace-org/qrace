@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-4ddad642.js";
+            window.path_to_searchindex_js = "../../searchindex-69e02f18.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-56ae02a3.js"></script>
@@ -275,6 +275,7 @@ seconds if left out.</p>
 <tr><td><code>GetModules()</code></td><td>Each <code>ClusterModule</code> by its slot: <code>Slot</code>, <code>Model</code> and <code>IsRf</code>.</td></tr>
 <tr><td><code>Prepare(instructions)</code>, <code>Start(instructions)</code></td><td>Nothing. Sets the cluster up, and starts all its sequencers together.</td></tr>
 <tr><td><code>WaitDone(instructions, timeout)</code></td><td>Nothing, once every sequencer has stopped.</td></tr>
+<tr><td><code>StopRun()</code></td><td>Nothing. Stops the run from another thread: see <a href="qblox-compiler.html#stopping-a-run">Stopping a run</a>.</td></tr>
 <tr><td><code>GetResults(instructions)</code></td><td>The <a href="#results">results</a>.</td></tr>
 <tr><td><code>Run(instructions, timeout)</code></td><td>The results, after the four steps above with no other call between them. The timeout is that of <code>WaitDone</code>.</td></tr>
 <tr><td><code>Dispose()</code></td><td>Nothing. Closes the connection. A run under way on another thread fails at its next step.</td></tr>
