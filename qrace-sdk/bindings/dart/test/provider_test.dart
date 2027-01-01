@@ -52,7 +52,7 @@ Future<void> runTests(String url) async {
     expectSame([for (final each in backends) each.isOnline], [true, false]);
     expectSame(
       [backend.numQubits, backend.isSimulator, backend.version, backend.description],
-      [3, true, '2027.1.0-rc.6', 'Three qubits in a row'],
+      [3, true, '2027.1.0', 'Three qubits in a row'],
     );
   });
 

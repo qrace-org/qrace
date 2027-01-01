@@ -129,7 +129,7 @@ That commits and tags each, and says how to push it. Tags are signed: set `git c
 Look at it first: once a tag is pushed it can never be moved, as Go's
 servers and the computers of Swift's users keep what they were given.
 
-- **Go's tag** of 2027.1.0-rc.6 is `v0.2701.0-rc.6`: from 2 on, Go wants the first number of a version in every import, and
+- **Go's tag** of 2027.1.0 is `v0.2701.0`: from 2 on, Go wants the first number of a version in every import, and
   with a year there they would all change each January.
 - **Swift's C libraries** stay in the release, as `<library>-<version>.artifactbundle.zip`. The package names them with their
   checksums, which the script compares, so never replace them in a release.

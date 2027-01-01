@@ -5,6 +5,8 @@ and versions are `{year}.{month}.{patch}`. An entry starts with the component it
 
 ## [Unreleased]
 
+## [2027.1.0] - 2027-01-01
+
 The first release, 2027.1.0. Its candidates up to rc.5 had the servers `qrace-backend` and `qrace-cloud` too, which are now the
 application [qrace-cloud](https://github.com/qrace-org/qrace-cloud).
 

@@ -73,7 +73,7 @@ from .structs import Register as Register
 from .structs import Request as Request
 
 # The version of the library this was generated from.
-VERSION = "2027.1.0-rc.6"
+VERSION = "2027.1.0"
 
 
 def check(status: int) -> None:
@@ -548,7 +548,7 @@ def get_statevector(circuit: QuantumCircuit | None) -> Statevector:
 
 
 def get_version() -> str:
-    """The version of the library that is loaded, as `2027.1.0-rc.6`. It may be another than the one a
+    """The version of the library that is loaded, as `2027.1.0`. It may be another than the one a
     program was compiled with.
 
     On success `*version` is text to free with `qrace_free_string`; on failure it is null.

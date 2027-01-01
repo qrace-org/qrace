@@ -3,17 +3,17 @@ resolver = "2"
 members = ["crates/*/*", "bindings/python", "bindings/javascript/generated/*/addon"]
 
 [workspace.package]
-version = "2027.1.0-rc.6"
+version = "2027.1.0"
 edition = "2024"
 license = "Apache-2.0"
 repository = "https://github.com/qrace-org/qrace"
 
 [workspace.dependencies]
-qrace-twin = { path = "crates/twin/twin", version = "2027.1.0-rc.6" }
-qrace-control = { path = "crates/interface/rust", version = "2027.1.0-rc.6" }
+qrace-twin = { path = "crates/twin/twin", version = "2027.1.0" }
+qrace-control = { path = "crates/interface/rust", version = "2027.1.0" }
 # The C ABIs, which the generated addons for JavaScript link.
-qrace-control-ffi = { path = "crates/interface/c", version = "2027.1.0-rc.6" }
-qrace-twin-ffi = { path = "crates/twin/c", version = "2027.1.0-rc.6" }
+qrace-control-ffi = { path = "crates/interface/c", version = "2027.1.0" }
+qrace-twin-ffi = { path = "crates/twin/c", version = "2027.1.0" }
 pyo3 = { version = "0.30", features = ["abi3-py310"] }
 pyo3-build-config = "0.30"
 pythonize = "0.30"
