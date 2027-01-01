@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-1e2f6907.js";
+            window.path_to_searchindex_js = "../../searchindex-b0d20542.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-326c95ba.js"></script>
@@ -221,8 +221,10 @@ scripts/build-package.sh   # an archive in packages/, with the library for this 
   qrace_tuner:
     path: ../qrace_tuner
 </code></pre>
-<p><code>dart build cli</code> builds a program into a folder, with the library in it. Flutter puts it into an app for Linux too.
-<code>dart compile exe</code> cannot, and refuses.</p>
+<p><code>dart build cli</code> builds a program into a folder, with the library in it. Flutter puts it into an app for
+Linux or macOS too. <code>dart compile exe</code> cannot, and refuses.</p>
+<p>An app for macOS has to leave out Macs with Intel, for which there is no library: add <code>EXCLUDED_ARCHS = x86_64</code> to its
+<code>macos/Runner/Configs/Release.xcconfig</code>.</p>
 <p>It is built for Linux (x86_64 or arm64) and macOS (arm64).</p>
 <h2 id="open-a-session"><a class="header" href="#open-a-session">Open a session</a></h2>
 <p><code>Session.open(qubits:, deviceConfig:, hardwareConfig:, clusters:, ...)</code> connects to each cluster, by its name in the
