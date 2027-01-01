@@ -33,6 +33,8 @@ NAME = "|".join(re.escape(name) for name in LANGUAGES)
 OF_LANGUAGES = re.compile(
     rf"- (?:(?:\*\*[\w-]+\*\*(?:, | and )?)+:? in )?((?:{NAME})(?:(?:, | and )(?:{NAME}))*)(?=[ :])"
 )
+# What is said of the command `qrace`, which is in no package of Go or Swift.
+OF_COMMAND = re.compile(r"`qrace \w+`|`qrace` command|command `qrace`")
 
 
 def main(tag: str, language: str = "") -> int:
@@ -90,7 +92,7 @@ def introduce(language: str, version: str) -> str:
 
 
 def select_entries(notes: str, language: str) -> str:
-    """Leaves out the entries that are about other languages alone, and the headings with nothing left under them."""
+    """Leaves out the entries about other languages alone or about the command, and the headings with nothing left under them."""
     sections = []
     for section in re.split(r"^(?=### )", notes, flags=re.MULTILINE):
         # An entry goes on in lines that are indented.
@@ -107,6 +109,8 @@ def link_to_repository(notes: str, tag: str) -> str:
 
 
 def _is_for(entry: str, language: str) -> bool:
+    if entry.startswith("- ") and OF_COMMAND.search(entry):
+        return False
     named = OF_LANGUAGES.match(entry)
     return named is None or language in re.split(", | and ", named[1])
 
