@@ -12,7 +12,7 @@
 
 //! Frames: their declaration, what reads them, and what is played on them.
 
-use crate::error::{Detail, ErrorKind, Result};
+use crate::error::{Detail, Error, ErrorKind, Result};
 use crate::qasm::ast::{self, Expression, ExpressionKind, Operand, Span, Statement, StatementKind};
 
 use super::{add_all_statements, get_argument_count, with_frequency};
@@ -190,9 +190,7 @@ impl Converter<'_> {
                 "'{name}' is not a frame; one is made with 'frame {name} = newframe(port, \
                  frequency, phase);'"
             );
-            let detail = Detail::UnknownFrame { name: name.clone() };
-            let error = get_error(ErrorKind::InvalidInput, expression.span, &message);
-            return Err(error.with_detail(detail));
+            return Err(get_unknown_frame(name, expression.span, &message));
         };
         Ok(frame.clone())
     }
@@ -257,6 +255,14 @@ fn get_named_in(body: &[Statement], with_barriers: bool) -> Vec<&str> {
         }
     }
     names
+}
+
+/// The error for a name that no frame has.
+pub(super) fn get_unknown_frame(name: &str, span: Span, message: &str) -> Error {
+    let detail = Detail::UnknownFrame {
+        name: name.to_owned(),
+    };
+    get_error(ErrorKind::InvalidInput, span, message).with_detail(detail)
 }
 
 /// The name that is the first argument of a call, where a frame is given.

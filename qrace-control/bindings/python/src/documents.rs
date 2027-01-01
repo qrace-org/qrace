@@ -334,10 +334,16 @@ impl CalibrationBlock {
         self.inner.duration
     }
 
+    /// The frames it names in what it does, each once; also those that it only waits on.
+    #[getter]
+    fn frames(&self) -> Vec<String> {
+        self.inner.frames.clone()
+    }
+
     fn __repr__(&self) -> String {
         format!(
-            "CalibrationBlock(gate={:?}, qubits={:?}, duration={:?})",
-            self.inner.gate, self.inner.qubits, self.inner.duration
+            "CalibrationBlock(gate={:?}, qubits={:?}, duration={:?}, frames={:?})",
+            self.inner.gate, self.inner.qubits, self.inner.duration, self.inner.frames
         )
     }
 }

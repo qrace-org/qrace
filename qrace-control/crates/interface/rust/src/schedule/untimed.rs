@@ -94,6 +94,10 @@ pub struct CalibrationBlock {
     /// after the other, a `barrier` making those it names, or all, meet. Times are as the
     /// program writes them, before any grid, and changes of phase or frequency take none.
     pub duration: f64,
+    /// The frames it names in what it does, each once, in the order of the program. A frame that it
+    /// only waits on or has meet others is among them, though no operation says so.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub frames: Vec<String>,
 }
 
 /// An operation and where it goes: `rel_time` seconds from the point `ref_pt` of the

@@ -238,6 +238,9 @@ class CalibrationBlock:
     @property
     def duration(self) -> float:
         """Seconds its longest frame takes, without what aligning to a grid adds."""
+    @property
+    def frames(self) -> list[str]:
+        """The frames it names in what it does, each once; also those that it only waits on."""
 
 class Schedule:
     """A schedule of gates and pulse-level operations, without times."""

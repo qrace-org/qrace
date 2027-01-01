@@ -391,7 +391,8 @@ for, or null.
 
 A schedule converted for a device with `program_rules` also has `calibration_blocks`: for each
 `cal`, and each use of a `defcal`, in the order of the program, the `gate` and `qubits` of the
-`defcal` and the `duration` its longest frame takes. Each frame plays, waits (`delay`) and
+`defcal`, the `duration` its longest frame takes and the `frames` it names, those that it only waits on
+among them. Each frame plays, waits (`delay`) and
 captures one thing after the other, and a `barrier` makes the frames it names, or all, meet. The
 times are as the program writes them, before any grid, and a change of phase or frequency takes
 none. A loop that the instrument runs has its calibrations once; under numbered acquisitions every

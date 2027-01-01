@@ -5,10 +5,16 @@ and versions are `{year}.{month}.{patch}`. An entry starts with the component it
 
 ## [Unreleased]
 
+### Added
+
+- **qrace-control** says of each calibration of a converted program which frames it uses, also those that it only waits on.
+
 ### Fixed
 
 - **qrace-sdk** downloads what a job measured once. Every language downloaded it twice, and again for each `status()` afterwards.
 - **qrace-sdk** gives up on a download when nothing has come for 30 seconds, and no longer when all of it takes more than 5 minutes.
+- **qrace-control** says that a name in a `delay` or a `barrier` of a calibration is neither a frame nor a qubit. It said that no
+  qubit of the name was declared.
 
 ## [2027.1.0] - 2027-01-01
 

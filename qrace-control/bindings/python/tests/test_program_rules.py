@@ -90,6 +90,17 @@ x $0;
     assert blocks == [(None, [], 101.0), ("x", ["q13"], 13.0)]
 
 
+def test_a_calibration_says_which_frames_it_uses():
+    body = """defcalgrammar "openpulse";
+cal { delay[10ns] q13_drive; barrier q12_drive, q13_drive; }
+cal { play(q12_readout, constant(0.1, 16ns)); }
+"""
+    schedule = convert_to_schedule(_HEADER + body, time_step=1e-9, device=_DEVICES[0])
+
+    frames = [block.frames for block in schedule.calibration_blocks]
+    assert frames == [["q13_drive", "q12_drive"], ["q12_readout"]]
+
+
 def test_a_program_that_writes_out_too_much_is_refused():
     program = _HEADER + "bit c;\nfor int i in [1:1000000] { x $0; c = measure $0; }"
 

@@ -480,7 +480,21 @@ impl<'a> Converter<'a> {
             gate: gate.map(str::to_owned),
             qubits: qubits.to_vec(),
             duration,
+            frames: self.list_used_frames(),
         });
+    }
+
+    /// The names of the frames that the calibration in hand has used, each once.
+    fn list_used_frames(&self) -> Vec<String> {
+        let mut frames = Vec::new();
+        for track in &self.pulses.used {
+            if let Some(name) = track.strip_prefix(FRAME_PREFIX)
+                && !frames.iter().any(|known| known == name)
+            {
+                frames.push(name.to_owned());
+            }
+        }
+        frames
     }
 
     /// Notes that a frame of the calibration that is timed is busy for `seconds` more.

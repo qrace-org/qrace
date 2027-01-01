@@ -61,6 +61,7 @@ impl Converter<'_> {
         self.align_held(&held, is_meeting_all);
         let outer_held = std::mem::replace(&mut self.pulses.held, held.clone());
         let is_timed = self.open_calibration_block();
+        self.pulses.used.clear();
         let result = self.add_calibration_statements(span, body, None);
         if is_timed {
             self.close_calibration_block(None, &[]);

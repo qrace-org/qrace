@@ -958,6 +958,10 @@ fn a_calibration_that_makes_no_sense_is_invalid_input_with_its_place() {
             "defcal x $0 { play(f, w); }\nx $0;",
             "line 1, column 20: 'f' is not a frame",
         ),
+        (
+            "cal { delay[10ns] f; }",
+            "line 1, column 19: 'f' is neither a frame nor a qubit",
+        ),
         // What is measured is what a `defcal measure` returns.
         (
             "defcal measure $0 -> bit { delay[100ns] $0; }\nqubit q; bit c;\nc = measure q;",

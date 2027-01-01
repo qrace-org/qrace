@@ -20,6 +20,7 @@ use crate::qasm::ast::{
 };
 
 use super::captures::{get_capture_target, is_capture, of_capture};
+use super::frames::get_unknown_frame;
 use super::{HARDWARE_PREFIX, NEW_FRAME, get_list, get_qubit_number};
 use crate::schedule::convert::flow::Jump;
 use crate::schedule::convert::{Converter, get_error, get_statement_name, rules};
@@ -404,10 +405,22 @@ impl Converter<'_> {
                 let number = get_qubit_number(identifier, number)?;
                 busy.push(self.registers.get_element(number, identifier.span)?);
             } else {
-                busy.extend(self.registers.get_qubits(operand, &self.variables)?);
+                let qubits = self.registers.get_qubits(operand, &self.variables);
+                busy.extend(qubits.map_err(|error| name_unknown_frame(error, identifier))?);
             }
         }
         Ok(Some(busy))
+    }
+}
+
+/// Has the error of a name that no qubit has say that no frame has it either.
+fn name_unknown_frame(error: Error, identifier: &Identifier) -> Error {
+    match error.detail.as_deref() {
+        Some(Detail::UndeclaredQubit { name }) => {
+            let message = format!("'{name}' is neither a frame nor a qubit");
+            get_unknown_frame(name, identifier.span, &message)
+        }
+        _ => error,
     }
 }
 
