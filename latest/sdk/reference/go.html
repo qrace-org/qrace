@@ -38,10 +38,10 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-eca08a25.js";
+            window.path_to_searchindex_js = "../../searchindex-10c9bea9.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../../toc-56ae02a3.js"></script>
+        <script src="../../toc-326c95ba.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -190,7 +190,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace-go"
+	qrace "github.com/qrace-org/qrace-go/sdk"
 )
 
 func main() {
@@ -215,31 +215,23 @@ func main() {
 	fmt.Println(result.GetCounts())
 }
 </code></pre>
+<p>The program with a seed is the example <a href="https://github.com/qrace-org/qrace/blob/v2027.1.4/qrace-sdk/bindings/go/examples/bell/main.go"><code>bell</code></a>.</p>
+<h2 id="install"><a class="header" href="#install">Install</a></h2>
 <p>It needs Go 1.24 or later with cgo and a C compiler, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9
 has, or on macOS (arm64).</p>
 <p><code>go get</code> fetches it, with <a href="../../control/reference/go.html">control</a> and
-<a href="../../tuner/reference/wrappers.html#go">tuner</a>, which are packages of the same module:</p>
+<a href="../../tuner/reference/go.html">tuner</a>, which are packages of the same module:</p>
 <pre><code class="language-bash">go mod init program
-go get github.com/qrace-org/qrace-go@v0.2701.3
+go get github.com/qrace-org/qrace-go@v0.2701.4
 </code></pre>
 <p>Go writes qrace’s versions in its own way: <code>v0</code>, then two digits for the year and two for the release in it, then the
-fix. So qrace 2027.1.3 is <code>v0.2701.3</code> there.</p>
-<p>A package of this component alone can be made from the repository, for the system it is made on, with Rust:</p>
-<pre><code class="language-shell">bindings/go/scripts/build-library.sh
-bindings/go/scripts/build-package.sh
-</code></pre>
-<p>That puts an archive in <code>bindings/go/packages</code>, and says its name. In it is one folder, <code>qrace-go</code>, with the module and
-the library. Unpack it, and name the folder in the module of your program, which is beside it here:</p>
-<pre><code class="language-bash">go mod edit -replace github.com/qrace-org/qrace-go=../qrace-go
-go mod tidy
-</code></pre>
-<p>The program above, with a seed, is <code>bindings/go/examples/bell</code>.</p>
+fix. So qrace 2027.1.4 is <code>v0.2701.4</code> there.</p>
 <h2 id="where-a-program-finds-the-library"><a class="header" href="#where-a-program-finds-the-library">Where a program finds the library</a></h2>
 <p>A program looks for the library in the folder that the package was in when the program was built, so it runs where it
 was built with nothing to set. <code>go mod vendor</code> copies the library too.</p>
 <p>To take a program to another computer, put the library beside it. It is in the folder of the module, which
-<code>go list -m -f '{{.Dir}}' github.com/qrace-org/qrace-go</code> prints: the file in <code>internal/native</code> whose name ends in the system,
-as <code>libqrace_ffi_linux_amd64.so</code>. Those of the other packages are in <code>tuner/internal/native</code>,
+<code>go list -m -f '{{.Dir}}' github.com/qrace-org/qrace-go</code> prints: the file in <code>sdk/internal/native</code> whose name ends in
+the system, as <code>libqrace_ffi_linux_amd64.so</code>. Those of the other packages are in <code>tuner/internal/native</code>,
 <code>control/internal/native/control</code> and <code>control/internal/native/twin</code>. On macOS, the program has to be built to look there:</p>
 <pre><code class="language-shell">go build -ldflags '-extldflags=-Wl,-rpath,@executable_path'
 </code></pre>
@@ -284,7 +276,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace-go"
+	qrace "github.com/qrace-org/qrace-go/sdk"
 )
 
 func main() {
@@ -307,7 +299,7 @@ import (
 	"log"
 	"math"
 
-	qrace "github.com/qrace-org/qrace-go"
+	qrace "github.com/qrace-org/qrace-go/sdk"
 )
 
 func main() {
@@ -335,7 +327,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace-go"
+	qrace "github.com/qrace-org/qrace-go/sdk"
 )
 
 func main() {
@@ -397,7 +389,7 @@ import (
 	"sync"
 	"time"
 
-	qrace "github.com/qrace-org/qrace-go"
+	qrace "github.com/qrace-org/qrace-go/sdk"
 )
 
 func main() {
@@ -435,7 +427,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace-go"
+	qrace "github.com/qrace-org/qrace-go/sdk"
 )
 
 func main() {
@@ -498,7 +490,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace-go"
+	qrace "github.com/qrace-org/qrace-go/sdk"
 )
 
 func main() {
@@ -547,7 +539,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace-go"
+	qrace "github.com/qrace-org/qrace-go/sdk"
 )
 
 func main() {
@@ -620,7 +612,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace-go"
+	qrace "github.com/qrace-org/qrace-go/sdk"
 )
 
 func main() {
@@ -675,7 +667,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace-go"
+	qrace "github.com/qrace-org/qrace-go/sdk"
 )
 
 func main() {
@@ -767,7 +759,7 @@ import (
 	"errors"
 	"fmt"
 
-	qrace "github.com/qrace-org/qrace-go"
+	qrace "github.com/qrace-org/qrace-go/sdk"
 )
 
 func main() {
@@ -785,6 +777,16 @@ qrace’s own.</p>
 <p>An argument that is a mistake in the program that calls, such as a number of shots below 0, is an <code>*Error</code> of the kind
 <code>InvalidInput</code> too, whose message names it. A call that is left because its context is done returns the error of the
 context: <code>context.Canceled</code> or <code>context.DeadlineExceeded</code>.</p>
+<h2 id="build-from-source"><a class="header" href="#build-from-source">Build from source</a></h2>
+<p>A package of this component alone can be made from the repository, for the system it is made on, with Rust:</p>
+<pre><code class="language-shell">bindings/go/scripts/build-library.sh
+bindings/go/scripts/build-package.sh
+</code></pre>
+<p>That puts an archive in <code>bindings/go/packages</code>, and says its name. In it is one folder, <code>qrace-go</code>, with the module and
+the library. Unpack it, and name the folder in the module of your program, which is beside it here:</p>
+<pre><code class="language-bash">go mod edit -replace github.com/qrace-org/qrace-go=../qrace-go
+go mod tidy
+</code></pre>
 
                     </main>
 

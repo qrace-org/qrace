@@ -38,10 +38,10 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-eca08a25.js";
+            window.path_to_searchindex_js = "../../searchindex-10c9bea9.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../../toc-56ae02a3.js"></script>
+        <script src="../../toc-326c95ba.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -181,10 +181,8 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="swift"><a class="header" href="#swift">Swift</a></h1>
-<p>The package is in <code>bindings/swift</code>, for Swift 6.2 or later. It is written by hand over the
-<a href="bindgen.html#swift">generated low layer</a> of the <a href="c-abi.html">C ABI</a>. It compiles programs and schedules,
-runs them on a cluster, sets an SPI rack and starts a <a href="twin.html">twin</a>. The examples are in
-<code>bindings/swift/examples</code>.</p>
+<p>The package compiles OpenQASM 3 programs and schedules for a Qblox cluster and runs them, sets an SPI rack and starts a
+<a href="twin.html">twin</a>. There are <a href="https://github.com/qrace-org/qrace/tree/v2027.1.4/qrace-control/bindings/swift/examples">examples</a>.</p>
 <pre><code class="language-swift">import Foundation
 import QraceControl
 
@@ -204,11 +202,11 @@ if case .thresholded(let bits) = results["c[0]"]!.values {
     print(bits)  // a 0 or a 1 for each repetition
 }
 </code></pre>
-<p>The files are in <code>crates/twin/twin/examples/data</code>. For a cluster in the laboratory, leave out the twin and
-connect to the address of the cluster: <code>Cluster.connect(to: "192.168.0.2")</code>.</p>
+<p>The files are in <a href="https://github.com/qrace-org/qrace/tree/v2027.1.4/qrace-control/crates/twin/twin/examples/data">the example chip</a>. For a cluster in the laboratory, leave out
+the twin and connect to the address of the cluster: <code>Cluster.connect(to: "192.168.0.2")</code>.</p>
 <h2 id="install"><a class="header" href="#install">Install</a></h2>
 <p><a href="../../installing.html#swift">Installing</a> has the <code>Package.swift</code> of a program that uses it. The product is <code>QraceControl</code>.</p>
-<p>It runs on Linux with glibc 2.34 or later (x86_64 or arm64) and on macOS 14 or later (arm64).</p>
+<p>It needs Swift 6.2 or later, on Linux with glibc 2.34 or later (x86_64 or arm64) or on macOS 14 or later (arm64).</p>
 <h2 id="compile-a-program"><a class="header" href="#compile-a-program">Compile a program</a></h2>
 <div class="table-wrapper">
 <table>
@@ -421,6 +419,9 @@ do {
 </code></pre>
 <p>An argument that is no value of its parameter, such as a negative number of repetitions, is a <code>ControlError</code> of the
 kind <code>.invalidInput</code>. A file that cannot be read is the error Foundation has for that.</p>
+<h2 id="build-from-source"><a class="header" href="#build-from-source">Build from source</a></h2>
+<p>The package is in <code>bindings/swift</code>, written by hand over the <a href="bindgen.html#swift">generated low layer</a> of the
+<a href="c-abi.html">C ABI</a>. In a checkout, <code>bindings/swift/scripts/test.sh</code> builds and tests it, with a Rust toolchain.</p>
 
                     </main>
 

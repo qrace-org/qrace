@@ -38,10 +38,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-eca08a25.js";
+            window.path_to_searchindex_js = "searchindex-10c9bea9.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-56ae02a3.js"></script>
+        <script src="toc-326c95ba.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -181,8 +181,18 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="credits"><a class="header" href="#credits">Credits</a></h1>
-<p>qrace is by Chalmers Next Labs AB. Martin Ahindura is its architect and wrote it in Rust. Much of it is a port of
-earlier projects, and the people below made those what they are.</p>
+<p>qrace is by Chalmers Next Labs AB.</p>
+<h2 id="qrace"><a class="header" href="#qrace">qrace</a></h2>
+<h3 id="martin-ahindura"><a class="header" href="#martin-ahindura">Martin Ahindura</a></h3>
+<ul>
+<li>Architect of the whole: the components, what each does, and how they fit together</li>
+<li>qrace-sdk, qrace-control, qrace-twin and qrace-tuner, in Rust</li>
+<li>The packages for the other languages, and the command <code>qrace</code></li>
+<li>The documentation, the tests and the releases</li>
+</ul>
+<p>Much of it is a port of earlier projects, and the people below made those what they are. The history of qrace begins with that
+of <a href="https://github.com/tergite/tergite-backend">tergite-backend</a>, whose authors are in
+<a href="https://github.com/qrace-org/qrace-cloud/blob/main/CREDITS.md">the credits of qrace-cloud</a>.</p>
 <h2 id="qrace-sdk"><a class="header" href="#qrace-sdk">qrace-sdk</a></h2>
 <p>It comes from the <a href="https://github.com/tergite/tergite">tergite</a> SDK.</p>
 <h3 id="miroslav-dobsicek"><a class="header" href="#miroslav-dobsicek">Miroslav Dobsicek</a></h3>
@@ -199,7 +209,7 @@ earlier projects, and the people below made those what they are.</p>
 <ul>
 <li>Demonstrations of quantum computing with high-performance computing</li>
 </ul>
-<h3 id="martin-ahindura"><a class="header" href="#martin-ahindura">Martin Ahindura</a></h3>
+<h3 id="martin-ahindura-1"><a class="header" href="#martin-ahindura-1">Martin Ahindura</a></h3>
 <ul>
 <li>Authentication by bearer token</li>
 <li>Unit and integration tests, and the CI/CD pipelines</li>
@@ -218,6 +228,24 @@ earlier projects, and the people below made those what they are.</p>
 <ul>
 <li>The end-to-end test suite</li>
 </ul>
+<h2 id="qrace-control"><a class="header" href="#qrace-control">qrace-control</a></h2>
+<p>Its compiler for Qblox clusters is in part a port of
+<a href="https://gitlab.com/qblox/packages/software/qblox-scheduler">qblox-scheduler</a>, by Qblox. <a href="https://github.com/qrace-org/qrace/blob/v2027.1.4/NOTICE">NOTICE</a> has its licence.</p>
+<h2 id="qrace-twin"><a class="header" href="#qrace-twin">qrace-twin</a></h2>
+<p>It is a port of <a href="https://github.com/tergite/tergite-twin">tergite-twin</a>.</p>
+<h3 id="martin-ahindura-2"><a class="header" href="#martin-ahindura-2">Martin Ahindura</a></h3>
+<ul>
+<li>Architect of tergite-twin: its first simulator, of a single transmon and the Q1 sequencers, and the integrated twin</li>
+</ul>
+<h3 id="adilet-tuleuov-1"><a class="header" href="#adilet-tuleuov-1">Adilet Tuleuov</a></h3>
+<ul>
+<li>Architect of <a href="https://github.com/tergite/tergite-chipcal">tergite-chipcal</a>, whose model of transmons, flux-tunable
+couplers and their CZ tergite-twin ports</li>
+</ul>
+<h3 id="eleftherios-moschandreou"><a class="header" href="#eleftherios-moschandreou">Eleftherios Moschandreou</a></h3>
+<ul>
+<li>Architect of tergite-autocalibration, which tergite-chipcal was developed with a lot of help from</li>
+</ul>
 <h2 id="qrace-tuner"><a class="header" href="#qrace-tuner">qrace-tuner</a></h2>
 <p>It is a port of <a href="https://github.com/tergite/tergite-tuner">tergite-tuner</a>, which was
 <a href="https://github.com/tergite/tergite-autocalibration">tergite-autocalibration</a> before.</p>
@@ -229,7 +257,7 @@ earlier projects, and the people below made those what they are.</p>
 <ul>
 <li>The first version of tergite-autocalibration</li>
 </ul>
-<h3 id="eleftherios-moschandreou"><a class="header" href="#eleftherios-moschandreou">Eleftherios Moschandreou</a></h3>
+<h3 id="eleftherios-moschandreou-1"><a class="header" href="#eleftherios-moschandreou-1">Eleftherios Moschandreou</a></h3>
 <ul>
 <li>The revised second version of tergite-autocalibration</li>
 <li>The first full proof of concept of a chip’s full calibration</li>
@@ -264,87 +292,13 @@ earlier projects, and the people below made those what they are.</p>
 <ul>
 <li>Documentation of the first nodes that calibrate a single qubit</li>
 </ul>
-<h3 id="martin-ahindura-1"><a class="header" href="#martin-ahindura-1">Martin Ahindura</a></h3>
+<h3 id="pontus-vikstål-abdullah-al-amin-adilet-tuleuov-axel-andersson-and-theresa-fuchs"><a class="header" href="#pontus-vikstål-abdullah-al-amin-adilet-tuleuov-axel-andersson-and-theresa-fuchs">Pontus Vikstål, Abdullah-Al Amin, Adilet Tuleuov, Axel Andersson and Theresa Fuchs</a></h3>
 <ul>
-<li>The simpler interface of tergite-tuner, made to be used as a library</li>
-</ul>
-<h2 id="qrace-control"><a class="header" href="#qrace-control">qrace-control</a></h2>
-<p>Its digital twin is a port of <a href="https://github.com/tergite/tergite-twin">tergite-twin</a>.</p>
-<h3 id="martin-ahindura-2"><a class="header" href="#martin-ahindura-2">Martin Ahindura</a></h3>
-<ul>
-<li>Architect of tergite-twin: its first simulator, of a single transmon and the Q1 sequencers, and the integrated twin</li>
-</ul>
-<h3 id="adilet-tuleuov-1"><a class="header" href="#adilet-tuleuov-1">Adilet Tuleuov</a></h3>
-<ul>
-<li>Architect of <a href="https://github.com/tergite/tergite-chipcal">tergite-chipcal</a>, whose model of transmons, flux-tunable
-couplers and their CZ tergite-twin ports</li>
-</ul>
-<h3 id="eleftherios-moschandreou-1"><a class="header" href="#eleftherios-moschandreou-1">Eleftherios Moschandreou</a></h3>
-<ul>
-<li>Architect of tergite-autocalibration, which tergite-chipcal was developed with a lot of help from</li>
-</ul>
-<p>What it takes from qblox-scheduler is in its <a href="https://github.com/qrace-org/qrace/blob/v2027.1.3/NOTICE">NOTICE</a>.</p>
-<h2 id="qrace-runner"><a class="header" href="#qrace-runner">qrace-runner</a></h2>
-<p>It was made here as <code>qrace-backend</code>, and is a part of <a href="https://github.com/qrace-org/qrace-cloud">qrace-cloud</a> now.
-It is a rewrite of <a href="https://github.com/tergite/tergite-backend">tergite-backend</a>, whose history it continues.</p>
-<h3 id="miroslav-dobsicek-1"><a class="header" href="#miroslav-dobsicek-1">Miroslav Dobsicek</a></h3>
-<ul>
-<li>The first version of the tergite-backend</li>
-<li>Support for <a href="https://www.keysight.com/us/en/products/software/application-sw/labber-software.html">Labber</a></li>
-<li>Original FIFO queueing</li>
-</ul>
-<h3 id="axel-andersson-1"><a class="header" href="#axel-andersson-1">Axel Andersson</a></h3>
-<ul>
-<li>Support for <a href="https://quantify-os.org/docs/quantify-scheduler">quantify-scheduler</a></li>
-</ul>
-<h3 id="david-wahlstedt"><a class="header" href="#david-wahlstedt">David Wahlstedt</a></h3>
-<ul>
-<li>Device configuration setup</li>
-<li>Data storage in redis</li>
-</ul>
-<h3 id="abdullah-al-amin"><a class="header" href="#abdullah-al-amin">Abdullah-Al Amin</a></h3>
-<ul>
-<li>Integration of Bachelors students’ project on data visualization</li>
-<li>Data storage in redis</li>
+<li>Contributions to tergite-autocalibration</li>
 </ul>
 <h3 id="martin-ahindura-3"><a class="header" href="#martin-ahindura-3">Martin Ahindura</a></h3>
 <ul>
-<li>Authenticated and authorized requests to/from clients including
-<a href="https://github.com/tergite/tergite-mss">MSS</a> and the general internet.</li>
-<li>Tracking of execution time of jobs</li>
-<li>Hardware configuration clean up with YAML and TOML</li>
-<li>integration test suite plus CI/CD</li>
-<li>Simplification of data storage in redis</li>
-<li>Advanced queue supporting both booked time slots and FIFO (first in, first out)</li>
-</ul>
-<h3 id="nicklas-botö"><a class="header" href="#nicklas-botö">Nicklas Botö</a></h3>
-<ul>
-<li>Integration of Bachelors students’ project on data visualization</li>
-<li>Support for simulator backend</li>
-</ul>
-<h3 id="fabian-forslund"><a class="header" href="#fabian-forslund">Fabian Forslund</a></h3>
-<ul>
-<li>Integration of Bachelors students’ project on data visualization</li>
-<li>Support for simulator backend</li>
-</ul>
-<h3 id="pontus-vikstål-1"><a class="header" href="#pontus-vikstål-1">Pontus Vikstål</a></h3>
-<ul>
-<li>Implemented the Qiskit pulse simulator</li>
-</ul>
-<h3 id="stefan-hill-2"><a class="header" href="#stefan-hill-2">Stefan Hill</a></h3>
-<ul>
-<li>Implemented the Qiskit pulse simulator</li>
-</ul>
-<h3 id="adilet-tuleuov-2"><a class="header" href="#adilet-tuleuov-2">Adilet Tuleuov</a></h3>
-<ul>
-<li>Implemented the Qiskit pulse simulator</li>
-<li>Hardware configuration cleanup with TOML</li>
-</ul>
-<h3 id="qpi-driver"><a class="header" href="#qpi-driver">qpi-driver</a></h3>
-<ul>
-<li>The translation of gate-level circuits into native gates, their quantify schedules and the
-coupler’s CZ follow <a href="https://github.com/sopherapps/qpi">qpi-driver</a>’s, by Martin Ahindura,
-under the MIT License</li>
+<li>The simpler interface of tergite-tuner, made to be used as a library</li>
 </ul>
 
                     </main>
