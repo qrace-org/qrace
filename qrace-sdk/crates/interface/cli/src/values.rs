@@ -13,7 +13,8 @@
 //! What the value of an option is read as. A value that is refused here ends the command as
 //! one that was typed wrongly does, with status 2.
 
-const INPUT_SEPARATOR: char = '=';
+/// What is between the name and the value of an option that has both.
+const SEPARATOR: char = '=';
 
 /// A value for an input of a program: `--input theta=0.5`.
 #[derive(Debug, Clone, PartialEq)]
@@ -25,7 +26,7 @@ pub(crate) struct Input {
 /// `name=value`, as a name and a number.
 pub(crate) fn parse_input(text: &str) -> Result<Input, String> {
     let wanted = format!("an input is a name and a number, as theta=0.5, and not '{text}'");
-    let Some((name, value)) = text.split_once(INPUT_SEPARATOR) else {
+    let Some((name, value)) = text.split_once(SEPARATOR) else {
         return Err(wanted);
     };
     let name = name.trim();
@@ -35,6 +36,26 @@ pub(crate) fn parse_input(text: &str) -> Result<Input, String> {
             value,
         }),
         _ => Err(wanted),
+    }
+}
+
+/// A cluster and where it is: `--cluster cluster0=192.168.0.2`.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Cluster {
+    pub(crate) name: String,
+    pub(crate) address: String,
+}
+
+/// `name=address`, as two texts.
+pub(crate) fn parse_cluster(text: &str) -> Result<Cluster, String> {
+    match text.split_once(SEPARATOR) {
+        Some((name, address)) if !name.is_empty() && !address.is_empty() => Ok(Cluster {
+            name: name.to_owned(),
+            address: address.to_owned(),
+        }),
+        _ => Err(format!(
+            "a cluster is a name and an address, as cluster0=192.168.0.2, and not '{text}'"
+        )),
     }
 }
 
@@ -78,6 +99,18 @@ mod tests {
         assert!(parse_input("theta").is_err());
         assert!(parse_input("theta=half").is_err());
         assert!(parse_input("=5").is_err());
+    }
+
+    #[test]
+    fn a_cluster_is_a_name_and_an_address() {
+        let cluster = Cluster {
+            name: "cluster0".to_owned(),
+            address: "127.0.0.1:5025".to_owned(),
+        };
+
+        assert_eq!(parse_cluster("cluster0=127.0.0.1:5025"), Ok(cluster));
+        assert!(parse_cluster("cluster0").is_err());
+        assert!(parse_cluster("cluster0=").is_err());
     }
 
     #[test]

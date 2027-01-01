@@ -14,6 +14,7 @@
 
 mod format;
 mod help;
+mod tuner;
 
 use std::io::Read;
 use std::path::Path;
@@ -40,6 +41,7 @@ pub(crate) fn run(command: &Command) -> Result<String, String> {
         Command::Run(arguments) => simulate(arguments),
         Command::Transpile(arguments) => transpile(arguments),
         Command::Fmt(arguments) => format::format(arguments),
+        Command::Tuner(arguments) => tuner::calibrate(arguments),
         Command::Completions { shell } => Ok(help::get_completions(*shell)),
         Command::Manual { folder } => help::write_manual(folder),
     }

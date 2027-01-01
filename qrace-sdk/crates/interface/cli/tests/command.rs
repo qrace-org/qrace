@@ -12,10 +12,11 @@
 
 //! The `qrace` command is run as a user runs it, on the Bell pair of the examples.
 
-use std::io::{ErrorKind, Write};
+use std::io::{BufRead, BufReader, ErrorKind, Write};
 use std::process::{Command, Output, Stdio};
 
 const BELL: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../examples/bell.qasm");
+const CHIP: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../examples/twin");
 const DEVICE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../examples/device.json");
 
 /// Runs `qrace` with some arguments. Cargo builds the command before the tests, and says where.
@@ -486,4 +487,122 @@ fn completions_know_the_commands() {
         let output = run_qrace(&["completions", shell]);
         assert!(get_stdout(&output).contains("transpile"), "{shell}");
     }
+}
+
+#[test]
+fn tuner_calibrates_a_chip_and_goes_on_from_what_it_found() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let results = folder.path().to_str().expect("a path");
+    let tune = |node: &str, options: &[&str]| {
+        let arguments = [
+            "tuner", CHIP, node, "--twin", "--qubit", "q0", "--output", results,
+        ];
+        run_qrace(&[&arguments, options].concat())
+    };
+
+    let first = tune("resonator_spectroscopy", &[]);
+    let refused = tune("qubit_01_spectroscopy", &[]);
+    let second = tune("qubit_01_spectroscopy", &["--resume"]);
+
+    let text = get_stdout(&first);
+    assert!(first.status.success(), "{}", get_stderr(&first));
+    assert!(
+        text.starts_with("resonator_spectroscopy: q0\n  q0: "),
+        "{text}"
+    );
+    assert!(text.contains("frequency = 6.5"), "{text}");
+    assert!(
+        text.ends_with(&format!("The results are in {results}\n")),
+        "{text}"
+    );
+    assert!(
+        get_stderr(&refused).contains("has results already"),
+        "{}",
+        get_stderr(&refused)
+    );
+    let text = get_stdout(&second);
+    assert!(second.status.success(), "{}", get_stderr(&second));
+    assert!(text.starts_with("qubit_01_spectroscopy: q0\n"), "{text}");
+}
+
+#[test]
+fn tuner_stops_before_its_next_node_on_ctrl_c() {
+    let results = tempfile::tempdir().expect("a folder");
+    let mut child = Command::new(env!("CARGO_BIN_EXE_qrace"))
+        .args(["tuner", CHIP, "ramsey_correction", "--twin", "--output"])
+        .arg(results.path())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("qrace to start");
+    let mut lines = BufReader::new(child.stdout.take().expect("a pipe")).lines();
+    let first = lines.next().expect("a line").expect("text");
+
+    let status = Command::new("kill")
+        .args(["-INT", &child.id().to_string()])
+        .status();
+
+    assert!(status.expect("kill to run").success());
+    let nodes = lines.filter(|line| !line.as_ref().expect("text").starts_with("  "));
+    assert_eq!(nodes.count(), 0, "a node ran after {first}");
+    let output = child.wait_with_output().expect("qrace to end");
+    assert_eq!(output.status.code(), Some(1));
+    assert!(
+        get_stderr(&output).contains("--resume"),
+        "{}",
+        get_stderr(&output)
+    );
+}
+
+#[test]
+fn tuner_measures_a_coupler_and_its_qubits() {
+    let results = tempfile::tempdir().expect("a folder");
+    let output = Command::new(env!("CARGO_BIN_EXE_qrace"))
+        .args(["tuner", CHIP, "resonator_spectroscopy_vs_current", "--twin"])
+        .args(["--qubit", "q0", "--coupler", "q0_q1", "--output"])
+        .arg(results.path())
+        .output()
+        .expect("qrace to run");
+
+    let text = get_stdout(&output);
+    assert!(output.status.success(), "{}", get_stderr(&output));
+    assert!(
+        text.starts_with("resonator_spectroscopy: q0, q1\n"),
+        "{text}"
+    );
+    assert!(
+        text.contains("resonator_spectroscopy_vs_current: q0_q1\n  q0_q1: "),
+        "{text}"
+    );
+}
+
+#[test]
+fn tuner_runs_again_over_results_that_hold_nothing() {
+    let results = tempfile::tempdir().expect("a folder");
+    let nothing = r#"{"cs": {}, "transmons": {}, "couplers": {}}"#;
+    std::fs::write(results.path().join("results.json"), nothing).expect("a file");
+    let output = Command::new(env!("CARGO_BIN_EXE_qrace"))
+        .args([
+            "tuner",
+            CHIP,
+            "resonator_spectroscopy",
+            "--twin",
+            "--output",
+        ])
+        .arg(results.path())
+        .output()
+        .expect("qrace to run");
+
+    assert!(output.status.success(), "{}", get_stderr(&output));
+}
+
+#[test]
+fn tuner_says_what_it_needs() {
+    let without_cluster = run_qrace(&["tuner", CHIP, "ramsey_correction"]);
+    let without_coupler = run_qrace(&["tuner", CHIP, "cz_rb", "--twin"]);
+
+    assert_eq!(without_cluster.status.code(), Some(2));
+    assert!(get_stderr(&without_cluster).contains("--cluster <NAME=ADDRESS>"));
+    assert_eq!(without_coupler.status.code(), Some(1));
+    assert!(get_stderr(&without_coupler).contains("name one with --coupler"));
 }

@@ -1,0 +1,7 @@
+# The DAC that biases each coupler. The twin ramps in real time, so much faster than a chip's 40 µA/s.
+[q0_q1]
+spi_module_number = 4
+dac_name = "dac1"
+ramp_rate = 10e-3
+ramp_max_step = 0.1e-3
+max_current = 3e-3

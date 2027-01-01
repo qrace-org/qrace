@@ -1,6 +1,6 @@
 # The qrace command
 
-`qrace` draws, runs, fits to a device and formats an OpenQASM 3 program from a terminal.
+`qrace` draws, runs, fits to a device and formats an OpenQASM 3 program from a terminal, and calibrates a chip.
 
 The [Python wheel](python.md) installs it, and so does Rust:
 
@@ -8,7 +8,7 @@ The [Python wheel](python.md) installs it, and so does Rust:
 cargo install --path crates/interface/cli
 ```
 
-Each command takes the file of a program, or `-` to read what is piped in:
+Each command but `qrace tuner` takes the file of a program, or `-` to read what is piped in:
 
 ```bash
 cat examples/bell.qasm | qrace draw -
@@ -137,6 +137,54 @@ qrace fmt examples/bell.qasm
 
 Several files may be given. If one has a mistake, none is written, and each that has one is named. An OpenQASM 2 program is written back as OpenQASM 3.
 Lines end as on Linux and macOS, also where they ended as on Windows.
+
+## qrace tuner
+
+Calibrates a chip with [qrace-tuner](../../../../qrace-tuner/docs/src/reference/session.md): runs a node and the nodes it
+depends on, and prints each as it starts and what it found as it ends, in SI units.
+
+```bash
+qrace tuner examples/twin ramsey_correction --twin --qubit q0
+```
+
+```text
+resonator_spectroscopy: q0
+  q0: A = 1.001127e-2, Qe = 1.990659e4, …, frequency = 6.500077e9, …
+qubit_01_spectroscopy: q0
+  q0: amplitude = 2.000000e-3, frequency = 4.800004e9
+rabi_oscillations: q0
+  q0: amp180 = 4.754757e-1, amplitude = 4.780091e-3, …
+ramsey_correction: q0
+  q0: frequency = 4.800000e9
+The results are in twin-results
+```
+
+The chip is a folder with these files:
+
+| File | |
+|---|---|
+| `device_config.toml`, `node_config.toml` | The [configurations](../../../../qrace-tuner/docs/src/reference/session.md#what-it-is-given) of the session |
+| `hardware.json` | The [hardware configuration](../../../../qrace-control/docs/src/reference/qblox-compiler.md#hardware-configuration) of qrace-control |
+| `spi_config.toml` | The [DAC of each coupler](../../../../qrace-tuner/docs/src/reference/session.md#the-spi-configuration), with `--coupler` |
+| `chip.toml`, `wiring.toml` | The [twin](../../../../qrace-control/docs/src/reference/twin.md), with `--twin` |
+
+| Option | Default | |
+|---|---|---|
+| `--cluster <NAME=ADDRESS>` | | The address of a cluster of `hardware.json`. Once for each. Needed without `--twin` |
+| `--twin` | | Calibrates a digital twin of the chip in place of the instruments |
+| `--qubit <NAME>` | all | A qubit to calibrate. Once for each |
+| `--coupler <NAME>` | none | A coupler to calibrate, with its two qubits. Once for each |
+| `--spi-port <PORT>` | | The serial port of the SPI rack that biases the couplers. Needed with `--coupler`, but for a twin |
+| `--output <FOLDER>` | `results`, or `twin-results` with `--twin` | Where the [results](../../../../qrace-tuner/docs/src/reference/session.md#a-runs-folder) are written |
+| `--resume` | | Goes on from the results in the output folder. What is calibrated is not run again |
+
+Ctrl+C stops it before its next node, and `--resume` goes on from there. A node that sweeps a coupler's current stops
+before its next one, puts the current back and runs again from its start. A coupler that was ramping to a new parking
+current stays where it is until `--resume`. So does every coupler after a second Ctrl+C, which ends the command at once.
+When the command ends by itself, each coupler stays biased at its parking current.
+
+It ends with status 1 if a qubit or a coupler is not calibrated for the node. Keep the results of a twin and those of the
+chip in two folders: going on from a twin's results sets the chip's couplers to the currents found on the twin.
 
 ## Help
 

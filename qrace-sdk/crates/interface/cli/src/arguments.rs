@@ -19,7 +19,9 @@ use clap::error::ErrorKind;
 use clap::{Args, CommandFactory, Parser, Subcommand};
 use clap_complete::Shell;
 
-use crate::values::{Input, parse_chance, parse_input, parse_lifetime, parse_seconds};
+use crate::values::{
+    Cluster, Input, parse_chance, parse_cluster, parse_input, parse_lifetime, parse_seconds,
+};
 
 /// The name of the command that runs a program.
 const RUN: &str = "run";
@@ -28,7 +30,7 @@ const RUN: &str = "run";
 #[command(
     name = "qrace",
     version,
-    about = "Draws, runs, fits and formats OpenQASM 3 programs"
+    about = "Draws, runs, fits and formats OpenQASM 3 programs, and calibrates chips"
 )]
 pub(crate) struct Arguments {
     #[command(subcommand)]
@@ -76,6 +78,9 @@ pub(crate) enum Command {
     /// Writes a program a statement a line, with its comments
     #[command(after_help = "Example:\n  qrace fmt bell.qasm --write")]
     Fmt(FmtArguments),
+    /// Calibrates a chip, and prints each node as it runs
+    #[command(after_help = "Example:\n  qrace tuner examples/twin ramsey_correction --twin")]
+    Tuner(TunerArguments),
     /// Prints what lets a shell complete the commands of `qrace` as they are typed
     #[command(after_help = "Example:\n  source <(qrace completions zsh)")]
     Completions {
@@ -177,6 +182,48 @@ pub(crate) struct TranspileArguments {
 }
 
 /// What goes wrong with the qubits. A chance is from 0 to 1, and nothing goes wrong unless set.
+#[derive(Args)]
+pub(crate) struct TunerArguments {
+    /// The chip's folder, with its device_config.toml, node_config.toml and hardware.json, and
+    /// its spi_config.toml if it has couplers
+    pub(crate) chip: PathBuf,
+    /// The node to calibrate for, as cz_rb. The nodes it depends on run before it
+    pub(crate) node: String,
+    /// The address of a cluster of hardware.json. Given once for each cluster
+    #[arg(
+        long = "cluster",
+        value_name = "NAME=ADDRESS",
+        value_parser = parse_cluster,
+        required_unless_present = "twin"
+    )]
+    pub(crate) clusters: Vec<Cluster>,
+    /// Calibrates a digital twin of the chip, from the chip.toml and the wiring.toml of its
+    /// folder, in place of the instruments
+    #[arg(long, conflicts_with_all = ["clusters", "spi_port"])]
+    pub(crate) twin: bool,
+    /// A qubit to calibrate. Given once for each: all are calibrated if none is given
+    #[arg(long = "qubit", value_name = "NAME")]
+    pub(crate) qubits: Vec<String>,
+    /// A coupler to calibrate, with its two qubits. Given once for each
+    #[arg(long = "coupler", value_name = "NAME")]
+    pub(crate) couplers: Vec<String>,
+    /// The serial port of the SPI rack that biases the couplers. Needed with --coupler, unless
+    /// --twin is given
+    #[arg(long, value_name = "PORT")]
+    pub(crate) spi_port: Option<String>,
+    /// The folder the results are written to. Of a twin, twin-results if none is given
+    #[arg(
+        long,
+        value_name = "FOLDER",
+        default_value = "results",
+        default_value_if("twin", "true", "twin-results")
+    )]
+    pub(crate) output: PathBuf,
+    /// Goes on from the results in the output folder: what is calibrated is not run again
+    #[arg(long)]
+    pub(crate) resume: bool,
+}
+
 #[derive(Args)]
 pub(crate) struct NoiseArguments {
     /// The chance that a gate flips a qubit it is on

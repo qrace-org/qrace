@@ -1,0 +1,28 @@
+# What is known of the chip before it is calibrated: where its resonators and qubits are, roughly.
+[device]
+name = "two_transmons"
+
+[device.resonator]
+q0 = { VNA_frequency = 6.5006e9 }
+q1 = { VNA_frequency = 6.8095e9 }
+
+[device.qubit.all]
+measure.pulse_amp = 0.1
+measure.pulse_duration = 2e-6
+measure.acq_delay = 220e-9
+measure.integration_time = 1.5e-6
+reset.duration = 300e-6
+rxy.duration = 56e-9
+# The pulse that finds a qubit's frequency.
+spec.spec_duration = 3e-6
+
+[device.qubit.q0]
+VNA_f01_frequency = 4.8012e9
+
+[device.qubit.q1]
+VNA_f01_frequency = 5.0991e9
+
+[device.coupler.q0_q1]
+control_qubit = "q1"
+target_qubit = "q0"
+parking_current = 0

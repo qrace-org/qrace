@@ -1,0 +1,16 @@
+# What each node sweeps, and how many times it repeats: less than it would on a chip, so that the twin is quick.
+[resonator_spectroscopy]
+all = { frequency_span = 4e6, frequency_points = 41, repetitions = 100, reset.duration = 20e-6 }
+
+[resonator_spectroscopy_vs_current]
+all = { frequency_span = 4e6, frequency_points = 41, repetitions = 100, reset.duration = 20e-6 }
+q0_q1 = { current_start = 0.5e-3, current_stop = 1.7e-3, current_points = 13 }
+
+[qubit_01_spectroscopy]
+all = { frequency_span = 6e6, spec_amplitudes = [0.002, 0.005, 0.01], repetitions = 100 }
+
+[rabi_oscillations]
+all = { repetitions = 100 }
+
+[ramsey_correction]
+all = { repetitions = 100 }
