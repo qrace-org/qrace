@@ -187,9 +187,14 @@ jobs:
           path: dist
       - name: Try the packages
         run: |
+          failed=
           for language in ${{ matrix.languages }}; do
-            tools/release/try.sh "$language" dist
+            tools/release/try.sh "$language" dist || failed="$failed $language"
           done
+          if [ -n "$failed" ]; then
+            echo "These packages do not work on macOS:$failed" >&2
+            exit 1
+          fi
 
   crates:
     name: Pack the Rust crates
