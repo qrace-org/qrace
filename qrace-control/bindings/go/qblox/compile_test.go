@@ -226,17 +226,17 @@ func TestInstructionsArmedWaitToBeStarted(t *testing.T) {
 	cluster := connect(t)
 	instructions := compile(t)
 
-	if err := cluster.Prepare(instructions); err != nil {
+	if err := cluster.Prepare(t.Context(), instructions); err != nil {
 		t.Fatalf("Prepare: %v", err)
 	}
-	if err := cluster.Arm(instructions); err != nil {
+	if err := cluster.Arm(t.Context(), instructions); err != nil {
 		t.Fatalf("Arm: %v", err)
 	}
-	status, err := cluster.GetSequencerStatus(qrmSlot, sequencer)
+	status, err := cluster.GetSequencerStatus(t.Context(), qrmSlot, sequencer)
 	if err != nil || status.State != qblox.StateArmed {
 		t.Errorf("armed: state %q, error %v", status.State, err)
 	}
-	if err := cluster.StartAllSequencers(); err != nil {
+	if err := cluster.StartAllSequencers(t.Context()); err != nil {
 		t.Fatalf("StartAllSequencers: %v", err)
 	}
 	if err := cluster.WaitDone(t.Context(), instructions, timeout); err != nil {
@@ -247,14 +247,14 @@ func TestInstructionsArmedWaitToBeStarted(t *testing.T) {
 func TestARunIsStoppedWhileItIsWaitedFor(t *testing.T) {
 	cluster := connect(t)
 	instructions := compile(t)
-	if err := cluster.Prepare(instructions); err != nil {
+	if err := cluster.Prepare(t.Context(), instructions); err != nil {
 		t.Fatalf("Prepare: %v", err)
 	}
-	if err := cluster.Arm(instructions); err != nil {
+	if err := cluster.Arm(t.Context(), instructions); err != nil {
 		t.Fatalf("Arm: %v", err)
 	}
 	// It runs until the sequencer that it synchronizes with, which is not started.
-	if err := cluster.StartSequencer(qcmSlot, sequencer); err != nil {
+	if err := cluster.StartSequencer(t.Context(), qcmSlot, sequencer); err != nil {
 		t.Fatalf("StartSequencer: %v", err)
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
@@ -265,11 +265,11 @@ func TestARunIsStoppedWhileItIsWaitedFor(t *testing.T) {
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("WaitDone: %v", err)
 	}
-	status, err := cluster.GetSequencerStatus(qcmSlot, sequencer)
+	status, err := cluster.GetSequencerStatus(t.Context(), qcmSlot, sequencer)
 	if err != nil || status.State != qblox.StateStopped {
 		t.Errorf("state %q, error %v", status.State, err)
 	}
-	if err := cluster.Start(instructions); err != nil {
+	if err := cluster.Start(t.Context(), instructions); err != nil {
 		t.Fatalf("Start: %v", err)
 	}
 	if err := cluster.WaitDone(t.Context(), instructions, timeout); err != nil {
@@ -281,10 +281,10 @@ func TestCompiledInstructionsArePreparedStartedAndAcquired(t *testing.T) {
 	cluster := connect(t)
 	instructions := compile(t)
 
-	if err := cluster.Prepare(instructions); err != nil {
+	if err := cluster.Prepare(t.Context(), instructions); err != nil {
 		t.Fatalf("Prepare: %v", err)
 	}
-	if err := cluster.Start(instructions); err != nil {
+	if err := cluster.Start(t.Context(), instructions); err != nil {
 		t.Fatalf("Start: %v", err)
 	}
 	if err := cluster.WaitDone(t.Context(), instructions, timeout); err != nil {
@@ -292,12 +292,12 @@ func TestCompiledInstructionsArePreparedStartedAndAcquired(t *testing.T) {
 	}
 
 	for _, slot := range []uint32{qcmSlot, qrmSlot} {
-		status, err := cluster.GetSequencerStatus(slot, sequencer)
+		status, err := cluster.GetSequencerStatus(t.Context(), slot, sequencer)
 		if err != nil || status.State != qblox.StateStopped {
 			t.Errorf("slot %d: state %q, error %v", slot, status.State, err)
 		}
 	}
-	acquisitions, err := cluster.GetAcquisitions(qrmSlot, sequencer)
+	acquisitions, err := cluster.GetAcquisitions(t.Context(), qrmSlot, sequencer)
 	if err != nil {
 		t.Fatalf("GetAcquisitions: %v", err)
 	}
@@ -412,7 +412,7 @@ func TestInstructionsForASlotWithoutAModuleAreInvalidInput(t *testing.T) {
 		t.Fatalf("NewClusterInstructions: %v", err)
 	}
 
-	err = cluster.Prepare(instructions)
+	err = cluster.Prepare(t.Context(), instructions)
 
 	controlError := requireKind(t, err, control.InvalidInput)
 	if !strings.Contains(controlError.Message, "slot 7") {
@@ -426,8 +426,8 @@ func TestInstructionsAfterCloseAreInvalidInput(t *testing.T) {
 	cluster.Close()
 
 	for name, err := range map[string]error{
-		"Prepare":  cluster.Prepare(instructions),
-		"Start":    cluster.Start(instructions),
+		"Prepare":  cluster.Prepare(t.Context(), instructions),
+		"Start":    cluster.Start(t.Context(), instructions),
 		"WaitDone": cluster.WaitDone(t.Context(), instructions, timeout),
 	} {
 		controlError := requireKind(t, err, control.InvalidInput)

@@ -167,11 +167,11 @@ func main() {
 	circuit.Measure([]int{0, 1}, []int{0, 1})
 
 	provider := must(qrace.NewProvider("http://localhost:8012/api/v1", "my-token"))
-	backend := must(provider.GetBackend("sim_2q"))
-	fitted := must(qrace.Transpile(ctx, circuit, must(backend.Target()), nil))
+	backend := must(provider.GetBackend(ctx, "sim_2q"))
+	fitted := must(qrace.Transpile(ctx, circuit, must(backend.Target(ctx)), nil))
 
 	options := &qrace.RunOptions{Shots: 1000}
-	job := must(backend.Run([]*qrace.QuantumCircuit{fitted.Circuit}, options))
+	job := must(backend.Run(ctx, []*qrace.QuantumCircuit{fitted.Circuit}, options))
 	fmt.Println(must(must(job.Result(ctx)).GetCounts()))
 }
 

@@ -71,17 +71,17 @@ func runOnTwin(t *testing.T, circuit *qrace.QuantumCircuit) map[string]int {
 	chip, wiring := must(twin.ReadChip("chip.toml")), must(twin.ReadWiring("wiring.toml"))
 	running := must(twin.Start(chip, wiring, twin.Options{Seed: &seed}))
 	defer running.Stop()
-	cluster := must(qblox.Connect(must(running.Addresses()).Cluster, timeout))
+	cluster := must(qblox.Connect(t.Context(), must(running.Addresses()).Cluster, timeout))
 	defer cluster.Close()
 	for _, err := range []error{
-		cluster.Prepare(instructions), cluster.Start(instructions), cluster.WaitDone(instructions, timeout),
+		cluster.Prepare(t.Context(), instructions), cluster.Start(t.Context(), instructions), cluster.WaitDone(t.Context(), instructions, timeout),
 	} {
 		if err != nil {
 			t.Fatal(err)
 		}
 	}
 	measured := map[string][]float64{}
-	for bit, result := range must(cluster.GetResults(instructions)) {
+	for bit, result := range must(cluster.GetResults(t.Context(), instructions)) {
 		measured[bit] = result.Thresholded
 	}
 	return must(qrace.GetCountsOfShots(fitted, measured))

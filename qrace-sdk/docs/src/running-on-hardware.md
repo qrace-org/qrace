@@ -457,7 +457,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	results, err := run(addresses.Cluster, instructions)
+	results, err := run(context.Background(), addresses.Cluster, instructions)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -520,22 +520,24 @@ func startTwin() (*twin.Twin, error) {
 	return twin.Start(chip, wiring, twin.Options{})
 }
 
-func run(address string, instructions qblox.ClusterInstructions) (map[string]qblox.AcquisitionResult, error) {
-	cluster, err := qblox.Connect(address, timeout)
+func run(
+	ctx context.Context, address string, instructions qblox.ClusterInstructions,
+) (map[string]qblox.AcquisitionResult, error) {
+	cluster, err := qblox.Connect(ctx, address, timeout)
 	if err != nil {
 		return nil, err
 	}
 	defer cluster.Close()
-	if err := cluster.Prepare(instructions); err != nil {
+	if err := cluster.Prepare(ctx, instructions); err != nil {
 		return nil, err
 	}
-	if err := cluster.Start(instructions); err != nil {
+	if err := cluster.Start(ctx, instructions); err != nil {
 		return nil, err
 	}
-	if err := cluster.WaitDone(context.Background(), instructions, timeout); err != nil {
+	if err := cluster.WaitDone(ctx, instructions, timeout); err != nil {
 		return nil, err
 	}
-	return cluster.GetResults(instructions)
+	return cluster.GetResults(ctx, instructions)
 }
 ```
 

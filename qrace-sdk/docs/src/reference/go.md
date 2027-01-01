@@ -551,11 +551,11 @@ provider, err := qrace.NewProvider("http://localhost:8012/api/v1", "my-token")
 if err != nil {
 	log.Fatal(err)
 }
-backend, err := provider.GetBackend("sim_2q")
+backend, err := provider.GetBackend(ctx, "sim_2q")
 if err != nil {
 	log.Fatal(err)
 }
-target, err := backend.Target()
+target, err := backend.Target(ctx)
 if err != nil {
 	log.Fatal(err)
 }
@@ -563,7 +563,7 @@ fitted, err := qrace.Transpile(ctx, circuit, target, nil)
 if err != nil {
 	log.Fatal(err)
 }
-job, err := backend.Run([]*qrace.QuantumCircuit{fitted.Circuit}, &qrace.RunOptions{Shots: 1000})
+job, err := backend.Run(ctx, []*qrace.QuantumCircuit{fitted.Circuit}, &qrace.RunOptions{Shots: 1000})
 if err != nil {
 	log.Fatal(err)
 }
@@ -583,28 +583,29 @@ fmt.Println(counts)
 | `NewProvider(url, token)` | The cloud, and a token from its page Tokens |
 | `NewProviderWithKey(url, client, keyFile)` | [A runner itself](provider.md#straight-to-a-runner), with a private key it knows the public one of |
 | `provider.ForUser(user)` | The same runner for one of your own users |
-| `provider.Backends()`, `provider.GetBackend(name)` | The backends it knows, or the one of a name |
-| `provider.Job(jobID)` | A job that was sent before |
-| `provider.Projects()`, `provider.Requests()` | Each `Project` [with the time left](provider.md#projects-and-their-time), and each `Request`, with the answer |
-| `provider.CreateTimeRequest(projectID, qpuSeconds, reason)` | Asks for more time, and gives the request's id |
+| `provider.Backends(ctx)`, `provider.GetBackend(ctx, name)` | The backends it knows, or the one of a name |
+| `provider.Job(ctx, jobID)` | A job that was sent before |
+| `provider.Projects(ctx)`, `provider.Requests(ctx)` | Each `Project` [with the time left](provider.md#projects-and-their-time), and each `Request`, with the answer |
+| `provider.CreateTimeRequest(ctx, projectID, qpuSeconds, reason)` | Asks for more time, and gives the request's id |
 | `backend.Name`, `Version`, `Description`, `NumQubits`, `IsOnline`, `IsSimulator` | What the server said of it |
-| `backend.Target()` | Its gates and couplings, asked of the server |
-| `backend.Run(circuits, options)` | Sends circuits as one `Job`, 1024 shots each unless the `RunOptions` say otherwise, [measured](provider.md#shots-points-and-signals) as their `MeasLevel` and `MeasReturn` say. The `ProjectID` is [the project](provider.md#projects-and-their-time) whose time it takes |
-| `backend.BookingRules()` | A `BookingRules`: [what a booking may be](provider.md#bookings) |
-| `backend.Bookings()`, `backend.MyBookings()` | The bookings that have not ended, or your own, each a `Booking` |
-| `backend.CreateBooking(startsAt, endsAt)`, `backend.ChangeBooking(bookingID, startsAt, endsAt)`, `backend.CancelBooking(bookingID)` | Books the backend and gives the booking's id, moves the booking, or cancels it. The times are `time.Time`s |
-| `job.JobID()`, `job.Status()` | Its id, and how far it is: a `JobStatus`, which `IsFinal()` once it has ended |
+| `backend.Target(ctx)` | Its gates and couplings, asked of the server |
+| `backend.Run(ctx, circuits, options)` | Sends circuits as one `Job`, 1024 shots each unless the `RunOptions` say otherwise, [measured](provider.md#shots-points-and-signals) as their `MeasLevel` and `MeasReturn` say. The `ProjectID` is [the project](provider.md#projects-and-their-time) whose time it takes |
+| `backend.BookingRules(ctx)` | A `BookingRules`: [what a booking may be](provider.md#bookings) |
+| `backend.Bookings(ctx)`, `backend.MyBookings(ctx)` | The bookings that have not ended, or your own, each a `Booking` |
+| `backend.CreateBooking(ctx, startsAt, endsAt)`, `backend.ChangeBooking(ctx, bookingID, startsAt, endsAt)`, `backend.CancelBooking(ctx, bookingID)` | Books the backend and gives the booking's id, moves the booking, or cancels it. The times are `time.Time`s |
+| `job.JobID()`, `job.Status(ctx)` | Its id, and how far it is: a `JobStatus`, which `IsFinal()` once it has ended |
 | `job.Wait(ctx, options)` | The `JobStatus` once it has ended, or the `Timeout` of the `WaitOptions` is over |
 | `job.Result(ctx)` | Waits for its end, and gives a `JobResult` |
 | `job.Data(ctx)`, `job.SaveData(ctx, path)` | Waits for its end, and gives [all that it measured](provider.md#the-data-of-a-job) as `JobData`, or saves it |
-| `job.Cancel()` | Asks the backend to cancel it |
+| `job.Cancel(ctx)` | Asks the backend to cancel it |
 | `result.Shots`, `result.GetCounts(circuit...)` | How many times each circuit was run, and what one of them measured: the first unless named |
 | `result.GetMemory(circuit...)` | The bits of each shot, in the order they were run |
 | `result.GetPoints(circuit...)` | At measurement levels 1 and 0, the points of each measured bit, as `complex128` numbers |
 | `ReadJobData(path)` | The data of a job that `SaveData` saved |
 | `data.Measurements` | Each `Measurement`: its `Circuit`, `Qubit`, `Clbit`, `Points()`, and the `Frequency` and `Start` of a signal |
 
-A context that is done ends `Wait`, `Result`, `Data` and `SaveData`, which return its error, and the job goes on.
+A context that is done ends the call, which returns its error. The job goes on, and what was sent by then, such as a new
+job, may have reached the server.
 
 
 ## Errors

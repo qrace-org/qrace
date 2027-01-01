@@ -28,10 +28,10 @@ import (
 func TestResultsComeBackByAcquisitionLabel(t *testing.T) {
 	cluster := connect(t)
 	instructions := compile(t)
-	if err := cluster.Prepare(instructions); err != nil {
+	if err := cluster.Prepare(t.Context(), instructions); err != nil {
 		t.Fatalf("Prepare: %v", err)
 	}
-	if err := cluster.Start(instructions); err != nil {
+	if err := cluster.Start(t.Context(), instructions); err != nil {
 		t.Fatalf("Start: %v", err)
 	}
 	if err := cluster.WaitDone(t.Context(), instructions, timeout); err != nil {
@@ -182,10 +182,10 @@ func TestCountsOfTriggersAreCompiledRunAndComeBack(t *testing.T) {
 	if all := counting.AcqHardwareMapping[0]; all.Protocol != qblox.TriggerCount || all.CountThreshold != nil {
 		t.Errorf("mapping %+v", all)
 	}
-	if err := cluster.Prepare(instructions); err != nil {
+	if err := cluster.Prepare(t.Context(), instructions); err != nil {
 		t.Fatalf("Prepare: %v", err)
 	}
-	if err := cluster.Start(instructions); err != nil {
+	if err := cluster.Start(t.Context(), instructions); err != nil {
 		t.Fatalf("Start: %v", err)
 	}
 	if err := cluster.WaitDone(t.Context(), instructions, timeout); err != nil {

@@ -42,7 +42,7 @@ const (
 func connectToQTM(t *testing.T) *qblox.Cluster {
 	t.Helper()
 	address := testutils.StartQbloxEmulator(t, "--module", "2=qcm", "--module", "4=qrm", "--module", "5=qtm")
-	cluster, err := qblox.Connect(address, timeout)
+	cluster, err := qblox.Connect(t.Context(), address, timeout)
 	if err != nil {
 		t.Fatalf("Connect: %v", err)
 	}
@@ -58,10 +58,10 @@ func runOnQTM(t *testing.T, cluster *qblox.Cluster, operations string) map[strin
 		t.Fatalf("Compile: %v", err)
 	}
 	instructions := compiled.Clusters[clusterName]
-	if err := cluster.Prepare(instructions); err != nil {
+	if err := cluster.Prepare(t.Context(), instructions); err != nil {
 		t.Fatalf("Prepare: %v", err)
 	}
-	if err := cluster.Start(instructions); err != nil {
+	if err := cluster.Start(t.Context(), instructions); err != nil {
 		t.Fatalf("Start: %v", err)
 	}
 	if err := cluster.WaitDone(t.Context(), instructions, timeout); err != nil {
@@ -92,11 +92,11 @@ func TestTimesAndCountsComeBack(t *testing.T) {
 	if clicks := results["clicks"]; clicks.Protocol != qblox.TriggerCount || len(clicks.Counts) != 1 || clicks.Times != nil {
 		t.Errorf("clicks %+v", clicks)
 	}
-	config, err := cluster.GetIOChannelConfig(qtmSlot, inputChannel)
+	config, err := cluster.GetIOChannelConfig(t.Context(), qtmSlot, inputChannel)
 	if err != nil || config["out_mode"] != "disabled" || config["in_threshold_primary"] != 0.5 {
 		t.Errorf("the input is set up as %v, %v", config, err)
 	}
-	if config, err := cluster.GetIOChannelConfig(qtmSlot, 0); err != nil || config["out_mode"] != "sequencer" {
+	if config, err := cluster.GetIOChannelConfig(t.Context(), qtmSlot, 0); err != nil || config["out_mode"] != "sequencer" {
 		t.Errorf("the output is set up as %v, %v", config, err)
 	}
 }
@@ -179,23 +179,23 @@ func TestResultsOfAQTMAreWrittenAndReadAsJSON(t *testing.T) {
 func TestAChannelOfAQTMIsReadAndUpdated(t *testing.T) {
 	cluster := connectToQTM(t)
 
-	if err := cluster.UpdateIOChannelConfig(qtmSlot, 0, map[string]any{"out_mode": "high"}); err != nil {
+	if err := cluster.UpdateIOChannelConfig(t.Context(), qtmSlot, 0, map[string]any{"out_mode": "high"}); err != nil {
 		t.Fatal(err)
 	}
 
-	if config, err := cluster.GetIOChannelConfig(qtmSlot, 0); err != nil || config["out_mode"] != "high" {
+	if config, err := cluster.GetIOChannelConfig(t.Context(), qtmSlot, 0); err != nil || config["out_mode"] != "high" {
 		t.Errorf("the channel is set up as %v, %v", config, err)
 	}
-	if data, err := cluster.GetIOChannelScopeData(qtmSlot, 0); err != nil || len(data) != 0 {
+	if data, err := cluster.GetIOChannelScopeData(t.Context(), qtmSlot, 0); err != nil || len(data) != 0 {
 		t.Errorf("the scope recorded %v, %v", data, err)
 	}
-	if err := cluster.UpdateIOChannelConfig(qtmSlot, 0, map[string]any{"no_such": 1}); !isInvalidInput(err) {
+	if err := cluster.UpdateIOChannelConfig(t.Context(), qtmSlot, 0, map[string]any{"no_such": 1}); !isInvalidInput(err) {
 		t.Errorf("a setting that is not there gave %v", err)
 	}
-	if _, err := cluster.GetIOChannelConfig(qrmSlot, 0); !isInvalidInput(err) {
+	if _, err := cluster.GetIOChannelConfig(t.Context(), qrmSlot, 0); !isInvalidInput(err) {
 		t.Errorf("a channel of a module that is no QTM gave %v", err)
 	}
-	if _, err := cluster.GetIOChannelScopeData(qrmSlot, 0); !isInvalidInput(err) {
+	if _, err := cluster.GetIOChannelScopeData(t.Context(), qrmSlot, 0); !isInvalidInput(err) {
 		t.Errorf("the scope of a channel of a module that is no QTM gave %v", err)
 	}
 }

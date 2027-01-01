@@ -54,7 +54,8 @@ func tune(folder string) {
 	addresses := must(started.Addresses())
 	fmt.Println("control: a chip at", addresses.Cluster)
 
-	session := must(tuner.Open(tuner.Config{
+	ctx := context.Background()
+	session := must(tuner.Open(ctx, tuner.Config{
 		Qubits:         []string{"q06"},
 		DeviceConfig:   must(tuner.ReadDeviceConfig(filepath.Join(folder, "device_config.toml"))),
 		NodeConfig:     must(tuner.ReadNodeConfig(filepath.Join(folder, "node_config.toml"))),
@@ -62,7 +63,7 @@ func tune(folder string) {
 		Clusters:       map[string]string{"cluster0": addresses.Cluster},
 	}))
 	defer session.Close()
-	runs := must(session.Tune("resonator_spectroscopy", nil))
+	runs := must(session.Tune(ctx, "resonator_spectroscopy", nil))
 	fmt.Println("tuner:", len(runs), "nodes run")
 }
 

@@ -15,20 +15,21 @@ package qblox
 
 import (
 	"context"
-	"errors"
-	"math"
-	"sync"
 	"time"
 
-	"github.com/qrace-org/qrace-go/control"
 	"github.com/qrace-org/qrace-go/control/internal/ffi"
 	"github.com/qrace-org/qrace-go/control/internal/input"
+	"github.com/qrace-org/qrace-go/control/internal/turn"
 )
 
 // Cluster is an open connection to a cluster. It is safe for use by several goroutines; calls
 // run one at a time.
+//
+// Once the context of a call is done, the call returns its error instead of waiting for its turn, and
+// WaitDone and WaitForSequencer stop the run. Any other call that has begun is done first, which takes the
+// timeout of Connect at most.
 type Cluster struct {
-	mutex      sync.Mutex
+	turn       turn.Turn
 	handle     *ffi.QbloxCluster
 	runControl *ffi.RunControl
 }
@@ -37,9 +38,13 @@ type Cluster struct {
 // 5025). The timeout bounds the connection attempt and every later exchange with the cluster.
 //
 // It fails with control.Unsupported if the instrument is not a Qblox cluster qrace-control can
-// drive. Close the cluster when done.
-func Connect(address string, timeout time.Duration) (*Cluster, error) {
-	handle, err := ffi.QbloxConnect(address, toMilliseconds(timeout))
+// drive, and with the error of ctx if that is done first. Close the cluster when done.
+func Connect(ctx context.Context, address string, timeout time.Duration) (*Cluster, error) {
+	return turn.Connect(ctx, func() (*Cluster, error) { return connect(address, timeout) })
+}
+
+func connect(address string, timeout time.Duration) (*Cluster, error) {
+	handle, err := ffi.QbloxConnect(address, turn.ToMilliseconds(timeout))
 	if err != nil {
 		return nil, err
 	}
@@ -48,13 +53,14 @@ func Connect(address string, timeout time.Duration) (*Cluster, error) {
 		handle.Close()
 		return nil, err
 	}
-	return &Cluster{handle: handle, runControl: runControl}, nil
+	return &Cluster{turn: turn.New(), handle: handle, runControl: runControl}, nil
 }
 
 // Close closes the connection. Closing twice does nothing; any other call after it fails.
 func (c *Cluster) Close() {
-	c.mutex.Lock()
-	defer c.mutex.Unlock()
+	// It fails only once its context is done, and this one never is.
+	_ = c.turn.Take(context.Background())
+	defer c.turn.Give()
 	if c.handle != nil {
 		c.handle.Close()
 		c.runControl.Free()
@@ -64,7 +70,7 @@ func (c *Cluster) Close() {
 
 // GetIdentity returns what the cluster said it is when it was connected to.
 func (c *Cluster) GetIdentity() (Identity, error) {
-	identity, err := get(c, (*ffi.QbloxCluster).GetIdentity)
+	identity, err := get(context.Background(), c, (*ffi.QbloxCluster).GetIdentity)
 	if err != nil {
 		return Identity{}, err
 	}
@@ -79,7 +85,7 @@ func (c *Cluster) GetIdentity() (Identity, error) {
 
 // GetModules returns the modules that were in the cluster when it was connected to, by slot.
 func (c *Cluster) GetModules() (map[uint32]Module, error) {
-	listed, err := get(c, (*ffi.QbloxCluster).GetModules)
+	listed, err := get(context.Background(), c, (*ffi.QbloxCluster).GetModules)
 	if err != nil {
 		return nil, err
 	}
@@ -92,60 +98,60 @@ func (c *Cluster) GetModules() (map[uint32]Module, error) {
 
 // CheckErrorQueue empties the cluster's error queue, failing with control.Instrument if it
 // held anything.
-func (c *Cluster) CheckErrorQueue() error {
-	return c.run(func(handle *ffi.QbloxCluster) error { return handle.CheckErrorQueue() })
+func (c *Cluster) CheckErrorQueue(ctx context.Context) error {
+	return c.run(ctx, func(handle *ffi.QbloxCluster) error { return handle.CheckErrorQueue() })
 }
 
 // UploadSequence replaces the sequence of a sequencer: its program, waveforms, weights and
 // acquisitions. It fails with control.InvalidInput for the zero Sequence.
-func (c *Cluster) UploadSequence(slot, sequencer uint32, sequence Sequence) error {
-	return c.run(func(handle *ffi.QbloxCluster) error {
+func (c *Cluster) UploadSequence(ctx context.Context, slot, sequencer uint32, sequence Sequence) error {
+	return c.run(ctx, func(handle *ffi.QbloxCluster) error {
 		return handle.UploadSequence(slot, sequencer, sequence.handle)
 	})
 }
 
 // ArmSequencer readies a sequencer to start. What it acquired before is kept until
 // DeleteAcquisitionData.
-func (c *Cluster) ArmSequencer(slot, sequencer uint32) error {
-	return c.run(func(handle *ffi.QbloxCluster) error { return handle.ArmSequencer(slot, sequencer) })
+func (c *Cluster) ArmSequencer(ctx context.Context, slot, sequencer uint32) error {
+	return c.run(ctx, func(handle *ffi.QbloxCluster) error { return handle.ArmSequencer(slot, sequencer) })
 }
 
 // StartSequencer starts an armed sequencer.
-func (c *Cluster) StartSequencer(slot, sequencer uint32) error {
-	return c.run(func(handle *ffi.QbloxCluster) error { return handle.StartSequencer(slot, sequencer) })
+func (c *Cluster) StartSequencer(ctx context.Context, slot, sequencer uint32) error {
+	return c.run(ctx, func(handle *ffi.QbloxCluster) error { return handle.StartSequencer(slot, sequencer) })
 }
 
 // StopSequencer stops a sequencer.
-func (c *Cluster) StopSequencer(slot, sequencer uint32) error {
-	return c.run(func(handle *ffi.QbloxCluster) error { return handle.StopSequencer(slot, sequencer) })
+func (c *Cluster) StopSequencer(ctx context.Context, slot, sequencer uint32) error {
+	return c.run(ctx, func(handle *ffi.QbloxCluster) error { return handle.StopSequencer(slot, sequencer) })
 }
 
 // StartAllSequencers starts every armed sequencer of every module together.
-func (c *Cluster) StartAllSequencers() error {
-	return c.run(func(handle *ffi.QbloxCluster) error { return handle.StartAllSequencers() })
+func (c *Cluster) StartAllSequencers(ctx context.Context) error {
+	return c.run(ctx, func(handle *ffi.QbloxCluster) error { return handle.StartAllSequencers() })
 }
 
 // StopAllSequencers stops every sequencer of every module, armed ones included.
-func (c *Cluster) StopAllSequencers() error {
-	return c.run(func(handle *ffi.QbloxCluster) error { return handle.StopAllSequencers() })
+func (c *Cluster) StopAllSequencers(ctx context.Context) error {
+	return c.run(ctx, func(handle *ffi.QbloxCluster) error { return handle.StopAllSequencers() })
 }
 
 // DeleteAcquisitionData clears what a sequencer acquired, keeping its acquisitions.
-func (c *Cluster) DeleteAcquisitionData(slot, sequencer uint32) error {
-	return c.run(func(handle *ffi.QbloxCluster) error { return handle.DeleteAcquisitionData(slot, sequencer) })
+func (c *Cluster) DeleteAcquisitionData(ctx context.Context, slot, sequencer uint32) error {
+	return c.run(ctx, func(handle *ffi.QbloxCluster) error { return handle.DeleteAcquisitionData(slot, sequencer) })
 }
 
 // StoreScopeAcquisition moves the trace the module's scope recorded into an acquisition of a
 // sequencer, where GetAcquisitions finds it.
-func (c *Cluster) StoreScopeAcquisition(slot, sequencer uint32, name string) error {
-	return c.run(func(handle *ffi.QbloxCluster) error {
+func (c *Cluster) StoreScopeAcquisition(ctx context.Context, slot, sequencer uint32, name string) error {
+	return c.run(ctx, func(handle *ffi.QbloxCluster) error {
 		return handle.StoreScopeAcquisition(slot, sequencer, name)
 	})
 }
 
 // GetSequencerStatus returns a sequencer's status, state and flags.
-func (c *Cluster) GetSequencerStatus(slot, sequencer uint32) (SequencerStatus, error) {
-	status, err := get(c, func(handle *ffi.QbloxCluster) (ffi.SequencerStatus, error) {
+func (c *Cluster) GetSequencerStatus(ctx context.Context, slot, sequencer uint32) (SequencerStatus, error) {
+	status, err := get(ctx, c, func(handle *ffi.QbloxCluster) (ffi.SequencerStatus, error) {
 		return handle.GetSequencerStatus(slot, sequencer)
 	})
 	return newStatus(status), err
@@ -158,10 +164,10 @@ func (c *Cluster) WaitForSequencer(
 	ctx context.Context, slot, sequencer uint32, timeout time.Duration,
 ) (SequencerStatus, error) {
 	var status ffi.SequencerStatus
-	err := c.run(func(handle *ffi.QbloxCluster) error {
-		return c.stopWhenDone(ctx, func() error {
+	err := c.run(ctx, func(handle *ffi.QbloxCluster) error {
+		return turn.StopWhenDone(ctx, c.runControl.Stop, func() error {
 			var err error
-			status, err = handle.WaitForSequencer(slot, sequencer, toMilliseconds(timeout))
+			status, err = handle.WaitForSequencer(slot, sequencer, turn.ToMilliseconds(timeout))
 			return err
 		})
 	})
@@ -182,8 +188,8 @@ func newStatus(status ffi.SequencerStatus) SequencerStatus {
 }
 
 // GetAcquisitions fetches everything a sequencer acquired, by acquisition name.
-func (c *Cluster) GetAcquisitions(slot, sequencer uint32) (map[string]Acquisition, error) {
-	entries, err := get(c, func(handle *ffi.QbloxCluster) ([]ffi.Acquisition, error) {
+func (c *Cluster) GetAcquisitions(ctx context.Context, slot, sequencer uint32) (map[string]Acquisition, error) {
+	entries, err := get(ctx, c, func(handle *ffi.QbloxCluster) ([]ffi.Acquisition, error) {
 		return handle.GetAcquisitions(slot, sequencer)
 	})
 	if err != nil {
@@ -219,15 +225,15 @@ func newScopePath(path ffi.ScopePath) ScopePath {
 // Prepare sets the cluster up to run instructions: its settings, and each sequencer's program,
 // waveforms, weights and acquisitions. It fails with control.InvalidInput if the cluster does
 // not have the modules the instructions were compiled for.
-func (c *Cluster) Prepare(instructions ClusterInstructions) error {
-	return c.runInstructions(instructions, func(handle *ffi.QbloxCluster, document ffi.Document[ffi.ClusterInstructions]) error {
+func (c *Cluster) Prepare(ctx context.Context, instructions ClusterInstructions) error {
+	return c.runInstructions(ctx, instructions, func(handle *ffi.QbloxCluster, document ffi.Document[ffi.ClusterInstructions]) error {
 		return handle.Prepare(document)
 	})
 }
 
 // Start starts the sequencers of prepared instructions together: Arm, then StartAllSequencers.
-func (c *Cluster) Start(instructions ClusterInstructions) error {
-	return c.runInstructions(instructions, func(handle *ffi.QbloxCluster, document ffi.Document[ffi.ClusterInstructions]) error {
+func (c *Cluster) Start(ctx context.Context, instructions ClusterInstructions) error {
+	return c.runInstructions(ctx, instructions, func(handle *ffi.QbloxCluster, document ffi.Document[ffi.ClusterInstructions]) error {
 		return handle.Start(document)
 	})
 }
@@ -236,8 +242,8 @@ func (c *Cluster) Start(instructions ClusterInstructions) error {
 // Anything still running on the cluster is stopped first, and what the sequencers acquired
 // before is cleared. Clusters joined by SYNQ play together when each is armed before any is
 // started.
-func (c *Cluster) Arm(instructions ClusterInstructions) error {
-	return c.runInstructions(instructions, func(handle *ffi.QbloxCluster, document ffi.Document[ffi.ClusterInstructions]) error {
+func (c *Cluster) Arm(ctx context.Context, instructions ClusterInstructions) error {
+	return c.runInstructions(ctx, instructions, func(handle *ffi.QbloxCluster, document ffi.Document[ffi.ClusterInstructions]) error {
 		return handle.Arm(document)
 	})
 }
@@ -247,16 +253,18 @@ func (c *Cluster) Arm(instructions ClusterInstructions) error {
 // stopped on an error. If ctx is done first, it stops every sequencer of the cluster and returns the
 // error of ctx.
 func (c *Cluster) WaitDone(ctx context.Context, instructions ClusterInstructions, timeout time.Duration) error {
-	return c.runInstructions(instructions, func(handle *ffi.QbloxCluster, document ffi.Document[ffi.ClusterInstructions]) error {
-		return c.stopWhenDone(ctx, func() error { return handle.WaitDone(document, toMilliseconds(timeout)) })
+	return c.runInstructions(ctx, instructions, func(handle *ffi.QbloxCluster, document ffi.Document[ffi.ClusterInstructions]) error {
+		return turn.StopWhenDone(ctx, c.runControl.Stop, func() error {
+			return handle.WaitDone(document, turn.ToMilliseconds(timeout))
+		})
 	})
 }
 
 // GetResults fetches what a run of the instructions measured, by acquisition label. Call it
 // after WaitDone.
-func (c *Cluster) GetResults(instructions ClusterInstructions) (map[string]AcquisitionResult, error) {
+func (c *Cluster) GetResults(ctx context.Context, instructions ClusterInstructions) (map[string]AcquisitionResult, error) {
 	var measured []ffi.Result
-	err := c.runInstructions(instructions, func(handle *ffi.QbloxCluster, document ffi.Document[ffi.ClusterInstructions]) error {
+	err := c.runInstructions(ctx, instructions, func(handle *ffi.QbloxCluster, document ffi.Document[ffi.ClusterInstructions]) error {
 		var err error
 		measured, err = handle.GetResults(document)
 		return err
@@ -273,53 +281,28 @@ func (c *Cluster) GetResults(instructions ClusterInstructions) (map[string]Acqui
 
 // runInstructions runs a call that takes the library's instructions.
 func (c *Cluster) runInstructions(
+	ctx context.Context,
 	instructions ClusterInstructions,
 	action func(handle *ffi.QbloxCluster, document ffi.Document[ffi.ClusterInstructions]) error,
 ) error {
-	return c.run(func(handle *ffi.QbloxCluster) error { return action(handle, instructions.document()) })
+	return c.run(ctx, func(handle *ffi.QbloxCluster) error { return action(handle, instructions.document()) })
 }
 
-func (c *Cluster) run(action func(handle *ffi.QbloxCluster) error) error {
-	c.mutex.Lock()
-	defer c.mutex.Unlock()
+func (c *Cluster) run(ctx context.Context, action func(handle *ffi.QbloxCluster) error) error {
+	if err := c.turn.Take(ctx); err != nil {
+		return err
+	}
+	defer c.turn.Give()
 	if c.handle == nil {
 		return closedError()
 	}
 	return action(c.handle)
 }
 
-// stopWhenDone makes a call that waits for a run, and stops the run once ctx is done. It is called
-// while nothing else uses the cluster.
-func (c *Cluster) stopWhenDone(ctx context.Context, wait func() error) error {
-	if ctx.Err() != nil {
-		return ctx.Err()
-	}
-	ended := make(chan struct{})
-	var watcher sync.WaitGroup
-	watcher.Add(1)
-	go func() {
-		defer watcher.Done()
-		select {
-		case <-ctx.Done():
-			// It fails only without a handle.
-			_ = c.runControl.Stop()
-		case <-ended:
-		}
-	}()
-	err := wait()
-	close(ended)
-	watcher.Wait()
-	var stopped *control.Error
-	if errors.As(err, &stopped) && stopped.Kind == control.Stopped {
-		return ctx.Err()
-	}
-	return err
-}
-
 // get runs a call of the cluster that returns a value.
-func get[T any](c *Cluster, action func(handle *ffi.QbloxCluster) (T, error)) (T, error) {
+func get[T any](ctx context.Context, c *Cluster, action func(handle *ffi.QbloxCluster) (T, error)) (T, error) {
 	var result T
-	err := c.run(func(handle *ffi.QbloxCluster) error {
+	err := c.run(ctx, func(handle *ffi.QbloxCluster) error {
 		var err error
 		result, err = action(handle)
 		return err
@@ -329,8 +312,8 @@ func get[T any](c *Cluster, action func(handle *ffi.QbloxCluster) (T, error)) (T
 
 // query runs a call that returns JSON and reads the JSON into a T. It is for what has no fixed
 // shape: the configurations a cluster keeps, and the scope of a channel of a QTM.
-func query[T any](c *Cluster, action func(handle *ffi.QbloxCluster) (string, error)) (T, error) {
-	text, err := get(c, action)
+func query[T any](ctx context.Context, c *Cluster, action func(handle *ffi.QbloxCluster) (string, error)) (T, error) {
+	text, err := get(ctx, c, action)
 	if err != nil {
 		var none T
 		return none, err
@@ -340,10 +323,4 @@ func query[T any](c *Cluster, action func(handle *ffi.QbloxCluster) (string, err
 
 func closedError() error {
 	return input.Invalid("the cluster is closed")
-}
-
-// toMilliseconds clamps a duration to what the C ABI's 32-bit milliseconds can hold.
-func toMilliseconds(duration time.Duration) uint32 {
-	milliseconds := max(duration.Milliseconds(), 0)
-	return uint32(min(milliseconds, math.MaxUint32))
 }

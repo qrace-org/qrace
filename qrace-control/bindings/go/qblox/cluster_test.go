@@ -36,7 +36,7 @@ const (
 
 func connect(t *testing.T) *qblox.Cluster {
 	t.Helper()
-	cluster, err := qblox.Connect(testutils.StartQbloxEmulator(t), timeout)
+	cluster, err := qblox.Connect(t.Context(), testutils.StartQbloxEmulator(t), timeout)
 	if err != nil {
 		t.Fatalf("Connect: %v", err)
 	}
@@ -113,24 +113,24 @@ func TestConnectIdentifiesTheClusterAndItsModules(t *testing.T) {
 func TestASequenceRunsAndItsAcquisitionsComeBack(t *testing.T) {
 	cluster := connect(t)
 
-	if err := cluster.UploadSequence(qrmSlot, sequencer, acquiringSequence()); err != nil {
+	if err := cluster.UploadSequence(t.Context(), qrmSlot, sequencer, acquiringSequence()); err != nil {
 		t.Fatalf("UploadSequence: %v", err)
 	}
-	if err := cluster.ArmSequencer(qrmSlot, sequencer); err != nil {
+	if err := cluster.ArmSequencer(t.Context(), qrmSlot, sequencer); err != nil {
 		t.Fatalf("ArmSequencer: %v", err)
 	}
-	armed, err := cluster.GetSequencerStatus(qrmSlot, sequencer)
+	armed, err := cluster.GetSequencerStatus(t.Context(), qrmSlot, sequencer)
 	if err != nil {
 		t.Fatalf("GetSequencerStatus: %v", err)
 	}
-	if err := cluster.StartSequencer(qrmSlot, sequencer); err != nil {
+	if err := cluster.StartSequencer(t.Context(), qrmSlot, sequencer); err != nil {
 		t.Fatalf("StartSequencer: %v", err)
 	}
 	stopped, err := cluster.WaitForSequencer(t.Context(), qrmSlot, sequencer, timeout)
 	if err != nil {
 		t.Fatalf("WaitForSequencer: %v", err)
 	}
-	acquisitions, err := cluster.GetAcquisitions(qrmSlot, sequencer)
+	acquisitions, err := cluster.GetAcquisitions(t.Context(), qrmSlot, sequencer)
 	if err != nil {
 		t.Fatalf("GetAcquisitions: %v", err)
 	}
@@ -156,49 +156,49 @@ func TestASequenceRunsAndItsAcquisitionsComeBack(t *testing.T) {
 	if acquisitions["single"].Index != 1 {
 		t.Errorf("expected index 1, got %d", acquisitions["single"].Index)
 	}
-	if err := cluster.StopSequencer(qrmSlot, sequencer); err != nil {
+	if err := cluster.StopSequencer(t.Context(), qrmSlot, sequencer); err != nil {
 		t.Errorf("StopSequencer: %v", err)
 	}
-	if err := cluster.CheckErrorQueue(); err != nil {
+	if err := cluster.CheckErrorQueue(t.Context()); err != nil {
 		t.Errorf("CheckErrorQueue: %v", err)
 	}
 }
 
 func TestEverySequencerIsStartedAndStoppedAndAScopeKept(t *testing.T) {
 	cluster := connect(t)
-	if err := cluster.UploadSequence(qrmSlot, sequencer, acquiringSequence()); err != nil {
+	if err := cluster.UploadSequence(t.Context(), qrmSlot, sequencer, acquiringSequence()); err != nil {
 		t.Fatalf("UploadSequence: %v", err)
 	}
-	if err := cluster.ArmSequencer(qrmSlot, sequencer); err != nil {
+	if err := cluster.ArmSequencer(t.Context(), qrmSlot, sequencer); err != nil {
 		t.Fatalf("ArmSequencer: %v", err)
 	}
-	if err := cluster.StartAllSequencers(); err != nil {
+	if err := cluster.StartAllSequencers(t.Context()); err != nil {
 		t.Fatalf("StartAllSequencers: %v", err)
 	}
 	if _, err := cluster.WaitForSequencer(t.Context(), qrmSlot, sequencer, timeout); err != nil {
 		t.Fatalf("WaitForSequencer: %v", err)
 	}
-	if err := cluster.StoreScopeAcquisition(qrmSlot, sequencer, "single"); err != nil {
+	if err := cluster.StoreScopeAcquisition(t.Context(), qrmSlot, sequencer, "single"); err != nil {
 		t.Fatalf("StoreScopeAcquisition: %v", err)
 	}
-	stored, err := cluster.GetAcquisitions(qrmSlot, sequencer)
+	stored, err := cluster.GetAcquisitions(t.Context(), qrmSlot, sequencer)
 	if err != nil {
 		t.Fatalf("GetAcquisitions: %v", err)
 	}
-	if err := cluster.DeleteAcquisitionData(qrmSlot, sequencer); err != nil {
+	if err := cluster.DeleteAcquisitionData(t.Context(), qrmSlot, sequencer); err != nil {
 		t.Fatalf("DeleteAcquisitionData: %v", err)
 	}
-	deleted, err := cluster.GetAcquisitions(qrmSlot, sequencer)
+	deleted, err := cluster.GetAcquisitions(t.Context(), qrmSlot, sequencer)
 	if err != nil {
 		t.Fatalf("GetAcquisitions: %v", err)
 	}
-	if err := cluster.ArmSequencer(qrmSlot, sequencer); err != nil {
+	if err := cluster.ArmSequencer(t.Context(), qrmSlot, sequencer); err != nil {
 		t.Fatalf("ArmSequencer: %v", err)
 	}
-	if err := cluster.StopAllSequencers(); err != nil {
+	if err := cluster.StopAllSequencers(t.Context()); err != nil {
 		t.Fatalf("StopAllSequencers: %v", err)
 	}
-	stopped, err := cluster.GetSequencerStatus(qrmSlot, sequencer)
+	stopped, err := cluster.GetSequencerStatus(t.Context(), qrmSlot, sequencer)
 	if err != nil {
 		t.Fatalf("GetSequencerStatus: %v", err)
 	}
@@ -220,9 +220,9 @@ func TestEverySequencerIsStartedAndStoppedAndAScopeKept(t *testing.T) {
 func TestANameWithAZeroByteOrAControlCharacterIsInvalidInput(t *testing.T) {
 	cluster := connect(t)
 	for _, name := range []string{"a\x00b", "a\nb"} {
-		requireKind(t, cluster.StoreScopeAcquisition(qrmSlot, sequencer, name), control.InvalidInput)
+		requireKind(t, cluster.StoreScopeAcquisition(t.Context(), qrmSlot, sequencer, name), control.InvalidInput)
 	}
-	if err := cluster.CheckErrorQueue(); err != nil {
+	if err := cluster.CheckErrorQueue(t.Context()); err != nil {
 		t.Errorf("CheckErrorQueue: %v", err)
 	}
 }
@@ -234,7 +234,7 @@ func TestAProgramThatDoesNotAssembleIsAnInstrumentError(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewSequence: %v", err)
 	}
-	err = cluster.UploadSequence(qcmSlot, sequencer, sequence)
+	err = cluster.UploadSequence(t.Context(), qcmSlot, sequencer, sequence)
 
 	controlError := requireKind(t, err, control.Instrument)
 	if !strings.Contains(controlError.Message, "fly") {
@@ -243,7 +243,7 @@ func TestAProgramThatDoesNotAssembleIsAnInstrumentError(t *testing.T) {
 	if !errors.Is(err, &control.Error{Kind: control.Instrument}) {
 		t.Errorf("errors.Is should match by kind")
 	}
-	if err := cluster.CheckErrorQueue(); err != nil {
+	if err := cluster.CheckErrorQueue(t.Context()); err != nil {
 		t.Errorf("the failure should not linger in the error queue: %v", err)
 	}
 }
@@ -251,9 +251,9 @@ func TestAProgramThatDoesNotAssembleIsAnInstrumentError(t *testing.T) {
 func TestInvalidInputIsReported(t *testing.T) {
 	cluster := connect(t)
 
-	requireKind(t, cluster.ArmSequencer(emptySlot, sequencer), control.InvalidInput)
-	requireKind(t, cluster.UploadSequence(qcmSlot, sequencer, acquiringSequence()), control.InvalidInput)
-	_, err := cluster.GetAcquisitions(qcmSlot, sequencer)
+	requireKind(t, cluster.ArmSequencer(t.Context(), emptySlot, sequencer), control.InvalidInput)
+	requireKind(t, cluster.UploadSequence(t.Context(), qcmSlot, sequencer, acquiringSequence()), control.InvalidInput)
+	_, err := cluster.GetAcquisitions(t.Context(), qcmSlot, sequencer)
 	requireKind(t, err, control.InvalidInput)
 }
 
@@ -279,7 +279,7 @@ func TestASequenceIsCheckedAsItIsMade(t *testing.T) {
 	}
 
 	cluster := connect(t)
-	err := cluster.UploadSequence(qcmSlot, sequencer, qblox.Sequence{})
+	err := cluster.UploadSequence(t.Context(), qcmSlot, sequencer, qblox.Sequence{})
 	if controlError := requireKind(t, err, control.InvalidInput); !strings.Contains(controlError.Message, "NewSequence") {
 		t.Errorf("the zero Sequence: %v", err)
 	}
@@ -304,11 +304,11 @@ func TestASequenceFileWithANameGivenTwiceIsRefused(t *testing.T) {
 }
 
 func TestConnectFailures(t *testing.T) {
-	_, err := qblox.Connect("127.0.0.1:1", timeout)
+	_, err := qblox.Connect(t.Context(), "127.0.0.1:1", timeout)
 	requireKind(t, err, control.Connection)
 
 	address := testutils.StartQbloxEmulator(t, "--idn", "Acme,Cluster MM,1,swVersion=1.0.0")
-	_, err = qblox.Connect(address, timeout)
+	_, err = qblox.Connect(t.Context(), address, timeout)
 	controlError := requireKind(t, err, control.Unsupported)
 	if !strings.Contains(controlError.Message, "Acme") {
 		t.Errorf("the message should name the manufacturer: %q", controlError.Message)
@@ -321,7 +321,7 @@ func TestAClosedClusterRefusesCalls(t *testing.T) {
 	cluster.Close()
 	cluster.Close()
 
-	requireKind(t, cluster.CheckErrorQueue(), control.InvalidInput)
+	requireKind(t, cluster.CheckErrorQueue(t.Context()), control.InvalidInput)
 	_, err := cluster.GetIdentity()
 	requireKind(t, err, control.InvalidInput)
 }
@@ -336,12 +336,12 @@ func TestGoroutinesMayShareACluster(t *testing.T) {
 			defer group.Done()
 			for round := 0; round < 20; round++ {
 				// A failure on one goroutine must report its own message, not another's.
-				err := cluster.ArmSequencer(emptySlot, sequencer)
+				err := cluster.ArmSequencer(t.Context(), emptySlot, sequencer)
 				var controlError *control.Error
 				if !errors.As(err, &controlError) || !strings.Contains(controlError.Message, "slot 7") {
 					t.Errorf("unexpected error: %v", err)
 				}
-				if _, err := cluster.GetSequencerStatus(qcmSlot, sequencer); err != nil {
+				if _, err := cluster.GetSequencerStatus(t.Context(), qcmSlot, sequencer); err != nil {
 					t.Errorf("GetSequencerStatus: %v", err)
 				}
 			}

@@ -19,9 +19,11 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
+	"os/signal"
 	"strconv"
 	"strings"
 	"time"
@@ -35,13 +37,16 @@ const (
 )
 
 func main() {
-	if err := run(os.Args[1:]); err != nil {
+	// Ctrl-C stops what the instruments do.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	if err := run(ctx, os.Args[1:]); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
 
-func run(arguments []string) error {
+func run(ctx context.Context, arguments []string) error {
 	if len(arguments) != 5 {
 		return errors.New(usage)
 	}
@@ -53,15 +58,15 @@ func run(arguments []string) error {
 	}
 	address, channel := uint8(module), uint8(dac)
 
-	rack, err := spirack.Connect(arguments[0], timeout)
+	rack, err := spirack.Connect(ctx, arguments[0], timeout)
 	if err != nil {
 		return err
 	}
 	defer rack.Close()
-	if err := printRack(rack); err != nil {
+	if err := printRack(ctx, rack); err != nil {
 		return err
 	}
-	if err := rack.AddSpiModule(address, spirack.ModuleType(arguments[2])); err != nil {
+	if err := rack.AddSpiModule(ctx, address, spirack.ModuleType(arguments[2])); err != nil {
 		return err
 	}
 	isCurrent := strings.EqualFold(arguments[2], string(spirack.S4g))
@@ -69,10 +74,10 @@ func run(arguments []string) error {
 	if isCurrent {
 		unit = "A"
 	}
-	if err := printSpan(rack, address, channel, unit); err != nil {
+	if err := printSpan(ctx, rack, address, channel, unit); err != nil {
 		return err
 	}
-	before, after, err := setAndReadBack(rack, address, channel, value, isCurrent)
+	before, after, err := setAndReadBack(ctx, rack, address, channel, value, isCurrent)
 	if err != nil {
 		return err
 	}
@@ -81,12 +86,12 @@ func run(arguments []string) error {
 }
 
 // printRack prints the firmware and the temperature of the rack.
-func printRack(rack *spirack.SpiRack) error {
-	version, err := rack.GetFirmwareVersion()
+func printRack(ctx context.Context, rack *spirack.SpiRack) error {
+	version, err := rack.GetFirmwareVersion(ctx)
 	if err != nil {
 		return err
 	}
-	temperature, err := rack.GetTemperature()
+	temperature, err := rack.GetTemperature(ctx)
 	if err != nil {
 		return err
 	}
@@ -95,12 +100,12 @@ func printRack(rack *spirack.SpiRack) error {
 }
 
 // printSpan prints the range and the step size of a DAC.
-func printSpan(rack *spirack.SpiRack, address, channel uint8, unit string) error {
-	span, err := rack.GetSpan(address, channel)
+func printSpan(ctx context.Context, rack *spirack.SpiRack, address, channel uint8, unit string) error {
+	span, err := rack.GetSpan(ctx, address, channel)
 	if err != nil {
 		return err
 	}
-	stepsize, err := rack.GetStepsize(address, channel)
+	stepsize, err := rack.GetStepsize(ctx, address, channel)
 	if err != nil {
 		return err
 	}
@@ -111,19 +116,20 @@ func printSpan(rack *spirack.SpiRack, address, channel uint8, unit string) error
 // setAndReadBack sets the current or the voltage of a DAC, and returns what it read before and
 // after.
 func setAndReadBack(
+	ctx context.Context,
 	rack *spirack.SpiRack, address, channel uint8, value float64, isCurrent bool,
 ) (float64, float64, error) {
 	get, set := rack.GetVoltage, rack.SetVoltage
 	if isCurrent {
 		get, set = rack.GetCurrent, rack.SetCurrent
 	}
-	before, err := get(address, channel)
+	before, err := get(ctx, address, channel)
 	if err != nil {
 		return 0, 0, err
 	}
-	if err := set(address, channel, value); err != nil {
+	if err := set(ctx, address, channel, value); err != nil {
 		return 0, 0, err
 	}
-	after, err := get(address, channel)
+	after, err := get(ctx, address, channel)
 	return before, after, err
 }

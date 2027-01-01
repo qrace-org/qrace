@@ -25,13 +25,13 @@ import (
 var nine = time.Date(2100, time.January, 1, 9, 0, 0, 0, time.UTC)
 
 func TestABackendIsBookedAndTheBookingMovedAndCancelled(t *testing.T) {
-	backend := getSimulator()
+	backend := getSimulator(t)
 
-	id := Must(backend.CreateBooking(nine.Add(time.Hour), nine.Add(2*time.Hour)))
-	changed := backend.ChangeBooking(id, nine.Add(3*time.Hour), nine.Add(4*time.Hour))
-	mine := Must(backend.MyBookings())
-	all := Must(backend.Bookings())
-	cancelled := backend.CancelBooking(id)
+	id := Must(backend.CreateBooking(t.Context(), nine.Add(time.Hour), nine.Add(2*time.Hour)))
+	changed := backend.ChangeBooking(t.Context(), id, nine.Add(3*time.Hour), nine.Add(4*time.Hour))
+	mine := Must(backend.MyBookings(t.Context()))
+	all := Must(backend.Bookings(t.Context()))
+	cancelled := backend.CancelBooking(t.Context(), id)
 
 	RequireEqual(t, changed, nil)
 	RequireEqual(t, cancelled, nil)
@@ -41,13 +41,13 @@ func TestABackendIsBookedAndTheBookingMovedAndCancelled(t *testing.T) {
 	RequireEqual(t, len(all), 2)
 	RequireEqual(t, all[0].UserID, "")
 	RequireEqual(t, all[0].StartsAt, nine)
-	RequireEqual(t, len(Must(backend.MyBookings())), 0)
-	_, taken := backend.CreateBooking(nine, nine.Add(time.Hour))
+	RequireEqual(t, len(Must(backend.MyBookings(t.Context()))), 0)
+	_, taken := backend.CreateBooking(t.Context(), nine, nine.Add(time.Hour))
 	RequireRefused(t, taken, qrace.InvalidInput, "another booking is in the way")
 }
 
 func TestTheRulesForBookingsAreRead(t *testing.T) {
-	rules := Must(getSimulator().BookingRules())
+	rules := Must(getSimulator(t).BookingRules(t.Context()))
 
 	RequireEqual(t, rules, qrace.BookingRules{
 		MinLength:    time.Minute,
@@ -59,7 +59,7 @@ func TestTheRulesForBookingsAreRead(t *testing.T) {
 }
 
 func TestTheProjectsOfAUserAreListedWithTheTimeLeft(t *testing.T) {
-	projects := Must(makeProvider(StandInToken).Projects())
+	projects := Must(makeProvider(StandInToken).Projects(t.Context()))
 
 	RequireEqual(t, len(projects), 2)
 	RequireEqual(t, projects[0].IsPersonal, true)
@@ -75,9 +75,9 @@ func TestTheProjectsOfAUserAreListedWithTheTimeLeft(t *testing.T) {
 func TestTimeIsAskedForAndTheAnswerRead(t *testing.T) {
 	provider := makeProvider(StandInToken)
 
-	id := Must(provider.CreateTimeRequest("project-2", 7200, "One more sweep"))
+	id := Must(provider.CreateTimeRequest(t.Context(), "project-2", 7200, "One more sweep"))
 
-	requests := Must(provider.Requests())
+	requests := Must(provider.Requests(t.Context()))
 	RequireEqual(t, len(requests), 2)
 	RequireEqual(t, requests[0].ID, id)
 	RequireEqual(t, requests[0].Reason, "One more sweep")
@@ -96,10 +96,10 @@ func TestTimeIsAskedForAndTheAnswerRead(t *testing.T) {
 }
 
 func TestAJobTakesTheTimeOfTheProjectItNames(t *testing.T) {
-	backend := getSimulator()
+	backend := getSimulator(t)
 
-	job := Must(backend.Run(makeBellPairs(), &qrace.RunOptions{ProjectID: "project-1"}))
-	_, refused := backend.Run(makeBellPairs(), &qrace.RunOptions{ProjectID: "project-3"})
+	job := Must(backend.Run(t.Context(), makeBellPairs(), &qrace.RunOptions{ProjectID: "project-1"}))
+	_, refused := backend.Run(t.Context(), makeBellPairs(), &qrace.RunOptions{ProjectID: "project-3"})
 
 	RequireEqual(t, Must(job.Wait(t.Context(), nil)), qrace.JobStatusDone)
 	RequireRefused(t, refused, qrace.InvalidInput, "there is no such project")

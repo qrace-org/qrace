@@ -18,6 +18,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"net"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -36,7 +37,7 @@ var standIn = sync.OnceValues(StartStandIn)
 var standInSignals = [][]complex128{{0.5i, 1 + 0.5i, 2 + 0.5i, 3 + 0.5i}, {1.5i, 1 + 1.5i, 2 + 1.5i, 3 + 1.5i}}
 
 func TestTheBackendsAreListedWithWhatTheyAre(t *testing.T) {
-	backends := Must(makeProvider(StandInToken).Backends())
+	backends := Must(makeProvider(StandInToken).Backends(t.Context()))
 
 	RequireEqual(t, fmt.Sprint(backends), "[<Backend sim_3q> <Backend offline>]")
 	RequireEqual(t, backends[0].IsOnline, true)
@@ -49,10 +50,10 @@ func TestTheBackendsAreListedWithWhatTheyAre(t *testing.T) {
 }
 
 func TestACircuitFittedToABackendIsRunOnIt(t *testing.T) {
-	backend := getSimulator()
-	fitted := Must(qrace.Transpile(t.Context(), MakeBellPair(), Must(backend.Target()), nil))
+	backend := getSimulator(t)
+	fitted := Must(qrace.Transpile(t.Context(), MakeBellPair(), Must(backend.Target(t.Context())), nil))
 
-	job := Must(backend.Run([]*qrace.QuantumCircuit{fitted.Circuit}, &qrace.RunOptions{Shots: 100}))
+	job := Must(backend.Run(t.Context(), []*qrace.QuantumCircuit{fitted.Circuit}, &qrace.RunOptions{Shots: 100}))
 
 	RequireEqual(t, Must(job.Wait(t.Context(), nil)), qrace.JobStatusDone)
 	result := Must(job.Result(t.Context()))
@@ -65,11 +66,11 @@ func TestAClientWithAKeySendsJobsForItsUsers(t *testing.T) {
 	ofAda := Must(backendItself.ForUser("ada"))
 	circuits := []*qrace.QuantumCircuit{MakeBellPair()}
 
-	job := Must(Must(ofAda.GetBackend("sim_3q")).Run(circuits, &qrace.RunOptions{Shots: 10}))
+	job := Must(Must(ofAda.GetBackend(t.Context(), "sim_3q")).Run(t.Context(), circuits, &qrace.RunOptions{Shots: 10}))
 
-	found := Must(Must(ofAda.Job(job.JobID())).Result(t.Context()))
+	found := Must(Must(ofAda.Job(t.Context(), job.JobID())).Result(t.Context()))
 	requireCounts(t, Must(found.GetCounts()), map[string]int{"00": 5, "11": 5})
-	if _, err := Must(backendItself.ForUser("bob")).Job(job.JobID()); err == nil {
+	if _, err := Must(backendItself.ForUser("bob")).Job(t.Context(), job.JobID()); err == nil {
 		t.Error("a user got the job of another")
 	}
 }
@@ -86,7 +87,7 @@ func TestTheCircuitsOfAJobHaveCountsOfTheirOwn(t *testing.T) {
 	both := MakeBellPair().Copy()
 	both.MeasureAll()
 
-	job := Must(getSimulator().Run([]*qrace.QuantumCircuit{MakeBellPair(), both}, nil))
+	job := Must(getSimulator(t).Run(t.Context(), []*qrace.QuantumCircuit{MakeBellPair(), both}, nil))
 	result := Must(job.Result(t.Context()))
 
 	RequireEqual(t, result.Shots, 1024)
@@ -130,7 +131,7 @@ func TestTheSignalIsRead(t *testing.T) {
 
 func TestTheDataOfAJobAreSavedAndRead(t *testing.T) {
 	level := qrace.MeasLevelRaw
-	job := Must(getSimulator().Run(makeBellPairs(), &qrace.RunOptions{Shots: 2, MeasLevel: &level}))
+	job := Must(getSimulator(t).Run(t.Context(), makeBellPairs(), &qrace.RunOptions{Shots: 2, MeasLevel: &level}))
 	path := filepath.Join(t.TempDir(), "job.npz")
 
 	if err := job.SaveData(t.Context(), path); err != nil {
@@ -150,7 +151,7 @@ func TestTheDataOfAJobAreSavedAndRead(t *testing.T) {
 }
 
 func TestThePointsBehindTheBitsAreInTheData(t *testing.T) {
-	job := Must(getSimulator().Run(makeBellPairs(), &qrace.RunOptions{Shots: 2}))
+	job := Must(getSimulator(t).Run(t.Context(), makeBellPairs(), &qrace.RunOptions{Shots: 2}))
 
 	data := Must(job.Data(t.Context()))
 
@@ -163,30 +164,30 @@ func TestThePointsBehindTheBitsAreInTheData(t *testing.T) {
 func TestALevelOrAFileThatThereIsNotIsRefused(t *testing.T) {
 	unknown, raw, single := qrace.MeasLevel(3), qrace.MeasLevelRaw, qrace.MeasReturnTypeSingle
 
-	_, err := getSimulator().Run(makeBellPairs(), &qrace.RunOptions{MeasLevel: &unknown})
+	_, err := getSimulator(t).Run(t.Context(), makeBellPairs(), &qrace.RunOptions{MeasLevel: &unknown})
 	RequireRefused(t, err, qrace.InvalidInput, "3")
-	_, err = getSimulator().Run(makeBellPairs(), &qrace.RunOptions{MeasLevel: &raw, MeasReturn: &single})
+	_, err = getSimulator(t).Run(t.Context(), makeBellPairs(), &qrace.RunOptions{MeasLevel: &raw, MeasReturn: &single})
 	RequireRefused(t, err, qrace.InvalidInput, "mean")
 	_, err = qrace.ReadJobData(filepath.Join(t.TempDir(), "nowhere.npz"))
 	RequireRefused(t, err, qrace.InvalidInput, "nowhere.npz")
 }
 
 func TestAJobIsFoundByItsID(t *testing.T) {
-	sent := Must(getSimulator().Run(makeBellPairs(), &qrace.RunOptions{Shots: 10}))
+	sent := Must(getSimulator(t).Run(t.Context(), makeBellPairs(), &qrace.RunOptions{Shots: 10}))
 
-	found := Must(makeProvider(StandInToken).Job(sent.JobID()))
+	found := Must(makeProvider(StandInToken).Job(t.Context(), sent.JobID()))
 
 	requireCounts(t, Must(Must(found.Result(t.Context())).GetCounts()), map[string]int{"00": 5, "11": 5})
 }
 
 func TestACancelledJobHasNoResult(t *testing.T) {
-	job := Must(getSimulator().Run(makeBellPairs(), nil))
+	job := Must(getSimulator(t).Run(t.Context(), makeBellPairs(), nil))
 
-	if err := job.Cancel(); err != nil {
+	if err := job.Cancel(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 
-	RequireEqual(t, Must(job.Status()), qrace.JobStatusCancelled)
+	RequireEqual(t, Must(job.Status(t.Context())), qrace.JobStatusCancelled)
 	_, err := job.Result(t.Context())
 	RequireRefused(t, err, qrace.BackendError, "was cancelled")
 }
@@ -207,7 +208,7 @@ func TestAStatusIsFinalOnceTheJobHasEnded(t *testing.T) {
 }
 
 func TestWaitingEndsAtItsTimeout(t *testing.T) {
-	job := Must(makeProvider(StandInToken).Job("queued-job"))
+	job := Must(makeProvider(StandInToken).Job(t.Context(), "queued-job"))
 
 	for _, timeout := range []time.Duration{0, 10 * time.Millisecond} {
 		status := Must(job.Wait(t.Context(), &qrace.WaitOptions{Timeout: &timeout}))
@@ -217,7 +218,7 @@ func TestWaitingEndsAtItsTimeout(t *testing.T) {
 }
 
 func TestWaitingIsCutShortByItsContext(t *testing.T) {
-	job := Must(makeProvider(StandInToken).Job("queued-job"))
+	job := Must(makeProvider(StandInToken).Job(t.Context(), "queued-job"))
 	ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
 	defer cancel()
 	started := time.Now()
@@ -228,8 +229,23 @@ func TestWaitingIsCutShortByItsContext(t *testing.T) {
 	RequireEqual(t, time.Since(started) < 10*time.Second, true)
 }
 
+func TestACallToASilentServerEndsOnceItsContextIsDone(t *testing.T) {
+	// The system takes the connection, and nobody ever answers it.
+	silent := Must(net.Listen("tcp", "127.0.0.1:0"))
+	defer silent.Close()
+	provider := Must(qrace.NewProvider("http://"+silent.Addr().String(), StandInToken))
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	started := time.Now()
+
+	_, err := provider.Backends(ctx)
+
+	RequireEqual(t, errors.Is(err, context.DeadlineExceeded), true)
+	RequireEqual(t, time.Since(started) < 5*time.Second, true)
+}
+
 func TestATimeoutBelow0IsRefused(t *testing.T) {
-	job := Must(makeProvider(StandInToken).Job("queued-job"))
+	job := Must(makeProvider(StandInToken).Job(t.Context(), "queued-job"))
 	timeout := -time.Second
 
 	_, err := job.Wait(t.Context(), &qrace.WaitOptions{Timeout: &timeout})
@@ -238,16 +254,16 @@ func TestATimeoutBelow0IsRefused(t *testing.T) {
 }
 
 func TestWhatTheServerRefusesIsAnErrorOfItsKind(t *testing.T) {
-	_, failed := Must(makeProvider(StandInToken).Job("failed-job")).Result(t.Context())
+	_, failed := Must(makeProvider(StandInToken).Job(t.Context(), "failed-job")).Result(t.Context())
 	RequireRefused(t, failed, qrace.BackendError, "qubit 0 is not calibrated")
 
-	_, tooMany := getSimulator().Run(makeBellPairs(), &qrace.RunOptions{Shots: 1_000_001})
+	_, tooMany := getSimulator(t).Run(t.Context(), makeBellPairs(), &qrace.RunOptions{Shots: 1_000_001})
 	RequireRefused(t, tooMany, qrace.InvalidInput, "at most 1000000 shots")
 
-	_, stranger := makeProvider("another").Backends()
+	_, stranger := makeProvider("another").Backends(t.Context())
 	RequireRefused(t, stranger, qrace.InvalidInput, "the token is not valid")
 
-	_, nobody := Must(qrace.NewProvider("http://127.0.0.1:1", StandInToken)).Backends()
+	_, nobody := Must(qrace.NewProvider("http://127.0.0.1:1", StandInToken)).Backends(t.Context())
 	RequireRefused(t, nobody, qrace.ConnectionError, "")
 }
 
@@ -255,8 +271,8 @@ func makeProvider(token string) *qrace.Provider {
 	return Must(qrace.NewProvider(Must(standIn()).URL, token))
 }
 
-func getSimulator() *qrace.Backend {
-	return Must(makeProvider(StandInToken).GetBackend("sim_3q"))
+func getSimulator(t *testing.T) *qrace.Backend {
+	return Must(makeProvider(StandInToken).GetBackend(t.Context(), "sim_3q"))
 }
 
 func makeBellPairs() []*qrace.QuantumCircuit {
@@ -265,7 +281,7 @@ func makeBellPairs() []*qrace.QuantumCircuit {
 
 func runBellPair(t *testing.T, options qrace.RunOptions) *qrace.JobResult {
 	t.Helper()
-	return Must(Must(getSimulator().Run(makeBellPairs(), &options)).Result(t.Context()))
+	return Must(Must(getSimulator(t).Run(t.Context(), makeBellPairs(), &options)).Result(t.Context()))
 }
 
 func requireCounts(t *testing.T, counts, expected map[string]int) {

@@ -62,7 +62,7 @@ func sameInstructions(t *testing.T, a, b qblox.CompiledInstructions) bool {
 // getResults gets the results of a run.
 func getResults(t *testing.T, cluster *qblox.Cluster, instructions qblox.ClusterInstructions) map[string]qblox.AcquisitionResult {
 	t.Helper()
-	results, err := cluster.GetResults(instructions)
+	results, err := cluster.GetResults(t.Context(), instructions)
 	if err != nil {
 		t.Fatalf("GetResults: %v", err)
 	}

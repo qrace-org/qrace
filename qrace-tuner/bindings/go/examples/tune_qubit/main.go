@@ -20,8 +20,10 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"sort"
 
@@ -38,14 +40,17 @@ func main() {
 	folder := orDefault(arguments[0], filepath.Join("..", "..", "crates", "tuner", "tests", "chips", "two_transmons"))
 	qubit := orDefault(arguments[1], "q06")
 	target := orDefault(arguments[2], "ramsey_correction")
-	if err := run(folder, qubit, target); err != nil {
+	// Ctrl-C stops the tune.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	if err := run(ctx, folder, qubit, target); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
 
 // run tunes a qubit of the chip in folder on a twin of it, and prints what was found.
-func run(folder, qubit, target string) error {
+func run(ctx context.Context, folder, qubit, target string) error {
 	chip, wiring, err := readTwinFiles(folder)
 	if err != nil {
 		return err
@@ -64,7 +69,7 @@ func run(folder, qubit, target string) error {
 		return err
 	}
 	config.Clusters = map[string]string{cluster: addresses.Cluster}
-	return tune(config, target)
+	return tune(ctx, config, target)
 }
 
 // readTwinFiles reads the twin's chip and wiring from the chip folder.
@@ -105,14 +110,14 @@ func readConfig(folder, qubit string) (tuner.Config, error) {
 }
 
 // tune tunes target in a session, and prints each node's fits and the device file.
-func tune(config tuner.Config, target string) error {
-	session, err := tuner.Open(config)
+func tune(ctx context.Context, config tuner.Config, target string) error {
+	session, err := tuner.Open(ctx, config)
 	if err != nil {
 		return err
 	}
 	defer session.Close()
 
-	if _, err := session.Tune(target, report); err != nil {
+	if _, err := session.Tune(ctx, target, report); err != nil {
 		return err
 	}
 	deviceFile, err := session.DeviceFile()

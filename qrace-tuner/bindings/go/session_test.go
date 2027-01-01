@@ -13,6 +13,7 @@
 package tuner_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"os"
@@ -39,13 +40,13 @@ var (
 
 func TestNodesGivenRunInTheirOrderCalibratedOrNot(t *testing.T) {
 	session := open(t, config(t))
-	if _, err := session.Tune("resonator_spectroscopy", nil); err != nil {
+	if _, err := session.Tune(t.Context(), "resonator_spectroscopy", nil); err != nil {
 		t.Fatalf("Tune: %v", err)
 	}
 	var events []tuner.Progress
 
 	nodes := []string{"resonator_spectroscopy", "qubit_01_spectroscopy", "resonator_spectroscopy"}
-	runs, err := session.RunNodes(nodes, func(event tuner.Progress) { events = append(events, event) })
+	runs, err := session.RunNodes(t.Context(), nodes, func(event tuner.Progress) { events = append(events, event) })
 
 	if err != nil {
 		t.Fatalf("RunNodes: %v", err)
@@ -59,7 +60,7 @@ func TestNodesGivenRunInTheirOrderCalibratedOrNot(t *testing.T) {
 		}
 	}
 	for _, nodes := range [][]string{nil, {"no_such_node"}} {
-		_, err := session.RunNodes(nodes, nil)
+		_, err := session.RunNodes(t.Context(), nodes, nil)
 		var tunerErr *tuner.Error
 		if !errors.As(err, &tunerErr) || tunerErr.Kind != tuner.InvalidInput {
 			t.Errorf("RunNodes(%v): %v", nodes, err)
@@ -71,7 +72,7 @@ func TestAQubitIsTunedAndEachNodeIsToldAsItStartsAndEnds(t *testing.T) {
 	session := open(t, config(t))
 	var events []tuner.Progress
 
-	runs, err := session.Tune("rabi_oscillations", func(event tuner.Progress) { events = append(events, event) })
+	runs, err := session.Tune(t.Context(), "rabi_oscillations", func(event tuner.Progress) { events = append(events, event) })
 
 	if err != nil {
 		t.Fatalf("Tune: %v", err)
@@ -108,7 +109,7 @@ func TestAQubitIsTunedAndEachNodeIsToldAsItStartsAndEnds(t *testing.T) {
 }
 
 func TestARunGivesItsDatasetOverItsAxes(t *testing.T) {
-	run, err := open(t, config(t)).RunNode("resonator_spectroscopy")
+	run, err := open(t, config(t)).RunNode(t.Context(), "resonator_spectroscopy")
 	if err != nil {
 		t.Fatalf("RunNode: %v", err)
 	}
@@ -136,7 +137,7 @@ func TestAnElementThatIsNotCalibratedGivesWhy(t *testing.T) {
 		"q06 = { VNA_frequency = 6.5006e9 }", "q06 = { VNA_frequency = 6.52e9 }", 1)
 	config.DeviceConfig = must(tuner.ParseDeviceConfig(device, control.TOML))
 
-	run, err := open(t, config).RunNode("resonator_spectroscopy")
+	run, err := open(t, config).RunNode(t.Context(), "resonator_spectroscopy")
 
 	if err != nil {
 		t.Fatalf("RunNode: %v", err)
@@ -150,16 +151,17 @@ func TestAnElementThatIsNotCalibratedGivesWhy(t *testing.T) {
 	}
 }
 
-func TestAStopFromTheProgressCallbackEndsTheTuneAfterItsNode(t *testing.T) {
+func TestAContextCancelledByTheProgressCallbackEndsTheTuneAfterItsNode(t *testing.T) {
 	session := open(t, config(t))
+	ctx, cancel := context.WithCancel(t.Context())
 
-	runs, err := session.Tune("rabi_oscillations", func(event tuner.Progress) {
+	runs, err := session.Tune(ctx, "rabi_oscillations", func(event tuner.Progress) {
 		if event.Event == tuner.Finished {
-			session.Stop()
+			cancel()
 		}
 	})
 
-	if !errors.Is(err, &tuner.Error{Kind: tuner.Stopped}) {
+	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("Tune: %v", err)
 	}
 	if len(runs) != 1 || runs[0].Node != "resonator_spectroscopy" || runs[0].Dataset == nil {
@@ -167,19 +169,47 @@ func TestAStopFromTheProgressCallbackEndsTheTuneAfterItsNode(t *testing.T) {
 	}
 }
 
-func TestAStopFromAnotherGoroutineEndsATune(t *testing.T) {
+func TestAContextCancelledByAnotherGoroutineEndsATune(t *testing.T) {
 	session := open(t, config(t))
+	ctx, cancel := context.WithCancel(t.Context())
 	started := make(chan struct{})
 	var once sync.Once
 	go func() {
 		<-started
-		session.Stop()
+		cancel()
 	}()
 
-	_, err := session.Tune("rabi_oscillations", func(tuner.Progress) { once.Do(func() { close(started) }) })
+	_, err := session.Tune(ctx, "rabi_oscillations", func(tuner.Progress) { once.Do(func() { close(started) }) })
 
-	if !errors.Is(err, &tuner.Error{Kind: tuner.Stopped}) {
+	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("Tune: %v", err)
+	}
+	if _, err := session.RunNode(t.Context(), "resonator_spectroscopy"); err != nil {
+		t.Errorf("the session after the tune: %v", err)
+	}
+}
+
+func TestACallStopsWaitingForTheOneInHandOnceItsContextIsDone(t *testing.T) {
+	session := open(t, config(t))
+	waiting, cancel := context.WithCancel(t.Context())
+	refused := make(chan error, 1)
+	var once sync.Once
+
+	_, err := session.Tune(t.Context(), "resonator_spectroscopy", func(tuner.Progress) {
+		once.Do(func() {
+			go func() {
+				_, err := session.RunNode(waiting, "resonator_spectroscopy")
+				refused <- err
+			}()
+			cancel()
+			if err := <-refused; !errors.Is(err, context.Canceled) {
+				t.Errorf("RunNode: %v", err)
+			}
+		})
+	})
+
+	if err != nil {
+		t.Errorf("Tune: %v", err)
 	}
 }
 
@@ -187,7 +217,7 @@ func TestACallToTheSessionFromItsProgressCallbackIsRefused(t *testing.T) {
 	session := open(t, config(t))
 	var refused error
 
-	_, err := session.Tune("resonator_spectroscopy", func(tuner.Progress) {
+	_, err := session.Tune(t.Context(), "resonator_spectroscopy", func(tuner.Progress) {
 		if refused == nil {
 			_, refused = session.DeviceState()
 		}
@@ -217,12 +247,12 @@ func TestAPanicInTheProgressCallbackStopsTheTuneAndGoesOn(t *testing.T) {
 		if len(nodes) != 1 {
 			t.Errorf("progress after the panic: %v", nodes)
 		}
-		if _, err := session.RunNode("resonator_spectroscopy"); err != nil {
+		if _, err := session.RunNode(t.Context(), "resonator_spectroscopy"); err != nil {
 			t.Errorf("the session after the panic: %v", err)
 		}
 	}()
 
-	_, _ = session.Tune("rabi_oscillations", func(event tuner.Progress) {
+	_, _ = session.Tune(t.Context(), "rabi_oscillations", func(event tuner.Progress) {
 		nodes = append(nodes, event.Node)
 		panic("stop here")
 	})
@@ -244,7 +274,7 @@ func TestAConfigurationThatCannotBeUsedIsInvalidInput(t *testing.T) {
 	} {
 		config := good
 		change(&config)
-		session, err := tuner.Open(config)
+		session, err := tuner.Open(t.Context(), config)
 		if !errors.Is(err, &tuner.Error{Kind: tuner.InvalidInput}) {
 			t.Errorf("%s: %v", name, err)
 		}
@@ -262,7 +292,7 @@ func TestACallFromTheProgressCallbackWhileAnotherGoroutineClosesIsRefused(t *tes
 
 	go func() {
 		defer close(done)
-		_, _ = session.Tune("resonator_spectroscopy", func(event tuner.Progress) {
+		_, _ = session.Tune(t.Context(), "resonator_spectroscopy", func(event tuner.Progress) {
 			if event.Event != tuner.Finished {
 				return
 			}
@@ -295,15 +325,16 @@ func TestACallFromTheProgressCallbackWhileAnotherGoroutineClosesIsRefused(t *tes
 
 func TestACloseFromTheProgressCallbackClosesTheSessionAsTheTuneReturns(t *testing.T) {
 	session := open(t, config(t))
+	ctx, cancel := context.WithCancel(t.Context())
 
-	_, err := session.Tune("rabi_oscillations", func(event tuner.Progress) {
+	_, err := session.Tune(ctx, "rabi_oscillations", func(event tuner.Progress) {
 		if event.Event == tuner.Finished {
-			session.Stop()
+			cancel()
 			session.Close()
 		}
 	})
 
-	if !errors.Is(err, &tuner.Error{Kind: tuner.Stopped}) {
+	if !errors.Is(err, context.Canceled) {
 		t.Errorf("Tune: %v", err)
 	}
 	if _, err := session.DeviceState(); err == nil || !strings.Contains(err.Error(), "closed") {
@@ -313,11 +344,10 @@ func TestACloseFromTheProgressCallbackClosesTheSessionAsTheTuneReturns(t *testin
 
 func TestANilSessionIsClosed(t *testing.T) {
 	var session *tuner.Session
-	session.Stop()
 	session.Close()
 	for name, call := range map[string]func() error{
-		"RunNode":     func() error { _, err := session.RunNode("t1"); return err },
-		"Tune":        func() error { _, err := session.Tune("t1", nil); return err },
+		"RunNode":     func() error { _, err := session.RunNode(t.Context(), "t1"); return err },
+		"Tune":        func() error { _, err := session.Tune(t.Context(), "t1", nil); return err },
 		"DeviceState": func() error { _, err := session.DeviceState(); return err },
 		"DeviceFile":  func() error { _, err := session.DeviceFile(); return err },
 	} {
@@ -331,9 +361,8 @@ func TestAClosedSessionRefusesCalls(t *testing.T) {
 	session := open(t, config(t))
 	session.Close()
 	session.Close()
-	session.Stop()
 
-	_, err := session.RunNode("resonator_spectroscopy")
+	_, err := session.RunNode(t.Context(), "resonator_spectroscopy")
 
 	if !errors.Is(err, &tuner.Error{Kind: tuner.InvalidInput}) || !strings.Contains(err.Error(), "closed") {
 		t.Errorf("RunNode: %v", err)
@@ -375,7 +404,7 @@ func TestARecordedDatasetIsReadAndAnalysed(t *testing.T) {
 func TestACouplersCrossingsAreFound(t *testing.T) {
 	session := open(t, configWithCoupler(t))
 
-	runs, err := session.Tune("resonator_spectroscopy_vs_current", nil)
+	runs, err := session.Tune(t.Context(), "resonator_spectroscopy_vs_current", nil)
 
 	if err != nil {
 		t.Fatalf("Tune: %v", err)
@@ -400,7 +429,7 @@ func TestACouplersCrossingsAreFound(t *testing.T) {
 func TestACZIsTunedAndTheSeedFileOfTheBackendHoldsIt(t *testing.T) {
 	session := open(t, configWithCoupler(t))
 
-	runs, err := session.Tune("cz_local_phases", nil)
+	runs, err := session.Tune(t.Context(), "cz_local_phases", nil)
 
 	if err != nil || runs[len(runs)-1].Node != "cz_local_phases" {
 		t.Fatalf("Tune: %v, %v", runs, err)
@@ -421,7 +450,7 @@ func TestACZIsTunedAndTheSeedFileOfTheBackendHoldsIt(t *testing.T) {
 func TestASessionStartsFromAnEarlierOnesDeviceState(t *testing.T) {
 	config := config(t)
 	first := open(t, config)
-	if _, err := first.Tune("resonator_spectroscopy", nil); err != nil {
+	if _, err := first.Tune(t.Context(), "resonator_spectroscopy", nil); err != nil {
 		t.Fatalf("Tune: %v", err)
 	}
 	state := must(first.DeviceState())
@@ -429,7 +458,7 @@ func TestASessionStartsFromAnEarlierOnesDeviceState(t *testing.T) {
 	config.Start = must(tuner.ParseDeviceState(text, control.JSON))
 
 	second := open(t, config)
-	runs, err := second.Tune("resonator_spectroscopy", nil)
+	runs, err := second.Tune(t.Context(), "resonator_spectroscopy", nil)
 
 	if err != nil || len(runs) != 0 {
 		t.Errorf("Tune: %v, %v", runs, err)
@@ -534,7 +563,7 @@ func configWithRacks(t *testing.T) (tuner.Config, map[string]string) {
 // open opens a session, closed when the test ends.
 func open(t *testing.T, config tuner.Config) *tuner.Session {
 	t.Helper()
-	session, err := tuner.Open(config)
+	session, err := tuner.Open(t.Context(), config)
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}

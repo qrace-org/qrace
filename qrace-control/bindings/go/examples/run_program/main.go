@@ -26,6 +26,7 @@ import (
 	"fmt"
 	"maps"
 	"os"
+	"os/signal"
 	"slices"
 	"strconv"
 	"time"
@@ -42,13 +43,16 @@ const (
 )
 
 func main() {
-	if err := run(os.Args[1:]); err != nil {
+	// Ctrl-C stops what the instruments do.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	if err := run(ctx, os.Args[1:]); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
 
-func run(arguments []string) error {
+func run(ctx context.Context, arguments []string) error {
 	if len(arguments) != 4 && len(arguments) != 5 {
 		return errors.New(usage)
 	}
@@ -68,7 +72,7 @@ func run(arguments []string) error {
 		return err
 	}
 	fmt.Printf("%d shots on %s\n", shots, name)
-	results, err := runOnCluster(arguments[0], instructions)
+	results, err := runOnCluster(ctx, arguments[0], instructions)
 	if err != nil {
 		return err
 	}
@@ -105,22 +109,22 @@ func getOnlyCluster(compiled qblox.CompiledInstructions) (string, qblox.ClusterI
 }
 
 // runOnCluster runs the instructions, and returns what each label measured.
-func runOnCluster(address string, instructions qblox.ClusterInstructions) (map[string]qblox.AcquisitionResult, error) {
-	cluster, err := qblox.Connect(address, timeout)
+func runOnCluster(ctx context.Context, address string, instructions qblox.ClusterInstructions) (map[string]qblox.AcquisitionResult, error) {
+	cluster, err := qblox.Connect(ctx, address, timeout)
 	if err != nil {
 		return nil, err
 	}
 	defer cluster.Close()
-	if err := cluster.Prepare(instructions); err != nil {
+	if err := cluster.Prepare(ctx, instructions); err != nil {
 		return nil, err
 	}
-	if err := cluster.Start(instructions); err != nil {
+	if err := cluster.Start(ctx, instructions); err != nil {
 		return nil, err
 	}
-	if err := cluster.WaitDone(context.Background(), instructions, timeout); err != nil {
+	if err := cluster.WaitDone(ctx, instructions, timeout); err != nil {
 		return nil, err
 	}
-	return cluster.GetResults(instructions)
+	return cluster.GetResults(ctx, instructions)
 }
 
 // printBitCounts prints how often each bit was measured as 0 and as 1.

@@ -77,12 +77,12 @@ func TestAProgramRunsOnATwin(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Addresses: %v", err)
 	}
-	cluster, err := qblox.Connect(addresses.Cluster, timeout)
+	cluster, err := qblox.Connect(t.Context(), addresses.Cluster, timeout)
 	if err != nil {
 		t.Fatalf("Connect: %v", err)
 	}
 	defer cluster.Close()
-	rack, err := spirack.Connect(addresses.Racks["spi"], timeout)
+	rack, err := spirack.Connect(t.Context(), addresses.Racks["spi"], timeout)
 	if err != nil {
 		t.Fatalf("spirack.Connect: %v", err)
 	}
@@ -102,19 +102,19 @@ func TestAProgramRunsOnATwin(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewSequence: %v", err)
 	}
-	if err := cluster.UploadSequence(qrmSlot, sequencer, sequence); err != nil {
+	if err := cluster.UploadSequence(t.Context(), qrmSlot, sequencer, sequence); err != nil {
 		t.Fatalf("UploadSequence: %v", err)
 	}
-	if err := cluster.ArmSequencer(qrmSlot, sequencer); err != nil {
+	if err := cluster.ArmSequencer(t.Context(), qrmSlot, sequencer); err != nil {
 		t.Fatalf("ArmSequencer: %v", err)
 	}
-	if err := cluster.StartSequencer(qrmSlot, sequencer); err != nil {
+	if err := cluster.StartSequencer(t.Context(), qrmSlot, sequencer); err != nil {
 		t.Fatalf("StartSequencer: %v", err)
 	}
 	if _, err := cluster.WaitForSequencer(t.Context(), qrmSlot, sequencer, timeout); err != nil {
 		t.Fatalf("WaitForSequencer: %v", err)
 	}
-	acquisitions, err := cluster.GetAcquisitions(qrmSlot, sequencer)
+	acquisitions, err := cluster.GetAcquisitions(t.Context(), qrmSlot, sequencer)
 	if err != nil {
 		t.Fatalf("GetAcquisitions: %v", err)
 	}
@@ -153,7 +153,7 @@ func TestATwinOfTwoClustersListensOnEach(t *testing.T) {
 
 	check(t, err)
 	for address, hasReadout := range map[string]bool{addresses.Cluster: false, addresses.OtherClusters["readout"]: true} {
-		cluster, err := qblox.Connect(address, timeout)
+		cluster, err := qblox.Connect(t.Context(), address, timeout)
 		check(t, err)
 		modules, err := cluster.GetModules()
 		check(t, err)
@@ -404,7 +404,7 @@ func TestAStoppedTwinStopsListening(t *testing.T) {
 	if _, err := started.Addresses(); err == nil {
 		t.Error("expected a stopped twin to have no addresses")
 	}
-	if _, err := qblox.Connect(addresses.Cluster, timeout); err == nil {
+	if _, err := qblox.Connect(t.Context(), addresses.Cluster, timeout); err == nil {
 		t.Error("expected nothing listening at the cluster's address")
 	}
 }

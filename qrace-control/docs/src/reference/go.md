@@ -8,6 +8,7 @@ sequencer:
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"time"
@@ -16,7 +17,8 @@ import (
 )
 
 func main() {
-	cluster, err := qblox.Connect("192.168.0.2", 10*time.Second)
+	ctx := context.Background()
+	cluster, err := qblox.Connect(ctx, "192.168.0.2", 10*time.Second)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -32,16 +34,16 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	if err := cluster.UploadSequence(2, 0, sequence); err != nil { // slot 2, sequencer 0
+	if err := cluster.UploadSequence(ctx, 2, 0, sequence); err != nil { // slot 2, sequencer 0
 		log.Fatal(err)
 	}
-	if err := cluster.ArmSequencer(2, 0); err != nil {
+	if err := cluster.ArmSequencer(ctx, 2, 0); err != nil {
 		log.Fatal(err)
 	}
-	if err := cluster.StartSequencer(2, 0); err != nil {
+	if err := cluster.StartSequencer(ctx, 2, 0); err != nil {
 		log.Fatal(err)
 	}
-	status, err := cluster.WaitForSequencer(context.Background(), 2, 0, 10*time.Second)
+	status, err := cluster.WaitForSequencer(ctx, 2, 0, 10*time.Second)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -81,15 +83,16 @@ Package `qblox` has the calls of the [Rust API](./qblox-cluster.md#the-api) as m
 `SetAcquisitionChannelMap`, `GetScopeConfig`, `UpdateScopeConfig`, and for a channel of a
 [QTM](./qblox-compiler.md#the-qtm) `GetIOChannelConfig`, `UpdateIOChannelConfig` and
 `GetIOChannelScopeData`. `qblox.Compile` is a function.
-`WaitDone` and `WaitForSequencer` take a `context.Context` first. Once it is done, they
-[stop the run](./qblox-compiler.md#stopping-a-run) and return its error.
+`Connect` and every method that asks something of the cluster take a `context.Context` first, and return its
+error once it is done. `WaitDone` and `WaitForSequencer` [stop the run](./qblox-compiler.md#stopping-a-run) then.
+Any other call that has begun is done first, which takes the timeout of `Connect` at most.
 `calibrate_lo` and `calibrate_sidebands` are of Rust alone: `Prepare` calibrates the mixers that the
 [hardware configuration](./qblox-compiler.md#automatic-mixer-calibration) asks for.
 
 ```go
-err := cluster.SetModuleParameter(4, qblox.InputGain, 0, 6)
-err = cluster.UpdateSequencerConfig(2, 0, map[string]any{"/awg/0/nco/freq_hz": 50e6})
-err = cluster.SetChannelMap(2, 0, qblox.ChannelMap{{0}, {1}})
+err := cluster.SetModuleParameter(ctx, 4, qblox.InputGain, 0, 6)
+err = cluster.UpdateSequencerConfig(ctx, 2, 0, map[string]any{"/awg/0/nco/freq_hz": 50e6})
+err = cluster.SetChannelMap(ctx, 2, 0, qblox.ChannelMap{{0}, {1}})
 ```
 
 | Type | Fields |
@@ -132,7 +135,7 @@ if err != nil {
 }
 instructions := compiled.Clusters["cluster0"] // by cluster name
 // Prepare, Start and WaitDone as below.
-results, err := cluster.GetResults(instructions)
+results, err := cluster.GetResults(ctx, instructions)
 bits := results["c"].Thresholded // 0 or 1 for every repetition
 ```
 
@@ -177,18 +180,18 @@ The package `github.com/qrace-org/qrace-go/control/spirack` sets and reads the c
 and voltages of a [Qblox SPI rack](./spi-rack.md).
 
 ```go
-rack, err := spirack.Connect("/dev/ttyACM0", time.Second)
+rack, err := spirack.Connect(ctx, "/dev/ttyACM0", time.Second)
 if err != nil {
 	return err
 }
 defer rack.Close()
-if err := rack.AddSpiModule(2, spirack.S4g); err != nil { // the module at address 2 is an S4g
+if err := rack.AddSpiModule(ctx, 2, spirack.S4g); err != nil { // the module at address 2 is an S4g
 	return err
 }
-if err := rack.SetCurrent(2, 0, 1.5e-3); err != nil { // module 2, dac 0, in amperes
+if err := rack.SetCurrent(ctx, 2, 0, 1.5e-3); err != nil { // module 2, dac 0, in amperes
 	return err
 }
-current, err := rack.GetCurrent(2, 0)
+current, err := rack.GetCurrent(ctx, 2, 0)
 ```
 
 Its methods are those of the Rust `SpiRack`. A module's type is a `spirack.ModuleType`, `S4g` or
@@ -196,20 +199,16 @@ Its methods are those of the Rust `SpiRack`. A module's type is a `spirack.Modul
 several goroutines, whose calls are made one at a time: a ramp makes the others wait, `Close`
 among them. `Connect` takes the serial port of the rack, or the `socket://host:port` of an
 [emulated one](./spi-rack.md#the-emulator).
-`rack.StopRamp()` [stops the ramp](./spi-rack.md#stopping-a-ramp) that is under way, and
-`rack.IsRamping()` says whether one is; neither waits. The call that ramps then fails with
-`control.Stopped`, and the DAC stays at the step it is on:
+Each call that reaches the rack takes a `context.Context` first. Once it is done, a call that ramps
+[stops the ramp](./spi-rack.md#stopping-a-ramp) and returns the error of the context, and the DAC stays at the step
+it is on. `rack.IsRamping()` says whether a ramp is under way, without waiting for it:
 
 ```go
-interrupt := make(chan os.Signal, 1)
-signal.Notify(interrupt, os.Interrupt)
-go func() {
-	<-interrupt
-	rack.StopRamp()
-}()
-err := rack.SetCurrent(2, 0, 10e-3)
-if errors.Is(err, &control.Error{Kind: control.Stopped}) {
-	// Stopped part of the way: read where with rack.GetCurrent(2, 0).
+ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+defer stop()
+err := rack.SetCurrent(ctx, 2, 0, 10e-3)
+if errors.Is(err, context.Canceled) {
+	// Stopped part of the way: read where with rack.GetCurrent and a context of its own.
 }
 ```
 `examples/set_spi_rack` sets one DAC and reads it back.
@@ -298,16 +297,16 @@ if err != nil {
 instructions := compiled.Clusters["cluster0"] // by cluster name
 // compiled.Generic is what to set the local oscillators outside the clusters to, if any.
 
-if err := cluster.Prepare(instructions); err != nil { // settings, programs, waveforms
+if err := cluster.Prepare(ctx, instructions); err != nil { // settings, programs, waveforms
 	return err
 }
-if err := cluster.Start(instructions); err != nil { // all sequencers together
+if err := cluster.Start(ctx, instructions); err != nil { // all sequencers together
 	return err
 }
 if err := cluster.WaitDone(ctx, instructions, 10*time.Second); err != nil {
 	return err
 }
-results, err := cluster.GetResults(instructions) // by acquisition label
+results, err := cluster.GetResults(ctx, instructions) // by acquisition label
 ```
 
 A `ClusterInstructions` is held by the library, as a configuration is, and the run calls pass it

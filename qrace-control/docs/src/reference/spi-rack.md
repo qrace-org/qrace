@@ -151,8 +151,9 @@ let reached = rack.get_current(2, 0)?;
 - Any other call on the rack waits for a ramp, closing it among them: stop the ramp first to close
   at once.
 - In Python, `rack.stop_ramp()` and `rack.is_ramping()` are called from another thread, and
-  [Ctrl-C](./python.md#set-an-spi-rack) stops a ramp and raises `KeyboardInterrupt`. In Go, `rack.StopRamp()` and
-  `rack.IsRamping()` are called from another goroutine. In C, `qrace_control_spi_rack_get_ramp_control`
+  [Ctrl-C](./python.md#set-an-spi-rack) stops a ramp and raises `KeyboardInterrupt`. In Go, the
+  `context.Context` of the call that ramps stops it, and `rack.IsRamping()` is called from another goroutine. In C,
+  `qrace_control_spi_rack_get_ramp_control`
   gives a handle of its own for `qrace_control_ramp_control_stop` and `qrace_control_ramp_control_is_ramping`.
 
 `set_dacs_zero()` sets every DAC of every module that was added to 0, each by its ramp if it has one.

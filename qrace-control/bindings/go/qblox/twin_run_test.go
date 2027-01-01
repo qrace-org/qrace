@@ -84,7 +84,7 @@ func TestTheCostOfAHeavyRunOnTheTwin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cluster, err := qblox.Connect(addresses.Cluster, time.Minute)
+	cluster, err := qblox.Connect(t.Context(), addresses.Cluster, time.Minute)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,11 +116,11 @@ func TestTheCostOfAHeavyRunOnTheTwin(t *testing.T) {
 	var compiled qblox.CompiledInstructions
 	timeStep("compile", func() (err error) { compiled, err = qblox.Compile(timed, hardware); return err })
 	instructions := compiled.Clusters["cluster"]
-	timeStep("prepare", func() error { return cluster.Prepare(instructions) })
-	timeStep("start", func() error { return cluster.Start(instructions) })
+	timeStep("prepare", func() error { return cluster.Prepare(t.Context(), instructions) })
+	timeStep("start", func() error { return cluster.Start(t.Context(), instructions) })
 	timeStep("wait done", func() error { return cluster.WaitDone(t.Context(), instructions, 10*time.Minute) })
 	var results map[string]qblox.AcquisitionResult
-	timeStep("get results", func() (err error) { results, err = cluster.GetResults(instructions); return err })
+	timeStep("get results", func() (err error) { results, err = cluster.GetResults(t.Context(), instructions); return err })
 	if m := results["m"]; len(m.IQ) != repetitions*readouts || m.Repetitions != repetitions {
 		t.Errorf("m holds %d values of %d repetitions", len(m.IQ), m.Repetitions)
 	}

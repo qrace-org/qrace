@@ -148,7 +148,7 @@ if err != nil {
 }
 deviceConfig, err := tuner.ReadDeviceConfig("device_config.toml")
 // ... nodeConfig with tuner.ReadNodeConfig, and hardwareConfig with qblox.ReadHardwareConfig
-session, err := tuner.Open(tuner.Config{
+session, err := tuner.Open(ctx, tuner.Config{
 	Qubits:         []string{"q06"},
 	DeviceConfig:   deviceConfig,
 	NodeConfig:     nodeConfig,
@@ -159,7 +159,7 @@ if err != nil {
 	return err
 }
 defer session.Close()
-runs, err := session.Tune("rabi_oscillations", func(event tuner.Progress) {
+runs, err := session.Tune(ctx, "rabi_oscillations", func(event tuner.Progress) {
 	fmt.Println(event.Event, event.Node, event.Elements)
 })
 if err != nil {
@@ -178,18 +178,20 @@ A coupler takes `Config.Couplers`, `SPIConfig` and `SPIPort`, the twin's being `
 | --- | --- |
 | `DeviceConfig`, `NodeConfig`, `SPIConfig`, `DeviceState` | The documents, held by the library, which checked them as they were made: `ParseX(text, format)` and `ReadX(path)` by its extension. They cannot change; `JSON()` and `MarshalJSON` write them, and `DeviceState.CalibrationSeed()` the seed file that qrace-runner starts from. A zero value is none, which `Open` refuses where one is needed. |
 | `(DeviceState).Transmons()`, `Couplers()`, `Statuses()` | Each qubit's and coupler's values, and each element's `Status` by node, `Calibrated` or `NotCalibrated`. |
-| `Open(Config)` | Opens a session. `Config`'s fields are those of [the session's configuration](c-abi.md#the-sessions-configuration); `Timeout` is a `time.Duration`. |
-| `(*Session).Tune(target, onProgress)` | Runs `target` and the nodes before it: each node's `*Run`, in the order they ran. On failure, those that ended before it. |
-| `(*Session).RunNode(node)` | Runs one node for every element. |
-| `(*Session).RunNodes(nodes, onProgress)` | Runs `nodes` in that order, for every element, whatever they depend on; one that fails a node is not run for the nodes after it. Returns as `Tune`. |
-| `(*Session).Stop()` | Ends a tune before its next node, and a coupler's node before its next current; from any goroutine, or from `onProgress`. |
+| `Open(ctx, Config)` | Opens a session. `Config`'s fields are those of [the session's configuration](c-abi.md#the-sessions-configuration); `Timeout` is a `time.Duration`. |
+| `(*Session).Tune(ctx, target, onProgress)` | Runs `target` and the nodes before it: each node's `*Run`, in the order they ran. On failure, those that ended before it. |
+| `(*Session).RunNode(ctx, node)` | Runs one node for every element. |
+| `(*Session).RunNodes(ctx, nodes, onProgress)` | Runs `nodes` in that order, for every element, whatever they depend on; one that fails a node is not run for the nodes after it. Returns as `Tune`. |
 | `(*Session).DeviceState()`, `DeviceFile()` | The device state, which a later session's `Config.Start` takes, and the device file. |
 | `(*Session).Close()` | Closes it, once a call in hand returns. |
 | `Run` | `Node`, `Dataset`, `Fits` of each calibrated element, and `Failures`, an `*Error` for each other one. |
 | `Progress` | `Event`, `Started` or `Finished`, `Node`, `Elements`, and the `Run`, with its dataset, once finished. |
 | `Dataset` | `Axes` and `Variables` by name, and `Attributes`. A `Variable` has its `Axes`, their `Shape`, and its values in C order: `Real`, or `Complex` for I and Q. |
 | `ReadDataset(path)`, `Analyse(node, path, element)` | A recorded dataset, and one element's fits of it. |
-| `*Error` | Returned by every failing call; `errors.Is(err, &tuner.Error{Kind: tuner.Stopped})` tests its kind. |
+| `*Error` | Returned by every failing call; `errors.Is(err, &tuner.Error{Kind: tuner.AnalysisFailed})` tests its kind. |
+
+Once its context is done, a tune ends before its next node, and a coupler's node before its next current. The call
+returns the error of the context, and the runs that ended before it.
 
 A session's calls run one at a time; `onProgress` runs on the goroutine that called `Tune`. A panic in it
 stops the tune after the node in hand, and goes on once `Tune` has stopped. A call to the session from

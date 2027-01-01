@@ -29,6 +29,7 @@ import (
 	"fmt"
 	"maps"
 	"os"
+	"os/signal"
 	"slices"
 	"strconv"
 	"time"
@@ -51,13 +52,16 @@ const (
 var ramp = spirack.Ramp{Rate: 10e-3, MaxStep: 0.1e-3}
 
 func main() {
-	if err := run(os.Args[1:]); err != nil {
+	// Ctrl-C stops what the instruments do.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	if err := run(ctx, os.Args[1:]); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
 
-func run(arguments []string) error {
+func run(ctx context.Context, arguments []string) error {
 	if len(arguments) < 7 || len(arguments) > 6+s4gDacCount {
 		return errors.New(usage)
 	}
@@ -81,17 +85,17 @@ func run(arguments []string) error {
 	}
 
 	// Reach the cluster next: one that is not there changes no bias either.
-	cluster, err := qblox.Connect(address, clusterTimeout)
+	cluster, err := qblox.Connect(ctx, address, clusterTimeout)
 	if err != nil {
 		return err
 	}
 	defer cluster.Close()
-	if err := setBiases(port, uint8(module), currents); err != nil {
+	if err := setBiases(ctx, port, uint8(module), currents); err != nil {
 		return err
 	}
 
 	fmt.Printf("%d shots on %s\n", shots, name)
-	results, err := runOnCluster(cluster, instructions)
+	results, err := runOnCluster(ctx, cluster, instructions)
 	if err != nil {
 		return err
 	}
@@ -127,18 +131,19 @@ func compileForCluster(programPath, devicePath, hardwarePath string) (string, qb
 
 // runOnCluster runs the instructions, and returns what each label measured.
 func runOnCluster(
+	ctx context.Context,
 	cluster *qblox.Cluster, instructions qblox.ClusterInstructions,
 ) (map[string]qblox.AcquisitionResult, error) {
-	if err := cluster.Prepare(instructions); err != nil {
+	if err := cluster.Prepare(ctx, instructions); err != nil {
 		return nil, err
 	}
-	if err := cluster.Start(instructions); err != nil {
+	if err := cluster.Start(ctx, instructions); err != nil {
 		return nil, err
 	}
-	if err := cluster.WaitDone(context.Background(), instructions, clusterTimeout); err != nil {
+	if err := cluster.WaitDone(ctx, instructions, clusterTimeout); err != nil {
 		return nil, err
 	}
-	return cluster.GetResults(instructions)
+	return cluster.GetResults(ctx, instructions)
 }
 
 // printBitCounts prints how often each bit was measured as 0 and as 1.
@@ -166,13 +171,13 @@ func printBitCounts(results map[string]qblox.AcquisitionResult) {
 
 // setBiases ramps each DAC of an S4g to its current and prints what it reads back. If one
 // cannot be set, those before it are ramped back to what they were.
-func setBiases(port string, module uint8, currents []float64) error {
-	rack, err := spirack.Connect(port, rackTimeout)
+func setBiases(ctx context.Context, port string, module uint8, currents []float64) error {
+	rack, err := spirack.Connect(ctx, port, rackTimeout)
 	if err != nil {
 		return err
 	}
 	defer rack.Close()
-	if err := rack.AddSpiModule(module, spirack.S4g); err != nil {
+	if err := rack.AddSpiModule(ctx, module, spirack.S4g); err != nil {
 		return err
 	}
 	previous := make([]float64, 0, len(currents))
@@ -181,20 +186,21 @@ func setBiases(port string, module uint8, currents []float64) error {
 		if err := rack.SetRamp(module, dac, &ramp); err != nil {
 			return err
 		}
-		bias, err := rack.GetCurrent(module, dac)
+		bias, err := rack.GetCurrent(ctx, module, dac)
 		if err != nil {
 			return err
 		}
 		previous = append(previous, bias)
-		if err := rack.SetCurrent(module, dac, current); err != nil {
-			if restoreErr := restoreBiases(rack, module, previous); restoreErr != nil {
+		if err := rack.SetCurrent(ctx, module, dac, current); err != nil {
+			// Also after Ctrl-C, which has ended the context.
+			if restoreErr := restoreBiases(context.WithoutCancel(ctx), rack, module, previous); restoreErr != nil {
 				return restoreErr
 			}
 			return err
 		}
 	}
 	for index := range currents {
-		bias, err := rack.GetCurrent(module, uint8(index))
+		bias, err := rack.GetCurrent(ctx, module, uint8(index))
 		if err != nil {
 			return err
 		}
@@ -204,9 +210,9 @@ func setBiases(port string, module uint8, currents []float64) error {
 }
 
 // restoreBiases ramps each DAC from 0 up back to its bias.
-func restoreBiases(rack *spirack.SpiRack, module uint8, biases []float64) error {
+func restoreBiases(ctx context.Context, rack *spirack.SpiRack, module uint8, biases []float64) error {
 	for index, bias := range biases {
-		if err := rack.SetCurrent(module, uint8(index), bias); err != nil {
+		if err := rack.SetCurrent(ctx, module, uint8(index), bias); err != nil {
 			return err
 		}
 	}

@@ -77,7 +77,7 @@ started, err := twin.Start(chip, wiring, twin.Options{Seed: &seed})
 // ...
 defer started.Stop()
 addresses, err := started.Addresses()
-cluster, err := qblox.Connect(addresses.Cluster, 5*time.Second)
+cluster, err := qblox.Connect(ctx, addresses.Cluster, 5*time.Second)
 ```
 
 In C, `qrace_twin_chip_new` and `qrace_twin_wiring_new` of `qrace-twin-ffi` make a chip and a

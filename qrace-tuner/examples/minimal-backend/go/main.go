@@ -19,6 +19,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -274,12 +275,13 @@ func newDevice(folder, address, spiPort string) (*device, error) {
 // calibrate tunes the qubits and their CZ, then the readout that tells a 0 from a 1. It returns what the tuner
 // found, as JSON.
 func (d *device) calibrate() (json.RawMessage, error) {
-	session, err := tuner.Open(d.tunerConfig)
+	ctx := context.Background()
+	session, err := tuner.Open(ctx, d.tunerConfig)
 	if err != nil {
 		return nil, err
 	}
 	defer session.Close()
-	if _, err := session.Tune(lastNode, nil); err != nil {
+	if _, err := session.Tune(ctx, lastNode, nil); err != nil {
 		return nil, err
 	}
 	if d.calibrations, err = session.DeviceFile(); err != nil {
@@ -348,21 +350,22 @@ func (d *device) run(program string, shots uint32) ([]qblox.AcquisitionResult, e
 
 // play has the cluster play instructions, and returns what each label measured.
 func (d *device) play(instructions qblox.ClusterInstructions) (map[string]qblox.AcquisitionResult, error) {
-	cluster, err := qblox.Connect(d.tunerConfig.Clusters[clusterName], timeout)
+	ctx := context.Background()
+	cluster, err := qblox.Connect(ctx, d.tunerConfig.Clusters[clusterName], timeout)
 	if err != nil {
 		return nil, err
 	}
 	defer cluster.Close()
-	if err := cluster.Prepare(instructions); err != nil {
+	if err := cluster.Prepare(ctx, instructions); err != nil {
 		return nil, err
 	}
-	if err := cluster.Start(instructions); err != nil {
+	if err := cluster.Start(ctx, instructions); err != nil {
 		return nil, err
 	}
-	if err := cluster.WaitDone(instructions, timeout); err != nil {
+	if err := cluster.WaitDone(ctx, instructions, timeout); err != nil {
 		return nil, err
 	}
-	return cluster.GetResults(instructions)
+	return cluster.GetResults(ctx, instructions)
 }
 
 // getMean returns the middle of the points of all shots.

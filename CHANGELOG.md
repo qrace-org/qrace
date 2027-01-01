@@ -12,7 +12,8 @@ and versions are `{year}.{month}.{patch}`. An entry starts with the component it
 
 ### Changed
 
-- **qrace-control** in Go: `WaitDone` and `WaitForSequencer` take a `context.Context` first, and stop the run once it is done.
+- **qrace-sdk**, **qrace-control** and **qrace-tuner** in Go: every call that reaches a server or an instrument takes a
+  `context.Context` first, and ends once it is done. It takes the place of `StopRamp` of a rack and `Stop` of a tuner's session.
 
 ### Fixed
 
