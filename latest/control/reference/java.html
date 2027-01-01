@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-4ddad642.js";
+            window.path_to_searchindex_js = "../../searchindex-ad9f6f38.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-56ae02a3.js"></script>
@@ -233,7 +233,7 @@ scripts/build-libraries.sh   # the library and its twin
 }
 
 dependencies {
-    implementation("io.github.qrace-org:qrace-control:2027.1.0")
+    implementation("io.github.qrace-org:qrace-control:2027.1.2")
 }
 </code></pre>
 <p>It runs on Linux with glibc 2.34 or later (x86_64 or arm64) and on macOS (arm64). Java asks that a program allows its
@@ -307,6 +307,7 @@ seconds if left out.</p>
 <tr><td><code>getModules()</code></td><td>Each <code>ClusterModule</code> by its slot: <code>slot</code>, <code>model</code> and <code>isRf</code>.</td></tr>
 <tr><td><code>prepare(instructions)</code>, <code>start(instructions)</code></td><td>Nothing. Sets the cluster up, and starts all its sequencers together.</td></tr>
 <tr><td><code>waitDone(instructions, timeout)</code></td><td>Nothing, once every sequencer has stopped.</td></tr>
+<tr><td><code>stopRun()</code></td><td>Nothing. Stops the run from another thread: see <a href="qblox-compiler.html#stopping-a-run">Stopping a run</a>.</td></tr>
 <tr><td><code>getResults(instructions)</code></td><td>The <a href="#results">results</a>.</td></tr>
 <tr><td><code>run(instructions, timeout)</code></td><td>The results, after the four steps above with no other call between them. The timeout is that of <code>waitDone</code>.</td></tr>
 <tr><td><code>close()</code></td><td>Nothing. Closes the connection. A run under way on another thread fails at its next step.</td></tr>
@@ -373,10 +374,10 @@ try (var schedule = builder.build();
 <tr><td><code>Compiler.convertToSchedule(program, options, device)</code></td><td>The <code>Schedule</code> a program is, run as many times as the options say. The options are those of <code>compile</code>; they and the device, which a <code>durationof</code> or a <code>stretch</code> of gates needs, may be left out.</td></tr>
 <tr><td><code>Compiler.compileToDevice(schedule, device)</code></td><td>The <code>TimedSchedule</code> of a schedule.</td></tr>
 <tr><td><code>Compiler.compileTimedSchedule(timed, hardware)</code></td><td>What <code>compile</code> gives.</td></tr>
+<tr><td><code>Compiler.inspectProgram(program, includes)</code></td><td>The text of JSON of <a href="python.html#run-a-program">what a program declares</a>, without converting it.</td></tr>
 </tbody>
 </table>
 </div>
-<p>The <code>inspect_program</code> of the <a href="python.html">Python package</a> is not in this one.</p>
 <h2 id="sequencers"><a class="header" href="#sequencers">Sequencers</a></h2>
 <p>A <code>Cluster</code> also runs its sequencers one by one, under Python’s names: <code>uploadSequence(slot, sequencer, sequence)</code>,
 <code>armSequencer</code>, <code>startSequencer</code>, <code>stopSequencer</code>, <code>startAllSequencers</code>, <code>stopAllSequencers</code>, <code>arm</code>,

@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-4ddad642.js";
+            window.path_to_searchindex_js = "../searchindex-ad9f6f38.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-56ae02a3.js"></script>
@@ -188,7 +188,7 @@ Qblox cluster, or on its <a href="https://github.com/qrace-org/qrace/blob/main/q
 which simulates the chip and the instruments on this computer. Four steps take a circuit there and back.</p>
 <p>You need the package of qrace-control beside that of qrace: see <a href="../installing.html">Installing</a>. In Rust it
 is the feature <code>control</code> of the crate <code>qrace</code>. <code>circuit</code> is the circuit to run, and <code>device_config</code> and <code>hardware_config</code>
-are the texts of two files, such as <code>device.json</code> and <code>hardware.json</code> of <a href="https://github.com/qrace-org/qrace/blob/v2027.1.0/qrace-sdk/examples/twin/README.md">the example chip</a>.
+are the texts of two files, such as <code>device.json</code> and <code>hardware.json</code> of <a href="https://github.com/qrace-org/qrace/blob/v2027.1.2/qrace-sdk/examples/twin/README.md">the example chip</a>.
 <code>shots</code> is how many times to run it, <code>address</code> is that of the cluster, and <code>timeout</code> the longest to wait for it:</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
@@ -606,7 +606,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	results, err := run(addresses.Cluster, instructions)
+	results, err := run(context.Background(), addresses.Cluster, instructions)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -669,22 +669,24 @@ func startTwin() (*twin.Twin, error) {
 	return twin.Start(chip, wiring, twin.Options{})
 }
 
-func run(address string, instructions qblox.ClusterInstructions) (map[string]qblox.AcquisitionResult, error) {
-	cluster, err := qblox.Connect(address, timeout)
+func run(
+	ctx context.Context, address string, instructions qblox.ClusterInstructions,
+) (map[string]qblox.AcquisitionResult, error) {
+	cluster, err := qblox.Connect(ctx, address, timeout)
 	if err != nil {
 		return nil, err
 	}
 	defer cluster.Close()
-	if err := cluster.Prepare(instructions); err != nil {
+	if err := cluster.Prepare(ctx, instructions); err != nil {
 		return nil, err
 	}
-	if err := cluster.Start(instructions); err != nil {
+	if err := cluster.Start(ctx, instructions); err != nil {
 		return nil, err
 	}
-	if err := cluster.WaitDone(instructions, timeout); err != nil {
+	if err := cluster.WaitDone(ctx, instructions, timeout); err != nil {
 		return nil, err
 	}
-	return cluster.GetResults(instructions)
+	return cluster.GetResults(ctx, instructions)
 }
 </code></pre>
 <p>The counts have the keys that <a href="reference/simulator.html#counts">a simulation</a> has, so the two are compared as they are.</p>

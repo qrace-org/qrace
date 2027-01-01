@@ -1,0 +1,68 @@
+<svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 400" width="760" height="400" role="img" aria-label="A session orders the nodes, runs each through the control library, and keeps what it finds. It gives the device&#x27;s values, a file of calibrated gates and the backend&#x27;s seed file.">
+<style>
+.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--cloud:#fbdfe7;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
+@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--cloud:#6b3048;--other:#37424f}}
+.drawing .paper{fill:var(--paper)}
+.drawing text{fill:var(--ink);text-anchor:middle}
+.drawing .name{font-weight:600}
+.drawing .soft{fill:var(--soft);font-size:12px}
+.drawing .left{text-anchor:start}
+.drawing .box{stroke:var(--line);stroke-width:1}
+.drawing .group{fill:var(--group);stroke:var(--edge)}
+.drawing .line{fill:none;stroke:var(--line);stroke-width:1.6}
+.drawing .tip{fill:var(--line)}
+.drawing .halo{stroke:var(--paper);stroke-width:5;paint-order:stroke;stroke-linejoin:round}
+.drawing .on-group{stroke:var(--group)}
+.drawing .sdk{fill:var(--sdk)}.drawing .control{fill:var(--control)}.drawing .tuner{fill:var(--tuner)}
+.drawing .backend{fill:var(--backend)}.drawing .cloud{fill:var(--cloud)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
+</style>
+<rect class="paper" width="760" height="400" rx="12"/>
+<rect class="box plain" x="20" y="60" width="180" height="76" rx="8"/>
+<text class="name" x="110" y="85">Configurations</text>
+<text class="soft" x="110" y="103">rough values, sweeps,</text>
+<text class="soft" x="110" y="121">wiring, addresses</text>
+<rect class="box group" x="250" y="16" width="494" height="210" rx="12"/>
+<text class="name left" x="264" y="38">A session, for each node up to the target</text>
+<rect class="box tuner" x="276" y="56" width="190" height="56" rx="8"/>
+<text class="name" x="371" y="80">Program</text>
+<text class="soft" x="371" y="98">OpenQASM 3 with OpenPulse</text>
+<rect class="box control" x="530" y="56" width="190" height="56" rx="8"/>
+<text class="name" x="625" y="80">qrace-control</text>
+<text class="soft" x="625" y="98">plays it at each point</text>
+<rect class="box tuner" x="530" y="150" width="190" height="56" rx="8"/>
+<text class="name" x="625" y="174">Dataset</text>
+<text class="soft" x="625" y="192">an axis for each sweep</text>
+<rect class="box tuner" x="276" y="150" width="190" height="56" rx="8"/>
+<text class="name" x="371" y="174">Fits</text>
+<text class="soft" x="371" y="192">a value and its error</text>
+<path class="line" d="M200 98 L276 98"/>
+<path class="tip" d="M276 98 L267 102.5 L267 93.5Z"/>
+<path class="line" d="M466 84 L530 84"/>
+<path class="tip" d="M530 84 L521 88.5 L521 79.5Z"/>
+<path class="line" d="M625 112 L625 150"/>
+<path class="tip" d="M625 150 L620.5 141 L629.5 141Z"/>
+<path class="line" d="M530 178 L466 178"/>
+<path class="tip" d="M466 178 L475 173.5 L475 182.5Z"/>
+<path class="line" d="M371 150 L371 112"/>
+<path class="tip" d="M371 112 L375.5 121 L366.5 121Z"/>
+<rect class="box tuner" x="276" y="262" width="190" height="50" rx="8"/>
+<text class="name" x="371" y="283">Device state</text>
+<text class="soft" x="371" y="301">every value found</text>
+<path class="line" d="M371 206 L371 262"/>
+<path class="tip" d="M371 262 L366.5 253 L375.5 253Z"/>
+<rect class="box plain" x="20" y="336" width="220" height="50" rx="8"/>
+<text class="name" x="130" y="357">results.json</text>
+<text class="soft" x="130" y="375">to start the next session from</text>
+<rect class="box plain" x="261" y="336" width="220" height="50" rx="8"/>
+<text class="name" x="371" y="357">Device file</text>
+<text class="soft" x="371" y="375">calibrated gates, as OpenPulse</text>
+<rect class="box plain" x="502" y="336" width="238" height="50" rx="8"/>
+<text class="name" x="621" y="357">Seed file</text>
+<text class="soft" x="621" y="375">what qrace-runner starts from</text>
+<path class="line" d="M276 287 L130 287 L130 336"/>
+<path class="tip" d="M130 336 L125.5 327 L134.5 327Z"/>
+<path class="line" d="M371 312 L371 336"/>
+<path class="tip" d="M371 336 L366.5 327 L375.5 327Z"/>
+<path class="line" d="M466 287 L621 287 L621 336"/>
+<path class="tip" d="M621 336 L616.5 327 L625.5 327Z"/>
+</svg>

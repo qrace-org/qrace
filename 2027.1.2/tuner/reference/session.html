@@ -1,0 +1,708 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Session - qrace</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="../../favicon-f8207c32.svg">
+        <link rel="stylesheet" href="../../css/variables-8adf115d.css">
+        <link rel="stylesheet" href="../../css/general-e96d0476.css">
+        <link rel="stylesheet" href="../../css/chrome-d279d366.css">
+        <link rel="stylesheet" href="../../css/print-9e4910d8.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../../fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="../../highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="../../tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../../ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../../theme/languages-31ff9bf1.css">
+        <link rel="stylesheet" href="../../theme/drawings-30dadbf8.css">
+        <link rel="stylesheet" href="../../theme/versions-c23dcf9e.css">
+        <link rel="stylesheet" href="../../theme/logo-de285605.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../../";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../../searchindex-ad9f6f38.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../../toc-56ae02a3.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../../toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">qrace</h1>
+
+                    <div class="right-buttons">
+                        <a href="../../print.html" title="Print this book" aria-label="Print this book">
+                            <span class=fa-svg id="print-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64H354.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zM384 352v32 64H128V384 368 352H384zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32H64v64c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V384zm-16-88c-13.3 0-24-10.7-24-24s10.7-24 24-24s24 10.7 24 24s-10.7 24-24 24z"/></svg></span>
+                        </a>
+                        <a href="https://github.com/qrace-org/qrace" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h1 id="session"><a class="header" href="#session">Session</a></h1>
+<p>A <code>Session</code> runs nodes through qrace-control and keeps what they find.</p>
+<p>The examples name the crates <code>qrace_tuner</code> and <code>qrace_control</code>. With the crate <code>qrace</code> and its feature <code>tuner</code>, as
+<a href="../../installing.html">Installing</a> adds it, these are <code>qrace::tuner</code> and <code>qrace::control</code>.</p>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use std::collections::BTreeMap;
+use std::path::Path;
+
+use qrace_control::qblox::HardwareConfig;
+use qrace_tuner::{DeviceConfig, NodeConfig, Session, SessionConfig};
+
+let config = SessionConfig {
+    qubits: vec!["q06".into(), "q07".into()],
+    couplers: Vec::new(),
+    spi: None,
+    spi_port: None,
+    device: DeviceConfig::read(Path::new("device_config.toml"))?,
+    nodes: NodeConfig::read(Path::new("node_config.toml"))?,
+    hardware: HardwareConfig::from_json(&amp;std::fs::read_to_string("hardware.json")?)?,
+    clusters: BTreeMap::from([("cluster0".into(), "192.168.0.2".into())]),
+    start: None,
+    depends_on: BTreeMap::new(),
+    output: Some("runs/today".into()),
+    timeout: SessionConfig::DEFAULT_TIMEOUT,
+};
+let mut session = Session::open(config)?;
+let run = session.run_node("resonator_spectroscopy")?;
+for (qubit, fits) in &amp;run.fits {
+    match fits {
+        Ok(fits) =&gt; println!("{qubit}: {} Hz", fits["frequency"].value),
+        Err(error) =&gt; println!("{qubit}: not calibrated, {error}"),
+    }
+}
+<span class="boring">}</span></code></pre>
+<p><code>tune</code> runs a node and the nodes it depends on, in order, for each qubit that is not calibrated for them:</p>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>for (node, run) in session.tune("ramsey_correction")? {
+    println!("{node}: {:?}", run.fits.keys());
+}
+<span class="boring">}</span></code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Node</th><th>Runs after</th></tr>
+</thead>
+<tbody>
+<tr><td><code>resonator_spectroscopy</code></td><td></td></tr>
+<tr><td><code>qubit_01_spectroscopy</code></td><td><code>resonator_spectroscopy</code></td></tr>
+<tr><td><code>rabi_oscillations</code></td><td><code>qubit_01_spectroscopy</code></td></tr>
+<tr><td><code>ramsey_correction</code></td><td><code>rabi_oscillations</code></td></tr>
+<tr><td><code>t1</code></td><td><code>ramsey_correction</code></td></tr>
+<tr><td><code>t2</code></td><td><code>t1</code></td></tr>
+<tr><td><code>t2_echo</code></td><td><code>t2</code></td></tr>
+<tr><td><code>motzoi_parameter</code></td><td><code>ramsey_correction</code></td></tr>
+<tr><td><code>n_rabi_oscillations</code></td><td><code>motzoi_parameter</code></td></tr>
+<tr><td><code>all_xy</code></td><td><code>n_rabi_oscillations</code></td></tr>
+<tr><td><code>resonator_spectroscopy_1</code></td><td><code>n_rabi_oscillations</code></td></tr>
+<tr><td><code>qubit_bring_up_spectroscopy</code></td><td><code>resonator_spectroscopy</code></td></tr>
+<tr><td><code>punchout</code></td><td></td></tr>
+<tr><td><code>ro_frequency_two_state_optimization</code></td><td><code>resonator_spectroscopy_1</code></td></tr>
+<tr><td><code>ro_amplitude_two_state_optimization</code></td><td><code>ro_frequency_two_state_optimization</code></td></tr>
+<tr><td><code>qubit_12_spectroscopy</code></td><td><code>resonator_spectroscopy_1</code></td></tr>
+<tr><td><code>rabi_oscillations_12</code></td><td><code>qubit_12_spectroscopy</code></td></tr>
+<tr><td><code>ramsey_correction_12</code></td><td><code>rabi_oscillations_12</code></td></tr>
+<tr><td><code>motzoi_12_parameter</code></td><td><code>ramsey_correction_12</code></td></tr>
+<tr><td><code>n_rabi_12_oscillations</code></td><td><code>motzoi_12_parameter</code></td></tr>
+<tr><td><code>resonator_spectroscopy_2</code></td><td><code>motzoi_12_parameter</code></td></tr>
+<tr><td><code>ro_frequency_three_state_optimization</code></td><td><code>resonator_spectroscopy_2</code></td></tr>
+<tr><td><code>ro_amplitude_three_state_optimization</code></td><td><code>ro_frequency_three_state_optimization</code></td></tr>
+<tr><td><code>three_state_discrimination</code></td><td><code>ro_amplitude_three_state_optimization</code></td></tr>
+<tr><td><code>randomized_benchmarking</code></td><td><code>ro_amplitude_three_state_optimization</code></td></tr>
+<tr><td><code>purity_benchmarking</code></td><td><code>t2_echo</code></td></tr>
+<tr><td><code>resonator_spectroscopy_vs_current</code></td><td><code>resonator_spectroscopy</code></td></tr>
+<tr><td><code>coupler_anticrossing</code></td><td><code>qubit_01_spectroscopy</code></td></tr>
+<tr><td><code>qubit_spectroscopy_vs_current</code></td><td><code>resonator_spectroscopy_vs_current</code>, <code>qubit_01_spectroscopy</code></td></tr>
+<tr><td><code>coupler_dc_spectroscopy</code></td><td><code>qubit_spectroscopy_vs_current</code></td></tr>
+<tr><td><code>zz_coupling</code></td><td><code>n_rabi_oscillations</code></td></tr>
+<tr><td><code>cz_parametrization</code></td><td><code>three_state_discrimination</code></td></tr>
+<tr><td><code>cz_chevron</code></td><td><code>cz_parametrization</code></td></tr>
+<tr><td><code>cz_calibration</code></td><td><code>cz_chevron</code></td></tr>
+<tr><td><code>cz_local_phases</code></td><td><code>cz_calibration</code></td></tr>
+<tr><td><code>cz_rb</code></td><td><code>cz_local_phases</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>A qubit is run for a node once it is calibrated for the nodes the node depends on: one that fails a node is
+not run for the nodes after it, and the others go on. A qubit calibrated for a node, in this session or in
+the results it started from, is not run for it again: running a node again does not mark the nodes after it
+not calibrated, as in tergite-tuner. <code>run_node</code> runs one node for every qubit, calibrated or not.</p>
+<p><code>run_nodes</code> runs the nodes given, in that order, each for every qubit or coupler, calibrated or not,
+whatever the graph says they depend on: a qubit or coupler that fails one is not run for the nodes after
+it, nor a coupler whose qubit fails one, and a node left with none is skipped. Every name is checked before
+anything runs.</p>
+<p>To change what a node runs after, use the configuration’s <code>depends_on</code>, or <code>open_with</code> with a graph of your own
+(<a href="#a-callers-own-nodes">below</a>).</p>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>session.run_nodes(&amp;["qubit_spectroscopy_vs_current", "coupler_dc_spectroscopy"])?;
+<span class="boring">}</span></code></pre>
+<p><code>run_nodes_with</code> tells a closure as each node starts and ends, as <code>tune_with</code> does.</p>
+<p>A coupler’s node measures its control and target qubit at each of its currents: before the node’s runs at
+a current, the SPI rack ramps each coupler’s DAC to it, one after another, and after the last, or an error or
+a stop, ramps each back to what it was. tergite-tuner sets them to 0 instead. Couplers that share a qubit
+are measured in rounds, one after another, where tergite-tuner refuses them. A <code>Stopper</code> stops a coupler’s
+node, of <code>tune</code> or <code>run_node</code>, before its next current, and a ramp under way where it is; it does not stop
+the currents being put back, so a coupler is never left biased. A coupler is run
+for a qubit’s node, such as <code>resonator_spectroscopy</code>, once both its qubits are calibrated for it.</p>
+<p><code>open</code> ramps each coupler with a <code>parking_current</code> in its state to it, as tergite-tuner parks its couplers
+at <code>initial_parking_current</code> for a session, so that its qubits are calibrated with it there; one beyond its
+DAC’s <code>max_current</code> is <code>InvalidInput</code>. A session leaves its couplers there when it ends. <code>open</code> does not
+touch a coupler with no <code>parking_current</code>, which stays where the rack had it. A coupler node of a single current, as the CZ’s are, runs at it.
+A node that stores a new <code>parking_current</code> ramps the coupler there, and leaves its qubits, and the nodes of
+their couplers that measure at or around a parking current, to be calibrated again; <code>tune</code> then goes over
+its nodes again from the first: see <a href="../nodes/parking.html#after-a-coupler-is-parked-elsewhere">Parking</a>.
+<code>coupler_dc_spectroscopy</code> measures nothing: it fits what its coupler’s state keeps, from
+<code>resonator_spectroscopy_vs_current</code> and <code>qubit_spectroscopy_vs_current</code>, which it runs after, and writes
+no device file.
+Each qubit of a coupler node’s program reads its coupler’s values under <code>coupler</code>, such as
+<code>coupler:cz_pulse_frequency</code>, and its pair’s under <code>control</code> and <code>target</code>; the dataset keeps the coupler’s
+record in each qubit’s attributes as <code>coupler_state</code>.</p>
+<p>A node stores each of its fits it finds; a field whose fit a run does not find loses what an earlier run
+stored, so no value stands beside newer ones it was not found with.</p>
+<p>An error, such as a hardware configuration that does not wire a qubit’s drive, ends <code>tune</code> with the node’s
+name before its message; an error of a node’s program names the run, by its outer sweeps’ values. What the nodes before it stored is kept: <code>get_state()</code> and <code>results.json</code> hold it.</p>
+<p><code>tune_with</code> is <code>tune</code> telling a closure as each node starts and ends. A <code>Stopper</code>, from <code>get_stopper()</code>, may
+be sent to another thread: its <code>stop()</code> ends the tune in hand before its next node, and a coupler’s node, of a
+tune or of <code>run_node</code>, before its next current, with an error of kind <code>Stopped</code>. While neither runs, it does
+nothing.</p>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>let stopper = session.get_stopper();
+// On another thread: stopper.stop();
+session.tune_with("ramsey_correction", |progress| match progress {
+    Progress::Started { node, elements } =&gt; println!("{node}: {elements:?}"),
+    Progress::Finished { node, run } =&gt; println!("{node}: {:?}", run.fits.keys()),
+})?;
+let device_file = session.get_device_file()?;
+<span class="boring">}</span></code></pre>
+<p><code>DeviceConfig</code>, <code>NodeConfig</code> and <code>SpiConfig</code> are read with <code>from_toml</code>, <code>parse(text, Format)</code> of TOML or
+JSON, or <code>read(path)</code> by its extension, and refused there if anything in them is wrong; each serialises as
+it is read, so its JSON reads back as itself. <a href="c-abi.html">The C ABI</a> and the wrappers take a session’s
+configuration as these, read once in Rust.</p>
+<h2 id="a-callers-own-nodes"><a class="header" href="#a-callers-own-nodes">A caller’s own nodes</a></h2>
+<p>A <code>Graph</code> holds the nodes a session runs and what each runs after; <code>Graph::default()</code> is the table above.
+A caller adds a node of its own, a <code>Node</code> with its program and analysis, and changes what a node runs after.
+<code>Session::open_with</code> runs the graph; the configuration’s <code>depends_on</code> is laid over it:</p>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use qrace_tuner::nodes::{Element, Graph, Node};
+
+const MY_NODE: Node = Node {
+    name: "my_node",
+    element: Element::Qubit,
+    program: include_str!("my_node.qasm"),
+    sweeps: &amp;["amplitudes"],
+    outer_sweeps: 0,
+    outer_fields: &amp;[],
+    reads_from: &amp;[],
+    depends_on: &amp;["rabi_oscillations"],
+    needs: &amp;["clock_freqs:f01", "rxy:duration"],
+    repetitions: 1024,
+    keeps_shots: false,
+    keeps_fields: &amp;[],
+    get_inputs: None,
+    settings: &amp;[],
+    get_points,
+    analyse,
+    stored: &amp;[("rate", "my_rate")],
+};
+
+let mut graph = Graph::default();
+graph.add_node(&amp;MY_NODE)?;
+graph.set_depends_on("t1", &amp;["rabi_oscillations"])?;
+config.depends_on.insert("all_xy".into(), vec!["ramsey_correction".into()]);
+let mut session = Session::open_with(config, graph)?;
+session.tune("my_node")?;
+<span class="boring">}</span></code></pre>
+<p>A node’s name is new, and letters, digits and <code>_</code>; the nodes it runs after are in the graph, and none runs
+after it. A graph in a circle is <code>InvalidInput</code>, and a refused change leaves the graph as it was. The node
+configuration may have a section for a caller’s node.</p>
+<h2 id="what-it-is-given"><a class="header" href="#what-it-is-given">What it is given</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Field</th><th>Is</th></tr>
+</thead>
+<tbody>
+<tr><td><code>qubits</code></td><td>The qubits to tune. The device file numbers them from 0 in this order.</td></tr>
+<tr><td><code>couplers</code></td><td>The couplers to tune, each between two of the qubits.</td></tr>
+<tr><td><code>spi</code></td><td>tergite-tuner’s <code>spi_config.toml</code>: needed with couplers, with <code>spi_port</code>.</td></tr>
+<tr><td><code>spi_port</code></td><td>The SPI rack’s serial port, or <code>socket://HOST:PORT</code> for an emulated one: given with <code>spi</code>.</td></tr>
+<tr><td><code>device</code></td><td>tergite-tuner’s <code>device_config.toml</code>: what is known of each element before tuning.</td></tr>
+<tr><td><code>nodes</code></td><td>tergite-tuner’s <code>node_config.toml</code>: values laid over the device state while a node runs.</td></tr>
+<tr><td><code>hardware</code></td><td>qblox-scheduler’s hardware configuration, which qrace-control compiles for.</td></tr>
+<tr><td><code>clusters</code></td><td>The address of each cluster of the hardware configuration, by its name.</td></tr>
+<tr><td><code>start</code></td><td>An earlier run’s results, laid over the device configuration.</td></tr>
+<tr><td><code>depends_on</code></td><td>Changes to what a node runs after, by its name: see <a href="#a-callers-own-nodes">A caller’s own nodes</a>.</td></tr>
+<tr><td><code>output</code></td><td>The run’s folder. Nothing is written without one; an empty path is refused.</td></tr>
+<tr><td><code>timeout</code></td><td>How long a cluster may take to answer, and a program to run beyond how long it plays: a program of 1024 shots of 0.5 ms is waited for 0.5 s and the timeout.</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>open</code> connects to every cluster, and to the SPI rack if there are couplers. It refuses a qubit the device
+configuration lacks, a cluster of the hardware configuration with no address, and a timeout of 0; and a
+coupler the device configuration lacks, one whose <code>control_qubit</code> and <code>target_qubit</code> are not two qubits of
+the session, and one with no DAC of its own in the SPI configuration. The
+library reads no file and no environment variable: the caller reads the configurations.</p>
+<h3 id="the-device-configuration"><a class="header" href="#the-device-configuration">The device configuration</a></h3>
+<pre><code class="language-toml">[device]
+name = "two_transmons"
+
+[device.resonator]
+q06 = { VNA_frequency = 6.5006e9 }
+
+[device.qubit.all]
+measure.pulse_amp = 0.1
+measure.pulse_duration = 2e-6
+measure.acq_delay = 220e-9
+measure.integration_time = 1.5e-6
+reset.duration = 20e-6
+
+[device.qubit.q06]
+VNA_f01_frequency = 4.79e9
+
+[device.coupler.q06_q07]
+parking_current = 0
+control_qubit = "q07"
+target_qubit = "q06"
+cz_phase_path = "via_20"
+cz_half_duration = 200e-9
+</code></pre>
+<p>A coupler’s <code>control_qubit</code> and <code>target_qubit</code> are two of the session’s qubits. <code>parking_current</code>, in
+amperes, is where <code>open</code> ramps it. <code>cz_phase_path</code>, <code>via_20</code> or <code>via_02</code>, says which qubit goes to 2 in the
+CZ, the control or the target; <code>via_20</code> if left out. <code>cz_half_duration</code>, in seconds, the time the CZ takes
+|11&gt; to |20&gt; or |02&gt;, a chip’s, has no default and is needed by <code>cz_parametrization</code> and <code>cz_chevron</code>.
+<code>cz_mixer_frequency</code>, in hertz, above 0, is for a flux line on an RF output that a mixer brings down: the
+mixer’s local oscillator, such as 4.4e9 on Tergite’s chips. Leave it out for a flux line on a baseband
+output. See <a href="../nodes/cz.html#the-gates">The gates</a>.</p>
+<p><code>[device.&lt;kind&gt;.all]</code> is laid under each element of its kind that has a section of its own. A section other
+than <code>resonator</code>, <code>qubit</code> and <code>coupler</code> under <code>[device]</code> is refused; <code>[layout]</code> is read and not used.</p>
+<h3 id="the-spi-configuration"><a class="header" href="#the-spi-configuration">The SPI configuration</a></h3>
+<pre><code class="language-toml">[q06_q07]
+spi_module_number = 4
+dac_name = "dac1"
+ramp_rate = 10e-3
+</code></pre>
+<p>Each coupler’s section names the S4g module and DAC that bias it, as tergite-tuner’s; <code>edge_group</code> is read
+and not used. tergite-tuner ramps each current at 40 µA/s in steps of 1 µA, and refuses one beyond
+±3.1 mA: <code>ramp_rate</code>, <code>ramp_max_step</code> and <code>max_current</code>, in amperes, change them, <code>max_current</code> up to an
+S4g’s 50 mA and <code>ramp_max_step</code> up to <code>max_current</code>. A field it does not know is <code>InvalidInput</code>, where
+tergite-tuner ignores it, so that a misspelt one is not. The rack’s span is left as it is. <code>SpiConfig::from_toml</code> reads it; the rack’s port, a serial port or <code>socket://HOST:PORT</code> for
+the twin’s, is the session’s <code>spi_port</code>.</p>
+<h3 id="the-node-configuration"><a class="header" href="#the-node-configuration">The node configuration</a></h3>
+<pre><code class="language-toml">[resonator_spectroscopy.all]
+frequency_span = 4e6
+repetitions = 512
+
+[resonator_spectroscopy.q07]
+frequency_span = 2e6
+</code></pre>
+<p>While a node runs, its <code>all</code> section and then the element’s own are laid over each element’s values.
+Before anything runs, <code>InvalidInput</code> names the element and the value when:</p>
+<ul>
+<li>a section is not a node’s (<code>open</code> refuses it), or a value is neither a setting of the node’s nor one the
+element has, such as a misspelt name;</li>
+<li>a value the node needs is missing, or is out of its range;</li>
+<li><code>repetitions</code> is in an element’s section: the qubits are measured together, so it is in <code>all</code>;</li>
+<li>the run would keep more than 3,000,000 acquisitions, what a QRM holds: each point of each qubit is one,
+and of a node that keeps its shots, such as <code>ro_amplitude_two_state_optimization</code>, each repetition of
+each point. A node that keeps only each point’s mean has the instrument average the repetitions.</li>
+</ul>
+<p>A section for an element the session does not tune is not used.</p>
+<h3 id="qubits-measured-apart"><a class="header" href="#qubits-measured-apart">Qubits measured apart</a></h3>
+<p>A qubit node measures its qubits together, in one program, but for those it keeps apart, which it measures
+in groups, one program after another; a coupler node’s rounds keep them apart too. Two qubits are kept
+apart when:</p>
+<ul>
+<li>a coupler of the session joins them, and their static ZZ, its <code>zz_coupling</code>, is not measured or is more
+than <code>max_zz</code>, 10 kHz by default: a Ramsey of one while the other is in a superposition fits its
+frequency off by up to half the ZZ;</li>
+<li>any of their <code>f01</code> and <code>f12</code> are closer than <code>min_detuning</code>, 30 MHz by default, where one’s drive
+reaches the other.</li>
+</ul>
+<p>Both are settings of every node, in its <code>all</code> section, in hertz. tergite-tuner measures every qubit
+together.</p>
+<h2 id="the-device-state"><a class="header" href="#the-device-state">The device state</a></h2>
+<p><code>session.get_state()</code> is the device state, and <code>results.json</code> is it as JSON, in tergite-tuner’s shape:</p>
+<pre><code class="language-json">{
+  "transmons": {"q06": {"clock_freqs": {"readout": 6500000437.9}, "Ql": 19339.2, "Ql_error": 142.0, "resonator_minimum": 6500000000.0}},
+  "couplers": {},
+  "cs": {"q06": {"resonator_spectroscopy": "calibrated"}}
+}
+</code></pre>
+<ul>
+<li>Each qubit starts with its section of the device configuration, reading out at its resonator’s
+<code>VNA_frequency</code> and driven at its <code>VNA_f01_frequency</code>, and from 1 to 2 at its <code>VNA_f12_frequency</code>, with
+<code>start</code> over it.</li>
+<li>A node stores each fit it names in its field, and the fit’s error beside it, under the field’s name and
+<code>_error</code>, when it has one. An element whose analysis fails, because its fit does not know what it
+measured, gets the status <code>not_calibrated</code> and keeps the values it had.</li>
+<li>The state changes only once the run’s folder is written: a run that cannot write it changes nothing.</li>
+<li><code>DeviceState::from_json</code>, <code>parse</code> and <code>read</code> read a <code>results.json</code>, for the <code>start</code> of a later session.</li>
+<li><code>to_calibration_seed()</code> writes it as <code>calibration.seed.toml</code>, which qrace-runner starts from: each qubit’s pulse and
+readout, the line that tells its states apart, and each coupler’s CZ. Qubits are to be named <code>q</code> and a number, and
+couplers are numbered from 0 by name: give them the ids of qrace-runner’s <code>coupling_dict</code>, if they differ there.</li>
+</ul>
+<h2 id="the-device-file"><a class="header" href="#the-device-file">The device file</a></h2>
+<p>The device state as OpenPulse, which a node’s program includes as <code>device.inc</code>:</p>
+<pre><code class="language-qasm">cal {
+    @qrace.port q06:res
+    port q0_res;
+    @qrace.clock q06.ro
+    frame q0_ro = newframe(q0_res, 6500600000.0, 0.0);
+    @qrace.clock q06.ro
+    frame q0_acquire = newframe(q0_res, 6500600000.0, 0.0);
+}
+defcal reset $0 { delay[20000ns] q0_ro; }
+defcal set_readout_frequency(float frequency) $0 { set_frequency(q0_ro, frequency); }
+defcal measure $0 -&gt; bit {
+    play(q0_ro, constant(0.1, 2000ns));
+    delay[220ns] q0_acquire;
+    return capture_v1(q0_acquire, 1500ns);
+}
+</code></pre>
+<p>A frequency a program sets, by <code>set_drive_frequency</code> or <code>set_readout_frequency</code>, stays set from one
+repetition to the next, as on the instrument: a program that sets one sets it before each use, as the
+nodes do.</p>
+<p>A qubit with a drive frequency, <code>clock_freqs:f01</code>, also has a drive port and frame, which <code>reset</code> waits on
+too, and the gates of its transition from 0 to 1 whose values it has:</p>
+<pre><code class="language-qasm">    @qrace.port q06:mw
+    port q0_mw;
+    @qrace.clock q06.01
+    frame q0_01 = newframe(q0_mw, 4800000000.0, 0.0);
+
+defcal set_drive_frequency(float frequency) $0 { set_frequency(q0_01, frequency); }
+defcal spectroscopy(float amplitude) $0 { play(q0_01, constant(amplitude, 3000ns)); }  // with spec:spec_duration
+defcal drive(float amplitude) $0 { play(q0_01, drag(amplitude, 28ns, 3.5ns, 0.0)); }
+defcal x $0 { play(q0_01, drag(0.6, 28ns, 3.5ns, 0.0)); }
+defcal x90 $0 { play(q0_01, drag(0.3, 28ns, 3.5ns, 0.0)); }
+defcal y $0 { shift_phase(q0_01, pi / 2); play(q0_01, drag(0.6, 28ns, 3.5ns, 0.0)); shift_phase(q0_01, -pi / 2); }
+defcal y90 $0 { ... }
+defcal rxy(float theta, float phi) $0 { ... }
+defcal rxy_motzoi(float theta, float phi, float motzoi) $0 { ... }
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Gate</th><th>Needs</th></tr>
+</thead>
+<tbody>
+<tr><td><code>spectroscopy</code></td><td><code>spec:spec_duration</code></td></tr>
+<tr><td><code>drive</code></td><td><code>rxy:duration</code>, and <code>rxy:motzoi</code>, 0 if it has none</td></tr>
+<tr><td><code>x</code>, <code>x90</code>, <code>y</code>, <code>y90</code></td><td>those of <code>drive</code>, and <code>rxy:amp180</code></td></tr>
+<tr><td><code>rxy(theta, phi)</code></td><td>those of <code>x</code>: a turn by <code>theta</code> about the axis <code>phi</code> from x, as qblox-scheduler’s <code>Rxy</code></td></tr>
+<tr><td><code>rxy_motzoi(theta, phi, motzoi)</code></td><td>those of <code>x</code>: <code>rxy</code> with the DRAG coefficient <code>motzoi</code></td></tr>
+<tr><td><code>set_drive_frequency_12</code>, <code>spectroscopy_12</code>, <code>drive_12</code>, <code>x_12</code>, <code>x90_12</code>, <code>y_12</code>, <code>y90_12</code>, <code>rxy_12</code>, <code>rxy_motzoi_12</code></td><td>the same on the transition from 1 to 2, of <code>clock_freqs:f12</code>, <code>r12:ef_duration</code>, <code>r12:ef_motzoi</code> and <code>r12:ef_amp180</code>, on the frame <code>q0_12</code> of the clock <code>&lt;qubit&gt;.12</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>A DRAG pulse’s sigma is an eighth of its length and its beta is <code>rxy:motzoi</code> times sigma, in seconds, as
+qblox-scheduler’s and tergite-tuner’s. A turn about another axis is the pulse played in a frame turned by
+<code>phi</code>, and its amplitude is <code>rxy:amp180</code> times <code>theta / pi</code>.</p>
+<p><code>Session::get_device_file</code>, the caller’s, measures a qubit as a bit once its two-state readout is
+calibrated: once it has <code>extended_clock_freqs:readout_2state_opt</code>, <code>measure_2state_opt:pulse_amp</code>,
+<code>measure_2state_opt:acq_rotation</code> and <code>measure_2state_opt:acq_threshold</code>. Its <code>measure</code> reads out at that
+frequency and amplitude, and returns a 0 or a 1, the integration turned by the rotation and compared with
+the threshold:</p>
+<pre><code class="language-qasm">    return capture_v2(q0_acquire, 1500ns, 2.7344129991312656, -0.00615336709311156);
+</code></pre>
+<p>A node’s device file measures I and Q.</p>
+<p>Each coupler of a coupler node’s run, and each of the session’s in <code>Session::get_device_file</code>, has its flux
+port and its CZ’s frame, and the <a href="../nodes/cz.html#the-gates">CZ’s gates</a> on its control and target qubit:</p>
+<pre><code class="language-qasm">    @qrace.port q06_q07:fl
+    port c0_fl;
+    @qrace.clock q06_q07.cz
+    frame c0_cz = newframe(c0_fl, 81000000.0, 0.0);
+
+defcal set_cz_frequency(float frequency) $1, $0 { set_frequency(c0_cz, frequency); }
+defcal cz_pulse(float amplitude, duration length) $1, $0 { play(c0_cz, gaussian_square(amplitude, length, length - 20.0ns, 5.0ns)); }
+defcal cz $1, $0 { set_frequency(c0_cz, 81000000.0); play(c0_cz, gaussian_square(0.45, 400ns, 400ns - 20.0ns, 5.0ns)); shift_phase(q1_01, ...); shift_phase(q0_01, ...); }
+defcal cz $0, $1 { ... }
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Gate</th><th>Needs</th></tr>
+</thead>
+<tbody>
+<tr><td><code>cz</code></td><td>the coupler’s <code>cz_pulse_frequency</code>, above 0 and at most 500 MHz, the most a sequencer plays, or, with a <code>cz_mixer_frequency</code>, below it; <code>cz_pulse_amplitude</code> and <code>cz_pulse_duration</code>, of at least 20 ns; and <code>cz_dynamic_control</code> and <code>cz_dynamic_target</code>, in degrees within a turn either way, if it has them</td></tr>
+</tbody>
+</table>
+</div>
+<p>For a coupler with a <code>cz_mixer_frequency</code>, each frequency of its CZ’s frame is that less the frequency the
+coupler sees: with 4.4e9 and a <code>cz_pulse_frequency</code> of 489.6e6,</p>
+<pre><code class="language-qasm">    frame c0_cz = newframe(c0_fl, 3910400000.0, 0.0);
+
+defcal set_cz_frequency(float frequency) $1, $0 { set_frequency(c0_cz, 4400000000.0 - frequency); }
+defcal cz $1, $0 { set_frequency(c0_cz, 3910400000.0); ... }
+</code></pre>
+<p>Ports and clocks have qblox-scheduler’s names: <code>&lt;qubit&gt;:res</code>, <code>&lt;qubit&gt;:mw</code>, <code>&lt;qubit&gt;.ro</code>, <code>&lt;qubit&gt;.01</code> and
+<code>&lt;qubit&gt;.12</code>.
+A node names the values its gates need, and a qubit without one is <code>InvalidInput</code> before anything runs.
+A pulse or an integration lasts more than 0 and at most 100 µs, a DRAG pulse at least 8 ns, and <code>rxy:amp180</code>
+is above 0 and at most 1.
+Durations are whole
+nanoseconds; one that is not, or is negative, or an amplitude beyond full scale, is <code>InvalidInput</code>. A
+duration the instrument cannot play, such as a reset of a second, is its <code>Instrument</code> error.</p>
+<h2 id="a-runs-folder"><a class="header" href="#a-runs-folder">A run’s folder</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>File</th><th>Holds</th></tr>
+</thead>
+<tbody>
+<tr><td><code>results.json</code></td><td>The device state after the last node.</td></tr>
+<tr><td><code>device.inc</code></td><td>The device file of the device as calibrated after the last node, for a program of the caller’s.</td></tr>
+<tr><td><code>&lt;node&gt;/</code></td><td>The node’s <a href="datasets.html">dataset</a>, and <code>device.inc</code>, the device file its program included.</td></tr>
+</tbody>
+</table>
+</div>
+<p>A node run again into the same folder replaces its <code>&lt;node&gt;/</code>. A <code>&lt;node&gt;/</code> that holds no dataset is not a
+run’s, and is an <code>Io</code> error, not replaced; so is a folder that cannot be written. Both are found before the
+instruments run.</p>
+<h2 id="a-nodes-program"><a class="header" href="#a-nodes-program">A node’s program</a></h2>
+<p>A program includes <code>device.inc</code> and is given these inputs:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Input</th><th>Is</th></tr>
+</thead>
+<tbody>
+<tr><td><code>elements</code></td><td>How many qubits run.</td></tr>
+<tr><td><code>points</code></td><td>How many points each has: the product of its sweeps’.</td></tr>
+<tr><td><code>&lt;sweep&gt;</code></td><td>Each sweep’s values, <code>array[float, elements, n]</code>, or of <code>duration</code>.</td></tr>
+<tr><td><code>&lt;sweep&gt;_points</code></td><td>How many values a sweep has, for a node of more than one.</td></tr>
+</tbody>
+</table>
+</div>
+<p>It measures each qubit’s point into <code>measured[element * points + point]</code>, the outermost sweep’s index
+slowest. Each repetition is kept, and the dataset holds their mean; a node that <code>keeps_shots</code> holds each
+repetition, a shot, over an axis <code>shots&lt;qubit&gt;</code> after its sweeps’.</p>
+<p>A node’s first <code>outer_sweeps</code> sweeps are outer: the program is compiled and run once for each of their
+points, given as a sweep of that one point, and <code>points</code> counts the inner sweeps’ only. The same program
+serves either: <code>qubit_bring_up_spectroscopy</code> runs <code>qubit_01_spectroscopy</code>’s with its amplitudes outer. Each
+point is compiled before any runs, and the dataset holds every point, as if it were measured in one run.</p>
+<p>An outer sweep may set a field of the device state for its runs, as qblox-scheduler overrides an
+operation’s values: <code>outer_fields</code> pairs it with a field the device file reads, and each run’s device file
+is written with the sweep’s point in it. <code>punchout</code> reads out at each of its amplitudes so. A node’s
+<code>reads_from</code> has its device file read a field from another: the nodes of the transition from 1 to 2 read
+out at <code>extended_clock_freqs:readout_1</code>, as tergite-tuner’s. Each field is read once, from a field that
+no entry sets. The run’s folder keeps the first run’s device file.</p>
+<p>A node’s <code>get_inputs</code> gives its program inputs besides its sweeps, for each run: each an array of each
+qubit’s numbers, given as <code>array[float, elements, n]</code>, padded with 0 to the longest qubit’s, and its length
+as <code>&lt;name&gt;_points</code>. As an array of OpenQASM has at least one number, one with none is given as one 0. An
+input’s name is an identifier that no other input, sweep, <code>elements</code> or <code>points</code> takes, or the run is
+<code>InvalidInput</code>. The benchmarking nodes give each run’s Clifford sequences so. A node’s <code>keeps_fields</code>
+are values of the device state its analysis reads, which the dataset keeps in each qubit’s variable’s
+attributes, so that a dataset is analysed again on its own: <code>randomized_benchmarking</code> keeps the boundaries
+of the three-state readout it reads its shots with.</p>
+<h2 id="errors"><a class="header" href="#errors">Errors</a></h2>
+<p>An error has a <code>kind</code> and a <code>message</code>. One from qrace-control keeps its kind: <code>Connection</code>, <code>Timeout</code>,
+<code>Protocol</code>, <code>Instrument</code>, <code>Unsupported</code> or <code>Stopped</code>. <code>InvalidInput</code> is a configuration, a name or a value
+that cannot be used; <code>Io</code> a file that could not be written; <code>AnalysisFailed</code> an element whose fit failed,
+which <code>run_node</code> reports in its <code>fits</code> rather than as its error.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../../tuner/design.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="../../tuner/reference/c-abi.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../../tuner/design.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="../../tuner/reference/c-abi.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../../elasticlunr-ef4e11c1.min.js"></script>
+        <script src="../../mark-09e88c2c.min.js"></script>
+        <script src="../../searcher-09f2665d.js"></script>
+
+        <script src="../../clipboard-1626706a.min.js"></script>
+        <script src="../../highlight-abc7f01d.js"></script>
+        <script src="../../book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../../theme/languages-442920c5.js"></script>
+        <script src="../../theme/versions-82848103.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

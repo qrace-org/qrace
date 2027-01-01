@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-4ddad642.js";
+            window.path_to_searchindex_js = "../../searchindex-ad9f6f38.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-56ae02a3.js"></script>
@@ -271,7 +271,6 @@ print(names(compiled$clusters))
 </tbody>
 </table>
 </div>
-<p>The Python wrapper’s <code>inspect_program</code> is not here: the package has no reader of the JSON the C ABI gives it as.</p>
 <h2 id="schedules"><a class="header" href="#schedules">Schedules</a></h2>
 <p>A schedule is built from <a href="schedule.html">operations</a>, which have the names and units of qblox-scheduler:
 <code>operation_x(qubit)</code>, <code>operation_square_pulse(amplitude, duration, port, clock)</code>, <code>operation_loop(body, repetitions)</code>
@@ -288,6 +287,7 @@ and so on.</p>
 <tr><td><code>read_schedule(file)</code>, <code>read_timed_schedule(file)</code></td><td>A schedule from a file. <code>parse_schedule(text, format)</code> and <code>parse_timed_schedule(text, format)</code> take the text.</td></tr>
 <tr><td><code>compile_to_device(schedule, device)</code></td><td>The timed schedule of a schedule of gates.</td></tr>
 <tr><td><code>compile_timed_schedule(schedule, hardware)</code></td><td>The <code>clusters</code> and <code>generic</code> settings, as of <code>compile_program</code>.</td></tr>
+<tr><td><code>inspect_program(program, includes)</code></td><td>The text of JSON of <a href="python.html#run-a-program">what a program declares</a>, without converting it.</td></tr>
 </tbody>
 </table>
 </div>
@@ -320,8 +320,9 @@ print(names(compiled$clusters))
 </tbody>
 </table>
 </div>
-<p>A timeout is in seconds, and 10 if left out. R waits while a call does, and cannot be interrupted until the call is
-done or its timeout is over.</p>
+<p>A timeout is in seconds, and 10 if left out. R waits while a call does. Ctrl+C
+<a href="qblox-compiler.html#stopping-a-run">stops the run</a> that <code>cluster_wait</code>, <code>cluster_run</code> or <code>cluster_wait_for_sequencer</code> waits
+for; any other call is done first.</p>
 <h2 id="sequencers"><a class="header" href="#sequencers">Sequencers</a></h2>
 <p>Each sequencer may be <a href="qblox-cluster.html">run on its own</a> with Q1ASM that was written by hand. Slots and
 sequencers are numbers, a timeout is in seconds, and a setting is named by a string, as <code>"dac_offset"</code>.</p>
@@ -360,7 +361,7 @@ sequencers are numbers, a timeout is in seconds, and a setting is named by a str
 </tbody>
 </table>
 </div>
-<p>R waits while a ramp goes, which cannot be stopped from R.</p>
+<p>R waits while a ramp goes. Ctrl+C <a href="spi-rack.html#stopping-a-ramp">stops it</a>, and the DAC stays at the step it is on.</p>
 <pre><code class="language-r">library(qrace.control)
 
 twin &lt;- twin_start(read_chip("chip.toml"), read_wiring("wiring.toml"))

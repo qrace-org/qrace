@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-4ddad642.js";
+            window.path_to_searchindex_js = "../../searchindex-ad9f6f38.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-56ae02a3.js"></script>
@@ -312,7 +312,7 @@ if err != nil {
 }
 deviceConfig, err := tuner.ReadDeviceConfig("device_config.toml")
 // ... nodeConfig with tuner.ReadNodeConfig, and hardwareConfig with qblox.ReadHardwareConfig
-session, err := tuner.Open(tuner.Config{
+session, err := tuner.Open(ctx, tuner.Config{
 	Qubits:         []string{"q06"},
 	DeviceConfig:   deviceConfig,
 	NodeConfig:     nodeConfig,
@@ -323,7 +323,7 @@ if err != nil {
 	return err
 }
 defer session.Close()
-runs, err := session.Tune("rabi_oscillations", func(event tuner.Progress) {
+runs, err := session.Tune(ctx, "rabi_oscillations", func(event tuner.Progress) {
 	fmt.Println(event.Event, event.Node, event.Elements)
 })
 if err != nil {
@@ -344,21 +344,22 @@ fmt.Println(state.Statuses()["q06"]["rabi_oscillations"] == tuner.Calibrated)
 <tbody>
 <tr><td><code>DeviceConfig</code>, <code>NodeConfig</code>, <code>SPIConfig</code>, <code>DeviceState</code></td><td>The documents, held by the library, which checked them as they were made: <code>ParseX(text, format)</code> and <code>ReadX(path)</code> by its extension. They cannot change; <code>JSON()</code> and <code>MarshalJSON</code> write them, and <code>DeviceState.CalibrationSeed()</code> the seed file that qrace-runner starts from. A zero value is none, which <code>Open</code> refuses where one is needed.</td></tr>
 <tr><td><code>(DeviceState).Transmons()</code>, <code>Couplers()</code>, <code>Statuses()</code></td><td>Each qubit’s and coupler’s values, and each element’s <code>Status</code> by node, <code>Calibrated</code> or <code>NotCalibrated</code>.</td></tr>
-<tr><td><code>Open(Config)</code></td><td>Opens a session. <code>Config</code>’s fields are those of <a href="c-abi.html#the-sessions-configuration">the session’s configuration</a>; <code>Timeout</code> is a <code>time.Duration</code>.</td></tr>
-<tr><td><code>(*Session).Tune(target, onProgress)</code></td><td>Runs <code>target</code> and the nodes before it: each node’s <code>*Run</code>, in the order they ran. On failure, those that ended before it.</td></tr>
-<tr><td><code>(*Session).RunNode(node)</code></td><td>Runs one node for every element.</td></tr>
-<tr><td><code>(*Session).RunNodes(nodes, onProgress)</code></td><td>Runs <code>nodes</code> in that order, for every element, whatever they depend on; one that fails a node is not run for the nodes after it. Returns as <code>Tune</code>.</td></tr>
-<tr><td><code>(*Session).Stop()</code></td><td>Ends a tune before its next node, and a coupler’s node before its next current; from any goroutine, or from <code>onProgress</code>.</td></tr>
+<tr><td><code>Open(ctx, Config)</code></td><td>Opens a session. <code>Config</code>’s fields are those of <a href="c-abi.html#the-sessions-configuration">the session’s configuration</a>; <code>Timeout</code> is a <code>time.Duration</code>.</td></tr>
+<tr><td><code>(*Session).Tune(ctx, target, onProgress)</code></td><td>Runs <code>target</code> and the nodes before it: each node’s <code>*Run</code>, in the order they ran. On failure, those that ended before it.</td></tr>
+<tr><td><code>(*Session).RunNode(ctx, node)</code></td><td>Runs one node for every element.</td></tr>
+<tr><td><code>(*Session).RunNodes(ctx, nodes, onProgress)</code></td><td>Runs <code>nodes</code> in that order, for every element, whatever they depend on; one that fails a node is not run for the nodes after it. Returns as <code>Tune</code>.</td></tr>
 <tr><td><code>(*Session).DeviceState()</code>, <code>DeviceFile()</code></td><td>The device state, which a later session’s <code>Config.Start</code> takes, and the device file.</td></tr>
 <tr><td><code>(*Session).Close()</code></td><td>Closes it, once a call in hand returns.</td></tr>
 <tr><td><code>Run</code></td><td><code>Node</code>, <code>Dataset</code>, <code>Fits</code> of each calibrated element, and <code>Failures</code>, an <code>*Error</code> for each other one.</td></tr>
 <tr><td><code>Progress</code></td><td><code>Event</code>, <code>Started</code> or <code>Finished</code>, <code>Node</code>, <code>Elements</code>, and the <code>Run</code>, with its dataset, once finished.</td></tr>
 <tr><td><code>Dataset</code></td><td><code>Axes</code> and <code>Variables</code> by name, and <code>Attributes</code>. A <code>Variable</code> has its <code>Axes</code>, their <code>Shape</code>, and its values in C order: <code>Real</code>, or <code>Complex</code> for I and Q.</td></tr>
 <tr><td><code>ReadDataset(path)</code>, <code>Analyse(node, path, element)</code></td><td>A recorded dataset, and one element’s fits of it.</td></tr>
-<tr><td><code>*Error</code></td><td>Returned by every failing call; <code>errors.Is(err, &amp;tuner.Error{Kind: tuner.Stopped})</code> tests its kind.</td></tr>
+<tr><td><code>*Error</code></td><td>Returned by every failing call; <code>errors.Is(err, &amp;tuner.Error{Kind: tuner.AnalysisFailed})</code> tests its kind.</td></tr>
 </tbody>
 </table>
 </div>
+<p>Once its context is done, a tune ends before its next node, and a coupler’s node before its next current. The call
+returns the error of the context, and the runs that ended before it.</p>
 <p>A session’s calls run one at a time; <code>onProgress</code> runs on the goroutine that called <code>Tune</code>. A panic in it
 stops the tune after the node in hand, and goes on once <code>Tune</code> has stopped. A call to the session from
 <code>onProgress</code> returns an <code>*Error</code> of kind <code>InvalidInput</code>; <code>Close</code> from it closes the session as <code>Tune</code>

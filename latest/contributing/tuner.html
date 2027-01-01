@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-4ddad642.js";
+            window.path_to_searchindex_js = "../searchindex-ad9f6f38.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-56ae02a3.js"></script>
@@ -213,7 +213,7 @@ source does not say is in <code>crates/interface/c/bindings.toml</code>, as whic
 <p>The tests that run nodes start qrace-control’s twin in the test process, on free local ports.</p>
 <p>The packages are tested as a program has them, on the twin of qrace-control’s own package for the same language, which their
 scripts build. Each language has one script for all its tests, which also checks its
-<a href="https://github.com/qrace-org/qrace/blob/v2027.1.0/qrace-tuner/examples/minimal-backend/README.md">minimal backend</a>:</p>
+<a href="https://github.com/qrace-org/qrace/blob/v2027.1.2/qrace-tuner/examples/minimal-backend/README.md">minimal backend</a>:</p>
 <pre><code class="language-shell">../tools/toolchains/image.sh run java bindings/java/scripts/check.sh
 </code></pre>
 <p>Python’s needs no image. <code>uv run</code> builds the package and qrace-control’s from their folders:</p>

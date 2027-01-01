@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-4ddad642.js";
+            window.path_to_searchindex_js = "../../searchindex-ad9f6f38.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-56ae02a3.js"></script>
@@ -544,7 +544,8 @@ for, or null.</p>
 <h3 id="calibrations-of-a-program"><a class="header" href="#calibrations-of-a-program">Calibrations of a program</a></h3>
 <p>A schedule converted for a device with <code>program_rules</code> also has <code>calibration_blocks</code>: for each
 <code>cal</code>, and each use of a <code>defcal</code>, in the order of the program, the <code>gate</code> and <code>qubits</code> of the
-<code>defcal</code> and the <code>duration</code> its longest frame takes. Each frame plays, waits (<code>delay</code>) and
+<code>defcal</code>, the <code>duration</code> its longest frame takes and the <code>frames</code> it names, those that it only waits on
+among them. Each frame plays, waits (<code>delay</code>) and
 captures one thing after the other, and a <code>barrier</code> makes the frames it names, or all, meet. The
 times are as the program writes them, before any grid, and a change of phase or frequency takes
 none. A loop that the instrument runs has its calibrations once; under numbered acquisitions every

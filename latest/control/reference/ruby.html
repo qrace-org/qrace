@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-4ddad642.js";
+            window.path_to_searchindex_js = "../../searchindex-ad9f6f38.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-56ae02a3.js"></script>
@@ -269,6 +269,7 @@ p compiled.clusters.keys
 <tr><td><code>modules</code></td><td>Each <code>ClusterModule</code> by its slot: its <code>model</code>, and <code>rf?</code>.</td></tr>
 <tr><td><code>prepare(instructions)</code>, <code>start(instructions)</code></td><td>nil. Sets the cluster up, and starts all its sequencers together.</td></tr>
 <tr><td><code>wait_until_done(instructions, timeout:)</code></td><td>nil, once every sequencer has stopped.</td></tr>
+<tr><td><code>stop_run</code></td><td>nil. Stops the run from another thread: see <a href="qblox-compiler.html#stopping-a-run">Stopping a run</a>.</td></tr>
 <tr><td><code>get_results(instructions)</code></td><td>The <a href="#results">results</a>.</td></tr>
 <tr><td><code>run(instructions, timeout:)</code></td><td>The results, after the four steps above with no call of another thread between them. The timeout is that of <code>wait_until_done</code>.</td></tr>
 <tr><td><code>close</code></td><td>nil. Closes the connection, once the calls of other threads are done. It is closed too when nothing holds the cluster any more.</td></tr>
@@ -276,8 +277,8 @@ p compiled.clusters.keys
 </table>
 </div>
 <p>Other threads run while one compiles a program or waits for a cluster, and several may use one cluster. What interrupts
-a thread, such as Ctrl-C, <code>Timeout.timeout</code> or <code>Thread#kill</code>, does so once the call it is in is done, so give the call a
-timeout of its own. A block of <code>trap</code> can make no call: Ruby lets it wait for nothing. Have it tell a thread to.</p>
+a thread, such as Ctrl-C, <code>Timeout.timeout</code> or <code>Thread#kill</code>, stops a run that it waits for. Any other call is done first,
+so give that a timeout of its own. A block of <code>trap</code> can make no call: Ruby lets it wait for nothing. Have it tell a thread to.</p>
 <h2 id="results"><a class="header" href="#results">Results</a></h2>
 <p>The results are by the label of an acquisition, <code>c</code> for a bit and <code>c[0]</code> for one of a register. Each is an
 <code>AcquisitionResult</code>, with the <code>protocol</code> it was acquired with, the <code>bin_mode</code>, the <code>repetitions</code> its values hold and the
