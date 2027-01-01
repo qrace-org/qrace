@@ -34,7 +34,7 @@ cargo run -p qrace-twin -- --chip chip.toml --wiring wiring.toml --port 5025
 | `--port PORT` | The local port; 0 picks a free one. 5025 if left out. |
 | `--module-ports` | Also listen on port 25000 plus its slot for each module of the first cluster, for [the driver of `qblox-instruments`](./qblox-cluster.md#the-driver-of-qblox-instruments), and [`qblox-scheduler`](./qblox-cluster.md#qblox-scheduler) on top of it. |
 | `--other-cluster NAME=PORT` | Another cluster the wiring names, and its local port; 0 picks a free one. May be repeated. |
-| `--module [NAME:]SLOT=TYPE` | A module, as for `qrace-control-emulator`, of the cluster NAME, or of `--cluster`'s. Each other slot the wiring names is a QRM-RF if a feedline reaches it, a QCM if a flux line without a mixer does, and a QCM-RF if not. |
+| `--module [NAME:]SLOT=TYPE` | A module, as for `qrace-instruments-emulator`, of the cluster NAME, or of `--cluster`'s. Each other slot the wiring names is a QRM-RF if a feedline reaches it, a QCM if a flux line without a mixer does, and a QCM-RF if not. |
 | `--idn TEXT` | What the cluster answers to `*IDN?`. |
 | `--rack NAME=PORT` | The local port of an SPI rack the wiring names, which it must name; a free one if not given. May be repeated, once for each rack. |
 

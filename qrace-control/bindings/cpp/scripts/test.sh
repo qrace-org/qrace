@@ -41,7 +41,7 @@ compile() {
 
 if [ -z "${QRACE_SKIPS_TESTS:-}" ]; then
     repository_dir=$(cd "$cpp_dir/../.." && pwd)
-    cargo build --release --locked --package qrace-twin --bin qrace-control-emulator --manifest-path "$repository_dir/Cargo.toml"
+    cargo build --release --locked --package qrace-twin --bin qrace-instruments-emulator --manifest-path "$repository_dir/Cargo.toml"
 
     echo "The tests:"
     compile tests "$cpp_dir/tests/main.cpp" "$cpp_dir/tests/second_unit.cpp"
@@ -57,7 +57,7 @@ echo "ok"
 
 if [ -z "${QRACE_SKIPS_TESTS:-}" ]; then
     echo "The other examples, on the emulator:"
-    emulator="${CARGO_TARGET_DIR:-$repository_dir/target}/release/qrace-control-emulator"
+    emulator="${CARGO_TARGET_DIR:-$repository_dir/target}/release/qrace-instruments-emulator"
     data="$repository_dir/crates/interface/rust/examples/data"
     emulators=""
     trap 'kill $emulators 2>/dev/null || true; rm -rf "$work_dir"' EXIT

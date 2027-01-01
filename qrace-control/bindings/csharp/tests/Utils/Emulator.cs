@@ -15,7 +15,7 @@ using System.Diagnostics;
 namespace Qrace.Control.Tests.Utils;
 
 /// <summary>
-/// An <c>qrace-control-emulator</c> of the repository, which is killed when this is disposed of.
+/// A <c>qrace-instruments-emulator</c> of the repository, which is killed when this is disposed of.
 /// <c>scripts/build-libraries.sh</c> builds it.
 /// </summary>
 internal sealed class Emulator : IDisposable
@@ -25,7 +25,7 @@ internal sealed class Emulator : IDisposable
     internal Emulator(params string[] arguments)
     {
         var target = Environment.GetEnvironmentVariable("CARGO_TARGET_DIR") ?? Repository.GetPath("target");
-        var start = new ProcessStartInfo(Path.Combine(target, "release/qrace-control-emulator"), arguments)
+        var start = new ProcessStartInfo(Path.Combine(target, "release/qrace-instruments-emulator"), arguments)
         {
             RedirectStandardOutput = true,
         };

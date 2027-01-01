@@ -48,7 +48,7 @@
   "scripts": {
     "build": "scripts/build-addons.sh && npm run build:package",
     "build:package": "rm -rf dist && tsc --project tsconfig.build.json",
-    "build:emulator": "cargo build --release --locked --package qrace-twin --bin qrace-control-emulator --manifest-path ../../Cargo.toml",
+    "build:emulator": "cargo build --release --locked --package qrace-twin --bin qrace-instruments-emulator --manifest-path ../../Cargo.toml",
     "test": "npm run build:package && npm run build:emulator && tsc && node --expose-gc --test --test-concurrency=1 --test-timeout=60000 \"tests/*.test.mts\"",
     "prepack": "cp ../../LICENSE ../../NOTICE .",
     "test:package": "scripts/test-package.sh",

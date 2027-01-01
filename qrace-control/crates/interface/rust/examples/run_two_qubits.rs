@@ -14,8 +14,8 @@
 //! cluster and counts what each bit measured.
 //!
 //! ```text
-//! cargo run -p qrace-twin --bin qrace-control-emulator -- spirack --module 2=s4g
-//! cargo run -p qrace-twin --bin qrace-control-emulator -- qblox --module 2=qcm-rf --module 4=qrm-rf --module 6=qcm
+//! cargo run -p qrace-twin --bin qrace-instruments-emulator -- spirack --module 2=s4g
+//! cargo run -p qrace-twin --bin qrace-instruments-emulator -- qblox --module 2=qcm-rf --module 4=qrm-rf --module 6=qcm
 //! cargo run --example run_two_qubits -- 127.0.0.1:5025 /dev/ttys004 2 \
 //!     crates/interface/rust/examples/data/two_qubits.qasm \
 //!     crates/interface/rust/examples/data/two_qubits_device_config.json \

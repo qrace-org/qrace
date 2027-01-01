@@ -14,8 +14,8 @@
 # The emulator of qrace-control, run as a program of its own.
 module Emulator
   REPOSITORY = File.expand_path('../../../..', __dir__)
-  PATH = ENV.fetch('QRACE_CONTROL_EMULATOR') do
-    "#{ENV.fetch('CARGO_TARGET_DIR', "#{REPOSITORY}/target")}/release/qrace-control-emulator"
+  PATH = ENV.fetch('QRACE_INSTRUMENTS_EMULATOR') do
+    "#{ENV.fetch('CARGO_TARGET_DIR', "#{REPOSITORY}/target")}/release/qrace-instruments-emulator"
   end
 
   # Starts an emulator of `qblox` or `spirack` until the block is done, and gives the block where it listens.

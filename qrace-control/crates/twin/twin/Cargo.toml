@@ -5,7 +5,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
-# `cargo run -p qrace-twin` runs the twin, not the emulators alone.
+# `cargo run -p qrace-twin` runs the twin, not the instruments alone.
 default-run = "qrace-twin"
 
 [dependencies]

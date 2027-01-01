@@ -125,14 +125,14 @@ A program that does not assemble fails with the assembler's log, which runs over
 ## The emulator
 
 [The twin](./twin.md) emulates the clusters, the SPI racks, the wiring and the chip. One of its clusters can also run
-alone, with no chip, to test what is sent to it. The command for that, `qrace-control-emulator`, is in the twin's crate.
+alone, with no chip, to test what is sent to it. The command for that, `qrace-instruments-emulator`, is in the twin's crate.
 It answers SCPI on a local port as a cluster does. It assembles a program as a
 cluster does, and refuses what one refuses with the same log: see the [Q1 assembler](./q1asm.md).
 It keeps what is uploaded and set, plays what is started, and measures what comes back. Its error
 queue answers as the dummy cluster of qblox-instruments does: `0,<message>`.
 
 ```sh
-cargo run -p qrace-twin --bin qrace-control-emulator -- qblox --port 5025 --module 2=qcm --module 4=qrm --cable 4.0=4.0 --cable 4.1=4.1
+cargo run -p qrace-twin --bin qrace-instruments-emulator -- qblox --port 5025 --module 2=qcm --module 4=qrm --cable 4.0=4.0 --cable 4.1=4.1
 ```
 
 A cable, `SLOT.OUTPUT=SLOT.INPUT[:GAIN[:DELAY]]`, takes what an output plays to an input, times the
@@ -227,7 +227,7 @@ plus its slot at the address of the cluster. `--module-ports` listens on those p
 `ClusterEmulator::open_module_ports` in Rust:
 
 ```sh
-cargo run -p qrace-twin --bin qrace-control-emulator -- qblox --port 5025 --module-ports --module 2=qcm --module 4=qrm
+cargo run -p qrace-twin --bin qrace-instruments-emulator -- qblox --port 5025 --module-ports --module 2=qcm --module 4=qrm
 ```
 
 ```python

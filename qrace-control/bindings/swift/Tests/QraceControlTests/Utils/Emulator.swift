@@ -26,7 +26,7 @@ struct Emulator {
         let output = Pipe()
         process = Process()
         // Of a relative path that starts with `..`, macOS 27 loses the start.
-        process.executableURL = URL(fileURLWithPath: "\(target)/release/qrace-control-emulator")
+        process.executableURL = URL(fileURLWithPath: "\(target)/release/qrace-instruments-emulator")
             .standardizedFileURL
         process.arguments = arguments
         process.standardOutput = output

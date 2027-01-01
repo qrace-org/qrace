@@ -20,7 +20,7 @@ qblox-scheduler compiles each schedule for the cluster of qrace-twin's tests, an
         --with qblox-instruments==1.4.2 tests/reference/qblox_scheduler_run.py
 
 The emulator has a cable from its readout module back to itself; the twin has a chip behind it.
-The ports 25002 and 25004 of the local machine have to be free. `QRACE_CONTROL_EMULATOR` and
+The ports 25002 and 25004 of the local machine have to be free. `QRACE_INSTRUMENTS_EMULATOR` and
 `QRACE_TWIN` name other binaries than those of `target/release`.
 """
 
@@ -218,7 +218,7 @@ def check_twin(results: dict) -> None:
 def main() -> None:
     cable = ("--cable", "4.0=4.0")
     modules = ("--module", "2=qcm-rf", "--module", "4=qrm-rf")
-    emulator = ("QRACE_CONTROL_EMULATOR", "qrace-control-emulator", "qblox", *modules, *cable)
+    emulator = ("QRACE_INSTRUMENTS_EMULATOR", "qrace-instruments-emulator", "qblox", *modules, *cable)
     chip = ("--chip", str(DATA / "chip.toml"), "--wiring", str(DATA / "wiring.toml"))
     twin = ("QRACE_TWIN", "qrace-twin", *chip)
     for title, server, check in (

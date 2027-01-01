@@ -182,14 +182,14 @@ address reads back.
 ## The emulator
 
 An SPI rack of [the twin](./twin.md) can also run alone, without a cluster or a chip.
-`qrace-control-emulator spirack`, a command of the twin's crate, is a rack on a pseudo-terminal, which a program opens as a serial port.
-Only Unix has pseudo-terminals. With `--tcp-port` the rack is on a local TCP port, which a program
-opens as a [socket](#connecting); that is what it is on without the option on Windows.
+`qrace-instruments-emulator spirack`, a command of the twin's crate, is a rack on a pseudo-terminal, which a
+program opens as a serial port. Only Unix has pseudo-terminals. With `--tcp-port` the rack is on a local TCP
+port, which a program opens as a [socket](#connecting); that is what it is on without the option on Windows.
 
 ```sh
-cargo run -p qrace-twin --bin qrace-control-emulator -- spirack --module 2=s4g --module 4=d5a
+cargo run -p qrace-twin --bin qrace-instruments-emulator -- spirack --module 2=s4g --module 4=d5a
 # Emulated SPI rack on serial port /dev/ttys004
-cargo run -p qrace-twin --bin qrace-control-emulator -- spirack --tcp-port 5026
+cargo run -p qrace-twin --bin qrace-instruments-emulator -- spirack --tcp-port 5026
 # Emulated SPI rack on socket://127.0.0.1:5026
 ```
 

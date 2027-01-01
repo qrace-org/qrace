@@ -13,7 +13,7 @@
 //! Sets a current or a voltage on an SPI rack and reads it back.
 //!
 //! ```text
-//! cargo run -p qrace-twin --bin qrace-control-emulator -- spirack --module 2=s4g --module 4=d5a
+//! cargo run -p qrace-twin --bin qrace-instruments-emulator -- spirack --module 2=s4g --module 4=d5a
 //! cargo run --example set_spi_rack -- /dev/ttys004 2 S4g 0 1.5e-3
 //! ```
 //!

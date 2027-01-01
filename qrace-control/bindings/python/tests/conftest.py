@@ -20,8 +20,8 @@ from pathlib import Path
 
 import pytest
 
-# Names a path to the qrace-control-emulator binary, overriding target/release in this repository.
-EMULATOR_VARIABLE = "QRACE_CONTROL_EMULATOR"
+# Names a path to the qrace-instruments-emulator binary, overriding target/release in this repository.
+EMULATOR_VARIABLE = "QRACE_INSTRUMENTS_EMULATOR"
 REPOSITORY = Path(__file__).resolve().parents[3]
 LISTENING_PREFIX = "Emulated Qblox cluster listening on "
 SERIAL_PORT_PREFIX = "Emulated SPI rack on serial port "
@@ -36,7 +36,7 @@ def start_emulator() -> Iterator[Callable[..., str]]:
     processes: list[subprocess.Popen] = []
 
     def start(*arguments: str) -> str:
-        path = os.environ.get(EMULATOR_VARIABLE) or REPOSITORY / "target/release/qrace-control-emulator"
+        path = os.environ.get(EMULATOR_VARIABLE) or REPOSITORY / "target/release/qrace-instruments-emulator"
         process = subprocess.Popen(
             [str(path), "qblox", "--port", "0", *arguments], stdout=subprocess.PIPE, text=True
         )
@@ -60,7 +60,7 @@ def start_rack() -> Iterator[Callable[..., str]]:
     processes: list[subprocess.Popen] = []
 
     def start(*arguments: str) -> str:
-        path = os.environ.get(EMULATOR_VARIABLE) or REPOSITORY / "target/release/qrace-control-emulator"
+        path = os.environ.get(EMULATOR_VARIABLE) or REPOSITORY / "target/release/qrace-instruments-emulator"
         process = subprocess.Popen(
             [str(path), "spirack", *arguments], stdout=subprocess.PIPE, text=True
         )
