@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-10c9bea9.js";
+            window.path_to_searchindex_js = "../searchindex-1e2f6907.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-326c95ba.js"></script>
@@ -286,6 +286,7 @@ and the workflow <code>release.yml</code>: it then takes packages from that work
 </table>
 </div>
 <p>npm has no job yet.</p>
+<h3 id="the-repositories-of-go-and-swift"><a class="header" href="#the-repositories-of-go-and-swift">The repositories of Go and Swift</a></h3>
 <p>Go and Swift fetch a package from a repository with nothing else in it: <a href="https://github.com/qrace-org/qrace-go">qrace-go</a> and
 <a href="https://github.com/qrace-org/qrace-swift">qrace-swift</a>. A release makes all that they hold, so change it here and never there:</p>
 <ul>
@@ -294,17 +295,28 @@ and the workflow <code>release.yml</code>: it then takes packages from that work
 <li>the pages in <code>docs</code>, the examples and the changelog are made from those here. An entry of the changelog that is about other
 languages, by the words it starts with, is left out.</li>
 </ul>
-<p>To see what they will hold, run <code>uv run --project tools tools/release/write_repository.py go|swift &lt;empty folder&gt;</code>.
-After a release or a candidate, download its files into one folder, and put the two archives into clones:</p>
-<pre><code class="language-bash">uv run --project tools tools/release/publish_to_repository.py qrace-go-&lt;version&gt;.tar.gz &lt;clone of qrace-go&gt;
-uv run --project tools tools/release/publish_to_repository.py qrace-swift-&lt;version&gt;.tar.gz &lt;clone of qrace-swift&gt;
-</code></pre>
-<p>That commits and tags each, and says how to push it. Tags are signed: set <code>git config tag.gpgsign true</code> in the clones before.
-Look at it first: once a tag is pushed it can never be moved, as Go’s
-servers and the computers of Swift’s users keep what they were given.</p>
-<p>Pushed to GitHub, the tag starts the repository’s own workflow, <code>release.yml</code>. It fetches the package by its public address on
-Linux and macOS, runs a program with it, and then makes the release’s page. <code>tests.yml</code> runs the repository’s tests. If one fails, the package is out all the same:
-mend it with a new version.</p>
+<p>To see what they will hold, run <code>uv run --project tools tools/release/write_repository.py go|swift &lt;empty folder&gt;</code>.</p>
+<p>Once the variable <code>SHOULD_PUBLISH_TO_REPOSITORIES</code> is <code>true</code>, each release and candidate commits it to both, with a signed tag.
+“Run workflow” of <code>repositories.yml</code> does it for the latest, if it is out already. It pushes to GitHub only. It needs
+three SSH keys without a passphrase, made for this alone, as secrets:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Secret</th><th>Its public half</th></tr>
+</thead>
+<tbody>
+<tr><td><code>QRACE_GO_DEPLOY_KEY</code></td><td>A deploy key of qrace-go that may write</td></tr>
+<tr><td><code>QRACE_SWIFT_DEPLOY_KEY</code></td><td>A deploy key of qrace-swift that may write</td></tr>
+<tr><td><code>REPOSITORIES_SIGNING_KEY</code></td><td>A signing key of the GitHub account that has the email of the release’s commit, or GitHub shows the tags as unverified</td></tr>
+</tbody>
+</table>
+</div>
+<p>To do it by hand, download the release’s files into one folder, and give each archive to
+<code>uv run --project tools tools/release/publish_to_repository.py &lt;archive&gt; &lt;clone&gt;</code>. It commits and tags, and says how to push.</p>
+<p>A tag that is pushed can never be moved, as Go’s servers and the computers of Swift’s users keep what they were given. It starts
+the repository’s own <code>release.yml</code>, which fetches the package by its public address on Linux and macOS, runs a program with it,
+and then makes the release’s page. <code>tests.yml</code> runs the repository’s tests. If one fails, the package is out all the same: mend it
+with a new version.</p>
 <ul>
 <li><strong>Go’s tag</strong> of 2027.1.4 is <code>v0.2701.4</code>: from 2 on, Go wants the first number of a version in every import, and
 with a year there they would all change each January.</li>
