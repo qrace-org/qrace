@@ -72,6 +72,19 @@ func TestCountsAreDrawnAsSVG(t *testing.T) {
 	RequireEqual(t, dark == svg, false)
 }
 
+func TestRunsAreDrawnSideBySide(t *testing.T) {
+	runs := []qrace.NamedCounts{
+		{Name: "ideal", Counts: map[string]int{"00": 60, "11": 40}},
+		{Name: "noisy", Counts: map[string]int{"00": 50, "01": 20, "11": 30}},
+	}
+
+	svg := Must(qrace.DrawHistogramOfRunsSVG(runs, &qrace.HistogramOptions{ShouldShowProbabilities: true}))
+	_, err := qrace.DrawHistogramOfRunsSVG(nil, nil)
+
+	RequireEqual(t, strings.Contains(svg, "<title>noisy, 01: 0.200</title>"), true)
+	RequireEqual(t, strings.Contains(err.Error(), "1 to 4 runs"), true)
+}
+
 func getWidth(t *testing.T, svg string) float64 {
 	t.Helper()
 	match := regexp.MustCompile(`^<svg [^>]*width="([0-9.]+)"`).FindStringSubmatch(svg)

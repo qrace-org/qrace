@@ -170,6 +170,22 @@ internal sealed class QraceHistogramOptions : QraceHandle
 }
 
 /// <summary>
+/// What several runs counted, each with its name, to be drawn in one chart.
+/// </summary>
+internal sealed class QraceHistogramRuns : QraceHandle
+{
+    internal QraceHistogramRuns(nint pointer)
+        : base(pointer, isShared: false)
+    {
+    }
+
+    private protected override void Free(nint pointer)
+    {
+        Native.qrace_histogram_runs_free(pointer);
+    }
+}
+
+/// <summary>
 /// The instructions of a circuit, or of one side of an `if`, in the order they are done.
 /// </summary>
 internal sealed class QraceInstructions : QraceHandle

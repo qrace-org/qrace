@@ -327,6 +327,7 @@ class QuantumCircuit(Held[api.QuantumCircuit]):
         output: Literal["text", "svg", "latex"] = "text",
         *,
         fold: int | None = None,
+        width: float | None = None,
         scale: float | None = None,
         theme: Theme | None = None,
     ) -> str:
@@ -336,15 +337,16 @@ class QuantumCircuit(Held[api.QuantumCircuit]):
             output: `text`, for a terminal, `svg`, for a page, or `latex`, for a paper.
             fold: the most characters a line of text has, 80 if left out, or for the others the most columns of the
                 circuit a row has, 25 if left out. -1 is for one row, however long.
+            width: the most units a row of an SVG drawing is wide, before it is scaled. As wide as its columns if left out.
             scale: how many times its own size an SVG drawing is shown at.
             theme: the page an SVG drawing is for, `light` or `dark`.
         """
         if output not in ("text", "svg", "latex"):
             raise ValueError(f"a circuit is drawn as 'text', 'svg' or 'latex', not as {output!r}")
         if output == "svg":
-            return self._draw_svg(fold, scale, theme)
-        if scale is not None or theme is not None:
-            raise ValueError("`scale` and `theme` are for an SVG drawing only")
+            return self._draw_svg(fold, width, scale, theme)
+        if width is not None or scale is not None or theme is not None:
+            raise ValueError("`width`, `scale` and `theme` are for an SVG drawing only")
         return self._draw_text(fold) if output == "text" else self._draw_latex(fold)
 
     def __str__(self) -> str:
@@ -356,10 +358,12 @@ class QuantumCircuit(Held[api.QuantumCircuit]):
             api.draw_options_set_fold(options, fold)
         return api.draw(self._handle, options)
 
-    def _draw_svg(self, fold: int | None, scale: float | None, theme: Theme | None) -> str:
+    def _draw_svg(self, fold: int | None, width: float | None, scale: float | None, theme: Theme | None) -> str:
         options = api.svg_options_new()
         if fold is not None:
             api.svg_options_set_fold(options, fold)
+        if width is not None:
+            api.svg_options_set_width(options, width)
         if scale is not None:
             api.svg_options_set_scale(options, scale)
         if theme is not None:

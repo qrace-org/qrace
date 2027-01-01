@@ -89,6 +89,13 @@ class HistogramOptions(NativeHandle):
     IS_SHARED = False
 
 
+class HistogramRuns(NativeHandle):
+    """What several runs counted, each with its name, to be drawn in one chart."""
+
+    FREE = native.qrace_histogram_runs_free
+    IS_SHARED = False
+
+
 class Instructions(NativeHandle):
     """The instructions of a circuit, or of one side of an `if`, in the order they are done."""
 

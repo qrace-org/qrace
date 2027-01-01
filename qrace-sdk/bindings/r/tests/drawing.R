@@ -60,3 +60,20 @@ test("Counts are drawn as SVG, those of a table too", {
   stopifnot(get_width(draw_histogram_svg(counts, scale = 2)) == 2 * get_width(svg))
   stopifnot(identical(draw_histogram_svg(table(rep(c("00", "11"), c(60, 40)))), svg))
 })
+
+test("Runs of one name are each drawn with their own counts", {
+  svg <- draw_histogram_of_runs_svg(list(run = c("0" = 7), run = c("0" = 9)))
+
+  stopifnot(grepl("<title>run, 0: 7</title>", svg, fixed = TRUE))
+  stopifnot(grepl("<title>run, 0: 9</title>", svg, fixed = TRUE))
+})
+
+test("Runs are drawn side by side", {
+  runs <- list(ideal = c("00" = 60, "11" = 40), noisy = c("00" = 50, "01" = 20, "11" = 30))
+  svg <- draw_histogram_of_runs_svg(runs, should_show_probabilities = TRUE)
+
+  stopifnot(grepl("<title>noisy, 01: 0.200</title>", svg, fixed = TRUE))
+  get_error(draw_histogram_of_runs_svg(list()), "1 to 4 runs")
+  get_error(draw_histogram_of_runs_svg(list(ideal = c("0" = 1), c("1" = 1))), "needs a name")
+  get_error(draw_histogram_of_runs_svg(list(c("0" = 1))), "needs a name")
+})

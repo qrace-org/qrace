@@ -175,6 +175,12 @@ module QraceLayer
       Fiddle::TYPE_INT
     )
 
+    DRAW_HISTOGRAM_OF_RUNS_SVG = Fiddle::Function.new(
+      LIBRARY['qrace_draw_histogram_of_runs_svg'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
     DRAW_HISTOGRAM_SVG = Fiddle::Function.new(
       LIBRARY['qrace_draw_histogram_svg'],
       [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
@@ -337,9 +343,33 @@ module QraceLayer
       Fiddle::TYPE_INT
     )
 
+    HISTOGRAM_OPTIONS_SET_SHOULD_SHOW_PROBABILITIES = Fiddle::Function.new(
+      LIBRARY['qrace_histogram_options_set_should_show_probabilities'],
+      [Fiddle::TYPE_VOIDP, -Fiddle::TYPE_CHAR],
+      Fiddle::TYPE_INT
+    )
+
     HISTOGRAM_OPTIONS_SET_THEME = Fiddle::Function.new(
       LIBRARY['qrace_histogram_options_set_theme'],
       [Fiddle::TYPE_VOIDP, Fiddle::TYPE_INT],
+      Fiddle::TYPE_INT
+    )
+
+    HISTOGRAM_RUNS_ADD = Fiddle::Function.new(
+      LIBRARY['qrace_histogram_runs_add'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    HISTOGRAM_RUNS_FREE = Fiddle::Function.new(
+      LIBRARY['qrace_histogram_runs_free'],
+      [Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_VOID
+    )
+
+    HISTOGRAM_RUNS_NEW = Fiddle::Function.new(
+      LIBRARY['qrace_histogram_runs_new'],
+      [Fiddle::TYPE_VOIDP],
       Fiddle::TYPE_INT
     )
 
@@ -1228,6 +1258,12 @@ module QraceLayer
     SVG_OPTIONS_SET_THEME = Fiddle::Function.new(
       LIBRARY['qrace_svg_options_set_theme'],
       [Fiddle::TYPE_VOIDP, Fiddle::TYPE_INT],
+      Fiddle::TYPE_INT
+    )
+
+    SVG_OPTIONS_SET_WIDTH = Fiddle::Function.new(
+      LIBRARY['qrace_svg_options_set_width'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_DOUBLE],
       Fiddle::TYPE_INT
     )
 

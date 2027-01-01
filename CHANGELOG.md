@@ -12,11 +12,15 @@ and versions are `{year}.{month}.{patch}`. An entry starts with the component it
 - **qrace-sdk** evaluates an alias (`let`) that joins bits a block declares with bits declared outside every block. It was
   refused.
 - **qrace-sdk** evaluates a gate with a duration, `x[40ns] q;`, as the gate without it. It was refused.
+- **qrace-sdk** folds an SVG drawing of a circuit to the `width` of a page, where it folded by its columns alone.
+- **qrace-sdk** compares up to 4 runs in one histogram, by `draw_histogram_of_runs_svg`, and a histogram has probabilities in
+  place of counts if it `should_show_probabilities`.
 - **qrace-sdk**: the help of the `qrace` command starts with the logo.
 - **qrace-sdk**: `qrace tuner` calibrates a chip, or a twin of it, from a terminal. It is stopped with Ctrl+C and goes on with `--resume`.
 
 ### Changed
 
+- **qrace-sdk** draws a gate in SVG in the colour of its kind, and a delay in grey. Every gate was blue.
 - **qrace-tuner**: `cz_parametrization` searches its currents as it does its frequencies, so a broad sweep takes half to a
   third of the time. `search = "grid"` still measures them all.
 - **qrace-tuner**: `qubit_spectroscopy_vs_current` follows each qubit as the coupler pulls it, so `coupler_dc_spectroscopy`

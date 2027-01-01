@@ -259,8 +259,8 @@ module Qrace
     # Draws the circuit as `:text`, for a terminal, as `:svg`, for a page, or as `:latex`, for a paper.
     #
     # `fold` is the most characters a line has, 80 if left out, or for the others the most columns of the circuit a row
-    # has, 25 if left out. -1 is for one row, however long. An SVG drawing also has a `scale`, how many times its own
-    # size it is shown at, and a `theme`, `:light` or `:dark`.
+    # has, 25 if left out. -1 is for one row, however long. An SVG drawing also has a `width`, the most units a row is
+    # wide, a `scale`, how many times its own size it is shown at, and a `theme`, `:light` or `:dark`.
     def draw(output = :text, **options)
       case output.to_sym
       when :text then draw_text(**options)
@@ -294,9 +294,10 @@ module Qrace
       QraceLayer.draw(handle, options)
     end
 
-    def draw_svg(fold: nil, scale: nil, theme: nil)
+    def draw_svg(fold: nil, width: nil, scale: nil, theme: nil)
       options = QraceLayer.svg_options_new
       QraceLayer.svg_options_set_fold(options, fold) unless fold.nil?
+      QraceLayer.svg_options_set_width(options, width) unless width.nil?
       QraceLayer.svg_options_set_scale(options, scale) unless scale.nil?
       QraceLayer.svg_options_set_theme(options, theme) unless theme.nil?
       QraceLayer.draw_svg(handle, options)

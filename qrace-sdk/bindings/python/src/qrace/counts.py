@@ -46,20 +46,58 @@ def get_expectation_value_of_counts(counts: Mapping[str, int], observable: Spars
     return api.get_expectation_value_of_counts(_write_counts(counts), observable._handle)
 
 
-def draw_histogram_svg(counts: Mapping[str, int], *, scale: float | None = None, theme: Theme | None = None) -> str:
+def draw_histogram_svg(
+    counts: Mapping[str, int],
+    *,
+    scale: float | None = None,
+    theme: Theme | None = None,
+    should_show_probabilities: bool = False,
+) -> str:
     """Draws counts as the text of an SVG chart: a bar for each key, as high as its count.
 
     Args:
         counts: those of a simulation, or any others.
         scale: how many times its own size the chart is shown at.
         theme: the page it is for, `light` or `dark`.
+        should_show_probabilities: whether a bar is as high as the part of the shots that had its key.
     """
+    options = _make_histogram_options(scale, theme, should_show_probabilities)
+    return api.draw_histogram_svg(_write_counts(counts), options)
+
+
+def draw_histogram_of_runs_svg(
+    runs: Mapping[str, Mapping[str, int]],
+    *,
+    scale: float | None = None,
+    theme: Theme | None = None,
+    should_show_probabilities: bool = False,
+) -> str:
+    """Draws the counts of several runs as one SVG chart, to compare them: each key has a bar of each run.
+
+    Args:
+        runs: the counts of 1 to 4 runs, by the name each has in the chart.
+        scale: how many times its own size the chart is shown at.
+        theme: the page it is for, `light` or `dark`.
+        should_show_probabilities: whether a bar is as high as the part of its run's shots that had its key.
+    """
+    check_type(runs, Mapping, "runs")
+    options = _make_histogram_options(scale, theme, should_show_probabilities)
+    named = api.histogram_runs_new()
+    for name, counts in runs.items():
+        api.histogram_runs_add(named, name, _write_counts(counts))
+    return api.draw_histogram_of_runs_svg(named, options)
+
+
+def _make_histogram_options(
+    scale: float | None, theme: Theme | None, should_show_probabilities: bool
+) -> api.HistogramOptions:
     options = api.histogram_options_new()
     if scale is not None:
         api.histogram_options_set_scale(options, scale)
     if theme is not None:
         api.histogram_options_set_theme(options, find_choice(api.Theme, theme, "theme"))
-    return api.draw_histogram_svg(_write_counts(counts), options)
+    api.histogram_options_set_should_show_probabilities(options, should_show_probabilities)
+    return options
 
 
 def _write_counts(counts: Mapping[str, int]) -> api.Counts:

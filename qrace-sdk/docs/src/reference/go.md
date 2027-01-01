@@ -106,7 +106,7 @@ go build -ldflags '-extldflags=-Wl,-rpath,@executable_path'
 | `CountOps()` | A map of names and numbers |
 | `Instructions()` | [What the circuit does](evaluation.md#instructions), each gate, measurement and wait: its `Name`, `Params`, `Qubits` and `Clbits`, and for an `if_else` a `Condition`, an `IfBlock` and an `ElseBlock` |
 | `Draw(nil)`, `Draw(&DrawOptions{Fold: 100})` | The circuit as [text](drawing.md). A `Fold` of -1 is none |
-| `DrawSVG(&SVGOptions{Fold: 20, Scale: 2, Theme: ThemeDark})` | The circuit as SVG. Each option may be left out |
+| `DrawSVG(&SVGOptions{Fold: 20, Width: 600, Scale: 2, Theme: ThemeDark})` | The circuit as SVG. Each option may be left out |
 | `DrawLaTeX(&LaTeXOptions{Fold: 20})` | The circuit as [LaTeX](drawing.md#as-latex), for a paper |
 
 ### A gate that fails
@@ -217,8 +217,10 @@ func main() {
 | `Noise.Local` | The [noise of some gates or qubits](simulator.md#noise-of-some-gates-or-qubits): a slice of `qrace.LocalNoise{Gate: "cx", Qubits: []int{0, 1}, Noise: noise}` |
 
 Options are the last argument everywhere, and `nil` for none. Counts are a `map[string]int`, which `fmt` prints in the
-order of its keys. `DrawHistogramSVG(counts, &HistogramOptions{Scale: 2, Theme: ThemeDark})` draws them as an SVG
-chart: those of a simulation, or any other.
+order of its keys. `DrawHistogramSVG(counts, &HistogramOptions{Scale: 2, Theme: ThemeDark})` draws them as an
+[SVG chart](drawing.md#a-histogram-of-counts): those of a simulation, or any other.
+`DrawHistogramOfRunsSVG([]NamedCounts{{"ideal", ideal}, {"noisy", noisy}}, options)` compares up to 4 runs. With
+`ShouldShowProbabilities`, either has probabilities in place of counts.
 
 ### In a program that does other work
 

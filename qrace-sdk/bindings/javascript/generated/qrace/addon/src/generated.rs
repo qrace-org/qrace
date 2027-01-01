@@ -826,6 +826,7 @@ mod library {
         pub fn qrace_counts_get(counts: *mut c_void, index: usize, entry: *mut QraceCountNative) -> i32;
         pub fn qrace_counts_get_count(counts: *mut c_void, count: *mut usize) -> i32;
         pub fn qrace_draw(circuit: *mut c_void, options: *mut c_void, drawing: *mut *mut c_char) -> i32;
+        pub fn qrace_draw_histogram_of_runs_svg(runs: *mut c_void, options: *mut c_void, svg: *mut *mut c_char) -> i32;
         pub fn qrace_draw_histogram_svg(counts: *mut c_void, options: *mut c_void, svg: *mut *mut c_char) -> i32;
         pub fn qrace_draw_latex(circuit: *mut c_void, options: *mut c_void, latex: *mut *mut c_char) -> i32;
         pub fn qrace_draw_options_free(options: *mut c_void);
@@ -853,7 +854,11 @@ mod library {
         pub fn qrace_histogram_options_free(options: *mut c_void);
         pub fn qrace_histogram_options_new(options: *mut *mut c_void) -> i32;
         pub fn qrace_histogram_options_set_scale(options: *mut c_void, scale: f64) -> i32;
+        pub fn qrace_histogram_options_set_should_show_probabilities(options: *mut c_void, should_show_probabilities: bool) -> i32;
         pub fn qrace_histogram_options_set_theme(options: *mut c_void, theme: i32) -> i32;
+        pub fn qrace_histogram_runs_add(runs: *mut c_void, name: *const c_char, counts: *mut c_void) -> i32;
+        pub fn qrace_histogram_runs_free(runs: *mut c_void);
+        pub fn qrace_histogram_runs_new(runs: *mut *mut c_void) -> i32;
         pub fn qrace_instructions_free(instructions: *mut c_void);
         pub fn qrace_instructions_get_clbits(instructions: *mut c_void, index: usize, clbits: *mut *const usize, clbit_count: *mut usize) -> i32;
         pub fn qrace_instructions_get_condition_clbits(instructions: *mut c_void, index: usize, clbits: *mut *const usize, clbit_count: *mut usize) -> i32;
@@ -1002,6 +1007,7 @@ mod library {
         pub fn qrace_svg_options_set_fold(options: *mut c_void, fold: i32) -> i32;
         pub fn qrace_svg_options_set_scale(options: *mut c_void, scale: f64) -> i32;
         pub fn qrace_svg_options_set_theme(options: *mut c_void, theme: i32) -> i32;
+        pub fn qrace_svg_options_set_width(options: *mut c_void, width: f64) -> i32;
         pub fn qrace_target_copy(target: *mut c_void, copy: *mut *mut c_void) -> i32;
         pub fn qrace_target_free(target: *mut c_void);
         pub fn qrace_target_from_device_config(text: *const c_char, target: *mut *mut c_void) -> i32;
@@ -2085,6 +2091,26 @@ fn call_qrace_draw(circuit: Option<Arc<Handle>>, options: Option<Arc<Handle>>, i
     Ok(drawing_read)
 }
 
+#[napi(js_name = "qraceDrawHistogramOfRunsSvg")]
+pub fn qrace_draw_histogram_of_runs_svg(runs: Option<&NativeHandle>, options: Option<&NativeHandle>) -> Result<Option<String>> {
+    let runs = share(runs);
+    let options = share(options);
+    call_qrace_draw_histogram_of_runs_svg(runs, options, false)
+}
+
+fn call_qrace_draw_histogram_of_runs_svg(runs: Option<Arc<Handle>>, options: Option<Arc<Handle>>, is_waiting: bool) -> Result<Option<String>> {
+    let holds = Holds::new(&[(&runs, "QraceHistogramRuns"), (&options, "QraceHistogramOptions")], is_waiting)?;
+    let runs_native = holds.get_pointer(&runs);
+    let options_native = holds.get_pointer(&options);
+    let mut svg_native: *mut c_char = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::qrace_draw_histogram_of_runs_svg(runs_native, options_native, &mut svg_native) };
+    check(status)?;
+    // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
+    let svg_read = unsafe { take_text(svg_native) };
+    Ok(svg_read)
+}
+
 #[napi(js_name = "qraceDrawHistogramSvg")]
 pub fn qrace_draw_histogram_svg(counts: Option<&NativeHandle>, options: Option<&NativeHandle>) -> Result<Option<String>> {
     let counts = share(counts);
@@ -2509,6 +2535,22 @@ fn call_qrace_histogram_options_set_scale(options: Option<Arc<Handle>>, scale: f
     Ok(())
 }
 
+#[napi(js_name = "qraceHistogramOptionsSetShouldShowProbabilities")]
+pub fn qrace_histogram_options_set_should_show_probabilities(options: Option<&NativeHandle>, should_show_probabilities: bool) -> Result<()> {
+    let options = share(options);
+    call_qrace_histogram_options_set_should_show_probabilities(options, should_show_probabilities, false)
+}
+
+fn call_qrace_histogram_options_set_should_show_probabilities(options: Option<Arc<Handle>>, should_show_probabilities: bool, is_waiting: bool) -> Result<()> {
+    let holds = Holds::new(&[(&options, "QraceHistogramOptions")], is_waiting)?;
+    let options_native = holds.get_pointer(&options);
+    let should_show_probabilities_native = should_show_probabilities;
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::qrace_histogram_options_set_should_show_probabilities(options_native, should_show_probabilities_native) };
+    check(status)?;
+    Ok(())
+}
+
 #[napi(js_name = "qraceHistogramOptionsSetTheme")]
 pub fn qrace_histogram_options_set_theme(options: Option<&NativeHandle>, theme: f64) -> Result<()> {
     let options = share(options);
@@ -2523,6 +2565,39 @@ fn call_qrace_histogram_options_set_theme(options: Option<Arc<Handle>>, theme: f
     let status = unsafe { library::qrace_histogram_options_set_theme(options_native, theme_native) };
     check(status)?;
     Ok(())
+}
+
+#[napi(js_name = "qraceHistogramRunsAdd")]
+pub fn qrace_histogram_runs_add(runs: Option<&NativeHandle>, name: Option<String>, counts: Option<&NativeHandle>) -> Result<()> {
+    let runs = share(runs);
+    let counts = share(counts);
+    call_qrace_histogram_runs_add(runs, name, counts, false)
+}
+
+fn call_qrace_histogram_runs_add(runs: Option<Arc<Handle>>, name: Option<String>, counts: Option<Arc<Handle>>, is_waiting: bool) -> Result<()> {
+    let arena = &mut Arena::default();
+    let holds = Holds::new(&[(&runs, "QraceHistogramRuns"), (&counts, "QraceCounts")], is_waiting)?;
+    let runs_native = holds.get_pointer(&runs);
+    let name_native = arena.text(&name)?;
+    let counts_native = holds.get_pointer(&counts);
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::qrace_histogram_runs_add(runs_native, name_native, counts_native) };
+    check(status)?;
+    Ok(())
+}
+
+#[napi(js_name = "qraceHistogramRunsNew")]
+pub fn qrace_histogram_runs_new() -> Result<NativeHandle> {
+    call_qrace_histogram_runs_new()
+}
+
+fn call_qrace_histogram_runs_new() -> Result<NativeHandle> {
+    let mut runs_native: *mut c_void = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::qrace_histogram_runs_new(&mut runs_native) };
+    check(status)?;
+    let runs_read = make_handle(runs_native, library::qrace_histogram_runs_free, "QraceHistogramRuns", false, None);
+    Ok(runs_read)
 }
 
 #[napi(js_name = "qraceInstructionsGetClbits")]
@@ -4878,6 +4953,22 @@ fn call_qrace_svg_options_set_theme(options: Option<Arc<Handle>>, theme: f64, is
     let theme_native = check_enum("QraceTheme", &QRACE_THEME_VALUES, theme)?;
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::qrace_svg_options_set_theme(options_native, theme_native) };
+    check(status)?;
+    Ok(())
+}
+
+#[napi(js_name = "qraceSvgOptionsSetWidth")]
+pub fn qrace_svg_options_set_width(options: Option<&NativeHandle>, width: f64) -> Result<()> {
+    let options = share(options);
+    call_qrace_svg_options_set_width(options, width, false)
+}
+
+fn call_qrace_svg_options_set_width(options: Option<Arc<Handle>>, width: f64, is_waiting: bool) -> Result<()> {
+    let holds = Holds::new(&[(&options, "QraceSvgOptions")], is_waiting)?;
+    let options_native = holds.get_pointer(&options);
+    let width_native = width;
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::qrace_svg_options_set_width(options_native, width_native) };
     check(status)?;
     Ok(())
 }

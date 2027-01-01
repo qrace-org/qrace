@@ -337,7 +337,12 @@ String _drawAs(QuantumCircuit circuit, Json drawing) {
   final fold = drawing['fold'] as int?;
   return switch (drawing['output']) {
     'text' => circuit.draw(fold: fold),
-    'svg' => circuit.drawSvg(fold: fold, scale: _readScale(drawing), theme: _readTheme(drawing)),
+    'svg' => circuit.drawSvg(
+      fold: fold,
+      width: (drawing['width'] as num?)?.toDouble(),
+      scale: _readScale(drawing),
+      theme: _readTheme(drawing),
+    ),
     'latex' => circuit.drawLatex(fold: fold),
     final output => throw StateError("a circuit is not drawn as '$output'"),
   };
@@ -387,7 +392,12 @@ Json _describeCounts(Map<String, int> counts, Json testCase) {
   final histogram = testCase['histogram'] as Json? ?? {};
   final outcome = <String, Object?>{
     'counts': _writePairs(counts),
-    'histogram': drawHistogramSvg(counts, scale: _readScale(histogram), theme: _readTheme(histogram)),
+    'histogram': drawHistogramSvg(
+      counts,
+      scale: _readScale(histogram),
+      theme: _readTheme(histogram),
+      shouldShowProbabilities: histogram['should_show_probabilities'] as bool? ?? false,
+    ),
   };
   if (testCase['observable'] != null) {
     final observable = _makeObservable(testCase['observable']);

@@ -12,10 +12,11 @@
 
 //! The mark of each symbol of a circuit: how wide it is, and how it is drawn on its wires.
 
+use crate::diagram::svg::palette::GateColours;
 use crate::diagram::svg::picture::{
     Anchor, Lettering, Picture, Stroke, get_text_width, write_number,
 };
-use crate::diagram::symbols::{Symbol, get_runs, is_target_mark};
+use crate::diagram::symbols::{GateKind, Symbol, get_runs, is_target_mark};
 use crate::diagram::wires::Clbit;
 
 pub(crate) const FONT_SIZE: f64 = 14.0;
@@ -65,17 +66,20 @@ pub(crate) fn paint_symbol(picture: &mut Picture, symbol: &Symbol, x: f64, ys: &
     match symbol {
         Symbol::Gate {
             label,
+            kind,
             controls,
             open_controls,
             target,
         } => {
+            let colours = picture.palette.get_gate_colours(*kind);
+            let stroke = get_tie_stroke(colours);
             let tied = [controls.as_slice(), open_controls, &[*target]].concat();
-            paint_tie(picture, x, &tied, ys);
-            paint_controls(picture, x, controls, open_controls, ys);
+            paint_tie(picture, x, &tied, ys, stroke);
+            paint_controls(picture, x, controls, open_controls, ys, stroke);
             if is_target_mark(symbol) {
-                paint_target(picture, x, ys[*target]);
+                paint_target(picture, x, ys[*target], stroke);
             } else {
-                paint_gate_box(picture, x, ys[*target], label);
+                paint_gate_box(picture, x, ys[*target], label, colours);
             }
         }
         Symbol::Swap {
@@ -83,11 +87,12 @@ pub(crate) fn paint_symbol(picture: &mut Picture, symbol: &Symbol, x: f64, ys: &
             open_controls,
             targets,
         } => {
+            let stroke = get_tie_stroke(picture.palette.get_gate_colours(GateKind::Pauli));
             let tied = [controls.as_slice(), open_controls, targets].concat();
-            paint_tie(picture, x, &tied, ys);
-            paint_controls(picture, x, controls, open_controls, ys);
+            paint_tie(picture, x, &tied, ys, stroke);
+            paint_controls(picture, x, controls, open_controls, ys, stroke);
             for target in targets {
-                paint_cross(picture, x, ys[*target]);
+                paint_cross(picture, x, ys[*target], stroke);
             }
         }
         Symbol::Measure { qubit, clbit } => {
@@ -117,7 +122,7 @@ fn get_box_width(label: &str) -> f64 {
 
 /// Draws the line that ties the wires of one symbol, from its topmost to its lowest. What is
 /// drawn on each of them afterwards covers it there.
-fn paint_tie(picture: &mut Picture, x: f64, wires: &[usize], ys: &[f64]) {
+fn paint_tie(picture: &mut Picture, x: f64, wires: &[usize], ys: &[f64], stroke: Stroke) {
     let mut top = f64::INFINITY;
     let mut bottom = f64::NEG_INFINITY;
     for wire in wires {
@@ -125,7 +130,7 @@ fn paint_tie(picture: &mut Picture, x: f64, wires: &[usize], ys: &[f64]) {
         bottom = bottom.max(ys[*wire]);
     }
     if top < bottom {
-        picture.add_line(x, top, x, bottom, get_tie_stroke(picture));
+        picture.add_line(x, top, x, bottom, stroke);
     }
 }
 
@@ -136,8 +141,8 @@ fn paint_controls(
     controls: &[usize],
     open_controls: &[usize],
     ys: &[f64],
+    stroke: Stroke,
 ) {
-    let stroke = get_tie_stroke(picture);
     let surface = picture.palette.surface;
     for control in controls {
         picture.add_circle(x, ys[*control], CONTROL_RADIUS, stroke.colour, stroke);
@@ -148,26 +153,18 @@ fn paint_controls(
 }
 
 /// Draws ⊕: a ring with the wire across it and the tie down it.
-fn paint_target(picture: &mut Picture, x: f64, y: f64) {
-    let stroke = get_tie_stroke(picture);
+fn paint_target(picture: &mut Picture, x: f64, y: f64, stroke: Stroke) {
     picture.add_circle(x, y, TARGET_RADIUS, picture.palette.surface, stroke);
     picture.add_line(x - TARGET_RADIUS, y, x + TARGET_RADIUS, y, stroke);
     picture.add_line(x, y - TARGET_RADIUS, x, y + TARGET_RADIUS, stroke);
 }
 
-fn paint_gate_box(picture: &mut Picture, x: f64, y: f64, label: &str) {
+fn paint_gate_box(picture: &mut Picture, x: f64, y: f64, label: &str, colours: GateColours) {
     let edge = Stroke {
-        colour: picture.palette.accent,
+        colour: colours.edge,
         width: LINE_WIDTH,
     };
-    paint_box(
-        picture,
-        x,
-        y,
-        get_box_width(label),
-        picture.palette.gate_fill,
-        edge,
-    );
+    paint_box(picture, x, y, get_box_width(label), colours.fill, edge);
     paint_label(picture, x, y, label);
 }
 
@@ -177,8 +174,7 @@ fn paint_reset(picture: &mut Picture, x: f64, y: f64) {
 }
 
 /// Draws the two strokes of the cross of a swap.
-fn paint_cross(picture: &mut Picture, x: f64, y: f64) {
-    let stroke = get_tie_stroke(picture);
+fn paint_cross(picture: &mut Picture, x: f64, y: f64, stroke: Stroke) {
     let reach = CROSS_REACH;
     picture.add_line(x - reach, y - reach, x + reach, y + reach, stroke);
     picture.add_line(x - reach, y + reach, x + reach, y - reach, stroke);
@@ -307,9 +303,9 @@ fn get_quiet_stroke(picture: &Picture) -> Stroke {
     }
 }
 
-fn get_tie_stroke(picture: &Picture) -> Stroke {
+fn get_tie_stroke(colours: GateColours) -> Stroke {
     Stroke {
-        colour: picture.palette.accent,
+        colour: colours.edge,
         width: TIE_WIDTH,
     }
 }

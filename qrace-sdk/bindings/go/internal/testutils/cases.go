@@ -95,10 +95,12 @@ type Combination struct {
 
 // Drawing is how a circuit, or its counts, are drawn.
 type Drawing struct {
-	Output string
-	Fold   int
-	Scale  float64
-	Theme  string
+	Output                  string
+	Fold                    int
+	Width                   float64
+	Scale                   float64
+	Theme                   string
+	ShouldShowProbabilities bool `json:"should_show_probabilities"`
 }
 
 // Run is how a circuit is simulated.

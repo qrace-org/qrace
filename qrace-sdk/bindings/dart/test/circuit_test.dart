@@ -180,6 +180,17 @@ Future<void> main() async {
     expect(svg.startsWith('<svg '));
     expectSame(_getWidth(drawHistogramSvg({'00': 60, '11': 40}, scale: 2)), 2 * _getWidth(svg));
   });
+
+  await test('Runs are drawn side by side', () {
+    final runs = {
+      'ideal': {'00': 60, '11': 40},
+      'noisy': {'00': 50, '01': 20, '11': 30},
+    };
+
+    final svg = drawHistogramOfRunsSvg(runs, shouldShowProbabilities: true);
+
+    expect(svg.contains('<title>noisy, 01: 0.200</title>'));
+  });
 }
 
 double _getWidth(String svg) => double.parse(RegExp('width="([0-9.]+)"').firstMatch(svg)![1]!);

@@ -132,22 +132,32 @@ What is in each column is what the text drawing has in it: the two are laid out 
 | A grey box with a dial | A measurement. The double line goes down to the register and ends in an arrow, and the number under it is the bit |
 | A grey box, <code>&#124;0⟩</code> | A reset |
 | A dashed line down the qubits | A barrier |
-| A box, `Delay(100ns)` | A delay, on each qubit it is on |
+| A grey box, `Delay(100ns)` | A delay, on each qubit it is on |
 | Grey boxes, `If c[0]`, `Else` and `End` | An `if` on what is measured. A dot is on each register it reads |
 | `global phase: π/4` | A phase of the whole circuit, above the drawing |
 
 Angles, conditions, and gates under modifiers, are written as in the text drawing.
+
+The colour of a gate says its kind, which its label says too:
+
+| Colour | Gates |
+|---|---|
+| Red | `h` |
+| Blue | `x`, `y`, `z`, `id`, and a swap |
+| Green | Turns about the z axis: `s`, `sdg`, `t`, `tdg`, `p`, `rz` |
+| Orange | Any other, as `sx`, `rx`, `ry` and `U` |
 
 ### Options
 
 | Field | Default | |
 |---|---|---|
 | `fold` | `Some(25)` | The most columns of the circuit a row has. `None` for one row as long as the circuit |
+| `width` | `None` | The most units a row is wide, before the drawing is scaled. A row has one column at least. `None` for rows as wide as their columns |
 | `scale` | `1.0` | How many times its own size the drawing is shown at |
 | `theme` | `Theme::Light` | `Theme::Light` for dark lines on white, `Theme::Dark` for light lines on near black |
 
-A circuit of more columns than the fold goes on in a row below, as the text drawing goes on below. Each wire of
-a row that goes on ends with `»`, and each wire of the row that follows starts with `«`.
+A circuit of more columns than the fold, or wider than the `width`, goes on in a row below, as the text drawing does. Each
+wire of a row that goes on ends with `»`, and each wire of the row that follows starts with `«`.
 
 {{#include ../../../crates/interface/rust/tests/diagram/snapshots/folded.svg}}
 
@@ -235,6 +245,22 @@ with its axis and no bar.
 |---|---|---|
 | `scale` | `1.0` | How many times its own size the chart is shown at |
 | `theme` | `Theme::Light` | `Theme::Light` for a white chart, `Theme::Dark` for one of near black |
+| `should_show_probabilities` | `false` | Whether a bar is as high as the part of the shots that had its key, and not as their count |
+
+### Several runs
+
+`draw_histogram_of_runs_svg` draws 1 to 4 runs in one chart, to compare them. Each key has a bar of each run, in the
+colour that the name of the run has above the chart. Runs of different numbers of shots compare by their probabilities:
+
+```rust
+use qrace::{HistogramOptions, draw_histogram_of_runs_svg};
+
+let mut options = HistogramOptions::default();
+options.should_show_probabilities = true;
+let svg = draw_histogram_of_runs_svg(&[("ideal", &ideal.counts), ("noisy", &noisy.counts)], &options)?;
+```
+
+{{#include ../../../crates/interface/rust/tests/diagram/snapshots/histogram_of_runs.svg}}
 
 ### Many keys
 
@@ -256,6 +282,6 @@ The file is as that of a circuit: one `<svg>` element that needs nothing else.
 - A register of bits is always drawn as one line.
 - A gate the program defines is drawn as the gates it is made of.
 - A barrier on qubits that are not neighbours leaves the qubits between them free.
-- The SVG drawing has one colour for every gate, writes a name as `q_0` and not with its number set low, and
-  draws `cz` as a `Z` with a control.
-- A histogram has counts and not probabilities, of one run, and is as wide as its keys need.
+- The SVG drawing has a colour for each kind of gate and not for each gate, writes a name as `q_0` and not with its
+  number set low, and draws `cz` as a `Z` with a control.
+- A histogram is as wide as its keys need, and has the values in the order of their bits.

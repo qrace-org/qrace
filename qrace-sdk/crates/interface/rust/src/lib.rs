@@ -53,7 +53,8 @@ pub use algorithms::{
 };
 pub use circuit::{QuantumCircuit, convert_qasm2, format_qasm};
 pub use diagram::{
-    DrawOptions, HistogramOptions, LatexOptions, SvgOptions, Theme, draw_histogram_svg,
+    DrawOptions, HistogramOptions, LatexOptions, SvgOptions, Theme, draw_histogram_of_runs_svg,
+    draw_histogram_svg,
 };
 pub use evaluator::Register;
 pub use num_complex::Complex64;

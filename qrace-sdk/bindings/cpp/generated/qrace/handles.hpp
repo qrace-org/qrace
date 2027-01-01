@@ -106,6 +106,15 @@ struct FreeHistogramOptions {
 /// How counts are drawn as SVG. Each option is set by a function of its own.
 using HistogramOptions = std::unique_ptr<::QraceHistogramOptions, FreeHistogramOptions>;
 
+struct FreeHistogramRuns {
+    void operator()(::QraceHistogramRuns* pointer) const {
+        ::qrace_histogram_runs_free(pointer);
+    }
+};
+
+/// What several runs counted, each with its name, to be drawn in one chart.
+using HistogramRuns = std::unique_ptr<::QraceHistogramRuns, FreeHistogramRuns>;
+
 struct FreeInstructions {
     void operator()(::QraceInstructions* pointer) const {
         ::qrace_instructions_free(pointer);

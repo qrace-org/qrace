@@ -61,7 +61,7 @@ A circuit. What it has, and what its methods do:
     \code{clbits} it reads and the \code{values} of them that it holds for, an \code{if_block} and an
     \code{else_block}.}
   \item{\code{to_qasm()}}{Its OpenQASM 3 program.}
-  \item{\code{draw(output, fold, scale, theme)}}{A drawing: \code{"text"}, \code{"svg"} or \code{"latex"}.}
+  \item{\code{draw(output, fold, width, scale, theme)}}{A drawing: \code{"text"}, \code{"svg"} or \code{"latex"}.}
 }
 }
 \examples{

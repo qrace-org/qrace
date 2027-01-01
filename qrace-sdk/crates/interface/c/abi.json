@@ -680,6 +680,12 @@
       "is_shared": false
     },
     {
+      "name": "QraceHistogramRuns",
+      "docs": "What several runs counted, each with its name, to be drawn in one chart.",
+      "free": "qrace_histogram_runs_free",
+      "is_shared": false
+    },
+    {
       "name": "QraceInstructions",
       "docs": "The instructions of a circuit, or of one side of an `if`, in the order they are done.",
       "free": "qrace_instructions_free",
@@ -1390,6 +1396,33 @@
       ]
     },
     {
+      "name": "qrace_draw_histogram_of_runs_svg",
+      "docs": "Draws what 1 to 4 runs counted as one such chart, to compare them: each key has a bar of each\nrun side by side, in the colour that the name of the run has above the chart.\n\n`options` is null, or how to draw it. On success `*svg` is text to free with\n`qrace_free_string`; on failure it is null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "runs",
+          "type": {
+            "handle": "QraceHistogramRuns"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "options",
+          "type": {
+            "handle": "QraceHistogramOptions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "svg",
+          "type": "owned_text",
+          "pass": "out"
+        }
+      ]
+    },
+    {
       "name": "qrace_draw_histogram_svg",
       "docs": "Draws counts as the text of an SVG file: a bar for each key in the order of the keys, as\nhigh as its count. It is one `<svg>` element that needs no other file.\n\n`options` is null, or how to draw it. On success `*svg` is text to free with\n`qrace_free_string`; on failure it is null.",
       "is_long": false,
@@ -2040,6 +2073,26 @@
       ]
     },
     {
+      "name": "qrace_histogram_options_set_should_show_probabilities",
+      "docs": "Sets whether a bar is as high as the part of the shots that had its key, and not as their\ncount.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "QraceHistogramOptions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "should_show_probabilities",
+          "type": "bool",
+          "pass": "value"
+        }
+      ]
+    },
+    {
       "name": "qrace_histogram_options_set_theme",
       "docs": "Sets whether the chart is for a light page or a dark one.",
       "is_long": false,
@@ -2058,6 +2111,63 @@
             "enum": "QraceTheme"
           },
           "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "qrace_histogram_runs_add",
+      "docs": "Adds a copy of what a run counted to the end of the list, with the name it has in the chart.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "runs",
+          "type": {
+            "handle": "QraceHistogramRuns"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "counts",
+          "type": {
+            "handle": "QraceCounts"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "qrace_histogram_runs_free",
+      "docs": "Frees a list of runs, and not the counts it was given. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "runs",
+          "type": {
+            "handle": "QraceHistogramRuns"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "qrace_histogram_runs_new",
+      "docs": "Makes a list of runs, empty, to be drawn in one chart.\n\nOn success `*runs` is a handle to free with `qrace_histogram_runs_free`; on failure it is null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "runs",
+          "type": {
+            "handle": "QraceHistogramRuns"
+          },
+          "pass": "out"
         }
       ]
     },
@@ -5515,6 +5625,26 @@
           "type": {
             "enum": "QraceTheme"
           },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "qrace_svg_options_set_width",
+      "docs": "Sets the most units a row is wide, before the drawing is scaled: a longer one goes on in a row\nbelow, as it does after the columns of the fold. A row has one column at least. A width that is\nnot above 0, or is no finite number, is refused.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "QraceSvgOptions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "width",
+          "type": "f64",
           "pass": "value"
         }
       ]

@@ -14,7 +14,7 @@
 
 use std::collections::BTreeMap;
 
-use qrace::{HistogramOptions, Theme, draw_histogram_svg};
+use qrace::{ErrorKind, HistogramOptions, Theme, draw_histogram_of_runs_svg, draw_histogram_svg};
 
 use crate::utils::snapshots::assert_matches_snapshot;
 use crate::utils::xml::{Element, get_texts, read_drawing};
@@ -65,6 +65,80 @@ fn counts_are_drawn_as_a_bar_for_each_key_with_its_count_above_it() {
         "498", "12", "0", "9", "505", "000", "001", "011", "110", "111",
     ] {
         assert!(texts.contains(&text), "{text} in {texts:?}");
+    }
+}
+
+#[test]
+fn a_bar_is_as_high_as_its_probability_if_asked() {
+    let options = HistogramOptions {
+        should_show_probabilities: true,
+        ..HistogramOptions::default()
+    };
+
+    let svg = draw_histogram_svg(
+        &get_counts(&[("00", 300), ("01", 1), ("11", 699)]),
+        &options,
+    );
+    let none = read_drawing(&draw_histogram_svg(&get_counts(&[("0", 0)]), &options));
+
+    let elements = read_drawing(&svg);
+    let titles = get_texts(&elements, "title");
+    assert_eq!(titles, ["00: 0.300", "01: 0.001", "11: 0.699"]);
+    let texts = get_texts(&elements, "text");
+    assert_eq!(texts[..4], ["0", "0.2", "0.4", "0.6"]);
+    assert!(get_texts(&none, "title").is_empty());
+}
+
+#[test]
+fn several_runs_have_a_bar_each_for_every_key_that_one_of_them_has() {
+    let ideal = get_counts(&[("00", 512), ("11", 488)]);
+    let noisy = get_counts(&[("00", 231), ("01", 14), ("10", 19), ("11", 236)]);
+    let options = HistogramOptions {
+        should_show_probabilities: true,
+        ..HistogramOptions::default()
+    };
+
+    let svg = draw_histogram_of_runs_svg(&[("ideal", &ideal), ("noisy", &noisy)], &options);
+
+    let svg = svg.expect("a chart of two runs");
+    assert_matches_snapshot("histogram_of_runs.svg", &svg);
+    let elements = read_drawing(&svg);
+    let titles = get_texts(&elements, "title");
+    let expected = [
+        "ideal, 00: 0.512",
+        "ideal, 11: 0.488",
+        "noisy, 00: 0.462",
+        "noisy, 01: 0.028",
+        "noisy, 10: 0.038",
+        "noisy, 11: 0.472",
+    ];
+    assert_eq!(titles, expected);
+    let texts = get_texts(&elements, "text");
+    assert_eq!(texts[..2], ["ideal", "noisy"]);
+}
+
+#[test]
+fn one_named_run_is_drawn_as_its_counts_alone_are() {
+    let counts = get_counts(&[("00", 503), ("11", 497)]);
+
+    let svg = draw_histogram_of_runs_svg(&[("ideal", &counts)], &HistogramOptions::default());
+
+    assert_eq!(svg, Ok(draw_default(&counts)));
+}
+
+#[test]
+fn a_chart_of_no_run_or_of_more_than_it_has_colours_for_is_refused() {
+    let counts = get_counts(&[("0", 1)]);
+
+    for run_count in [0, 5] {
+        let runs = vec![("run", &counts); run_count];
+        let refusal = draw_histogram_of_runs_svg(&runs, &HistogramOptions::default()).unwrap_err();
+
+        assert_eq!(refusal.kind, ErrorKind::InvalidInput);
+        assert_eq!(
+            refusal.message,
+            format!("a histogram is of 1 to 4 runs, and is given {run_count}")
+        );
     }
 }
 

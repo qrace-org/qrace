@@ -176,6 +176,10 @@ test = "counts are drawn as SVG"
 named = { r = "counts are drawn as SVG those of a table too" }
 
 [[qrace-sdk]]
+does = "Compare several runs in one histogram"
+test = "runs are drawn side by side"
+
+[[qrace-sdk]]
 does = "Simulate a circuit, with the same counts for the same seed"
 test = "a Bell pair is measured alike and a seed gives the same counts again"
 

@@ -33,7 +33,12 @@ from qrace.algorithms import (
 )
 from qrace.booking import Booking, BookingRules
 from qrace.circuit import QuantumCircuit, Register
-from qrace.counts import draw_histogram_svg, get_counts_of_shots, get_expectation_value_of_counts
+from qrace.counts import (
+    draw_histogram_of_runs_svg,
+    draw_histogram_svg,
+    get_counts_of_shots,
+    get_expectation_value_of_counts,
+)
 from qrace.errors import ErrorKind, QraceError
 from qrace.instructions import Condition, Instruction
 from qrace.observable import SparsePauliOp
@@ -96,6 +101,7 @@ __all__ = [
     "__version__",
     "adder",
     "convert_qasm2",
+    "draw_histogram_of_runs_svg",
     "draw_histogram_svg",
     "efficient_su2",
     "estimate_expectation_value",

@@ -84,6 +84,7 @@ fn paint_symbol(canvas: &mut Canvas, symbol: &Symbol, left: usize, wires: &Wires
             controls,
             open_controls,
             target,
+            ..
         } => {
             let row = get_row(*target);
             paint_box(canvas, (row, row), left, &format!(" {label} "));

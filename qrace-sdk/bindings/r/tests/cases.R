@@ -39,7 +39,7 @@ KNOWN_FIELDS <- list(
   calls = CALL_FIELDS,
   calls_on_copy = CALL_FIELDS,
   combinations = c("method", "qasm", "qubits", "clbits", "num_ctrl_qubits", "exponent"),
-  drawings = c("output", "fold", "scale", "theme"),
+  drawings = c("output", "fold", "width", "scale", "theme"),
   run = c("shots", "seed", "max_qubits", "noise"),
   noise = c(
     "bit_flip", "phase_flip", "depolarizing", "depolarizing_two_qubit", "readout_0_as_1", "readout_1_as_0",
@@ -50,7 +50,7 @@ KNOWN_FIELDS <- list(
     "num_qubits", "coupling_map", "basis_gates", "device_config", "optimization_level", "initial_layout",
     "should_reset_qubits"
   ),
-  histogram = c("scale", "theme")
+  histogram = c("scale", "theme", "should_show_probabilities")
 )
 
 find_unknown_fields <- function(value, part = "case") {

@@ -344,6 +344,23 @@ public final class QraceApi {
     }
 
     /**
+     * Draws what 1 to 4 runs counted as one such chart, to compare them: each key has a bar of each
+     * run side by side, in the colour that the name of the run has above the chart.
+     *
+     * `options` is null, or how to draw it. On success `*svg` is text to free with
+     * `qrace_free_string`; on failure it is null.
+     */
+    public static String drawHistogramOfRunsSvg(QraceHistogramRuns runs, QraceHistogramOptions options) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(runs, options)) {
+            MemorySegment runsNative = uses.getPointer(runs);
+            MemorySegment optionsNative = uses.getPointer(options);
+            MemorySegment svgNative = arena.allocate(8L, 8L);
+            check(Native.qrace_draw_histogram_of_runs_svg(runsNative, optionsNative, svgNative));
+            return takeText(svgNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
      * Draws counts as the text of an SVG file: a bar for each key in the order of the keys, as
      * high as its count. It is one `&lt;svg&gt;` element that needs no other file.
      *
@@ -726,12 +743,47 @@ public final class QraceApi {
     }
 
     /**
+     * Sets whether a bar is as high as the part of the shots that had its key, and not as their
+     * count.
+     */
+    public static void histogramOptionsSetShouldShowProbabilities(QraceHistogramOptions options, boolean shouldShowProbabilities) {
+        try (Memory.Uses uses = new Memory.Uses(options)) {
+            MemorySegment optionsNative = uses.getPointer(options);
+            check(Native.qrace_histogram_options_set_should_show_probabilities(optionsNative, shouldShowProbabilities));
+        }
+    }
+
+    /**
      * Sets whether the chart is for a light page or a dark one.
      */
     public static void histogramOptionsSetTheme(QraceHistogramOptions options, QraceTheme theme) {
         try (Memory.Uses uses = new Memory.Uses(options)) {
             MemorySegment optionsNative = uses.getPointer(options);
             check(Native.qrace_histogram_options_set_theme(optionsNative, theme.value));
+        }
+    }
+
+    /**
+     * Adds a copy of what a run counted to the end of the list, with the name it has in the chart.
+     */
+    public static void histogramRunsAdd(QraceHistogramRuns runs, String name, QraceCounts counts) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(runs, counts)) {
+            MemorySegment runsNative = uses.getPointer(runs);
+            MemorySegment countsNative = uses.getPointer(counts);
+            check(Native.qrace_histogram_runs_add(runsNative, Memory.text(arena, name), countsNative));
+        }
+    }
+
+    /**
+     * Makes a list of runs, empty, to be drawn in one chart.
+     *
+     * On success `*runs` is a handle to free with `qrace_histogram_runs_free`; on failure it is null.
+     */
+    public static QraceHistogramRuns histogramRunsNew() {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment runsNative = arena.allocate(8L, 8L);
+            check(Native.qrace_histogram_runs_new(runsNative));
+            return new QraceHistogramRuns(runsNative.get(ADDRESS, 0));
         }
     }
 
@@ -2629,6 +2681,18 @@ public final class QraceApi {
         try (Memory.Uses uses = new Memory.Uses(options)) {
             MemorySegment optionsNative = uses.getPointer(options);
             check(Native.qrace_svg_options_set_theme(optionsNative, theme.value));
+        }
+    }
+
+    /**
+     * Sets the most units a row is wide, before the drawing is scaled: a longer one goes on in a row
+     * below, as it does after the columns of the fold. A row has one column at least. A width that is
+     * not above 0, or is no finite number, is refused.
+     */
+    public static void svgOptionsSetWidth(QraceSvgOptions options, double width) {
+        try (Memory.Uses uses = new Memory.Uses(options)) {
+            MemorySegment optionsNative = uses.getPointer(options);
+            check(Native.qrace_svg_options_set_width(optionsNative, width));
         }
     }
 

@@ -101,7 +101,8 @@ Where qrace departs:
   its hardware qubits first. Registers are added by `add_quantum_register` and `add_classical_register` in
   Rust, which has one function a name.
 - **A kind of drawing is a function**: `draw` for text, `draw_svg` for SVG, `draw_latex` for LaTeX and
-  `draw_histogram_svg` for counts, where Qiskit's `draw` takes an `output` and its histogram is `plot_histogram`. In
+  `draw_histogram_svg` for counts, where Qiskit's `draw` takes an `output` and its histogram is `plot_histogram`, which
+  takes several runs too: those have `draw_histogram_of_runs_svg`, with a name for each. In
   JavaScript `draw` takes an `output` too: `'text'`, `'svg'` or `'latex'`. In C# they are the methods `Draw`,
   `DrawSvg` and `DrawLatex` of a circuit, and in Java `draw`, `drawSvg` and `drawLatex`. In C++ they
   are methods named as in Rust, in Swift `draw`, `drawSVG` and `drawLaTeX`, in Dart as in Java, and in Go `Draw`,

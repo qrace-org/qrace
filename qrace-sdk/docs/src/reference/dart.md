@@ -68,7 +68,7 @@ The program above is `bindings/dart/example/bell.dart`.
 | `copy()`, `depth()`, `size()`, `toQasm()` | |
 | `countOps()` | A map of names and numbers |
 | `instructions()` | [What the circuit does](evaluation.md#instructions), each gate, measurement and wait: its `name`, `params`, `qubits` and `clbits`, and for an `if_else` a `condition`, an `ifBlock` and an `elseBlock` |
-| `draw(fold: 100)`, `drawSvg(fold: 25, scale: 2, theme: Theme.dark)`, `drawLatex(fold: 25)` | The circuit as [text, SVG or LaTeX](drawing.md). A `fold` of -1 is none. `print(circuit)` draws it as text |
+| `draw(fold: 100)`, `drawSvg(fold: 25, width: 600, scale: 2, theme: Theme.dark)`, `drawLatex(fold: 25)` | The circuit as [text, SVG or LaTeX](drawing.md). A `fold` of -1 is none. `print(circuit)` draws it as text |
 
 What adds to a circuit gives nothing back: a cascade, `..`, adds one thing after another.
 
@@ -100,8 +100,9 @@ Future<void> main() async {
 | `noise` | A [noise model](simulator.md#noise): `bitFlip`, `phaseFlip`, `depolarizing`, `depolarizingTwoQubit`, `depolarizingPair`, `readout0As1`, `readout1As0`, `relaxation`, `local` |
 | `noise.local` | The [noise of some gates or qubits](simulator.md#noise-of-some-gates-or-qubits): a list of `LocalNoise(noise, gate: 'cx', qubits: [0, 1])` |
 
-Counts are a map, in the order of their keys. `drawHistogramSvg(counts, scale: 1, theme: Theme.light)` draws them as
-an SVG chart: those of a simulation, or any map of the same shape.
+Counts are a map, in the order of their keys. `drawHistogramSvg(counts, scale: 1, theme: Theme.light,
+shouldShowProbabilities: false)` draws them as an [SVG chart](drawing.md#a-histogram-of-counts): those of a simulation, or any map of
+the same shape. `drawHistogramOfRunsSvg({'ideal': ideal, 'noisy': noisy})` compares up to 4 runs, with the same options.
 
 `simulate`, `getStatevector`, `getExpectationValue`, `estimateExpectationValue`, `getGradient` and `transpile` may take
 long. Each gives a future and runs in an isolate of its own, so that other events go on meanwhile. It works on the

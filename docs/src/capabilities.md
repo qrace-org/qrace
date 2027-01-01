@@ -13,6 +13,7 @@ Each of the ten languages does all of the following, and a test in each language
 - Draw a circuit as SVG
 - Draw a circuit as LaTeX
 - Draw counts as a histogram
+- Compare several runs in one histogram
 - Simulate a circuit, with the same counts for the same seed
 - Simulate noise on chosen gates and qubits
 - Compute a circuit's state

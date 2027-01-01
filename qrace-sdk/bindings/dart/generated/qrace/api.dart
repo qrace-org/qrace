@@ -480,6 +480,30 @@ String? _draw(int circuitAddress, int optionsAddress) {
   }
 }
 
+/// Draws what 1 to 4 runs counted as one such chart, to compare them: each key has a bar of each
+/// run side by side, in the colour that the name of the run has above the chart.
+///
+/// `options` is null, or how to draw it. On success `*svg` is text to free with
+/// `qrace_free_string`; on failure it is null.
+String? drawHistogramOfRunsSvg(HistogramRuns? runs, HistogramOptions? options) {
+  final runsAddress = getAddress(runs);
+  final optionsAddress = getAddress(options);
+  return runNow([runs, options], () => _drawHistogramOfRunsSvg(runsAddress, optionsAddress));
+}
+
+String? _drawHistogramOfRunsSvg(int runsAddress, int optionsAddress) {
+  final arena = Arena();
+  try {
+    final runsNative = Pointer<Void>.fromAddress(runsAddress);
+    final optionsNative = Pointer<Void>.fromAddress(optionsAddress);
+    final svgNative = arena<Pointer<Char>>();
+    check(native.drawHistogramOfRunsSvg(runsNative, optionsNative, svgNative));
+    return takeText(svgNative.value);
+  } finally {
+    arena.freeAll();
+  }
+}
+
 /// Draws counts as the text of an SVG file: a bar for each key in the order of the keys, as
 /// high as its count. It is one `<svg>` element that needs no other file.
 ///
@@ -979,6 +1003,19 @@ void _histogramOptionsSetScale(int optionsAddress, double scale) {
   check(native.histogramOptionsSetScale(optionsNative, scaleNative));
 }
 
+/// Sets whether a bar is as high as the part of the shots that had its key, and not as their
+/// count.
+void histogramOptionsSetShouldShowProbabilities(HistogramOptions? options, bool shouldShowProbabilities) {
+  final optionsAddress = getAddress(options);
+  return runNow([options], () => _histogramOptionsSetShouldShowProbabilities(optionsAddress, shouldShowProbabilities));
+}
+
+void _histogramOptionsSetShouldShowProbabilities(int optionsAddress, bool shouldShowProbabilities) {
+  final optionsNative = Pointer<Void>.fromAddress(optionsAddress);
+  final shouldShowProbabilitiesNative = shouldShowProbabilities;
+  check(native.histogramOptionsSetShouldShowProbabilities(optionsNative, shouldShowProbabilitiesNative));
+}
+
 /// Sets whether the chart is for a light page or a dark one.
 void histogramOptionsSetTheme(HistogramOptions? options, Theme theme) {
   final optionsAddress = getAddress(options);
@@ -989,6 +1026,43 @@ void _histogramOptionsSetTheme(int optionsAddress, Theme theme) {
   final optionsNative = Pointer<Void>.fromAddress(optionsAddress);
   final themeNative = theme.value;
   check(native.histogramOptionsSetTheme(optionsNative, themeNative));
+}
+
+/// Adds a copy of what a run counted to the end of the list, with the name it has in the chart.
+void histogramRunsAdd(HistogramRuns? runs, String? name, Counts? counts) {
+  final runsAddress = getAddress(runs);
+  final countsAddress = getAddress(counts);
+  return runNow([runs, counts], () => _histogramRunsAdd(runsAddress, name, countsAddress));
+}
+
+void _histogramRunsAdd(int runsAddress, String? name, int countsAddress) {
+  final arena = Arena();
+  try {
+    final runsNative = Pointer<Void>.fromAddress(runsAddress);
+    final nameNative = arena.copyText(name);
+    final countsNative = Pointer<Void>.fromAddress(countsAddress);
+    check(native.histogramRunsAdd(runsNative, nameNative, countsNative));
+  } finally {
+    arena.freeAll();
+  }
+}
+
+/// Makes a list of runs, empty, to be drawn in one chart.
+///
+/// On success `*runs` is a handle to free with `qrace_histogram_runs_free`; on failure it is null.
+HistogramRuns histogramRunsNew() {
+  return HistogramRuns(runNow([], () => _histogramRunsNew()));
+}
+
+int _histogramRunsNew() {
+  final arena = Arena();
+  try {
+    final runsNative = arena<Pointer<Void>>();
+    check(native.histogramRunsNew(runsNative));
+    return runsNative.value.address;
+  } finally {
+    arena.freeAll();
+  }
 }
 
 /// Writes to `*clbits` the bits that the instruction at `index` writes, and to `*clbit_count` how
@@ -3530,6 +3604,20 @@ void _svgOptionsSetTheme(int optionsAddress, Theme theme) {
   final optionsNative = Pointer<Void>.fromAddress(optionsAddress);
   final themeNative = theme.value;
   check(native.svgOptionsSetTheme(optionsNative, themeNative));
+}
+
+/// Sets the most units a row is wide, before the drawing is scaled: a longer one goes on in a row
+/// below, as it does after the columns of the fold. A row has one column at least. A width that is
+/// not above 0, or is no finite number, is refused.
+void svgOptionsSetWidth(SvgOptions? options, double width) {
+  final optionsAddress = getAddress(options);
+  return runNow([options], () => _svgOptionsSetWidth(optionsAddress, width));
+}
+
+void _svgOptionsSetWidth(int optionsAddress, double width) {
+  final optionsNative = Pointer<Void>.fromAddress(optionsAddress);
+  final widthNative = width;
+  check(native.svgOptionsSetWidth(optionsNative, widthNative));
 }
 
 /// Makes a device that is the same as another, and apart from it: a circuit may be fitted to one

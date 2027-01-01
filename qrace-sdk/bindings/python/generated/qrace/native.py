@@ -237,6 +237,10 @@ qrace_draw = LIBRARY.qrace_draw
 qrace_draw.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
 qrace_draw.restype = ctypes.c_int32
 
+qrace_draw_histogram_of_runs_svg = LIBRARY.qrace_draw_histogram_of_runs_svg
+qrace_draw_histogram_of_runs_svg.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
+qrace_draw_histogram_of_runs_svg.restype = ctypes.c_int32
+
 qrace_draw_histogram_svg = LIBRARY.qrace_draw_histogram_svg
 qrace_draw_histogram_svg.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
 qrace_draw_histogram_svg.restype = ctypes.c_int32
@@ -345,9 +349,25 @@ qrace_histogram_options_set_scale = LIBRARY.qrace_histogram_options_set_scale
 qrace_histogram_options_set_scale.argtypes = [ctypes.c_void_p, ctypes.c_double]
 qrace_histogram_options_set_scale.restype = ctypes.c_int32
 
+qrace_histogram_options_set_should_show_probabilities = LIBRARY.qrace_histogram_options_set_should_show_probabilities
+qrace_histogram_options_set_should_show_probabilities.argtypes = [ctypes.c_void_p, ctypes.c_bool]
+qrace_histogram_options_set_should_show_probabilities.restype = ctypes.c_int32
+
 qrace_histogram_options_set_theme = LIBRARY.qrace_histogram_options_set_theme
 qrace_histogram_options_set_theme.argtypes = [ctypes.c_void_p, ctypes.c_int32]
 qrace_histogram_options_set_theme.restype = ctypes.c_int32
+
+qrace_histogram_runs_add = LIBRARY.qrace_histogram_runs_add
+qrace_histogram_runs_add.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_void_p]
+qrace_histogram_runs_add.restype = ctypes.c_int32
+
+qrace_histogram_runs_free = LIBRARY.qrace_histogram_runs_free
+qrace_histogram_runs_free.argtypes = [ctypes.c_void_p]
+qrace_histogram_runs_free.restype = None
+
+qrace_histogram_runs_new = LIBRARY.qrace_histogram_runs_new
+qrace_histogram_runs_new.argtypes = [ctypes.POINTER(ctypes.c_void_p)]
+qrace_histogram_runs_new.restype = ctypes.c_int32
 
 qrace_instructions_free = LIBRARY.qrace_instructions_free
 qrace_instructions_free.argtypes = [ctypes.c_void_p]
@@ -940,6 +960,10 @@ qrace_svg_options_set_scale.restype = ctypes.c_int32
 qrace_svg_options_set_theme = LIBRARY.qrace_svg_options_set_theme
 qrace_svg_options_set_theme.argtypes = [ctypes.c_void_p, ctypes.c_int32]
 qrace_svg_options_set_theme.restype = ctypes.c_int32
+
+qrace_svg_options_set_width = LIBRARY.qrace_svg_options_set_width
+qrace_svg_options_set_width.argtypes = [ctypes.c_void_p, ctypes.c_double]
+qrace_svg_options_set_width.restype = ctypes.c_int32
 
 qrace_target_copy = LIBRARY.qrace_target_copy
 qrace_target_copy.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]

@@ -272,6 +272,11 @@ final draw = library.lookupFunction<
   int Function(Pointer<Void>, Pointer<Void>, Pointer<Pointer<Char>>)
 >('qrace_draw');
 
+final drawHistogramOfRunsSvg = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Void>, Pointer<Pointer<Char>>),
+  int Function(Pointer<Void>, Pointer<Void>, Pointer<Pointer<Char>>)
+>('qrace_draw_histogram_of_runs_svg');
+
 final drawHistogramSvg = library.lookupFunction<
   Int32 Function(Pointer<Void>, Pointer<Void>, Pointer<Pointer<Char>>),
   int Function(Pointer<Void>, Pointer<Void>, Pointer<Pointer<Char>>)
@@ -407,10 +412,30 @@ final histogramOptionsSetScale = library.lookupFunction<
   int Function(Pointer<Void>, double)
 >('qrace_histogram_options_set_scale');
 
+final histogramOptionsSetShouldShowProbabilities = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Bool),
+  int Function(Pointer<Void>, bool)
+>('qrace_histogram_options_set_should_show_probabilities');
+
 final histogramOptionsSetTheme = library.lookupFunction<
   Int32 Function(Pointer<Void>, Int32),
   int Function(Pointer<Void>, int)
 >('qrace_histogram_options_set_theme');
+
+final histogramRunsAdd = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Char>, Pointer<Void>),
+  int Function(Pointer<Void>, Pointer<Char>, Pointer<Void>)
+>('qrace_histogram_runs_add');
+
+final histogramRunsFree = library.lookupFunction<
+  Void Function(Pointer<Void>),
+  void Function(Pointer<Void>)
+>('qrace_histogram_runs_free');
+
+final histogramRunsNew = library.lookupFunction<
+  Int32 Function(Pointer<Pointer<Void>>),
+  int Function(Pointer<Pointer<Void>>)
+>('qrace_histogram_runs_new');
 
 final instructionsFree = library.lookupFunction<
   Void Function(Pointer<Void>),
@@ -1151,6 +1176,11 @@ final svgOptionsSetTheme = library.lookupFunction<
   Int32 Function(Pointer<Void>, Int32),
   int Function(Pointer<Void>, int)
 >('qrace_svg_options_set_theme');
+
+final svgOptionsSetWidth = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Double),
+  int Function(Pointer<Void>, double)
+>('qrace_svg_options_set_width');
 
 final targetCopy = library.lookupFunction<
   Int32 Function(Pointer<Void>, Pointer<Pointer<Void>>),

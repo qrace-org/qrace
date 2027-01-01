@@ -31,6 +31,12 @@ namespace qrace {
 /// circuit that flips qubit 0 of two and measures both counts `01`.
 using Counts = std::map<std::string, std::int64_t>;
 
+/// What a run counted, and the name the run has in a chart.
+struct NamedCounts {
+    std::string name;
+    Counts counts;
+};
+
 namespace detail {
 
 /// Copies counts out of the library.
@@ -80,6 +86,18 @@ inline double get_expectation_value_of_counts(const Counts& counts, const Sparse
 /// Draws counts as the text of an SVG chart: a bar for each key, as high as its count.
 inline std::string draw_histogram_svg(const Counts& counts, const HistogramOptions& options = {}) {
     return generated::draw_histogram_svg(detail::write_counts(counts), detail::write_options(options)).value();
+}
+
+/// Draws the counts of 1 to 4 runs as one such chart, to compare them: each key has a bar of each run.
+inline std::string draw_histogram_of_runs_svg(
+    const std::vector<NamedCounts>& runs,
+    const HistogramOptions& options = {}
+) {
+    const generated::HistogramRuns handle = generated::histogram_runs_new();
+    for (const NamedCounts& run : runs) {
+        generated::histogram_runs_add(handle, run.name, detail::write_counts(run.counts));
+    }
+    return generated::draw_histogram_of_runs_svg(handle, detail::write_options(options)).value();
 }
 
 }  // namespace qrace

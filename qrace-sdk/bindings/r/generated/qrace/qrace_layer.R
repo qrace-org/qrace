@@ -79,6 +79,11 @@ qrace_histogram_options_free <- function(handle) {
 }
 
 # Frees it now, and not once R finds that nothing holds it. A second time does nothing.
+qrace_histogram_runs_free <- function(handle) {
+  invisible(.Call(C_qrace_histogram_runs_free, handle))
+}
+
+# Frees it now, and not once R finds that nothing holds it. A second time does nothing.
 qrace_instructions_free <- function(handle) {
   invisible(.Call(C_qrace_instructions_free, handle))
 }
@@ -332,6 +337,15 @@ qrace_draw <- function(circuit, options) {
   qrace_check(.Call(C_qrace_draw, circuit, options))
 }
 
+# Draws what 1 to 4 runs counted as one such chart, to compare them: each key has a bar of each
+# run side by side, in the colour that the name of the run has above the chart.
+#
+# `options` is null, or how to draw it. On success `*svg` is text to free with
+# `qrace_free_string`; on failure it is null.
+qrace_draw_histogram_of_runs_svg <- function(runs, options) {
+  qrace_check(.Call(C_qrace_draw_histogram_of_runs_svg, runs, options))
+}
+
 # Draws counts as the text of an SVG file: a bar for each key in the order of the keys, as
 # high as its count. It is one `<svg>` element that needs no other file.
 #
@@ -527,9 +541,31 @@ qrace_histogram_options_set_scale <- function(options, scale) {
   qrace_check(.Call(C_qrace_histogram_options_set_scale, options, scale))
 }
 
+# Sets whether a bar is as high as the part of the shots that had its key, and not as their
+# count.
+qrace_histogram_options_set_should_show_probabilities <- function(options, should_show_probabilities) {
+  qrace_check(.Call(
+    C_qrace_histogram_options_set_should_show_probabilities,
+    options,
+    should_show_probabilities
+  ))
+}
+
 # Sets whether the chart is for a light page or a dark one.
 qrace_histogram_options_set_theme <- function(options, theme) {
   qrace_check(.Call(C_qrace_histogram_options_set_theme, options, theme))
+}
+
+# Adds a copy of what a run counted to the end of the list, with the name it has in the chart.
+qrace_histogram_runs_add <- function(runs, name, counts) {
+  qrace_check(.Call(C_qrace_histogram_runs_add, runs, name, counts))
+}
+
+# Makes a list of runs, empty, to be drawn in one chart.
+#
+# On success `*runs` is a handle to free with `qrace_histogram_runs_free`; on failure it is null.
+qrace_histogram_runs_new <- function() {
+  qrace_check(.Call(C_qrace_histogram_runs_new))
 }
 
 # Writes to `*clbits` the bits that the instruction at `index` writes, and to `*clbit_count` how
@@ -1475,6 +1511,13 @@ qrace_svg_options_set_scale <- function(options, scale) {
 # Sets whether the drawing is for a light page or a dark one.
 qrace_svg_options_set_theme <- function(options, theme) {
   qrace_check(.Call(C_qrace_svg_options_set_theme, options, theme))
+}
+
+# Sets the most units a row is wide, before the drawing is scaled: a longer one goes on in a row
+# below, as it does after the columns of the fold. A row has one column at least. A width that is
+# not above 0, or is no finite number, is refused.
+qrace_svg_options_set_width <- function(options, width) {
+  qrace_check(.Call(C_qrace_svg_options_set_width, options, width))
 }
 
 # Makes a device that is the same as another, and apart from it: a circuit may be fitted to one

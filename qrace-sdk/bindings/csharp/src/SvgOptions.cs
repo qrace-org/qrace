@@ -18,6 +18,11 @@ public sealed record SvgOptions
     /// <summary>The most columns of the circuit a row has, or -1 for one row: 25 if left out.</summary>
     public int? Fold { get; init; }
 
+    /// <summary>
+    /// The most units a row is wide, before the drawing is scaled: as wide as its columns if left out.
+    /// </summary>
+    public double? Width { get; init; }
+
     /// <summary>How many times its own size the drawing is shown at: 1 if left out.</summary>
     public double? Scale { get; init; }
 

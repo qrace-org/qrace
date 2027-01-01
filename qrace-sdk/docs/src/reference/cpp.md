@@ -87,7 +87,7 @@ The program finds the library in the unpacked folder when it runs. The program a
 | `count_ops()` | A `std::map` of names and numbers |
 | `instructions()` | [What the circuit does](evaluation.md#instructions), each gate, measurement and wait: its `name`, `params`, `qubits` and `clbits`, and for an `if_else` a `condition`, an `if_block` and an `else_block` |
 | `draw()`, `draw({100})` | The circuit as [text](drawing.md), in lines of 100 characters. -1 is one line, however long |
-| `draw_svg(options)` | The circuit as SVG. `SvgOptions` has a `fold`, a `scale` and a `theme`, `Theme::light` or `Theme::dark` |
+| `draw_svg(options)` | The circuit as SVG. `SvgOptions` has a `fold`, a `width`, a `scale` and a `theme`, `Theme::light` or `Theme::dark` |
 | `draw_latex(options)` | The circuit as [LaTeX](drawing.md#as-latex), for a paper. `LatexOptions` has a `fold` |
 
 A list of qubits is written `{0, 1}`, or is any container of whole numbers, such as a `std::vector<int>`. One qubit is
@@ -148,8 +148,10 @@ int main() {
 | `noise` | A [noise model](simulator.md#noise): `bit_flip`, `phase_flip`, `depolarizing`, `depolarizing_two_qubit`, `depolarizing_pair`, `readout_0_as_1`, `readout_1_as_0`, `relaxation`, `local` |
 | `noise->local` | The [noise of some gates or qubits](simulator.md#noise-of-some-gates-or-qubits): a vector of `LocalNoise{noise, "cx", {0, 1}}` |
 
-`Counts` is a `std::map<std::string, std::int64_t>`. `draw_histogram_svg(counts, options)` draws one as an SVG chart:
-that of a simulation, or any other. `HistogramOptions` has a `scale` and a `theme`.
+`Counts` is a `std::map<std::string, std::int64_t>`. `draw_histogram_svg(counts, options)` draws one as an
+[SVG chart](drawing.md#a-histogram-of-counts): that of a simulation, or any other.
+`draw_histogram_of_runs_svg({{"ideal", ideal}, {"noisy", noisy}}, options)` compares up to 4 runs. `HistogramOptions` has a
+`scale`, a `theme` and `should_show_probabilities`.
 
 ### In a program that does other work
 

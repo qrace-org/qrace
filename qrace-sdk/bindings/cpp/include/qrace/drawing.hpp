@@ -36,6 +36,8 @@ struct SvgOptions {
     /// How many times its own size the drawing is shown at.
     double scale = 1;
     Theme theme = Theme::light;
+    /// The most units a row is wide, before the drawing is scaled: as wide as its columns if left out.
+    std::optional<double> width{};
 };
 
 /// How a circuit is drawn as LaTeX.
@@ -49,6 +51,8 @@ struct HistogramOptions {
     /// How many times its own size the chart is shown at.
     double scale = 1;
     Theme theme = Theme::light;
+    /// Whether a bar is as high as the part of the shots that had its key, and not as their count.
+    bool should_show_probabilities = false;
 };
 
 namespace detail {
@@ -70,6 +74,9 @@ inline generated::SvgOptions write_options(const SvgOptions& options) {
     }
     generated::svg_options_set_scale(handle, options.scale);
     generated::svg_options_set_theme(handle, options.theme);
+    if (options.width) {
+        generated::svg_options_set_width(handle, *options.width);
+    }
     return handle;
 }
 
@@ -87,6 +94,7 @@ inline generated::HistogramOptions write_options(const HistogramOptions& options
     generated::HistogramOptions handle = generated::histogram_options_new();
     generated::histogram_options_set_scale(handle, options.scale);
     generated::histogram_options_set_theme(handle, options.theme);
+    generated::histogram_options_set_should_show_probabilities(handle, options.should_show_probabilities);
     return handle;
 }
 

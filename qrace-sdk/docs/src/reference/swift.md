@@ -50,7 +50,7 @@ The program above is `bindings/swift/examples/bell.swift`. It goes in `Sources/p
 | `countOps()` | A dictionary of names and numbers |
 | `instructions()` | [What the circuit does](evaluation.md#instructions), each gate, measurement and wait: its `name`, `params`, `qubits` and `clbits`, and for an `if_else` a `condition`, an `ifBlock` and an `elseBlock` |
 | `draw()`, `draw(fold: 100)` | The circuit as [text](drawing.md). A `fold` of -1 is none |
-| `drawSVG(fold: 20, scale: 2, theme: .dark)` | The circuit as SVG. Each may be left out |
+| `drawSVG(fold: 20, width: 600, scale: 2, theme: .dark)` | The circuit as SVG. Each may be left out |
 | `drawLaTeX(fold: 20)` | The circuit as [LaTeX](drawing.md#as-latex), for a paper |
 
 A list of qubits is any sequence of `Int`: `[0, 1]`, or `0..<5`.
@@ -96,7 +96,9 @@ print(result.getCounts()["00"]!)
 | `noise.local` | The [noise of some gates or qubits](simulator.md#noise-of-some-gates-or-qubits): an array of `LocalNoise(noise, gate: "cx", qubits: [0, 1])` |
 
 Counts are a `[String: Int]`, which has no order: `sorted(by: <)` puts them in that of their keys.
-`drawHistogramSVG(counts, scale: 2, theme: .dark)` draws them as an SVG chart: those of a simulation, or any other.
+`drawHistogramSVG(counts, scale: 2, theme: .dark, shouldShowProbabilities: true)` draws them as an
+[SVG chart](drawing.md#a-histogram-of-counts): those of a simulation, or any other. `drawHistogramOfRunsSVG(runs)` compares up to
+4 runs, each a `NamedCounts(name: "ideal", counts: counts)`, with the same options.
 
 ### In a program that does other work
 

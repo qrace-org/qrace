@@ -361,6 +361,18 @@ final class Native {
         }
     }
 
+    private static final MethodHandle qrace_draw_histogram_of_runs_svg_handle = find("qrace_draw_histogram_of_runs_svg", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS));
+
+    static int qrace_draw_histogram_of_runs_svg(MemorySegment runs, MemorySegment options, MemorySegment svg) {
+        try {
+            return (int) qrace_draw_histogram_of_runs_svg_handle.invokeExact(runs, options, svg);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
     private static final MethodHandle qrace_draw_histogram_svg_handle = find("qrace_draw_histogram_svg", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS));
 
     static int qrace_draw_histogram_svg(MemorySegment counts, MemorySegment options, MemorySegment svg) {
@@ -685,11 +697,59 @@ final class Native {
         }
     }
 
+    private static final MethodHandle qrace_histogram_options_set_should_show_probabilities_handle = find("qrace_histogram_options_set_should_show_probabilities", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_BOOLEAN));
+
+    static int qrace_histogram_options_set_should_show_probabilities(MemorySegment options, boolean shouldShowProbabilities) {
+        try {
+            return (int) qrace_histogram_options_set_should_show_probabilities_handle.invokeExact(options, shouldShowProbabilities);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
     private static final MethodHandle qrace_histogram_options_set_theme_handle = find("qrace_histogram_options_set_theme", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT));
 
     static int qrace_histogram_options_set_theme(MemorySegment options, int theme) {
         try {
             return (int) qrace_histogram_options_set_theme_handle.invokeExact(options, theme);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle qrace_histogram_runs_add_handle = find("qrace_histogram_runs_add", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS));
+
+    static int qrace_histogram_runs_add(MemorySegment runs, MemorySegment name, MemorySegment counts) {
+        try {
+            return (int) qrace_histogram_runs_add_handle.invokeExact(runs, name, counts);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle qrace_histogram_runs_free_handle = find("qrace_histogram_runs_free", FunctionDescriptor.ofVoid(ADDRESS));
+
+    static void qrace_histogram_runs_free(MemorySegment runs) {
+        try {
+            qrace_histogram_runs_free_handle.invokeExact(runs);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle qrace_histogram_runs_new_handle = find("qrace_histogram_runs_new", FunctionDescriptor.of(JAVA_INT, ADDRESS));
+
+    static int qrace_histogram_runs_new(MemorySegment runs) {
+        try {
+            return (int) qrace_histogram_runs_new_handle.invokeExact(runs);
         } catch (RuntimeException | Error error) {
             throw error;
         } catch (Throwable error) {
@@ -2466,6 +2526,18 @@ final class Native {
     static int qrace_svg_options_set_theme(MemorySegment options, int theme) {
         try {
             return (int) qrace_svg_options_set_theme_handle.invokeExact(options, theme);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle qrace_svg_options_set_width_handle = find("qrace_svg_options_set_width", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_DOUBLE));
+
+    static int qrace_svg_options_set_width(MemorySegment options, double width) {
+        try {
+            return (int) qrace_svg_options_set_width_handle.invokeExact(options, width);
         } catch (RuntimeException | Error error) {
             throw error;
         } catch (Throwable error) {

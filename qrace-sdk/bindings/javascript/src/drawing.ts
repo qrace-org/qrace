@@ -10,8 +10,20 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-import type { QraceQuantumCircuit, QraceTheme } from '../generated/qrace/index.js';
-import { checkFold, checkNumber, checkOptions, describe, refuse } from './arguments.js';
+import type {
+  QraceHistogramOptions,
+  QraceQuantumCircuit,
+  QraceTheme,
+} from '../generated/qrace/index.js';
+import {
+  checkBoolean,
+  checkFold,
+  checkNumber,
+  checkOptions,
+  checkText,
+  describe,
+  refuse,
+} from './arguments.js';
 import { writeCounts } from './counts.js';
 import { native } from './native.js';
 
@@ -28,6 +40,8 @@ export interface DrawOptions {
 export interface SvgOptions {
   /** The most columns of the circuit a row has, or -1 for one row: 25 if left out. */
   fold?: number;
+  /** The most units a row is wide, before the drawing is scaled: as wide as its columns if left out. */
+  width?: number;
   /** How many times its own size the drawing is shown at. */
   scale?: number;
   theme?: Theme;
@@ -44,6 +58,8 @@ export interface HistogramOptions {
   /** How many times its own size the chart is shown at. */
   scale?: number;
   theme?: Theme;
+  /** Whether a bar is as high as the part of the shots that had its key, and not as their count. */
+  shouldShowProbabilities?: boolean;
 }
 
 /**
@@ -66,10 +82,13 @@ export function drawText(circuit: QraceQuantumCircuit, options: DrawOptions): st
  * @internal
  */
 export function drawSvg(circuit: QraceQuantumCircuit, options: SvgOptions): string {
-  checkOptions(options, 'options', ['fold', 'scale', 'theme']);
+  checkOptions(options, 'options', ['fold', 'width', 'scale', 'theme']);
   using handle = native.svgOptionsNew();
   if (options.fold !== undefined) {
     native.svgOptionsSetFold(handle, checkFold(options.fold, 'fold'));
+  }
+  if (options.width !== undefined) {
+    native.svgOptionsSetWidth(handle, checkNumber(options.width, 'width'));
   }
   if (options.scale !== undefined) {
     native.svgOptionsSetScale(handle, checkNumber(options.scale, 'scale'));
@@ -99,16 +118,45 @@ export function drawHistogramSvg(
   counts: ReadonlyMap<string, number | bigint>,
   options: HistogramOptions = {},
 ): string {
-  checkOptions(options, 'options', ['scale', 'theme']);
+  using handle = makeHistogramOptions(options);
   using countsHandle = writeCounts(counts);
-  using handle = native.histogramOptionsNew();
+  return native.drawHistogramSvg(countsHandle, handle)!;
+}
+
+/**
+ * The counts of 1 to 4 runs as one such chart, to compare them: each key has a bar of each run. `runs` has the counts
+ * of each run by its name.
+ */
+export function drawHistogramOfRunsSvg(
+  runs: ReadonlyMap<string, ReadonlyMap<string, number | bigint>>,
+  options: HistogramOptions = {},
+): string {
+  if (!(runs instanceof Map)) {
+    throw refuse(`runs must be a Map of names to counts, not ${describe(runs)}`);
+  }
+  using handle = makeHistogramOptions(options);
+  using runsHandle = native.histogramRunsNew();
+  for (const [name, counts] of runs) {
+    using countsHandle = writeCounts(counts);
+    native.histogramRunsAdd(runsHandle, checkText(name, 'name'), countsHandle);
+  }
+  return native.drawHistogramOfRunsSvg(runsHandle, handle)!;
+}
+
+function makeHistogramOptions(options: HistogramOptions): QraceHistogramOptions {
+  checkOptions(options, 'options', ['scale', 'theme', 'shouldShowProbabilities']);
+  const handle = native.histogramOptionsNew();
   if (options.scale !== undefined) {
     native.histogramOptionsSetScale(handle, checkNumber(options.scale, 'scale'));
   }
   if (options.theme !== undefined) {
     native.histogramOptionsSetTheme(handle, getTheme(options.theme));
   }
-  return native.drawHistogramSvg(countsHandle, handle)!;
+  if (options.shouldShowProbabilities !== undefined) {
+    const shouldShow = checkBoolean(options.shouldShowProbabilities, 'shouldShowProbabilities');
+    native.histogramOptionsSetShouldShowProbabilities(handle, shouldShow);
+  }
+  return handle;
 }
 
 function getTheme(theme: Theme): QraceTheme {

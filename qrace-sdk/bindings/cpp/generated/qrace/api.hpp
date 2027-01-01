@@ -296,6 +296,22 @@ inline std::optional<std::string> draw(const QuantumCircuit& circuit, const Draw
     return take_text(drawing_native);
 }
 
+/// Draws what 1 to 4 runs counted as one such chart, to compare them: each key has a bar of each
+/// run side by side, in the colour that the name of the run has above the chart.
+///
+/// `options` is null, or how to draw it. On success `*svg` is text to free with
+/// `qrace_free_string`; on failure it is null.
+inline std::optional<std::string> draw_histogram_of_runs_svg(
+    const HistogramRuns& runs,
+    const HistogramOptions& options
+) {
+    auto* runs_native = runs.get();
+    auto* options_native = options.get();
+    char* svg_native = nullptr;
+    check(::qrace_draw_histogram_of_runs_svg(runs_native, options_native, &svg_native));
+    return take_text(svg_native);
+}
+
 /// Draws counts as the text of an SVG file: a bar for each key in the order of the keys, as
 /// high as its count. It is one `<svg>` element that needs no other file.
 ///
@@ -587,12 +603,46 @@ inline void histogram_options_set_scale(const HistogramOptions& options, double 
     check(::qrace_histogram_options_set_scale(options_native, scale_native));
 }
 
+/// Sets whether a bar is as high as the part of the shots that had its key, and not as their
+/// count.
+inline void histogram_options_set_should_show_probabilities(
+    const HistogramOptions& options,
+    bool should_show_probabilities
+) {
+    Arena arena;
+    auto* options_native = options.get();
+    const auto should_show_probabilities_native = to_native(should_show_probabilities, arena);
+    check(::qrace_histogram_options_set_should_show_probabilities(options_native, should_show_probabilities_native));
+}
+
 /// Sets whether the chart is for a light page or a dark one.
 inline void histogram_options_set_theme(const HistogramOptions& options, Theme theme) {
     Arena arena;
     auto* options_native = options.get();
     const auto theme_native = to_native(theme, arena);
     check(::qrace_histogram_options_set_theme(options_native, theme_native));
+}
+
+/// Adds a copy of what a run counted to the end of the list, with the name it has in the chart.
+inline void histogram_runs_add(
+    const HistogramRuns& runs,
+    const std::optional<std::string>& name,
+    const Counts& counts
+) {
+    Arena arena;
+    auto* runs_native = runs.get();
+    const auto name_native = to_native(name, arena);
+    auto* counts_native = counts.get();
+    check(::qrace_histogram_runs_add(runs_native, name_native, counts_native));
+}
+
+/// Makes a list of runs, empty, to be drawn in one chart.
+///
+/// On success `*runs` is a handle to free with `qrace_histogram_runs_free`; on failure it is null.
+inline HistogramRuns histogram_runs_new() {
+    ::QraceHistogramRuns* runs_native = nullptr;
+    check(::qrace_histogram_runs_new(&runs_native));
+    return HistogramRuns(runs_native);
 }
 
 /// Writes to `*clbits` the bits that the instruction at `index` writes, and to `*clbit_count` how
@@ -2114,6 +2164,16 @@ inline void svg_options_set_theme(const SvgOptions& options, Theme theme) {
     auto* options_native = options.get();
     const auto theme_native = to_native(theme, arena);
     check(::qrace_svg_options_set_theme(options_native, theme_native));
+}
+
+/// Sets the most units a row is wide, before the drawing is scaled: a longer one goes on in a row
+/// below, as it does after the columns of the fold. A row has one column at least. A width that is
+/// not above 0, or is no finite number, is refused.
+inline void svg_options_set_width(const SvgOptions& options, double width) {
+    Arena arena;
+    auto* options_native = options.get();
+    const auto width_native = to_native(width, arena);
+    check(::qrace_svg_options_set_width(options_native, width_native));
 }
 
 /// Makes a device that is the same as another, and apart from it: a circuit may be fitted to one

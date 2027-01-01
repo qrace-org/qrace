@@ -148,7 +148,11 @@ private func describeRun(_ circuit: QuantumCircuit, _ run: JSON, _ testCase: JSO
 
 private func describeCounts(_ counts: Counts, _ testCase: JSON) throws -> [String: JSON] {
     let histogram = testCase["histogram"]
-    let svg = try drawHistogramSVG(counts, scale: histogram?["scale"]?.number ?? 1, theme: try getTheme(histogram))
+    let svg = try drawHistogramSVG(
+        counts,
+        scale: histogram?["scale"]?.number ?? 1,
+        theme: try getTheme(histogram),
+        shouldShowProbabilities: histogram?["should_show_probabilities"]?.isTrue ?? false)
     var outcome: [String: JSON] = ["counts": .pairs(counts), "histogram": .text(svg)]
     if let terms = testCase["observable"] {
         let observable = try getObservable(terms)
@@ -353,7 +357,8 @@ private func draw(_ circuit: QuantumCircuit, _ drawing: JSON) throws -> String {
     case "text": return try circuit.draw(fold: fold)
     case "svg":
         let scale = drawing["scale"]?.number ?? 1
-        return try circuit.drawSVG(fold: fold, scale: scale, theme: try getTheme(drawing))
+        let width = drawing["width"]?.number
+        return try circuit.drawSVG(fold: fold, width: width, scale: scale, theme: try getTheme(drawing))
     case "latex": return try circuit.drawLaTeX(fold: fold)
     case let name: throw UnknownName(name: name)
     }

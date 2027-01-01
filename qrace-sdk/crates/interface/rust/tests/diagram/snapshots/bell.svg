@@ -9,7 +9,7 @@
 <line x1="45.2" y1="123.5" x2="233.2" y2="123.5" stroke="#666666" stroke-width="1"/>
 <line x1="54.2" y1="128" x2="60.2" y2="116" stroke="#666666" stroke-width="1"/>
 <text x="57.2" y="113.85" font-size="11" fill="#666666" text-anchor="middle">2</text>
-<rect x="73.2" y="20" width="28" height="28" rx="3" fill="#cce3fd" stroke="#257de0" stroke-width="1"/>
+<rect x="73.2" y="20" width="28" height="28" rx="3" fill="#f6d3df" stroke="#821744" stroke-width="1"/>
 <text x="87.2" y="38.9" font-size="14" fill="#191919" text-anchor="middle">H</text>
 <line x1="127.2" y1="34" x2="127.2" y2="78" stroke="#257de0" stroke-width="1.5"/>
 <circle cx="127.2" cy="34" r="4" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>

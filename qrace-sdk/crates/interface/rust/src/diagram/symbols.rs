@@ -26,12 +26,26 @@ pub(crate) const RESET_TEXT: &str = "|0>";
 /// The label of the gate that, controlled, is drawn as ⊕.
 const X_LABEL: &str = "X";
 
+/// What sort of gate a box is of, which is what its colour says.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum GateKind {
+    Hadamard,
+    /// `x`, `y`, `z` and `id`.
+    Pauli,
+    /// A turn about the z axis, as `s`, `t`, `p` and `rz` are.
+    Phase,
+    /// Any other turn, as `sx`, `rx` and `U` are.
+    Rotation,
+    Delay,
+}
+
 /// What is drawn for one instruction. A qubit is the wire of its number.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Symbol {
     /// A box on the target, a dot on each control, and a ring on each open control.
     Gate {
         label: String,
+        kind: GateKind,
         controls: Vec<usize>,
         open_controls: Vec<usize>,
         target: usize,
@@ -149,6 +163,7 @@ fn get_delay_symbols(qubits: &[usize], seconds: f64) -> Vec<Symbol> {
     for qubit in qubits {
         symbols.push(Symbol::Gate {
             label: label.clone(),
+            kind: GateKind::Delay,
             controls: Vec::new(),
             open_controls: Vec::new(),
             target: *qubit,
@@ -215,10 +230,22 @@ fn get_gate_symbol(gate: &Gate) -> Symbol {
         },
         _ => Symbol::Gate {
             label: get_gate_label(gate),
+            kind: get_gate_kind(&gate.base),
             controls: gate.controls.clone(),
             open_controls: gate.open_controls.clone(),
             target: gate.targets.first().copied().unwrap_or(0),
         },
+    }
+}
+
+/// The kind of a gate by its name. Under `inv` and `pow` it keeps its kind: `U_dg` and `x^0.5`.
+fn get_gate_kind(base: &str) -> GateKind {
+    let name = base.split(['_', '^']).next().unwrap_or(base);
+    match name {
+        "h" => GateKind::Hadamard,
+        "x" | "y" | "z" | "id" => GateKind::Pauli,
+        "s" | "sdg" | "t" | "tdg" | "p" | "u1" | "rz" => GateKind::Phase,
+        _ => GateKind::Rotation,
     }
 }
 
@@ -259,5 +286,21 @@ mod tests {
         assert_eq!(get_runs(&[3, 0, 1]), [(0, 1), (3, 3)]);
         assert_eq!(get_runs(&[2, 2, 3, 4]), [(2, 4)]);
         assert_eq!(get_runs(&[]), []);
+    }
+
+    #[test]
+    fn a_gate_under_modifiers_keeps_its_kind() {
+        let cases = [
+            ("h", GateKind::Hadamard),
+            ("x^0.5", GateKind::Pauli),
+            ("sdg", GateKind::Phase),
+            ("rz", GateKind::Phase),
+            ("sx", GateKind::Rotation),
+            ("U_dg", GateKind::Rotation),
+        ];
+
+        for (base, kind) in cases {
+            assert_eq!(get_gate_kind(base), kind, "{base}");
+        }
     }
 }

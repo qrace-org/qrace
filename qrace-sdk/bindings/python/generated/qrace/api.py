@@ -39,6 +39,7 @@ from .handles import DrawOptions as DrawOptions
 from .handles import FittedCircuit as FittedCircuit
 from .handles import Gradient as Gradient
 from .handles import HistogramOptions as HistogramOptions
+from .handles import HistogramRuns as HistogramRuns
 from .handles import Instructions as Instructions
 from .handles import Job as Job
 from .handles import JobData as JobData
@@ -334,6 +335,19 @@ def draw(circuit: QuantumCircuit | None, options: DrawOptions | None) -> str:
         return take_text(drawing_native.value)
 
 
+def draw_histogram_of_runs_svg(runs: HistogramRuns | None, options: HistogramOptions | None) -> str:
+    """Draws what 1 to 4 runs counted as one such chart, to compare them: each key has a bar of each
+    run side by side, in the colour that the name of the run has above the chart.
+
+    `options` is null, or how to draw it. On success `*svg` is text to free with
+    `qrace_free_string`; on failure it is null.
+    """
+    with runtime.use_handles((runs, HistogramRuns), (options, HistogramOptions)) as (runs_native, options_native,):
+        svg_native = ctypes.c_void_p()
+        check(native.qrace_draw_histogram_of_runs_svg(runs_native, options_native, ctypes.byref(svg_native)))
+        return take_text(svg_native.value)
+
+
 def draw_histogram_svg(counts: Counts | None, options: HistogramOptions | None) -> str:
     """Draws counts as the text of an SVG file: a bar for each key in the order of the keys, as
     high as its count. It is one `<svg>` element that needs no other file.
@@ -622,11 +636,37 @@ def histogram_options_set_scale(options: HistogramOptions | None, scale: float) 
         check(native.qrace_histogram_options_set_scale(options_native, scale_native))
 
 
+def histogram_options_set_should_show_probabilities(options: HistogramOptions | None, should_show_probabilities: bool) -> None:
+    """Sets whether a bar is as high as the part of the shots that had its key, and not as their
+    count.
+    """
+    with runtime.use_handles((options, HistogramOptions)) as (options_native,):
+        should_show_probabilities_native = runtime.check_flag(should_show_probabilities, "should_show_probabilities")
+        check(native.qrace_histogram_options_set_should_show_probabilities(options_native, should_show_probabilities_native))
+
+
 def histogram_options_set_theme(options: HistogramOptions | None, theme: Theme) -> None:
     """Sets whether the chart is for a light page or a dark one."""
     with runtime.use_handles((options, HistogramOptions)) as (options_native,):
         theme_native = runtime.get_number(theme, Theme, "theme")
         check(native.qrace_histogram_options_set_theme(options_native, theme_native))
+
+
+def histogram_runs_add(runs: HistogramRuns | None, name: str | None, counts: Counts | None) -> None:
+    """Adds a copy of what a run counted to the end of the list, with the name it has in the chart."""
+    with runtime.use_handles((runs, HistogramRuns), (counts, Counts)) as (runs_native, counts_native,):
+        name_native = runtime.encode_text(name, "name")
+        check(native.qrace_histogram_runs_add(runs_native, name_native, counts_native))
+
+
+def histogram_runs_new() -> HistogramRuns:
+    """Makes a list of runs, empty, to be drawn in one chart.
+
+    On success `*runs` is a handle to free with `qrace_histogram_runs_free`; on failure it is null.
+    """
+    runs_native = ctypes.c_void_p()
+    check(native.qrace_histogram_runs_new(ctypes.byref(runs_native)))
+    return HistogramRuns(runs_native.value)
 
 
 def instructions_get_clbits(instructions: Instructions | None, index: int) -> list[int]:
@@ -2092,6 +2132,16 @@ def svg_options_set_theme(options: SvgOptions | None, theme: Theme) -> None:
     with runtime.use_handles((options, SvgOptions)) as (options_native,):
         theme_native = runtime.get_number(theme, Theme, "theme")
         check(native.qrace_svg_options_set_theme(options_native, theme_native))
+
+
+def svg_options_set_width(options: SvgOptions | None, width: float) -> None:
+    """Sets the most units a row is wide, before the drawing is scaled: a longer one goes on in a row
+    below, as it does after the columns of the fold. A row has one column at least. A width that is
+    not above 0, or is no finite number, is refused.
+    """
+    with runtime.use_handles((options, SvgOptions)) as (options_native,):
+        width_native = runtime.check_number(width, "width")
+        check(native.qrace_svg_options_set_width(options_native, width_native))
 
 
 def target_copy(target: Target | None) -> Target:

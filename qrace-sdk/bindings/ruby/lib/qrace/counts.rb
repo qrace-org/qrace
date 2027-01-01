@@ -29,12 +29,18 @@ module Qrace
   end
 
   # Draws counts as the text of an SVG chart: a bar for each key, as high as its count. `scale` is how many times its
-  # own size it is shown at, and `theme` is `:light` or `:dark`.
-  def self.draw_histogram_svg(counts, scale: nil, theme: nil)
-    options = QraceLayer.histogram_options_new
-    QraceLayer.histogram_options_set_scale(options, scale) unless scale.nil?
-    QraceLayer.histogram_options_set_theme(options, theme) unless theme.nil?
-    QraceLayer.draw_histogram_svg(Counts.write(counts), options)
+  # own size it is shown at, and `theme` is `:light` or `:dark`. If it `should_show_probabilities`, a bar is as high as
+  # the part of the shots that had its key.
+  def self.draw_histogram_svg(counts, **options)
+    QraceLayer.draw_histogram_svg(Counts.write(counts), Counts.make_histogram_options(**options))
+  end
+
+  # Draws the counts of 1 to 4 runs as one such chart, to compare them: each key has a bar of each run. `runs` is a Hash
+  # of the counts of each run by its name. The options are those of `draw_histogram_svg`.
+  def self.draw_histogram_of_runs_svg(runs, **options)
+    named = QraceLayer.histogram_runs_new
+    runs.each { |name, counts| QraceLayer.histogram_runs_add(named, name.to_s, Counts.write(counts)) }
+    QraceLayer.draw_histogram_of_runs_svg(named, Counts.make_histogram_options(**options))
   end
 
   # Copies counts, which are a Hash in Ruby, out of the library and into it.
@@ -45,6 +51,15 @@ module Qrace
       Array.new(count) { |index| QraceLayer.counts_get(handle, index).to_a }.to_h
     ensure
       handle.close
+    end
+
+    # Makes the options of a histogram. One that is left out is the library's.
+    def self.make_histogram_options(scale: nil, theme: nil, should_show_probabilities: false)
+      options = QraceLayer.histogram_options_new
+      QraceLayer.histogram_options_set_scale(options, scale) unless scale.nil?
+      QraceLayer.histogram_options_set_theme(options, theme) unless theme.nil?
+      QraceLayer.histogram_options_set_should_show_probabilities(options, should_show_probabilities)
+      options
     end
 
     # Makes what the library has for counts.

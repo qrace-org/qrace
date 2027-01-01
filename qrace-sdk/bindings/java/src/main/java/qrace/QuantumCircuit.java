@@ -508,6 +508,9 @@ public final class QuantumCircuit implements AutoCloseable {
             if (options.fold() != null) {
                 QraceApi.svgOptionsSetFold(handleOfOptions, options.fold());
             }
+            if (options.width() != null) {
+                QraceApi.svgOptionsSetWidth(handleOfOptions, options.width());
+            }
             if (options.scale() != null) {
                 QraceApi.svgOptionsSetScale(handleOfOptions, options.scale());
             }

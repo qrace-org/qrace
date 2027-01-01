@@ -321,7 +321,7 @@ class CasesTests {
     private static String draw(QuantumCircuit circuit, Drawing drawing) {
         return switch (drawing.output()) {
             case "text" -> circuit.draw(new DrawOptions(drawing.fold()));
-            case "svg" -> circuit.drawSvg(new SvgOptions(drawing.fold(), drawing.scale(), getTheme(drawing)));
+            case "svg" -> circuit.drawSvg(new SvgOptions(drawing.fold(), drawing.width(), drawing.scale(), getTheme(drawing)));
             case "latex" -> circuit.drawLatex(new LatexOptions(drawing.fold()));
             default -> throw new IllegalArgumentException("there is no drawing " + drawing);
         };
@@ -368,8 +368,9 @@ class CasesTests {
 
     private static void addCounts(Map<String, Object> outcome, Map<String, Long> counts, Case testCase) {
         outcome.put("counts", toPairs(counts));
+        Cases.Drawing histogram = testCase.histogram();
         HistogramOptions options =
-            new HistogramOptions(testCase.histogram().scale(), getTheme(testCase.histogram()));
+            new HistogramOptions(histogram.scale(), getTheme(histogram), histogram.shouldShowProbabilities());
         outcome.put("histogram", Counts.drawHistogramSvg(counts, options));
         if (testCase.observable() != null) {
             try (SparsePauliOp observable = getObservable(testCase.observable())) {

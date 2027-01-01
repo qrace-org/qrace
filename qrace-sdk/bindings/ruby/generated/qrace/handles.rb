@@ -84,6 +84,13 @@ module QraceLayer
     IS_SHARED = false
   end
 
+  # What several runs counted, each with its name, to be drawn in one chart.
+  class HistogramRuns < NativeHandle
+    FREE = Native::HISTOGRAM_RUNS_FREE
+    # Whether several threads may read one at the same time.
+    IS_SHARED = false
+  end
+
   # The instructions of a circuit, or of one side of an `if`, in the order they are done.
   class Instructions < NativeHandle
     FREE = Native::INSTRUCTIONS_FREE

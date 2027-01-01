@@ -60,14 +60,14 @@ inline void require_known_case(const Json& test_case) {
     require_known_names_of_each(test_case, "calls_on_copy", names_of_call);
     require_known_names_of_each(
         test_case, "combinations", {"method", "qasm", "qubits", "clbits", "num_ctrl_qubits", "exponent"});
-    require_known_names_of_each(test_case, "drawings", {"output", "fold", "scale", "theme"});
+    require_known_names_of_each(test_case, "drawings", {"output", "fold", "width", "scale", "theme"});
     const std::map<std::string, std::set<std::string>> names_of_parts = {
         {"circuit", {"qubits", "clbits"}},
         {"algorithm",
          {"name", "num_qubits", "unitary", "marked_states", "oracle", "state_preparation", "entanglement", "reps",
           "cost_operator", "amplitudes"}},
         {"search", {"num_solutions", "num_qubits"}},
-        {"histogram", {"scale", "theme"}},
+        {"histogram", {"scale", "theme", "should_show_probabilities"}},
         {"run", {"shots", "seed", "max_qubits", "noise"}},
         {"fit",
          {"num_qubits", "coupling_map", "basis_gates", "device_config", "optimization_level", "initial_layout",
@@ -145,6 +145,15 @@ inline Theme get_theme(const Json& options) {
 
 inline double get_scale(const Json& options) {
     return options.find("scale") == nullptr ? 1 : options.number_or_0("scale");
+}
+
+inline HistogramOptions get_histogram_options(const Json& options) {
+    const Json* should_show_probabilities = options.find("should_show_probabilities");
+    return {
+        get_scale(options),
+        get_theme(options),
+        should_show_probabilities != nullptr && should_show_probabilities->is_true(),
+    };
 }
 
 inline std::optional<WholeNumber> get_optional(const Json& object, const std::string& name) {
@@ -314,7 +323,11 @@ inline std::string draw(const QuantumCircuit& circuit, const Json& drawing) {
         return circuit.draw({fold});
     }
     if (output == "svg") {
-        return circuit.draw_svg({fold, get_scale(drawing), get_theme(drawing)});
+        SvgOptions options{fold, get_scale(drawing), get_theme(drawing)};
+        if (const Json* width = drawing.find("width")) {
+            options.width = width->number();
+        }
+        return circuit.draw_svg(options);
     }
     if (output == "latex") {
         return circuit.draw_latex({fold});
@@ -351,7 +364,7 @@ inline void add_counts(Json::Object& outcome, const Counts& counts, const Json& 
     const Json* histogram = test_case.find("histogram");
     outcome["histogram"] = histogram == nullptr
         ? draw_histogram_svg(counts)
-        : draw_histogram_svg(counts, {get_scale(*histogram), get_theme(*histogram)});
+        : draw_histogram_svg(counts, get_histogram_options(*histogram));
     if (const Json* terms = test_case.find("observable")) {
         const SparsePauliOp observable = get_observable(*terms);
         add_observable(outcome, observable);

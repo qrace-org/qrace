@@ -364,6 +364,7 @@ fn draw_with_options(circuit: &QuantumCircuit, drawing: &Drawing) -> Result<Stri
             if let Some(fold) = drawing.fold {
                 options.fold = get_fold(fold);
             }
+            options.width = drawing.width;
             options.scale = drawing.scale.unwrap_or(options.scale);
             options.theme = get_theme(drawing.theme.as_deref());
             draw_svg(circuit, &options)
@@ -420,6 +421,7 @@ fn get_histogram_options(chart: &Chart) -> HistogramOptions {
     let mut options = HistogramOptions::default();
     options.scale = chart.scale.unwrap_or(options.scale);
     options.theme = get_theme(chart.theme.as_deref());
+    options.should_show_probabilities = chart.should_show_probabilities;
     options
 }
 

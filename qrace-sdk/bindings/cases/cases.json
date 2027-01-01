@@ -198,6 +198,7 @@
       {"output": "text", "fold": -1},
       {"output": "svg", "fold": 2},
       {"output": "svg", "fold": -1, "scale": 2, "theme": "dark"},
+      {"output": "svg", "width": 200},
       {"output": "latex", "fold": 3},
       {"output": "latex", "fold": -1}
     ]
@@ -219,6 +220,7 @@
   {
     "name": "counts that are not from a simulation",
     "counts": [["00", 60], ["01", 10], ["11", 30]],
+    "histogram": {"should_show_probabilities": true},
     "observable": [["ZZ", 1.0], ["IZ", 0.5]]
   },
   {

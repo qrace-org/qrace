@@ -85,6 +85,13 @@ final class HistogramOptions extends NativeHandle {
   static final _finalizer = NativeFinalizer(library.lookup('qrace_histogram_options_free'));
 }
 
+/// What several runs counted, each with its name, to be drawn in one chart.
+final class HistogramRuns extends NativeHandle {
+  HistogramRuns(int address) : super(address, _finalizer, native.histogramRunsFree, isShared: false);
+
+  static final _finalizer = NativeFinalizer(library.lookup('qrace_histogram_runs_free'));
+}
+
 /// The instructions of a circuit, or of one side of an `if`, in the order they are done.
 final class Instructions extends NativeHandle {
   Instructions(int address) : super(address, _finalizer, native.instructionsFree, isShared: false);

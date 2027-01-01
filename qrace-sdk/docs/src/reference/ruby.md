@@ -54,7 +54,7 @@ The program above is `bindings/ruby/examples/bell.rb`.
 | `copy`, `depth`, `size`, `to_qasm` | `dup` and `clone` do what `copy` does |
 | `count_ops` | A Hash of names and numbers |
 | `instructions` | [What the circuit does](evaluation.md#instructions), each gate, measurement and wait: its `name`, `params`, `qubits` and `clbits`, and for an `if_else` a `condition`, an `if_block` and an `else_block` |
-| `draw`, `draw(:text, fold: 100)`, `draw(:svg, fold: 25, scale: 2, theme: :dark)`, `draw(:latex, fold: 25)` | The circuit as [text, SVG or LaTeX](drawing.md). A theme is `:light` or `:dark`, and a `fold` of -1 is none. `puts circuit` draws it as text |
+| `draw`, `draw(:text, fold: 100)`, `draw(:svg, fold: 25, width: 600, scale: 2, theme: :dark)`, `draw(:latex, fold: 25)` | The circuit as [text, SVG or LaTeX](drawing.md). A theme is `:light` or `:dark`, and a `fold` of -1 is none. `puts circuit` draws it as text |
 
 What adds to a circuit gives the circuit back, so that calls can follow one another. A list of qubits is an array or any
 other collection, such as a range:
@@ -88,8 +88,10 @@ puts result.get_counts['00']
 | `noise` | A [noise model](simulator.md#noise): `bit_flip`, `phase_flip`, `depolarizing`, `depolarizing_two_qubit`, `depolarizing_pair`, `readout_0_as_1`, `readout_1_as_0`, `relaxation`, `local` |
 | `noise[:local]` | The [noise of some gates or qubits](simulator.md#noise-of-some-gates-or-qubits): a list of `{ noise: noise, gate: 'cx', qubits: [0, 1] }` |
 
-Counts are a Hash, in the order of their keys. `Qrace.draw_histogram_svg(counts, scale: 1, theme: :light)` draws them
-as an SVG chart: those of a simulation, or any Hash of the same shape.
+Counts are a Hash, in the order of their keys. `Qrace.draw_histogram_svg(counts, scale: 1, theme: :light,
+should_show_probabilities: false)` draws them as an [SVG chart](drawing.md#a-histogram-of-counts): those of a simulation,
+or any Hash of the same shape. `Qrace.draw_histogram_of_runs_svg({ ideal: ideal, noisy: noisy })` compares up to 4 runs,
+with the same options.
 
 `simulate`, `get_statevector`, `get_expectation_value`, `estimate_expectation_value`, `get_gradient` and `transpile` may
 take long. Other threads run meanwhile, and may use the circuit, the observable and the target the call was given: it

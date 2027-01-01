@@ -201,6 +201,7 @@ static void an_svg_is_not_made_of_null_or_into_null(void) {
     CHECK(is_refused_as_null(qrace_draw_svg(circuit, NULL, NULL), "svg"));
     CHECK(is_refused_as_null(qrace_svg_options_new(NULL), "options"));
     CHECK(is_refused_as_null(qrace_svg_options_set_fold(NULL, 1), "options"));
+    CHECK(is_refused_as_null(qrace_svg_options_set_width(NULL, 100.0), "options"));
     CHECK(is_refused_as_null(qrace_svg_options_set_scale(NULL, 1.0), "options"));
     CHECK(is_refused_as_null(qrace_svg_options_set_theme(NULL, QRACE_THEME_DARK), "options"));
     CHECK(is_refused_as_null(qrace_draw_histogram_svg(NULL, NULL, &svg), "counts"));
@@ -211,6 +212,30 @@ static void an_svg_is_not_made_of_null_or_into_null(void) {
     CHECK(svg == NULL);
     qrace_svg_options_free(NULL);
     qrace_histogram_options_free(NULL);
+    qrace_counts_free(counts);
+    qrace_quantum_circuit_free(circuit);
+}
+
+static void a_histogram_of_runs_is_not_made_of_null_or_into_null(void) {
+    QraceQuantumCircuit *circuit = NULL;
+    QraceCounts *counts = NULL;
+    QraceHistogramRuns *runs = NULL;
+    char *svg = NULL;
+    CHECK(qrace_quantum_circuit_new(1, 0, &circuit) == QRACE_OK);
+    CHECK(qrace_quantum_circuit_count_ops(circuit, &counts) == QRACE_OK);
+    CHECK(qrace_histogram_runs_new(&runs) == QRACE_OK);
+
+    CHECK(is_refused_as_null(
+        qrace_histogram_options_set_should_show_probabilities(NULL, true), "options"));
+    CHECK(is_refused_as_null(qrace_histogram_runs_new(NULL), "runs"));
+    CHECK(is_refused_as_null(qrace_histogram_runs_add(NULL, "a", counts), "runs"));
+    CHECK(is_refused_as_null(qrace_histogram_runs_add(runs, NULL, counts), "name"));
+    CHECK(is_refused_as_null(qrace_histogram_runs_add(runs, "a", NULL), "counts"));
+    CHECK(is_refused_as_null(qrace_draw_histogram_of_runs_svg(NULL, NULL, &svg), "runs"));
+    CHECK(is_refused_as_null(qrace_draw_histogram_of_runs_svg(runs, NULL, NULL), "svg"));
+    CHECK(svg == NULL);
+    qrace_histogram_runs_free(NULL);
+    qrace_histogram_runs_free(runs);
     qrace_counts_free(counts);
     qrace_quantum_circuit_free(circuit);
 }
@@ -622,6 +647,7 @@ int main(void) {
     parameters_are_not_read_into_null_or_named_by_null();
     a_drawing_is_not_made_of_null_or_into_null();
     an_svg_is_not_made_of_null_or_into_null();
+    a_histogram_of_runs_is_not_made_of_null_or_into_null();
     latex_is_not_made_of_null_or_into_null();
     a_simulation_is_not_run_on_null_or_into_null();
     noise_is_not_set_on_null_or_to_null();

@@ -152,6 +152,8 @@ class QraceGradient extends QraceHandle {}
 
 class QraceHistogramOptions extends QraceHandle {}
 
+class QraceHistogramRuns extends QraceHandle {}
+
 class QraceInstructions extends QraceHandle {}
 
 class QraceJob extends QraceHandle {}
@@ -365,6 +367,14 @@ function draw(circuit, options) {
   }
 }
 
+function drawHistogramOfRunsSvg(runs, options) {
+  try {
+    return addon.qraceDrawHistogramOfRunsSvg(unwrap(runs, QraceHistogramRuns, 'runs'), unwrap(options, QraceHistogramOptions, 'options'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
 function drawHistogramSvg(counts, options) {
   try {
     return addon.qraceDrawHistogramSvg(unwrap(counts, QraceCounts, 'counts'), unwrap(options, QraceHistogramOptions, 'options'));
@@ -541,9 +551,33 @@ function histogramOptionsSetScale(options, scale) {
   }
 }
 
+function histogramOptionsSetShouldShowProbabilities(options, shouldShowProbabilities) {
+  try {
+    return addon.qraceHistogramOptionsSetShouldShowProbabilities(unwrap(options, QraceHistogramOptions, 'options'), shouldShowProbabilities);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
 function histogramOptionsSetTheme(options, theme) {
   try {
     return addon.qraceHistogramOptionsSetTheme(unwrap(options, QraceHistogramOptions, 'options'), theme);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function histogramRunsAdd(runs, name, counts) {
+  try {
+    return addon.qraceHistogramRunsAdd(unwrap(runs, QraceHistogramRuns, 'runs'), name, unwrap(counts, QraceCounts, 'counts'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function histogramRunsNew() {
+  try {
+    return new QraceHistogramRuns(addon.qraceHistogramRunsNew());
   } catch (error) {
     throw convert(error);
   }
@@ -1565,6 +1599,14 @@ function svgOptionsSetTheme(options, theme) {
   }
 }
 
+function svgOptionsSetWidth(options, width) {
+  try {
+    return addon.qraceSvgOptionsSetWidth(unwrap(options, QraceSvgOptions, 'options'), width);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
 function targetCopy(target) {
   try {
     return new QraceTarget(addon.qraceTargetCopy(unwrap(target, QraceTarget, 'target')));
@@ -1672,6 +1714,7 @@ module.exports = {
   QraceFittedCircuit,
   QraceGradient,
   QraceHistogramOptions,
+  QraceHistogramRuns,
   QraceInstructions,
   QraceJob,
   QraceJobData,
@@ -1713,6 +1756,7 @@ module.exports = {
   countsGet,
   countsGetCount,
   draw,
+  drawHistogramOfRunsSvg,
   drawHistogramSvg,
   drawLatex,
   drawOptionsNew,
@@ -1735,7 +1779,10 @@ module.exports = {
   groverOracle,
   histogramOptionsNew,
   histogramOptionsSetScale,
+  histogramOptionsSetShouldShowProbabilities,
   histogramOptionsSetTheme,
+  histogramRunsAdd,
+  histogramRunsNew,
   instructionsGetClbits,
   instructionsGetConditionClbits,
   instructionsGetConditionValues,
@@ -1863,6 +1910,7 @@ module.exports = {
   svgOptionsSetFold,
   svgOptionsSetScale,
   svgOptionsSetTheme,
+  svgOptionsSetWidth,
   targetCopy,
   targetFromDeviceConfig,
   targetGetCoupling,

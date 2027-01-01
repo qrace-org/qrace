@@ -20,4 +20,9 @@ public sealed record HistogramOptions
 
     /// <summary>The page it is made for: a light one if left out.</summary>
     public Theme? Theme { get; init; }
+
+    /// <summary>
+    /// Whether a bar is as high as the part of the shots that had its key, and not as their count: not if left out.
+    /// </summary>
+    public bool? ShouldShowProbabilities { get; init; }
 }

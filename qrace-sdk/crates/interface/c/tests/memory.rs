@@ -255,6 +255,7 @@ fn draw_a_circuit_and_counts_as_svg() {
     let mut counts: *mut QraceCounts = ptr::null_mut();
     let mut svg_options: *mut QraceSvgOptions = ptr::null_mut();
     let mut histogram_options: *mut QraceHistogramOptions = ptr::null_mut();
+    let mut runs: *mut QraceHistogramRuns = ptr::null_mut();
     let mut svg: *mut c_char = ptr::null_mut();
     // SAFETY: each output can be written to, and each handle and text is freed once.
     unsafe {
@@ -273,6 +274,14 @@ fn draw_a_circuit_and_counts_as_svg() {
             QraceStatus::QRACE_OK
         );
         qrace_free_string(svg);
+        qrace_histogram_runs_new(&mut runs);
+        qrace_histogram_runs_add(runs, c"ideal".as_ptr(), counts);
+        assert_eq!(
+            qrace_draw_histogram_of_runs_svg(runs, histogram_options, &mut svg),
+            QraceStatus::QRACE_OK
+        );
+        qrace_free_string(svg);
+        qrace_histogram_runs_free(runs);
         qrace_histogram_options_free(histogram_options);
         qrace_svg_options_free(svg_options);
         qrace_counts_free(counts);

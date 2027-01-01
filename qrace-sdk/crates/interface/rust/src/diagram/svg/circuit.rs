@@ -44,6 +44,8 @@ const CONTINUED_MARK: &str = "«";
 const SLASH_OFFSET: f64 = 12.0;
 /// How far the slash reaches to each side, and twice as far up and down.
 const SLASH_REACH: f64 = 3.0;
+/// How far beyond a width a row can reach, as the width that a drawing says is rounded.
+const ROUNDING: f64 = 0.01;
 /// How far above its wire the size of a register is written.
 const SIZE_RISE: f64 = 12.0;
 
@@ -68,7 +70,7 @@ pub(crate) fn get_svg(
     phase_line: &str,
     options: &SvgOptions,
 ) -> String {
-    let rows = get_rows(columns, options.fold);
+    let rows = fold_columns(columns, wires, options);
     let is_folded = rows.len() > 1;
     let wire_left = get_wire_left(wires, is_folded);
     let wire_right = wire_left + get_longest_length(&rows);
@@ -109,23 +111,52 @@ impl Row {
     }
 }
 
-/// The columns cut into rows of `fold` columns at most. A circuit with no column is one row of
-/// bare wires.
-fn get_rows(columns: &[Vec<Symbol>], fold: Option<usize>) -> Vec<Row> {
-    let columns_a_row = match fold {
-        Some(fold) => fold.max(1),
-        None => columns.len().max(1),
+/// The columns in one row if they fit, or else in rows that leave room for the marks of a drawing that goes on.
+fn fold_columns(columns: &[Vec<Symbol>], wires: &Wires, options: &SvgOptions) -> Vec<Row> {
+    let get_rows_with = |is_folded: bool| {
+        let room = options.width.map(|width| get_room(width, wires, is_folded));
+        get_rows(columns, options.fold, room)
     };
-    let row_count = columns.len().div_ceil(columns_a_row).max(1);
-    let mut rows = Vec::with_capacity(row_count);
-    for index in 0..row_count {
-        let from = index * columns_a_row;
-        let to = columns.len().min(from + columns_a_row);
-        let is_continued = index > 0;
-        let is_continuing = index + 1 < row_count;
-        rows.push(Row::new(&columns[from..to], is_continued, is_continuing));
+    let rows = get_rows_with(false);
+    if rows.len() == 1 {
+        rows
+    } else {
+        get_rows_with(true)
+    }
+}
+
+/// The columns cut into rows, each of `fold` columns and as long as `room` at most, and of one
+/// column at least. A circuit with no column is one row of bare wires.
+fn get_rows(columns: &[Vec<Symbol>], fold: Option<usize>, room: Option<f64>) -> Vec<Row> {
+    let columns_a_row = fold.unwrap_or(usize::MAX);
+    let room = room.unwrap_or(f64::INFINITY);
+    let mut starts = Vec::new();
+    let mut start = 0;
+    let mut length = WIRE_LEAD;
+    for (place, symbols) in columns.iter().enumerate() {
+        let width = get_column_width(symbols) + COLUMN_GAP;
+        let is_full = place - start >= columns_a_row || length + width > room;
+        if is_full && place > start {
+            starts.push(start);
+            start = place;
+            length = WIRE_LEAD;
+        }
+        length += width;
+    }
+    starts.push(start);
+
+    let mut rows = Vec::with_capacity(starts.len());
+    for (index, start) in starts.iter().enumerate() {
+        let end = starts.get(index + 1).copied();
+        let row_columns = &columns[*start..end.unwrap_or(columns.len())];
+        rows.push(Row::new(row_columns, index > 0, end.is_some()));
     }
     rows
+}
+
+/// How long the columns of a row can be in a drawing of a width.
+fn get_room(width: f64, wires: &Wires, is_folded: bool) -> f64 {
+    width + ROUNDING - get_wire_left(wires, is_folded) - get_fold_mark_room(is_folded) - PADDING
 }
 
 /// A column is as wide as its widest mark.
@@ -278,12 +309,12 @@ mod tests {
     fn a_row_has_the_columns_of_the_fold_at_most_and_one_at_least() {
         let columns = get_columns(5);
 
-        let folded: Vec<usize> = get_rows(&columns, Some(2))
+        let folded: Vec<usize> = get_rows(&columns, Some(2), None)
             .iter()
             .map(|row| row.columns.len())
             .collect();
-        let narrow = get_rows(&columns, Some(0));
-        let whole = get_rows(&columns, None);
+        let narrow = get_rows(&columns, Some(0), None);
+        let whole = get_rows(&columns, None, None);
 
         assert_eq!(folded, [2, 2, 1]);
         assert_eq!(narrow.len(), 5);
@@ -292,7 +323,7 @@ mod tests {
 
     #[test]
     fn only_the_rows_between_the_first_and_the_last_go_on_both_ways() {
-        let rows = get_rows(&get_columns(3), Some(1));
+        let rows = get_rows(&get_columns(3), Some(1), None);
 
         let marks: Vec<(bool, bool)> = rows
             .iter()
@@ -304,7 +335,7 @@ mod tests {
 
     #[test]
     fn a_circuit_with_no_column_is_one_row_of_bare_wires() {
-        let rows = get_rows(&[], Some(25));
+        let rows = get_rows(&[], Some(25), Some(0.0));
 
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].length, WIRE_LEAD);

@@ -83,6 +83,18 @@ public class DrawingTests
         Assert.Equal(2 * GetWidth(svg), GetWidth(large));
     }
 
+    [Fact]
+    public void Runs_are_drawn_side_by_side()
+    {
+        var noisy = new Dictionary<string, long> { ["00"] = 50, ["01"] = 20, ["11"] = 30 };
+        NamedCounts[] runs = [new("ideal", SomeCounts), new("noisy", noisy)];
+
+        var svg = Counts.DrawHistogramOfRunsSvg(runs, new HistogramOptions { ShouldShowProbabilities = true });
+
+        Assert.Contains("<title>noisy, 01: 0.200</title>", svg);
+        Assert.Throws<QraceException>(() => Counts.DrawHistogramOfRunsSvg([]));
+    }
+
     private static int CountRows(string latex)
     {
         return Regex.Matches(latex, @"\\begin\{quantikz\}").Count;

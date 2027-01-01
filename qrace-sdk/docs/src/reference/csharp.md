@@ -68,7 +68,7 @@ The program above is `bindings/csharp/examples/Bell.cs`.
 | `CountOps()` | A dictionary of names and numbers |
 | `Instructions()` | [What the circuit does](evaluation.md#instructions), each gate, measurement and wait: its `Name`, `Params`, `Qubits` and `Clbits`, and for an `if_else` a `Condition`, an `IfBlock` and an `ElseBlock` |
 | `Draw()`, `Draw(new DrawOptions { Fold = 100 })` | The circuit as [text](drawing.md). A `Fold` of -1 is none |
-| `DrawSvg()`, `DrawSvg(new SvgOptions { Fold = 20, Scale = 2, Theme = Theme.Dark })` | The circuit as SVG |
+| `DrawSvg()`, `DrawSvg(new SvgOptions { Fold = 20, Width = 600, Scale = 2, Theme = Theme.Dark })` | The circuit as SVG |
 | `DrawLatex()`, `DrawLatex(new LatexOptions { Fold = 20 })` | The circuit as [LaTeX](drawing.md#as-latex), for a paper |
 
 A list of qubits is any `IEnumerable<int>`: `[0, 1]`, an array or `Enumerable.Range(0, 5)`.
@@ -117,7 +117,9 @@ Console.WriteLine(result.GetCounts()["00"]);
 | `Noise.Local` | The [noise of some gates or qubits](simulator.md#noise-of-some-gates-or-qubits): a list of `new LocalNoise { Gate = "cx", Qubits = [0, 1], Noise = noise }` |
 
 Counts are an `IReadOnlyDictionary<string, long>`, in the order of their keys. `Counts.DrawHistogramSvg(counts,
-options)` draws them as an SVG chart: those of a simulation, or any dictionary of the same type.
+options)` draws them as an [SVG chart](drawing.md#a-histogram-of-counts): those of a simulation, or any dictionary of the same type.
+`Counts.DrawHistogramOfRunsSvg(runs, options)` compares up to 4 runs, each a `new NamedCounts("ideal", counts)`.
+`HistogramOptions` has a `Scale`, a `Theme` and `ShouldShowProbabilities`.
 
 ### In a program that does other work
 

@@ -113,6 +113,22 @@ static void a_circuit_is_folded_at_the_columns_it_is_given(void) {
     qrace_quantum_circuit_free(circuit);
 }
 
+static void a_circuit_is_folded_to_the_width_it_is_given(void) {
+    QraceQuantumCircuit *circuit = read_circuit("qubit q; for int i in [0:9] { h q; }");
+    QraceSvgOptions *options = new_svg_options();
+    CHECK(qrace_svg_options_set_width(options, 200.0) == QRACE_OK);
+
+    char *folded = draw(circuit, options);
+
+    CHECK(get_width(folded) <= 200.0);
+    CHECK(strstr(folded, CONTINUES_MARK) != NULL);
+    CHECK(qrace_svg_options_set_width(options, 0.0) == QRACE_INVALID_INPUT);
+    CHECK(qrace_svg_options_set_width(options, INFINITY) == QRACE_INVALID_INPUT);
+    qrace_free_string(folded);
+    qrace_svg_options_free(options);
+    qrace_quantum_circuit_free(circuit);
+}
+
 static void a_circuit_is_drawn_larger_and_for_a_dark_page(void) {
     QraceQuantumCircuit *circuit = read_circuit("qubit q; h q;");
     QraceSvgOptions *options = new_svg_options();
@@ -151,6 +167,29 @@ static void counts_are_drawn_with_a_bar_a_key(void) {
     qrace_counts_free(counts);
 }
 
+static void several_runs_are_drawn_in_one_chart_with_their_probabilities(void) {
+    QraceCounts *ideal = count_operations("qubit q; h q; h q; reset q; reset q;");
+    QraceCounts *noisy = count_operations("qubit q; h q; h q; h q; reset q;");
+    QraceHistogramOptions *options = new_histogram_options();
+    QraceHistogramRuns *runs = NULL;
+    char *svg = NULL;
+    CHECK(qrace_histogram_options_set_should_show_probabilities(options, true) == QRACE_OK);
+    CHECK(qrace_histogram_runs_new(&runs) == QRACE_OK);
+    CHECK(qrace_draw_histogram_of_runs_svg(runs, options, &svg) == QRACE_INVALID_INPUT);
+    CHECK(qrace_histogram_runs_add(runs, "ideal", ideal) == QRACE_OK);
+    CHECK(qrace_histogram_runs_add(runs, "noisy", noisy) == QRACE_OK);
+
+    CHECK(qrace_draw_histogram_of_runs_svg(runs, options, &svg) == QRACE_OK);
+
+    CHECK(strstr(svg, ">ideal, h: 0.500<") != NULL);
+    CHECK(strstr(svg, ">noisy, h: 0.750<") != NULL);
+    qrace_free_string(svg);
+    qrace_histogram_runs_free(runs);
+    qrace_histogram_options_free(options);
+    qrace_counts_free(noisy);
+    qrace_counts_free(ideal);
+}
+
 static void a_scale_nothing_is_shown_at_is_refused(void) {
     QraceSvgOptions *svg_options = new_svg_options();
     QraceHistogramOptions *histogram_options = new_histogram_options();
@@ -180,8 +219,10 @@ static void a_circuit_that_cannot_be_evaluated_is_not_drawn(void) {
 int main(void) {
     no_options_are_the_ones_new_gives();
     a_circuit_is_folded_at_the_columns_it_is_given();
+    a_circuit_is_folded_to_the_width_it_is_given();
     a_circuit_is_drawn_larger_and_for_a_dark_page();
     counts_are_drawn_with_a_bar_a_key();
+    several_runs_are_drawn_in_one_chart_with_their_probabilities();
     a_scale_nothing_is_shown_at_is_refused();
     a_circuit_that_cannot_be_evaluated_is_not_drawn();
     return 0;

@@ -65,6 +65,19 @@ struct DrawingTests {
         #expect(try getWidth(drawHistogramSVG(counts, scale: 2)) == 2 * getWidth(svg))
     }
 
+    @Test("Runs are drawn side by side")
+    func drawsHistogramOfRuns() throws {
+        let runs = [
+            NamedCounts(name: "ideal", counts: ["00": 60, "11": 40]),
+            NamedCounts(name: "noisy", counts: ["00": 50, "01": 20, "11": 30]),
+        ]
+
+        let svg = try drawHistogramOfRunsSVG(runs, shouldShowProbabilities: true)
+
+        #expect(svg.contains("<title>noisy, 01: 0.200</title>"))
+        #expect(throws: QraceError.self) { try drawHistogramOfRunsSVG([]) }
+    }
+
     private func getWidth(_ svg: String) throws -> Double {
         let match = try #require(svg.firstMatch(of: /width="([0-9.]+)"/))
         return try #require(Double(match.1))

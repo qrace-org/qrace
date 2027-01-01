@@ -78,5 +78,18 @@ inline std::vector<Test> drawing_tests() {
             require_equal(0U, svg.find("<svg "));
             require_equal(2 * get_width(svg), get_width(draw_histogram_svg(some_counts, options)));
         }},
+        {"runs are drawn side by side", [] {
+            const std::vector<NamedCounts> runs = {
+                {"ideal", some_counts},
+                {"noisy", {{"00", 50}, {"01", 20}, {"11", 30}}},
+            };
+            HistogramOptions options;
+            options.should_show_probabilities = true;
+
+            const std::string svg = draw_histogram_of_runs_svg(runs, options);
+
+            require_contains(svg, "<title>noisy, 01: 0.200</title>");
+            require_throws<Error>([] { draw_histogram_of_runs_svg({}); });
+        }},
     };
 }

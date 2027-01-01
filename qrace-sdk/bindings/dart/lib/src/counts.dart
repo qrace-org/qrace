@@ -30,13 +30,30 @@ Map<String, int> getCountsOfShots(QuantumCircuit circuit, Map<String, List<doubl
 double getExpectationValueOfCounts(Map<String, int> counts, SparsePauliOp observable) =>
     layer.getExpectationValueOfCounts(_writeCounts(counts), getObservableHandle(observable));
 
-/// Draws counts as the text of an SVG chart: a bar for each key, as high as its count. [scale] is how many times
-/// its own size it is shown at.
-String drawHistogramSvg(Map<String, int> counts, {double scale = 1, layer.Theme theme = layer.Theme.light}) {
-  final options = layer.histogramOptionsNew();
-  layer.histogramOptionsSetScale(options, scale);
-  layer.histogramOptionsSetTheme(options, theme);
+/// Draws counts as the text of an SVG chart: a bar for each key, as high as its count, or as the part of the shots
+/// that had it if it [shouldShowProbabilities]. [scale] is how many times its own size it is shown at.
+String drawHistogramSvg(
+  Map<String, int> counts, {
+  double scale = 1,
+  layer.Theme theme = layer.Theme.light,
+  bool shouldShowProbabilities = false,
+}) {
+  final options = _makeHistogramOptions(scale, theme, shouldShowProbabilities);
   return layer.drawHistogramSvg(_writeCounts(counts), options)!;
+}
+
+/// Draws the counts of 1 to 4 runs as one such chart, to compare them: each key has a bar of each run. [runs] has the
+/// counts of each run by its name.
+String drawHistogramOfRunsSvg(
+  Map<String, Map<String, int>> runs, {
+  double scale = 1,
+  layer.Theme theme = layer.Theme.light,
+  bool shouldShowProbabilities = false,
+}) {
+  final options = _makeHistogramOptions(scale, theme, shouldShowProbabilities);
+  final named = layer.histogramRunsNew();
+  runs.forEach((name, counts) => layer.histogramRunsAdd(named, name, _writeCounts(counts)));
+  return layer.drawHistogramOfRunsSvg(named, options)!;
 }
 
 /// Makes a map of counts, in the order of their keys, and frees what the library has for them.
@@ -55,4 +72,12 @@ layer.Counts _writeCounts(Map<String, int> counts) {
     RangeError.checkNotNegative(count, 'counts');
   }
   return layer.countsFromList(counts.keys.toList(), counts.values.toList());
+}
+
+layer.HistogramOptions _makeHistogramOptions(double scale, layer.Theme theme, bool shouldShowProbabilities) {
+  final options = layer.histogramOptionsNew();
+  layer.histogramOptionsSetScale(options, scale);
+  layer.histogramOptionsSetTheme(options, theme);
+  layer.histogramOptionsSetShouldShowProbabilities(options, shouldShowProbabilities);
+  return options;
 }

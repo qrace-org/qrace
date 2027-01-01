@@ -55,7 +55,7 @@ from 1. In R they are:
 | `copy()`, `depth()`, `size()`, `to_qasm()` | |
 | `count_ops()` | A vector of numbers, with the names of the operations |
 | `instructions()` | [What the circuit does](evaluation.md#instructions), each gate, measurement and wait: its `name`, `params`, `qubits` and `clbits`, and for an `if_else` a `condition`, an `if_block` and an `else_block` |
-| `draw()`, `draw("text", fold = 100)`, `draw("svg", fold = 25, scale = 2, theme = "dark")`, `draw("latex", fold = 25)` | The circuit as [text, SVG or LaTeX](drawing.md). A theme is `"light"` or `"dark"`, and a `fold` of -1 is none. `print(circuit)` draws it as text |
+| `draw()`, `draw("text", fold = 100)`, `draw("svg", fold = 25, width = 600, scale = 2, theme = "dark")`, `draw("latex", fold = 25)` | The circuit as [text, SVG or LaTeX](drawing.md). A theme is `"light"` or `"dark"`, and a `fold` of -1 is none. `print(circuit)` draws it as text |
 
 What adds to a circuit gives the circuit back, so that calls can follow one another. It changes the circuit itself,
 under each name it has, where most of R makes a copy. `copy()` makes one that is apart:
@@ -97,7 +97,9 @@ result$counts[["00"]]
 A seed that is left out is drawn from R's own random numbers, so `set.seed` settles it.
 
 Counts are a vector of numbers with the values as names, as R's `barplot` takes. `draw_histogram_svg(counts, scale = 1,
-theme = "light")` draws them as an SVG chart: those of a simulation, or a `table`.
+theme = "light", should_show_probabilities = FALSE)` draws them as an [SVG chart](drawing.md#a-histogram-of-counts): those of
+a simulation, or a `table`. `draw_histogram_of_runs_svg(list(ideal = ideal, noisy = noisy))` compares up to 4 runs, with
+the same options.
 
 R waits while a call runs, and Ctrl-C stops it only once it is done. `parallel::mclapply` runs several at once.
 

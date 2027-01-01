@@ -171,6 +171,7 @@ reads both libraries.
 | `qrace_draw_svg(circuit, options, &svg)` | The circuit [drawn as SVG](./drawing.md) for a page: the text of one `<svg>` element. `options` may be null. |
 | `qrace_svg_options_new(&options)`, `qrace_svg_options_free(options)` | The options of an SVG drawing: rows of at most 25 columns, in its own size, for a light page. |
 | `qrace_svg_options_set_fold(options, fold)` | The most columns of the circuit a row has, or -1 for one row. |
+| `qrace_svg_options_set_width(options, width)` | The most units a row is wide, above 0: a longer one goes on in a row below. |
 | `qrace_svg_options_set_scale(options, scale)`, `qrace_svg_options_set_theme(options, theme)` | How many times its own size the drawing is shown at, above 0 and at most 1000, and `QRACE_THEME_LIGHT` or `QRACE_THEME_DARK`. |
 | `qrace_draw_latex(circuit, options, &latex)` | The circuit [drawn as LaTeX](./drawing.md#as-latex) for a paper: the text of a file that compiles as it is. `options` may be null. |
 | `qrace_latex_options_new(&options)`, `qrace_latex_options_free(options)` | The options of a LaTeX drawing: rows of at most 25 columns. |
@@ -178,6 +179,9 @@ reads both libraries.
 | `qrace_draw_histogram_svg(counts, options, &svg)` | Counts drawn as SVG: a bar for each key, as high as its count. `options` may be null. |
 | `qrace_histogram_options_new(&options)`, `qrace_histogram_options_free(options)` | The options of a histogram: its own size, for a light page. |
 | `qrace_histogram_options_set_scale(options, scale)`, `qrace_histogram_options_set_theme(options, theme)` | As those of an SVG drawing. |
+| `qrace_histogram_options_set_should_show_probabilities(options, should_show_probabilities)` | Whether a bar is as high as its probability, and not as its count. |
+| `qrace_draw_histogram_of_runs_svg(runs, options, &svg)` | The counts of 1 to 4 runs in one chart, side by side. `options` may be null. |
+| `qrace_histogram_runs_new(&runs)`, `qrace_histogram_runs_add(runs, name, counts)`, `qrace_histogram_runs_free(runs)` | The runs of one chart, each with its name. The counts are copied. |
 | `qrace_simulate(circuit, options, &result)` | [Runs](./simulator.md) the circuit shot by shot, with the noise of the options if they have any. `options` may be null. |
 | `qrace_simulation_options_new(&options)`, `qrace_simulation_options_free(options)` | The options of a simulation: 1024 shots, a seed of its own for each run, and at most 28 qubits. |
 | `qrace_simulation_options_set_shots(options, shots)` | How many times the circuit is run. |

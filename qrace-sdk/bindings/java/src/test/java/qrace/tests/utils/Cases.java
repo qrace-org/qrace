@@ -97,7 +97,7 @@ public final class Cases {
             combinations = orNone(combinations);
             values = Objects.requireNonNullElse(values, Map.of());
             drawings = orNone(drawings);
-            histogram = Objects.requireNonNullElse(histogram, new Drawing(null, null, null, null));
+            histogram = Objects.requireNonNullElse(histogram, new Drawing(null, null, null, null, null, null));
         }
     }
 
@@ -154,7 +154,13 @@ public final class Cases {
     }
 
     /** The options of a drawing. What is null is left out. */
-    public record Drawing(String output, Integer fold, Double scale, String theme) {
+    public record Drawing(
+        String output,
+        Integer fold,
+        Double width,
+        Double scale,
+        String theme,
+        Boolean shouldShowProbabilities) {
     }
 
     /** The options of a simulation. */

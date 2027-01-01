@@ -90,7 +90,7 @@ import java.util.concurrent.*;
 | `countOps()` | A map of names and numbers |
 | `instructions()` | [What the circuit does](evaluation.md#instructions), each gate, measurement and wait: its `name`, `params`, `qubits` and `clbits`, and for an `if_else` a `condition`, an `ifBlock` and an `elseBlock` |
 | `draw()`, `draw(new DrawOptions().withFold(100))` | The circuit as [text](drawing.md). A fold of -1 is none |
-| `drawSvg()`, `drawSvg(new SvgOptions().withFold(20).withScale(2).withTheme(Theme.DARK))` | The circuit as SVG |
+| `drawSvg()`, `drawSvg(new SvgOptions().withFold(20).withWidth(600).withScale(2).withTheme(Theme.DARK))` | The circuit as SVG |
 | `drawLatex()`, `drawLatex(new LatexOptions().withFold(20))` | The circuit as [LaTeX](drawing.md#as-latex), for a paper |
 
 `Qasm.format(text)` formats a program, and `Qasm.convertQasm2(text)` writes an OpenQASM 2 program as OpenQASM 3.
@@ -130,8 +130,9 @@ try (QuantumCircuit circuit = new QuantumCircuit(2)) {
 Options are records, which cannot be changed: each of these methods gives new options.
 
 Counts are a `SortedMap<String, Long>`, in the order of their keys. A value that was never measured is not in it.
-`Counts.drawHistogramSvg(counts, options)` draws them as an SVG chart: those of a simulation, or any map of the same
-type.
+`Counts.drawHistogramSvg(counts, options)` draws them as an [SVG chart](drawing.md#a-histogram-of-counts): those of a simulation, or
+any map of the same type. `Counts.drawHistogramOfRunsSvg(runs, options)` compares up to 4 runs, each a
+`new NamedCounts("ideal", counts)`. `HistogramOptions` has `withScale`, `withTheme` and `withShouldShowProbabilities`.
 
 ### In a program that does other work
 

@@ -66,16 +66,24 @@ public static class Counts
     public static string DrawHistogramSvg(IReadOnlyDictionary<string, long> counts, HistogramOptions? options = null)
     {
         using var handle = Write(counts);
-        using var handleOfOptions = QraceApi.HistogramOptionsNew();
-        if (options?.Scale is double scale)
-        {
-            QraceApi.HistogramOptionsSetScale(handleOfOptions, scale);
-        }
-        if (options?.Theme is Theme theme)
-        {
-            QraceApi.HistogramOptionsSetTheme(handleOfOptions, theme.ToNative());
-        }
+        using var handleOfOptions = Write(options);
         return QraceApi.DrawHistogramSvg(handle, handleOfOptions)!;
+    }
+
+    /// <summary>
+    /// Draws the counts of 1 to 4 runs as one SVG chart, to compare them: each key has a bar of each run.
+    /// </summary>
+    public static string DrawHistogramOfRunsSvg(IReadOnlyList<NamedCounts> runs, HistogramOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(runs);
+        using var handle = QraceApi.HistogramRunsNew();
+        foreach (var run in runs)
+        {
+            using var counts = Write(run.Counts);
+            QraceApi.HistogramRunsAdd(handle, Arguments.CheckText(run.Name, nameof(runs)), counts);
+        }
+        using var handleOfOptions = Write(options);
+        return QraceApi.DrawHistogramOfRunsSvg(handle, handleOfOptions)!;
     }
 
     /// <summary>Copies counts out of the library, in the order of their keys.</summary>
@@ -108,5 +116,32 @@ public static class Counts
             values.Add((ulong)count);
         }
         return QraceApi.CountsFromList([.. keys], [.. values]);
+    }
+
+    /// <summary>Copies options into the library, for the caller to dispose of.</summary>
+    private static QraceHistogramOptions Write(HistogramOptions? options)
+    {
+        var handle = QraceApi.HistogramOptionsNew();
+        try
+        {
+            if (options?.Scale is double scale)
+            {
+                QraceApi.HistogramOptionsSetScale(handle, scale);
+            }
+            if (options?.Theme is Theme theme)
+            {
+                QraceApi.HistogramOptionsSetTheme(handle, theme.ToNative());
+            }
+            if (options?.ShouldShowProbabilities is bool shouldShowProbabilities)
+            {
+                QraceApi.HistogramOptionsSetShouldShowProbabilities(handle, shouldShowProbabilities);
+            }
+            return handle;
+        }
+        catch
+        {
+            handle.Dispose();
+            throw;
+        }
     }
 }

@@ -14,16 +14,20 @@ package qrace.tests;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import qrace.Counts;
 import qrace.DrawOptions;
 import qrace.HistogramOptions;
 import qrace.LatexOptions;
+import qrace.NamedCounts;
+import qrace.QraceException;
 import qrace.QuantumCircuit;
 import qrace.SvgOptions;
 import qrace.Theme;
 import qrace.tests.utils.Circuits;
+import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -92,6 +96,19 @@ class DrawingTests {
 
         assertTrue(svg.startsWith("<svg "), svg);
         assertEquals(2 * getWidth(svg), getWidth(large));
+    }
+
+    @Test
+    void runs_are_drawn_side_by_side() {
+        List<NamedCounts> runs = List.of(
+            new NamedCounts("ideal", SOME_COUNTS),
+            new NamedCounts("noisy", Map.of("00", 50L, "01", 20L, "11", 30L)));
+
+        String svg =
+            Counts.drawHistogramOfRunsSvg(runs, new HistogramOptions().withShouldShowProbabilities(true));
+
+        assertTrue(svg.contains("<title>noisy, 01: 0.200</title>"), svg);
+        assertThrows(QraceException.class, () -> Counts.drawHistogramOfRunsSvg(List.of()));
     }
 
     private static long countRows(String latex) {

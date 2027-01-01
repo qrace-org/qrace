@@ -16,8 +16,10 @@ import qrace.generated.QraceApi;
 import qrace.generated.QraceCount;
 import qrace.generated.QraceCounts;
 import qrace.generated.QraceHistogramOptions;
+import qrace.generated.QraceHistogramRuns;
 import qrace.generated.QraceMeasuredBits;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.SortedMap;
@@ -72,15 +74,31 @@ public final class Counts {
 
     /** Draws counts as the text of an SVG chart: a bar for each key, as high as its count. */
     public static String drawHistogramSvg(Map<String, Long> counts, HistogramOptions options) {
-        Objects.requireNonNull(options, "options");
-        try (QraceCounts handle = write(counts); QraceHistogramOptions handleOfOptions = QraceApi.histogramOptionsNew()) {
-            if (options.scale() != null) {
-                QraceApi.histogramOptionsSetScale(handleOfOptions, options.scale());
-            }
-            if (options.theme() != null) {
-                QraceApi.histogramOptionsSetTheme(handleOfOptions, options.theme().nativeTheme);
-            }
+        try (QraceCounts handle = write(counts); QraceHistogramOptions handleOfOptions = write(options)) {
             return QraceApi.drawHistogramSvg(handle, handleOfOptions);
+        }
+    }
+
+    /**
+     * Draws the counts of 1 to 4 runs as one SVG chart, to compare them: each key has a bar of each run.
+     */
+    public static String drawHistogramOfRunsSvg(List<NamedCounts> runs) {
+        return drawHistogramOfRunsSvg(runs, new HistogramOptions());
+    }
+
+    /**
+     * Draws the counts of 1 to 4 runs as one SVG chart, to compare them: each key has a bar of each run.
+     */
+    public static String drawHistogramOfRunsSvg(List<NamedCounts> runs, HistogramOptions options) {
+        Objects.requireNonNull(runs, "runs");
+        try (QraceHistogramRuns handle = QraceApi.histogramRunsNew();
+            QraceHistogramOptions handleOfOptions = write(options)) {
+            for (NamedCounts run : runs) {
+                try (QraceCounts counts = write(run.counts())) {
+                    QraceApi.histogramRunsAdd(handle, Arguments.checkText(run.name(), "name"), counts);
+                }
+            }
+            return QraceApi.drawHistogramOfRunsSvg(handle, handleOfOptions);
         }
     }
 
@@ -112,5 +130,26 @@ public final class Counts {
             values[length++] = count;
         }
         return QraceApi.countsFromList(keys, values);
+    }
+
+    /** Copies options into the library, for the caller to close. */
+    private static QraceHistogramOptions write(HistogramOptions options) {
+        Objects.requireNonNull(options, "options");
+        QraceHistogramOptions handle = QraceApi.histogramOptionsNew();
+        try {
+            if (options.scale() != null) {
+                QraceApi.histogramOptionsSetScale(handle, options.scale());
+            }
+            if (options.theme() != null) {
+                QraceApi.histogramOptionsSetTheme(handle, options.theme().nativeTheme);
+            }
+            if (options.shouldShowProbabilities() != null) {
+                QraceApi.histogramOptionsSetShouldShowProbabilities(handle, options.shouldShowProbabilities());
+            }
+            return handle;
+        } catch (RuntimeException refusal) {
+            handle.close();
+            throw refusal;
+        }
     }
 }

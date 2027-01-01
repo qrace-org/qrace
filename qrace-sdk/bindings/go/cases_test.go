@@ -231,7 +231,11 @@ func describeRun(t *testing.T, test Case, circuit *qrace.QuantumCircuit) outcome
 }
 
 func describeCounts(test Case, counts map[string]int) outcome {
-	options := &qrace.HistogramOptions{Scale: test.Histogram.Scale, Theme: themes[test.Histogram.Theme]}
+	options := &qrace.HistogramOptions{
+		Scale:                   test.Histogram.Scale,
+		Theme:                   themes[test.Histogram.Theme],
+		ShouldShowProbabilities: test.Histogram.ShouldShowProbabilities,
+	}
 	known := outcome{
 		"counts":    ToEntries(counts),
 		"histogram": Must(qrace.DrawHistogramSVG(counts, options)),
@@ -395,7 +399,7 @@ func draw(circuit *qrace.QuantumCircuit, drawing Drawing) string {
 	case "text":
 		return Must(circuit.Draw(&qrace.DrawOptions{Fold: drawing.Fold}))
 	case "svg":
-		options := &qrace.SVGOptions{Fold: drawing.Fold, Scale: drawing.Scale, Theme: themes[drawing.Theme]}
+		options := &qrace.SVGOptions{Fold: drawing.Fold, Width: drawing.Width, Scale: drawing.Scale, Theme: themes[drawing.Theme]}
 		return Must(circuit.DrawSVG(options))
 	case "latex":
 		return Must(circuit.DrawLaTeX(&qrace.LaTeXOptions{Fold: drawing.Fold}))

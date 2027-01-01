@@ -45,10 +45,12 @@ fn get_first_free_column(first_free: &[usize], wires: &[usize]) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::diagram::symbols::GateKind;
 
     fn get_box(target: usize, controls: &[usize]) -> Symbol {
         Symbol::Gate {
             label: "X".to_owned(),
+            kind: GateKind::Pauli,
             controls: controls.to_vec(),
             open_controls: Vec::new(),
             target,

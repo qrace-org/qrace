@@ -322,6 +322,22 @@ internal static unsafe class QraceApi
     }
 
     /// <summary>
+    /// Draws what 1 to 4 runs counted as one such chart, to compare them: each key has a bar of each
+    /// run side by side, in the colour that the name of the run has above the chart.
+    ///
+    /// `options` is null, or how to draw it. On success `*svg` is text to free with
+    /// `qrace_free_string`; on failure it is null.
+    /// </summary>
+    public static string? DrawHistogramOfRunsSvg(QraceHistogramRuns? runs, QraceHistogramOptions? options)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(runs, options);
+        byte* svgNative = null;
+        Check(Native.qrace_draw_histogram_of_runs_svg(uses.GetPointer(runs), uses.GetPointer(options), &svgNative));
+        return TakeText(svgNative);
+    }
+
+    /// <summary>
     /// Draws counts as the text of an SVG file: a bar for each key in the order of the keys, as
     /// high as its count. It is one `&lt;svg&gt;` element that needs no other file.
     ///
@@ -673,6 +689,17 @@ internal static unsafe class QraceApi
     }
 
     /// <summary>
+    /// Sets whether a bar is as high as the part of the shots that had its key, and not as their
+    /// count.
+    /// </summary>
+    public static void HistogramOptionsSetShouldShowProbabilities(QraceHistogramOptions? options, bool shouldShowProbabilities)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(options);
+        Check(Native.qrace_histogram_options_set_should_show_probabilities(uses.GetPointer(options), (byte)(shouldShowProbabilities ? 1 : 0)));
+    }
+
+    /// <summary>
     /// Sets whether the chart is for a light page or a dark one.
     /// </summary>
     public static void HistogramOptionsSetTheme(QraceHistogramOptions? options, QraceTheme theme)
@@ -680,6 +707,29 @@ internal static unsafe class QraceApi
         using var arena = new Arena();
         using var uses = new HandleUses(options);
         Check(Native.qrace_histogram_options_set_theme(uses.GetPointer(options), (int)Arena.Checked(theme)));
+    }
+
+    /// <summary>
+    /// Adds a copy of what a run counted to the end of the list, with the name it has in the chart.
+    /// </summary>
+    public static void HistogramRunsAdd(QraceHistogramRuns? runs, string? name, QraceCounts? counts)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(runs, counts);
+        Check(Native.qrace_histogram_runs_add(uses.GetPointer(runs), arena.Text(name), uses.GetPointer(counts)));
+    }
+
+    /// <summary>
+    /// Makes a list of runs, empty, to be drawn in one chart.
+    ///
+    /// On success `*runs` is a handle to free with `qrace_histogram_runs_free`; on failure it is null.
+    /// </summary>
+    public static QraceHistogramRuns HistogramRunsNew()
+    {
+        using var arena = new Arena();
+        nint runsNative = default;
+        Check(Native.qrace_histogram_runs_new(&runsNative));
+        return new QraceHistogramRuns(runsNative);
     }
 
     /// <summary>
@@ -2496,6 +2546,18 @@ internal static unsafe class QraceApi
         using var arena = new Arena();
         using var uses = new HandleUses(options);
         Check(Native.qrace_svg_options_set_theme(uses.GetPointer(options), (int)Arena.Checked(theme)));
+    }
+
+    /// <summary>
+    /// Sets the most units a row is wide, before the drawing is scaled: a longer one goes on in a row
+    /// below, as it does after the columns of the fold. A row has one column at least. A width that is
+    /// not above 0, or is no finite number, is refused.
+    /// </summary>
+    public static void SvgOptionsSetWidth(QraceSvgOptions? options, double width)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(options);
+        Check(Native.qrace_svg_options_set_width(uses.GetPointer(options), width));
     }
 
     /// <summary>

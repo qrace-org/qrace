@@ -103,6 +103,9 @@ internal static unsafe class Native
     internal static extern int qrace_draw(nint @circuit, nint @options, byte** @drawing);
 
     [DllImport(Library, ExactSpelling = true)]
+    internal static extern int qrace_draw_histogram_of_runs_svg(nint @runs, nint @options, byte** @svg);
+
+    [DllImport(Library, ExactSpelling = true)]
     internal static extern int qrace_draw_histogram_svg(nint @counts, nint @options, byte** @svg);
 
     [DllImport(Library, ExactSpelling = true)]
@@ -184,7 +187,19 @@ internal static unsafe class Native
     internal static extern int qrace_histogram_options_set_scale(nint @options, double @scale);
 
     [DllImport(Library, ExactSpelling = true)]
+    internal static extern int qrace_histogram_options_set_should_show_probabilities(nint @options, byte @should_show_probabilities);
+
+    [DllImport(Library, ExactSpelling = true)]
     internal static extern int qrace_histogram_options_set_theme(nint @options, int @theme);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int qrace_histogram_runs_add(nint @runs, byte* @name, nint @counts);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern void qrace_histogram_runs_free(nint @runs);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int qrace_histogram_runs_new(nint* @runs);
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern void qrace_instructions_free(nint @instructions);
@@ -629,6 +644,9 @@ internal static unsafe class Native
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern int qrace_svg_options_set_theme(nint @options, int @theme);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int qrace_svg_options_set_width(nint @options, double @width);
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern int qrace_target_copy(nint @target, nint* @copy);

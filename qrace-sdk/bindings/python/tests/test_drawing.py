@@ -12,6 +12,7 @@
 
 import re
 
+import pytest
 from utils.circuits import make_bell_pair
 
 import qrace
@@ -62,6 +63,16 @@ def test_counts_are_drawn_as_svg():
 
     assert svg.startswith("<svg ")
     assert get_width(dark) == 2 * get_width(svg)
+
+
+def test_runs_are_drawn_side_by_side():
+    noisy = {"00": 50, "01": 20, "11": 30}
+
+    svg = qrace.draw_histogram_of_runs_svg({"ideal": COUNTS, "noisy": noisy}, should_show_probabilities=True)
+
+    assert "<title>noisy, 01: 0.200</title>" in svg
+    with pytest.raises(qrace.QraceError, match="1 to 4 runs"):
+        qrace.draw_histogram_of_runs_svg({})
 
 
 def get_width(svg):

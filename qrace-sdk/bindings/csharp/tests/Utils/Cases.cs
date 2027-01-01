@@ -168,9 +168,13 @@ internal sealed record Drawing
 
     public int? Fold { get; init; }
 
+    public double? Width { get; init; }
+
     public double? Scale { get; init; }
 
     public string? Theme { get; init; }
+
+    public bool? ShouldShowProbabilities { get; init; }
 }
 
 internal sealed record Run

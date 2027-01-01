@@ -16,7 +16,8 @@ library;
 export 'src/algorithms.dart';
 export 'src/booking.dart' show Booking, BookingRules;
 export 'src/circuit.dart' show QuantumCircuit, Register;
-export 'src/counts.dart' show drawHistogramSvg, getCountsOfShots, getExpectationValueOfCounts;
+export 'src/counts.dart'
+    show drawHistogramOfRunsSvg, drawHistogramSvg, getCountsOfShots, getExpectationValueOfCounts;
 export 'src/errors.dart' show QraceException, ErrorKind;
 export 'src/generated/qrace/enums.dart'
     show Entanglement, JobStatus, MeasLevel, MeasReturnType, RequestStatus, Theme;

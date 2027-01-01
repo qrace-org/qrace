@@ -47,10 +47,12 @@ mod wires;
 
 use std::collections::BTreeMap;
 
-use crate::evaluator::Evaluation;
+use qrace_control::{Error, ErrorKind, Result};
 
+use crate::diagram::svg::palette::MAX_RUNS;
 pub use crate::diagram::svg::palette::Theme;
 use crate::diagram::wires::Wires;
+use crate::evaluator::Evaluation;
 
 /// How wide a drawing is before it goes on below, unless set: the width of a terminal.
 const DEFAULT_FOLD: usize = 80;
@@ -79,6 +81,10 @@ pub struct SvgOptions {
     /// The most columns of the circuit a row has: a longer drawing goes on in a row below,
     /// marked with `»` and `«`. `None` for one row as long as the circuit. 25 unless set.
     pub fold: Option<usize>,
+    /// The most units a row is wide, before the drawing is scaled: a longer one goes on in a row
+    /// below, as it does after `fold` columns. A row has one column at least. `None`, unless set,
+    /// for rows as wide as their columns.
+    pub width: Option<f64>,
     /// How many times its own size the drawing is shown at: 2 for twice as large. 1 unless set.
     pub scale: f64,
     /// Whether the drawing is for a light page or a dark one. Light unless set.
@@ -89,6 +95,7 @@ impl Default for SvgOptions {
     fn default() -> Self {
         Self {
             fold: Some(DEFAULT_PAGE_FOLD),
+            width: None,
             scale: 1.0,
             theme: Theme::Light,
         }
@@ -118,6 +125,9 @@ pub struct HistogramOptions {
     pub scale: f64,
     /// Whether the chart is for a light page or a dark one. Light unless set.
     pub theme: Theme,
+    /// Whether a bar is as high as the part of the shots that had its key, and not as their
+    /// count. Not unless set.
+    pub should_show_probabilities: bool,
 }
 
 impl Default for HistogramOptions {
@@ -125,6 +135,7 @@ impl Default for HistogramOptions {
         Self {
             scale: 1.0,
             theme: Theme::Light,
+            should_show_probabilities: false,
         }
     }
 }
@@ -163,5 +174,23 @@ pub(crate) fn draw_latex(evaluation: &Evaluation, options: &LatexOptions) -> Str
 /// What a run counted as the text of an SVG file: a bar for each key in the order of the keys,
 /// as high as its count. One `<svg>` element that needs no other file.
 pub fn draw_histogram_svg(counts: &BTreeMap<String, u64>, options: &HistogramOptions) -> String {
-    svg::histogram::get_svg(counts, options)
+    svg::histogram::get_svg(&[("", counts)], options)
+}
+
+/// What several runs counted as one such chart, to compare them: each key has a bar of each run
+/// side by side, in the colour that the name of the run has above the chart.
+///
+/// # Errors
+///
+/// `InvalidInput` if there is no run, or there are more than 4.
+pub fn draw_histogram_of_runs_svg(
+    runs: &[(&str, &BTreeMap<String, u64>)],
+    options: &HistogramOptions,
+) -> Result<String> {
+    if runs.is_empty() || runs.len() > MAX_RUNS {
+        let count = runs.len();
+        let message = format!("a histogram is of 1 to {MAX_RUNS} runs, and is given {count}");
+        return Err(Error::new(ErrorKind::InvalidInput, message));
+    }
+    Ok(svg::histogram::get_svg(runs, options))
 }

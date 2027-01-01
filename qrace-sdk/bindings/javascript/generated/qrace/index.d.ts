@@ -240,6 +240,13 @@ export declare class QraceHistogramOptions extends QraceHandle {
 }
 
 /**
+ * What several runs counted, each with its name, to be drawn in one chart.
+ */
+export declare class QraceHistogramRuns extends QraceHandle {
+  private readonly type: 'QraceHistogramRuns';
+}
+
+/**
  * The instructions of a circuit, or of one side of an `if`, in the order they are done.
  */
 export declare class QraceInstructions extends QraceHandle {
@@ -778,6 +785,15 @@ export declare function countsGetCount(counts: QraceCounts | null): number;
 export declare function draw(circuit: QraceQuantumCircuit | null, options: QraceDrawOptions | null): string | null;
 
 /**
+ * Draws what 1 to 4 runs counted as one such chart, to compare them: each key has a bar of each
+ * run side by side, in the colour that the name of the run has above the chart.
+ *
+ * `options` is null, or how to draw it. On success `*svg` is text to free with
+ * `qrace_free_string`; on failure it is null.
+ */
+export declare function drawHistogramOfRunsSvg(runs: QraceHistogramRuns | null, options: QraceHistogramOptions | null): string | null;
+
+/**
  * Draws counts as the text of an SVG file: a bar for each key in the order of the keys, as
  * high as its count. It is one `<svg>` element that needs no other file.
  *
@@ -973,9 +989,27 @@ export declare function histogramOptionsNew(): QraceHistogramOptions;
 export declare function histogramOptionsSetScale(options: QraceHistogramOptions | null, scale: number): void;
 
 /**
+ * Sets whether a bar is as high as the part of the shots that had its key, and not as their
+ * count.
+ */
+export declare function histogramOptionsSetShouldShowProbabilities(options: QraceHistogramOptions | null, shouldShowProbabilities: boolean): void;
+
+/**
  * Sets whether the chart is for a light page or a dark one.
  */
 export declare function histogramOptionsSetTheme(options: QraceHistogramOptions | null, theme: QraceTheme): void;
+
+/**
+ * Adds a copy of what a run counted to the end of the list, with the name it has in the chart.
+ */
+export declare function histogramRunsAdd(runs: QraceHistogramRuns | null, name: string | null, counts: QraceCounts | null): void;
+
+/**
+ * Makes a list of runs, empty, to be drawn in one chart.
+ *
+ * On success `*runs` is a handle to free with `qrace_histogram_runs_free`; on failure it is null.
+ */
+export declare function histogramRunsNew(): QraceHistogramRuns;
 
 /**
  * Writes to `*clbits` the bits that the instruction at `index` writes, and to `*clbit_count` how
@@ -1921,6 +1955,13 @@ export declare function svgOptionsSetScale(options: QraceSvgOptions | null, scal
  * Sets whether the drawing is for a light page or a dark one.
  */
 export declare function svgOptionsSetTheme(options: QraceSvgOptions | null, theme: QraceTheme): void;
+
+/**
+ * Sets the most units a row is wide, before the drawing is scaled: a longer one goes on in a row
+ * below, as it does after the columns of the fold. A row has one column at least. A width that is
+ * not above 0, or is no finite number, is refused.
+ */
+export declare function svgOptionsSetWidth(options: QraceSvgOptions | null, width: number): void;
 
 /**
  * Makes a device that is the same as another, and apart from it: a circuit may be fitted to one

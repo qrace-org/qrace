@@ -742,6 +742,20 @@ static SEXP C_qrace_histogram_options_free(SEXP handle) {
     return R_NilValue;
 }
 
+static void free_QraceHistogramRuns(SEXP owner) {
+    QraceHistogramRuns *content = (QraceHistogramRuns *)R_ExternalPtrAddr(owner);
+    R_ClearExternalPtr(owner);
+    qrace_histogram_runs_free(content);
+}
+
+static SEXP C_qrace_histogram_runs_free(SEXP handle) {
+    if (TYPEOF(handle) != EXTPTRSXP || R_ExternalPtrTag(handle) != Rf_install("QraceHistogramRuns")) {
+        Rf_error("it must be a handle of the type QraceHistogramRuns");
+    }
+    free_QraceHistogramRuns(handle);
+    return R_NilValue;
+}
+
 static void free_QraceInstructions(SEXP owner) {
     QraceInstructions *content = (QraceInstructions *)R_ExternalPtrAddr(owner);
     R_ClearExternalPtr(owner);
@@ -1322,6 +1336,23 @@ static SEXP C_qrace_draw(SEXP circuit_value, SEXP options_value) {
     return result;
 }
 
+static SEXP C_qrace_draw_histogram_of_runs_svg(SEXP runs_value, SEXP options_value) {
+    QraceHistogramRuns *runs_native = read_handle(runs_value, "runs", "QraceHistogramRuns");
+    QraceHistogramOptions *options_native = read_handle(options_value, "options", "QraceHistogramOptions");
+    char *svg_native = NULL;
+    SEXP svg_owner = PROTECT(make_owner("text", free_text));
+    QraceStatus status = qrace_draw_histogram_of_runs_svg(runs_native, options_native, &svg_native);
+    R_SetExternalPtrAddr(svg_owner, svg_native);
+    if (status != 0) {
+        UNPROTECT(1);
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(make_text(svg_native));
+    free_text(svg_owner);
+    UNPROTECT(2);
+    return result;
+}
+
 static SEXP C_qrace_draw_histogram_svg(SEXP counts_value, SEXP options_value) {
     QraceCounts *counts_native = read_handle(counts_value, "counts", "QraceCounts");
     QraceHistogramOptions *options_native = read_handle(options_value, "options", "QraceHistogramOptions");
@@ -1649,6 +1680,16 @@ static SEXP C_qrace_histogram_options_set_scale(SEXP options_value, SEXP scale_v
     return R_NilValue;
 }
 
+static SEXP C_qrace_histogram_options_set_should_show_probabilities(SEXP options_value, SEXP should_show_probabilities_value) {
+    QraceHistogramOptions *options_native = read_handle(options_value, "options", "QraceHistogramOptions");
+    bool should_show_probabilities_native = read_flag(get_only(should_show_probabilities_value, "should_show_probabilities"), 0, "should_show_probabilities");
+    QraceStatus status = qrace_histogram_options_set_should_show_probabilities(options_native, should_show_probabilities_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    return R_NilValue;
+}
+
 static SEXP C_qrace_histogram_options_set_theme(SEXP options_value, SEXP theme_value) {
     QraceHistogramOptions *options_native = read_handle(options_value, "options", "QraceHistogramOptions");
     QraceTheme theme_native = read_QraceTheme(get_only(theme_value, "theme"), 0, "theme");
@@ -1657,6 +1698,31 @@ static SEXP C_qrace_histogram_options_set_theme(SEXP options_value, SEXP theme_v
         return make_failure(status);
     }
     return R_NilValue;
+}
+
+static SEXP C_qrace_histogram_runs_add(SEXP runs_value, SEXP name_value, SEXP counts_value) {
+    QraceHistogramRuns *runs_native = read_handle(runs_value, "runs", "QraceHistogramRuns");
+    const char *name_native = read_text_or_null(name_value, "name");
+    QraceCounts *counts_native = read_handle(counts_value, "counts", "QraceCounts");
+    QraceStatus status = qrace_histogram_runs_add(runs_native, name_native, counts_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    return R_NilValue;
+}
+
+static SEXP C_qrace_histogram_runs_new(void) {
+    QraceHistogramRuns *runs_native = NULL;
+    SEXP runs_owner = PROTECT(make_owner("QraceHistogramRuns", free_QraceHistogramRuns));
+    QraceStatus status = qrace_histogram_runs_new(&runs_native);
+    R_SetExternalPtrAddr(runs_owner, runs_native);
+    if (status != 0) {
+        UNPROTECT(1);
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(runs_owner);
+    UNPROTECT(2);
+    return result;
 }
 
 static SEXP C_qrace_instructions_get_clbits(SEXP instructions_value, SEXP index_value) {
@@ -3373,6 +3439,16 @@ static SEXP C_qrace_svg_options_set_theme(SEXP options_value, SEXP theme_value) 
     return R_NilValue;
 }
 
+static SEXP C_qrace_svg_options_set_width(SEXP options_value, SEXP width_value) {
+    QraceSvgOptions *options_native = read_handle(options_value, "options", "QraceSvgOptions");
+    double width_native = read_number(get_only(width_value, "width"), 0, "width");
+    QraceStatus status = qrace_svg_options_set_width(options_native, width_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    return R_NilValue;
+}
+
 static SEXP C_qrace_target_copy(SEXP target_value) {
     QraceTarget *target_native = read_handle(target_value, "target", "QraceTarget");
     QraceTarget *copy_native = NULL;
@@ -3536,6 +3612,7 @@ const R_CallMethodDef qrace_functions[] = {
     {"C_qrace_fitted_circuit_free", (DL_FUNC)&C_qrace_fitted_circuit_free, 1},
     {"C_qrace_gradient_free", (DL_FUNC)&C_qrace_gradient_free, 1},
     {"C_qrace_histogram_options_free", (DL_FUNC)&C_qrace_histogram_options_free, 1},
+    {"C_qrace_histogram_runs_free", (DL_FUNC)&C_qrace_histogram_runs_free, 1},
     {"C_qrace_instructions_free", (DL_FUNC)&C_qrace_instructions_free, 1},
     {"C_qrace_job_free", (DL_FUNC)&C_qrace_job_free, 1},
     {"C_qrace_job_data_free", (DL_FUNC)&C_qrace_job_data_free, 1},
@@ -3577,6 +3654,7 @@ const R_CallMethodDef qrace_functions[] = {
     {"C_qrace_counts_get", (DL_FUNC)&C_qrace_counts_get, 2},
     {"C_qrace_counts_get_count", (DL_FUNC)&C_qrace_counts_get_count, 1},
     {"C_qrace_draw", (DL_FUNC)&C_qrace_draw, 2},
+    {"C_qrace_draw_histogram_of_runs_svg", (DL_FUNC)&C_qrace_draw_histogram_of_runs_svg, 2},
     {"C_qrace_draw_histogram_svg", (DL_FUNC)&C_qrace_draw_histogram_svg, 2},
     {"C_qrace_draw_latex", (DL_FUNC)&C_qrace_draw_latex, 2},
     {"C_qrace_draw_options_new", (DL_FUNC)&C_qrace_draw_options_new, 0},
@@ -3599,7 +3677,10 @@ const R_CallMethodDef qrace_functions[] = {
     {"C_qrace_grover_oracle", (DL_FUNC)&C_qrace_grover_oracle, 1},
     {"C_qrace_histogram_options_new", (DL_FUNC)&C_qrace_histogram_options_new, 0},
     {"C_qrace_histogram_options_set_scale", (DL_FUNC)&C_qrace_histogram_options_set_scale, 2},
+    {"C_qrace_histogram_options_set_should_show_probabilities", (DL_FUNC)&C_qrace_histogram_options_set_should_show_probabilities, 2},
     {"C_qrace_histogram_options_set_theme", (DL_FUNC)&C_qrace_histogram_options_set_theme, 2},
+    {"C_qrace_histogram_runs_add", (DL_FUNC)&C_qrace_histogram_runs_add, 3},
+    {"C_qrace_histogram_runs_new", (DL_FUNC)&C_qrace_histogram_runs_new, 0},
     {"C_qrace_instructions_get_clbits", (DL_FUNC)&C_qrace_instructions_get_clbits, 2},
     {"C_qrace_instructions_get_condition_clbits", (DL_FUNC)&C_qrace_instructions_get_condition_clbits, 2},
     {"C_qrace_instructions_get_condition_values", (DL_FUNC)&C_qrace_instructions_get_condition_values, 2},
@@ -3727,6 +3808,7 @@ const R_CallMethodDef qrace_functions[] = {
     {"C_qrace_svg_options_set_fold", (DL_FUNC)&C_qrace_svg_options_set_fold, 2},
     {"C_qrace_svg_options_set_scale", (DL_FUNC)&C_qrace_svg_options_set_scale, 2},
     {"C_qrace_svg_options_set_theme", (DL_FUNC)&C_qrace_svg_options_set_theme, 2},
+    {"C_qrace_svg_options_set_width", (DL_FUNC)&C_qrace_svg_options_set_width, 2},
     {"C_qrace_target_copy", (DL_FUNC)&C_qrace_target_copy, 1},
     {"C_qrace_target_from_device_config", (DL_FUNC)&C_qrace_target_from_device_config, 1},
     {"C_qrace_target_get_coupling", (DL_FUNC)&C_qrace_target_get_coupling, 2},

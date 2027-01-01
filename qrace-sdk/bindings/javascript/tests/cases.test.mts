@@ -310,9 +310,11 @@ async function runCircuit(circuit: QuantumCircuit, run: Run, testCase: Case): Pr
 }
 
 function describeCounts(counts: Counts, testCase: Case): Outcome {
+  const { should_show_probabilities: shouldShowProbabilities = false, ...options } =
+    testCase.histogram ?? {};
   const outcome: Outcome = {
     counts: [...counts],
-    histogram: drawHistogramSvg(counts, testCase.histogram),
+    histogram: drawHistogramSvg(counts, { ...options, shouldShowProbabilities }),
   };
   if (testCase.observable) {
     const observable = SparsePauliOp.fromList(testCase.observable);

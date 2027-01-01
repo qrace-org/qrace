@@ -328,6 +328,7 @@ public class CasesTests
             "svg" => circuit.DrawSvg(new SvgOptions
             {
                 Fold = drawing.Fold,
+                Width = drawing.Width,
                 Scale = drawing.Scale,
                 Theme = GetTheme(drawing.Theme),
             }),
@@ -388,6 +389,7 @@ public class CasesTests
         {
             Scale = testCase.Histogram.Scale,
             Theme = GetTheme(testCase.Histogram.Theme),
+            ShouldShowProbabilities = testCase.Histogram.ShouldShowProbabilities,
         });
         if (testCase.Observable is not null)
         {

@@ -40,7 +40,9 @@ export interface Case {
   fit?: Fit;
   measured?: Record<string, number[]>;
   counts?: [string, number][];
-  histogram?: HistogramOptions;
+  histogram?: Omit<HistogramOptions, 'shouldShowProbabilities'> & {
+    should_show_probabilities?: boolean;
+  };
   has_state?: boolean;
   has_expectation_value?: boolean;
   has_gradient?: boolean;

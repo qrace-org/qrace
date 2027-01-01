@@ -65,7 +65,7 @@ the other components, all of the same version:
 | `copy()`, `depth()`, `size()`, `to_qasm()` | `copy.copy` and `copy.deepcopy` do what `copy` does. A circuit can be pickled, for another process to have |
 | `count_ops()` | A dict of names and numbers |
 | `instructions()` | [What the circuit does](evaluation.md#instructions), each gate, measurement and wait: its `name`, `params`, `qubits` and `clbits`, and for an `if_else` a `condition`, an `if_block` and an `else_block` |
-| `draw()`, `draw("text", fold=100)`, `draw("svg", fold=25, scale=2, theme="dark")`, `draw("latex", fold=25)` | The circuit as [text, SVG or LaTeX](drawing.md). A theme is `"light"` or `"dark"`, and a `fold` of -1 is none. `print(circuit)` draws it as text |
+| `draw()`, `draw("text", fold=100)`, `draw("svg", fold=25, width=600, scale=2, theme="dark")`, `draw("latex", fold=25)` | The circuit as [text, SVG or LaTeX](drawing.md). A theme is `"light"` or `"dark"`, and a `fold` of -1 is none. `print(circuit)` draws it as text |
 
 What adds to a circuit gives the circuit back, so that calls can follow one another. A list of qubits is a list or
 another collection with an order, such as a range. A set or a dict is refused:
@@ -98,8 +98,10 @@ print(result.get_counts()["00"])
 | `noise` | A [`NoiseModel`](simulator.md#noise): `bit_flip`, `phase_flip`, `depolarizing`, `depolarizing_two_qubit`, `depolarizing_pair`, `readout_0_as_1`, `readout_1_as_0`, `relaxation`, `local` |
 | `noise.local` | The [noise of some gates or qubits](simulator.md#noise-of-some-gates-or-qubits): a list of `LocalNoise(noise, gate="cx", qubits=[0, 1])` |
 
-Counts are a dict, in the order of their keys. `draw_histogram_svg(counts, scale=1, theme="light")` draws them as an SVG
-chart: those of a simulation, or any dict of the same shape.
+Counts are a dict, in the order of their keys. `draw_histogram_svg(counts, scale=1, theme="light",
+should_show_probabilities=False)` draws them as an [SVG chart](drawing.md#a-histogram-of-counts): those of a simulation, or
+any dict of the same shape. `draw_histogram_of_runs_svg({"ideal": ideal, "noisy": noisy})` compares up to 4 runs, with the
+same options.
 
 `simulate`, `get_statevector`, `get_expectation_value`, `estimate_expectation_value`, `get_gradient` and `transpile` may
 take long. Other threads run meanwhile, and may use the circuit, the observable and the target the call was given: it

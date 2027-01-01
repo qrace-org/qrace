@@ -255,11 +255,15 @@ final class QuantumCircuit {
   }
 
   /// Draws the circuit as the text of an SVG image, for a page. A row has at most [fold] columns of the circuit,
-  /// 25 if left out, and -1 is for one row. [scale] is how many times its own size it is shown at.
-  String drawSvg({int? fold, double scale = 1, layer.Theme theme = layer.Theme.light}) {
+  /// 25 if left out, and -1 is for one row. It is at most [width] units wide, before the drawing is scaled. [scale]
+  /// is how many times its own size it is shown at.
+  String drawSvg({int? fold, double? width, double scale = 1, layer.Theme theme = layer.Theme.light}) {
     final options = layer.svgOptionsNew();
     if (fold != null) {
       layer.svgOptionsSetFold(options, fold);
+    }
+    if (width != null) {
+      layer.svgOptionsSetWidth(options, width);
     }
     layer.svgOptionsSetScale(options, scale);
     layer.svgOptionsSetTheme(options, theme);

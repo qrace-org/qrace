@@ -97,6 +97,60 @@ fn a_circuit_of_more_columns_than_the_fold_goes_on_in_rows_below() {
 }
 
 #[test]
+fn a_drawing_is_no_wider_than_it_may_be_but_has_a_column_in_each_row() {
+    let draw_within = |width: f64| {
+        let options = SvgOptions {
+            width: Some(width),
+            ..SvgOptions::default()
+        };
+        read_drawing(&draw_svg(&read(LONG), &options).unwrap())
+    };
+
+    let narrow = draw_within(300.0);
+    let narrowest = draw_within(1.0);
+    let wide = draw_within(2000.0);
+
+    let width: f64 = narrow[0].get("width").parse().unwrap();
+    assert!(width <= 300.0, "{width}");
+    assert!(count_qubit_wires(&narrow) > 2);
+    // 9 columns on 2 qubits.
+    assert_eq!(count_qubit_wires(&narrowest), 18);
+    assert_eq!(wide, read_drawing(&draw_default(LONG)));
+}
+
+#[test]
+fn a_drawing_that_fits_its_width_is_not_folded() {
+    let unfolded = read_drawing(&draw_default(LONG));
+    let options = SvgOptions {
+        width: Some(unfolded[0].get("width").parse().unwrap()),
+        ..SvgOptions::default()
+    };
+
+    let drawn = read_drawing(&draw_svg(&read(LONG), &options).unwrap());
+
+    assert_eq!(drawn, unfolded);
+}
+
+#[test]
+fn a_gate_has_the_colour_of_its_kind() {
+    let elements = read_drawing(&draw_default(
+        "qubit q; h q; x q; s q; rx(pi / 2) q; delay[100ns] q;",
+    ));
+
+    let mut edges = Vec::new();
+    for element in &elements {
+        if element.name == "rect" && !element.get("stroke").is_empty() {
+            edges.push(element.get("stroke"));
+        }
+    }
+
+    assert_eq!(
+        edges,
+        ["#821744", "#257de0", "#22775b", "#c67a10", "#666666"]
+    );
+}
+
+#[test]
 fn a_dark_drawing_has_the_marks_of_a_light_one_in_other_colours() {
     let options = SvgOptions {
         theme: Theme::Dark,

@@ -41,8 +41,6 @@ it. How the parts work today is in the design of each: [SDK](./qrace-sdk/docs/sr
 
 - A build for the browser, and a page to try circuits on.
 - A language server for OpenQASM 3, for editors, and drawings in notebooks.
-- An SVG drawing with a colour for each kind of gate, folded to the width of a page.
-- Several runs side by side in one histogram, and probabilities in place of counts.
 - Julia, MATLAB, PHP, Perl, Fortran and OCaml, each when someone needs it.
 - Simulators on a GPU and by tensor networks, error mitigation, QIR, and the servers of others.
 

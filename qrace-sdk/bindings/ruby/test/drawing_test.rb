@@ -58,6 +58,15 @@ class DrawingTest < Minitest::Test
     assert_equal 2 * get_width(svg), get_width(dark)
   end
 
+  def test_runs_are_drawn_side_by_side
+    noisy = { '00' => 50, '01' => 20, '11' => 30 }
+
+    svg = Qrace.draw_histogram_of_runs_svg({ ideal: COUNTS, noisy: noisy }, should_show_probabilities: true)
+
+    assert_includes svg, '<title>noisy, 01: 0.200</title>'
+    assert_raises(Qrace::Error) { Qrace.draw_histogram_of_runs_svg({}) }
+  end
+
   private
 
   def get_width(svg) = Float(svg[/width="([0-9.]+)"/, 1])

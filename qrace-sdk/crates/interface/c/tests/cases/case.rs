@@ -205,6 +205,7 @@ pub struct Drawing {
     pub output: String,
     /// The most characters or columns, or -1 for no limit.
     pub fold: Option<i32>,
+    pub width: Option<f64>,
     pub scale: Option<f64>,
     pub theme: Option<String>,
 }
@@ -214,6 +215,8 @@ pub struct Drawing {
 pub struct Chart {
     pub scale: Option<f64>,
     pub theme: Option<String>,
+    #[serde(default)]
+    pub should_show_probabilities: bool,
 }
 
 pub fn read_cases() -> Vec<Case> {

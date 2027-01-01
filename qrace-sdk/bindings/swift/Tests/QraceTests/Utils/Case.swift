@@ -59,7 +59,7 @@ struct Case: CustomTestStringConvertible, Sendable {
         ".calls": ["method", "params", "qubits", "clbits", "unit", "size", "name"],
         ".calls_on_copy": ["method", "params", "qubits", "clbits", "unit", "size", "name"],
         ".combinations": ["method", "qasm", "qubits", "clbits", "num_ctrl_qubits", "exponent"],
-        ".drawings": ["output", "fold", "scale", "theme"],
+        ".drawings": ["output", "fold", "width", "scale", "theme"],
         ".run": ["shots", "seed", "max_qubits", "noise"],
         ".run.noise": [
             "bit_flip", "phase_flip", "depolarizing", "depolarizing_two_qubit", "readout_0_as_1", "readout_1_as_0",
@@ -70,7 +70,7 @@ struct Case: CustomTestStringConvertible, Sendable {
             "num_qubits", "coupling_map", "basis_gates", "device_config", "optimization_level", "initial_layout",
             "should_reset_qubits",
         ],
-        ".histogram": ["scale", "theme"],
+        ".histogram": ["scale", "theme", "should_show_probabilities"],
     ]
 
     /// The parts whose fields are names of the case's own.

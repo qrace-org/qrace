@@ -116,8 +116,8 @@ circuit_methods <- list(
   count_ops = function(self) read_counts(qrace_quantum_circuit_count_ops(self[["handle"]])),
   instructions = function(self) read_instructions(qrace_quantum_circuit_get_instructions(self[["handle"]])),
   to_qasm = function(self) qrace_quantum_circuit_to_qasm(self[["handle"]]),
-  draw = function(self, output = "text", fold = NULL, scale = NULL, theme = NULL) {
-    draw_circuit(self[["handle"]], output, fold, scale, theme)
+  draw = function(self, output = "text", fold = NULL, width = NULL, scale = NULL, theme = NULL) {
+    draw_circuit(self[["handle"]], output, fold, width, scale, theme)
   }
 )
 

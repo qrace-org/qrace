@@ -33,6 +33,7 @@ fn write_symbol(cells: &mut [String], symbol: &Symbol) {
             controls,
             open_controls,
             target,
+            ..
         } => {
             write_controls(cells, controls, open_controls);
             cells[*target] = if is_target_mark(symbol) {

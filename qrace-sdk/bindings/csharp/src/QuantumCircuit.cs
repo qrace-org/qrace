@@ -555,6 +555,10 @@ public sealed class QuantumCircuit : IDisposable
         {
             QraceApi.SvgOptionsSetFold(handleOfOptions, fold);
         }
+        if (options?.Width is double width)
+        {
+            QraceApi.SvgOptionsSetWidth(handleOfOptions, width);
+        }
         if (options?.Scale is double scale)
         {
             QraceApi.SvgOptionsSetScale(handleOfOptions, scale);

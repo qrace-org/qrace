@@ -45,7 +45,7 @@ export {
   getExpectationValue,
   getExpectationValueOfCounts,
 } from './observables.js';
-export { drawHistogramSvg } from './drawing.js';
+export { drawHistogramOfRunsSvg, drawHistogramSvg } from './drawing.js';
 export type {
   DrawOptions,
   HistogramOptions,

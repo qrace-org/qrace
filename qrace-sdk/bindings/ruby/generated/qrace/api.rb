@@ -313,6 +313,21 @@ module QraceLayer
     end
   end
 
+  # Draws what 1 to 4 runs counted as one such chart, to compare them: each key has a bar of each
+  # run side by side, in the colour that the name of the run has above the chart.
+  #
+  # `options` is null, or how to draw it. On success `*svg` is text to free with
+  # `qrace_free_string`; on failure it is null.
+  def self.draw_histogram_of_runs_svg(runs, options)
+    call([check_handle(runs, HistogramRuns), check_handle(options, HistogramOptions)]) do |arena|
+      runs_native = (runs&.address || 0)
+      options_native = (options&.address || 0)
+      svg_native = arena.allocate(8)
+      check(Native::DRAW_HISTOGRAM_OF_RUNS_SVG.call(runs_native, options_native, svg_native))
+      take_text(read_numbers(svg_native, 1, 8, 'J').first)
+    end
+  end
+
   # Draws counts as the text of an SVG file: a bar for each key in the order of the keys, as
   # high as its count. It is one `<svg>` element that needs no other file.
   #
@@ -635,6 +650,17 @@ module QraceLayer
     end
   end
 
+  # Sets whether a bar is as high as the part of the shots that had its key, and not as their
+  # count.
+  def self.histogram_options_set_should_show_probabilities(options, should_show_probabilities)
+    call([check_handle(options, HistogramOptions)]) do
+      options_native = (options&.address || 0)
+      should_show_probabilities_native = (should_show_probabilities ? 1 : 0)
+      check(Native::HISTOGRAM_OPTIONS_SET_SHOULD_SHOW_PROBABILITIES.call(options_native, should_show_probabilities_native))
+      nil
+    end
+  end
+
   # Sets whether the chart is for a light page or a dark one.
   def self.histogram_options_set_theme(options, theme)
     call([check_handle(options, HistogramOptions)]) do
@@ -642,6 +668,28 @@ module QraceLayer
       theme_native = get_number(THEME, theme, 'theme')
       check(Native::HISTOGRAM_OPTIONS_SET_THEME.call(options_native, theme_native))
       nil
+    end
+  end
+
+  # Adds a copy of what a run counted to the end of the list, with the name it has in the chart.
+  def self.histogram_runs_add(runs, name_, counts)
+    call([check_handle(runs, HistogramRuns), check_handle(counts, Counts)]) do |arena|
+      runs_native = (runs&.address || 0)
+      name_native = arena.copy_text(name_)
+      counts_native = (counts&.address || 0)
+      check(Native::HISTOGRAM_RUNS_ADD.call(runs_native, name_native, counts_native))
+      nil
+    end
+  end
+
+  # Makes a list of runs, empty, to be drawn in one chart.
+  #
+  # On success `*runs` is a handle to free with `qrace_histogram_runs_free`; on failure it is null.
+  def self.histogram_runs_new
+    call([]) do |arena|
+      runs_native = arena.allocate(8)
+      check(Native::HISTOGRAM_RUNS_NEW.call(runs_native))
+      HistogramRuns.new(read_numbers(runs_native, 1, 8, 'J').first)
     end
   end
 
@@ -2303,6 +2351,18 @@ module QraceLayer
       options_native = (options&.address || 0)
       theme_native = get_number(THEME, theme, 'theme')
       check(Native::SVG_OPTIONS_SET_THEME.call(options_native, theme_native))
+      nil
+    end
+  end
+
+  # Sets the most units a row is wide, before the drawing is scaled: a longer one goes on in a row
+  # below, as it does after the columns of the fold. A row has one column at least. A width that is
+  # not above 0, or is no finite number, is refused.
+  def self.svg_options_set_width(options, width)
+    call([check_handle(options, SvgOptions)]) do
+      options_native = (options&.address || 0)
+      width_native = check_number(width, 'width')
+      check(Native::SVG_OPTIONS_SET_WIDTH.call(options_native, width_native))
       nil
     end
   end

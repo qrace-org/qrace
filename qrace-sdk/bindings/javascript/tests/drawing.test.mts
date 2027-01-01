@@ -12,7 +12,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { QuantumCircuit, drawHistogramSvg } from 'qrace';
+import { QuantumCircuit, drawHistogramOfRunsSvg, drawHistogramSvg } from 'qrace';
 
 import { newBellPair } from './utils/circuits.mts';
 
@@ -87,6 +87,23 @@ test('counts are drawn as SVG', () => {
 
   assert.match(svg, /^<svg /);
   assert.equal(getWidth(large), 2 * getWidth(svg));
+});
+
+test('runs are drawn side by side', () => {
+  const noisy = new Map([
+    ['00', 50],
+    ['01', 20],
+    ['11', 30],
+  ]);
+  const runs = new Map([
+    ['ideal', COUNTS],
+    ['noisy', noisy],
+  ]);
+
+  const svg = drawHistogramOfRunsSvg(runs, { shouldShowProbabilities: true });
+
+  assert.match(svg, /<title>noisy, 01: 0.200<\/title>/);
+  assert.throws(() => drawHistogramOfRunsSvg(new Map()), /1 to 4 runs/);
 });
 
 test('a kind of drawing or a theme there is none of is refused', () => {
