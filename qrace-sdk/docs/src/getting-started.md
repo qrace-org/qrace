@@ -1,7 +1,7 @@
 # Getting started
 
-The library is used from a terminal, from Rust, from JavaScript, from C#, from Java, from C++, from
-Swift, from Python, from Ruby, from Dart, from R, from Go and from [C](reference/c.md).
+The library is used from a terminal, from ten languages, from Rust and from [C](reference/c.md).
+[Installing](../../../docs/src/installing.md) says how to get the package of each.
 
 ## From a terminal
 
@@ -19,11 +19,14 @@ cx q[0], q[1];
 c = measure q;
 ```
 
-Install the `qrace` command, draw the program and run it:
+The package for Python brings the command `qrace`. With Rust alone, install it from the folder `qrace-sdk` of
+[the repository](https://github.com/qrace-org/qrace):
 
 ```bash
 cargo install --path crates/interface/cli
 ```
+
+Draw the program, and run it:
 
 ```bash
 qrace draw examples/bell.qasm

@@ -80,7 +80,7 @@
 <text class="soft" x="350" y="606">currents of the couplers</text>
 <rect class="box control" x="520" y="564" width="200" height="56" rx="8"/>
 <text class="name" x="620" y="588">or qrace-twin</text>
-<text class="soft" x="620" y="606">a simulated chip</text>
+<text class="soft" x="620" y="606">instruments and chip</text>
 <path class="line" d="M470 486 L470 534 L150 534 L150 564"/>
 <path class="tip" d="M150 564 L145.5 555 L154.5 555Z"/>
 <path class="line" d="M470 486 L470 534 L350 534 L350 564"/>

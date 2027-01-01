@@ -27,7 +27,7 @@ import qrace.control.QraceTwinLayer.QraceTwinOptions;
 import qrace.control.QraceTwinLayer.QraceTwinRack;
 
 /**
- * A chip behind an emulated cluster and SPI racks, to run programs on without hardware. Its instruments are
+ * A digital twin of the instruments, the wiring and the chip, to run programs on without hardware. Its instruments are
  * connected to as real ones are. {@link #close} stops it, and so does Java once nothing holds it any more:
  * keep it for as long as clusters connect to it.
  */
@@ -53,12 +53,12 @@ public final class Twin implements AutoCloseable {
         rackAddresses = Collections.unmodifiableMap(racks);
     }
 
-    /** Starts a chip behind the instruments that the wiring names. */
+    /** Starts the chip and the instruments that the wiring names. */
     public static Twin start(Chip chip, Wiring wiring) {
         return start(chip, wiring, new TwinOptions());
     }
 
-    /** Starts a chip behind the instruments that the wiring names, with options of its own. */
+    /** Starts the chip and the instruments that the wiring names, with options of its own. */
     public static Twin start(Chip chip, Wiring wiring, TwinOptions options) {
         Objects.requireNonNull(chip, "chip");
         Objects.requireNonNull(wiring, "wiring");

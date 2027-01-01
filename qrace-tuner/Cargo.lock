@@ -926,7 +926,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-control"
-version = "2027.1.0-rc.6"
+version = "2027.1.0"
 dependencies = [
  "npyz",
  "num-complex",
@@ -940,7 +940,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-control-bindgen"
-version = "2027.1.0-rc.6"
+version = "2027.1.0"
 dependencies = [
  "clap",
  "serde",
@@ -951,7 +951,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-tuner"
-version = "2027.1.0-rc.6"
+version = "2027.1.0"
 dependencies = [
  "levenberg-marquardt",
  "nalgebra",
@@ -968,7 +968,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-tuner-ffi"
-version = "2027.1.0-rc.6"
+version = "2027.1.0"
 dependencies = [
  "cbindgen",
  "qrace-control",
@@ -982,7 +982,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-tuner-node"
-version = "2027.1.0-rc.6"
+version = "2027.1.0"
 dependencies = [
  "napi",
  "napi-build",
@@ -993,7 +993,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-tuner-python"
-version = "2027.1.0-rc.6"
+version = "2027.1.0"
 dependencies = [
  "pyo3",
  "pyo3-build-config",
@@ -1006,7 +1006,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-twin"
-version = "2027.1.0-rc.6"
+version = "2027.1.0"
 dependencies = [
  "clap",
  "nalgebra",

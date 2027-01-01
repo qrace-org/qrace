@@ -78,7 +78,7 @@ that crosses its resonators weakly, or not at all, gives `fit` too little to pre
 measures about as much as `coarse`, most of the grid. A qubit's peak moves by whole
 steps of its frequencies, too coarse to fit the coupler's curve from, so the qubit nodes search coarsely; a
 qubit's spectroscopy at a current takes longer than a resonator's, so the ramp of `coarse`'s second pass
-costs less of what it saves, which a chip must show. `cz_parametrization` searches coarsely:
+costs less of what it saves. `cz_parametrization` searches coarsely:
 on tergite_v8a the searches' points may be 0.5 to 1.5 MHz from the grid's, and at the next amplitude, in
 the shots' noise.
 
@@ -91,7 +91,7 @@ counts if it is more than a quarter of the jump the analysis looks for over the 
 steps of the grid: a crossing whose jump between neighbouring currents the analysis finds changes the
 frequency across a wider interval around it by at least that jump over its width.
 
-`fit` fits one over each level's push, the coupler's curve scaled and offset, to a SQUID's,
+`fit` fits a SQUID's curve, with a scale and an offset, to the reciprocal of each level's push:
 `top · sqrt(|cos φ| sqrt(1 + d² tan² φ))` with `φ = π (I - centre) / period`: over a grid of the centre,
 period and asymmetry `d`, with the scale and offset of each by linear least squares. The pushes fix the
 curve only up to its scale and offset, which leave its crossings where they are. A crossing the fit does not
@@ -123,6 +123,7 @@ for one. Those within 4 steps of the current, tergite-tuner's 0.3 mA of 80 µA, 
 | Fit | Stored as | Is |
 | --- | --- | --- |
 | `control_resonator_crossing_points`, `target_resonator_crossing_points` | the same, in the coupler's record | The currents at which each resonator jumps, in amperes. |
+| `resonator_sweep_currents` | the same, in the coupler's record | The lowest and the highest current of the sweep and its step, in amperes, which `coupler_dc_spectroscopy` reads. |
 | `control_qubit_crossing_points`, `target_qubit_crossing_points` | the same, in the coupler's record | The currents at which each qubit jumps, in amperes. |
 | `control_qubit_currents`, `control_qubit_frequencies`, `target_qubit_currents`, `target_qubit_frequencies` | the same, in the coupler's record | Each current at which the qubit's peak is found, in amperes, and its frequency there, in Hz: how far the coupler pulls it, which `coupler_dc_spectroscopy` fits the coupler's curve to. tergite-autocalibration keeps them in its dataset only. |
 | `control_qubit_frequency_step`, `target_qubit_frequency_step` | the same, in the coupler's record | The step of the qubit's frequencies, in Hz, which each peak is known to. |

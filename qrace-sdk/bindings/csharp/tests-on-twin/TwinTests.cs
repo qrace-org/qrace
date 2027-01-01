@@ -16,7 +16,7 @@ using Qrace.Control;
 
 namespace Qrace.TestsOnTwin;
 
-/// <summary>A circuit gives the same counts simulated and on qrace-control's twin of a chip.</summary>
+/// <summary>A circuit gives the same counts simulated and on qrace-control's twin.</summary>
 public class TwinTests
 {
     private const int Shots = 500;

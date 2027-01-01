@@ -104,7 +104,8 @@ They have threads of their own, so reading a file does not wait for them.
 ## Without an instrument
 
 `readDataset(folder)` reads a dataset that a session with an `output` recorded, and `analyse(node, folder, element)`
-finds in it what the node would. Both give a promise:
+finds in it what the node would. Both give a promise. This reads one of the repository, run from
+`qrace-tuner/crates/tuner/tests/chips/two_transmons`:
 
 ```js
 import { analyse } from '@qrace/tuner';

@@ -38,8 +38,8 @@ echo "ok"
 
 echo "The other examples, on the emulator:"
 repository_dir=$(cd "$r_dir/../.." && pwd)
-cargo build --release --locked --package qrace-twin --bin qrace-control-emulator --manifest-path "$repository_dir/Cargo.toml"
-emulator="${CARGO_TARGET_DIR:-$repository_dir/target}/release/qrace-control-emulator"
+cargo build --release --locked --package qrace-twin --bin qrace-instruments-emulator --manifest-path "$repository_dir/Cargo.toml"
+emulator="${CARGO_TARGET_DIR:-$repository_dir/target}/release/qrace-instruments-emulator"
 data="$repository_dir/crates/interface/rust/examples/data"
 emulators=""
 trap 'kill $emulators 2>/dev/null || true; rm -rf "$work_dir"' EXIT

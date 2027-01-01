@@ -2,6 +2,9 @@
 
 A `Session` runs nodes through qrace-control and keeps what they find.
 
+The examples name the crates `qrace_tuner` and `qrace_control`. With the crate `qrace` and its feature `tuner`, as
+[Installing](../../../../docs/src/installing.md) adds it, these are `qrace::tuner` and `qrace::control`.
+
 ```rust
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -67,6 +70,18 @@ for (node, run) in session.tune("ramsey_correction")? {
 | `ro_frequency_three_state_optimization` | `resonator_spectroscopy_2` |
 | `ro_amplitude_three_state_optimization` | `ro_frequency_three_state_optimization` |
 | `three_state_discrimination` | `ro_amplitude_three_state_optimization` |
+| `randomized_benchmarking` | `ro_amplitude_three_state_optimization` |
+| `purity_benchmarking` | `t2_echo` |
+| `resonator_spectroscopy_vs_current` | `resonator_spectroscopy` |
+| `coupler_anticrossing` | `qubit_01_spectroscopy` |
+| `qubit_spectroscopy_vs_current` | `resonator_spectroscopy_vs_current`, `qubit_01_spectroscopy` |
+| `coupler_dc_spectroscopy` | `qubit_spectroscopy_vs_current` |
+| `zz_coupling` | `n_rabi_oscillations` |
+| `cz_parametrization` | `three_state_discrimination` |
+| `cz_chevron` | `cz_parametrization` |
+| `cz_calibration` | `cz_chevron` |
+| `cz_local_phases` | `cz_calibration` |
+| `cz_rb` | `cz_local_phases` |
 
 A qubit is run for a node once it is calibrated for the nodes the node depends on: one that fails a node is
 not run for the nodes after it, and the others go on. A qubit calibrated for a node, in this session or in
@@ -76,9 +91,10 @@ not calibrated, as in tergite-tuner. `run_node` runs one node for every qubit, c
 `run_nodes` runs the nodes given, in that order, each for every qubit or coupler, calibrated or not,
 whatever the graph says they depend on: a qubit or coupler that fails one is not run for the nodes after
 it, nor a coupler whose qubit fails one, and a node left with none is skipped. Every name is checked before
-anything runs. tergite-tuner runs a target and its ancestors in its graph, which a session's
-`node_dag_edges`, `ignored_nodes` and `node_specs` change, as the configuration's `depends_on` and
-`open_with`'s graph change this one's ([below](#a-callers-own-nodes)); it has no list of nodes.
+anything runs.
+
+To change what a node runs after, use the configuration's `depends_on`, or `open_with` with a graph of your own
+([below](#a-callers-own-nodes)).
 
 ```rust
 session.run_nodes(&["qubit_spectroscopy_vs_current", "coupler_dc_spectroscopy"])?;
@@ -123,7 +139,7 @@ nothing.
 let stopper = session.get_stopper();
 // On another thread: stopper.stop();
 session.tune_with("ramsey_correction", |progress| match progress {
-    Progress::Started { node, qubits } => println!("{node}: {qubits:?}"),
+    Progress::Started { node, elements } => println!("{node}: {elements:?}"),
     Progress::Finished { node, run } => println!("{node}: {:?}", run.fits.keys()),
 })?;
 let device_file = session.get_device_file()?;
@@ -141,8 +157,11 @@ A caller adds a node of its own, a `Node` with its program and analysis, and cha
 `Session::open_with` runs the graph; the configuration's `depends_on` is laid over it:
 
 ```rust
+use qrace_tuner::nodes::{Element, Graph, Node};
+
 const MY_NODE: Node = Node {
     name: "my_node",
+    element: Element::Qubit,
     program: include_str!("my_node.qasm"),
     sweeps: &["amplitudes"],
     outer_sweeps: 0,
@@ -310,7 +329,7 @@ together.
 - `DeviceState::from_json`, `parse` and `read` read a `results.json`, for the `start` of a later session.
 - `to_calibration_seed()` writes it as `calibration.seed.toml`, which qrace-runner starts from: each qubit's pulse and
   readout, the line that tells its states apart, and each coupler's CZ. Qubits are to be named `q` and a number, and
-  couplers are numbered from 0 by name: give them the ids of the backend's `coupling_dict`, if they differ there.
+  couplers are numbered from 0 by name: give them the ids of qrace-runner's `coupling_dict`, if they differ there.
 
 ## The device file
 

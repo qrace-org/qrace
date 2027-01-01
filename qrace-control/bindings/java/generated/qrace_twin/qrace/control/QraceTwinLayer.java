@@ -488,10 +488,10 @@ final class QraceTwinLayer {
         }
     }
 
-    /** The functions of qrace_twin_ffi, version 2027.1.0-rc.6. */
+    /** The functions of qrace_twin_ffi, version 2027.1.0. */
     public static final class QraceTwinApi {
         /** The version of the library this was generated from. */
-        public static final String VERSION = "2027.1.0-rc.6";
+        public static final String VERSION = "2027.1.0";
 
         private QraceTwinApi() {
         }
@@ -564,7 +564,7 @@ final class QraceTwinLayer {
         }
 
         /**
-         * Writes the version of the library that is loaded to `*version`, as `2027.1.0-rc.6`. It may be
+         * Writes the version of the library that is loaded to `*version`, as `2027.1.0`. It may be
          * another than the one a program was compiled with. Free it with `qrace_twin_free_string`.
          */
         public static String getVersion() {
@@ -576,7 +576,7 @@ final class QraceTwinLayer {
         }
 
         /**
-         * Starts a twin of a chip and the wiring of the instruments to it, on free local ports, and
+         * Starts the digital twin of a chip, its wiring and its instruments, on free local ports, and
          * writes its handle to `*twin`, or null if it fails. The chip and the wiring are copied: they may
          * be freed once it returns.
          *

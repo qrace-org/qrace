@@ -54,7 +54,7 @@ emulator where the toolchain image built it:
 
 ```sh
 repository=$(git rev-parse --show-toplevel)
-emulator=/work/target/toolchains/release/qrace-control-emulator
-docker run --rm -v "$repository:/work:ro" -w /work/qrace-control/bindings/javascript -e QRACE_CONTROL_EMULATOR=$emulator oven/bun bun run test:bun
-docker run --rm -v "$repository:/work:ro" -w /work/qrace-control/bindings/javascript -e QRACE_CONTROL_EMULATOR=$emulator denoland/deno task test:deno
+emulator=/work/target/toolchains/release/qrace-instruments-emulator
+docker run --rm -v "$repository:/work:ro" -w /work/qrace-control/bindings/javascript -e QRACE_INSTRUMENTS_EMULATOR=$emulator oven/bun bun run test:bun
+docker run --rm -v "$repository:/work:ro" -w /work/qrace-control/bindings/javascript -e QRACE_INSTRUMENTS_EMULATOR=$emulator denoland/deno task test:deno
 ```

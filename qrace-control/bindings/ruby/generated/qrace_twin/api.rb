@@ -20,7 +20,7 @@ require_relative 'structs'
 
 module QraceTwinLayer
   # The version of the library this was generated from.
-  VERSION = '2027.1.0-rc.6'
+  VERSION = '2027.1.0'
 
   # Raises the error of a call, if it failed.
   def self.check(status)
@@ -100,7 +100,7 @@ module QraceTwinLayer
     end
   end
 
-  # Writes the version of the library that is loaded to `*version`, as `2027.1.0-rc.6`. It may be
+  # Writes the version of the library that is loaded to `*version`, as `2027.1.0`. It may be
   # another than the one a program was compiled with. Free it with `qrace_twin_free_string`.
   def self.get_version
     call([]) do |arena|
@@ -110,7 +110,7 @@ module QraceTwinLayer
     end
   end
 
-  # Starts a twin of a chip and the wiring of the instruments to it, on free local ports, and
+  # Starts the digital twin of a chip, its wiring and its instruments, on free local ports, and
   # writes its handle to `*twin`, or null if it fails. The chip and the wiring are copied: they may
   # be freed once it returns.
   #

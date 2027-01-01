@@ -9,7 +9,13 @@ turn, and you ask for what it measured. The server can be anywhere, also on this
                                └──► qrace-runner: compiles the job with qrace-control ──► instruments, or their twin
 ```
 
-You need the URL of the server, a token from its page Tokens, and the name of a backend. Each program below
+You need the URL of the server, a token and the name of a backend. The server is a
+[qrace-cloud](https://qrace-org.github.io/qrace-cloud/latest/): make the token on its page Tokens, for the project whose time
+your jobs take. If you have none, [its tutorial](https://qrace-org.github.io/qrace-cloud/latest/tutorial.html) starts one on
+your computer, with a simulated chip. A runner without a cloud takes [a key](reference/provider.md#straight-to-a-runner)
+in place of a token.
+
+Each program below
 [fits](reference/transpiler.md) a Bell pair to the backend, runs it 1000 times and prints the counts: mostly `00` and
 `11`, and a few others as a real device has noise.
 

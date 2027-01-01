@@ -10,9 +10,9 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! qrace-control's twin, for a caller to tune a chip that is not there: a chip behind an emulated cluster and
-//! SPI racks, as `qrace-twin-ffi` starts it, with the same chip, wiring and options. Built with the
-//! `twin` feature.
+//! The digital twin of the instruments, the wiring and the chip, for a caller to tune a chip that is not there.
+//! It is qrace-control's, as `qrace-twin-ffi` starts it, with the same chip, wiring and options. Built with the `twin`
+//! feature.
 
 use std::collections::BTreeMap;
 use std::ffi::{CString, c_char};
@@ -183,7 +183,7 @@ pub unsafe extern "C" fn qrace_tuner_twin_wiring_free(wiring: *mut QraceTunerTwi
     unsafe { free(wiring) }
 }
 
-/// Starts a twin of a chip and the wiring of the instruments to it, on free local ports. The chip and the
+/// Starts the digital twin of a chip, its wiring and its instruments, on free local ports. The chip and the
 /// wiring are copied: they may be freed once it returns. `options` is null for the defaults. A chip and a
 /// wiring that do not fit each other, or a module that does not fit the wiring, are
 /// `QRACE_TUNER_INVALID_INPUT`. The twin is the caller's, to stop with `qrace_tuner_twin_stop`.

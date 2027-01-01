@@ -21,7 +21,7 @@
 #include <stdexcept>
 #include <string>
 
-/// A `qrace-control-emulator` of the repository, which is killed when this is destroyed. The scripts that run the
+/// A `qrace-instruments-emulator` of the repository, which is killed when this is destroyed. The scripts that run the
 /// tests build it first.
 class Emulator {
 public:
@@ -64,7 +64,7 @@ private:
         const std::string folder = this_file.substr(0, this_file.rfind('/'));
         const char* target = std::getenv("CARGO_TARGET_DIR");
         const std::string built = target != nullptr ? target : folder + "/../../../../target";
-        return built + "/release/qrace-control-emulator";
+        return built + "/release/qrace-instruments-emulator";
     }
 
     /// Reads one line, or fails if none comes within five seconds.

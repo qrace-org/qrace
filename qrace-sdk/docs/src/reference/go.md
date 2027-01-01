@@ -45,11 +45,11 @@ has, or on macOS (arm64).
 
 ```bash
 go mod init program
-go get github.com/qrace-org/qrace-go@v0.2701.0-rc.6
+go get github.com/qrace-org/qrace-go@v0.2701.0
 ```
 
 Go writes qrace's versions in its own way: `v0`, then two digits for the year and two for the release in it, then the
-fix. So qrace 2027.1.0-rc.6 is `v0.2701.0-rc.6` there.
+fix. So qrace 2027.1.0 is `v0.2701.0` there.
 
 A package of this component alone can be made from the repository, for the system it is made on, with Rust:
 
@@ -453,7 +453,7 @@ func makeSearch(marked string) (*qrace.QuantumCircuit, error) {
 | `QFT(numQubits)`, `PhaseEstimation(numEvaluationQubits, unitary)` | |
 | `GroverOracle(markedStates)`, `GroverOperator(oracle, statePreparation)` | The values are texts, as keys of counts. The search starts from every value alike if `statePreparation` is `nil` |
 | `OptimalNumIterations(numSolutions, numQubits)` | An `int` |
-| `RealAmplitudes(numQubits, entanglement, reps)`, `EfficientSU2(numQubits, entanglement, reps)` | `EntanglementReverseLinear`, `EntanglementLinear`, `EntanglementCircular` or `EntanglementFull`. Qiskit has the first and 3 `reps` where none are given |
+| `RealAmplitudes(numQubits, entanglement, reps)`, `EfficientSU2(numQubits, entanglement, reps)` | `EntanglementReverseLinear`, `EntanglementLinear`, `EntanglementCircular` or `EntanglementFull`. Both are to be given: Qiskit's defaults are the first, and 3 `reps` |
 | `QAOAAnsatz(costOperator, reps)` | The cost is a `*SparsePauliOp` |
 | `Adder(numStateQubits)`, `Multiplier(numStateQubits)` | |
 | `PrepareState(amplitudes)` | A `[]complex128`, such as what `state.Amplitudes()` gives |

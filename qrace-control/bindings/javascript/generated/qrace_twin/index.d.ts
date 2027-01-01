@@ -499,13 +499,13 @@ export declare function chipToJson(chip: QraceTwinChip | null): string | null;
 export declare function getAddresses(twin: QraceControlTwin | null): QraceTwinAddresses;
 
 /**
- * Writes the version of the library that is loaded to `*version`, as `2027.1.0-rc.6`. It may be
+ * Writes the version of the library that is loaded to `*version`, as `2027.1.0`. It may be
  * another than the one a program was compiled with. Free it with `qrace_twin_free_string`.
  */
 export declare function getVersion(): string | null;
 
 /**
- * Starts a twin of a chip and the wiring of the instruments to it, on free local ports, and
+ * Starts the digital twin of a chip, its wiring and its instruments, on free local ports, and
  * writes its handle to `*twin`, or null if it fails. The chip and the wiring are copied: they may
  * be freed once it returns.
  *

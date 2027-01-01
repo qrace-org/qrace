@@ -1,7 +1,7 @@
 # Parking
 
-`coupler_dc_spectroscopy`, `cz_parametrization`'s currents and `zz_coupling` find where a coupler is parked,
-as tergite-autocalibration's nodes of those names do. A coupler's `parking_current` in the device
+`coupler_dc_spectroscopy` and the currents that `cz_parametrization` sweeps find where a coupler is parked, and
+`zz_coupling` measures the ZZ there, as tergite-autocalibration's nodes of those names do. A coupler's `parking_current` in the device
 configuration is a first guess, a design value, as tergite-autocalibration's `initial_parking_current`:
 the tuner finds the current it parks at.
 
@@ -28,11 +28,10 @@ the resonator's frequency. Each crossing may be at either, and a curve with a sh
 same crossings with another top: on two_transmons both readings fit four crossings exactly, the
 resonators' at a coupler 1.8 GHz higher.
 
-The fit first scores a grid of curves, by period, from a twelfth of the sweep to 20 sweeps, top current and
-offset: each crossing's distance, in steps of the sweep, to the nearest level the curve crosses there,
-capped, and each crossing the curve makes within the resonators' sweep that the sweep did not find. Then it
-fits the best by least squares, each crossing at the level and side of the top the grid gave it. It stores
-the curve only if:
+The fit first scores a grid of curves, by period, top current and offset. The periods go from a twelfth of the sweep to
+20 sweeps. A curve scores worse the further a found crossing is from it, in steps of the sweep and up to a cap, and for
+each crossing it makes within the resonators' sweep that the sweep did not find. The best curve is then fitted by least
+squares, each crossing at the level and side of the top that the grid gave it. It is stored only if:
 
 - it passes within three steps of each crossing;
 - it makes no crossing within the sweep, beyond its errors from the ends, that the sweep did not find;
@@ -66,11 +65,10 @@ each, spread over five or more of its steps, the fit uses them too; flatter ones
 the qubit wherever its peak was found, tell nothing of the shape, and noise of two steps either way spreads
 them over four:
 
-- The grid adds to each cell's score how badly the cell's shape explains each qubit's peaks, a tenth of
-  their chi-square in steps of the qubit's spectroscopy, which a peak is known to, as a crossing is to the
-  step of its sweep; 100 kHz, about tergite-tuner's, where the record keeps none: one over the pull is a line in the
-  shape, through the qubit's frequency, fitted at each place along the shape where the coupler would cross
-  it, without the peaks it leaves more than 10 steps off, near a crossing or on the coupler's branch.
+- Each cell of the grid also scores worse the less its shape explains each qubit's peaks: by a tenth of their
+  chi-square, in steps of the qubit's spectroscopy, or of 100 kHz if the record keeps no step. The reciprocal of the pull is a
+  line against the shape. It is fitted at each place where the coupler could cross the qubit, without the peaks that it
+  leaves more than 10 steps off: those are near a crossing, or on the coupler's branch.
 - The least squares fit each qubit's peaks too, as the qubit's branch of its avoided crossing with the
   coupler, with the qubit's frequency and coupling, again without the peaks left more than 10 steps off,
   each of which then counts as 10 steps off, so that fits that leave out different peaks compare. Its

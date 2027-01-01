@@ -30,6 +30,10 @@ As `motzoi_parameter`'s, with tergite-tuner's defaults of the transition: 41 coe
 
 As `motzoi_parameter`: the coefficient whose rows lie nearest state 1, stored as `r12:ef_motzoi`.
 
+## How it fails
+
+As [`motzoi_parameter`](motzoi-parameter.md#how-it-fails).
+
 ## On the twin
 
 A pulse from 1 to 2 also drives the transition from 0 to 1, `α` away with half its matrix element squared,

@@ -1,7 +1,7 @@
 # Q1 assembler
 
 A sequencer of a Qblox cluster runs a Q1 program. The cluster assembles the text of one when it is
-uploaded, and refuses a program it cannot assemble. `qrace-control-emulator` assembles as the assembler
+uploaded, and refuses a program it cannot assemble. `qrace-instruments-emulator` assembles as the assembler
 that `qblox-instruments` 1.4.2 ships does: the two take and refuse the same programs, make the same
 instructions of them, and name the same errors at the same places.
 
@@ -10,7 +10,7 @@ This page says what that assembler takes. It was learned from the assembler itse
 program the Qblox compiler's fixtures hold and on a set of wrong ones, logs and all.
 
 ```sh
-cargo run -p qrace-twin --bin qrace-control-emulator -- q1asm program.q1asm
+cargo run -p qrace-twin --bin qrace-instruments-emulator -- q1asm program.q1asm
 ```
 
 ```text
@@ -117,5 +117,4 @@ The assembler sees the program only. A waveform, a weight or an acquisition that
 is found when the program runs, not here.
 
 A sequencer holds 16,384 instructions, counted after they are assembled. The emulator holds a QRM
-and a QRM-RF to 12,288, as the documentation of Qblox says; the assembler that `qblox-instruments` ships
-does not know the module's type, so that limit has not been compared with anything.
+and a QRM-RF to 12,288, as the documentation of Qblox says.

@@ -10,8 +10,7 @@ qrace-control's, so the two read alike.
 - **In steps that work.** What a step of [the roadmap](../ROADMAP.md) adds runs end to end and is shown working before the
   next one starts.
 - **A step is reviewed before the next.** Its automated tests pass, then someone who did not write it
-  follows an acceptance script that uses it as a user would, and what they find is fixed. The scripts are
-  working notes, kept out of the repository. `main` is then pushed to GitLab.
+  uses it as a user would, and what they find is fixed.
 - **Commit often.** Each logical change is committed as soon as it works, with its changelog entry.
 - **Document as you go.** A change and the documentation it affects go in the same commit.
 - **qrace-control is used as any caller uses it.** What this library needs and qrace-control lacks is added to

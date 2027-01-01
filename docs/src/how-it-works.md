@@ -10,8 +10,8 @@ that comes back are weak microwaves. qrace is what stands between that chip and 
 - **qrace-sdk** is a library in your program. It builds circuits, draws them, simulates them and sends them away.
 - **qrace-control** is a library that turns a circuit into pulses, has the instruments play them, and reads the answer.
 - **qrace-tuner** is a library that finds out how the chip has to be played: how long, how loud and at which frequency.
-- **qrace-twin** stands in for the instruments and the chip. The programs above cannot tell the difference, so all of
-  qrace runs on a laptop.
+- **qrace-twin** is a digital twin of the hardware: the Qblox clusters, the SPI racks, the wiring and the chip. The
+  programs above cannot tell the difference, so all of qrace runs on a laptop.
 
 To let others use a chip, there is the application [qrace-cloud](https://github.com/qrace-org/qrace-cloud), which is made with these libraries
 and is installed on servers:

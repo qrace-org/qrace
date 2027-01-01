@@ -1,7 +1,7 @@
 # qrace-control for R
 
-OpenQASM 3 programs compiled for Qblox clusters and run on them, in R 4.3 or later, with no Python. A twin of a chip
-stands in where there is no hardware.
+OpenQASM 3 programs compiled for Qblox clusters and run on them, in R 4.3 or later, with no Python. A digital twin of
+the instruments and the chip stands in where there is no hardware.
 
 > Every release has this package: [Installing](https://qrace-org.github.io/qrace/latest/installing.html) says how to get it.
 
@@ -22,7 +22,8 @@ close(twin)
 ```
 
 The files are in qrace-control's `crates/twin/twin/examples/data`. It runs on Linux with glibc 2.34 or later
-(x86_64 or arm64). The reference, `docs/src/reference/r.md`, has the rest.
+(x86_64 or arm64).
+[The reference](https://qrace-org.github.io/qrace/latest/control/reference/r.html) has the rest.
 
 | Folder | What it is |
 | --- | --- |

@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-/** OpenQASM 3 programs compiled for Qblox clusters, and run on them or on a twin of a chip. */
+/** OpenQASM 3 programs compiled for Qblox clusters, and run on them or on their digital twin. */
 module qrace.control {
     exports qrace.control;
 }

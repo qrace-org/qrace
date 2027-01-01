@@ -31,7 +31,7 @@ cmake -S "$cpp_dir/tests" -B "$work_dir/build" -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_PREFIX_PATH="$work_dir/package"
 cmake --build "$work_dir/build"
 
-cargo build --release --locked --package qrace-twin --bin qrace-control-emulator --manifest-path "$cpp_dir/../../Cargo.toml"
+cargo build --release --locked --package qrace-twin --bin qrace-instruments-emulator --manifest-path "$cpp_dir/../../Cargo.toml"
 
 echo "The tests:"
 "$work_dir/build/tests"

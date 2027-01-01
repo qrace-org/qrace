@@ -1,7 +1,7 @@
 # qrace-control for Java
 
-OpenQASM 3 programs compiled for Qblox clusters and run on them, on the JVM, with no Python. A twin of a chip stands
-in where there is no hardware.
+OpenQASM 3 programs compiled for Qblox clusters and run on them, on the JVM, with no Python. A digital twin of the
+instruments and the chip stands in where there is no hardware.
 
 > Every release has this package: [Installing](https://qrace-org.github.io/qrace/latest/installing.html) says how to get it.
 

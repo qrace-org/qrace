@@ -37,9 +37,9 @@ const STANDARD_INPUT: &str = "-";
 
 #[derive(Parser)]
 #[command(
-    name = "qrace-control-emulator",
+    name = "qrace-instruments-emulator",
     version,
-    about = "Emulators of the instruments qrace-control controls, speaking their wire protocols"
+    about = "Emulates a Qblox cluster or an SPI rack without a chip, or assembles a Q1 program"
 )]
 struct Arguments {
     #[command(subcommand)]

@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 
 const REPOSITORY = fileURLToPath(new URL('../../../../', import.meta.url));
 const TARGET = process.env['CARGO_TARGET_DIR'] ?? `${REPOSITORY}target`;
-const EMULATOR_PATH = process.env['QRACE_CONTROL_EMULATOR'] ?? `${TARGET}/release/qrace-control-emulator`;
+const EMULATOR_PATH = process.env['QRACE_INSTRUMENTS_EMULATOR'] ?? `${TARGET}/release/qrace-instruments-emulator`;
 
 /** The files of the examples of the Rust library, by name. */
 export function getDataPath(name: string): string {

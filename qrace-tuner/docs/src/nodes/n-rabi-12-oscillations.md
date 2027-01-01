@@ -18,6 +18,10 @@ As `n_rabi_oscillations`'s, with tergite-tuner's 31 amplitudes and `x_repetition
 
 As `n_rabi_oscillations`: `amp180`, stored as `r12:ef_amp180`.
 
+## How it fails
+
+As [`motzoi_parameter`](motzoi-parameter.md#how-it-fails).
+
 ## On the twin
 
 On every test chip, each pi amplitude is within 3% of the chip's.

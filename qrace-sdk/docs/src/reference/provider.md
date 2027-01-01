@@ -103,7 +103,7 @@ circuit whose [parameters](circuit.md#parameters) have no values is refused befo
 | | |
 | --- | --- |
 | `job.job_id()` | The id that `provider.job(job_id)` finds it by, from this program or another |
-| `job.status()` | `Queued`, `Running`, `Done`, `Cancelled` or `Failed`, asked of the server |
+| `job.status()` | `Queued`, `Running`, `Done`, `Cancelled` or `Failed`, asked of the server. `is_final()` of it says whether the job has ended |
 | `job.wait(timeout)` | The same, once the job has ended or the time is over |
 | `job.result()` | What was measured. It waits for the end of the job |
 | `job.data()`, `job.save_data(path)` | [All that was measured](#the-data-of-a-job), to read here or to keep in a file |
@@ -144,7 +144,7 @@ A booking keeps a backend of a cloud for one user: meanwhile it runs only their 
 
 | | |
 | --- | --- |
-| `backend.booking_rules()` | What the backend allows: the `min_length` and `max_length` of a booking, how many start on one day, `max_per_day`, and how far ahead, `max_days_ahead` |
+| `backend.booking_rules()` | What the backend allows: the `min_length` and `max_length` of a booking, how many start on one day, `max_per_day`, how far ahead, `max_days_ahead`, and how long its user may leave the backend idle, `max_idle_time` |
 | `backend.bookings()`, `backend.my_bookings()` | Those that have not ended, of everyone or your own, by when they start |
 | `booking.id`, `starts_at`, `ends_at` | Which one it is, and when |
 | `booking.user_id` | Whose it is. It is empty for a booking of someone else, unless you are an administrator |
@@ -229,6 +229,7 @@ time, or ask for their mean.
 | `Timeout` | It took too long: 30 seconds to begin an answer, 5 minutes to take a job or to send a result |
 | `InvalidInput` | It refused what it was asked, and says why: a token or a key it does not know, too many shots, a gate it lacks |
 | `Instrument` | It failed itself, or the job did or was cancelled |
+| `Unsupported` | The provider cannot do it: a runner has no projects, requests and bookings, and only a provider with a key has `for_user` |
 
 **A server that sends its callers to another address is not followed**, as whoever is there could use the token or the
 signature. The error says which address: give the provider that one, if it is right.

@@ -9,6 +9,8 @@ so that the message need not be read.
   `ControlError.reason` is the message without the kind and the place.
 - Go: `Error.Detail`, a `*control.Detail` with a `Kind`, or nil.
 - C: `qrace_control_last_error_detail()`, a JSON object with its `kind` and fields, or null.
+- C++ `detail()`, C# `Detail`, Java `getDetail()`, and `detail` in Dart, R, Ruby and Swift: that JSON as text, or nothing.
+- JavaScript: `detail`, that object, or null.
 
 Not every refusal has one. Messages are not an interface; details are.
 

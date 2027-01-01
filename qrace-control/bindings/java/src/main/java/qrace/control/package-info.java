@@ -11,7 +11,7 @@
 // that they have been altered from the originals.
 
 /**
- * OpenQASM 3 programs compiled for Qblox clusters, and run on them or on a twin of a chip.
+ * OpenQASM 3 programs compiled for Qblox clusters, and run on them or on their digital twin.
  *
  * <p>{@link qrace.control.Compiler} is where a program starts, and {@link qrace.control.Cluster} runs what it gives.
  */

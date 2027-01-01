@@ -5,6 +5,8 @@ and versions are `{year}.{month}.{patch}`. An entry starts with the component it
 
 ## [Unreleased]
 
+## [2027.1.0] - 2027-01-01
+
 The first release, 2027.1.0. Its candidates up to rc.5 had the servers `qrace-backend` and `qrace-cloud` too, which are now the
 application [qrace-cloud](https://github.com/qrace-org/qrace-cloud).
 
@@ -22,7 +24,8 @@ application [qrace-cloud](https://github.com/qrace-org/qrace-cloud).
   measurement levels, and saves and reads all that the backend kept of the job.
 - **qrace-control** compiles OpenQASM 3 with OpenPulse for Qblox clusters, runs it and works out its outputs, and sets the
   currents and voltages of Qblox SPI racks.
-- **qrace-control**: `qrace-twin` simulates a chip behind emulated instruments, so that all of qrace runs without hardware.
+- **qrace-control**: `qrace-twin` is a digital twin of the Qblox instruments, the wiring and the chip, so that all of qrace runs
+  without hardware. `qrace-instruments-emulator` runs a cluster or an SPI rack of it alone, without a chip.
 - **qrace-tuner** calibrates qubits, readout and couplers up to a CZ gate, from rough values, and writes the seed file that
   `qrace-runner` starts from.
 - **qrace-sdk** says in the message of a refused job which circuit is at fault, and in which line and column.

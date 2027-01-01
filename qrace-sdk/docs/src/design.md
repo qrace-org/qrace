@@ -13,11 +13,9 @@ it into what a controller plays. qrace knows no instrument.
 
 ![The parts of qrace-sdk](drawings/sdk.svg)
 
-What is left to build is in [the roadmap](../../../ROADMAP.md).
-
 ## Scope
 
-The first version covers:
+It covers:
 
 - **Building a circuit**: registers, the gates of OpenQASM's `stdgates.inc`, `measure`, `reset`, `barrier` and
   `delay`, parameters, and circuits made from circuits.
@@ -45,7 +43,7 @@ It leaves out:
  your language ──► qrace: build, draw, simulate, fit to a device
                        │  a job: OpenQASM 3 text
                        ▼
-                   a cloud and its runner, qrace-runner, which has
+                   a cloud and its runner, or a runner alone, which has
                    qrace-control: compile, run on a cluster or its twin ──► bits ──► qrace: counts, drawings
 ```
 
@@ -166,8 +164,8 @@ each gate, measurement and reset is done on the state as the program reaches it.
 - **Random numbers come from a seed** the caller gives, so a test counts the same each time.
 - **A circuit that measures only at its end is played once**, and every shot is drawn from the state it leaves.
 
-qrace-control has a twin, and it is no replacement for this: it simulates pulses on a chip of transmons behind
-emulated instruments, and needs a chip, a wiring, a device configuration and a hardware configuration. A circuit
+qrace-control has a twin, and it is no replacement for this: it simulates the instruments and the pulses
+on a chip of transmons, and needs a chip, a wiring, a device configuration and a hardware configuration. A circuit
 is run on it to see what a device would give, and on qrace's simulator to see what the circuit is.
 
 ## Crates
@@ -179,7 +177,7 @@ something needs it:
 |---|---|---|
 | `interface/rust` | `qrace` | The library, and its public Rust API |
 | `interface/c` | `qrace-ffi` | The C ABI and its generated header |
-| `interface/cli` | `qrace-sdk-cli` | The `qrace` command: draw, run, fit and format a program, and start the other components |
+| `interface/cli` | `qrace-sdk-cli` | The `qrace` command: draw, run, fit and format a program |
 | `remote/stand-in` | `qrace-sdk-stand-in` | A stand-in for a server and its backend, for the tests of every language |
 
 The library's parts are modules of its crate:
@@ -247,7 +245,7 @@ the two read a file alike. The rest of qrace-control is for tests and examples o
 
 - **A program written is a program read**: what a circuit writes parses back to the same tree.
 - **The simulator is checked two ways**: against matrices worked out apart from it for every gate, and against
-  Qiskit Aer on fixtures. Python is needed to write the fixtures only.
+  Qiskit's `quantum_info` on fixtures. Python is needed to write the fixtures only.
 - **What is written is what qrace-control converts**: its gates give the same unitary, up to a global phase.
 - **Drawings are compared with text kept in the repository.**
 - **Jobs are sent to a stand-in** for the server and its backend, over HTTP on the computer of the tests. Its private
@@ -261,11 +259,3 @@ qrace is Apache-2.0.
 - **ureq** (MIT or Apache-2.0) and **rustls** (Apache-2.0, ISC or MIT): HTTP and its encryption. Both are Rust, so a
   package needs no OpenSSL. **AWS-LC** (Apache-2.0 or ISC, and others), which rustls encrypts with, also signs.
 - **Qiskit** (Apache-2.0): its names and the look of its drawings. No code is derived from it.
-
-## Risks
-
-- **Size**: Qiskit is the work of many people over many years. Its most used parts come first.
-- **Two evaluators**: qrace-control converts a program to a schedule, and qrace evaluates it to instructions.
-  They can come to differ on what a program means. Tests run both on the same programs.
-- **Speed**: a simulator written to be read is slower than one written to be fast. Its inner loops are the one
-  place where speed comes first.

@@ -9,8 +9,7 @@ What the software is and how its parts fit is in [the design](./docs/src/design.
 - **In steps that work.** What a step of [the roadmap](../ROADMAP.md) adds runs end to end and is shown working before the
   next one starts.
 - **A step is reviewed before the next.** Its automated tests pass, its diff is read once against the rules
-  below alone, then someone who did not write it follows an acceptance script that uses it as a user would, and
-  what they find is fixed. The scripts are working notes, kept out of the repository.
+  below alone, then someone who did not write it uses it as a user would, and what they find is fixed.
 - **Commit often.** Each logical change is committed as soon as it works, with its changelog entry.
 - **Document as you go.** A change and the documentation it affects go in the same commit.
 

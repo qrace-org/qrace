@@ -85,12 +85,12 @@ public final class Emulator implements AutoCloseable {
     }
 
     private static Path findProgram() {
-        String given = System.getenv("QRACE_CONTROL_EMULATOR");
+        String given = System.getenv("QRACE_INSTRUMENTS_EMULATOR");
         if (given != null) {
             return Path.of(given);
         }
         String target = System.getenv("CARGO_TARGET_DIR");
         Path folder = target == null ? Repository.getPath("target") : Path.of(target);
-        return folder.resolve("release").resolve("qrace-control-emulator");
+        return folder.resolve("release").resolve("qrace-instruments-emulator");
     }
 }

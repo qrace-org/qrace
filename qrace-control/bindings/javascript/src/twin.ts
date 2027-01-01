@@ -13,7 +13,7 @@
 // A program that does not name the types of `using` gets them with the package.
 /// <reference lib="esnext.disposable" preserve="true" />
 
-/** A chip behind an emulated cluster and SPI racks, to run programs on without hardware. */
+/** A digital twin of the instruments, the wiring and the chip, to run programs on without hardware. */
 
 import type {
   QraceControlTwin,
@@ -246,7 +246,7 @@ export class Twin implements Disposable {
     this.rackAddresses = new Map(addresses.racks.map((rack) => [rack.name!, rack.address!]));
   }
 
-  /** Starts a chip behind the instruments that the wiring names. */
+  /** Starts the chip and the instruments that the wiring names. */
   static async start(chip: Chip, wiring: Wiring, options: TwinOptions = {}): Promise<Twin> {
     const chipHandle = checkInstance(chip, Chip, 'chip').handle;
     const wiringHandle = checkInstance(wiring, Wiring, 'wiring').handle;

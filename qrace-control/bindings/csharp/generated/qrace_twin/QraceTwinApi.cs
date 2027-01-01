@@ -20,11 +20,11 @@ namespace QraceTwin.Generated;
 using System;
 using System.Runtime.InteropServices;
 
-/// <summary>The functions of qrace_twin_ffi, version 2027.1.0-rc.6.</summary>
+/// <summary>The functions of qrace_twin_ffi, version 2027.1.0.</summary>
 internal static unsafe class QraceTwinApi
 {
     /// <summary>The version of the library this was generated from.</summary>
-    public const string Version = "2027.1.0-rc.6";
+    public const string Version = "2027.1.0";
 
     /// <summary>
     /// Writes the values of a chip to `*values`, every one of them set that it has. Its pointers are
@@ -94,7 +94,7 @@ internal static unsafe class QraceTwinApi
     }
 
     /// <summary>
-    /// Writes the version of the library that is loaded to `*version`, as `2027.1.0-rc.6`. It may be
+    /// Writes the version of the library that is loaded to `*version`, as `2027.1.0`. It may be
     /// another than the one a program was compiled with. Free it with `qrace_twin_free_string`.
     /// </summary>
     public static string? GetVersion()
@@ -106,7 +106,7 @@ internal static unsafe class QraceTwinApi
     }
 
     /// <summary>
-    /// Starts a twin of a chip and the wiring of the instruments to it, on free local ports, and
+    /// Starts the digital twin of a chip, its wiring and its instruments, on free local ports, and
     /// writes its handle to `*twin`, or null if it fails. The chip and the wiring are copied: they may
     /// be freed once it returns.
     ///

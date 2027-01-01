@@ -38,8 +38,8 @@ let compiled = compile(&program, 1024, &device, &hardware)?;  // run 1024 times
 `compile_with` and `convert_to_schedule_with` also take the values of the program's
 [inputs](#inputs) and the [files it includes](#included-files).
 
-The same calls are in [Python](./python.md), [Go](./go.md) and the [C ABI](./c-abi.md).
-`examples/run_program` in each language compiles a program, runs it on a cluster and counts what each
+Every language has the same calls: see its page, such as [Python](./python.md), and the [C ABI](./c-abi.md).
+`examples/run_program` in Rust, Python and Go compiles a program, runs it on a cluster and counts what each
 bit measured.
 
 An error found while a program is parsed or converted names its line and its column, both counted
@@ -50,8 +50,9 @@ invalid input: line 9, column 1: there is no gate named 'hh'
 ```
 
 The line and the column are also fields of the error, for a program that shows them its own way:
-`position` in Rust, `line` and `column` in Python, `Line` and `Column` in Go, and
-`qrace_control_last_error_line()` and `qrace_control_last_error_column()` in C. A column counts characters, not bytes.
+`position` in Rust, `line` and `column` in Python, `Line` and `Column` in Go,
+`qrace_control_last_error_line()` and `qrace_control_last_error_column()` in C, and those that the page of each other
+language names. A column counts characters, not bytes.
 An error with no place in a program has none: `None` in Rust and Python, 0 in Go and C.
 
 A program that does not make sense is `InvalidInput`; one that has what is not converted yet is
@@ -700,7 +701,7 @@ options.includes.insert("mygates.inc".to_owned(), std::fs::read_to_string("mygat
 - It is `InvalidInput` to include a file that is not given. One that is given and not included is
   not read.
 
-## Bits
+## Measured bits
 
 A measurement into a bit is a `Measure` with the protocol `ThresholdedIQIntegration` that keeps every
 repetition. Its label is the name of the bit: `c`, or `c[0]` in a register. So
@@ -1091,7 +1092,7 @@ compiled for a cluster, with the port and the clock and no line.
 | `capture_v2(frame, duration, rotation, threshold)` | The same, turned by the rotation, in radians, and compared with the threshold. The rotation is kept as 0° to 360°. |
 | `capture_v3(frame, duration)` | `Trace` |
 
-What a capture acquires is kept under a label, as [a bit](#bits) is: the bit it is assigned to,
+What a capture acquires is kept under a label, as [a bit](#measured-bits) is: the bit it is assigned to,
 `c = capture_v2(...);`, a bit of the calibration that is declared with it,
 `bit b = capture_v2(...);`, or the bit of the measurement when a `defcal measure` returns it. A `measure`
 with no bit keeps it under the name of the qubit, `q0`, averaged over the repetitions as a `measure`

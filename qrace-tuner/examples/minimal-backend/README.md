@@ -25,7 +25,7 @@ Rust there is [qrace-runner](https://github.com/qrace-org/qrace-cloud) itself.
 
 ## Run it
 
-Python is the shortest to start, from the root of the repository:
+Python is the shortest to start, from the folder `qrace-tuner`:
 
 ```shell
 cd bindings/python
@@ -34,7 +34,7 @@ uv run python ../../examples/minimal-backend/python/backend.py ../../crates/tune
 
 The arguments are the folder of a chip, then a port, 8000 if left out, then the address of a cluster and the port
 of the SPI rack that biases the coupler. Without those two the backend starts a twin of the chip. In another terminal,
-from the root again:
+from `qrace-tuner` again:
 
 ```shell
 curl --data-binary @examples/minimal-backend/jobs/one.qasm "localhost:8000/jobs?shots=1000"

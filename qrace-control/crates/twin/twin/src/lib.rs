@@ -10,9 +10,9 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! A twin of a superconducting chip behind an emulated Qblox cluster, for tests.
+//! A digital twin of a quantum computer: its Qblox clusters, SPI racks, wiring and superconducting chip, for tests.
 //!
-//! The cluster plays its programs; the twin turns what its outputs send into what its inputs
+//! The clusters play their programs; the chip turns what their outputs send into what their inputs
 //! receive: drives evolve transmons, and readouts come back through their resonators, moved by
 //! the levels the transmons are found in. A calibration can then be run against it as against
 //! a chip in the lab, and what it finds checked against the true parameters.

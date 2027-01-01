@@ -9,8 +9,12 @@ and slices in Go; what it found is a value and its standard error.
 
 ## Python
 
-`bindings/python` is the package `qrace-tuner`, imported as `qrace.tuner`, which needs Python 3.10, numpy and qrace-control's own
-Python package, `qrace-control`, of the same version. uv builds both with maturin:
+```shell
+pip install "qrace[tuner]"
+```
+
+The package is imported as `qrace.tuner`. It needs Python 3.10 or later, and brings numpy and the package of qrace-control.
+In a checkout, uv builds both:
 
 ```shell
 cd bindings/python
@@ -59,12 +63,15 @@ A coupler is tuned as a qubit is, with the SPI rack's configuration and port: th
 `twin.rack_addresses["spi"]`.
 
 ```python
+from qrace.tuner import SpiConfig
+
 session = Session.open(
     qubits=["q06", "q07"],
     couplers=["q06_q07"],
     spi_config=SpiConfig.from_file(chip / "spi_config.toml"),
     spi_port=twin.rack_addresses["spi"],
     device_config=DeviceConfig.from_file(chip / "device_config.toml"),
+    node_config=NodeConfig.from_file(chip / "node_config.toml"),
     hardware_config=HardwareConfig.from_file(chip / "hardware.json"),
     clusters={"cluster0": twin.cluster_address},
 )
@@ -84,7 +91,7 @@ says.
 | `Session.tune(target, on_progress=None)` | Runs `target` and the nodes before it: each node's `NodeRun`, by name, in the order they ran. |
 | `Session.run_node(node)` | Runs one node for every element: its `NodeRun`. |
 | `Session.run_nodes(nodes, on_progress=None)` | Runs `nodes` in that order, for every element, whatever they depend on; one that fails a node is not run for the nodes after it: each node's `NodeRun`, in a list, as a node may be named twice. |
-| `Session.stop()` | Ends a tune before its next node; from any thread, or from `on_progress`. |
+| `Session.stop()` | Ends a tune before its next node, and a coupler's node before its next current; from any thread, or from `on_progress`. |
 | `Session.device_state`, `Session.device_file` | The device state, a `DeviceState` a later session may `start` from, and the device file. |
 | `Session.close()` | Closes it once a call in hand returns; so does the end of a `with` block. |
 | `NodeRun` | `node`, `dataset`, `fits` of each calibrated element, by name, and `failures`, a `TunerError` for each other one. |
@@ -175,7 +182,7 @@ A coupler takes `Config.Couplers`, `SPIConfig` and `SPIPort`, the twin's being `
 | `(*Session).Tune(target, onProgress)` | Runs `target` and the nodes before it: each node's `*Run`, in the order they ran. On failure, those that ended before it. |
 | `(*Session).RunNode(node)` | Runs one node for every element. |
 | `(*Session).RunNodes(nodes, onProgress)` | Runs `nodes` in that order, for every element, whatever they depend on; one that fails a node is not run for the nodes after it. Returns as `Tune`. |
-| `(*Session).Stop()` | Ends a tune before its next node; from any goroutine, or from `onProgress`. |
+| `(*Session).Stop()` | Ends a tune before its next node, and a coupler's node before its next current; from any goroutine, or from `onProgress`. |
 | `(*Session).DeviceState()`, `DeviceFile()` | The device state, which a later session's `Config.Start` takes, and the device file. |
 | `(*Session).Close()` | Closes it, once a call in hand returns. |
 | `Run` | `Node`, `Dataset`, `Fits` of each calibrated element, and `Failures`, an `*Error` for each other one. |

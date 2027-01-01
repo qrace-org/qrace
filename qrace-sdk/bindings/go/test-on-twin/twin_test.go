@@ -11,7 +11,7 @@
 // that they have been altered from the originals.
 //
 
-// Package program has the test that a circuit gives the same counts simulated and on qrace-control's twin of a chip. It is
+// Package program has the test that a circuit gives the same counts simulated and on qrace-control's twin. It is
 // run in the folder of that chip, examples/twin.
 package program
 

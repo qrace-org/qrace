@@ -27,3 +27,4 @@ public class Bell {
 
 It needs Java 22 or later, on Linux with glibc 2.34 or later (x86_64 or arm64) or on macOS (arm64). Run a program with
 `--enable-native-access=ALL-UNNAMED`, as Java warns of a package that calls a library of C.
+[The reference](https://qrace-org.github.io/qrace/latest/sdk/reference/java.html) has the rest.

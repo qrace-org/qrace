@@ -10,8 +10,8 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The C ABI of the twin of qrace-control: a chip behind an emulated cluster and SPI racks, started
-//! from another language for its tests.
+//! The C ABI of `qrace-twin`, the digital twin of the clusters, the SPI racks, the wiring and the chip, which another
+//! language starts for its tests.
 //!
 //! It follows the rules of `qrace-control-ffi`: a chip and a wiring cross the boundary as opaque
 //! handles, each made of values or read from text and checked as it is, and their values and the
@@ -350,7 +350,7 @@ pub unsafe extern "C" fn qrace_twin_wiring_free(wiring: *mut QraceTwinWiring) {
     unsafe { free(wiring) }
 }
 
-/// Starts a twin of a chip and the wiring of the instruments to it, on free local ports, and
+/// Starts the digital twin of a chip, its wiring and its instruments, on free local ports, and
 /// writes its handle to `*twin`, or null if it fails. The chip and the wiring are copied: they may
 /// be freed once it returns.
 ///
@@ -450,7 +450,7 @@ pub unsafe extern "C" fn qrace_twin_free_string(text: *mut c_char) {
     drop(unsafe { CString::from_raw(text) });
 }
 
-/// Writes the version of the library that is loaded to `*version`, as `2027.1.0-rc.6`. It may be
+/// Writes the version of the library that is loaded to `*version`, as `2027.1.0`. It may be
 /// another than the one a program was compiled with. Free it with `qrace_twin_free_string`.
 ///
 /// # Safety

@@ -20,8 +20,8 @@ Future<void> main() async {
 }
 ```
 
-It runs on Linux with glibc 2.34 or later (x86_64 or arm64), and on macOS (arm64). The reference,
-`docs/src/reference/dart.md`, has the rest.
+It runs on Linux with glibc 2.34 or later (x86_64 or arm64), and on macOS (arm64).
+[The reference](https://qrace-org.github.io/qrace/latest/sdk/reference/dart.html) has the rest.
 
 | Folder | What it is |
 | --- | --- |

@@ -18,7 +18,7 @@ rack.set_voltage(4, 15, -0.25)?;                // module 4, dac 15, in volts
 println!("{} A", rack.get_current(2, 0)?);
 ```
 
-The same calls are in [Python](./python.md#set-an-spi-rack), [Go](./go.md#set-an-spi-rack) and the
+Every language has the same calls: see its page, such as [Python](./python.md#set-an-spi-rack), and the
 [C ABI](./c-abi.md). `examples/set_spi_rack` in each language sets one DAC and reads it back.
 
 A rack is not part of a schedule or of a hardware configuration: a program sets it before it runs
@@ -181,14 +181,15 @@ address reads back.
 
 ## The emulator
 
-`qrace-control-emulator spirack` is a rack on a pseudo-terminal, which a program opens as a serial port.
-Only Unix has pseudo-terminals. With `--tcp-port` the rack is on a local TCP port, which a program
-opens as a [socket](#connecting); that is what it is on without the option on Windows.
+An SPI rack of [the twin](./twin.md) can also run alone, without a cluster or a chip.
+`qrace-instruments-emulator spirack`, a command of the twin's crate, is a rack on a pseudo-terminal, which a
+program opens as a serial port. Only Unix has pseudo-terminals. With `--tcp-port` the rack is on a local TCP
+port, which a program opens as a [socket](#connecting); that is what it is on without the option on Windows.
 
 ```sh
-cargo run -p qrace-twin --bin qrace-control-emulator -- spirack --module 2=s4g --module 4=d5a
+cargo run -p qrace-twin --bin qrace-instruments-emulator -- spirack --module 2=s4g --module 4=d5a
 # Emulated SPI rack on serial port /dev/ttys004
-cargo run -p qrace-twin --bin qrace-control-emulator -- spirack --tcp-port 5026
+cargo run -p qrace-twin --bin qrace-instruments-emulator -- spirack --tcp-port 5026
 # Emulated SPI rack on socket://127.0.0.1:5026
 ```
 

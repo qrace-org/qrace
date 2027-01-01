@@ -16,7 +16,7 @@ cargo run -p qrace-sdk-cli -- run examples/bell.qasm --shots 1000 --seed 7
 
 ## Documentation
 
-- [Getting started](./docs/src/getting-started.md): a first circuit from a terminal and from Rust
+- [Getting started](./docs/src/getting-started.md): a first circuit from a terminal and in each language
 - [Five small programs](./docs/src/tutorial.md), in any of the languages, that need no physics
 - [Running on a backend](./docs/src/running-on-a-backend.md) and [on hardware](./docs/src/running-on-hardware.md)
 - [Design](./docs/src/design.md), and [how to contribute](./CONTRIBUTING.md)

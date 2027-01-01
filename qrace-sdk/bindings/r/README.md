@@ -12,7 +12,8 @@ print(circuit)
 simulate(circuit, shots = 1000)$counts
 ```
 
-It runs on Linux with glibc 2.34 or later (x86_64 or arm64). The reference, `docs/src/reference/r.md`, has the rest.
+It runs on Linux with glibc 2.34 or later (x86_64 or arm64).
+[The reference](https://qrace-org.github.io/qrace/latest/sdk/reference/r.html) has the rest.
 
 | Folder | What it is |
 | --- | --- |

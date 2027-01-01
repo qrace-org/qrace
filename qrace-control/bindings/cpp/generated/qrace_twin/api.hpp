@@ -32,7 +32,7 @@
 namespace qrace_twin::generated {
 
 /// The version of the library this was generated from.
-inline constexpr const char* version = "2027.1.0-rc.6";
+inline constexpr const char* version = "2027.1.0";
 
 inline void check(::QraceTwinStatus status) {
     if (status == 0) {
@@ -103,7 +103,7 @@ inline Addresses get_addresses(const QraceControlTwin& twin) {
     return from_native<Addresses>(addresses_native);
 }
 
-/// Writes the version of the library that is loaded to `*version`, as `2027.1.0-rc.6`. It may be
+/// Writes the version of the library that is loaded to `*version`, as `2027.1.0`. It may be
 /// another than the one a program was compiled with. Free it with `qrace_twin_free_string`.
 inline std::optional<std::string> get_version() {
     char* version_native = nullptr;
@@ -111,7 +111,7 @@ inline std::optional<std::string> get_version() {
     return take_text(version_native);
 }
 
-/// Starts a twin of a chip and the wiring of the instruments to it, on free local ports, and
+/// Starts the digital twin of a chip, its wiring and its instruments, on free local ports, and
 /// writes its handle to `*twin`, or null if it fails. The chip and the wiring are copied: they may
 /// be freed once it returns.
 ///

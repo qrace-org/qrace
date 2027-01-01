@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! What a program of many CZs costs the twin of a chip, the first time it runs and the second:
+//! What a program of many CZs costs the twin, the first time it runs and the second:
 //! twenty rounds of a drive on each of two transmons and a CZ, then both readings, as
 //! tergite-backend compiles a circuit for its simulated 2-qubit chip, which its seed
 //! `tests/fixtures/sim_2q.seed.toml` calibrates. The flux pulses' carrier runs on from one shot to

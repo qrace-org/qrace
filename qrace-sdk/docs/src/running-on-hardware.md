@@ -5,14 +5,19 @@ This page is for a program on the computer that has the instruments. A quantum c
 
 A circuit is an OpenQASM 3 program, and [qrace-control](https://github.com/qrace-org/qrace/tree/main/qrace-control) runs one on a
 Qblox cluster, or on its [twin](https://github.com/qrace-org/qrace/blob/main/qrace-control/docs/src/reference/twin.md),
-which simulates the chip and the instruments on this computer. Four steps take a circuit there and back, in Rust:
+which simulates the chip and the instruments on this computer. Four steps take a circuit there and back.
+
+You need the package of qrace-control beside that of qrace: see [Installing](../../../docs/src/installing.md). In Rust it
+is the feature `control` of the crate `qrace`. `circuit` is the circuit to run, and `device_config` and `hardware_config`
+are the texts of two files, such as `device.json` and `hardware.json` of [the example chip](../../examples/twin/README.md).
+`shots` is how many times to run it, `address` is that of the cluster, and `timeout` the longest to wait for it:
 
 ```rust
 use std::collections::BTreeMap;
 
+use qrace::control::qblox::{AcquisitionValues, Cluster, HardwareConfig};
+use qrace::control::schedule::QuantumDevice;
 use qrace::{Target, TranspileOptions, get_counts_of_shots, transpile};
-use qrace_control::qblox::{AcquisitionValues, Cluster, HardwareConfig};
-use qrace_control::schedule::QuantumDevice;
 
 // 1. Fit the circuit to the device.
 let target = Target::from_device_config(&device_config)?;
@@ -21,7 +26,7 @@ let fitted = transpile(&circuit, &target, &TranspileOptions::default())?;
 // 2. Compile its program for the cluster.
 let device = QuantumDevice::from_json_or_yaml(&device_config)?;
 let hardware = HardwareConfig::from_json_or_yaml(&hardware_config)?;
-let compiled = qrace_control::compile(&fitted.circuit.to_qasm(), shots, &device, &hardware)?;
+let compiled = qrace::control::compile(&fitted.circuit.to_qasm(), shots, &device, &hardware)?;
 let instructions = &compiled.clusters["cluster"];
 
 // 3. Run it.
@@ -40,7 +45,7 @@ for (bit, result) in cluster.get_results(instructions)? {
 let counts = get_counts_of_shots(&fitted.circuit, &measured)?;
 ```
 
-In JavaScript, with the package of qrace-control beside that of qrace, and the twin for a cluster:
+In JavaScript, with the twin for a cluster:
 
 ```js
 import { readFileSync } from 'node:fs';

@@ -30,6 +30,10 @@ As `ramsey_correction`'s, but its default `delays` are tergite-tuner's of the tr
 
 As `ramsey_correction`: the `frequency`, stored as `clock_freqs:f12`.
 
+## How it fails
+
+As [`ramsey_correction`](ramsey-correction.md#how-it-fails).
+
 ## On the twin
 
 On every test chip, each frequency is within 20 kHz of the qubit's frequency plus its anharmonicity.

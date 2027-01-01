@@ -90,7 +90,7 @@ Every call waits until it is done.
 | `tune(target, on_progress)` | Runs a node and those it depends on, for each element that is not calibrated for them yet. Gives a `NodeRun` for each that ran, in order. |
 | `run_nodes(nodes, on_progress)` | Runs nodes in the order given, whatever they depend on. |
 | `run_node(node)` | Runs one node, calibrated or not, and gives its `NodeRun`. |
-| `stop()` | Asks a tune to stop before its next node. Any thread may call it, and `on_progress`. The tune then throws an `Error` of the kind `stopped`. |
+| `stop()` | Asks a tune to stop before its next node, and a coupler's node before its next current. Any thread may call it, and `on_progress`. The tune then throws an `Error` of the kind `stopped`. |
 | `device_state()` | Gives what was found so far, to save with `to_json()` or start a later session from. `to_calibration_seed()` writes it as the seed file that qrace-runner starts from. |
 | `device_file()` | Gives the calibrated gates as OpenPulse, for a program of qrace-control to include as `device.inc`. |
 
@@ -106,7 +106,8 @@ each it did not. A `Fit` is a `value` and its standard `error`, if the fit gives
 ## Without an instrument
 
 `read_dataset(folder)` reads a dataset that a session with an `output` recorded, and
-`analyse(node, folder, element)` finds in it what the node would:
+`analyse(node, folder, element)` finds in it what the node would. This reads one of the repository, run from
+`qrace-tuner/crates/tuner/tests/chips/two_transmons`:
 
 ```cpp
 #include <iostream>

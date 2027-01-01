@@ -16,6 +16,10 @@ dip in 1 as that is from the dip in 0. tergite-tuner centres it on the resonator
 As `resonator_spectroscopy`: `frequency`, stored as `extended_clock_freqs:readout_2`, `Ql` as `Ql_2`
 and `minimum` as `resonator_minimum_2`. tergite-tuner stores the frequency alone.
 
+## How it fails
+
+As [`resonator_spectroscopy`](resonator-spectroscopy.md#how-it-fails).
+
 ## On the twin
 
 On every test chip, each frequency is within 5% of a linewidth of the twin's dip in 2, twice the

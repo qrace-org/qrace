@@ -45,7 +45,7 @@ import qrace.control.Twin;
 import qrace.control.TwinOptions;
 import qrace.control.Wiring;
 
-/** A circuit gives the same counts simulated and on qrace-control's twin of a chip. */
+/** A circuit gives the same counts simulated and on qrace-control's twin. */
 class TwinTests {
     private static final int SHOTS = 500;
 

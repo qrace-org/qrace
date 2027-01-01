@@ -12,10 +12,10 @@
 
 \name{twin_start}
 \alias{twin_start}
-\title{Start a twin of a chip}
+\title{Start a digital twin}
 \description{
-  Starts a chip behind an emulated cluster and SPI racks, which are connected to as real ones are. Stop it with
-  \code{close}, once its instruments are used no more.
+  Starts a digital twin of the instruments, the wiring and the chip. A program connects to it as to real
+  instruments. Stop it with \code{close}, once its instruments are used no more.
 }
 \usage{
 twin_start(chip, wiring, cluster = NULL, port = NULL, seed = NULL, modules = NULL,

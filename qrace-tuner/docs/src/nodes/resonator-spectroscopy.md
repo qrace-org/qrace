@@ -28,21 +28,8 @@ for int point in [0:points - 1] {
 The readout pulse and its acquisition are the device file's `measure`: `measure:pulse_amp`,
 `pulse_duration`, `acq_delay` and `integration_time`, and the qubit waits `reset:duration` before each point.
 
-The dataset has an axis `ro_frequencies<qubit>` and a variable `y<qubit>` over it for each qubit: S21
-averaged over the repetitions.
-
-## What it stores
-
-| Fit | Field |
-| --- | --- |
-| `frequency` | `clock_freqs:readout` |
-| `Ql` | `Ql`, and its error in `Ql_error` |
-| `minimum` | `resonator_minimum` |
-
-## Its dataset
-
-Each qubit's variable is `y` and the qubit's name, such as `yq06`: complex S21 over one axis of frequencies.
-These are tergite-tuner's names.
+The dataset has an axis `ro_frequencies<qubit>` for each qubit, and over it a variable `y<qubit>`, such as `yq06`: S21,
+complex, averaged over the repetitions. These are tergite-tuner's names.
 
 ## Analysis
 
@@ -66,13 +53,14 @@ let fits = nodes::analyse("resonator_spectroscopy", &recorded, "q06")?;
 println!("{} Hz, Ql {}", fits["frequency"].value, fits["Ql"].value);
 ```
 
-## Fits
+## What it finds
 
-| Fit | Is |
-| --- | --- |
-| `frequency` | Where the fitted `\|S21\|` is smallest, worked out from `fr`, `Ql`, `Qe` and `theta`. It has no error, as in tergite-tuner. |
-| `minimum` | The swept frequency with the smallest `\|S21\|`. |
-| `fr`, `Ql`, `Qe`, `A`, `theta`, `phi_v`, `phi_0`, `alpha` | The model's parameters, each with its error. |
+| Fit | Stored as | Is |
+| --- | --- | --- |
+| `frequency` | `clock_freqs:readout` | Where the fitted `\|S21\|` is smallest, worked out from `fr`, `Ql`, `Qe` and `theta`. It has no error, as in tergite-tuner. |
+| `minimum` | `resonator_minimum` | The swept frequency with the smallest `\|S21\|`. |
+| `Ql` | `Ql`, and its error in `Ql_error` | The loaded quality factor of the model. |
+| `fr`, `Qe`, `A`, `theta`, `phi_v`, `phi_0`, `alpha` | | The other parameters of the model, each with its error. |
 
 ## How it fails
 

@@ -10,7 +10,7 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-"""The twin: a chip behind an emulated cluster and SPI racks, for tests.
+"""A digital twin of the instruments, the wiring and the chip, for tests.
 
 A chip and its wiring are qrace-control's own types, made by keyword or read from a file, and checked
 as they are made::

@@ -2,7 +2,7 @@
   "name": "qrace_twin",
   "library": "qrace_twin_ffi",
   "package": "qrace-twin-ffi",
-  "version": "2027.1.0-rc.6",
+  "version": "2027.1.0",
   "prefix": "qrace_twin_",
   "header": "This code is part of qrace.\n\n(C) Copyright Chalmers Next Labs AB 2026\n\nThis code is licensed under the Apache License, Version 2.0. You may\nobtain a copy of this license in the LICENSE file in the root directory\nof this source tree or at http://www.apache.org/licenses/LICENSE-2.0.\n\nAny modifications or derivative works of this code must retain this\ncopyright notice, and modified files need to carry a notice indicating\nthat they have been altered from the originals.",
   "status": "QraceTwinStatus",
@@ -1112,7 +1112,7 @@
     },
     {
       "name": "qrace_twin_get_version",
-      "docs": "Writes the version of the library that is loaded to `*version`, as `2027.1.0-rc.6`. It may be\nanother than the one a program was compiled with. Free it with `qrace_twin_free_string`.",
+      "docs": "Writes the version of the library that is loaded to `*version`, as `2027.1.0`. It may be\nanother than the one a program was compiled with. Free it with `qrace_twin_free_string`.",
       "is_long": false,
       "returns": "status",
       "parameters": [
@@ -1134,7 +1134,7 @@
     },
     {
       "name": "qrace_twin_start",
-      "docs": "Starts a twin of a chip and the wiring of the instruments to it, on free local ports, and\nwrites its handle to `*twin`, or null if it fails. The chip and the wiring are copied: they may\nbe freed once it returns.\n\n`options` is null for the defaults. A chip and a wiring that do not fit each other, or a module\nthat does not fit the wiring, are `QRACE_TWIN_INVALID_INPUT`.",
+      "docs": "Starts the digital twin of a chip, its wiring and its instruments, on free local ports, and\nwrites its handle to `*twin`, or null if it fails. The chip and the wiring are copied: they may\nbe freed once it returns.\n\n`options` is null for the defaults. A chip and a wiring that do not fit each other, or a module\nthat does not fit the wiring, are `QRACE_TWIN_INVALID_INPUT`.",
       "is_long": true,
       "returns": "status",
       "parameters": [

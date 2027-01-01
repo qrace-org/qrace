@@ -40,39 +40,13 @@ let device = QuantumDevice::from_json_or_yaml(&device_text)?;
 let timed = compile_to_device(&schedule, &device)?;
 ```
 
-The same call is `qrace.control.compile_to_device` in [Python](./python.md), `schedule.CompileToDevice`
-in [Go](./go.md) and `qrace_control_compile_to_device` in the [C ABI](./c-abi.md). `examples/run_schedule` in
+Every language has the same call, such as `qrace.control.compile_to_device` in [Python](./python.md),
+`schedule.CompileToDevice` in [Go](./go.md) and `qrace_control_compile_to_device` in the [C ABI](./c-abi.md). `examples/run_schedule` in
 each language compiles a schedule of gates and runs it on a cluster when given a device configuration.
 
 A schedule or a device configuration that cannot be used fails with `InvalidInput`, and one that needs
 what is not implemented with `Unsupported`. The message names the gate, the qubit and the value. No
 number of the timed schedule is infinite: a value too large to compute with is refused.
-
-## Acquisitions of a program
-
-A schedule converted for a device whose [`program_rules`](./device-configuration.md#program-rules)
-number the acquisitions has `acquisitions`: for each, its `label` and the `bit` of the program it is
-for, or null. It says nothing to the compiler.
-
-## Calibrations of a program
-
-A schedule converted for a device with `program_rules` also has `calibration_blocks`: for each
-`cal`, and each use of a `defcal`, in the order of the program, the `gate` and `qubits` of the
-`defcal` and the `duration` its longest frame takes. Each frame plays, waits (`delay`) and
-captures one thing after the other, and a `barrier` makes the frames it names, or all, meet. The
-times are as the program writes them, before any grid, and a change of phase or frequency takes
-none. A loop that the instrument runs has its calibrations once; under numbered acquisitions every
-loop is written out, and has them pass by pass. In Python, `Schedule.calibration_blocks`.
-
-## Bits of a program that are assigned
-
-A converted schedule also says which bits the program gives a value other than by measuring into
-them, as its operations and acquisitions do not: `assigned_bits`, those assigned to (`c = 1;`,
-`c ^= 1;`, `c = d;`, and what a subroutine returns that it did not measure), and
-`initialized_bits`, those declared with such a value (`bit c = 1;`). Each is a bit's label, `c`
-or `c[1]`, with aliases resolved, listed once, in the order first given. A statement that is not
-converted, as one after `end` or in a branch a constant leaves out, gives none. In Python,
-`Schedule.assigned_bits` and `Schedule.initialized_bits`.
 
 ## Placing an operation
 
@@ -402,6 +376,36 @@ the next operation is a negative `rel_time`:
   `Unsupported`: which of the two an operation with no `ref_op` is placed against cannot be told.
 - What a gate is made of, such as the pulse and the acquisition of a `Measure`, is placed as it
   always is.
+
+## What a converted program adds
+
+A schedule that is converted from an OpenQASM program also says what came from where in it. The compiler does not need it.
+
+### Acquisitions of a program
+
+A schedule converted for a device whose [`program_rules`](./device-configuration.md#program-rules)
+number the acquisitions has `acquisitions`: for each, its `label` and the `bit` of the program it is
+for, or null.
+
+### Calibrations of a program
+
+A schedule converted for a device with `program_rules` also has `calibration_blocks`: for each
+`cal`, and each use of a `defcal`, in the order of the program, the `gate` and `qubits` of the
+`defcal` and the `duration` its longest frame takes. Each frame plays, waits (`delay`) and
+captures one thing after the other, and a `barrier` makes the frames it names, or all, meet. The
+times are as the program writes them, before any grid, and a change of phase or frequency takes
+none. A loop that the instrument runs has its calibrations once; under numbered acquisitions every
+loop is written out, and has them pass by pass. In Python, `Schedule.calibration_blocks`.
+
+### Bits of a program that are assigned
+
+A converted schedule also says which bits the program gives a value other than by measuring into
+them, as its operations and acquisitions do not: `assigned_bits`, those assigned to (`c = 1;`,
+`c ^= 1;`, `c = d;`, and what a subroutine returns that it did not measure), and
+`initialized_bits`, those declared with such a value (`bit c = 1;`). Each is a bit's label, `c`
+or `c[1]`, with aliases resolved, listed once, in the order first given. A statement that is not
+converted, as one after `end` or in a branch a constant leaves out, gives none. In Python,
+`Schedule.assigned_bits` and `Schedule.initialized_bits`.
 
 ## Differences from qblox-scheduler
 

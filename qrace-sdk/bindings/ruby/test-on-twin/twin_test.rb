@@ -14,7 +14,7 @@ require 'minitest/autorun'
 require 'qrace'
 require 'qrace/control'
 
-# A circuit gives the same counts simulated and on qrace-control's twin of a chip.
+# A circuit gives the same counts simulated and on qrace-control's twin.
 class TwinTest < Minitest::Test
   SHOTS = 500
   # The most shots that may differ: the gates and the readout are as good as a chip's.

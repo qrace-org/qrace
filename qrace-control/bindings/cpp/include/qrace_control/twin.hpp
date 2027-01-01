@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-/// A twin of a chip and its instruments, to run programs on without hardware. A program that
+/// A digital twin of the instruments, the wiring and the chip, to run programs on without hardware. A program that
 /// includes this links the library of the twin too.
 #pragma once
 
@@ -324,11 +324,11 @@ struct TwinOptions {
     std::map<std::string, OtherCluster> other_clusters{};
 };
 
-/// A chip behind an emulated cluster and SPI racks, which are connected to as real ones are. It
+/// A digital twin of the instruments, the wiring and the chip. A program connects to it as to real instruments. It
 /// stops when it is destroyed: keep it for as long as clusters connect to it.
 class Twin {
 public:
-    /// Starts a chip behind the instruments that the wiring names.
+    /// Starts the chip and the instruments that the wiring names.
     Twin(const Chip& chip, const Wiring& wiring, const TwinOptions& options = {})
         : handle_(qrace_twin::generated::start(chip.handle(), wiring.handle(), write_options(options))),
           addresses_(qrace_twin::generated::get_addresses(handle_)) {}

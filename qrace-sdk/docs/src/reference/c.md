@@ -243,6 +243,7 @@ reads both libraries.
 | `qrace_backend_get_target(backend, &target)` | Its gates and couplings, to transpile a circuit to. |
 | `qrace_circuits_new(&circuits)`, `qrace_circuits_add(circuits, circuit)`, `qrace_circuits_free(circuits)` | The circuits of one job. Each is copied. |
 | `qrace_run_options_new(&options)`, `qrace_run_options_set_shots(options, shots)`, `_set_project_id(options, project_id)`, `qrace_run_options_free(options)` | How they are run: 1024 shots unless told otherwise, on the time of [the project](./provider.md#projects-and-their-time) of the token or of this one. |
+| `qrace_run_options_set_meas_level(options, meas_level)`, `_set_meas_return(options, meas_return)` | [What is measured](./provider.md#shots-points-and-signals): `QRACE_MEAS_CLASSIFIED` unless told otherwise, `_KERNELED` or `_RAW`; and of each shot, `QRACE_MEAS_SINGLE`, or the mean, `QRACE_MEAS_AVERAGE`. |
 | `qrace_backend_run(backend, circuits, options, &job)` | Sends them as a [job](./provider.md#jobs), without waiting for it. `options` may be null. |
 | `qrace_backend_get_booking_rules(backend, &rules)` | [What a booking may be](./provider.md#bookings), a `QraceBookingRules` with lengths in seconds. |
 | `qrace_backend_get_bookings(backend, &bookings)`, `qrace_backend_get_my_bookings(backend, &bookings)` | The bookings that have not ended, or those of the token's user, as a `QraceBookings`. |
@@ -258,12 +259,18 @@ reads both libraries.
 | `qrace_job_get_status(job, &job_status)` | How far it is: `QRACE_JOB_QUEUED`, `_RUNNING`, `_DONE`, `_CANCELLED` or `_FAILED`. |
 | `qrace_job_wait(job, timeout, &job_status)` | The same, once it has ended or `timeout` seconds are over. |
 | `qrace_job_get_result(job, &result)` | What it measured, as a `QraceJobResult`. It waits for the end of the job, however long that takes. |
+| `qrace_job_get_data(job, &data)`, `qrace_job_save_data(job, path)`, `qrace_job_data_read(path, &data)` | [All that a job measured](./provider.md#the-data-of-a-job), a `QraceJobData`: asked of the server, saved as a `.npz` file, or read from one. |
+| `qrace_job_data_get_info(data, &info)`, `qrace_job_data_free(data)` | How the job was measured, a `QraceJobDataInfo`. |
+| `qrace_job_data_get_measurement(data, index, &measurement)`, `qrace_job_data_get_points(data, index, &points, &point_count)` | What a measurement was of, a `QraceMeasurement`, and its points, which are the data's. |
 | `qrace_job_cancel(job)` | Asks the backend to cancel it. |
 | `qrace_job_free(job)` | Frees a job, which goes on running. |
 | `qrace_job_result_get_shots(result, &shots)`, `qrace_job_result_get_circuit_count(result, &count)` | How many times each circuit was run, and how many circuits there were. |
 | `qrace_job_result_get_counts(result, index, &counts)` | What a circuit measured, as a `QraceCounts`. |
+| `qrace_job_result_get_memory(result, index, &memory)` | The bits of each shot of a circuit, a line each, at `QRACE_MEAS_CLASSIFIED`. Free the text with `qrace_free_string`. |
+| `qrace_job_result_get_meas_level(result, &meas_level)` | How far the backend worked out what it measured. |
+| `qrace_job_result_get_measured_bit_count(result, index, &count)`, `qrace_job_result_get_points(result, index, measured_bit, &points, &point_count)` | The points of each measured bit, at the other levels. They are the result's. |
 | `qrace_job_result_free(result)` | Frees the result of a job. |
-| `qrace_get_version(&version)` | The version of the library that is loaded, as `2027.1.0-rc.6`. |
+| `qrace_get_version(&version)` | The version of the library that is loaded, as `2027.1.0`. |
 | `qrace_format_qasm(qasm, &formatted)` | A program written the one way the library writes OpenQASM 3, with its comments. |
 | `qrace_convert_qasm2(qasm, &converted)` | An OpenQASM 2 program [as OpenQASM 3](./circuit.md#openqasm-2), each statement on the line it was on. |
 | `qrace_last_error_message()` | The message of the calling thread's last failure, or an empty text. Never null. |

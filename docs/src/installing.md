@@ -11,26 +11,32 @@ pip install "qrace[all]"
 
 It needs Python 3.10 or later, and on most systems a virtual environment.
 
-`qrace` alone has the circuits and the command `qrace`. `qrace[control]` adds pulses, and the simulated chip as `qrace.twin`.
+`qrace` alone has the circuits and the command `qrace`. `qrace[control]` adds pulses, and the digital
+twin of the instruments and the chip as `qrace.twin`.
 `qrace[tuner]` adds calibration.
 
 ## Other languages
 
-Their packages are files of [the releases on GitHub](https://github.com/qrace-org/qrace/releases). Download those that you need;
-`qrace` is for circuits, `control` for pulses and the simulated chip, and `tuner` for calibration.
+`qrace` is for circuits, `qrace-control` for pulses and the twin, and `qrace-tuner` for calibration. Install those that you need:
+
+| Language | Install `qrace` with | The other two |
+| --- | --- | --- |
+| Rust | `cargo add qrace` | Features of the same crate: `cargo add qrace --features control,twin,tuner` |
+| Java | `implementation("io.github.qrace-org:qrace:2027.1.0")` in Gradle, from Maven Central | `…:qrace-control:…` and `…:qrace-tuner:…` |
+| C# | `dotnet add package Qrace` | `Qrace.Control` and `Qrace.Tuner` |
+| Ruby | `gem install qrace` | `qrace-control` and `qrace-tuner` |
+| Dart | `dart pub add qrace` | `qrace_control` and `qrace_tuner` |
+| Go | `go get github.com/qrace-org/qrace-go@v0.2701.0`, which is [Go's form of 2027.1.0](sdk/reference/go.md) | In the same module |
+| Swift | [A `Package.swift`](#swift) that names [qrace-swift](https://github.com/qrace-org/qrace-swift) | In the same package |
+
+The packages of these are files of [the release on GitHub](https://github.com/qrace-org/qrace/releases). Download those that you
+need:
 
 | Language | Files | Install with |
 | --- | --- | --- |
 | JavaScript and TypeScript | `qrace-<version>.tgz`, `qrace-control-….tgz`, `qrace-tuner-….tgz` | `npm install ./<file>` |
-| Java | `qrace-java-<version>.tar.gz`, a Maven repository with all three | `maven { url = uri("<its folder>") }` in Gradle, and `io.github.qrace-org:qrace:<version>`, `…:qrace-control:…` or `…:qrace-tuner:…` |
-| C# | `Qrace.<version>.nupkg`, `Qrace.Control.…`, `Qrace.Tuner.…` | `dotnet add package Qrace --version <version> --source <the files' folder>` |
-| C++ | `qrace-<version>-<system>.tar.gz`, `qrace-control-…`, `qrace-tuner-…` | `PKG_CONFIG_PATH`, set to its `lib/pkgconfig`; or `CMAKE_PREFIX_PATH`, set to its folder (not for `tuner`) |
+| C and C++ | `qrace-<version>-<system>.tar.gz`, `qrace-control-…`, `qrace-tuner-…` | `PKG_CONFIG_PATH`, set to its `lib/pkgconfig`; or `CMAKE_PREFIX_PATH`, set to its folder (not for `tuner`) |
 | R (Linux only) | `qrace_<version>.tar.gz`, `qrace.control_…`, `qrace.tuner_…` | `install.packages("<file>", repos = NULL)` |
-| Swift | None to download: [qrace-swift](https://github.com/qrace-org/qrace-swift) has all three | [A `Package.swift`](#swift) that names it |
-| Dart | `qrace-dart-<version>.tar.gz`, `qrace-control-dart-…`, `qrace-tuner-dart-…` | `path: <its folder>` in `pubspec.yaml` |
-| Ruby | `qrace-<version>-<system>.gem`, `qrace-control-…`, `qrace-tuner-…` | `gem install --local <file>` |
-| Go | none: Go fetches [the repository with all three](https://github.com/qrace-org/qrace-go) | `go get github.com/qrace-org/qrace-go@v0.2701.0-rc.6`, which is [Go's form of 2027.1.0-rc.6](sdk/reference/go.md) |
-| Rust | [the repository](https://github.com/qrace-org/qrace) | `cargo add --git https://github.com/qrace-org/qrace --tag v2027.1.0-rc.6 qrace`, with `--features control,twin,tuner` for those that you need |
 
 The reference of each language, under each component in the menu, shows a first program.
 
@@ -46,7 +52,7 @@ import PackageDescription
 let package = Package(
     name: "program",
     platforms: [.macOS(.v14)],
-    dependencies: [.package(url: "https://github.com/qrace-org/qrace-swift", exact: "2027.1.0-rc.6")],
+    dependencies: [.package(url: "https://github.com/qrace-org/qrace-swift", exact: "2027.1.0")],
     targets: [
         .executableTarget(
             name: "program",

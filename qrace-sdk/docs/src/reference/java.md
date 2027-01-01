@@ -49,7 +49,7 @@ repositories {
 }
 
 dependencies {
-    implementation("io.github.qrace-org:qrace:2027.1.0-rc.6")
+    implementation("io.github.qrace-org:qrace:2027.1.0")
 }
 ```
 
@@ -306,7 +306,7 @@ try (Provider provider = new Provider("http://localhost:8012/api/v1", "my-token"
 | `backend.bookingRules()` | A `BookingRules`: [what a booking may be](provider.md#bookings) |
 | `backend.bookings()`, `backend.myBookings()` | The bookings that have not ended, or your own, each a `Booking` |
 | `backend.createBooking(startsAt, endsAt)`, `backend.changeBooking(bookingId, startsAt, endsAt)`, `backend.cancelBooking(bookingId)` | Books the backend and gives the booking's id, moves the booking, or cancels it. The times are `Instant`s |
-| `job.jobId()`, `job.status()` | Its id, and how far it is: a `JobStatus` |
+| `job.jobId()`, `job.status()` | Its id, and how far it is: a `JobStatus`, of which `status.isFinal()` says whether the job has ended |
 | `job.waitFor()`, `job.waitFor(timeout)` | The `JobStatus` once it has ended, or the `Duration` is over |
 | `job.result()` | Waits for its end, and gives a `JobResult` |
 | `job.data()`, `job.saveData(path)` | Waits for its end, and gives [all that it measured](provider.md#the-data-of-a-job) as `JobData`, or saves it |

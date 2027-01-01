@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The twin: a chip behind an emulated cluster and SPI racks, for tests. A chip and its wiring
+//! A digital twin of the instruments, the wiring and the chip, for tests. A chip and its wiring
 //! are Rust's, made in Python by keyword or read from a file.
 
 use std::collections::BTreeMap;
@@ -247,7 +247,7 @@ pub(crate) struct Twin {
 
 #[pymethods]
 impl Twin {
-    /// Starts a twin of a chip and the wiring of the instruments to it.
+    /// Starts the digital twin of a chip, its wiring and its instruments.
     // The arguments are those of the Python method, which takes the last six by name.
     #[expect(clippy::too_many_arguments)]
     #[staticmethod]

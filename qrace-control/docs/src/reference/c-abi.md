@@ -114,6 +114,10 @@ int main(void) {
 | `qrace_control_operation_rxy`, `_rz`, `_measure`, `_conditional_reset` | The gates with more than qubits. |
 | `qrace_control_operation_idle_pulse`, `_square_pulse`, `_drag_pulse`, `_gauss_pulse`, `_ramp_pulse`, `_soft_square_pulse`, `_numerical_pulse`, `_voltage_offset`, `_shift_clock_phase`, `_set_clock_phase`, `_reset_clock_phase`, `_set_clock_frequency`, `_iq_integration`, `_thresholded_iq_integration`, `_trace`, `_trigger_count`, `_trigger_count_distribution`, `_thresholded_trigger_count`, `_timetag`, `_timetag_trace`, `_marker_pulse`, `_timestamp` | The pulse-level operations of a [schedule](./schedule.md), with qblox-scheduler's fields in its order and units. A string, a number or a bool that is optional is passed as a pointer, null for the default; an enum is passed as a number, 0 for the default. |
 | `qrace_control_operation_schedule(schedule, &operation)`, `qrace_control_operation_loop(body, repetitions, strategy, &operation)`, `qrace_control_operation_conditional(body, labels, label_count, operator, &operation)` | A schedule done as one operation; an operation done `repetitions` times, as a `QraceControlLoopStrategy` says; one done if the measurements with the labels came to 1, as a `QraceControlTriggerOperator` says. |
+| `qrace_control_operation_stretch_delay(duration, names, factors, count, &operation)`, `qrace_control_operation_synchronize(&operation)` | A wait of `duration` seconds and of each named stretch times its factor; and the point that lines with a stretch end at. |
+| `qrace_control_operation_read_clock_phase(clock, reading, &operation)` | Reads the phase that a clock has by then, under a name. |
+| `qrace_control_operation_shift_clock_phase_by_readings`, `_set_clock_phase_by_readings` `(phase, clock, names, factors, count, &operation)` | Shifts or sets the phase of a clock by `phase` degrees and by each named reading times its factor. |
+| `qrace_control_operation_stepped(operation, step, &stepped)` | A copy of an operation that [grows by `step`](./timed-schedule.md) in each pass of a loop. |
 | `qrace_control_operation_free(operation)` | Frees an operation. Each function that makes one checks it, and fails with `QRACE_CONTROL_INVALID_INPUT` for a value it cannot have. |
 | `qrace_control_schedule_builder_new(name, repetitions, &builder)`, `qrace_control_schedule_builder_free(builder)` | A schedule being built. |
 | `qrace_control_schedule_builder_set_clock(builder, clock, frequency)`, `qrace_control_schedule_builder_set_duration(builder, duration)` | The schedule's clocks and length. |
@@ -123,6 +127,8 @@ int main(void) {
 | `qrace_control_conversion_options_add_bools`, `_add_integers`, `_add_floats` `(options, name, values, count, dimensions, dimension_count)` | The value of one of the program's [inputs](./openqasm.md#inputs): one value with no dimensions, else an array of those dimensions, its values with the last dimension varying fastest. |
 | `qrace_control_conversion_options_set_max_operations(options, count)` | The most operations the schedule may have; more is `QRACE_CONTROL_STATUS_UNSUPPORTED`. |
 | `qrace_control_conversion_options_add_include(options, name, text)`, `qrace_control_conversion_options_set_time_step(options, seconds)` | A [file it includes](./openqasm.md#included-files), and how long [`1dt`](./openqasm.md#the-unit-dt) is. |
+| `qrace_control_conversion_options_set_device(options, device)` | The device that the program is for, which a `durationof` and a `stretch` need. |
+| `qrace_control_conversion_options_set_loop_strategy(options, strategy)` | How a `for` that the instrument can step is converted, a `QraceControlLoopStrategy`. |
 | `qrace_control_cluster_instructions_read(text, format, &instructions)` | Reads one cluster's instructions, JSON, as `qrace_control_cluster_instructions_to_json` writes them. |
 | `qrace_control_X_to_json(handle, &json)`, `qrace_control_X_free(handle)` | For each `X` above: write it as JSON; free it. |
 | `qrace_control_qasm_inspect(qasm, options, &json)` | What a program declares, from parsing it: see [`inspect_program`](./python.md). `options` gives the files it includes, and may be null. |
@@ -165,7 +171,7 @@ int main(void) {
 | `qrace_control_last_error_line()`, `qrace_control_last_error_column()` | Where in a program that failure is, or 0. |
 | `qrace_control_last_error_detail()` | What that failure [refuses a program for](./errors.md), JSON, or null. The library owns it. |
 | `qrace_control_free_string(text)` | Frees a string the library returned. |
-| `qrace_control_get_version(&version)` | The version of the library that is loaded, as `2027.1.0-rc.6`, which may be another than the one a program was built with. |
+| `qrace_control_get_version(&version)` | The version of the library that is loaded, as `2027.1.0`, which may be another than the one a program was built with. |
 
 | Status | Value |
 | --- | --- |
@@ -198,10 +204,10 @@ with its count. A number that may be left out is a pointer, null if it is.
 | `qrace_twin_chip_get_values(chip, &values)`, `qrace_twin_wiring_get_values(wiring, &values)` | The values of one, whose pointers are valid until it is freed. |
 | `qrace_twin_chip_read(text, format, &chip)`, `qrace_twin_wiring_read(text, format, &wiring)` | Read a chip or a wiring, JSON, YAML or TOML, and check every value it has. A value of 0 where 0 means it was left out, such as a dispersive shift or a slot, is refused. |
 | `qrace_twin_chip_to_json`, `qrace_twin_wiring_to_json` `(handle, &json)`; `qrace_twin_chip_free`, `qrace_twin_wiring_free` `(handle)` | Write one as JSON, with every attribute it has; free it. |
-| `qrace_twin_start(chip, wiring, options, &twin)` | Starts a twin of a chip and a wiring, which must fit each other. `options` is null or a `QraceTwinOptions`: `cluster` (null for `"cluster"`), `port` (0 for a free one), `seed` (null for the chip's), `modules` and `module_count` (an array of `QraceTwinModule`, a `slot` and a `QraceTwinModuleType`), `idn` (null for the default), and `other_clusters` and `other_cluster_count` (an array of `QraceTwinCluster`, a `name`, a `port` and `modules` as above, for [a twin of several](./twin.md#several-clusters)). |
+| `qrace_twin_start(chip, wiring, options, &twin)` | Starts the digital twin of a chip, its wiring and its instruments. The chip and the wiring must fit each other. `options` is null or a `QraceTwinOptions`: `cluster` (null for `"cluster"`), `port` (0 for a free one), `seed` (null for the chip's), `modules` and `module_count` (an array of `QraceTwinModule`, a `slot` and a `QraceTwinModuleType`), `idn` (null for the default), and `other_clusters` and `other_cluster_count` (an array of `QraceTwinCluster`, a `name`, a `port` and `modules` as above, for [a twin of several](./twin.md#several-clusters)). |
 | `qrace_twin_get_addresses(twin, &addresses)` | Where it listens, as a `QraceTwinAddresses`: `cluster`, `HOST:PORT`, and `rack_count` of `racks`, each a `QraceTwinRack` of a `name` and an `address`, `socket://HOST:PORT`, and `other_cluster_count` of `other_clusters`, each a `name` and an `address`. Valid until the twin is stopped. |
 | `qrace_twin_stop(twin)` | Stops its instruments and frees the handle. Accepts null. |
-| `qrace_twin_get_version(&version)` | The version of the twin's library that is loaded, as `2027.1.0-rc.6`. |
+| `qrace_twin_get_version(&version)` | The version of the twin's library that is loaded, as `2027.1.0`. |
 
 | Status | Value |
 | --- | --- |

@@ -38,8 +38,8 @@ Changelog = "https://github.com/qrace-org/qrace/blob/main/CHANGELOG.md"
 
 # The components are of one version, which tools/version.py keeps the same here.
 [project.optional-dependencies]
-control = ["qrace-control==2027.1.0-rc.6"]
-tuner = ["qrace-tuner==2027.1.0-rc.6"]
+control = ["qrace-control==2027.1.0"]
+tuner = ["qrace-tuner==2027.1.0"]
 all = ["qrace[control,tuner]"]
 
 [tool.setuptools.packages.find]
