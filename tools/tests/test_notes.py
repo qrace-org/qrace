@@ -14,7 +14,7 @@
 
 import pytest
 
-from notes import find_notes, introduce, link_to_repository, select_entries
+from notes import find_notes, link_to_repository, select_entries
 
 CHANGELOG = """# Changelog
 
@@ -88,8 +88,3 @@ def test_a_language_s_repository_has_the_entries_that_are_about_it():
 def test_the_command_is_not_in_the_notes_of_a_language():
     notes = "- **qrace-sdk**: `qrace tuner` calibrates.\n- **qrace-sdk** sends a job with a token of a `qrace-cloud`.\n"
     assert select_entries(notes, "Swift") == "- **qrace-sdk** sends a job with a token of a `qrace-cloud`."
-
-
-def test_a_language_s_notes_start_with_how_its_package_is_fetched():
-    assert "go get github.com/qrace-org/qrace-go@v0.2701.2\n" in introduce("go", "2027.1.2")
-    assert 'exact: "2027.1.2")\n' in introduce("swift", "2027.1.2")

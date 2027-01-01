@@ -127,12 +127,15 @@ Go and Swift fetch a package from a repository with nothing else in it: [qrace-g
 - the pages in `docs`, the examples and the changelog are made from those here. An entry of the changelog that is about other
   languages, by the words it starts with, is left out.
 
+qrace fetches nothing from the two: its tests use the code that is here. Nor do the tests and the CI of the two run a script of
+qrace.
+
 To see what they will hold, run `uv run --project tools tools/release/write_repository.py go|swift <empty folder>`.
 
 Once the variable `SHOULD_PUBLISH_TO_REPOSITORIES` is `true`, each release and candidate commits it to both, with a signed tag.
 "Run workflow" of `repositories.yml` does it for the latest, if it is out already. It pushes to GitHub only. It needs
-three SSH keys without a passphrase, made for this alone, as secrets. Add the deploy keys on the settings page of each repository: one that is added with `gh` may not push the
-repository's workflows.
+three SSH keys without a passphrase, made for this alone, as secrets. Add the deploy keys on the settings page of each
+repository: one that is added with `gh` may not push the repository's workflows.
 
 | Secret | Its public half |
 | --- | --- |
@@ -144,7 +147,7 @@ To do it by hand, download the release's files into one folder, and give each ar
 `uv run --project tools tools/release/publish_to_repository.py <archive> <clone>`. It commits and tags, and says how to push.
 
 A tag that is pushed can never be moved, as Go's servers and the computers of Swift's users keep what they were given. It starts
-the repository's own `release.yml`, which fetches the package by its public address on Linux and macOS, runs a program with it,
+the repository's own `release.yml`, which fetches the package by its public address on Linux and macOS, runs two examples with it,
 and then makes the release's page. `tests.yml` runs the repository's tests. If one fails, the package is out all the same: mend it
 with a new version.
 

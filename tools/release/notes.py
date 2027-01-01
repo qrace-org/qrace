@@ -12,8 +12,7 @@
 
 """Prints what the changelog says of a release, for the release's page on GitHub.
 
-uv run --project tools tools/release/notes.py <tag>              for qrace
-uv run --project tools tools/release/notes.py <tag> go|swift     for the repository of that language
+uv run --project tools tools/release/notes.py <tag>
 """
 
 import re
@@ -24,9 +23,8 @@ ROOT = Path(__file__).resolve().parents[2]
 REPOSITORY = "https://github.com/qrace-org/qrace"
 sys.path.insert(0, str(ROOT / "tools"))
 
-from version import make_go_version, read_version
+from version import read_version
 
-DOCUMENTATION = "https://qrace-org.github.io/qrace/latest/sdk/reference"
 LANGUAGES = ("Python", "JavaScript", "TypeScript", "Java", "C#", "C++", "Go", "R", "Swift", "Dart", "Ruby", "Rust", "C")
 # An entry is about some languages alone if it names them first: "**qrace-sdk** in Go and Swift" or "Go:".
 NAME = "|".join(re.escape(name) for name in LANGUAGES)
@@ -37,8 +35,8 @@ OF_LANGUAGES = re.compile(
 OF_COMMAND = re.compile(r"`qrace \w+`|`qrace` command|command `qrace`")
 
 
-def main(tag: str, language: str = "") -> int:
-    """Prints the notes of a tag's release, or of its package for a language. Fails if there are none, or if the packages have another version."""
+def main(tag: str) -> int:
+    """Prints the notes of a tag's release. Fails if there are none, or if the packages have another version."""
     version = tag.removeprefix("v")
     if version != read_version(ROOT):
         print(f"The tag is {tag}, and the packages have version {read_version(ROOT)}", file=sys.stderr)
@@ -47,8 +45,6 @@ def main(tag: str, language: str = "") -> int:
     if not notes:
         print(f"CHANGELOG.md has no section [{version}] with a date", file=sys.stderr)
         return 1
-    if language:
-        notes = f"{introduce(language, version)}\n\n{select_entries(notes, language.capitalize())}"
     print(link_to_repository(notes, tag))
     return 0
 
@@ -75,20 +71,6 @@ def find_notes(changelog: str, version: str) -> str:
         if section:
             return section[1].strip()
     return ""
-
-
-def introduce(language: str, version: str) -> str:
-    """Writes how the package of a version is fetched in Go or Swift, and where its documentation is."""
-    if language == "go":
-        tag = make_go_version(version)
-        start = f"qrace {version} for Go, where its version is `{tag}`:"
-        code = f"```shell\ngo get github.com/qrace-org/qrace-go@{tag}\n```"
-    else:
-        start = f"qrace {version} for Swift:"
-        code = f'```swift\n.package(url: "https://github.com/qrace-org/qrace-swift", exact: "{version}")\n```'
-    documentation = f"[Documentation]({DOCUMENTATION}/{language}.html)"
-    release = f"[The release of qrace]({REPOSITORY}/releases/tag/v{version})"
-    return f"{start}\n\n{code}\n\n{documentation} · {release}"
 
 
 def select_entries(notes: str, language: str) -> str:
