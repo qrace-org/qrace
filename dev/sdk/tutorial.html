@@ -38,10 +38,10 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-eca08a25.js";
+            window.path_to_searchindex_js = "../searchindex-10c9bea9.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-56ae02a3.js"></script>
+        <script src="../toc-326c95ba.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -181,11 +181,10 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="tutorial"><a class="header" href="#tutorial">Tutorial</a></h1>
-<p>Here you write five small quantum programs, in the language you like. You need no physics, and no more mathematics
-than adding and squaring numbers. The last programs find a prize behind one of four doors with a single look, first on
-a perfect computer and then on one that errs, as real ones do.</p>
-<p>Install qrace first: <a href="getting-started.html">Getting started</a> leads to the page of your language. Then run each program
-as you read. Pick your language once, and the page shows every program in it.</p>
+<p>Here you write five small quantum programs. You need no physics, and no more mathematics than adding and squaring
+numbers. The last programs find a prize behind one of four doors with a single look, first on a perfect computer and
+then on one that errs, as real ones do.</p>
+<p><a href="getting-started.html">Install qrace</a> first, then run each program as you read.</p>
 <h2 id="1-a-coin"><a class="header" href="#1-a-coin">1. A coin</a></h2>
 <p>An ordinary bit is 0 or 1. A <strong>qubit</strong> is 0 or 1 too when you look at it, which is called <strong>measuring</strong> it. Until then
 it may be on its way to both.</p>
@@ -263,7 +262,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace-go"
+	qrace "github.com/qrace-org/qrace-go/sdk"
 )
 
 func main() {
@@ -334,7 +333,7 @@ circuit$measure_all()
 
 simulate(circuit, shots = 1000)$counts
 </code></pre>
-<p>It prints how often each value was measured, some languages in a form of their own:</p>
+<p>It prints how often each value was measured, such as:</p>
 <pre><code class="language-text">0: 506
 1: 494
 </code></pre>
@@ -441,7 +440,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace-go"
+	qrace "github.com/qrace-org/qrace-go/sdk"
 )
 
 func main() {
@@ -609,7 +608,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace-go"
+	qrace "github.com/qrace-org/qrace-go/sdk"
 )
 
 func main() {
@@ -819,7 +818,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace-go"
+	qrace "github.com/qrace-org/qrace-go/sdk"
 )
 
 func main() {
@@ -1081,7 +1080,7 @@ import (
 	"fmt"
 	"log"
 
-	qrace "github.com/qrace-org/qrace-go"
+	qrace "github.com/qrace-org/qrace-go/sdk"
 )
 
 func main() {

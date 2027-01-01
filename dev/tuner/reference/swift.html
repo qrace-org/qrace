@@ -38,10 +38,10 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-eca08a25.js";
+            window.path_to_searchindex_js = "../../searchindex-10c9bea9.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../../toc-56ae02a3.js"></script>
+        <script src="../../toc-326c95ba.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -181,8 +181,8 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="swift"><a class="header" href="#swift">Swift</a></h1>
-<p>The package is in <code>bindings/swift</code>, for Swift 6.2 or later. It is written by hand over a low layer that qrace-control’s generator makes
-from the <a href="c-abi.html">C ABI</a>, and does what <a href="session.html">the session</a> does in Rust.</p>
+<p>The package calibrates the qubits and couplers of a chip, on real instruments or on their digital twin, and does what
+<a href="session.html">the session</a> does in Rust.</p>
 <pre><code class="language-swift">import QraceTuner
 
 import struct QraceControl.Chip
@@ -210,12 +210,12 @@ for run in try await session.tune("rabi_oscillations") {
 }
 print(try await session.getDeviceFile())  // the calibrated gates, for qrace-control
 </code></pre>
-<p>The files are in <code>crates/tuner/tests/chips/two_transmons</code>. The twin is that of qrace-control’s package, whose types are
+<p>The files are in <a href="https://github.com/qrace-org/qrace/tree/main/qrace-tuner/crates/tuner/tests/chips/two_transmons"><code>two_transmons</code></a>. The twin is that of qrace-control’s package, whose types are
 imported one by one, as both packages have a <code>DeviceConfig</code> and a <code>HardwareConfig</code>. With real instruments, leave the twin
 out and give the session the address of each cluster: <code>["cluster0": "192.168.0.2"]</code>.</p>
 <h2 id="install"><a class="header" href="#install">Install</a></h2>
 <p><a href="../../installing.html#swift">Installing</a> has the <code>Package.swift</code> of a program that uses it. The products are <code>QraceTuner</code> and, for the twin, <code>QraceControl</code>.</p>
-<p>It is built for Linux (x86_64 or arm64) and macOS 14 or later (arm64).</p>
+<p>It needs Swift 6.2 or later, on Linux with glibc 2.34 or later (x86_64 or arm64) or on macOS 14 or later (arm64).</p>
 <h2 id="open-a-session"><a class="header" href="#open-a-session">Open a session</a></h2>
 <p><code>Session(qubits:deviceConfig:hardwareConfig:clusters:...)</code> connects to each cluster, by its name in the hardware
 configuration. <code>close()</code> closes the connections, and so does letting go of the session.</p>
@@ -266,8 +266,8 @@ varying fastest; <code>shape</code> is the length of each axis. Its <code>attrib
 text of a JSON object.</p>
 <h2 id="without-an-instrument"><a class="header" href="#without-an-instrument">Without an instrument</a></h2>
 <p><code>Dataset(contentsOfFolder:)</code> reads a dataset that a session with an <code>output</code> recorded, and <code>analyse(_:folder:element:)</code>
-finds in it what the node would. This reads one of the repository, run from
-<code>qrace-tuner/crates/tuner/tests/chips/two_transmons</code>:</p>
+finds in it what the node would. This reads <a href="https://github.com/qrace-org/qrace/tree/main/qrace-tuner/crates/tuner/tests/data/resonator_spectroscopy">one that was recorded</a>
+on a chip, run from <code>two_transmons</code>:</p>
 <pre><code class="language-swift">import QraceTuner
 
 let folder = "../../data/resonator_spectroscopy/20240904-151511-375"
@@ -278,6 +278,9 @@ print(fits["frequency"]!.value)
 <p>What the library refuses, and what fails on an instrument, is a <code>TunerError</code>. Its <code>message</code> says why, and its <code>kind</code>
 which it is, as <code>.connection</code>, <code>.timeout</code>, <code>.invalidInput</code> or <code>.analysisFailed</code>. A file that cannot be opened is the error
 of Foundation.</p>
+<h2 id="build-from-source"><a class="header" href="#build-from-source">Build from source</a></h2>
+<p>The package is in <code>bindings/swift</code>, written by hand over a low layer that qrace-control’s generator makes from the
+<a href="c-abi.html">C ABI</a>. In a checkout, <code>bindings/swift/scripts/test.sh</code> builds and tests it, with a Rust toolchain.</p>
 
                     </main>
 

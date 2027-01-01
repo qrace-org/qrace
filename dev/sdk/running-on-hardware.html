@@ -38,10 +38,10 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-eca08a25.js";
+            window.path_to_searchindex_js = "../searchindex-10c9bea9.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-56ae02a3.js"></script>
+        <script src="../toc-326c95ba.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -551,7 +551,7 @@ measured &lt;- lapply(results, function(result) result$values)
 counts &lt;- get_counts_of_shots(fitted, measured)
 cat(paste0(names(counts), ": ", counts, "\n"), sep = "")
 </code></pre>
-<p>And in Go, where <a href="https://github.com/qrace-org/qrace/blob/main/qrace-control/docs/src/reference/go.md">qrace-control</a> is in the same module:</p>
+<p>In Go, where <a href="https://github.com/qrace-org/qrace/blob/main/qrace-control/docs/src/reference/go.md">qrace-control</a> is in the same module:</p>
 <pre><code class="language-go">package main
 
 import (
@@ -564,10 +564,10 @@ import (
 	"slices"
 	"time"
 
-	qrace "github.com/qrace-org/qrace-go"
 	"github.com/qrace-org/qrace-go/control/qblox"
 	"github.com/qrace-org/qrace-go/control/schedule"
 	"github.com/qrace-org/qrace-go/control/twin"
+	qrace "github.com/qrace-org/qrace-go/sdk"
 )
 
 const (
@@ -690,11 +690,8 @@ func run(
 }
 </code></pre>
 <p>The counts have the keys that <a href="reference/simulator.html#counts">a simulation</a> has, so the two are compared as they are.</p>
-<p><code>examples/twin/</code> has a chip of two qubits with its wiring, its device configuration and its hardware configuration,
-and <code>crates/interface/rust/tests/twin.rs</code> runs circuits on it, as <code>scripts/test-on-twin.sh</code> of <code>bindings/javascript</code>,
-<code>bindings/csharp</code>, <code>bindings/java</code>, <code>bindings/cpp</code>, <code>bindings/swift</code>, <code>bindings/python</code>, <code>bindings/ruby</code>,
-<code>bindings/dart</code>, <code>bindings/r</code> and <code>bindings/go</code> does from its language: a Bell pair of 500 shots gives <code>00</code> and <code>11</code>,
-but for a few shots, in about a second.</p>
+<p><a href="https://github.com/qrace-org/qrace/blob/main/qrace-sdk/examples/twin/README.md">The example chip</a> has two qubits, with its wiring, its device configuration and its hardware
+configuration. On its twin, a Bell pair of 500 shots gives <code>00</code> and <code>11</code>, but for a few shots, in about a second.</p>
 <ul>
 <li><strong>Qubits are reset first.</strong> A cluster repeats a program without resetting anything. <code>transpile</code> starts a circuit
 with a <code>reset</code> of the qubits it uses, unless <a href="reference/transpiler.html#options">told not to</a>. Each needs its

@@ -38,10 +38,10 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-eca08a25.js";
+            window.path_to_searchindex_js = "../searchindex-10c9bea9.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-56ae02a3.js"></script>
+        <script src="../toc-326c95ba.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -287,7 +287,14 @@ and the workflow <code>release.yml</code>: it then takes packages from that work
 </div>
 <p>npm has no job yet.</p>
 <p>Go and Swift fetch a package from a repository with nothing else in it: <a href="https://github.com/qrace-org/qrace-go">qrace-go</a> and
-<a href="https://github.com/qrace-org/qrace-swift">qrace-swift</a>. A release makes what they hold, so change it here and never there.
+<a href="https://github.com/qrace-org/qrace-swift">qrace-swift</a>. A release makes all that they hold, so change it here and never there:</p>
+<ul>
+<li>the packages are those of each component’s <code>bindings</code>,</li>
+<li>the README, the CONTRIBUTING page, the tests and the CI are in <code>tools/release/&lt;language&gt;/repository</code>,</li>
+<li>the pages in <code>docs</code>, the examples and the changelog are made from those here. An entry of the changelog that is about other
+languages, by the words it starts with, is left out.</li>
+</ul>
+<p>To see what they will hold, run <code>uv run --project tools tools/release/write_repository.py go|swift &lt;empty folder&gt;</code>.
 After a release or a candidate, download its files into one folder, and put the two archives into clones:</p>
 <pre><code class="language-bash">uv run --project tools tools/release/publish_to_repository.py qrace-go-&lt;version&gt;.tar.gz &lt;clone of qrace-go&gt;
 uv run --project tools tools/release/publish_to_repository.py qrace-swift-&lt;version&gt;.tar.gz &lt;clone of qrace-swift&gt;
@@ -296,10 +303,10 @@ uv run --project tools tools/release/publish_to_repository.py qrace-swift-&lt;ve
 Look at it first: once a tag is pushed it can never be moved, as Go’s
 servers and the computers of Swift’s users keep what they were given.</p>
 <p>Pushed to GitHub, the tag starts the repository’s own workflow, <code>release.yml</code>. It fetches the package by its public address on
-Linux and macOS, runs a program with it, and then makes the release’s page. If it fails, the package is out all the same:
+Linux and macOS, runs a program with it, and then makes the release’s page. <code>tests.yml</code> runs the repository’s tests. If one fails, the package is out all the same:
 mend it with a new version.</p>
 <ul>
-<li><strong>Go’s tag</strong> of 2027.1.3 is <code>v0.2701.3</code>: from 2 on, Go wants the first number of a version in every import, and
+<li><strong>Go’s tag</strong> of 2027.1.4 is <code>v0.2701.4</code>: from 2 on, Go wants the first number of a version in every import, and
 with a year there they would all change each January.</li>
 <li><strong>Swift’s C libraries</strong> stay in the release, as <code>&lt;library&gt;-&lt;version&gt;.artifactbundle.zip</code>. The package names them with their
 checksums, which the script compares, so never replace them in a release.</li>
