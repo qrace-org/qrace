@@ -103,7 +103,7 @@ circuit whose [parameters](circuit.md#parameters) have no values is refused befo
 | | |
 | --- | --- |
 | `job.job_id()` | The id that `provider.job(job_id)` finds it by, from this program or another |
-| `job.status()` | `Queued`, `Running`, `Done`, `Cancelled` or `Failed`, asked of the server. `is_final()` of it says whether the job has ended |
+| `job.status()` | `Queued`, `Running`, `Done`, `Cancelled` or `Failed`, asked of the server until the job has ended. `is_final()` of it says whether the job has ended |
 | `job.wait(timeout)` | The same, once the job has ended or the time is over |
 | `job.result()` | What was measured. It waits for the end of the job |
 | `job.data()`, `job.save_data(path)` | [All that was measured](#the-data-of-a-job), to read here or to keep in a file |

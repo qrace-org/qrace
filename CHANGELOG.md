@@ -5,6 +5,10 @@ and versions are `{year}.{month}.{patch}`. An entry starts with the component it
 
 ## [Unreleased]
 
+### Fixed
+
+- **qrace-sdk** downloads what a job measured once. Every language downloaded it twice, and again for each `status()` afterwards.
+
 ## [2027.1.0] - 2027-01-01
 
 The first release, 2027.1.0. Its candidates up to rc.5 had the servers `qrace-backend` and `qrace-cloud` too, which are now the

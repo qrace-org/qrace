@@ -88,6 +88,20 @@ fn a_job_is_sent_to_the_backend_and_its_shots_are_counted() {
 }
 
 #[test]
+fn what_a_job_measured_is_downloaded_once() {
+    let server = StandIn::start(&[DEVICES, CALIBRATION, CREATED, UPLOADED, PENDING, DONE]);
+    let job = send_job(&server);
+
+    job.wait(None).unwrap();
+    job.result().unwrap();
+    assert_eq!(job.status().unwrap(), JobStatus::Done);
+
+    let lines = server.get_lines();
+    let asked = lines.iter().filter(|line| *line == PENDING.0).count();
+    assert_eq!(asked, 2, "once while it waited, and once when it had ended");
+}
+
+#[test]
 fn the_circuits_are_sent_with_the_token_of_the_job() {
     let server = StandIn::start(&[DEVICES, CALIBRATION, CREATED, UPLOADED]);
 

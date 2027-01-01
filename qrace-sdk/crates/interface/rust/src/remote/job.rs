@@ -12,8 +12,10 @@
 
 //! Circuits that were sent to a backend, and what they measured.
 
+use std::fmt;
 use std::fs;
 use std::path::Path;
+use std::sync::{Arc, OnceLock};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -40,7 +42,7 @@ const CLBITS_NAME: &str = "c";
 pub(crate) const JOBS_PATH: &str = "/jobs";
 
 /// Circuits that were sent to a backend.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Job {
     job_id: String,
     /// The registers of each circuit, if this program sent the job.
@@ -49,6 +51,8 @@ pub struct Job {
     jobs_path: String,
     /// When this program sent the job or found it.
     known_since: Instant,
+    /// What the server said once the job had ended, which is then not asked for again: it may be long.
+    last_state: Arc<OnceLock<Arc<JobState>>>,
     connection: Connection,
 }
 
@@ -100,6 +104,13 @@ impl JobStatus {
     }
 }
 
+// Written by hand so that what the job measured is not printed.
+impl fmt::Debug for Job {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "Job({})", self.job_id)
+    }
+}
+
 impl Job {
     /// A job of a server, new or known by its id.
     pub(crate) fn new(job_id: String, jobs_path: String, connection: Connection) -> Self {
@@ -108,6 +119,7 @@ impl Job {
             cregs: None,
             jobs_path,
             known_since: Instant::now(),
+            last_state: Arc::default(),
             connection,
         }
     }
@@ -138,7 +150,7 @@ impl Job {
         &self.job_id
     }
 
-    /// How far the job is, which the server is asked.
+    /// How far the job is, which the server is asked until the job has ended.
     pub fn status(&self) -> Result<JobStatus> {
         JobStatus::from_name(&self.get_state()?.status)
     }
@@ -230,11 +242,11 @@ impl Job {
     }
 
     /// What the server says of the job once it has ended, or once `timeout` is over.
-    fn wait_for_state(&self, timeout: Option<Duration>) -> Result<JobState> {
+    fn wait_for_state(&self, timeout: Option<Duration>) -> Result<Arc<JobState>> {
         let start = Instant::now();
         loop {
             let state = self.get_state()?;
-            let is_final = JobStatus::from_name(&state.status)?.is_final();
+            let is_final = self.last_state.get().is_some();
             let left = timeout.map(|timeout| timeout.saturating_sub(start.elapsed()));
             if is_final || left == Some(Duration::ZERO) {
                 return Ok(state);
@@ -249,9 +261,17 @@ impl Job {
         format!("{}/{}", self.jobs_path, self.job_id)
     }
 
-    fn get_state(&self) -> Result<JobState> {
-        self.connection
-            .get(&self.get_path(), "the job could not be read")
+    /// What the server says of the job now, or said once it had ended.
+    fn get_state(&self) -> Result<Arc<JobState>> {
+        if let Some(state) = self.last_state.get() {
+            return Ok(state.clone());
+        }
+        let action = "the job could not be read";
+        let state: Arc<JobState> = Arc::new(self.connection.get(&self.get_path(), action)?);
+        if JobStatus::from_name(&state.status)?.is_final() {
+            return Ok(self.last_state.get_or_init(|| state).clone());
+        }
+        Ok(state)
     }
 
     fn check_done(&self, state: &JobState) -> Result<()> {

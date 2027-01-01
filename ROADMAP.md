@@ -21,7 +21,6 @@ it. How the parts work today is in the design of each: [SDK](./qrace-sdk/docs/sr
 
 - Test every language's packages on macOS and on Linux on arm64 in CI. Swift needs Swift 6.2 on the Mac.
 - `inspect_program` in C++, Java and R, and stopping a ramp in R, as Python has them.
-- Every language downloads the result of a finished job twice.
 - Go: calls take no `context` but for the two that wait for a job.
 - R: a package on macOS.
 - Dart: a build hook, so that `dart build` puts the libraries beside a program, and a trial in a Flutter app.
