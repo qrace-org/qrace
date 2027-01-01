@@ -18,4 +18,6 @@ set -eu
 
 cd "$(dirname "$0")/.."
 scripts/build-library.sh
+# Tests wait for the stand-in server, and have a minute: it is compiled before they start.
+cargo build --quiet --release --locked --package qrace-sdk-stand-in
 swift test --scratch-path ".build/$(uname -s)" -Xswiftc -warnings-as-errors
