@@ -87,7 +87,7 @@ static void the_backends_of_a_server_are_listed(const char *url) {
     qrace_backends_free(backends);
     CHECK(qrace_backend_get_info(backend, &info) == QRACE_OK);
     CHECK(strcmp(info.name, "sim_3q") == 0);
-    CHECK(strcmp(info.version, "2027.1.1") == 0);
+    CHECK(strcmp(info.version, "2027.1.2") == 0);
     CHECK(strcmp(info.description, "Three qubits in a row") == 0);
     CHECK(info.num_qubits == 3 && info.is_online && info.is_simulator);
     qrace_backend_free(backend);

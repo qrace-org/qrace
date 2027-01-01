@@ -14,8 +14,8 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
-    <PackageReference Include="Qrace.Control" Version="2027.1.1" />
-    <PackageReference Include="Qrace.Tuner" Version="2027.1.1" />
+    <PackageReference Include="Qrace.Control" Version="2027.1.2" />
+    <PackageReference Include="Qrace.Tuner" Version="2027.1.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" />
     <PackageReference Include="xunit.v3" Version="4.0.4" />
   </ItemGroup>

@@ -8,19 +8,19 @@ members = [
 ]
 
 [workspace.package]
-version = "2027.1.1"
+version = "2027.1.2"
 edition = "2024"
 license = "Apache-2.0"
 repository = "https://github.com/qrace-org/qrace"
 
 [workspace.dependencies]
-qrace-tuner = { path = "crates/tuner", version = "2027.1.1" }
+qrace-tuner = { path = "crates/tuner", version = "2027.1.2" }
 # The C ABI, which the generated addon for JavaScript links.
-qrace-tuner-ffi = { path = "crates/interface/c", version = "2027.1.1" }
-qrace-control = { path = "../qrace-control/crates/interface/rust", version = "2027.1.1" }
-qrace-twin = { path = "../qrace-control/crates/twin/twin", version = "2027.1.1" }
+qrace-tuner-ffi = { path = "crates/interface/c", version = "2027.1.2" }
+qrace-control = { path = "../qrace-control/crates/interface/rust", version = "2027.1.2" }
+qrace-twin = { path = "../qrace-control/crates/twin/twin", version = "2027.1.2" }
 # The generator of the wrappers.
-qrace-control-bindgen = { path = "../qrace-control/crates/tools/bindgen", version = "2027.1.1" }
+qrace-control-bindgen = { path = "../qrace-control/crates/tools/bindgen", version = "2027.1.2" }
 cbindgen = { version = "0.29", default-features = false }
 pyo3 = { version = "0.30", features = ["abi3-py310"] }
 pyo3-build-config = "0.30"
