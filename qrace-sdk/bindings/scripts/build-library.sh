@@ -41,7 +41,9 @@ case "$(uname -s) $library_file" in
 Darwin*)
     built_file="$built_file.dylib"
     # macOS writes into a library the path it was built at, unless it is given a name.
-    set -- -C "link-arg=-Wl,-install_name,@rpath/$(basename "$library_file")"
+    # Dart gives it a longer name in the program it builds, which the library has to have room for.
+    set -- -C "link-arg=-Wl,-install_name,@rpath/$(basename "$library_file")" \
+        -C link-arg=-Wl,-headerpad_max_install_names
     ;;
 *) built_file="$built_file.so" ;;
 esac
