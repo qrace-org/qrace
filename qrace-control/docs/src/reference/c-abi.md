@@ -175,7 +175,7 @@ int main(void) {
 | `qrace_control_last_error_line()`, `qrace_control_last_error_column()` | Where in a program that failure is, or 0. |
 | `qrace_control_last_error_detail()` | What that failure [refuses a program for](./errors.md), JSON, or null. The library owns it. |
 | `qrace_control_free_string(text)` | Frees a string the library returned. |
-| `qrace_control_get_version(&version)` | The version of the library that is loaded, as `2027.1.2`, which may be another than the one a program was built with. |
+| `qrace_control_get_version(&version)` | The version of the library that is loaded, as `2027.1.3`, which may be another than the one a program was built with. |
 
 | Status | Value |
 | --- | --- |
@@ -211,7 +211,7 @@ with its count. A number that may be left out is a pointer, null if it is.
 | `qrace_twin_start(chip, wiring, options, &twin)` | Starts the digital twin of a chip, its wiring and its instruments. The chip and the wiring must fit each other. `options` is null or a `QraceTwinOptions`: `cluster` (null for `"cluster"`), `port` (0 for a free one), `seed` (null for the chip's), `modules` and `module_count` (an array of `QraceTwinModule`, a `slot` and a `QraceTwinModuleType`), `idn` (null for the default), and `other_clusters` and `other_cluster_count` (an array of `QraceTwinCluster`, a `name`, a `port` and `modules` as above, for [a twin of several](./twin.md#several-clusters)). |
 | `qrace_twin_get_addresses(twin, &addresses)` | Where it listens, as a `QraceTwinAddresses`: `cluster`, `HOST:PORT`, and `rack_count` of `racks`, each a `QraceTwinRack` of a `name` and an `address`, `socket://HOST:PORT`, and `other_cluster_count` of `other_clusters`, each a `name` and an `address`. Valid until the twin is stopped. |
 | `qrace_twin_stop(twin)` | Stops its instruments and frees the handle. Accepts null. |
-| `qrace_twin_get_version(&version)` | The version of the twin's library that is loaded, as `2027.1.2`. |
+| `qrace_twin_get_version(&version)` | The version of the twin's library that is loaded, as `2027.1.3`. |
 
 | Status | Value |
 | --- | --- |

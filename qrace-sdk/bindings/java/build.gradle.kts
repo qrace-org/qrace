@@ -16,7 +16,7 @@ plugins {
 }
 
 group = "io.github.qrace-org"
-version = "2027.1.2"
+version = "2027.1.3"
 
 val jacksonVersion = "2.18.6"
 val junitVersion = "6.1.3"

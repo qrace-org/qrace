@@ -17,7 +17,7 @@
 const { join } = require('node:path');
 
 /** The version of the library this was generated from. */
-const version = '2027.1.2';
+const version = '2027.1.3';
 
 /**
  * The addon: the file the environment variable QRACE_TWIN_ADDON names, or else

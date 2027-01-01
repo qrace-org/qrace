@@ -5,6 +5,8 @@ and versions are `{year}.{month}.{patch}`. An entry starts with the component it
 
 ## [Unreleased]
 
+## [2027.1.3] - 2027-01-01
+
 ### Added
 
 - R: the packages run on macOS too, on Apple silicon.

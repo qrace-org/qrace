@@ -32,7 +32,7 @@ class ProviderTest < Minitest::Test
     assert_equal [true, false], backends.map(&:online?)
     simulator = backends.first
     assert_equal [3, true], [simulator.num_qubits, simulator.simulator?]
-    assert_equal ['2027.1.2', 'Three qubits in a row'], [simulator.version, simulator.description]
+    assert_equal ['2027.1.3', 'Three qubits in a row'], [simulator.version, simulator.description]
     assert_equal '#<Qrace::Backend sim_3q>', simulator.inspect
   end
 

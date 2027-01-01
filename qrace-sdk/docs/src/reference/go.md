@@ -45,11 +45,11 @@ has, or on macOS (arm64).
 
 ```bash
 go mod init program
-go get github.com/qrace-org/qrace-go@v0.2701.2
+go get github.com/qrace-org/qrace-go@v0.2701.3
 ```
 
 Go writes qrace's versions in its own way: `v0`, then two digits for the year and two for the release in it, then the
-fix. So qrace 2027.1.2 is `v0.2701.2` there.
+fix. So qrace 2027.1.3 is `v0.2701.3` there.
 
 A package of this component alone can be made from the repository, for the system it is made on, with Rust:
 
