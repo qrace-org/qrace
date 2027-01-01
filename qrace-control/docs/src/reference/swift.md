@@ -1,9 +1,7 @@
 # Swift
 
-The package is in `bindings/swift`, for Swift 6.2 or later. It is written by hand over the
-[generated low layer](./bindgen.md#swift) of the [C ABI](./c-abi.md). It compiles programs and schedules,
-runs them on a cluster, sets an SPI rack and starts a [twin](./twin.md). The examples are in
-`bindings/swift/examples`.
+The package compiles OpenQASM 3 programs and schedules for a Qblox cluster and runs them, sets an SPI rack and starts a
+[twin](./twin.md). There are [examples](../../../bindings/swift/examples).
 
 ```swift
 import Foundation
@@ -26,14 +24,14 @@ if case .thresholded(let bits) = results["c[0]"]!.values {
 }
 ```
 
-The files are in `crates/twin/twin/examples/data`. For a cluster in the laboratory, leave out the twin and
-connect to the address of the cluster: `Cluster.connect(to: "192.168.0.2")`.
+The files are in [the example chip](../../../crates/twin/twin/examples/data). For a cluster in the laboratory, leave out
+the twin and connect to the address of the cluster: `Cluster.connect(to: "192.168.0.2")`.
 
 ## Install
 
 [Installing](../../../../docs/src/installing.md#swift) has the `Package.swift` of a program that uses it. The product is `QraceControl`.
 
-It runs on Linux with glibc 2.34 or later (x86_64 or arm64) and on macOS 14 or later (arm64).
+It needs Swift 6.2 or later, on Linux with glibc 2.34 or later (x86_64 or arm64) or on macOS 14 or later (arm64).
 
 ## Compile a program
 
@@ -228,3 +226,8 @@ do {
 
 An argument that is no value of its parameter, such as a negative number of repetitions, is a `ControlError` of the
 kind `.invalidInput`. A file that cannot be read is the error Foundation has for that.
+
+## Build from source
+
+The package is in `bindings/swift`, written by hand over the [generated low layer](./bindgen.md#swift) of the
+[C ABI](./c-abi.md). In a checkout, `bindings/swift/scripts/test.sh` builds and tests it, with a Rust toolchain.

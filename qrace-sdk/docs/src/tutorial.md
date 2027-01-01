@@ -1,11 +1,10 @@
 # Tutorial
 
-Here you write five small quantum programs, in the language you like. You need no physics, and no more mathematics
-than adding and squaring numbers. The last programs find a prize behind one of four doors with a single look, first on
-a perfect computer and then on one that errs, as real ones do.
+Here you write five small quantum programs. You need no physics, and no more mathematics than adding and squaring
+numbers. The last programs find a prize behind one of four doors with a single look, first on a perfect computer and
+then on one that errs, as real ones do.
 
-Install qrace first: [Getting started](getting-started.md) leads to the page of your language. Then run each program
-as you read. Pick your language once, and the page shows every program in it.
+[Install qrace](getting-started.md) first, then run each program as you read.
 
 ## 1. A coin
 
@@ -181,7 +180,7 @@ circuit$measure_all()
 simulate(circuit, shots = 1000)$counts
 ```
 
-It prints how often each value was measured, some languages in a form of their own:
+It prints how often each value was measured, such as:
 
 ```text
 0: 506

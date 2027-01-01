@@ -17,6 +17,11 @@ additional-css = ["theme/languages.css", "theme/drawings.css", "theme/versions.c
 additional-js = ["theme/languages.js", "theme/versions.js"]
 git-repository-url = "https://github.com/qrace-org/qrace"
 
+# Packages that are out link to where a page was.
+[output.html.redirect]
+"/tuner/reference/wrappers.html" = "python.html"
+"/tuner/reference/wrappers.html#go" = "go.html"
+
 [output.html.fold]
 enable = true
 level = 0

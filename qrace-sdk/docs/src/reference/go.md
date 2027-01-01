@@ -37,11 +37,15 @@ func main() {
 }
 ```
 
+The program with a seed is the example [`bell`](../../../bindings/go/examples/bell/main.go).
+
+## Install
+
 It needs Go 1.24 or later with cgo and a C compiler, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9
 has, or on macOS (arm64).
 
 `go get` fetches it, with [control](../../../../qrace-control/docs/src/reference/go.md) and
-[tuner](../../../../qrace-tuner/docs/src/reference/wrappers.md#go), which are packages of the same module:
+[tuner](../../../../qrace-tuner/docs/src/reference/go.md), which are packages of the same module:
 
 ```bash
 go mod init program
@@ -50,23 +54,6 @@ go get github.com/qrace-org/qrace-go@v0.2701.3
 
 Go writes qrace's versions in its own way: `v0`, then two digits for the year and two for the release in it, then the
 fix. So qrace 2027.1.3 is `v0.2701.3` there.
-
-A package of this component alone can be made from the repository, for the system it is made on, with Rust:
-
-```shell
-bindings/go/scripts/build-library.sh
-bindings/go/scripts/build-package.sh
-```
-
-That puts an archive in `bindings/go/packages`, and says its name. In it is one folder, `qrace-go`, with the module and
-the library. Unpack it, and name the folder in the module of your program, which is beside it here:
-
-```bash
-go mod edit -replace github.com/qrace-org/qrace-go=../qrace-go
-go mod tidy
-```
-
-The program above, with a seed, is `bindings/go/examples/bell`.
 
 ## Where a program finds the library
 
@@ -609,7 +596,6 @@ fmt.Println(counts)
 A context that is done ends the call, which returns its error. The job goes on, and what was sent by then, such as a new
 job, may have reached the server.
 
-
 ## Errors
 
 What the library refuses is an `*Error`:
@@ -641,3 +627,20 @@ qrace's own.
 An argument that is a mistake in the program that calls, such as a number of shots below 0, is an `*Error` of the kind
 `InvalidInput` too, whose message names it. A call that is left because its context is done returns the error of the
 context: `context.Canceled` or `context.DeadlineExceeded`.
+
+## Build from source
+
+A package of this component alone can be made from the repository, for the system it is made on, with Rust:
+
+```shell
+bindings/go/scripts/build-library.sh
+bindings/go/scripts/build-package.sh
+```
+
+That puts an archive in `bindings/go/packages`, and says its name. In it is one folder, `qrace-go`, with the module and
+the library. Unpack it, and name the folder in the module of your program, which is beside it here:
+
+```bash
+go mod edit -replace github.com/qrace-org/qrace-go=../qrace-go
+go mod tidy
+```

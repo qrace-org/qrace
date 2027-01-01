@@ -1,7 +1,7 @@
 # Swift
 
-The package is in `bindings/swift`, for Swift 6.2 or later. It is written by hand over a low layer that qrace-control's generator makes
-from the [C ABI](c-abi.md), and does what [the session](session.md) does in Rust.
+The package calibrates the qubits and couplers of a chip, on real instruments or on their digital twin, and does what
+[the session](session.md) does in Rust.
 
 ```swift
 import QraceTuner
@@ -32,7 +32,7 @@ for run in try await session.tune("rabi_oscillations") {
 print(try await session.getDeviceFile())  // the calibrated gates, for qrace-control
 ```
 
-The files are in `crates/tuner/tests/chips/two_transmons`. The twin is that of qrace-control's package, whose types are
+The files are in [`two_transmons`](../../../crates/tuner/tests/chips/two_transmons). The twin is that of qrace-control's package, whose types are
 imported one by one, as both packages have a `DeviceConfig` and a `HardwareConfig`. With real instruments, leave the twin
 out and give the session the address of each cluster: `["cluster0": "192.168.0.2"]`.
 
@@ -40,7 +40,7 @@ out and give the session the address of each cluster: `["cluster0": "192.168.0.2
 
 [Installing](../../../../docs/src/installing.md#swift) has the `Package.swift` of a program that uses it. The products are `QraceTuner` and, for the twin, `QraceControl`.
 
-It is built for Linux (x86_64 or arm64) and macOS 14 or later (arm64).
+It needs Swift 6.2 or later, on Linux with glibc 2.34 or later (x86_64 or arm64) or on macOS 14 or later (arm64).
 
 ## Open a session
 
@@ -89,8 +89,8 @@ text of a JSON object.
 ## Without an instrument
 
 `Dataset(contentsOfFolder:)` reads a dataset that a session with an `output` recorded, and `analyse(_:folder:element:)`
-finds in it what the node would. This reads one of the repository, run from
-`qrace-tuner/crates/tuner/tests/chips/two_transmons`:
+finds in it what the node would. This reads [one that was recorded](../../../crates/tuner/tests/data/resonator_spectroscopy)
+on a chip, run from `two_transmons`:
 
 ```swift
 import QraceTuner
@@ -105,3 +105,8 @@ print(fits["frequency"]!.value)
 What the library refuses, and what fails on an instrument, is a `TunerError`. Its `message` says why, and its `kind`
 which it is, as `.connection`, `.timeout`, `.invalidInput` or `.analysisFailed`. A file that cannot be opened is the error
 of Foundation.
+
+## Build from source
+
+The package is in `bindings/swift`, written by hand over a low layer that qrace-control's generator makes from the
+[C ABI](c-abi.md). In a checkout, `bindings/swift/scripts/test.sh` builds and tests it, with a Rust toolchain.

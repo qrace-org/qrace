@@ -25,7 +25,7 @@ print(circuit.toQASM())
 It needs Swift 6.2 or later, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9 has, or on macOS 14 or
 later (arm64).
 
-The program above is `bindings/swift/examples/bell.swift`. It goes in `Sources/program/main.swift`.
+The program above is the example [`bell`](../../../bindings/swift/examples/bell.swift). It goes in `Sources/program/main.swift`.
 
 ## Circuits
 

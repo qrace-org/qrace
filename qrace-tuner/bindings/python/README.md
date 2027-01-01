@@ -2,7 +2,7 @@
 
 The Python wrapper of qrace-tuner. It tunes the qubits of a chip, on real
 instruments or on qrace-control's twin, and gives what each node measured as numpy arrays and what it found
-as Python values. [The documentation](https://qrace-org.github.io/qrace/latest/tuner/reference/wrappers.html) has the rest.
+as Python values. [The documentation](https://qrace-org.github.io/qrace/latest/tuner/reference/python.html) has the rest.
 
 > Install it with `pip install "qrace[tuner]"`.
 

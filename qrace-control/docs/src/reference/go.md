@@ -61,15 +61,9 @@ It needs Go 1.24 or later and a C compiler, on Linux (x86_64 or arm64) with glib
 on Apple silicon.
 
 All components are packages of that module, which holds their libraries. The SDK's page says
-[what its versions mean](../../../../qrace-sdk/docs/src/reference/go.md).
+[what its versions mean](../../../../qrace-sdk/docs/src/reference/go.md#install).
 
-In a checkout, build the libraries for the system that you are on first. That needs a Rust toolchain too:
-
-```sh
-cd bindings/go
-scripts/build-library.sh
-go run ./examples/run_sequence <address> <slot> <sequencer> <sequence file>
-```
+The example [`run_sequence`](../../../bindings/go/examples/run_sequence/main.go) runs a sequence file on a cluster.
 
 ## The API
 
@@ -171,8 +165,9 @@ returns the [syntax tree](./openqasm.md#the-syntax-tree), as JSON text, and
 `qasm.ConvertToSchedule(program)` the [`schedule.Schedule`](./schedule.md) the program is, to be run
 once: `Repetitions` of the options, or `schedule.WithRepetitions(n)`, says how many times it is
 run otherwise.
-`examples/run_program` runs a program file and counts what each bit measured, and
-`examples/run_two_qubits` first sets the flux biases on an SPI rack.
+
+The example [`run_program`](../../../bindings/go/examples/run_program/main.go) runs a program file and counts what each bit
+measured, and [`run_two_qubits`](../../../bindings/go/examples/run_two_qubits/main.go) first sets the flux biases on an SPI rack.
 
 ## Set an SPI rack
 
@@ -211,7 +206,8 @@ if errors.Is(err, context.Canceled) {
 	// Stopped part of the way: read where with rack.GetCurrent and a context of its own.
 }
 ```
-`examples/set_spi_rack` sets one DAC and reads it back.
+
+The example [`set_spi_rack`](../../../bindings/go/examples/set_spi_rack/main.go) sets one DAC and reads it back.
 
 ## Configurations and schedules
 
@@ -367,8 +363,8 @@ if err != nil {
 compiled, err := qblox.Compile(timed, hardware)
 ```
 
-`examples/run_schedule` compiles and runs a schedule file and prints what it measured. With a device
-configuration as its last argument, the schedule is one of gates.
+The example [`run_schedule`](../../../bindings/go/examples/run_schedule/main.go) compiles and runs a schedule file and
+prints what it measured. With a device configuration as its last argument, the schedule is one of gates.
 
 ## Start a twin
 
@@ -403,13 +399,12 @@ resonator's `DispersiveShift`, a coupler's `Anharmonicity`, `Couplings` and `Flu
 and a connector's `Slot` and `Component`. `Options` has `Cluster`, `Port`, `Seed`, `Modules` (a `twin.ModuleType` by slot) and
 `IDN`, each optional. A twin that is refused is an error of the kind `InvalidInput`, and
 one whose instrument cannot listen, as on a port in use, of the kind `Connection`. A twin that is not
-stopped is stopped once nothing refers to it. A program finds the shared library where it was built,
-in `target/release`: build it again after moving the checkout.
+stopped is stopped once nothing refers to it.
 
 ## Errors
 
 Every failure is a `*control.Error` with a `Kind` and a `Message`, and with the `Line` and
-the `Column` of a program it is at, from 1, or 0. Package `qrace-control` is the module's root:
+the `Column` of a program it is at, from 1, or 0. They are in the package `control`:
 
 ```go
 import "github.com/qrace-org/qrace-go/control"
@@ -427,3 +422,14 @@ if errors.Is(err, &control.Error{Kind: control.Timeout}) {
 The kinds are `Connection`, `Timeout`, `Protocol`, `Instrument`, `Unsupported`, `InvalidInput`,
 `Internal` and `Stopped`. A refusal of a program may also have a
 [`Detail`](./errors.md). Goroutines may share a `Cluster`; their calls run one at a time.
+
+## Build from source
+
+In a checkout, build the libraries for the system that you are on first, with a Rust toolchain. A program finds them where they
+were built, in `target/release`: build them again after moving the checkout.
+
+```sh
+cd bindings/go
+scripts/build-library.sh
+go run ./examples/run_sequence <address> <slot> <sequencer> <sequence file>
+```

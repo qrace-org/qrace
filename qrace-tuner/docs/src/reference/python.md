@@ -1,26 +1,19 @@
-# Python and Go
+# Python
 
-The wrappers follow qrace-control's: the Python one binds the Rust crate with PyO3, the Go one the
-[C ABI](c-abi.md) with cgo. Each has a session, its runs and recorded datasets, and adds its language's
-idioms and no behaviour. What a session takes is typed and checked once, in Rust: a configuration or a
-device state is a type of its own, read from its text, a dict or a file and refused there if anything in it
-is wrong, and no call takes text or JSON a caller assembles. What a node measured is numpy arrays in Python
-and slices in Go; what it found is a value and its standard error.
+The package binds the Rust crate with PyO3. It has a session, its runs and recorded datasets, and adds Python's idioms and no
+behaviour. What a session takes is typed and checked once, in Rust: a configuration or a device state is a type of its own, read
+from its text, a dict or a file and refused there if anything in it is wrong. What a node measured is numpy arrays; what it
+found is a value and its standard error.
 
-## Python
+## Install
 
 ```shell
 pip install "qrace[tuner]"
 ```
 
 The package is imported as `qrace.tuner`. It needs Python 3.10 or later, and brings numpy and the package of qrace-control.
-In a checkout, uv builds both:
 
-```shell
-cd bindings/python
-uv run pytest
-uv run examples/tune_qubit.py
-```
+## Tune a qubit
 
 A session takes qrace-control's own hardware configuration, `qrace.control.qblox.HardwareConfig`, and the twin is
 qrace-control's, `qrace.twin.Twin`, started with its own `Chip` and `Wiring`:
@@ -110,7 +103,7 @@ exception `tune` raises has `runs`, the `NodeRun` of each node that ended before
 session from `on_progress` raises a `TunerError` of kind `INVALID_INPUT`. Datasets cross as the bytes of
 their arrays, so NaN and the infinities are kept.
 
-### Why qrace-control's package
+## Why qrace-control's package
 
 The tuner's Python package depends on qrace-control's, of the same version. A session
 takes `qrace.control.qblox.HardwareConfig`, which a caller already has from qrace-control, rather than a hardware
@@ -120,87 +113,12 @@ hardware configuration is a `qrace.control.qblox.HardwareConfig`, has it write i
 qrace-control reads it. The JSON is the value qrace-control checked, crossing between two Rust libraries; no caller
 writes it.
 
-## Go
+## Build from source
 
-`bindings/go` is the package `github.com/qrace-org/qrace-go/tuner`. The hardware configuration, the formats of files
-and the twin are those of qrace-control's packages, `control/qblox`, `control` and `control/twin` of the same module.
-In a checkout, build the libraries of both first:
+In a checkout, uv builds this package and that of qrace-control:
 
 ```shell
-cd bindings/go
-scripts/build-library.sh
-scripts/use-control.sh
-go test ./...
-go run ./examples/tune_qubit
+cd bindings/python
+uv run pytest
+uv run examples/tune_qubit.py
 ```
-
-```go
-chip, err := twin.ReadChip("chip.toml")
-// ... wiring, err := twin.ReadWiring("wiring.toml"), each error checked
-started, err := twin.Start(chip, wiring, twin.Options{Cluster: "cluster0"})
-if err != nil {
-	return err
-}
-defer started.Stop()
-addresses, err := started.Addresses()
-if err != nil {
-	return err
-}
-deviceConfig, err := tuner.ReadDeviceConfig("device_config.toml")
-// ... nodeConfig with tuner.ReadNodeConfig, and hardwareConfig with qblox.ReadHardwareConfig
-session, err := tuner.Open(ctx, tuner.Config{
-	Qubits:         []string{"q06"},
-	DeviceConfig:   deviceConfig,
-	NodeConfig:     nodeConfig,
-	HardwareConfig: hardwareConfig,
-	Clusters:       map[string]string{"cluster0": addresses.Cluster},
-})
-if err != nil {
-	return err
-}
-defer session.Close()
-runs, err := session.Tune(ctx, "rabi_oscillations", func(event tuner.Progress) {
-	fmt.Println(event.Event, event.Node, event.Elements)
-})
-if err != nil {
-	return err
-}
-rabi := runs[2]
-fmt.Println(rabi.Fits["q06"]["amp180"].Value)
-fmt.Println(rabi.Dataset.Variables["yq06"].Complex) // in C order over Shape
-state, err := session.DeviceState()
-fmt.Println(state.Statuses()["q06"]["rabi_oscillations"] == tuner.Calibrated)
-```
-
-A coupler takes `Config.Couplers`, `SPIConfig` and `SPIPort`, the twin's being `addresses.Racks["spi"]`.
-
-| Name | Is |
-| --- | --- |
-| `DeviceConfig`, `NodeConfig`, `SPIConfig`, `DeviceState` | The documents, held by the library, which checked them as they were made: `ParseX(text, format)` and `ReadX(path)` by its extension. They cannot change; `JSON()` and `MarshalJSON` write them, and `DeviceState.CalibrationSeed()` the seed file that qrace-runner starts from. A zero value is none, which `Open` refuses where one is needed. |
-| `(DeviceState).Transmons()`, `Couplers()`, `Statuses()` | Each qubit's and coupler's values, and each element's `Status` by node, `Calibrated` or `NotCalibrated`. |
-| `Open(ctx, Config)` | Opens a session. `Config`'s fields are those of [the session's configuration](c-abi.md#the-sessions-configuration); `Timeout` is a `time.Duration`. |
-| `(*Session).Tune(ctx, target, onProgress)` | Runs `target` and the nodes before it: each node's `*Run`, in the order they ran. On failure, those that ended before it. |
-| `(*Session).RunNode(ctx, node)` | Runs one node for every element. |
-| `(*Session).RunNodes(ctx, nodes, onProgress)` | Runs `nodes` in that order, for every element, whatever they depend on; one that fails a node is not run for the nodes after it. Returns as `Tune`. |
-| `(*Session).DeviceState()`, `DeviceFile()` | The device state, which a later session's `Config.Start` takes, and the device file. |
-| `(*Session).Close()` | Closes it, once a call in hand returns. |
-| `Run` | `Node`, `Dataset`, `Fits` of each calibrated element, and `Failures`, an `*Error` for each other one. |
-| `Progress` | `Event`, `Started` or `Finished`, `Node`, `Elements`, and the `Run`, with its dataset, once finished. |
-| `Dataset` | `Axes` and `Variables` by name, and `Attributes`. A `Variable` has its `Axes`, their `Shape`, and its values in C order: `Real`, or `Complex` for I and Q. |
-| `ReadDataset(path)`, `Analyse(node, path, element)` | A recorded dataset, and one element's fits of it. |
-| `*Error` | Returned by every failing call; `errors.Is(err, &tuner.Error{Kind: tuner.AnalysisFailed})` tests its kind. |
-
-Once its context is done, a tune ends before its next node, and a coupler's node before its next current. The call
-returns the error of the context, and the runs that ended before it.
-
-A session's calls run one at a time; `onProgress` runs on the goroutine that called `Tune`. A panic in it
-stops the tune after the node in hand, and goes on once `Tune` has stopped. A call to the session from
-`onProgress` returns an `*Error` of kind `InvalidInput`; `Close` from it closes the session as `Tune`
-returns. A nil `*Session` is closed. Datasets and fits are copied out of the library's arrays as they are,
-NaN and the infinities included.
-
-### The shared library
-
-The package holds `libqrace_tuner_ffi`, and a program finds it there. The SDK's page says
-[how to take a program to another computer](../../../../qrace-sdk/docs/src/reference/go.md#where-a-program-finds-the-library).
-In a checkout, run `scripts/build-library.sh` again after changing the Rust code: `go build` does not.

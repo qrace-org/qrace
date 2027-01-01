@@ -16,7 +16,7 @@ The module has three packages, or groups of them:
 | --- | --- |
 | `github.com/qrace-org/qrace-go` | Circuits: this page and [its reference](https://qrace-org.github.io/qrace/latest/sdk/reference/go.html) |
 | `…/qrace-go/control/qblox` and those beside it | [Pulses, and a simulated chip](https://qrace-org.github.io/qrace/latest/control/reference/go.html) |
-| `…/qrace-go/tuner` | [Calibration](https://qrace-org.github.io/qrace/latest/tuner/reference/wrappers.html#go) |
+| `…/qrace-go/tuner` | [Calibration](https://qrace-org.github.io/qrace/latest/tuner/reference/go.html) |
 
 ```go
 package main
