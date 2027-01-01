@@ -1,7 +1,7 @@
 # qrace
 
-qrace is a toolkit for running a quantum computer, from a circuit in your program to the pulses on the chip, and back to
-the counts. It is libraries, and each can be used without the others.
+qrace, read */kreɪs/* to rhyme with "grace", is a toolkit for running a quantum computer, from a circuit in your program
+to the pulses on the chip, and back to the counts. It is libraries, and each can be used without the others.
 
 ![The parts of qrace and what they say to each other](drawings/system.svg)
 

@@ -1,6 +1,7 @@
 # <img src="docs/src/logo.svg" width="40" align="absmiddle" alt=""> qrace
 
-Software for running a quantum computer, from a circuit in your program to the pulses on the chip and back to the counts.
+Software for running a quantum computer, from a circuit in your program to the pulses on the chip and back to the counts. The name is
+read */kreɪs/*, and rhymes with "grace".
 
 ![The parts of qrace and what they say to each other](docs/src/drawings/system.svg)
 
