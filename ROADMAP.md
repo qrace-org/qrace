@@ -8,15 +8,14 @@ it. How the parts work today is in the design of each: [SDK](./qrace-sdk/docs/sr
 
 | Packages | Made and tested | Not yet |
 | --- | --- | --- |
-| Every language | Linux on x86_64 | On its language's registry, but for Python |
+| Every language | Linux on x86_64 | JavaScript's on npm |
 | Python, JavaScript, Java, C#, C++, Go | macOS on Apple silicon, by hand | Tested there by CI |
 | Swift, Ruby, Dart | Scripts that build them on macOS | Tested there |
 | R | Linux | macOS |
 
 ## 1. After the first release
 
-- The packages of each language on its registry, after the first release. Python's are on PyPI, and
-  [the others' wait for their accounts](./CONTRIBUTING.md#registries-of-the-other-languages).
+- JavaScript's packages on npm, as [the other languages' are on their registries](./CONTRIBUTING.md#registries-of-the-other-languages).
 
 ## 2. The languages and their packages
 

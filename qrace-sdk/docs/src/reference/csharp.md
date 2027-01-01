@@ -40,7 +40,7 @@ dotnet pack bindings/csharp/src
 That puts a `.nupkg` file in `bindings/csharp/packages`. A project of yours takes it from there:
 
 ```bash
-dotnet add package Qrace --prerelease --source <path of the repository>/qrace-sdk/bindings/csharp/packages
+dotnet add package Qrace --source <path of the repository>/qrace-sdk/bindings/csharp/packages
 ```
 
 The program above is `bindings/csharp/examples/Bell.cs`.
