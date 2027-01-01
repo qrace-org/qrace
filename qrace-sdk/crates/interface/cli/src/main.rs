@@ -16,6 +16,7 @@ mod arguments;
 mod commands;
 mod histogram;
 mod json;
+mod logo;
 mod values;
 
 use std::io::Write;

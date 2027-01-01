@@ -468,6 +468,19 @@ fn a_command_that_does_not_exist_is_refused() {
 }
 
 #[test]
+fn the_help_starts_with_the_logo_in_colours_where_there_are_any() {
+    let plain = get_stdout(&run_qrace(&["--help"]));
+    let coloured = Command::new(env!("CARGO_BIN_EXE_qrace"))
+        .arg("--help")
+        .env("CLICOLOR_FORCE", "1")
+        .output()
+        .expect("qrace to run");
+
+    assert!(plain.starts_with("    ▄▄▄▄▄▄▄\n"), "{plain}");
+    assert!(get_stdout(&coloured).starts_with("\u{1b}[38;5;36m    ▄▄▄▄▄▄▄"));
+}
+
+#[test]
 fn every_command_has_a_page_of_the_manual_and_an_example() {
     let folder = make_folder("manual");
     let written = run_qrace(&["manual", folder.to_str().expect("text")]);

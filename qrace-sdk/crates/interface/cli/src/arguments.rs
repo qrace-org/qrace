@@ -19,6 +19,7 @@ use clap::error::ErrorKind;
 use clap::{Args, CommandFactory, Parser, Subcommand};
 use clap_complete::Shell;
 
+use crate::logo::draw_logo;
 use crate::values::{
     Cluster, Input, parse_chance, parse_cluster, parse_input, parse_lifetime, parse_seconds,
 };
@@ -30,6 +31,7 @@ const RUN: &str = "run";
 #[command(
     name = "qrace",
     version,
+    before_help = draw_logo(),
     about = "Draws, runs, fits and formats OpenQASM 3 programs, and calibrates chips"
 )]
 pub(crate) struct Arguments {

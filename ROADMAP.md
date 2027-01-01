@@ -36,7 +36,6 @@ it. How the parts work today is in the design of each: [SDK](./qrace-sdk/docs/sr
 ### The system
 
 - Windows, then phones. Nothing is built for either.
-- The logo in the terminal, where `qrace` says what it can do.
 
 ### The SDK
 
