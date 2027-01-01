@@ -14,7 +14,7 @@
 
 import pytest
 
-from notes import find_notes, link_to_repository
+from notes import find_notes, introduce, link_to_repository, select_entries
 
 CHANGELOG = """# Changelog
 
@@ -59,3 +59,32 @@ def test_the_links_of_a_release_lead_to_its_files():
     assert link_to_repository(notes, "v2027.1.0") == (
         "[A page](https://github.com/qrace-org/qrace/blob/v2027.1.0/docs/page.md) and [a site](https://example.com)."
     )
+
+
+def test_a_language_s_repository_has_the_entries_that_are_about_it():
+    notes = """### Added
+
+- **qrace-sdk** draws in colours,
+  in Python and elsewhere.
+- **qrace-control** in C++, Java and R reads a program.
+- **qrace-sdk** and **qrace-tuner** in Go: every call takes a context.
+- Go: one module has all.
+
+### Fixed
+
+- **qrace-control** in R stops a ramp."""
+
+    assert (
+        select_entries(notes, "Go")
+        == """### Added
+
+- **qrace-sdk** draws in colours,
+  in Python and elsewhere.
+- **qrace-sdk** and **qrace-tuner** in Go: every call takes a context.
+- Go: one module has all."""
+    )
+
+
+def test_a_language_s_notes_start_with_how_its_package_is_fetched():
+    assert "go get github.com/qrace-org/qrace-go@v0.2701.2\n" in introduce("go", "2027.1.2")
+    assert 'exact: "2027.1.2")\n' in introduce("swift", "2027.1.2")

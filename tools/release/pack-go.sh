@@ -33,5 +33,8 @@ for component in control tuner; do
     mkdir "$work_dir/qrace-go/$component"
     tar -cf - -T "$work_dir/files.txt" | tar -xf - -C "$work_dir/qrace-go/$component"
 done
+version=$(sed -n 's/^version = "\(.*\)"/\1/p' "$root_dir/qrace-sdk/Cargo.toml" | head -1)
+mkdir -p "$work_dir/qrace-go/.github/workflows"
+sed "s/@version@/$version/" "$root_dir/tools/release/go/release.yml" > "$work_dir/qrace-go/.github/workflows/release.yml"
 "$root_dir/qrace-sdk/bindings/scripts/pack-folder.sh" "$work_dir/qrace-go" "$archive"
 echo "$archive"

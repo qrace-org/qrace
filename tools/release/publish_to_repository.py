@@ -59,7 +59,7 @@ GO = Repository(
     name="qrace-go",
     manifest="go.mod",
     line="module github.com/qrace-org/qrace-go",
-    folders=("control", "tuner"),
+    folders=(".github/workflows", "control", "tuner"),
     libraries=tuple(
         f"{library}_{system}"
         for library in (
@@ -77,7 +77,7 @@ SWIFT = Repository(
     name="qrace-swift",
     manifest="Package.swift",
     line='    name: "qrace-swift",',
-    folders=("Sources/Qrace", "Sources/QraceControl", "Sources/QraceTuner"),
+    folders=(".github/workflows", "Sources/Qrace", "Sources/QraceControl", "Sources/QraceTuner"),
     libraries=(),
     make_tag=lambda version: f"v{version}",
 )

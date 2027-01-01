@@ -28,7 +28,7 @@ version=$(sed -n 's/^version = "\(.*\)"/\1/p' "$root_dir/qrace-sdk/Cargo.toml" |
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
 package_dir="$work_dir/qrace-swift"
-mkdir -p "$package_dir/Sources"
+mkdir -p "$package_dir/Sources" "$package_dir/.github/workflows"
 
 # What stands in the templates for what is known only now.
 echo "s/@version@/$version/" > "$work_dir/values.sed"
@@ -50,5 +50,6 @@ done
 for file in Package.swift README.md; do
     sed -f "$work_dir/values.sed" "$root_dir/tools/release/swift/$file" > "$package_dir/$file"
 done
+sed "s/@version@/$version/" "$root_dir/tools/release/swift/release.yml" > "$package_dir/.github/workflows/release.yml"
 cp "$root_dir/LICENSE" "$root_dir/NOTICE" "$package_dir"
 "$root_dir/qrace-sdk/bindings/scripts/pack-folder.sh" "$package_dir" "$folder/qrace-swift-$version.tar.gz"

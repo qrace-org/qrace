@@ -20,7 +20,7 @@ import pytest
 
 from publish_to_repository import BUNDLES, GO, SWIFT, main
 
-WHOLE = ["go.mod", *GO.libraries]
+WHOLE = ["go.mod", ".github/workflows/release.yml", *GO.libraries]
 
 
 @pytest.fixture(autouse=True)
