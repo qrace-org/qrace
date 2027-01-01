@@ -1,7 +1,19 @@
 # Credits
 
-qrace is by Chalmers Next Labs AB. Martin Ahindura is its architect and wrote it in Rust. Much of it is a port of
-earlier projects, and the people below made those what they are.
+qrace is by Chalmers Next Labs AB.
+
+## qrace
+
+### Martin Ahindura
+
+- Architect of the whole: the components, what each does, and how they fit together
+- qrace-sdk, qrace-control, qrace-twin and qrace-tuner, in Rust
+- The packages for the other languages, and the command `qrace`
+- The documentation, the tests and the releases
+
+Much of it is a port of earlier projects, and the people below made those what they are. The history of qrace begins with that
+of [tergite-backend](https://github.com/tergite/tergite-backend), whose authors are in
+[the credits of qrace-cloud](https://github.com/qrace-org/qrace-cloud/blob/main/CREDITS.md).
 
 ## qrace-sdk
 
@@ -39,6 +51,28 @@ It comes from the [tergite](https://github.com/tergite/tergite) SDK.
 ### Raiyan Yahya
 
 - The end-to-end test suite
+
+## qrace-control
+
+Its compiler for Qblox clusters is in part a port of
+[qblox-scheduler](https://gitlab.com/qblox/packages/software/qblox-scheduler), by Qblox. [NOTICE](./NOTICE) has its licence.
+
+## qrace-twin
+
+It is a port of [tergite-twin](https://github.com/tergite/tergite-twin).
+
+### Martin Ahindura
+
+- Architect of tergite-twin: its first simulator, of a single transmon and the Q1 sequencers, and the integrated twin
+
+### Adilet Tuleuov
+
+- Architect of [tergite-chipcal](https://github.com/tergite/tergite-chipcal), whose model of transmons, flux-tunable
+  couplers and their CZ tergite-twin ports
+
+### Eleftherios Moschandreou
+
+- Architect of tergite-autocalibration, which tergite-chipcal was developed with a lot of help from
 
 ## qrace-tuner
 
@@ -91,86 +125,3 @@ It is a port of [tergite-tuner](https://github.com/tergite/tergite-tuner), which
 ### Martin Ahindura
 
 - The simpler interface of tergite-tuner, made to be used as a library
-
-## qrace-control
-
-Its digital twin is a port of [tergite-twin](https://github.com/tergite/tergite-twin).
-
-### Martin Ahindura
-
-- Architect of tergite-twin: its first simulator, of a single transmon and the Q1 sequencers, and the integrated twin
-
-### Adilet Tuleuov
-
-- Architect of [tergite-chipcal](https://github.com/tergite/tergite-chipcal), whose model of transmons, flux-tunable
-  couplers and their CZ tergite-twin ports
-
-### Eleftherios Moschandreou
-
-- Architect of tergite-autocalibration, which tergite-chipcal was developed with a lot of help from
-
-What it takes from qblox-scheduler is in its [NOTICE](./NOTICE).
-
-## qrace-runner
-
-It was made here as `qrace-backend`, and is a part of [qrace-cloud](https://github.com/qrace-org/qrace-cloud) now.
-It is a rewrite of [tergite-backend](https://github.com/tergite/tergite-backend), whose history it continues.
-
-### Miroslav Dobsicek
-
-- The first version of the tergite-backend
-- Support for [Labber](https://www.keysight.com/us/en/products/software/application-sw/labber-software.html)
-- Original FIFO queueing
-
-### Axel Andersson
-
-- Support for [quantify-scheduler](https://quantify-os.org/docs/quantify-scheduler)
-
-### David Wahlstedt
-
-- Device configuration setup
-- Data storage in redis
-
-### Abdullah-Al Amin
-
-- Integration of Bachelors students' project on data visualization
-- Data storage in redis
-
-### Martin Ahindura
-
-- Authenticated and authorized requests to/from clients including 
-  [MSS](https://github.com/tergite/tergite-mss) and the general internet.
-- Tracking of execution time of jobs
-- Hardware configuration clean up with YAML and TOML
-- integration test suite plus CI/CD
-- Simplification of data storage in redis
-- Advanced queue supporting both booked time slots and FIFO (first in, first out)
-
-### Nicklas Botö
-
-- Integration of Bachelors students' project on data visualization
-- Support for simulator backend
-
-### Fabian Forslund
-
-- Integration of Bachelors students' project on data visualization
-- Support for simulator backend
-
-### Pontus Vikstål
-
-- Implemented the Qiskit pulse simulator
-
-### Stefan Hill
-
-- Implemented the Qiskit pulse simulator
-
-### Adilet Tuleuov
-
-- Implemented the Qiskit pulse simulator
-- Hardware configuration cleanup with TOML
-
-### qpi-driver
-
-- The translation of gate-level circuits into native gates, their quantify schedules and the
-  coupler's CZ follow [qpi-driver](https://github.com/sopherapps/qpi)'s, by Martin Ahindura,
-  under the MIT License
