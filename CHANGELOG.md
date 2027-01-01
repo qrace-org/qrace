@@ -23,6 +23,8 @@ and versions are `{year}.{month}.{patch}`. An entry starts with the component it
 
 - Dart: the packages need Dart 3.10, and give `dart build`, and Flutter on Linux, their libraries, which had to be copied beside
   a compiled program. `dart compile exe` refuses such packages: use `dart build cli`.
+- **qrace-control**: the twin plays the mixer corrections of a sequencer, and the offsets of a baseband module's outputs reach
+  cables and park couplers. `Link::start_run` takes the outputs of the run.
 - **qrace-sdk** draws a gate in SVG in the colour of its kind, and a delay in grey. Every gate was blue.
 - **qrace-tuner**: `cz_parametrization` searches its currents as it does its frequencies, so a broad sweep takes half to a
   third of the time. `search = "grid"` still measures them all.

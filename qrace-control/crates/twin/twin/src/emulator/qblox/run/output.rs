@@ -56,6 +56,9 @@ pub(crate) struct Carrier {
     pub(crate) scale: f64,
     /// What the envelope is turned by: 1, or -i on a baseband output that carries path 1.
     pub(crate) turn: Complex64,
+    /// Whether it carries the sideband on the other side of the oscillator, which an uncorrected
+    /// mixer would cancel.
+    pub(crate) is_mirrored: bool,
     /// The markers of which one must be set for the output to play; none on an output that
     /// always plays.
     pub(crate) marker_mask: Option<u32>,
@@ -225,13 +228,14 @@ impl SequencerOutput<'_> {
         } else {
             (0.0, 0.0, 0.0)
         };
+        let side = if carrier.is_mirrored { -1.0 } else { 1.0 };
         let lo_phase = get_turns(carrier.lo_frequency, segment.start);
         Tone {
             start: segment.start,
             envelope,
-            frequency: carrier.lo_frequency + frequency,
-            phase: (lo_phase + accumulated_turns + set_turns).rem_euclid(1.0),
-            set_phase: set_turns,
+            frequency: carrier.lo_frequency + side * frequency,
+            phase: (lo_phase + side * (accumulated_turns + set_turns)).rem_euclid(1.0),
+            set_phase: side * set_turns,
         }
     }
 
@@ -241,6 +245,13 @@ impl SequencerOutput<'_> {
         let envelope: Vec<Complex64> = self
             .get_baseband(segment.start, segment.stop)
             .iter()
+            .map(|sample| {
+                if carrier.is_mirrored {
+                    sample.conj()
+                } else {
+                    *sample
+                }
+            })
             .map(|sample| sample * factor)
             .collect();
         let is_silent = envelope.iter().all(|sample| *sample == Complex64::ZERO);
@@ -258,6 +269,7 @@ impl SequencerOutput<'_> {
             carrier.turn.re.to_bits(),
             carrier.turn.im.to_bits(),
             carrier.scale.to_bits(),
+            carrier.is_mirrored.into(),
             (segment.stop - segment.start) as u64,
             (first - segment.start) as u64,
             (last - segment.start) as u64,
@@ -458,6 +470,7 @@ mod tests {
             lo_frequency: 0.0,
             scale: 1.0,
             turn: Complex64::ONE,
+            is_mirrored: false,
             marker_mask: None,
         }
     }

@@ -59,7 +59,7 @@ struct Script {
 }
 
 impl Link for Script {
-    fn start_run(&mut self) {
+    fn start_run(&mut self, _: &dyn Outputs) {
         (self.last, self.readouts) = (-1, 0);
         self.pulses.lock().unwrap().clear();
     }

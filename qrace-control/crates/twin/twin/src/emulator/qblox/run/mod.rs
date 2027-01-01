@@ -118,8 +118,12 @@ type BinSums = BTreeMap<u32, Vec<BinSum>>;
 /// acquired early enough to be counted at the first condition that is waited on.
 pub(crate) fn run(modules: &[ModuleSetup], link: &mut dyn Link) -> BTreeMap<u32, ModuleResult> {
     let mut cores = get_cores(modules);
-    link.start_run();
     let envelopes = RefCell::new(EnvelopeCache::new());
+    link.start_run(&Played {
+        modules,
+        timelines: get_timelines(&cores),
+        envelopes: &envelopes,
+    });
     let mut progressed = Progressed::default();
 
     let errors = run_rounds(modules, &mut cores, link, &envelopes, &mut progressed);
@@ -533,10 +537,17 @@ impl Outputs for Played<'_> {
                     .is_active(start, stop)
         })
     }
+
+    fn get_offset(&self, output: Port) -> f64 {
+        let module = self.get_module(output);
+        let offset = module.and_then(|module| module.output_offsets.get(output.index as usize));
+        offset.copied().unwrap_or_default()
+    }
 }
 
 /// How an output of a module carries a sequencer: once for an RF output, which carries both
-/// paths, and once for each path that plays on a baseband one.
+/// paths, and again if its mixer correction lets the other sideband through. A baseband output
+/// carries it once for each path that plays on it.
 fn get_carriers(module: &ModuleSetup, sequencer: &SequencerSetup, output: u32) -> Vec<Carrier> {
     if module.is_rf() {
         get_rf_carriers(module, sequencer, output)
@@ -561,23 +572,41 @@ fn get_rf_carriers(module: &ModuleSetup, sequencer: &SequencerSetup, output: u32
         ModuleType::QrmRf => READOUT_OUTPUT_MARKER,
         _ => 1 << output,
     };
-    vec![Carrier {
+    let carrier = Carrier {
         lo_frequency: module.output_frequencies[index],
         scale: get_factor(-module.output_attenuations[index]),
         turn: Complex64::ONE,
+        is_mirrored: false,
         marker_mask: Some(marker_mask),
-    }]
+    };
+    let Some(correction) = sequencer.correction else {
+        return vec![carrier];
+    };
+    // The mixer adds the paths as path 0 + i * path 1, where path 0 is half a signal and half its
+    // conjugate, and path 1 half their difference. Equal paths leave nothing of the conjugate.
+    let sent = Carrier {
+        turn: (1.0 + correction) / 2.0,
+        ..carrier
+    };
+    let mirrored = Carrier {
+        turn: (1.0 - correction.conj()) / 2.0,
+        is_mirrored: true,
+        ..carrier
+    };
+    vec![sent, mirrored]
 }
 
 /// [`get_carriers`] for a baseband output: one for each path that plays on it.
 fn get_baseband_carriers(sequencer: &SequencerSetup, output: u32) -> Vec<Carrier> {
-    let turns = [Complex64::ONE, -Complex64::i()];
+    let correction = sequencer.correction.unwrap_or(Complex64::ONE);
+    let turns = [Complex64::ONE, -Complex64::i() * correction];
     (0..PATH_COUNT)
         .filter(|path| sequencer.outputs[*path].contains(&output))
         .map(|path| Carrier {
             lo_frequency: 0.0,
             scale: 1.0,
             turn: turns[path],
+            is_mirrored: false,
             marker_mask: None,
         })
         .collect()
@@ -612,7 +641,9 @@ fn add_to_log(log: &mut String, message: &str) {
 mod tests {
     use std::f64::consts::TAU;
 
+    use super::core::run_program;
     use super::measure::WEIGHT_FLAGS;
+    use super::output::QUARTER_HERTZ_PER_HERTZ;
     use super::scope::{SCOPE_DONE_FLAGS, SCOPE_LENGTH, SCOPE_OUT_OF_RANGE_FLAGS};
     use super::setup::ScopeSetup;
     use super::*;
@@ -653,6 +684,7 @@ mod tests {
             output_frequencies: [LO_FREQUENCY; 2],
             input_frequency: LO_FREQUENCY,
             output_attenuations: [0.0; 2],
+            output_offsets: [0.0; 4],
             input_attenuation: 0.0,
             input_gains: [0.0; 2],
             scope: ScopeSetup::default(),
@@ -695,7 +727,7 @@ mod tests {
     struct Listener(Vec<Option<i64>>);
 
     impl Link for Listener {
-        fn start_run(&mut self) {
+        fn start_run(&mut self, _: &dyn Outputs) {
             self.0.push(None);
         }
 
@@ -921,6 +953,58 @@ mod tests {
         let scale = 0.1 * 10.0_f64.powf(-6.0 / 20.0);
         let expected = Complex64::new(0.5, -0.25) * turned * scale * LENGTH as f64;
         assert_close(get_bin(&results), expected);
+    }
+
+    #[test]
+    fn a_mixer_correction_scales_and_turns_path_1() {
+        // Path 0 plays 0.5 and path 1 -0.25. A quarter of a turn gives path 1 what path 0 plays.
+        let quarter_turn = Complex64::i();
+        for (correction, path1) in [(0.5.into(), -0.125), (quarter_turn, 0.5)] {
+            for module_type in [ModuleType::Qrm, ModuleType::QrmRf] {
+                let mut sequencer = get_sequencer(PULSE);
+                sequencer.correction = Some(correction);
+
+                let results = run(&[get_module(module_type, sequencer)], &mut get_loop());
+
+                let expected = Complex64::new(0.5, path1) * LENGTH as f64;
+                assert_close(get_bin(&results), expected);
+            }
+        }
+    }
+
+    #[test]
+    fn a_mixer_correction_lets_the_other_sideband_through() {
+        let mut sequencer = get_sequencer(PULSE);
+        sequencer.nco_frequency = NCO_FREQUENCY;
+        sequencer.is_modulated = true;
+        sequencer.correction = Some(0.5.into());
+        let module = get_module(ModuleType::QrmRf, sequencer);
+
+        let carriers = get_carriers(&module, &module.sequencers[0], 0);
+        let timeline = run_program(&module.sequencers[0].program, NCO_FREQUENCY).0;
+        let output = SequencerOutput {
+            setup: &module.sequencers[0],
+            timeline: &timeline,
+        };
+        let sent = output.get_tones(0, 20, &carriers[0]);
+        let mirrored = output.get_tones(0, 20, &carriers[1]);
+
+        let offset = NCO_FREQUENCY as f64 / QUARTER_HERTZ_PER_HERTZ;
+        assert_eq!(sent[0].frequency, LO_FREQUENCY + offset);
+        assert_eq!(mirrored[0].frequency, LO_FREQUENCY - offset);
+        assert_eq!(sent[0].envelope[0], Complex64::new(0.5, -0.25) * 0.75);
+        assert_eq!(mirrored[0].envelope[0], Complex64::new(0.5, 0.25) * 0.25);
+    }
+
+    #[test]
+    fn a_baseband_output_holds_its_offset() {
+        let source = "wait 20\nacquire 0,0,180\nstop\n";
+        let mut module = get_module(ModuleType::Qrm, get_sequencer(source));
+        module.output_offsets[1] = 0.25;
+
+        let results = run(&[module], &mut get_loop());
+
+        assert_close(get_bin(&results), Complex64::i() * 0.25 * LENGTH as f64);
     }
 
     #[test]

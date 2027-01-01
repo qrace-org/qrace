@@ -41,7 +41,7 @@ it. How the parts work today is in the design of each: [SDK](./qrace-sdk/docs/sr
   conditional, and a loop in a conditional.
 - A condition that is none of the six operators a cluster takes on a set of results, such as `a && !b`.
 - The QTM in the emulator, which needs times finer than a nanosecond and an input that turns volts into triggers.
-- The mixer corrections of a sequencer and the offsets of a module's outputs, which the emulator keeps and does not play.
+- Mixers in the twin that are not ideal, for the corrections of a sequencer and the offsets of an RF output to make up for.
 - Repetitions the twin works out once. Each shot costs bookkeeping in proportion to its samples: one chip's chain to
   `ramsey_correction` takes 185 s at 1024 shots and 37 s at 200.
 - Other controllers with a published protocol and no private package. QICK fits, through a server on the board. Presto would

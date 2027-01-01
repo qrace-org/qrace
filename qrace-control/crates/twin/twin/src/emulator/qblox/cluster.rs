@@ -312,7 +312,7 @@ impl Bench {
     /// Plays every sequencer of some clusters that is ready for a run, all from one start.
     fn play(&mut self, members: &[usize], is_any_awaited: bool) {
         let setups = self.get_setups(members, is_any_awaited);
-        if setups.is_empty() {
+        if setups.iter().all(|module| module.sequencers.is_empty()) {
             return;
         }
         let mut results = run::run(&setups, self.link.as_mut());
@@ -324,15 +324,18 @@ impl Bench {
         }
     }
 
-    /// The modules of some clusters that have a sequencer ready for a run.
+    /// Every module of every cluster as some of the clusters play. The others play nothing, but
+    /// hold the offsets of their outputs.
     fn get_setups(&self, members: &[usize], is_any_awaited: bool) -> Vec<ModuleSetup> {
         let mut setups = Vec::new();
-        for member in members {
-            for (slot, module) in &self.clusters[*member].modules {
-                if let Some(mut setup) = module.get_setup(*slot, is_any_awaited) {
-                    setup.cluster = *member;
-                    setups.push(setup);
+        for (index, cluster) in self.clusters.iter().enumerate() {
+            for (slot, module) in &cluster.modules {
+                let mut setup = module.get_setup(*slot, is_any_awaited);
+                setup.cluster = index;
+                if !members.contains(&index) {
+                    setup.sequencers.clear();
                 }
+                setups.push(setup);
             }
         }
         setups

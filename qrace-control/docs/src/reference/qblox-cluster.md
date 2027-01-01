@@ -205,8 +205,13 @@ A wait shorter than 4 ns, a waveform, a weight, an acquisition or a bin that was
 program that never stops, stop the run of that sequencer with the status `ERROR` and the flag a
 cluster raises. A program that uses an instruction of a QTM or of feedback, or `mulu32` or
 `muls32`, is not played: it stops at once, as does a program of a QTM, and its log says why. The
-mixer corrections, the output offsets, the input offsets and `lo_enabled` of a module are kept and
-not played.
+input offsets, `lo_enabled` and the output offsets of an RF module are kept and not played.
+
+An output of a QCM or QRM holds its offset through a run, as a fraction of the 2.5 V or 0.5 V of full scale, whether a
+sequencer plays on it or not.
+
+The mixer of an RF output is ideal. A mixer correction of its sequencer, which makes up for one that is not, therefore
+lets a part of the other sideband through: with a gain ratio of 0.9, a twentieth of the amplitude.
 
 A waveform or a weight with a sample outside -1 to 1, or that would take the waveforms or the
 weights of a sequencer past 16,384 samples, is refused with an error in the queue.

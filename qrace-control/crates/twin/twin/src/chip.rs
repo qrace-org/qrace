@@ -13,8 +13,8 @@
 // Modified from tergite_twin/chip/twin_chip.py of tergite-twin,
 // (C) Copyright Chalmers Next Labs AB 2026, licensed under the Apache License, Version 2.0.
 
-//! The chip as the currents of its couplers' biases leave it: its transmons, its resonators,
-//! and the cells its transmons are played in.
+//! The chip with its couplers parked: its transmons, its resonators, and the cells its
+//! transmons are played in.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::f64::consts::TAU;
@@ -60,12 +60,14 @@ pub(crate) struct KeptCell {
     pub(crate) operators: usize,
 }
 
-/// A chip, and the currents through its couplers' biases.
+/// A chip, and what its couplers' biases and flux lines hold.
 pub(crate) struct TwinChip {
     chip: Chip,
     /// Each transmon's frequency as the chip's file gives it, before it drifts.
     frequencies: BTreeMap<String, f64>,
     currents: BTreeMap<String, f64>,
+    /// The constant amplitude that each coupler's flux line holds.
+    flux_line_offsets: BTreeMap<String, f64>,
     cells: HashMap<CellKey, KeptCell>,
     parked: HashMap<(String, u64), [[f64; LEVELS]; LEVELS]>,
 }
@@ -80,6 +82,7 @@ impl TwinChip {
                 .collect(),
             chip,
             currents: BTreeMap::new(),
+            flux_line_offsets: BTreeMap::new(),
             cells: HashMap::new(),
             parked: HashMap::new(),
         }
@@ -95,6 +98,17 @@ impl TwinChip {
     pub(crate) fn set_current(&mut self, coupler: &str, current: f64) -> bool {
         let before = self.currents.insert(coupler.to_owned(), current);
         let is_changed = before.unwrap_or(0.0) != current;
+        if is_changed {
+            self.cells.clear();
+        }
+        is_changed
+    }
+
+    /// Sets the constant amplitude that a coupler's flux line holds, which moves its flux as a
+    /// current does. Whether it changed.
+    pub(crate) fn set_flux_line_offset(&mut self, coupler: &str, amplitude: f64) -> bool {
+        let before = self.flux_line_offsets.insert(coupler.to_owned(), amplitude);
+        let is_changed = before.unwrap_or(0.0) != amplitude;
         if is_changed {
             self.cells.clear();
         }
@@ -240,7 +254,7 @@ impl TwinChip {
         Ok(cell)
     }
 
-    /// A transmon's resonator as the transmon and its couplers' currents leave it, a coupler
+    /// A transmon's resonator as the transmon and its parked couplers leave it, a coupler
     /// whose flux line plays as it is between its pulses.
     pub(crate) fn get_resonator(&mut self, name: &str) -> Result<DressedResonator> {
         let resonator = self.chip.resonators[name];
@@ -288,7 +302,7 @@ impl TwinChip {
         }
     }
 
-    /// A transmon as the parked couplers' currents move it from their flux offsets.
+    /// A transmon as its couplers move it, parked away from their flux offsets.
     pub(crate) fn get_shifted(&mut self, name: &str, parked: &[String]) -> Result<Transmon> {
         let mut transmon = self.chip.transmons[name];
         let mut frequency = transmon.frequency;
@@ -342,11 +356,19 @@ impl TwinChip {
         Ok(energies)
     }
 
-    /// A coupler's flux, in flux quanta: its offset, and what its bias's current adds.
+    /// A coupler's flux between pulses, in flux quanta: its offset, and what its bias's current and
+    /// the offset of its flux line add.
     pub(crate) fn get_flux(&self, name: &str) -> f64 {
         let coupler = &self.chip.couplers[name];
+        let current = self.currents.get(name).copied().unwrap_or_default();
+        let amplitude = self
+            .flux_line_offsets
+            .get(name)
+            .copied()
+            .unwrap_or_default();
         coupler.flux_offset
-            + coupler.flux_per_current * self.currents.get(name).copied().unwrap_or(0.0)
+            + coupler.flux_per_current * current
+            + coupler.flux_per_amplitude * amplitude
     }
 }
 

@@ -23,7 +23,7 @@ use serde_json::Value;
 
 use super::settings::{
     INPUT_ATTENUATION, INPUT_GAIN, IoChannel, LO_FREQUENCY, ModuleSettings, OUTPUT_ATTENUATION,
-    Quad, SequencerSettings,
+    OUTPUT_OFFSET, Quad, SequencerSettings,
 };
 
 const SEQUENCER_COUNT: usize = 6;
@@ -37,6 +37,9 @@ const RUNNING_STATUS: &str = "OKAY;RUNNING;;;;";
 const SAMPLE_LENGTH: usize = 4;
 /// How many samples the waveforms of a sequencer hold together, and its weights.
 const MAX_SAMPLE_COUNT: usize = 16_384;
+/// The voltage of a baseband output at full scale.
+const QCM_FULL_SCALE: f64 = 2.5;
+const QRM_FULL_SCALE: f64 = 0.5;
 const STOPPED_STATUS: &str = "OKAY;STOPPED;;;;";
 const CLEAR_FLAGS: &str = "CLR:FLAGS";
 const ALL_NAMES: &str = "all";
@@ -172,27 +175,24 @@ impl Module {
             .any(|sequencer| sequencer.is_ready(is_any_awaited) && sequencer.is_synchronizing())
     }
 
-    /// The module as a run starts, with the sequencers that are ready for it; `None` if none
-    /// is. While one is awaited, those that would wait for it are not.
-    pub(crate) fn get_setup(&self, slot: u32, is_any_awaited: bool) -> Option<ModuleSetup> {
-        let sequencers = self.get_ready_setups(is_any_awaited);
-        if sequencers.is_empty() {
-            return None;
-        }
+    /// The module as a run starts, with the sequencers that are ready for it. While one is
+    /// awaited, those that would wait for it are not.
+    pub(crate) fn get_setup(&self, slot: u32, is_any_awaited: bool) -> ModuleSetup {
         let get_number = |name: &str, index: u32| self.settings.get_number(name, index);
         let output_frequencies = self.get_output_frequencies();
-        Some(ModuleSetup {
+        ModuleSetup {
             cluster: 0,
             slot,
             module_type: self.module_type,
-            sequencers,
+            sequencers: self.get_ready_setups(is_any_awaited),
             output_frequencies,
             input_frequency: output_frequencies[0],
             output_attenuations: [0, 1].map(|index| get_number(OUTPUT_ATTENUATION, index)),
+            output_offsets: self.get_output_offsets(),
             input_attenuation: get_number(INPUT_ATTENUATION, 0),
             input_gains: [0, 1].map(|index| get_number(INPUT_GAIN, index)),
             scope: self.settings.get_scope_setup(),
-        })
+        }
     }
 
     /// The setup of each sequencer that is ready for a run.
@@ -204,6 +204,16 @@ impl Module {
             }
         }
         setups
+    }
+
+    /// The offset of each baseband output, as a fraction of its full scale.
+    fn get_output_offsets(&self) -> [f64; 4] {
+        let full_scale = match self.module_type {
+            ModuleType::Qcm => QCM_FULL_SCALE,
+            ModuleType::Qrm => QRM_FULL_SCALE,
+            _ => return [0.0; 4],
+        };
+        [0, 1, 2, 3].map(|index| self.settings.get_number(OUTPUT_OFFSET, index) / full_scale)
     }
 
     /// The frequency of the local oscillator of each RF output, in Hz.
@@ -368,7 +378,7 @@ impl Module {
         self.sequencers[index].handle(message, can_acquire, self.scope.as_ref(), errors)
     }
 
-    /// Notes a calibration of a mixer. The emulator has no mixer: its offsets and corrections
+    /// Notes a calibration of a mixer. The emulator's mixer is ideal, so its offsets and corrections
     /// stay as they are.
     fn calibrate(&mut self, header: &str, arguments: &[String], errors: &mut Vec<String>) {
         let lo_indices: &[u32] = match self.module_type {
@@ -999,6 +1009,22 @@ fn get_bin_records(bins: &[RawBin]) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_offset_of_a_baseband_output_is_a_fraction_of_its_full_scale() {
+        for (module_type, expected) in [
+            (ModuleType::Qcm, 0.1),
+            (ModuleType::Qrm, 0.5),
+            (ModuleType::QcmRf, 0.0),
+        ] {
+            let mut module = Module::new(module_type);
+            let arguments = ["0.25".to_owned()];
+
+            module.handle("AFE:OFFSet:DAC#", &[1], &arguments, None, &mut Vec::new());
+
+            assert_eq!(module.get_output_offsets(), [0.0, expected, 0.0, 0.0]);
+        }
+    }
 
     #[test]
     fn a_qtm_has_two_quads_and_an_input_that_reads_low() {

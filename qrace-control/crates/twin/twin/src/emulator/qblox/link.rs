@@ -59,11 +59,16 @@ pub struct Tone {
 /// What every output of a cluster played in a run.
 pub trait Outputs {
     /// The tones an output sent from `start` until `stop`, in ns from the start of the run,
-    /// with the amplitudes they leave the module with.
+    /// with the amplitudes they leave the module with. The offset of the output is not one.
     fn get_tones(&self, output: Port, start: i64, stop: i64) -> Vec<Tone>;
 
-    /// Whether anything is played to an output from `start` until `stop`: a waveform, even
-    /// one of zeros, or an offset. It is cheaper than asking for the tones.
+    /// The constant an output holds through the whole run, as a fraction of full scale.
+    fn get_offset(&self, _output: Port) -> f64 {
+        0.0
+    }
+
+    /// Whether a sequencer plays anything to an output from `start` until `stop`: a waveform,
+    /// even one of zeros, or an offset of its own. It is cheaper than asking for the tones.
     fn is_played(&self, output: Port, start: i64, stop: i64) -> bool {
         !self.get_tones(output, start, stop).is_empty()
     }
@@ -72,8 +77,9 @@ pub trait Outputs {
 /// What stands between the outputs of a cluster and its inputs.
 // `Send`: a link is handed to the threads that serve the clients.
 pub trait Link: Send {
-    /// Called as a run starts, before anything reaches an input.
-    fn start_run(&mut self) {}
+    /// Called as a run starts, before anything reaches an input. The outputs have not played
+    /// yet, and hold their offsets.
+    fn start_run(&mut self, _outputs: &dyn Outputs) {}
 
     /// What the link could not do in the run that was played, each said once. The cluster puts
     /// them in its error queue.
@@ -164,6 +170,10 @@ impl Link for Cables {
             for tone in sent {
                 arriving.push(carry_tone(tone, cable));
             }
+            let offset = outputs.get_offset(cable.output);
+            if offset != 0.0 {
+                arriving.push(get_constant(offset * cable.gain, start, stop));
+            }
         }
         arriving
     }
@@ -179,6 +189,17 @@ pub fn get_turns(frequency: f64, time: i64) -> f64 {
     let billionths = (whole as i128 * i128::from(time)).rem_euclid(WHOLE_TURN_STEPS);
     let rest = (frequency - whole) * time as f64 / NANOSECONDS_PER_SECOND;
     (billionths as f64 / WHOLE_TURN_STEPS as f64 + rest).rem_euclid(1.0)
+}
+
+/// A constant from `start` until `stop`, as a tone.
+fn get_constant(value: f64, start: i64, stop: i64) -> Tone {
+    Tone {
+        start,
+        envelope: vec![value.into(); (stop - start).max(0) as usize],
+        frequency: 0.0,
+        phase: 0.0,
+        set_phase: 0.0,
+    }
 }
 
 /// A tone as it comes out of a cable: later, and scaled.

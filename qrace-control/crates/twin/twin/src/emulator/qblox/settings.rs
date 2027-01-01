@@ -14,6 +14,7 @@
 
 use std::collections::BTreeMap;
 
+use num_complex::Complex64;
 use serde_json::{Map, Value, json};
 
 use super::message::{Reply, get_block};
@@ -61,13 +62,15 @@ const TIMEKEEPING_STATUS_QUERY: &str = "TIMEkeeping:STATus?";
 const LED_BRIGHTNESS: &str = "STATus:QUEStionable:LED:BRIGHTness";
 const DEFAULT_LED_BRIGHTNESS: &str = "HIGH";
 const LED_BRIGHTNESSES: [&str; 4] = [DEFAULT_LED_BRIGHTNESS, "MEDIUM", "LOW", "OFF"];
+/// Of a baseband output, in volts.
+pub(crate) const OUTPUT_OFFSET: &str = "AFE:OFFSet:DAC#";
 pub(crate) const LO_FREQUENCY: &str = "STATus:QUEStionable:FREQuency:LO#";
 /// Module settings that take one number and give it back to the same header with a `?`.
 const NUMBER_SETTINGS: &[&str] = &[
     INPUT_ATTENUATION,
     OUTPUT_ATTENUATION,
     INPUT_GAIN,
-    "AFE:OFFSet:DAC#",
+    OUTPUT_OFFSET,
     "AFE:OFFSet:IN#",
     "AFE:OFFSet:OUTAMP#",
     "LO#:ENAble",
@@ -444,6 +447,10 @@ impl SequencerSettings {
         setup.is_modulated = is_on(&awg["mixer"]["en"]);
         setup.gains = [0, 1].map(|path| get_number(&awg["gain_path"][path]));
         setup.offsets = [0, 1].map(|path| get_number(&awg["offs_path"][path]));
+        let gain_ratio = awg["mixer"]["corr_gain_ratio"].as_f64().unwrap_or(1.0);
+        let phase_offset = get_number(&awg["mixer"]["corr_phase_offset_degree"]).to_radians();
+        let correction = Complex64::from_polar(gain_ratio, phase_offset);
+        setup.correction = (correction != Complex64::ONE).then_some(correction);
         setup.marker_override = if is_on(&awg["marker_ovr"]["en"]) {
             Some(get_number(&awg["marker_ovr"]["val"]) as u32)
         } else {
@@ -671,6 +678,21 @@ mod tests {
     }
 
     #[test]
+    fn a_mixer_correction_is_a_ratio_and_degrees() {
+        let mut settings = SequencerSettings::new(ModuleType::QrmRf);
+        let config =
+            r#"{"awg": [{"mixer": {"corr_gain_ratio": 0.5, "corr_phase_offset_degree": 30.0}}]}"#;
+        settings.handle("CONFiguration", Some(config.as_bytes()), &mut Vec::new());
+        let mut setup = SequencerSetup::default();
+
+        settings.fill_setup(&mut setup);
+
+        let correction = setup.correction.unwrap();
+        assert!((correction.norm() - 0.5).abs() < 1e-12);
+        assert!((correction.arg().to_degrees() - 30.0).abs() < 1e-12);
+    }
+
+    #[test]
     fn a_setup_is_read_from_the_settings() {
         let mut settings = SequencerSettings::new(ModuleType::QrmRf);
         let config = r#"{
@@ -697,6 +719,7 @@ mod tests {
             ([0.0, -1.0], 20)
         );
         assert_eq!(setup.marker_override, Some(2));
+        assert_eq!(setup.correction, None);
         assert_eq!(setup.outputs, [vec![0], vec![1]]);
         assert_eq!(setup.inputs, [vec![0], vec![1]]);
     }

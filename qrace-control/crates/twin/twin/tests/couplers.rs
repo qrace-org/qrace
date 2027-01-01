@@ -19,12 +19,17 @@ mod pair;
 use num_complex::Complex64;
 use serde_json::Value;
 
-use qrace_twin::Crosstalk;
+use qrace_control::qblox::{Cluster, ModuleParameter};
+use qrace_twin::{Crosstalk, Emulators};
 
-use pair::{get_program, get_wiring, run, set_current, start, start_wired};
+use pair::{TIMEOUT, get_program, get_wiring, run, set_current, start, start_wired};
 
 const FIXTURE: &str = include_str!("fixtures/coupler_chip.json");
 const SHOTS: u32 = 100;
+/// The slot of the module on the coupler's flux line.
+const FLUX_SLOT: u32 = 6;
+/// Between two frequencies of a spectroscopy, in Hz.
+const STEP: f64 = 0.25e6;
 
 /// The index of the reading farthest from a reference.
 fn get_farthest(readings: &[Complex64], reference: Complex64) -> usize {
@@ -37,9 +42,21 @@ fn get_farthest(readings: &[Complex64], reference: Complex64) -> usize {
         .unwrap()
 }
 
+/// Where a spectroscopy finds q0, in Hz, within 3 MHz of a frequency. Its pulse is a pi pulse
+/// on resonance.
+fn find_frequency(emulators: &Emulators, expected: f64) -> f64 {
+    let first = (expected / 1e6).round() * 1e6 - 3e6;
+    let step = format!(
+        "set_frequency(q0_01, {first:e} + {STEP:e} * i); delay[4ns] q0_01; \
+         play(q0_01, constant(0.01, 2us));"
+    );
+    let program = get_program(25, "q0", 6.4995e9, "", &step);
+    let readings = run(emulators, &program, SHOTS);
+    first + STEP * get_farthest(&readings, readings[0]) as f64
+}
+
 /// A coupler's bias moves its transmons: a qubit spectroscopy of q0 at three currents of the
-/// SPI rack finds the frequencies that tergite-twin's chip gives them. Its pulse is a pi pulse on
-/// resonance.
+/// SPI rack finds the frequencies that tergite-twin's chip gives them.
 #[test]
 fn a_coupler_spectroscopy_finds_the_transmon_moved_by_the_bias() {
     let fixture: Value = serde_json::from_str(FIXTURE).unwrap();
@@ -48,16 +65,34 @@ fn a_coupler_spectroscopy_finds_the_transmon_moved_by_the_bias() {
         let current = case["current"].as_f64().unwrap();
         let expected = case["shifted"]["q0"][0].as_f64().unwrap();
         set_current(&emulators, current);
-        let first = (expected / 1e6).round() * 1e6 - 3e6;
-        let step = "set_frequency(q0_01, {first:e} + 0.25e6 * i); delay[4ns] q0_01; \
-                    play(q0_01, constant(0.01, 2us));"
-            .replace("{first:e}", &format!("{first:e}"));
-        let program = get_program(25, "q0", 6.4995e9, "", &step);
-        let readings = run(&emulators, &program, SHOTS);
-        let found = first + 0.25e6 * get_farthest(&readings, readings[0]) as f64;
+        let found = find_frequency(&emulators, expected);
         assert!(
-            (found - expected).abs() <= 0.25e6,
+            (found - expected).abs() <= STEP,
             "at {current} A, q0 is at {found}, and the chip has it at {expected}"
+        );
+    }
+}
+
+/// The offset of the output on a coupler's flux line moves its transmons as a bias that gives the
+/// same flux does: 1 V, of the 2.5 V of full scale, is an amplitude of 0.4 and a flux of 0.1, as
+/// 5 mA is.
+#[test]
+fn an_offset_on_a_flux_line_moves_a_transmon_as_the_bias_does() {
+    let fixture: Value = serde_json::from_str(FIXTURE).unwrap();
+    assert_eq!(fixture["currents"][1]["current"], 0.005);
+    let emulators = start();
+    let mut cluster = Cluster::connect(&emulators.cluster.get_address(), TIMEOUT).unwrap();
+    for (offset, case) in [(1.0, 1), (0.0, 0)] {
+        let expected = fixture["currents"][case]["shifted"]["q0"][0]
+            .as_f64()
+            .unwrap();
+        cluster
+            .set_module_parameter(FLUX_SLOT, ModuleParameter::DacOffset(0), offset)
+            .unwrap();
+        let found = find_frequency(&emulators, expected);
+        assert!(
+            (found - expected).abs() <= STEP,
+            "at {offset} V, q0 is at {found}, and the chip has it at {expected}"
         );
     }
 }

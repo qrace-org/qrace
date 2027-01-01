@@ -148,7 +148,8 @@ impl Run {
 
 /// A chip wired to emulated clusters, and to SPI racks.
 ///
-/// A run starts the chip in its ground state, its couplers at the currents of their biases.
+/// A run starts the chip in its ground state, its couplers where their biases and the
+/// offsets of their flux lines park them.
 /// Each acquisition on a feedline's input reads the transmons on it that its tones probe: they
 /// are played up to its start with the transmons a coupler joins them to, one dressed state of
 /// them all is drawn from their populations, and the readout comes back through their
@@ -307,8 +308,8 @@ impl Twin {
         Ok(())
     }
 
-    /// Takes the current of each coupler's bias from its rack.
-    fn take_currents(&mut self) -> Result<()> {
+    /// Parks each coupler where the current of its bias and the offset of its flux line put it.
+    fn park_couplers(&mut self, outputs: &dyn Outputs) -> Result<()> {
         let mut is_changed = false;
         for (coupler, line) in &self.wiring.biases {
             let Some(rack) = self.racks.get(&line.component) else {
@@ -316,6 +317,11 @@ impl Twin {
             };
             let current = get_current(rack, line);
             is_changed |= self.chip.set_current(coupler, current);
+        }
+        for (coupler, line) in &self.wiring.fluxes {
+            let offset = outputs.get_offset(line.port.get_port(&self.clusters));
+            let amplitude = offset * line.port.get_amplitude_gain();
+            is_changed |= self.chip.set_flux_line_offset(coupler, amplitude);
         }
         if is_changed {
             self.dress_resonators()?;
@@ -476,10 +482,10 @@ impl Twin {
 }
 
 impl Link for Twin {
-    fn start_run(&mut self) {
+    fn start_run(&mut self, outputs: &dyn Outputs) {
         self.played += self.run.end;
         self.run = Run::default();
-        if let Err(error) = self.drift().and_then(|()| self.take_currents()) {
+        if let Err(error) = self.drift().and_then(|()| self.park_couplers(outputs)) {
             self.run.add_error(&error);
         }
     }

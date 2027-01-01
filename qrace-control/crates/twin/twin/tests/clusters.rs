@@ -19,7 +19,9 @@ use std::path::Path;
 use std::time::Duration;
 
 use num_complex::Complex64;
-use qrace_control::qblox::{AcquisitionValues, Cluster, CompiledInstructions, HardwareConfig};
+use qrace_control::qblox::{
+    AcquisitionValues, Cluster, CompiledInstructions, HardwareConfig, ModuleParameter,
+};
 use qrace_control::schedule::QuantumDevice;
 use qrace_twin::emulator::qblox::{ClusterConfig, DEFAULT_IDN, ModuleType};
 use qrace_twin::{Chip, Emulators, Twin, Wiring};
@@ -143,6 +145,26 @@ fn run_split(emulators: &Emulators, program: &str, reference: &str) -> Complex64
 
 fn get_readout(before: &str) -> String {
     get_program(1, "q0", READOUT, before, "")
+}
+
+/// The offset of a flux line moves a resonator, read at its dip, whichever cluster holds it.
+#[test]
+fn a_cluster_that_plays_nothing_holds_its_offsets() {
+    let program = get_program(1, "q0", 6.5e9, "", "");
+    let split = start_split(&[]);
+    let one = start();
+    let before = run_split(&split, &program, "internal");
+    for address in [split.cluster.get_address(), one.cluster.get_address()] {
+        let mut cluster = Cluster::connect(&address, TIMEOUT).unwrap();
+        cluster
+            .set_module_parameter(6, ModuleParameter::DacOffset(0), 2.0)
+            .unwrap();
+    }
+
+    let held = run_split(&split, &program, "internal");
+
+    let expected = run(&one, &program, SHOTS)[0];
+    assert!((held - expected).norm() < 0.1 * (before - expected).norm());
 }
 
 #[test]
