@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-ad9f6f38.js";
+            window.path_to_searchindex_js = "../../searchindex-eca08a25.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-56ae02a3.js"></script>
@@ -320,7 +320,7 @@ session.tune_with("ramsey_correction", |progress| match progress {
 })?;
 let device_file = session.get_device_file()?;
 <span class="boring">}</span></code></pre>
-<p><code>DeviceConfig</code>, <code>NodeConfig</code> and <code>SpiConfig</code> are read with <code>from_toml</code>, <code>parse(text, Format)</code> of TOML or
+<p><code>DeviceConfig</code> and <code>NodeConfig</code> are read with <code>from_toml</code>, <code>parse(text, Format)</code> of TOML or
 JSON, or <code>read(path)</code> by its extension, and refused there if anything in them is wrong; each serialises as
 it is read, so its JSON reads back as itself. <a href="c-abi.html">The C ABI</a> and the wrappers take a session’s
 configuration as these, read once in Rust.</p>
@@ -432,8 +432,9 @@ ramp_rate = 10e-3
 and not used. tergite-tuner ramps each current at 40 µA/s in steps of 1 µA, and refuses one beyond
 ±3.1 mA: <code>ramp_rate</code>, <code>ramp_max_step</code> and <code>max_current</code>, in amperes, change them, <code>max_current</code> up to an
 S4g’s 50 mA and <code>ramp_max_step</code> up to <code>max_current</code>. A field it does not know is <code>InvalidInput</code>, where
-tergite-tuner ignores it, so that a misspelt one is not. The rack’s span is left as it is. <code>SpiConfig::from_toml</code> reads it; the rack’s port, a serial port or <code>socket://HOST:PORT</code> for
-the twin’s, is the session’s <code>spi_port</code>.</p>
+tergite-tuner ignores it, so that a misspelt one is not. The rack’s span is left as it is. It is read
+as qrace-control’s <code>SpiConfig</code>; the rack’s port, a serial port or <code>socket://HOST:PORT</code> for the twin’s, is the
+session’s <code>spi_port</code>.</p>
 <h3 id="the-node-configuration"><a class="header" href="#the-node-configuration">The node configuration</a></h3>
 <pre><code class="language-toml">[resonator_spectroscopy.all]
 frequency_span = 4e6

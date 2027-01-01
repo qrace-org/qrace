@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-ad9f6f38.js";
+            window.path_to_searchindex_js = "../../searchindex-eca08a25.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-56ae02a3.js"></script>
@@ -181,7 +181,7 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="dart"><a class="header" href="#dart">Dart</a></h1>
-<p>The package is in <code>bindings/dart</code>, for Dart 3.8 or later. It is written by hand over a low layer that qrace-control’s
+<p>The package is in <code>bindings/dart</code>, for Dart 3.10 or later. It is written by hand over a low layer that qrace-control’s
 generator makes from the <a href="c-abi.html">C ABI</a>, and does what <a href="session.html">the session</a> does in Rust.</p>
 <pre><code class="language-dart">import 'package:qrace_control/qrace_control.dart' show Chip, Twin, Wiring;
 import 'package:qrace_tuner/qrace_tuner.dart';
@@ -221,8 +221,8 @@ scripts/build-package.sh   # an archive in packages/, with the library for this 
   qrace_tuner:
     path: ../qrace_tuner
 </code></pre>
-<p>A program that <code>dart compile exe</code> makes does not know where its packages were: copy the library from
-<code>lib/src/native/&lt;system&gt;</code> to beside it.</p>
+<p><code>dart build cli</code> builds a program into a folder, with the library in it. Flutter puts it into an app for Linux too.
+<code>dart compile exe</code> cannot, and refuses.</p>
 <p>It is built for Linux (x86_64 or arm64) and macOS (arm64).</p>
 <h2 id="open-a-session"><a class="header" href="#open-a-session">Open a session</a></h2>
 <p><code>Session.open(qubits:, deviceConfig:, hardwareConfig:, clusters:, ...)</code> connects to each cluster, by its name in the

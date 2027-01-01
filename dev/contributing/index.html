@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-ad9f6f38.js";
+            window.path_to_searchindex_js = "../searchindex-eca08a25.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-56ae02a3.js"></script>
@@ -245,9 +245,9 @@ write those again.</p>
 <p><code>.github/workflows/release.yml</code> makes a release on GitHub, for the tag <code>v&lt;version&gt;</code>:</p>
 <ol>
 <li>Give all components the version with <code>tools/version.py</code>, and its changes a section in the changelog. Merge that to <code>main</code>.</li>
-<li>On GitHub, “Run workflow” builds the packages, and publishes nothing. It tries those for one system on that system, and
-those for several on Linux x86_64. GitHub has few Macs, so it leaves macOS out unless you tick it, and
-the packages for several systems then lack its libraries. Try macOS on a Mac before you push a tag:
+<li>On GitHub, “Run workflow” builds the packages, and publishes nothing. It tries each on
+every system that it is for. GitHub has few Macs, so it leaves macOS out unless you tick it, and the packages for several
+systems then lack its libraries. Try macOS on a Mac before you push a tag:
 <code>tools/release/build.sh dist</code>, then the scripts that <code>.github/workflows/build.yml</code> runs after it.</li>
 <li>Push the tag. It tests what changed since the last commit that a release tested, and builds for all systems at the same
 time. If no Mac is free, choose “Re-run failed jobs”.
@@ -256,7 +256,8 @@ Then the Python packages go to TestPyPI if the repository’s variable <code>SHO
 <code>PYPI_API_TOKEN</code>. The other packages are attached to the release, and
 <a href="#registries-of-the-other-languages">some go to registries</a>.</li>
 <li>If a job fails, choose “Re-run failed jobs”. “Re-run all jobs” would build other files under the same version, which PyPI
-refuses once it has the first.</li>
+refuses once it has the first. If the code is at fault and nothing is published yet, mend it and replace the tag, which
+stops what still runs of it. Once a registry has the version, take the next one.</li>
 </ol>
 <p>The tag <code>v&lt;version&gt;-rc.&lt;number&gt;</code> makes a candidate, in the same way: the packages have its version too, and go where a
 release’s go, but to no registry other than PyPI. (R knows no candidates: its packages have the version without <code>-rc</code>.) It is a pre-release on GitHub and
@@ -294,8 +295,11 @@ uv run --project tools tools/release/publish_to_repository.py qrace-swift-&lt;ve
 <p>That commits and tags each, and says how to push it. Tags are signed: set <code>git config tag.gpgsign true</code> in the clones before.
 Look at it first: once a tag is pushed it can never be moved, as Go’s
 servers and the computers of Swift’s users keep what they were given.</p>
+<p>Pushed to GitHub, the tag starts the repository’s own workflow, <code>release.yml</code>. It fetches the package by its public address on
+Linux and macOS, runs a program with it, and then makes the release’s page. If it fails, the package is out all the same:
+mend it with a new version.</p>
 <ul>
-<li><strong>Go’s tag</strong> of 2027.1.2 is <code>v0.2701.2</code>: from 2 on, Go wants the first number of a version in every import, and
+<li><strong>Go’s tag</strong> of 2027.1.3 is <code>v0.2701.3</code>: from 2 on, Go wants the first number of a version in every import, and
 with a year there they would all change each January.</li>
 <li><strong>Swift’s C libraries</strong> stay in the release, as <code>&lt;library&gt;-&lt;version&gt;.artifactbundle.zip</code>. The package names them with their
 checksums, which the script compares, so never replace them in a release.</li>

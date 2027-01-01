@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-ad9f6f38.js";
+            window.path_to_searchindex_js = "../../searchindex-eca08a25.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-56ae02a3.js"></script>
@@ -181,11 +181,11 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="the-qrace-command"><a class="header" href="#the-qrace-command">The qrace command</a></h1>
-<p><code>qrace</code> draws, runs, fits to a device and formats an OpenQASM 3 program from a terminal.</p>
+<p><code>qrace</code> draws, runs, fits to a device and formats an OpenQASM 3 program from a terminal, and calibrates a chip.</p>
 <p>The <a href="python.html">Python wheel</a> installs it, and so does Rust:</p>
 <pre><code class="language-bash">cargo install --path crates/interface/cli
 </code></pre>
-<p>Each command takes the file of a program, or <code>-</code> to read what is piped in:</p>
+<p>Each command but <code>qrace tuner</code> takes the file of a program, or <code>-</code> to read what is piped in:</p>
 <pre><code class="language-bash">cat examples/bell.qasm | qrace draw -
 </code></pre>
 <p>An OpenQASM 2 program is read as <a href="circuit.html#openqasm-2">the OpenQASM 3 it is converted to</a>, so <code>qrace fmt</code>
@@ -314,6 +314,57 @@ where it has any between two statements.</p>
 </div>
 <p>Several files may be given. If one has a mistake, none is written, and each that has one is named. An OpenQASM 2 program is written back as OpenQASM 3.
 Lines end as on Linux and macOS, also where they ended as on Windows.</p>
+<h2 id="qrace-tuner"><a class="header" href="#qrace-tuner">qrace tuner</a></h2>
+<p>Calibrates a chip with <a href="../../tuner/reference/session.html">qrace-tuner</a>: runs a node and the nodes it
+depends on, and prints each as it starts and what it found as it ends, in SI units.</p>
+<pre><code class="language-bash">qrace tuner examples/twin ramsey_correction --twin --qubit q0
+</code></pre>
+<pre><code class="language-text">resonator_spectroscopy: q0
+  q0: A = 1.001127e-2, Qe = 1.990659e4, …, frequency = 6.500077e9, …
+qubit_01_spectroscopy: q0
+  q0: amplitude = 2.000000e-3, frequency = 4.800004e9
+rabi_oscillations: q0
+  q0: amp180 = 4.754757e-1, amplitude = 4.780091e-3, …
+ramsey_correction: q0
+  q0: frequency = 4.800000e9
+The results are in twin-results
+</code></pre>
+<p>The chip is a folder with these files:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>File</th><th></th></tr>
+</thead>
+<tbody>
+<tr><td><code>device_config.toml</code>, <code>node_config.toml</code></td><td>The <a href="../../tuner/reference/session.html#what-it-is-given">configurations</a> of the session</td></tr>
+<tr><td><code>hardware.json</code></td><td>The <a href="../../control/reference/qblox-compiler.html#hardware-configuration">hardware configuration</a> of qrace-control</td></tr>
+<tr><td><code>spi_config.toml</code></td><td>The <a href="../../tuner/reference/session.html#the-spi-configuration">DAC of each coupler</a>, with <code>--coupler</code></td></tr>
+<tr><td><code>chip.toml</code>, <code>wiring.toml</code></td><td>The <a href="../../control/reference/twin.html">twin</a>, with <code>--twin</code></td></tr>
+</tbody>
+</table>
+</div>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Option</th><th>Default</th><th></th></tr>
+</thead>
+<tbody>
+<tr><td><code>--cluster &lt;NAME=ADDRESS&gt;</code></td><td></td><td>The address of a cluster of <code>hardware.json</code>. Once for each. Needed without <code>--twin</code></td></tr>
+<tr><td><code>--twin</code></td><td></td><td>Calibrates a digital twin of the chip in place of the instruments</td></tr>
+<tr><td><code>--qubit &lt;NAME&gt;</code></td><td>all</td><td>A qubit to calibrate. Once for each</td></tr>
+<tr><td><code>--coupler &lt;NAME&gt;</code></td><td>none</td><td>A coupler to calibrate, with its two qubits. Once for each</td></tr>
+<tr><td><code>--spi-port &lt;PORT&gt;</code></td><td></td><td>The serial port of the SPI rack that biases the couplers. Needed with <code>--coupler</code>, but for a twin</td></tr>
+<tr><td><code>--output &lt;FOLDER&gt;</code></td><td><code>results</code>, or <code>twin-results</code> with <code>--twin</code></td><td>Where the <a href="../../tuner/reference/session.html#a-runs-folder">results</a> are written</td></tr>
+<tr><td><code>--resume</code></td><td></td><td>Goes on from the results in the output folder. What is calibrated is not run again</td></tr>
+</tbody>
+</table>
+</div>
+<p>Ctrl+C stops it before its next node, and <code>--resume</code> goes on from there. A node that sweeps a coupler’s current stops
+before its next one, puts the current back and runs again from its start. A coupler that was ramping to a new parking
+current stays where it is until <code>--resume</code>. So does every coupler after a second Ctrl+C, which ends the command at once.
+When the command ends by itself, each coupler stays biased at its parking current.</p>
+<p>It ends with status 1 if a qubit or a coupler is not calibrated for the node. Keep the results of a twin and those of the
+chip in two folders: going on from a twin’s results sets the chip’s couplers to the currents found on the twin.</p>
 <h2 id="help"><a class="header" href="#help">Help</a></h2>
 <p><code>qrace help run</code>, or <code>qrace run --help</code>, prints the options of a command with an example.</p>
 <p><code>qrace completions bash</code> prints a script that completes the commands as you type them. There is one for <code>zsh</code> and

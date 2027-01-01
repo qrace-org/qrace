@@ -39,7 +39,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ad9f6f38.js";
+            window.path_to_searchindex_js = "searchindex-eca08a25.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-56ae02a3.js"></script>
@@ -322,11 +322,11 @@ twin of the instruments and the chip as <code>qrace.twin</code>.
 </thead>
 <tbody>
 <tr><td>Rust</td><td><code>cargo add qrace</code></td><td>Features of the same crate: <code>cargo add qrace --features control,twin,tuner</code></td></tr>
-<tr><td>Java</td><td><code>implementation("io.github.qrace-org:qrace:2027.1.2")</code> in Gradle, from Maven Central</td><td><code>…:qrace-control:…</code> and <code>…:qrace-tuner:…</code></td></tr>
+<tr><td>Java</td><td><code>implementation("io.github.qrace-org:qrace:2027.1.3")</code> in Gradle, from Maven Central</td><td><code>…:qrace-control:…</code> and <code>…:qrace-tuner:…</code></td></tr>
 <tr><td>C#</td><td><code>dotnet add package Qrace</code></td><td><code>Qrace.Control</code> and <code>Qrace.Tuner</code></td></tr>
 <tr><td>Ruby</td><td><code>gem install qrace</code></td><td><code>qrace-control</code> and <code>qrace-tuner</code></td></tr>
 <tr><td>Dart</td><td><code>dart pub add qrace</code></td><td><code>qrace_control</code> and <code>qrace_tuner</code></td></tr>
-<tr><td>Go</td><td><code>go get github.com/qrace-org/qrace-go@v0.2701.2</code>, which is <a href="#go">Go’s form of 2027.1.2</a></td><td>In the same module</td></tr>
+<tr><td>Go</td><td><code>go get github.com/qrace-org/qrace-go@v0.2701.3</code>, which is <a href="#go">Go’s form of 2027.1.3</a></td><td>In the same module</td></tr>
 <tr><td>Swift</td><td><a href="#swift">A <code>Package.swift</code></a> that names <a href="https://github.com/qrace-org/qrace-swift">qrace-swift</a></td><td>In the same package</td></tr>
 </tbody>
 </table>
@@ -341,7 +341,7 @@ need:</p>
 <tbody>
 <tr><td>JavaScript and TypeScript</td><td><code>qrace-&lt;version&gt;.tgz</code>, <code>qrace-control-….tgz</code>, <code>qrace-tuner-….tgz</code></td><td><code>npm install ./&lt;file&gt;</code></td></tr>
 <tr><td>C and C++</td><td><code>qrace-&lt;version&gt;-&lt;system&gt;.tar.gz</code>, <code>qrace-control-…</code>, <code>qrace-tuner-…</code></td><td><code>PKG_CONFIG_PATH</code>, set to its <code>lib/pkgconfig</code>; or <code>CMAKE_PREFIX_PATH</code>, set to its folder (not for <code>tuner</code>)</td></tr>
-<tr><td>R (Linux only)</td><td><code>qrace_&lt;version&gt;.tar.gz</code>, <code>qrace.control_…</code>, <code>qrace.tuner_…</code></td><td><code>install.packages("&lt;file&gt;", repos = NULL)</code></td></tr>
+<tr><td>R</td><td><code>qrace_&lt;version&gt;.tar.gz</code>, <code>qrace.control_…</code>, <code>qrace.tuner_…</code></td><td><code>install.packages("&lt;file&gt;", repos = NULL)</code></td></tr>
 </tbody>
 </table>
 </div>
@@ -355,7 +355,7 @@ import PackageDescription
 let package = Package(
     name: "program",
     platforms: [.macOS(.v14)],
-    dependencies: [.package(url: "https://github.com/qrace-org/qrace-swift", exact: "2027.1.2")],
+    dependencies: [.package(url: "https://github.com/qrace-org/qrace-swift", exact: "2027.1.3")],
     targets: [
         .executableTarget(
             name: "program",
@@ -790,7 +790,7 @@ that language does: exceptions in Java, promises in JavaScript, errors as values
 <tr><td>Go</td><td>1.24</td><td><a href="#go">Reference</a></td><td><a href="#go-1">Reference</a></td><td><a href="#python-and-go">Reference</a></td></tr>
 <tr><td>R</td><td>4.3</td><td><a href="#r">Reference</a></td><td><a href="#r-1">Reference</a></td><td><a href="#r-3">Reference</a></td></tr>
 <tr><td>Swift</td><td>6.2</td><td><a href="#swift-1">Reference</a></td><td><a href="#swift-2">Reference</a></td><td><a href="#swift-4">Reference</a></td></tr>
-<tr><td>Dart</td><td>3.8</td><td><a href="#dart">Reference</a></td><td><a href="#dart-1">Reference</a></td><td><a href="#dart-3">Reference</a></td></tr>
+<tr><td>Dart</td><td>3.10</td><td><a href="#dart">Reference</a></td><td><a href="#dart-1">Reference</a></td><td><a href="#dart-3">Reference</a></td></tr>
 <tr><td>Ruby</td><td>3.2</td><td><a href="#ruby">Reference</a></td><td><a href="#ruby-1">Reference</a></td><td><a href="#ruby-3">Reference</a></td></tr>
 <tr><td>C</td><td>C99</td><td><a href="#c-abi">Reference</a></td><td><a href="#c-abi-2">Reference</a></td><td><a href="#c-abi-4">Reference</a></td></tr>
 </tbody>
@@ -810,6 +810,7 @@ that language does: exceptions in Java, promises in JavaScript, errors as values
 <li>Draw a circuit as SVG</li>
 <li>Draw a circuit as LaTeX</li>
 <li>Draw counts as a histogram</li>
+<li>Compare several runs in one histogram</li>
 <li>Simulate a circuit, with the same counts for the same seed</li>
 <li>Simulate noise on chosen gates and qubits</li>
 <li>Compute a circuit’s state</li>
@@ -844,6 +845,7 @@ that language does: exceptions in Java, promises in JavaScript, errors as values
 <li>Upload a sequence to one sequencer and run it</li>
 <li>Change a sequencer’s settings</li>
 <li>Set currents and voltages on an SPI rack</li>
+<li>Set the current of a coupler by its name, from a file that says its DAC, its ramp and its limit</li>
 <li>Start a digital twin of the instruments and the chip</li>
 </ul>
 <h2 id="qrace-tuner-calibration"><a class="header" href="#qrace-tuner-calibration">qrace-tuner: calibration</a></h2>
@@ -988,7 +990,8 @@ shows it; a controlled <code>U</code> does, and <code>cu</code> is Qiskit’s.</
 its hardware qubits first. Registers are added by <code>add_quantum_register</code> and <code>add_classical_register</code> in
 Rust, which has one function a name.</li>
 <li><strong>A kind of drawing is a function</strong>: <code>draw</code> for text, <code>draw_svg</code> for SVG, <code>draw_latex</code> for LaTeX and
-<code>draw_histogram_svg</code> for counts, where Qiskit’s <code>draw</code> takes an <code>output</code> and its histogram is <code>plot_histogram</code>. In
+<code>draw_histogram_svg</code> for counts, where Qiskit’s <code>draw</code> takes an <code>output</code> and its histogram is <code>plot_histogram</code>, which
+takes several runs too: those have <code>draw_histogram_of_runs_svg</code>, with a name for each. In
 JavaScript <code>draw</code> takes an <code>output</code> too: <code>'text'</code>, <code>'svg'</code> or <code>'latex'</code>. In C# they are the methods <code>Draw</code>,
 <code>DrawSvg</code> and <code>DrawLatex</code> of a circuit, and in Java <code>draw</code>, <code>drawSvg</code> and <code>drawLatex</code>. In C++ they
 are methods named as in Rust, in Swift <code>draw</code>, <code>drawSVG</code> and <code>drawLaTeX</code>, in Dart as in Java, and in Go <code>Draw</code>,
@@ -3633,8 +3636,7 @@ A register is read as a number whose lowest bit is its first: <code>c == 2</code
 out. A qubit is measured into them only in a run: see <a href="#what-depends-on-a-measurement">below</a>.</li>
 <li>An index below zero counts from the end, also in a range: <code>q[-1]</code> is the last qubit and <code>q[0:-2]</code> all but it.</li>
 <li>An alias is another name for qubits or bits: <code>let ends = q[{0, 2}];</code>, or several joined, <code>let all = q ++ a;</code>.
-It has each of them once. One of bits a block declares changes those bits. It cannot join them with bits
-declared outside every block.</li>
+It has each of them once, and what is given to it, or measured into it, is given to them.</li>
 <li><code>get_registers</code> reads the declarations alone, and so works on a program that <code>evaluate</code> refuses.</li>
 </ul>
 <h2 id="what-is-done-to-get-there"><a class="header" href="#what-is-done-to-get-there">What is done to get there</a></h2>
@@ -3643,7 +3645,8 @@ declared outside every block.</li>
 among its numbers: <code>[0:2]</code> is 0, 1 and 2.</li>
 <li><strong>Conditions are decided</strong>: an <code>if</code>, a <code>while</code> and a <code>switch</code> on constants, variables and bits the program
 gave a value.</li>
-<li><strong>A <code>box</code> is the statements in it.</strong> Its duration, as in <code>box[100us] { x q; }</code>, is not kept.</li>
+<li><strong>A <code>box</code> is the statements in it.</strong> Its duration, as in <code>box[100us] { x q; }</code>, is not kept, nor is that of a gate,
+<code>x[40ns] q;</code>: they say how long it is played, and not what it does.</li>
 <li><strong>Values are worked out</strong>: <code>int</code>, <code>uint</code>, <code>float</code>, <code>angle</code>, <code>complex</code> and <code>bool</code>, their operators, casts, <code>pi</code>, <code>tau</code>,
 <code>euler</code>, and the functions <code>sin</code>, <code>cos</code>, <code>tan</code>, <code>arcsin</code>, <code>arccos</code>, <code>arctan</code>, <code>exp</code>, <code>log</code>, <code>sqrt</code>, <code>floor</code>,
 <code>ceiling</code>, <code>mod</code>, <code>pow</code>, <code>real</code> and <code>imag</code>. A <code>complex</code> has <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, <code>**</code>, <code>exp</code> and <code>sqrt</code>. Two
@@ -3793,8 +3796,7 @@ qubit was, <code>reset</code> and <code>delay</code>. A barrier and a bit the pr
 them named as another is refused. The gates of <code>stdgates.inc</code> are not among them: a variable may be named <code>x</code>.</p>
 <p>Not evaluated yet, and listed in <a href="#roadmap">the roadmap</a>:</p>
 <ul>
-<li>An alias (<code>let</code>) that joins bits a block declares with bits declared outside every block.</li>
-<li>A duration in <code>dt</code>, a <code>stretch</code>, <code>durationof</code>, and a gate with a duration.</li>
+<li>A duration in <code>dt</code>, a <code>stretch</code> and <code>durationof</code>, but for that of a gate or a <code>box</code>.</li>
 </ul>
 <p>An <code>extern</code> is refused as <code>Unsupported</code>: a program says how it is called, and not what it does.</p>
 <p>An <code>include</code> of a file other than <code>stdgates.inc</code> is refused here, since a syntax tree does not say where its
@@ -4747,7 +4749,7 @@ let svg = draw_svg(&amp;circuit, &amp;SvgOptions::default())?;
 <line x1="45.2" y1="123.5" x2="233.2" y2="123.5" stroke="#666666" stroke-width="1" />
 <line x1="54.2" y1="128" x2="60.2" y2="116" stroke="#666666" stroke-width="1" />
 <text x="57.2" y="113.85" font-size="11" fill="#666666" text-anchor="middle">2</text>
-<rect x="73.2" y="20" width="28" height="28" rx="3" fill="#cce3fd" stroke="#257de0" stroke-width="1" />
+<rect x="73.2" y="20" width="28" height="28" rx="3" fill="#f6d3df" stroke="#821744" stroke-width="1" />
 <text x="87.2" y="38.9" font-size="14" fill="#191919" text-anchor="middle">H</text>
 <line x1="127.2" y1="34" x2="127.2" y2="78" stroke="#257de0" stroke-width="1.5" />
 <circle cx="127.2" cy="34" r="4" fill="#257de0" stroke="#257de0" stroke-width="1.5" />
@@ -4787,13 +4789,27 @@ let svg = draw_svg(&amp;circuit, &amp;SvgOptions::default())?;
 <tr><td>A grey box with a dial</td><td>A measurement. The double line goes down to the register and ends in an arrow, and the number under it is the bit</td></tr>
 <tr><td>A grey box, <code>|0⟩</code></td><td>A reset</td></tr>
 <tr><td>A dashed line down the qubits</td><td>A barrier</td></tr>
-<tr><td>A box, <code>Delay(100ns)</code></td><td>A delay, on each qubit it is on</td></tr>
+<tr><td>A grey box, <code>Delay(100ns)</code></td><td>A delay, on each qubit it is on</td></tr>
 <tr><td>Grey boxes, <code>If c[0]</code>, <code>Else</code> and <code>End</code></td><td>An <code>if</code> on what is measured. A dot is on each register it reads</td></tr>
 <tr><td><code>global phase: π/4</code></td><td>A phase of the whole circuit, above the drawing</td></tr>
 </tbody>
 </table>
 </div>
 <p>Angles, conditions, and gates under modifiers, are written as in the text drawing.</p>
+<p>The colour of a gate says its kind, which its label says too:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Colour</th><th>Gates</th></tr>
+</thead>
+<tbody>
+<tr><td>Red</td><td><code>h</code></td></tr>
+<tr><td>Blue</td><td><code>x</code>, <code>y</code>, <code>z</code>, <code>id</code>, and a swap</td></tr>
+<tr><td>Green</td><td>Turns about the z axis: <code>s</code>, <code>sdg</code>, <code>t</code>, <code>tdg</code>, <code>p</code>, <code>rz</code></td></tr>
+<tr><td>Orange</td><td>Any other, as <code>sx</code>, <code>rx</code>, <code>ry</code> and <code>U</code></td></tr>
+</tbody>
+</table>
+</div>
 <h3 id="options-1-1"><a class="header" href="#options-1-1">Options</a></h3>
 <div class="table-wrapper">
 <table>
@@ -4802,13 +4818,14 @@ let svg = draw_svg(&amp;circuit, &amp;SvgOptions::default())?;
 </thead>
 <tbody>
 <tr><td><code>fold</code></td><td><code>Some(25)</code></td><td>The most columns of the circuit a row has. <code>None</code> for one row as long as the circuit</td></tr>
+<tr><td><code>width</code></td><td><code>None</code></td><td>The most units a row is wide, before the drawing is scaled. A row has one column at least. <code>None</code> for rows as wide as their columns</td></tr>
 <tr><td><code>scale</code></td><td><code>1.0</code></td><td>How many times its own size the drawing is shown at</td></tr>
 <tr><td><code>theme</code></td><td><code>Theme::Light</code></td><td><code>Theme::Light</code> for dark lines on white, <code>Theme::Dark</code> for light lines on near black</td></tr>
 </tbody>
 </table>
 </div>
-<p>A circuit of more columns than the fold goes on in a row below, as the text drawing goes on below. Each wire of
-a row that goes on ends with <code>»</code>, and each wire of the row that follows starts with <code>«</code>.</p>
+<p>A circuit of more columns than the fold, or wider than the <code>width</code>, goes on in a row below, as the text drawing does. Each
+wire of a row that goes on ends with <code>»</code>, and each wire of the row that follows starts with <code>«</code>.</p>
 <svg xmlns="http://www.w3.org/2000/svg" width="326.8" height="320" viewbox="0 0 326.8 320" font-family="ui-monospace, Menlo, Consolas, DejaVu Sans Mono, monospace">
 <rect width="326.8" height="320" fill="#ffffff" />
 <text x="51.2" y="38.9" font-size="14" fill="#191919" text-anchor="end">q_0</text>
@@ -4817,16 +4834,16 @@ a row that goes on ends with <code>»</code>, and each wire of the row that foll
 <line x1="59.2" y1="78" x2="300.8" y2="78" stroke="#191919" stroke-width="1" />
 <text x="306.4" y="38.9" font-size="14" fill="#666666" text-anchor="start">»</text>
 <text x="306.4" y="82.9" font-size="14" fill="#666666" text-anchor="start">»</text>
-<rect x="87.2" y="20" width="28" height="28" rx="3" fill="#cce3fd" stroke="#257de0" stroke-width="1" />
+<rect x="87.2" y="20" width="28" height="28" rx="3" fill="#f6d3df" stroke="#821744" stroke-width="1" />
 <text x="101.2" y="38.9" font-size="14" fill="#191919" text-anchor="middle">H</text>
 <line x1="141.2" y1="34" x2="141.2" y2="78" stroke="#257de0" stroke-width="1.5" />
 <circle cx="141.2" cy="34" r="4" fill="#257de0" stroke="#257de0" stroke-width="1.5" />
 <circle cx="141.2" cy="78" r="9" fill="#ffffff" stroke="#257de0" stroke-width="1.5" />
 <line x1="132.2" y1="78" x2="150.2" y2="78" stroke="#257de0" stroke-width="1.5" />
 <line x1="141.2" y1="69" x2="141.2" y2="87" stroke="#257de0" stroke-width="1.5" />
-<rect x="167.2" y="64" width="74.8" height="28" rx="3" fill="#cce3fd" stroke="#257de0" stroke-width="1" />
+<rect x="167.2" y="64" width="74.8" height="28" rx="3" fill="#fbe6c6" stroke="#c67a10" stroke-width="1" />
 <text x="204.6" y="82.9" font-size="14" fill="#191919" text-anchor="middle">Rx(0.5)</text>
-<rect x="190.6" y="20" width="28" height="28" rx="3" fill="#cce3fd" stroke="#257de0" stroke-width="1" />
+<rect x="190.6" y="20" width="28" height="28" rx="3" fill="#f6d3df" stroke="#821744" stroke-width="1" />
 <text x="204.6" y="38.9" font-size="14" fill="#191919" text-anchor="middle">H</text>
 <text x="51.2" y="142.9" font-size="14" fill="#191919" text-anchor="end">q_0</text>
 <line x1="59.2" y1="138" x2="300.8" y2="138" stroke="#191919" stroke-width="1" />
@@ -4841,9 +4858,9 @@ a row that goes on ends with <code>»</code>, and each wire of the row that foll
 <circle cx="101.2" cy="182" r="9" fill="#ffffff" stroke="#257de0" stroke-width="1.5" />
 <line x1="92.2" y1="182" x2="110.2" y2="182" stroke="#257de0" stroke-width="1.5" />
 <line x1="101.2" y1="173" x2="101.2" y2="191" stroke="#257de0" stroke-width="1.5" />
-<rect x="127.2" y="168" width="74.8" height="28" rx="3" fill="#cce3fd" stroke="#257de0" stroke-width="1" />
+<rect x="127.2" y="168" width="74.8" height="28" rx="3" fill="#fbe6c6" stroke="#c67a10" stroke-width="1" />
 <text x="164.6" y="186.9" font-size="14" fill="#191919" text-anchor="middle">Rx(0.5)</text>
-<rect x="150.6" y="124" width="28" height="28" rx="3" fill="#cce3fd" stroke="#257de0" stroke-width="1" />
+<rect x="150.6" y="124" width="28" height="28" rx="3" fill="#f6d3df" stroke="#821744" stroke-width="1" />
 <text x="164.6" y="142.9" font-size="14" fill="#191919" text-anchor="middle">H</text>
 <line x1="228" y1="138" x2="228" y2="182" stroke="#257de0" stroke-width="1.5" />
 <circle cx="228" cy="138" r="4" fill="#257de0" stroke="#257de0" stroke-width="1.5" />
@@ -4856,16 +4873,16 @@ a row that goes on ends with <code>»</code>, and each wire of the row that foll
 <line x1="59.2" y1="286" x2="300.8" y2="286" stroke="#191919" stroke-width="1" />
 <text x="12" y="246.9" font-size="14" fill="#666666" text-anchor="start">«</text>
 <text x="12" y="290.9" font-size="14" fill="#666666" text-anchor="start">«</text>
-<rect x="87.2" y="272" width="74.8" height="28" rx="3" fill="#cce3fd" stroke="#257de0" stroke-width="1" />
+<rect x="87.2" y="272" width="74.8" height="28" rx="3" fill="#fbe6c6" stroke="#c67a10" stroke-width="1" />
 <text x="124.6" y="290.9" font-size="14" fill="#191919" text-anchor="middle">Rx(0.5)</text>
-<rect x="110.6" y="228" width="28" height="28" rx="3" fill="#cce3fd" stroke="#257de0" stroke-width="1" />
+<rect x="110.6" y="228" width="28" height="28" rx="3" fill="#f6d3df" stroke="#821744" stroke-width="1" />
 <text x="124.6" y="246.9" font-size="14" fill="#191919" text-anchor="middle">H</text>
 <line x1="188" y1="242" x2="188" y2="286" stroke="#257de0" stroke-width="1.5" />
 <circle cx="188" cy="242" r="4" fill="#257de0" stroke="#257de0" stroke-width="1.5" />
 <circle cx="188" cy="286" r="9" fill="#ffffff" stroke="#257de0" stroke-width="1.5" />
 <line x1="179" y1="286" x2="197" y2="286" stroke="#257de0" stroke-width="1.5" />
 <line x1="188" y1="277" x2="188" y2="295" stroke="#257de0" stroke-width="1.5" />
-<rect x="214" y="272" width="74.8" height="28" rx="3" fill="#cce3fd" stroke="#257de0" stroke-width="1" />
+<rect x="214" y="272" width="74.8" height="28" rx="3" fill="#fbe6c6" stroke="#c67a10" stroke-width="1" />
 <text x="251.4" y="290.9" font-size="14" fill="#191919" text-anchor="middle">Rx(0.5)</text>
 </svg>
 <p><code>scale</code> changes the <code>width</code> and the <code>height</code> of the drawing only. Its <code>viewBox</code> and all that is in it stay as
@@ -4996,9 +5013,58 @@ with its axis and no bar.</p>
 <tbody>
 <tr><td><code>scale</code></td><td><code>1.0</code></td><td>How many times its own size the chart is shown at</td></tr>
 <tr><td><code>theme</code></td><td><code>Theme::Light</code></td><td><code>Theme::Light</code> for a white chart, <code>Theme::Dark</code> for one of near black</td></tr>
+<tr><td><code>should_show_probabilities</code></td><td><code>false</code></td><td>Whether a bar is as high as the part of the shots that had its key, and not as their count</td></tr>
 </tbody>
 </table>
 </div>
+<h3 id="several-runs"><a class="header" href="#several-runs">Several runs</a></h3>
+<p><code>draw_histogram_of_runs_svg</code> draws 1 to 4 runs in one chart, to compare them. Each key has a bar of each run, in the
+colour that the name of the run has above the chart. Runs of different numbers of shots compare by their probabilities:</p>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use qrace::{HistogramOptions, draw_histogram_of_runs_svg};
+
+let mut options = HistogramOptions::default();
+options.should_show_probabilities = true;
+let svg = draw_histogram_of_runs_svg(&amp;[("ideal", &amp;ideal.counts), ("noisy", &amp;noisy.counts)], &amp;options)?;
+<span class="boring">}</span></code></pre>
+<svg xmlns="http://www.w3.org/2000/svg" width="449.8" height="281" viewbox="0 0 449.8 281" font-family="ui-monospace, Menlo, Consolas, DejaVu Sans Mono, monospace">
+<rect width="449.8" height="281" fill="#ffffff" />
+<path d="M 12 22.5 L 12 16.5 Q 12 12.5 16 12.5 L 18 12.5 Q 22 12.5 22 16.5 L 22 22.5 Z" fill="#257de0" />
+<text x="28" y="21.35" font-size="11" fill="#191919" text-anchor="start">ideal</text>
+<path d="M 77 22.5 L 77 16.5 Q 77 12.5 81 12.5 L 83 12.5 Q 87 12.5 87 16.5 L 87 22.5 Z" fill="#c67a10" />
+<text x="93" y="21.35" font-size="11" fill="#191919" text-anchor="start">noisy</text>
+<line x1="37.8" y1="252" x2="437.8" y2="252" stroke="#c2c2c2" stroke-width="1" />
+<text x="31.8" y="255.85" font-size="11" fill="#666666" text-anchor="end">0</text>
+<line x1="37.8" y1="212.94" x2="437.8" y2="212.94" stroke="#e7e7e7" stroke-width="1" />
+<text x="31.8" y="216.79" font-size="11" fill="#666666" text-anchor="end">0.1</text>
+<line x1="37.8" y1="173.88" x2="437.8" y2="173.88" stroke="#e7e7e7" stroke-width="1" />
+<text x="31.8" y="177.72" font-size="11" fill="#666666" text-anchor="end">0.2</text>
+<line x1="37.8" y1="134.81" x2="437.8" y2="134.81" stroke="#e7e7e7" stroke-width="1" />
+<text x="31.8" y="138.66" font-size="11" fill="#666666" text-anchor="end">0.3</text>
+<line x1="37.8" y1="95.75" x2="437.8" y2="95.75" stroke="#e7e7e7" stroke-width="1" />
+<text x="31.8" y="99.6" font-size="11" fill="#666666" text-anchor="end">0.4</text>
+<line x1="37.8" y1="56.69" x2="437.8" y2="56.69" stroke="#e7e7e7" stroke-width="1" />
+<text x="31.8" y="60.54" font-size="11" fill="#666666" text-anchor="end">0.5</text>
+<path d="M 56.8 252 L 56.8 56 Q 56.8 52 60.8 52 L 76.8 52 Q 80.8 52 80.8 56 L 80.8 252 Z" fill="#257de0"><title>ideal, 00: 0.512</title></path>
+<path d="M 356.8 252 L 356.8 65.38 Q 356.8 61.38 360.8 61.38 L 376.8 61.38 Q 380.8 61.38 380.8 65.38 L 380.8 252 Z" fill="#257de0"><title>ideal, 11: 0.488</title></path>
+<path d="M 94.8 252 L 94.8 75.53 Q 94.8 71.53 98.8 71.53 L 114.8 71.53 Q 118.8 71.53 118.8 75.53 L 118.8 252 Z" fill="#c67a10"><title>noisy, 00: 0.462</title></path>
+<path d="M 194.8 252 L 194.8 245.06 Q 194.8 241.06 198.8 241.06 L 214.8 241.06 Q 218.8 241.06 218.8 245.06 L 218.8 252 Z" fill="#c67a10"><title>noisy, 01: 0.028</title></path>
+<path d="M 294.8 252 L 294.8 241.16 Q 294.8 237.16 298.8 237.16 L 314.8 237.16 Q 318.8 237.16 318.8 241.16 L 318.8 252 Z" fill="#c67a10"><title>noisy, 10: 0.038</title></path>
+<path d="M 394.8 252 L 394.8 71.63 Q 394.8 67.63 398.8 67.63 L 414.8 67.63 Q 418.8 67.63 418.8 71.63 L 418.8 252 Z" fill="#c67a10"><title>noisy, 11: 0.472</title></path>
+<text x="68.8" y="44.35" font-size="11" fill="#191919" text-anchor="middle">0.512</text>
+<text x="168.8" y="244.35" font-size="11" fill="#191919" text-anchor="middle">0.000</text>
+<text x="268.8" y="244.35" font-size="11" fill="#191919" text-anchor="middle">0.000</text>
+<text x="368.8" y="53.73" font-size="11" fill="#191919" text-anchor="middle">0.488</text>
+<text x="106.8" y="63.88" font-size="11" fill="#191919" text-anchor="middle">0.462</text>
+<text x="206.8" y="233.41" font-size="11" fill="#191919" text-anchor="middle">0.028</text>
+<text x="306.8" y="229.51" font-size="11" fill="#191919" text-anchor="middle">0.038</text>
+<text x="406.8" y="59.98" font-size="11" fill="#191919" text-anchor="middle">0.472</text>
+<text x="87.8" y="267.35" font-size="11" fill="#666666" text-anchor="middle">00</text>
+<text x="187.8" y="267.35" font-size="11" fill="#666666" text-anchor="middle">01</text>
+<text x="287.8" y="267.35" font-size="11" fill="#666666" text-anchor="middle">10</text>
+<text x="387.8" y="267.35" font-size="11" fill="#666666" text-anchor="middle">11</text>
+</svg>
 <h3 id="many-keys"><a class="header" href="#many-keys">Many keys</a></h3>
 <p>A chart of many keys is wider, and none of its keys is left out. Each bar of a few has 48 units of room. More
 bars have less each, down to 16, and beyond 30 bars the chart is 16 units wider for each: 64 keys are 1,024
@@ -5156,17 +5222,17 @@ high a bar is.</p>
 <li>A register of bits is always drawn as one line.</li>
 <li>A gate the program defines is drawn as the gates it is made of.</li>
 <li>A barrier on qubits that are not neighbours leaves the qubits between them free.</li>
-<li>The SVG drawing has one colour for every gate, writes a name as <code>q_0</code> and not with its number set low, and
-draws <code>cz</code> as a <code>Z</code> with a control.</li>
-<li>A histogram has counts and not probabilities, of one run, and is as wide as its keys need.</li>
+<li>The SVG drawing has a colour for each kind of gate and not for each gate, writes a name as <code>q_0</code> and not with its
+number set low, and draws <code>cz</code> as a <code>Z</code> with a control.</li>
+<li>A histogram is as wide as its keys need, and has the values in the order of their bits.</li>
 </ul>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="the-qrace-command"><a class="header" href="#the-qrace-command">The qrace command</a></h1>
-<p><code>qrace</code> draws, runs, fits to a device and formats an OpenQASM 3 program from a terminal.</p>
+<p><code>qrace</code> draws, runs, fits to a device and formats an OpenQASM 3 program from a terminal, and calibrates a chip.</p>
 <p>The <a href="#python-1">Python wheel</a> installs it, and so does Rust:</p>
 <pre><code class="language-bash">cargo install --path crates/interface/cli
 </code></pre>
-<p>Each command takes the file of a program, or <code>-</code> to read what is piped in:</p>
+<p>Each command but <code>qrace tuner</code> takes the file of a program, or <code>-</code> to read what is piped in:</p>
 <pre><code class="language-bash">cat examples/bell.qasm | qrace draw -
 </code></pre>
 <p>An OpenQASM 2 program is read as <a href="#openqasm-2">the OpenQASM 3 it is converted to</a>, so <code>qrace fmt</code>
@@ -5295,6 +5361,57 @@ where it has any between two statements.</p>
 </div>
 <p>Several files may be given. If one has a mistake, none is written, and each that has one is named. An OpenQASM 2 program is written back as OpenQASM 3.
 Lines end as on Linux and macOS, also where they ended as on Windows.</p>
+<h2 id="qrace-tuner"><a class="header" href="#qrace-tuner">qrace tuner</a></h2>
+<p>Calibrates a chip with <a href="#session">qrace-tuner</a>: runs a node and the nodes it
+depends on, and prints each as it starts and what it found as it ends, in SI units.</p>
+<pre><code class="language-bash">qrace tuner examples/twin ramsey_correction --twin --qubit q0
+</code></pre>
+<pre><code class="language-text">resonator_spectroscopy: q0
+  q0: A = 1.001127e-2, Qe = 1.990659e4, …, frequency = 6.500077e9, …
+qubit_01_spectroscopy: q0
+  q0: amplitude = 2.000000e-3, frequency = 4.800004e9
+rabi_oscillations: q0
+  q0: amp180 = 4.754757e-1, amplitude = 4.780091e-3, …
+ramsey_correction: q0
+  q0: frequency = 4.800000e9
+The results are in twin-results
+</code></pre>
+<p>The chip is a folder with these files:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>File</th><th></th></tr>
+</thead>
+<tbody>
+<tr><td><code>device_config.toml</code>, <code>node_config.toml</code></td><td>The <a href="#what-it-is-given">configurations</a> of the session</td></tr>
+<tr><td><code>hardware.json</code></td><td>The <a href="#hardware-configuration">hardware configuration</a> of qrace-control</td></tr>
+<tr><td><code>spi_config.toml</code></td><td>The <a href="#the-spi-configuration">DAC of each coupler</a>, with <code>--coupler</code></td></tr>
+<tr><td><code>chip.toml</code>, <code>wiring.toml</code></td><td>The <a href="#twin">twin</a>, with <code>--twin</code></td></tr>
+</tbody>
+</table>
+</div>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Option</th><th>Default</th><th></th></tr>
+</thead>
+<tbody>
+<tr><td><code>--cluster &lt;NAME=ADDRESS&gt;</code></td><td></td><td>The address of a cluster of <code>hardware.json</code>. Once for each. Needed without <code>--twin</code></td></tr>
+<tr><td><code>--twin</code></td><td></td><td>Calibrates a digital twin of the chip in place of the instruments</td></tr>
+<tr><td><code>--qubit &lt;NAME&gt;</code></td><td>all</td><td>A qubit to calibrate. Once for each</td></tr>
+<tr><td><code>--coupler &lt;NAME&gt;</code></td><td>none</td><td>A coupler to calibrate, with its two qubits. Once for each</td></tr>
+<tr><td><code>--spi-port &lt;PORT&gt;</code></td><td></td><td>The serial port of the SPI rack that biases the couplers. Needed with <code>--coupler</code>, but for a twin</td></tr>
+<tr><td><code>--output &lt;FOLDER&gt;</code></td><td><code>results</code>, or <code>twin-results</code> with <code>--twin</code></td><td>Where the <a href="#a-runs-folder">results</a> are written</td></tr>
+<tr><td><code>--resume</code></td><td></td><td>Goes on from the results in the output folder. What is calibrated is not run again</td></tr>
+</tbody>
+</table>
+</div>
+<p>Ctrl+C stops it before its next node, and <code>--resume</code> goes on from there. A node that sweeps a coupler’s current stops
+before its next one, puts the current back and runs again from its start. A coupler that was ramping to a new parking
+current stays where it is until <code>--resume</code>. So does every coupler after a second Ctrl+C, which ends the command at once.
+When the command ends by itself, each coupler stays biased at its parking current.</p>
+<p>It ends with status 1 if a qubit or a coupler is not calibrated for the node. Keep the results of a twin and those of the
+chip in two folders: going on from a twin’s results sets the chip’s couplers to the currents found on the twin.</p>
 <h2 id="help"><a class="header" href="#help">Help</a></h2>
 <p><code>qrace help run</code>, or <code>qrace run --help</code>, prints the options of a command with an example.</p>
 <p><code>qrace completions bash</code> prints a script that completes the commands as you type them. There is one for <code>zsh</code> and
@@ -5476,6 +5593,7 @@ may then be half changed: free it, and use it for nothing else.</li>
 <tr><td><code>qrace_draw_svg(circuit, options, &amp;svg)</code></td><td>The circuit <a href="#drawing">drawn as SVG</a> for a page: the text of one <code>&lt;svg&gt;</code> element. <code>options</code> may be null.</td></tr>
 <tr><td><code>qrace_svg_options_new(&amp;options)</code>, <code>qrace_svg_options_free(options)</code></td><td>The options of an SVG drawing: rows of at most 25 columns, in its own size, for a light page.</td></tr>
 <tr><td><code>qrace_svg_options_set_fold(options, fold)</code></td><td>The most columns of the circuit a row has, or -1 for one row.</td></tr>
+<tr><td><code>qrace_svg_options_set_width(options, width)</code></td><td>The most units a row is wide, above 0: a longer one goes on in a row below.</td></tr>
 <tr><td><code>qrace_svg_options_set_scale(options, scale)</code>, <code>qrace_svg_options_set_theme(options, theme)</code></td><td>How many times its own size the drawing is shown at, above 0 and at most 1000, and <code>QRACE_THEME_LIGHT</code> or <code>QRACE_THEME_DARK</code>.</td></tr>
 <tr><td><code>qrace_draw_latex(circuit, options, &amp;latex)</code></td><td>The circuit <a href="#as-latex">drawn as LaTeX</a> for a paper: the text of a file that compiles as it is. <code>options</code> may be null.</td></tr>
 <tr><td><code>qrace_latex_options_new(&amp;options)</code>, <code>qrace_latex_options_free(options)</code></td><td>The options of a LaTeX drawing: rows of at most 25 columns.</td></tr>
@@ -5483,6 +5601,9 @@ may then be half changed: free it, and use it for nothing else.</li>
 <tr><td><code>qrace_draw_histogram_svg(counts, options, &amp;svg)</code></td><td>Counts drawn as SVG: a bar for each key, as high as its count. <code>options</code> may be null.</td></tr>
 <tr><td><code>qrace_histogram_options_new(&amp;options)</code>, <code>qrace_histogram_options_free(options)</code></td><td>The options of a histogram: its own size, for a light page.</td></tr>
 <tr><td><code>qrace_histogram_options_set_scale(options, scale)</code>, <code>qrace_histogram_options_set_theme(options, theme)</code></td><td>As those of an SVG drawing.</td></tr>
+<tr><td><code>qrace_histogram_options_set_should_show_probabilities(options, should_show_probabilities)</code></td><td>Whether a bar is as high as its probability, and not as its count.</td></tr>
+<tr><td><code>qrace_draw_histogram_of_runs_svg(runs, options, &amp;svg)</code></td><td>The counts of 1 to 4 runs in one chart, side by side. <code>options</code> may be null.</td></tr>
+<tr><td><code>qrace_histogram_runs_new(&amp;runs)</code>, <code>qrace_histogram_runs_add(runs, name, counts)</code>, <code>qrace_histogram_runs_free(runs)</code></td><td>The runs of one chart, each with its name. The counts are copied.</td></tr>
 <tr><td><code>qrace_simulate(circuit, options, &amp;result)</code></td><td><a href="#simulating">Runs</a> the circuit shot by shot, with the noise of the options if they have any. <code>options</code> may be null.</td></tr>
 <tr><td><code>qrace_simulation_options_new(&amp;options)</code>, <code>qrace_simulation_options_free(options)</code></td><td>The options of a simulation: 1024 shots, a seed of its own for each run, and at most 28 qubits.</td></tr>
 <tr><td><code>qrace_simulation_options_set_shots(options, shots)</code></td><td>How many times the circuit is run.</td></tr>
@@ -5575,7 +5696,7 @@ may then be half changed: free it, and use it for nothing else.</li>
 <tr><td><code>qrace_job_result_get_meas_level(result, &amp;meas_level)</code></td><td>How far the backend worked out what it measured.</td></tr>
 <tr><td><code>qrace_job_result_get_measured_bit_count(result, index, &amp;count)</code>, <code>qrace_job_result_get_points(result, index, measured_bit, &amp;points, &amp;point_count)</code></td><td>The points of each measured bit, at the other levels. They are the result’s.</td></tr>
 <tr><td><code>qrace_job_result_free(result)</code></td><td>Frees the result of a job.</td></tr>
-<tr><td><code>qrace_get_version(&amp;version)</code></td><td>The version of the library that is loaded, as <code>2027.1.2</code>.</td></tr>
+<tr><td><code>qrace_get_version(&amp;version)</code></td><td>The version of the library that is loaded, as <code>2027.1.3</code>.</td></tr>
 <tr><td><code>qrace_format_qasm(qasm, &amp;formatted)</code></td><td>A program written the one way the library writes OpenQASM 3, with its comments.</td></tr>
 <tr><td><code>qrace_convert_qasm2(qasm, &amp;converted)</code></td><td>An OpenQASM 2 program <a href="#openqasm-2">as OpenQASM 3</a>, each statement on the line it was on.</td></tr>
 <tr><td><code>qrace_last_error_message()</code></td><td>The message of the calling thread’s last failure, or an empty text. Never null.</td></tr>
@@ -5667,7 +5788,7 @@ promise is kept. An observable and a target may be closed too.</p>
 <tr><td><code>copy()</code>, <code>depth()</code>, <code>size()</code>, <code>toQasm()</code></td><td></td></tr>
 <tr><td><code>countOps()</code></td><td>A <code>Map</code> of names to numbers</td></tr>
 <tr><td><code>instructions()</code></td><td><a href="#instructions">What the circuit does</a>, each gate, measurement and wait: its <code>name</code>, <code>params</code>, <code>qubits</code> and <code>clbits</code>, and for an <code>if_else</code> a <code>condition</code>, an <code>ifBlock</code> and an <code>elseBlock</code></td></tr>
-<tr><td><code>draw()</code>, <code>draw('text', { fold })</code>, <code>draw('svg', { fold, scale, theme })</code>, <code>draw('latex', { fold })</code></td><td>The circuit as <a href="#drawing">text, SVG or LaTeX</a>. A theme is <code>'light'</code> or <code>'dark'</code>, and a <code>fold</code> of -1 is none</td></tr>
+<tr><td><code>draw()</code>, <code>draw('text', { fold })</code>, <code>draw('svg', { fold, width, scale, theme })</code>, <code>draw('latex', { fold })</code></td><td>The circuit as <a href="#drawing">text, SVG or LaTeX</a>. A theme is <code>'light'</code> or <code>'dark'</code>, and a <code>fold</code> of -1 is none</td></tr>
 </tbody>
 </table>
 </div>
@@ -5700,8 +5821,9 @@ console.log(result.getCounts().get('00'));
 </div>
 <p>Counts are a <code>Map</code>, in the order of their keys. An object would not keep it: JavaScript puts a key such as <code>11</code>
 before <code>00</code>. <code>Object.fromEntries(counts)</code> is an object to write as JSON.</p>
-<p><code>drawHistogramSvg(counts, { scale, theme })</code> draws counts as an SVG chart: those of a simulation, or any <code>Map</code> of
-the same shape.</p>
+<p><code>drawHistogramSvg(counts, { scale, theme, shouldShowProbabilities })</code> draws counts as an <a href="#a-histogram-of-counts">SVG chart</a>:
+those of a simulation, or any <code>Map</code> of the same shape.
+<code>drawHistogramOfRunsSvg(new Map([['ideal', ideal], ['noisy', noisy]]))</code> compares up to 4 runs, with the same options.</p>
 <h2 id="states-and-observables"><a class="header" href="#states-and-observables">States and observables</a></h2>
 <pre><code class="language-js">import { getStatevector, QuantumCircuit, SparsePauliOp } from 'qrace';
 
@@ -5973,7 +6095,7 @@ SDK:</p>
 <tr><td><code>CountOps()</code></td><td>A dictionary of names and numbers</td></tr>
 <tr><td><code>Instructions()</code></td><td><a href="#instructions">What the circuit does</a>, each gate, measurement and wait: its <code>Name</code>, <code>Params</code>, <code>Qubits</code> and <code>Clbits</code>, and for an <code>if_else</code> a <code>Condition</code>, an <code>IfBlock</code> and an <code>ElseBlock</code></td></tr>
 <tr><td><code>Draw()</code>, <code>Draw(new DrawOptions { Fold = 100 })</code></td><td>The circuit as <a href="#drawing">text</a>. A <code>Fold</code> of -1 is none</td></tr>
-<tr><td><code>DrawSvg()</code>, <code>DrawSvg(new SvgOptions { Fold = 20, Scale = 2, Theme = Theme.Dark })</code></td><td>The circuit as SVG</td></tr>
+<tr><td><code>DrawSvg()</code>, <code>DrawSvg(new SvgOptions { Fold = 20, Width = 600, Scale = 2, Theme = Theme.Dark })</code></td><td>The circuit as SVG</td></tr>
 <tr><td><code>DrawLatex()</code>, <code>DrawLatex(new LatexOptions { Fold = 20 })</code></td><td>The circuit as <a href="#as-latex">LaTeX</a>, for a paper</td></tr>
 </tbody>
 </table>
@@ -6022,7 +6144,9 @@ Console.WriteLine(result.GetCounts()["00"]);
 </tbody>
 </table>
 </div>
-<p>Counts are an <code>IReadOnlyDictionary&lt;string, long&gt;</code>, in the order of their keys. <code>Counts.DrawHistogramSvg(counts, options)</code> draws them as an SVG chart: those of a simulation, or any dictionary of the same type.</p>
+<p>Counts are an <code>IReadOnlyDictionary&lt;string, long&gt;</code>, in the order of their keys. <code>Counts.DrawHistogramSvg(counts, options)</code> draws them as an <a href="#a-histogram-of-counts">SVG chart</a>: those of a simulation, or any dictionary of the same type.
+<code>Counts.DrawHistogramOfRunsSvg(runs, options)</code> compares up to 4 runs, each a <code>new NamedCounts("ideal", counts)</code>.
+<code>HistogramOptions</code> has a <code>Scale</code>, a <code>Theme</code> and <code>ShouldShowProbabilities</code>.</p>
 <h3 id="in-a-program-that-does-other-work"><a class="header" href="#in-a-program-that-does-other-work">In a program that does other work</a></h3>
 <p>The methods of <code>Simulator</code>, and <code>Transpiler.Transpile</code>, may take long, and work until they are done. They have no
 <code>Async</code> form, as .NET’s own guidance is for a method that only computes. <code>Task.Run</code> puts one on another thread, so that
@@ -6293,7 +6417,7 @@ public class Bell {
 }
 
 dependencies {
-    implementation("io.github.qrace-org:qrace:2027.1.2")
+    implementation("io.github.qrace-org:qrace:2027.1.3")
 }
 </code></pre>
 <p>Java asks that a program allows its packages to call a library of C, and warns of it from version 24 on, unless it is
@@ -6331,7 +6455,7 @@ import java.util.concurrent.*;
 <tr><td><code>countOps()</code></td><td>A map of names and numbers</td></tr>
 <tr><td><code>instructions()</code></td><td><a href="#instructions">What the circuit does</a>, each gate, measurement and wait: its <code>name</code>, <code>params</code>, <code>qubits</code> and <code>clbits</code>, and for an <code>if_else</code> a <code>condition</code>, an <code>ifBlock</code> and an <code>elseBlock</code></td></tr>
 <tr><td><code>draw()</code>, <code>draw(new DrawOptions().withFold(100))</code></td><td>The circuit as <a href="#drawing">text</a>. A fold of -1 is none</td></tr>
-<tr><td><code>drawSvg()</code>, <code>drawSvg(new SvgOptions().withFold(20).withScale(2).withTheme(Theme.DARK))</code></td><td>The circuit as SVG</td></tr>
+<tr><td><code>drawSvg()</code>, <code>drawSvg(new SvgOptions().withFold(20).withWidth(600).withScale(2).withTheme(Theme.DARK))</code></td><td>The circuit as SVG</td></tr>
 <tr><td><code>drawLatex()</code>, <code>drawLatex(new LatexOptions().withFold(20))</code></td><td>The circuit as <a href="#as-latex">LaTeX</a>, for a paper</td></tr>
 </tbody>
 </table>
@@ -6372,8 +6496,9 @@ import java.util.concurrent.*;
 </div>
 <p>Options are records, which cannot be changed: each of these methods gives new options.</p>
 <p>Counts are a <code>SortedMap&lt;String, Long&gt;</code>, in the order of their keys. A value that was never measured is not in it.
-<code>Counts.drawHistogramSvg(counts, options)</code> draws them as an SVG chart: those of a simulation, or any map of the same
-type.</p>
+<code>Counts.drawHistogramSvg(counts, options)</code> draws them as an <a href="#a-histogram-of-counts">SVG chart</a>: those of a simulation, or
+any map of the same type. <code>Counts.drawHistogramOfRunsSvg(runs, options)</code> compares up to 4 runs, each a
+<code>new NamedCounts("ideal", counts)</code>. <code>HistogramOptions</code> has <code>withScale</code>, <code>withTheme</code> and <code>withShouldShowProbabilities</code>.</p>
 <h3 id="in-a-program-that-does-other-work-1"><a class="header" href="#in-a-program-that-does-other-work-1">In a program that does other work</a></h3>
 <p>The methods of <code>Simulator</code>, and <code>Transpiler.transpile</code>, may take long, and work until they are done. <code>CompletableFuture</code>
 puts one on another thread, so that a window or a server goes on answering:</p>
@@ -6656,7 +6781,7 @@ target_link_libraries(bell PRIVATE qrace::qrace)
 <tr><td><code>count_ops()</code></td><td>A <code>std::map</code> of names and numbers</td></tr>
 <tr><td><code>instructions()</code></td><td><a href="#instructions">What the circuit does</a>, each gate, measurement and wait: its <code>name</code>, <code>params</code>, <code>qubits</code> and <code>clbits</code>, and for an <code>if_else</code> a <code>condition</code>, an <code>if_block</code> and an <code>else_block</code></td></tr>
 <tr><td><code>draw()</code>, <code>draw({100})</code></td><td>The circuit as <a href="#drawing">text</a>, in lines of 100 characters. -1 is one line, however long</td></tr>
-<tr><td><code>draw_svg(options)</code></td><td>The circuit as SVG. <code>SvgOptions</code> has a <code>fold</code>, a <code>scale</code> and a <code>theme</code>, <code>Theme::light</code> or <code>Theme::dark</code></td></tr>
+<tr><td><code>draw_svg(options)</code></td><td>The circuit as SVG. <code>SvgOptions</code> has a <code>fold</code>, a <code>width</code>, a <code>scale</code> and a <code>theme</code>, <code>Theme::light</code> or <code>Theme::dark</code></td></tr>
 <tr><td><code>draw_latex(options)</code></td><td>The circuit as <a href="#as-latex">LaTeX</a>, for a paper. <code>LatexOptions</code> has a <code>fold</code></td></tr>
 </tbody>
 </table>
@@ -6718,8 +6843,10 @@ int main() {
 </tbody>
 </table>
 </div>
-<p><code>Counts</code> is a <code>std::map&lt;std::string, std::int64_t&gt;</code>. <code>draw_histogram_svg(counts, options)</code> draws one as an SVG chart:
-that of a simulation, or any other. <code>HistogramOptions</code> has a <code>scale</code> and a <code>theme</code>.</p>
+<p><code>Counts</code> is a <code>std::map&lt;std::string, std::int64_t&gt;</code>. <code>draw_histogram_svg(counts, options)</code> draws one as an
+<a href="#a-histogram-of-counts">SVG chart</a>: that of a simulation, or any other.
+<code>draw_histogram_of_runs_svg({{"ideal", ideal}, {"noisy", noisy}}, options)</code> compares up to 4 runs. <code>HistogramOptions</code> has a
+<code>scale</code>, a <code>theme</code> and <code>should_show_probabilities</code>.</p>
 <h3 id="in-a-program-that-does-other-work-2"><a class="header" href="#in-a-program-that-does-other-work-2">In a program that does other work</a></h3>
 <p><code>simulate</code>, <code>get_statevector</code>, <code>get_expectation_value</code>, <code>estimate_expectation_value</code>, <code>get_gradient</code> and <code>transpile</code> may
 take long, and work until they are done. <code>std::async</code> puts one on another thread:</p>
@@ -7022,7 +7149,7 @@ later (arm64).</p>
 <tr><td><code>countOps()</code></td><td>A dictionary of names and numbers</td></tr>
 <tr><td><code>instructions()</code></td><td><a href="#instructions">What the circuit does</a>, each gate, measurement and wait: its <code>name</code>, <code>params</code>, <code>qubits</code> and <code>clbits</code>, and for an <code>if_else</code> a <code>condition</code>, an <code>ifBlock</code> and an <code>elseBlock</code></td></tr>
 <tr><td><code>draw()</code>, <code>draw(fold: 100)</code></td><td>The circuit as <a href="#drawing">text</a>. A <code>fold</code> of -1 is none</td></tr>
-<tr><td><code>drawSVG(fold: 20, scale: 2, theme: .dark)</code></td><td>The circuit as SVG. Each may be left out</td></tr>
+<tr><td><code>drawSVG(fold: 20, width: 600, scale: 2, theme: .dark)</code></td><td>The circuit as SVG. Each may be left out</td></tr>
 <tr><td><code>drawLaTeX(fold: 20)</code></td><td>The circuit as <a href="#as-latex">LaTeX</a>, for a paper</td></tr>
 </tbody>
 </table>
@@ -7068,7 +7195,9 @@ print(result.getCounts()["00"]!)
 </table>
 </div>
 <p>Counts are a <code>[String: Int]</code>, which has no order: <code>sorted(by: &lt;)</code> puts them in that of their keys.
-<code>drawHistogramSVG(counts, scale: 2, theme: .dark)</code> draws them as an SVG chart: those of a simulation, or any other.</p>
+<code>drawHistogramSVG(counts, scale: 2, theme: .dark, shouldShowProbabilities: true)</code> draws them as an
+<a href="#a-histogram-of-counts">SVG chart</a>: those of a simulation, or any other. <code>drawHistogramOfRunsSVG(runs)</code> compares up to
+4 runs, each a <code>NamedCounts(name: "ideal", counts: counts)</code>, with the same options.</p>
 <h3 id="in-a-program-that-does-other-work-3"><a class="header" href="#in-a-program-that-does-other-work-3">In a program that does other work</a></h3>
 <p><code>simulate</code>, <code>getStatevector</code>, <code>getExpectationValue</code>, <code>estimateExpectationValue</code>, <code>getGradient</code> and <code>transpile</code> may take
 long. They are <code>async</code>, and work on threads of their own, so that no other task waits for one. As many run at once as
@@ -7343,7 +7472,7 @@ the other components, all of the same version:</p>
 <tr><td><code>copy()</code>, <code>depth()</code>, <code>size()</code>, <code>to_qasm()</code></td><td><code>copy.copy</code> and <code>copy.deepcopy</code> do what <code>copy</code> does. A circuit can be pickled, for another process to have</td></tr>
 <tr><td><code>count_ops()</code></td><td>A dict of names and numbers</td></tr>
 <tr><td><code>instructions()</code></td><td><a href="#instructions">What the circuit does</a>, each gate, measurement and wait: its <code>name</code>, <code>params</code>, <code>qubits</code> and <code>clbits</code>, and for an <code>if_else</code> a <code>condition</code>, an <code>if_block</code> and an <code>else_block</code></td></tr>
-<tr><td><code>draw()</code>, <code>draw("text", fold=100)</code>, <code>draw("svg", fold=25, scale=2, theme="dark")</code>, <code>draw("latex", fold=25)</code></td><td>The circuit as <a href="#drawing">text, SVG or LaTeX</a>. A theme is <code>"light"</code> or <code>"dark"</code>, and a <code>fold</code> of -1 is none. <code>print(circuit)</code> draws it as text</td></tr>
+<tr><td><code>draw()</code>, <code>draw("text", fold=100)</code>, <code>draw("svg", fold=25, width=600, scale=2, theme="dark")</code>, <code>draw("latex", fold=25)</code></td><td>The circuit as <a href="#drawing">text, SVG or LaTeX</a>. A theme is <code>"light"</code> or <code>"dark"</code>, and a <code>fold</code> of -1 is none. <code>print(circuit)</code> draws it as text</td></tr>
 </tbody>
 </table>
 </div>
@@ -7377,8 +7506,9 @@ print(result.get_counts()["00"])
 </tbody>
 </table>
 </div>
-<p>Counts are a dict, in the order of their keys. <code>draw_histogram_svg(counts, scale=1, theme="light")</code> draws them as an SVG
-chart: those of a simulation, or any dict of the same shape.</p>
+<p>Counts are a dict, in the order of their keys. <code>draw_histogram_svg(counts, scale=1, theme="light", should_show_probabilities=False)</code> draws them as an <a href="#a-histogram-of-counts">SVG chart</a>: those of a simulation, or
+any dict of the same shape. <code>draw_histogram_of_runs_svg({"ideal": ideal, "noisy": noisy})</code> compares up to 4 runs, with the
+same options.</p>
 <p><code>simulate</code>, <code>get_statevector</code>, <code>get_expectation_value</code>, <code>estimate_expectation_value</code>, <code>get_gradient</code> and <code>transpile</code> may
 take long. Other threads run meanwhile, and may use the circuit, the observable and the target the call was given: it
 works on the circuit as it was. A call cannot be stopped once it runs: Ctrl-C interrupts the program once the call is
@@ -7607,7 +7737,7 @@ puts circuit.to_qasm
 <tr><td><code>copy</code>, <code>depth</code>, <code>size</code>, <code>to_qasm</code></td><td><code>dup</code> and <code>clone</code> do what <code>copy</code> does</td></tr>
 <tr><td><code>count_ops</code></td><td>A Hash of names and numbers</td></tr>
 <tr><td><code>instructions</code></td><td><a href="#instructions">What the circuit does</a>, each gate, measurement and wait: its <code>name</code>, <code>params</code>, <code>qubits</code> and <code>clbits</code>, and for an <code>if_else</code> a <code>condition</code>, an <code>if_block</code> and an <code>else_block</code></td></tr>
-<tr><td><code>draw</code>, <code>draw(:text, fold: 100)</code>, <code>draw(:svg, fold: 25, scale: 2, theme: :dark)</code>, <code>draw(:latex, fold: 25)</code></td><td>The circuit as <a href="#drawing">text, SVG or LaTeX</a>. A theme is <code>:light</code> or <code>:dark</code>, and a <code>fold</code> of -1 is none. <code>puts circuit</code> draws it as text</td></tr>
+<tr><td><code>draw</code>, <code>draw(:text, fold: 100)</code>, <code>draw(:svg, fold: 25, width: 600, scale: 2, theme: :dark)</code>, <code>draw(:latex, fold: 25)</code></td><td>The circuit as <a href="#drawing">text, SVG or LaTeX</a>. A theme is <code>:light</code> or <code>:dark</code>, and a <code>fold</code> of -1 is none. <code>puts circuit</code> draws it as text</td></tr>
 </tbody>
 </table>
 </div>
@@ -7642,8 +7772,9 @@ puts result.get_counts['00']
 </tbody>
 </table>
 </div>
-<p>Counts are a Hash, in the order of their keys. <code>Qrace.draw_histogram_svg(counts, scale: 1, theme: :light)</code> draws them
-as an SVG chart: those of a simulation, or any Hash of the same shape.</p>
+<p>Counts are a Hash, in the order of their keys. <code>Qrace.draw_histogram_svg(counts, scale: 1, theme: :light, should_show_probabilities: false)</code> draws them as an <a href="#a-histogram-of-counts">SVG chart</a>: those of a simulation,
+or any Hash of the same shape. <code>Qrace.draw_histogram_of_runs_svg({ ideal: ideal, noisy: noisy })</code> compares up to 4 runs,
+with the same options.</p>
 <p><code>simulate</code>, <code>get_statevector</code>, <code>get_expectation_value</code>, <code>estimate_expectation_value</code>, <code>get_gradient</code> and <code>transpile</code> may
 take long. Other threads run meanwhile, and may use the circuit, the observable and the target the call was given: it
 works on the circuit as it was. A call cannot be stopped once it runs. What interrupts a thread, such as Ctrl-C,
@@ -7850,7 +7981,7 @@ Future&lt;void&gt; main() async {
   print(circuit.toQasm());
 }
 </code></pre>
-<p>It needs Dart 3.8 or later, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9 has, or on macOS
+<p>It needs Dart 3.10 or later, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9 has, or on macOS
 (arm64). It has no library for Android, iOS or the web.</p>
 <p>A package can be made from the repository too, for the system it is made on, with Rust:</p>
 <pre><code class="language-bash">tar -xzf "$(bindings/dart/scripts/build-package.sh)" -C ..
@@ -7860,9 +7991,8 @@ Future&lt;void&gt; main() async {
   qrace:
     path: /path/to/qrace
 </code></pre>
-<p>A program that is compiled, by <code>dart compile exe</code>, looks for the library beside itself: copy
-<code>lib/src/native/&lt;system&gt;/libqrace_ffi.so</code>, or <code>.dylib</code> on macOS, there. No Flutter app has been tried with the
-package, which does not have Flutter bundle the library.</p>
+<p><code>dart build cli</code> builds a program into a folder, with the library in it. Flutter puts it into an app for Linux too.
+<code>dart compile exe</code> cannot, and refuses.</p>
 <p>The program above is <code>bindings/dart/example/bell.dart</code>.</p>
 <h2 id="circuits-8"><a class="header" href="#circuits-8">Circuits</a></h2>
 <p><a href="#circuits">Circuits</a> says what each method does. In Dart they are:</p>
@@ -7889,7 +8019,7 @@ package, which does not have Flutter bundle the library.</p>
 <tr><td><code>copy()</code>, <code>depth()</code>, <code>size()</code>, <code>toQasm()</code></td><td></td></tr>
 <tr><td><code>countOps()</code></td><td>A map of names and numbers</td></tr>
 <tr><td><code>instructions()</code></td><td><a href="#instructions">What the circuit does</a>, each gate, measurement and wait: its <code>name</code>, <code>params</code>, <code>qubits</code> and <code>clbits</code>, and for an <code>if_else</code> a <code>condition</code>, an <code>ifBlock</code> and an <code>elseBlock</code></td></tr>
-<tr><td><code>draw(fold: 100)</code>, <code>drawSvg(fold: 25, scale: 2, theme: Theme.dark)</code>, <code>drawLatex(fold: 25)</code></td><td>The circuit as <a href="#drawing">text, SVG or LaTeX</a>. A <code>fold</code> of -1 is none. <code>print(circuit)</code> draws it as text</td></tr>
+<tr><td><code>draw(fold: 100)</code>, <code>drawSvg(fold: 25, width: 600, scale: 2, theme: Theme.dark)</code>, <code>drawLatex(fold: 25)</code></td><td>The circuit as <a href="#drawing">text, SVG or LaTeX</a>. A <code>fold</code> of -1 is none. <code>print(circuit)</code> draws it as text</td></tr>
 </tbody>
 </table>
 </div>
@@ -7924,8 +8054,8 @@ Future&lt;void&gt; main() async {
 </tbody>
 </table>
 </div>
-<p>Counts are a map, in the order of their keys. <code>drawHistogramSvg(counts, scale: 1, theme: Theme.light)</code> draws them as
-an SVG chart: those of a simulation, or any map of the same shape.</p>
+<p>Counts are a map, in the order of their keys. <code>drawHistogramSvg(counts, scale: 1, theme: Theme.light, shouldShowProbabilities: false)</code> draws them as an <a href="#a-histogram-of-counts">SVG chart</a>: those of a simulation, or any map of
+the same shape. <code>drawHistogramOfRunsSvg({'ideal': ideal, 'noisy': noisy})</code> compares up to 4 runs, with the same options.</p>
 <p><code>simulate</code>, <code>getStatevector</code>, <code>getExpectationValue</code>, <code>estimateExpectationValue</code>, <code>getGradient</code> and <code>transpile</code> may take
 long. Each gives a future and runs in an isolate of its own, so that other events go on meanwhile. It works on the
 circuit as it was when it was called, which may be changed or closed before it is done. A call cannot be stopped once it
@@ -8157,8 +8287,9 @@ result$counts
 
 cat(circuit$to_qasm())
 </code></pre>
-<p>It needs R 4.3 or later and a C compiler, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9 has. R
-writes the lines of a drawing as codes, such as <code>&lt;U+2500&gt;</code>, where the locale is not one of UTF-8: <code>LC_ALL=C.UTF-8</code> is.</p>
+<p>It needs R 4.3 or later and a C compiler, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9 has,
+or on macOS 13 or later on Apple silicon. R writes the lines of a drawing as codes, such as <code>&lt;U+2500&gt;</code>, where the locale
+is not one of UTF-8: <code>LC_ALL=C.UTF-8</code> is.</p>
 <p>A package can be made from the repository too, for the system it is made on, with Rust:</p>
 <pre><code class="language-bash">R CMD INSTALL "$(bindings/r/scripts/build-package.sh)"
 </code></pre>
@@ -8189,7 +8320,7 @@ from 1. In R they are:</p>
 <tr><td><code>copy()</code>, <code>depth()</code>, <code>size()</code>, <code>to_qasm()</code></td><td></td></tr>
 <tr><td><code>count_ops()</code></td><td>A vector of numbers, with the names of the operations</td></tr>
 <tr><td><code>instructions()</code></td><td><a href="#instructions">What the circuit does</a>, each gate, measurement and wait: its <code>name</code>, <code>params</code>, <code>qubits</code> and <code>clbits</code>, and for an <code>if_else</code> a <code>condition</code>, an <code>if_block</code> and an <code>else_block</code></td></tr>
-<tr><td><code>draw()</code>, <code>draw("text", fold = 100)</code>, <code>draw("svg", fold = 25, scale = 2, theme = "dark")</code>, <code>draw("latex", fold = 25)</code></td><td>The circuit as <a href="#drawing">text, SVG or LaTeX</a>. A theme is <code>"light"</code> or <code>"dark"</code>, and a <code>fold</code> of -1 is none. <code>print(circuit)</code> draws it as text</td></tr>
+<tr><td><code>draw()</code>, <code>draw("text", fold = 100)</code>, <code>draw("svg", fold = 25, width = 600, scale = 2, theme = "dark")</code>, <code>draw("latex", fold = 25)</code></td><td>The circuit as <a href="#drawing">text, SVG or LaTeX</a>. A theme is <code>"light"</code> or <code>"dark"</code>, and a <code>fold</code> of -1 is none. <code>print(circuit)</code> draws it as text</td></tr>
 </tbody>
 </table>
 </div>
@@ -8229,7 +8360,9 @@ result$counts[["00"]]
 </table>
 </div>
 <p>A seed that is left out is drawn from R’s own random numbers, so <code>set.seed</code> settles it.</p>
-<p>Counts are a vector of numbers with the values as names, as R’s <code>barplot</code> takes. <code>draw_histogram_svg(counts, scale = 1, theme = "light")</code> draws them as an SVG chart: those of a simulation, or a <code>table</code>.</p>
+<p>Counts are a vector of numbers with the values as names, as R’s <code>barplot</code> takes. <code>draw_histogram_svg(counts, scale = 1, theme = "light", should_show_probabilities = FALSE)</code> draws them as an <a href="#a-histogram-of-counts">SVG chart</a>: those of
+a simulation, or a <code>table</code>. <code>draw_histogram_of_runs_svg(list(ideal = ideal, noisy = noisy))</code> compares up to 4 runs, with
+the same options.</p>
 <p>R waits while a call runs, and Ctrl-C stops it only once it is done. <code>parallel::mclapply</code> runs several at once.</p>
 <h2 id="states-and-observables-8"><a class="header" href="#states-and-observables-8">States and observables</a></h2>
 <pre><code class="language-r">library(qrace)
@@ -8450,10 +8583,10 @@ has, or on macOS (arm64).</p>
 <p><code>go get</code> fetches it, with <a href="#go-1">control</a> and
 <a href="#go-3">tuner</a>, which are packages of the same module:</p>
 <pre><code class="language-bash">go mod init program
-go get github.com/qrace-org/qrace-go@v0.2701.2
+go get github.com/qrace-org/qrace-go@v0.2701.3
 </code></pre>
 <p>Go writes qrace’s versions in its own way: <code>v0</code>, then two digits for the year and two for the release in it, then the
-fix. So qrace 2027.1.2 is <code>v0.2701.2</code> there.</p>
+fix. So qrace 2027.1.3 is <code>v0.2701.3</code> there.</p>
 <p>A package of this component alone can be made from the repository, for the system it is made on, with Rust:</p>
 <pre><code class="language-shell">bindings/go/scripts/build-library.sh
 bindings/go/scripts/build-package.sh
@@ -8499,7 +8632,7 @@ as <code>libqrace_ffi_linux_amd64.so</code>. Those of the other packages are in 
 <tr><td><code>CountOps()</code></td><td>A map of names and numbers</td></tr>
 <tr><td><code>Instructions()</code></td><td><a href="#instructions">What the circuit does</a>, each gate, measurement and wait: its <code>Name</code>, <code>Params</code>, <code>Qubits</code> and <code>Clbits</code>, and for an <code>if_else</code> a <code>Condition</code>, an <code>IfBlock</code> and an <code>ElseBlock</code></td></tr>
 <tr><td><code>Draw(nil)</code>, <code>Draw(&amp;DrawOptions{Fold: 100})</code></td><td>The circuit as <a href="#drawing">text</a>. A <code>Fold</code> of -1 is none</td></tr>
-<tr><td><code>DrawSVG(&amp;SVGOptions{Fold: 20, Scale: 2, Theme: ThemeDark})</code></td><td>The circuit as SVG. Each option may be left out</td></tr>
+<tr><td><code>DrawSVG(&amp;SVGOptions{Fold: 20, Width: 600, Scale: 2, Theme: ThemeDark})</code></td><td>The circuit as SVG. Each option may be left out</td></tr>
 <tr><td><code>DrawLaTeX(&amp;LaTeXOptions{Fold: 20})</code></td><td>The circuit as <a href="#as-latex">LaTeX</a>, for a paper</td></tr>
 </tbody>
 </table>
@@ -8607,8 +8740,10 @@ func main() {
 </table>
 </div>
 <p>Options are the last argument everywhere, and <code>nil</code> for none. Counts are a <code>map[string]int</code>, which <code>fmt</code> prints in the
-order of its keys. <code>DrawHistogramSVG(counts, &amp;HistogramOptions{Scale: 2, Theme: ThemeDark})</code> draws them as an SVG
-chart: those of a simulation, or any other.</p>
+order of its keys. <code>DrawHistogramSVG(counts, &amp;HistogramOptions{Scale: 2, Theme: ThemeDark})</code> draws them as an
+<a href="#a-histogram-of-counts">SVG chart</a>: those of a simulation, or any other.
+<code>DrawHistogramOfRunsSVG([]NamedCounts{{"ideal", ideal}, {"noisy", noisy}}, options)</code> compares up to 4 runs. With
+<code>ShouldShowProbabilities</code>, either has probabilities in place of counts.</p>
 <h3 id="in-a-program-that-does-other-work-4"><a class="header" href="#in-a-program-that-does-other-work-4">In a program that does other work</a></h3>
 <p><code>Simulate</code>, <code>GetStatevector</code>, <code>GetExpectationValue</code>, <code>EstimateExpectationValue</code>, <code>GetGradient</code>, <code>Transpile</code> and the
 methods <code>Evolve</code>, <code>SampleCounts</code> and <code>Measure</code> of a state may take long, and take a <code>context.Context</code> first. Once it is
@@ -9029,7 +9164,7 @@ adapter. Applications such as
 <li><strong><code>qrace-twin</code></strong>, a digital twin of the whole setup: the clusters, the SPI racks, the wiring and the chip. See
 <a href="#the-twin">The twin</a>.</li>
 <li><strong><code>qrace-tuner</code></strong>, a component of its own: a calibration toolkit, a level above. See
-<a href="#qrace-tuner">qrace-tuner</a>.</li>
+<a href="#qrace-tuner-1">qrace-tuner</a>.</li>
 </ul>
 <svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 760 330" width="760" height="330" role="img" aria-label="A program is parsed into a syntax tree, converted to a schedule, compiled to a timed schedule and then to instructions, which run on a cluster or its twin and give results.">
 <style>
@@ -9390,7 +9525,7 @@ parameters it was given.</li>
 </ul>
 <p>The twin is written from the same sources as qrace-control, so the two could share a misreading. The checks against other
 software are there to find one.</p>
-<h2 id="qrace-tuner"><a class="header" href="#qrace-tuner">qrace-tuner</a></h2>
+<h2 id="qrace-tuner-1"><a class="header" href="#qrace-tuner-1">qrace-tuner</a></h2>
 <p>A component of its own: a Rust library with a C ABI that tunes up a chip. Its calibration nodes are OpenQASM 3
 programs with OpenPulse calibrations, run through qrace-control, and its analysis is in Rust. <a href="#design-2">Its design</a>
 is in its folder.</p>
@@ -12407,8 +12542,11 @@ for <code>nor</code>, <code>and</code> and <code>xnor</code>; operators 6 and 7 
 program that never stops, stop the run of that sequencer with the status <code>ERROR</code> and the flag a
 cluster raises. A program that uses an instruction of a QTM or of feedback, or <code>mulu32</code> or
 <code>muls32</code>, is not played: it stops at once, as does a program of a QTM, and its log says why. The
-mixer corrections, the output offsets, the input offsets and <code>lo_enabled</code> of a module are kept and
-not played.</p>
+input offsets, <code>lo_enabled</code> and the output offsets of an RF module are kept and not played.</p>
+<p>An output of a QCM or QRM holds its offset through a run, as a fraction of the 2.5 V or 0.5 V of full scale, whether a
+sequencer plays on it or not.</p>
+<p>The mixer of an RF output is ideal. A mixer correction of its sequencer, which makes up for one that is not, therefore
+lets a part of the other sideband through: with a gain ratio of 0.9, a twentieth of the amplitude.</p>
 <p>A waveform or a weight with a sample outside -1 to 1, or that would take the waveforms or the
 weights of a sequencer past 16,384 samples, is refused with an error in the queue.</p>
 <p>A test may still set what an acquisition holds after the next start, with
@@ -12746,6 +12884,28 @@ of its own for <code>qrace_control_ramp_control_stop</code> and <code>qrace_cont
 <p><code>set_dacs_zero()</code> sets every DAC of every module that was added to 0, each by its ramp if it has one.
 It cannot tell a module that was added at an address with nothing at it: zeros are what such an
 address reads back.</p>
+<h2 id="couplers"><a class="header" href="#couplers">Couplers</a></h2>
+<p>A rack that biases the couplers of a chip is described in a file, which <a href="#the-spi-configuration">qrace-tuner</a>
+reads too. It names the module and the DAC of each coupler:</p>
+<pre><code class="language-toml">[q06_q07]
+spi_module_number = 4
+dac_name = "dac1"
+ramp_rate = 10e-3       # in amperes a second; 40e-6 if left out
+ramp_max_step = 1e-6    # in amperes; 1e-6 if left out
+max_current = 2e-3      # in amperes, either way; 3.1e-3 if left out
+</code></pre>
+<p>A program then sets each coupler by its name:</p>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>let config = SpiConfig::from_toml(&amp;fs::read_to_string("spi_config.toml")?)?;
+rack.add_couplers(&amp;config)?;                     // adds the S4g at address 4, and ramps its dac 1
+rack.set_coupler_current("q06_q07", 0.5e-3)?;    // refused beyond 2 mA
+println!("{} A", rack.get_coupler_current("q06_q07")?);
+<span class="boring">}</span></code></pre>
+<p><code>add_couplers</code> changes nothing the rack outputs. It fails with <code>InvalidInput</code>, and adds no coupler, if two are on one
+DAC, if the module of one was added as a D5a, or if the file has a field that is none of these. <code>edge_group</code> is read and
+not used.
+The other languages take the text of the file instead of an <code>SpiConfig</code>.</p>
 <h2 id="differences-from-qblox-instruments"><a class="header" href="#differences-from-qblox-instruments">Differences from qblox-instruments</a></h2>
 <ul>
 <li><strong>A ramp blocks.</strong> <code>qblox-instruments</code> ramps in a thread and has <code>is_ramping</code>; here the call returns
@@ -12983,7 +13143,7 @@ cluster’s instructions, then <code>start_all_sequencers</code> on each.</li>
 its own clock, or one with no started sequencer that has <code>sync_en</code> and a <code>wait_sync</code>. Its run is one of its own, which
 starts the chip in its ground state: on real instruments, such clusters start milliseconds apart, at
 an offset no one knows, by when what one of them drove has relaxed. An input of one hears nothing of
-the outputs of another.</li>
+what another plays. An offset that one holds on a flux line parks its coupler in every run.</li>
 </ul>
 <p>No trigger passes between clusters: a sequencer plays on a condition of the results of its own
 cluster only. An external trigger into <code>TRIG in</code> is not emulated.</p>
@@ -13113,8 +13273,8 @@ an output of its own, every bias is an output of its own of a module of its rack
 to 15, a transmon hangs on one feedline at most, an input takes one, and every value is a number. A
 pair of transmons has one coupler, and a coupler’s <code>transmons</code> and <code>couplings</code> are two each.</p>
 <h2 id="a-run"><a class="header" href="#a-run">A run</a></h2>
-<p>Each run starts the chip in its ground state, its couplers at the currents their biases have as the
-run is played: the cluster plays a run when it is next asked anything after the sequencers start, such
+<p>Each run starts the chip in its ground state, its couplers at the currents of their biases and the offsets of their flux
+lines as the run is played: the cluster plays a run when it is next asked anything after the sequencers start, such
 as their status, and <a href="#several-clusters">synchronized sequencers</a> once all they wait for are started.</p>
 <ul>
 <li><strong>A reading.</strong> Each acquisition on a feedline’s input reads the transmons on it that its tones probe,
@@ -13141,10 +13301,11 @@ conditionals that joins more later plays its cells again from its start.</li>
 <li><strong>A transmon</strong> has three levels, in a frame that turns at its frequency. A drive turns it, at the
 amplitude that reaches the chip, by the Lindblad equation with its relaxation and dephasing; so does
 the time between drives. Nothing resets it: too short a wait between shots leaves it excited. Its
-frequency and anharmonicity are its own at its couplers’ flux offsets; a bias current moves them.</li>
-<li><strong>A coupler</strong> follows its flux: its offset, what the current of its bias adds, and its flux line’s
-signal at each moment, carrier and all. Between its transmons it exchanges excitations with each, so
-that a flux pulse at the frequency between two states of the pair, such as |11⟩ and |20⟩, swaps
+frequency and anharmonicity are its own at its couplers’ flux offsets; a bias current, or the offset of a
+flux line’s output, moves them.</li>
+<li><strong>A coupler</strong> follows its flux: its offset, what the current of its bias and the offset of the output
+on its flux line add, and its flux line’s signal at each moment, carrier and all. Between its
+transmons it exchanges excitations with each, so that a flux pulse at the frequency between two states of the pair, such as |11⟩ and |20⟩, swaps
 them: the pulse of a CZ.</li>
 <li><strong>Pulses that overlap</strong>, on one line or on lines of one cell, and flux pulses are played together in
 steps of at most an eighth of a nanosecond, and short enough for 128 to a period of each carrier in
@@ -13599,7 +13760,7 @@ func main() {
 }
 </code></pre>
 <h2 id="install-1"><a class="header" href="#install-1">Install</a></h2>
-<pre><code class="language-sh">go get github.com/qrace-org/qrace-go@v0.2701.2
+<pre><code class="language-sh">go get github.com/qrace-org/qrace-go@v0.2701.3
 </code></pre>
 <p>It needs Go 1.24 or later and a C compiler, on Linux (x86_64 or arm64) with glibc 2.34 or later, or on macOS 13 or later
 on Apple silicon.</p>
@@ -14142,6 +14303,7 @@ twin.stop();
 <tr><td><code>getFirmwareVersion()</code>, <code>getTemperature()</code>, <code>getBatteryVoltages()</code></td><td>What the controller reports.</td></tr>
 <tr><td><code>addSpiModule(address, type)</code>, <code>getModules()</code></td><td>The modules of the rack, <code>'S4g'</code> or <code>'D5a'</code>, by address.</td></tr>
 <tr><td><code>setCurrent</code>, <code>getCurrent</code>, <code>setVoltage</code>, <code>getVoltage</code>, <code>setDacsZero</code></td><td>The outputs, in amperes and volts.</td></tr>
+<tr><td><code>addCouplers(spiConfig)</code>, <code>setCouplerCurrent</code>, <code>getCouplerCurrent</code></td><td>The current of a <a href="#couplers">coupler</a> by its name.</td></tr>
 <tr><td><code>setSpan</code>, <code>getSpan</code>, <code>getStepsize</code></td><td>The span of a DAC, such as <code>'range_max_bi'</code>.</td></tr>
 <tr><td><code>setRamp</code>, <code>getRamp</code>, <code>clearRamp</code>, <code>isRamping()</code>, <code>stopRamp()</code></td><td>The ramp of a DAC, <code>{ rate, maxStep }</code>. <code>isRamping</code> and <code>stopRamp</code> give no promise, and do not wait for a ramp on its way.</td></tr>
 </tbody>
@@ -14400,6 +14562,7 @@ which closes when it is destroyed. DACs count from 0.</p>
 <tbody>
 <tr><td><code>add_spi_module(address, SpiModuleType::s4g)</code>, <code>get_modules()</code></td><td>Takes a module into use, and lists them.</td></tr>
 <tr><td><code>set_current</code>, <code>get_current</code>, <code>set_voltage</code>, <code>get_voltage</code></td><td>Amperes of an S4g, volts of a D5a.</td></tr>
+<tr><td><code>add_couplers(spi_config)</code>, <code>set_coupler_current</code>, <code>get_coupler_current</code></td><td>The current of a <a href="#couplers">coupler</a> by its name.</td></tr>
 <tr><td><code>set_span</code>, <code>get_span</code>, <code>get_stepsize</code></td><td>The range of a DAC, as <code>Span::span_max_bi</code>.</td></tr>
 <tr><td><code>set_ramp(module, dac, {rate, max_step})</code>, <code>get_ramp</code>, <code>clear_ramp</code></td><td>How fast a DAC goes to a value.</td></tr>
 <tr><td><code>stop_ramp()</code>, <code>is_ramping()</code></td><td>For another thread, while a call ramps.</td></tr>
@@ -14641,6 +14804,7 @@ count from 1 and sequencers from 0. A setting that has parts is taken and given 
 <tbody>
 <tr><td><code>AddSpiModule(address, SpiModuleType.S4g)</code>, <code>GetModules()</code></td><td>Takes a module into use, and lists them.</td></tr>
 <tr><td><code>SetCurrent</code>, <code>GetCurrent</code>, <code>SetVoltage</code>, <code>GetVoltage</code></td><td>Amperes of an S4g, volts of a D5a.</td></tr>
+<tr><td><code>AddCouplers(spiConfig)</code>, <code>SetCouplerCurrent</code>, <code>GetCouplerCurrent</code></td><td>The current of a <a href="#couplers">coupler</a> by its name.</td></tr>
 <tr><td><code>SetSpan</code>, <code>GetSpan</code>, <code>GetStepsize</code></td><td>The range of a DAC, as <code>Span.MaxBi</code>.</td></tr>
 <tr><td><code>SetRamp(module, dac, new Ramp(rate, maxStep))</code>, <code>GetRamp</code>, <code>ClearRamp</code></td><td>How fast a DAC goes to a value.</td></tr>
 <tr><td><code>StopRamp()</code>, <code>IsRamping</code></td><td>For another thread, while a call ramps.</td></tr>
@@ -14702,7 +14866,7 @@ catch (ControlException error)
 <h1 id="java-1"><a class="header" href="#java-1">Java</a></h1>
 <p>The package is in <code>bindings/java</code>, for Java 22 or later. It is written by hand over the
 <a href="#java-2">generated low layer</a> of the <a href="#c-abi-2">C ABI</a>. It compiles a program, runs it on a cluster and
-starts a <a href="#twin">twin</a>; what it does not have yet is on the <a href="#2-the-languages-and-their-packages">roadmap</a>.
+starts a <a href="#twin">twin</a>.
 The layer is two classes that are not <code>public</code>, <code>QraceControlLayer</code> and <code>QraceTwinLayer</code>: a program sees the classes of
 <code>qrace-control</code> and none of it, whether it is a module or not.</p>
 <pre><code class="language-java">import java.nio.file.Files;
@@ -14752,7 +14916,7 @@ scripts/build-libraries.sh   # the library and its twin
 }
 
 dependencies {
-    implementation("io.github.qrace-org:qrace-control:2027.1.2")
+    implementation("io.github.qrace-org:qrace-control:2027.1.3")
 }
 </code></pre>
 <p>It runs on Linux with glibc 2.34 or later (x86_64 or arm64) and on macOS (arm64). Java asks that a program allows its
@@ -14933,6 +15097,7 @@ and <code>updateScopeConfig</code>, and <code>getIoChannelConfig</code>, <code>u
 <tr><td><code>getFirmwareVersion()</code>, <code>getTemperature()</code>, <code>getBatteryVoltages()</code></td><td>What the controller reports.</td></tr>
 <tr><td><code>addSpiModule(address, type)</code>, <code>getModules()</code></td><td>The modules of the rack, <code>SpiModuleType.S4G</code> or <code>D5A</code>, by address.</td></tr>
 <tr><td><code>setCurrent</code>, <code>getCurrent</code>, <code>setVoltage</code>, <code>getVoltage</code>, <code>setDacsZero</code></td><td>The outputs, in amperes and volts.</td></tr>
+<tr><td><code>addCouplers(spiConfig)</code>, <code>setCouplerCurrent</code>, <code>getCouplerCurrent</code></td><td>The current of a <a href="#couplers">coupler</a> by its name.</td></tr>
 <tr><td><code>setSpan</code>, <code>getSpan</code>, <code>getStepsize</code></td><td>The <code>Span</code> of a DAC, such as <code>RANGE_MAX_BI</code>.</td></tr>
 <tr><td><code>setRamp</code>, <code>getRamp</code>, <code>clearRamp</code>, <code>isRamping()</code>, <code>stopRamp()</code></td><td>The ramp of a DAC, a <code>SpiRack.Ramp</code> of its <code>rate</code> and <code>maxStep</code>, or null. <code>isRamping</code> and <code>stopRamp</code> do not wait for a ramp on its way.</td></tr>
 </tbody>
@@ -15174,6 +15339,7 @@ print(try await rack.getCurrent(module: 4, dac: 1))
 <tr><td><code>getFirmwareVersion()</code>, <code>getTemperature()</code>, <code>getBatteryVoltages()</code></td><td>What the controller reports.</td></tr>
 <tr><td><code>addSpiModule(_:_:)</code>, <code>getModules()</code></td><td>The modules of the rack, <code>.s4g</code> or <code>.d5a</code>, by address.</td></tr>
 <tr><td><code>setCurrent</code>, <code>getCurrent</code>, <code>setVoltage</code>, <code>getVoltage</code>, <code>setDacsZero</code></td><td>The outputs, in amperes and volts.</td></tr>
+<tr><td><code>addCouplers(_:)</code>, <code>setCouplerCurrent(_:to:)</code>, <code>getCouplerCurrent(_:)</code></td><td>The current of a <a href="#couplers">coupler</a> by its name.</td></tr>
 <tr><td><code>setSpan</code>, <code>getSpan</code>, <code>getStepsize</code></td><td>The <code>Span</code> of a DAC, such as <code>.rangeMaxBi</code>.</td></tr>
 <tr><td><code>setRamp</code>, <code>getRamp</code>, <code>clearRamp</code></td><td>The <code>Ramp</code> of a DAC.</td></tr>
 <tr><td><code>isRamping</code>, <code>stopRamp()</code></td><td>Answered at once, without awaiting: they stop a ramp on its way.</td></tr>
@@ -15245,8 +15411,9 @@ scripts/build-package.sh   # an archive in packages/, with the libraries for thi
 <p>Then install the archive, which needs a C compiler, as any package of R with C in it does:</p>
 <pre><code class="language-text">install.packages("qrace.control_&lt;version&gt;.tar.gz", repos = NULL)
 </code></pre>
-<p>It runs on Linux with glibc 2.34 or later (x86_64 or arm64). <code>?compile_program</code>, <code>?cluster</code>, <code>?schedules</code>, <code>?operations</code>,
-<code>?sequencers</code>, <code>?spi_racks</code>, <code>?outputs</code>, <code>?twin_start</code> and <code>?twin_values</code> are its manual.</p>
+<p>It runs on Linux with glibc 2.34 or later (x86_64 or arm64), and on macOS 13 or later on Apple silicon.
+<code>?compile_program</code>, <code>?cluster</code>, <code>?schedules</code>, <code>?operations</code>, <code>?sequencers</code>, <code>?spi_racks</code>, <code>?outputs</code>, <code>?twin_start</code> and
+<code>?twin_values</code> are its manual.</p>
 <h2 id="compile-a-program-5"><a class="header" href="#compile-a-program-5">Compile a program</a></h2>
 <div class="table-wrapper">
 <table>
@@ -15391,6 +15558,7 @@ sequencers are numbers, a timeout is in seconds, and a setting is named by a str
 <tr><td><code>spi_rack_connect(port, timeout)</code>, <code>close(rack)</code></td><td>A connection, and its end.</td></tr>
 <tr><td><code>spi_rack_add_module(rack, address, "s4g")</code>, <code>spi_rack_modules(rack)</code></td><td>Takes a module into use, and lists them.</td></tr>
 <tr><td><code>spi_rack_set_current</code>, <code>spi_rack_current</code>, <code>spi_rack_set_voltage</code>, <code>spi_rack_voltage</code></td><td>Amperes of an S4g, volts of a D5a.</td></tr>
+<tr><td><code>spi_rack_add_couplers(rack, spi_config)</code>, <code>spi_rack_set_coupler_current</code>, <code>spi_rack_coupler_current</code></td><td>The current of a <a href="#couplers">coupler</a> by its name.</td></tr>
 <tr><td><code>spi_rack_set_span</code>, <code>spi_rack_span</code>, <code>spi_rack_stepsize</code></td><td>The range of a DAC, as <code>"range_max_bi"</code>.</td></tr>
 <tr><td><code>spi_rack_set_ramp(rack, module, dac, rate, max_step)</code>, <code>spi_rack_ramp</code>, <code>spi_rack_clear_ramp</code></td><td>How fast a DAC goes to a value.</td></tr>
 <tr><td><code>spi_rack_set_dacs_zero</code>, <code>spi_rack_firmware_version</code>, <code>spi_rack_temperature</code>, <code>spi_rack_battery_voltages</code></td><td>As named.</td></tr>
@@ -15465,7 +15633,7 @@ tryCatch(
 a cluster that is closed are plain errors of R.</p>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="dart-1"><a class="header" href="#dart-1">Dart</a></h1>
-<p>The package is in <code>bindings/dart</code>, for Dart 3.8 or later. It is written by hand over the <a href="#dart-2">generated low
+<p>The package is in <code>bindings/dart</code>, for Dart 3.10 or later. It is written by hand over the <a href="#dart-2">generated low
 layer</a> of the <a href="#c-abi-2">C ABI</a>. It compiles programs and schedules,
 runs them on a cluster, sets an SPI rack and starts a <a href="#twin">twin</a>. The examples are in <code>bindings/dart/example</code>.</p>
 <pre><code class="language-dart">import 'dart:io';
@@ -15501,8 +15669,8 @@ scripts/build-package.sh   # an archive in packages/, with the libraries for thi
   qrace_control:
     path: ../qrace_control
 </code></pre>
-<p>A program that <code>dart compile exe</code> makes does not know where its packages were: copy the two libraries from
-<code>lib/src/native/&lt;system&gt;</code> to beside it.</p>
+<p><code>dart build cli</code> builds a program into a folder, with the two libraries in it. Flutter puts them into an app for Linux too.
+<code>dart compile exe</code> cannot, and refuses.</p>
 <p>It runs on Linux with glibc 2.34 or later (x86_64 or arm64) and on macOS (arm64).</p>
 <h2 id="compile-a-program-6"><a class="header" href="#compile-a-program-6">Compile a program</a></h2>
 <div class="table-wrapper">
@@ -15676,6 +15844,7 @@ Future&lt;void&gt; main() async {
 <tr><td><code>getFirmwareVersion()</code>, <code>getTemperature()</code>, <code>getBatteryVoltages()</code></td><td>What the controller reports.</td></tr>
 <tr><td><code>addSpiModule(address, type)</code>, <code>getModules()</code></td><td>The modules of the rack, <code>SpiModuleType.s4g</code> or <code>d5a</code>, by address.</td></tr>
 <tr><td><code>setCurrent</code>, <code>getCurrent</code>, <code>setVoltage</code>, <code>getVoltage</code>, <code>setDacsZero</code></td><td>The outputs, in amperes and volts.</td></tr>
+<tr><td><code>addCouplers(spiConfig)</code>, <code>setCouplerCurrent</code>, <code>getCouplerCurrent</code></td><td>The current of a <a href="#couplers">coupler</a> by its name.</td></tr>
 <tr><td><code>setSpan</code>, <code>getSpan</code>, <code>getStepsize</code></td><td>The <code>Span</code> of a DAC, such as <code>Span.rangeMaxBi</code>.</td></tr>
 <tr><td><code>setRamp</code>, <code>getRamp</code>, <code>clearRamp</code></td><td>The <code>Ramp</code> of a DAC, a record of <code>rate</code> and <code>maxStep</code>.</td></tr>
 <tr><td><code>isRamping</code>, <code>stopRamp()</code></td><td>Answered at once: they stop a ramp on its way.</td></tr>
@@ -15918,6 +16087,7 @@ end
 <tr><td><code>get_firmware_version</code>, <code>get_temperature</code>, <code>get_battery_voltages</code></td><td>What the controller reports.</td></tr>
 <tr><td><code>add_spi_module(address, type)</code>, <code>get_modules</code></td><td>The modules of the rack, <code>:s4g</code> or <code>:d5a</code>, by address.</td></tr>
 <tr><td><code>set_current</code>, <code>get_current</code>, <code>set_voltage</code>, <code>get_voltage</code>, <code>set_dacs_zero</code></td><td>The outputs, in amperes and volts.</td></tr>
+<tr><td><code>add_couplers(spi_config)</code>, <code>set_coupler_current</code>, <code>get_coupler_current</code></td><td>The current of a <a href="#couplers">coupler</a> by its name.</td></tr>
 <tr><td><code>set_span</code>, <code>get_span</code>, <code>get_stepsize</code></td><td>The span of a DAC, such as <code>:range_max_bi</code>.</td></tr>
 <tr><td><code>set_ramp</code>, <code>get_ramp</code>, <code>clear_ramp</code>, <code>ramping?</code>, <code>stop_ramp</code></td><td>The <code>Ramp</code> of a DAC. <code>stop_ramp</code> from another thread, and an interrupt, stop a ramp on its way.</td></tr>
 </tbody>
@@ -16121,6 +16291,8 @@ cluster, and a chip and a wiring of the twin. Free it once none of them uses it.
 <tr><td><code>qrace_control_spi_rack_get_modules(rack, &amp;modules)</code></td><td>The modules that were added, as a <code>QraceControlSpiModules</code>: <code>count</code> of <code>modules</code>, at most <code>QRACE_CONTROL_SPI_MAX_MODULES</code>, each an <code>address</code> and a <code>module_type</code>, in the order of the addresses.</td></tr>
 <tr><td><code>qrace_control_spi_rack_set_current</code>, <code>_set_voltage</code> <code>(rack, module, dac, value)</code></td><td>Sets what a DAC outputs, in amperes or volts.</td></tr>
 <tr><td><code>qrace_control_spi_rack_get_current</code>, <code>_get_voltage</code>, <code>_get_stepsize</code> <code>(rack, module, dac, &amp;value)</code></td><td>Reads what a DAC outputs, or its step.</td></tr>
+<tr><td><code>qrace_control_spi_rack_add_couplers(rack, spi_config)</code></td><td>Adds the <a href="#couplers">couplers</a> of the text of an <code>spi_config.toml</code>.</td></tr>
+<tr><td><code>qrace_control_spi_rack_set_coupler_current(rack, coupler, current)</code>, <code>qrace_control_spi_rack_get_coupler_current(rack, coupler, &amp;current)</code></td><td>Sets or reads the current of a coupler by its name, in amperes.</td></tr>
 <tr><td><code>qrace_control_spi_rack_set_span(rack, module, dac, span)</code>, <code>qrace_control_spi_rack_get_span(rack, module, dac, &amp;span)</code></td><td>Changes or reads the span of a DAC, a <code>QraceControlSpan</code>, such as <code>QRACE_CONTROL_SPAN_MAX_BI</code> or <code>QRACE_CONTROL_SPAN_4V_BI</code>.</td></tr>
 <tr><td><code>qrace_control_spi_rack_set_ramp(rack, module, dac, rate, max_step)</code>, <code>qrace_control_spi_rack_clear_ramp(rack, module, dac)</code></td><td>Makes a DAC go to a new value in steps, or at once.</td></tr>
 <tr><td><code>qrace_control_spi_rack_get_ramp(rack, module, dac, &amp;rate, &amp;max_step)</code></td><td>The ramp of a DAC; both 0 if it has none.</td></tr>
@@ -16132,7 +16304,7 @@ cluster, and a chip and a wiring of the twin. Free it once none of them uses it.
 <tr><td><code>qrace_control_last_error_line()</code>, <code>qrace_control_last_error_column()</code></td><td>Where in a program that failure is, or 0.</td></tr>
 <tr><td><code>qrace_control_last_error_detail()</code></td><td>What that failure <a href="#what-a-program-is-refused-for">refuses a program for</a>, JSON, or null. The library owns it.</td></tr>
 <tr><td><code>qrace_control_free_string(text)</code></td><td>Frees a string the library returned.</td></tr>
-<tr><td><code>qrace_control_get_version(&amp;version)</code></td><td>The version of the library that is loaded, as <code>2027.1.2</code>, which may be another than the one a program was built with.</td></tr>
+<tr><td><code>qrace_control_get_version(&amp;version)</code></td><td>The version of the library that is loaded, as <code>2027.1.3</code>, which may be another than the one a program was built with.</td></tr>
 </tbody>
 </table>
 </div>
@@ -16178,7 +16350,7 @@ with its count. A number that may be left out is a pointer, null if it is.</p>
 <tr><td><code>qrace_twin_start(chip, wiring, options, &amp;twin)</code></td><td>Starts the digital twin of a chip, its wiring and its instruments. The chip and the wiring must fit each other. <code>options</code> is null or a <code>QraceTwinOptions</code>: <code>cluster</code> (null for <code>"cluster"</code>), <code>port</code> (0 for a free one), <code>seed</code> (null for the chip’s), <code>modules</code> and <code>module_count</code> (an array of <code>QraceTwinModule</code>, a <code>slot</code> and a <code>QraceTwinModuleType</code>), <code>idn</code> (null for the default), and <code>other_clusters</code> and <code>other_cluster_count</code> (an array of <code>QraceTwinCluster</code>, a <code>name</code>, a <code>port</code> and <code>modules</code> as above, for <a href="#several-clusters">a twin of several</a>).</td></tr>
 <tr><td><code>qrace_twin_get_addresses(twin, &amp;addresses)</code></td><td>Where it listens, as a <code>QraceTwinAddresses</code>: <code>cluster</code>, <code>HOST:PORT</code>, and <code>rack_count</code> of <code>racks</code>, each a <code>QraceTwinRack</code> of a <code>name</code> and an <code>address</code>, <code>socket://HOST:PORT</code>, and <code>other_cluster_count</code> of <code>other_clusters</code>, each a <code>name</code> and an <code>address</code>. Valid until the twin is stopped.</td></tr>
 <tr><td><code>qrace_twin_stop(twin)</code></td><td>Stops its instruments and frees the handle. Accepts null.</td></tr>
-<tr><td><code>qrace_twin_get_version(&amp;version)</code></td><td>The version of the twin’s library that is loaded, as <code>2027.1.2</code>.</td></tr>
+<tr><td><code>qrace_twin_get_version(&amp;version)</code></td><td>The version of the twin’s library that is loaded, as <code>2027.1.3</code>.</td></tr>
 </tbody>
 </table>
 </div>
@@ -16633,7 +16805,7 @@ tryCatch(qrace_control_qasm_parse("qubit q;\n\n  \u00a4"), control_error = funct
 })
 </code></pre>
 <h3 id="dart-2"><a class="header" href="#dart-2">Dart</a></h3>
-<p>For Dart 3.8 or later, over <code>dart:ffi</code> and with no other package: <code>api.dart</code>, a function for each of the C ABI, and
+<p>For Dart 3.10 or later, over <code>dart:ffi</code> and with no other package: <code>api.dart</code>, a function for each of the C ABI, and
 beside it the enums, structs and handles, which it exports. It stands under <code>lib/src/generated/&lt;name&gt;</code> of the wrapper’s
 package, in whose <code>lib/src/library.dart</code> there must be a function <code>openLibrary(String name)</code> that finds the shared
 library and gives its <code>DynamicLibrary</code>: each isolate asks for it. A handle is freed by a <code>NativeFinalizer</code>, or by
@@ -17242,7 +17414,7 @@ session.tune_with("ramsey_correction", |progress| match progress {
 })?;
 let device_file = session.get_device_file()?;
 <span class="boring">}</span></code></pre>
-<p><code>DeviceConfig</code>, <code>NodeConfig</code> and <code>SpiConfig</code> are read with <code>from_toml</code>, <code>parse(text, Format)</code> of TOML or
+<p><code>DeviceConfig</code> and <code>NodeConfig</code> are read with <code>from_toml</code>, <code>parse(text, Format)</code> of TOML or
 JSON, or <code>read(path)</code> by its extension, and refused there if anything in them is wrong; each serialises as
 it is read, so its JSON reads back as itself. <a href="#c-abi-4">The C ABI</a> and the wrappers take a session’s
 configuration as these, read once in Rust.</p>
@@ -17354,8 +17526,9 @@ ramp_rate = 10e-3
 and not used. tergite-tuner ramps each current at 40 µA/s in steps of 1 µA, and refuses one beyond
 ±3.1 mA: <code>ramp_rate</code>, <code>ramp_max_step</code> and <code>max_current</code>, in amperes, change them, <code>max_current</code> up to an
 S4g’s 50 mA and <code>ramp_max_step</code> up to <code>max_current</code>. A field it does not know is <code>InvalidInput</code>, where
-tergite-tuner ignores it, so that a misspelt one is not. The rack’s span is left as it is. <code>SpiConfig::from_toml</code> reads it; the rack’s port, a serial port or <code>socket://HOST:PORT</code> for
-the twin’s, is the session’s <code>spi_port</code>.</p>
+tergite-tuner ignores it, so that a misspelt one is not. The rack’s span is left as it is. It is read
+as qrace-control’s <code>SpiConfig</code>; the rack’s port, a serial port or <code>socket://HOST:PORT</code> for the twin’s, is the
+session’s <code>spi_port</code>.</p>
 <h3 id="the-node-configuration"><a class="header" href="#the-node-configuration">The node configuration</a></h3>
 <pre><code class="language-toml">[resonator_spectroscopy.all]
 frequency_span = 4e6
@@ -18273,7 +18446,7 @@ call on a session that is disposed of an <code>ObjectDisposedException</code>, a
 .NET’s.</p>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="dart-3"><a class="header" href="#dart-3">Dart</a></h1>
-<p>The package is in <code>bindings/dart</code>, for Dart 3.8 or later. It is written by hand over a low layer that qrace-control’s
+<p>The package is in <code>bindings/dart</code>, for Dart 3.10 or later. It is written by hand over a low layer that qrace-control’s
 generator makes from the <a href="#c-abi-4">C ABI</a>, and does what <a href="#session">the session</a> does in Rust.</p>
 <pre><code class="language-dart">import 'package:qrace_control/qrace_control.dart' show Chip, Twin, Wiring;
 import 'package:qrace_tuner/qrace_tuner.dart';
@@ -18313,8 +18486,8 @@ scripts/build-package.sh   # an archive in packages/, with the library for this 
   qrace_tuner:
     path: ../qrace_tuner
 </code></pre>
-<p>A program that <code>dart compile exe</code> makes does not know where its packages were: copy the library from
-<code>lib/src/native/&lt;system&gt;</code> to beside it.</p>
+<p><code>dart build cli</code> builds a program into a folder, with the library in it. Flutter puts it into an app for Linux too.
+<code>dart compile exe</code> cannot, and refuses.</p>
 <p>It is built for Linux (x86_64 or arm64) and macOS (arm64).</p>
 <h2 id="open-a-session-2"><a class="header" href="#open-a-session-2">Open a session</a></h2>
 <p><code>Session.open(qubits:, deviceConfig:, hardwareConfig:, clusters:, ...)</code> connects to each cluster, by its name in the
@@ -18434,7 +18607,7 @@ scripts/build-library.sh   # for the system this runs on
 }
 
 dependencies {
-    implementation("io.github.qrace-org:qrace-tuner:2027.1.2")
+    implementation("io.github.qrace-org:qrace-tuner:2027.1.3")
 }
 </code></pre>
 <p>Run a program with <code>--enable-native-access=ALL-UNNAMED</code>, or with <code>qrace.tuner</code> in its place where the package is a
@@ -18665,7 +18838,7 @@ scripts/build-package.sh   # an archive in packages/, with the library for this 
 <p>Then install the archive, which needs the C compiler too:</p>
 <pre><code class="language-sh">R CMD INSTALL packages/qrace.tuner_*.tar.gz
 </code></pre>
-<p>It is built for Linux (x86_64 or arm64). Each function has a page of help, as <code>?session_open</code>.</p>
+<p>It is built for Linux (x86_64 or arm64) and for macOS (Apple silicon). Each function has a page of help, as <code>?session_open</code>.</p>
 <h2 id="open-a-session-5"><a class="header" href="#open-a-session-5">Open a session</a></h2>
 <p><code>session_open(qubits, device_config, hardware_config, clusters, ...)</code> connects to each cluster, by its name in the
 hardware configuration. <code>close(session)</code> closes the connections.</p>
@@ -20281,8 +20454,9 @@ calibrated frequency, at each current. It runs once both qubits are calibrated f
 <p><code>coupler_anticrossing</code> is <code>qubit_01_spectroscopy</code> of each qubit at its <code>spec:spec_ampl_optimal</code>, around its
 calibrated frequency, at each current. It runs once both are calibrated for <code>qubit_01_spectroscopy</code>.
 <code>qubit_spectroscopy_vs_current</code> is the same after <code>resonator_spectroscopy_vs_current</code>, as in
-tergite-tuner. The spectroscopy pulse lasts <code>spec:spec_duration</code>, which the device configuration gives so
-that both nodes play it.</p>
+tergite-tuner, but follows each qubit as the coupler pulls it: see <a href="#following-a-qubit">below</a>. The
+spectroscopy pulse lasts <code>spec:spec_duration</code>, which the device configuration gives so that both nodes play
+it.</p>
 <p>The dataset names each qubit by its coupler and itself, <code>yq06_q07_q06</code>, over <code>dc_currents</code> and the node’s
 sweeps; its attributes give its <code>coupler</code>, <code>qubit</code> and <code>role</code>, <code>control</code> or <code>target</code>.</p>
 <h2 id="their-settings"><a class="header" href="#their-settings">Their settings</a></h2>
@@ -20372,6 +20546,16 @@ period and asymmetry <code>d</code>, with the scale and offset of each by linear
 curve only up to its scale and offset, which leave its crossings where they are. A crossing the fit does not
 predict is not measured, so a chip whose coupler is not a SQUID’s, or a first pass too coarse to show its
 curve, may lose one.</p>
+<h3 id="following-a-qubit"><a class="header" href="#following-a-qubit">Following a qubit</a></h3>
+<p>Near a crossing the coupler pulls a qubit further than half of 6 MHz. <code>qubit_spectroscopy_vs_current</code> therefore
+centres its frequencies, at each current, on the qubit’s peak at the nearest current measured, or on its
+calibrated frequency where it was lost there. Past a crossing the qubit is on the other side, where only the
+currents after it lead: once the search is done, each current at which a qubit was lost is measured again around
+the peak of the current before it or after it, if that is somewhere new. A current whose peak is at an end of its
+frequencies is measured again around that end, as the peak may be the tail of one outside them.</p>
+<p>The span and the step at each current stay as they are set. The dataset’s frequencies are all those measured at
+any current, and its values are NaN at those that their own current did not measure. With <code>search</code> at <code>grid</code> the
+frequencies follow no qubit.</p>
 <h2 id="what-they-find"><a class="header" href="#what-they-find">What they find</a></h2>
 <p>Each current’s frequency: the resonator’s fitted dip, as <code>resonator_spectroscopy</code>’s, or the qubit’s peak,
 where it stands six times the noise above the rest of its sweep.</p>
@@ -20389,7 +20573,8 @@ they are coarser, between neighbouring currents where it is found: the coupler p
 it nears, and the other way past it. tergite-tuner’s jump of a third of the span misses a crossing that
 pulls each side by less, as a weakly coupled coupler’s does, or one whose qubit is lost at the crossing
 itself. A finer sweep keeps the jump, so the drift of the qubit’s tails across its median is not taken
-for one. Those within 4 steps of the current, tergite-tuner’s 0.3 mA of 80 µA, are one crossing.</p>
+for one, and neither is a change that goes on from one current to the next, as a growing pull’s does: a crossing
+throws the qubit back. Those within 4 steps of the current, tergite-tuner’s 0.3 mA of 80 µA, are one crossing.</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -20526,8 +20711,8 @@ swept over ±2.8 mA, and tergite_v8a’s over its own, the curves found hold the
 errors.</p>
 <p>It fails with fewer than 4 crossings, or 2 with the pulls. Given each crossing to its sweep’s step, over
 couplers of many tops, periods and currents, swept over ±3 mA, it stores each one’s curve, or none: from
-the crossings alone, 100 of 150; with the qubits’ peaks, within tergite-tuner’s 6 MHz around their <code>f01</code>
-at 0 A, 133, and 126 with the peaks moved by up to two steps, none wrong: a curve is right within two of its
+the crossings alone, 100 of 150; with the qubits’ peaks, as a sweep of tergite-tuner’s 6 MHz that
+<a href="#following-a-qubit">follows them</a> finds them, 141, and 135 with the peaks moved by up to two steps, none wrong: a curve is right within two of its
 errors, or four with the moved peaks. On the twin, a coupler of a
 period of 2.5 mA, whose crossings near each top are a few steps apart, and one whose junctions are unequal
 by 0.3, fitted with a <code>max_asymmetry</code> of 0.6, swept over ±3 mA, store their curve or none. tergite_v8a’s resonators swept over
@@ -20563,11 +20748,14 @@ currents over 10 µA, its broad 14 over about 90 µA.</p>
 </table>
 </div>
 <p>From a parking current 40 µA off the test chips’ design, 0 A, the broad sweep parks two_transmons at
--5.5 µA and tergite_v8a at 8.5 µA, where their CZs benchmark at 0.78 and 0.85. These are the two test
+78.5 µA and tergite_v8a at 1.5 µA, where their CZs benchmark at 0.925 and 0.986. These are the two test
 chips with a CZ: three_transmons has no CZ configured. The DAC sets a current to its step, 0.76 µA.</p>
-<p>Its search measures each frequency at every current: a frequency is flagged by its best lead over the
-currents and amplitudes. tergite-autocalibration measures every frequency at every current; a broad sweep
-costs as many currents of the search’s frequencies.</p>
+<p>Its <a href="#the-search-1">search</a> of many currents is in two rounds. The first measures every
+<code>coarse_stride</code>-th current and the last, or more of them where those would be fewer than 5, at every
+<code>coarse_stride</code>-th frequency, and finds the current that the analysis would keep. The second searches the frequencies at the currents less than <code>coarse_stride</code> steps
+from that one, and the analysis keeps one of these. Of 14 currents it measures 5 at the search’s frequencies,
+in half to a third of the grid’s time, and its CZ scores within 0.05 of the grid’s. tergite-autocalibration measures
+every frequency at every current, as <code>grid</code> does.</p>
 <h3 id="after-a-coupler-is-parked-elsewhere"><a class="header" href="#after-a-coupler-is-parked-elsewhere">After a coupler is parked elsewhere</a></h3>
 <p>Once a node stores a coupler’s <code>parking_current</code>, the session ramps it there. Its qubits’ frequencies move
 with it, by the coupler’s dispersive shift, so every node of its qubits is no longer calibrated, nor the
@@ -20685,7 +20873,7 @@ frames, around the pulse as played.</p>
 <tr><td><code>phase_points</code></td><td><code>cz_calibration</code>, <code>cz_local_phases</code></td><td>How many Ramsey phases.</td><td>tergite-tuner’s 30 over 420 degrees, and 31 over 360.</td></tr>
 <tr><td><code>seeds</code>, <code>number_of_cliffords</code></td><td><code>cz_rb</code></td><td>As <code>randomized_benchmarking</code>’s.</td><td>tergite-tuner’s 7 seeds, and 0, 1, 2, 3, 4, 8, 16, 32, 48 and 64 Cliffords.</td></tr>
 <tr><td><code>current_span</code>, <code>current_points</code></td><td><code>cz_parametrization</code></td><td>The coupler’s currents around <code>parking_current</code>: see <a href="#parking">Parking</a>.</td><td>One, <code>parking_current</code>.</td></tr>
-<tr><td><code>search</code>, <code>coarse_stride</code></td><td><code>cz_parametrization</code></td><td>How it measures a part of its frequencies, and every how many the first pass measures: see <a href="#the-search-1">below</a>.</td><td><code>coarse</code>, 4.</td></tr>
+<tr><td><code>search</code>, <code>coarse_stride</code></td><td><code>cz_parametrization</code></td><td>How it measures a part of its frequencies, and of its currents where it sweeps many, and every how many the first pass measures: see <a href="#the-search-1">below</a>.</td><td><code>coarse</code>, 4.</td></tr>
 <tr><td><code>repetitions</code></td><td>each</td><td>Shots, in the <code>all</code> section.</td><td>tergite-tuner’s: 128, then 512 for the Ramseys and 500 for <code>cz_rb</code>.</td></tr>
 </tbody>
 </table>
@@ -20771,59 +20959,39 @@ frequencies need to be about 0.4 MHz apart for <code>cz_calibration</code> to fi
 test chips take, <code>cz_phase</code> moves by up to 9 degrees from run to run, and the local phases by up to 5.</p>
 <p><code>cz_rb</code> runs on the twin: of one seed, lengths up to 32 Cliffords and 32 shots, as the test chips take, adding
 about six minutes to the tests; a pair decays by 0.91 to 0.94 a Clifford, and the CZs come out at 0.90 and
-0.99. Shorter sequences are refused: up to 4 Cliffords, the decay is not known to within 1 - p. Its analysis
+0.99. Shorter sequences are refused: up to 4 Cliffords, the decay is not known to within 1 - p. A better CZ needs longer
+ones than the default: a pair that decays by 0.98 is refused at up to 64 Cliffords, and known at up to 192. Its analysis
 is also tested on data of known decays.</p>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="roadmap"><a class="header" href="#roadmap">Roadmap</a></h1>
 <p>What is left to do in all of qrace. The commit that finishes an item deletes it here, and one that finds or leaves a gap adds
 it. How the parts work today is in the design of each: <a href="#design">SDK</a>,
 <a href="#design-1">control</a>, <a href="#design-2">tuner</a>.</p>
-<h2 id="where-the-packages-stand"><a class="header" href="#where-the-packages-stand">Where the packages stand</a></h2>
-<div class="table-wrapper">
-<table>
-<thead>
-<tr><th>Packages</th><th>Made and tested</th><th>Not yet</th></tr>
-</thead>
-<tbody>
-<tr><td>Every language</td><td>Linux on x86_64</td><td>JavaScript’s on npm</td></tr>
-<tr><td>Python, C++, Ruby</td><td>Linux on arm64 and macOS on Apple silicon, by each release</td><td></td></tr>
-<tr><td>JavaScript, Java, C#, Go, Swift, Dart</td><td>Built for both by each release</td><td>Tested there by CI</td></tr>
-<tr><td>R</td><td>Built for Linux on arm64</td><td>macOS</td></tr>
-</tbody>
-</table>
-</div>
 <h2 id="1-after-the-first-release"><a class="header" href="#1-after-the-first-release">1. After the first release</a></h2>
 <ul>
 <li>JavaScript’s packages on npm, as <a href="#registries-of-the-other-languages">the other languages’ are on their registries</a>.</li>
 </ul>
 <h2 id="2-the-languages-and-their-packages"><a class="header" href="#2-the-languages-and-their-packages">2. The languages and their packages</a></h2>
 <ul>
-<li>Test every language’s packages on macOS and on Linux on arm64 in CI. Swift needs Swift 6.2 on the Mac.</li>
-<li>R: a package on macOS.</li>
-<li>Dart: a build hook, so that <code>dart build</code> puts the libraries beside a program, and a trial in a Flutter app.</li>
+<li>Dart: Flutter apps for macOS, where Flutter keeps the libraries as frameworks.</li>
 <li>Linux with musl, as Alpine has.</li>
 <li>An enum in the C interface wherever a <code>uint32_t</code> takes an enum’s value or 0 for a default, as the strategy of
 <code>qrace_control_operation_loop</code> does.</li>
 </ul>
 <h2 id="3-the-sdk"><a class="header" href="#3-the-sdk">3. The SDK</a></h2>
 <ul>
-<li>An alias (<code>let</code>) that joins bits a block declares with bits declared outside every block.</li>
-<li>Durations in <code>dt</code>, <code>stretch</code>, <code>durationof</code>, and a gate or a <code>box</code> with a duration, which depend on the device.</li>
+<li>Durations in <code>dt</code>, <code>stretch</code> and <code>durationof</code>, which depend on the device, but for those of a gate or a <code>box</code>.</li>
 <li>Integers of more than 64 bits.</li>
 </ul>
 <h2 id="later"><a class="header" href="#later">Later</a></h2>
 <h3 id="the-system"><a class="header" href="#the-system">The system</a></h3>
 <ul>
 <li>Windows, then phones. Nothing is built for either.</li>
-<li><code>qrace tuner</code>, a command that calibrates a chip from a terminal.</li>
-<li>The logo in the terminal, where <code>qrace</code> says what it can do.</li>
 </ul>
 <h3 id="the-sdk"><a class="header" href="#the-sdk">The SDK</a></h3>
 <ul>
 <li>A build for the browser, and a page to try circuits on.</li>
 <li>A language server for OpenQASM 3, for editors, and drawings in notebooks.</li>
-<li>An SVG drawing with a colour for each kind of gate, folded to the width of a page.</li>
-<li>Several runs side by side in one histogram, and probabilities in place of counts.</li>
 <li>Julia, MATLAB, PHP, Perl, Fortran and OCaml, each when someone needs it.</li>
 <li>Simulators on a GPU and by tensor networks, error mitigation, QIR, and the servers of others.</li>
 </ul>
@@ -20833,22 +21001,18 @@ it. How the parts work today is in the design of each: <a href="#design">SDK</a>
 yet: the QRC, the QSM and optical modulators.</li>
 <li>A <code>ConditionalOperation</code> on a result acquired outside the loop it is in, a result to play on that is acquired in a
 conditional, and a loop in a conditional.</li>
-<li>A configuration file for the settings of an SPI rack. For now a program sets its rack itself.</li>
 <li>A condition that is none of the six operators a cluster takes on a set of results, such as <code>a &amp;&amp; !b</code>.</li>
 <li>The QTM in the emulator, which needs times finer than a nanosecond and an input that turns volts into triggers.</li>
-<li>The mixer corrections of a sequencer and the offsets of a module’s outputs, which the emulator keeps and does not play.</li>
-<li>Repetitions the twin works out once. Each shot costs bookkeeping in proportion to its samples: one chip’s chain to
-<code>ramsey_correction</code> takes 185 s at 1024 shots and 37 s at 200.</li>
+<li>Mixers in the twin that are not ideal, for the corrections of a sequencer and the offsets of an RF output to make up for.</li>
 <li>Other controllers with a published protocol and no private package. QICK fits, through a server on the board. Presto would
 if IMP published its protocol. Tabor Proteus does not: it has no phase or frequency set per pulse.</li>
 </ul>
 <h3 id="the-tuner"><a class="header" href="#the-tuner">The tuner</a></h3>
 <ul>
-<li>A search over <code>cz_parametrization</code>’s currents, so that a broad sweep costs little more than one current.</li>
-<li><code>coupler_dc_spectroscopy</code> stores no curve for about one coupler in nine swept over ±3 mA with its qubits’ pull, and one in
-six if their peaks are off by up to two steps. A sweep that follows the qubit would pull more and keep to the crossings.</li>
+<li><code>coupler_dc_spectroscopy</code> stores no curve for about one coupler in 17 swept over ±3 mA with its qubits’ pull, and one in
+11 if their peaks are off by up to two steps.</li>
 <li><code>coupler_dc_spectroscopy</code> stores a wrong curve for a few couplers whose qubits’ peaks are off by up to two steps: about
-one in 3000 swept over ±3 mA, and one in 200 over ±1.5 mA. Where its junctions are unequal by 0.3, about one in 60.</li>
+one in 1500 swept over ±3 mA, and one in 300 over ±1.5 mA. Where its junctions are unequal by 0.3, about one in 60.</li>
 <li>A node that measures how far the currents of couplers reach each other’s SQUIDs.</li>
 <li>A plot of each node, outside the library.</li>
 <li>Other elements than a fixed-frequency transmon with a tunable coupler.</li>
@@ -20858,21 +21022,57 @@ one in 3000 swept over ±3 mA, and one in 200 over ±1.5 mA. Where its junctions
 <p>All notable changes to qrace are listed here. The format follows <a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>,
 and versions are <code>{year}.{month}.{patch}</code>. An entry starts with the component it is about.</p>
 <h2 id="unreleased"><a class="header" href="#unreleased">[Unreleased]</a></h2>
-<h2 id="202712---2027-01-01"><a class="header" href="#202712---2027-01-01">[2027.1.2] - 2027-01-01</a></h2>
-<p>2027.1.1 was tagged and not published. This version has its changes.</p>
+<h2 id="202713---2027-01-01"><a class="header" href="#202713---2027-01-01">[2027.1.3] - 2027-01-01</a></h2>
 <h3 id="added"><a class="header" href="#added">Added</a></h3>
+<ul>
+<li>R: the packages run on macOS too, on Apple silicon.</li>
+<li><strong>qrace-control</strong> sets the current of a coupler by its name, from the <code>spi_config.toml</code> that says its DAC, its ramp and
+its limit: <code>add_couplers</code>, <code>set_coupler_current</code> and <code>get_coupler_current</code> of an SPI rack.</li>
+<li><strong>qrace-sdk</strong> evaluates an alias (<code>let</code>) that joins bits a block declares with bits declared outside every block. It was
+refused.</li>
+<li><strong>qrace-sdk</strong> evaluates a gate with a duration, <code>x[40ns] q;</code>, as the gate without it. It was refused.</li>
+<li><strong>qrace-sdk</strong> folds an SVG drawing of a circuit to the <code>width</code> of a page, where it folded by its columns alone.</li>
+<li><strong>qrace-sdk</strong> compares up to 4 runs in one histogram, by <code>draw_histogram_of_runs_svg</code>, and a histogram has probabilities in
+place of counts if it <code>should_show_probabilities</code>.</li>
+<li><strong>qrace-sdk</strong>: the help of the <code>qrace</code> command starts with the logo.</li>
+<li><strong>qrace-sdk</strong>: <code>qrace tuner</code> calibrates a chip, or a twin of it, from a terminal. It is stopped with Ctrl+C and goes on with <code>--resume</code>.</li>
+</ul>
+<h3 id="changed"><a class="header" href="#changed">Changed</a></h3>
+<ul>
+<li>Dart: the packages need Dart 3.10, and give <code>dart build</code>, and Flutter on Linux, their libraries, which had to be copied beside
+a compiled program. <code>dart compile exe</code> refuses such packages: use <code>dart build cli</code>.</li>
+<li><strong>qrace-control</strong>: the twin plays the mixer corrections of a sequencer, and the offsets of a baseband module’s outputs reach
+cables and park couplers. <code>Link::start_run</code> takes the outputs of the run.</li>
+<li><strong>qrace-sdk</strong> draws a gate in SVG in the colour of its kind, and a delay in grey. Every gate was blue.</li>
+<li><strong>qrace-tuner</strong>: <code>cz_parametrization</code> searches its currents as it does its frequencies, so a broad sweep takes half to a
+third of the time. <code>search = "grid"</code> still measures them all.</li>
+<li><strong>qrace-tuner</strong>: <code>qubit_spectroscopy_vs_current</code> follows each qubit as the coupler pulls it, so <code>coupler_dc_spectroscopy</code>
+finds the curve of more couplers. Its dataset is NaN at the frequencies that a current did not measure.</li>
+<li><strong>qrace-tuner</strong> in Rust: <code>SpiConfig</code> and <code>SpiDac</code> are those of <code>qrace_control::spirack</code>, read by <code>parse_spi_config</code> and
+<code>read_spi_config</code>. The other languages read them as before.</li>
+</ul>
+<h3 id="fixed"><a class="header" href="#fixed">Fixed</a></h3>
+<ul>
+<li>Rust: <code>qrace-control</code>, <code>qrace-twin</code> and <code>qrace-tuner</code> have a README on crates.io, and that of <code>qrace</code> has an example.</li>
+<li><strong>qrace-tuner</strong> writes into <code>results.json</code> at once that the qubits of a coupler parked elsewhere are to be calibrated again.
+A session that went on from a tune stopped right then took them as calibrated.</li>
+</ul>
+<h2 id="202712---2027-01-01"><a class="header" href="#202712---2027-01-01">[2027.1.2] - 2027-01-01</a></h2>
+<p>The same code as 2027.1.1, under a new number.</p>
+<h2 id="202711---2027-01-01"><a class="header" href="#202711---2027-01-01">[2027.1.1] - 2027-01-01</a></h2>
+<h3 id="added-1"><a class="header" href="#added-1">Added</a></h3>
 <ul>
 <li><strong>qrace-control</strong> stops a run while another thread waits for it, by <code>stop_run</code> of a cluster, and by Ctrl-C in Python, Ruby and R.</li>
 <li><strong>qrace-control</strong> in C++, Java and R reads what a program declares, by <code>inspect_program</code> (<code>inspectProgram</code> in Java), as JSON.</li>
 <li><strong>qrace-control</strong> in R stops the ramp of an SPI rack by Ctrl+C. One that had begun could not be stopped.</li>
 <li><strong>qrace-control</strong> says of each calibration of a converted program which frames it uses, also those that it only waits on.</li>
 </ul>
-<h3 id="changed"><a class="header" href="#changed">Changed</a></h3>
+<h3 id="changed-1"><a class="header" href="#changed-1">Changed</a></h3>
 <ul>
 <li><strong>qrace-sdk</strong>, <strong>qrace-control</strong> and <strong>qrace-tuner</strong> in Go: every call that reaches a server or an instrument takes a
 <code>context.Context</code> first, and ends once it is done. It takes the place of <code>StopRamp</code> of a rack and <code>Stop</code> of a tuner’s session.</li>
 </ul>
-<h3 id="fixed"><a class="header" href="#fixed">Fixed</a></h3>
+<h3 id="fixed-1"><a class="header" href="#fixed-1">Fixed</a></h3>
 <ul>
 <li><strong>qrace-sdk</strong> downloads what a job measured once. Every language downloaded it twice, and again for each <code>status()</code> afterwards.</li>
 <li><strong>qrace-sdk</strong> gives up on a download when nothing has come for 30 seconds, and no longer when all of it takes more than 5 minutes.</li>
@@ -20882,7 +21082,7 @@ qubit of the name was declared.</li>
 <h2 id="202710---2027-01-01"><a class="header" href="#202710---2027-01-01">[2027.1.0] - 2027-01-01</a></h2>
 <p>The first release, 2027.1.0. Its candidates up to rc.5 had the servers <code>qrace-backend</code> and <code>qrace-cloud</code> too, which are now the
 application <a href="https://github.com/qrace-org/qrace-cloud">qrace-cloud</a>.</p>
-<h3 id="added-1"><a class="header" href="#added-1">Added</a></h3>
+<h3 id="added-2"><a class="header" href="#added-2">Added</a></h3>
 <ul>
 <li><strong>qrace-sdk</strong> builds circuits with Qiskit’s names, reads and writes OpenQASM 3, reads OpenQASM 2, and draws circuits as
 text, SVG or LaTeX.</li>
@@ -20978,9 +21178,9 @@ write those again.</p>
 <p><code>.github/workflows/release.yml</code> makes a release on GitHub, for the tag <code>v&lt;version&gt;</code>:</p>
 <ol>
 <li>Give all components the version with <code>tools/version.py</code>, and its changes a section in the changelog. Merge that to <code>main</code>.</li>
-<li>On GitHub, “Run workflow” builds the packages, and publishes nothing. It tries those for one system on that system, and
-those for several on Linux x86_64. GitHub has few Macs, so it leaves macOS out unless you tick it, and
-the packages for several systems then lack its libraries. Try macOS on a Mac before you push a tag:
+<li>On GitHub, “Run workflow” builds the packages, and publishes nothing. It tries each on
+every system that it is for. GitHub has few Macs, so it leaves macOS out unless you tick it, and the packages for several
+systems then lack its libraries. Try macOS on a Mac before you push a tag:
 <code>tools/release/build.sh dist</code>, then the scripts that <code>.github/workflows/build.yml</code> runs after it.</li>
 <li>Push the tag. It tests what changed since the last commit that a release tested, and builds for all systems at the same
 time. If no Mac is free, choose “Re-run failed jobs”.
@@ -20989,7 +21189,8 @@ Then the Python packages go to TestPyPI if the repository’s variable <code>SHO
 <code>PYPI_API_TOKEN</code>. The other packages are attached to the release, and
 <a href="#registries-of-the-other-languages">some go to registries</a>.</li>
 <li>If a job fails, choose “Re-run failed jobs”. “Re-run all jobs” would build other files under the same version, which PyPI
-refuses once it has the first.</li>
+refuses once it has the first. If the code is at fault and nothing is published yet, mend it and replace the tag, which
+stops what still runs of it. Once a registry has the version, take the next one.</li>
 </ol>
 <p>The tag <code>v&lt;version&gt;-rc.&lt;number&gt;</code> makes a candidate, in the same way: the packages have its version too, and go where a
 release’s go, but to no registry other than PyPI. (R knows no candidates: its packages have the version without <code>-rc</code>.) It is a pre-release on GitHub and
@@ -21027,8 +21228,11 @@ uv run --project tools tools/release/publish_to_repository.py qrace-swift-&lt;ve
 <p>That commits and tags each, and says how to push it. Tags are signed: set <code>git config tag.gpgsign true</code> in the clones before.
 Look at it first: once a tag is pushed it can never be moved, as Go’s
 servers and the computers of Swift’s users keep what they were given.</p>
+<p>Pushed to GitHub, the tag starts the repository’s own workflow, <code>release.yml</code>. It fetches the package by its public address on
+Linux and macOS, runs a program with it, and then makes the release’s page. If it fails, the package is out all the same:
+mend it with a new version.</p>
 <ul>
-<li><strong>Go’s tag</strong> of 2027.1.2 is <code>v0.2701.2</code>: from 2 on, Go wants the first number of a version in every import, and
+<li><strong>Go’s tag</strong> of 2027.1.3 is <code>v0.2701.3</code>: from 2 on, Go wants the first number of a version in every import, and
 with a year there they would all change each January.</li>
 <li><strong>Swift’s C libraries</strong> stay in the release, as <code>&lt;library&gt;-&lt;version&gt;.artifactbundle.zip</code>. The package names them with their
 checksums, which the script compares, so never replace them in a release.</li>
@@ -21170,7 +21374,7 @@ scripts/test.sh           # builds the library, and runs the tests
 scripts/test-package.sh   # installs the gem, and runs the examples with it
 scripts/test-on-twin.sh   # circuits on qrace-control's twin, with its gem
 </code></pre>
-<p>A change to the C ABI or to <code>bindings/dart</code> passes those of the Dart package, with Dart 3.8 or later:</p>
+<p>A change to the C ABI or to <code>bindings/dart</code> passes those of the Dart package, with Dart 3.10 or later:</p>
 <pre><code class="language-shell">cd bindings/dart
 scripts/test.sh           # builds the library, checks the code, and runs the tests
 scripts/test-package.sh   # the examples, run from the package unpacked beside a new program
@@ -21891,7 +22095,7 @@ earlier projects, and the people below made those what they are.</p>
 <ul>
 <li>The end-to-end test suite</li>
 </ul>
-<h2 id="qrace-tuner-1"><a class="header" href="#qrace-tuner-1">qrace-tuner</a></h2>
+<h2 id="qrace-tuner-2"><a class="header" href="#qrace-tuner-2">qrace-tuner</a></h2>
 <p>It is a port of <a href="https://github.com/tergite/tergite-tuner">tergite-tuner</a>, which was
 <a href="https://github.com/tergite/tergite-autocalibration">tergite-autocalibration</a> before.</p>
 <h3 id="gustav-grännsjö"><a class="header" href="#gustav-grännsjö">Gustav Grännsjö</a></h3>

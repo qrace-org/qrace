@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-ad9f6f38.js";
+            window.path_to_searchindex_js = "../../searchindex-eca08a25.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-56ae02a3.js"></script>
@@ -214,7 +214,7 @@ scripts/build-package.sh   # an archive in packages/, with the library for this 
 <p>Then install the archive, which needs the C compiler too:</p>
 <pre><code class="language-sh">R CMD INSTALL packages/qrace.tuner_*.tar.gz
 </code></pre>
-<p>It is built for Linux (x86_64 or arm64). Each function has a page of help, as <code>?session_open</code>.</p>
+<p>It is built for Linux (x86_64 or arm64) and for macOS (Apple silicon). Each function has a page of help, as <code>?session_open</code>.</p>
 <h2 id="open-a-session"><a class="header" href="#open-a-session">Open a session</a></h2>
 <p><code>session_open(qubits, device_config, hardware_config, clusters, ...)</code> connects to each cluster, by its name in the
 hardware configuration. <code>close(session)</code> closes the connections.</p>

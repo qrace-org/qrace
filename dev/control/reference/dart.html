@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-ad9f6f38.js";
+            window.path_to_searchindex_js = "../../searchindex-eca08a25.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-56ae02a3.js"></script>
@@ -181,7 +181,7 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="dart"><a class="header" href="#dart">Dart</a></h1>
-<p>The package is in <code>bindings/dart</code>, for Dart 3.8 or later. It is written by hand over the <a href="bindgen.html#dart">generated low
+<p>The package is in <code>bindings/dart</code>, for Dart 3.10 or later. It is written by hand over the <a href="bindgen.html#dart">generated low
 layer</a> of the <a href="c-abi.html">C ABI</a>. It compiles programs and schedules,
 runs them on a cluster, sets an SPI rack and starts a <a href="twin.html">twin</a>. The examples are in <code>bindings/dart/example</code>.</p>
 <pre><code class="language-dart">import 'dart:io';
@@ -217,8 +217,8 @@ scripts/build-package.sh   # an archive in packages/, with the libraries for thi
   qrace_control:
     path: ../qrace_control
 </code></pre>
-<p>A program that <code>dart compile exe</code> makes does not know where its packages were: copy the two libraries from
-<code>lib/src/native/&lt;system&gt;</code> to beside it.</p>
+<p><code>dart build cli</code> builds a program into a folder, with the two libraries in it. Flutter puts them into an app for Linux too.
+<code>dart compile exe</code> cannot, and refuses.</p>
 <p>It runs on Linux with glibc 2.34 or later (x86_64 or arm64) and on macOS (arm64).</p>
 <h2 id="compile-a-program"><a class="header" href="#compile-a-program">Compile a program</a></h2>
 <div class="table-wrapper">
@@ -392,6 +392,7 @@ Future&lt;void&gt; main() async {
 <tr><td><code>getFirmwareVersion()</code>, <code>getTemperature()</code>, <code>getBatteryVoltages()</code></td><td>What the controller reports.</td></tr>
 <tr><td><code>addSpiModule(address, type)</code>, <code>getModules()</code></td><td>The modules of the rack, <code>SpiModuleType.s4g</code> or <code>d5a</code>, by address.</td></tr>
 <tr><td><code>setCurrent</code>, <code>getCurrent</code>, <code>setVoltage</code>, <code>getVoltage</code>, <code>setDacsZero</code></td><td>The outputs, in amperes and volts.</td></tr>
+<tr><td><code>addCouplers(spiConfig)</code>, <code>setCouplerCurrent</code>, <code>getCouplerCurrent</code></td><td>The current of a <a href="spi-rack.html#couplers">coupler</a> by its name.</td></tr>
 <tr><td><code>setSpan</code>, <code>getSpan</code>, <code>getStepsize</code></td><td>The <code>Span</code> of a DAC, such as <code>Span.rangeMaxBi</code>.</td></tr>
 <tr><td><code>setRamp</code>, <code>getRamp</code>, <code>clearRamp</code></td><td>The <code>Ramp</code> of a DAC, a record of <code>rate</code> and <code>maxStep</code>.</td></tr>
 <tr><td><code>isRamping</code>, <code>stopRamp()</code></td><td>Answered at once: they stop a ramp on its way.</td></tr>

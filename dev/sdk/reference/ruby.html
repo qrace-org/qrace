@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-ad9f6f38.js";
+            window.path_to_searchindex_js = "../../searchindex-eca08a25.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-56ae02a3.js"></script>
@@ -230,7 +230,7 @@ puts circuit.to_qasm
 <tr><td><code>copy</code>, <code>depth</code>, <code>size</code>, <code>to_qasm</code></td><td><code>dup</code> and <code>clone</code> do what <code>copy</code> does</td></tr>
 <tr><td><code>count_ops</code></td><td>A Hash of names and numbers</td></tr>
 <tr><td><code>instructions</code></td><td><a href="evaluation.html#instructions">What the circuit does</a>, each gate, measurement and wait: its <code>name</code>, <code>params</code>, <code>qubits</code> and <code>clbits</code>, and for an <code>if_else</code> a <code>condition</code>, an <code>if_block</code> and an <code>else_block</code></td></tr>
-<tr><td><code>draw</code>, <code>draw(:text, fold: 100)</code>, <code>draw(:svg, fold: 25, scale: 2, theme: :dark)</code>, <code>draw(:latex, fold: 25)</code></td><td>The circuit as <a href="drawing.html">text, SVG or LaTeX</a>. A theme is <code>:light</code> or <code>:dark</code>, and a <code>fold</code> of -1 is none. <code>puts circuit</code> draws it as text</td></tr>
+<tr><td><code>draw</code>, <code>draw(:text, fold: 100)</code>, <code>draw(:svg, fold: 25, width: 600, scale: 2, theme: :dark)</code>, <code>draw(:latex, fold: 25)</code></td><td>The circuit as <a href="drawing.html">text, SVG or LaTeX</a>. A theme is <code>:light</code> or <code>:dark</code>, and a <code>fold</code> of -1 is none. <code>puts circuit</code> draws it as text</td></tr>
 </tbody>
 </table>
 </div>
@@ -265,8 +265,9 @@ puts result.get_counts['00']
 </tbody>
 </table>
 </div>
-<p>Counts are a Hash, in the order of their keys. <code>Qrace.draw_histogram_svg(counts, scale: 1, theme: :light)</code> draws them
-as an SVG chart: those of a simulation, or any Hash of the same shape.</p>
+<p>Counts are a Hash, in the order of their keys. <code>Qrace.draw_histogram_svg(counts, scale: 1, theme: :light, should_show_probabilities: false)</code> draws them as an <a href="drawing.html#a-histogram-of-counts">SVG chart</a>: those of a simulation,
+or any Hash of the same shape. <code>Qrace.draw_histogram_of_runs_svg({ ideal: ideal, noisy: noisy })</code> compares up to 4 runs,
+with the same options.</p>
 <p><code>simulate</code>, <code>get_statevector</code>, <code>get_expectation_value</code>, <code>estimate_expectation_value</code>, <code>get_gradient</code> and <code>transpile</code> may
 take long. Other threads run meanwhile, and may use the circuit, the observable and the target the call was given: it
 works on the circuit as it was. A call cannot be stopped once it runs. What interrupts a thread, such as Ctrl-C,

@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-ad9f6f38.js";
+            window.path_to_searchindex_js = "../../searchindex-eca08a25.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-56ae02a3.js"></script>
@@ -201,7 +201,7 @@ Future&lt;void&gt; main() async {
   print(circuit.toQasm());
 }
 </code></pre>
-<p>It needs Dart 3.8 or later, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9 has, or on macOS
+<p>It needs Dart 3.10 or later, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9 has, or on macOS
 (arm64). It has no library for Android, iOS or the web.</p>
 <p>A package can be made from the repository too, for the system it is made on, with Rust:</p>
 <pre><code class="language-bash">tar -xzf "$(bindings/dart/scripts/build-package.sh)" -C ..
@@ -211,9 +211,8 @@ Future&lt;void&gt; main() async {
   qrace:
     path: /path/to/qrace
 </code></pre>
-<p>A program that is compiled, by <code>dart compile exe</code>, looks for the library beside itself: copy
-<code>lib/src/native/&lt;system&gt;/libqrace_ffi.so</code>, or <code>.dylib</code> on macOS, there. No Flutter app has been tried with the
-package, which does not have Flutter bundle the library.</p>
+<p><code>dart build cli</code> builds a program into a folder, with the library in it. Flutter puts it into an app for Linux too.
+<code>dart compile exe</code> cannot, and refuses.</p>
 <p>The program above is <code>bindings/dart/example/bell.dart</code>.</p>
 <h2 id="circuits"><a class="header" href="#circuits">Circuits</a></h2>
 <p><a href="circuit.html">Circuits</a> says what each method does. In Dart they are:</p>
@@ -240,7 +239,7 @@ package, which does not have Flutter bundle the library.</p>
 <tr><td><code>copy()</code>, <code>depth()</code>, <code>size()</code>, <code>toQasm()</code></td><td></td></tr>
 <tr><td><code>countOps()</code></td><td>A map of names and numbers</td></tr>
 <tr><td><code>instructions()</code></td><td><a href="evaluation.html#instructions">What the circuit does</a>, each gate, measurement and wait: its <code>name</code>, <code>params</code>, <code>qubits</code> and <code>clbits</code>, and for an <code>if_else</code> a <code>condition</code>, an <code>ifBlock</code> and an <code>elseBlock</code></td></tr>
-<tr><td><code>draw(fold: 100)</code>, <code>drawSvg(fold: 25, scale: 2, theme: Theme.dark)</code>, <code>drawLatex(fold: 25)</code></td><td>The circuit as <a href="drawing.html">text, SVG or LaTeX</a>. A <code>fold</code> of -1 is none. <code>print(circuit)</code> draws it as text</td></tr>
+<tr><td><code>draw(fold: 100)</code>, <code>drawSvg(fold: 25, width: 600, scale: 2, theme: Theme.dark)</code>, <code>drawLatex(fold: 25)</code></td><td>The circuit as <a href="drawing.html">text, SVG or LaTeX</a>. A <code>fold</code> of -1 is none. <code>print(circuit)</code> draws it as text</td></tr>
 </tbody>
 </table>
 </div>
@@ -275,8 +274,8 @@ Future&lt;void&gt; main() async {
 </tbody>
 </table>
 </div>
-<p>Counts are a map, in the order of their keys. <code>drawHistogramSvg(counts, scale: 1, theme: Theme.light)</code> draws them as
-an SVG chart: those of a simulation, or any map of the same shape.</p>
+<p>Counts are a map, in the order of their keys. <code>drawHistogramSvg(counts, scale: 1, theme: Theme.light, shouldShowProbabilities: false)</code> draws them as an <a href="drawing.html#a-histogram-of-counts">SVG chart</a>: those of a simulation, or any map of
+the same shape. <code>drawHistogramOfRunsSvg({'ideal': ideal, 'noisy': noisy})</code> compares up to 4 runs, with the same options.</p>
 <p><code>simulate</code>, <code>getStatevector</code>, <code>getExpectationValue</code>, <code>estimateExpectationValue</code>, <code>getGradient</code> and <code>transpile</code> may take
 long. Each gives a future and runs in an isolate of its own, so that other events go on meanwhile. It works on the
 circuit as it was when it was called, which may be changed or closed before it is done. A call cannot be stopped once it

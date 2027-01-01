@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-ad9f6f38.js";
+            window.path_to_searchindex_js = "../../searchindex-eca08a25.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-56ae02a3.js"></script>
@@ -365,6 +365,7 @@ count from 1 and sequencers from 0. A setting that has parts is taken and given 
 <tbody>
 <tr><td><code>AddSpiModule(address, SpiModuleType.S4g)</code>, <code>GetModules()</code></td><td>Takes a module into use, and lists them.</td></tr>
 <tr><td><code>SetCurrent</code>, <code>GetCurrent</code>, <code>SetVoltage</code>, <code>GetVoltage</code></td><td>Amperes of an S4g, volts of a D5a.</td></tr>
+<tr><td><code>AddCouplers(spiConfig)</code>, <code>SetCouplerCurrent</code>, <code>GetCouplerCurrent</code></td><td>The current of a <a href="spi-rack.html#couplers">coupler</a> by its name.</td></tr>
 <tr><td><code>SetSpan</code>, <code>GetSpan</code>, <code>GetStepsize</code></td><td>The range of a DAC, as <code>Span.MaxBi</code>.</td></tr>
 <tr><td><code>SetRamp(module, dac, new Ramp(rate, maxStep))</code>, <code>GetRamp</code>, <code>ClearRamp</code></td><td>How fast a DAC goes to a value.</td></tr>
 <tr><td><code>StopRamp()</code>, <code>IsRamping</code></td><td>For another thread, while a call ramps.</td></tr>

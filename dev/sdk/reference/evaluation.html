@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-ad9f6f38.js";
+            window.path_to_searchindex_js = "../../searchindex-eca08a25.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-56ae02a3.js"></script>
@@ -202,8 +202,7 @@ A register is read as a number whose lowest bit is its first: <code>c == 2</code
 out. A qubit is measured into them only in a run: see <a href="#what-depends-on-a-measurement">below</a>.</li>
 <li>An index below zero counts from the end, also in a range: <code>q[-1]</code> is the last qubit and <code>q[0:-2]</code> all but it.</li>
 <li>An alias is another name for qubits or bits: <code>let ends = q[{0, 2}];</code>, or several joined, <code>let all = q ++ a;</code>.
-It has each of them once. One of bits a block declares changes those bits. It cannot join them with bits
-declared outside every block.</li>
+It has each of them once, and what is given to it, or measured into it, is given to them.</li>
 <li><code>get_registers</code> reads the declarations alone, and so works on a program that <code>evaluate</code> refuses.</li>
 </ul>
 <h2 id="what-is-done-to-get-there"><a class="header" href="#what-is-done-to-get-there">What is done to get there</a></h2>
@@ -212,7 +211,8 @@ declared outside every block.</li>
 among its numbers: <code>[0:2]</code> is 0, 1 and 2.</li>
 <li><strong>Conditions are decided</strong>: an <code>if</code>, a <code>while</code> and a <code>switch</code> on constants, variables and bits the program
 gave a value.</li>
-<li><strong>A <code>box</code> is the statements in it.</strong> Its duration, as in <code>box[100us] { x q; }</code>, is not kept.</li>
+<li><strong>A <code>box</code> is the statements in it.</strong> Its duration, as in <code>box[100us] { x q; }</code>, is not kept, nor is that of a gate,
+<code>x[40ns] q;</code>: they say how long it is played, and not what it does.</li>
 <li><strong>Values are worked out</strong>: <code>int</code>, <code>uint</code>, <code>float</code>, <code>angle</code>, <code>complex</code> and <code>bool</code>, their operators, casts, <code>pi</code>, <code>tau</code>,
 <code>euler</code>, and the functions <code>sin</code>, <code>cos</code>, <code>tan</code>, <code>arcsin</code>, <code>arccos</code>, <code>arctan</code>, <code>exp</code>, <code>log</code>, <code>sqrt</code>, <code>floor</code>,
 <code>ceiling</code>, <code>mod</code>, <code>pow</code>, <code>real</code> and <code>imag</code>. A <code>complex</code> has <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, <code>**</code>, <code>exp</code> and <code>sqrt</code>. Two
@@ -362,8 +362,7 @@ qubit was, <code>reset</code> and <code>delay</code>. A barrier and a bit the pr
 them named as another is refused. The gates of <code>stdgates.inc</code> are not among them: a variable may be named <code>x</code>.</p>
 <p>Not evaluated yet, and listed in <a href="../../roadmap.html">the roadmap</a>:</p>
 <ul>
-<li>An alias (<code>let</code>) that joins bits a block declares with bits declared outside every block.</li>
-<li>A duration in <code>dt</code>, a <code>stretch</code>, <code>durationof</code>, and a gate with a duration.</li>
+<li>A duration in <code>dt</code>, a <code>stretch</code> and <code>durationof</code>, but for that of a gate or a <code>box</code>.</li>
 </ul>
 <p>An <code>extern</code> is refused as <code>Unsupported</code>: a program says how it is called, and not what it does.</p>
 <p>An <code>include</code> of a file other than <code>stdgates.inc</code> is refused here, since a syntax tree does not say where its

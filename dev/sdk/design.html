@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-ad9f6f38.js";
+            window.path_to_searchindex_js = "../searchindex-eca08a25.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-56ae02a3.js"></script>
@@ -313,7 +313,8 @@ shows it; a controlled <code>U</code> does, and <code>cu</code> is Qiskit’s.</
 its hardware qubits first. Registers are added by <code>add_quantum_register</code> and <code>add_classical_register</code> in
 Rust, which has one function a name.</li>
 <li><strong>A kind of drawing is a function</strong>: <code>draw</code> for text, <code>draw_svg</code> for SVG, <code>draw_latex</code> for LaTeX and
-<code>draw_histogram_svg</code> for counts, where Qiskit’s <code>draw</code> takes an <code>output</code> and its histogram is <code>plot_histogram</code>. In
+<code>draw_histogram_svg</code> for counts, where Qiskit’s <code>draw</code> takes an <code>output</code> and its histogram is <code>plot_histogram</code>, which
+takes several runs too: those have <code>draw_histogram_of_runs_svg</code>, with a name for each. In
 JavaScript <code>draw</code> takes an <code>output</code> too: <code>'text'</code>, <code>'svg'</code> or <code>'latex'</code>. In C# they are the methods <code>Draw</code>,
 <code>DrawSvg</code> and <code>DrawLatex</code> of a circuit, and in Java <code>draw</code>, <code>drawSvg</code> and <code>drawLatex</code>. In C++ they
 are methods named as in Rust, in Swift <code>draw</code>, <code>drawSVG</code> and <code>drawLaTeX</code>, in Dart as in Java, and in Go <code>Draw</code>,

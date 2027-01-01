@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-ad9f6f38.js";
+            window.path_to_searchindex_js = "../../searchindex-eca08a25.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-56ae02a3.js"></script>
@@ -199,8 +199,9 @@ result$counts
 
 cat(circuit$to_qasm())
 </code></pre>
-<p>It needs R 4.3 or later and a C compiler, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9 has. R
-writes the lines of a drawing as codes, such as <code>&lt;U+2500&gt;</code>, where the locale is not one of UTF-8: <code>LC_ALL=C.UTF-8</code> is.</p>
+<p>It needs R 4.3 or later and a C compiler, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9 has,
+or on macOS 13 or later on Apple silicon. R writes the lines of a drawing as codes, such as <code>&lt;U+2500&gt;</code>, where the locale
+is not one of UTF-8: <code>LC_ALL=C.UTF-8</code> is.</p>
 <p>A package can be made from the repository too, for the system it is made on, with Rust:</p>
 <pre><code class="language-bash">R CMD INSTALL "$(bindings/r/scripts/build-package.sh)"
 </code></pre>
@@ -231,7 +232,7 @@ from 1. In R they are:</p>
 <tr><td><code>copy()</code>, <code>depth()</code>, <code>size()</code>, <code>to_qasm()</code></td><td></td></tr>
 <tr><td><code>count_ops()</code></td><td>A vector of numbers, with the names of the operations</td></tr>
 <tr><td><code>instructions()</code></td><td><a href="evaluation.html#instructions">What the circuit does</a>, each gate, measurement and wait: its <code>name</code>, <code>params</code>, <code>qubits</code> and <code>clbits</code>, and for an <code>if_else</code> a <code>condition</code>, an <code>if_block</code> and an <code>else_block</code></td></tr>
-<tr><td><code>draw()</code>, <code>draw("text", fold = 100)</code>, <code>draw("svg", fold = 25, scale = 2, theme = "dark")</code>, <code>draw("latex", fold = 25)</code></td><td>The circuit as <a href="drawing.html">text, SVG or LaTeX</a>. A theme is <code>"light"</code> or <code>"dark"</code>, and a <code>fold</code> of -1 is none. <code>print(circuit)</code> draws it as text</td></tr>
+<tr><td><code>draw()</code>, <code>draw("text", fold = 100)</code>, <code>draw("svg", fold = 25, width = 600, scale = 2, theme = "dark")</code>, <code>draw("latex", fold = 25)</code></td><td>The circuit as <a href="drawing.html">text, SVG or LaTeX</a>. A theme is <code>"light"</code> or <code>"dark"</code>, and a <code>fold</code> of -1 is none. <code>print(circuit)</code> draws it as text</td></tr>
 </tbody>
 </table>
 </div>
@@ -271,7 +272,9 @@ result$counts[["00"]]
 </table>
 </div>
 <p>A seed that is left out is drawn from R’s own random numbers, so <code>set.seed</code> settles it.</p>
-<p>Counts are a vector of numbers with the values as names, as R’s <code>barplot</code> takes. <code>draw_histogram_svg(counts, scale = 1, theme = "light")</code> draws them as an SVG chart: those of a simulation, or a <code>table</code>.</p>
+<p>Counts are a vector of numbers with the values as names, as R’s <code>barplot</code> takes. <code>draw_histogram_svg(counts, scale = 1, theme = "light", should_show_probabilities = FALSE)</code> draws them as an <a href="drawing.html#a-histogram-of-counts">SVG chart</a>: those of
+a simulation, or a <code>table</code>. <code>draw_histogram_of_runs_svg(list(ideal = ideal, noisy = noisy))</code> compares up to 4 runs, with
+the same options.</p>
 <p>R waits while a call runs, and Ctrl-C stops it only once it is done. <code>parallel::mclapply</code> runs several at once.</p>
 <h2 id="states-and-observables"><a class="header" href="#states-and-observables">States and observables</a></h2>
 <pre><code class="language-r">library(qrace)

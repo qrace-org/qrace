@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-ad9f6f38.js";
+            window.path_to_searchindex_js = "../../searchindex-eca08a25.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-56ae02a3.js"></script>
@@ -243,7 +243,7 @@ promise is kept. An observable and a target may be closed too.</p>
 <tr><td><code>copy()</code>, <code>depth()</code>, <code>size()</code>, <code>toQasm()</code></td><td></td></tr>
 <tr><td><code>countOps()</code></td><td>A <code>Map</code> of names to numbers</td></tr>
 <tr><td><code>instructions()</code></td><td><a href="evaluation.html#instructions">What the circuit does</a>, each gate, measurement and wait: its <code>name</code>, <code>params</code>, <code>qubits</code> and <code>clbits</code>, and for an <code>if_else</code> a <code>condition</code>, an <code>ifBlock</code> and an <code>elseBlock</code></td></tr>
-<tr><td><code>draw()</code>, <code>draw('text', { fold })</code>, <code>draw('svg', { fold, scale, theme })</code>, <code>draw('latex', { fold })</code></td><td>The circuit as <a href="drawing.html">text, SVG or LaTeX</a>. A theme is <code>'light'</code> or <code>'dark'</code>, and a <code>fold</code> of -1 is none</td></tr>
+<tr><td><code>draw()</code>, <code>draw('text', { fold })</code>, <code>draw('svg', { fold, width, scale, theme })</code>, <code>draw('latex', { fold })</code></td><td>The circuit as <a href="drawing.html">text, SVG or LaTeX</a>. A theme is <code>'light'</code> or <code>'dark'</code>, and a <code>fold</code> of -1 is none</td></tr>
 </tbody>
 </table>
 </div>
@@ -276,8 +276,9 @@ console.log(result.getCounts().get('00'));
 </div>
 <p>Counts are a <code>Map</code>, in the order of their keys. An object would not keep it: JavaScript puts a key such as <code>11</code>
 before <code>00</code>. <code>Object.fromEntries(counts)</code> is an object to write as JSON.</p>
-<p><code>drawHistogramSvg(counts, { scale, theme })</code> draws counts as an SVG chart: those of a simulation, or any <code>Map</code> of
-the same shape.</p>
+<p><code>drawHistogramSvg(counts, { scale, theme, shouldShowProbabilities })</code> draws counts as an <a href="drawing.html#a-histogram-of-counts">SVG chart</a>:
+those of a simulation, or any <code>Map</code> of the same shape.
+<code>drawHistogramOfRunsSvg(new Map([['ideal', ideal], ['noisy', noisy]]))</code> compares up to 4 runs, with the same options.</p>
 <h2 id="states-and-observables"><a class="header" href="#states-and-observables">States and observables</a></h2>
 <pre><code class="language-js">import { getStatevector, QuantumCircuit, SparsePauliOp } from 'qrace';
 
