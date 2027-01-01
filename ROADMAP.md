@@ -20,7 +20,6 @@ it. How the parts work today is in the design of each: [SDK](./qrace-sdk/docs/sr
 ## 2. The languages and their packages
 
 - Test every language's packages on macOS and on Linux on arm64 in CI. Swift needs Swift 6.2 on the Mac.
-- `inspect_program` in C++, Java and R, as Python has it.
 - R: a package on macOS.
 - Dart: a build hook, so that `dart build` puts the libraries beside a program, and a trial in a Flutter app.
 - Linux with musl, as Alpine has.

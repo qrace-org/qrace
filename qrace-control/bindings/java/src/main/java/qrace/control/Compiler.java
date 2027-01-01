@@ -12,6 +12,7 @@
 
 package qrace.control;
 
+import java.util.Map;
 import java.util.Objects;
 import qrace.control.QraceControlLayer.QraceControlApi;
 import qrace.control.QraceControlLayer.QraceControlCompiledInstructions;
@@ -76,6 +77,27 @@ public final class Compiler {
             try (Schedule once = new Schedule(QraceControlApi.convertToSchedule(program, handle))) {
                 return once.withRepetitions(options.repetitions());
             }
+        }
+    }
+
+    /** Reads what a program that includes no files of its own declares, without converting it. */
+    public static String inspectProgram(String program) {
+        return inspectProgram(program, Map.of());
+    }
+
+    /**
+     * Reads what a program, and the files it includes, declare, without converting it. Registers of any
+     * size are reported, and what a conversion would refuse is not looked for.
+     *
+     * @param program The program.
+     * @param includes The text of each file the program includes, by the name it is included as.
+     * @return The text of JSON of what it declares.
+     */
+    public static String inspectProgram(String program, Map<String, String> includes) {
+        Arguments.checkText(program, "program");
+        try (QraceControlConversionOptions handle = QraceControlApi.conversionOptionsNew()) {
+            writeOptions(handle, new CompileOptions(1, Map.of(), includes, null, null));
+            return QraceControlApi.qasmInspect(program, handle);
         }
     }
 

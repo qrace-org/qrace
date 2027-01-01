@@ -282,3 +282,17 @@ test("A program is converted to a schedule that runs as often as said", {
   stopifnot(runs(schedule_with_repetitions(converted, 3), 3))
   stopifnot(is_control_error(get_error(schedule_with_repetitions(converted, 0)), "invalid_input"))
 })
+
+test("A program is inspected without converting it", {
+  program <- "qubit[100] q;\ninclude \"mine.inc\";\ndefcal measure $3 -> bit { }"
+
+  summary <- inspect_program(program, includes = list("mine.inc" = "creg e[4]; x $9;"))
+
+  stopifnot(identical(summary, paste0(
+    '{"qubit_registers":[{"name":"q","size":100,"is_global":true}],',
+    '"bit_registers":[{"name":"e","size":4,"is_global":true}],"highest_hardware_qubit":9,',
+    '"calibrations":[{"name":"measure","qubits":["$3"],"argument_count":0,"has_result":true}],',
+    '"externs":[],"frames":[]}'
+  )))
+  stopifnot(is_control_error(get_error(inspect_program("qubit[")), "invalid_input"))
+})

@@ -189,8 +189,7 @@ try (var schedule = builder.build();
 | `Compiler.convertToSchedule(program, options, device)` | The `Schedule` a program is, run as many times as the options say. The options are those of `compile`; they and the device, which a `durationof` or a `stretch` of gates needs, may be left out. |
 | `Compiler.compileToDevice(schedule, device)` | The `TimedSchedule` of a schedule. |
 | `Compiler.compileTimedSchedule(timed, hardware)` | What `compile` gives. |
-
-The `inspect_program` of the [Python package](./python.md) is not in this one.
+| `Compiler.inspectProgram(program, includes)` | The text of JSON of [what a program declares](./python.md#run-a-program), without converting it. |
 
 ## Sequencers
 

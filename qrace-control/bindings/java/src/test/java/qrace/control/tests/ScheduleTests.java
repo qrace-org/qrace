@@ -234,6 +234,20 @@ class ScheduleTests {
         assertThrows(IllegalStateException.class, () -> new ScheduleBuilder().add(schedule));
     }
 
+    @Test
+    void a_program_is_inspected_without_converting_it() {
+        String program = "qubit[100] q;\ninclude \"mine.inc\";\ndefcal measure $3 -> bit { }";
+
+        String summary = Compiler.inspectProgram(program, Map.of("mine.inc", "creg e[4]; x $9;"));
+
+        assertEquals("""
+            {"qubit_registers":[{"name":"q","size":100,"is_global":true}],\
+            "bit_registers":[{"name":"e","size":4,"is_global":true}],"highest_hardware_qubit":9,\
+            "calibrations":[{"name":"measure","qubits":["$3"],"argument_count":0,"has_result":true}],\
+            "externs":[],"frames":[]}""", summary);
+        assertInvalid(() -> Compiler.inspectProgram("qubit["), "");
+    }
+
     private static Operation makePulse() {
         return Operations.squarePulse(new Complex(0.5, 0), 20e-9, "q0:mw", "q0.01", null);
     }

@@ -44,6 +44,12 @@ convert_to_schedule <- function(
   schedule_with_repetitions(converted, repetitions)
 }
 
+# Only parses the program, so a register of any size is reported.
+inspect_program <- function(program, includes = list()) {
+  options <- make_options(list(), includes, NULL, NULL)
+  qrace_control_qasm_inspect(program, options)
+}
+
 read_timed_schedule <- function(file) {
   document <- read_document(file)
   parse_timed_schedule(document$text, document$format)

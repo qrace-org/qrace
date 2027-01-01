@@ -90,8 +90,6 @@ print(names(compiled$clusters))
 | `join_bits(results, register)` | The number that the bits of a register make, for each shot. |
 | `acquisition_result(protocol, bin_mode, repetitions, kind, values)` | A result, as for a test of your own code. |
 
-The Python wrapper's `inspect_program` is not here: the package has no reader of the JSON the C ABI gives it as.
-
 ## Schedules
 
 A schedule is built from [operations](./schedule.md), which have the names and units of qblox-scheduler:
@@ -106,6 +104,7 @@ and so on.
 | `read_schedule(file)`, `read_timed_schedule(file)` | A schedule from a file. `parse_schedule(text, format)` and `parse_timed_schedule(text, format)` take the text. |
 | `compile_to_device(schedule, device)` | The timed schedule of a schedule of gates. |
 | `compile_timed_schedule(schedule, hardware)` | The `clusters` and `generic` settings, as of `compile_program`. |
+| `inspect_program(program, includes)` | The text of JSON of [what a program declares](./python.md#run-a-program), without converting it. |
 
 ```r
 library(qrace.control)

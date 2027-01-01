@@ -8,6 +8,7 @@ and versions are `{year}.{month}.{patch}`. An entry starts with the component it
 ### Added
 
 - **qrace-control** stops a run while another thread waits for it, by `stop_run` of a cluster, and by Ctrl-C in Python, Ruby and R.
+- **qrace-control** in C++, Java and R reads what a program declares, by `inspect_program` (`inspectProgram` in Java), as JSON.
 - **qrace-control** in R stops the ramp of an SPI rack by Ctrl+C. One that had begun could not be stopped.
 - **qrace-control** says of each calibration of a converted program which frames it uses, also those that it only waits on.
 

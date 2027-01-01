@@ -215,4 +215,16 @@ inline CompiledInstructions compile_file(
     return compile(detail::read_text(path), device, hardware, options);
 }
 
+/// Reads what a program, and the files it includes, declare, without converting it, and gives it as
+/// the text of JSON. Registers of any size are reported, and what a conversion would refuse is not
+/// looked for. `includes` has the text of each file the program includes, by the name it is included as.
+inline std::string inspect_program(
+    const std::string& program,
+    const std::map<std::string, std::string>& includes = {}
+) {
+    CompileOptions options;
+    options.includes = includes;
+    return generated::qasm_inspect(program, detail::write_options(options)).value();
+}
+
 }  // namespace qrace::control

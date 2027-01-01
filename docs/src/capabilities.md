@@ -40,6 +40,7 @@ Each of the ten languages does all of the following, and a test in each language
 - Convert an OpenQASM 3 program to a schedule
 - Build a schedule in code
 - Say where a mistake in a program is
+- Read what a program declares, without converting it
 - Run a program on a cluster, and get its results
 - Stop a run that is waited for
 - Work out a program's outputs from what was measured

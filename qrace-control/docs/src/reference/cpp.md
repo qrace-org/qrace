@@ -165,10 +165,9 @@ may be left out of a call is in a struct that is its last argument, such as `Mea
 | `Operation::schedule(schedule)`, `loop`, `conditional` | A schedule as one operation, and control flow. |
 | `compile_to_device(schedule, device)` | A `TimedSchedule`. |
 | `compile_timed_schedule(timed, hardware)` | A `CompiledInstructions`, for `Cluster::run`. |
+| `inspect_program(program, includes)` | The text of JSON of [what a program declares](./python.md#run-a-program), without converting it. |
 
 `Schedule` and `TimedSchedule` have `from_file(path)`, `from_json(text)` and `to_json()`. `schedule.with_repetitions(n)` is a copy run `n` times.
-
-The Python wrapper's `inspect_program` is not here: C++ has no reader of the JSON the C ABI gives it as.
 
 ```cpp
 #include <iostream>

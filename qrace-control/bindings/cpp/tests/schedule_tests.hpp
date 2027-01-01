@@ -84,5 +84,16 @@ inline std::vector<Test> schedule_tests() {
             require_throws<std::invalid_argument>([&] { converted.with_repetitions(-1); });
             require_throws<Error>([&] { converted.with_repetitions(0); });
         }},
+        {"a program is inspected without converting it", [] {
+            const std::string summary = inspect_program(
+                "qubit[100] q;\ninclude \"mine.inc\";\ndefcal measure $3 -> bit { }", {{"mine.inc", "creg e[4]; x $9;"}});
+
+            require_equal(summary,
+                R"({"qubit_registers":[{"name":"q","size":100,"is_global":true}],)"
+                R"("bit_registers":[{"name":"e","size":4,"is_global":true}],"highest_hardware_qubit":9,)"
+                R"("calibrations":[{"name":"measure","qubits":["$3"],"argument_count":0,"has_result":true}],)"
+                R"("externs":[],"frames":[]})");
+            require_throws<Error>([] { inspect_program("qubit["); });
+        }},
     };
 }

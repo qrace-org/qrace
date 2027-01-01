@@ -35,6 +35,14 @@ java = "a mistake in a program is an exception with where it is"
 python = "a program that is refused says where"
 
 [[qrace-control]]
+does = "Read what a program declares, without converting it"
+test = "a program is inspected without converting it"
+[qrace-control.named]
+go = "a program says what it declares"
+javascript = "it reports what is declared"
+python = "it reports what is declared"
+
+[[qrace-control]]
 does = "Run a program on a cluster, and get its results"
 test = "a program runs from its start to its bits"
 [qrace-control.named]

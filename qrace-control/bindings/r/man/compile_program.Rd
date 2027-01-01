@@ -13,16 +13,19 @@
 \name{compile_program}
 \alias{compile_program}
 \alias{convert_to_schedule}
+\alias{inspect_program}
 \title{Compile an OpenQASM 3 program}
 \description{
   Compiles a program for a chip and the clusters that are wired to it, or, with \code{convert_to_schedule}, converts
-  it to a schedule of gates, which \code{\link{compile_to_device}} takes.
+  it to a schedule of gates, which \code{\link{compile_to_device}} takes. \code{inspect_program} only reads what a
+  program declares, such as its registers, of any size.
 }
 \usage{
 compile_program(program, device, hardware, repetitions = 1, inputs = list(),
   includes = list(), time_step = NULL, max_operations = NULL, loop_strategy = NULL)
 convert_to_schedule(program, repetitions = 1, inputs = list(), includes = list(),
   time_step = NULL, max_operations = NULL, loop_strategy = NULL, device = NULL)
+inspect_program(program, includes = list())
 }
 \arguments{
   \item{program}{The text of the program.}
@@ -41,5 +44,5 @@ convert_to_schedule(program, repetitions = 1, inputs = list(), includes = list()
 \value{
   A list of \code{clusters}, the instructions of each cluster by its name in the hardware configuration, for
   \code{\link{cluster_run}}; and \code{generic}, what to set the local oscillators outside the clusters to, by name.
-  \code{convert_to_schedule} gives a schedule.
+  \code{convert_to_schedule} gives a schedule, and \code{inspect_program} the text of JSON.
 }
