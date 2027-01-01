@@ -30,10 +30,10 @@ import java.lang.foreign.MemorySegment;
 import java.lang.foreign.SymbolLookup;
 import java.lang.invoke.MethodHandle;
 
-/** The functions of qrace_tuner_ffi, version 2027.1.4. */
+/** The functions of qrace_tuner_ffi, version 2027.1.5. */
 public final class QraceTunerApi {
     /** The version of the library this was generated from. */
-    public static final String VERSION = "2027.1.4";
+    public static final String VERSION = "2027.1.5";
 
     private QraceTunerApi() {
     }

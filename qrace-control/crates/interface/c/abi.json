@@ -2,7 +2,7 @@
   "name": "qrace_control",
   "library": "qrace_control_ffi",
   "package": "qrace-control-ffi",
-  "version": "2027.1.4",
+  "version": "2027.1.5",
   "prefix": "qrace_control_",
   "header": "This code is part of qrace.\n\n(C) Copyright Chalmers Next Labs AB 2026\n\nThis code is licensed under the Apache License, Version 2.0. You may\nobtain a copy of this license in the LICENSE file in the root directory\nof this source tree or at http://www.apache.org/licenses/LICENSE-2.0.\n\nAny modifications or derivative works of this code must retain this\ncopyright notice, and modified files need to carry a notice indicating\nthat they have been altered from the originals.",
   "status": "QraceControlStatus",
@@ -2395,7 +2395,7 @@
     },
     {
       "name": "qrace_control_get_version",
-      "docs": "Writes the version of the library that is loaded to `*version`, as `2027.1.4`. It may be\nanother than the one a program was compiled with. Free it with `qrace_control_free_string`.",
+      "docs": "Writes the version of the library that is loaded to `*version`, as `2027.1.5`. It may be\nanother than the one a program was compiled with. Free it with `qrace_control_free_string`.",
       "is_long": false,
       "returns": "status",
       "parameters": [

@@ -5,6 +5,8 @@ and versions are `{year}.{month}.{patch}`. An entry starts with the component it
 
 ## [Unreleased]
 
+## [2027.1.5] - 2027-01-01
+
 ### Added
 
 - Dart: the packages work in Flutter apps for macOS on Apple silicon. There they did not find their libraries.

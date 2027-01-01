@@ -48,8 +48,8 @@ if [ -z "${QRACE_SKIPS_TESTS:-}" ]; then
 fi
 
 dotnet new console --framework net8.0 --no-restore --output "$work_dir/program"
-dotnet add "$work_dir/program" package Qrace.Tuner --version 2027.1.4
-dotnet add "$work_dir/program" package Qrace.Control --version 2027.1.4
+dotnet add "$work_dir/program" package Qrace.Tuner --version 2027.1.5
+dotnet add "$work_dir/program" package Qrace.Control --version 2027.1.5
 
 # Builds a program with the installed packages.
 build_program() {

@@ -1003,7 +1003,7 @@ export declare function deviceConfigRead(text: string | null, format: QraceContr
 export declare function deviceConfigToJson(config: QraceControlDeviceConfig | null): string | null;
 
 /**
- * Writes the version of the library that is loaded to `*version`, as `2027.1.4`. It may be
+ * Writes the version of the library that is loaded to `*version`, as `2027.1.5`. It may be
  * another than the one a program was compiled with. Free it with `qrace_control_free_string`.
  */
 export declare function getVersion(): string | null;

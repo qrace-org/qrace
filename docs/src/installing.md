@@ -22,11 +22,11 @@ twin of the instruments and the chip as `qrace.twin`.
 | Language | Install `qrace` with | The other two |
 | --- | --- | --- |
 | Rust | `cargo add qrace` | Features of the same crate: `cargo add qrace --features control,twin,tuner` |
-| Java | `implementation("io.github.qrace-org:qrace:2027.1.4")` in Gradle, from Maven Central | `…:qrace-control:…` and `…:qrace-tuner:…` |
+| Java | `implementation("io.github.qrace-org:qrace:2027.1.5")` in Gradle, from Maven Central | `…:qrace-control:…` and `…:qrace-tuner:…` |
 | C# | `dotnet add package Qrace` | `Qrace.Control` and `Qrace.Tuner` |
 | Ruby | `gem install qrace` | `qrace-control` and `qrace-tuner` |
 | Dart | `dart pub add qrace` | `qrace_control` and `qrace_tuner` |
-| Go | `go get github.com/qrace-org/qrace-go@v0.2701.4`, from [qrace-go](https://github.com/qrace-org/qrace-go). It is [Go's form of 2027.1.4](sdk/reference/go.md) | In the same module |
+| Go | `go get github.com/qrace-org/qrace-go@v0.2701.5`, from [qrace-go](https://github.com/qrace-org/qrace-go). It is [Go's form of 2027.1.5](sdk/reference/go.md) | In the same module |
 | Swift | [A `Package.swift`](#swift) that names [qrace-swift](https://github.com/qrace-org/qrace-swift) | In the same package |
 
 The packages of these are files of [the release on GitHub](https://github.com/qrace-org/qrace/releases). Download those that you
@@ -52,7 +52,7 @@ import PackageDescription
 let package = Package(
     name: "program",
     platforms: [.macOS(.v14)],
-    dependencies: [.package(url: "https://github.com/qrace-org/qrace-swift", exact: "2027.1.4")],
+    dependencies: [.package(url: "https://github.com/qrace-org/qrace-swift", exact: "2027.1.5")],
     targets: [
         .executableTarget(
             name: "program",

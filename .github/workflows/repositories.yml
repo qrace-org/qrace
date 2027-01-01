@@ -21,7 +21,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: The release of qrace, such as v2027.1.4
+        description: The release of qrace, such as v2027.1.5
         type: string
         required: true
 
