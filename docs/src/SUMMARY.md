@@ -4,7 +4,7 @@
 
 - [Installing](installing.md)
 - [How it works together](how-it-works.md)
-- [A quantum computer on your laptop](tutorial.md)
+- [Tutorial](tutorial.md)
 - [What each language can do](languages.md)
 
 # The components

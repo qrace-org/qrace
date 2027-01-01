@@ -1,4 +1,4 @@
-# A quantum computer on your laptop
+# Tutorial
 
 In a quarter of an hour you draw a circuit, simulate it, play it as pulses on a simulated chip, and calibrate a chip
 yourself. It takes no knowledge of physics, but `git`, Python 3.10 or later, and either a Mac with Apple

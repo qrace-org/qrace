@@ -41,7 +41,7 @@ It is all on [qrace-org.github.io/qrace](https://qrace-org.github.io/qrace/lates
 
 - [Installing](./docs/src/installing.md)
 - [How it works together](./docs/src/how-it-works.md), with drawings
-- [A quantum computer on your laptop](./docs/src/tutorial.md), a tutorial
+- [Tutorial](./docs/src/tutorial.md): circuits, pulses and calibration on a simulated chip, on your own computer
 - [What each language can do](./docs/src/languages.md)
 - [The roadmap](./ROADMAP.md) and [the changelog](./CHANGELOG.md)
 - [How to contribute](./CONTRIBUTING.md)
