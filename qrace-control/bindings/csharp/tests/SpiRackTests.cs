@@ -20,6 +20,15 @@ public class SpiRackTests
     private const int S4g = 2;
     private const int D5a = 4;
 
+    /// <summary>One coupler, on the S4g, with a quick ramp.</summary>
+    private const string SpiConfig = """
+        [q0_q1]
+        spi_module_number = 2
+        dac_name = "dac1"
+        ramp_rate = 1.0
+        ramp_max_step = 1e-3
+        """;
+
     [Fact]
     public void A_current_and_a_voltage_are_set_and_read_back()
     {
@@ -35,6 +44,20 @@ public class SpiRackTests
         Assert.Equal("v1.0", rack.GetFirmwareVersion());
         Assert.Equal(25, rack.GetTemperature());
         Assert.Equal(6, rack.GetBatteryVoltages().Positive, 2e-3);
+    }
+
+    [Fact]
+    public void A_couplers_current_is_set_by_its_name()
+    {
+        using var emulator = new Emulator("spirack");
+        using var rack = Connect(emulator);
+        rack.AddCouplers(SpiConfig);
+
+        rack.SetCouplerCurrent("q0_q1", 1.5e-3);
+
+        Assert.Equal(1.5e-3, rack.GetCouplerCurrent("q0_q1"), 1e-6);
+        Assert.Equal(rack.GetCurrent(S4g, 1), rack.GetCouplerCurrent("q0_q1"));
+        Assert.Throws<ControlException>(() => rack.SetCouplerCurrent("q0_q1", 4e-3));
     }
 
     [Fact]

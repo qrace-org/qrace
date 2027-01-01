@@ -187,6 +187,7 @@ print(try await rack.getCurrent(module: 4, dac: 1))
 | `getFirmwareVersion()`, `getTemperature()`, `getBatteryVoltages()` | What the controller reports. |
 | `addSpiModule(_:_:)`, `getModules()` | The modules of the rack, `.s4g` or `.d5a`, by address. |
 | `setCurrent`, `getCurrent`, `setVoltage`, `getVoltage`, `setDacsZero` | The outputs, in amperes and volts. |
+| `addCouplers(_:)`, `setCouplerCurrent(_:to:)`, `getCouplerCurrent(_:)` | The current of a [coupler](./spi-rack.md#couplers) by its name. |
 | `setSpan`, `getSpan`, `getStepsize` | The `Span` of a DAC, such as `.rangeMaxBi`. |
 | `setRamp`, `getRamp`, `clearRamp` | The `Ramp` of a DAC. |
 | `isRamping`, `stopRamp()` | Answered at once, without awaiting: they stop a ramp on its way. |

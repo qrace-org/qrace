@@ -12,12 +12,10 @@
 
 //! The SPI rack that biases the couplers, and each coupler's DAC.
 
-use std::collections::BTreeSet;
-
-use qrace_control::spirack::{ModuleType, Ramp, SpiRack};
+use qrace_control::spirack::{SpiConfig, SpiDac, SpiRack};
 
 use crate::Error;
-use crate::config::{SessionConfig, SpiConfig, SpiDac};
+use crate::config::SessionConfig;
 use crate::state::{DeviceState, get_number, get_value};
 
 use super::{PARKING_CURRENT, Session};
@@ -37,7 +35,7 @@ pub(super) fn connect_rack(
     let parked = get_parked(spi, config, state)?;
     let port = config.spi_port.as_deref().unwrap_or_default();
     let mut rack = SpiRack::connect(port, config.timeout)?;
-    set_up_dacs(&mut rack, spi, config)?;
+    rack.add_couplers(&choose_couplers(spi, &config.couplers))?;
     for (dac, current) in parked {
         rack.set_current(dac.module, dac.dac, current)?;
     }
@@ -92,24 +90,9 @@ fn get_parked(
     Ok(parked)
 }
 
-/// Adds the module of each coupler's DAC to the rack, and sets each DAC's ramp.
-fn set_up_dacs(rack: &mut SpiRack, spi: &SpiConfig, config: &SessionConfig) -> Result<(), Error> {
-    let mut dacs = Vec::new();
-    for coupler in &config.couplers {
-        if let Some(dac) = spi.dacs.get(coupler) {
-            dacs.push(dac);
-        }
-    }
-    let modules: BTreeSet<u8> = dacs.iter().map(|dac| dac.module).collect();
-    for module in modules {
-        rack.add_spi_module(module, ModuleType::S4g)?;
-    }
-    for dac in dacs {
-        let ramp = Ramp {
-            rate: dac.ramp_rate,
-            max_step: dac.ramp_max_step,
-        };
-        rack.set_ramp(dac.module, dac.dac, Some(ramp))?;
-    }
-    Ok(())
+/// The part of an SPI configuration that is about the `couplers`.
+fn choose_couplers(spi: &SpiConfig, couplers: &[String]) -> SpiConfig {
+    let mut chosen = spi.clone();
+    chosen.dacs.retain(|coupler, _| couplers.contains(coupler));
+    chosen
 }

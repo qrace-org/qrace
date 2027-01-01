@@ -16,10 +16,10 @@
 use std::collections::BTreeMap;
 
 use num_complex::Complex64;
+use qrace_control::spirack::SpiDac;
 use serde_json::Value;
 
 use crate::Error;
-use crate::config::SpiDac;
 use crate::fit::Dataset;
 use crate::nodes::{Node, Search, SearchAxis, Strategy};
 use crate::state::Record;

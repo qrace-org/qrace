@@ -1285,6 +1285,14 @@ function sequencerReportGet(report) {
   }
 }
 
+async function spiRackAddCouplers(rack, spiConfig) {
+  try {
+    return await addon.qraceControlSpiRackAddCouplers(unwrap(rack, QraceControlSpiRack, 'rack'), spiConfig);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
 async function spiRackAddSpiModule(rack, address, moduleType) {
   try {
     return await addon.qraceControlSpiRackAddSpiModule(unwrap(rack, QraceControlSpiRack, 'rack'), address, moduleType);
@@ -1312,6 +1320,14 @@ async function spiRackConnect(port, timeoutMs) {
 async function spiRackGetBatteryVoltages(rack) {
   try {
     return await addon.qraceControlSpiRackGetBatteryVoltages(unwrap(rack, QraceControlSpiRack, 'rack'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+async function spiRackGetCouplerCurrent(rack, coupler) {
+  try {
+    return await addon.qraceControlSpiRackGetCouplerCurrent(unwrap(rack, QraceControlSpiRack, 'rack'), coupler);
   } catch (error) {
     throw convert(error);
   }
@@ -1384,6 +1400,14 @@ async function spiRackGetTemperature(rack) {
 async function spiRackGetVoltage(rack, module, dac) {
   try {
     return await addon.qraceControlSpiRackGetVoltage(unwrap(rack, QraceControlSpiRack, 'rack'), module, dac);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+async function spiRackSetCouplerCurrent(rack, coupler, current) {
+  try {
+    return await addon.qraceControlSpiRackSetCouplerCurrent(unwrap(rack, QraceControlSpiRack, 'rack'), coupler, current);
   } catch (error) {
     throw convert(error);
   }
@@ -1613,10 +1637,12 @@ module.exports = {
   sequenceNew,
   sequenceRead,
   sequencerReportGet,
+  spiRackAddCouplers,
   spiRackAddSpiModule,
   spiRackClearRamp,
   spiRackConnect,
   spiRackGetBatteryVoltages,
+  spiRackGetCouplerCurrent,
   spiRackGetCurrent,
   spiRackGetFirmwareVersion,
   spiRackGetModules,
@@ -1626,6 +1652,7 @@ module.exports = {
   spiRackGetStepsize,
   spiRackGetTemperature,
   spiRackGetVoltage,
+  spiRackSetCouplerCurrent,
   spiRackSetCurrent,
   spiRackSetDacsZero,
   spiRackSetRamp,

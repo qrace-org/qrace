@@ -42,6 +42,14 @@ class SpiRackTests {
     /** 40 mA at 20 mA a second: two seconds. */
     private static final Ramp SLOW = new Ramp(20e-3, 1e-4);
     private static final int ROUNDS = 40;
+    /** One coupler, on the S4g, with a quick ramp. */
+    private static final String SPI_CONFIG = """
+        [q0_q1]
+        spi_module_number = 2
+        dac_name = "dac1"
+        ramp_rate = 1.0
+        ramp_max_step = 1e-3
+        """;
 
     @Test
     void a_current_and_a_voltage_are_set_and_read_back() throws IOException {
@@ -53,6 +61,20 @@ class SpiRackTests {
             assertEquals(-1.0, rack.getVoltage(D5A, 9));
             assertEquals(0.0, rack.getCurrent(S4G, 0));
             assertEquals(Map.of(S4G, SpiModuleType.S4G, D5A, SpiModuleType.D5A), rack.getModules());
+        }
+    }
+
+    @Test
+    void a_couplers_current_is_set_by_its_name() throws IOException {
+        try (Emulator emulator = Emulator.start("spirack"); SpiRack rack = connect(emulator.address())) {
+            rack.addCouplers(SPI_CONFIG);
+
+            rack.setCouplerCurrent("q0_q1", 1.5e-3);
+
+            assertEquals(1.5e-3, rack.getCouplerCurrent("q0_q1"), 1e-6);
+            assertEquals(rack.getCurrent(S4G, 1), rack.getCouplerCurrent("q0_q1"));
+            assertRefused(
+                () -> rack.setCouplerCurrent("q0_q1", 4e-3), ErrorKind.INVALID_INPUT, "the max_current of q0_q1");
         }
     }
 

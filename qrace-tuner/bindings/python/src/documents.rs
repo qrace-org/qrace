@@ -23,9 +23,10 @@ use pyo3::exceptions::PyTypeError;
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyMapping, PyTuple, PyType};
 use pythonize::{depythonize, pythonize};
+use qrace_control::spirack::SpiConfig as RustSpiConfig;
 use qrace_tuner::{
     DeviceConfig as RustDeviceConfig, DeviceState as RustDeviceState, Error, Format,
-    NodeConfig as RustNodeConfig, SpiConfig as RustSpiConfig,
+    NodeConfig as RustNodeConfig, parse_spi_config, read_spi_config,
 };
 
 use crate::enums::get_status;
@@ -36,7 +37,7 @@ use crate::error::{get_invalid_input_err, to_py_err};
 macro_rules! document {
     (
         $(#[$attribute:meta])*
-        $class:ident($rust:ty), $what:literal,
+        $class:ident($rust:ty), $parse:path, $read:path, $what:literal,
         { $($extra:tt)* }
     ) => {
         $(#[$attribute])*
@@ -50,14 +51,14 @@ macro_rules! document {
             /// Reads TOML text, as tergite-tuner writes its files.
             #[classmethod]
             fn from_toml(_class: &Bound<'_, PyType>, py: Python<'_>, text: &str) -> PyResult<Self> {
-                let inner = parse(py, text, Format::Toml, <$rust>::parse)?;
+                let inner = parse(py, text, Format::Toml, $parse)?;
                 Ok(Self { inner })
             }
 
             /// Reads JSON text, as `to_json` writes it.
             #[classmethod]
             fn from_json(_class: &Bound<'_, PyType>, py: Python<'_>, text: &str) -> PyResult<Self> {
-                let inner = parse(py, text, Format::Json, <$rust>::parse)?;
+                let inner = parse(py, text, Format::Json, $parse)?;
                 Ok(Self { inner })
             }
 
@@ -74,7 +75,7 @@ macro_rules! document {
             /// Reads a file of TOML or JSON, by its extension.
             #[classmethod]
             fn from_file(_class: &Bound<'_, PyType>, py: Python<'_>, path: PathBuf) -> PyResult<Self> {
-                let inner = py.detach(|| <$rust>::read(&path)).map_err(|error| to_py_err(&error))?;
+                let inner = py.detach(|| $read(&path)).map_err(|error| to_py_err(&error))?;
                 Ok(Self { inner })
             }
 
@@ -118,6 +119,8 @@ document!(
     /// tergite-tuner's `device_config.toml`: what is known of each resonator, qubit and coupler before
     /// tuning. It holds each element with its `all` section under it.
     DeviceConfig(RustDeviceConfig),
+    RustDeviceConfig::parse,
+    RustDeviceConfig::read,
     "the device configuration",
     {
         /// The name the device configuration gives the device.
@@ -132,6 +135,8 @@ document!(
     /// tergite-tuner's `node_config.toml`: values laid over the device state while a node runs, by node,
     /// then by element or `all`.
     NodeConfig(RustNodeConfig),
+    RustNodeConfig::parse,
+    RustNodeConfig::read,
     "the node configuration",
     {}
 );
@@ -140,6 +145,8 @@ document!(
     /// tergite-tuner's `spi_config.toml`: the DAC of an SPI rack that biases each coupler, and how its
     /// current may change.
     SpiConfig(RustSpiConfig),
+    parse_spi_config,
+    read_spi_config,
     "the SPI configuration",
     {}
 );
@@ -148,6 +155,8 @@ document!(
     /// The device state, as tergite-tuner's `results.json`: each element's values, and its status per node.
     /// A session gives it, and a later one may start from it.
     DeviceState(RustDeviceState),
+    RustDeviceState::parse,
+    RustDeviceState::read,
     "the results",
     {
         /// Each qubit's values, by name, nested by the segments of their paths.

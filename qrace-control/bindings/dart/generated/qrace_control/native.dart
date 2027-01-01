@@ -938,6 +938,11 @@ final sequencerReportGet = library.lookupFunction<
   int Function(Pointer<Void>, Pointer<SequencerStatus>)
 >('qrace_control_sequencer_report_get');
 
+final spiRackAddCouplers = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Char>),
+  int Function(Pointer<Void>, Pointer<Char>)
+>('qrace_control_spi_rack_add_couplers');
+
 final spiRackAddSpiModule = library.lookupFunction<
   Int32 Function(Pointer<Void>, Uint8, Int32),
   int Function(Pointer<Void>, int, int)
@@ -962,6 +967,11 @@ final spiRackGetBatteryVoltages = library.lookupFunction<
   Int32 Function(Pointer<Void>, Pointer<Double>, Pointer<Double>),
   int Function(Pointer<Void>, Pointer<Double>, Pointer<Double>)
 >('qrace_control_spi_rack_get_battery_voltages');
+
+final spiRackGetCouplerCurrent = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Char>, Pointer<Double>),
+  int Function(Pointer<Void>, Pointer<Char>, Pointer<Double>)
+>('qrace_control_spi_rack_get_coupler_current');
 
 final spiRackGetCurrent = library.lookupFunction<
   Int32 Function(Pointer<Void>, Uint8, Uint8, Pointer<Double>),
@@ -1007,6 +1017,11 @@ final spiRackGetVoltage = library.lookupFunction<
   Int32 Function(Pointer<Void>, Uint8, Uint8, Pointer<Double>),
   int Function(Pointer<Void>, int, int, Pointer<Double>)
 >('qrace_control_spi_rack_get_voltage');
+
+final spiRackSetCouplerCurrent = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Char>, Double),
+  int Function(Pointer<Void>, Pointer<Char>, double)
+>('qrace_control_spi_rack_set_coupler_current');
 
 final spiRackSetCurrent = library.lookupFunction<
   Int32 Function(Pointer<Void>, Uint8, Uint8, Double),

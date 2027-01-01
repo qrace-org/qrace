@@ -18,7 +18,7 @@ use std::panic::AssertUnwindSafe;
 use std::time::Duration;
 
 use qrace_control::Result;
-use qrace_control::spirack::{ModuleType, Ramp, RampControl, Span, SpiRack};
+use qrace_control::spirack::{ModuleType, Ramp, RampControl, Span, SpiConfig, SpiRack};
 
 use crate::documents::{free, get, put};
 use crate::error::{QraceControlStatus, run};
@@ -278,6 +278,70 @@ pub unsafe extern "C" fn qrace_control_spi_rack_get_current(
         check_is_not_null(current, "current")?;
         // SAFETY: the caller guarantees `rack` is an open handle.
         let value = unsafe { get_rack(rack) }?.get_current(module, dac)?;
+        // SAFETY: `current` is not null, and the caller guarantees it can be written to.
+        unsafe { *current = value };
+        Ok(())
+    }))
+}
+
+/// Adds the couplers of an SPI configuration, to set the current of each by its name: the S4g that
+/// each is on, unless it was added before, and the ramp of its DAC. Nothing that the rack outputs
+/// changes. `spi_config` is the text of an `spi_config.toml`, which qrace-tuner reads too.
+///
+/// # Safety
+///
+/// `rack` must be an open handle. `spi_config` must be a zero-terminated string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn qrace_control_spi_rack_add_couplers(
+    rack: *mut QraceControlSpiRack,
+    spi_config: *const c_char,
+) -> QraceControlStatus {
+    run(AssertUnwindSafe(|| {
+        // SAFETY: the caller guarantees `spi_config` is a zero-terminated string.
+        let config = SpiConfig::from_toml(unsafe { get_text(spi_config, "spi_config") }?)?;
+        // SAFETY: the caller guarantees `rack` is an open handle.
+        unsafe { get_rack(rack) }?.add_couplers(&config)
+    }))
+}
+
+/// Sets the current, in amperes, that biases a coupler. It must be within the coupler's
+/// `max_current`, either way. This returns when the coupler's ramp is done.
+///
+/// # Safety
+///
+/// `rack` must be an open handle. `coupler` must be a zero-terminated string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn qrace_control_spi_rack_set_coupler_current(
+    rack: *mut QraceControlSpiRack,
+    coupler: *const c_char,
+    current: f64,
+) -> QraceControlStatus {
+    run(AssertUnwindSafe(|| {
+        // SAFETY: the caller guarantees `coupler` is a zero-terminated string.
+        let coupler = unsafe { get_text(coupler, "coupler") }?;
+        // SAFETY: the caller guarantees `rack` is an open handle.
+        unsafe { get_rack(rack) }?.set_coupler_current(coupler, current)
+    }))
+}
+
+/// Writes the current, in amperes, that biases a coupler to `*current`.
+///
+/// # Safety
+///
+/// `rack` must be an open handle. `coupler` must be a zero-terminated string. `current` must point
+/// to memory a double can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn qrace_control_spi_rack_get_coupler_current(
+    rack: *mut QraceControlSpiRack,
+    coupler: *const c_char,
+    current: *mut f64,
+) -> QraceControlStatus {
+    run(AssertUnwindSafe(|| {
+        check_is_not_null(current, "current")?;
+        // SAFETY: the caller guarantees `coupler` is a zero-terminated string.
+        let coupler = unsafe { get_text(coupler, "coupler") }?;
+        // SAFETY: the caller guarantees `rack` is an open handle.
+        let value = unsafe { get_rack(rack) }?.get_coupler_current(coupler)?;
         // SAFETY: `current` is not null, and the caller guarantees it can be written to.
         unsafe { *current = value };
         Ok(())

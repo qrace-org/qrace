@@ -19,7 +19,8 @@
 use std::ffi::c_char;
 
 use qrace_control::qblox::HardwareConfig;
-use qrace_tuner::{DeviceConfig, DeviceState, Error, Format, NodeConfig, SpiConfig};
+use qrace_control::spirack::SpiConfig;
+use qrace_tuner::{DeviceConfig, DeviceState, Error, Format, NodeConfig, parse_spi_config};
 use serde::Serialize;
 
 use crate::{QraceTunerStatus, clear_output, free, get, get_text, put, run, set_text};
@@ -168,7 +169,7 @@ pub unsafe extern "C" fn qrace_tuner_spi_config_read(
     unsafe {
         put(config, "config", || {
             let format = get_format(format, "an SPI configuration")?;
-            Ok(QraceTunerSpiConfig(SpiConfig::parse(
+            Ok(QraceTunerSpiConfig(parse_spi_config(
                 get_text(text, "text")?,
                 format,
             )?))

@@ -42,6 +42,26 @@ def test_a_current_and_a_voltage_are_set_and_read_back(rack: SpiRack) -> None:
     assert rack.get_modules() == {S4G: SpiModuleType.S4G, D5A: SpiModuleType.D5A}
 
 
+SPI_CONFIG = """
+[q0_q1]
+spi_module_number = 2
+dac_name = "dac1"
+ramp_rate = 1.0
+ramp_max_step = 1e-3
+"""
+
+
+def test_a_couplers_current_is_set_by_its_name(rack: SpiRack) -> None:
+    rack.add_couplers(SPI_CONFIG)
+
+    rack.set_coupler_current("q0_q1", 1.5e-3)
+
+    assert rack.get_coupler_current("q0_q1") == pytest.approx(1.5e-3, abs=1e-6)
+    assert rack.get_current(S4G, 1) == rack.get_coupler_current("q0_q1")
+    with pytest.raises(ControlError, match="beyond the max_current of q0_q1"):
+        rack.set_coupler_current("q0_q1", 4e-3)
+
+
 def test_the_controller_reports_its_version_temperature_and_batteries(rack: SpiRack) -> None:
     positive, negative = rack.get_battery_voltages()
 

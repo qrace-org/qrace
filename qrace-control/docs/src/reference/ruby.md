@@ -188,6 +188,7 @@ end
 | `get_firmware_version`, `get_temperature`, `get_battery_voltages` | What the controller reports. |
 | `add_spi_module(address, type)`, `get_modules` | The modules of the rack, `:s4g` or `:d5a`, by address. |
 | `set_current`, `get_current`, `set_voltage`, `get_voltage`, `set_dacs_zero` | The outputs, in amperes and volts. |
+| `add_couplers(spi_config)`, `set_coupler_current`, `get_coupler_current` | The current of a [coupler](./spi-rack.md#couplers) by its name. |
 | `set_span`, `get_span`, `get_stepsize` | The span of a DAC, such as `:range_max_bi`. |
 | `set_ramp`, `get_ramp`, `clear_ramp`, `ramping?`, `stop_ramp` | The `Ramp` of a DAC. `stop_ramp` from another thread, and an interrupt, stop a ramp on its way. |
 

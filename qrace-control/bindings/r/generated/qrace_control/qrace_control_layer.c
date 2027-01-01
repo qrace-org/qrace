@@ -3333,6 +3333,16 @@ static SEXP C_qrace_control_sequencer_report_get(SEXP report_value) {
     return result;
 }
 
+static SEXP C_qrace_control_spi_rack_add_couplers(SEXP rack_value, SEXP spi_config_value) {
+    QraceControlSpiRack *rack_native = read_handle(rack_value, "rack", "QraceControlSpiRack");
+    const char *spi_config_native = read_text_or_null(spi_config_value, "spi_config");
+    QraceControlStatus status = qrace_control_spi_rack_add_couplers(rack_native, spi_config_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    return R_NilValue;
+}
+
 static SEXP C_qrace_control_spi_rack_add_spi_module(SEXP rack_value, SEXP address_value, SEXP module_type_value) {
     QraceControlSpiRack *rack_native = read_handle(rack_value, "rack", "QraceControlSpiRack");
     uint8_t address_native = (uint8_t)read_whole(get_only(address_value, "address"), 0, "address", 0, UINT8_MAX);
@@ -3383,6 +3393,19 @@ static SEXP C_qrace_control_spi_rack_get_battery_voltages(SEXP rack_value) {
     SEXP result = PROTECT(Rf_mkNamed(VECSXP, names));
     SET_VECTOR_ELT(result, 0, Rf_ScalarReal(positive_native));
     SET_VECTOR_ELT(result, 1, Rf_ScalarReal(negative_native));
+    UNPROTECT(1);
+    return result;
+}
+
+static SEXP C_qrace_control_spi_rack_get_coupler_current(SEXP rack_value, SEXP coupler_value) {
+    QraceControlSpiRack *rack_native = read_handle(rack_value, "rack", "QraceControlSpiRack");
+    const char *coupler_native = read_text_or_null(coupler_value, "coupler");
+    double current_native = 0;
+    QraceControlStatus status = qrace_control_spi_rack_get_coupler_current(rack_native, coupler_native, &current_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(Rf_ScalarReal(current_native));
     UNPROTECT(1);
     return result;
 }
@@ -3515,6 +3538,17 @@ static SEXP C_qrace_control_spi_rack_get_voltage(SEXP rack_value, SEXP module_va
     SEXP result = PROTECT(Rf_ScalarReal(voltage_native));
     UNPROTECT(1);
     return result;
+}
+
+static SEXP C_qrace_control_spi_rack_set_coupler_current(SEXP rack_value, SEXP coupler_value, SEXP current_value) {
+    QraceControlSpiRack *rack_native = read_handle(rack_value, "rack", "QraceControlSpiRack");
+    const char *coupler_native = read_text_or_null(coupler_value, "coupler");
+    double current_native = read_number(get_only(current_value, "current"), 0, "current");
+    QraceControlStatus status = qrace_control_spi_rack_set_coupler_current(rack_native, coupler_native, current_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    return R_NilValue;
 }
 
 static SEXP C_qrace_control_spi_rack_set_current(SEXP rack_value, SEXP module_value, SEXP dac_value, SEXP current_value) {
@@ -3752,10 +3786,12 @@ const R_CallMethodDef qrace_control_functions[] = {
     {"C_qrace_control_sequence_new", (DL_FUNC)&C_qrace_control_sequence_new, 4},
     {"C_qrace_control_sequence_read", (DL_FUNC)&C_qrace_control_sequence_read, 2},
     {"C_qrace_control_sequencer_report_get", (DL_FUNC)&C_qrace_control_sequencer_report_get, 1},
+    {"C_qrace_control_spi_rack_add_couplers", (DL_FUNC)&C_qrace_control_spi_rack_add_couplers, 2},
     {"C_qrace_control_spi_rack_add_spi_module", (DL_FUNC)&C_qrace_control_spi_rack_add_spi_module, 3},
     {"C_qrace_control_spi_rack_clear_ramp", (DL_FUNC)&C_qrace_control_spi_rack_clear_ramp, 3},
     {"C_qrace_control_spi_rack_connect", (DL_FUNC)&C_qrace_control_spi_rack_connect, 2},
     {"C_qrace_control_spi_rack_get_battery_voltages", (DL_FUNC)&C_qrace_control_spi_rack_get_battery_voltages, 1},
+    {"C_qrace_control_spi_rack_get_coupler_current", (DL_FUNC)&C_qrace_control_spi_rack_get_coupler_current, 2},
     {"C_qrace_control_spi_rack_get_current", (DL_FUNC)&C_qrace_control_spi_rack_get_current, 3},
     {"C_qrace_control_spi_rack_get_firmware_version", (DL_FUNC)&C_qrace_control_spi_rack_get_firmware_version, 1},
     {"C_qrace_control_spi_rack_get_modules", (DL_FUNC)&C_qrace_control_spi_rack_get_modules, 1},
@@ -3765,6 +3801,7 @@ const R_CallMethodDef qrace_control_functions[] = {
     {"C_qrace_control_spi_rack_get_stepsize", (DL_FUNC)&C_qrace_control_spi_rack_get_stepsize, 3},
     {"C_qrace_control_spi_rack_get_temperature", (DL_FUNC)&C_qrace_control_spi_rack_get_temperature, 1},
     {"C_qrace_control_spi_rack_get_voltage", (DL_FUNC)&C_qrace_control_spi_rack_get_voltage, 3},
+    {"C_qrace_control_spi_rack_set_coupler_current", (DL_FUNC)&C_qrace_control_spi_rack_set_coupler_current, 3},
     {"C_qrace_control_spi_rack_set_current", (DL_FUNC)&C_qrace_control_spi_rack_set_current, 4},
     {"C_qrace_control_spi_rack_set_dacs_zero", (DL_FUNC)&C_qrace_control_spi_rack_set_dacs_zero, 1},
     {"C_qrace_control_spi_rack_set_ramp", (DL_FUNC)&C_qrace_control_spi_rack_set_ramp, 5},

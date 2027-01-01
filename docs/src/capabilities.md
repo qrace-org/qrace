@@ -47,6 +47,7 @@ Each of the ten languages does all of the following, and a test in each language
 - Upload a sequence to one sequencer and run it
 - Change a sequencer's settings
 - Set currents and voltages on an SPI rack
+- Set the current of a coupler by its name, from a file that says its DAC, its ramp and its limit
 - Start a digital twin of the instruments and the chip
 
 ## qrace-tuner: calibration

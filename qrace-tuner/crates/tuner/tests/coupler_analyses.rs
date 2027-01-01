@@ -14,11 +14,11 @@
 use std::collections::BTreeMap;
 
 use num_complex::Complex64;
+use qrace_tuner::ErrorKind;
 use qrace_tuner::fit::{Axis, Dataset, Values, Variable};
 use qrace_tuner::nodes::coupler_spectroscopy::{
     analyse_qubits, analyse_resonators, get_crossing_currents, get_sides_crossed, get_unsettled,
 };
-use qrace_tuner::{ErrorKind, SpiConfig};
 use rand::SeedableRng;
 use rand::rngs::StdRng;
 use rand_distr::{Distribution, Normal};
@@ -385,53 +385,6 @@ fn jumps_one_after_another_are_one_crossing_and_jumps_apart_are_two() {
         get_crossing_currents(&currents, &frequencies, [0.5, 0.1, 10.0]),
         [2.0, 5.5, 7.5]
     );
-}
-
-#[test]
-fn the_spi_configuration_is_tergite_tuners_with_its_ramp_by_default() {
-    let text = r#"
-[q06_q07]
-spi_module_number = 4
-dac_name = "dac1"
-edge_group = 1
-
-[q07_q08]
-spi_module_number = 4
-dac_name = "dac2"
-ramp_rate = 1e-3
-max_current = 2e-3
-"#;
-    let config = SpiConfig::from_toml(text).unwrap();
-
-    let dac = &config.dacs["q06_q07"];
-    assert_eq!((dac.module, dac.dac), (4, 1));
-    assert_eq!(
-        (dac.ramp_rate, dac.ramp_max_step, dac.max_current),
-        (40e-6, 1e-6, 3.1e-3)
-    );
-    let dac = &config.dacs["q07_q08"];
-    assert_eq!((dac.ramp_rate, dac.max_current), (1e-3, 2e-3));
-}
-
-#[test]
-fn an_spi_configuration_that_cannot_be_used_is_invalid_input() {
-    for section in [
-        "spi_module_number = 0\ndac_name = \"dac0\"",
-        "spi_module_number = 16\ndac_name = \"dac0\"",
-        "spi_module_number = 1\ndac_name = \"dac4\"",
-        "spi_module_number = 1\ndac_name = \"0\"",
-        "spi_module_number = 1\ndac_name = \"dac+1\"",
-        "spi_module_number = 1\ndac_name = \"dac01\"",
-        "spi_module_number = 1\ndac_name = \"dac0\"\nmax_current = 60e-3",
-        "spi_module_number = 1\ndac_name = \"dac0\"\nmax_current = 1e-3\nramp_max_step = 2e-3",
-        "spi_module_number = 1\ndac_name = \"dac0\"\nramp_rat = 1e-3",
-        "spi_module_number = 1\ndac_name = \"dac0\"\nramp_rate = 0",
-        "spi_module_number = 1\ndac_name = \"dac0\"\nmax_current = -1e-3",
-        "dac_name = \"dac0\"",
-    ] {
-        let error = SpiConfig::from_toml(&format!("[c]\n{section}")).unwrap_err();
-        assert_eq!(error.kind, ErrorKind::InvalidInput, "{section}: {error}");
-    }
 }
 
 /// A search flags the interval of its first pass a crossing is in, and no other: a qubit pushed by 70 MHz

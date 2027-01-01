@@ -54,6 +54,21 @@ spi_rack_current <- function(rack, module, dac) {
   qrace_control_spi_rack_get_current(get_rack_handle(rack), module, dac)
 }
 
+spi_rack_add_couplers <- function(rack, spi_config) {
+  qrace_control_spi_rack_add_couplers(get_rack_handle(rack), spi_config)
+  invisible(rack)
+}
+
+spi_rack_set_coupler_current <- function(rack, coupler, current) {
+  handle <- get_rack_handle(rack)
+  wait_for_ramp(rack, qrace_control_spi_rack_set_coupler_current(handle, coupler, current))
+  invisible(rack)
+}
+
+spi_rack_coupler_current <- function(rack, coupler) {
+  qrace_control_spi_rack_get_coupler_current(get_rack_handle(rack), coupler)
+}
+
 spi_rack_set_voltage <- function(rack, module, dac, voltage) {
   handle <- get_rack_handle(rack)
   wait_for_ramp(rack, qrace_control_spi_rack_set_voltage(handle, module, dac, voltage))

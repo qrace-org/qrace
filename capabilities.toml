@@ -75,6 +75,10 @@ does = "Set currents and voltages on an SPI rack"
 test = "a current and a voltage are set and read back"
 
 [[qrace-control]]
+does = "Set the current of a coupler by its name, from a file that says its DAC, its ramp and its limit"
+test = "a coupler's current is set by its name"
+
+[[qrace-control]]
 does = "Start a digital twin of the instruments and the chip"
 test = "a twin of two clusters listens on each"
 

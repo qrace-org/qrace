@@ -5,6 +5,16 @@ and versions are `{year}.{month}.{patch}`. An entry starts with the component it
 
 ## [Unreleased]
 
+### Added
+
+- **qrace-control** sets the current of a coupler by its name, from the `spi_config.toml` that says its DAC, its ramp and
+  its limit: `add_couplers`, `set_coupler_current` and `get_coupler_current` of an SPI rack.
+
+### Changed
+
+- **qrace-tuner** in Rust: `SpiConfig` and `SpiDac` are those of `qrace_control::spirack`, read by `parse_spi_config` and
+  `read_spi_config`. The other languages read them as before.
+
 ## [2027.1.2] - 2027-01-01
 
 2027.1.1 was tagged and not published. This version has its changes.

@@ -2059,6 +2059,18 @@ final class QraceControlLayer {
             }
         }
 
+        private static final MethodHandle qrace_control_spi_rack_add_couplers_handle = find("qrace_control_spi_rack_add_couplers", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS));
+
+        static int qrace_control_spi_rack_add_couplers(MemorySegment rack, MemorySegment spiConfig) {
+            try {
+                return (int) qrace_control_spi_rack_add_couplers_handle.invokeExact(rack, spiConfig);
+            } catch (RuntimeException | Error error) {
+                throw error;
+            } catch (Throwable error) {
+                throw new IllegalStateException(error);
+            }
+        }
+
         private static final MethodHandle qrace_control_spi_rack_add_spi_module_handle = find("qrace_control_spi_rack_add_spi_module", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_BYTE, JAVA_INT));
 
         static int qrace_control_spi_rack_add_spi_module(MemorySegment rack, byte address, int moduleType) {
@@ -2112,6 +2124,18 @@ final class QraceControlLayer {
         static int qrace_control_spi_rack_get_battery_voltages(MemorySegment rack, MemorySegment positive, MemorySegment negative) {
             try {
                 return (int) qrace_control_spi_rack_get_battery_voltages_handle.invokeExact(rack, positive, negative);
+            } catch (RuntimeException | Error error) {
+                throw error;
+            } catch (Throwable error) {
+                throw new IllegalStateException(error);
+            }
+        }
+
+        private static final MethodHandle qrace_control_spi_rack_get_coupler_current_handle = find("qrace_control_spi_rack_get_coupler_current", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS));
+
+        static int qrace_control_spi_rack_get_coupler_current(MemorySegment rack, MemorySegment coupler, MemorySegment current) {
+            try {
+                return (int) qrace_control_spi_rack_get_coupler_current_handle.invokeExact(rack, coupler, current);
             } catch (RuntimeException | Error error) {
                 throw error;
             } catch (Throwable error) {
@@ -2220,6 +2244,18 @@ final class QraceControlLayer {
         static int qrace_control_spi_rack_get_voltage(MemorySegment rack, byte module, byte dac, MemorySegment voltage) {
             try {
                 return (int) qrace_control_spi_rack_get_voltage_handle.invokeExact(rack, module, dac, voltage);
+            } catch (RuntimeException | Error error) {
+                throw error;
+            } catch (Throwable error) {
+                throw new IllegalStateException(error);
+            }
+        }
+
+        private static final MethodHandle qrace_control_spi_rack_set_coupler_current_handle = find("qrace_control_spi_rack_set_coupler_current", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_DOUBLE));
+
+        static int qrace_control_spi_rack_set_coupler_current(MemorySegment rack, MemorySegment coupler, double current) {
+            try {
+                return (int) qrace_control_spi_rack_set_coupler_current_handle.invokeExact(rack, coupler, current);
             } catch (RuntimeException | Error error) {
                 throw error;
             } catch (Throwable error) {
@@ -4132,6 +4168,18 @@ final class QraceControlLayer {
         }
 
         /**
+         * Adds the couplers of an SPI configuration, to set the current of each by its name: the S4g that
+         * each is on, unless it was added before, and the ramp of its DAC. Nothing that the rack outputs
+         * changes. `spi_config` is the text of an `spi_config.toml`, which qrace-tuner reads too.
+         */
+        public static void spiRackAddCouplers(QraceControlSpiRack rack, String spiConfig) {
+            try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(rack)) {
+                MemorySegment rackNative = uses.getPointer(rack);
+                check(Native.qrace_control_spi_rack_add_couplers(rackNative, Memory.text(arena, spiConfig)));
+            }
+        }
+
+        /**
          * Says that the module at `address`, 1 to 15, is of `module_type`, and reads its DACs.
          * Nothing they output changes. A module is added before its DACs are used.
          */
@@ -4183,6 +4231,18 @@ final class QraceControlLayer {
                 MemorySegment negativeNative = arena.allocate(8L, 8L);
                 check(Native.qrace_control_spi_rack_get_battery_voltages(rackNative, positiveNative, negativeNative));
                 return new SpiRackGetBatteryVoltagesResult(positiveNative.get(JAVA_DOUBLE, 0), negativeNative.get(JAVA_DOUBLE, 0));
+            }
+        }
+
+        /**
+         * Writes the current, in amperes, that biases a coupler to `*current`.
+         */
+        public static double spiRackGetCouplerCurrent(QraceControlSpiRack rack, String coupler) {
+            try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(rack)) {
+                MemorySegment rackNative = uses.getPointer(rack);
+                MemorySegment currentNative = arena.allocate(8L, 8L);
+                check(Native.qrace_control_spi_rack_get_coupler_current(rackNative, Memory.text(arena, coupler), currentNative));
+                return currentNative.get(JAVA_DOUBLE, 0);
             }
         }
 
@@ -4301,6 +4361,17 @@ final class QraceControlLayer {
                 MemorySegment voltageNative = arena.allocate(8L, 8L);
                 check(Native.qrace_control_spi_rack_get_voltage(rackNative, Memory.toU8(module), Memory.toU8(dac), voltageNative));
                 return voltageNative.get(JAVA_DOUBLE, 0);
+            }
+        }
+
+        /**
+         * Sets the current, in amperes, that biases a coupler. It must be within the coupler's
+         * `max_current`, either way. This returns when the coupler's ramp is done.
+         */
+        public static void spiRackSetCouplerCurrent(QraceControlSpiRack rack, String coupler, double current) {
+            try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(rack)) {
+                MemorySegment rackNative = uses.getPointer(rack);
+                check(Native.qrace_control_spi_rack_set_coupler_current(rackNative, Memory.text(arena, coupler), current));
             }
         }
 

@@ -55,7 +55,6 @@ it. How the parts work today is in the design of each: [SDK](./qrace-sdk/docs/sr
   yet: the QRC, the QSM and optical modulators.
 - A `ConditionalOperation` on a result acquired outside the loop it is in, a result to play on that is acquired in a
   conditional, and a loop in a conditional.
-- A configuration file for the settings of an SPI rack. For now a program sets its rack itself.
 - A condition that is none of the six operators a cluster takes on a set of results, such as `a && !b`.
 - The QTM in the emulator, which needs times finer than a nanosecond and an input that turns volts into triggers.
 - The mixer corrections of a sequencer and the offsets of a module's outputs, which the emulator keeps and does not play.

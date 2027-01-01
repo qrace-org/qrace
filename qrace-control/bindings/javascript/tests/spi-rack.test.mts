@@ -22,6 +22,15 @@ import { startEmulator } from './utils/emulator.mts';
 const S4G = 2;
 const D5A = 4;
 
+/** One coupler, on the S4g, with a quick ramp. */
+const SPI_CONFIG = `
+[q0_q1]
+spi_module_number = 2
+dac_name = "dac1"
+ramp_rate = 1.0
+ramp_max_step = 1e-3
+`;
+
 /**
  * Connects to an emulated rack of its own, and says what its two modules are. The rack is on a
  * serial port, or on a socket if it is given `--tcp-port`.
@@ -73,6 +82,19 @@ test('a current and a voltage are set and read back', async () => {
   assert.equal(await rack.getVoltage(D5A, 9), -1.0);
   assert.equal(await rack.getCurrent(S4G, 0), 0);
   assert.deepEqual(await rack.getModules(), new Map([[S4G, 'S4g'], [D5A, 'D5a']]));
+});
+
+test("a coupler's current is set by its name", async () => {
+  using connected = await connectToRack();
+  const { rack } = connected;
+  await rack.addCouplers(SPI_CONFIG);
+
+  await rack.setCouplerCurrent('q0_q1', 1.5e-3);
+
+  const current = await rack.getCouplerCurrent('q0_q1');
+  assert.ok(Math.abs(current - 1.5e-3) < 1e-6);
+  assert.equal(await rack.getCurrent(S4G, 1), current);
+  await assertRefused(rack.setCouplerCurrent('q0_q1', 4e-3), 'invalid input', 'the max_current of q0_q1');
 });
 
 test('the controller reports its version, temperature and batteries', async () => {

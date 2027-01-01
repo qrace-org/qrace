@@ -229,6 +229,7 @@ try (var chip = Chip.fromFile(Path.of("chip.toml"));
 | `getFirmwareVersion()`, `getTemperature()`, `getBatteryVoltages()` | What the controller reports. |
 | `addSpiModule(address, type)`, `getModules()` | The modules of the rack, `SpiModuleType.S4G` or `D5A`, by address. |
 | `setCurrent`, `getCurrent`, `setVoltage`, `getVoltage`, `setDacsZero` | The outputs, in amperes and volts. |
+| `addCouplers(spiConfig)`, `setCouplerCurrent`, `getCouplerCurrent` | The current of a [coupler](./spi-rack.md#couplers) by its name. |
 | `setSpan`, `getSpan`, `getStepsize` | The `Span` of a DAC, such as `RANGE_MAX_BI`. |
 | `setRamp`, `getRamp`, `clearRamp`, `isRamping()`, `stopRamp()` | The ramp of a DAC, a `SpiRack.Ramp` of its `rate` and `maxStep`, or null. `isRamping` and `stopRamp` do not wait for a ramp on its way. |
 

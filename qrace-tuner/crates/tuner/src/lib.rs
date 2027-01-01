@@ -30,7 +30,9 @@ pub mod state;
 use std::collections::BTreeMap;
 
 pub use clifford::two_qubit as two_qubit_clifford;
-pub use config::{DeviceConfig, Format, NodeConfig, SessionConfig, SpiConfig, SpiDac};
+pub use config::{
+    DeviceConfig, Format, NodeConfig, SessionConfig, parse_spi_config, read_spi_config,
+};
 pub use error::{Error, ErrorKind};
 pub use fit::Fit;
 pub use session::{NodeRun, Progress, Session, Stopper};

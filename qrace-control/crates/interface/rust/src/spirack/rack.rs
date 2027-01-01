@@ -18,6 +18,7 @@ use std::time::{Duration, Instant};
 
 use crate::error::{Error, ErrorKind, Result};
 
+use crate::spirack::config::{SpiConfig, SpiDac};
 use crate::spirack::controller::{Controller, SOCKET_PREFIX, Stream};
 use crate::spirack::dac::{self, CODE_COUNT, DacLocation};
 use crate::spirack::module::{ModuleType, Span};
@@ -147,6 +148,8 @@ struct Module {
 pub struct SpiRack {
     controller: Controller,
     modules: BTreeMap<u8, Module>,
+    /// The DAC that biases each coupler that was added, by the coupler's name.
+    couplers: BTreeMap<String, SpiDac>,
     ramp_control: RampControl,
 }
 
@@ -184,6 +187,7 @@ impl SpiRack {
         Ok(Self {
             controller,
             modules: BTreeMap::new(),
+            couplers: BTreeMap::new(),
             ramp_control: RampControl::default(),
         })
     }
@@ -218,6 +222,45 @@ impl SpiRack {
         let ramps = vec![None; usize::from(module_type.get_dac_count())];
         self.modules.insert(address, Module { module_type, ramps });
         Ok(())
+    }
+
+    /// Adds the couplers of a configuration, to set the current of each by its name: the S4g that each is on,
+    /// unless it was added before, and the ramp of its DAC. Nothing that the rack outputs changes. None is added
+    /// if one is on a DAC that another has, or on a module of another type.
+    pub fn add_couplers(&mut self, config: &SpiConfig) -> Result<()> {
+        for (coupler, dac) in &config.dacs {
+            self.check_coupler(config, coupler, *dac)?;
+        }
+        for (coupler, dac) in &config.dacs {
+            self.add_coupler(coupler, *dac)?;
+        }
+        Ok(())
+    }
+
+    /// Sets the current that biases a coupler, in amperes, as [`set_current`](Self::set_current) does.
+    ///
+    /// It must be within the coupler's `max_current`, either way.
+    pub fn set_coupler_current(&mut self, coupler: &str, current: f64) -> Result<()> {
+        let dac = self.get_coupler_dac(coupler)?;
+        // Not `>`: a current that is not a number is refused too.
+        // "God is faithful, who will not allow you to be tempted above what you are able." (1 Corinthians 10:13)
+        let is_within = current.abs() <= dac.max_current;
+        if !is_within {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!(
+                    "{current} A is beyond the max_current of {coupler}, ±{} A",
+                    dac.max_current
+                ),
+            ));
+        }
+        self.set_current(dac.module, dac.dac, current)
+    }
+
+    /// Reads the current that biases a coupler, in amperes.
+    pub fn get_coupler_current(&mut self, coupler: &str) -> Result<f64> {
+        let dac = self.get_coupler_dac(coupler)?;
+        self.get_current(dac.module, dac.dac)
     }
 
     /// The modules that were added, by address.
@@ -345,6 +388,42 @@ impl SpiRack {
             }
         }
         Ok(())
+    }
+
+    /// Checks that a coupler of a configuration can be added: that its DAC gives currents, and is not another's.
+    fn check_coupler(&self, config: &SpiConfig, coupler: &str, dac: SpiDac) -> Result<()> {
+        for (other, taken) in self.couplers.iter().chain(&config.dacs) {
+            if other != coupler && (taken.module, taken.dac) == (dac.module, dac.dac) {
+                return Err(Error::new(
+                    ErrorKind::InvalidInput,
+                    format!("{other} and {coupler} are on one DAC: give each its own"),
+                ));
+            }
+        }
+        if self.modules.contains_key(&dac.module) {
+            self.get_module_type_as(dac.module, dac.dac, ModuleType::S4g)?;
+        }
+        check_ramp_rate(get_ramp_of(dac), ModuleType::S4g)
+    }
+
+    /// Adds a coupler that was checked.
+    fn add_coupler(&mut self, coupler: &str, dac: SpiDac) -> Result<()> {
+        if !self.modules.contains_key(&dac.module) {
+            self.add_spi_module(dac.module, ModuleType::S4g)?;
+        }
+        self.set_ramp(dac.module, dac.dac, Some(get_ramp_of(dac)))?;
+        self.couplers.insert(coupler.to_owned(), dac);
+        Ok(())
+    }
+
+    /// The DAC of a coupler that was added.
+    fn get_coupler_dac(&self, coupler: &str) -> Result<SpiDac> {
+        self.couplers.get(coupler).copied().ok_or_else(|| {
+            Error::new(
+                ErrorKind::InvalidInput,
+                format!("no coupler '{coupler}' was added; add it with 'add_couplers'"),
+            )
+        })
     }
 
     /// Checks that a module can be added at an address.
@@ -580,6 +659,14 @@ fn check_is_span_of(span: Span, module_type: ModuleType, module: u8) -> Result<(
         ));
     }
     Ok(())
+}
+
+/// The ramp of a coupler's DAC.
+fn get_ramp_of(dac: SpiDac) -> Ramp {
+    Ramp {
+        rate: dac.ramp_rate,
+        max_step: dac.ramp_max_step,
+    }
 }
 
 /// Refuses a rate that would take more than a day to cross the widest span of a module.

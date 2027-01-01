@@ -1811,6 +1811,16 @@ inline SequencerStatus sequencer_report_get(const SequencerReport& report) {
     return from_native<SequencerStatus>(status_native);
 }
 
+/// Adds the couplers of an SPI configuration, to set the current of each by its name: the S4g that
+/// each is on, unless it was added before, and the ramp of its DAC. Nothing that the rack outputs
+/// changes. `spi_config` is the text of an `spi_config.toml`, which qrace-tuner reads too.
+inline void spi_rack_add_couplers(const SpiRack& rack, const std::optional<std::string>& spi_config) {
+    Arena arena;
+    auto* rack_native = rack.get();
+    const auto spi_config_native = to_native(spi_config, arena);
+    check(::qrace_control_spi_rack_add_couplers(rack_native, spi_config_native));
+}
+
 /// Says that the module at `address`, 1 to 15, is of `module_type`, and reads its DACs.
 /// Nothing they output changes. A module is added before its DACs are used.
 inline void spi_rack_add_spi_module(const SpiRack& rack, std::uint8_t address, SpiModuleType module_type) {
@@ -1859,6 +1869,16 @@ inline SpiRackGetBatteryVoltagesResult spi_rack_get_battery_voltages(const SpiRa
     Native<double> negative_native{};
     check(::qrace_control_spi_rack_get_battery_voltages(rack_native, &positive_native, &negative_native));
     return {from_native<double>(positive_native), from_native<double>(negative_native)};
+}
+
+/// Writes the current, in amperes, that biases a coupler to `*current`.
+inline double spi_rack_get_coupler_current(const SpiRack& rack, const std::optional<std::string>& coupler) {
+    Arena arena;
+    auto* rack_native = rack.get();
+    const auto coupler_native = to_native(coupler, arena);
+    Native<double> current_native{};
+    check(::qrace_control_spi_rack_get_coupler_current(rack_native, coupler_native, &current_native));
+    return from_native<double>(current_native);
 }
 
 /// Writes the current, in amperes, that a DAC of an S4g outputs to `*current`.
@@ -1958,6 +1978,20 @@ inline double spi_rack_get_voltage(const SpiRack& rack, std::uint8_t module, std
     Native<double> voltage_native{};
     check(::qrace_control_spi_rack_get_voltage(rack_native, module_native, dac_native, &voltage_native));
     return from_native<double>(voltage_native);
+}
+
+/// Sets the current, in amperes, that biases a coupler. It must be within the coupler's
+/// `max_current`, either way. This returns when the coupler's ramp is done.
+inline void spi_rack_set_coupler_current(
+    const SpiRack& rack,
+    const std::optional<std::string>& coupler,
+    double current
+) {
+    Arena arena;
+    auto* rack_native = rack.get();
+    const auto coupler_native = to_native(coupler, arena);
+    const auto current_native = to_native(current, arena);
+    check(::qrace_control_spi_rack_set_coupler_current(rack_native, coupler_native, current_native));
 }
 
 /// Sets the current, in amperes, that DAC `dac` of the S4g at address `module` outputs. It

@@ -211,6 +211,7 @@ which closes when it is destroyed. DACs count from 0.
 | --- | --- |
 | `add_spi_module(address, SpiModuleType::s4g)`, `get_modules()` | Takes a module into use, and lists them. |
 | `set_current`, `get_current`, `set_voltage`, `get_voltage` | Amperes of an S4g, volts of a D5a. |
+| `add_couplers(spi_config)`, `set_coupler_current`, `get_coupler_current` | The current of a [coupler](./spi-rack.md#couplers) by its name. |
 | `set_span`, `get_span`, `get_stepsize` | The range of a DAC, as `Span::span_max_bi`. |
 | `set_ramp(module, dac, {rate, max_step})`, `get_ramp`, `clear_ramp` | How fast a DAC goes to a value. |
 | `stop_ramp()`, `is_ramping()` | For another thread, while a call ramps. |

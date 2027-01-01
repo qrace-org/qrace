@@ -27,6 +27,15 @@
 inline constexpr int s4g = 2;
 inline constexpr int d5a = 4;
 
+/// One coupler, on the S4g, with a quick ramp.
+inline constexpr const char* spi_config = R"(
+[q0_q1]
+spi_module_number = 2
+dac_name = "dac1"
+ramp_rate = 1.0
+ramp_max_step = 1e-3
+)";
+
 /// Calls `call` with a rack of an S4g and a D5a, on the serial port that the emulator makes.
 inline void with_rack(const std::function<void(qrace::control::SpiRack&)>& call) {
     const Emulator emulator("spirack");
@@ -50,6 +59,17 @@ inline std::vector<Test> spi_rack_tests() {
                 require(rack.get_firmware_version() == "v1.0", "the firmware is another");
                 require_equal(25.0, rack.get_temperature());
                 require(std::abs(rack.get_battery_voltages().positive - 6) < 2e-3, "the battery is another");
+            });
+        }},
+        {"a coupler's current is set by its name", [] {
+            with_rack([](SpiRack& rack) {
+                rack.add_couplers(spi_config);
+
+                rack.set_coupler_current("q0_q1", 1.5e-3);
+
+                require(std::abs(rack.get_coupler_current("q0_q1") - 1.5e-3) < 1e-6, "the current is another");
+                require_equal(rack.get_current(s4g, 1), rack.get_coupler_current("q0_q1"));
+                require_throws<Error>([&] { rack.set_coupler_current("q0_q1", 4e-3); });
             });
         }},
         {"a span changes and keeps the value, and every DAC goes to zero", [] {

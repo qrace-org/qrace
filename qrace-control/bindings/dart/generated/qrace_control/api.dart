@@ -2829,6 +2829,25 @@ SequencerStatus _sequencerReportGet(int reportAddress) {
   }
 }
 
+/// Adds the couplers of an SPI configuration, to set the current of each by its name: the S4g that
+/// each is on, unless it was added before, and the ramp of its DAC. Nothing that the rack outputs
+/// changes. `spi_config` is the text of an `spi_config.toml`, which qrace-tuner reads too.
+Future<void> spiRackAddCouplers(SpiRack? rack, String? spiConfig) async {
+  final rackAddress = getAddress(rack);
+  return await runApart([rack], () => _spiRackAddCouplers(rackAddress, spiConfig));
+}
+
+void _spiRackAddCouplers(int rackAddress, String? spiConfig) {
+  final arena = Arena();
+  try {
+    final rackNative = Pointer<Void>.fromAddress(rackAddress);
+    final spiConfigNative = arena.copyText(spiConfig);
+    check(native.spiRackAddCouplers(rackNative, spiConfigNative));
+  } finally {
+    arena.freeAll();
+  }
+}
+
 /// Says that the module at `address`, 1 to 15, is of `module_type`, and reads its DACs.
 /// Nothing they output changes. A module is added before its DACs are used.
 Future<void> spiRackAddSpiModule(SpiRack? rack, int address, SpiModuleType moduleType) async {
@@ -2894,6 +2913,25 @@ Future<({double positive, double negative})> spiRackGetBatteryVoltages(SpiRack? 
     final negativeNative = arena<Double>();
     check(native.spiRackGetBatteryVoltages(rackNative, positiveNative, negativeNative));
     return (positive: positiveNative.value, negative: negativeNative.value);
+  } finally {
+    arena.freeAll();
+  }
+}
+
+/// Writes the current, in amperes, that biases a coupler to `*current`.
+Future<double> spiRackGetCouplerCurrent(SpiRack? rack, String? coupler) async {
+  final rackAddress = getAddress(rack);
+  return await runApart([rack], () => _spiRackGetCouplerCurrent(rackAddress, coupler));
+}
+
+double _spiRackGetCouplerCurrent(int rackAddress, String? coupler) {
+  final arena = Arena();
+  try {
+    final rackNative = Pointer<Void>.fromAddress(rackAddress);
+    final couplerNative = arena.copyText(coupler);
+    final currentNative = arena<Double>();
+    check(native.spiRackGetCouplerCurrent(rackNative, couplerNative, currentNative));
+    return currentNative.value;
   } finally {
     arena.freeAll();
   }
@@ -3072,6 +3110,25 @@ double _spiRackGetVoltage(int rackAddress, int module, int dac) {
     final voltageNative = arena<Double>();
     check(native.spiRackGetVoltage(rackNative, moduleNative, dacNative, voltageNative));
     return voltageNative.value;
+  } finally {
+    arena.freeAll();
+  }
+}
+
+/// Sets the current, in amperes, that biases a coupler. It must be within the coupler's
+/// `max_current`, either way. This returns when the coupler's ramp is done.
+Future<void> spiRackSetCouplerCurrent(SpiRack? rack, String? coupler, double current) async {
+  final rackAddress = getAddress(rack);
+  return await runApart([rack], () => _spiRackSetCouplerCurrent(rackAddress, coupler, current));
+}
+
+void _spiRackSetCouplerCurrent(int rackAddress, String? coupler, double current) {
+  final arena = Arena();
+  try {
+    final rackNative = Pointer<Void>.fromAddress(rackAddress);
+    final couplerNative = arena.copyText(coupler);
+    final currentNative = current;
+    check(native.spiRackSetCouplerCurrent(rackNative, couplerNative, currentNative));
   } finally {
     arena.freeAll();
   }

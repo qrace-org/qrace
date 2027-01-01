@@ -15,10 +15,11 @@
 use std::collections::BTreeMap;
 
 use qrace_control::qblox::{Cluster, InstrumentDescription};
+use qrace_control::spirack::SpiConfig;
 use serde_json::Value;
 
 use crate::Error;
-use crate::config::{SessionConfig, SpiConfig};
+use crate::config::SessionConfig;
 use crate::nodes::common::get_points;
 use crate::nodes::{Element, Graph, Node};
 use crate::state::{DeviceState, Record, get_value, merge, set_value};

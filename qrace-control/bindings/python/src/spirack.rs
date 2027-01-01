@@ -20,7 +20,7 @@ use std::time::Duration;
 use pyo3::prelude::*;
 use qrace_control::Result;
 use qrace_control::spirack::{
-    ModuleType, Ramp as RustRamp, RampControl, Span, SpiRack as RustSpiRack,
+    ModuleType, Ramp as RustRamp, RampControl, Span, SpiConfig, SpiRack as RustSpiRack,
 };
 
 use crate::error::{get_invalid_input_err, to_py_err};
@@ -138,6 +138,19 @@ impl SpiRack {
     fn get_current(&self, py: Python<'_>, module: i64, dac: i64) -> PyResult<f64> {
         let (module, dac) = get_dac_address(module, dac)?;
         self.run(py, |rack| rack.get_current(module, dac))
+    }
+
+    fn add_couplers(&self, py: Python<'_>, spi_config: &str) -> PyResult<()> {
+        let config = SpiConfig::from_toml(spi_config).map_err(|error| to_py_err(&error))?;
+        self.run(py, |rack| rack.add_couplers(&config))
+    }
+
+    fn set_coupler_current(&self, py: Python<'_>, coupler: &str, current: f64) -> PyResult<()> {
+        self.run_ramp(py, |rack| rack.set_coupler_current(coupler, current))
+    }
+
+    fn get_coupler_current(&self, py: Python<'_>, coupler: &str) -> PyResult<f64> {
+        self.run(py, |rack| rack.get_coupler_current(coupler))
     }
 
     fn set_voltage(&self, py: Python<'_>, module: i64, dac: i64, voltage: f64) -> PyResult<()> {

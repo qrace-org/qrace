@@ -19,6 +19,15 @@ import Testing
 private let s4g = 2
 private let d5a = 4
 
+/// One coupler, on the S4g, with a quick ramp.
+private let spiConfig = """
+    [q0_q1]
+    spi_module_number = 2
+    dac_name = "dac1"
+    ramp_rate = 1.0
+    ramp_max_step = 1e-3
+    """
+
 struct SpiRackTests {
     @Test("A current and a voltage are set and read back")
     func setsOutputs() async throws {
@@ -29,6 +38,20 @@ struct SpiRackTests {
             #expect(abs(try await rack.getCurrent(module: s4g, dac: 1) - 12.5e-3) < 1e-12)
             #expect(try await rack.getVoltage(module: d5a, dac: 9) == -1)
             #expect(try await rack.getModules() == [s4g: .s4g, d5a: .d5a])
+        }
+    }
+
+    @Test("A coupler's current is set by its name")
+    func setsCoupler() async throws {
+        try await connect { rack in
+            try await rack.addCouplers(spiConfig)
+
+            try await rack.setCouplerCurrent("q0_q1", to: 1.5e-3)
+
+            let current = try await rack.getCouplerCurrent("q0_q1")
+            #expect(abs(current - 1.5e-3) < 1e-6)
+            #expect(try await rack.getCurrent(module: s4g, dac: 1) == current)
+            await #expect(throws: ControlError.self) { try await rack.setCouplerCurrent("q0_q1", to: 4e-3) }
         }
     }
 

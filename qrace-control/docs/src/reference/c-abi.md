@@ -162,6 +162,8 @@ int main(void) {
 | `qrace_control_spi_rack_get_modules(rack, &modules)` | The modules that were added, as a `QraceControlSpiModules`: `count` of `modules`, at most `QRACE_CONTROL_SPI_MAX_MODULES`, each an `address` and a `module_type`, in the order of the addresses. |
 | `qrace_control_spi_rack_set_current`, `_set_voltage` `(rack, module, dac, value)` | Sets what a DAC outputs, in amperes or volts. |
 | `qrace_control_spi_rack_get_current`, `_get_voltage`, `_get_stepsize` `(rack, module, dac, &value)` | Reads what a DAC outputs, or its step. |
+| `qrace_control_spi_rack_add_couplers(rack, spi_config)` | Adds the [couplers](./spi-rack.md#couplers) of the text of an `spi_config.toml`. |
+| `qrace_control_spi_rack_set_coupler_current(rack, coupler, current)`, `qrace_control_spi_rack_get_coupler_current(rack, coupler, &current)` | Sets or reads the current of a coupler by its name, in amperes. |
 | `qrace_control_spi_rack_set_span(rack, module, dac, span)`, `qrace_control_spi_rack_get_span(rack, module, dac, &span)` | Changes or reads the span of a DAC, a `QraceControlSpan`, such as `QRACE_CONTROL_SPAN_MAX_BI` or `QRACE_CONTROL_SPAN_4V_BI`. |
 | `qrace_control_spi_rack_set_ramp(rack, module, dac, rate, max_step)`, `qrace_control_spi_rack_clear_ramp(rack, module, dac)` | Makes a DAC go to a new value in steps, or at once. |
 | `qrace_control_spi_rack_get_ramp(rack, module, dac, &rate, &max_step)` | The ramp of a DAC; both 0 if it has none. |

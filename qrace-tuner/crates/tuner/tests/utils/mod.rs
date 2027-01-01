@@ -20,7 +20,8 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use qrace_control::qblox::HardwareConfig;
-use qrace_tuner::{DeviceConfig, NodeConfig, SessionConfig, SpiConfig};
+use qrace_control::spirack::SpiConfig;
+use qrace_tuner::{DeviceConfig, NodeConfig, SessionConfig};
 use qrace_twin::{Emulators, Options, Twin};
 
 mod snapshot;

@@ -20,6 +20,9 @@
 \alias{spi_rack_modules}
 \alias{spi_rack_set_current}
 \alias{spi_rack_current}
+\alias{spi_rack_add_couplers}
+\alias{spi_rack_set_coupler_current}
+\alias{spi_rack_coupler_current}
 \alias{spi_rack_set_voltage}
 \alias{spi_rack_voltage}
 \alias{spi_rack_set_span}
@@ -43,6 +46,9 @@ spi_rack_add_module(rack, address, module_type)
 spi_rack_modules(rack)
 spi_rack_set_current(rack, module, dac, current)
 spi_rack_current(rack, module, dac)
+spi_rack_add_couplers(rack, spi_config)
+spi_rack_set_coupler_current(rack, coupler, current)
+spi_rack_coupler_current(rack, coupler)
 spi_rack_set_voltage(rack, module, dac, voltage)
 spi_rack_voltage(rack, module, dac)
 spi_rack_set_span(rack, module, dac, span)
@@ -61,7 +67,10 @@ spi_rack_set_dacs_zero(rack)
   \item{module_type}{\code{"s4g"} or \code{"d5a"}.}
   \item{module}{The address of the module.}
   \item{dac}{The number of the DAC, from 0.}
-  \item{current}{In amperes.}
+  \item{current}{In amperes. A coupler's is within its \code{max_current}.}
+  \item{spi_config}{The text of an \code{spi_config.toml}, which says the module, the DAC and the ramp of each
+    coupler.}
+  \item{coupler}{The name of a coupler in the SPI configuration.}
   \item{voltage}{In volts.}
   \item{span}{The range of the DAC, as \code{"range_max_bi"}.}
   \item{rate}{How fast it ramps, in amperes or volts a second.}

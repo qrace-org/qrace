@@ -145,7 +145,7 @@ session.tune_with("ramsey_correction", |progress| match progress {
 let device_file = session.get_device_file()?;
 ```
 
-`DeviceConfig`, `NodeConfig` and `SpiConfig` are read with `from_toml`, `parse(text, Format)` of TOML or
+`DeviceConfig` and `NodeConfig` are read with `from_toml`, `parse(text, Format)` of TOML or
 JSON, or `read(path)` by its extension, and refused there if anything in them is wrong; each serialises as
 it is read, so its JSON reads back as itself. [The C ABI](c-abi.md) and the wrappers take a session's
 configuration as these, read once in Rust.
@@ -265,8 +265,9 @@ Each coupler's section names the S4g module and DAC that bias it, as tergite-tun
 and not used. tergite-tuner ramps each current at 40 µA/s in steps of 1 µA, and refuses one beyond
 ±3.1 mA: `ramp_rate`, `ramp_max_step` and `max_current`, in amperes, change them, `max_current` up to an
 S4g's 50 mA and `ramp_max_step` up to `max_current`. A field it does not know is `InvalidInput`, where
-tergite-tuner ignores it, so that a misspelt one is not. The rack's span is left as it is. `SpiConfig::from_toml` reads it; the rack's port, a serial port or `socket://HOST:PORT` for
-the twin's, is the session's `spi_port`.
+tergite-tuner ignores it, so that a misspelt one is not. The rack's span is left as it is. It is read
+as qrace-control's `SpiConfig`; the rack's port, a serial port or `socket://HOST:PORT` for the twin's, is the
+session's `spi_port`.
 
 ### The node configuration
 

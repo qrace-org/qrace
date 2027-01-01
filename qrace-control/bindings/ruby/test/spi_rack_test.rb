@@ -18,6 +18,15 @@ class SpiRackTest < Minitest::Test
   S4G = 2
   D5A = 4
 
+  # One coupler, on the S4g, with a quick ramp.
+  SPI_CONFIG = <<~TOML
+    [q0_q1]
+    spi_module_number = 2
+    dac_name = "dac1"
+    ramp_rate = 1.0
+    ramp_max_step = 1e-3
+  TOML
+
   def test_a_current_and_a_voltage_are_set_and_read_back
     connect do |rack|
       rack.set_current(S4G, 1, 12.5e-3)
@@ -26,6 +35,18 @@ class SpiRackTest < Minitest::Test
       assert_in_delta 12.5e-3, rack.get_current(S4G, 1), 1e-12
       assert_equal(-1.0, rack.get_voltage(D5A, 9))
       assert_equal({ S4G => :s4g, D5A => :d5a }, rack.get_modules)
+    end
+  end
+
+  def test_a_couplers_current_is_set_by_its_name
+    connect do |rack|
+      rack.add_couplers(SPI_CONFIG)
+
+      rack.set_coupler_current('q0_q1', 1.5e-3)
+
+      assert_in_delta 1.5e-3, rack.get_coupler_current('q0_q1'), 1e-6
+      assert_equal rack.get_current(S4G, 1), rack.get_coupler_current('q0_q1')
+      assert_raises(Qrace::Control::Error) { rack.set_coupler_current('q0_q1', 4e-3) }
     end
   end
 

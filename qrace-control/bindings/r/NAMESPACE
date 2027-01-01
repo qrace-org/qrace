@@ -52,6 +52,7 @@ export(spi_rack_connect, spi_rack_firmware_version, spi_rack_temperature, spi_ra
 export(spi_rack_add_module, spi_rack_modules, spi_rack_set_current, spi_rack_current, spi_rack_set_voltage)
 export(spi_rack_voltage, spi_rack_set_span, spi_rack_span, spi_rack_stepsize, spi_rack_set_ramp)
 export(spi_rack_clear_ramp, spi_rack_ramp, spi_rack_set_dacs_zero)
+export(spi_rack_add_couplers, spi_rack_set_coupler_current, spi_rack_coupler_current)
 export(transmon, resonator, coupler, connector, feedline, flux_line, bias_line, crosstalk, other_cluster)
 export(chip, wiring)
 export(acquisition_result)

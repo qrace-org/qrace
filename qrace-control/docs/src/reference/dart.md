@@ -206,6 +206,7 @@ Future<void> main() async {
 | `getFirmwareVersion()`, `getTemperature()`, `getBatteryVoltages()` | What the controller reports. |
 | `addSpiModule(address, type)`, `getModules()` | The modules of the rack, `SpiModuleType.s4g` or `d5a`, by address. |
 | `setCurrent`, `getCurrent`, `setVoltage`, `getVoltage`, `setDacsZero` | The outputs, in amperes and volts. |
+| `addCouplers(spiConfig)`, `setCouplerCurrent`, `getCouplerCurrent` | The current of a [coupler](./spi-rack.md#couplers) by its name. |
 | `setSpan`, `getSpan`, `getStepsize` | The `Span` of a DAC, such as `Span.rangeMaxBi`. |
 | `setRamp`, `getRamp`, `clearRamp` | The `Ramp` of a DAC, a record of `rate` and `maxStep`. |
 | `isRamping`, `stopRamp()` | Answered at once: they stop a ramp on its way. |

@@ -1688,6 +1688,18 @@ module QraceControlLayer
     end
   end
 
+  # Adds the couplers of an SPI configuration, to set the current of each by its name: the S4g that
+  # each is on, unless it was added before, and the ramp of its DAC. Nothing that the rack outputs
+  # changes. `spi_config` is the text of an `spi_config.toml`, which qrace-tuner reads too.
+  def self.spi_rack_add_couplers(rack, spi_config)
+    call([check_handle(rack, SpiRack)]) do |arena|
+      rack_native = (rack&.address || 0)
+      spi_config_native = arena.copy_text(spi_config)
+      check(Native::SPI_RACK_ADD_COUPLERS.call(rack_native, spi_config_native))
+      nil
+    end
+  end
+
   # Says that the module at `address`, 1 to 15, is of `module_type`, and reads its DACs.
   # Nothing they output changes. A module is added before its DACs are used.
   def self.spi_rack_add_spi_module(rack, address, module_type)
@@ -1739,6 +1751,17 @@ module QraceControlLayer
         positive: read_numbers(positive_native, 1, 8, 'd').first,
         negative: read_numbers(negative_native, 1, 8, 'd').first,
       }
+    end
+  end
+
+  # Writes the current, in amperes, that biases a coupler to `*current`.
+  def self.spi_rack_get_coupler_current(rack, coupler)
+    call([check_handle(rack, SpiRack)]) do |arena|
+      rack_native = (rack&.address || 0)
+      coupler_native = arena.copy_text(coupler)
+      current_native = arena.allocate(8)
+      check(Native::SPI_RACK_GET_COUPLER_CURRENT.call(rack_native, coupler_native, current_native))
+      read_numbers(current_native, 1, 8, 'd').first
     end
   end
 
@@ -1848,6 +1871,18 @@ module QraceControlLayer
       voltage_native = arena.allocate(8)
       check(Native::SPI_RACK_GET_VOLTAGE.call(rack_native, module_native, dac_native, voltage_native))
       read_numbers(voltage_native, 1, 8, 'd').first
+    end
+  end
+
+  # Sets the current, in amperes, that biases a coupler. It must be within the coupler's
+  # `max_current`, either way. This returns when the coupler's ramp is done.
+  def self.spi_rack_set_coupler_current(rack, coupler, current)
+    call([check_handle(rack, SpiRack)]) do |arena|
+      rack_native = (rack&.address || 0)
+      coupler_native = arena.copy_text(coupler)
+      current_native = check_number(current, 'current')
+      check(Native::SPI_RACK_SET_COUPLER_CURRENT.call(rack_native, coupler_native, current_native))
+      nil
     end
   end
 

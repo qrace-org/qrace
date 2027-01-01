@@ -135,6 +135,27 @@ public sealed class SpiRack : IDisposable
         return QraceControlApi.SpiRackGetCurrent(handle, Check(module), Check(dac));
     }
 
+    /// <summary>
+    /// Adds the couplers of an SPI configuration, the text of an <c>spi_config.toml</c>, to set the current
+    /// of each by its name: the S4g that each is on, and the ramp of its DAC.
+    /// </summary>
+    public void AddCouplers(string spiConfig)
+    {
+        QraceControlApi.SpiRackAddCouplers(handle, spiConfig);
+    }
+
+    /// <summary>Sets the current, in amperes, that biases a coupler, within its <c>max_current</c>.</summary>
+    public void SetCouplerCurrent(string coupler, double current)
+    {
+        QraceControlApi.SpiRackSetCouplerCurrent(handle, coupler, current);
+    }
+
+    /// <summary>Gives the current, in amperes, that biases a coupler.</summary>
+    public double GetCouplerCurrent(string coupler)
+    {
+        return QraceControlApi.SpiRackGetCouplerCurrent(handle, coupler);
+    }
+
     /// <summary>Sets the voltage, in volts, of a DAC of a D5a.</summary>
     public void SetVoltage(int module, int dac, double voltage)
     {

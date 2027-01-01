@@ -1253,6 +1253,13 @@ qrace_control_sequencer_report_get <- function(report) {
   qrace_control_check(.Call(C_qrace_control_sequencer_report_get, report))
 }
 
+# Adds the couplers of an SPI configuration, to set the current of each by its name: the S4g that
+# each is on, unless it was added before, and the ramp of its DAC. Nothing that the rack outputs
+# changes. `spi_config` is the text of an `spi_config.toml`, which qrace-tuner reads too.
+qrace_control_spi_rack_add_couplers <- function(rack, spi_config) {
+  qrace_control_check(.Call(C_qrace_control_spi_rack_add_couplers, rack, spi_config))
+}
+
 # Says that the module at `address`, 1 to 15, is of `module_type`, and reads its DACs.
 # Nothing they output changes. A module is added before its DACs are used.
 qrace_control_spi_rack_add_spi_module <- function(rack, address, module_type) {
@@ -1278,6 +1285,11 @@ qrace_control_spi_rack_connect <- function(port, timeout_ms) {
 # `*negative`.
 qrace_control_spi_rack_get_battery_voltages <- function(rack) {
   qrace_control_check(.Call(C_qrace_control_spi_rack_get_battery_voltages, rack))
+}
+
+# Writes the current, in amperes, that biases a coupler to `*current`.
+qrace_control_spi_rack_get_coupler_current <- function(rack, coupler) {
+  qrace_control_check(.Call(C_qrace_control_spi_rack_get_coupler_current, rack, coupler))
 }
 
 # Writes the current, in amperes, that a DAC of an S4g outputs to `*current`.
@@ -1328,6 +1340,12 @@ qrace_control_spi_rack_get_temperature <- function(rack) {
 # Writes the voltage, in volts, that a DAC of a D5a outputs to `*voltage`.
 qrace_control_spi_rack_get_voltage <- function(rack, module, dac) {
   qrace_control_check(.Call(C_qrace_control_spi_rack_get_voltage, rack, module, dac))
+}
+
+# Sets the current, in amperes, that biases a coupler. It must be within the coupler's
+# `max_current`, either way. This returns when the coupler's ramp is done.
+qrace_control_spi_rack_set_coupler_current <- function(rack, coupler, current) {
+  qrace_control_check(.Call(C_qrace_control_spi_rack_set_coupler_current, rack, coupler, current))
 }
 
 # Sets the current, in amperes, that DAC `dac` of the S4g at address `module` outputs. It

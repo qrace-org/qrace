@@ -171,6 +171,7 @@ The [S4g and D5a modules](./spi-rack.md) of a rack are set over its serial port,
 | --- | --- |
 | `AddSpiModule(address, SpiModuleType.S4g)`, `GetModules()` | Takes a module into use, and lists them. |
 | `SetCurrent`, `GetCurrent`, `SetVoltage`, `GetVoltage` | Amperes of an S4g, volts of a D5a. |
+| `AddCouplers(spiConfig)`, `SetCouplerCurrent`, `GetCouplerCurrent` | The current of a [coupler](./spi-rack.md#couplers) by its name. |
 | `SetSpan`, `GetSpan`, `GetStepsize` | The range of a DAC, as `Span.MaxBi`. |
 | `SetRamp(module, dac, new Ramp(rate, maxStep))`, `GetRamp`, `ClearRamp` | How fast a DAC goes to a value. |
 | `StopRamp()`, `IsRamping` | For another thread, while a call ramps. |

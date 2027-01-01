@@ -1630,6 +1630,13 @@ export declare function sequenceRead(text: string | null, format: QraceControlFo
 export declare function sequencerReportGet(report: QraceControlSequencerReport | null): QraceControlSequencerStatus;
 
 /**
+ * Adds the couplers of an SPI configuration, to set the current of each by its name: the S4g that
+ * each is on, unless it was added before, and the ramp of its DAC. Nothing that the rack outputs
+ * changes. `spi_config` is the text of an `spi_config.toml`, which qrace-tuner reads too.
+ */
+export declare function spiRackAddCouplers(rack: QraceControlSpiRack | null, spiConfig: string | null): Promise<void>;
+
+/**
  * Says that the module at `address`, 1 to 15, is of `module_type`, and reads its DACs.
  * Nothing they output changes. A module is added before its DACs are used.
  */
@@ -1655,6 +1662,11 @@ export declare function spiRackConnect(port: string | null, timeoutMs: number): 
  * `*negative`.
  */
 export declare function spiRackGetBatteryVoltages(rack: QraceControlSpiRack | null): Promise<{ positive: number; negative: number }>;
+
+/**
+ * Writes the current, in amperes, that biases a coupler to `*current`.
+ */
+export declare function spiRackGetCouplerCurrent(rack: QraceControlSpiRack | null, coupler: string | null): Promise<number>;
 
 /**
  * Writes the current, in amperes, that a DAC of an S4g outputs to `*current`.
@@ -1705,6 +1717,12 @@ export declare function spiRackGetTemperature(rack: QraceControlSpiRack | null):
  * Writes the voltage, in volts, that a DAC of a D5a outputs to `*voltage`.
  */
 export declare function spiRackGetVoltage(rack: QraceControlSpiRack | null, module: number, dac: number): Promise<number>;
+
+/**
+ * Sets the current, in amperes, that biases a coupler. It must be within the coupler's
+ * `max_current`, either way. This returns when the coupler's ramp is done.
+ */
+export declare function spiRackSetCouplerCurrent(rack: QraceControlSpiRack | null, coupler: string | null, current: number): Promise<void>;
 
 /**
  * Sets the current, in amperes, that DAC `dac` of the S4g at address `module` outputs. It

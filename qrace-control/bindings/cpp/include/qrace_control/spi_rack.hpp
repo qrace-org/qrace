@@ -88,6 +88,21 @@ public:
         return generated::spi_rack_get_current(handle_, number(module), number(dac));
     }
 
+    /// Adds the couplers of an SPI configuration, the text of an `spi_config.toml`, to set the current of
+    /// each by its name: the S4g that each is on, and the ramp of its DAC.
+    void add_couplers(const std::string& spi_config) {
+        generated::spi_rack_add_couplers(handle_, spi_config);
+    }
+
+    /// Sets the current, in amperes, that biases a coupler, within its `max_current`.
+    void set_coupler_current(const std::string& coupler, double current) {
+        generated::spi_rack_set_coupler_current(handle_, coupler, current);
+    }
+
+    double get_coupler_current(const std::string& coupler) {
+        return generated::spi_rack_get_coupler_current(handle_, coupler);
+    }
+
     /// Sets the voltage, in volts, of a DAC of a D5a.
     void set_voltage(int module, int dac, double voltage) {
         generated::spi_rack_set_voltage(handle_, number(module), number(dac), voltage);

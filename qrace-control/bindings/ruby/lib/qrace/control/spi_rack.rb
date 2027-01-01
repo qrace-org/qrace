@@ -78,6 +78,21 @@ module Qrace::Control
       in_turn { QraceControlLayer.spi_rack_get_current(@handle, module_address, dac) }
     end
 
+    # Adds the couplers of an SPI configuration, the text of an `spi_config.toml`, to set the current of
+    # each by its name: the S4g that each is on, and the ramp of its DAC.
+    def add_couplers(spi_config)
+      in_turn { QraceControlLayer.spi_rack_add_couplers(@handle, spi_config) }
+    end
+
+    # Sets the current, in amperes, that biases a coupler, within its `max_current`.
+    def set_coupler_current(coupler, current)
+      ramping { QraceControlLayer.spi_rack_set_coupler_current(@handle, coupler, current) }
+    end
+
+    def get_coupler_current(coupler)
+      in_turn { QraceControlLayer.spi_rack_get_coupler_current(@handle, coupler) }
+    end
+
     # Sets the voltage, in volts, of a DAC of a D5a.
     def set_voltage(module_address, dac, voltage)
       ramping { QraceControlLayer.spi_rack_set_voltage(@handle, module_address, dac, voltage) }

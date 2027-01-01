@@ -30,11 +30,13 @@
 //! # }
 //! ```
 
+mod config;
 mod controller;
 mod dac;
 mod module;
 mod rack;
 
+pub use config::{SpiConfig, SpiDac};
 pub use controller::Stream;
 pub use module::{ModuleType, Span};
 pub use rack::{Ramp, RampControl, SpiRack};

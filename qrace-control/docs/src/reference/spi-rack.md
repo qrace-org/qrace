@@ -160,6 +160,34 @@ let reached = rack.get_current(2, 0)?;
 It cannot tell a module that was added at an address with nothing at it: zeros are what such an
 address reads back.
 
+## Couplers
+
+A rack that biases the couplers of a chip is described in a file, which [qrace-tuner](../../../../qrace-tuner/docs/src/reference/session.md#the-spi-configuration)
+reads too. It names the module and the DAC of each coupler:
+
+```toml
+[q06_q07]
+spi_module_number = 4
+dac_name = "dac1"
+ramp_rate = 10e-3       # in amperes a second; 40e-6 if left out
+ramp_max_step = 1e-6    # in amperes; 1e-6 if left out
+max_current = 2e-3      # in amperes, either way; 3.1e-3 if left out
+```
+
+A program then sets each coupler by its name:
+
+```rust
+let config = SpiConfig::from_toml(&fs::read_to_string("spi_config.toml")?)?;
+rack.add_couplers(&config)?;                     // adds the S4g at address 4, and ramps its dac 1
+rack.set_coupler_current("q06_q07", 0.5e-3)?;    // refused beyond 2 mA
+println!("{} A", rack.get_coupler_current("q06_q07")?);
+```
+
+`add_couplers` changes nothing the rack outputs. It fails with `InvalidInput`, and adds no coupler, if two are on one
+DAC, if the module of one was added as a D5a, or if the file has a field that is none of these. `edge_group` is read and
+not used.
+The other languages take the text of the file instead of an `SpiConfig`.
+
 ## Differences from qblox-instruments
 
 - **A ramp blocks.** `qblox-instruments` ramps in a thread and has `is_ramping`; here the call returns

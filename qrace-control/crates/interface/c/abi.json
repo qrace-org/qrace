@@ -5704,6 +5704,26 @@
       ]
     },
     {
+      "name": "qrace_control_spi_rack_add_couplers",
+      "docs": "Adds the couplers of an SPI configuration, to set the current of each by its name: the S4g that\neach is on, unless it was added before, and the ramp of its DAC. Nothing that the rack outputs\nchanges. `spi_config` is the text of an `spi_config.toml`, which qrace-tuner reads too.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "rack",
+          "type": {
+            "handle": "QraceControlSpiRack"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "spi_config",
+          "type": "text",
+          "pass": "value"
+        }
+      ]
+    },
+    {
       "name": "qrace_control_spi_rack_add_spi_module",
       "docs": "Says that the module at `address`, 1 to 15, is of `module_type`, and reads its DACs.\nNothing they output changes. A module is added before its DACs are used.",
       "is_long": true,
@@ -5815,6 +5835,31 @@
         },
         {
           "name": "negative",
+          "type": "f64",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "qrace_control_spi_rack_get_coupler_current",
+      "docs": "Writes the current, in amperes, that biases a coupler to `*current`.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "rack",
+          "type": {
+            "handle": "QraceControlSpiRack"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "coupler",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "current",
           "type": "f64",
           "pass": "out"
         }
@@ -6058,6 +6103,31 @@
           "name": "voltage",
           "type": "f64",
           "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "qrace_control_spi_rack_set_coupler_current",
+      "docs": "Sets the current, in amperes, that biases a coupler. It must be within the coupler's\n`max_current`, either way. This returns when the coupler's ramp is done.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "rack",
+          "type": {
+            "handle": "QraceControlSpiRack"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "coupler",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "current",
+          "type": "f64",
+          "pass": "value"
         }
       ]
     },

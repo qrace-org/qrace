@@ -947,11 +947,13 @@ mod library {
         pub fn qrace_control_sequence_read(text: *const c_char, format: i32, sequence: *mut *mut c_void) -> i32;
         pub fn qrace_control_sequencer_report_free(report: *mut c_void);
         pub fn qrace_control_sequencer_report_get(report: *mut c_void, status: *mut QraceControlSequencerStatusNative) -> i32;
+        pub fn qrace_control_spi_rack_add_couplers(rack: *mut c_void, spi_config: *const c_char) -> i32;
         pub fn qrace_control_spi_rack_add_spi_module(rack: *mut c_void, address: u8, module_type: i32) -> i32;
         pub fn qrace_control_spi_rack_clear_ramp(rack: *mut c_void, module: u8, dac: u8) -> i32;
         pub fn qrace_control_spi_rack_close(rack: *mut c_void);
         pub fn qrace_control_spi_rack_connect(port: *const c_char, timeout_ms: u32, rack: *mut *mut c_void) -> i32;
         pub fn qrace_control_spi_rack_get_battery_voltages(rack: *mut c_void, positive: *mut f64, negative: *mut f64) -> i32;
+        pub fn qrace_control_spi_rack_get_coupler_current(rack: *mut c_void, coupler: *const c_char, current: *mut f64) -> i32;
         pub fn qrace_control_spi_rack_get_current(rack: *mut c_void, module: u8, dac: u8, current: *mut f64) -> i32;
         pub fn qrace_control_spi_rack_get_firmware_version(rack: *mut c_void, text: *mut *mut c_char) -> i32;
         pub fn qrace_control_spi_rack_get_modules(rack: *mut c_void, modules: *mut QraceControlSpiModulesNative) -> i32;
@@ -961,6 +963,7 @@ mod library {
         pub fn qrace_control_spi_rack_get_stepsize(rack: *mut c_void, module: u8, dac: u8, stepsize: *mut f64) -> i32;
         pub fn qrace_control_spi_rack_get_temperature(rack: *mut c_void, temperature: *mut f64) -> i32;
         pub fn qrace_control_spi_rack_get_voltage(rack: *mut c_void, module: u8, dac: u8, voltage: *mut f64) -> i32;
+        pub fn qrace_control_spi_rack_set_coupler_current(rack: *mut c_void, coupler: *const c_char, current: f64) -> i32;
         pub fn qrace_control_spi_rack_set_current(rack: *mut c_void, module: u8, dac: u8, current: f64) -> i32;
         pub fn qrace_control_spi_rack_set_dacs_zero(rack: *mut c_void) -> i32;
         pub fn qrace_control_spi_rack_set_ramp(rack: *mut c_void, module: u8, dac: u8, rate: f64, max_step: f64) -> i32;
@@ -4619,6 +4622,24 @@ fn call_qrace_control_sequencer_report_get(report: Option<Arc<Handle>>, is_waiti
     Ok(status_read)
 }
 
+#[napi(js_name = "qraceControlSpiRackAddCouplers")]
+pub fn qrace_control_spi_rack_add_couplers<'env>(env: &'env Env, rack: Option<&NativeHandle>, spi_config: Option<String>) -> Result<Object<'env>> {
+    let rack = share(rack);
+    let handles = vec![rack.clone()];
+    LongCall::start(env, handles, move || call_qrace_control_spi_rack_add_couplers(rack, spi_config, true))
+}
+
+fn call_qrace_control_spi_rack_add_couplers(rack: Option<Arc<Handle>>, spi_config: Option<String>, is_waiting: bool) -> Result<()> {
+    let arena = &mut Arena::default();
+    let holds = Holds::new(&[(&rack, "QraceControlSpiRack")], is_waiting)?;
+    let rack_native = holds.get_pointer(&rack);
+    let spi_config_native = arena.text(&spi_config)?;
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::qrace_control_spi_rack_add_couplers(rack_native, spi_config_native) };
+    check(status)?;
+    Ok(())
+}
+
 #[napi(js_name = "qraceControlSpiRackAddSpiModule")]
 pub fn qrace_control_spi_rack_add_spi_module<'env>(env: &'env Env, rack: Option<&NativeHandle>, address: f64, module_type: f64) -> Result<Object<'env>> {
     let rack = share(rack);
@@ -4702,6 +4723,26 @@ fn call_qrace_control_spi_rack_get_battery_voltages(rack: Option<Arc<Handle>>, i
         positive: positive_read,
         negative: negative_read,
     })
+}
+
+#[napi(js_name = "qraceControlSpiRackGetCouplerCurrent")]
+pub fn qrace_control_spi_rack_get_coupler_current<'env>(env: &'env Env, rack: Option<&NativeHandle>, coupler: Option<String>) -> Result<Object<'env>> {
+    let rack = share(rack);
+    let handles = vec![rack.clone()];
+    LongCall::start(env, handles, move || call_qrace_control_spi_rack_get_coupler_current(rack, coupler, true))
+}
+
+fn call_qrace_control_spi_rack_get_coupler_current(rack: Option<Arc<Handle>>, coupler: Option<String>, is_waiting: bool) -> Result<f64> {
+    let arena = &mut Arena::default();
+    let holds = Holds::new(&[(&rack, "QraceControlSpiRack")], is_waiting)?;
+    let rack_native = holds.get_pointer(&rack);
+    let coupler_native = arena.text(&coupler)?;
+    let mut current_native: f64 = 0.0;
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::qrace_control_spi_rack_get_coupler_current(rack_native, coupler_native, &mut current_native) };
+    check(status)?;
+    let current_read = current_native;
+    Ok(current_read)
 }
 
 #[napi(js_name = "qraceControlSpiRackGetCurrent")]
@@ -4889,6 +4930,25 @@ fn call_qrace_control_spi_rack_get_voltage(rack: Option<Arc<Handle>>, module: f6
     check(status)?;
     let voltage_read = voltage_native;
     Ok(voltage_read)
+}
+
+#[napi(js_name = "qraceControlSpiRackSetCouplerCurrent")]
+pub fn qrace_control_spi_rack_set_coupler_current<'env>(env: &'env Env, rack: Option<&NativeHandle>, coupler: Option<String>, current: f64) -> Result<Object<'env>> {
+    let rack = share(rack);
+    let handles = vec![rack.clone()];
+    LongCall::start(env, handles, move || call_qrace_control_spi_rack_set_coupler_current(rack, coupler, current, true))
+}
+
+fn call_qrace_control_spi_rack_set_coupler_current(rack: Option<Arc<Handle>>, coupler: Option<String>, current: f64, is_waiting: bool) -> Result<()> {
+    let arena = &mut Arena::default();
+    let holds = Holds::new(&[(&rack, "QraceControlSpiRack")], is_waiting)?;
+    let rack_native = holds.get_pointer(&rack);
+    let coupler_native = arena.text(&coupler)?;
+    let current_native = current;
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::qrace_control_spi_rack_set_coupler_current(rack_native, coupler_native, current_native) };
+    check(status)?;
+    Ok(())
 }
 
 #[napi(js_name = "qraceControlSpiRackSetCurrent")]

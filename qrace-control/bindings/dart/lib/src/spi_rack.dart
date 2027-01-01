@@ -64,6 +64,16 @@ final class SpiRack {
 
   Future<double> getCurrent(int module, int dac) => layer.spiRackGetCurrent(_handle, module, dac);
 
+  /// Adds the couplers of an SPI configuration, the text of an `spi_config.toml`, to set the current of
+  /// each by its name: the S4g that each is on, and the ramp of its DAC.
+  Future<void> addCouplers(String spiConfig) => layer.spiRackAddCouplers(_handle, spiConfig);
+
+  /// Sets the current, in amperes, that biases a coupler, within its `max_current`.
+  Future<void> setCouplerCurrent(String coupler, double current) =>
+      layer.spiRackSetCouplerCurrent(_handle, coupler, current);
+
+  Future<double> getCouplerCurrent(String coupler) => layer.spiRackGetCouplerCurrent(_handle, coupler);
+
   /// Sets the voltage, in volts, of a DAC of a D5a.
   Future<void> setVoltage(int module, int dac, double voltage) =>
       layer.spiRackSetVoltage(_handle, module, dac, voltage);

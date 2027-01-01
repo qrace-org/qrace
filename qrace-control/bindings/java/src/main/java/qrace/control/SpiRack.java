@@ -132,6 +132,27 @@ public final class SpiRack implements AutoCloseable {
         return call(rack -> QraceControlApi.spiRackGetCurrent(rack, module, dac));
     }
 
+    /**
+     * Adds the couplers of an SPI configuration, the text of an {@code spi_config.toml}, to set the current
+     * of each by its name: the S4g that each is on, and the ramp of its DAC.
+     */
+    public void addCouplers(String spiConfig) {
+        run(rack -> QraceControlApi.spiRackAddCouplers(rack, spiConfig));
+    }
+
+    /**
+     * Sets the current that biases a coupler, in amperes, within its {@code max_current}, as
+     * {@link #setCurrent} does.
+     */
+    public void setCouplerCurrent(String coupler, double current) {
+        run(rack -> QraceControlApi.spiRackSetCouplerCurrent(rack, coupler, current));
+    }
+
+    /** Reads the current that biases a coupler, in amperes. */
+    public double getCouplerCurrent(String coupler) {
+        return call(rack -> QraceControlApi.spiRackGetCouplerCurrent(rack, coupler));
+    }
+
     /** Sets the voltage of a DAC of a D5a, in volts, within its span, as {@link #setCurrent} a current. */
     public void setVoltage(int module, int dac, double voltage) {
         run(rack -> QraceControlApi.spiRackSetVoltage(rack, module, dac, voltage));

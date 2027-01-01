@@ -202,6 +202,7 @@ twin.stop();
 | `getFirmwareVersion()`, `getTemperature()`, `getBatteryVoltages()` | What the controller reports. |
 | `addSpiModule(address, type)`, `getModules()` | The modules of the rack, `'S4g'` or `'D5a'`, by address. |
 | `setCurrent`, `getCurrent`, `setVoltage`, `getVoltage`, `setDacsZero` | The outputs, in amperes and volts. |
+| `addCouplers(spiConfig)`, `setCouplerCurrent`, `getCouplerCurrent` | The current of a [coupler](./spi-rack.md#couplers) by its name. |
 | `setSpan`, `getSpan`, `getStepsize` | The span of a DAC, such as `'range_max_bi'`. |
 | `setRamp`, `getRamp`, `clearRamp`, `isRamping()`, `stopRamp()` | The ramp of a DAC, `{ rate, maxStep }`. `isRamping` and `stopRamp` give no promise, and do not wait for a ramp on its way. |
 

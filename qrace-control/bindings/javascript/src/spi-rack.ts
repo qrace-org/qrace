@@ -138,6 +138,24 @@ export class SpiRack implements Disposable {
     return this.#call((rack) => native.spiRackGetCurrent(rack, module, dac));
   }
 
+  /**
+   * Adds the couplers of an SPI configuration, the text of an `spi_config.toml`, to set the current of
+   * each by its name: the S4g that each is on, and the ramp of its DAC.
+   */
+  addCouplers(spiConfig: string): Promise<void> {
+    return this.#call((rack) => native.spiRackAddCouplers(rack, spiConfig));
+  }
+
+  /** Sets the current that biases a coupler, in amperes, within its `max_current`, as `setCurrent` does. */
+  setCouplerCurrent(coupler: string, current: number): Promise<void> {
+    return this.#call((rack) => native.spiRackSetCouplerCurrent(rack, coupler, current));
+  }
+
+  /** Reads the current that biases a coupler, in amperes. */
+  getCouplerCurrent(coupler: string): Promise<number> {
+    return this.#call((rack) => native.spiRackGetCouplerCurrent(rack, coupler));
+  }
+
   /** Sets the voltage of a DAC of a D5a, in volts, within its span, as `setCurrent` a current. */
   setVoltage(module: number, dac: number, voltage: number): Promise<void> {
     return this.#call((rack) => native.spiRackSetVoltage(rack, module, dac, voltage));

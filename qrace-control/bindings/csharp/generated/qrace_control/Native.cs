@@ -466,6 +466,9 @@ internal static unsafe class Native
     internal static extern int qrace_control_sequencer_report_get(nint @report, QraceControlSequencerStatusNative* @status);
 
     [DllImport(Library, ExactSpelling = true)]
+    internal static extern int qrace_control_spi_rack_add_couplers(nint @rack, byte* @spi_config);
+
+    [DllImport(Library, ExactSpelling = true)]
     internal static extern int qrace_control_spi_rack_add_spi_module(nint @rack, byte @address, int @module_type);
 
     [DllImport(Library, ExactSpelling = true)]
@@ -479,6 +482,9 @@ internal static unsafe class Native
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern int qrace_control_spi_rack_get_battery_voltages(nint @rack, double* @positive, double* @negative);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int qrace_control_spi_rack_get_coupler_current(nint @rack, byte* @coupler, double* @current);
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern int qrace_control_spi_rack_get_current(nint @rack, byte @module, byte @dac, double* @current);
@@ -506,6 +512,9 @@ internal static unsafe class Native
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern int qrace_control_spi_rack_get_voltage(nint @rack, byte @module, byte @dac, double* @voltage);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int qrace_control_spi_rack_set_coupler_current(nint @rack, byte* @coupler, double @current);
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern int qrace_control_spi_rack_set_current(nint @rack, byte @module, byte @dac, double @current);

@@ -1709,6 +1709,18 @@ internal static unsafe class QraceControlApi
     }
 
     /// <summary>
+    /// Adds the couplers of an SPI configuration, to set the current of each by its name: the S4g that
+    /// each is on, unless it was added before, and the ramp of its DAC. Nothing that the rack outputs
+    /// changes. `spi_config` is the text of an `spi_config.toml`, which qrace-tuner reads too.
+    /// </summary>
+    public static void SpiRackAddCouplers(QraceControlSpiRack? rack, string? spiConfig)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(rack);
+        Check(Native.qrace_control_spi_rack_add_couplers(uses.GetPointer(rack), arena.Text(spiConfig)));
+    }
+
+    /// <summary>
     /// Says that the module at `address`, 1 to 15, is of `module_type`, and reads its DACs.
     /// Nothing they output changes. A module is added before its DACs are used.
     /// </summary>
@@ -1757,6 +1769,18 @@ internal static unsafe class QraceControlApi
         double negativeNative = default;
         Check(Native.qrace_control_spi_rack_get_battery_voltages(uses.GetPointer(rack), &positiveNative, &negativeNative));
         return new QraceControlSpiRackGetBatteryVoltagesResult(positiveNative, negativeNative);
+    }
+
+    /// <summary>
+    /// Writes the current, in amperes, that biases a coupler to `*current`.
+    /// </summary>
+    public static double SpiRackGetCouplerCurrent(QraceControlSpiRack? rack, string? coupler)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(rack);
+        double currentNative = default;
+        Check(Native.qrace_control_spi_rack_get_coupler_current(uses.GetPointer(rack), arena.Text(coupler), &currentNative));
+        return currentNative;
     }
 
     /// <summary>
@@ -1871,6 +1895,17 @@ internal static unsafe class QraceControlApi
         double voltageNative = default;
         Check(Native.qrace_control_spi_rack_get_voltage(uses.GetPointer(rack), module, dac, &voltageNative));
         return voltageNative;
+    }
+
+    /// <summary>
+    /// Sets the current, in amperes, that biases a coupler. It must be within the coupler's
+    /// `max_current`, either way. This returns when the coupler's ramp is done.
+    /// </summary>
+    public static void SpiRackSetCouplerCurrent(QraceControlSpiRack? rack, string? coupler, double current)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(rack);
+        Check(Native.qrace_control_spi_rack_set_coupler_current(uses.GetPointer(rack), arena.Text(coupler), current));
     }
 
     /// <summary>

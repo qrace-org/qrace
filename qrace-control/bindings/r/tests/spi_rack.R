@@ -19,6 +19,15 @@ source("utils/emulator.R")
 S4G <- 2
 D5A <- 4
 
+# One coupler, on the S4g, with a quick ramp.
+SPI_CONFIG <- '
+[q0_q1]
+spi_module_number = 2
+dac_name = "dac1"
+ramp_rate = 1.0
+ramp_max_step = 1e-3
+'
+
 # A rack with an S4g and a D5a, on the serial port that the emulator makes.
 with_rack <- function(code) {
   emulator <- start_emulator("spirack")
@@ -38,6 +47,17 @@ test("a current and a voltage are set and read back", with_rack(function(rack) {
   stopifnot(spi_rack_voltage(rack, D5A, 9) == -1)
   modules <- spi_rack_modules(rack)
   stopifnot(all(modules$address == c(S4G, D5A)), identical(modules$module_type, c("s4g", "d5a")))
+}))
+
+test("a coupler's current is set by its name", with_rack(function(rack) {
+  spi_rack_add_couplers(rack, SPI_CONFIG)
+
+  spi_rack_set_coupler_current(rack, "q0_q1", 1.5e-3)
+
+  stopifnot(abs(spi_rack_coupler_current(rack, "q0_q1") - 1.5e-3) < 1e-6)
+  stopifnot(spi_rack_coupler_current(rack, "q0_q1") == spi_rack_current(rack, S4G, 1))
+  error <- get_error(spi_rack_set_coupler_current(rack, "q0_q1", 4e-3))
+  stopifnot(is_control_error(error, "invalid_input"))
 }))
 
 test("the controller reports its version, temperature and batteries", with_rack(function(rack) {

@@ -2389,6 +2389,20 @@ class SpiRack:
         """
     def get_current(self, module: int, dac: int) -> float:
         """Reads the current a DAC of an S4g outputs, in amperes."""
+    def add_couplers(self, spi_config: str) -> None:
+        """Adds the couplers of an SPI configuration, to set the current of each by its name.
+
+        `spi_config` is the text of an `spi_config.toml`, which qrace.tuner reads too. This adds the S4g
+        that each coupler is on, unless it was added before, and sets the ramp of its DAC. Nothing that
+        the rack outputs changes.
+        """
+    def set_coupler_current(self, coupler: str, current: float) -> None:
+        """Sets the current that biases a coupler, in amperes, as `set_current` does.
+
+        It must be within the coupler's `max_current`, either way.
+        """
+    def get_coupler_current(self, coupler: str) -> float:
+        """Reads the current that biases a coupler, in amperes."""
     def set_voltage(self, module: int, dac: int, voltage: float) -> None:
         """Sets the voltage of a DAC of a D5a, in volts, within its span.
 

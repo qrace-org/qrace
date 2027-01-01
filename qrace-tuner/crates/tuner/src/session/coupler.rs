@@ -12,10 +12,10 @@
 
 //! A coupler node's runs: its couplers in rounds, at each of their currents.
 
+use qrace_control::spirack::SpiDac;
 use serde_json::json;
 
 use crate::Error;
-use crate::config::SpiDac;
 use crate::nodes::common::get_points;
 use crate::nodes::{Node, Search, Strategy};
 use crate::state::{Record, get_value};

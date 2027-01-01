@@ -12,6 +12,7 @@ num-complex.workspace = true
 serde.workspace = true
 serde_json = { workspace = true, features = ["raw_value"] }
 serial2.workspace = true
+toml.workspace = true
 yaml_serde.workspace = true
 zip.workspace = true
 

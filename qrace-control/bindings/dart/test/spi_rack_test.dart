@@ -18,6 +18,15 @@ import 'utils/emulator.dart';
 const s4g = 2;
 const d5a = 4;
 
+/// One coupler, on the S4g, with a quick ramp.
+const spiConfig = '''
+[q0_q1]
+spi_module_number = 2
+dac_name = "dac1"
+ramp_rate = 1.0
+ramp_max_step = 1e-3
+''';
+
 Future<void> main() async {
   await test('A current and a voltage are set and read back', () async {
     await _connect((rack) async {
@@ -28,6 +37,19 @@ Future<void> main() async {
       expect(await rack.getVoltage(d5a, 9) == -1);
       final modules = await rack.getModules();
       expect(modules.length == 2 && modules[s4g] == SpiModuleType.s4g && modules[d5a] == SpiModuleType.d5a);
+    });
+  });
+
+  await test("A coupler's current is set by its name", () async {
+    await _connect((rack) async {
+      await rack.addCouplers(spiConfig);
+
+      await rack.setCouplerCurrent('q0_q1', 1.5e-3);
+
+      final current = await rack.getCouplerCurrent('q0_q1');
+      expect((current - 1.5e-3).abs() < 1e-6 && current == await rack.getCurrent(s4g, 1), current);
+      final error = await getThrown<ControlException>(() => rack.setCouplerCurrent('q0_q1', 4e-3));
+      expect(error.kind == ErrorKind.invalidInput, error);
     });
   });
 

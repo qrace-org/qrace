@@ -901,6 +901,12 @@ module QraceControlLayer
       Fiddle::TYPE_INT
     )
 
+    SPI_RACK_ADD_COUPLERS = Fiddle::Function.new(
+      LIBRARY['qrace_control_spi_rack_add_couplers'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
     SPI_RACK_ADD_SPI_MODULE = Fiddle::Function.new(
       LIBRARY['qrace_control_spi_rack_add_spi_module'],
       [Fiddle::TYPE_VOIDP, -Fiddle::TYPE_CHAR, Fiddle::TYPE_INT],
@@ -927,6 +933,12 @@ module QraceControlLayer
 
     SPI_RACK_GET_BATTERY_VOLTAGES = Fiddle::Function.new(
       LIBRARY['qrace_control_spi_rack_get_battery_voltages'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    SPI_RACK_GET_COUPLER_CURRENT = Fiddle::Function.new(
+      LIBRARY['qrace_control_spi_rack_get_coupler_current'],
       [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
       Fiddle::TYPE_INT
     )
@@ -982,6 +994,12 @@ module QraceControlLayer
     SPI_RACK_GET_VOLTAGE = Fiddle::Function.new(
       LIBRARY['qrace_control_spi_rack_get_voltage'],
       [Fiddle::TYPE_VOIDP, -Fiddle::TYPE_CHAR, -Fiddle::TYPE_CHAR, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    SPI_RACK_SET_COUPLER_CURRENT = Fiddle::Function.new(
+      LIBRARY['qrace_control_spi_rack_set_coupler_current'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP, Fiddle::TYPE_DOUBLE],
       Fiddle::TYPE_INT
     )
 

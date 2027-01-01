@@ -12,6 +12,7 @@
 
 //! The SPI rack: what it is sent, and what is read from it.
 
+mod couplers;
 mod rack;
 mod reference;
 mod serial;

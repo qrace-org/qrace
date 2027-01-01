@@ -162,6 +162,7 @@ The [S4g and D5a modules](./spi-rack.md) of a rack are set over its serial port.
 | `spi_rack_connect(port, timeout)`, `close(rack)` | A connection, and its end. |
 | `spi_rack_add_module(rack, address, "s4g")`, `spi_rack_modules(rack)` | Takes a module into use, and lists them. |
 | `spi_rack_set_current`, `spi_rack_current`, `spi_rack_set_voltage`, `spi_rack_voltage` | Amperes of an S4g, volts of a D5a. |
+| `spi_rack_add_couplers(rack, spi_config)`, `spi_rack_set_coupler_current`, `spi_rack_coupler_current` | The current of a [coupler](./spi-rack.md#couplers) by its name. |
 | `spi_rack_set_span`, `spi_rack_span`, `spi_rack_stepsize` | The range of a DAC, as `"range_max_bi"`. |
 | `spi_rack_set_ramp(rack, module, dac, rate, max_step)`, `spi_rack_ramp`, `spi_rack_clear_ramp` | How fast a DAC goes to a value. |
 | `spi_rack_set_dacs_zero`, `spi_rack_firmware_version`, `spi_rack_temperature`, `spi_rack_battery_voltages` | As named. |

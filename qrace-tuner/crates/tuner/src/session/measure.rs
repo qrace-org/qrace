@@ -16,8 +16,8 @@ use std::collections::BTreeMap;
 
 use num_complex::Complex64;
 use qrace_control::qblox::{AcquisitionResult, AcquisitionValues, Cluster, CompiledInstructions};
+use qrace_control::spirack::SpiDac;
 
-use crate::config::SpiDac;
 use crate::device_file::{self, Readout, get_device_file_with};
 use crate::nodes::Node;
 use crate::state::Record;

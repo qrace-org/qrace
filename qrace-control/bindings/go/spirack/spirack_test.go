@@ -77,6 +77,34 @@ func TestACurrentAndAVoltageAreSetAndReadBack(t *testing.T) {
 	}
 }
 
+// spiConfig has one coupler, on the S4g, with a quick ramp.
+const spiConfig = `
+[q0_q1]
+spi_module_number = 2
+dac_name = "dac1"
+ramp_rate = 1.0
+ramp_max_step = 1e-3
+`
+
+func TestACouplersCurrentIsSetByItsName(t *testing.T) {
+	rack := connect(t)
+	check(t, rack.AddCouplers(t.Context(), spiConfig))
+
+	check(t, rack.SetCouplerCurrent(t.Context(), "q0_q1", 1.5e-3))
+
+	current, err := rack.GetCouplerCurrent(t.Context(), "q0_q1")
+	check(t, err)
+	onDac, err := rack.GetCurrent(t.Context(), s4g, 1)
+	check(t, err)
+	if math.Abs(current-1.5e-3) > 1e-6 || onDac != current {
+		t.Errorf("the coupler has %v, its dac %v", current, onDac)
+	}
+	err = rack.SetCouplerCurrent(t.Context(), "q0_q1", 4e-3)
+	if !errors.Is(err, &control.Error{Kind: control.InvalidInput}) {
+		t.Errorf("more than max_current gives %v", err)
+	}
+}
+
 func TestTheControllerReportsItsVersionTemperatureAndBatteries(t *testing.T) {
 	rack := connect(t)
 
