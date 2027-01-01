@@ -105,7 +105,8 @@ and `Variables` by name. A variable is a `ComplexVariable` for I and Q, whose `V
 ## Without an instrument
 
 `Recordings.ReadDataset(folder)` reads a dataset that a session with an `Output` recorded, and
-`Recordings.Analyse(node, folder, element)` finds in it what the node would:
+`Recordings.Analyse(node, folder, element)` finds in it what the node would. This reads one of the repository, run from
+`qrace-tuner/crates/tuner/tests/chips/two_transmons`:
 
 ```csharp
 using Qrace.Tuner;

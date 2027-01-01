@@ -121,7 +121,8 @@ Java has no parser of its own.
 ## Without an instrument
 
 `Recordings.readDataset(folder)` reads a dataset that a session with an output recorded, and
-`Recordings.analyse(node, folder, element)` finds in it what the node would:
+`Recordings.analyse(node, folder, element)` finds in it what the node would. This reads one of the repository, run from
+`qrace-tuner/crates/tuner/tests/chips/two_transmons`:
 
 ```java
 import java.nio.file.Path;

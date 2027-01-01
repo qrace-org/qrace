@@ -73,7 +73,7 @@ The other arguments may each be left out:
 | `session_tune(session, target, on_progress)` | Runs a node and those it depends on, for each element that is not calibrated for them yet. Gives a list of the runs, in order and by the name of the node. |
 | `session_run_nodes(session, nodes, on_progress)` | Runs nodes in the order given, whatever they depend on. |
 | `session_run_node(session, node)` | Runs one node, calibrated or not, and gives its run. |
-| `session_stop(session)` | Asks a tune to stop before its next node, from `on_progress`. The tune is then an error of the kind `"stopped"`. |
+| `session_stop(session)` | Asks a tune to stop before its next node, and a coupler's node before its next current, from `on_progress`. The tune is then an error of the kind `"stopped"`. |
 | `session_device_state(session)` | Gives what was found so far, to save with `to_json` or start a later session from. `to_calibration_seed(state)` writes it as the seed file that qrace-runner starts from. |
 | `session_device_file(session)` | Gives the calibrated gates as OpenPulse, for a program of qrace-control to include as `device.inc`. |
 
@@ -91,7 +91,8 @@ object.
 ## Without an instrument
 
 `read_dataset(folder)` reads a dataset that a session with an `output` recorded, and `analyse(node, folder, element)` finds
-in it what the node would:
+in it what the node would. This reads one of the repository, run from
+`qrace-tuner/crates/tuner/tests/chips/two_transmons`:
 
 ```r
 library(qrace.tuner)

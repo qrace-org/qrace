@@ -1,6 +1,6 @@
 # Agents
 
-Instructions for coding agents working in this repository.
+Instructions for coding agents working on this component.
 
 - Read [CONTRIBUTING.md](./CONTRIBUTING.md): where code goes (Layout), how it is written (Code structure,
   Style), how it is checked (Checks) and how it is committed (Commits and changelog). They hold for agents as

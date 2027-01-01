@@ -85,7 +85,7 @@ What waits for an instrument gives a `Future`, and the event loop goes on meanwh
 | `tune(target, onProgress:)` | Runs a node and those it depends on, for each element that is not calibrated for them yet. Gives a `NodeRun` for each that ran, in order. |
 | `runNodes(nodes, onProgress:)` | Runs nodes in the order given, whatever they depend on. |
 | `runNode(node)` | Runs one node, calibrated or not, and gives its `NodeRun`. |
-| `stop()` | Asks a tune to stop before its next node. The tune then throws a `TunerException` of the kind `stopped`. |
+| `stop()` | Asks a tune to stop before its next node, and a coupler's node before its next current. The tune then throws a `TunerException` of the kind `stopped`. |
 | `getDeviceState()` | Gives what was found so far, to save with `toJson()` or start a later session from. `toCalibrationSeed()` writes it as the seed file that qrace-runner starts from. |
 | `getDeviceFile()` | Gives the calibrated gates as OpenPulse, for a program of qrace-control to include as `device.inc`. |
 
@@ -102,7 +102,8 @@ axis varying fastest; `shape` is the length of each axis.
 ## Without an instrument
 
 `readDataset(folder)` reads a dataset that a session with an `output` recorded, and `analyse(node, folder, element)`
-finds in it what the node would:
+finds in it what the node would. This reads one of the repository, run from
+`qrace-tuner/crates/tuner/tests/chips/two_transmons`:
 
 ```dart
 import 'package:qrace_tuner/qrace_tuner.dart';

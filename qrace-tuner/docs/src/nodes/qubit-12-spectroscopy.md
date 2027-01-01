@@ -27,6 +27,10 @@ As `qubit_01_spectroscopy`: the clearest peak's `frequency`, stored as `clock_fr
 `amplitude`, as `spec:spec_ampl_12_optimal`. tergite-tuner takes the highest point of |S21| and does not
 judge it.
 
+## How it fails
+
+As [`qubit_01_spectroscopy`](qubit-01-spectroscopy.md#how-it-fails).
+
 ## On the twin
 
 On every test chip, each frequency is within 20 kHz of the qubit's frequency plus its anharmonicity once

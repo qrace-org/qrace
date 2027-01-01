@@ -16,13 +16,16 @@ run path, as on Linux.
 #include "qrace_tuner.h"
 
 /* Opens a session for one qubit on one cluster. */
-static QraceTunerStatus open_session(const QraceTunerDeviceConfig *device, const QraceTunerHardwareConfig *hardware,
-                                   QraceTunerSession **session) {
+static QraceTunerStatus open_session(const QraceTunerDeviceConfig *device, const QraceTunerNodeConfig *nodes,
+                                   const QraceTunerHardwareConfig *hardware, QraceTunerSession **session) {
     const char *qubits[] = {"q06"};
     QraceTunerSessionConfig *config = NULL;
     QraceTunerStatus status = qrace_tuner_session_config_new(qubits, 1, device, hardware, &config);
     if (status == QRACE_TUNER_OK) {
         status = qrace_tuner_session_config_add_cluster(config, "cluster0", "192.0.2.10");
+    }
+    if (status == QRACE_TUNER_OK) {
+        status = qrace_tuner_session_config_set_node_config(config, nodes);
     }
     if (status == QRACE_TUNER_OK) {
         status = qrace_tuner_open(config, session);
@@ -49,17 +52,21 @@ static QraceTunerStatus tune(const QraceTunerSession *session, const char *targe
     return status;
 }
 
+/* device_toml, node_toml and hardware_json are the texts of your three files. */
 int main(void) {
     QraceTunerDeviceConfig *device = NULL;
+    QraceTunerNodeConfig *nodes = NULL;
     QraceTunerHardwareConfig *hardware = NULL;
     if (qrace_tuner_device_config_read(device_toml, QRACE_CONTROL_FORMAT_TOML, &device) != QRACE_TUNER_OK ||
+        qrace_tuner_node_config_read(node_toml, QRACE_CONTROL_FORMAT_TOML, &nodes) != QRACE_TUNER_OK ||
         qrace_tuner_hardware_config_read(hardware_json, QRACE_CONTROL_FORMAT_JSON, &hardware) != QRACE_TUNER_OK) {
         fprintf(stderr, "%s\n", qrace_tuner_last_error_message());
         return 1;
     }
     QraceTunerSession *session = NULL;
-    QraceTunerStatus status = open_session(device, hardware, &session);
+    QraceTunerStatus status = open_session(device, nodes, hardware, &session);
     qrace_tuner_device_config_free(device);
+    qrace_tuner_node_config_free(nodes);
     qrace_tuner_hardware_config_free(hardware);
     char *device_file = NULL;
     if (status != QRACE_TUNER_OK ||
@@ -182,7 +189,8 @@ has been told is in hand, and runs.
 
 ### Runs and fits
 
-A run, `QraceTunerRun`, is a node's outcome for each element: `qrace_tuner_run_get_count` and
+A run, `QraceTunerRun`, is a node's outcome for each element. `qrace_tuner_run_get_node(run, &node)` gives the name of
+the node. `qrace_tuner_run_get_count` and
 `qrace_tuner_run_get(run, index, &outcome)` fill a `QraceTunerOutcome`. Its `status` is `QRACE_TUNER_OK`, or that of why
 the element is not calibrated, with its `message`. `qrace_tuner_run_get_fits(run, index, &fits)` gives what the analysis
 of a calibrated element found, and `qrace_tuner_run_get_dataset(run, &dataset)` what the node measured. A run is freed
@@ -206,9 +214,9 @@ library's doubles, NaN and the infinities as they are. A dataset is freed with `
 
 ### The twin
 
-Built with the `twin` feature, the library starts qrace-control's twin, a chip behind an emulated cluster and SPI
-racks, for a caller to tune with no instrument. The header declares its functions when `QRACE_TUNER_TWIN` is
-defined.
+Built with the `twin` feature, the library starts [qrace-control's twin](../../../../qrace-control/docs/src/reference/twin.md)
+of the instruments, the wiring and the chip, for a caller to tune with no instrument. The header declares its
+functions when `QRACE_TUNER_TWIN` is defined.
 
 | Function | Does |
 | --- | --- |

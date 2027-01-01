@@ -26,6 +26,10 @@ As [`rabi_oscillations`](rabi-oscillations.md)'s, but `amplitude_max` is 0.8, te
 
 As `rabi_oscillations`: `amp180`, stored as `r12:ef_amp180`.
 
+## How it fails
+
+As [`rabi_oscillations`](rabi-oscillations.md#how-it-fails).
+
 ## On the twin
 
 On every test chip, each pi amplitude is within 3% of the chip's: `1 / √2` of the pi amplitude from 0 to 1

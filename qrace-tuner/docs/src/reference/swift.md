@@ -71,7 +71,7 @@ What waits for an instrument is `async`, and holds up no other task.
 | `tune(_:onProgress:)` | Runs a node and those it depends on, for each element that is not calibrated for them yet. Gives a `NodeRun` for each that ran, in order. |
 | `runNodes(_:onProgress:)` | Runs nodes in the order given, whatever they depend on. |
 | `runNode(_:)` | Runs one node, calibrated or not, and gives its `NodeRun`. |
-| `stop()` | Asks a tune to stop before its next node. The tune then throws a `TunerError` of the kind `.stopped`. |
+| `stop()` | Asks a tune to stop before its next node, and a coupler's node before its next current. The tune then throws a `TunerError` of the kind `.stopped`. |
 | `getDeviceState()` | Gives what was found so far, to save with `toJSON()` or start a later session from. `toCalibrationSeed()` writes it as the seed file that qrace-runner starts from. |
 | `getDeviceFile()` | Gives the calibrated gates as OpenPulse, for a program of qrace-control to include as `device.inc`. |
 
@@ -89,7 +89,8 @@ text of a JSON object.
 ## Without an instrument
 
 `Dataset(contentsOfFolder:)` reads a dataset that a session with an `output` recorded, and `analyse(_:folder:element:)`
-finds in it what the node would:
+finds in it what the node would. This reads one of the repository, run from
+`qrace-tuner/crates/tuner/tests/chips/two_transmons`:
 
 ```swift
 import QraceTuner
