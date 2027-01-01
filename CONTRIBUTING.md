@@ -86,7 +86,8 @@ write those again.
    `PYPI_API_TOKEN`. The other packages are attached to the release, and
    [some go to registries](#registries-of-the-other-languages).
 4. If a job fails, choose "Re-run failed jobs". "Re-run all jobs" would build other files under the same version, which PyPI
-   refuses once it has the first.
+   refuses once it has the first. If the code is at fault and nothing is published yet, mend it and replace the tag, which
+   stops what still runs of it. Once a registry has the version, take the next one.
 
 The tag `v<version>-rc.<number>` makes a candidate, in the same way: the packages have its version too, and go where a
 release's go, but to no registry other than PyPI. (R knows no candidates: its packages have the version without `-rc`.) It is a pre-release on GitHub and

@@ -9,6 +9,11 @@ on:
 permissions:
   contents: read
 
+# A new run on a tag stops the one before it.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   fetch:
     name: Fetch on ${{ matrix.runner }}
