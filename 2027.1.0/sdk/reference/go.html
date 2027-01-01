@@ -1,0 +1,844 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Go - qrace</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="../../favicon-f8207c32.svg">
+        <link rel="stylesheet" href="../../css/variables-8adf115d.css">
+        <link rel="stylesheet" href="../../css/general-e96d0476.css">
+        <link rel="stylesheet" href="../../css/chrome-d279d366.css">
+        <link rel="stylesheet" href="../../css/print-9e4910d8.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../../fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="../../highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="../../tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../../ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../../theme/languages-31ff9bf1.css">
+        <link rel="stylesheet" href="../../theme/drawings-30dadbf8.css">
+        <link rel="stylesheet" href="../../theme/versions-c23dcf9e.css">
+        <link rel="stylesheet" href="../../theme/logo-de285605.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../../";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../../searchindex-4ddad642.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../../toc-56ae02a3.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../../toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">qrace</h1>
+
+                    <div class="right-buttons">
+                        <a href="../../print.html" title="Print this book" aria-label="Print this book">
+                            <span class=fa-svg id="print-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64H354.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zM384 352v32 64H128V384 368 352H384zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32H64v64c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V384zm-16-88c-13.3 0-24-10.7-24-24s10.7-24 24-24s24 10.7 24 24s-10.7 24-24 24z"/></svg></span>
+                        </a>
+                        <a href="https://github.com/qrace-org/qrace" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h1 id="go"><a class="header" href="#go">Go</a></h1>
+<p>The package builds, draws and simulates circuits in Go, and fits them to a device. Its names are Qiskit’s in Go’s
+casing: <code>measure_all</code> is <code>MeasureAll</code>.</p>
+<pre><code class="language-go">package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+
+	qrace "github.com/qrace-org/qrace-go"
+)
+
+func main() {
+	circuit, err := qrace.NewQuantumCircuit(2, 2)
+	if err != nil {
+		log.Fatal(err)
+	}
+	circuit.H(0)
+	circuit.CX(0, 1)
+	circuit.Measure([]int{0, 1}, []int{0, 1})
+	drawing, err := circuit.Draw(nil)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(drawing)
+
+	options := &amp;qrace.SimulationOptions{Shots: 1000}
+	result, err := qrace.Simulate(context.Background(), circuit, options)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(result.GetCounts())
+}
+</code></pre>
+<p>It needs Go 1.24 or later with cgo and a C compiler, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9
+has, or on macOS (arm64).</p>
+<p><code>go get</code> fetches it, with <a href="../../control/reference/go.html">control</a> and
+<a href="../../tuner/reference/wrappers.html#go">tuner</a>, which are packages of the same module:</p>
+<pre><code class="language-bash">go mod init program
+go get github.com/qrace-org/qrace-go@v0.2701.0
+</code></pre>
+<p>Go writes qrace’s versions in its own way: <code>v0</code>, then two digits for the year and two for the release in it, then the
+fix. So qrace 2027.1.0 is <code>v0.2701.0</code> there.</p>
+<p>A package of this component alone can be made from the repository, for the system it is made on, with Rust:</p>
+<pre><code class="language-shell">bindings/go/scripts/build-library.sh
+bindings/go/scripts/build-package.sh
+</code></pre>
+<p>That puts an archive in <code>bindings/go/packages</code>, and says its name. In it is one folder, <code>qrace-go</code>, with the module and
+the library. Unpack it, and name the folder in the module of your program, which is beside it here:</p>
+<pre><code class="language-bash">go mod edit -replace github.com/qrace-org/qrace-go=../qrace-go
+go mod tidy
+</code></pre>
+<p>The program above, with a seed, is <code>bindings/go/examples/bell</code>.</p>
+<h2 id="where-a-program-finds-the-library"><a class="header" href="#where-a-program-finds-the-library">Where a program finds the library</a></h2>
+<p>A program looks for the library in the folder that the package was in when the program was built, so it runs where it
+was built with nothing to set. <code>go mod vendor</code> copies the library too.</p>
+<p>To take a program to another computer, put the library beside it. It is in the folder of the module, which
+<code>go list -m -f '{{.Dir}}' github.com/qrace-org/qrace-go</code> prints: the file in <code>internal/native</code> whose name ends in the system,
+as <code>libqrace_ffi_linux_amd64.so</code>. Those of the other packages are in <code>tuner/internal/native</code>,
+<code>control/internal/native/control</code> and <code>control/internal/native/twin</code>. On macOS, the program has to be built to look there:</p>
+<pre><code class="language-shell">go build -ldflags '-extldflags=-Wl,-rpath,@executable_path'
+</code></pre>
+<h2 id="circuits"><a class="header" href="#circuits">Circuits</a></h2>
+<p><a href="circuit.html">Circuits</a> says what each method does. In Go they are:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th></th><th></th></tr>
+</thead>
+<tbody>
+<tr><td><code>NewQuantumCircuit(numQubits, numClbits)</code></td><td></td></tr>
+<tr><td><code>QuantumCircuitFromQASM(text)</code>, <code>QuantumCircuitFromQASMFile(path)</code></td><td>The circuit a program is</td></tr>
+<tr><td><code>H</code>, <code>X</code>, <code>Y</code>, <code>Z</code>, <code>S</code>, <code>Sdg</code>, <code>T</code>, <code>Tdg</code>, <code>SX</code>, <code>ID</code>, <code>P</code>, <code>RX</code>, <code>RY</code>, <code>RZ</code>, <code>U</code>, <code>CX</code>, <code>CY</code>, <code>CZ</code>, <code>CH</code>, <code>CP</code>, <code>CRX</code>, <code>CRY</code>, <code>CRZ</code>, <code>CU</code>, <code>Swap</code>, <code>CCX</code>, <code>CSwap</code></td><td>The gates, with <a href="circuit.html#gates">Qiskit’s order of arguments</a>: <code>RZ(phi, qubit)</code></td></tr>
+<tr><td><code>Append(name, angles, qubits)</code></td><td>A gate by its name. The angles are <code>nil</code> for a gate without any</td></tr>
+<tr><td><code>Measure(qubits, clbits)</code></td><td>A list of qubits into a list of bits. Go has one method a name, so one qubit is a list too</td></tr>
+<tr><td><code>MeasureAll()</code>, <code>Reset(qubit)</code></td><td></td></tr>
+<tr><td><code>Barrier(0, 1)</code>, <code>Barrier()</code></td><td>On these qubits, or on all of them</td></tr>
+<tr><td><code>Delay(duration, qubits, "ns")</code></td><td>A list of qubits, or <code>nil</code> for all, and <code>"ns"</code>, <code>"us"</code>, <code>"ms"</code> or <code>"s"</code></td></tr>
+<tr><td><code>AddQuantumRegister(2, "a")</code>, <code>AddClassicalRegister(2, "b")</code></td><td></td></tr>
+<tr><td><code>NumQubits()</code>, <code>NumClbits()</code>, <code>QRegs()</code>, <code>CRegs()</code>, <code>Parameters()</code></td><td></td></tr>
+<tr><td><code>Copy()</code></td><td>A circuit that changes apart from this one</td></tr>
+<tr><td><code>AppendExpressions("rx", []string{"2 * theta"}, []int{0})</code></td><td>A gate whose angles are the text of expressions with <a href="circuit.html#parameters">parameters in it</a></td></tr>
+<tr><td><code>AssignParameters(values)</code></td><td>A new circuit, with the values of a map</td></tr>
+<tr><td><code>Compose(other, qubits, clbits)</code>, <code>Inverse()</code>, <code>Control(numCtrlQubits)</code>, <code>Power(exponent)</code></td><td>A new circuit, <a href="circuit.html#circuits-of-circuits">made of others</a>. The lists may be <code>nil</code></td></tr>
+<tr><td><code>Depth()</code>, <code>Size()</code>, <code>ToQASM()</code></td><td></td></tr>
+<tr><td><code>CountOps()</code></td><td>A map of names and numbers</td></tr>
+<tr><td><code>Instructions()</code></td><td><a href="evaluation.html#instructions">What the circuit does</a>, each gate, measurement and wait: its <code>Name</code>, <code>Params</code>, <code>Qubits</code> and <code>Clbits</code>, and for an <code>if_else</code> a <code>Condition</code>, an <code>IfBlock</code> and an <code>ElseBlock</code></td></tr>
+<tr><td><code>Draw(nil)</code>, <code>Draw(&amp;DrawOptions{Fold: 100})</code></td><td>The circuit as <a href="drawing.html">text</a>. A <code>Fold</code> of -1 is none</td></tr>
+<tr><td><code>DrawSVG(&amp;SVGOptions{Fold: 20, Scale: 2, Theme: ThemeDark})</code></td><td>The circuit as SVG. Each option may be left out</td></tr>
+<tr><td><code>DrawLaTeX(&amp;LaTeXOptions{Fold: 20})</code></td><td>The circuit as <a href="drawing.html#as-latex">LaTeX</a>, for a paper</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="a-gate-that-fails"><a class="header" href="#a-gate-that-fails">A gate that fails</a></h3>
+<p>What adds to a circuit returns no error, so that a circuit is written as it is in Qiskit. Once one of these methods has
+failed, the circuit is of no more use: <code>Err()</code> gives the failure, and so does everything that takes the circuit and
+returns an error, as <code>Draw</code> and <code>Simulate</code> do. So a circuit that lacks a gate never runs, though nobody asked:</p>
+<pre><code class="language-go">package main
+
+import (
+	"fmt"
+	"log"
+
+	qrace "github.com/qrace-org/qrace-go"
+)
+
+func main() {
+	circuit, err := qrace.NewQuantumCircuit(2, 0)
+	if err != nil {
+		log.Fatal(err)
+	}
+	circuit.H(0)
+	circuit.CX(0, 2)
+	circuit.H(1)
+
+	fmt.Println(circuit.Err()) // invalid input: there is no qubit 2: the circuit has 2
+}
+</code></pre>
+<h3 id="parameters"><a class="header" href="#parameters">Parameters</a></h3>
+<pre><code class="language-go">package main
+
+import (
+	"fmt"
+	"log"
+	"math"
+
+	qrace "github.com/qrace-org/qrace-go"
+)
+
+func main() {
+	circuit, err := qrace.QuantumCircuitFromQASM("input float theta; qubit q; rx(theta) q;")
+	if err != nil {
+		log.Fatal(err)
+	}
+	assigned, err := circuit.AssignParameters(map[string]float64{"theta": math.Pi / 2})
+	if err != nil {
+		log.Fatal(err)
+	}
+	program, err := assigned.ToQASM()
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Print(program)
+}
+</code></pre>
+<p><code>FormatQASM(text)</code> formats a program, and <code>ConvertQASM2(text)</code> writes an OpenQASM 2 program as OpenQASM 3.</p>
+<h2 id="simulating"><a class="header" href="#simulating">Simulating</a></h2>
+<pre><code class="language-go">package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+
+	qrace "github.com/qrace-org/qrace-go"
+)
+
+func main() {
+	circuit, err := qrace.NewQuantumCircuit(2, 0)
+	if err != nil {
+		log.Fatal(err)
+	}
+	circuit.H(0)
+	circuit.CX(0, 1)
+	circuit.MeasureAll()
+
+	seed := uint64(7)
+	result, err := qrace.Simulate(context.Background(), circuit, &amp;qrace.SimulationOptions{
+		Shots: 1000,
+		Seed:  &amp;seed,
+		Noise: &amp;qrace.NoiseModel{
+			Depolarizing: 0.001,
+			Relaxation:   &amp;qrace.Relaxation{T1: 50e-6, T2: 70e-6, GateSeconds: 20e-9},
+		},
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(result.GetCounts()["00"])
+}
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Option</th><th></th></tr>
+</thead>
+<tbody>
+<tr><td><code>Shots</code></td><td>How many times the circuit is run: 1024 if it is 0</td></tr>
+<tr><td><code>Seed</code></td><td>What the random numbers start from. <code>result.Seed</code> is the one a run had</td></tr>
+<tr><td><code>MaxQubits</code></td><td>The most qubits a circuit may use, unless its gates are Clifford gates alone: 28 if it is 0</td></tr>
+<tr><td><code>Noise</code></td><td>A <a href="simulator.html#noise">noise model</a>: <code>BitFlip</code>, <code>PhaseFlip</code>, <code>Depolarizing</code>, <code>DepolarizingTwoQubit</code>, <code>DepolarizingPair</code>, <code>Readout0As1</code>, <code>Readout1As0</code>, <code>Relaxation</code>, <code>Local</code></td></tr>
+<tr><td><code>Noise.Local</code></td><td>The <a href="simulator.html#noise-of-some-gates-or-qubits">noise of some gates or qubits</a>: a slice of <code>qrace.LocalNoise{Gate: "cx", Qubits: []int{0, 1}, Noise: noise}</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>Options are the last argument everywhere, and <code>nil</code> for none. Counts are a <code>map[string]int</code>, which <code>fmt</code> prints in the
+order of its keys. <code>DrawHistogramSVG(counts, &amp;HistogramOptions{Scale: 2, Theme: ThemeDark})</code> draws them as an SVG
+chart: those of a simulation, or any other.</p>
+<h3 id="in-a-program-that-does-other-work"><a class="header" href="#in-a-program-that-does-other-work">In a program that does other work</a></h3>
+<p><code>Simulate</code>, <code>GetStatevector</code>, <code>GetExpectationValue</code>, <code>EstimateExpectationValue</code>, <code>GetGradient</code>, <code>Transpile</code> and the
+methods <code>Evolve</code>, <code>SampleCounts</code> and <code>Measure</code> of a state may take long, and take a <code>context.Context</code> first. Once it is
+done they return its error, and what was started goes on unseen until it is done, as the library cannot be stopped. As
+many run at once as <code>GOMAXPROCS</code> was when the program started, and the rest wait for their turn, so a program may ask
+for hundreds. A call that was left keeps its turn until it is done, so a program that tries again after a timeout may
+wait for the calls it left:</p>
+<pre><code class="language-go">package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"sync"
+	"time"
+
+	qrace "github.com/qrace-org/qrace-go"
+)
+
+func main() {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+
+	var group sync.WaitGroup
+	for numQubits := 1; numQubits &lt;= 3; numQubits++ {
+		group.Add(1)
+		go func() {
+			defer group.Done()
+			circuit, err := qrace.QFT(numQubits)
+			if err != nil {
+				log.Fatal(err)
+			}
+			circuit.MeasureAll()
+			result, err := qrace.Simulate(ctx, circuit, nil)
+			if err != nil {
+				log.Fatal(err)
+			}
+			fmt.Println(result.GetCounts())
+		}()
+	}
+	group.Wait()
+}
+</code></pre>
+<p>Several goroutines may use one <code>Statevector</code>, <code>SparsePauliOp</code> or <code>Target</code> at the same time, and one <code>QuantumCircuit</code>
+while none adds to it.</p>
+<p>The ready-made circuits, the drawings and the methods of a state take no context, though a large one takes seconds.</p>
+<h2 id="states-and-observables"><a class="header" href="#states-and-observables">States and observables</a></h2>
+<pre><code class="language-go">package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+
+	qrace "github.com/qrace-org/qrace-go"
+)
+
+func main() {
+	circuit, err := qrace.NewQuantumCircuit(2, 0)
+	if err != nil {
+		log.Fatal(err)
+	}
+	circuit.H(0)
+	circuit.CX(0, 1)
+	state, err := qrace.GetStatevector(context.Background(), circuit)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer state.Close()
+	probabilities, err := state.ProbabilitiesDict()
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(probabilities)
+
+	observable, err := qrace.NewSparsePauliOp([]string{"ZZ", "XX"}, []float64{1, 0.5})
+	if err != nil {
+		log.Fatal(err)
+	}
+	value, err := state.ExpectationValue(observable)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(value)
+}
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th></th><th></th></tr>
+</thead>
+<tbody>
+<tr><td><code>GetStatevector(ctx, circuit)</code></td><td>The <a href="observables.html#from-a-state">state</a> a circuit that measures nothing leaves</td></tr>
+<tr><td><code>StatevectorFromLabel(label)</code></td><td>A <a href="observables.html#from-a-label">state</a> with a letter a qubit, such as <code>+0</code></td></tr>
+<tr><td><code>state.Evolve(ctx, circuit)</code></td><td>The state that a circuit on as many qubits leaves of this one, which stays as it is</td></tr>
+<tr><td><code>state.SampleCounts(ctx, shots, seed)</code></td><td>The counts of measuring every qubit of that many copies of the state</td></tr>
+<tr><td><code>value, after, err := state.Measure(ctx, qubits, seed)</code></td><td>What some qubits are measured as, or every one if none is named, and the state after that</td></tr>
+<tr><td><code>state.Probabilities()</code></td><td>A <code>[]float64</code></td></tr>
+<tr><td><code>state.Amplitudes()</code>, <code>state.Amplitude(index)</code></td><td>A <code>[]complex128</code>, which takes as much memory again as the state, and one of them</td></tr>
+<tr><td><code>state.ProbabilitiesDict()</code></td><td>A map of the values that can be measured, for 20 qubits at most</td></tr>
+<tr><td><code>GetExpectationValue(ctx, circuit, observable)</code></td><td>What an observable is expected to measure of a circuit, with no state asked for: also of a <a href="observables.html#from-a-circuit">Clifford circuit</a> on up to 10,000 qubits</td></tr>
+<tr><td><code>EstimateExpectationValue(ctx, circuit, observable, options)</code></td><td>What it is expected to measure <a href="observables.html#on-noisy-qubits">on noisy qubits</a>, or after what the circuit measures: the mean over the shots</td></tr>
+<tr><td><code>state.ExpectationValue(observable)</code>, <code>GetExpectationValueOfCounts(counts, observable)</code></td><td>What an observable is expected to measure</td></tr>
+</tbody>
+</table>
+</div>
+<p>A state of 20 qubits takes 16 MiB, and one of 28 takes 4 GiB. Go’s garbage collector does not see them, so it may leave
+a state that nothing uses for minutes: <code>Close()</code> frees it at once.</p>
+<h3 id="gradients"><a class="header" href="#gradients">Gradients</a></h3>
+<p><code>GetGradient</code> gives how fast the value of an observable grows with each parameter, for an optimizer that goes downhill:</p>
+<pre><code class="language-go">package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+
+	qrace "github.com/qrace-org/qrace-go"
+)
+
+func main() {
+	energy, err := qrace.NewSparsePauliOp([]string{"ZZ", "XI", "IX"}, []float64{1, 0.5, 0.5})
+	if err != nil {
+		log.Fatal(err)
+	}
+	ansatz, err := qrace.RealAmplitudes(2, qrace.EntanglementLinear, 1)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	angles := map[string]float64{}
+	for _, name := range ansatz.Parameters() {
+		angles[name] = 0.1
+	}
+	for range 200 {
+		gradient, err := qrace.GetGradient(context.Background(), ansatz, angles, energy)
+		if err != nil {
+			log.Fatal(err)
+		}
+		for index, name := range ansatz.Parameters() {
+			angles[name] -= 0.2 * gradient[index]
+		}
+	}
+
+	circuit, err := ansatz.AssignParameters(angles)
+	if err != nil {
+		log.Fatal(err)
+	}
+	value, err := qrace.GetExpectationValue(context.Background(), circuit, energy)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(value)
+}
+</code></pre>
+<p>It is a <code>[]float64</code> with a number a parameter, in the order of <code>circuit.Parameters()</code>. Every parameter is given a value.
+<a href="observables.html#gradients">Gradients</a> says which circuits have one.</p>
+<h2 id="ready-made-circuits"><a class="header" href="#ready-made-circuits">Ready-made circuits</a></h2>
+<p><a href="algorithms.html">Ready-made circuits</a> says what each is for. In Go each is a function that gives a <code>*QuantumCircuit</code>:</p>
+<pre><code class="language-go">package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+
+	qrace "github.com/qrace-org/qrace-go"
+)
+
+func main() {
+	search, err := makeSearch("10110")
+	if err != nil {
+		log.Fatal(err)
+	}
+	state, err := qrace.GetStatevector(context.Background(), search)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer state.Close()
+	probabilities, err := state.ProbabilitiesDict()
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(probabilities["10110"])
+}
+
+// makeSearch makes a circuit that finds one value among all those of its qubits.
+func makeSearch(marked string) (*qrace.QuantumCircuit, error) {
+	numQubits := len(marked)
+	oracle, err := qrace.GroverOracle([]string{marked})
+	if err != nil {
+		return nil, err
+	}
+	step, err := qrace.GroverOperator(oracle, nil)
+	if err != nil {
+		return nil, err
+	}
+	numSteps, err := qrace.OptimalNumIterations(1, numQubits)
+	if err != nil {
+		return nil, err
+	}
+	steps, err := step.Power(numSteps)
+	if err != nil {
+		return nil, err
+	}
+	start, err := qrace.NewQuantumCircuit(numQubits, 0)
+	if err != nil {
+		return nil, err
+	}
+	for qubit := range numQubits {
+		start.H(qubit)
+	}
+	return start.Compose(steps, nil, nil)
+}
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th></th><th></th></tr>
+</thead>
+<tbody>
+<tr><td><code>QFT(numQubits)</code>, <code>PhaseEstimation(numEvaluationQubits, unitary)</code></td><td></td></tr>
+<tr><td><code>GroverOracle(markedStates)</code>, <code>GroverOperator(oracle, statePreparation)</code></td><td>The values are texts, as keys of counts. The search starts from every value alike if <code>statePreparation</code> is <code>nil</code></td></tr>
+<tr><td><code>OptimalNumIterations(numSolutions, numQubits)</code></td><td>An <code>int</code></td></tr>
+<tr><td><code>RealAmplitudes(numQubits, entanglement, reps)</code>, <code>EfficientSU2(numQubits, entanglement, reps)</code></td><td><code>EntanglementReverseLinear</code>, <code>EntanglementLinear</code>, <code>EntanglementCircular</code> or <code>EntanglementFull</code>. Both are to be given: Qiskit’s defaults are the first, and 3 <code>reps</code></td></tr>
+<tr><td><code>QAOAAnsatz(costOperator, reps)</code></td><td>The cost is a <code>*SparsePauliOp</code></td></tr>
+<tr><td><code>Adder(numStateQubits)</code>, <code>Multiplier(numStateQubits)</code></td><td></td></tr>
+<tr><td><code>PrepareState(amplitudes)</code></td><td>A <code>[]complex128</code>, such as what <code>state.Amplitudes()</code> gives</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="fitting-a-circuit-to-a-device"><a class="header" href="#fitting-a-circuit-to-a-device">Fitting a circuit to a device</a></h2>
+<pre><code class="language-go">package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+
+	qrace "github.com/qrace-org/qrace-go"
+)
+
+func main() {
+	circuit, err := qrace.NewQuantumCircuit(3, 0)
+	if err != nil {
+		log.Fatal(err)
+	}
+	circuit.H(0)
+	circuit.CX(0, 1)
+	circuit.CX(0, 2)
+	circuit.MeasureAll()
+
+	target, err := qrace.NewTarget(3, [][2]int{{0, 1}, {1, 2}}, []string{"rx", "ry", "rz", "cz"})
+	if err != nil {
+		log.Fatal(err)
+	}
+	level := 3
+	options := &amp;qrace.TranspileOptions{OptimizationLevel: &amp;level}
+	fitted, err := qrace.Transpile(context.Background(), circuit, target, options)
+	if err != nil {
+		log.Fatal(err)
+	}
+	program, err := fitted.Circuit.ToQASM()
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(program)
+	fmt.Println(fitted.FinalLayout)
+}
+</code></pre>
+<p><a href="transpiler.html">Fitting a circuit to a device</a> says what is done, and what is refused. In Go it is:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th></th><th></th></tr>
+</thead>
+<tbody>
+<tr><td><code>NewTarget(numQubits, couplingMap, basisGates)</code></td><td>A device of qubits numbered from 0</td></tr>
+<tr><td><code>TargetFromDeviceConfig(text)</code></td><td>The one a device configuration of qrace-control describes, in JSON or YAML</td></tr>
+<tr><td><code>target.Qubits()</code>, <code>target.CouplingMap()</code></td><td>The numbers of its qubits, and the pairs of them a gate can be on</td></tr>
+<tr><td><code>Transpile(ctx, circuit, target, options)</code></td><td>The <code>Circuit</code>, on hardware qubits, its <code>InitialLayout</code> and its <code>FinalLayout</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>The options are <code>OptimizationLevel</code>, from 0 to 3 and 2 if it is <code>nil</code>, <code>InitialLayout</code>, a list of the target’s qubits,
+and <code>ShouldResetQubits</code>, which is true if it is <code>nil</code>.</p>
+<p>qrace-control <a href="../running-on-hardware.html">runs the fitted circuit</a> and gives, for each bit, a 0 or a 1 for every
+measurement into it, shot by shot. <code>GetCountsOfShots</code> counts them under the keys a simulation has:</p>
+<pre><code class="language-go">package main
+
+import (
+	"fmt"
+	"log"
+
+	qrace "github.com/qrace-org/qrace-go"
+)
+
+func main() {
+	circuit, err := qrace.QuantumCircuitFromQASM("bit[2] c; c[0] = measure $0; c[1] = measure $1;")
+	if err != nil {
+		log.Fatal(err)
+	}
+	measured := map[string][]float64{"c[0]": {0, 1, 1}, "c[1]": {0, 0, 1}}
+	counts, err := qrace.GetCountsOfShots(circuit, measured)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(counts)
+}
+</code></pre>
+<p>The circuit is the one that ran, that of <code>Transpile</code>.</p>
+<h2 id="running-on-a-backend"><a class="header" href="#running-on-a-backend">Running on a backend</a></h2>
+<p>A <a href="provider.html">backend</a> is a quantum computer that takes circuits as jobs, through a server at any address:</p>
+<pre><code class="language-go ignore">ctx := context.Background()
+provider, err := qrace.NewProvider("http://localhost:8012/api/v1", "my-token")
+if err != nil {
+	log.Fatal(err)
+}
+backend, err := provider.GetBackend("sim_2q")
+if err != nil {
+	log.Fatal(err)
+}
+target, err := backend.Target()
+if err != nil {
+	log.Fatal(err)
+}
+fitted, err := qrace.Transpile(ctx, circuit, target, nil)
+if err != nil {
+	log.Fatal(err)
+}
+job, err := backend.Run([]*qrace.QuantumCircuit{fitted.Circuit}, &amp;qrace.RunOptions{Shots: 1000})
+if err != nil {
+	log.Fatal(err)
+}
+result, err := job.Result(ctx)
+if err != nil {
+	log.Fatal(err)
+}
+counts, err := result.GetCounts()
+if err != nil {
+	log.Fatal(err)
+}
+fmt.Println(counts)
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th></th><th></th></tr>
+</thead>
+<tbody>
+<tr><td><code>NewProvider(url, token)</code></td><td>The cloud, and a token from its page Tokens</td></tr>
+<tr><td><code>NewProviderWithKey(url, client, keyFile)</code></td><td><a href="provider.html#straight-to-a-runner">A runner itself</a>, with a private key it knows the public one of</td></tr>
+<tr><td><code>provider.ForUser(user)</code></td><td>The same runner for one of your own users</td></tr>
+<tr><td><code>provider.Backends()</code>, <code>provider.GetBackend(name)</code></td><td>The backends it knows, or the one of a name</td></tr>
+<tr><td><code>provider.Job(jobID)</code></td><td>A job that was sent before</td></tr>
+<tr><td><code>provider.Projects()</code>, <code>provider.Requests()</code></td><td>Each <code>Project</code> <a href="provider.html#projects-and-their-time">with the time left</a>, and each <code>Request</code>, with the answer</td></tr>
+<tr><td><code>provider.CreateTimeRequest(projectID, qpuSeconds, reason)</code></td><td>Asks for more time, and gives the request’s id</td></tr>
+<tr><td><code>backend.Name</code>, <code>Version</code>, <code>Description</code>, <code>NumQubits</code>, <code>IsOnline</code>, <code>IsSimulator</code></td><td>What the server said of it</td></tr>
+<tr><td><code>backend.Target()</code></td><td>Its gates and couplings, asked of the server</td></tr>
+<tr><td><code>backend.Run(circuits, options)</code></td><td>Sends circuits as one <code>Job</code>, 1024 shots each unless the <code>RunOptions</code> say otherwise, <a href="provider.html#shots-points-and-signals">measured</a> as their <code>MeasLevel</code> and <code>MeasReturn</code> say. The <code>ProjectID</code> is <a href="provider.html#projects-and-their-time">the project</a> whose time it takes</td></tr>
+<tr><td><code>backend.BookingRules()</code></td><td>A <code>BookingRules</code>: <a href="provider.html#bookings">what a booking may be</a></td></tr>
+<tr><td><code>backend.Bookings()</code>, <code>backend.MyBookings()</code></td><td>The bookings that have not ended, or your own, each a <code>Booking</code></td></tr>
+<tr><td><code>backend.CreateBooking(startsAt, endsAt)</code>, <code>backend.ChangeBooking(bookingID, startsAt, endsAt)</code>, <code>backend.CancelBooking(bookingID)</code></td><td>Books the backend and gives the booking’s id, moves the booking, or cancels it. The times are <code>time.Time</code>s</td></tr>
+<tr><td><code>job.JobID()</code>, <code>job.Status()</code></td><td>Its id, and how far it is: a <code>JobStatus</code>, which <code>IsFinal()</code> once it has ended</td></tr>
+<tr><td><code>job.Wait(ctx, options)</code></td><td>The <code>JobStatus</code> once it has ended, or the <code>Timeout</code> of the <code>WaitOptions</code> is over</td></tr>
+<tr><td><code>job.Result(ctx)</code></td><td>Waits for its end, and gives a <code>JobResult</code></td></tr>
+<tr><td><code>job.Data(ctx)</code>, <code>job.SaveData(ctx, path)</code></td><td>Waits for its end, and gives <a href="provider.html#the-data-of-a-job">all that it measured</a> as <code>JobData</code>, or saves it</td></tr>
+<tr><td><code>job.Cancel()</code></td><td>Asks the backend to cancel it</td></tr>
+<tr><td><code>result.Shots</code>, <code>result.GetCounts(circuit...)</code></td><td>How many times each circuit was run, and what one of them measured: the first unless named</td></tr>
+<tr><td><code>result.GetMemory(circuit...)</code></td><td>The bits of each shot, in the order they were run</td></tr>
+<tr><td><code>result.GetPoints(circuit...)</code></td><td>At measurement levels 1 and 0, the points of each measured bit, as <code>complex128</code> numbers</td></tr>
+<tr><td><code>ReadJobData(path)</code></td><td>The data of a job that <code>SaveData</code> saved</td></tr>
+<tr><td><code>data.Measurements</code></td><td>Each <code>Measurement</code>: its <code>Circuit</code>, <code>Qubit</code>, <code>Clbit</code>, <code>Points()</code>, and the <code>Frequency</code> and <code>Start</code> of a signal</td></tr>
+</tbody>
+</table>
+</div>
+<p>A context that is done ends <code>Wait</code>, <code>Result</code>, <code>Data</code> and <code>SaveData</code>, which return its error, and the job goes on.</p>
+<h2 id="errors"><a class="header" href="#errors">Errors</a></h2>
+<p>What the library refuses is an <code>*Error</code>:</p>
+<pre><code class="language-go">package main
+
+import (
+	"errors"
+	"fmt"
+
+	qrace "github.com/qrace-org/qrace-go"
+)
+
+func main() {
+	_, err := qrace.QuantumCircuitFromQASM("qubit q;\nh q")
+	var refused *qrace.Error
+	if errors.As(err, &amp;refused) &amp;&amp; refused.Kind == qrace.InvalidInput {
+		fmt.Printf("%d:%d: %s\n", refused.Line, refused.Column, refused.Message)
+	}
+}
+</code></pre>
+<p><code>Line</code> and <code>Column</code> are where in a program the mistake is, from 1, and 0 if it is in none. <code>Kind</code> is <code>InvalidInput</code>,
+<code>Unsupported</code>, <code>ConnectionError</code>, of a connection that failed, <code>Timeout</code>, of a server that did not answer in time,
+<code>BackendError</code>, a failure that the server or the backend reports, such as a failed job, or <code>Internal</code>, a fault of
+qrace’s own.</p>
+<p>An argument that is a mistake in the program that calls, such as a number of shots below 0, is an <code>*Error</code> of the kind
+<code>InvalidInput</code> too, whose message names it. A call that is left because its context is done returns the error of the
+context: <code>context.Canceled</code> or <code>context.DeadlineExceeded</code>.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../../sdk/reference/r.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="../../control/design.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../../sdk/reference/r.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="../../control/design.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../../elasticlunr-ef4e11c1.min.js"></script>
+        <script src="../../mark-09e88c2c.min.js"></script>
+        <script src="../../searcher-09f2665d.js"></script>
+
+        <script src="../../clipboard-1626706a.min.js"></script>
+        <script src="../../highlight-abc7f01d.js"></script>
+        <script src="../../book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../../theme/languages-442920c5.js"></script>
+        <script src="../../theme/versions-82848103.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

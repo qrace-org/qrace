@@ -2669,7 +2669,7 @@ Qblox cluster, or on its <a href="https://github.com/qrace-org/qrace/blob/main/q
 which simulates the chip and the instruments on this computer. Four steps take a circuit there and back.</p>
 <p>You need the package of qrace-control beside that of qrace: see <a href="#installing">Installing</a>. In Rust it
 is the feature <code>control</code> of the crate <code>qrace</code>. <code>circuit</code> is the circuit to run, and <code>device_config</code> and <code>hardware_config</code>
-are the texts of two files, such as <code>device.json</code> and <code>hardware.json</code> of <a href="https://github.com/qrace-org/qrace/blob/main/qrace-sdk/examples/twin/README.md">the example chip</a>.
+are the texts of two files, such as <code>device.json</code> and <code>hardware.json</code> of <a href="https://github.com/qrace-org/qrace/blob/v2027.1.0/qrace-sdk/examples/twin/README.md">the example chip</a>.
 <code>shots</code> is how many times to run it, <code>address</code> is that of the cluster, and <code>timeout</code> the longest to wait for it:</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
@@ -20903,13 +20903,13 @@ names a path into another’s folder. These are the dependencies there may be:</
 <p>What one calls from a program is here. What one starts and leaves running, as a server, is in the application
 <a href="https://github.com/qrace-org/qrace-cloud">qrace-cloud</a>, which uses these components as anybody does: from their packages.</p>
 <h2 id="languages"><a class="header" href="#languages">Languages</a></h2>
-<p>What a component learns to do, it learns in all ten languages. <a href="https://github.com/qrace-org/qrace/blob/main/capabilities.toml"><code>capabilities.toml</code></a> lists what each
+<p>What a component learns to do, it learns in all ten languages. <a href="https://github.com/qrace-org/qrace/blob/v2027.1.0/capabilities.toml"><code>capabilities.toml</code></a> lists what each
 does and the test that shows it, by the same name in every language; add to it what a user would miss. This fails when a
 language lacks the test:</p>
 <pre><code class="language-shell">uv run --project tools tools/check_capabilities.py
 </code></pre>
 <h2 id="notices"><a class="header" href="#notices">Notices</a></h2>
-<p>Every package has the licence and <a href="https://github.com/qrace-org/qrace/blob/main/NOTICE">NOTICE</a>, which holds the notices of the code that qrace is derived from and of
+<p>Every package has the licence and <a href="https://github.com/qrace-org/qrace/blob/v2027.1.0/NOTICE">NOTICE</a>, which holds the notices of the code that qrace is derived from and of
 the libraries it is built with. Write it again when a <code>Cargo.lock</code> changes, or its CI fails:</p>
 <pre><code class="language-shell">uv run --project tools tools/notices/write_notice.py
 </code></pre>
@@ -21599,7 +21599,7 @@ source does not say is in <code>crates/interface/c/bindings.toml</code>, as whic
 <p>The tests that run nodes start qrace-control’s twin in the test process, on free local ports.</p>
 <p>The packages are tested as a program has them, on the twin of qrace-control’s own package for the same language, which their
 scripts build. Each language has one script for all its tests, which also checks its
-<a href="https://github.com/qrace-org/qrace/blob/main/qrace-tuner/examples/minimal-backend/README.md">minimal backend</a>:</p>
+<a href="https://github.com/qrace-org/qrace/blob/v2027.1.0/qrace-tuner/examples/minimal-backend/README.md">minimal backend</a>:</p>
 <pre><code class="language-shell">../tools/toolchains/image.sh run java bindings/java/scripts/check.sh
 </code></pre>
 <p>Python’s needs no image. <code>uv run</code> builds the package and qrace-control’s from their folders:</p>
@@ -21905,7 +21905,7 @@ couplers and their CZ tergite-twin ports</li>
 <ul>
 <li>Architect of tergite-autocalibration, which tergite-chipcal was developed with a lot of help from</li>
 </ul>
-<p>What it takes from qblox-scheduler is in its <a href="https://github.com/qrace-org/qrace/blob/main/NOTICE">NOTICE</a>.</p>
+<p>What it takes from qblox-scheduler is in its <a href="https://github.com/qrace-org/qrace/blob/v2027.1.0/NOTICE">NOTICE</a>.</p>
 <h2 id="qrace-runner"><a class="header" href="#qrace-runner">qrace-runner</a></h2>
 <p>It was made here as <code>qrace-backend</code>, and is a part of <a href="https://github.com/qrace-org/qrace-cloud">qrace-cloud</a> now.
 It is a rewrite of <a href="https://github.com/tergite/tergite-backend">tergite-backend</a>, whose history it continues.</p>

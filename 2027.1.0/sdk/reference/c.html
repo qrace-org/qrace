@@ -1,0 +1,533 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>C ABI - qrace</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="../../favicon-f8207c32.svg">
+        <link rel="stylesheet" href="../../css/variables-8adf115d.css">
+        <link rel="stylesheet" href="../../css/general-e96d0476.css">
+        <link rel="stylesheet" href="../../css/chrome-d279d366.css">
+        <link rel="stylesheet" href="../../css/print-9e4910d8.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../../fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="../../highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="../../tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../../ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../../theme/languages-31ff9bf1.css">
+        <link rel="stylesheet" href="../../theme/drawings-30dadbf8.css">
+        <link rel="stylesheet" href="../../theme/versions-c23dcf9e.css">
+        <link rel="stylesheet" href="../../theme/logo-de285605.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../../";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../../searchindex-4ddad642.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../../toc-56ae02a3.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../../toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">qrace</h1>
+
+                    <div class="right-buttons">
+                        <a href="../../print.html" title="Print this book" aria-label="Print this book">
+                            <span class=fa-svg id="print-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64H354.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zM384 352v32 64H128V384 368 352H384zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32H64v64c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V384zm-16-88c-13.3 0-24-10.7-24-24s10.7-24 24-24s24 10.7 24 24s-10.7 24-24 24z"/></svg></span>
+                        </a>
+                        <a href="https://github.com/qrace-org/qrace" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h1 id="c-abi"><a class="header" href="#c-abi">C ABI</a></h1>
+<p><code>qrace-ffi</code> builds a shared and a static library, <code>libqrace_ffi</code>, with the header
+<code>crates/interface/c/include/qrace.h</code>. Any language that can call C can use it, and the wrappers for other
+languages are generated from it.</p>
+<pre><code class="language-sh">cargo build --release -p qrace-ffi   # target/release/libqrace_ffi.{a,so,dylib}
+</code></pre>
+<pre><code class="language-c">#include &lt;inttypes.h&gt;
+#include &lt;stdio.h&gt;
+#include "qrace.h"
+
+int main(void) {
+    QraceQuantumCircuit *circuit = NULL;
+    QraceSimulationOptions *options = NULL;
+    QraceSimulationResult *result = NULL;
+    QraceCounts *counts = NULL;
+    char *drawing = NULL;
+    size_t key_count = 0;
+    size_t first = 0;
+    size_t both[] = {0, 1};
+    int exit_code = 1;
+
+    /* A Bell pair: h on qubit 0, cx from qubit 0 to qubit 1, and each measured into its bit. */
+    if (qrace_quantum_circuit_new(2, 2, &amp;circuit) == QRACE_OK &amp;&amp;
+        qrace_quantum_circuit_append(circuit, "h", NULL, 0, &amp;first, 1) == QRACE_OK &amp;&amp;
+        qrace_quantum_circuit_append(circuit, "cx", NULL, 0, both, 2) == QRACE_OK &amp;&amp;
+        qrace_quantum_circuit_measure(circuit, 0, 0) == QRACE_OK &amp;&amp;
+        qrace_quantum_circuit_measure(circuit, 1, 1) == QRACE_OK &amp;&amp;
+        qrace_draw(circuit, NULL, &amp;drawing) == QRACE_OK &amp;&amp;
+        qrace_simulation_options_new(&amp;options) == QRACE_OK &amp;&amp;
+        qrace_simulation_options_set_shots(options, 1000) == QRACE_OK &amp;&amp;
+        qrace_simulation_options_set_seed(options, 7) == QRACE_OK &amp;&amp;
+        qrace_simulate(circuit, options, &amp;result) == QRACE_OK &amp;&amp;
+        qrace_simulation_result_get_counts(result, &amp;counts) == QRACE_OK &amp;&amp;
+        qrace_counts_get_count(counts, &amp;key_count) == QRACE_OK) {
+        printf("%s", drawing);
+        for (size_t index = 0; index &lt; key_count; index++) {
+            QraceCount entry;
+            qrace_counts_get(counts, index, &amp;entry);
+            printf("%s: %" PRIu64 "\n", entry.key, entry.count);
+        }
+        exit_code = 0;
+    } else {
+        fprintf(stderr, "%s\n", qrace_last_error_message());
+    }
+
+    /* What was not made is null, and freeing null does nothing. */
+    qrace_counts_free(counts);
+    qrace_simulation_result_free(result);
+    qrace_simulation_options_free(options);
+    qrace_free_string(drawing);
+    qrace_quantum_circuit_free(circuit);
+    return exit_code;
+}
+</code></pre>
+<p>It is compiled against the header and linked with the library. <code>-rpath</code> tells the program where the shared
+library is when it runs:</p>
+<pre><code class="language-sh">cc example.c -I crates/interface/c/include -L target/release -lqrace_ffi -Wl,-rpath,target/release -o example
+./example
+</code></pre>
+<pre><code class="language-text">     ┌───┐     ┌─┐
+q_0: ┤ H ├──■──┤M├───
+     └───┘┌─┴─┐└╥┘┌─┐
+q_1: ─────┤ X ├─╫─┤M├
+          └───┘ ║ └╥┘
+c: 2/═══════════╩══╩═
+                0  1
+00: 506
+11: 494
+</code></pre>
+<h2 id="rules"><a class="header" href="#rules">Rules</a></h2>
+<p>The rules are <a href="https://github.com/qrace-org/qrace/tree/main/qrace-control">qrace-control’s</a>, so that one generator of wrappers
+reads both libraries.</p>
+<ul>
+<li><strong>Every function that can fail returns a <code>QraceStatus</code>.</strong> <code>QRACE_OK</code> is 0. On anything else,
+<code>qrace_last_error_message()</code> is the reason: the kind of the failure, its line and column if it is in a program,
+and what is wrong. <code>qrace_last_error_line()</code> and <code>qrace_last_error_column()</code> are where in the text of a program
+the failure is, from 1, or 0 if it is at no place in one. The kind of a failure is the status its call
+returned.</li>
+<li><strong>The last error is the calling thread’s.</strong> Read it on the thread that made the failing call. The library
+owns the message, which is valid until that thread’s next call that fails.</li>
+<li><strong>The result is the last argument</strong>: a pointer to where it is written.</li>
+<li><strong>A circuit, options and results are handles</strong>: pointers to values the library keeps. A function gives one
+through its last argument, and the <code>_free</code> of its type frees it.</li>
+<li><strong>Options have a function an option.</strong> <code>qrace_simulation_options_new</code> gives the options a simulation has unless
+told otherwise, and <code>qrace_simulation_options_set_shots</code> changes one of them. A function that takes options
+takes null for the ones it has unless told otherwise. An option added later is one more function, so a
+program written before it goes on working.</li>
+<li><strong>Free what the library gives.</strong> A handle is yours to free with the <code>_free</code> of its type, and a <code>char **</code>
+output with <code>qrace_free_string</code>. Both accept null.</li>
+<li><strong>A text is freed as it was given.</strong> Do not shorten it by writing a zero byte into it before
+<code>qrace_free_string</code>: the library frees as many bytes as it gave.</li>
+<li><strong>On a failure, a handle or a <code>char **</code> output is set to null</strong>, so there is nothing to free. Any other
+output is left as it was: a number, a struct such as a <code>QraceRegister</code>, and an array with its count.</li>
+<li><strong>An array comes with its count</strong>: <code>qubits</code> with <code>qubit_count</code>, and <code>amplitudes</code> with <code>amplitude_count</code>. An
+array of none may be null. Two arrays that go together, as <code>names</code> and <code>values</code>, each have a count, and the
+counts must be equal.</li>
+<li><strong>A <code>const char **</code> output is text the library keeps</strong>, as the name of a parameter is the circuit’s: do not
+free it. It is valid until its handle is freed, and is left as it was on a failure.</li>
+<li><strong>A struct points into its handle.</strong> The name of a <code>QraceRegister</code> is the circuit’s, the key of a <code>QraceCount</code>
+the counts’, the label of a <code>QracePauliTerm</code> the observable’s, the amplitudes and the probabilities the
+state’s, the values the gradient’s, and the qubits of an instruction the instructions’: each is valid until its
+handle is freed.</li>
+<li><strong>An enum is given as one of its values.</strong> C takes any number for a <code>QraceTheme</code> or a <code>QraceEntanglement</code>, and
+the library does not check it: what another number does is undefined.</li>
+<li><strong>Null is an error, not a crash</strong>, and so is text that is not UTF-8: both give <code>QRACE_INVALID_INPUT</code>. Text ends
+with a zero byte.</li>
+<li><strong>One thread at a time changes a handle.</strong> Several threads may read one at the same time, while none changes or
+frees it. A function that takes a <code>const</code> pointer to it only reads. Different handles may be used from different
+threads.</li>
+<li><strong>Calls block.</strong> A long simulation is the caller’s to put on a thread.</li>
+<li><strong>No panic leaves the library.</strong> A fault of its own is <code>QRACE_INTERNAL_ERROR</code>. A handle the call was changing
+may then be half changed: free it, and use it for nothing else.</li>
+</ul>
+<h2 id="functions"><a class="header" href="#functions">Functions</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Function</th><th>Does</th></tr>
+</thead>
+<tbody>
+<tr><td><code>qrace_quantum_circuit_new(num_qubits, num_clbits, &amp;circuit)</code></td><td>A <a href="circuit.html">circuit</a> of qubits in a register <code>q</code> and bits in a register <code>c</code>.</td></tr>
+<tr><td><code>qrace_quantum_circuit_from_qasm(qasm, &amp;circuit)</code></td><td>The circuit an OpenQASM 3 program is. All of the program is kept. An OpenQASM 2 program is converted first.</td></tr>
+<tr><td><code>qrace_quantum_circuit_from_qasm_file(path, &amp;circuit)</code></td><td>The circuit of a program in a file, with the files it includes, read from beside it. A mistake in an included file is at the <code>include</code>, and its message names the file and the place in it. A program with a zero byte in it is refused.</td></tr>
+<tr><td><code>qrace_quantum_circuit_copy(circuit, &amp;copy)</code></td><td>A circuit of its own that is the same: a change to one is no change to the other.</td></tr>
+<tr><td><code>qrace_quantum_circuit_add_quantum_register</code>, <code>_add_classical_register</code> <code>(circuit, size, name)</code></td><td>Adds qubits, or bits, under a name, numbered after the ones there are.</td></tr>
+<tr><td><code>qrace_quantum_circuit_append(circuit, name, params, param_count, qubits, qubit_count)</code></td><td>Applies a gate by its name, <code>U</code>, a gate of <code>stdgates.inc</code> or one the program defines, with its angles in radians, on qubits in Qiskit’s order. It is what the <code>h</code>, <code>cx</code> and <code>rz</code> of a wrapper call.</td></tr>
+<tr><td><code>qrace_quantum_circuit_append_expressions(circuit, name, params, param_count, qubits, qubit_count)</code></td><td>A gate whose angles are the text of expressions with <a href="circuit.html#parameters">parameters in it</a></td></tr>
+<tr><td><code>qrace_quantum_circuit_measure(circuit, qubit, clbit)</code></td><td>Measures a qubit into a bit.</td></tr>
+<tr><td><code>qrace_quantum_circuit_measure_all(circuit)</code></td><td>Measures every qubit into a new register of bits, <code>meas</code>, after a barrier.</td></tr>
+<tr><td><code>qrace_quantum_circuit_reset(circuit, qubit)</code></td><td>Puts a qubit back to 0.</td></tr>
+<tr><td><code>qrace_quantum_circuit_barrier(circuit, qubits, qubit_count)</code></td><td>A barrier on qubits, or on all of them if there are none.</td></tr>
+<tr><td><code>qrace_quantum_circuit_delay(circuit, duration, qubits, qubit_count, unit)</code></td><td>Makes qubits wait, or all of them if there are none. The unit is <code>ns</code>, <code>us</code>, <code>ms</code> or <code>s</code>.</td></tr>
+<tr><td><code>qrace_quantum_circuit_depth(circuit, &amp;depth)</code>, <code>qrace_quantum_circuit_size(circuit, &amp;size)</code></td><td>How many steps the circuit takes if operations on different qubits are done at once, and how many gates, measurements, resets and delays it has.</td></tr>
+<tr><td><code>qrace_quantum_circuit_count_ops(circuit, &amp;counts)</code></td><td>How many of each operation the circuit has, by name, as a <code>QraceCounts</code> to free with <code>qrace_counts_free</code>.</td></tr>
+<tr><td><code>qrace_quantum_circuit_get_instructions(circuit, &amp;instructions)</code>, <code>qrace_instructions_free(instructions)</code></td><td>What the circuit <a href="evaluation.html#instructions">comes to</a>, as a <code>QraceInstructions</code>: its loops are run and its definitions opened.</td></tr>
+<tr><td><code>qrace_instructions_get_count(instructions, &amp;count)</code>, <code>qrace_instructions_get_name(instructions, index, &amp;name)</code></td><td>How many instructions there are, and what the one at an index is called: <code>cx</code>, <code>measure</code>, <code>delay</code>, or a <a href="evaluation.html#modifiers">name</a> that modifiers make, as <code>cx_o0</code>.</td></tr>
+<tr><td><code>qrace_instructions_get_params(instructions, index, &amp;params, &amp;param_count)</code></td><td>Its angles in radians, or the seconds of a delay.</td></tr>
+<tr><td><code>qrace_instructions_get_qubits(instructions, index, &amp;qubits, &amp;qubit_count)</code>, <code>qrace_instructions_get_clbits(instructions, index, &amp;clbits, &amp;clbit_count)</code></td><td>The qubits it is on, the controls first, and the bits it writes.</td></tr>
+<tr><td><code>qrace_instructions_get_condition_clbits(instructions, index, &amp;clbits, &amp;clbit_count)</code>, <code>qrace_instructions_get_condition_values(instructions, index, &amp;values, &amp;value_count)</code></td><td>The bits an <code>if_else</code> is decided by, and the numbers they make that its first block is done for, the first bit the lowest.</td></tr>
+<tr><td><code>qrace_instructions_get_if_block(instructions, index, &amp;block)</code>, <code>qrace_instructions_get_else_block(instructions, index, &amp;block)</code></td><td>The two blocks of an <code>if_else</code>, each a <code>QraceInstructions</code> of its own.</td></tr>
+<tr><td><code>qrace_quantum_circuit_num_qubits(circuit, &amp;num_qubits)</code>, <code>qrace_quantum_circuit_num_clbits(circuit, &amp;num_clbits)</code></td><td>How many qubits, and bits, the circuit has.</td></tr>
+<tr><td><code>qrace_quantum_circuit_get_qreg_count(circuit, &amp;count)</code>, <code>qrace_quantum_circuit_get_qreg(circuit, index, &amp;qreg)</code></td><td>The quantum registers, in the order of their qubits, as <code>QraceRegister</code>s: a <code>name</code>, a <code>size</code>, and <code>is_indexed</code>, which is false for one declared without a size, as <code>qubit q;</code>.</td></tr>
+<tr><td><code>qrace_quantum_circuit_get_creg_count(circuit, &amp;count)</code>, <code>qrace_quantum_circuit_get_creg(circuit, index, &amp;creg)</code></td><td>The classical registers, in the order of their bits.</td></tr>
+<tr><td><code>qrace_quantum_circuit_get_parameter_count(circuit, &amp;count)</code>, <code>qrace_quantum_circuit_get_parameter(circuit, index, &amp;name)</code></td><td>The <a href="circuit.html#parameters">parameters</a> of the circuit, the inputs of its program that have no value yet, by name, in the order they are declared.</td></tr>
+<tr><td><code>qrace_quantum_circuit_assign_parameters(circuit, names, name_count, values, value_count, &amp;assigned)</code></td><td>A new circuit with these parameters given values, <code>values[i]</code> for <code>names[i]</code>. The others stay parameters.</td></tr>
+<tr><td><code>qrace_quantum_circuit_compose(circuit, other, qubits, qubit_count, clbits, clbit_count, &amp;composed)</code></td><td>A new circuit with <code>other</code> <a href="circuit.html#circuits-of-circuits">after</a> <code>circuit</code>, on these of its qubits and bits, or on the first of them if there are none.</td></tr>
+<tr><td><code>qrace_quantum_circuit_inverse(circuit, &amp;inverse)</code>, <code>qrace_quantum_circuit_control(circuit, num_ctrl_qubits, &amp;controlled)</code>, <code>qrace_quantum_circuit_power(circuit, exponent, &amp;power)</code></td><td>A new circuit that undoes this one, does it where more qubits are 1, or does it a number of times.</td></tr>
+<tr><td><code>qrace_qft(num_qubits, &amp;circuit)</code></td><td>A <a href="algorithms.html">ready-made circuit</a>, as those below: the Fourier transform.</td></tr>
+<tr><td><code>qrace_phase_estimation(num_evaluation_qubits, unitary, &amp;circuit)</code></td><td>How far the circuit <code>unitary</code> turns the phase of a state.</td></tr>
+<tr><td><code>qrace_grover_oracle(marked_states, marked_state_count, &amp;circuit)</code></td><td>What marks the values a search looks for, each written as a key of counts.</td></tr>
+<tr><td><code>qrace_grover_operator(oracle, state_preparation, &amp;circuit)</code></td><td>One step of Grover’s search. <code>state_preparation</code> is the circuit the search starts with, or null for every value alike.</td></tr>
+<tr><td><code>qrace_optimal_num_iterations(num_solutions, num_qubits, &amp;num_iterations)</code></td><td>How many steps make a marked value most likely.</td></tr>
+<tr><td><code>qrace_real_amplitudes</code>, <code>qrace_efficient_su2</code> <code>(num_qubits, entanglement, reps, &amp;circuit)</code></td><td>An ansatz for VQE. How a layer ties the qubits is <code>QRACE_ENTANGLEMENT_REVERSE_LINEAR</code>, <code>_LINEAR</code>, <code>_CIRCULAR</code> or <code>_FULL</code>.</td></tr>
+<tr><td><code>qrace_qaoa_ansatz(cost_operator, reps, &amp;circuit)</code></td><td>The ansatz of QAOA, for an observable to make the least.</td></tr>
+<tr><td><code>qrace_adder</code>, <code>qrace_multiplier</code> <code>(num_state_qubits, &amp;circuit)</code></td><td>The sum and the product of two numbers.</td></tr>
+<tr><td><code>qrace_prepare_state(amplitudes, amplitude_count, &amp;circuit)</code></td><td>A given state, made of qubits at 0. Its amplitudes are <code>QraceComplex</code>es, as <code>qrace_statevector_get_amplitudes</code> gives them.</td></tr>
+<tr><td><code>qrace_quantum_circuit_to_qasm(circuit, &amp;qasm)</code></td><td>The circuit as the text of an OpenQASM 3 program.</td></tr>
+<tr><td><code>qrace_quantum_circuit_free(circuit)</code></td><td>Frees a circuit.</td></tr>
+<tr><td><code>qrace_draw(circuit, options, &amp;drawing)</code></td><td>The circuit <a href="drawing.html">drawn</a> as text for a terminal. <code>options</code> may be null.</td></tr>
+<tr><td><code>qrace_draw_options_new(&amp;options)</code>, <code>qrace_draw_options_free(options)</code></td><td>The options of a drawing: lines of at most 80 characters.</td></tr>
+<tr><td><code>qrace_draw_options_set_fold(options, fold)</code></td><td>The most characters a line has, or -1 for lines as long as the circuit, as in Qiskit.</td></tr>
+<tr><td><code>qrace_draw_svg(circuit, options, &amp;svg)</code></td><td>The circuit <a href="drawing.html">drawn as SVG</a> for a page: the text of one <code>&lt;svg&gt;</code> element. <code>options</code> may be null.</td></tr>
+<tr><td><code>qrace_svg_options_new(&amp;options)</code>, <code>qrace_svg_options_free(options)</code></td><td>The options of an SVG drawing: rows of at most 25 columns, in its own size, for a light page.</td></tr>
+<tr><td><code>qrace_svg_options_set_fold(options, fold)</code></td><td>The most columns of the circuit a row has, or -1 for one row.</td></tr>
+<tr><td><code>qrace_svg_options_set_scale(options, scale)</code>, <code>qrace_svg_options_set_theme(options, theme)</code></td><td>How many times its own size the drawing is shown at, above 0 and at most 1000, and <code>QRACE_THEME_LIGHT</code> or <code>QRACE_THEME_DARK</code>.</td></tr>
+<tr><td><code>qrace_draw_latex(circuit, options, &amp;latex)</code></td><td>The circuit <a href="drawing.html#as-latex">drawn as LaTeX</a> for a paper: the text of a file that compiles as it is. <code>options</code> may be null.</td></tr>
+<tr><td><code>qrace_latex_options_new(&amp;options)</code>, <code>qrace_latex_options_free(options)</code></td><td>The options of a LaTeX drawing: rows of at most 25 columns.</td></tr>
+<tr><td><code>qrace_latex_options_set_fold(options, fold)</code></td><td>The most columns of the circuit a row has, or -1 for one row.</td></tr>
+<tr><td><code>qrace_draw_histogram_svg(counts, options, &amp;svg)</code></td><td>Counts drawn as SVG: a bar for each key, as high as its count. <code>options</code> may be null.</td></tr>
+<tr><td><code>qrace_histogram_options_new(&amp;options)</code>, <code>qrace_histogram_options_free(options)</code></td><td>The options of a histogram: its own size, for a light page.</td></tr>
+<tr><td><code>qrace_histogram_options_set_scale(options, scale)</code>, <code>qrace_histogram_options_set_theme(options, theme)</code></td><td>As those of an SVG drawing.</td></tr>
+<tr><td><code>qrace_simulate(circuit, options, &amp;result)</code></td><td><a href="simulator.html">Runs</a> the circuit shot by shot, with the noise of the options if they have any. <code>options</code> may be null.</td></tr>
+<tr><td><code>qrace_simulation_options_new(&amp;options)</code>, <code>qrace_simulation_options_free(options)</code></td><td>The options of a simulation: 1024 shots, a seed of its own for each run, and at most 28 qubits.</td></tr>
+<tr><td><code>qrace_simulation_options_set_shots(options, shots)</code></td><td>How many times the circuit is run.</td></tr>
+<tr><td><code>qrace_simulation_options_set_seed(options, seed)</code></td><td>What the random numbers start from: the same seed gives the same counts.</td></tr>
+<tr><td><code>qrace_simulation_options_set_max_qubits(options, max_qubits)</code></td><td>The most qubits a circuit may use. One with more is <code>QRACE_UNSUPPORTED</code>, unless it is a <a href="simulator.html#clifford-circuits-on-many-qubits">Clifford circuit</a>.</td></tr>
+<tr><td><code>qrace_simulation_options_set_noise(options, noise)</code></td><td>How noisy the qubits are. The options take a copy of the noise model.</td></tr>
+<tr><td><code>qrace_noise_model_new(&amp;noise)</code>, <code>qrace_noise_model_free(noise)</code></td><td>A <a href="simulator.html#noise">noise model</a>, without noise until some is set.</td></tr>
+<tr><td><code>qrace_noise_model_set_bit_flip</code>, <code>_set_phase_flip</code>, <code>_set_depolarizing</code>, <code>_set_depolarizing_two_qubit</code>, <code>_set_depolarizing_pair</code>, <code>_set_readout_0_as_1</code>, <code>_set_readout_1_as_0</code> <code>(noise, chance)</code></td><td>The chance of each error, from 0 to 1. It is checked when a circuit is simulated.</td></tr>
+<tr><td><code>qrace_noise_model_set_relaxation(noise, t1, t2, gate_seconds)</code></td><td>How a qubit loses its state as time passes, in seconds.</td></tr>
+<tr><td><code>qrace_noise_model_add_local(noise, gate, qubits, qubit_count, local)</code></td><td>Gives some gates or qubits <a href="simulator.html#noise-of-some-gates-or-qubits">noise of their own</a>, a copy of <code>local</code>. A null <code>gate</code> is every gate, and no qubits are every one</td></tr>
+<tr><td><code>qrace_simulation_result_get_counts(result, &amp;counts)</code></td><td>How many shots measured each value of the bits, as a <code>QraceCounts</code> to free with <code>qrace_counts_free</code>.</td></tr>
+<tr><td><code>qrace_simulation_result_get_shots(result, &amp;shots)</code>, <code>qrace_simulation_result_get_seed(result, &amp;seed)</code></td><td>The shots of the run, and the seed it used: given again, it gives the same counts again.</td></tr>
+<tr><td><code>qrace_simulation_result_free(result)</code></td><td>Frees a result. Its counts may outlive it.</td></tr>
+<tr><td><code>qrace_counts_get_count(counts, &amp;count)</code>, <code>qrace_counts_get(counts, index, &amp;entry)</code></td><td>How many keys the counts have, and the one at an index, in the order of the keys as text, as a <code>QraceCount</code>: a <code>key</code>, written as Qiskit writes it, with the first bit last, and its <code>count</code>.</td></tr>
+<tr><td><code>qrace_counts_from_list(keys, key_count, values, value_count, &amp;counts)</code></td><td>Counts from elsewhere, as those a device measured, to draw or to ask an observable of: <code>values[i]</code> for <code>keys[i]</code>.</td></tr>
+<tr><td><code>qrace_counts_free(counts)</code></td><td>Frees counts.</td></tr>
+<tr><td><code>qrace_get_statevector(circuit, &amp;statevector)</code></td><td>The state a circuit leaves, as a <code>QraceStatevector</code>. It is for one that neither measures nor resets a qubit it has used.</td></tr>
+<tr><td><code>qrace_statevector_from_label(label, &amp;statevector)</code></td><td>A state with a letter a qubit, as <a href="observables.html#from-a-label"><code>from_label</code></a> has them.</td></tr>
+<tr><td><code>qrace_statevector_evolve(statevector, circuit, &amp;evolved)</code></td><td>The state that a circuit leaves of another, which stays as it is.</td></tr>
+<tr><td><code>qrace_statevector_sample_counts(statevector, shots, seed, &amp;counts)</code></td><td>The counts of measuring every qubit of that many copies of a state. <code>seed</code> may be null.</td></tr>
+<tr><td><code>qrace_statevector_measure(statevector, qubits, qubit_count, seed, &amp;measured)</code></td><td>What some qubits are measured as, or every one if there is none, as a <code>QraceMeasuredState</code>.</td></tr>
+<tr><td><code>qrace_measured_state_get_value(measured, &amp;value)</code>, <code>qrace_measured_state_get_statevector(measured, &amp;statevector)</code></td><td>What the qubits were, as text to free with <code>qrace_free_string</code>, and the state after that.</td></tr>
+<tr><td><code>qrace_measured_state_free(measured)</code></td><td>Frees what was measured. The state after it may outlive it.</td></tr>
+<tr><td><code>qrace_statevector_get_memory_size(statevector)</code></td><td>How many bytes its amplitudes take, for a garbage collector that has to be told.</td></tr>
+<tr><td><code>qrace_statevector_get_amplitudes(statevector, &amp;amplitudes, &amp;amplitude_count)</code></td><td>The amplitudes of the state, as <code>QraceComplex</code>es of a <code>re</code> and an <code>im</code>: the one at an index is that of the value whose number the index is, where bit <code>q</code> of the number is qubit <code>q</code>.</td></tr>
+<tr><td><code>qrace_statevector_get_probabilities(statevector, &amp;probabilities, &amp;probabilities_count)</code></td><td>How likely each value of the qubits is to be measured, at the index its amplitude is at.</td></tr>
+<tr><td><code>qrace_statevector_get_amplitude(statevector, index, &amp;amplitude)</code></td><td>One amplitude of the state.</td></tr>
+<tr><td><code>qrace_statevector_num_qubits(statevector, &amp;num_qubits)</code></td><td>How many qubits the state is of.</td></tr>
+<tr><td><code>qrace_statevector_free(statevector)</code></td><td>Frees a state.</td></tr>
+<tr><td><code>qrace_sparse_pauli_op_from_list(labels, label_count, coefficients, coefficient_count, &amp;observable)</code></td><td>An <a href="observables.html">observable</a>: the sum of Pauli strings, <code>labels[i]</code> times <code>coefficients[i]</code>.</td></tr>
+<tr><td><code>qrace_sparse_pauli_op_num_qubits(observable, &amp;num_qubits)</code></td><td>How many qubits the observable is on.</td></tr>
+<tr><td><code>qrace_sparse_pauli_op_get_term_count(observable, &amp;count)</code>, <code>qrace_sparse_pauli_op_get_term(observable, index, &amp;term)</code></td><td>Its Pauli strings, in the order they were given in, as <code>QracePauliTerm</code>s: a <code>label</code> and a <code>coefficient</code>.</td></tr>
+<tr><td><code>qrace_sparse_pauli_op_copy(observable, &amp;copy)</code></td><td>An observable of its own that is the same: a gradient or an expectation value may be worked out with one while the other is used or freed.</td></tr>
+<tr><td><code>qrace_sparse_pauli_op_free(observable)</code></td><td>Frees an observable.</td></tr>
+<tr><td><code>qrace_statevector_expectation_value(statevector, observable, &amp;value)</code></td><td>What a state is expected to measure of an observable.</td></tr>
+<tr><td><code>qrace_get_expectation_value(circuit, observable, &amp;value)</code></td><td>What a circuit is expected to measure of an observable, with no state asked for: also for a <a href="observables.html#from-a-circuit">Clifford circuit</a> on up to 10,000 qubits.</td></tr>
+<tr><td><code>qrace_estimate_expectation_value(circuit, observable, options, &amp;value)</code></td><td>What it is expected to measure <a href="observables.html#on-noisy-qubits">on noisy qubits</a>, or after what the circuit measures: the mean over the shots of the options, or of 1024 if they are null.</td></tr>
+<tr><td><code>qrace_get_expectation_value_of_counts(counts, observable, &amp;value)</code></td><td>The mean of an observable of <code>I</code> and <code>Z</code> over the shots that were counted.</td></tr>
+<tr><td><code>qrace_get_gradient(circuit, names, name_count, values, value_count, observable, &amp;gradient)</code></td><td>How fast the expected value of an observable grows with each parameter, as a <code>QraceGradient</code>: its <a href="observables.html#gradients">gradient</a>, where the parameter <code>names[i]</code> is <code>values[i]</code>.</td></tr>
+<tr><td><code>qrace_gradient_get_values(gradient, &amp;values, &amp;value_count)</code></td><td>The numbers of the gradient, in the order of the circuit’s parameters.</td></tr>
+<tr><td><code>qrace_gradient_free(gradient)</code></td><td>Frees a gradient.</td></tr>
+<tr><td><code>qrace_target_new(num_qubits, couplings, coupling_count, basis_gates, basis_gate_count, &amp;target)</code></td><td>A <a href="transpiler.html#the-target">device</a> of qubits counted from 0, with <code>QraceCoupling</code>s of a <code>qubit1</code> and a <code>qubit2</code>, and gates by name.</td></tr>
+<tr><td><code>qrace_target_from_device_config(text, &amp;target)</code></td><td>The device a device configuration of qrace-control describes, from the text of its file.</td></tr>
+<tr><td><code>qrace_target_get_qubits(target, &amp;qubits, &amp;qubit_count)</code>, <code>qrace_target_get_coupling_count(target, &amp;count)</code>, <code>qrace_target_get_coupling(target, index, &amp;coupling)</code></td><td>The numbers of its qubits, and its couplings.</td></tr>
+<tr><td><code>qrace_target_copy(target, &amp;copy)</code></td><td>A device of its own that is the same: a circuit may be fitted to one while the other is used or freed.</td></tr>
+<tr><td><code>qrace_target_free(target)</code></td><td>Frees a target.</td></tr>
+<tr><td><code>qrace_transpile(circuit, target, options, &amp;fitted)</code></td><td>The circuit <a href="transpiler.html">fitted</a> to a device. <code>options</code> may be null.</td></tr>
+<tr><td><code>qrace_transpile_options_new(&amp;options)</code>, <code>qrace_transpile_options_free(options)</code></td><td>The options of a fitting: level 2, a layout that is chosen, and qubits reset at the start.</td></tr>
+<tr><td><code>qrace_transpile_options_set_optimization_level(options, level)</code>, <code>_set_initial_layout(options, qubits, qubit_count)</code>, <code>_set_should_reset_qubits(options, should_reset_qubits)</code></td><td>As those <a href="transpiler.html#options">in Rust</a>.</td></tr>
+<tr><td><code>qrace_fitted_circuit_get_circuit(fitted, &amp;circuit)</code></td><td>The circuit on the device’s qubits, to free with <code>qrace_quantum_circuit_free</code>.</td></tr>
+<tr><td><code>qrace_fitted_circuit_get_initial_layout</code>, <code>_get_final_layout</code> <code>(fitted, &amp;qubits, &amp;qubit_count)</code></td><td>The device’s qubit that each qubit of the circuit starts on, and the one it is on at the end.</td></tr>
+<tr><td><code>qrace_fitted_circuit_free(fitted)</code></td><td>Frees a fitted circuit.</td></tr>
+<tr><td><code>qrace_measured_bits_new(&amp;measured)</code>, <code>qrace_measured_bits_free(measured)</code></td><td>What a device measured, with no bit in it yet.</td></tr>
+<tr><td><code>qrace_measured_bits_set(measured, name, values, value_count)</code></td><td>What a bit was measured as, by its name, <code>c[0]</code>: a 0 or a 1 for every shot.</td></tr>
+<tr><td><code>qrace_get_counts_of_shots(circuit, measured, &amp;counts)</code></td><td>The <a href="../running-on-hardware.html">counts</a> of what a device measured, as a <code>QraceCounts</code>. <code>circuit</code> is the one that ran.</td></tr>
+<tr><td><code>qrace_provider_new(url, token, &amp;provider)</code>, <code>qrace_provider_free(provider)</code></td><td>The <a href="provider.html#the-cloud">cloud</a> at a URL, and a token from its page Tokens. Nothing is sent yet.</td></tr>
+<tr><td><code>qrace_provider_new_with_key(url, client, key_file, &amp;provider)</code></td><td>A <a href="provider.html#straight-to-a-runner">runner itself</a>, with the file of a private key it knows the public one of.</td></tr>
+<tr><td><code>qrace_provider_get_for_user(provider, user, &amp;user_provider)</code></td><td>The same runner for one of the client’s own users.</td></tr>
+<tr><td><code>qrace_provider_get_backends(provider, &amp;backends)</code></td><td>The <a href="provider.html#backends">backends</a> the server knows, as a <code>QraceBackends</code>.</td></tr>
+<tr><td><code>qrace_backends_get_count(backends, &amp;count)</code>, <code>qrace_backends_get_backend(backends, index, &amp;backend)</code>, <code>qrace_backends_free(backends)</code></td><td>How many they are, and each of them.</td></tr>
+<tr><td><code>qrace_provider_get_backend(provider, name, &amp;backend)</code></td><td>The backend of a name.</td></tr>
+<tr><td><code>qrace_backend_get_info(backend, &amp;info)</code></td><td>What the server said of it, a <code>QraceBackendInfo</code>: its <code>name</code>, <code>version</code>, <code>description</code>, <code>num_qubits</code>, <code>is_online</code> and <code>is_simulator</code>. The texts are the backend’s.</td></tr>
+<tr><td><code>qrace_backend_get_target(backend, &amp;target)</code></td><td>Its gates and couplings, to transpile a circuit to.</td></tr>
+<tr><td><code>qrace_circuits_new(&amp;circuits)</code>, <code>qrace_circuits_add(circuits, circuit)</code>, <code>qrace_circuits_free(circuits)</code></td><td>The circuits of one job. Each is copied.</td></tr>
+<tr><td><code>qrace_run_options_new(&amp;options)</code>, <code>qrace_run_options_set_shots(options, shots)</code>, <code>_set_project_id(options, project_id)</code>, <code>qrace_run_options_free(options)</code></td><td>How they are run: 1024 shots unless told otherwise, on the time of <a href="provider.html#projects-and-their-time">the project</a> of the token or of this one.</td></tr>
+<tr><td><code>qrace_run_options_set_meas_level(options, meas_level)</code>, <code>_set_meas_return(options, meas_return)</code></td><td><a href="provider.html#shots-points-and-signals">What is measured</a>: <code>QRACE_MEAS_CLASSIFIED</code> unless told otherwise, <code>_KERNELED</code> or <code>_RAW</code>; and of each shot, <code>QRACE_MEAS_SINGLE</code>, or the mean, <code>QRACE_MEAS_AVERAGE</code>.</td></tr>
+<tr><td><code>qrace_backend_run(backend, circuits, options, &amp;job)</code></td><td>Sends them as a <a href="provider.html#jobs">job</a>, without waiting for it. <code>options</code> may be null.</td></tr>
+<tr><td><code>qrace_backend_get_booking_rules(backend, &amp;rules)</code></td><td><a href="provider.html#bookings">What a booking may be</a>, a <code>QraceBookingRules</code> with lengths in seconds.</td></tr>
+<tr><td><code>qrace_backend_get_bookings(backend, &amp;bookings)</code>, <code>qrace_backend_get_my_bookings(backend, &amp;bookings)</code></td><td>The bookings that have not ended, or those of the token’s user, as a <code>QraceBookings</code>.</td></tr>
+<tr><td><code>qrace_bookings_get_count(bookings, &amp;count)</code>, <code>qrace_bookings_get_booking(bookings, index, &amp;booking)</code>, <code>qrace_bookings_free(bookings)</code></td><td>How many they are, and each <code>QraceBooking</code>: its <code>id</code>, <code>user_id</code>, <code>starts_at</code> and <code>ends_at</code>. The texts are the bookings’.</td></tr>
+<tr><td><code>qrace_backend_create_booking(backend, starts_at, ends_at, &amp;booking_id)</code></td><td>Books the backend, and gives the booking’s id. Times are seconds since 1970, in UTC.</td></tr>
+<tr><td><code>qrace_backend_change_booking(backend, booking_id, starts_at, ends_at)</code>, <code>qrace_backend_cancel_booking(backend, booking_id)</code></td><td>Moves a booking that has not started, or cancels it.</td></tr>
+<tr><td><code>qrace_backend_free(backend)</code></td><td>Frees a backend.</td></tr>
+<tr><td><code>qrace_provider_get_projects(provider, &amp;projects)</code>, <code>qrace_projects_get_count(projects, &amp;count)</code>, <code>qrace_projects_get_project(projects, index, &amp;project)</code>, <code>qrace_projects_free(projects)</code></td><td>The <a href="provider.html#projects-and-their-time">projects</a> of the token’s user, each a <code>QraceProject</code>. The texts are the projects’.</td></tr>
+<tr><td><code>qrace_provider_create_time_request(provider, project_id, qpu_seconds, reason, &amp;request_id)</code></td><td>Asks for more time, and gives the request’s id.</td></tr>
+<tr><td><code>qrace_provider_get_requests(provider, &amp;requests)</code>, <code>qrace_requests_get_count(requests, &amp;count)</code>, <code>qrace_requests_get_request(requests, index, &amp;request)</code>, <code>qrace_requests_free(requests)</code></td><td>What the token’s user asked for, each a <code>QraceRequest</code>, whose <code>status</code> is <code>QRACE_REQUEST_PENDING</code>, <code>_GRANTED</code>, <code>_DECLINED</code> or <code>_WITHDRAWN</code>. The texts are the requests’.</td></tr>
+<tr><td><code>qrace_provider_get_job(provider, job_id, &amp;job)</code></td><td>A job that was sent before.</td></tr>
+<tr><td><code>qrace_job_get_id(job, &amp;job_id)</code></td><td>The id it is found by, a text of the job’s.</td></tr>
+<tr><td><code>qrace_job_get_status(job, &amp;job_status)</code></td><td>How far it is: <code>QRACE_JOB_QUEUED</code>, <code>_RUNNING</code>, <code>_DONE</code>, <code>_CANCELLED</code> or <code>_FAILED</code>.</td></tr>
+<tr><td><code>qrace_job_wait(job, timeout, &amp;job_status)</code></td><td>The same, once it has ended or <code>timeout</code> seconds are over.</td></tr>
+<tr><td><code>qrace_job_get_result(job, &amp;result)</code></td><td>What it measured, as a <code>QraceJobResult</code>. It waits for the end of the job, however long that takes.</td></tr>
+<tr><td><code>qrace_job_get_data(job, &amp;data)</code>, <code>qrace_job_save_data(job, path)</code>, <code>qrace_job_data_read(path, &amp;data)</code></td><td><a href="provider.html#the-data-of-a-job">All that a job measured</a>, a <code>QraceJobData</code>: asked of the server, saved as a <code>.npz</code> file, or read from one.</td></tr>
+<tr><td><code>qrace_job_data_get_info(data, &amp;info)</code>, <code>qrace_job_data_free(data)</code></td><td>How the job was measured, a <code>QraceJobDataInfo</code>.</td></tr>
+<tr><td><code>qrace_job_data_get_measurement(data, index, &amp;measurement)</code>, <code>qrace_job_data_get_points(data, index, &amp;points, &amp;point_count)</code></td><td>What a measurement was of, a <code>QraceMeasurement</code>, and its points, which are the data’s.</td></tr>
+<tr><td><code>qrace_job_cancel(job)</code></td><td>Asks the backend to cancel it.</td></tr>
+<tr><td><code>qrace_job_free(job)</code></td><td>Frees a job, which goes on running.</td></tr>
+<tr><td><code>qrace_job_result_get_shots(result, &amp;shots)</code>, <code>qrace_job_result_get_circuit_count(result, &amp;count)</code></td><td>How many times each circuit was run, and how many circuits there were.</td></tr>
+<tr><td><code>qrace_job_result_get_counts(result, index, &amp;counts)</code></td><td>What a circuit measured, as a <code>QraceCounts</code>.</td></tr>
+<tr><td><code>qrace_job_result_get_memory(result, index, &amp;memory)</code></td><td>The bits of each shot of a circuit, a line each, at <code>QRACE_MEAS_CLASSIFIED</code>. Free the text with <code>qrace_free_string</code>.</td></tr>
+<tr><td><code>qrace_job_result_get_meas_level(result, &amp;meas_level)</code></td><td>How far the backend worked out what it measured.</td></tr>
+<tr><td><code>qrace_job_result_get_measured_bit_count(result, index, &amp;count)</code>, <code>qrace_job_result_get_points(result, index, measured_bit, &amp;points, &amp;point_count)</code></td><td>The points of each measured bit, at the other levels. They are the result’s.</td></tr>
+<tr><td><code>qrace_job_result_free(result)</code></td><td>Frees the result of a job.</td></tr>
+<tr><td><code>qrace_get_version(&amp;version)</code></td><td>The version of the library that is loaded, as <code>2027.1.0</code>.</td></tr>
+<tr><td><code>qrace_format_qasm(qasm, &amp;formatted)</code></td><td>A program written the one way the library writes OpenQASM 3, with its comments.</td></tr>
+<tr><td><code>qrace_convert_qasm2(qasm, &amp;converted)</code></td><td>An OpenQASM 2 program <a href="circuit.html#openqasm-2">as OpenQASM 3</a>, each statement on the line it was on.</td></tr>
+<tr><td><code>qrace_last_error_message()</code></td><td>The message of the calling thread’s last failure, or an empty text. Never null.</td></tr>
+<tr><td><code>qrace_last_error_line()</code>, <code>qrace_last_error_column()</code></td><td>Where in a program that failure is, or 0.</td></tr>
+<tr><td><code>qrace_free_string(text)</code></td><td>Frees a text the library gave through a <code>char **</code>.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Rust’s <code>probabilities_dict</code> has no function here: its key for an index of <code>probabilities</code> is the index in
+binary, with <code>num_qubits</code> digits, and it leaves out the values of probability 0.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Status</th><th>Value</th><th>Means</th></tr>
+</thead>
+<tbody>
+<tr><td><code>QRACE_OK</code></td><td>0</td><td>The call did what it was asked.</td></tr>
+<tr><td><code>QRACE_CONNECTION_ERROR</code></td><td>1</td><td>A server or a backend could not be reached.</td></tr>
+<tr><td><code>QRACE_TIMEOUT</code></td><td>2</td><td>It did not answer in time.</td></tr>
+<tr><td><code>QRACE_BACKEND_ERROR</code></td><td>4</td><td>It failed itself, or a job did.</td></tr>
+<tr><td><code>QRACE_UNSUPPORTED</code></td><td>5</td><td>What is asked is not supported: a statement that is not simulated yet, or a circuit of more qubits than fit in memory.</td></tr>
+<tr><td><code>QRACE_INVALID_INPUT</code></td><td>6</td><td>A value cannot be used: a program that is not OpenQASM 3, a qubit the circuit lacks, no shots, or a null pointer.</td></tr>
+<tr><td><code>QRACE_INTERNAL_ERROR</code></td><td>7</td><td>A fault in qrace itself.</td></tr>
+</tbody>
+</table>
+</div>
+<p>The values are those of qrace-control’s <code>QraceControlStatus</code>, whose 4 is a failure of an instrument.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../../sdk/reference/cli.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="../../sdk/reference/javascript.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../../sdk/reference/cli.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="../../sdk/reference/javascript.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../../elasticlunr-ef4e11c1.min.js"></script>
+        <script src="../../mark-09e88c2c.min.js"></script>
+        <script src="../../searcher-09f2665d.js"></script>
+
+        <script src="../../clipboard-1626706a.min.js"></script>
+        <script src="../../highlight-abc7f01d.js"></script>
+        <script src="../../book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../../theme/languages-442920c5.js"></script>
+        <script src="../../theme/versions-82848103.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

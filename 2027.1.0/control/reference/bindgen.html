@@ -1,0 +1,777 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Wrapper generator - qrace</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="../../favicon-f8207c32.svg">
+        <link rel="stylesheet" href="../../css/variables-8adf115d.css">
+        <link rel="stylesheet" href="../../css/general-e96d0476.css">
+        <link rel="stylesheet" href="../../css/chrome-d279d366.css">
+        <link rel="stylesheet" href="../../css/print-9e4910d8.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../../fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="../../highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="../../tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../../ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../../theme/languages-31ff9bf1.css">
+        <link rel="stylesheet" href="../../theme/drawings-30dadbf8.css">
+        <link rel="stylesheet" href="../../theme/versions-c23dcf9e.css">
+        <link rel="stylesheet" href="../../theme/logo-de285605.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../../";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../../searchindex-4ddad642.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../../toc-56ae02a3.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../../toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">qrace</h1>
+
+                    <div class="right-buttons">
+                        <a href="../../print.html" title="Print this book" aria-label="Print this book">
+                            <span class=fa-svg id="print-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64H354.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zM384 352v32 64H128V384 368 352H384zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32H64v64c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V384zm-16-88c-13.3 0-24-10.7-24-24s10.7-24 24-24s24 10.7 24 24s-10.7 24-24 24z"/></svg></span>
+                        </a>
+                        <a href="https://github.com/qrace-org/qrace" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h1 id="wrapper-generator"><a class="header" href="#wrapper-generator">Wrapper generator</a></h1>
+<p><code>qrace-control-bindgen</code> writes the low layer of a wrapper in another language from the Rust source of a
+C ABI. A C ABI here has some 180 functions, and each language needs every one declared, called,
+checked and freed after. Written by hand, that is the same code a dozen times; generated, it is
+written once per language.</p>
+<p>It works in two stages:</p>
+<ol>
+<li><strong>From source to <code>abi.json</code>.</strong> It reads a crate’s <code>extern "C"</code> functions and the types they use,
+says what each parameter and field is, and writes that beside the crate’s <code>Cargo.toml</code>.</li>
+<li><strong>From <code>abi.json</code> to a language.</strong> It writes the files of a language’s
+<a href="#what-it-writes-for-a-language">low layer</a>. This stage reads <code>abi.json</code> only, never Rust.</li>
+</ol>
+<p>It is a tool of this repository, in <code>crates/tools/bindgen</code>, and no part of the library. Any library
+whose C ABI keeps to the conventions <a href="#what-it-infers">below</a> can use it: it takes the crate’s
+folder and the prefix of its functions, and knows nothing else of qrace-control.</p>
+<pre><code class="language-sh">cargo run -p qrace-control-bindgen -- abi crates/interface/c --prefix qrace_control_
+cargo run -p qrace-control-bindgen -- generate crates/interface/c/abi.json \
+    --language csharp --output bindings/csharp/generated/qrace_control
+</code></pre>
+<p>The languages are <code>cpp</code>, <code>csharp</code>, <code>dart</code>, <code>go</code>, <code>java</code>, <code>javascript</code>, <code>python</code>, <code>r</code>, <code>ruby</code> and <code>swift</code>.</p>
+<h2 id="what-it-reads"><a class="header" href="#what-it-reads">What it reads</a></h2>
+<ul>
+<li><strong>Every <code>.rs</code> file under the crate’s <code>src</code></strong>, in any folder and module, so that moving a function
+changes nothing. Modules under <code>#[cfg(test)]</code> are skipped.</li>
+<li><strong>Functions</strong> that are <code>extern "C"</code> and <code>#[unsafe(no_mangle)]</code>. One that a macro writes is not
+read: the generator reads the source as it is written.</li>
+<li><strong>The C header</strong>, <code>include/&lt;name&gt;.h</code> in the crate, if it is there: only the names of the functions
+it declares, each of which must have been read. One that a macro writes is in the header, and
+would be left out of every wrapper.</li>
+<li><strong>Public structs.</strong> One with <code>#[repr(C)]</code> is a struct C reads the fields of. Any other is only
+ever pointed to: a handle.</li>
+<li><strong>Public enums</strong> with <code>#[repr(C)]</code>, <code>#[repr(i32)]</code> or <code>#[repr(u32)]</code>, and the value of each
+variant.</li>
+<li><strong>Public constants</strong> that are whole numbers: the size of an array may be one.</li>
+<li><strong>Doc comments</strong>, up to their <code># Safety</code> section. That section is what a caller in C must keep
+to, which a wrapper does for its users.</li>
+<li><strong><code>Cargo.toml</code></strong>: the package, the library’s name and the version, from the workspace if the
+crate takes it from there.</li>
+</ul>
+<h2 id="what-it-infers"><a class="header" href="#what-it-infers">What it infers</a></h2>
+<p>The ABI is regular, so the type and the name of a parameter or a field say what it is:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>In C</th><th>Is</th></tr>
+</thead>
+<tbody>
+<tr><td>A number, a <code>bool</code>, an enum or a <code>#[repr(C)]</code> struct</td><td>That value</td></tr>
+<tr><td><code>const char *</code></td><td>Text, or null</td></tr>
+<tr><td>A pointer to a struct that is not <code>#[repr(C)]</code></td><td>A handle, or null</td></tr>
+<tr><td><code>const T *values</code> beside a <code>size_t</code> named <code>values_count</code>, <code>values_length</code>, <code>value_count</code> or <code>value_length</code></td><td>An array of <code>T</code>, and its length</td></tr>
+<tr><td>Any other <code>const T *</code></td><td>A value that may be left out: null for none</td></tr>
+<tr><td><code>T values[N]</code> in a struct</td><td>An array in place; <code>N</code> is a number or a constant</td></tr>
+<tr><td><code>T *</code> among the last parameters</td><td>A result the function writes</td></tr>
+<tr><td><code>Handle **</code></td><td>A handle the function gives, which the caller frees</td></tr>
+<tr><td><code>char **</code></td><td>Text the function gives away, which the caller frees with <code>&lt;prefix&gt;free_string</code></td></tr>
+<tr><td><code>const char **</code></td><td>Text the function gives and the library keeps</td></tr>
+<tr><td><code>const T **values</code> beside a <code>size_t *</code> named as above</td><td>An array the function gives and the library keeps</td></tr>
+</tbody>
+</table>
+</div>
+<p>And the names and shapes of functions say what the rest is:</p>
+<ul>
+<li><strong>The status</strong> is the one enum that functions return. Its variant of value 0 is success.</li>
+<li><strong>What frees a handle</strong> is the function that takes only that handle, returns nothing, and has a
+name that ends in <code>_free</code>, <code>_close</code> or <code>_stop</code>: <code>qrace_control_schedule_free</code>, <code>qrace_control_qblox_close</code>,
+<code>qrace_twin_stop</code>. The name is needed: a function that resets a handle has the same shape.</li>
+<li><strong>What describes a failure</strong> is <code>&lt;prefix&gt;last_error_message</code>, and <code>&lt;prefix&gt;last_error_detail</code>,
+<code>_line</code> and <code>_column</code> if the ABI has them.</li>
+<li><strong>Which way a struct crosses</strong>: to the library if a function takes it, from it if a function
+writes it, and the same for a struct inside it. A struct no function reaches is left out.</li>
+</ul>
+<h2 id="what-bindingstoml-states"><a class="header" href="#what-bindingstoml-states">What <code>bindings.toml</code> states</a></h2>
+<p>What the source does not show is stated in <code>bindings.toml</code>, beside the crate’s <code>Cargo.toml</code>. It
+is small, and a crate that needs none has none.</p>
+<pre><code class="language-toml">skip = ["qrace_twin_*"]
+long = ["qrace_control_qblox_*", "qrace_control_compile"]
+
+[arrays]
+qrace_control_operation_stretch_delay = { names = "count", factors = "count" }
+QraceControlScopePath = { data = "length" }
+
+[values]
+QraceControlAcquisitionSpec = ["index"]
+
+[required]
+qrace_control_qblox_set_channel_map = ["map"]
+
+[free]
+AbcThing = "abc_thing_release"
+
+[memory]
+AbcThing = "abc_thing_get_memory_size"
+
+[errors]
+cpp = "abc/error.hpp#abc::Error"
+csharp = "Abc.AbcException"
+dart = "../../errors.dart#AbcException"
+go = "example.org/abc/internal/failure"
+java = "abc.AbcException"
+javascript = "../errors.js#AbcError"
+python = "..errors#AbcError"
+r = "abc_failure"
+ruby = "Abc::Error"
+swift = "AbcFailure"
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Key</th><th>States</th></tr>
+</thead>
+<tbody>
+<tr><td><code>name</code></td><td>What wrappers are named after, if not the library’s name without its <code>_ffi</code>.</td></tr>
+<tr><td><code>header</code></td><td>The notice every generated file starts with, as a comment: the licence.</td></tr>
+<tr><td><code>skip</code></td><td>The functions, structs and enums that wrappers leave out, by name, where a <code>*</code> stands for any run of characters: those the library has only when built with a Cargo feature. A struct that holds one of them, and an enum that only they use, are named too; another struct that no function reaches is left out by itself. A constant is never left out.</td></tr>
+<tr><td><code>long</code></td><td>The functions that may take long, by name: those that talk to an instrument, parse or compile. A <code>*</code> stands for any run of characters. A wrapper for a language with an event loop runs these off it.</td></tr>
+<tr><td><code>arrays</code></td><td>By function or struct, then by array: the parameter or field that is its length, where the name of the length is not the array’s own with <code>_count</code> or <code>_length</code>. Several arrays may share one length.</td></tr>
+<tr><td><code>values</code></td><td>By function or struct: the parameters or fields that are one value each, though one is a pointer or a text and one beside it is named as its length. <code>index</code> above is one number that may be left out, beside <code>num_bins</code>.</td></tr>
+<tr><td><code>required</code></td><td>By function: the parameters that point to one value which must be given, as the library refuses null. A layer then takes the value itself where its language has a type for one that may be left out, and not that type. <code>map</code> above is one struct, passed by a pointer as C passes a struct.</td></tr>
+<tr><td><code>free</code></td><td>By handle: the function that frees it, where its name does not end in <code>_free</code>, <code>_close</code> or <code>_stop</code>. It takes only the handle and returns nothing. No ABI of ours needs it.</td></tr>
+<tr><td><code>shared</code></td><td>The handles that several threads may read at the same time. A language whose layer makes the calls on a handle wait for each other does not make those on these wait.</td></tr>
+<tr><td><code>memory</code></td><td>By handle: the function that says how many bytes one holds, for a handle that holds many. It takes only the handle and returns a <code>size_t</code>. The JavaScript layer tells them to the collector, which cannot see them and would let such handles pile up; no other layer uses it yet. No ABI of ours needs it.</td></tr>
+<tr><td><code>errors</code></td><td>By language: the class of the wrapper that a failure is thrown as, in place of one of the layer’s own. See <a href="#the-error-of-a-wrapper">the error of a wrapper</a>.</td></tr>
+<tr><td><code>internal</code></td><td>The languages whose layer only the wrapper it is part of can use, so that nobody else builds on it: <code>csharp</code>, whose types are then <code>internal</code>, and <code>java</code>, whose classes are then <a href="#java">nested in one</a> that only the wrapper’s package sees. <code>errors</code> must name a class of the wrapper, as a program cannot catch an internal one. Other languages keep it in a folder or a package that says so.</td></tr>
+</tbody>
+</table>
+</div>
+<p>An entry that names nothing is an error, so the file cannot keep saying what no longer holds.</p>
+<h3 id="the-error-of-a-wrapper"><a class="header" href="#the-error-of-a-wrapper">The error of a wrapper</a></h3>
+<p>A failure is thrown as <code>&lt;Prefix&gt;Exception</code>, <code>&lt;Prefix&gt;Error</code> in JavaScript, <code>Error</code> in C++ and Go, <code>Failure</code> in Swift,
+Python and Ruby or a condition of the class <code>&lt;name&gt;_failure</code> in R, unless <code>errors</code> names a class of the wrapper: one
+that says what kind of failure it is in the wrapper’s own words. The layer then has none of its own. The class
+is made of five values, in this order:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Language</th><th>Constructor</th></tr>
+</thead>
+<tbody>
+<tr><td>C++</td><td><code>(std::int32_t kind, const std::string&amp; message, std::uint32_t line, std::uint32_t column, std::optional&lt;std::string&gt; detail)</code></td></tr>
+<tr><td>C#</td><td><code>(&lt;Status&gt; kind, string message, uint line, uint column, string? detail)</code>, which may be <code>internal</code></td></tr>
+<tr><td>Dart</td><td><code>(&lt;Status&gt; kind, String message, int line, int column, String? detail)</code></td></tr>
+<tr><td>Java</td><td><code>(&lt;Status&gt; kind, String message, long line, long column, String detail)</code>, with a detail that may be null; <code>public</code>, unless the layer is <code>internal</code></td></tr>
+<tr><td>JavaScript</td><td><code>(kind: number, message: string, line: number, column: number, detail: string | null)</code></td></tr>
+<tr><td>Python</td><td><code>(status: Status, message: str, line: int, column: int, detail: str | None)</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>In C++, <code>errors</code> names the header, as <code>#include &lt;…&gt;</code> finds it, a <code>#</code> and the class. In Dart, it names the file, from
+where <code>api.dart</code> is, a <code>#</code> and the class, or a function that makes what is thrown. In Python, it names the module, as
+<code>api.py</code> imports from it, a <code>#</code> and the class, or a function that makes what is raised. In JavaScript, it names the
+module, a <code>#</code> and the class. <code>index.js</code> loads the module with <code>require</code>, from where <code>index.js</code> is, and does not export the
+class. In Swift, it names a type of the wrapper’s module that makes what is thrown, which may be any <code>Error</code>, with two
+static functions: <code>make(status: Status, message: String, line: UInt32, column: UInt32, detail: String?)</code>, and
+<code>makeInvalidArgument(_ message: String)</code> for a value the library is not given. In R, it names a function of the
+wrapper that makes the condition a call stops with, of <code>(status, message, line, column, detail)</code>. In Go, it names a
+package of the wrapper with two functions that make an <code>error</code>:
+<code>Make(status int32, message string, line, column uint32, detail *string)</code>, and <code>MakeInvalidArgument(message string)</code> for
+a value the library is not given. The layer imports it, so it cannot import the layer.</p>
+<h2 id="what-it-refuses"><a class="header" href="#what-it-refuses">What it refuses</a></h2>
+<p>The generator stops with an error that names the file, the function and the parameter, rather
+than write a wrapper that may be wrong:</p>
+<ul>
+<li>A function whose name does not start with the prefix, one exported under another name with
+<code>export_name</code>, or one that is <code>extern</code> with no <code>"C"</code>.</li>
+<li>A struct or an enum whose layout is not plain: <code>#[repr(C, packed)]</code>, an <code>align</code>, a field or a
+variant under a <code>cfg</code>. A wrapper has one layout, worked out for <code>#[repr(C)]</code>.</li>
+<li>A variant whose value does not fit an <code>int</code>, and two public types of one name.</li>
+<li>A type it does not carry: a callback, a reference, a <code>void *</code>, an <code>f32</code>, a struct returned by
+value, a pointer to a pointer that is none of the above, an array of handles, a handle in a
+struct.</li>
+<li>A pointer it would take for one value, beside an integer that counts no array and is named as
+if it did: <code>n</code>, <code>len</code>, <code>size</code>, <code>num</code>, <code>count</code>, <code>length</code>, or a name that ends in <code>_len</code>, <code>_size</code>,
+<code>_count</code> or <code>_length</code>, or starts with <code>num_</code> or <code>n_</code>. Without this, an array whose length it did
+not find would be passed as one value. <code>arrays</code> states the length, or <code>values</code> that it is one
+value.</li>
+<li>A pointer to <code>uint8_t</code> that nothing counts, which is a text or a buffer more often than one
+byte, until <code>values</code> lists it.</li>
+<li>An integer named for a text with <code>_length</code>, <code>_len</code>, <code>_count</code> or <code>_size</code>: <code>text_length</code> beside
+<code>text</code>. Text ends with a zero here and is passed with no length, so the function reads it some
+other way, until <code>values</code> lists the integer as counting something else.</li>
+<li>An array of texts, or an array the function gives, with no length.</li>
+<li>A result with a parameter that is not a result after it, and a function that both returns a
+value and writes a result: a layer returns the one or the others.</li>
+<li>A function named <code>&lt;prefix&gt;version</code>, which is what every layer names the version of the source
+it was generated from.</li>
+<li>A function that the C header declares and the source does not have as it is written.</li>
+<li>A handle nothing frees, or two functions that could. One that frees and returns a status is
+not one the layers can call when a handle is collected.</li>
+<li>A text given away with no <code>&lt;prefix&gt;free_string</code>, or an ABI with no <code>&lt;prefix&gt;last_error_message</code>.</li>
+<li>Functions that return two different enums.</li>
+</ul>
+<p>Where the generator could not tell what a parameter is, the fix is a name that follows the
+convention, or an entry in <code>bindings.toml</code>. Where it could, and no layer carries it, as a callback,
+a packed struct or a handle in a struct, the fix is in the C ABI.</p>
+<p>No name tells an array from one value for certain. When an ABI is first read, or a function is
+added to it, read each <code>optional</code> and each <code>out</code> of a number or a struct in the new <code>abi.json</code>,
+and see that the function does take, or write, one value there.</p>
+<h2 id="abijson"><a class="header" href="#abijson"><code>abi.json</code></a></h2>
+<p>One object, with everything sorted by name:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Key</th><th>Holds</th></tr>
+</thead>
+<tbody>
+<tr><td><code>name</code>, <code>library</code>, <code>package</code>, <code>version</code>, <code>prefix</code></td><td>What wrappers are named after; the shared library, without <code>lib</code> and its extension; the Cargo package; its version; the prefix of the functions.</td></tr>
+<tr><td><code>header</code></td><td>The notice every generated file starts with.</td></tr>
+<tr><td><code>status</code></td><td>The name of the status enum.</td></tr>
+<tr><td><code>errors</code></td><td>The functions that give the <code>message</code>, <code>detail</code>, <code>line</code> and <code>column</code> of the last failure; null for one the ABI lacks.</td></tr>
+<tr><td><code>error_classes</code></td><td>By language: the class of the wrapper that a failure is thrown as, or null.</td></tr>
+<tr><td><code>free_text</code></td><td>The function that frees a text given away, or null.</td></tr>
+<tr><td><code>constants</code>, <code>enums</code></td><td>Each with its <code>name</code>, <code>docs</code> and <code>value</code> or <code>variants</code>.</td></tr>
+<tr><td><code>handles</code></td><td>Each with its <code>name</code>, <code>docs</code>, the function that frees it, <code>free</code>, and the one that says how many bytes it holds, <code>memory</code>, if it has one.</td></tr>
+<tr><td><code>structs</code></td><td>Each with <code>is_input</code> and <code>is_output</code>, and its <code>fields</code>: <code>name</code>, <code>docs</code>, <code>type</code> and <code>pass</code>.</td></tr>
+<tr><td><code>functions</code></td><td>Each with its <code>docs</code>, <code>is_long</code>, what it <code>returns</code> (<code>status</code>, <code>nothing</code> or a <code>value</code>) and its <code>parameters</code> in C’s order: <code>name</code>, <code>type</code> and <code>pass</code>.</td></tr>
+</tbody>
+</table>
+</div>
+<p>A <code>type</code> is what one value is: <code>bool</code>, <code>u8</code>, <code>u16</code>, <code>u32</code>, <code>i32</code>, <code>i64</code>, <code>u64</code>, <code>usize</code>, <code>f64</code>,
+<code>text</code>, <code>owned_text</code> (text the caller frees), or an <code>enum</code>, a <code>struct</code> or a <code>handle</code> by name. A
+<code>pass</code> is how the values are carried:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th><code>pass</code></th><th>Means</th></tr>
+</thead>
+<tbody>
+<tr><td><code>value</code></td><td>The value itself.</td></tr>
+<tr><td><code>optional</code></td><td>A pointer to the value, or null for none.</td></tr>
+<tr><td><code>required</code></td><td>A pointer to the value, which a parameter must be given.</td></tr>
+<tr><td><code>array</code></td><td>A pointer to as many values as the parameter or field <code>length</code> says.</td></tr>
+<tr><td><code>fixed_array</code></td><td><code>size</code> values in place; if it has a <code>length</code>, that field says how many are used.</td></tr>
+<tr><td><code>length</code></td><td>How many values the arrays that name it hold. A wrapper works it out.</td></tr>
+<tr><td><code>out</code></td><td>A pointer the function writes the value to.</td></tr>
+<tr><td><code>out_array</code>, <code>out_length</code></td><td>Pointers the function writes an array the library keeps, and its length, to.</td></tr>
+</tbody>
+</table>
+</div>
+<p>A function, with its <code>docs</code> and two of its parameters left out here:</p>
+<pre><code class="language-json">{
+  "name": "qrace_control_operation_gate",
+  "is_long": false,
+  "returns": "status",
+  "parameters": [
+    { "name": "gate", "type": "u32", "pass": "value" },
+    { "name": "qubits", "type": "text", "pass": { "array": { "length": "qubit_count" } } },
+    { "name": "qubit_count", "type": "usize", "pass": "length" },
+    { "name": "operation", "type": { "handle": "QraceControlOperation" }, "pass": "out" }
+  ]
+}
+</code></pre>
+<h2 id="what-it-writes-for-a-language"><a class="header" href="#what-it-writes-for-a-language">What it writes for a language</a></h2>
+<p>A language’s low layer is the whole C ABI in that language and nothing more: a function for each
+function, a record for each struct, an enum for each enum, a class for each handle. It is what a
+wrapper written by hand is built on, not what a user of the language is meant to call. It goes to
+<code>bindings/&lt;language&gt;/generated/&lt;name&gt;</code>, a folder kept for generated files, each starting with the
+<code>header</code> and a line that says it is generated.</p>
+<p>Every language keeps the same rules:</p>
+<ul>
+<li><strong>A function</strong> takes what the caller gives and returns what the function writes. Lengths are
+worked out from the arrays, so they are no parameters, and arrays that share a length must be
+as long as each other, or empty. A function with several results returns them in one record.</li>
+<li><strong>A handle</strong> is an object that frees itself in the language’s own way when nobody holds it, and can be closed early,
+in Swift by letting go of the last reference to it. Closing twice is safe, and using a closed one is the language’s
+error, not a crash. A handle in use by a call is not freed under it, and is used by one call at a time: the library
+changes some through a pointer it takes for the only one. A call on another thread waits its turn, and one that
+takes several handles waits for them in an order that is the same for every call, not the one it is given them in,
+so two calls never each hold what the other waits for. In JavaScript, where the one thread must not wait, a call on
+a handle in use is refused. In C++ a handle is not to be used by two threads at once, as nothing of its standard
+library is: the program sees to that. In Swift the compiler sees to it, as a handle is not <code>Sendable</code>; a wrapper may
+share those that the C ABI says several threads may read. R makes one call at a time. In Dart, where the one thread
+must not wait either, a call that may take long takes its turn on all its handles at once, and any other is refused
+while one is not done. In no language do the calls on a handle that the C ABI says several threads may read wait for
+each other, or are they refused.</li>
+<li><strong>A failure</strong> is the language’s exception, or in Go the <code>error</code> that a function returns, with the message, the status
+as its kind, and the line, column and detail if the ABI has them. They are read on the thread that made the call,
+right after it, since the library keeps them by thread.</li>
+<li><strong>A struct</strong> is copied, both ways. What the library keeps and points to is copied out before
+the function returns, so nothing the caller holds points into the library.</li>
+<li><strong>Text</strong> is UTF-8 in the library and the language’s own string outside; text the library gives
+away is freed once read.</li>
+<li><strong>The version</strong> of the library the layer was generated from is a constant. That of the library that is
+loaded is a function of the C ABI, as <code>qrace_control_get_version</code>, which a layer has as any other: it compares
+the two nowhere.</li>
+<li><strong>An enum</strong> is given to the library only as a value it has. Where the language lets a caller
+make another, as a cast does in C#, C++ and Go and a number in JavaScript, the layer refuses it: Rust may do
+anything with an enum whose value it does not know.</li>
+<li><strong>A function that may take long</strong>, as <code>bindings.toml</code> says, does not hold up a language that
+has one thread for everything: in JavaScript it returns a promise and runs on another thread, and
+in Dart a <code>Future</code>, and runs in another isolate.</li>
+</ul>
+<p>Names follow the language: <code>qrace_control_qasm_parse</code> is <code>QraceControlApi.QasmParse</code> in C#, <code>QraceControlApi.qasmParse</code> in Java, <code>qasmParse</code> in
+JavaScript, Dart and Swift, <code>qasm_parse</code> in C++, Python and Ruby, <code>QasmParse</code> in Go, and <code>qrace_control_qasm_parse</code> in R;
+<code>QRACE_CONTROL_INVALID_INPUT</code> is <code>QraceControlStatus.InvalidInput</code> in C#, <code>StatusInvalidInput</code> in Go, <code>Status::invalid_input</code> in C++,
+<code>Status.invalidInput</code> in Dart and Swift, <code>"invalid_input"</code> in R, <code>:invalid_input</code> in Ruby and <code>QraceControlStatus.INVALID_INPUT</code>
+in the others. The variants of an enum lose the words they all start with. A name that the language keeps for itself, or
+that the layer has for something of its own, has a <code>_</code> after it: <code>abc_new</code> is <code>new_</code> in Java, JavaScript and C++. A
+parameter in C# has C#’s own mark instead, <code>@operator</code>.</p>
+<h3 id="c"><a class="header" href="#c">C++</a></h3>
+<p>For C++17 or later, all of it headers over the header of the C ABI. The namespace is <code>&lt;name&gt;::generated</code>, and
+stands for the prefix of the types: <code>QraceControlSchedule</code> is <code>qrace_control::generated::Schedule</code>. <code>api.hpp</code> has the functions
+and includes the rest: <code>enums.hpp</code> an <code>enum class</code> for each enum, <code>structs.hpp</code> a struct for each struct, and
+<code>handles.hpp</code> a <code>std::unique_ptr</code> for each handle, which frees it with the function the ABI has for that. A text or
+a value that may be left out is a <code>std::optional</code>. A failure is thrown as <code>Error</code>, or
+<a href="#the-error-of-a-wrapper">the error of the wrapper</a>, and a value the library must not be given as
+<code>std::invalid_argument</code>.</p>
+<pre><code class="language-cpp">using namespace qrace_control::generated;
+
+const Schedule schedule = convert_to_schedule(program, nullptr);
+try {
+    qasm_parse("qubit q;\n\n  ¤");
+} catch (const qrace::control::Error&amp; error) {
+    std::cout &lt;&lt; error.line() &lt;&lt; ":" &lt;&lt; error.column() &lt;&lt; ": " &lt;&lt; error.what() &lt;&lt; "\n";
+}
+</code></pre>
+<h3 id="c-1"><a class="header" href="#c-1">C#</a></h3>
+<p>For .NET 8 or later, with no package but the runtime’s own. <code>Native.cs</code> declares the functions for
+P/Invoke and the structs as C lays them out; over them, <code>Structs.cs</code> has a record for each struct,
+<code>Handles.cs</code> a <code>SafeHandle</code> for each handle, <code>Enums.cs</code> the enums, and <code>&lt;Prefix&gt;Api.cs</code> a static
+class of the functions, which throw <code>&lt;Prefix&gt;Exception</code>, or
+<a href="#the-error-of-a-wrapper">the error of the wrapper</a>. A handle is closed with <code>Dispose</code>, so <code>using</code>
+closes it. The layer needs <code>AllowUnsafeBlocks</code>, and the library where the system looks for one.</p>
+<pre><code class="language-csharp">using var schedule = QraceControlApi.ConvertToSchedule(program, null);
+try
+{
+    QraceControlApi.QasmParse("qubit q;\n\n  ¤");
+}
+catch (ControlException error)
+{
+    Console.WriteLine($"{error.Kind} at {error.Line}:{error.Column}: {error.Message}");
+}
+</code></pre>
+<p>Its test is <code>LayerTests.cs</code> among those of <a href="csharp.html">the package</a>, run in the
+<a href="../../contributing/control.html#checks">toolchain image</a>:</p>
+<pre><code class="language-sh">../tools/toolchains/image.sh run csharp bindings/csharp/scripts/check.sh
+</code></pre>
+<h3 id="java"><a class="header" href="#java">Java</a></h3>
+<p>For Java 22 or later, through its foreign function and memory API, with no library but Java’s
+own. The package is <code>&lt;name&gt;.generated</code>, in the folders of that name, with a <code>.</code> for each <code>_</code>:
+<code>abc.twin.generated</code> for <code>abc_twin</code>. <code>Native</code> holds the library and a method for each function as C
+declares it; over it there is a record for each struct, which reads and writes itself at the
+offsets C has its fields at, an enum for each enum, a class for each handle, and <code>&lt;Prefix&gt;Api</code>
+with a static method for each function, which throw <code>&lt;Prefix&gt;Exception</code>, or
+<a href="#the-error-of-a-wrapper">the error of the wrapper</a>. A handle is <code>AutoCloseable</code>, so <code>try</code> closes it,
+and a <code>Cleaner</code> frees one nobody closed.</p>
+<p>A layer that is <a href="#what-bindingstoml-states"><code>internal</code></a> is one file: <code>&lt;Name&gt;Layer</code>, a class that is not <code>public</code>, in the
+package of the class a failure is thrown as, with every other class nested in it, as <code>QraceControlLayer.QraceControlApi</code>. Java
+keeps a class from a program only so, where the wrapper is not used as a module, and nested, the classes that two
+layers of one wrapper both have, as <code>Native</code>, do not meet.</p>
+<p>Java has no unsigned numbers, so a <code>uint8_t</code> or <code>uint16_t</code> is an <code>int</code> and a <code>uint32_t</code> a <code>long</code>,
+and a value that does not fit is refused; a <code>uint64_t</code> or <code>size_t</code> is a <code>long</code>. A record holds its
+arrays as arrays, so two records with equal arrays are not <code>equals</code>.</p>
+<pre><code class="language-java">try (QraceControlSchedule schedule = QraceControlApi.convertToSchedule(program, null)) {
+    QraceControlApi.qasmParse("qubit q;\n\n  ¤");
+} catch (ControlException error) {
+    System.out.println(error.getKind() + " at " + error.getLine() + ":" + error.getColumn());
+}
+</code></pre>
+<p>The library is the one of its name that the system finds, or the file the system property
+<code>&lt;name&gt;.library</code> names: <code>-Dqrace.control.library=/opt/lib/libqrace_control_ffi.so</code>. Java asks that
+native access be allowed, with <code>--enable-native-access</code>. Its test is <code>LayerTests.java</code>, in the package of the wrapper, among those of
+<a href="java.html">the package</a>, which compile the layer with every warning an error:</p>
+<pre><code class="language-sh">../tools/toolchains/image.sh run java bindings/java/scripts/check.sh
+</code></pre>
+<h3 id="javascript-and-typescript"><a class="header" href="#javascript-and-typescript">JavaScript and TypeScript</a></h3>
+<p>For Node, and for Bun and Deno, which load a Node-API addon as Node does. JavaScript cannot call C by itself, so the
+layer is three things:</p>
+<ul>
+<li><strong><code>addon/</code></strong>, a crate in Rust that links the library and is built into the addon, with
+<a href="https://napi.rs">napi-rs</a>. It declares the functions as C has them, and has a function for each
+that takes JavaScript’s values, copies them to where C reads them, and calls. It is a member of
+the workspace, which states the versions of <code>napi</code>, <code>napi-derive</code> and <code>napi-build</code> and the path
+of the C ABI’s crate, so the manifest that is generated names no version and no path.</li>
+<li><strong><code>index.js</code></strong>, which loads the addon and gives it the shape JavaScript expects: a class for
+each handle, <code>&lt;Prefix&gt;Error</code> thrown with its <code>kind</code>, <code>line</code>, <code>column</code> and <code>detail</code>, the enums
+as frozen objects.</li>
+<li><strong><code>index.d.ts</code></strong>, which says the same to TypeScript, with the docs of the ABI.</li>
+</ul>
+<p>A function that may take long is <code>async</code>: it runs on a thread of its own, where its failure
+is read too, and the event loop goes on. As many run at once as there are processors, and no fewer than four; the
+rest wait in the order they were made, and none of them holds a thread of Node’s pool. A handle is closed with
+<code>close</code>, or by <code>using</code>; it is used by one call at a time unless several may read it, so a call on the event loop is
+refused a handle that a long call is still using, and a long call waits its turn for it, and is refused it if it was
+closed meanwhile. A handle that is closed or collected is freed on a thread that does nothing else, before any long
+call made after it runs, and before JavaScript ends. The bytes a handle holds, if <code>bindings.toml</code> names the function
+that says how many, are counted by the collector from when the handle is made until it is closed or collected. A
+<code>uint64_t</code> or <code>int64_t</code> is a <code>bigint</code>, every other number a <code>number</code>, refused where C takes a
+whole number and it is not one in the range of the type. An array of <code>double</code>s that a function
+gives is a <code>Float64Array</code>, which holds millions of them without filling Node’s heap and is freed as any other value. In an object,
+a text or a value that may be left out is a field that may be left out, not <code>null</code>. A value no enum
+has is refused, as the library must not be given one.</p>
+<pre><code class="language-ts">import { qasmParse, QraceControlError, QraceControlStatus } from './generated/qrace_control/index.js';
+
+try {
+  await qasmParse('qubit q;\n\n  ¤');
+} catch (error) {
+  if (error instanceof QraceControlError &amp;&amp; error.kind === QraceControlStatus.INVALID_INPUT) {
+    console.log(`${error.line}:${error.column}: ${error.message}`);
+  }
+}
+</code></pre>
+<p>The addon is the file the environment variable <code>&lt;NAME&gt;_ADDON</code> names, <code>QRACE_CONTROL_ADDON</code>, or else
+<code>&lt;name&gt;.node</code> beside <code>index.js</code>, where <a href="javascript.html">the package</a> puts it. Its test is
+<code>bindings/javascript/tests/layer.test.mts</code>, which runs with those of the package, once <code>npm ci</code> and
+<code>npm run build</code> have:</p>
+<pre><code class="language-sh">npm test
+</code></pre>
+<p>The Rust of the addon is not laid out by rustfmt, which would make it differ from what the
+generator writes; clippy checks it as it checks every crate.</p>
+<h3 id="swift"><a class="header" href="#swift">Swift</a></h3>
+<p>For Swift 6, compiled into the module of the wrapper over it: nothing of it is <code>public</code>, so a user of the wrapper does
+not see it. All of it is in an enum named after the ABI, <code>QraceControlLayer</code>, which stands for the prefix of the types:
+<code>QraceControlSchedule</code> is <code>QraceControlLayer.Schedule</code>. It imports the C header as a module, <code>CQraceControl</code>, which the wrapper’s
+package declares. A handle is a class that frees it when the last reference to it goes. A text or a value that may be
+left out is an optional, several results are a tuple, and a failure is thrown as <code>Failure</code>, or
+<a href="#the-error-of-a-wrapper">the error of the wrapper</a>.</p>
+<pre><code class="language-swift">let schedule = try QraceControlLayer.convertToSchedule(qasm: program, options: nil)
+do {
+    _ = try QraceControlLayer.qasmParse(qasm: "qubit q;\n\n  ¤")
+} catch let error as ControlError {
+    print("\(error.line):\(error.column): \(error.message)")
+}
+</code></pre>
+<h3 id="r"><a class="header" href="#r">R</a></h3>
+<p>For R 4, two files: <code>&lt;name&gt;_layer.R</code>, a function for each of the C ABI, under its C name; and <code>&lt;name&gt;_layer.c</code>, which
+R’s functions call and which links the library. The wrapper’s package builds both, and gives R the table of functions
+that the C file ends with, <code>&lt;name&gt;_functions</code>. A handle is an external pointer that R frees once nothing holds it, and
+its <code>_free</code> function frees early. A struct is a named list, for which there is a function named as the struct; an enum
+is a text, as <code>"json"</code>; several results are a named list. A number is a double, and one past 2<sup>53</sup>, which a
+double may not hold, is refused. <code>NULL</code> leaves out what may be left out.</p>
+<pre><code class="language-r">schedule &lt;- qrace_control_convert_to_schedule(program, NULL)
+tryCatch(qrace_control_qasm_parse("qubit q;\n\n  \u00a4"), control_error = function(error) {
+  cat(error$line, error$column, conditionMessage(error))
+})
+</code></pre>
+<h3 id="dart"><a class="header" href="#dart">Dart</a></h3>
+<p>For Dart 3.8 or later, over <code>dart:ffi</code> and with no other package: <code>api.dart</code>, a function for each of the C ABI, and
+beside it the enums, structs and handles, which it exports. It stands under <code>lib/src/generated/&lt;name&gt;</code> of the wrapper’s
+package, in whose <code>lib/src/library.dart</code> there must be a function <code>openLibrary(String name)</code> that finds the shared
+library and gives its <code>DynamicLibrary</code>: each isolate asks for it. A handle is freed by a <code>NativeFinalizer</code>, or by
+<code>close()</code>, once the calls that use it are done. It cannot be sent to another isolate. Several results are a record, and
+a value that does not fit in C is a <code>RangeError</code>. A <code>uint64_t</code> is the <code>int</code> of the same 64 bits.</p>
+<pre><code class="language-dart">final schedule = await layer.convertToSchedule(program, null);
+try {
+  await layer.qasmParse('qubit q;\n\n  ¤');
+} on ControlException catch (error) {
+  print('${error.line}:${error.column}: ${error.message}');
+}
+</code></pre>
+<h3 id="ruby"><a class="header" href="#ruby">Ruby</a></h3>
+<p>For Ruby 3.2 or later, over <code>fiddle</code>, which comes with it: <code>api.rb</code>, a module <code>&lt;Name&gt;Layer</code> with a function for each
+of the C ABI, and beside it the enums, structs and handles. The wrapper sets the constant <code>LIBRARY_PATH</code> of the module
+to the path of the shared library before it requires <code>api.rb</code>. An enum is a hash of its symbols, a struct is a
+<code>Struct</code> with keywords, and several results are a hash. A handle is freed by a finalizer, or by <code>close</code>, and a call on
+a closed one is an <code>IOError</code>. Other threads run during a call, and what interrupts one, as <code>Timeout</code> does, waits until
+it is done. <code>fiddle</code> passes no struct by value: one of one or two <code>double</code>s is passed as those, and the generator
+refuses any other.</p>
+<pre><code class="language-ruby">schedule = QraceControlLayer.convert_to_schedule(program, nil)
+begin
+  QraceControlLayer.qasm_parse("qubit q;\n\n  ¤")
+rescue Qrace::Control::Error =&gt; e
+  puts "#{e.line}:#{e.column}: #{e.message}"
+end
+</code></pre>
+<h3 id="python"><a class="header" href="#python">Python</a></h3>
+<p>For Python 3.10 or later, over <code>ctypes</code>, which comes with it: <code>api.py</code>, a function for each of the C ABI, and beside
+it the enums, structs and handles, which it offers too. It is a package that stands in the package of the wrapper,
+whose module <code>_library</code> must have a function <code>open_library(name: str)</code> that finds the shared library and gives its
+<code>ctypes.CDLL</code>. All of it has type hints, which <code>mypy --strict</code> accepts. A struct is a dataclass, an enum an
+<code>enum.Enum</code>, several results are a named tuple, and the <code>double</code>s of an array that a function gives are an
+<code>array.array</code>, which has no object for each. A handle is freed once nothing holds it, or by <code>close()</code> or the end of a
+<code>with</code>; one that a call still uses is freed after that call, and one alive at the end of Python is left to the system.
+A process that is forked frees only what it makes itself, and is not to use a handle that another thread was using at
+the fork. A call on a closed one is a <code>ValueError</code>, and a number that does not fit in C an <code>OverflowError</code>. Other
+threads run during a call, and an interrupt from the keyboard waits until it is done. qrace-control’s own package for
+Python is written by hand, so the layer is only written for other libraries.</p>
+<pre><code class="language-python">schedule = api.convert_to_schedule(program, None)
+try:
+    api.qasm_parse("qubit q;\n\n  ¤")
+except ControlError as error:
+    print(f"{error.line}:{error.column}: {error}")
+</code></pre>
+<h3 id="go"><a class="header" href="#go">Go</a></h3>
+<p>For Go 1.24 or later, with cgo and no other module: a package <code>layer</code>, with a function for each of the C ABI, which
+returns its results and an <code>error</code>. A handle is freed by <code>Close</code>, or once nothing refers to it. <code>Close</code> does not wait for
+a call that uses the handle: that call frees it at its end, and any other is refused it. A text or a value that may be
+left out is a pointer, a <code>size_t</code> is an <code>int</code> that is refused below 0, and each value of an enum starts with the enum’s
+name. Other goroutines run during a call.</p>
+<p>The layer finds the C header, <code>&lt;name&gt;.h</code>, in the folder <code>native</code> beside the folder that has <code>generated/&lt;name&gt;</code>. It does
+not say where the library is: a package of the wrapper does, with <code>#cgo LDFLAGS</code>, which Go collects from every package
+of a program. So the wrapper has to import that package too.</p>
+<pre><code class="language-go">schedule, err := layer.ConvertToSchedule(&amp;program, nil)
+if err != nil {
+	log.Fatal(err)
+}
+defer schedule.Close()
+</code></pre>
+<p>qrace-control has no layer of Go checked in, as <a href="go.html">its wrapper</a> is written by hand over the C header.</p>
+<h3 id="what-a-layer-does-not-do-yet"><a class="header" href="#what-a-layer-does-not-do-yet">What a layer does not do yet</a></h3>
+<p>Go takes a parameter of an enum only where the C header declares it as <code>enum Name</code>, as cbindgen does, and not by the
+name of a <code>typedef</code>, as those of <code>QraceControlFormat</code> are. So it cannot write a layer of Go for qrace-control.</p>
+<p>A parameter that is an enum’s value passed as a <code>uint32_t</code>, as the strategy of <code>qrace_control_operation_loop</code>,
+stays a number: the source does not say which enum it is. <code>abi.json</code> can say a handle among
+several results, which no ABI has, and which is refused when Dart is written.</p>
+<h2 id="adding-a-language"><a class="header" href="#adding-a-language">Adding a language</a></h2>
+<p>A language is a folder in <code>crates/tools/bindgen/src/languages</code>, with one function that takes the
+<code>Abi</code> and returns the files:</p>
+<ol>
+<li>Add the folder, with <code>pub fn generate(abi: &amp;Abi) -&gt; Result&lt;Vec&lt;GeneratedFile&gt;&gt;</code> in its
+<code>mod.rs</code>. <code>names.rs</code> has the words of a name in each case, <code>plan.rs</code> what a function takes and
+returns, <code>code.rs</code> the indenting of what is written, <code>layout.rs</code> where C puts the fields of a
+struct. What the language’s runtime needs and no
+ABI changes, such as the base class of handles, is a file of that language beside the Rust,
+included as text.</li>
+<li>Add the language to <code>Language</code> and <code>LANGUAGES</code> in <code>languages/mod.rs</code>, with the name of its
+folder under <code>bindings/</code>. A language that needs a crate of its own, as JavaScript does, adds
+its generated folder to the members of the workspace.</li>
+<li>Test what it writes on the small ABI of <code>languages/tests.rs</code>.</li>
+<li>Write <code>bindings/&lt;language&gt;/tests</code> by hand: it loads the built library and reads the version, a
+syntax error with its line and column, and a handle that it closes. Run it in the toolchain
+image, and add the commands to this page and to CONTRIBUTING’s checks.</li>
+</ol>
+<h2 id="keeping-it-up-to-date"><a class="header" href="#keeping-it-up-to-date">Keeping it up to date</a></h2>
+<p>The <code>abi.json</code> of each C ABI and what each language is given from it are checked in, and
+<code>cargo test</code> fails if one is not what the generator writes from the source now, or if a generated
+folder holds a file the generator wrote once and no longer writes. Such a file is removed when
+the folder is written again. A file without the line that says it is generated in the
+comment at its top is not the generator’s: it is left where it is, and <code>generate</code> names it.
+After changing a C ABI, write them again:</p>
+<pre><code class="language-sh">QRACE_CONTROL_UPDATE_BINDINGS=1 cargo test -p qrace-control-bindgen --test generated
+</code></pre>
+<p><code>qrace-control-bindgen abi &lt;crate&gt; --prefix &lt;prefix&gt; --check</code> and
+<code>qrace-control-bindgen generate &lt;abi.json&gt; --language &lt;language&gt; --output &lt;folder&gt; --check</code> do the
+same checks for one crate and one language, for a library outside this repository.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../../control/reference/c-abi.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="../../tuner/design.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../../control/reference/c-abi.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="../../tuner/design.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../../elasticlunr-ef4e11c1.min.js"></script>
+        <script src="../../mark-09e88c2c.min.js"></script>
+        <script src="../../searcher-09f2665d.js"></script>
+
+        <script src="../../clipboard-1626706a.min.js"></script>
+        <script src="../../highlight-abc7f01d.js"></script>
+        <script src="../../book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../../theme/languages-442920c5.js"></script>
+        <script src="../../theme/versions-82848103.js"></script>
+
+
+
+    </div>
+    </body>
+</html>
