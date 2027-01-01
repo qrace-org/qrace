@@ -50,8 +50,16 @@ impl Session {
         let (run, device_file) = self.measure_node(node, elements)?;
         let mut state = self.state.clone();
         store(&mut state, node, &run);
+        let parked = self.get_newly_parked(node, &run, &state);
+        self.check_parking_currents(node, &parked)?;
+        for (coupler, _) in &parked {
+            self.set_parked(&mut state, node, coupler)?;
+        }
+        // Written before the ramp, which may be stopped: a session that starts from it parks the couplers as it
+        // opens, and calibrates their qubits again there.
         self.write_run(node, &run, &device_file, &state)?;
-        self.park_and_keep(node, &run, state)?;
+        self.ramp_to_parking(&parked)?;
+        self.state = state;
         Ok(run)
     }
 
@@ -91,23 +99,6 @@ impl Session {
         Ok((run, measured.device_file))
     }
 
-    /// Keeps `state` as the session's, each coupler whose parking current the run found parked at it, as
-    /// `open` parks it.
-    fn park_and_keep(
-        &mut self,
-        node: &'static Node,
-        run: &NodeRun,
-        state: DeviceState,
-    ) -> Result<(), Error> {
-        let parked = self.get_newly_parked(node, run, &state);
-        self.ramp_to_parking(node, &parked)?;
-        self.state = state;
-        for (coupler, _) in parked {
-            self.set_parked(node, &coupler)?;
-        }
-        Ok(())
-    }
-
     /// The couplers whose parking current the run found to be a new one, each with that current.
     fn get_newly_parked(
         &self,
@@ -133,10 +124,8 @@ impl Session {
         parked
     }
 
-    /// Ramps each coupler to its new parking current. A coupler is ramped before the state says it is there,
-    /// and never beyond its DAC's max_current, whichever node stored the current: all are checked first.
-    fn ramp_to_parking(&mut self, node: &Node, parked: &[(String, f64)]) -> Result<(), Error> {
-        self.check_parking_currents(node, parked)?;
+    /// Ramps each coupler to its new parking current.
+    fn ramp_to_parking(&mut self, parked: &[(String, f64)]) -> Result<(), Error> {
         for (coupler, current) in parked {
             let dac = self.get_dac(coupler)?;
             self.get_rack()?
@@ -145,7 +134,7 @@ impl Session {
         Ok(())
     }
 
-    /// That each coupler's new parking current is one its DAC may set.
+    /// That each coupler's new parking current is one its DAC may set, whichever node stored it.
     fn check_parking_currents(&self, node: &Node, parked: &[(String, f64)]) -> Result<(), Error> {
         for (coupler, current) in parked {
             let dac = self.get_dac(coupler)?;

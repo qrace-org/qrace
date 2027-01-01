@@ -15,7 +15,7 @@
 use std::collections::BTreeSet;
 
 use crate::nodes::{Element, Node};
-use crate::state::Status;
+use crate::state::{DeviceState, Status};
 use crate::{Error, ErrorKind};
 
 use super::stop::{Tuning, lock};
@@ -102,16 +102,21 @@ impl Session {
         runs
     }
 
-    /// Marks what `node` parking `coupler` elsewhere leaves to be calibrated again: its qubits, and the
-    /// parked nodes of each coupler on them.
-    pub(super) fn set_parked(&mut self, node: &'static Node, coupler: &str) -> Result<(), Error> {
+    /// Marks in `state` what `node` parking `coupler` elsewhere leaves to be calibrated again: its qubits, and
+    /// the parked nodes of each coupler on them.
+    pub(super) fn set_parked(
+        &self,
+        state: &mut DeviceState,
+        node: &'static Node,
+        coupler: &str,
+    ) -> Result<(), Error> {
         let qubits = self.get_roles(coupler)?;
         let couplers = self.get_couplers_of(&qubits)?;
         for qubit in &qubits {
-            self.set_not_calibrated(qubit, Stale::QubitNodes);
+            self.set_not_calibrated(state, qubit, Stale::QubitNodes);
         }
         for other in &couplers {
-            self.set_not_calibrated(other, Stale::ParkedNodesBut(node.name));
+            self.set_not_calibrated(state, other, Stale::ParkedNodesBut(node.name));
         }
         Ok(())
     }
@@ -364,9 +369,9 @@ impl Session {
         Ok(couplers)
     }
 
-    /// Marks `element` not calibrated for each node it was run for whose status is `stale`.
-    fn set_not_calibrated(&mut self, element: &str, stale: Stale) {
-        let Some(statuses) = self.state.cs.get_mut(element) else {
+    /// Marks `element` in `state` not calibrated for each node it was run for whose status is `stale`.
+    fn set_not_calibrated(&self, state: &mut DeviceState, element: &str, stale: Stale) {
+        let Some(statuses) = state.cs.get_mut(element) else {
             return;
         };
         for (name, status) in statuses.iter_mut() {

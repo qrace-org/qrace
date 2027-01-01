@@ -17,6 +17,9 @@ use std::f64::consts::PI;
 use std::time::Duration;
 
 use qrace_control::spirack::{ModuleType, SpiRack};
+use qrace_tuner::fit::Fit;
+use qrace_tuner::nodes::coupler_dc_spectroscopy::NODE as COUPLER_DC_SPECTROSCOPY;
+use qrace_tuner::nodes::{Graph, Node};
 use qrace_tuner::{DeviceState, ErrorKind, Session, SessionConfig, Status};
 use serde_json::Value;
 use utils::{TestChip, start_chip};
@@ -277,6 +280,52 @@ fn a_stop_ends_a_coupler_sweep_and_puts_the_current_back() {
     assert_eq!(error.kind, ErrorKind::Stopped, "{error}");
     drop(session);
     assert_eq!(get_current(&chip, 4, 1), 0.0);
+}
+
+/// A node that measures nothing, and parks its coupler at 50 µA.
+const PARK: Node = Node {
+    name: "park",
+    depends_on: &[],
+    needs: &[],
+    keeps_fields: &[],
+    settings: &[],
+    analyse: |_, _| {
+        let current = Fit {
+            value: 50e-6,
+            error: None,
+        };
+        Ok([("current".to_string(), current)].into())
+    },
+    stored: &[("current", "parking_current")],
+    ..COUPLER_DC_SPECTROSCOPY
+};
+
+/// A tune stopped while it ramps to a new park is gone on from: its results say that the qubits are to be
+/// calibrated again there.
+#[test]
+fn the_results_of_a_node_that_parks_say_its_qubits_are_not_calibrated() {
+    let chip = start_chip("two_transmons");
+    let folder = tempfile::tempdir().unwrap();
+    let mut config = get_session_config(&chip, &["q06", "q07"], &["q06_q07"]);
+    config.output = Some(folder.path().to_path_buf());
+    let mut calibrated = DeviceState::default();
+    let statuses = [("resonator_spectroscopy".to_string(), Status::Calibrated)];
+    calibrated.cs.insert("q06".into(), statuses.into());
+    config.start = Some(calibrated);
+    let mut graph = Graph::default();
+    graph.add_node(&PARK).unwrap();
+    let mut session = Session::open_with(config, graph).unwrap();
+
+    session.run_node("park").unwrap();
+
+    let results = DeviceState::read(&folder.path().join("results.json")).unwrap();
+    assert_eq!(&results, session.get_state());
+    assert_eq!(results.couplers["q06_q07"]["parking_current"], 50e-6);
+    assert_eq!(results.cs["q06_q07"]["park"], Status::Calibrated);
+    assert_eq!(
+        results.cs["q06"]["resonator_spectroscopy"],
+        Status::NotCalibrated
+    );
 }
 
 /// What a session refuses of couplers before anything runs.

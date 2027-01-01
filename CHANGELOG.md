@@ -16,6 +16,11 @@ and versions are `{year}.{month}.{patch}`. An entry starts with the component it
 - **qrace-tuner** in Rust: `SpiConfig` and `SpiDac` are those of `qrace_control::spirack`, read by `parse_spi_config` and
   `read_spi_config`. The other languages read them as before.
 
+### Fixed
+
+- **qrace-tuner** writes into `results.json` at once that the qubits of a coupler parked elsewhere are to be calibrated again.
+  A session that went on from a tune stopped right then took them as calibrated.
+
 ## [2027.1.2] - 2027-01-01
 
 2027.1.1 was tagged and not published. This version has its changes.
