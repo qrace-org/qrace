@@ -71,6 +71,12 @@ for bundle in "$folder"/*-"$version".artifactbundle.zip; do
     cp "$bundle" "$work_dir/cache/artifacts/$(printf '%s' "$address" | tr -c 'A-Za-z0-9' _)"
 done
 
+echo "The repository's own tests:"
+for command in "test" "build --package-path Examples"; do
+    # shellcheck disable=SC2086
+    (cd "$work_dir/clone" && swift $command --quiet --cache-path "$work_dir/cache" --security-path "$work_dir/security")
+done
+
 # The manifest is the one that the documentation shows.
 awk '/^\/\/ swift-tools-version/ { is_code = 1 } /^```$/ { is_code = 0 } is_code' "$root_dir/docs/src/installing.md" \
     > "$program_dir/Package.swift"

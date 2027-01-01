@@ -18,9 +18,20 @@ import tarfile
 
 import pytest
 
-from publish_to_repository import BUNDLES, GO, SWIFT, main
+from publish_to_repository import BUNDLES, main
+from repositories import GO, SWIFT
 
-WHOLE = ["go.mod", ".github/workflows/release.yml", *GO.libraries]
+DOCUMENTS = [
+    "README.md",
+    "AGENTS.md",
+    "CHANGELOG.md",
+    "CONTRIBUTING.md",
+    "CREDITS.md",
+    "LICENSE",
+    "NOTICE",
+    "docs/control.md",
+]
+WHOLE = ["go.mod", ".github/workflows/release.yml", "examples/bell/main.go", *DOCUMENTS, *GO.libraries]
 
 
 @pytest.fixture(autouse=True)
@@ -186,7 +197,7 @@ def _pack_swift(folder, version, old="", new=""):
     (folder / "Package.swift").write_text("\n".join(lines).replace(old or "\0", new))
     archive = folder / f"qrace-swift-{version}.tar.gz"
     with tarfile.open(archive, "w:gz") as packed:
-        for name in ("Package.swift", *(f"{part}/Code.swift" for part in SWIFT.folders)):
+        for name in ("Package.swift", *SWIFT.content):
             packed.add(folder / "Package.swift", f"qrace-swift/{name}")
     return str(archive)
 

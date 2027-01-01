@@ -118,7 +118,14 @@ and the workflow `release.yml`: it then takes packages from that workflow, and t
 npm has no job yet.
 
 Go and Swift fetch a package from a repository with nothing else in it: [qrace-go](https://github.com/qrace-org/qrace-go) and
-[qrace-swift](https://github.com/qrace-org/qrace-swift). A release makes what they hold, so change it here and never there.
+[qrace-swift](https://github.com/qrace-org/qrace-swift). A release makes all that they hold, so change it here and never there:
+
+- the packages are those of each component's `bindings`,
+- the README, the CONTRIBUTING page, the tests and the CI are in `tools/release/<language>/repository`,
+- the pages in `docs`, the examples and the changelog are made from those here. An entry of the changelog that is about other
+  languages, by the words it starts with, is left out.
+
+To see what they will hold, run `uv run --project tools tools/release/write_repository.py go|swift <empty folder>`.
 After a release or a candidate, download its files into one folder, and put the two archives into clones:
 
 ```bash
@@ -131,7 +138,7 @@ Look at it first: once a tag is pushed it can never be moved, as Go's
 servers and the computers of Swift's users keep what they were given.
 
 Pushed to GitHub, the tag starts the repository's own workflow, `release.yml`. It fetches the package by its public address on
-Linux and macOS, runs a program with it, and then makes the release's page. If it fails, the package is out all the same:
+Linux and macOS, runs a program with it, and then makes the release's page. `tests.yml` runs the repository's tests. If one fails, the package is out all the same:
 mend it with a new version.
 
 - **Go's tag** of 2027.1.3 is `v0.2701.3`: from 2 on, Go wants the first number of a version in every import, and

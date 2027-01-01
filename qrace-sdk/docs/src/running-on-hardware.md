@@ -400,7 +400,7 @@ counts <- get_counts_of_shots(fitted, measured)
 cat(paste0(names(counts), ": ", counts, "\n"), sep = "")
 ```
 
-And in Go, where [qrace-control][qrace-control-go] is in the same module:
+In Go, where [qrace-control][qrace-control-go] is in the same module:
 
 ```go
 package main

@@ -32,12 +32,15 @@ import (
 	"github.com/qrace-org/qrace-go/tuner"
 )
 
-const cluster = "cluster0"
+const (
+	cluster     = "cluster0"
+	defaultChip = "../../crates/tuner/tests/chips/two_transmons"
+)
 
 // main tunes what the command line names, or the default.
 func main() {
 	arguments := append(os.Args[1:], "", "", "")
-	folder := orDefault(arguments[0], filepath.Join("..", "..", "crates", "tuner", "tests", "chips", "two_transmons"))
+	folder := orDefault(arguments[0], defaultChip)
 	qubit := orDefault(arguments[1], "q06")
 	target := orDefault(arguments[2], "ramsey_correction")
 	// Ctrl-C stops the tune.

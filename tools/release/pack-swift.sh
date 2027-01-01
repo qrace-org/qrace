@@ -28,10 +28,8 @@ version=$(sed -n 's/^version = "\(.*\)"/\1/p' "$root_dir/qrace-sdk/Cargo.toml" |
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
 package_dir="$work_dir/qrace-swift"
-mkdir -p "$package_dir/Sources" "$package_dir/.github/workflows"
+mkdir -p "$package_dir/Sources"
 
-# What stands in the templates for what is known only now.
-echo "s/@version@/$version/" > "$work_dir/values.sed"
 for component in sdk control tuner; do
     swift_dir="$root_dir/qrace-$component/bindings/swift"
     "$swift_dir"/scripts/build-librar*.sh
@@ -43,13 +41,13 @@ for component in sdk control tuner; do
         uv run --quiet --no-project --python 3.12 "$root_dir/tools/release/pack_bundle.py" "$bundle" "$file"
         # Swift leaves a folder where it is run.
         checksum=$(cd "$work_dir" && swift package compute-checksum "$file")
-        echo "s/@$name@/$checksum/" >> "$work_dir/values.sed"
+        echo "s/@$name@/$checksum/" >> "$work_dir/checksums.sed"
     done
 done
 
-for file in Package.swift README.md; do
-    sed -f "$work_dir/values.sed" "$root_dir/tools/release/swift/$file" > "$package_dir/$file"
-done
-sed "s/@version@/$version/" "$root_dir/tools/release/swift/release.yml" > "$package_dir/.github/workflows/release.yml"
+mv "$package_dir/Sources/Qrace" "$package_dir/Sources/QraceSDK"
+uv run --quiet --no-project --python 3.12 "$root_dir/tools/release/write_repository.py" swift "$package_dir"
+sed -f "$work_dir/checksums.sed" "$package_dir/Package.swift" > "$work_dir/Package.swift"
+mv "$work_dir/Package.swift" "$package_dir"
 cp "$root_dir/LICENSE" "$root_dir/NOTICE" "$package_dir"
 "$root_dir/qrace-sdk/bindings/scripts/pack-folder.sh" "$package_dir" "$folder/qrace-swift-$version.tar.gz"

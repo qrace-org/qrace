@@ -38,8 +38,9 @@ let package = Package(
         takeLibrary("CQraceControl", checksum: "@CQraceControl@"),
         takeLibrary("CQraceTuner", checksum: "@CQraceTuner@"),
         takeLibrary("CQraceTwin", checksum: "@CQraceTwin@"),
-        .target(name: "Qrace", dependencies: ["CQrace"], linkerSettings: linux + [security]),
+        .target(name: "Qrace", dependencies: ["CQrace"], path: "Sources/QraceSDK", linkerSettings: linux + [security]),
         .target(name: "QraceControl", dependencies: ["CQraceControl", "CQraceTwin"], linkerSettings: linux),
         .target(name: "QraceTuner", dependencies: ["CQraceTuner"], linkerSettings: linux),
+        .testTarget(name: "PackageTests", dependencies: ["Qrace", "QraceControl", "QraceTuner"]),
     ]
 )

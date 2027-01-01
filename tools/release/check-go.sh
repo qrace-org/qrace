@@ -35,6 +35,9 @@ uv run --quiet --no-project --python 3.12 "$root_dir/tools/release/publish_to_re
     ${QRACE_IS_PARTIAL:+--partial}
 git -C "$work_dir/clone" push --quiet --follow-tags origin HEAD
 
+echo "The repository's own tests:"
+(cd "$work_dir/clone" && GOFLAGS= GOWORK=off go vet ./... && GOFLAGS= GOWORK=off go test ./...)
+
 export GIT_CONFIG_COUNT=1
 export GIT_CONFIG_KEY_0="url.file://$work_dir/qrace-go.git.insteadOf"
 export GIT_CONFIG_VALUE_0=https://github.com/qrace-org/qrace-go

@@ -25,62 +25,12 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from collections.abc import Callable
-from dataclasses import dataclass
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from version import VERSION, make_go_version
-
-
-@dataclass(frozen=True)
-class Repository:
-    """What is special to the repository of a language.
-
-    Attributes:
-        name: Its name, which the archive and the folder in it have too.
-        manifest: A file at its root.
-        line: A line of that file which no other repository has there.
-        folders: What every release has.
-        libraries: The files that only a partial release may lack.
-        make_tag: Makes the tag of a version.
-    """
-
-    name: str
-    manifest: str
-    line: str
-    folders: tuple[str, ...]
-    libraries: tuple[str, ...]
-    make_tag: Callable[[str], str]
-
-
-GO = Repository(
-    name="qrace-go",
-    manifest="go.mod",
-    line="module github.com/qrace-org/qrace-go",
-    folders=(".github/workflows", "control", "sdk", "tuner"),
-    libraries=tuple(
-        f"{library}_{system}"
-        for library in (
-            "sdk/internal/native/libqrace_ffi",
-            "control/internal/native/control/libqrace_control_ffi",
-            "control/internal/native/twin/libqrace_twin_ffi",
-            "tuner/internal/native/libqrace_tuner_ffi",
-        )
-        for system in ("darwin_arm64.dylib", "linux_amd64.so", "linux_arm64.so")
-    ),
-    make_tag=make_go_version,
-)
-
-SWIFT = Repository(
-    name="qrace-swift",
-    manifest="Package.swift",
-    line='    name: "qrace-swift",',
-    folders=(".github/workflows", "Sources/Qrace", "Sources/QraceControl", "Sources/QraceTuner"),
-    libraries=(),
-    make_tag=lambda version: f"v{version}",
-)
+from repositories import GO, SWIFT, Repository
+from version import VERSION
 
 # The libraries that Package.swift names, each with its checksum.
 BUNDLES = {"CQrace", "CQraceControl", "CQraceTuner", "CQraceTwin"}
@@ -140,7 +90,7 @@ def check_clone(clone: str, repository: Repository) -> None:
 
 def check_content(folder: Path, repository: Repository, is_partial: bool) -> None:
     """Refuses an unpacked archive that lacks a part, or a library unless it is partial. Prints what is missing."""
-    parts = [name for name in repository.folders if not (folder / name).is_dir()]
+    parts = [name for name in repository.content if not (folder / name).exists()]
     if not (folder / repository.manifest).is_file():
         parts.append(repository.manifest)
     libraries = [name for name in repository.libraries if not (folder / name).is_file()]

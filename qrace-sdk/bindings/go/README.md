@@ -1,22 +1,9 @@
-# qrace for Go
+# qrace-sdk for Go
 
 Quantum circuits as OpenQASM 3 programs: built with Qiskit's names, drawn, simulated and fitted to a device in Go,
 with no Python.
 
-```shell
-go get github.com/qrace-org/qrace-go@v0.2701.3
-```
-
-Go writes qrace's versions in its own way: `v0`, then two digits for the year and two for the release in it, then the
-fix. So qrace 2027.1.3 is `v0.2701.3` there.
-
-The module has three packages, or groups of them:
-
-| Import | For |
-| --- | --- |
-| `github.com/qrace-org/qrace-go/sdk` | Circuits: this page and [its reference](https://qrace-org.github.io/qrace/latest/sdk/reference/go.html) |
-| `…/qrace-go/control/qblox` and those beside it | [Pulses, and a simulated chip](https://qrace-org.github.io/qrace/latest/control/reference/go.html) |
-| `…/qrace-go/tuner` | [Calibration](https://qrace-org.github.io/qrace/latest/tuner/reference/go.html) |
+> It is in the module of all components: `go get github.com/qrace-org/qrace-go@v0.2701.3`.
 
 ```go
 package main
@@ -52,8 +39,4 @@ func main() {
 }
 ```
 
-It needs Go 1.24 or later with cgo and a C compiler, on Linux with glibc 2.34 or later (x86_64 or arm64) or on macOS
-(arm64).
-
-The sources are in [qrace's repository](https://github.com/qrace-org/qrace), from which each release writes this module.
-Changes go there.
+[The reference](https://qrace-org.github.io/qrace/latest/sdk/reference/go.html) has the rest.

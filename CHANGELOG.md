@@ -5,6 +5,11 @@ and versions are `{year}.{month}.{patch}`. An entry starts with the component it
 
 ## [Unreleased]
 
+### Added
+
+- Go and Swift: [qrace-go](https://github.com/qrace-org/qrace-go) and [qrace-swift](https://github.com/qrace-org/qrace-swift) have
+  a changelog, the documentation, examples and tests of their own. Each was only the code and a README.
+
 ### Changed
 
 - Go: **qrace-sdk** is imported as `qrace "github.com/qrace-org/qrace-go/sdk"`, beside `control` and `tuner`, where it was the root
