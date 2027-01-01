@@ -6,8 +6,8 @@
 contact@quantum.chalmersnextlabs.se.
 
 Whoever contributes code signs a licence agreement, [as a person](https://tergite.github.io/contributing/icla.pdf) or
-[as a company](https://tergite.github.io/contributing/ccla.pdf). What they contribute is under the
-[Apache License 2.0](./LICENSE).
+[as a company](https://tergite.github.io/contributing/ccla.pdf), and sends it to contact@quantum.chalmersnextlabs.se. What they
+contribute is under the [Apache License 2.0](./LICENSE).
 
 Each component has a page of its own, for what differs there: [the control library's](./qrace-control/CONTRIBUTING.md),
 [the tuner's](./qrace-tuner/CONTRIBUTING.md) and [the SDK's](./qrace-sdk/CONTRIBUTING.md).
