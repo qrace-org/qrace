@@ -1,5 +1,10 @@
 # <img src="docs/src/logo.svg" width="40" align="absmiddle" alt=""> qrace
 
+[![Tests](https://github.com/qrace-org/qrace/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/qrace-org/qrace/actions/workflows/tests.yml?query=branch%3Amain)
+[![PyPI](https://img.shields.io/pypi/v/qrace)](https://pypi.org/project/qrace/)
+[![crates.io](https://img.shields.io/crates/v/qrace)](https://crates.io/crates/qrace)
+[![License](https://img.shields.io/github/license/qrace-org/qrace)](./LICENSE)
+
 Software for running a quantum computer, from a circuit in your program to the pulses on the chip and back to the counts. The name is
 read */kreɪs/*, and rhymes with "grace".
 
