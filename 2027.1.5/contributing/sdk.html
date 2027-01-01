@@ -1,0 +1,506 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>To qrace-sdk - qrace</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="../favicon-f8207c32.svg">
+        <link rel="stylesheet" href="../css/variables-8adf115d.css">
+        <link rel="stylesheet" href="../css/general-e96d0476.css">
+        <link rel="stylesheet" href="../css/chrome-d279d366.css">
+        <link rel="stylesheet" href="../css/print-9e4910d8.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="../highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="../tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../theme/languages-31ff9bf1.css">
+        <link rel="stylesheet" href="../theme/drawings-30dadbf8.css">
+        <link rel="stylesheet" href="../theme/versions-c23dcf9e.css">
+        <link rel="stylesheet" href="../theme/logo-de285605.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../searchindex-b0d20542.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc-326c95ba.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">qrace</h1>
+
+                    <div class="right-buttons">
+                        <a href="../print.html" title="Print this book" aria-label="Print this book">
+                            <span class=fa-svg id="print-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64H354.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zM384 352v32 64H128V384 368 352H384zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32H64v64c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V384zm-16-88c-13.3 0-24-10.7-24-24s10.7-24 24-24s24 10.7 24 24s-10.7 24-24 24z"/></svg></span>
+                        </a>
+                        <a href="https://github.com/qrace-org/qrace" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h1 id="contributing-to-qrace"><a class="header" href="#contributing-to-qrace">Contributing to qrace</a></h1>
+<p>It is a part of qrace: read <a href="index.html">its page</a> first. This one has what differs here.</p>
+<p>What the software is and how its parts fit is in <a href="../sdk/design.html">the design</a>.</p>
+<h3 id="how-we-work"><a class="header" href="#how-we-work">How we work</a></h3>
+<ul>
+<li><strong>In steps that work.</strong> What a step of <a href="../roadmap.html">the roadmap</a> adds runs end to end and is shown working before the
+next one starts.</li>
+<li><strong>A step is reviewed before the next.</strong> Its automated tests pass, its diff is read once against the rules
+below alone, then someone who did not write it uses it as a user would, and what they find is fixed.</li>
+<li><strong>Commit often.</strong> Each logical change is committed as soon as it works, with its changelog entry.</li>
+<li><strong>Document as you go.</strong> A change and the documentation it affects go in the same commit.</li>
+</ul>
+<h3 id="checks"><a class="header" href="#checks">Checks</a></h3>
+<p>Every commit passes these:</p>
+<pre><code class="language-shell">cargo fmt --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
+</code></pre>
+<p><code>crates/interface/c/include/qrace.h</code> is generated. After changing the C ABI, rewrite it with
+<code>QRACE_UPDATE_HEADER=1 cargo test -p qrace-ffi --test header</code>. The tests of the C ABI compile C programs
+with <code>cc</code>, or with the compiler the variable <code>CC</code> names.</p>
+<p><code>crates/interface/c/abi.json</code> and what is in <code>bindings/*/generated</code> are generated from the C ABI too, by
+qrace-control’s generator of wrappers. After changing the C ABI, rewrite them with
+<code>QRACE_UPDATE_BINDINGS=1 cargo test -p qrace-ffi --test bindings</code>. A function that may take long is
+listed in <code>crates/interface/c/bindings.toml</code>.</p>
+<p>Every wrapper runs the cases of <code>bindings/cases/cases.json</code>: circuits, and what is asked of them. What each must
+give is what Rust gives, in <code>expected.json</code> beside them, which
+<code>QRACE_UPDATE_CASES=1 cargo test -p qrace-ffi --test cases</code> rewrites. Numbers are the same within 1e-9, as
+their last digits differ between processors, and what has an order, such as counts, is a list of pairs.</p>
+<p>A change to the C ABI or to <code>bindings/javascript</code> passes the tests of the JavaScript package too, with Node 24:</p>
+<pre><code class="language-shell">cd bindings/javascript
+npm ci
+npm run build
+npm test
+npm run test:package   # the example, run from the package installed apart from the checkout
+npm run test:twin      # circuits on qrace-control's twin, with its package
+</code></pre>
+<p>A change to the C ABI or to <code>bindings/csharp</code> passes those of the C# package, with the .NET 8 SDK:</p>
+<pre><code class="language-shell">cd bindings/csharp
+scripts/build-library.sh
+dotnet format src --verify-no-changes
+dotnet format tests --verify-no-changes
+dotnet test tests
+scripts/test-package.sh   # the example, run from the package installed in a new project
+scripts/test-on-twin.sh   # circuits on qrace-control's twin, with its package
+</code></pre>
+<p>A change to the C ABI or to <code>bindings/java</code> passes those of the Java package, with a JDK of version 22 or later:</p>
+<pre><code class="language-shell">cd bindings/java
+scripts/build-library.sh
+./gradlew test
+scripts/test-package.sh   # the example, run from the package installed in a new project
+scripts/test-on-twin.sh   # circuits on qrace-control's twin, with its package
+</code></pre>
+<p>A change to the C ABI or to <code>bindings/cpp</code> passes those of the C++ package, with a compiler for C++17 and pkg-config:</p>
+<pre><code class="language-shell">cd bindings/cpp
+scripts/test.sh           # builds the package, and runs the tests and the examples with it, unpacked
+scripts/test-on-twin.sh   # circuits on qrace-control's twin, with its package
+</code></pre>
+<p>A change to the C ABI or to <code>bindings/swift</code> passes those of the Swift package, with Swift 6.2:</p>
+<pre><code class="language-shell">cd bindings/swift
+scripts/test.sh           # builds the library, and runs the tests
+scripts/test-examples.sh  # the examples, run in a new program
+scripts/test-on-twin.sh   # circuits on qrace-control's twin, with its package
+</code></pre>
+<p>A change to the C ABI or to <code>bindings/python</code> passes those of the Python package, with <a href="https://docs.astral.sh/uv/">uv</a>:</p>
+<pre><code class="language-shell">cd bindings/python
+scripts/test.sh           # builds the library, checks the code and its types, and runs the tests
+scripts/test-package.sh   # the examples, with the wheel installed in a new environment
+scripts/test-on-twin.sh   # circuits on qrace-control's twin, with its wheel
+</code></pre>
+<p>A change to the C ABI or to <code>bindings/ruby</code> passes those of the Ruby package, with Ruby 3.2 or later and minitest:</p>
+<pre><code class="language-shell">cd bindings/ruby
+scripts/test.sh           # builds the library, and runs the tests
+scripts/test-package.sh   # installs the gem, and runs the examples with it
+scripts/test-on-twin.sh   # circuits on qrace-control's twin, with its gem
+</code></pre>
+<p>A change to the C ABI or to <code>bindings/dart</code> passes those of the Dart package, with Dart 3.10 or later:</p>
+<pre><code class="language-shell">cd bindings/dart
+scripts/test.sh           # builds the library, checks the code, and runs the tests
+scripts/test-package.sh   # the examples, run from the package unpacked beside a new program
+scripts/test-on-twin.sh   # circuits on qrace-control's twin, with its package
+</code></pre>
+<p>A change to the C ABI or to <code>bindings/r</code> passes those of the R package, with R 4.3 or later, on Linux:</p>
+<pre><code class="language-shell">cd bindings/r
+scripts/test.sh           # builds the package, installs it, and runs the tests
+scripts/test-package.sh   # the examples, with the package installed as a user does, and R's own check
+scripts/test-on-twin.sh   # circuits on qrace-control's twin, with its package
+</code></pre>
+<p>A change to the C ABI or to <code>bindings/go</code> passes those of the Go package, with Go 1.24 or later and a C compiler:</p>
+<pre><code class="language-shell">cd bindings/go
+scripts/test.sh           # builds the library, checks the code, and runs the tests
+scripts/test-package.sh   # the examples, run from the package unpacked beside a new program
+scripts/test-on-twin.sh   # circuits on qrace-control's twin, with its package
+</code></pre>
+<p>The simulator is compared with Qiskit on the fixtures in <code>crates/interface/rust/tests/simulator/fixtures</code>: circuits that
+Qiskit wrote as OpenQASM 3, with the state it works out for each, or how likely each result is on noisy qubits. After
+changing which circuits they are, rewrite them, which needs Python:</p>
+<pre><code class="language-shell">uv run --python 3.13 --with qiskit==2.6.1 tests/reference/qiskit_fixtures.py
+</code></pre>
+<h3 id="layout"><a class="header" href="#layout">Layout</a></h3>
+<p>The folders show the architecture, so that the path from a circuit to its counts or its diagram can be read off
+the tree. A crate is added when it is needed, not before.</p>
+<ol>
+<li><strong>The library, and what is built on it.</strong> <code>crates/interface/rust</code> is the library, the crate <code>qrace</code>, with a folder for each
+part: <code>circuit</code>, <code>evaluator</code> and <code>algorithms</code> hold what a circuit is, what its program comes to, and ready-made
+circuits, <code>simulator</code> runs a circuit and <code>observables</code> says what is measured of it, <code>transpiler</code> fits it to a
+device, <code>remote</code> sends it to a backend, and <code>diagram</code> draws it and its results. <code>crates/interface/c</code> is the C ABI,
+with the wrappers for other languages in <code>bindings/</code>, and <code>crates/interface/cli</code> the <code>qrace</code> command.
+<code>crates/remote/stand-in</code> is the server that the tests of every language ask.</li>
+<li><strong>A crate is what others name, or a file of its own.</strong> A part that nobody outside uses is a folder: crates.io
+takes no crate that needs one that is not published. <code>lib.rs</code> shows what of a part is for users.</li>
+<li><strong>Inward only.</strong> <code>lib.rs</code> calls the rest. The simulator, the transpiler and the diagrams call circuits, and not
+one another. The remote part calls circuits, and has the simulator’s counts and the transpiler’s target.
+Circuits call qrace-control’s parser and gate maths, and the transpiler its reader of device configurations too;
+nothing calls anything else of qrace-control. The features <code>control</code>, <code>twin</code> and <code>tuner</code> show the crates of
+the other components as modules, and no part uses them.</li>
+<li><strong>A folder holds one kind of thing, and so does a file.</strong> A module that builds a circuit does not also draw
+it. A file past about a thousand lines of code is usually doing several things: split it along them, into a
+folder of modules named for each.</li>
+<li><strong>Utils stay by their user.</strong> A helper used in one module sits in it; once a second part needs it, it
+moves to a module of its own.</li>
+<li><strong>The root holds what tools look for there</strong>, and the README, CONTRIBUTING and AGENTS. The
+design and the reference are in <code>docs/src/</code>.</li>
+</ol>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Task</th><th>Where</th></tr>
+</thead>
+<tbody>
+<tr><td>A method of a circuit</td><td><code>crates/interface/rust/src/circuit/</code></td></tr>
+<tr><td>A ready-made circuit</td><td><code>crates/interface/rust/src/algorithms/</code></td></tr>
+<tr><td>What a statement of OpenQASM does when it runs</td><td><code>crates/interface/rust/src/evaluator/</code></td></tr>
+<tr><td>How a gate changes a state, or a kind of noise</td><td><code>crates/interface/rust/src/simulator/</code></td></tr>
+<tr><td>A pass that rewrites a circuit for a device</td><td><code>crates/interface/rust/src/transpiler/</code></td></tr>
+<tr><td>What is asked of a server or a backend</td><td><code>crates/interface/rust/src/remote/</code>, then <code>crates/remote/stand-in</code> for the tests</td></tr>
+<tr><td>How something is drawn</td><td><code>crates/interface/rust/src/diagram/</code></td></tr>
+<tr><td>A command of <code>qrace</code></td><td><code>crates/interface/cli</code></td></tr>
+<tr><td>A function of the C ABI</td><td><code>crates/interface/c</code>, then its header and what is generated from it</td></tr>
+<tr><td>How a circuit is used from another language</td><td><code>bindings/&lt;language&gt;</code>, by hand; never in its <code>generated</code> folder</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="code-structure"><a class="header" href="#code-structure">Code structure</a></h3>
+<p>The conventions are qrace-control’s, so the two read alike. Code reads like an article: the overview first, the
+detail below it.</p>
+<ol>
+<li><strong>A function is a composition of functions.</strong> A public function’s body is a short sequence of calls, each to a
+function that does one thing and is named for it. Do not extract a step that would be a one-line function.</li>
+<li><strong>Callees sit below their callers.</strong> A file runs: constants, public items in the order a caller uses them,
+then private helpers in the order they are first called.</li>
+<li><strong>A comment that labels a phase is a missing function.</strong></li>
+<li><strong>Data is a plain struct or enum; state gets methods.</strong> A gate, an instruction, counts or the options of a
+simulation is a struct or enum with public fields and no behaviour. A circuit being built and a state being
+simulated are structs with methods. A struct that holds only what its single method needs is a function.</li>
+<li><strong>Stateless behaviour is a module-level function</strong>, taking explicit arguments. No trait with one
+implementation, and none used only to share behaviour.</li>
+<li><strong>Dependencies arrive as arguments.</strong> A function is given the circuit, the options, the source of random
+numbers or the value it needs.</li>
+<li><strong>A library never takes over its host.</strong> No <code>std::process::exit</code>, no printing, no signal handlers, no global
+mutable state, no write into the working directory. The <code>qrace</code> command is the one place that prints. No panic
+is to cross the C ABI: it is caught and returned as an error. Errors are the one error type.</li>
+<li><strong>One home per kind of thing.</strong> Each part knows only what the design says it knows: the circuit nothing of
+simulating or drawing, the simulator nothing of drawing, and none of them anything of an instrument. <code>unsafe</code>
+is for the C ABI’s crate only. Shared test helpers live in <code>tests/utils/</code>.</li>
+<li><strong>Names are Qiskit’s</strong> wherever it has one: classes, methods, gates and the order of their arguments, in Rust’s
+casing. A gate is named as OpenQASM’s <code>stdgates.inc</code> names it where the two differ. Invent a name only for what
+they lack, and list a departure in <a href="../sdk/design.html#names">the design</a>.</li>
+<li><strong>Numbers of physics and limits are named once</strong>, at the top of the module that owns them.</li>
+<li><strong>A reputable crate beats our own code.</strong> Write our own only where no crate does the job, or where getting
+the behaviour would mean fighting it; the commit says which.</li>
+<li><strong>A name says what the thing is.</strong> Variables are nouns, functions verbs, booleans <code>is_</code>/<code>should_</code>. No
+<code>build_*</code>: a constructed thing comes from its type’s <code>new</code> or <code>from_*</code>, anything else is a <code>get_*</code>.</li>
+<li><strong>Obvious beats clever.</strong></li>
+<li><strong>A value that is only defined stays where it is used.</strong></li>
+</ol>
+<h3 id="readable-code"><a class="header" href="#readable-code">Readable code</a></h3>
+<p>The code is its own tutorial. A reader who knows Python and is new to Rust follows it from the top with nothing
+else to read first, as they would the code of an article that teaches sorting: each function does one thing, its
+name says which, and a larger thing is a few of them put together.</p>
+<p><strong>Small pieces, put together</strong></p>
+<ol>
+<li><strong>A function does one thing.</strong> If saying what it does takes an “and”, it is two functions.</li>
+<li><strong>A name saves opening the function.</strong> It says what the function gives or does, so a caller reads without
+looking inside. A comment needed to say what a function returns is a name to change.</li>
+<li><strong>A larger step is its smaller steps, by name.</strong> A public function reads as a short list of calls; how each is
+done is in a helper below, or in a submodule once the helpers are a topic of their own.</li>
+<li><strong>A file opens with what it offers</strong>, and a folder with a doc comment saying what it is for, its parts
+declared in the order a reader needs them.</li>
+<li><strong>A type is named for what it means</strong>: <code>QuantumCircuit</code>, <code>Instruction</code>, <code>Counts</code>, not <code>Data</code>, <code>Info</code> or
+<code>Helper</code>.</li>
+</ol>
+<p><strong>Plain constructs</strong></p>
+<ol start="6">
+<li><strong>A loop or a <code>match</code> over a chain.</strong> A <code>for</code> loop, <code>if let</code> or <code>match</code> rather than a chain of iterator or
+<code>Option</code> adaptors (<code>fold</code>, <code>flat_map</code>, <code>and_then</code>, <code>map_or_else</code>), unless the chain is one obvious step:
+<code>map</code> then <code>collect</code>, <code>filter</code> then <code>count</code>, <code>sum</code>.</li>
+<li><strong>One step a line.</strong> An intermediate result gets a name rather than nesting calls inside calls.</li>
+<li><strong>Own rather than borrow into a struct.</strong> A struct holds a <code>String</code> or a <code>Vec</code> rather than a borrow with a
+lifetime, unless a measurement shows the copy costs.</li>
+<li><strong>Functions and enums over traits and closures.</strong> A plain function, or a <code>struct</code>/<code>enum</code> with a <code>match</code>,
+rather than a trait, a generic or a closure passed around. A closure is for a short, local step.</li>
+<li><strong>Rust’s machinery stays low.</strong> Lifetimes, <code>Arc</code>, <code>Mutex</code>, <code>Box&lt;dyn …&gt;</code> and generic bounds live in the
+helpers that need them, not in the functions a reader starts from.</li>
+</ol>
+<p><strong>Few comments</strong></p>
+<ol start="11">
+<li><strong>Names and small functions explain, not comments.</strong> A comment that says what code does is a name to change
+or a function to split out.</li>
+<li><strong>A short comment where Rust has what Python does not</strong>: a lifetime, a borrow the checker insists on, a
+trait, a pointer type (<code>Box</code>, <code>Rc</code>, <code>Arc</code>), an <code>Option</code> or <code>Result</code> used in a way a Python reader would not
+guess, or <code>unsafe</code>. A line or two in plain words, where it is used: “the run borrows the circuit rather than
+copying it, so the circuit must outlive the run”.</li>
+</ol>
+<p><strong>Where speed wins.</strong> The loops that touch every amplitude of a state are written for speed first, in one small
+file that says so at its top. Everything around them follows the rules above.</p>
+<h3 id="style"><a class="header" href="#style">Style</a></h3>
+<ul>
+<li>
+<p><strong>Comments and doc comments earn their place</strong>: the constraint, the gotcha, the <em>why</em> the code cannot say.
+One line where one line does. Never narrate the history of a fix.</p>
+</li>
+<li>
+<p><strong>Constants at the top</strong> of the file, after imports. <strong>Module-private helpers at the bottom.</strong></p>
+</li>
+<li>
+<p><strong>No banner comments</strong> at any indent.</p>
+</li>
+<li>
+<p><strong>Every <code>unsafe</code> block has a <code>// SAFETY:</code> comment</strong> saying why it is sound.</p>
+</li>
+<li>
+<p><strong>Tests</strong>: the name says what is tested; a comment only when the why is not obvious. Unit tests sit in a <code>tests</code>
+module at the bottom of the file they test, or, once they outgrow the code, in a <code>tests.rs</code> beside it; tests
+of a crate’s public API sit in its <code>tests/</code> folder.</p>
+</li>
+<li>
+<p><strong>License header</strong> on every file, with a copyright line per contributing party:</p>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>// This code is part of qrace.
+//
+// (C) Copyright Chalmers Next Labs AB 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+<span class="boring">}</span></code></pre>
+<p>A file taken or ported from another project keeps its notices and says which file it was modified from.</p>
+</li>
+</ul>
+<h3 id="documentation"><a class="header" href="#documentation">Documentation</a></h3>
+<ul>
+<li>The pages in <code>docs/src</code> are a part of <a href="index.html#documentation">qrace’s site</a>.</li>
+<li>Write for a reader new to the project and to quantum computing: short sentences, present tense, one idea per
+paragraph, and an example where it helps.</li>
+</ul>
+<h3 id="commits-and-changelog"><a class="header" href="#commits-and-changelog">Commits and changelog</a></h3>
+<p><a href="index.html#commits-changelog-and-roadmap">qrace’s page</a> says how a change is committed. A change to how the parts fit
+updates <a href="../sdk/design.html">the design</a> in the same commit.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../contributing/index.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="../contributing/control.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../contributing/index.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="../contributing/control.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr-ef4e11c1.min.js"></script>
+        <script src="../mark-09e88c2c.min.js"></script>
+        <script src="../searcher-09f2665d.js"></script>
+
+        <script src="../clipboard-1626706a.min.js"></script>
+        <script src="../highlight-abc7f01d.js"></script>
+        <script src="../book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../theme/languages-442920c5.js"></script>
+        <script src="../theme/versions-82848103.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

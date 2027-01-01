@@ -1,0 +1,581 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Python - qrace</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="../../favicon-f8207c32.svg">
+        <link rel="stylesheet" href="../../css/variables-8adf115d.css">
+        <link rel="stylesheet" href="../../css/general-e96d0476.css">
+        <link rel="stylesheet" href="../../css/chrome-d279d366.css">
+        <link rel="stylesheet" href="../../css/print-9e4910d8.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../../fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="../../highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="../../tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../../ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../../theme/languages-31ff9bf1.css">
+        <link rel="stylesheet" href="../../theme/drawings-30dadbf8.css">
+        <link rel="stylesheet" href="../../theme/versions-c23dcf9e.css">
+        <link rel="stylesheet" href="../../theme/logo-de285605.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../../";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../../searchindex-b0d20542.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../../toc-326c95ba.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../../toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">qrace</h1>
+
+                    <div class="right-buttons">
+                        <a href="../../print.html" title="Print this book" aria-label="Print this book">
+                            <span class=fa-svg id="print-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64H354.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zM384 352v32 64H128V384 368 352H384zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32H64v64c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V384zm-16-88c-13.3 0-24-10.7-24-24s10.7-24 24-24s24 10.7 24 24s-10.7 24-24 24z"/></svg></span>
+                        </a>
+                        <a href="https://github.com/qrace-org/qrace" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h1 id="python"><a class="header" href="#python">Python</a></h1>
+<p>The Python package compiles OpenQASM 3 programs and schedules for a Qblox cluster and runs them, runs sequences written by
+hand, sets SPI racks and starts <a href="twin.html">the twin</a>. It needs no <code>qblox-instruments</code>. This runs a sequence on one
+sequencer:</p>
+<pre><code class="language-python">from qrace.control import ControlError
+from qrace.control.qblox import Cluster, Sequence, Waveform
+
+sequence = Sequence(
+    program="play 0, 0, 100\nstop",
+    waveforms={"block": Waveform(data=(0.5,) * 100, index=0)},
+)
+
+try:
+    with Cluster.connect("192.168.0.2", timeout=10.0) as cluster:
+        cluster.upload_sequence(2, 0, sequence)  # slot 2, sequencer 0
+        cluster.arm_sequencer(2, 0)
+        cluster.start_sequencer(2, 0)
+        status = cluster.wait_for_sequencer(2, 0, timeout=10.0)
+        print(status.state)  # a SequencerState, such as SequencerState.STOPPED
+except ControlError as error:
+    print(error.kind, error)  # an ErrorKind, such as ErrorKind.TIMEOUT
+</code></pre>
+<h2 id="install"><a class="header" href="#install">Install</a></h2>
+<pre><code class="language-sh">pip install "qrace[control]"
+</code></pre>
+<p>It needs Python 3.10 or later, on Linux (x86_64 or arm64) with glibc 2.34 or later, or on macOS 13 or later
+on Apple silicon.</p>
+<p>To build it from a checkout takes a Rust toolchain and
+<a href="https://docs.astral.sh/uv/">uv</a>:</p>
+<pre><code class="language-sh">cd bindings/python
+uv sync            # builds the extension module into .venv
+uv run python examples/run_sequence.py &lt;address&gt; &lt;slot&gt; &lt;sequencer&gt; &lt;sequence file&gt;
+</code></pre>
+<h2 id="the-api"><a class="header" href="#the-api">The API</a></h2>
+<p><code>Cluster</code> has the methods of the <a href="qblox-cluster.html#the-api">Rust API</a>, under the same names,
+but for <code>calibrate_lo</code> and <code>calibrate_sidebands</code>, which are of Rust alone: <code>prepare</code> calibrates the
+mixers that the <a href="qblox-compiler.html#automatic-mixer-calibration">hardware configuration</a> asks for.
+Timeouts are seconds, as floats, and default to 10.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Python</th><th>Returns</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Cluster.connect(address, timeout=10.0)</code></td><td>A <code>Cluster</code>; also a context manager that closes itself.</td></tr>
+<tr><td><code>close()</code></td><td>Nothing. Closing twice does nothing.</td></tr>
+<tr><td><code>get_identity()</code></td><td>An <code>Identity</code>: <code>manufacturer</code>, <code>model</code>, <code>serial</code>, <code>firmware_version</code>, <code>scpi_version</code> (a <code>ScpiVersion</code>).</td></tr>
+<tr><td><code>get_modules()</code></td><td>A mapping from slot, an <code>int</code>, to a <code>Module</code>: <code>slot</code>, <code>model</code>, <code>is_rf</code>.</td></tr>
+<tr><td><code>upload_sequence(slot, sequencer, sequence)</code></td><td>Nothing. <code>sequence</code> is a <code>Sequence</code>: <code>program</code>, and <code>waveforms</code>, <code>weights</code> (each a <code>Waveform</code> of <code>data</code> and <code>index</code>) and <code>acquisitions</code> (each an <code>AcquisitionSpec</code> of <code>num_bins</code> and <code>index</code>) by name. <code>Sequence.from_json</code> and <code>Sequence.from_file</code> read a sequence file.</td></tr>
+<tr><td><code>arm_sequencer</code>, <code>start_sequencer</code>, <code>stop_sequencer</code></td><td>Nothing.</td></tr>
+<tr><td><code>start_all_sequencers()</code>, <code>stop_all_sequencers()</code></td><td>Nothing. Start every armed sequencer together; stop every sequencer.</td></tr>
+<tr><td><code>delete_acquisition_data(slot, sequencer)</code></td><td>Nothing. Clears what a sequencer acquired, keeping its acquisitions.</td></tr>
+<tr><td><code>store_scope_acquisition(slot, sequencer, name)</code></td><td>Nothing. Moves the trace the module’s scope recorded into an acquisition.</td></tr>
+<tr><td><code>get_sequencer_status(slot, sequencer)</code></td><td>A <code>SequencerStatus</code>: <code>status</code> (a <code>SequencerStatuses</code>), <code>state</code> (a <code>SequencerState</code>), <code>exit_code</code>, <code>info_flags</code>, <code>warn_flags</code>, <code>err_flags</code>, <code>log</code>.</td></tr>
+<tr><td><code>wait_for_sequencer(slot, sequencer, timeout=10.0)</code></td><td>The status once the sequencer is no longer running.</td></tr>
+<tr><td><code>get_acquisitions(slot, sequencer)</code></td><td>A mapping by acquisition name to an <code>Acquisition</code>: <code>index</code>, and <code>acquisition.scope</code> and <code>acquisition.bins</code> (<code>integration.path0</code>, <code>integration.path1</code>, <code>threshold</code>, <code>avg_cnt</code>), as <code>qblox-instruments</code> returns them. Empty bins are NaN.</td></tr>
+<tr><td><code>check_error_queue()</code></td><td>Nothing; raises if the queue held anything.</td></tr>
+<tr><td><code>set_reference_source(is_internal)</code></td><td>Nothing.</td></tr>
+<tr><td><code>set_module_parameter(slot, parameter, index, value)</code>, <code>get_module_parameter(slot, parameter, index)</code></td><td>Nothing, and a <code>float</code>. <code>parameter</code> is a <code>qrace.control.qblox.ModuleParameter</code>: <code>OUTPUT_ATTENUATION</code>, <code>INPUT_ATTENUATION</code>, <code>INPUT_GAIN</code>, <code>DAC_OFFSET</code>, <code>OUTPUT_AMPLIFIER_OFFSET</code>, <code>INPUT_OFFSET</code>, <code>LO_FREQUENCY</code> or <code>LO_ENABLED</code>.</td></tr>
+<tr><td><code>get_sequencer_config(slot, sequencer)</code>, <code>get_scope_config(slot)</code></td><td>A dict, as the cluster keeps it: the instrument’s own JSON, and the one place a dict stays, as its settings are open-ended.</td></tr>
+<tr><td><code>update_sequencer_config(slot, sequencer, changes)</code>, <code>update_scope_config(slot, changes)</code></td><td>Nothing. <code>changes</code> is a dict from JSON pointer to value: <code>{"/awg/0/nco/freq_hz": 50e6}</code>.</td></tr>
+<tr><td><code>get_io_channel_config(slot, channel)</code>, <code>update_io_channel_config(slot, channel, changes)</code></td><td>The configuration of a channel of a <a href="qblox-compiler.html#the-qtm">QTM</a>, a dict; <code>changes</code> is a dict from the name of a value to what to set it to: <code>{"out_mode": "high"}</code>.</td></tr>
+<tr><td><code>get_io_channel_scope_data(slot, channel)</code></td><td>A list: what the scope of a channel of a QTM recorded since it was last read.</td></tr>
+<tr><td><code>get_channel_map(slot, sequencer)</code>, <code>get_acquisition_channel_map(slot, sequencer)</code></td><td>A tuple of two tuples: the channels of path 0 and of path 1.</td></tr>
+<tr><td><code>set_channel_map(slot, sequencer, channel_map)</code>, <code>set_acquisition_channel_map(slot, sequencer, channel_map)</code></td><td>Nothing. <code>channel_map</code> is two sequences of whole numbers, <code>([0], [1])</code>.</td></tr>
+<tr><td><code>prepare(instructions)</code>, <code>start(instructions)</code></td><td>Nothing. <code>instructions</code> is a <code>ClusterInstructions</code>: one cluster’s entry of what <code>compile</code> returned.</td></tr>
+<tr><td><code>wait_done(instructions, timeout=10.0)</code></td><td>Nothing; raises if a sequencer is still running, or stopped on an error.</td></tr>
+<tr><td><code>stop_run()</code></td><td>Nothing. Stops the run from another thread: see <a href="qblox-compiler.html#stopping-a-run">Stopping a run</a>.</td></tr>
+<tr><td><code>get_results(instructions)</code></td><td>A mapping by acquisition label to an <code>AcquisitionResult</code>: <code>protocol</code> (an <code>AcquisitionProtocol</code>), <code>bin_mode</code> (a <code>BinMode</code>), <code>repetitions</code> and <code>values</code>: a tuple of <code>complex</code>, of <code>float</code> for a thresholded acquisition, a count of triggers or a <code>Timetag</code> (nanoseconds), of tuples of <code>float</code> for a <code>TimetagTrace</code>, or a <code>Distribution</code> of <code>counts</code> and <code>occurrences</code> for a distribution of counts. See <a href="qblox-compiler.html#results">Results</a>.</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="types"><a class="header" href="#types">Types</a></h2>
+<p>What a cluster answers and is given, a chip and its wiring, and a ramp are qrace-control’s own Rust
+types, as frozen classes made by keyword, <code>Waveform(data=[0.5] * 4, index=0)</code>, with an attribute for
+each field. Each is checked by Rust where it is made, so none that is wrong exists:</p>
+<ul>
+<li>A value of the wrong Python type, or a keyword the class does not have, raises <code>TypeError</code>.</li>
+<li>A value Rust refuses, such as a sample outside -1 to 1, a negative index or a NaN gain, raises
+<code>ControlError</code> of the kind <code>ErrorKind.INVALID_INPUT</code>.</li>
+</ul>
+<p><code>to_dict()</code> gives the plain values of one, with an enum as its value, and <code>from_dict(data)</code> reads
+them back; anything wrong in what it reads, a type included, is a <code>ControlError</code> of the kind
+<code>ErrorKind.INVALID_INPUT</code>. <code>replace(**changes)</code> is a copy with some fields changed, checked again.
+Two are equal if their fields are, NaN equal to NaN, and hash alike if they are equal; they pickle
+and copy.</p>
+<p>The enums, such as <code>SequencerState</code>, <code>ModuleParameter</code> and <code>Span</code>, are <code>enum.Enum</code> classes made from
+the Rust ones. A field or an argument takes a member, not its name; <code>from_dict</code> takes its value.</p>
+<p>A failing call raises <code>ControlError</code>, with a <code>kind</code>, the <code>line</code> and <code>column</code> of a program it is
+at, the <code>reason</code> without either, and, for many refusals of a program, a
+<a href="errors.html"><code>detail</code></a> that says what it is about.</p>
+<h2 id="configurations-schedules-and-instructions"><a class="header" href="#configurations-schedules-and-instructions">Configurations, schedules and instructions</a></h2>
+<p>A hardware configuration, a device configuration, a schedule and instructions are types of their own,
+not dicts or text: <code>qrace.control.qblox.HardwareConfig</code>, <code>control.DeviceConfig</code>, <code>control.Schedule</code>,
+<code>qrace.control.qblox.TimedSchedule</code>, <code>qrace.control.qblox.ClusterInstructions</code> and
+<code>qrace.control.qblox.CompiledInstructions</code>. Each is made by <code>from_dict(data)</code>, <code>from_json(text)</code> or
+<code>from_file(path)</code> (and <code>from_yaml(text)</code> for the two configurations; a file is read by its
+extension, <code>.json</code>, <code>.yaml</code> or <code>.yml</code>), and is read once, there: an attribute it does not have, one
+of the wrong type or one out of its range raises <code>ControlError</code> of the kind
+<code>ErrorKind.INVALID_INPUT</code>, so none that is wrong exists to be compiled. It cannot change; <code>to_dict()</code>
+gives its plain values and <code>to_json()</code> its JSON, for what a caller wants to inspect or to edit and
+read again. A function that takes one has nothing left to check, and a string or a dict where one is
+wanted is a <code>TypeError</code>. They are the formats of qblox-scheduler, which has hundreds of attributes, so
+they hold what they read as a whole and do not have a class for each attribute, as the
+<a href="twin.html">twin</a>’s chip has. They are equal if what they write is, hash alike, and pickle.</p>
+<p>What a caller needs of them are attributes:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Type</th><th>Has</th></tr>
+</thead>
+<tbody>
+<tr><td><code>DeviceConfig</code></td><td><code>name</code>, <code>scheduling_strategy</code> (a <code>SchedulingStrategy</code>), <code>elements</code> (the names of its qubits). <code>DeviceConfig(name="chip")</code> is one of no qubits, for a schedule of pulses alone.</td></tr>
+<tr><td><code>Schedule</code></td><td><code>name</code>, <code>repetitions</code>, <code>acquisitions</code> (label to bit or <code>None</code>, for a device that numbers them), and <code>with_repetitions(n)</code>: a copy run <code>n</code> times.</td></tr>
+<tr><td><code>TimedSchedule</code></td><td><code>name</code>, <code>repetitions</code>, <code>clocks</code>, <code>duration</code> (seconds until its last operation ends), <code>operations</code> (each a <code>TimedOperation</code> with <code>time</code>, <code>duration</code> and <code>operation</code>, the typed operation of <code>qrace.control.operations</code>), <code>leaf_operations</code> (those inside inner schedules and loops too, a loop’s first pass only) and <code>with_repetitions(n)</code>.</td></tr>
+<tr><td><code>CompiledInstructions</code></td><td><code>clusters</code>, each cluster’s <code>ClusterInstructions</code> by name, the same objects on each access, and <code>generic</code>.</td></tr>
+<tr><td><code>ClusterInstructions</code></td><td><code>repetitions</code>.</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="build-a-schedule"><a class="header" href="#build-a-schedule">Build a schedule</a></h2>
+<p>A schedule is built in code with <code>control.ScheduleBuilder</code> and the operation classes of
+<code>qrace.control.operations</code>, which are qblox-scheduler’s: the gates (<code>X</code>, <code>Rxy</code>, <code>CZ</code>, <code>Measure</code>,
+<code>Reset</code>, …), the pulse-level operations (<code>SquarePulse</code>, <code>DRAGPulse</code>, <code>NumericalPulse</code>,
+<code>SetClockFrequency</code>, <code>ThresholdedIQIntegration</code>, <code>Timetag</code>, …), <code>LoopOperation</code> and
+<code>ConditionalOperation</code>. Each is a frozen class made by keyword, as the records are, and Rust checks
+it when it is made: a field it does not have or one of the wrong type is a <code>TypeError</code>, a value it
+cannot have, such as a negative duration or an empty port, <code>ErrorKind.INVALID_INPUT</code>. The fields and
+their units are qblox-scheduler’s: seconds, degrees, hertz, and amplitudes as fractions of full scale;
+a clock that can be left out is <code>cl0.baseband</code>, or <code>digital</code> on a digital port.</p>
+<pre><code class="language-python">from qrace.control import ReferencePoint, ScheduleBuilder, TimingConstraint
+from qrace.control.operations import H, LoopOperation, Measure, Reset, SquarePulse, X
+
+builder = ScheduleBuilder(name="ramsey", repetitions=1024, clocks={"q0.01": 5.1e9})
+builder.add(Reset(qubits=("q0",)))
+builder.add(H(qubits=("q0",)), label="h")
+builder.add(SquarePulse(amplitude=0.25, duration=20e-9, port="q0:mw"),
+            rel_time=40e-9, ref_op="h", ref_pt=ReferencePoint.END)
+builder.add(LoopOperation(body=X(qubit="q0"), repetitions=4))
+builder.add(Measure(qubits=("q0",), acq_label="m0"),
+            timing_constraints=(TimingConstraint(rel_time=1e-6),))
+schedule = builder.build()  # a control.Schedule
+</code></pre>
+<p><code>add(operation, *, label, rel_time, ref_op, ref_pt, ref_pt_new, timing_constraints)</code> places an
+operation, by default where the one before it ends; a label another operation has is refused there.
+An operation may also be a <code>Schedule</code>, done as one, and the body of a loop or a conditional operation
+is any operation. <code>build()</code> checks the schedule, such as that each label an operation is placed
+against is one an operation has, and returns a <code>Schedule</code>; the builder can be added to and built
+again. A schedule read with <code>Schedule.from_dict</code> is checked as fully: each of its operations as
+these classes are.</p>
+<h2 id="run-a-program"><a class="header" href="#run-a-program">Run a program</a></h2>
+<p><code>control.compile(program, device_config, hardware_config, repetitions=1)</code> compiles an
+<a href="openqasm.html">OpenQASM 3</a> program (text, as it is written) for the clusters of a hardware
+configuration, with a <code>DeviceConfig</code> and a <code>HardwareConfig</code>.</p>
+<pre><code class="language-python">from pathlib import Path
+
+from qrace import control
+from qrace.control import DeviceConfig
+from qrace.control.qblox import Cluster, HardwareConfig
+
+compiled = control.compile(
+    Path("program.qasm").read_text(),
+    DeviceConfig.from_file("device.yaml"),
+    HardwareConfig.from_file("hardware.yaml"),
+    repetitions=1024,
+)
+instructions = compiled.clusters["cluster0"]  # by cluster name
+
+with Cluster.connect("192.168.0.2") as cluster:
+    cluster.prepare(instructions)
+    cluster.start(instructions)
+    cluster.wait_done(instructions)
+    results = cluster.get_results(instructions)
+bits = results["c"].values  # 0.0 or 1.0 for every repetition
+</code></pre>
+<p>For a register, <code>bit[2] c;</code>, the results are <code>c[0]</code> and <code>c[1]</code>, and
+<code>qrace.control.qblox.join_bits(results, "c")</code> is a list of one <code>int</code> for each repetition, with <code>c[0]</code> as
+its lowest bit: see <a href="qblox-compiler.html#the-bits-of-a-register">the bits of a register</a>.</p>
+<p><code>control.compute_outputs(program, results, 1024)</code> is a dict by name of an <code>OutputResult</code> for each
+<a href="openqasm.html#outputs"><code>output</code></a> of the program: <code>kind</code> (an <code>OutputType</code>), <code>width</code>, <code>shape</code> and
+<code>values</code>, a tuple of <code>bool</code>, <code>int</code> or <code>float</code>, repetition by repetition. It takes <code>inputs</code>,
+<code>includes</code> and <code>time_step</code> as <code>compile</code> does.</p>
+<p>The values of the program’s <a href="openqasm.html#inputs">inputs</a> and the text of the
+<a href="openqasm.html#included-files">files it includes</a> are keyword arguments of <code>compile</code> and of
+<code>convert_to_schedule</code>:</p>
+<pre><code class="language-python">compiled = control.compile(
+    program, device, hardware, 1024,
+    inputs={"theta": 0.5, "count": 3},
+    includes={"mygates.inc": Path("mygates.inc").read_text()},
+)
+</code></pre>
+<p>An input that is an array is given a list, with a list in it for each dimension after the first:
+<code>inputs={"places": [3, 1, 2]}</code>.</p>
+<p><code>control.inspect_program(program, includes=...)</code> reads what a program declares, without
+converting it: <code>qubit_registers</code> and <code>bit_registers</code> (each a <code>name</code>, a <code>size</code> and whether it
+<code>is_global</code>, in the order declared), the <code>highest_hardware_qubit</code> <code>$i</code> named anywhere, the
+<code>calibrations</code> (the <code>name</code>, <code>qubits</code>, <code>argument_count</code> and <code>has_result</code> of each <code>defcal</code>) and the
+<code>externs</code> (<code>name</code>, <code>argument_count</code>), those of included files among them, and the <code>frames</code>
+that <code>cal</code>s and <code>defcal</code>s name, whether or not anything has them. It only parses, so a
+register of any size is reported, and it is cheap enough to check every program that is
+uploaded. In Rust it is <code>qrace_control::schedule::inspect_program</code>, in Go
+<code>qasm.Inspect</code> and in C <code>qrace_control_qasm_inspect</code>.</p>
+<p><code>max_operations</code>, another keyword argument of both, is the most operations the schedule may
+have, those inside loops counted once: a program that needs more is <code>UNSUPPORTED</code> while it is
+converted. Without it there is no limit, and a loop that is written out, as every loop is under
+numbered acquisitions, can ask for millions of operations. Go has it as <code>Options.MaxOperations</code>,
+and C as <code>qrace_control_conversion_options_set_max_operations</code>.</p>
+<p><code>time_step</code>, another keyword argument of both, is how long <a href="openqasm.html#the-unit-dt"><code>1dt</code></a> is, in
+seconds: <code>control.compile(program, device, hardware, time_step=1e-9)</code>. It is a number: <code>True</code> is a
+<code>TypeError</code>.</p>
+<p><code>control.convert_to_schedule(program, repetitions=1024)</code> returns the <a href="schedule.html"><code>Schedule</code></a>
+the program is, run once if <code>repetitions</code> is not given; <code>schedule.with_repetitions(n)</code> is a copy run
+<code>n</code> times. <code>examples/run_program.py</code> runs a program file and counts what each bit measured, and
+<code>examples/run_two_qubits.py</code> first sets the flux biases on an SPI rack.</p>
+<h2 id="set-an-spi-rack"><a class="header" href="#set-an-spi-rack">Set an SPI rack</a></h2>
+<p><code>qrace.control.spirack.SpiRack</code> sets and reads the currents and voltages of a
+<a href="spi-rack.html">Qblox SPI rack</a>.</p>
+<pre><code class="language-python">from qrace.control.spirack import Ramp, SpiModuleType, SpiRack
+
+with SpiRack.connect("/dev/ttyACM0", timeout=1.0) as rack:
+    rack.add_spi_module(2, SpiModuleType.S4G)          # the module at address 2 is an S4g
+    rack.set_current(2, 0, 1.5e-3)           # module 2, dac 0, in amperes
+    print(rack.get_current(2, 0), rack.get_span(2, 0))
+
+    rack.set_ramp(2, 0, Ramp(rate=1e-3, max_step=0.5e-3))
+    rack.set_current(2, 0, 0.0)              # returns when the ramp is done
+</code></pre>
+<p>Its methods are those of the Rust <code>SpiRack</code>, with a module type as a <code>SpiModuleType</code> (<code>S4G</code> or
+<code>D5A</code>), a span as a <code>Span</code> (<code>RANGE_MAX_BI</code>, <code>RANGE_2V_BI</code> and so on) and a ramp as a <code>Ramp</code>; a name or a
+dict where one of them is wanted is a <code>TypeError</code>. <code>get_battery_voltages</code> returns a tuple,
+<code>get_modules</code> a dict from address to <code>SpiModuleType</code>, and <code>get_ramp</code> a <code>Ramp</code>, or <code>None</code>; <code>clear_ramp</code> takes a ramp off. A call that
+waits, a ramp among them, does not hold the interpreter, but other calls on the same rack wait for
+it. <code>connect</code> takes the serial port of the rack, or the <code>socket://host:port</code> of an
+<a href="spi-rack.html#the-emulator">emulated one</a>. <code>examples/set_spi_rack.py</code> sets one DAC and reads it back.</p>
+<p>A ramp is <a href="spi-rack.html#stopping-a-ramp">stopped</a> by <code>rack.stop_ramp()</code> from another thread, and
+the call that ramps then raises an error of the kind <code>ErrorKind.STOPPED</code>; <code>rack.is_ramping()</code> says whether
+one is under way. Ctrl-C stops a ramp too, and <code>KeyboardInterrupt</code> is raised from the call. Either
+way the DAC stays at the step it is on:</p>
+<ul>
+<li>Ctrl-C reaches the main thread, as every signal of Python does. It stops the ramp when the main
+thread is in a call on the rack: the one that ramps, or one that waits for a ramp that another
+thread asked for, <code>close</code> among them. A ramp of another thread runs on while the main thread is
+elsewhere, such as in <code>thread.join()</code>: catch <code>KeyboardInterrupt</code> there and call <code>stop_ramp</code>.</li>
+<li>A handler of <code>SIGINT</code> that does not raise leaves the ramp running.</li>
+</ul>
+<pre><code class="language-python">try:
+    rack.set_current(2, 0, 10e-3)
+except KeyboardInterrupt:
+    print("stopped at", rack.get_current(2, 0))
+    raise
+</code></pre>
+<h2 id="start-a-twin"><a class="header" href="#start-a-twin">Start a twin</a></h2>
+<p><code>qrace.twin.Twin</code> starts a <a href="twin.html">digital twin</a> of the instruments, the wiring and the chip, for tests:</p>
+<pre><code class="language-python">from qrace.control.qblox import Cluster
+from qrace.twin import Chip, Twin, Wiring
+
+chip = Chip.from_file("chip.toml")
+wiring = Wiring.from_file("wiring.toml")
+with Twin.start(chip, wiring, seed=7) as twin:
+    with Cluster.connect(twin.cluster_address, 5.0) as cluster:
+        ...
+    print(twin.rack_addresses)  # {"spi": "socket://127.0.0.1:..."}
+</code></pre>
+<p>A chip and a wiring are <a href="#types">types</a> of the twin’s Rust ones: <code>Chip</code>, <code>Transmon</code>, <code>Resonator</code>,
+<code>Coupler</code>, <code>Wiring</code>, <code>Connector</code>, <code>Feedline</code>, <code>FluxLine</code> and <code>BiasLine</code>, made with the attributes the
+<a href="twin.html">twin</a> reads, so a chip can be written in Python as well as read from a file, and no chip
+with a misspelled name or a t2 above twice its t1 exists to be started:</p>
+<pre><code class="language-python">from qrace.twin import Chip, Resonator, Transmon
+
+transmon = Transmon(frequency=4.8e9, anharmonicity=-230e6, rabi_frequency=25e6, t1=60e-6, t2=50e-6)
+resonator = Resonator(frequency=6.5e9, dispersive_shift=-1e6, bare_frequency=6.502e9,
+                      critical_amplitude=0.5, internal_quality=1e6, coupling_quality=2e4)
+chip = Chip(transmons={"q0": transmon}, resonators={"q0": resonator}, flux_phase_bins=64)
+</code></pre>
+<p><code>Chip.from_toml</code>, <code>from_json</code>, <code>from_yaml</code> and <code>from_file</code> (by its extension, <code>.toml</code>, <code>.json</code>,
+<code>.yaml</code> or <code>.yml</code>), and <code>Wiring</code>’s, check as they read. <code>PhaseDirection</code> and <code>ModuleType</code> are enums.</p>
+<p><code>Twin.start</code> takes the keywords <code>cluster</code>, <code>port</code>, <code>seed</code>, <code>modules</code> (a <code>ModuleType</code> by slot) and
+<code>idn</code>. A chip and a wiring that do not fit, or an option that is refused, raise <code>ControlError</code> of
+the kind <code>ErrorKind.INVALID_INPUT</code>, and an instrument that cannot listen, as on a port in use, of the kind
+<code>ErrorKind.CONNECTION</code>. The twin stops at the end of the <code>with</code>, at <code>stop()</code>, or once nothing refers to it.
+<code>other_clusters</code> names the further clusters of <a href="twin.html#several-clusters">a twin of several</a>, each an
+<code>OtherCluster</code>, whose addresses are <code>other_cluster_addresses</code>.</p>
+<h2 id="compile-a-schedule"><a class="header" href="#compile-a-schedule">Compile a schedule</a></h2>
+<p><code>qrace.control.qblox.compile(schedule, hardware_config)</code> compiles a
+<a href="timed-schedule.html">timed schedule</a> for the clusters of a
+<a href="qblox-compiler.html#hardware-configuration">hardware configuration</a>, a <code>TimedSchedule</code> and a
+<code>HardwareConfig</code>. The result is a <code>CompiledInstructions</code>: <code>clusters</code>, each cluster’s
+<code>ClusterInstructions</code> by name, and <code>generic</code>, the settings of
+<a href="qblox-compiler.html#external-local-oscillators">external local oscillators</a>, empty if there are none.</p>
+<pre><code class="language-python">from pathlib import Path
+
+from qrace.control.qblox import Cluster, HardwareConfig, TimedSchedule, compile
+
+compiled = compile(TimedSchedule.from_file("schedule.json"), HardwareConfig.from_file("hardware.yaml"))
+instructions = compiled.clusters["cluster0"]  # by cluster name
+
+with Cluster.connect("192.168.0.2") as cluster:
+    cluster.prepare(instructions)  # settings, programs, waveforms
+    cluster.start(instructions)  # all sequencers together
+    cluster.wait_done(instructions)
+    for label, result in cluster.get_results(instructions).items():
+        print(label, result.values)
+</code></pre>
+<p><code>compile</code> returns <a href="qblox-compiler.html#compiled-instructions">the instructions</a> as types:
+<code>instructions.to_dict()</code> gives them as dicts, with slots and sequencer indices as <code>int</code> keys, which
+survive <code>json.dumps</code> and <code>json.loads</code>; <code>ClusterInstructions.from_json</code> and <code>from_dict</code> read them
+again, and refuse what is not instructions.</p>
+<p><code>control.compile_to_device(schedule, device_config)</code> compiles a <a href="schedule.html">schedule</a> of gates
+to a <code>TimedSchedule</code> with a <a href="device-configuration.html">device configuration</a>: a <code>Schedule</code> and a
+<code>DeviceConfig</code>. A device configuration read with <code>json.load</code> and made with <code>DeviceConfig.from_dict</code>
+may have <code>nan</code> where a value is not set.</p>
+<pre><code class="language-python">from qrace.control import DeviceConfig, Schedule, compile_to_device
+
+timed = compile_to_device(Schedule.from_file("gates.json"), DeviceConfig.from_file("device.yaml"))
+compiled = compile(timed, HardwareConfig.from_file("hardware.yaml"))
+</code></pre>
+<p><code>examples/run_schedule.py</code> compiles and runs a schedule file and prints what it measured. With a
+device configuration as its last argument, the schedule is one of gates.</p>
+<p>A sequence with an acquisition, and what <code>get_acquisitions</code> returns for it:</p>
+<pre><code class="language-python">sequence = Sequence(
+    program="move 0, R0\nacquire 0, R0, 100\nstop",
+    acquisitions={"readout": AcquisitionSpec(num_bins=10, index=0)},
+)
+# ...
+acquisitions = cluster.get_acquisitions(4, 0)
+bins = acquisitions["readout"].acquisition.bins
+bins.integration.path0  # ten floats
+bins.avg_cnt            # ten ints
+</code></pre>
+<p>Every failing call raises <code>control.ControlError</code>. Its <code>kind</code> is a <code>control.ErrorKind</code>: <code>CONNECTION</code>,
+<code>TIMEOUT</code>, <code>PROTOCOL</code>, <code>INSTRUMENT</code>, <code>UNSUPPORTED</code>, <code>INVALID_INPUT</code>, <code>STOPPED</code> or <code>INTERNAL</code>.
+Its <code>line</code> and <code>column</code> are where in the text of a program the failure is, from 1, or <code>None</code>.
+An argument of the wrong type raises <code>TypeError</code>, as in any Python call: so does a dict or text
+where a <code>Schedule</code>, a configuration or instructions are wanted, and the name of a member where an
+enum is. An argument out of its range, such as <code>repetitions=0</code>, raises <code>ControlError</code> of the kind
+<code>INVALID_INPUT</code>. <code>Cluster()</code> raises <code>TypeError</code>: a cluster is made with <code>Cluster.connect</code>. An
+<code>ControlError</code> pickles with its kind and place.</p>
+<p>Calls release the interpreter lock while they wait for the cluster. Several threads may share a
+<code>Cluster</code>; their calls run one at a time.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../../control/reference/twin.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="../../control/reference/go.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../../control/reference/twin.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="../../control/reference/go.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../../elasticlunr-ef4e11c1.min.js"></script>
+        <script src="../../mark-09e88c2c.min.js"></script>
+        <script src="../../searcher-09f2665d.js"></script>
+
+        <script src="../../clipboard-1626706a.min.js"></script>
+        <script src="../../highlight-abc7f01d.js"></script>
+        <script src="../../book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../../theme/languages-442920c5.js"></script>
+        <script src="../../theme/versions-82848103.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

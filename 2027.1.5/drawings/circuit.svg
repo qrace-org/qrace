@@ -1,0 +1,67 @@
+<svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 500" width="760" height="500" role="img" aria-label="A circuit is fitted to the device, sent as OpenQASM 3, made into a schedule, a timed schedule and instructions, and played as pulses. The readings come back as points, bits and counts.">
+<style>
+.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--cloud:#fbdfe7;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
+@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--cloud:#6b3048;--other:#37424f}}
+.drawing .paper{fill:var(--paper)}
+.drawing text{fill:var(--ink);text-anchor:middle}
+.drawing .name{font-weight:600}
+.drawing .soft{fill:var(--soft);font-size:12px}
+.drawing .left{text-anchor:start}
+.drawing .box{stroke:var(--line);stroke-width:1}
+.drawing .group{fill:var(--group);stroke:var(--edge)}
+.drawing .line{fill:none;stroke:var(--line);stroke-width:1.6}
+.drawing .tip{fill:var(--line)}
+.drawing .halo{stroke:var(--paper);stroke-width:5;paint-order:stroke;stroke-linejoin:round}
+.drawing .on-group{stroke:var(--group)}
+.drawing .sdk{fill:var(--sdk)}.drawing .control{fill:var(--control)}.drawing .tuner{fill:var(--tuner)}
+.drawing .backend{fill:var(--backend)}.drawing .cloud{fill:var(--cloud)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
+</style>
+<rect class="paper" width="760" height="500" rx="12"/>
+<rect class="box group" x="16" y="16" width="728" height="112" rx="12"/>
+<text class="name left" x="30" y="38">qrace-sdk</text>
+<rect class="box group" x="16" y="160" width="728" height="184" rx="12"/>
+<text class="name left" x="30" y="182">qrace-runner, with qrace-control in it</text>
+<rect class="box sdk" x="36" y="50" width="200" height="60" rx="8"/>
+<text class="name" x="136" y="76">Your circuit</text>
+<text class="soft" x="136" y="94">h, cx, measure</text>
+<rect class="box sdk" x="280" y="50" width="220" height="60" rx="8"/>
+<text class="name" x="390" y="76">The device&#x27;s circuit</text>
+<text class="soft" x="390" y="94">its gates, its coupled qubits</text>
+<rect class="box sdk" x="560" y="50" width="164" height="60" rx="8"/>
+<text class="name" x="642" y="76">Counts</text>
+<text class="soft" x="642" y="94">00: 503, 11: 497</text>
+<rect class="box control" x="36" y="196" width="220" height="60" rx="8"/>
+<text class="name" x="146" y="222">Schedule</text>
+<text class="soft" x="146" y="240">gates and pulses, in order</text>
+<rect class="box control" x="36" y="272" width="220" height="56" rx="8"/>
+<text class="name" x="146" y="296">Timed schedule</text>
+<text class="soft" x="146" y="314">each pulse with its time</text>
+<rect class="box control" x="300" y="272" width="220" height="56" rx="8"/>
+<text class="name" x="410" y="296">Instructions</text>
+<text class="soft" x="410" y="314">a program for each sequencer</text>
+<rect class="box backend" x="560" y="196" width="164" height="60" rx="8"/>
+<text class="name" x="642" y="222">Bits</text>
+<text class="soft" x="642" y="240">0 or 1 for each shot</text>
+<rect class="box other" x="230" y="420" width="300" height="60" rx="8"/>
+<text class="name" x="380" y="446">The chip</text>
+<text class="soft" x="380" y="464">played on, and listened to</text>
+<path class="line" d="M236 80 L280 80"/>
+<path class="tip" d="M280 80 L271 84.5 L271 75.5Z"/>
+<text class="soft halo on-group" x="258" y="84">fit</text>
+<path class="line" d="M390 110 L390 226 L256 226"/>
+<path class="tip" d="M256 226 L265 221.5 L265 230.5Z"/>
+<text class="soft halo" x="390" y="148">OpenQASM 3</text>
+<path class="line" d="M146 256 L146 272"/>
+<path class="tip" d="M146 272 L141.5 263 L150.5 263Z"/>
+<path class="line" d="M256 300 L300 300"/>
+<path class="tip" d="M300 300 L291 304.5 L291 295.5Z"/>
+<path class="line" d="M410 328 L410 420"/>
+<path class="tip" d="M410 420 L405.5 411 L414.5 411Z"/>
+<text class="soft halo" x="410" y="384">pulses</text>
+<path class="line" d="M530 450 L642 450 L642 256"/>
+<path class="tip" d="M642 256 L646.5 265 L637.5 265Z"/>
+<text class="soft halo" x="620" y="384">a point in the plane for each shot</text>
+<path class="line" d="M642 196 L642 110"/>
+<path class="tip" d="M642 110 L646.5 119 L637.5 119Z"/>
+<text class="soft halo" x="642" y="148">results</text>
+</svg>

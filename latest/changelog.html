@@ -38,7 +38,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-10c9bea9.js";
+            window.path_to_searchindex_js = "searchindex-b0d20542.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-326c95ba.js"></script>
@@ -184,13 +184,23 @@
 <p>All notable changes to qrace are listed here. The format follows <a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>,
 and versions are <code>{year}.{month}.{patch}</code>. An entry starts with the component it is about.</p>
 <h2 id="unreleased"><a class="header" href="#unreleased">[Unreleased]</a></h2>
-<h2 id="202714---2027-01-01"><a class="header" href="#202714---2027-01-01">[2027.1.4] - 2027-01-01</a></h2>
+<h2 id="202715---2027-01-01"><a class="header" href="#202715---2027-01-01">[2027.1.5] - 2027-01-01</a></h2>
 <h3 id="added"><a class="header" href="#added">Added</a></h3>
+<ul>
+<li>Dart: the packages work in Flutter apps for macOS on Apple silicon. There they did not find their libraries.</li>
+</ul>
+<h3 id="changed"><a class="header" href="#changed">Changed</a></h3>
+<ul>
+<li>Go and Swift: each example in qrace-go and qrace-swift has a test beside it, which runs it. In Swift only two were run, and in Go
+four were only compiled.</li>
+</ul>
+<h2 id="202714---2027-01-01"><a class="header" href="#202714---2027-01-01">[2027.1.4] - 2027-01-01</a></h2>
+<h3 id="added-1"><a class="header" href="#added-1">Added</a></h3>
 <ul>
 <li>Go and Swift: <a href="https://github.com/qrace-org/qrace-go">qrace-go</a> and <a href="https://github.com/qrace-org/qrace-swift">qrace-swift</a> have
 a changelog, the documentation, examples and tests of their own. Each was only the code and a README.</li>
 </ul>
-<h3 id="changed"><a class="header" href="#changed">Changed</a></h3>
+<h3 id="changed-1"><a class="header" href="#changed-1">Changed</a></h3>
 <ul>
 <li>Go: <strong>qrace-sdk</strong> is imported as <code>qrace "github.com/qrace-org/qrace-go/sdk"</code>, beside <code>control</code> and <code>tuner</code>, where it was the root
 of the module. Nothing else in a program changes.</li>
@@ -203,7 +213,7 @@ which made a calibration take several times as long and moved what was read.</li
 partly a port of, with their authors and licences. It left them out.</li>
 </ul>
 <h2 id="202713---2027-01-01"><a class="header" href="#202713---2027-01-01">[2027.1.3] - 2027-01-01</a></h2>
-<h3 id="added-1"><a class="header" href="#added-1">Added</a></h3>
+<h3 id="added-2"><a class="header" href="#added-2">Added</a></h3>
 <ul>
 <li>R: the packages run on macOS too, on Apple silicon.</li>
 <li><strong>qrace-control</strong> sets the current of a coupler by its name, from the <code>spi_config.toml</code> that says its DAC, its ramp and
@@ -217,7 +227,7 @@ place of counts if it <code>should_show_probabilities</code>.</li>
 <li><strong>qrace-sdk</strong>: the help of the <code>qrace</code> command starts with the logo.</li>
 <li><strong>qrace-sdk</strong>: <code>qrace tuner</code> calibrates a chip, or a twin of it, from a terminal. It is stopped with Ctrl+C and goes on with <code>--resume</code>.</li>
 </ul>
-<h3 id="changed-1"><a class="header" href="#changed-1">Changed</a></h3>
+<h3 id="changed-2"><a class="header" href="#changed-2">Changed</a></h3>
 <ul>
 <li>Dart: the packages need Dart 3.10, and give <code>dart build</code>, and Flutter on Linux, their libraries, which had to be copied beside
 a compiled program. <code>dart compile exe</code> refuses such packages: use <code>dart build cli</code>.</li>
@@ -240,14 +250,14 @@ A session that went on from a tune stopped right then took them as calibrated.</
 <h2 id="202712---2027-01-01"><a class="header" href="#202712---2027-01-01">[2027.1.2] - 2027-01-01</a></h2>
 <p>The same code as 2027.1.1, under a new number.</p>
 <h2 id="202711---2027-01-01"><a class="header" href="#202711---2027-01-01">[2027.1.1] - 2027-01-01</a></h2>
-<h3 id="added-2"><a class="header" href="#added-2">Added</a></h3>
+<h3 id="added-3"><a class="header" href="#added-3">Added</a></h3>
 <ul>
 <li><strong>qrace-control</strong> stops a run while another thread waits for it, by <code>stop_run</code> of a cluster, and by Ctrl-C in Python, Ruby and R.</li>
 <li><strong>qrace-control</strong> in C++, Java and R reads what a program declares, by <code>inspect_program</code> (<code>inspectProgram</code> in Java), as JSON.</li>
 <li><strong>qrace-control</strong> in R stops the ramp of an SPI rack by Ctrl+C. One that had begun could not be stopped.</li>
 <li><strong>qrace-control</strong> says of each calibration of a converted program which frames it uses, also those that it only waits on.</li>
 </ul>
-<h3 id="changed-2"><a class="header" href="#changed-2">Changed</a></h3>
+<h3 id="changed-3"><a class="header" href="#changed-3">Changed</a></h3>
 <ul>
 <li><strong>qrace-sdk</strong>, <strong>qrace-control</strong> and <strong>qrace-tuner</strong> in Go: every call that reaches a server or an instrument takes a
 <code>context.Context</code> first, and ends once it is done. It takes the place of <code>StopRamp</code> of a rack and <code>Stop</code> of a tuner’s session.</li>
@@ -262,7 +272,7 @@ qubit of the name was declared.</li>
 <h2 id="202710---2027-01-01"><a class="header" href="#202710---2027-01-01">[2027.1.0] - 2027-01-01</a></h2>
 <p>The first release, 2027.1.0. Its candidates up to rc.5 had the servers <code>qrace-backend</code> and <code>qrace-cloud</code> too, which are now the
 application <a href="https://github.com/qrace-org/qrace-cloud">qrace-cloud</a>.</p>
-<h3 id="added-3"><a class="header" href="#added-3">Added</a></h3>
+<h3 id="added-4"><a class="header" href="#added-4">Added</a></h3>
 <ul>
 <li><strong>qrace-sdk</strong> builds circuits with Qiskit’s names, reads and writes OpenQASM 3, reads OpenQASM 2, and draws circuits as
 text, SVG or LaTeX.</li>

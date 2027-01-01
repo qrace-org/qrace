@@ -1,0 +1,844 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Drawing - qrace</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="../../favicon-f8207c32.svg">
+        <link rel="stylesheet" href="../../css/variables-8adf115d.css">
+        <link rel="stylesheet" href="../../css/general-e96d0476.css">
+        <link rel="stylesheet" href="../../css/chrome-d279d366.css">
+        <link rel="stylesheet" href="../../css/print-9e4910d8.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../../fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="../../highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="../../tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../../ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../../theme/languages-31ff9bf1.css">
+        <link rel="stylesheet" href="../../theme/drawings-30dadbf8.css">
+        <link rel="stylesheet" href="../../theme/versions-c23dcf9e.css">
+        <link rel="stylesheet" href="../../theme/logo-de285605.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../../";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../../searchindex-b0d20542.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../../toc-326c95ba.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../../toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">qrace</h1>
+
+                    <div class="right-buttons">
+                        <a href="../../print.html" title="Print this book" aria-label="Print this book">
+                            <span class=fa-svg id="print-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64H354.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zM384 352v32 64H128V384 368 352H384zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32H64v64c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V384zm-16-88c-13.3 0-24-10.7-24-24s10.7-24 24-24s24 10.7 24 24s-10.7 24-24 24z"/></svg></span>
+                        </a>
+                        <a href="https://github.com/qrace-org/qrace" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h1 id="drawing"><a class="header" href="#drawing">Drawing</a></h1>
+<p><code>draw</code> gives a circuit as text, for a terminal or a log. It looks as Qiskit’s text drawing does.
+<a href="#as-svg"><code>draw_svg</code></a> gives it as SVG, for a page, <a href="#as-latex"><code>draw_latex</code></a> as LaTeX, for a paper, and
+<a href="#a-histogram-of-counts"><code>draw_histogram_svg</code></a> draws what a run counted.</p>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use qrace::{DrawOptions, QuantumCircuit, draw};
+
+let mut circuit = QuantumCircuit::new(2, 2)?;
+circuit.h(0)?;
+circuit.cx(0, 1)?;
+circuit.measure(0, 0)?;
+circuit.measure(1, 1)?;
+print!("{}", draw(&amp;circuit, &amp;DrawOptions::default())?);
+<span class="boring">}</span></code></pre>
+<pre><code class="language-text">     ┌───┐     ┌─┐
+q_0: ┤ H ├──■──┤M├───
+     └───┘┌─┴─┐└╥┘┌─┐
+q_1: ─────┤ X ├─╫─┤M├
+          └───┘ ║ └╥┘
+c: 2/═══════════╩══╩═
+                0  1
+</code></pre>
+<h2 id="what-is-drawn"><a class="header" href="#what-is-drawn">What is drawn</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th></th><th></th></tr>
+</thead>
+<tbody>
+<tr><td><code>q_0: ───</code></td><td>A qubit, named by its register and its place in it. A qubit declared alone has its name, and a hardware qubit is <code>$0</code></td></tr>
+<tr><td><code>c: 2/═══</code></td><td>A register of bits, with how many it has</td></tr>
+<tr><td><code>┤ H ├</code></td><td>A gate, with its angles if it has any: <code>┤ Rz(π/2) ├</code></td></tr>
+<tr><td><code>■</code></td><td>A control, tied to its gate by a line</td></tr>
+<tr><td><code>o</code></td><td>An open control, of <code>negctrl</code>: the gate is applied where its qubit is 0</td></tr>
+<tr><td><code>X</code> and <code>X</code>, tied</td><td>A swap</td></tr>
+<tr><td><code>┤M├</code></td><td>A measurement. The double line goes down to the register, and the number under it is the bit</td></tr>
+<tr><td><code>|0&gt;</code></td><td>A reset</td></tr>
+<tr><td><code>░</code></td><td>A barrier</td></tr>
+<tr><td><code>┤ Delay(100ns) ├</code></td><td>A delay, on each qubit it is on</td></tr>
+<tr><td><code>┤ If c[0] ├</code>, <code>┤ Else ├</code>, <code>┤ End ├</code></td><td>An <code>if</code> on what is measured. <code>■</code> is on each register it reads</td></tr>
+<tr><td><code>global phase: π/4</code></td><td>A phase of the whole circuit, above the drawing</td></tr>
+</tbody>
+</table>
+</div>
+<p>An angle is written as a fraction of π where it is one, and with four decimals otherwise.</p>
+<p>A gate under modifiers is drawn as what it became: <code>inv @ s</code> is <code>┤ Sdg ├</code>, <code>inv @ U(π,0,π)</code> is
+<code>┤ U_dg(π,0,π) ├</code>, <code>pow(0.5) @ x</code> is <code>┤ X^0.5 ├</code>, and <code>ctrl @ x</code> is an <code>X</code> with a control.</p>
+<p>What is done at one time is in one column, and a gate is as far left as the gates before it on its qubits
+allow. What a loop or a gate definition of the program does is drawn gate by gate, as the program is
+<a href="evaluation.html">evaluated</a> first.</p>
+<h3 id="an-if-on-what-is-measured"><a class="header" href="#an-if-on-what-is-measured">An <code>if</code> on what is measured</a></h3>
+<pre><code class="language-text">     ┌─┐   ┌───────────┐┌───┐┌──────┐     ┌─────┐
+q_0: ┤M├───┤           ├┤ X ├┤      ├─────┤     ├
+     └╥┘┌─┐│ If c == 2 │└───┘│ Else │┌───┐│ End │
+q_1: ─╫─┤M├┤           ├─────┤      ├┤ H ├┤     ├
+      ║ └╥┘└─────╥─────┘     └──────┘└───┘└─────┘
+c: 2/═╩══╩═══════■═══════════════════════════════
+      0  1
+</code></pre>
+<p>What is done where the condition holds is after its box, and what is done where it does not is after <code>Else</code>.
+Each box is over all the qubits of the <code>if</code>, and those between them. A <code>switch</code> is an <code>if</code> for each
+case, in the <code>Else</code> of the one before, or for half of the cases where they are many.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Condition</th><th></th></tr>
+</thead>
+<tbody>
+<tr><td><code>c[0]</code>, <code>!c[0]</code></td><td>The bit is 1, or 0</td></tr>
+<tr><td><code>c == 2</code></td><td>The number the bits of <code>c</code> make. Also with <code>!=</code>, <code>&lt;=</code>, <code>&gt;=</code>, and <code>in {1, 2}</code> for one of a few</td></tr>
+<tr><td><code>c[0] ++ d[1] == 3</code></td><td>The number that some bits make, the first of them the lowest</td></tr>
+</tbody>
+</table>
+</div>
+<p>It says what the condition comes to, not how the program has it: <code>c[1] &amp;&amp; !c[0]</code> is <code>c == 2</code> for a register of
+two bits. Of a list, the first four numbers are written, and <code>…</code> for the rest.</p>
+<p>What an <code>if</code> gives a bit as a value and does to the phase of the whole circuit is not drawn, nor in the line of
+the <code>global phase</code>. An <code>if</code> that does nothing else is left out.</p>
+<h2 id="options"><a class="header" href="#options">Options</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Field</th><th>Default</th><th></th></tr>
+</thead>
+<tbody>
+<tr><td><code>fold</code></td><td><code>Some(80)</code></td><td>The most characters a line has. <code>None</code> for lines as long as the circuit</td></tr>
+</tbody>
+</table>
+</div>
+<p>A circuit wider than the fold goes on below. Lines that go on end with <code>»</code>, and the lines that follow start
+with <code>«</code>:</p>
+<pre><code class="language-text">   ┌───┐┌───┐┌───┐»
+q: ┤ H ├┤ H ├┤ H ├»
+   └───┘└───┘└───┘»
+«   ┌───┐┌───┐┌───┐
+«q: ┤ H ├┤ H ├┤ H ├
+«   └───┘└───┘└───┘
+</code></pre>
+<h2 id="as-svg"><a class="header" href="#as-svg">As SVG</a></h2>
+<p><code>draw_svg</code> gives a circuit as the text of an SVG file, for a page or a notebook. It looks as Qiskit’s
+<code>mpl</code> drawing does.</p>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use qrace::{QuantumCircuit, SvgOptions, draw_svg};
+
+let mut circuit = QuantumCircuit::new(2, 2)?;
+circuit.h(0)?;
+circuit.cx(0, 1)?;
+circuit.measure(0, 0)?;
+circuit.measure(1, 1)?;
+let svg = draw_svg(&amp;circuit, &amp;SvgOptions::default())?;
+// Write `svg` to a file, bell.svg, or put it in a page.
+<span class="boring">}</span></code></pre>
+<svg xmlns="http://www.w3.org/2000/svg" width="245.2" height="156" viewbox="0 0 245.2 156" font-family="ui-monospace, Menlo, Consolas, DejaVu Sans Mono, monospace">
+<rect width="245.2" height="156" fill="#ffffff" />
+<text x="37.2" y="38.9" font-size="14" fill="#191919" text-anchor="end">q_0</text>
+<line x1="45.2" y1="34" x2="233.2" y2="34" stroke="#191919" stroke-width="1" />
+<text x="37.2" y="82.9" font-size="14" fill="#191919" text-anchor="end">q_1</text>
+<line x1="45.2" y1="78" x2="233.2" y2="78" stroke="#191919" stroke-width="1" />
+<text x="37.2" y="126.9" font-size="14" fill="#191919" text-anchor="end">c</text>
+<line x1="45.2" y1="120.5" x2="233.2" y2="120.5" stroke="#666666" stroke-width="1" />
+<line x1="45.2" y1="123.5" x2="233.2" y2="123.5" stroke="#666666" stroke-width="1" />
+<line x1="54.2" y1="128" x2="60.2" y2="116" stroke="#666666" stroke-width="1" />
+<text x="57.2" y="113.85" font-size="11" fill="#666666" text-anchor="middle">2</text>
+<rect x="73.2" y="20" width="28" height="28" rx="3" fill="#f6d3df" stroke="#821744" stroke-width="1" />
+<text x="87.2" y="38.9" font-size="14" fill="#191919" text-anchor="middle">H</text>
+<line x1="127.2" y1="34" x2="127.2" y2="78" stroke="#257de0" stroke-width="1.5" />
+<circle cx="127.2" cy="34" r="4" fill="#257de0" stroke="#257de0" stroke-width="1.5" />
+<circle cx="127.2" cy="78" r="9" fill="#ffffff" stroke="#257de0" stroke-width="1.5" />
+<line x1="118.2" y1="78" x2="136.2" y2="78" stroke="#257de0" stroke-width="1.5" />
+<line x1="127.2" y1="69" x2="127.2" y2="87" stroke="#257de0" stroke-width="1.5" />
+<line x1="165.7" y1="34" x2="165.7" y2="115" stroke="#666666" stroke-width="1" />
+<line x1="168.7" y1="34" x2="168.7" y2="115" stroke="#666666" stroke-width="1" />
+<path d="M 163.2 115 L 171.2 115 L 167.2 122 Z" fill="#666666" />
+<text x="167.2" y="138.85" font-size="11" fill="#666666" text-anchor="middle">0</text>
+<rect x="153.2" y="20" width="28" height="28" rx="3" fill="#efefef" stroke="#666666" stroke-width="1" />
+<path d="M 159.2 39 A 8 8 0 0 1 175.2 39" fill="none" stroke="#191919" stroke-width="1.5" />
+<line x1="167.2" y1="39" x2="175.2" y2="27" stroke="#191919" stroke-width="1.5" />
+<line x1="205.7" y1="78" x2="205.7" y2="115" stroke="#666666" stroke-width="1" />
+<line x1="208.7" y1="78" x2="208.7" y2="115" stroke="#666666" stroke-width="1" />
+<path d="M 203.2 115 L 211.2 115 L 207.2 122 Z" fill="#666666" />
+<text x="207.2" y="138.85" font-size="11" fill="#666666" text-anchor="middle">1</text>
+<rect x="193.2" y="64" width="28" height="28" rx="3" fill="#efefef" stroke="#666666" stroke-width="1" />
+<path d="M 199.2 83 A 8 8 0 0 1 215.2 83" fill="none" stroke="#191919" stroke-width="1.5" />
+<line x1="207.2" y1="83" x2="215.2" y2="71" stroke="#191919" stroke-width="1.5" />
+</svg>
+<p>What is in each column is what the text drawing has in it: the two are laid out by the same code.</p>
+<h3 id="what-is-drawn-1"><a class="header" href="#what-is-drawn-1">What is drawn</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Mark</th><th></th></tr>
+</thead>
+<tbody>
+<tr><td>A line, with a name before it</td><td>A qubit, named as in the text drawing: <code>q_0</code>, <code>a</code>, <code>$0</code></td></tr>
+<tr><td>A double line, with a slash and a number at its start</td><td>A register of bits. The number is how many it has</td></tr>
+<tr><td>A box with a label</td><td>A gate, with its angles if it has any: <code>Rz(π/2)</code>. The box is as wide as its label</td></tr>
+<tr><td>A dot</td><td>A control, tied to its gate by a line</td></tr>
+<tr><td>A ring</td><td>An open control, of <code>negctrl</code></td></tr>
+<tr><td>⊕</td><td>The target of a controlled <code>x</code>: of <code>cx</code> and <code>ccx</code>. Any other gate with a control keeps its box</td></tr>
+<tr><td>Two ×, tied</td><td>A swap</td></tr>
+<tr><td>A grey box with a dial</td><td>A measurement. The double line goes down to the register and ends in an arrow, and the number under it is the bit</td></tr>
+<tr><td>A grey box, <code>|0⟩</code></td><td>A reset</td></tr>
+<tr><td>A dashed line down the qubits</td><td>A barrier</td></tr>
+<tr><td>A grey box, <code>Delay(100ns)</code></td><td>A delay, on each qubit it is on</td></tr>
+<tr><td>Grey boxes, <code>If c[0]</code>, <code>Else</code> and <code>End</code></td><td>An <code>if</code> on what is measured. A dot is on each register it reads</td></tr>
+<tr><td><code>global phase: π/4</code></td><td>A phase of the whole circuit, above the drawing</td></tr>
+</tbody>
+</table>
+</div>
+<p>Angles, conditions, and gates under modifiers, are written as in the text drawing.</p>
+<p>The colour of a gate says its kind, which its label says too:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Colour</th><th>Gates</th></tr>
+</thead>
+<tbody>
+<tr><td>Red</td><td><code>h</code></td></tr>
+<tr><td>Blue</td><td><code>x</code>, <code>y</code>, <code>z</code>, <code>id</code>, and a swap</td></tr>
+<tr><td>Green</td><td>Turns about the z axis: <code>s</code>, <code>sdg</code>, <code>t</code>, <code>tdg</code>, <code>p</code>, <code>rz</code></td></tr>
+<tr><td>Orange</td><td>Any other, as <code>sx</code>, <code>rx</code>, <code>ry</code> and <code>U</code></td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="options-1"><a class="header" href="#options-1">Options</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Field</th><th>Default</th><th></th></tr>
+</thead>
+<tbody>
+<tr><td><code>fold</code></td><td><code>Some(25)</code></td><td>The most columns of the circuit a row has. <code>None</code> for one row as long as the circuit</td></tr>
+<tr><td><code>width</code></td><td><code>None</code></td><td>The most units a row is wide, before the drawing is scaled. A row has one column at least. <code>None</code> for rows as wide as their columns</td></tr>
+<tr><td><code>scale</code></td><td><code>1.0</code></td><td>How many times its own size the drawing is shown at</td></tr>
+<tr><td><code>theme</code></td><td><code>Theme::Light</code></td><td><code>Theme::Light</code> for dark lines on white, <code>Theme::Dark</code> for light lines on near black</td></tr>
+</tbody>
+</table>
+</div>
+<p>A circuit of more columns than the fold, or wider than the <code>width</code>, goes on in a row below, as the text drawing does. Each
+wire of a row that goes on ends with <code>»</code>, and each wire of the row that follows starts with <code>«</code>.</p>
+<svg xmlns="http://www.w3.org/2000/svg" width="326.8" height="320" viewbox="0 0 326.8 320" font-family="ui-monospace, Menlo, Consolas, DejaVu Sans Mono, monospace">
+<rect width="326.8" height="320" fill="#ffffff" />
+<text x="51.2" y="38.9" font-size="14" fill="#191919" text-anchor="end">q_0</text>
+<line x1="59.2" y1="34" x2="300.8" y2="34" stroke="#191919" stroke-width="1" />
+<text x="51.2" y="82.9" font-size="14" fill="#191919" text-anchor="end">q_1</text>
+<line x1="59.2" y1="78" x2="300.8" y2="78" stroke="#191919" stroke-width="1" />
+<text x="306.4" y="38.9" font-size="14" fill="#666666" text-anchor="start">»</text>
+<text x="306.4" y="82.9" font-size="14" fill="#666666" text-anchor="start">»</text>
+<rect x="87.2" y="20" width="28" height="28" rx="3" fill="#f6d3df" stroke="#821744" stroke-width="1" />
+<text x="101.2" y="38.9" font-size="14" fill="#191919" text-anchor="middle">H</text>
+<line x1="141.2" y1="34" x2="141.2" y2="78" stroke="#257de0" stroke-width="1.5" />
+<circle cx="141.2" cy="34" r="4" fill="#257de0" stroke="#257de0" stroke-width="1.5" />
+<circle cx="141.2" cy="78" r="9" fill="#ffffff" stroke="#257de0" stroke-width="1.5" />
+<line x1="132.2" y1="78" x2="150.2" y2="78" stroke="#257de0" stroke-width="1.5" />
+<line x1="141.2" y1="69" x2="141.2" y2="87" stroke="#257de0" stroke-width="1.5" />
+<rect x="167.2" y="64" width="74.8" height="28" rx="3" fill="#fbe6c6" stroke="#c67a10" stroke-width="1" />
+<text x="204.6" y="82.9" font-size="14" fill="#191919" text-anchor="middle">Rx(0.5)</text>
+<rect x="190.6" y="20" width="28" height="28" rx="3" fill="#f6d3df" stroke="#821744" stroke-width="1" />
+<text x="204.6" y="38.9" font-size="14" fill="#191919" text-anchor="middle">H</text>
+<text x="51.2" y="142.9" font-size="14" fill="#191919" text-anchor="end">q_0</text>
+<line x1="59.2" y1="138" x2="300.8" y2="138" stroke="#191919" stroke-width="1" />
+<text x="51.2" y="186.9" font-size="14" fill="#191919" text-anchor="end">q_1</text>
+<line x1="59.2" y1="182" x2="300.8" y2="182" stroke="#191919" stroke-width="1" />
+<text x="12" y="142.9" font-size="14" fill="#666666" text-anchor="start">«</text>
+<text x="306.4" y="142.9" font-size="14" fill="#666666" text-anchor="start">»</text>
+<text x="12" y="186.9" font-size="14" fill="#666666" text-anchor="start">«</text>
+<text x="306.4" y="186.9" font-size="14" fill="#666666" text-anchor="start">»</text>
+<line x1="101.2" y1="138" x2="101.2" y2="182" stroke="#257de0" stroke-width="1.5" />
+<circle cx="101.2" cy="138" r="4" fill="#257de0" stroke="#257de0" stroke-width="1.5" />
+<circle cx="101.2" cy="182" r="9" fill="#ffffff" stroke="#257de0" stroke-width="1.5" />
+<line x1="92.2" y1="182" x2="110.2" y2="182" stroke="#257de0" stroke-width="1.5" />
+<line x1="101.2" y1="173" x2="101.2" y2="191" stroke="#257de0" stroke-width="1.5" />
+<rect x="127.2" y="168" width="74.8" height="28" rx="3" fill="#fbe6c6" stroke="#c67a10" stroke-width="1" />
+<text x="164.6" y="186.9" font-size="14" fill="#191919" text-anchor="middle">Rx(0.5)</text>
+<rect x="150.6" y="124" width="28" height="28" rx="3" fill="#f6d3df" stroke="#821744" stroke-width="1" />
+<text x="164.6" y="142.9" font-size="14" fill="#191919" text-anchor="middle">H</text>
+<line x1="228" y1="138" x2="228" y2="182" stroke="#257de0" stroke-width="1.5" />
+<circle cx="228" cy="138" r="4" fill="#257de0" stroke="#257de0" stroke-width="1.5" />
+<circle cx="228" cy="182" r="9" fill="#ffffff" stroke="#257de0" stroke-width="1.5" />
+<line x1="219" y1="182" x2="237" y2="182" stroke="#257de0" stroke-width="1.5" />
+<line x1="228" y1="173" x2="228" y2="191" stroke="#257de0" stroke-width="1.5" />
+<text x="51.2" y="246.9" font-size="14" fill="#191919" text-anchor="end">q_0</text>
+<line x1="59.2" y1="242" x2="300.8" y2="242" stroke="#191919" stroke-width="1" />
+<text x="51.2" y="290.9" font-size="14" fill="#191919" text-anchor="end">q_1</text>
+<line x1="59.2" y1="286" x2="300.8" y2="286" stroke="#191919" stroke-width="1" />
+<text x="12" y="246.9" font-size="14" fill="#666666" text-anchor="start">«</text>
+<text x="12" y="290.9" font-size="14" fill="#666666" text-anchor="start">«</text>
+<rect x="87.2" y="272" width="74.8" height="28" rx="3" fill="#fbe6c6" stroke="#c67a10" stroke-width="1" />
+<text x="124.6" y="290.9" font-size="14" fill="#191919" text-anchor="middle">Rx(0.5)</text>
+<rect x="110.6" y="228" width="28" height="28" rx="3" fill="#f6d3df" stroke="#821744" stroke-width="1" />
+<text x="124.6" y="246.9" font-size="14" fill="#191919" text-anchor="middle">H</text>
+<line x1="188" y1="242" x2="188" y2="286" stroke="#257de0" stroke-width="1.5" />
+<circle cx="188" cy="242" r="4" fill="#257de0" stroke="#257de0" stroke-width="1.5" />
+<circle cx="188" cy="286" r="9" fill="#ffffff" stroke="#257de0" stroke-width="1.5" />
+<line x1="179" y1="286" x2="197" y2="286" stroke="#257de0" stroke-width="1.5" />
+<line x1="188" y1="277" x2="188" y2="295" stroke="#257de0" stroke-width="1.5" />
+<rect x="214" y="272" width="74.8" height="28" rx="3" fill="#fbe6c6" stroke="#c67a10" stroke-width="1" />
+<text x="251.4" y="290.9" font-size="14" fill="#191919" text-anchor="middle">Rx(0.5)</text>
+</svg>
+<p><code>scale</code> changes the <code>width</code> and the <code>height</code> of the drawing only. Its <code>viewBox</code> and all that is in it stay as
+they are, so a page can also size the drawing itself.</p>
+<h3 id="the-file"><a class="header" href="#the-file">The file</a></h3>
+<p>The drawing is one <code>&lt;svg&gt;</code> element, and needs nothing else: it runs no script and reads no font, stylesheet or
+image. Its sizes are in the units of its <code>viewBox</code>. It paints its own background, so it reads on any page.</p>
+<p>Its letters are in the monospace font of the reader’s machine. Every character of such a font is as wide as
+the next, which is how a box is made to fit its label.</p>
+<h2 id="as-latex"><a class="header" href="#as-latex">As LaTeX</a></h2>
+<p><code>draw_latex</code> gives a circuit as the text of a LaTeX file, for a paper. It looks as the SVG drawing does, in the fonts of
+the paper and without colours.</p>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use qrace::{LatexOptions, QuantumCircuit, draw_latex};
+
+let mut circuit = QuantumCircuit::new(2, 2)?;
+circuit.h(0)?;
+circuit.cx(0, 1)?;
+circuit.measure(0, 0)?;
+circuit.measure(1, 1)?;
+let latex = draw_latex(&amp;circuit, &amp;LatexOptions::default())?;
+// Write `latex` to a file, bell.tex, and compile it: pdflatex bell.tex
+<span class="boring">}</span></code></pre>
+<pre><code class="language-latex">\documentclass[border=4pt, varwidth=\maxdimen]{standalone}
+\usepackage{tikz}
+\usetikzlibrary{quantikz2}
+\tikzset{
+  barrier/.style={draw=none, inner xsep=2pt, path picture={
+    \draw[dashed] (path picture bounding box.north) -- (path picture bounding box.south);
+  }},
+  bit number/.style={pos=1, above right, font=\scriptsize},
+}
+\begin{document}
+\begin{quantikz}
+\lstick{$q_{0}$} &amp;  &amp; \gate{H} &amp; \control{}\wire[d][1]{q} &amp; \meter{}\wire[d][2]["0"{bit number}]{c} &amp;  &amp; \\
+\lstick{$q_{1}$} &amp;  &amp;  &amp; \targ{} &amp;  &amp; \meter{}\wire[d][1]["1"{bit number}]{c} &amp; \\
+\lstick{$c$}\setwiretype{c} &amp; \qwbundle{2} &amp;  &amp;  &amp;  &amp;  &amp;
+\end{quantikz}
+\end{document}
+</code></pre>
+<ul>
+<li><strong>The file compiles as it is</strong>, to a PDF as large as the drawing, which a paper includes as a figure.</li>
+<li><strong><code>pdflatex</code> has room for about a thousand cells</strong>, a cell being one qubit in one column. 200 columns on 5 qubits take
+it 16 seconds, and a chain of gates on 50 qubits stops it with <code>TeX capacity exceeded</code>. <code>lualatex</code> has room for more.</li>
+<li><strong>To edit it in a paper</strong>, copy what is from <code>\begin{quantikz}</code> to <code>\end{quantikz}</code> into the paper, and what is
+between <code>\documentclass</code> and <code>\begin{document}</code> into its preamble.</li>
+<li><strong>It needs the package quantikz, of version 1 or later</strong>, which TeX Live has from 2024 on.</li>
+<li><strong>A gate has the sign papers give it</strong>: <code>Rz(π/2)</code> is <em>R</em><sub>z</sub>(<em>π</em>/2), and <code>Sdg</code> is <em>S</em><sup>†</sup>. Any other
+is written as in the text drawing.</li>
+<li><strong>A Greek letter that LaTeX has a command for is written with it.</strong> Any other letter beyond the Latin ones needs
+<code>lualatex</code>, and a font that has it.</li>
+</ul>
+<h3 id="options-2"><a class="header" href="#options-2">Options</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Field</th><th>Default</th><th></th></tr>
+</thead>
+<tbody>
+<tr><td><code>fold</code></td><td><code>Some(25)</code></td><td>The most columns of the circuit a row has. <code>None</code> for one row as long as the circuit</td></tr>
+</tbody>
+</table>
+</div>
+<p>A circuit of more columns than the fold goes on in a row below, and <code>…</code> is on each wire where it does. A column of a
+paper has room for about 6.</p>
+<h2 id="a-histogram-of-counts"><a class="header" href="#a-histogram-of-counts">A histogram of counts</a></h2>
+<p><code>draw_histogram_svg</code> gives the counts of a run as an SVG chart: a bar for each value the bits had, as high as
+its count.</p>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use qrace::{HistogramOptions, SimulationOptions, draw_histogram_svg, simulate};
+
+let result = simulate(&amp;circuit, &amp;SimulationOptions::default())?;
+let svg = draw_histogram_svg(&amp;result.counts, &amp;HistogramOptions::default());
+<span class="boring">}</span></code></pre>
+<svg xmlns="http://www.w3.org/2000/svg" width="289.8" height="258" viewbox="0 0 289.8 258" font-family="ui-monospace, Menlo, Consolas, DejaVu Sans Mono, monospace">
+<rect width="289.8" height="258" fill="#ffffff" />
+<line x1="37.8" y1="229" x2="277.8" y2="229" stroke="#c2c2c2" stroke-width="1" />
+<text x="31.8" y="232.85" font-size="11" fill="#666666" text-anchor="end">0</text>
+<line x1="37.8" y1="189.4" x2="277.8" y2="189.4" stroke="#e7e7e7" stroke-width="1" />
+<text x="31.8" y="193.25" font-size="11" fill="#666666" text-anchor="end">100</text>
+<line x1="37.8" y1="149.79" x2="277.8" y2="149.79" stroke="#e7e7e7" stroke-width="1" />
+<text x="31.8" y="153.64" font-size="11" fill="#666666" text-anchor="end">200</text>
+<line x1="37.8" y1="110.19" x2="277.8" y2="110.19" stroke="#e7e7e7" stroke-width="1" />
+<text x="31.8" y="114.04" font-size="11" fill="#666666" text-anchor="end">300</text>
+<line x1="37.8" y1="70.58" x2="277.8" y2="70.58" stroke="#e7e7e7" stroke-width="1" />
+<text x="31.8" y="74.43" font-size="11" fill="#666666" text-anchor="end">400</text>
+<line x1="37.8" y1="30.98" x2="277.8" y2="30.98" stroke="#e7e7e7" stroke-width="1" />
+<text x="31.8" y="34.83" font-size="11" fill="#666666" text-anchor="end">500</text>
+<path d="M 49.8 229 L 49.8 35.77 Q 49.8 31.77 53.8 31.77 L 69.8 31.77 Q 73.8 31.77 73.8 35.77 L 73.8 229 Z" fill="#257de0"><title>000: 498</title></path>
+<path d="M 97.8 229 L 97.8 228.25 Q 97.8 224.25 101.8 224.25 L 117.8 224.25 Q 121.8 224.25 121.8 228.25 L 121.8 229 Z" fill="#257de0"><title>001: 12</title></path>
+<path d="M 193.8 229 L 193.8 229 Q 193.8 225.44 197.36 225.44 L 214.24 225.44 Q 217.8 225.44 217.8 229 L 217.8 229 Z" fill="#257de0"><title>110: 9</title></path>
+<path d="M 241.8 229 L 241.8 33 Q 241.8 29 245.8 29 L 261.8 29 Q 265.8 29 265.8 33 L 265.8 229 Z" fill="#257de0"><title>111: 505</title></path>
+<text x="61.8" y="24.12" font-size="11" fill="#191919" text-anchor="middle">498</text>
+<text x="109.8" y="216.6" font-size="11" fill="#191919" text-anchor="middle">12</text>
+<text x="157.8" y="221.35" font-size="11" fill="#191919" text-anchor="middle">0</text>
+<text x="205.8" y="217.79" font-size="11" fill="#191919" text-anchor="middle">9</text>
+<text x="253.8" y="21.35" font-size="11" fill="#191919" text-anchor="middle">505</text>
+<text x="61.8" y="244.35" font-size="11" fill="#666666" text-anchor="middle">000</text>
+<text x="109.8" y="244.35" font-size="11" fill="#666666" text-anchor="middle">001</text>
+<text x="157.8" y="244.35" font-size="11" fill="#666666" text-anchor="middle">011</text>
+<text x="205.8" y="244.35" font-size="11" fill="#666666" text-anchor="middle">110</text>
+<text x="253.8" y="244.35" font-size="11" fill="#666666" text-anchor="middle">111</text>
+</svg>
+<p>It draws any <code>BTreeMap&lt;String, u64&gt;</code>, so counts from elsewhere are drawn as well. A map of nothing is a chart
+with its axis and no bar.</p>
+<h3 id="what-is-drawn-2"><a class="header" href="#what-is-drawn-2">What is drawn</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Mark</th><th></th></tr>
+</thead>
+<tbody>
+<tr><td>A bar</td><td>A key of the counts, in the order of the keys. A count of 0 has none. A browser shows the key and the count where the pointer rests on a bar</td></tr>
+<tr><td>The number above a bar</td><td>Its count</td></tr>
+<tr><td>What is written under a bar</td><td>Its key. A key too long for the room of its bar is turned, and ends under the bar</td></tr>
+<tr><td>The lines across, with a number before each</td><td>Round counts, up to the highest. From 10,000 on they are written short: <code>20K</code>, <code>1.5M</code></td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="options-3"><a class="header" href="#options-3">Options</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Field</th><th>Default</th><th></th></tr>
+</thead>
+<tbody>
+<tr><td><code>scale</code></td><td><code>1.0</code></td><td>How many times its own size the chart is shown at</td></tr>
+<tr><td><code>theme</code></td><td><code>Theme::Light</code></td><td><code>Theme::Light</code> for a white chart, <code>Theme::Dark</code> for one of near black</td></tr>
+<tr><td><code>should_show_probabilities</code></td><td><code>false</code></td><td>Whether a bar is as high as the part of the shots that had its key, and not as their count</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="several-runs"><a class="header" href="#several-runs">Several runs</a></h3>
+<p><code>draw_histogram_of_runs_svg</code> draws 1 to 4 runs in one chart, to compare them. Each key has a bar of each run, in the
+colour that the name of the run has above the chart. Runs of different numbers of shots compare by their probabilities:</p>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use qrace::{HistogramOptions, draw_histogram_of_runs_svg};
+
+let mut options = HistogramOptions::default();
+options.should_show_probabilities = true;
+let svg = draw_histogram_of_runs_svg(&amp;[("ideal", &amp;ideal.counts), ("noisy", &amp;noisy.counts)], &amp;options)?;
+<span class="boring">}</span></code></pre>
+<svg xmlns="http://www.w3.org/2000/svg" width="449.8" height="281" viewbox="0 0 449.8 281" font-family="ui-monospace, Menlo, Consolas, DejaVu Sans Mono, monospace">
+<rect width="449.8" height="281" fill="#ffffff" />
+<path d="M 12 22.5 L 12 16.5 Q 12 12.5 16 12.5 L 18 12.5 Q 22 12.5 22 16.5 L 22 22.5 Z" fill="#257de0" />
+<text x="28" y="21.35" font-size="11" fill="#191919" text-anchor="start">ideal</text>
+<path d="M 77 22.5 L 77 16.5 Q 77 12.5 81 12.5 L 83 12.5 Q 87 12.5 87 16.5 L 87 22.5 Z" fill="#c67a10" />
+<text x="93" y="21.35" font-size="11" fill="#191919" text-anchor="start">noisy</text>
+<line x1="37.8" y1="252" x2="437.8" y2="252" stroke="#c2c2c2" stroke-width="1" />
+<text x="31.8" y="255.85" font-size="11" fill="#666666" text-anchor="end">0</text>
+<line x1="37.8" y1="212.94" x2="437.8" y2="212.94" stroke="#e7e7e7" stroke-width="1" />
+<text x="31.8" y="216.79" font-size="11" fill="#666666" text-anchor="end">0.1</text>
+<line x1="37.8" y1="173.88" x2="437.8" y2="173.88" stroke="#e7e7e7" stroke-width="1" />
+<text x="31.8" y="177.72" font-size="11" fill="#666666" text-anchor="end">0.2</text>
+<line x1="37.8" y1="134.81" x2="437.8" y2="134.81" stroke="#e7e7e7" stroke-width="1" />
+<text x="31.8" y="138.66" font-size="11" fill="#666666" text-anchor="end">0.3</text>
+<line x1="37.8" y1="95.75" x2="437.8" y2="95.75" stroke="#e7e7e7" stroke-width="1" />
+<text x="31.8" y="99.6" font-size="11" fill="#666666" text-anchor="end">0.4</text>
+<line x1="37.8" y1="56.69" x2="437.8" y2="56.69" stroke="#e7e7e7" stroke-width="1" />
+<text x="31.8" y="60.54" font-size="11" fill="#666666" text-anchor="end">0.5</text>
+<path d="M 56.8 252 L 56.8 56 Q 56.8 52 60.8 52 L 76.8 52 Q 80.8 52 80.8 56 L 80.8 252 Z" fill="#257de0"><title>ideal, 00: 0.512</title></path>
+<path d="M 356.8 252 L 356.8 65.38 Q 356.8 61.38 360.8 61.38 L 376.8 61.38 Q 380.8 61.38 380.8 65.38 L 380.8 252 Z" fill="#257de0"><title>ideal, 11: 0.488</title></path>
+<path d="M 94.8 252 L 94.8 75.53 Q 94.8 71.53 98.8 71.53 L 114.8 71.53 Q 118.8 71.53 118.8 75.53 L 118.8 252 Z" fill="#c67a10"><title>noisy, 00: 0.462</title></path>
+<path d="M 194.8 252 L 194.8 245.06 Q 194.8 241.06 198.8 241.06 L 214.8 241.06 Q 218.8 241.06 218.8 245.06 L 218.8 252 Z" fill="#c67a10"><title>noisy, 01: 0.028</title></path>
+<path d="M 294.8 252 L 294.8 241.16 Q 294.8 237.16 298.8 237.16 L 314.8 237.16 Q 318.8 237.16 318.8 241.16 L 318.8 252 Z" fill="#c67a10"><title>noisy, 10: 0.038</title></path>
+<path d="M 394.8 252 L 394.8 71.63 Q 394.8 67.63 398.8 67.63 L 414.8 67.63 Q 418.8 67.63 418.8 71.63 L 418.8 252 Z" fill="#c67a10"><title>noisy, 11: 0.472</title></path>
+<text x="68.8" y="44.35" font-size="11" fill="#191919" text-anchor="middle">0.512</text>
+<text x="168.8" y="244.35" font-size="11" fill="#191919" text-anchor="middle">0.000</text>
+<text x="268.8" y="244.35" font-size="11" fill="#191919" text-anchor="middle">0.000</text>
+<text x="368.8" y="53.73" font-size="11" fill="#191919" text-anchor="middle">0.488</text>
+<text x="106.8" y="63.88" font-size="11" fill="#191919" text-anchor="middle">0.462</text>
+<text x="206.8" y="233.41" font-size="11" fill="#191919" text-anchor="middle">0.028</text>
+<text x="306.8" y="229.51" font-size="11" fill="#191919" text-anchor="middle">0.038</text>
+<text x="406.8" y="59.98" font-size="11" fill="#191919" text-anchor="middle">0.472</text>
+<text x="87.8" y="267.35" font-size="11" fill="#666666" text-anchor="middle">00</text>
+<text x="187.8" y="267.35" font-size="11" fill="#666666" text-anchor="middle">01</text>
+<text x="287.8" y="267.35" font-size="11" fill="#666666" text-anchor="middle">10</text>
+<text x="387.8" y="267.35" font-size="11" fill="#666666" text-anchor="middle">11</text>
+</svg>
+<h3 id="many-keys"><a class="header" href="#many-keys">Many keys</a></h3>
+<p>A chart of many keys is wider, and none of its keys is left out. Each bar of a few has 48 units of room. More
+bars have less each, down to 16, and beyond 30 bars the chart is 16 units wider for each: 64 keys are 1,024
+units of bars.</p>
+<p>Where the bars are too near for the counts above them, the counts are left out, and the lines across say how
+high a bar is.</p>
+<div style="overflow-x: auto">
+<svg xmlns="http://www.w3.org/2000/svg" width="1073.8" height="292.29" viewbox="0 0 1073.8 292.29" font-family="ui-monospace, Menlo, Consolas, DejaVu Sans Mono, monospace">
+<rect width="1073.8" height="292.29" fill="#ffffff" />
+<line x1="37.8" y1="229" x2="1061.8" y2="229" stroke="#c2c2c2" stroke-width="1" />
+<text x="31.8" y="232.85" font-size="11" fill="#666666" text-anchor="end">0</text>
+<line x1="37.8" y1="194.52" x2="1061.8" y2="194.52" stroke="#e7e7e7" stroke-width="1" />
+<text x="31.8" y="198.37" font-size="11" fill="#666666" text-anchor="end">50</text>
+<line x1="37.8" y1="160.03" x2="1061.8" y2="160.03" stroke="#e7e7e7" stroke-width="1" />
+<text x="31.8" y="163.88" font-size="11" fill="#666666" text-anchor="end">100</text>
+<line x1="37.8" y1="125.55" x2="1061.8" y2="125.55" stroke="#e7e7e7" stroke-width="1" />
+<text x="31.8" y="129.4" font-size="11" fill="#666666" text-anchor="end">150</text>
+<line x1="37.8" y1="91.07" x2="1061.8" y2="91.07" stroke="#e7e7e7" stroke-width="1" />
+<text x="31.8" y="94.92" font-size="11" fill="#666666" text-anchor="end">200</text>
+<line x1="37.8" y1="56.59" x2="1061.8" y2="56.59" stroke="#e7e7e7" stroke-width="1" />
+<text x="31.8" y="60.44" font-size="11" fill="#666666" text-anchor="end">250</text>
+<path d="M 55.8 229 L 55.8 126.1 Q 55.8 122.1 59.8 122.1 L 63.8 122.1 Q 67.8 122.1 67.8 126.1 L 67.8 229 Z" fill="#257de0"><title>000001: 155</title></path>
+<path d="M 71.8 229 L 71.8 193.69 Q 71.8 189.69 75.8 189.69 L 79.8 189.69 Q 83.8 189.69 83.8 193.69 L 83.8 229 Z" fill="#257de0"><title>000010: 57</title></path>
+<path d="M 87.8 229 L 87.8 86.79 Q 87.8 82.79 91.8 82.79 L 95.8 82.79 Q 99.8 82.79 99.8 86.79 L 99.8 229 Z" fill="#257de0"><title>000011: 212</title></path>
+<path d="M 103.8 229 L 103.8 154.38 Q 103.8 150.38 107.8 150.38 L 111.8 150.38 Q 115.8 150.38 115.8 154.38 L 115.8 229 Z" fill="#257de0"><title>000100: 114</title></path>
+<path d="M 119.8 229 L 119.8 221.97 Q 119.8 217.97 123.8 217.97 L 127.8 217.97 Q 131.8 217.97 131.8 221.97 L 131.8 229 Z" fill="#257de0"><title>000101: 16</title></path>
+<path d="M 135.8 229 L 135.8 115.07 Q 135.8 111.07 139.8 111.07 L 143.8 111.07 Q 147.8 111.07 147.8 115.07 L 147.8 229 Z" fill="#257de0"><title>000110: 171</title></path>
+<path d="M 151.8 229 L 151.8 182.66 Q 151.8 178.66 155.8 178.66 L 159.8 178.66 Q 163.8 178.66 163.8 182.66 L 163.8 229 Z" fill="#257de0"><title>000111: 73</title></path>
+<path d="M 167.8 229 L 167.8 75.76 Q 167.8 71.76 171.8 71.76 L 175.8 71.76 Q 179.8 71.76 179.8 75.76 L 179.8 229 Z" fill="#257de0"><title>001000: 228</title></path>
+<path d="M 183.8 229 L 183.8 143.34 Q 183.8 139.34 187.8 139.34 L 191.8 139.34 Q 195.8 139.34 195.8 143.34 L 195.8 229 Z" fill="#257de0"><title>001001: 130</title></path>
+<path d="M 199.8 229 L 199.8 210.93 Q 199.8 206.93 203.8 206.93 L 207.8 206.93 Q 211.8 206.93 211.8 210.93 L 211.8 229 Z" fill="#257de0"><title>001010: 32</title></path>
+<path d="M 215.8 229 L 215.8 104.03 Q 215.8 100.03 219.8 100.03 L 223.8 100.03 Q 227.8 100.03 227.8 104.03 L 227.8 229 Z" fill="#257de0"><title>001011: 187</title></path>
+<path d="M 231.8 229 L 231.8 171.62 Q 231.8 167.62 235.8 167.62 L 239.8 167.62 Q 243.8 167.62 243.8 171.62 L 243.8 229 Z" fill="#257de0"><title>001100: 89</title></path>
+<path d="M 247.8 229 L 247.8 64.72 Q 247.8 60.72 251.8 60.72 L 255.8 60.72 Q 259.8 60.72 259.8 64.72 L 259.8 229 Z" fill="#257de0"><title>001101: 244</title></path>
+<path d="M 263.8 229 L 263.8 132.31 Q 263.8 128.31 267.8 128.31 L 271.8 128.31 Q 275.8 128.31 275.8 132.31 L 275.8 229 Z" fill="#257de0"><title>001110: 146</title></path>
+<path d="M 279.8 229 L 279.8 199.9 Q 279.8 195.9 283.8 195.9 L 287.8 195.9 Q 291.8 195.9 291.8 199.9 L 291.8 229 Z" fill="#257de0"><title>001111: 48</title></path>
+<path d="M 295.8 229 L 295.8 93 Q 295.8 89 299.8 89 L 303.8 89 Q 307.8 89 307.8 93 L 307.8 229 Z" fill="#257de0"><title>010000: 203</title></path>
+<path d="M 311.8 229 L 311.8 160.59 Q 311.8 156.59 315.8 156.59 L 319.8 156.59 Q 323.8 156.59 323.8 160.59 L 323.8 229 Z" fill="#257de0"><title>010001: 105</title></path>
+<path d="M 327.8 229 L 327.8 53.69 Q 327.8 49.69 331.8 49.69 L 335.8 49.69 Q 339.8 49.69 339.8 53.69 L 339.8 229 Z" fill="#257de0"><title>010010: 260</title></path>
+<path d="M 343.8 229 L 343.8 121.28 Q 343.8 117.28 347.8 117.28 L 351.8 117.28 Q 355.8 117.28 355.8 121.28 L 355.8 229 Z" fill="#257de0"><title>010011: 162</title></path>
+<path d="M 359.8 229 L 359.8 188.86 Q 359.8 184.86 363.8 184.86 L 367.8 184.86 Q 371.8 184.86 371.8 188.86 L 371.8 229 Z" fill="#257de0"><title>010100: 64</title></path>
+<path d="M 375.8 229 L 375.8 81.97 Q 375.8 77.97 379.8 77.97 L 383.8 77.97 Q 387.8 77.97 387.8 81.97 L 387.8 229 Z" fill="#257de0"><title>010101: 219</title></path>
+<path d="M 391.8 229 L 391.8 149.55 Q 391.8 145.55 395.8 145.55 L 399.8 145.55 Q 403.8 145.55 403.8 149.55 L 403.8 229 Z" fill="#257de0"><title>010110: 121</title></path>
+<path d="M 407.8 229 L 407.8 217.14 Q 407.8 213.14 411.8 213.14 L 415.8 213.14 Q 419.8 213.14 419.8 217.14 L 419.8 229 Z" fill="#257de0"><title>010111: 23</title></path>
+<path d="M 423.8 229 L 423.8 110.24 Q 423.8 106.24 427.8 106.24 L 431.8 106.24 Q 435.8 106.24 435.8 110.24 L 435.8 229 Z" fill="#257de0"><title>011000: 178</title></path>
+<path d="M 439.8 229 L 439.8 177.83 Q 439.8 173.83 443.8 173.83 L 447.8 173.83 Q 451.8 173.83 451.8 177.83 L 451.8 229 Z" fill="#257de0"><title>011001: 80</title></path>
+<path d="M 455.8 229 L 455.8 70.93 Q 455.8 66.93 459.8 66.93 L 463.8 66.93 Q 467.8 66.93 467.8 70.93 L 467.8 229 Z" fill="#257de0"><title>011010: 235</title></path>
+<path d="M 471.8 229 L 471.8 138.52 Q 471.8 134.52 475.8 134.52 L 479.8 134.52 Q 483.8 134.52 483.8 138.52 L 483.8 229 Z" fill="#257de0"><title>011011: 137</title></path>
+<path d="M 487.8 229 L 487.8 206.1 Q 487.8 202.1 491.8 202.1 L 495.8 202.1 Q 499.8 202.1 499.8 206.1 L 499.8 229 Z" fill="#257de0"><title>011100: 39</title></path>
+<path d="M 503.8 229 L 503.8 99.21 Q 503.8 95.21 507.8 95.21 L 511.8 95.21 Q 515.8 95.21 515.8 99.21 L 515.8 229 Z" fill="#257de0"><title>011101: 194</title></path>
+<path d="M 519.8 229 L 519.8 166.79 Q 519.8 162.79 523.8 162.79 L 527.8 162.79 Q 531.8 162.79 531.8 166.79 L 531.8 229 Z" fill="#257de0"><title>011110: 96</title></path>
+<path d="M 535.8 229 L 535.8 59.9 Q 535.8 55.9 539.8 55.9 L 543.8 55.9 Q 547.8 55.9 547.8 59.9 L 547.8 229 Z" fill="#257de0"><title>011111: 251</title></path>
+<path d="M 551.8 229 L 551.8 127.48 Q 551.8 123.48 555.8 123.48 L 559.8 123.48 Q 563.8 123.48 563.8 127.48 L 563.8 229 Z" fill="#257de0"><title>100000: 153</title></path>
+<path d="M 567.8 229 L 567.8 195.07 Q 567.8 191.07 571.8 191.07 L 575.8 191.07 Q 579.8 191.07 579.8 195.07 L 579.8 229 Z" fill="#257de0"><title>100001: 55</title></path>
+<path d="M 583.8 229 L 583.8 88.17 Q 583.8 84.17 587.8 84.17 L 591.8 84.17 Q 595.8 84.17 595.8 88.17 L 595.8 229 Z" fill="#257de0"><title>100010: 210</title></path>
+<path d="M 599.8 229 L 599.8 155.76 Q 599.8 151.76 603.8 151.76 L 607.8 151.76 Q 611.8 151.76 611.8 155.76 L 611.8 229 Z" fill="#257de0"><title>100011: 112</title></path>
+<path d="M 615.8 229 L 615.8 48.86 Q 615.8 44.86 619.8 44.86 L 623.8 44.86 Q 627.8 44.86 627.8 48.86 L 627.8 229 Z" fill="#257de0"><title>100100: 267</title></path>
+<path d="M 631.8 229 L 631.8 116.45 Q 631.8 112.45 635.8 112.45 L 639.8 112.45 Q 643.8 112.45 643.8 116.45 L 643.8 229 Z" fill="#257de0"><title>100101: 169</title></path>
+<path d="M 647.8 229 L 647.8 184.03 Q 647.8 180.03 651.8 180.03 L 655.8 180.03 Q 659.8 180.03 659.8 184.03 L 659.8 229 Z" fill="#257de0"><title>100110: 71</title></path>
+<path d="M 663.8 229 L 663.8 77.14 Q 663.8 73.14 667.8 73.14 L 671.8 73.14 Q 675.8 73.14 675.8 77.14 L 675.8 229 Z" fill="#257de0"><title>100111: 226</title></path>
+<path d="M 679.8 229 L 679.8 144.72 Q 679.8 140.72 683.8 140.72 L 687.8 140.72 Q 691.8 140.72 691.8 144.72 L 691.8 229 Z" fill="#257de0"><title>101000: 128</title></path>
+<path d="M 695.8 229 L 695.8 37.83 Q 695.8 33.83 699.8 33.83 L 703.8 33.83 Q 707.8 33.83 707.8 37.83 L 707.8 229 Z" fill="#257de0"><title>101001: 283</title></path>
+<path d="M 711.8 229 L 711.8 105.41 Q 711.8 101.41 715.8 101.41 L 719.8 101.41 Q 723.8 101.41 723.8 105.41 L 723.8 229 Z" fill="#257de0"><title>101010: 185</title></path>
+<path d="M 727.8 229 L 727.8 173 Q 727.8 169 731.8 169 L 735.8 169 Q 739.8 169 739.8 173 L 739.8 229 Z" fill="#257de0"><title>101011: 87</title></path>
+<path d="M 743.8 229 L 743.8 66.1 Q 743.8 62.1 747.8 62.1 L 751.8 62.1 Q 755.8 62.1 755.8 66.1 L 755.8 229 Z" fill="#257de0"><title>101100: 242</title></path>
+<path d="M 759.8 229 L 759.8 133.69 Q 759.8 129.69 763.8 129.69 L 767.8 129.69 Q 771.8 129.69 771.8 133.69 L 771.8 229 Z" fill="#257de0"><title>101101: 144</title></path>
+<path d="M 775.8 229 L 775.8 201.28 Q 775.8 197.28 779.8 197.28 L 783.8 197.28 Q 787.8 197.28 787.8 201.28 L 787.8 229 Z" fill="#257de0"><title>101110: 46</title></path>
+<path d="M 791.8 229 L 791.8 94.38 Q 791.8 90.38 795.8 90.38 L 799.8 90.38 Q 803.8 90.38 803.8 94.38 L 803.8 229 Z" fill="#257de0"><title>101111: 201</title></path>
+<path d="M 807.8 229 L 807.8 161.97 Q 807.8 157.97 811.8 157.97 L 815.8 157.97 Q 819.8 157.97 819.8 161.97 L 819.8 229 Z" fill="#257de0"><title>110000: 103</title></path>
+<path d="M 823.8 229 L 823.8 55.07 Q 823.8 51.07 827.8 51.07 L 831.8 51.07 Q 835.8 51.07 835.8 55.07 L 835.8 229 Z" fill="#257de0"><title>110001: 258</title></path>
+<path d="M 839.8 229 L 839.8 122.66 Q 839.8 118.66 843.8 118.66 L 847.8 118.66 Q 851.8 118.66 851.8 122.66 L 851.8 229 Z" fill="#257de0"><title>110010: 160</title></path>
+<path d="M 855.8 229 L 855.8 190.24 Q 855.8 186.24 859.8 186.24 L 863.8 186.24 Q 867.8 186.24 867.8 190.24 L 867.8 229 Z" fill="#257de0"><title>110011: 62</title></path>
+<path d="M 871.8 229 L 871.8 83.34 Q 871.8 79.34 875.8 79.34 L 879.8 79.34 Q 883.8 79.34 883.8 83.34 L 883.8 229 Z" fill="#257de0"><title>110100: 217</title></path>
+<path d="M 887.8 229 L 887.8 150.93 Q 887.8 146.93 891.8 146.93 L 895.8 146.93 Q 899.8 146.93 899.8 150.93 L 899.8 229 Z" fill="#257de0"><title>110101: 119</title></path>
+<path d="M 903.8 229 L 903.8 44.03 Q 903.8 40.03 907.8 40.03 L 911.8 40.03 Q 915.8 40.03 915.8 44.03 L 915.8 229 Z" fill="#257de0"><title>110110: 274</title></path>
+<path d="M 919.8 229 L 919.8 111.62 Q 919.8 107.62 923.8 107.62 L 927.8 107.62 Q 931.8 107.62 931.8 111.62 L 931.8 229 Z" fill="#257de0"><title>110111: 176</title></path>
+<path d="M 935.8 229 L 935.8 179.21 Q 935.8 175.21 939.8 175.21 L 943.8 175.21 Q 947.8 175.21 947.8 179.21 L 947.8 229 Z" fill="#257de0"><title>111000: 78</title></path>
+<path d="M 951.8 229 L 951.8 72.31 Q 951.8 68.31 955.8 68.31 L 959.8 68.31 Q 963.8 68.31 963.8 72.31 L 963.8 229 Z" fill="#257de0"><title>111001: 233</title></path>
+<path d="M 967.8 229 L 967.8 139.9 Q 967.8 135.9 971.8 135.9 L 975.8 135.9 Q 979.8 135.9 979.8 139.9 L 979.8 229 Z" fill="#257de0"><title>111010: 135</title></path>
+<path d="M 983.8 229 L 983.8 33 Q 983.8 29 987.8 29 L 991.8 29 Q 995.8 29 995.8 33 L 995.8 229 Z" fill="#257de0"><title>111011: 290</title></path>
+<path d="M 999.8 229 L 999.8 100.59 Q 999.8 96.59 1003.8 96.59 L 1007.8 96.59 Q 1011.8 96.59 1011.8 100.59 L 1011.8 229 Z" fill="#257de0"><title>111100: 192</title></path>
+<path d="M 1015.8 229 L 1015.8 168.17 Q 1015.8 164.17 1019.8 164.17 L 1023.8 164.17 Q 1027.8 164.17 1027.8 168.17 L 1027.8 229 Z" fill="#257de0"><title>111101: 94</title></path>
+<path d="M 1031.8 229 L 1031.8 61.28 Q 1031.8 57.28 1035.8 57.28 L 1039.8 57.28 Q 1043.8 57.28 1043.8 61.28 L 1043.8 229 Z" fill="#257de0"><title>111110: 249</title></path>
+<path d="M 1047.8 229 L 1047.8 128.86 Q 1047.8 124.86 1051.8 124.86 L 1055.8 124.86 Q 1059.8 124.86 1059.8 128.86 L 1059.8 229 Z" fill="#257de0"><title>111111: 151</title></path>
+<text x="45.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 45.8 240.5)">000000</text>
+<text x="61.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 61.8 240.5)">000001</text>
+<text x="77.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 77.8 240.5)">000010</text>
+<text x="93.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 93.8 240.5)">000011</text>
+<text x="109.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 109.8 240.5)">000100</text>
+<text x="125.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 125.8 240.5)">000101</text>
+<text x="141.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 141.8 240.5)">000110</text>
+<text x="157.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 157.8 240.5)">000111</text>
+<text x="173.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 173.8 240.5)">001000</text>
+<text x="189.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 189.8 240.5)">001001</text>
+<text x="205.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 205.8 240.5)">001010</text>
+<text x="221.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 221.8 240.5)">001011</text>
+<text x="237.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 237.8 240.5)">001100</text>
+<text x="253.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 253.8 240.5)">001101</text>
+<text x="269.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 269.8 240.5)">001110</text>
+<text x="285.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 285.8 240.5)">001111</text>
+<text x="301.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 301.8 240.5)">010000</text>
+<text x="317.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 317.8 240.5)">010001</text>
+<text x="333.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 333.8 240.5)">010010</text>
+<text x="349.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 349.8 240.5)">010011</text>
+<text x="365.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 365.8 240.5)">010100</text>
+<text x="381.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 381.8 240.5)">010101</text>
+<text x="397.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 397.8 240.5)">010110</text>
+<text x="413.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 413.8 240.5)">010111</text>
+<text x="429.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 429.8 240.5)">011000</text>
+<text x="445.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 445.8 240.5)">011001</text>
+<text x="461.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 461.8 240.5)">011010</text>
+<text x="477.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 477.8 240.5)">011011</text>
+<text x="493.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 493.8 240.5)">011100</text>
+<text x="509.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 509.8 240.5)">011101</text>
+<text x="525.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 525.8 240.5)">011110</text>
+<text x="541.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 541.8 240.5)">011111</text>
+<text x="557.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 557.8 240.5)">100000</text>
+<text x="573.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 573.8 240.5)">100001</text>
+<text x="589.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 589.8 240.5)">100010</text>
+<text x="605.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 605.8 240.5)">100011</text>
+<text x="621.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 621.8 240.5)">100100</text>
+<text x="637.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 637.8 240.5)">100101</text>
+<text x="653.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 653.8 240.5)">100110</text>
+<text x="669.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 669.8 240.5)">100111</text>
+<text x="685.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 685.8 240.5)">101000</text>
+<text x="701.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 701.8 240.5)">101001</text>
+<text x="717.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 717.8 240.5)">101010</text>
+<text x="733.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 733.8 240.5)">101011</text>
+<text x="749.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 749.8 240.5)">101100</text>
+<text x="765.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 765.8 240.5)">101101</text>
+<text x="781.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 781.8 240.5)">101110</text>
+<text x="797.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 797.8 240.5)">101111</text>
+<text x="813.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 813.8 240.5)">110000</text>
+<text x="829.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 829.8 240.5)">110001</text>
+<text x="845.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 845.8 240.5)">110010</text>
+<text x="861.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 861.8 240.5)">110011</text>
+<text x="877.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 877.8 240.5)">110100</text>
+<text x="893.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 893.8 240.5)">110101</text>
+<text x="909.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 909.8 240.5)">110110</text>
+<text x="925.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 925.8 240.5)">110111</text>
+<text x="941.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 941.8 240.5)">111000</text>
+<text x="957.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 957.8 240.5)">111001</text>
+<text x="973.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 973.8 240.5)">111010</text>
+<text x="989.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 989.8 240.5)">111011</text>
+<text x="1005.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 1005.8 240.5)">111100</text>
+<text x="1021.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 1021.8 240.5)">111101</text>
+<text x="1037.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 1037.8 240.5)">111110</text>
+<text x="1053.8" y="244.35" font-size="11" fill="#666666" text-anchor="end" transform="rotate(-60 1053.8 240.5)">111111</text>
+</svg>
+</div>
+
+<p>The file is as that of a circuit: one <code>&lt;svg&gt;</code> element that needs nothing else.</p>
+<h2 id="departures-from-qiskit"><a class="header" href="#departures-from-qiskit">Departures from Qiskit</a></h2>
+<ul>
+<li>A register of bits is always drawn as one line.</li>
+<li>A gate the program defines is drawn as the gates it is made of.</li>
+<li>A barrier on qubits that are not neighbours leaves the qubits between them free.</li>
+<li>The SVG drawing has a colour for each kind of gate and not for each gate, writes a name as <code>q_0</code> and not with its
+number set low, and draws <code>cz</code> as a <code>Z</code> with a control.</li>
+<li>A histogram is as wide as its keys need, and has the values in the order of their bits.</li>
+</ul>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../../sdk/reference/provider.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="../../sdk/reference/cli.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../../sdk/reference/provider.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="../../sdk/reference/cli.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../../elasticlunr-ef4e11c1.min.js"></script>
+        <script src="../../mark-09e88c2c.min.js"></script>
+        <script src="../../searcher-09f2665d.js"></script>
+
+        <script src="../../clipboard-1626706a.min.js"></script>
+        <script src="../../highlight-abc7f01d.js"></script>
+        <script src="../../book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../../theme/languages-442920c5.js"></script>
+        <script src="../../theme/versions-82848103.js"></script>
+
+
+
+    </div>
+    </body>
+</html>
