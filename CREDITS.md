@@ -122,6 +122,10 @@ It is a port of [tergite-tuner](https://github.com/tergite/tergite-tuner), which
 
 - Documentation of the first nodes that calibrate a single qubit
 
+### Pontus Vikstål, Abdullah-Al Amin, Adilet Tuleuov, Axel Andersson and Theresa Fuchs
+
+- Contributions to tergite-autocalibration
+
 ### Martin Ahindura
 
 - The simpler interface of tergite-tuner, made to be used as a library
