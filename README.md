@@ -16,7 +16,9 @@ read */kreɪs/*, and rhymes with "grace".
 | [`qrace-control`](./qrace-control) | A library that plays circuits on Qblox instruments, or on `qrace-twin`, a digital twin of the instruments and the chip |
 | [`qrace-tuner`](./qrace-tuner) | A library that calibrates a chip |
 
-The libraries work in Python, JavaScript and TypeScript, Java, C#, C++, Go, R, Swift, Dart, Ruby, Rust and C.
+The libraries work in Python, JavaScript and TypeScript, Java, C#, C++, Go, R, Swift, Dart, Ruby, Rust and C. Go and Swift have
+repositories of their own, with their documentation and examples: [qrace-go](https://github.com/qrace-org/qrace-go) and
+[qrace-swift](https://github.com/qrace-org/qrace-swift).
 
 To share a quantum computer with others, there is the application [qrace-cloud](https://github.com/qrace-org/qrace-cloud), which is made with them:
 web pages, accounts and bookings, and a runner beside each chip.

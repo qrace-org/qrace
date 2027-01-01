@@ -19,4 +19,7 @@ that language does: exceptions in Java, promises in JavaScript, errors as values
 
 Rust itself has the crate `qrace`, whose features `control`, `twin` and `tuner` bring in the other libraries.
 
+Go and Swift fetch their packages from [qrace-go](https://github.com/qrace-org/qrace-go) and
+[qrace-swift](https://github.com/qrace-org/qrace-swift), which have the documentation and the examples of the language too.
+
 {{#include capabilities.md}}
