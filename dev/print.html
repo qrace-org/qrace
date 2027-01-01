@@ -39,7 +39,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-6d478a22.js";
+            window.path_to_searchindex_js = "searchindex-46336b6d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-dc0a4640.js"></script>
@@ -182,8 +182,8 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="qrace"><a class="header" href="#qrace">qrace</a></h1>
-<p>qrace is a toolkit for running a quantum computer, from a circuit in your program to the pulses on the chip, and back to
-the counts. It is libraries, and each can be used without the others.</p>
+<p>qrace, read <em>/kreɪs/</em> to rhyme with “grace”, is a toolkit for running a quantum computer, from a circuit in your program
+to the pulses on the chip, and back to the counts. It is libraries, and each can be used without the others.</p>
 <svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 760 640" width="760" height="640" role="img" aria-label="A program uses the SDK, which sends circuits to a runner, through a cloud or with a key of its own. The runner uses the tuner and the control library, which drives the instruments of the chip or their twin.">
 <style>
 .drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--cloud:#fbdfe7;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
@@ -266,7 +266,7 @@ the counts. It is libraries, and each can be used without the others.</p>
 <text class="soft" x="350" y="606">currents of the couplers</text>
 <rect class="box control" x="520" y="564" width="200" height="56" rx="8" />
 <text class="name" x="620" y="588">or qrace-twin</text>
-<text class="soft" x="620" y="606">a simulated chip</text>
+<text class="soft" x="620" y="606">instruments and chip</text>
 <path class="line" d="M470 486 L470 534 L150 534 L150 564" />
 <path class="tip" d="M150 564 L145.5 555 L154.5 555Z" />
 <path class="line" d="M470 486 L470 534 L350 534 L350 564" />
@@ -286,7 +286,7 @@ the counts. It is libraries, and each can be used without the others.</p>
 <tr><td>Try all of it on one computer</td><td>all of it</td><td><a href="#a-quantum-computer-on-your-laptop">The tutorial</a></td></tr>
 <tr><td>Calibrate a chip</td><td><code>qrace-tuner</code></td><td><a href="#session">A tuning session</a></td></tr>
 <tr><td>Drive Qblox instruments from any language</td><td><code>qrace-control</code></td><td><a href="#design-1">Its design</a></td></tr>
-<tr><td>Write software for a chip you do not have</td><td><code>qrace-twin</code>, a simulated one</td><td><a href="#twin">The twin</a></td></tr>
+<tr><td>Write software for a chip you do not have</td><td><code>qrace-twin</code>, which simulates the instruments and the chip</td><td><a href="#twin">The twin</a></td></tr>
 <tr><td>Share a quantum computer with others</td><td>the application <a href="https://github.com/qrace-org/qrace-cloud">qrace-cloud</a>, which is made with qrace</td><td><a href="https://qrace-org.github.io/qrace-cloud/latest/tutorial.html">Its tutorial</a></td></tr>
 </tbody>
 </table>
@@ -310,11 +310,29 @@ Debian 12 and RHEL 9 have, and on macOS 13 or later on Apple silicon (Swift: mac
 <pre><code class="language-text">pip install "qrace[all]"
 </code></pre>
 <p>It needs Python 3.10 or later, and on most systems a virtual environment.</p>
-<p><code>qrace</code> alone has the circuits and the command <code>qrace</code>. <code>qrace[control]</code> adds pulses, and the simulated chip as <code>qrace.twin</code>.
+<p><code>qrace</code> alone has the circuits and the command <code>qrace</code>. <code>qrace[control]</code> adds pulses, and the digital
+twin of the instruments and the chip as <code>qrace.twin</code>.
 <code>qrace[tuner]</code> adds calibration.</p>
 <h2 id="other-languages"><a class="header" href="#other-languages">Other languages</a></h2>
-<p>Their packages are files of <a href="https://github.com/qrace-org/qrace/releases">the releases on GitHub</a>. Download those that you need;
-<code>qrace</code> is for circuits, <code>control</code> for pulses and the simulated chip, and <code>tuner</code> for calibration.</p>
+<p><code>qrace</code> is for circuits, <code>qrace-control</code> for pulses and the twin, and <code>qrace-tuner</code> for calibration. Install those that you need:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Language</th><th>Install <code>qrace</code> with</th><th>The other two</th></tr>
+</thead>
+<tbody>
+<tr><td>Rust</td><td><code>cargo add qrace</code></td><td>Features of the same crate: <code>cargo add qrace --features control,twin,tuner</code></td></tr>
+<tr><td>Java</td><td><code>implementation("io.github.qrace-org:qrace:2027.1.0")</code> in Gradle, from Maven Central</td><td><code>…:qrace-control:…</code> and <code>…:qrace-tuner:…</code></td></tr>
+<tr><td>C#</td><td><code>dotnet add package Qrace</code></td><td><code>Qrace.Control</code> and <code>Qrace.Tuner</code></td></tr>
+<tr><td>Ruby</td><td><code>gem install qrace</code></td><td><code>qrace-control</code> and <code>qrace-tuner</code></td></tr>
+<tr><td>Dart</td><td><code>dart pub add qrace</code></td><td><code>qrace_control</code> and <code>qrace_tuner</code></td></tr>
+<tr><td>Go</td><td><code>go get github.com/qrace-org/qrace-go@v0.2701.0</code>, which is <a href="#go">Go’s form of 2027.1.0</a></td><td>In the same module</td></tr>
+<tr><td>Swift</td><td><a href="#swift">A <code>Package.swift</code></a> that names <a href="https://github.com/qrace-org/qrace-swift">qrace-swift</a></td><td>In the same package</td></tr>
+</tbody>
+</table>
+</div>
+<p>The packages of these are files of <a href="https://github.com/qrace-org/qrace/releases">the release on GitHub</a>. Download those that you
+need:</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -322,15 +340,8 @@ Debian 12 and RHEL 9 have, and on macOS 13 or later on Apple silicon (Swift: mac
 </thead>
 <tbody>
 <tr><td>JavaScript and TypeScript</td><td><code>qrace-&lt;version&gt;.tgz</code>, <code>qrace-control-….tgz</code>, <code>qrace-tuner-….tgz</code></td><td><code>npm install ./&lt;file&gt;</code></td></tr>
-<tr><td>Java</td><td><code>qrace-java-&lt;version&gt;.tar.gz</code>, a Maven repository with all three</td><td><code>maven { url = uri("&lt;its folder&gt;") }</code> in Gradle, and <code>io.github.qrace-org:qrace:&lt;version&gt;</code>, <code>…:qrace-control:…</code> or <code>…:qrace-tuner:…</code></td></tr>
-<tr><td>C#</td><td><code>Qrace.&lt;version&gt;.nupkg</code>, <code>Qrace.Control.…</code>, <code>Qrace.Tuner.…</code></td><td><code>dotnet add package Qrace --version &lt;version&gt; --source &lt;the files' folder&gt;</code></td></tr>
-<tr><td>C++</td><td><code>qrace-&lt;version&gt;-&lt;system&gt;.tar.gz</code>, <code>qrace-control-…</code>, <code>qrace-tuner-…</code></td><td><code>PKG_CONFIG_PATH</code>, set to its <code>lib/pkgconfig</code>; or <code>CMAKE_PREFIX_PATH</code>, set to its folder (not for <code>tuner</code>)</td></tr>
+<tr><td>C and C++</td><td><code>qrace-&lt;version&gt;-&lt;system&gt;.tar.gz</code>, <code>qrace-control-…</code>, <code>qrace-tuner-…</code></td><td><code>PKG_CONFIG_PATH</code>, set to its <code>lib/pkgconfig</code>; or <code>CMAKE_PREFIX_PATH</code>, set to its folder (not for <code>tuner</code>)</td></tr>
 <tr><td>R (Linux only)</td><td><code>qrace_&lt;version&gt;.tar.gz</code>, <code>qrace.control_…</code>, <code>qrace.tuner_…</code></td><td><code>install.packages("&lt;file&gt;", repos = NULL)</code></td></tr>
-<tr><td>Swift</td><td>None to download: <a href="https://github.com/qrace-org/qrace-swift">qrace-swift</a> has all three</td><td><a href="#swift">A <code>Package.swift</code></a> that names it</td></tr>
-<tr><td>Dart</td><td><code>qrace-dart-&lt;version&gt;.tar.gz</code>, <code>qrace-control-dart-…</code>, <code>qrace-tuner-dart-…</code></td><td><code>path: &lt;its folder&gt;</code> in <code>pubspec.yaml</code></td></tr>
-<tr><td>Ruby</td><td><code>qrace-&lt;version&gt;-&lt;system&gt;.gem</code>, <code>qrace-control-…</code>, <code>qrace-tuner-…</code></td><td><code>gem install --local &lt;file&gt;</code></td></tr>
-<tr><td>Go</td><td>none: Go fetches <a href="https://github.com/qrace-org/qrace-go">the repository with all three</a></td><td><code>go get github.com/qrace-org/qrace-go@v0.2701.0-rc.6</code>, which is <a href="#go">Go’s form of 2027.1.0-rc.6</a></td></tr>
-<tr><td>Rust</td><td><a href="https://github.com/qrace-org/qrace">the repository</a></td><td><code>cargo add --git https://github.com/qrace-org/qrace --tag v2027.1.0-rc.6 qrace</code>, with <code>--features control,twin,tuner</code> for those that you need</td></tr>
 </tbody>
 </table>
 </div>
@@ -344,7 +355,7 @@ import PackageDescription
 let package = Package(
     name: "program",
     platforms: [.macOS(.v14)],
-    dependencies: [.package(url: "https://github.com/qrace-org/qrace-swift", exact: "2027.1.0-rc.6")],
+    dependencies: [.package(url: "https://github.com/qrace-org/qrace-swift", exact: "2027.1.0")],
     targets: [
         .executableTarget(
             name: "program",
@@ -447,7 +458,7 @@ that comes back are weak microwaves. qrace is what stands between that chip and 
 <text class="soft" x="350" y="606">currents of the couplers</text>
 <rect class="box control" x="520" y="564" width="200" height="56" rx="8" />
 <text class="name" x="620" y="588">or qrace-twin</text>
-<text class="soft" x="620" y="606">a simulated chip</text>
+<text class="soft" x="620" y="606">instruments and chip</text>
 <path class="line" d="M470 486 L470 534 L150 534 L150 564" />
 <path class="tip" d="M150 564 L145.5 555 L154.5 555Z" />
 <path class="line" d="M470 486 L470 534 L350 534 L350 564" />
@@ -459,8 +470,8 @@ that comes back are weak microwaves. qrace is what stands between that chip and 
 <li><strong>qrace-sdk</strong> is a library in your program. It builds circuits, draws them, simulates them and sends them away.</li>
 <li><strong>qrace-control</strong> is a library that turns a circuit into pulses, has the instruments play them, and reads the answer.</li>
 <li><strong>qrace-tuner</strong> is a library that finds out how the chip has to be played: how long, how loud and at which frequency.</li>
-<li><strong>qrace-twin</strong> stands in for the instruments and the chip. The programs above cannot tell the difference, so all of
-qrace runs on a laptop.</li>
+<li><strong>qrace-twin</strong> is a digital twin of the hardware: the Qblox clusters, the SPI racks, the wiring and the chip. The
+programs above cannot tell the difference, so all of qrace runs on a laptop.</li>
 </ul>
 <p>To let others use a chip, there is the application <a href="https://github.com/qrace-org/qrace-cloud">qrace-cloud</a>, which is made with these libraries
 and is installed on servers:</p>
@@ -634,7 +645,7 @@ a key that the administrator of a runner has registered.
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="a-quantum-computer-on-your-laptop"><a class="header" href="#a-quantum-computer-on-your-laptop">A quantum computer on your laptop</a></h1>
 <p>In a quarter of an hour you draw a circuit, simulate it, play it as pulses on a simulated chip, and calibrate a chip
-yourself. It takes no knowledge of physics, but <code>git</code>, Python 3.12 or later, and either a Mac with Apple
+yourself. It takes no knowledge of physics, but <code>git</code>, Python 3.10 or later, and either a Mac with Apple
 silicon or Linux with glibc 2.34 or later, as Ubuntu 22.04 and Debian 12 have.</p>
 <h2 id="1-install"><a class="header" href="#1-install">1. Install</a></h2>
 <pre><code class="language-shell">python3 -m venv qrace-tutorial
@@ -831,7 +842,7 @@ that language does: exceptions in Java, promises in JavaScript, errors as values
 <li>Upload a sequence to one sequencer and run it</li>
 <li>Change a sequencer’s settings</li>
 <li>Set currents and voltages on an SPI rack</li>
-<li>Start a simulated chip behind emulated instruments</li>
+<li>Start a digital twin of the instruments and the chip</li>
 </ul>
 <h2 id="qrace-tuner-calibration"><a class="header" href="#qrace-tuner-calibration">qrace-tuner: calibration</a></h2>
 <ul>
@@ -901,9 +912,8 @@ it into what a controller plays. qrace knows no instrument.</p>
 <path class="line" d="M460 148 L500 148 L500 248 L540 248" />
 <path class="tip" d="M540 248 L531 252.5 L531 243.5Z" />
 </svg>
-<p>What is left to build is in <a href="#roadmap">the roadmap</a>.</p>
 <h2 id="scope"><a class="header" href="#scope">Scope</a></h2>
-<p>The first version covers:</p>
+<p>It covers:</p>
 <ul>
 <li><strong>Building a circuit</strong>: registers, the gates of OpenQASM’s <code>stdgates.inc</code>, <code>measure</code>, <code>reset</code>, <code>barrier</code> and
 <code>delay</code>, parameters, and circuits made from circuits.</li>
@@ -929,7 +939,7 @@ chip.</li>
 <pre><code> your language ──► qrace: build, draw, simulate, fit to a device
                        │  a job: OpenQASM 3 text
                        ▼
-                   a cloud and its runner, qrace-runner, which has
+                   a cloud and its runner, or a runner alone, which has
                    qrace-control: compile, run on a cluster or its twin ──► bits ──► qrace: counts, drawings
 </code></pre>
 <p>A program on the computer that has the instruments can also <a href="#running-on-hardware">give qrace-control the circuit</a>
@@ -1035,8 +1045,8 @@ is the same, and only the memory differs.</li>
 <li><strong>Random numbers come from a seed</strong> the caller gives, so a test counts the same each time.</li>
 <li><strong>A circuit that measures only at its end is played once</strong>, and every shot is drawn from the state it leaves.</li>
 </ul>
-<p>qrace-control has a twin, and it is no replacement for this: it simulates pulses on a chip of transmons behind
-emulated instruments, and needs a chip, a wiring, a device configuration and a hardware configuration. A circuit
+<p>qrace-control has a twin, and it is no replacement for this: it simulates the instruments and the pulses
+on a chip of transmons, and needs a chip, a wiring, a device configuration and a hardware configuration. A circuit
 is run on it to see what a device would give, and on qrace’s simulator to see what the circuit is.</p>
 <h2 id="crates"><a class="header" href="#crates">Crates</a></h2>
 <p>One Cargo workspace. The folders of <code>crates/</code> say what each crate is for, and a crate is added when
@@ -1049,7 +1059,7 @@ something needs it:</p>
 <tbody>
 <tr><td><code>interface/rust</code></td><td><code>qrace</code></td><td>The library, and its public Rust API</td></tr>
 <tr><td><code>interface/c</code></td><td><code>qrace-ffi</code></td><td>The C ABI and its generated header</td></tr>
-<tr><td><code>interface/cli</code></td><td><code>qrace-sdk-cli</code></td><td>The <code>qrace</code> command: draw, run, fit and format a program, and start the other components</td></tr>
+<tr><td><code>interface/cli</code></td><td><code>qrace-sdk-cli</code></td><td>The <code>qrace</code> command: draw, run, fit and format a program</td></tr>
 <tr><td><code>remote/stand-in</code></td><td><code>qrace-sdk-stand-in</code></td><td>A stand-in for a server and its backend, for the tests of every language</td></tr>
 </tbody>
 </table>
@@ -1121,7 +1131,7 @@ handlers, or keep global state. Only the <code>qrace</code> command prints.</li>
 <ul>
 <li><strong>A program written is a program read</strong>: what a circuit writes parses back to the same tree.</li>
 <li><strong>The simulator is checked two ways</strong>: against matrices worked out apart from it for every gate, and against
-Qiskit Aer on fixtures. Python is needed to write the fixtures only.</li>
+Qiskit’s <code>quantum_info</code> on fixtures. Python is needed to write the fixtures only.</li>
 <li><strong>What is written is what qrace-control converts</strong>: its gates give the same unitary, up to a global phase.</li>
 <li><strong>Drawings are compared with text kept in the repository.</strong></li>
 <li><strong>Jobs are sent to a stand-in</strong> for the server and its backend, over HTTP on the computer of the tests. Its private
@@ -1135,18 +1145,10 @@ key, <code>crates/remote/stand-in/client_key.pem</code>, was made for the tests 
 package needs no OpenSSL. <strong>AWS-LC</strong> (Apache-2.0 or ISC, and others), which rustls encrypts with, also signs.</li>
 <li><strong>Qiskit</strong> (Apache-2.0): its names and the look of its drawings. No code is derived from it.</li>
 </ul>
-<h2 id="risks"><a class="header" href="#risks">Risks</a></h2>
-<ul>
-<li><strong>Size</strong>: Qiskit is the work of many people over many years. Its most used parts come first.</li>
-<li><strong>Two evaluators</strong>: qrace-control converts a program to a schedule, and qrace evaluates it to instructions.
-They can come to differ on what a program means. Tests run both on the same programs.</li>
-<li><strong>Speed</strong>: a simulator written to be read is slower than one written to be fast. Its inner loops are the one
-place where speed comes first.</li>
-</ul>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="getting-started"><a class="header" href="#getting-started">Getting started</a></h1>
-<p>The library is used from a terminal, from Rust, from JavaScript, from C#, from Java, from C++, from
-Swift, from Python, from Ruby, from Dart, from R, from Go and from <a href="#c-abi">C</a>.</p>
+<p>The library is used from a terminal, from ten languages, from Rust and from <a href="#c-abi">C</a>.
+<a href="#installing">Installing</a> says how to get the package of each.</p>
 <h2 id="from-a-terminal"><a class="header" href="#from-a-terminal">From a terminal</a></h2>
 <p><code>examples/bell.qasm</code> is a Bell pair: two qubits that are always measured alike.</p>
 <pre><code class="language-qasm">OPENQASM 3.0;
@@ -1159,9 +1161,11 @@ h q[0];
 cx q[0], q[1];
 c = measure q;
 </code></pre>
-<p>Install the <code>qrace</code> command, draw the program and run it:</p>
+<p>The package for Python brings the command <code>qrace</code>. With Rust alone, install it from the folder <code>qrace-sdk</code> of
+<a href="https://github.com/qrace-org/qrace">the repository</a>:</p>
 <pre><code class="language-bash">cargo install --path crates/interface/cli
 </code></pre>
+<p>Draw the program, and run it:</p>
 <pre><code class="language-bash">qrace draw examples/bell.qasm
 </code></pre>
 <pre><code class="language-text">     ┌───┐     ┌─┐
@@ -2448,7 +2452,12 @@ turn, and you ask for what it measured. The server can be anywhere, also on this
                                │
                                └──► qrace-runner: compiles the job with qrace-control ──► instruments, or their twin
 </code></pre>
-<p>You need the URL of the server, a token from its page Tokens, and the name of a backend. Each program below
+<p>You need the URL of the server, a token and the name of a backend. The server is a
+<a href="https://qrace-org.github.io/qrace-cloud/latest/">qrace-cloud</a>: make the token on its page Tokens, for the project whose time
+your jobs take. If you have none, <a href="https://qrace-org.github.io/qrace-cloud/latest/tutorial.html">its tutorial</a> starts one on
+your computer, with a simulated chip. A runner without a cloud takes <a href="#straight-to-a-runner">a key</a>
+in place of a token.</p>
+<p>Each program below
 <a href="#fitting-a-circuit-to-a-device">fits</a> a Bell pair to the backend, runs it 1000 times and prints the counts: mostly <code>00</code> and
 <code>11</code>, and a few others as a real device has noise.</p>
 <p>In Rust:</p>
@@ -2657,14 +2666,18 @@ Future&lt;void&gt; main() async {
 <a href="#running-on-a-backend">a job</a>.</p>
 <p>A circuit is an OpenQASM 3 program, and <a href="https://github.com/qrace-org/qrace/tree/main/qrace-control">qrace-control</a> runs one on a
 Qblox cluster, or on its <a href="https://github.com/qrace-org/qrace/blob/main/qrace-control/docs/src/reference/twin.md">twin</a>,
-which simulates the chip and the instruments on this computer. Four steps take a circuit there and back, in Rust:</p>
+which simulates the chip and the instruments on this computer. Four steps take a circuit there and back.</p>
+<p>You need the package of qrace-control beside that of qrace: see <a href="#installing">Installing</a>. In Rust it
+is the feature <code>control</code> of the crate <code>qrace</code>. <code>circuit</code> is the circuit to run, and <code>device_config</code> and <code>hardware_config</code>
+are the texts of two files, such as <code>device.json</code> and <code>hardware.json</code> of <a href="https://github.com/qrace-org/qrace/blob/main/qrace-sdk/examples/twin/README.md">the example chip</a>.
+<code>shots</code> is how many times to run it, <code>address</code> is that of the cluster, and <code>timeout</code> the longest to wait for it:</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
 </span>use std::collections::BTreeMap;
 
+use qrace::control::qblox::{AcquisitionValues, Cluster, HardwareConfig};
+use qrace::control::schedule::QuantumDevice;
 use qrace::{Target, TranspileOptions, get_counts_of_shots, transpile};
-use qrace_control::qblox::{AcquisitionValues, Cluster, HardwareConfig};
-use qrace_control::schedule::QuantumDevice;
 
 // 1. Fit the circuit to the device.
 let target = Target::from_device_config(&amp;device_config)?;
@@ -2673,7 +2686,7 @@ let fitted = transpile(&amp;circuit, &amp;target, &amp;TranspileOptions::default
 // 2. Compile its program for the cluster.
 let device = QuantumDevice::from_json_or_yaml(&amp;device_config)?;
 let hardware = HardwareConfig::from_json_or_yaml(&amp;hardware_config)?;
-let compiled = qrace_control::compile(&amp;fitted.circuit.to_qasm(), shots, &amp;device, &amp;hardware)?;
+let compiled = qrace::control::compile(&amp;fitted.circuit.to_qasm(), shots, &amp;device, &amp;hardware)?;
 let instructions = &amp;compiled.clusters["cluster"];
 
 // 3. Run it.
@@ -2691,7 +2704,7 @@ for (bit, result) in cluster.get_results(instructions)? {
 }
 let counts = get_counts_of_shots(&amp;fitted.circuit, &amp;measured)?;
 <span class="boring">}</span></code></pre>
-<p>In JavaScript, with the package of qrace-control beside that of qrace, and the twin for a cluster:</p>
+<p>In JavaScript, with the twin for a cluster:</p>
 <pre><code class="language-js">import { readFileSync } from 'node:fs';
 
 import { getCountsOfShots, QuantumCircuit, Target, transpile } from 'qrace';
@@ -4149,7 +4162,7 @@ Such a circuit is refused; the mean of its shots is <a href="#on-noisy-qubits">a
     NoiseModel, QuantumCircuit, SimulationOptions, SparsePauliOp, estimate_expectation_value,
 };
 
-let mut circuit = QuantumCircuit::new(1, 0);
+let mut circuit = QuantumCircuit::new(1, 0)?;
 circuit.h(0)?;
 
 let noise = NoiseModel { phase_flip: 0.1, ..NoiseModel::default() };
@@ -4462,7 +4475,7 @@ circuit whose <a href="#parameters">parameters</a> have no values is refused bef
 </thead>
 <tbody>
 <tr><td><code>job.job_id()</code></td><td>The id that <code>provider.job(job_id)</code> finds it by, from this program or another</td></tr>
-<tr><td><code>job.status()</code></td><td><code>Queued</code>, <code>Running</code>, <code>Done</code>, <code>Cancelled</code> or <code>Failed</code>, asked of the server</td></tr>
+<tr><td><code>job.status()</code></td><td><code>Queued</code>, <code>Running</code>, <code>Done</code>, <code>Cancelled</code> or <code>Failed</code>, asked of the server. <code>is_final()</code> of it says whether the job has ended</td></tr>
 <tr><td><code>job.wait(timeout)</code></td><td>The same, once the job has ended or the time is over</td></tr>
 <tr><td><code>job.result()</code></td><td>What was measured. It waits for the end of the job</td></tr>
 <tr><td><code>job.data()</code>, <code>job.save_data(path)</code></td><td><a href="#the-data-of-a-job">All that was measured</a>, to read here or to keep in a file</td></tr>
@@ -4506,7 +4519,7 @@ named, so the key <code>10 0</code> of two registers is <code>100</code> there.<
 <tr><th></th><th></th></tr>
 </thead>
 <tbody>
-<tr><td><code>backend.booking_rules()</code></td><td>What the backend allows: the <code>min_length</code> and <code>max_length</code> of a booking, how many start on one day, <code>max_per_day</code>, and how far ahead, <code>max_days_ahead</code></td></tr>
+<tr><td><code>backend.booking_rules()</code></td><td>What the backend allows: the <code>min_length</code> and <code>max_length</code> of a booking, how many start on one day, <code>max_per_day</code>, how far ahead, <code>max_days_ahead</code>, and how long its user may leave the backend idle, <code>max_idle_time</code></td></tr>
 <tr><td><code>backend.bookings()</code>, <code>backend.my_bookings()</code></td><td>Those that have not ended, of everyone or your own, by when they start</td></tr>
 <tr><td><code>booking.id</code>, <code>starts_at</code>, <code>ends_at</code></td><td>Which one it is, and when</td></tr>
 <tr><td><code>booking.user_id</code></td><td>Whose it is. It is empty for a booking of someone else, unless you are an administrator</td></tr>
@@ -4594,6 +4607,7 @@ time, or ask for their mean.</p>
 <tr><td><code>Timeout</code></td><td>It took too long: 30 seconds to begin an answer, 5 minutes to take a job or to send a result</td></tr>
 <tr><td><code>InvalidInput</code></td><td>It refused what it was asked, and says why: a token or a key it does not know, too many shots, a gate it lacks</td></tr>
 <tr><td><code>Instrument</code></td><td>It failed itself, or the job did or was cancelled</td></tr>
+<tr><td><code>Unsupported</code></td><td>The provider cannot do it: a runner has no projects, requests and bookings, and only a provider with a key has <code>for_user</code></td></tr>
 </tbody>
 </table>
 </div>
@@ -5530,6 +5544,7 @@ may then be half changed: free it, and use it for nothing else.</li>
 <tr><td><code>qrace_backend_get_target(backend, &amp;target)</code></td><td>Its gates and couplings, to transpile a circuit to.</td></tr>
 <tr><td><code>qrace_circuits_new(&amp;circuits)</code>, <code>qrace_circuits_add(circuits, circuit)</code>, <code>qrace_circuits_free(circuits)</code></td><td>The circuits of one job. Each is copied.</td></tr>
 <tr><td><code>qrace_run_options_new(&amp;options)</code>, <code>qrace_run_options_set_shots(options, shots)</code>, <code>_set_project_id(options, project_id)</code>, <code>qrace_run_options_free(options)</code></td><td>How they are run: 1024 shots unless told otherwise, on the time of <a href="#projects-and-their-time">the project</a> of the token or of this one.</td></tr>
+<tr><td><code>qrace_run_options_set_meas_level(options, meas_level)</code>, <code>_set_meas_return(options, meas_return)</code></td><td><a href="#shots-points-and-signals">What is measured</a>: <code>QRACE_MEAS_CLASSIFIED</code> unless told otherwise, <code>_KERNELED</code> or <code>_RAW</code>; and of each shot, <code>QRACE_MEAS_SINGLE</code>, or the mean, <code>QRACE_MEAS_AVERAGE</code>.</td></tr>
 <tr><td><code>qrace_backend_run(backend, circuits, options, &amp;job)</code></td><td>Sends them as a <a href="#jobs">job</a>, without waiting for it. <code>options</code> may be null.</td></tr>
 <tr><td><code>qrace_backend_get_booking_rules(backend, &amp;rules)</code></td><td><a href="#bookings">What a booking may be</a>, a <code>QraceBookingRules</code> with lengths in seconds.</td></tr>
 <tr><td><code>qrace_backend_get_bookings(backend, &amp;bookings)</code>, <code>qrace_backend_get_my_bookings(backend, &amp;bookings)</code></td><td>The bookings that have not ended, or those of the token’s user, as a <code>QraceBookings</code>.</td></tr>
@@ -5545,12 +5560,18 @@ may then be half changed: free it, and use it for nothing else.</li>
 <tr><td><code>qrace_job_get_status(job, &amp;job_status)</code></td><td>How far it is: <code>QRACE_JOB_QUEUED</code>, <code>_RUNNING</code>, <code>_DONE</code>, <code>_CANCELLED</code> or <code>_FAILED</code>.</td></tr>
 <tr><td><code>qrace_job_wait(job, timeout, &amp;job_status)</code></td><td>The same, once it has ended or <code>timeout</code> seconds are over.</td></tr>
 <tr><td><code>qrace_job_get_result(job, &amp;result)</code></td><td>What it measured, as a <code>QraceJobResult</code>. It waits for the end of the job, however long that takes.</td></tr>
+<tr><td><code>qrace_job_get_data(job, &amp;data)</code>, <code>qrace_job_save_data(job, path)</code>, <code>qrace_job_data_read(path, &amp;data)</code></td><td><a href="#the-data-of-a-job">All that a job measured</a>, a <code>QraceJobData</code>: asked of the server, saved as a <code>.npz</code> file, or read from one.</td></tr>
+<tr><td><code>qrace_job_data_get_info(data, &amp;info)</code>, <code>qrace_job_data_free(data)</code></td><td>How the job was measured, a <code>QraceJobDataInfo</code>.</td></tr>
+<tr><td><code>qrace_job_data_get_measurement(data, index, &amp;measurement)</code>, <code>qrace_job_data_get_points(data, index, &amp;points, &amp;point_count)</code></td><td>What a measurement was of, a <code>QraceMeasurement</code>, and its points, which are the data’s.</td></tr>
 <tr><td><code>qrace_job_cancel(job)</code></td><td>Asks the backend to cancel it.</td></tr>
 <tr><td><code>qrace_job_free(job)</code></td><td>Frees a job, which goes on running.</td></tr>
 <tr><td><code>qrace_job_result_get_shots(result, &amp;shots)</code>, <code>qrace_job_result_get_circuit_count(result, &amp;count)</code></td><td>How many times each circuit was run, and how many circuits there were.</td></tr>
 <tr><td><code>qrace_job_result_get_counts(result, index, &amp;counts)</code></td><td>What a circuit measured, as a <code>QraceCounts</code>.</td></tr>
+<tr><td><code>qrace_job_result_get_memory(result, index, &amp;memory)</code></td><td>The bits of each shot of a circuit, a line each, at <code>QRACE_MEAS_CLASSIFIED</code>. Free the text with <code>qrace_free_string</code>.</td></tr>
+<tr><td><code>qrace_job_result_get_meas_level(result, &amp;meas_level)</code></td><td>How far the backend worked out what it measured.</td></tr>
+<tr><td><code>qrace_job_result_get_measured_bit_count(result, index, &amp;count)</code>, <code>qrace_job_result_get_points(result, index, measured_bit, &amp;points, &amp;point_count)</code></td><td>The points of each measured bit, at the other levels. They are the result’s.</td></tr>
 <tr><td><code>qrace_job_result_free(result)</code></td><td>Frees the result of a job.</td></tr>
-<tr><td><code>qrace_get_version(&amp;version)</code></td><td>The version of the library that is loaded, as <code>2027.1.0-rc.6</code>.</td></tr>
+<tr><td><code>qrace_get_version(&amp;version)</code></td><td>The version of the library that is loaded, as <code>2027.1.0</code>.</td></tr>
 <tr><td><code>qrace_format_qasm(qasm, &amp;formatted)</code></td><td>A program written the one way the library writes OpenQASM 3, with its comments.</td></tr>
 <tr><td><code>qrace_convert_qasm2(qasm, &amp;converted)</code></td><td>An OpenQASM 2 program <a href="#openqasm-2">as OpenQASM 3</a>, each statement on the line it was on.</td></tr>
 <tr><td><code>qrace_last_error_message()</code></td><td>The message of the calling thread’s last failure, or an empty text. Never null.</td></tr>
@@ -5834,7 +5855,7 @@ console.log((await job.result()).getCounts());
 <tr><td><code>backend.bookingRules()</code></td><td>A <code>BookingRules</code>, with lengths in seconds: <a href="#bookings">what a booking may be</a></td></tr>
 <tr><td><code>backend.bookings()</code>, <code>backend.myBookings()</code></td><td>The bookings that have not ended, or your own, each a <code>Booking</code></td></tr>
 <tr><td><code>backend.createBooking(startsAt, endsAt)</code>, <code>backend.changeBooking(bookingId, startsAt, endsAt)</code>, <code>backend.cancelBooking(bookingId)</code></td><td>Books the backend and gives the booking’s id, moves the booking, or cancels it. The times are <code>Date</code>s</td></tr>
-<tr><td><code>job.jobId</code>, <code>job.status()</code></td><td>Its id, and how far it is: a <code>JobStatus</code></td></tr>
+<tr><td><code>job.jobId</code>, <code>job.status()</code></td><td>Its id, and how far it is: a <code>JobStatus</code>, of which <code>isFinalStatus(status)</code> says whether the job has ended</td></tr>
 <tr><td><code>job.wait({ timeout, signal })</code></td><td>The <code>JobStatus</code> once it has ended, or <code>timeout</code> seconds are over</td></tr>
 <tr><td><code>job.result({ signal })</code></td><td>Waits for its end, and gives a <code>JobResult</code></td></tr>
 <tr><td><code>job.data({ signal })</code>, <code>job.saveData(path, { signal })</code></td><td>Waits for its end, and gives <a href="#the-data-of-a-job">all that it measured</a> as <code>JobData</code>, or saves it</td></tr>
@@ -5920,7 +5941,7 @@ SDK:</p>
 <pre><code class="language-bash">dotnet pack bindings/csharp/src
 </code></pre>
 <p>That puts a <code>.nupkg</code> file in <code>bindings/csharp/packages</code>. A project of yours takes it from there:</p>
-<pre><code class="language-bash">dotnet add package Qrace --prerelease --source &lt;path of the repository&gt;/qrace-sdk/bindings/csharp/packages
+<pre><code class="language-bash">dotnet add package Qrace --source &lt;path of the repository&gt;/qrace-sdk/bindings/csharp/packages
 </code></pre>
 <p>The program above is <code>bindings/csharp/examples/Bell.cs</code>.</p>
 <h2 id="circuits-2"><a class="header" href="#circuits-2">Circuits</a></h2>
@@ -6181,7 +6202,7 @@ foreach (var (bits, count) in job.Result().GetCounts())
 <tr><td><code>backend.BookingRules()</code></td><td>A <code>BookingRules</code>: <a href="#bookings">what a booking may be</a></td></tr>
 <tr><td><code>backend.Bookings()</code>, <code>backend.MyBookings()</code></td><td>The bookings that have not ended, or your own, each a <code>Booking</code></td></tr>
 <tr><td><code>backend.CreateBooking(startsAt, endsAt)</code>, <code>backend.ChangeBooking(bookingId, startsAt, endsAt)</code>, <code>backend.CancelBooking(bookingId)</code></td><td>Books the backend and gives the booking’s id, moves the booking, or cancels it. The times are <code>DateTimeOffset</code>s</td></tr>
-<tr><td><code>job.JobId</code>, <code>job.Status()</code></td><td>Its id, and how far it is: a <code>JobStatus</code></td></tr>
+<tr><td><code>job.JobId</code>, <code>job.Status()</code></td><td>Its id, and how far it is: a <code>JobStatus</code>, of which <code>status.IsFinal()</code> says whether the job has ended</td></tr>
 <tr><td><code>job.Wait(timeout, cancellationToken)</code></td><td>The <code>JobStatus</code> once it has ended, or the <code>TimeSpan</code> is over</td></tr>
 <tr><td><code>job.Result(cancellationToken)</code></td><td>Waits for its end, and gives a <code>JobResult</code></td></tr>
 <tr><td><code>job.Data(cancellationToken)</code>, <code>job.SaveData(path, cancellationToken)</code></td><td>Waits for its end, and gives <a href="#the-data-of-a-job">all that it measured</a> as <code>JobData</code>, or saves it</td></tr>
@@ -6268,7 +6289,7 @@ public class Bell {
 }
 
 dependencies {
-    implementation("io.github.qrace-org:qrace:2027.1.0-rc.6")
+    implementation("io.github.qrace-org:qrace:2027.1.0")
 }
 </code></pre>
 <p>Java asks that a program allows its packages to call a library of C, and warns of it from version 24 on, unless it is
@@ -6514,7 +6535,7 @@ measurement into it, shot by shot. <code>Counts.fromShots</code> counts them und
 <tr><td><code>backend.bookingRules()</code></td><td>A <code>BookingRules</code>: <a href="#bookings">what a booking may be</a></td></tr>
 <tr><td><code>backend.bookings()</code>, <code>backend.myBookings()</code></td><td>The bookings that have not ended, or your own, each a <code>Booking</code></td></tr>
 <tr><td><code>backend.createBooking(startsAt, endsAt)</code>, <code>backend.changeBooking(bookingId, startsAt, endsAt)</code>, <code>backend.cancelBooking(bookingId)</code></td><td>Books the backend and gives the booking’s id, moves the booking, or cancels it. The times are <code>Instant</code>s</td></tr>
-<tr><td><code>job.jobId()</code>, <code>job.status()</code></td><td>Its id, and how far it is: a <code>JobStatus</code></td></tr>
+<tr><td><code>job.jobId()</code>, <code>job.status()</code></td><td>Its id, and how far it is: a <code>JobStatus</code>, of which <code>status.isFinal()</code> says whether the job has ended</td></tr>
 <tr><td><code>job.waitFor()</code>, <code>job.waitFor(timeout)</code></td><td>The <code>JobStatus</code> once it has ended, or the <code>Duration</code> is over</td></tr>
 <tr><td><code>job.result()</code></td><td>Waits for its end, and gives a <code>JobResult</code></td></tr>
 <tr><td><code>job.data()</code>, <code>job.saveData(path)</code></td><td>Waits for its end, and gives <a href="#the-data-of-a-job">all that it measured</a> as <code>JobData</code>, or saves it</td></tr>
@@ -7222,7 +7243,7 @@ print(try await job.result().getCounts())
 <tr><td><code>backend.bookingRules()</code></td><td>A <code>BookingRules</code>: <a href="#bookings">what a booking may be</a></td></tr>
 <tr><td><code>backend.bookings()</code>, <code>backend.myBookings()</code></td><td>The bookings that have not ended, or your own, each a <code>Booking</code></td></tr>
 <tr><td><code>backend.createBooking(startsAt:endsAt:)</code>, <code>backend.changeBooking(bookingId, startsAt:endsAt:)</code>, <code>backend.cancelBooking(bookingId)</code></td><td>Books the backend and gives the booking’s id, moves the booking, or cancels it. The times are <code>Date</code>s</td></tr>
-<tr><td><code>job.jobId</code>, <code>job.status()</code></td><td>Its id, and how far it is: a <code>JobStatus</code></td></tr>
+<tr><td><code>job.jobId</code>, <code>job.status()</code></td><td>Its id, and how far it is: a <code>JobStatus</code>, of which <code>status.isFinal</code> says whether the job has ended</td></tr>
 <tr><td><code>job.wait(timeout:)</code></td><td>The <code>JobStatus</code> once it has ended, or the <code>Duration</code> is over</td></tr>
 <tr><td><code>job.result()</code></td><td>Waits for its end, and gives a <code>JobResult</code></td></tr>
 <tr><td><code>job.data()</code>, <code>job.saveData(path)</code></td><td>Waits for its end, and gives <a href="#the-data-of-a-job">all that it measured</a> as <code>JobData</code>, or saves it</td></tr>
@@ -7492,7 +7513,7 @@ print(job.result().get_counts())
 <tr><td><code>backend.booking_rules()</code></td><td>A <code>BookingRules</code>, with lengths in seconds: <a href="#bookings">what a booking may be</a></td></tr>
 <tr><td><code>backend.bookings()</code>, <code>backend.my_bookings()</code></td><td>The bookings that have not ended, or your own, each a <code>Booking</code></td></tr>
 <tr><td><code>backend.create_booking(starts_at, ends_at)</code>, <code>backend.change_booking(booking_id, starts_at, ends_at)</code>, <code>backend.cancel_booking(booking_id)</code></td><td>Books the backend and gives the booking’s id, moves the booking, or cancels it. The times are <code>datetime</code>s</td></tr>
-<tr><td><code>job.job_id</code>, <code>job.status()</code></td><td>Its id, and how far it is: a <code>JobStatus</code></td></tr>
+<tr><td><code>job.job_id</code>, <code>job.status()</code></td><td>Its id, and how far it is: a <code>JobStatus</code>, of which <code>status.is_final</code> says whether the job has ended</td></tr>
 <tr><td><code>job.wait(timeout=None)</code></td><td>The <code>JobStatus</code> once it has ended, or <code>timeout</code> seconds are over</td></tr>
 <tr><td><code>job.result()</code></td><td>Waits for its end, and gives a <code>JobResult</code></td></tr>
 <tr><td><code>job.data()</code>, <code>job.save_data(path)</code></td><td>Waits for its end, and gives <a href="#the-data-of-a-job">all that it measured</a> as <code>JobData</code>, or saves it</td></tr>
@@ -8065,7 +8086,7 @@ Future&lt;void&gt; main() async {
 <tr><td><code>backend.bookingRules()</code></td><td>A <code>BookingRules</code>: <a href="#bookings">what a booking may be</a></td></tr>
 <tr><td><code>backend.bookings()</code>, <code>backend.myBookings()</code></td><td>The bookings that have not ended, or your own, each a <code>Booking</code></td></tr>
 <tr><td><code>backend.createBooking(startsAt, endsAt)</code>, <code>backend.changeBooking(bookingId, startsAt, endsAt)</code>, <code>backend.cancelBooking(bookingId)</code></td><td>Books the backend and gives the booking’s id, moves the booking, or cancels it. The times are <code>DateTime</code>s</td></tr>
-<tr><td><code>job.jobId</code>, <code>job.status()</code></td><td>Its id, and how far it is: a <code>JobStatus</code></td></tr>
+<tr><td><code>job.jobId</code>, <code>job.status()</code></td><td>Its id, and how far it is: a <code>JobStatus</code>, of which <code>status.isFinal</code> says whether the job has ended</td></tr>
 <tr><td><code>job.wait(timeout: timeout)</code></td><td>The <code>JobStatus</code> once it has ended, or the <code>Duration</code> is over</td></tr>
 <tr><td><code>job.result()</code></td><td>Waits for its end, and gives a <code>JobResult</code></td></tr>
 <tr><td><code>job.data()</code>, <code>job.saveData(path)</code></td><td>Waits for its end, and gives <a href="#the-data-of-a-job">all that it measured</a> as <code>JobData</code>, or saves it</td></tr>
@@ -8425,10 +8446,10 @@ has, or on macOS (arm64).</p>
 <p><code>go get</code> fetches it, with <a href="#go-1">control</a> and
 <a href="#go-3">tuner</a>, which are packages of the same module:</p>
 <pre><code class="language-bash">go mod init program
-go get github.com/qrace-org/qrace-go@v0.2701.0-rc.6
+go get github.com/qrace-org/qrace-go@v0.2701.0
 </code></pre>
 <p>Go writes qrace’s versions in its own way: <code>v0</code>, then two digits for the year and two for the release in it, then the
-fix. So qrace 2027.1.0-rc.6 is <code>v0.2701.0-rc.6</code> there.</p>
+fix. So qrace 2027.1.0 is <code>v0.2701.0</code> there.</p>
 <p>A package of this component alone can be made from the repository, for the system it is made on, with Rust:</p>
 <pre><code class="language-shell">bindings/go/scripts/build-library.sh
 bindings/go/scripts/build-package.sh
@@ -8808,7 +8829,7 @@ func makeSearch(marked string) (*qrace.QuantumCircuit, error) {
 <tr><td><code>QFT(numQubits)</code>, <code>PhaseEstimation(numEvaluationQubits, unitary)</code></td><td></td></tr>
 <tr><td><code>GroverOracle(markedStates)</code>, <code>GroverOperator(oracle, statePreparation)</code></td><td>The values are texts, as keys of counts. The search starts from every value alike if <code>statePreparation</code> is <code>nil</code></td></tr>
 <tr><td><code>OptimalNumIterations(numSolutions, numQubits)</code></td><td>An <code>int</code></td></tr>
-<tr><td><code>RealAmplitudes(numQubits, entanglement, reps)</code>, <code>EfficientSU2(numQubits, entanglement, reps)</code></td><td><code>EntanglementReverseLinear</code>, <code>EntanglementLinear</code>, <code>EntanglementCircular</code> or <code>EntanglementFull</code>. Qiskit has the first and 3 <code>reps</code> where none are given</td></tr>
+<tr><td><code>RealAmplitudes(numQubits, entanglement, reps)</code>, <code>EfficientSU2(numQubits, entanglement, reps)</code></td><td><code>EntanglementReverseLinear</code>, <code>EntanglementLinear</code>, <code>EntanglementCircular</code> or <code>EntanglementFull</code>. Both are to be given: Qiskit’s defaults are the first, and 3 <code>reps</code></td></tr>
 <tr><td><code>QAOAAnsatz(costOperator, reps)</code></td><td>The cost is a <code>*SparsePauliOp</code></td></tr>
 <tr><td><code>Adder(numStateQubits)</code>, <code>Multiplier(numStateQubits)</code></td><td></td></tr>
 <tr><td><code>PrepareState(amplitudes)</code></td><td>A <code>[]complex128</code>, such as what <code>state.Amplitudes()</code> gives</td></tr>
@@ -8996,10 +9017,11 @@ Python runs at any point.</p>
 qblox-scheduler’s names and configuration files, so what is written for one works with the other.</p>
 <p>This opens quantum control to languages other than Python. Libraries that work at the level of quantum
 abstractions (Qiskit and the like) reach it through the OpenQASM 3 they already export, so none needs its own
-adapter. Applications such as tergite-backend sit a level above and call it; qrace-control knows nothing of them.</p>
+adapter. Applications such as
+<a href="https://github.com/qrace-org/qrace-cloud">qrace-runner</a> sit a level above and call it; qrace-control knows nothing of them.</p>
 <p>Two things are built on it:</p>
 <ul>
-<li><strong>A digital twin</strong>, in this repository: a chip behind emulated instruments, for tests. See
+<li><strong><code>qrace-twin</code></strong>, a digital twin of the whole setup: the clusters, the SPI racks, the wiring and the chip. See
 <a href="#the-twin">The twin</a>.</li>
 <li><strong><code>qrace-tuner</code></strong>, a component of its own: a calibration toolkit, a level above. See
 <a href="#qrace-tuner">qrace-tuner</a>.</li>
@@ -9064,10 +9086,8 @@ adapter. Applications such as tergite-backend sit a level above and call it; qra
 <path class="line" d="M380 256 L380 206" />
 <path class="tip" d="M380 206 L384.5 215 L375.5 215Z" />
 </svg>
-<p>What is left to build is in <a href="#roadmap">the roadmap</a>.</p>
 <h2 id="scope-1"><a class="header" href="#scope-1">Scope</a></h2>
-<p>The long-term aim is every common controller (Qblox clusters, Qblox SPI racks, IMP’s Presto, …). The first
-version covers:</p>
+<p>It covers:</p>
 <ul>
 <li><strong>An OpenQASM 3 subset</strong>: gates, <code>measure</code>, <code>reset</code>, <code>delay</code>, <code>barrier</code>, classical registers, shots, and <code>cal</code>
 and <code>defcal</code> blocks in OpenPulse.</li>
@@ -9154,16 +9174,17 @@ remembered, and a ramp blocks until it is done. The serial port is opened with <
 up: 0.13.0 up to, not including, 3.0.0. qrace-control sends only commands the lowest version has, and refuses an
 instrument outside the range.</p>
 <h2 id="crates-1"><a class="header" href="#crates-1">Crates</a></h2>
-<p>One Cargo workspace. The folders of <code>crates/</code> say what each crate is for:</p>
+<p>A program in Rust uses the crate <code>qrace-control</code>, and <code>qrace-twin</code> if it runs without hardware. These two are published. The
+others are parts of this repository only: from them the packages of the other languages are built.</p>
 <div class="table-wrapper">
 <table>
 <thead>
-<tr><th>Folder</th><th>Crate</th><th>Does</th><th>Knows nothing of</th></tr>
+<tr><th>Folder of <code>crates/</code></th><th>Crate</th><th>Does</th><th>Knows nothing of</th></tr>
 </thead>
 <tbody>
 <tr><td><code>interface/rust</code></td><td><code>qrace-control</code></td><td>The library, and its public Rust API: the pipeline’s functions</td><td>The C ABI</td></tr>
 <tr><td><code>interface/c</code></td><td><code>qrace-control-ffi</code></td><td>The C ABI and its generated header</td><td></td></tr>
-<tr><td><code>twin/twin</code></td><td><code>qrace-twin</code></td><td>Emulated instruments, a chip and its wiring behind them, for tests; not part of the library</td><td>Schedules, the library</td></tr>
+<tr><td><code>twin/twin</code></td><td><code>qrace-twin</code></td><td>The twin: clusters, SPI racks, wiring and chip; not part of the library</td><td>Schedules, the library</td></tr>
 <tr><td><code>twin/c</code></td><td><code>qrace-twin-ffi</code></td><td>The twin’s C ABI and its generated header</td><td></td></tr>
 <tr><td><code>tools/bindgen</code></td><td><code>qrace-control-bindgen</code></td><td>Reads the Rust source of a C ABI and writes <code>abi.json</code>, and from it the low layer of each wrapper in another language; not part of the library</td><td>Every crate above: it reads source, and links none</td></tr>
 </tbody>
@@ -9189,22 +9210,21 @@ instrument outside the range.</p>
 </div>
 <ul>
 <li><strong><code>interface/</code></strong> is how a caller reaches the library: the Rust API and the C ABI. The wrappers in
-<code>bindings/</code> are the same for Python and Go.</li>
-<li><strong><code>twin/</code></strong> is the second thing built here: emulated instruments, a chip behind them, and its own C ABI.</li>
+<code>bindings/</code> are built on these.</li>
+<li><strong><code>twin/</code></strong> is the digital twin, with a C ABI of its own.</li>
 <li><strong><code>tools/</code></strong> holds what is run while developing and is in no library: the
 <a href="#wrapper-generator">wrapper generator</a>.</li>
 </ul>
-<p>The emulator and the twin know an instrument by its wire protocol only, as a real one does: they share no
-code with the library they check, so a mistake in one is not repeated in the other. The library uses them
+<p>The twin knows the library by what it sends over the wire only, as a real instrument does: it shares no
+code with the library it checks, so a mistake in one is not repeated in the other. The library uses it
 in tests only.</p>
 <p>Inside <code>qblox</code>, compilation and transport are separate modules: compilation does no input or output,
 and the transport knows nothing of schedules.</p>
 <h2 id="c-abi-1"><a class="header" href="#c-abi-1">C ABI</a></h2>
 <ul>
-<li><strong>Text, numbers and handles cross the boundary, not Rust’s structs.</strong> Source and documents go in as UTF-8
-text, read once into handles; the results of a run come out as arrays, and other measured values as
-JSON text. No language has to mirror a Rust
-struct’s layout. The one <code>#[repr(C)]</code> struct is the twin’s options, a few plain fields.</li>
+<li><strong>Text, numbers, handles and structs of C cross the boundary.</strong> Source and documents go in as UTF-8
+text, read once into handles. Results and what an instrument answers come out as arrays and plain structs, and
+only what has no fixed shape as JSON text. No language has to know how Rust lays out a struct of its own.</li>
 <li><strong>Stateful things are opaque handles</strong>: a connection to an instrument is created, used and closed through
 functions.</li>
 <li><strong>Documents are opaque handles too</strong>: a configuration, a schedule or instructions is read from text once,
@@ -9219,7 +9239,7 @@ it. The Python wrapper has none of its own; PyO3 generates it.</li>
 <p>The shape:</p>
 <pre><code class="language-c">QraceControlStatus qrace_control_qblox_connect(const char *address, uint32_t timeout_ms, QraceControlQbloxCluster **cluster);
 QraceControlStatus qrace_control_qblox_upload_sequence(QraceControlQbloxCluster *cluster, uint32_t slot, uint32_t sequencer,
-                                    const char *sequence_json);
+                                    const QraceControlSequence *sequence);
 QraceControlStatus qrace_control_hardware_config_read(const char *text, QraceControlFormat format, QraceControlHardwareConfig **config);
 QraceControlStatus qrace_control_compile_to_device(const QraceControlSchedule *schedule, const QraceControlDeviceConfig *device,
                                 QraceControlTimedSchedule **timed);
@@ -9243,12 +9263,9 @@ void qrace_control_qblox_close(QraceControlQbloxCluster *cluster);
 the language’s own idiom. C++, C#, Dart, Java, Ruby, Swift, R, and JavaScript with TypeScript have both. The
 <a href="#wrapper-generator">wrapper generator</a> reads the source of a C ABI and writes what it is to <code>abi.json</code>,
 beside the crate’s <code>Cargo.toml</code>: its functions, handles, structs and enums, and who frees what. From that it
-writes each language’s low layer to <code>bindings/&lt;language&gt;/generated</code>: so far C++, in <code>bindings/cpp</code>, C#, in
-<code>bindings/csharp</code>, Dart, in <code>bindings/dart</code>, Java, in <code>bindings/java</code>, Ruby, in <code>bindings/ruby</code>, Swift, in
-<code>bindings/swift</code>, R, in <code>bindings/r</code>, and JavaScript with TypeScript, in <code>bindings/javascript</code>, whose layer
-is an addon in Rust that links the C ABI. It writes those of Go and Python too, for other libraries. It serves any
-library whose C ABI keeps to the same conventions, which those of qrace and <code>qrace-tuner</code> are to be given
-to it for.</li>
+writes each language’s low layer to <code>bindings/&lt;language&gt;/generated</code>. That of JavaScript is an addon in Rust that
+links the C ABI. It can write those of Go and Python too, and serves any library whose C ABI keeps to the same
+conventions, as those of <code>qrace</code> and <code>qrace-tuner</code> do.</li>
 </ul>
 <p>A wrapper adds its language’s idioms (exceptions or error values, native arrays) and no behaviour.</p>
 <h2 id="behaviour-as-a-library-1"><a class="header" href="#behaviour-as-a-library-1">Behaviour as a library</a></h2>
@@ -9275,14 +9292,13 @@ reads it, and the bytes they sent are a fixture that qrace-control’s own are c
 only.</li>
 </ul>
 <h2 id="the-twin"><a class="header" href="#the-twin">The twin</a></h2>
-<p>The emulated cluster plays what it is given, on what it measures, and an input hears what a cable brings
-back to it. The twin puts a
-chip behind it, so that what a program measures is what the physics gives. It is for tests, of qrace-control and of
-what is built on it, and is not part of the library. Its transmons, resonators and couplers are in;
-the rest is in <a href="#roadmap">the roadmap</a>. How to use it is in <a href="#twin">the reference</a>.</p>
-<p>It is two layers.</p>
-<p><strong>The emulated cluster plays programs</strong>, in <code>qrace_twin::emulator</code>. This is what the instrument does, whatever
-is wired to it:</p>
+<p><code>qrace-twin</code> is a digital twin of all that is behind the library: the Qblox clusters, the SPI racks, the wiring and the
+chip. A program connects to it as to the real setup, and what it measures is what the physics gives. It is for tests, of
+qrace-control and of what is built on it, and is not part of the library. How to use it is in
+<a href="#twin">the reference</a>.</p>
+<p>It has two layers: the instruments, and the chip with its wiring.</p>
+<p><strong>The instruments</strong>, in <code>qrace_twin::emulator</code>. An SPI rack keeps what is set. A cluster plays programs, which is what
+it does whatever is wired to it:</p>
 <ul>
 <li>It assembles an uploaded Q1 program as a cluster does, and refuses what a cluster refuses.</li>
 <li>When sequencers are started, every started sequencer of every module runs from one common start, each to a
@@ -9292,12 +9308,12 @@ oscillator.</li>
 <li>It acquires what arrives at each input: delayed, demodulated, integrated or weighted, thresholded and
 binned, or recorded by the scope. A result goes to the sequencers that play on it.</li>
 </ul>
-<p><strong>The chip and its wiring</strong>, in <code>qrace-twin</code>: the true parameters of the transmons, resonators and
+<p><strong>The chip and its wiring</strong>, in the rest of the crate: the true parameters of the transmons, resonators and
 couplers, and which output drives which line. It takes what the outputs play and the currents of the emulated
 SPI rack, and gives what comes back to each input.</p>
-<p>What joins the two is one trait of the emulator: given what every output played in a run, what arrives at each
-input. The emulator has two of its own: nothing, where an input hears silence, and a cable from an output to
-an input. The twin is the third.</p>
+<p>What joins the two is one trait, <code>Link</code>: given what every output played in a run, what arrives at each
+input. Instruments without a chip have two others: nothing, where an input hears silence, and a cable from an output to
+an input.</p>
 <ul>
 <li><strong>Time is not real.</strong> A run is played when it is started, and is done when it is played. Nothing waits a
 repetition time.</li>
@@ -9305,7 +9321,7 @@ repetition time.</li>
 where an acquisition integrates it or a chip needs it.</li>
 <li><strong>Each shot is played until the shots settle</strong>, and a stretch between readings that repeats is worked out
 once, as tergite-twin does. A stretch played on populations within 1e-10 of those it was last played on
-leaves what it left then. Folding shots whose phases differ is <a href="#the-control-library-and-the-twin">for later</a>.</li>
+leaves what it left then.</li>
 <li><strong>Noise comes from a seed</strong> the caller gives, so a test measures the same each time.</li>
 <li><strong>The wiring is written apart from the hardware configuration</strong>, which the twin never reads: a mistake in
 the hardware configuration then shows, as a tone on the wrong line.</li>
@@ -9324,7 +9340,7 @@ whose line plays joins its two transmons into one cell; a parked one shifts thei
 </ul>
 <p>Its files are tergite-twin’s models, read as TOML, JSON or YAML: the chip (<code>transmons</code>, <code>resonators</code>,
 <code>couplers</code>) and the wiring (<code>drives</code>, <code>feedlines</code>, <code>fluxes</code>, <code>biases</code>).</p>
-<p>The twin is a <code>Link</code>: it is asked what reaches an input over a stretch. An acquisition on a feedline’s input
+<p>The chip is a <code>Link</code>: it is asked what reaches an input over a stretch. An acquisition on a feedline’s input
 is a reading, and the emulator asks for them the earliest first across the cluster, so the chip is played
 forward from one reading to the next. Its linear algebra is nalgebra’s. Idling is exact, by the
 exponential of the superoperator split by how many excitations an element of the density matrix
@@ -9371,8 +9387,8 @@ parameters it was given.</li>
 software are there to find one.</p>
 <h2 id="qrace-tuner"><a class="header" href="#qrace-tuner">qrace-tuner</a></h2>
 <p>A component of its own: a Rust library with a C ABI that tunes up a chip. Its calibration nodes are OpenQASM 3
-programs with OpenPulse calibrations, run through qrace-control, and its analysis is in Rust. Its design and its
-roadmap are in its folder.</p>
+programs with OpenPulse calibrations, run through qrace-control, and its analysis is in Rust. <a href="#design-2">Its design</a>
+is in its folder.</p>
 <ul>
 <li><strong>It depends on qrace-control, never the reverse.</strong> Nothing here names it in code.</li>
 <li><strong>It uses the public API only</strong>: what any caller of the <code>qrace-control</code> crate has. A thing it needs is added
@@ -9400,19 +9416,6 @@ ported, not called.</li>
 </ul>
 <p>Code derived from any of them keeps its notices. BSD 4-Clause carries an advertising clause, so the Qblox
 transport is written from the protocol the driver speaks, not translated from the driver’s code.</p>
-<h2 id="risks-1"><a class="header" href="#risks-1">Risks</a></h2>
-<ul>
-<li><strong>Size</strong>: the compiler is most of the work. The Qblox part of the deprecated quantify-scheduler alone was about
-11,000 lines of Python.</li>
-<li><strong>Firmware tracking</strong>: a Qblox firmware release may change commands or Q1ASM, and qrace-control must follow.</li>
-<li><strong>Drift from <code>qblox-scheduler</code></strong>: Qblox keeps improving its compiler, and its documentation calls it a public
-beta, so names and file formats may still move. The comparison tests show where qrace-control falls behind.</li>
-<li><strong>A twin that agrees with a wrong library</strong>: the twin and the library are written from the same reading of
-Qblox’s documentation and source. Comparing with tergite-twin and with the vendor’s assembler narrows this;
-only hardware closes it.</li>
-<li><strong>The assembler</strong>: tergite-twin uses the one <code>qblox-instruments</code> ships. The twin here has its own, and its
-limits and messages must be the cluster’s.</li>
-</ul>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="openqasm-3"><a class="header" href="#openqasm-3">OpenQASM 3</a></h1>
 <p>qrace-control reads a program in <a href="https://openqasm.com">OpenQASM 3</a>, converts it to a
@@ -9454,16 +9457,17 @@ let compiled = compile(&amp;program, 1024, &amp;device, &amp;hardware)?;  // run
 </div>
 <p><code>compile_with</code> and <code>convert_to_schedule_with</code> also take the values of the program’s
 <a href="#inputs">inputs</a> and the <a href="#included-files">files it includes</a>.</p>
-<p>The same calls are in <a href="#python-2">Python</a>, <a href="#go-1">Go</a> and the <a href="#c-abi-2">C ABI</a>.
-<code>examples/run_program</code> in each language compiles a program, runs it on a cluster and counts what each
+<p>Every language has the same calls: see its page, such as <a href="#python-2">Python</a>, and the <a href="#c-abi-2">C ABI</a>.
+<code>examples/run_program</code> in Rust, Python and Go compiles a program, runs it on a cluster and counts what each
 bit measured.</p>
 <p>An error found while a program is parsed or converted names its line and its column, both counted
 from 1. One found later, such as a qubit the device configuration does not have, names the qubit:</p>
 <pre><code class="language-text">invalid input: line 9, column 1: there is no gate named 'hh'
 </code></pre>
 <p>The line and the column are also fields of the error, for a program that shows them its own way:
-<code>position</code> in Rust, <code>line</code> and <code>column</code> in Python, <code>Line</code> and <code>Column</code> in Go, and
-<code>qrace_control_last_error_line()</code> and <code>qrace_control_last_error_column()</code> in C. A column counts characters, not bytes.
+<code>position</code> in Rust, <code>line</code> and <code>column</code> in Python, <code>Line</code> and <code>Column</code> in Go,
+<code>qrace_control_last_error_line()</code> and <code>qrace_control_last_error_column()</code> in C, and those that the page of each other
+language names. A column counts characters, not bytes.
 An error with no place in a program has none: <code>None</code> in Rust and Python, 0 in Go and C.</p>
 <p>A program that does not make sense is <code>InvalidInput</code>; one that has what is not converted yet is
 <code>Unsupported</code>.</p>
@@ -10100,7 +10104,7 @@ is not read.</li>
 <li>It is <code>InvalidInput</code> to include a file that is not given. One that is given and not included is
 not read.</li>
 </ul>
-<h2 id="bits-1"><a class="header" href="#bits-1">Bits</a></h2>
+<h2 id="measured-bits"><a class="header" href="#measured-bits">Measured bits</a></h2>
 <p>A measurement into a bit is a <code>Measure</code> with the protocol <code>ThresholdedIQIntegration</code> that keeps every
 repetition. Its label is the name of the bit: <code>c</code>, or <code>c[0]</code> in a register. So
 <a href="#results">the results</a> of a run have, under each bit that was measured into, a 0
@@ -10455,7 +10459,7 @@ two of <code>set_frequency</code> and <code>shift_frequency</code>. Shifts of th
 </tbody>
 </table>
 </div>
-<p>What a capture acquires is kept under a label, as <a href="#bits">a bit</a> is: the bit it is assigned to,
+<p>What a capture acquires is kept under a label, as <a href="#measured-bits">a bit</a> is: the bit it is assigned to,
 <code>c = capture_v2(...);</code>, a bit of the calibration that is declared with it,
 <code>bit b = capture_v2(...);</code>, or the bit of the measurement when a <code>defcal measure</code> returns it. A <code>measure</code>
 with no bit keeps it under the name of the qubit, <code>q0</code>, averaged over the repetitions as a <code>measure</code>
@@ -10594,6 +10598,8 @@ so that the message need not be read.</p>
 <code>ControlError.reason</code> is the message without the kind and the place.</li>
 <li>Go: <code>Error.Detail</code>, a <code>*control.Detail</code> with a <code>Kind</code>, or nil.</li>
 <li>C: <code>qrace_control_last_error_detail()</code>, a JSON object with its <code>kind</code> and fields, or null.</li>
+<li>C++ <code>detail()</code>, C# <code>Detail</code>, Java <code>getDetail()</code>, and <code>detail</code> in Dart, R, Ruby and Swift: that JSON as text, or nothing.</li>
+<li>JavaScript: <code>detail</code>, that object, or null.</li>
 </ul>
 <p>Not every refusal has one. Messages are not an interface; details are.</p>
 <div class="table-wrapper">
@@ -10686,32 +10692,12 @@ let schedule = Schedule::from_json(&amp;schedule_text)?;
 let device = QuantumDevice::from_json_or_yaml(&amp;device_text)?;
 let timed = compile_to_device(&amp;schedule, &amp;device)?;
 <span class="boring">}</span></code></pre>
-<p>The same call is <code>qrace.control.compile_to_device</code> in <a href="#python-2">Python</a>, <code>schedule.CompileToDevice</code>
-in <a href="#go-1">Go</a> and <code>qrace_control_compile_to_device</code> in the <a href="#c-abi-2">C ABI</a>. <code>examples/run_schedule</code> in
+<p>Every language has the same call, such as <code>qrace.control.compile_to_device</code> in <a href="#python-2">Python</a>,
+<code>schedule.CompileToDevice</code> in <a href="#go-1">Go</a> and <code>qrace_control_compile_to_device</code> in the <a href="#c-abi-2">C ABI</a>. <code>examples/run_schedule</code> in
 each language compiles a schedule of gates and runs it on a cluster when given a device configuration.</p>
 <p>A schedule or a device configuration that cannot be used fails with <code>InvalidInput</code>, and one that needs
 what is not implemented with <code>Unsupported</code>. The message names the gate, the qubit and the value. No
 number of the timed schedule is infinite: a value too large to compute with is refused.</p>
-<h2 id="acquisitions-of-a-program"><a class="header" href="#acquisitions-of-a-program">Acquisitions of a program</a></h2>
-<p>A schedule converted for a device whose <a href="#program-rules"><code>program_rules</code></a>
-number the acquisitions has <code>acquisitions</code>: for each, its <code>label</code> and the <code>bit</code> of the program it is
-for, or null. It says nothing to the compiler.</p>
-<h2 id="calibrations-of-a-program"><a class="header" href="#calibrations-of-a-program">Calibrations of a program</a></h2>
-<p>A schedule converted for a device with <code>program_rules</code> also has <code>calibration_blocks</code>: for each
-<code>cal</code>, and each use of a <code>defcal</code>, in the order of the program, the <code>gate</code> and <code>qubits</code> of the
-<code>defcal</code> and the <code>duration</code> its longest frame takes. Each frame plays, waits (<code>delay</code>) and
-captures one thing after the other, and a <code>barrier</code> makes the frames it names, or all, meet. The
-times are as the program writes them, before any grid, and a change of phase or frequency takes
-none. A loop that the instrument runs has its calibrations once; under numbered acquisitions every
-loop is written out, and has them pass by pass. In Python, <code>Schedule.calibration_blocks</code>.</p>
-<h2 id="bits-of-a-program-that-are-assigned"><a class="header" href="#bits-of-a-program-that-are-assigned">Bits of a program that are assigned</a></h2>
-<p>A converted schedule also says which bits the program gives a value other than by measuring into
-them, as its operations and acquisitions do not: <code>assigned_bits</code>, those assigned to (<code>c = 1;</code>,
-<code>c ^= 1;</code>, <code>c = d;</code>, and what a subroutine returns that it did not measure), and
-<code>initialized_bits</code>, those declared with such a value (<code>bit c = 1;</code>). Each is a bit’s label, <code>c</code>
-or <code>c[1]</code>, with aliases resolved, listed once, in the order first given. A statement that is not
-converted, as one after <code>end</code> or in a branch a constant leaves out, gives none. In Python,
-<code>Schedule.assigned_bits</code> and <code>Schedule.initialized_bits</code>.</p>
 <h2 id="placing-an-operation"><a class="header" href="#placing-an-operation">Placing an operation</a></h2>
 <p>An operation starts when the one added before it ends, and the first one at the start of the schedule.
 These fields, on any operation, place it elsewhere:</p>
@@ -11019,6 +11005,28 @@ operations then end with it.</li>
 <li>What a gate is made of, such as the pulse and the acquisition of a <code>Measure</code>, is placed as it
 always is.</li>
 </ul>
+<h2 id="what-a-converted-program-adds"><a class="header" href="#what-a-converted-program-adds">What a converted program adds</a></h2>
+<p>A schedule that is converted from an OpenQASM program also says what came from where in it. The compiler does not need it.</p>
+<h3 id="acquisitions-of-a-program"><a class="header" href="#acquisitions-of-a-program">Acquisitions of a program</a></h3>
+<p>A schedule converted for a device whose <a href="#program-rules"><code>program_rules</code></a>
+number the acquisitions has <code>acquisitions</code>: for each, its <code>label</code> and the <code>bit</code> of the program it is
+for, or null.</p>
+<h3 id="calibrations-of-a-program"><a class="header" href="#calibrations-of-a-program">Calibrations of a program</a></h3>
+<p>A schedule converted for a device with <code>program_rules</code> also has <code>calibration_blocks</code>: for each
+<code>cal</code>, and each use of a <code>defcal</code>, in the order of the program, the <code>gate</code> and <code>qubits</code> of the
+<code>defcal</code> and the <code>duration</code> its longest frame takes. Each frame plays, waits (<code>delay</code>) and
+captures one thing after the other, and a <code>barrier</code> makes the frames it names, or all, meet. The
+times are as the program writes them, before any grid, and a change of phase or frequency takes
+none. A loop that the instrument runs has its calibrations once; under numbered acquisitions every
+loop is written out, and has them pass by pass. In Python, <code>Schedule.calibration_blocks</code>.</p>
+<h3 id="bits-of-a-program-that-are-assigned"><a class="header" href="#bits-of-a-program-that-are-assigned">Bits of a program that are assigned</a></h3>
+<p>A converted schedule also says which bits the program gives a value other than by measuring into
+them, as its operations and acquisitions do not: <code>assigned_bits</code>, those assigned to (<code>c = 1;</code>,
+<code>c ^= 1;</code>, <code>c = d;</code>, and what a subroutine returns that it did not measure), and
+<code>initialized_bits</code>, those declared with such a value (<code>bit c = 1;</code>). Each is a bit’s label, <code>c</code>
+or <code>c[1]</code>, with aliases resolved, listed once, in the order first given. A statement that is not
+converted, as one after <code>end</code> or in a branch a constant leaves out, gives none. In Python,
+<code>Schedule.assigned_bits</code> and <code>Schedule.initialized_bits</code>.</p>
 <h2 id="differences-from-qblox-scheduler"><a class="header" href="#differences-from-qblox-scheduler">Differences from qblox-scheduler</a></h2>
 <p>Timed schedules equal those of <code>qblox-scheduler</code> 1.1.1 to the last bit, except that:</p>
 <ul>
@@ -11357,6 +11365,9 @@ needed and otherwise refused.</li>
 <li><code>fine_start_delay</code> and <code>fine_end_delay</code> move the start and the end of the window, or of a
 <code>MarkerPulse</code>, by seconds finer than a nanosecond. They are zero or more.</li>
 </ul>
+<p>The five acquisitions that count triggers and record their times are compiled for a device, which
+leaves them as they are. A QRM <a href="#counting-triggers">counts triggers</a>, and a
+<a href="#the-qtm">QTM</a> counts them and records their times.</p>
 <p>A <code>ConditionalOperation</code> holds the operations it plays, each with its <code>time</code> from the start of the
 schedule, as every other has:</p>
 <pre><code class="language-json">{"time": 1.464e-6, "name": "ConditionalOperation", "feedback_trigger_label": "q0", "duration": 24e-9,
@@ -11425,9 +11436,6 @@ the loop lasts what its passes take together. Nothing else of the loop is during
 <li>The times in the loop are those of its first pass.</li>
 <li>A loop with the strategy <code>unrolled</code> writes out the values of each pass.</li>
 </ul>
-<p>The five acquisitions that count triggers and record their times are compiled for a device, which
-leaves them as they are. A QRM <a href="#counting-triggers">counts triggers</a>, and a
-<a href="#the-qtm">QTM</a> counts them and records their times.</p>
 <h2 id="what-is-checked"><a class="header" href="#what-is-checked">What is checked</a></h2>
 <p><code>TimedSchedule::from_json</code>, and compiling, fail with <code>InvalidInput</code> unless every time and duration
 is a number that is not negative, there is at least one repetition, and every clock an operation
@@ -11463,7 +11471,7 @@ fn main() -&gt; qrace_control::Result&lt;()&gt; {
 }</code></pre>
 <p><code>examples/run_schedule.rs</code> in the <code>qrace-control</code> crate does this from two files, against the
 emulator or a cluster:</p>
-<pre><code class="language-sh">cargo run -p qrace-twin --bin qrace-control-emulator -- qblox --module 2=qcm-rf --module 4=qrm-rf
+<pre><code class="language-sh">cargo run -p qrace-twin --bin qrace-instruments-emulator -- qblox --module 2=qcm-rf --module 4=qrm-rf
 cargo run --example run_schedule -- 127.0.0.1:5025 \
     crates/interface/rust/examples/data/schedule.json crates/interface/rust/examples/data/hardware_config.json
 </code></pre>
@@ -12033,7 +12041,7 @@ counted none.</p>
 by <code>compute_outputs</code>: see <a href="#outputs">Outputs</a>.</p>
 <h3 id="the-bits-of-a-register"><a class="header" href="#the-bits-of-a-register">The bits of a register</a></h3>
 <p><code>join_bits(&amp;results, "c")</code> joins the bits of a register of an
-<a href="#bits">OpenQASM program</a> into one number for each repetition: bit <code>k</code> of the number
+<a href="#measured-bits">OpenQASM program</a> into one number for each repetition: bit <code>k</code> of the number
 is what <code>c[k]</code> was measured as, so <code>c[0]</code> is the lowest bit.</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
@@ -12049,11 +12057,11 @@ has what it was last measured as.</li>
 <li>A bit that is declared alone, <code>bit c;</code>, is a register of one bit.</li>
 <li>A register has at most 64 bits that are joined.</li>
 <li>It is <code>InvalidInput</code> if the results have no bit of the register, if a bit is not 0 or 1 in
-every repetition (the emulator measures nothing, so its bits are NaN), or if a result of that
+every repetition (a cluster that measured nothing gives NaN), or if a result of that
 name is not a bit: it is averaged, or measured with another protocol.</li>
 </ul>
-<p>It is <code>qrace_control_qblox_join_bits(results, count, register, &amp;numbers)</code> in C, <code>qrace.control.qblox.join_bits</code> in
-Python and <code>qblox.JoinBits</code> in Go. All take what <code>get_results</code> returned.</p>
+<p>Every language has it, such as <code>qrace.control.qblox.join_bits</code> in Python, <code>qblox.JoinBits</code> in Go and
+<code>qrace_control_qblox_join_bits(results, count, register, &amp;numbers)</code> in C. All take what <code>get_results</code> returned.</p>
 <h2 id="limits-2"><a class="header" href="#limits-2">Limits</a></h2>
 <p>The compiler refuses what a cluster cannot do, with <code>InvalidInput</code>:</p>
 <ul>
@@ -12238,7 +12246,7 @@ prints what was acquired:</p>
 </thead>
 <tbody>
 <tr><td><code>set_reference_source(is_internal)</code></td><td>Picks the cluster’s 10 MHz reference.</td></tr>
-<tr><td><code>set_module_parameter(slot, parameter, value)</code>, <code>get_module_parameter(slot, parameter)</code></td><td>One number of a module. <code>ModuleParameter</code> is <code>OutputAttenuation(n)</code>, <code>InputAttenuation(n)</code>, <code>InputGain(n)</code>, <code>DacOffset(n)</code>, <code>OutputAmplifierOffset(n)</code>, <code>InputOffset(n)</code>, <code>LoFrequency(n)</code> or <code>LoEnabled(n)</code>; <code>ModuleParameter::from_name("output_attenuation", n)</code> makes one from a name, as the C ABI does; Python has the enum <code>ModuleParameter</code>, and Go the type of its own. A QCM-RF has local oscillator 0 for output 0 and 1 for output 1; a QRM-RF has only oscillator 1.</td></tr>
+<tr><td><code>set_module_parameter(slot, parameter, value)</code>, <code>get_module_parameter(slot, parameter)</code></td><td>One number of a module. <code>ModuleParameter</code> is <code>OutputAttenuation(n)</code>, <code>InputAttenuation(n)</code>, <code>InputGain(n)</code>, <code>DacOffset(n)</code>, <code>OutputAmplifierOffset(n)</code>, <code>InputOffset(n)</code>, <code>LoFrequency(n)</code> or <code>LoEnabled(n)</code>; <code>ModuleParameter::from_name("output_attenuation", n)</code> makes one from a name, as the C ABI does; Python takes <code>n</code> apart, as <code>set_module_parameter(slot, parameter, index, value)</code> with the enum <code>ModuleParameter</code>, and Go has a type of its own. A QCM-RF has local oscillator 0 for output 0 and 1 for output 1; a QRM-RF has only oscillator 1.</td></tr>
 <tr><td><code>calibrate_lo(slot, index)</code>, <code>calibrate_sidebands(slot, sequencer)</code></td><td>Has an RF module calibrate the leakage of a local oscillator, or the unwanted sideband of a sequencer, and set the corrections itself. Rust only; <a href="#automatic-mixer-calibration"><code>prepare</code></a> does both where the hardware options ask for it.</td></tr>
 <tr><td><code>get_sequencer_config(slot, sequencer)</code>, <code>update_sequencer_config(slot, sequencer, &amp;changes)</code></td><td>A sequencer’s settings, as the JSON the cluster keeps. A change is a JSON pointer and a value, such as <code>("/awg/0/nco/freq_hz", json!(50e6))</code>; the rest is kept.</td></tr>
 <tr><td><code>get_channel_map</code>, <code>set_channel_map</code>, <code>get_acquisition_channel_map</code>, <code>set_acquisition_channel_map</code></td><td>Which outputs, or inputs, each of a sequencer’s two paths is connected to.</td></tr>
@@ -12302,11 +12310,13 @@ its releases from 1.1.0 up. A cluster is taken or refused by the SCPI version it
 settings it already has. <code>prepare</code> sets what was compiled.</li>
 </ul>
 <h2 id="the-emulator"><a class="header" href="#the-emulator">The emulator</a></h2>
-<p><code>qrace-control-emulator</code> answers SCPI on a local port as a cluster does. It assembles a program as a
+<p><a href="#twin">The twin</a> emulates the clusters, the SPI racks, the wiring and the chip. One of its clusters can also run
+alone, with no chip, to test what is sent to it. The command for that, <code>qrace-instruments-emulator</code>, is in the twin’s crate.
+It answers SCPI on a local port as a cluster does. It assembles a program as a
 cluster does, and refuses what one refuses with the same log: see the <a href="#q1-assembler">Q1 assembler</a>.
 It keeps what is uploaded and set, plays what is started, and measures what comes back. Its error
 queue answers as the dummy cluster of qblox-instruments does: <code>0,&lt;message&gt;</code>.</p>
-<pre><code class="language-sh">cargo run -p qrace-twin --bin qrace-control-emulator -- qblox --port 5025 --module 2=qcm --module 4=qrm --cable 4.0=4.0 --cable 4.1=4.1
+<pre><code class="language-sh">cargo run -p qrace-twin --bin qrace-instruments-emulator -- qblox --port 5025 --module 2=qcm --module 4=qrm --cable 4.0=4.0 --cable 4.1=4.1
 </code></pre>
 <p>A cable, <code>SLOT.OUTPUT=SLOT.INPUT[:GAIN[:DELAY]]</code>, takes what an output plays to an input, times the
 gain, and later by the delay in nanoseconds. On an RF module an output and an input are its RF
@@ -12389,7 +12399,7 @@ channels and two quads, and keeps the configuration of each channel and quad.</p
 <p>The <code>Cluster</code> driver of <code>qblox-instruments</code> opens a connection of its own to each module, on port 25000
 plus its slot at the address of the cluster. <code>--module-ports</code> listens on those ports too, as does
 <code>ClusterEmulator::open_module_ports</code> in Rust:</p>
-<pre><code class="language-sh">cargo run -p qrace-twin --bin qrace-control-emulator -- qblox --port 5025 --module-ports --module 2=qcm --module 4=qrm
+<pre><code class="language-sh">cargo run -p qrace-twin --bin qrace-instruments-emulator -- qblox --port 5025 --module-ports --module 2=qcm --module 4=qrm
 </code></pre>
 <pre><code class="language-python">from qblox_instruments import Cluster
 
@@ -12457,13 +12467,13 @@ or blank lines. These commands are the same in every SCPI version up to 1.2.</p>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="q1-assembler"><a class="header" href="#q1-assembler">Q1 assembler</a></h1>
 <p>A sequencer of a Qblox cluster runs a Q1 program. The cluster assembles the text of one when it is
-uploaded, and refuses a program it cannot assemble. <code>qrace-control-emulator</code> assembles as the assembler
+uploaded, and refuses a program it cannot assemble. <code>qrace-instruments-emulator</code> assembles as the assembler
 that <code>qblox-instruments</code> 1.4.2 ships does: the two take and refuse the same programs, make the same
 instructions of them, and name the same errors at the same places.</p>
 <p>This page says what that assembler takes. It was learned from the assembler itself, which is closed:
 <code>tests/reference/q1asm_table.py</code> asks it for its instructions, and the comparison runs on every
 program the Qblox compiler’s fixtures hold and on a set of wrong ones, logs and all.</p>
-<pre><code class="language-sh">cargo run -p qrace-twin --bin qrace-control-emulator -- q1asm program.q1asm
+<pre><code class="language-sh">cargo run -p qrace-twin --bin qrace-instruments-emulator -- q1asm program.q1asm
 </code></pre>
 <pre><code class="language-text">0: move 0xa, R0
 1: play 0x0, 0x1, 0x4
@@ -12557,8 +12567,7 @@ character that is not ASCII before it is sent.</p>
 <p>The assembler sees the program only. A waveform, a weight or an acquisition that was never uploaded
 is found when the program runs, not here.</p>
 <p>A sequencer holds 16,384 instructions, counted after they are assembled. The emulator holds a QRM
-and a QRM-RF to 12,288, as the documentation of Qblox says; the assembler that <code>qblox-instruments</code> ships
-does not know the module’s type, so that limit has not been compared with anything.</p>
+and a QRM-RF to 12,288, as the documentation of Qblox says.</p>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="qblox-spi-rack"><a class="header" href="#qblox-spi-rack">Qblox SPI rack</a></h1>
 <p>An SPI rack holds what does not change while a schedule runs, such as the current that biases the
@@ -12578,7 +12587,7 @@ rack.set_current(2, 0, 1.5e-3)?;                // module 2, dac 0, in amperes
 rack.set_voltage(4, 15, -0.25)?;                // module 4, dac 15, in volts
 println!("{} A", rack.get_current(2, 0)?);
 <span class="boring">}</span></code></pre>
-<p>The same calls are in <a href="#set-an-spi-rack">Python</a>, <a href="#set-an-spi-rack-1">Go</a> and the
+<p>Every language has the same calls: see its page, such as <a href="#set-an-spi-rack">Python</a>, and the
 <a href="#c-abi-2">C ABI</a>. <code>examples/set_spi_rack</code> in each language sets one DAC and reads it back.</p>
 <p>A rack is not part of a schedule or of a hardware configuration: a program sets it before it runs
 what it compiled for a cluster. <code>examples/run_two_qubits</code> in each language does both: it ramps the
@@ -12735,12 +12744,13 @@ code for it are written and then updated together.</li>
 <li><strong>Each call reads the DAC.</strong> Nothing is kept between calls but the ramps and the modules’ types.</li>
 </ul>
 <h2 id="the-emulator-1"><a class="header" href="#the-emulator-1">The emulator</a></h2>
-<p><code>qrace-control-emulator spirack</code> is a rack on a pseudo-terminal, which a program opens as a serial port.
-Only Unix has pseudo-terminals. With <code>--tcp-port</code> the rack is on a local TCP port, which a program
-opens as a <a href="#connecting">socket</a>; that is what it is on without the option on Windows.</p>
-<pre><code class="language-sh">cargo run -p qrace-twin --bin qrace-control-emulator -- spirack --module 2=s4g --module 4=d5a
+<p>An SPI rack of <a href="#twin">the twin</a> can also run alone, without a cluster or a chip.
+<code>qrace-instruments-emulator spirack</code>, a command of the twin’s crate, is a rack on a pseudo-terminal, which a
+program opens as a serial port. Only Unix has pseudo-terminals. With <code>--tcp-port</code> the rack is on a local TCP
+port, which a program opens as a <a href="#connecting">socket</a>; that is what it is on without the option on Windows.</p>
+<pre><code class="language-sh">cargo run -p qrace-twin --bin qrace-instruments-emulator -- spirack --module 2=s4g --module 4=d5a
 # Emulated SPI rack on serial port /dev/ttys004
-cargo run -p qrace-twin --bin qrace-control-emulator -- spirack --tcp-port 5026
+cargo run -p qrace-twin --bin qrace-instruments-emulator -- spirack --tcp-port 5026
 # Emulated SPI rack on socket://127.0.0.1:5026
 </code></pre>
 <p><code>--tcp-port 0</code> takes a free port. On a socket too the rack takes one connection at a time: it
@@ -12814,7 +12824,9 @@ s21 = np.load("dataset/q0.npy")  # from a folder
 <p>In Rust:</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>use qrace_control::dataset;
+</span>use std::path::Path;
+
+use qrace_control::dataset;
 
 let recorded = dataset::read_npz(Path::new("dataset.npz"))?;
 dataset::write(&amp;recorded, Path::new("folder"))?;
@@ -12826,12 +12838,27 @@ refuse numbers that are not float64 or complex128, an array in Fortran order, an
 most languages have a small library that reads them.</p>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="twin"><a class="header" href="#twin">Twin</a></h1>
-<p><code>qrace-twin</code> puts a chip behind emulated Qblox clusters and SPI racks, for tests. A program
-connects to them as to real ones; what it measures is what the chip’s physics gives. A calibration can then be
-run against it, and what it finds checked against the values the chip was given.</p>
-<p>It is not part of the library, and is built from the same reading of Qblox’s documentation as
-qrace-control: the two can share a misreading. The chip is ported from
-<a href="https://github.com/tergite/tergite-twin">tergite-twin</a>.</p>
+<p><code>qrace-twin</code> is a digital twin of the whole setup: the Qblox clusters, the SPI racks, the
+wiring and the chip. A program connects to it as to the real instruments, and what it measures is what the physics of
+the chip gives. So a program can be tried without hardware, and a calibration can be checked: what it finds is compared
+with the values the chip was given.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Part of the setup</th><th>In the twin</th></tr>
+</thead>
+<tbody>
+<tr><td>Qblox clusters</td><td>They take what a real one takes, play the programs and measure, each on a local port</td></tr>
+<tr><td>SPI racks</td><td>They keep the currents and voltages that are set, each on a local port</td></tr>
+<tr><td>The wiring</td><td>A file that says which output and input reaches which line of the chip</td></tr>
+<tr><td>The chip</td><td>A file with the true values of its transmons, resonators and couplers</td></tr>
+</tbody>
+</table>
+</div>
+<p>The instruments can also run alone, without a chip, to test what is sent to them: see
+<a href="#the-emulator">a cluster</a> and <a href="#the-emulator-1">an SPI rack</a>.</p>
+<p>It is a crate of its own, ported from <a href="https://github.com/tergite/tergite-twin">tergite-twin</a>. It is built from the same
+reading of Qblox’s documentation as qrace-control, so the two can share a misreading.</p>
 <h2 id="start-one"><a class="header" href="#start-one">Start one</a></h2>
 <p>From a shell, with a chip and its wiring:</p>
 <pre><code class="language-sh">cargo run -p qrace-twin -- --chip chip.toml --wiring wiring.toml --port 5025
@@ -12848,7 +12875,8 @@ qrace-control: the two can share a misreading. The chip is ported from
 <tr><td><code>--port PORT</code></td><td>The local port; 0 picks a free one. 5025 if left out.</td></tr>
 <tr><td><code>--module-ports</code></td><td>Also listen on port 25000 plus its slot for each module of the first cluster, for <a href="#the-driver-of-qblox-instruments">the driver of <code>qblox-instruments</code></a>, and <a href="#qblox-scheduler"><code>qblox-scheduler</code></a> on top of it.</td></tr>
 <tr><td><code>--other-cluster NAME=PORT</code></td><td>Another cluster the wiring names, and its local port; 0 picks a free one. May be repeated.</td></tr>
-<tr><td><code>--module [NAME:]SLOT=TYPE</code></td><td>A module, as for <code>qrace-control-emulator</code>, of the cluster NAME, or of <code>--cluster</code>’s. Each other slot the wiring names is a QRM-RF if a feedline reaches it, a QCM if a flux line without a mixer does, and a QCM-RF if not.</td></tr>
+<tr><td><code>--module [NAME:]SLOT=TYPE</code></td><td>A module, as for <code>qrace-instruments-emulator</code>, of the cluster NAME, or of <code>--cluster</code>’s. Each other slot the wiring names is a QRM-RF if a feedline reaches it, a QCM if a flux line without a mixer does, and a QCM-RF if not.</td></tr>
+<tr><td><code>--idn TEXT</code></td><td>What the cluster answers to <code>*IDN?</code>.</td></tr>
 <tr><td><code>--rack NAME=PORT</code></td><td>The local port of an SPI rack the wiring names, which it must name; a free one if not given. May be repeated, once for each rack.</td></tr>
 </tbody>
 </table>
@@ -12858,14 +12886,14 @@ for a bias through a resistance, at each address its biases name. A program conn
 <code>socket://127.0.0.1:PORT</code>, which <code>SpiRack::connect</code> takes.</p>
 <p>It prints the addresses it listens on and runs until stopped. A chip or wiring that is refused, or that does
 not match the cluster, ends it with exit code 2 and the reason.</p>
-<p>In Rust, <code>Twin::start(chip, wiring, cluster, &amp;config)</code> starts the cluster and the racks the wiring
-needs, the twin behind them, and gives their <code>Emulators</code>. <code>Twin::new</code> gives the twin, a <code>Link</code>, to
+<p>In Rust, <code>Twin::start(chip, wiring, cluster, &amp;config)</code> starts the twin: the cluster and the racks that the
+wiring needs, and the chip. It gives their <code>Emulators</code>. <code>Twin::new</code> gives the twin, a <code>Link</code>, to
 set on a cluster with <code>ClusterEmulator::set_link</code>, given each rack as an <code>SpiRack</code>: its modules and
 what reads its DACs, an <code>Arc</code> of a <code>TcpRackEmulator</code> or a <code>RackEmulator</code>. <code>Chip::read</code> and
 <code>Wiring::read</code> read the files. <code>Twin::start_clusters</code> and <code>Twin::new_with_clusters</code> take several
 clusters, each a name and a <code>ClusterConfig</code>; <code>Emulators::others</code> holds all but the first.</p>
 <h3 id="from-another-language"><a class="header" href="#from-another-language">From another language</a></h3>
-<p>Python and Go start a twin from a typed chip and a typed wiring, on free local ports, and give the
+<p>Every package starts a twin from a typed chip and a typed wiring, on free local ports, and gives the
 address of its cluster and of each SPI rack, which a test connects to as to real ones. Each has
 classes with the attributes of the chip and the wiring below, checked where they are made or read:
 a name that is not an attribute, or a value of the wrong type, never gets as far as a twin. <code>seed</code>
@@ -12896,8 +12924,8 @@ from text, each checked, into handles, which <code>qrace_twin_start</code> takes
 <p>A wiring may put lines on modules of more than one cluster, each by its own name, and each cluster
 is an emulator of its own, on its own port, with its own modules. Besides <code>cluster</code>, whose name
 <code>--cluster</code> or <code>Options.cluster</code> gives, each is named to the twin: <code>--other-cluster</code> of the command,
-<code>other_clusters</code> of <code>Twin.start</code> in Python (<code>OtherCluster</code>), <code>OtherClusters</code> of the <code>Options</code> in Go,
-and of <code>QraceTwinOptions</code> in C. A line on a cluster that was not named is refused.</p>
+<code>other_clusters</code> of <code>Twin.start</code> in Python (<code>OtherCluster</code>), <code>OtherClusters</code> of the <code>Options</code> in Go
+and of <code>QraceTwinOptions</code> in C, and the option of that name in each other language. A line on a cluster that was not named is refused.</p>
 <pre><code class="language-toml"># The clusters daisy-chained with SYNQ cables, with one 10 MHz reference.
 synq = ["drive", "readout"]
 
@@ -13159,8 +13187,9 @@ chevron are in <code>crates/twin/twin/tests/couplers.rs</code>; each finds what 
 </ul>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="python-2"><a class="header" href="#python-2">Python</a></h1>
-<p>The Python wrapper is in <code>bindings/python</code>. It binds the Rust API with PyO3 and needs no
-<code>qblox-instruments</code>.</p>
+<p>The Python package compiles OpenQASM 3 programs and schedules for a Qblox cluster and runs them, runs sequences written by
+hand, sets SPI racks and starts <a href="#twin">the twin</a>. It needs no <code>qblox-instruments</code>. This runs a sequence on one
+sequencer:</p>
 <pre><code class="language-python">from qrace.control import ControlError
 from qrace.control.qblox import Cluster, Sequence, Waveform
 
@@ -13182,6 +13211,8 @@ except ControlError as error:
 <h2 id="install"><a class="header" href="#install">Install</a></h2>
 <pre><code class="language-sh">pip install "qrace[control]"
 </code></pre>
+<p>It needs Python 3.10 or later, on Linux (x86_64 or arm64) with glibc 2.34 or later, or on macOS 13 or later
+on Apple silicon.</p>
 <p>To build it from a checkout takes a Rust toolchain and
 <a href="https://docs.astral.sh/uv/">uv</a>:</p>
 <pre><code class="language-sh">cd bindings/python
@@ -13406,8 +13437,7 @@ except KeyboardInterrupt:
     raise
 </code></pre>
 <h2 id="start-a-twin"><a class="header" href="#start-a-twin">Start a twin</a></h2>
-<p><code>qrace.twin.Twin</code> starts the <a href="#twin">twin</a>, a chip behind an emulated cluster and SPI
-racks, for tests:</p>
+<p><code>qrace.twin.Twin</code> starts a <a href="#twin">digital twin</a> of the instruments, the wiring and the chip, for tests:</p>
 <pre><code class="language-python">from qrace.control.qblox import Cluster
 from qrace.twin import Chip, Twin, Wiring
 
@@ -13496,7 +13526,9 @@ enum is. An argument out of its range, such as <code>repetitions=0</code>, raise
 <code>Cluster</code>; their calls run one at a time.</p>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="go-1"><a class="header" href="#go-1">Go</a></h1>
-<p>The Go wrapper is in <code>bindings/go</code>. It binds the <a href="#c-abi-2">C ABI</a> with cgo.</p>
+<p>The Go packages compile OpenQASM 3 programs and schedules for a Qblox cluster and run them, run sequences written by hand,
+set SPI racks and start <a href="#twin">the twin</a>. They call the <a href="#c-abi-2">C ABI</a> with cgo. This runs a sequence on one
+sequencer:</p>
 <pre><code class="language-go">package main
 
 import (
@@ -13541,11 +13573,13 @@ func main() {
 }
 </code></pre>
 <h2 id="install-1"><a class="header" href="#install-1">Install</a></h2>
-<pre><code class="language-sh">go get github.com/qrace-org/qrace-go@v0.2701.0-rc.6
+<pre><code class="language-sh">go get github.com/qrace-org/qrace-go@v0.2701.0
 </code></pre>
+<p>It needs Go 1.24 or later and a C compiler, on Linux (x86_64 or arm64) with glibc 2.34 or later, or on macOS 13 or later
+on Apple silicon.</p>
 <p>All components are packages of that module, which holds their libraries. The SDK’s page says
 <a href="#go">what its versions mean</a>.</p>
-<p>In a checkout, build the libraries for the system that you are on first. That needs a Rust toolchain, Go 1.24 or later and a C compiler:</p>
+<p>In a checkout, build the libraries for the system that you are on first. That needs a Rust toolchain too:</p>
 <pre><code class="language-sh">cd bindings/go
 scripts/build-library.sh
 go run ./examples/run_sequence &lt;address&gt; &lt;slot&gt; &lt;sequencer&gt; &lt;sequence file&gt;
@@ -13823,8 +13857,7 @@ compiled, err := qblox.Compile(timed, hardware)
 <p><code>examples/run_schedule</code> compiles and runs a schedule file and prints what it measured. With a device
 configuration as its last argument, the schedule is one of gates.</p>
 <h2 id="start-a-twin-1"><a class="header" href="#start-a-twin-1">Start a twin</a></h2>
-<p>Package <code>twin</code> starts the <a href="#twin">twin</a>, a chip behind an emulated cluster and SPI racks, for
-tests:</p>
+<p>Package <code>twin</code> starts a <a href="#twin">digital twin</a> of the instruments, the wiring and the chip, for tests:</p>
 <pre><code class="language-go">import "github.com/qrace-org/qrace-go/control/twin"
 
 chip, err := twin.ReadChip("chip.toml") // or ParseChip(text, control.TOML), or a twin.Chip of its own
@@ -14691,7 +14724,7 @@ scripts/build-libraries.sh   # the library and its twin
 }
 
 dependencies {
-    implementation("io.github.qrace-org:qrace-control:2027.1.0-rc.6")
+    implementation("io.github.qrace-org:qrace-control:2027.1.0")
 }
 </code></pre>
 <p>It runs on Linux with glibc 2.34 or later (x86_64 or arm64) and on macOS (arm64). Java asks that a program allows its
@@ -16007,6 +16040,10 @@ cluster, and a chip and a wiring of the twin. Free it once none of them uses it.
 <tr><td><code>qrace_control_operation_rxy</code>, <code>_rz</code>, <code>_measure</code>, <code>_conditional_reset</code></td><td>The gates with more than qubits.</td></tr>
 <tr><td><code>qrace_control_operation_idle_pulse</code>, <code>_square_pulse</code>, <code>_drag_pulse</code>, <code>_gauss_pulse</code>, <code>_ramp_pulse</code>, <code>_soft_square_pulse</code>, <code>_numerical_pulse</code>, <code>_voltage_offset</code>, <code>_shift_clock_phase</code>, <code>_set_clock_phase</code>, <code>_reset_clock_phase</code>, <code>_set_clock_frequency</code>, <code>_iq_integration</code>, <code>_thresholded_iq_integration</code>, <code>_trace</code>, <code>_trigger_count</code>, <code>_trigger_count_distribution</code>, <code>_thresholded_trigger_count</code>, <code>_timetag</code>, <code>_timetag_trace</code>, <code>_marker_pulse</code>, <code>_timestamp</code></td><td>The pulse-level operations of a <a href="#schedule">schedule</a>, with qblox-scheduler’s fields in its order and units. A string, a number or a bool that is optional is passed as a pointer, null for the default; an enum is passed as a number, 0 for the default.</td></tr>
 <tr><td><code>qrace_control_operation_schedule(schedule, &amp;operation)</code>, <code>qrace_control_operation_loop(body, repetitions, strategy, &amp;operation)</code>, <code>qrace_control_operation_conditional(body, labels, label_count, operator, &amp;operation)</code></td><td>A schedule done as one operation; an operation done <code>repetitions</code> times, as a <code>QraceControlLoopStrategy</code> says; one done if the measurements with the labels came to 1, as a <code>QraceControlTriggerOperator</code> says.</td></tr>
+<tr><td><code>qrace_control_operation_stretch_delay(duration, names, factors, count, &amp;operation)</code>, <code>qrace_control_operation_synchronize(&amp;operation)</code></td><td>A wait of <code>duration</code> seconds and of each named stretch times its factor; and the point that lines with a stretch end at.</td></tr>
+<tr><td><code>qrace_control_operation_read_clock_phase(clock, reading, &amp;operation)</code></td><td>Reads the phase that a clock has by then, under a name.</td></tr>
+<tr><td><code>qrace_control_operation_shift_clock_phase_by_readings</code>, <code>_set_clock_phase_by_readings</code> <code>(phase, clock, names, factors, count, &amp;operation)</code></td><td>Shifts or sets the phase of a clock by <code>phase</code> degrees and by each named reading times its factor.</td></tr>
+<tr><td><code>qrace_control_operation_stepped(operation, step, &amp;stepped)</code></td><td>A copy of an operation that <a href="#timed-schedule">grows by <code>step</code></a> in each pass of a loop.</td></tr>
 <tr><td><code>qrace_control_operation_free(operation)</code></td><td>Frees an operation. Each function that makes one checks it, and fails with <code>QRACE_CONTROL_INVALID_INPUT</code> for a value it cannot have.</td></tr>
 <tr><td><code>qrace_control_schedule_builder_new(name, repetitions, &amp;builder)</code>, <code>qrace_control_schedule_builder_free(builder)</code></td><td>A schedule being built.</td></tr>
 <tr><td><code>qrace_control_schedule_builder_set_clock(builder, clock, frequency)</code>, <code>qrace_control_schedule_builder_set_duration(builder, duration)</code></td><td>The schedule’s clocks and length.</td></tr>
@@ -16016,6 +16053,8 @@ cluster, and a chip and a wiring of the twin. Free it once none of them uses it.
 <tr><td><code>qrace_control_conversion_options_add_bools</code>, <code>_add_integers</code>, <code>_add_floats</code> <code>(options, name, values, count, dimensions, dimension_count)</code></td><td>The value of one of the program’s <a href="#inputs">inputs</a>: one value with no dimensions, else an array of those dimensions, its values with the last dimension varying fastest.</td></tr>
 <tr><td><code>qrace_control_conversion_options_set_max_operations(options, count)</code></td><td>The most operations the schedule may have; more is <code>QRACE_CONTROL_STATUS_UNSUPPORTED</code>.</td></tr>
 <tr><td><code>qrace_control_conversion_options_add_include(options, name, text)</code>, <code>qrace_control_conversion_options_set_time_step(options, seconds)</code></td><td>A <a href="#included-files">file it includes</a>, and how long <a href="#the-unit-dt"><code>1dt</code></a> is.</td></tr>
+<tr><td><code>qrace_control_conversion_options_set_device(options, device)</code></td><td>The device that the program is for, which a <code>durationof</code> and a <code>stretch</code> need.</td></tr>
+<tr><td><code>qrace_control_conversion_options_set_loop_strategy(options, strategy)</code></td><td>How a <code>for</code> that the instrument can step is converted, a <code>QraceControlLoopStrategy</code>.</td></tr>
 <tr><td><code>qrace_control_cluster_instructions_read(text, format, &amp;instructions)</code></td><td>Reads one cluster’s instructions, JSON, as <code>qrace_control_cluster_instructions_to_json</code> writes them.</td></tr>
 <tr><td><code>qrace_control_X_to_json(handle, &amp;json)</code>, <code>qrace_control_X_free(handle)</code></td><td>For each <code>X</code> above: write it as JSON; free it.</td></tr>
 <tr><td><code>qrace_control_qasm_inspect(qasm, options, &amp;json)</code></td><td>What a program declares, from parsing it: see <a href="#python-2"><code>inspect_program</code></a>. <code>options</code> gives the files it includes, and may be null.</td></tr>
@@ -16058,7 +16097,7 @@ cluster, and a chip and a wiring of the twin. Free it once none of them uses it.
 <tr><td><code>qrace_control_last_error_line()</code>, <code>qrace_control_last_error_column()</code></td><td>Where in a program that failure is, or 0.</td></tr>
 <tr><td><code>qrace_control_last_error_detail()</code></td><td>What that failure <a href="#what-a-program-is-refused-for">refuses a program for</a>, JSON, or null. The library owns it.</td></tr>
 <tr><td><code>qrace_control_free_string(text)</code></td><td>Frees a string the library returned.</td></tr>
-<tr><td><code>qrace_control_get_version(&amp;version)</code></td><td>The version of the library that is loaded, as <code>2027.1.0-rc.6</code>, which may be another than the one a program was built with.</td></tr>
+<tr><td><code>qrace_control_get_version(&amp;version)</code></td><td>The version of the library that is loaded, as <code>2027.1.0</code>, which may be another than the one a program was built with.</td></tr>
 </tbody>
 </table>
 </div>
@@ -16101,10 +16140,10 @@ with its count. A number that may be left out is a pointer, null if it is.</p>
 <tr><td><code>qrace_twin_chip_get_values(chip, &amp;values)</code>, <code>qrace_twin_wiring_get_values(wiring, &amp;values)</code></td><td>The values of one, whose pointers are valid until it is freed.</td></tr>
 <tr><td><code>qrace_twin_chip_read(text, format, &amp;chip)</code>, <code>qrace_twin_wiring_read(text, format, &amp;wiring)</code></td><td>Read a chip or a wiring, JSON, YAML or TOML, and check every value it has. A value of 0 where 0 means it was left out, such as a dispersive shift or a slot, is refused.</td></tr>
 <tr><td><code>qrace_twin_chip_to_json</code>, <code>qrace_twin_wiring_to_json</code> <code>(handle, &amp;json)</code>; <code>qrace_twin_chip_free</code>, <code>qrace_twin_wiring_free</code> <code>(handle)</code></td><td>Write one as JSON, with every attribute it has; free it.</td></tr>
-<tr><td><code>qrace_twin_start(chip, wiring, options, &amp;twin)</code></td><td>Starts a twin of a chip and a wiring, which must fit each other. <code>options</code> is null or a <code>QraceTwinOptions</code>: <code>cluster</code> (null for <code>"cluster"</code>), <code>port</code> (0 for a free one), <code>seed</code> (null for the chip’s), <code>modules</code> and <code>module_count</code> (an array of <code>QraceTwinModule</code>, a <code>slot</code> and a <code>QraceTwinModuleType</code>), <code>idn</code> (null for the default), and <code>other_clusters</code> and <code>other_cluster_count</code> (an array of <code>QraceTwinCluster</code>, a <code>name</code>, a <code>port</code> and <code>modules</code> as above, for <a href="#several-clusters">a twin of several</a>).</td></tr>
+<tr><td><code>qrace_twin_start(chip, wiring, options, &amp;twin)</code></td><td>Starts the digital twin of a chip, its wiring and its instruments. The chip and the wiring must fit each other. <code>options</code> is null or a <code>QraceTwinOptions</code>: <code>cluster</code> (null for <code>"cluster"</code>), <code>port</code> (0 for a free one), <code>seed</code> (null for the chip’s), <code>modules</code> and <code>module_count</code> (an array of <code>QraceTwinModule</code>, a <code>slot</code> and a <code>QraceTwinModuleType</code>), <code>idn</code> (null for the default), and <code>other_clusters</code> and <code>other_cluster_count</code> (an array of <code>QraceTwinCluster</code>, a <code>name</code>, a <code>port</code> and <code>modules</code> as above, for <a href="#several-clusters">a twin of several</a>).</td></tr>
 <tr><td><code>qrace_twin_get_addresses(twin, &amp;addresses)</code></td><td>Where it listens, as a <code>QraceTwinAddresses</code>: <code>cluster</code>, <code>HOST:PORT</code>, and <code>rack_count</code> of <code>racks</code>, each a <code>QraceTwinRack</code> of a <code>name</code> and an <code>address</code>, <code>socket://HOST:PORT</code>, and <code>other_cluster_count</code> of <code>other_clusters</code>, each a <code>name</code> and an <code>address</code>. Valid until the twin is stopped.</td></tr>
 <tr><td><code>qrace_twin_stop(twin)</code></td><td>Stops its instruments and frees the handle. Accepts null.</td></tr>
-<tr><td><code>qrace_twin_get_version(&amp;version)</code></td><td>The version of the twin’s library that is loaded, as <code>2027.1.0-rc.6</code>.</td></tr>
+<tr><td><code>qrace_twin_get_version(&amp;version)</code></td><td>The version of the twin’s library that is loaded, as <code>2027.1.0</code>.</td></tr>
 </tbody>
 </table>
 </div>
@@ -16623,7 +16662,7 @@ defer schedule.Close()
 <p>qrace-control has no layer of Go checked in, as <a href="#go-1">its wrapper</a> is written by hand over the C header.</p>
 <h3 id="what-a-layer-does-not-do-yet"><a class="header" href="#what-a-layer-does-not-do-yet">What a layer does not do yet</a></h3>
 <p>Go takes a parameter of an enum only where the C header declares it as <code>enum Name</code>, as cbindgen does, and not by the
-name of a <code>typedef</code>, as those of <code>QraceControlFormat</code> are: the layer of qrace-control itself does not compile.</p>
+name of a <code>typedef</code>, as those of <code>QraceControlFormat</code> are. So it cannot write a layer of Go for qrace-control.</p>
 <p>A parameter that is an enum’s value passed as a <code>uint32_t</code>, as the strategy of <code>qrace_control_operation_loop</code>,
 stays a number: the source does not say which enum it is. <code>abi.json</code> can say a handle among
 several results, which no ABI has, and which is refused when Dart is written.</p>
@@ -16666,7 +16705,8 @@ C can use it, and no Python runs at any point.</p>
 frequency (RF) controller runs. A calibration node here is such a program, with its pulses in OpenPulse, and
 what it measures is analysed in Rust.</p>
 <p>It replaces <code>tergite-tuner</code>, which does the same in Python on <code>qblox-scheduler</code>, and starts from its nodes,
-its graph, its analyses and its files. Applications such as tergite-backend call it; it knows nothing of them.</p>
+its graph, its analyses and its files. Applications such as
+<a href="https://github.com/qrace-org/qrace-cloud">qrace-runner</a> call it; it knows nothing of them.</p>
 <svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 760 400" width="760" height="400" role="img" aria-label="A session orders the nodes, runs each through the control library, and keeps what it finds. It gives the device&#39;s values, a file of calibrated gates and the backend&#39;s seed file.">
 <style>
 .drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--cloud:#fbdfe7;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
@@ -16735,9 +16775,8 @@ its graph, its analyses and its files. Applications such as tergite-backend call
 <path class="line" d="M466 287 L621 287 L621 336" />
 <path class="tip" d="M621 336 L616.5 327 L625.5 327Z" />
 </svg>
-<p>What is left to build is in <a href="#roadmap">the roadmap</a>.</p>
 <h2 id="scope-2"><a class="header" href="#scope-2">Scope</a></h2>
-<p>The first version covers:</p>
+<p>It covers:</p>
 <ul>
 <li><strong>The nodes of tergite-tuner</strong>: readout, qubit control, characterisation and couplers, listed
 <a href="#the-nodes">below</a>.</li>
@@ -16849,7 +16888,7 @@ for int point in [0:points - 1] {
     }
 }
 </code></pre>
-<p>qrace-control compiles this today, with <code>drive</code>, <code>reset</code> and <code>measure</code> from a device file as above. The qubits
+<p>qrace-control compiles this, with <code>drive</code>, <code>reset</code> and <code>measure</code> from a device file as above. The qubits
 are driven and read together: what is done to one does not wait for another.</p>
 <p>A sweep is one of three kinds:</p>
 <ul>
@@ -16862,8 +16901,8 @@ of one point, so that the same program serves a sweep in it or outer.</li>
 set through qrace-control before each run and put back after the last, however the node ends.</li>
 </ul>
 <p>Each outer or external sweep is a further axis of the dataset.</p>
-<p>A caller may add a node, with its own program and analysis, and may change what a node runs after. A
-node of the library’s is not replaced: a caller’s node of another name is.</p>
+<p>A caller may add a node, with its own program and analysis, and may change what a node runs after. It cannot
+replace a node of the library: its own needs a new name.</p>
 <p><strong>No number about a chip is written into a program or an analysis.</strong> tergite-tuner fixes such numbers in its
 code, as the 61 points and the amplitude of 0.9 that its Rabi oscillation sweeps to, and it was tested on one
 kind of chip. So each number a node takes from it is sorted as the node is ported: a sweep’s range and its
@@ -16884,10 +16923,10 @@ which it dropped, are tergite-autocalibration’s.</p>
 <tr><th>Group</th><th>Nodes</th></tr>
 </thead>
 <tbody>
-<tr><td>Readout</td><td><code>punchout</code>, <code>resonator_spectroscopy</code> and the same with the qubit in 1 and in 2, the readout frequency and amplitude for two and for three states, <code>three_state_discrimination</code></td></tr>
-<tr><td>Qubit control</td><td><code>qubit_bring_up_spectroscopy</code>, <code>qubit_01_spectroscopy</code>, <code>rabi_oscillations</code>, <code>ramsey_correction</code>, <code>motzoi_parameter</code>, <code>n_rabi_oscillations</code>, and each of these on the transition from 1 to 2</td></tr>
-<tr><td>Characterisation</td><td><code>t1</code>, <code>t2</code>, <code>t2_echo</code>, <code>all_xy</code>, <code>randomized_benchmarking</code>, <code>purity_benchmarking</code></td></tr>
-<tr><td>Coupler</td><td><code>resonator_spectroscopy_vs_current</code>, <code>qubit_spectroscopy_vs_current</code>, <code>coupler_anticrossing</code>, <code>coupler_dc_spectroscopy</code>, <code>cz_chevron</code>, <code>cz_calibration</code>, <code>cz_local_phases</code>, <code>cz_parametrization</code>, <code>cz_rb</code>, <code>zz_coupling</code></td></tr>
+<tr><td>Readout</td><td><a href="#punchout"><code>punchout</code></a>, <a href="#resonator_spectroscopy"><code>resonator_spectroscopy</code></a> and the same with the qubit <a href="#resonator_spectroscopy_1">in 1</a> and <a href="#resonator_spectroscopy_2">in 2</a>, the readout <a href="#ro_frequency_two_state_optimization">frequency</a> and <a href="#ro_amplitude_two_state_optimization">amplitude</a> for two states, and the <a href="#ro_frequency_three_state_optimization">frequency</a> and <a href="#ro_amplitude_three_state_optimization">amplitude</a> for three, <a href="#three_state_discrimination"><code>three_state_discrimination</code></a></td></tr>
+<tr><td>Qubit control</td><td><a href="#qubit_bring_up_spectroscopy"><code>qubit_bring_up_spectroscopy</code></a>, <a href="#qubit_01_spectroscopy"><code>qubit_01_spectroscopy</code></a>, <a href="#rabi_oscillations"><code>rabi_oscillations</code></a>, <a href="#ramsey_correction"><code>ramsey_correction</code></a>, <a href="#motzoi_parameter"><code>motzoi_parameter</code></a>, <a href="#n_rabi_oscillations"><code>n_rabi_oscillations</code></a>, and all but the first of these on the transition from 1 to 2</td></tr>
+<tr><td>Characterisation</td><td><a href="#t1"><code>t1</code></a>, <a href="#t2"><code>t2</code></a>, <a href="#t2_echo"><code>t2_echo</code></a>, <a href="#all_xy"><code>all_xy</code></a>, <a href="#randomized_benchmarking"><code>randomized_benchmarking</code></a>, <a href="#purity_benchmarking"><code>purity_benchmarking</code></a></td></tr>
+<tr><td>Coupler</td><td><a href="#coupler-spectroscopy"><code>resonator_spectroscopy_vs_current</code></a>, <a href="#coupler-spectroscopy"><code>qubit_spectroscopy_vs_current</code></a>, <a href="#coupler-spectroscopy"><code>coupler_anticrossing</code></a>, <a href="#parking"><code>coupler_dc_spectroscopy</code></a>, <a href="#parking"><code>zz_coupling</code></a>, <a href="#cz"><code>cz_chevron</code></a>, <a href="#cz"><code>cz_calibration</code></a>, <a href="#cz"><code>cz_local_phases</code></a>, <a href="#cz"><code>cz_parametrization</code></a>, <a href="#cz"><code>cz_rb</code></a></td></tr>
 </tbody>
 </table>
 </div>
@@ -16906,8 +16945,8 @@ calibrated: it never stores a number it does not trust.</li>
 <li><strong>The fitting layer</strong> is one module, <code>fit</code>, usable alone: a model (a function, its parameters, their first guess
 from the data and their bounds), least squares by Levenberg-Marquardt, and each parameter’s error from the
 covariance. This is the part of <code>lmfit</code> the nodes use. Unlike lmfit, a fit is restarted where it stopped
-until its chi-square stops falling, since MINPACK stops short of the minimum in a flat valley. The models are tergite-tuner’s: a resonator’s dip, a
-Lorentzian, a cosine, a decaying cosine, an exponential decay, a benchmarking decay.</li>
+until its chi-square stops falling, since MINPACK stops short of the minimum in a flat valley. The models are
+tergite-tuner’s: a resonator’s dip, a cosine, a decaying cosine, an exponential decay and a benchmarking decay.</li>
 <li><strong>Discrimination</strong> of two and of three states is linear discriminant analysis, which gives the rotation and
 the threshold a thresholded acquisition takes.</li>
 <li><strong>Benchmarking</strong> needs the Clifford group on one and on two qubits, and the gate that inverts a sequence.</li>
@@ -16989,11 +17028,10 @@ holds cannot be lent across the two libraries, since each is built with its own 
 one can be.</li>
 <li><strong><code>libqrace_tuner_ffi</code> is its own library</strong>, beside <code>libqrace_control_ffi</code>. A caller that needs both loads both.</li>
 </ul>
-<p>Wrappers follow qrace-control’s: Python with PyO3, Go with cgo, adding their language’s idioms and no behaviour.
-Python’s binds the Rust crate, Go’s the C ABI. A configuration is a type of each language, which Rust reads
-and checks as it is made; a dataset is numpy arrays in Python and slices in Go, a fit a value and its error.
-Both take qrace-control’s own hardware configuration and use qrace-control’s own twin, from its package for the language.
-In Go it reaches the tuner’s library as JSON, since the two libraries share no memory.</p>
+<p>Wrappers add their language’s idioms and no behaviour. Python’s binds the Rust crate with PyO3; those of C++, C#, Dart,
+Go, Java, JavaScript and TypeScript, R, Ruby and Swift are built on the C ABI. A configuration is a type of each language,
+which Rust reads and checks as it is made. A dataset has arrays of the language, and a fit is a value and its error.
+Each takes qrace-control’s own hardware configuration and uses its twin, from its package for the language.</p>
 <h2 id="behaviour-as-a-library-2"><a class="header" href="#behaviour-as-a-library-2">Behaviour as a library</a></h2>
 <ul>
 <li><strong>Calls block.</strong> A session is used by one thread at a time; <code>stop</code> is the one exception.</li>
@@ -17007,8 +17045,8 @@ global state, or write anywhere the caller did not name.</li>
 <ul>
 <li><strong>Each analysis is compared with tergite-tuner’s</strong> on the same recorded data: its reanalysis fixtures,
 turned into this library’s dataset files by a script. Python is needed for these tests only.</li>
-<li><strong>Each node is run on the twin</strong>, <code>qrace-twin</code>, a chip of known parameters behind emulated
-instruments, and must find those parameters. It is a dependency of the tests only.</li>
+<li><strong>Each node is run on the twin</strong>, <code>qrace-twin</code>, a digital twin of the instruments and a chip of known
+parameters, and must find those parameters. It is a dependency of the tests only.</li>
 <li><strong>On several chips, not one.</strong> <code>tests/chips/</code> holds a fixture for each: the chip’s true parameters and
 wiring for the twin, and the device and node configurations a user of that chip would write. One mirrors
 the chip tergite-tuner was tested on. The others differ from it in frequencies and their spacing,
@@ -17028,22 +17066,11 @@ modified from.</li>
 <li><strong><code>levenberg-marquardt</code></strong>, MINPACK’s least squares, on <strong><code>nalgebra</code></strong> for linear algebra; <strong><code>npyz</code></strong> for
 <code>.npy</code> files.</li>
 </ul>
-<h2 id="risks-2"><a class="header" href="#risks-2">Risks</a></h2>
-<ul>
-<li><strong>Fits that differ from lmfit’s</strong>: a different least squares finds a different minimum on noisy data. The
-comparison with recorded data shows where.</li>
-<li><strong>Size</strong>: tergite-tuner’s nodes are about 8,500 lines of Python, and the two-qubit ones are the long tail.</li>
-<li><strong>Programs written out</strong>: a loop of a program is one acquisition after another, so a long sweep is many
-short runs. If that is too slow on hardware, qrace-control needs a loop the instrument runs over a sweep.</li>
-<li><strong>Nodes that fit one chip</strong>: tergite-tuner’s nodes were tested on one kind of chip, and may hold its values
-where a setting or an argument belongs: in a sweep, in a schedule, or in an analysis that guesses or judges
-by them. A port would carry these over, so each node is tested on several chips as it is ported. A chip
-unlike any of the fixtures can still show one.</li>
-<li><strong>Drift from tergite-tuner</strong>, which is still changing. Its nodes are the reference for these.</li>
-</ul>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="session"><a class="header" href="#session">Session</a></h1>
 <p>A <code>Session</code> runs nodes through qrace-control and keeps what they find.</p>
+<p>The examples name the crates <code>qrace_tuner</code> and <code>qrace_control</code>. With the crate <code>qrace</code> and its feature <code>tuner</code>, as
+<a href="#installing">Installing</a> adds it, these are <code>qrace::tuner</code> and <code>qrace::control</code>.</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
 </span>use std::collections::BTreeMap;
@@ -17112,6 +17139,18 @@ for (qubit, fits) in &amp;run.fits {
 <tr><td><code>ro_frequency_three_state_optimization</code></td><td><code>resonator_spectroscopy_2</code></td></tr>
 <tr><td><code>ro_amplitude_three_state_optimization</code></td><td><code>ro_frequency_three_state_optimization</code></td></tr>
 <tr><td><code>three_state_discrimination</code></td><td><code>ro_amplitude_three_state_optimization</code></td></tr>
+<tr><td><code>randomized_benchmarking</code></td><td><code>ro_amplitude_three_state_optimization</code></td></tr>
+<tr><td><code>purity_benchmarking</code></td><td><code>t2_echo</code></td></tr>
+<tr><td><code>resonator_spectroscopy_vs_current</code></td><td><code>resonator_spectroscopy</code></td></tr>
+<tr><td><code>coupler_anticrossing</code></td><td><code>qubit_01_spectroscopy</code></td></tr>
+<tr><td><code>qubit_spectroscopy_vs_current</code></td><td><code>resonator_spectroscopy_vs_current</code>, <code>qubit_01_spectroscopy</code></td></tr>
+<tr><td><code>coupler_dc_spectroscopy</code></td><td><code>qubit_spectroscopy_vs_current</code></td></tr>
+<tr><td><code>zz_coupling</code></td><td><code>n_rabi_oscillations</code></td></tr>
+<tr><td><code>cz_parametrization</code></td><td><code>three_state_discrimination</code></td></tr>
+<tr><td><code>cz_chevron</code></td><td><code>cz_parametrization</code></td></tr>
+<tr><td><code>cz_calibration</code></td><td><code>cz_chevron</code></td></tr>
+<tr><td><code>cz_local_phases</code></td><td><code>cz_calibration</code></td></tr>
+<tr><td><code>cz_rb</code></td><td><code>cz_local_phases</code></td></tr>
 </tbody>
 </table>
 </div>
@@ -17122,9 +17161,9 @@ not calibrated, as in tergite-tuner. <code>run_node</code> runs one node for eve
 <p><code>run_nodes</code> runs the nodes given, in that order, each for every qubit or coupler, calibrated or not,
 whatever the graph says they depend on: a qubit or coupler that fails one is not run for the nodes after
 it, nor a coupler whose qubit fails one, and a node left with none is skipped. Every name is checked before
-anything runs. tergite-tuner runs a target and its ancestors in its graph, which a session’s
-<code>node_dag_edges</code>, <code>ignored_nodes</code> and <code>node_specs</code> change, as the configuration’s <code>depends_on</code> and
-<code>open_with</code>’s graph change this one’s (<a href="#a-callers-own-nodes">below</a>); it has no list of nodes.</p>
+anything runs.</p>
+<p>To change what a node runs after, use the configuration’s <code>depends_on</code>, or <code>open_with</code> with a graph of your own
+(<a href="#a-callers-own-nodes">below</a>).</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
 </span>session.run_nodes(&amp;["qubit_spectroscopy_vs_current", "coupler_dc_spectroscopy"])?;
@@ -17163,7 +17202,7 @@ nothing.</p>
 </span>let stopper = session.get_stopper();
 // On another thread: stopper.stop();
 session.tune_with("ramsey_correction", |progress| match progress {
-    Progress::Started { node, qubits } =&gt; println!("{node}: {qubits:?}"),
+    Progress::Started { node, elements } =&gt; println!("{node}: {elements:?}"),
     Progress::Finished { node, run } =&gt; println!("{node}: {:?}", run.fits.keys()),
 })?;
 let device_file = session.get_device_file()?;
@@ -17178,8 +17217,11 @@ A caller adds a node of its own, a <code>Node</code> with its program and analys
 <code>Session::open_with</code> runs the graph; the configuration’s <code>depends_on</code> is laid over it:</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>const MY_NODE: Node = Node {
+</span>use qrace_tuner::nodes::{Element, Graph, Node};
+
+const MY_NODE: Node = Node {
     name: "my_node",
+    element: Element::Qubit,
     program: include_str!("my_node.qasm"),
     sweeps: &amp;["amplitudes"],
     outer_sweeps: 0,
@@ -17331,7 +17373,7 @@ measured, gets the status <code>not_calibrated</code> and keeps the values it ha
 <li><code>DeviceState::from_json</code>, <code>parse</code> and <code>read</code> read a <code>results.json</code>, for the <code>start</code> of a later session.</li>
 <li><code>to_calibration_seed()</code> writes it as <code>calibration.seed.toml</code>, which qrace-runner starts from: each qubit’s pulse and
 readout, the line that tells its states apart, and each coupler’s CZ. Qubits are to be named <code>q</code> and a number, and
-couplers are numbered from 0 by name: give them the ids of the backend’s <code>coupling_dict</code>, if they differ there.</li>
+couplers are numbered from 0 by name: give them the ids of qrace-runner’s <code>coupling_dict</code>, if they differ there.</li>
 </ul>
 <h2 id="the-device-file"><a class="header" href="#the-device-file">The device file</a></h2>
 <p>The device state as OpenPulse, which a node’s program includes as <code>device.inc</code>:</p>
@@ -17504,13 +17546,16 @@ run path, as on Linux.</p>
 #include "qrace_tuner.h"
 
 /* Opens a session for one qubit on one cluster. */
-static QraceTunerStatus open_session(const QraceTunerDeviceConfig *device, const QraceTunerHardwareConfig *hardware,
-                                   QraceTunerSession **session) {
+static QraceTunerStatus open_session(const QraceTunerDeviceConfig *device, const QraceTunerNodeConfig *nodes,
+                                   const QraceTunerHardwareConfig *hardware, QraceTunerSession **session) {
     const char *qubits[] = {"q06"};
     QraceTunerSessionConfig *config = NULL;
     QraceTunerStatus status = qrace_tuner_session_config_new(qubits, 1, device, hardware, &amp;config);
     if (status == QRACE_TUNER_OK) {
         status = qrace_tuner_session_config_add_cluster(config, "cluster0", "192.0.2.10");
+    }
+    if (status == QRACE_TUNER_OK) {
+        status = qrace_tuner_session_config_set_node_config(config, nodes);
     }
     if (status == QRACE_TUNER_OK) {
         status = qrace_tuner_open(config, session);
@@ -17537,17 +17582,21 @@ static QraceTunerStatus tune(const QraceTunerSession *session, const char *targe
     return status;
 }
 
+/* device_toml, node_toml and hardware_json are the texts of your three files. */
 int main(void) {
     QraceTunerDeviceConfig *device = NULL;
+    QraceTunerNodeConfig *nodes = NULL;
     QraceTunerHardwareConfig *hardware = NULL;
     if (qrace_tuner_device_config_read(device_toml, QRACE_CONTROL_FORMAT_TOML, &amp;device) != QRACE_TUNER_OK ||
+        qrace_tuner_node_config_read(node_toml, QRACE_CONTROL_FORMAT_TOML, &amp;nodes) != QRACE_TUNER_OK ||
         qrace_tuner_hardware_config_read(hardware_json, QRACE_CONTROL_FORMAT_JSON, &amp;hardware) != QRACE_TUNER_OK) {
         fprintf(stderr, "%s\n", qrace_tuner_last_error_message());
         return 1;
     }
     QraceTunerSession *session = NULL;
-    QraceTunerStatus status = open_session(device, hardware, &amp;session);
+    QraceTunerStatus status = open_session(device, nodes, hardware, &amp;session);
     qrace_tuner_device_config_free(device);
+    qrace_tuner_node_config_free(nodes);
     qrace_tuner_hardware_config_free(hardware);
     char *device_file = NULL;
     if (status != QRACE_TUNER_OK ||
@@ -17673,7 +17722,8 @@ node in hand has run. <code>qrace_tuner_tune_free(tune)</code> frees a tune. It 
 wait: the node in hand runs on after it, and the session’s next call waits for that node. A node whose start
 has been told is in hand, and runs.</p>
 <h3 id="runs-and-fits"><a class="header" href="#runs-and-fits">Runs and fits</a></h3>
-<p>A run, <code>QraceTunerRun</code>, is a node’s outcome for each element: <code>qrace_tuner_run_get_count</code> and
+<p>A run, <code>QraceTunerRun</code>, is a node’s outcome for each element. <code>qrace_tuner_run_get_node(run, &amp;node)</code> gives the name of
+the node. <code>qrace_tuner_run_get_count</code> and
 <code>qrace_tuner_run_get(run, index, &amp;outcome)</code> fill a <code>QraceTunerOutcome</code>. Its <code>status</code> is <code>QRACE_TUNER_OK</code>, or that of why
 the element is not calibrated, with its <code>message</code>. <code>qrace_tuner_run_get_fits(run, index, &amp;fits)</code> gives what the analysis
 of a calibrated element found, and <code>qrace_tuner_run_get_dataset(run, &amp;dataset)</code> what the node measured. A run is freed
@@ -17692,9 +17742,9 @@ order over its axes, the last varying fastest: <code>length</code> is the produc
 variable, of I and Q, has <code>real</code> and <code>imaginary</code>; a real one has <code>imaginary</code> null. The numbers are the
 library’s doubles, NaN and the infinities as they are. A dataset is freed with <code>qrace_tuner_dataset_free</code>.</p>
 <h3 id="the-twin-10"><a class="header" href="#the-twin-10">The twin</a></h3>
-<p>Built with the <code>twin</code> feature, the library starts qrace-control’s twin, a chip behind an emulated cluster and SPI
-racks, for a caller to tune with no instrument. The header declares its functions when <code>QRACE_TUNER_TWIN</code> is
-defined.</p>
+<p>Built with the <code>twin</code> feature, the library starts <a href="#twin">qrace-control’s twin</a>
+of the instruments, the wiring and the chip, for a caller to tune with no instrument. The header declares its
+functions when <code>QRACE_TUNER_TWIN</code> is defined.</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -17772,8 +17822,10 @@ device state is a type of its own, read from its text, a dict or a file and refu
 is wrong, and no call takes text or JSON a caller assembles. What a node measured is numpy arrays in Python
 and slices in Go; what it found is a value and its standard error.</p>
 <h2 id="python-4"><a class="header" href="#python-4">Python</a></h2>
-<p><code>bindings/python</code> is the package <code>qrace-tuner</code>, imported as <code>qrace.tuner</code>, which needs Python 3.10, numpy and qrace-control’s own
-Python package, <code>qrace-control</code>, of the same version. uv builds both with maturin:</p>
+<pre><code class="language-shell">pip install "qrace[tuner]"
+</code></pre>
+<p>The package is imported as <code>qrace.tuner</code>. It needs Python 3.10 or later, and brings numpy and the package of qrace-control.
+In a checkout, uv builds both:</p>
 <pre><code class="language-shell">cd bindings/python
 uv run pytest
 uv run examples/tune_qubit.py
@@ -17814,12 +17866,15 @@ with (
 </code></pre>
 <p>A coupler is tuned as a qubit is, with the SPI rack’s configuration and port: the twin’s rack is
 <code>twin.rack_addresses["spi"]</code>.</p>
-<pre><code class="language-python">session = Session.open(
+<pre><code class="language-python">from qrace.tuner import SpiConfig
+
+session = Session.open(
     qubits=["q06", "q07"],
     couplers=["q06_q07"],
     spi_config=SpiConfig.from_file(chip / "spi_config.toml"),
     spi_port=twin.rack_addresses["spi"],
     device_config=DeviceConfig.from_file(chip / "device_config.toml"),
+    node_config=NodeConfig.from_file(chip / "node_config.toml"),
     hardware_config=HardwareConfig.from_file(chip / "hardware.json"),
     clusters={"cluster0": twin.cluster_address},
 )
@@ -17841,7 +17896,7 @@ says.</p>
 <tr><td><code>Session.tune(target, on_progress=None)</code></td><td>Runs <code>target</code> and the nodes before it: each node’s <code>NodeRun</code>, by name, in the order they ran.</td></tr>
 <tr><td><code>Session.run_node(node)</code></td><td>Runs one node for every element: its <code>NodeRun</code>.</td></tr>
 <tr><td><code>Session.run_nodes(nodes, on_progress=None)</code></td><td>Runs <code>nodes</code> in that order, for every element, whatever they depend on; one that fails a node is not run for the nodes after it: each node’s <code>NodeRun</code>, in a list, as a node may be named twice.</td></tr>
-<tr><td><code>Session.stop()</code></td><td>Ends a tune before its next node; from any thread, or from <code>on_progress</code>.</td></tr>
+<tr><td><code>Session.stop()</code></td><td>Ends a tune before its next node, and a coupler’s node before its next current; from any thread, or from <code>on_progress</code>.</td></tr>
 <tr><td><code>Session.device_state</code>, <code>Session.device_file</code></td><td>The device state, a <code>DeviceState</code> a later session may <code>start</code> from, and the device file.</td></tr>
 <tr><td><code>Session.close()</code></td><td>Closes it once a call in hand returns; so does the end of a <code>with</code> block.</td></tr>
 <tr><td><code>NodeRun</code></td><td><code>node</code>, <code>dataset</code>, <code>fits</code> of each calibrated element, by name, and <code>failures</code>, a <code>TunerError</code> for each other one.</td></tr>
@@ -17927,7 +17982,7 @@ fmt.Println(state.Statuses()["q06"]["rabi_oscillations"] == tuner.Calibrated)
 <tr><td><code>(*Session).Tune(target, onProgress)</code></td><td>Runs <code>target</code> and the nodes before it: each node’s <code>*Run</code>, in the order they ran. On failure, those that ended before it.</td></tr>
 <tr><td><code>(*Session).RunNode(node)</code></td><td>Runs one node for every element.</td></tr>
 <tr><td><code>(*Session).RunNodes(nodes, onProgress)</code></td><td>Runs <code>nodes</code> in that order, for every element, whatever they depend on; one that fails a node is not run for the nodes after it. Returns as <code>Tune</code>.</td></tr>
-<tr><td><code>(*Session).Stop()</code></td><td>Ends a tune before its next node; from any goroutine, or from <code>onProgress</code>.</td></tr>
+<tr><td><code>(*Session).Stop()</code></td><td>Ends a tune before its next node, and a coupler’s node before its next current; from any goroutine, or from <code>onProgress</code>.</td></tr>
 <tr><td><code>(*Session).DeviceState()</code>, <code>DeviceFile()</code></td><td>The device state, which a later session’s <code>Config.Start</code> takes, and the device file.</td></tr>
 <tr><td><code>(*Session).Close()</code></td><td>Closes it, once a call in hand returns.</td></tr>
 <tr><td><code>Run</code></td><td><code>Node</code>, <code>Dataset</code>, <code>Fits</code> of each calibrated element, and <code>Failures</code>, an <code>*Error</code> for each other one.</td></tr>
@@ -18029,7 +18084,7 @@ and the others TOML, with <code>from_toml(text)</code>.</p>
 <tr><td><code>tune(target, on_progress)</code></td><td>Runs a node and those it depends on, for each element that is not calibrated for them yet. Gives a <code>NodeRun</code> for each that ran, in order.</td></tr>
 <tr><td><code>run_nodes(nodes, on_progress)</code></td><td>Runs nodes in the order given, whatever they depend on.</td></tr>
 <tr><td><code>run_node(node)</code></td><td>Runs one node, calibrated or not, and gives its <code>NodeRun</code>.</td></tr>
-<tr><td><code>stop()</code></td><td>Asks a tune to stop before its next node. Any thread may call it, and <code>on_progress</code>. The tune then throws an <code>Error</code> of the kind <code>stopped</code>.</td></tr>
+<tr><td><code>stop()</code></td><td>Asks a tune to stop before its next node, and a coupler’s node before its next current. Any thread may call it, and <code>on_progress</code>. The tune then throws an <code>Error</code> of the kind <code>stopped</code>.</td></tr>
 <tr><td><code>device_state()</code></td><td>Gives what was found so far, to save with <code>to_json()</code> or start a later session from. <code>to_calibration_seed()</code> writes it as the seed file that qrace-runner starts from.</td></tr>
 <tr><td><code>device_file()</code></td><td>Gives the calibrated gates as OpenPulse, for a program of qrace-control to include as <code>device.inc</code>.</td></tr>
 </tbody>
@@ -18044,7 +18099,8 @@ each it did not. A <code>Fit</code> is a <code>value</code> and its standard <co
 <code>shape</code> is the length of each axis.</p>
 <h2 id="without-an-instrument"><a class="header" href="#without-an-instrument">Without an instrument</a></h2>
 <p><code>read_dataset(folder)</code> reads a dataset that a session with an <code>output</code> recorded, and
-<code>analyse(node, folder, element)</code> finds in it what the node would:</p>
+<code>analyse(node, folder, element)</code> finds in it what the node would. This reads one of the repository, run from
+<code>qrace-tuner/crates/tuner/tests/chips/two_transmons</code>:</p>
 <pre><code class="language-cpp">#include &lt;iostream&gt;
 
 #include &lt;qrace_tuner.hpp&gt;
@@ -18165,7 +18221,8 @@ and <code>Variables</code> by name. A variable is a <code>ComplexVariable</code>
 <code>Attributes</code> are each a <code>JsonElement</code> of <code>System.Text.Json</code>, by name.</p>
 <h2 id="without-an-instrument-1"><a class="header" href="#without-an-instrument-1">Without an instrument</a></h2>
 <p><code>Recordings.ReadDataset(folder)</code> reads a dataset that a session with an <code>Output</code> recorded, and
-<code>Recordings.Analyse(node, folder, element)</code> finds in it what the node would:</p>
+<code>Recordings.Analyse(node, folder, element)</code> finds in it what the node would. This reads one of the repository, run from
+<code>qrace-tuner/crates/tuner/tests/chips/two_transmons</code>:</p>
 <pre><code class="language-csharp">using Qrace.Tuner;
 
 var folder = "../../data/resonator_spectroscopy/20240904-151511-375";
@@ -18256,7 +18313,7 @@ others TOML, with <code>fromToml(text)</code>.</p>
 <tr><td><code>tune(target, onProgress:)</code></td><td>Runs a node and those it depends on, for each element that is not calibrated for them yet. Gives a <code>NodeRun</code> for each that ran, in order.</td></tr>
 <tr><td><code>runNodes(nodes, onProgress:)</code></td><td>Runs nodes in the order given, whatever they depend on.</td></tr>
 <tr><td><code>runNode(node)</code></td><td>Runs one node, calibrated or not, and gives its <code>NodeRun</code>.</td></tr>
-<tr><td><code>stop()</code></td><td>Asks a tune to stop before its next node. The tune then throws a <code>TunerException</code> of the kind <code>stopped</code>.</td></tr>
+<tr><td><code>stop()</code></td><td>Asks a tune to stop before its next node, and a coupler’s node before its next current. The tune then throws a <code>TunerException</code> of the kind <code>stopped</code>.</td></tr>
 <tr><td><code>getDeviceState()</code></td><td>Gives what was found so far, to save with <code>toJson()</code> or start a later session from. <code>toCalibrationSeed()</code> writes it as the seed file that qrace-runner starts from.</td></tr>
 <tr><td><code>getDeviceFile()</code></td><td>Gives the calibrated gates as OpenPulse, for a program of qrace-control to include as <code>device.inc</code>.</td></tr>
 </tbody>
@@ -18272,7 +18329,8 @@ for each it did not. A <code>Fit</code> is a <code>value</code> and its standard
 axis varying fastest; <code>shape</code> is the length of each axis.</p>
 <h2 id="without-an-instrument-2"><a class="header" href="#without-an-instrument-2">Without an instrument</a></h2>
 <p><code>readDataset(folder)</code> reads a dataset that a session with an <code>output</code> recorded, and <code>analyse(node, folder, element)</code>
-finds in it what the node would:</p>
+finds in it what the node would. This reads one of the repository, run from
+<code>qrace-tuner/crates/tuner/tests/chips/two_transmons</code>:</p>
 <pre><code class="language-dart">import 'package:qrace_tuner/qrace_tuner.dart';
 
 const folder = '../../data/resonator_spectroscopy/20240904-151511-375';
@@ -18340,7 +18398,7 @@ scripts/build-library.sh   # for the system this runs on
 }
 
 dependencies {
-    implementation("io.github.qrace-org:qrace-tuner:2027.1.0-rc.6")
+    implementation("io.github.qrace-org:qrace-tuner:2027.1.0")
 }
 </code></pre>
 <p>Run a program with <code>--enable-native-access=ALL-UNNAMED</code>, or with <code>qrace.tuner</code> in its place where the package is a
@@ -18399,7 +18457,8 @@ and <code>variables</code> by name. A variable is a <code>ComplexVariable</code>
 Java has no parser of its own.</p>
 <h2 id="without-an-instrument-3"><a class="header" href="#without-an-instrument-3">Without an instrument</a></h2>
 <p><code>Recordings.readDataset(folder)</code> reads a dataset that a session with an output recorded, and
-<code>Recordings.analyse(node, folder, element)</code> finds in it what the node would:</p>
+<code>Recordings.analyse(node, folder, element)</code> finds in it what the node would. This reads one of the repository, run from
+<code>qrace-tuner/crates/tuner/tests/chips/two_transmons</code>:</p>
 <pre><code class="language-java">import java.nio.file.Path;
 import qrace.tuner.Recordings;
 
@@ -18521,7 +18580,8 @@ points <code>{ re, im }</code>, which <code>isComplex</code> says, the last axis
 They have threads of their own, so reading a file does not wait for them.</p>
 <h2 id="without-an-instrument-4"><a class="header" href="#without-an-instrument-4">Without an instrument</a></h2>
 <p><code>readDataset(folder)</code> reads a dataset that a session with an <code>output</code> recorded, and <code>analyse(node, folder, element)</code>
-finds in it what the node would. Both give a promise:</p>
+finds in it what the node would. Both give a promise. This reads one of the repository, run from
+<code>qrace-tuner/crates/tuner/tests/chips/two_transmons</code>:</p>
 <pre><code class="language-js">import { analyse } from '@qrace/tuner';
 
 const folder = '../../data/resonator_spectroscopy/20240904-151511-375';
@@ -18602,7 +18662,7 @@ one. The hardware configuration is also read from YAML, and the others from TOML
 <tr><td><code>session_tune(session, target, on_progress)</code></td><td>Runs a node and those it depends on, for each element that is not calibrated for them yet. Gives a list of the runs, in order and by the name of the node.</td></tr>
 <tr><td><code>session_run_nodes(session, nodes, on_progress)</code></td><td>Runs nodes in the order given, whatever they depend on.</td></tr>
 <tr><td><code>session_run_node(session, node)</code></td><td>Runs one node, calibrated or not, and gives its run.</td></tr>
-<tr><td><code>session_stop(session)</code></td><td>Asks a tune to stop before its next node, from <code>on_progress</code>. The tune is then an error of the kind <code>"stopped"</code>.</td></tr>
+<tr><td><code>session_stop(session)</code></td><td>Asks a tune to stop before its next node, and a coupler’s node before its next current, from <code>on_progress</code>. The tune is then an error of the kind <code>"stopped"</code>.</td></tr>
 <tr><td><code>session_device_state(session)</code></td><td>Gives what was found so far, to save with <code>to_json</code> or start a later session from. <code>to_calibration_seed(state)</code> writes it as the seed file that qrace-runner starts from.</td></tr>
 <tr><td><code>session_device_file(session)</code></td><td>Gives the calibrated gates as OpenPulse, for a program of qrace-control to include as <code>device.inc</code>.</td></tr>
 </tbody>
@@ -18619,7 +18679,8 @@ for each axis if there are several. Its <code>attributes</code>, and those of an
 object.</p>
 <h2 id="without-an-instrument-5"><a class="header" href="#without-an-instrument-5">Without an instrument</a></h2>
 <p><code>read_dataset(folder)</code> reads a dataset that a session with an <code>output</code> recorded, and <code>analyse(node, folder, element)</code> finds
-in it what the node would:</p>
+in it what the node would. This reads one of the repository, run from
+<code>qrace-tuner/crates/tuner/tests/chips/two_transmons</code>:</p>
 <pre><code class="language-r">library(qrace.tuner)
 
 folder &lt;- "../../data/resonator_spectroscopy/20240904-151511-375"
@@ -18699,7 +18760,7 @@ another thread, but for <code>stop</code>. An interrupt, as Ctrl-C, takes effect
 <tr><td><code>tune(target) { |progress| ... }</code></td><td>Runs a node and those it depends on, for each element that is not calibrated for them yet. Gives a <code>NodeRun</code> for each that ran, in order.</td></tr>
 <tr><td><code>run_nodes(nodes) { |progress| ... }</code></td><td>Runs nodes in the order given, whatever they depend on.</td></tr>
 <tr><td><code>run_node(node)</code></td><td>Runs one node, calibrated or not, and gives its <code>NodeRun</code>.</td></tr>
-<tr><td><code>stop</code></td><td>Asks a tune to stop before its next node. Any thread may call it, and the block of <code>tune</code>. The tune then raises an <code>Error</code> of the kind <code>:stopped</code>.</td></tr>
+<tr><td><code>stop</code></td><td>Asks a tune to stop before its next node, and a coupler’s node before its next current. Any thread may call it, and the block of <code>tune</code>. The tune then raises an <code>Error</code> of the kind <code>:stopped</code>.</td></tr>
 <tr><td><code>device_state</code></td><td>Gives what was found so far, to save with <code>to_json</code> or start a later session from. <code>to_calibration_seed</code> writes it as the seed file that qrace-runner starts from.</td></tr>
 <tr><td><code>device_file</code></td><td>Gives the calibrated gates as OpenPulse, for a program of qrace-control to include as <code>device.inc</code>.</td></tr>
 </tbody>
@@ -18715,7 +18776,8 @@ and <code>variables</code> by name. The <code>values</code> of a <code>Variable<
 fastest; <code>shape</code> is the length of each axis.</p>
 <h2 id="without-an-instrument-6"><a class="header" href="#without-an-instrument-6">Without an instrument</a></h2>
 <p><code>read_dataset(folder)</code> reads a dataset that a session with an <code>output</code> recorded, and <code>analyse(node, folder, element)</code>
-finds in it what the node would:</p>
+finds in it what the node would. This reads one of the repository, run from
+<code>qrace-tuner/crates/tuner/tests/chips/two_transmons</code>:</p>
 <pre><code class="language-ruby">require 'qrace/tuner'
 
 folder = '../../data/resonator_spectroscopy/20240904-151511-375'
@@ -18797,7 +18859,7 @@ configuration also reads YAML, with <code>init(yaml:)</code>, and the others TOM
 <tr><td><code>tune(_:onProgress:)</code></td><td>Runs a node and those it depends on, for each element that is not calibrated for them yet. Gives a <code>NodeRun</code> for each that ran, in order.</td></tr>
 <tr><td><code>runNodes(_:onProgress:)</code></td><td>Runs nodes in the order given, whatever they depend on.</td></tr>
 <tr><td><code>runNode(_:)</code></td><td>Runs one node, calibrated or not, and gives its <code>NodeRun</code>.</td></tr>
-<tr><td><code>stop()</code></td><td>Asks a tune to stop before its next node. The tune then throws a <code>TunerError</code> of the kind <code>.stopped</code>.</td></tr>
+<tr><td><code>stop()</code></td><td>Asks a tune to stop before its next node, and a coupler’s node before its next current. The tune then throws a <code>TunerError</code> of the kind <code>.stopped</code>.</td></tr>
 <tr><td><code>getDeviceState()</code></td><td>Gives what was found so far, to save with <code>toJSON()</code> or start a later session from. <code>toCalibrationSeed()</code> writes it as the seed file that qrace-runner starts from.</td></tr>
 <tr><td><code>getDeviceFile()</code></td><td>Gives the calibrated gates as OpenPulse, for a program of qrace-control to include as <code>device.inc</code>.</td></tr>
 </tbody>
@@ -18814,7 +18876,8 @@ varying fastest; <code>shape</code> is the length of each axis. Its <code>attrib
 text of a JSON object.</p>
 <h2 id="without-an-instrument-7"><a class="header" href="#without-an-instrument-7">Without an instrument</a></h2>
 <p><code>Dataset(contentsOfFolder:)</code> reads a dataset that a session with an <code>output</code> recorded, and <code>analyse(_:folder:element:)</code>
-finds in it what the node would:</p>
+finds in it what the node would. This reads one of the repository, run from
+<code>qrace-tuner/crates/tuner/tests/chips/two_transmons</code>:</p>
 <pre><code class="language-swift">import QraceTuner
 
 let folder = "../../data/resonator_spectroscopy/20240904-151511-375"
@@ -18918,6 +18981,7 @@ are known well enough is the caller’s question, which each node answers.</p>
 <tbody>
 <tr><td>A hanger resonator’s S21</td><td><code>models::resonator</code></td><td>quantify-core’s <code>ResonatorModel</code>, via tergite-tuner. Its fit goes on from where it stops with the phase about the sweep’s middle, as <code>phi_0</code>, thousands of radians that <code>phi_v f</code> takes back, moves with <code>phi_v</code> so closely that the fit stops short in a flat valley, where rounding decides; the lower is kept.</td></tr>
 <tr><td>An exponential decay</td><td><code>models::decay</code></td><td>tergite-tuner’s <code>ExpDecayModel</code>, its exponent fixed at 1.</td></tr>
+<tr><td>A benchmarking decay, <code>A p^m + B</code></td><td><code>models::decay</code></td><td>tergite-tuner’s analyses of benchmarking.</td></tr>
 <tr><td>A cosine, and one that decays</td><td><code>models::oscillation</code></td><td>tergite-tuner’s <code>RabiModel</code> and <code>RamseyModel</code>. Their frequency is guessed where the data’s spectrum is strongest.</td></tr>
 </tbody>
 </table>
@@ -19020,24 +19084,8 @@ frequency set, and it is measured. The qubits are measured together, on one feed
 </div>
 <p>The readout pulse and its acquisition are the device file’s <code>measure</code>: <code>measure:pulse_amp</code>,
 <code>pulse_duration</code>, <code>acq_delay</code> and <code>integration_time</code>, and the qubit waits <code>reset:duration</code> before each point.</p>
-<p>The dataset has an axis <code>ro_frequencies&lt;qubit&gt;</code> and a variable <code>y&lt;qubit&gt;</code> over it for each qubit: S21
-averaged over the repetitions.</p>
-<h2 id="what-it-stores"><a class="header" href="#what-it-stores">What it stores</a></h2>
-<div class="table-wrapper">
-<table>
-<thead>
-<tr><th>Fit</th><th>Field</th></tr>
-</thead>
-<tbody>
-<tr><td><code>frequency</code></td><td><code>clock_freqs:readout</code></td></tr>
-<tr><td><code>Ql</code></td><td><code>Ql</code>, and its error in <code>Ql_error</code></td></tr>
-<tr><td><code>minimum</code></td><td><code>resonator_minimum</code></td></tr>
-</tbody>
-</table>
-</div>
-<h2 id="its-dataset"><a class="header" href="#its-dataset">Its dataset</a></h2>
-<p>Each qubit’s variable is <code>y</code> and the qubit’s name, such as <code>yq06</code>: complex S21 over one axis of frequencies.
-These are tergite-tuner’s names.</p>
+<p>The dataset has an axis <code>ro_frequencies&lt;qubit&gt;</code> for each qubit, and over it a variable <code>y&lt;qubit&gt;</code>, such as <code>yq06</code>: S21,
+complex, averaged over the repetitions. These are tergite-tuner’s names.</p>
 <h2 id="analysis-1"><a class="header" href="#analysis-1">Analysis</a></h2>
 <p>The hanger model of Bruno et al. (2015), arXiv:1502.04082, is fitted to S21:</p>
 <pre><code class="language-text">S21(f) = A (1 + alpha (f - fr) / fr) (1 - (Ql / Qe) e^(i theta) / (1 + 2i Ql (f - fr) / fr)) e^(i (phi_v f + phi_0))
@@ -19054,16 +19102,17 @@ let recorded = dataset::read(Path::new("dataset"))?;
 let fits = nodes::analyse("resonator_spectroscopy", &amp;recorded, "q06")?;
 println!("{} Hz, Ql {}", fits["frequency"].value, fits["Ql"].value);
 <span class="boring">}</span></code></pre>
-<h2 id="fits"><a class="header" href="#fits">Fits</a></h2>
+<h2 id="what-it-finds"><a class="header" href="#what-it-finds">What it finds</a></h2>
 <div class="table-wrapper">
 <table>
 <thead>
-<tr><th>Fit</th><th>Is</th></tr>
+<tr><th>Fit</th><th>Stored as</th><th>Is</th></tr>
 </thead>
 <tbody>
-<tr><td><code>frequency</code></td><td>Where the fitted <code>|S21|</code> is smallest, worked out from <code>fr</code>, <code>Ql</code>, <code>Qe</code> and <code>theta</code>. It has no error, as in tergite-tuner.</td></tr>
-<tr><td><code>minimum</code></td><td>The swept frequency with the smallest <code>|S21|</code>.</td></tr>
-<tr><td><code>fr</code>, <code>Ql</code>, <code>Qe</code>, <code>A</code>, <code>theta</code>, <code>phi_v</code>, <code>phi_0</code>, <code>alpha</code></td><td>The model’s parameters, each with its error.</td></tr>
+<tr><td><code>frequency</code></td><td><code>clock_freqs:readout</code></td><td>Where the fitted <code>|S21|</code> is smallest, worked out from <code>fr</code>, <code>Ql</code>, <code>Qe</code> and <code>theta</code>. It has no error, as in tergite-tuner.</td></tr>
+<tr><td><code>minimum</code></td><td><code>resonator_minimum</code></td><td>The swept frequency with the smallest <code>|S21|</code>.</td></tr>
+<tr><td><code>Ql</code></td><td><code>Ql</code>, and its error in <code>Ql_error</code></td><td>The loaded quality factor of the model.</td></tr>
+<tr><td><code>fr</code>, <code>Qe</code>, <code>A</code>, <code>theta</code>, <code>phi_v</code>, <code>phi_0</code>, <code>alpha</code></td><td></td><td>The other parameters of the model, each with its error.</td></tr>
 </tbody>
 </table>
 </div>
@@ -19125,7 +19174,7 @@ qubit is reset, driven by a tone of <code>spec:spec_duration</code>, and measure
 </div>
 <p>The dataset has the axes <code>spec_amplitudes&lt;qubit&gt;</code> and <code>spec_frequencies&lt;qubit&gt;</code>, and a variable
 <code>y&lt;qubit&gt;</code> over them.</p>
-<h2 id="what-it-finds"><a class="header" href="#what-it-finds">What it finds</a></h2>
+<h2 id="what-it-finds-1"><a class="header" href="#what-it-finds-1">What it finds</a></h2>
 <p>For each amplitude, each point’s distance in the IQ plane from the sweep’s median, and the noise as the
 median absolute deviation of those distances. The peak is the point furthest from the rest, and its height
 how many times the noise it stands above the median. The clearest peak over the amplitudes gives:</p>
@@ -19172,7 +19221,7 @@ program is compiled and run once for each amplitude, so that each run measures i
 </table>
 </div>
 <p><code>spec:spec_duration</code> is the spectroscopy pulse’s length, as for <code>qubit_01_spectroscopy</code>.</p>
-<h2 id="what-it-finds-1"><a class="header" href="#what-it-finds-1">What it finds</a></h2>
+<h2 id="what-it-finds-2"><a class="header" href="#what-it-finds-2">What it finds</a></h2>
 <p>As <code>qubit_01_spectroscopy</code>.</p>
 <div class="table-wrapper">
 <table>
@@ -19221,7 +19270,7 @@ amplitude broadens the peak.</p>
 </tbody>
 </table>
 </div>
-<h2 id="what-it-finds-2"><a class="header" href="#what-it-finds-2">What it finds</a></h2>
+<h2 id="what-it-finds-3"><a class="header" href="#what-it-finds-3">What it finds</a></h2>
 <p>The readout is projected on the line in the IQ plane that it spreads most along, from the first point. A
 cosine, <code>offset - amplitude * cos(2π * frequency * x)</code>, is fitted to it: at its least with no drive, as
 tergite-tuner’s <code>RabiModel</code>.</p>
@@ -19277,7 +19326,7 @@ runs after <code>rabi_oscillations</code>, whose pi pulse it halves.</p>
 </div>
 <p>The dataset’s axes are the drive’s frequencies, <code>ramsey_frequencies&lt;qubit&gt;</code>, rather than tergite-tuner’s
 detunings, so that it is analysed with no device state; and <code>ramsey_delays&lt;qubit&gt;</code>.</p>
-<h2 id="what-it-finds-3"><a class="header" href="#what-it-finds-3">What it finds</a></h2>
+<h2 id="what-it-finds-4"><a class="header" href="#what-it-finds-4">What it finds</a></h2>
 <p>At each drive frequency, a decaying cosine is fitted to the projected readout over the delay; its
 frequency is the drive’s distance from the qubit. Where the fringes do not decay over the delays, as for a
 qubit whose T2 is tens of microseconds, the fit takes their time to no end and cannot give errors, so a
@@ -19331,9 +19380,8 @@ the qubit at its frequency.</p>
 </tbody>
 </table>
 </div>
-<p>The delays suit a T1 of up to about 150 µs. A chip whose qubits keep longer needs its own, in its node
-configuration.</p>
-<h2 id="what-it-finds-4"><a class="header" href="#what-it-finds-4">What it finds</a></h2>
+<p>A chip whose qubits keep longer than that needs its own, in its node configuration.</p>
+<h2 id="what-it-finds-5"><a class="header" href="#what-it-finds-5">What it finds</a></h2>
 <p>The readout is projected as <code>rabi_oscillations</code>’ is, and <code>amplitude * exp(-t / tau) + offset</code> is fitted to
 it over the delays in microseconds. tergite-tuner repeats the measurement 5 times, a second apart, and
 takes the mean and spread of the 5 fits; this fits all the repetitions at once, and its error is the fit’s.</p>
@@ -19389,7 +19437,7 @@ fails on most qubits.</p>
 </tbody>
 </table>
 </div>
-<h2 id="what-it-finds-5"><a class="header" href="#what-it-finds-5">What it finds</a></h2>
+<h2 id="what-it-finds-6"><a class="header" href="#what-it-finds-6">What it finds</a></h2>
 <p>The readout is projected as <code>rabi_oscillations</code>’ is, and a cosine that decays as <code>exp(-t / tau)</code> is
 fitted to it over the delays in microseconds, from the strongest line of its spectrum and from the
 frequency it was set to; the better fit is kept. tergite-tuner repeats it 3 times and takes the mean of
@@ -19440,7 +19488,7 @@ during the delay. It runs after <code>t2</code>.</p>
 </tbody>
 </table>
 </div>
-<h2 id="what-it-finds-6"><a class="header" href="#what-it-finds-6">What it finds</a></h2>
+<h2 id="what-it-finds-7"><a class="header" href="#what-it-finds-7">What it finds</a></h2>
 <p>As <code>t1</code>: an exponential decay, fitted over the delays in microseconds.</p>
 <div class="table-wrapper">
 <table>
@@ -19493,7 +19541,7 @@ first row plays no groups, and measures the ground state.</p>
 <p>The coefficient a transmon needs is about <code>1 / (4π α σ)</code>, for an anharmonicity α in Hz and the pulse’s
 sigma, an eighth of <code>rxy:duration</code>: from -0.02 to -0.25 for a pulse of 20 to 100 ns, within the default
 sweep.</p>
-<h2 id="what-it-finds-7"><a class="header" href="#what-it-finds-7">What it finds</a></h2>
+<h2 id="what-it-finds-8"><a class="header" href="#what-it-finds-8">What it finds</a></h2>
 <p>At each coefficient, the distances of the readouts after each number of groups from the ground state’s,
 summed. The coefficient where they are least, refined by a parabola through it and its neighbours, is the
 fit. tergite-tuner takes the coefficient where the readouts’ magnitude, summed, is least, which holds only
@@ -19547,7 +19595,7 @@ plays no pairs, and measures the ground state.</p>
 </div>
 <p>tergite-tuner sweeps a fixed ±0.045; this sweeps a part of the amplitude, which holds for a chip whose pi
 amplitude is another.</p>
-<h2 id="what-it-finds-8"><a class="header" href="#what-it-finds-8">What it finds</a></h2>
+<h2 id="what-it-finds-9"><a class="header" href="#what-it-finds-9">What it finds</a></h2>
 <p>As <code>motzoi_parameter</code>: the amplitude at which the readouts are nearest the ground state.</p>
 <div class="table-wrapper">
 <table>
@@ -19596,7 +19644,7 @@ nanoseconds of decay.</p>
 </tbody>
 </table>
 </div>
-<h2 id="what-it-finds-9"><a class="header" href="#what-it-finds-9">What it finds</a></h2>
+<h2 id="what-it-finds-10"><a class="header" href="#what-it-finds-10">What it finds</a></h2>
 <p>Each readout’s place on the line from the ground state’s to the excited state’s is the excited state’s
 population. Its distance from what the pair should give, averaged over the pairs, is the fit; its error is
 their spread, as tergite-tuner’s.</p>
@@ -19637,7 +19685,7 @@ apart. It runs after <code>n_rabi_oscillations</code>, so that its pi pulse is c
 <p>As <code>resonator_spectroscopy</code>’s, around <code>clock_freqs:readout</code>, the resonator’s frequency with the qubit in
 state 0. The span must hold the dispersive shift. <code>reset:duration</code> must let the excited state decay before
 the next point: tergite-tuner’s node configuration takes 240 µs.</p>
-<h2 id="what-it-finds-10"><a class="header" href="#what-it-finds-10">What it finds</a></h2>
+<h2 id="what-it-finds-11"><a class="header" href="#what-it-finds-11">What it finds</a></h2>
 <p>As <code>resonator_spectroscopy</code>.</p>
 <div class="table-wrapper">
 <table>
@@ -19688,7 +19736,7 @@ reads out at it:</p>
 </tbody>
 </table>
 </div>
-<h2 id="what-it-finds-11"><a class="header" href="#what-it-finds-11">What it finds</a></h2>
+<h2 id="what-it-finds-12"><a class="header" href="#what-it-finds-12">What it finds</a></h2>
 <p>The resonator’s model is fitted at each amplitude, as <code>resonator_spectroscopy</code>’s; an amplitude it cannot be
 fitted at is left out, as in tergite-tuner. The amplitude is the strongest before the first whose dip has
 moved more than 0.4 of a linewidth from the weakest’s, or the strongest swept if none has. tergite-tuner
@@ -19743,7 +19791,7 @@ furthest apart. It runs after <code>resonator_spectroscopy_1</code>.</p>
 </tbody>
 </table>
 </div>
-<h2 id="what-it-finds-12"><a class="header" href="#what-it-finds-12">What it finds</a></h2>
+<h2 id="what-it-finds-13"><a class="header" href="#what-it-finds-13">What it finds</a></h2>
 <p>The distance between the two states’ S21 at each frequency. The frequency is the furthest, refined by a
 parabola through it and its neighbours; tergite-tuner takes the furthest point. Two dips less than a
 linewidth apart lie furthest apart halfway between them, and dips further apart at either dip.</p>
@@ -19794,7 +19842,7 @@ out at it, as <code>punchout</code>‘s. The dataset keeps every shot, over an a
 </tbody>
 </table>
 </div>
-<h2 id="what-it-finds-13"><a class="header" href="#what-it-finds-13">What it finds</a></h2>
+<h2 id="what-it-finds-14"><a class="header" href="#what-it-finds-14">What it finds</a></h2>
 <p>At each amplitude, the linear discriminant of the two states’ shots, as scikit-learn’s
 <code>LinearDiscriminantAnalysis</code> (see <a href="#discriminant-analysis">Fitting</a>), and its
 assignment fidelity: the mean share of each state’s shots read as it. The amplitude is the lowest of the
@@ -19843,10 +19891,12 @@ measured[element * points + amplitude * spec_frequencies_points + frequency] = m
 <p>As <a href="#qubit_01_spectroscopy"><code>qubit_01_spectroscopy</code></a>’s, around <code>clock_freqs:f12</code>: the device
 configuration’s <code>VNA_f12_frequency</code> until a run finds it. <code>frequency_span</code> and <code>spec_amplitudes</code> are one
 chip’s; tergite-tuner’s chip took 6 MHz, and amplitudes from 0.006 to 0.03.</p>
-<h2 id="what-it-finds-14"><a class="header" href="#what-it-finds-14">What it finds</a></h2>
+<h2 id="what-it-finds-15"><a class="header" href="#what-it-finds-15">What it finds</a></h2>
 <p>As <code>qubit_01_spectroscopy</code>: the clearest peak’s <code>frequency</code>, stored as <code>clock_freqs:f12</code>, and its
 <code>amplitude</code>, as <code>spec:spec_ampl_12_optimal</code>. tergite-tuner takes the highest point of |S21| and does not
 judge it.</p>
+<h2 id="how-it-fails-15"><a class="header" href="#how-it-fails-15">How it fails</a></h2>
+<p>As <a href="#how-it-fails-1"><code>qubit_01_spectroscopy</code></a>.</p>
 <h2 id="on-the-twin-14"><a class="header" href="#on-the-twin-14">On the twin</a></h2>
 <p>On every test chip, each frequency is within 20 kHz of the qubit’s frequency plus its anharmonicity once
 <code>ramsey_correction_12</code> has run.</p>
@@ -19866,8 +19916,10 @@ measured[element * points + point] = measure q[element];
 <p>As <a href="#rabi_oscillations"><code>rabi_oscillations</code></a>’s, but <code>amplitude_max</code> is 0.8, tergite-tuner’s.
 <code>r12.ef_duration</code> is a value of the device state; tergite-tuner’s defaults to 20 ns, and its chip took
 76 ns.</p>
-<h2 id="what-it-finds-15"><a class="header" href="#what-it-finds-15">What it finds</a></h2>
+<h2 id="what-it-finds-16"><a class="header" href="#what-it-finds-16">What it finds</a></h2>
 <p>As <code>rabi_oscillations</code>: <code>amp180</code>, stored as <code>r12:ef_amp180</code>.</p>
+<h2 id="how-it-fails-16"><a class="header" href="#how-it-fails-16">How it fails</a></h2>
+<p>As <a href="#how-it-fails-3"><code>rabi_oscillations</code></a>.</p>
 <h2 id="on-the-twin-15"><a class="header" href="#on-the-twin-15">On the twin</a></h2>
 <p>On every test chip, each pi amplitude is within 3% of the chip’s: <code>1 / √2</code> of the pi amplitude from 0 to 1
 of the same length, since the transition’s matrix element is <code>√2</code> times as large.</p>
@@ -19891,8 +19943,10 @@ times the delay; this drives at the detuned frequency, as <code>ramsey_correctio
 <h2 id="its-settings-17"><a class="header" href="#its-settings-17">Its settings</a></h2>
 <p>As <code>ramsey_correction</code>’s, but its default <code>delays</code> are tergite-tuner’s of the transition: 32, from 4 ns,
 64 ns apart.</p>
-<h2 id="what-it-finds-16"><a class="header" href="#what-it-finds-16">What it finds</a></h2>
+<h2 id="what-it-finds-17"><a class="header" href="#what-it-finds-17">What it finds</a></h2>
 <p>As <code>ramsey_correction</code>: the <code>frequency</code>, stored as <code>clock_freqs:f12</code>.</p>
+<h2 id="how-it-fails-17"><a class="header" href="#how-it-fails-17">How it fails</a></h2>
+<p>As <a href="#how-it-fails-4"><code>ramsey_correction</code></a>.</p>
 <h2 id="on-the-twin-16"><a class="header" href="#on-the-twin-16">On the twin</a></h2>
 <p>On every test chip, each frequency is within 20 kHz of the qubit’s frequency plus its anharmonicity.</p>
 <div style="break-before: page; page-break-before: always;"></div>
@@ -19915,8 +19969,10 @@ while (repetition &lt; int(X_repetitions[element, row])) {
 <h2 id="its-settings-18"><a class="header" href="#its-settings-18">Its settings</a></h2>
 <p>As <code>motzoi_parameter</code>’s, with tergite-tuner’s defaults of the transition: 41 coefficients from -0.2 to
 0.4, and <code>x_repetitions</code> 1, 5 and 9.</p>
-<h2 id="what-it-finds-17"><a class="header" href="#what-it-finds-17">What it finds</a></h2>
+<h2 id="what-it-finds-18"><a class="header" href="#what-it-finds-18">What it finds</a></h2>
 <p>As <code>motzoi_parameter</code>: the coefficient whose rows lie nearest state 1, stored as <code>r12:ef_motzoi</code>.</p>
+<h2 id="how-it-fails-18"><a class="header" href="#how-it-fails-18">How it fails</a></h2>
+<p>As <a href="#how-it-fails-8"><code>motzoi_parameter</code></a>.</p>
 <h2 id="on-the-twin-17"><a class="header" href="#on-the-twin-17">On the twin</a></h2>
 <p>A pulse from 1 to 2 also drives the transition from 0 to 1, <code>α</code> away with half its matrix element squared,
 so its coefficient is <code>-1 / (16π α σ)</code>: a quarter of the one from 0 to 1, and of the other sign. On every test
@@ -19933,8 +19989,10 @@ amplitudes around <code>r12:ef_amp180</code>.</p>
 <h2 id="its-settings-19"><a class="header" href="#its-settings-19">Its settings</a></h2>
 <p>As <code>n_rabi_oscillations</code>’s, with tergite-tuner’s 31 amplitudes and <code>x_repetitions</code> of 1, 5 and 9.
 <code>amplitude_span</code> is 0.06 of <code>r12:ef_amp180</code>, as there; tergite-tuner sweeps ±0.05 of full scale.</p>
-<h2 id="what-it-finds-18"><a class="header" href="#what-it-finds-18">What it finds</a></h2>
+<h2 id="what-it-finds-19"><a class="header" href="#what-it-finds-19">What it finds</a></h2>
 <p>As <code>n_rabi_oscillations</code>: <code>amp180</code>, stored as <code>r12:ef_amp180</code>.</p>
+<h2 id="how-it-fails-19"><a class="header" href="#how-it-fails-19">How it fails</a></h2>
+<p>As <a href="#how-it-fails-8"><code>motzoi_parameter</code></a>.</p>
 <h2 id="on-the-twin-18"><a class="header" href="#on-the-twin-18">On the twin</a></h2>
 <p>On every test chip, each pi amplitude is within 3% of the chip’s.</p>
 <div style="break-before: page; page-break-before: always;"></div>
@@ -19945,9 +20003,11 @@ amplitudes around <code>r12:ef_amp180</code>.</p>
 <h2 id="its-settings-20"><a class="header" href="#its-settings-20">Its settings</a></h2>
 <p>As <code>resonator_spectroscopy_1</code>’s, but the sweep is centred where the dip in 2 is expected: as far from the
 dip in 1 as that is from the dip in 0. tergite-tuner centres it on the resonator’s <code>VNA_frequency</code>.</p>
-<h2 id="what-it-finds-19"><a class="header" href="#what-it-finds-19">What it finds</a></h2>
+<h2 id="what-it-finds-20"><a class="header" href="#what-it-finds-20">What it finds</a></h2>
 <p>As <code>resonator_spectroscopy</code>: <code>frequency</code>, stored as <code>extended_clock_freqs:readout_2</code>, <code>Ql</code> as <code>Ql_2</code>
 and <code>minimum</code> as <code>resonator_minimum_2</code>. tergite-tuner stores the frequency alone.</p>
+<h2 id="how-it-fails-20"><a class="header" href="#how-it-fails-20">How it fails</a></h2>
+<p>As <a href="#how-it-fails"><code>resonator_spectroscopy</code></a>.</p>
 <h2 id="on-the-twin-19"><a class="header" href="#on-the-twin-19">On the twin</a></h2>
 <p>On every test chip, each frequency is within 5% of a linewidth of the twin’s dip in 2, twice the
 dispersive shift from the dip in 0.</p>
@@ -19972,7 +20032,7 @@ for 2.</p>
 </tbody>
 </table>
 </div>
-<h2 id="what-it-finds-20"><a class="header" href="#what-it-finds-20">What it finds</a></h2>
+<h2 id="what-it-finds-21"><a class="header" href="#what-it-finds-21">What it finds</a></h2>
 <p><code>frequency</code>, stored as <code>extended_clock_freqs:readout_3state_opt</code>: where tergite-tuner’s weighing of the
 states’ S21 is highest, <code>(|S0 - S1| + 2 |S1 - S2| + |S2 - S0|) / 4</code>, refined by a parabola through it and
 its neighbours. <code>distance</code> is that weighing there. Values that are not finite, states that read the same
@@ -20003,7 +20063,7 @@ at <code>extended_clock_freqs:readout_3state_opt</code>.</p>
 </tbody>
 </table>
 </div>
-<h2 id="what-it-finds-21"><a class="header" href="#what-it-finds-21">What it finds</a></h2>
+<h2 id="what-it-finds-22"><a class="header" href="#what-it-finds-22">What it finds</a></h2>
 <p>At each amplitude, scikit-learn’s linear discriminant of the three states’ shots
 (<a href="#fitting"><code>discriminant::fit_three</code></a>) and its assignment fidelity, the mean share of each
 state’s shots read as it. <code>pulse_amp</code>, stored as <code>measure_3state_opt:pulse_amp</code>, is the lowest amplitude
@@ -20013,7 +20073,7 @@ whose export reads it.</p>
 <p>The highest amplitude of the sweep may be the best, as it is on the test chips: the fidelity may still rise
 beyond it, so a caller whose qubit reads best there widens <code>amplitude_highest</code>. The node does not fail
 there, as tergite-tuner’s does not.</p>
-<h2 id="how-it-fails-15"><a class="header" href="#how-it-fails-15">How it fails</a></h2>
+<h2 id="how-it-fails-21"><a class="header" href="#how-it-fails-21">How it fails</a></h2>
 <p>An amplitude whose shots are read as their states half the time or less, where chance is a third, is passed
 over; if every one is, it is <code>AnalysisFailed</code>. Fewer than 10 shots of each state, shots that are not finite or
 that do not spread over the IQ plane are <code>InvalidInput</code> or <code>AnalysisFailed</code>.</p>
@@ -20027,7 +20087,7 @@ and <code>measure_3state_opt:pulse_amp</code>.</p>
 <h2 id="what-it-measures-23"><a class="header" href="#what-it-measures-23">What it measures</a></h2>
 <p>1000 single shots of each state, tergite-tuner’s, prepared as in
 <a href="#ro_frequency_three_state_optimization"><code>ro_frequency_three_state_optimization</code></a>.</p>
-<h2 id="what-it-finds-22"><a class="header" href="#what-it-finds-22">What it finds</a></h2>
+<h2 id="what-it-finds-23"><a class="header" href="#what-it-finds-23">What it finds</a></h2>
 <p>scikit-learn’s linear discriminant of the shots, and its boundaries as rays from where they meet, as
 tergite-tuner stores them:</p>
 <div class="table-wrapper">
@@ -20045,7 +20105,7 @@ tergite-tuner stores them:</p>
 <p>A shot is read as the state of the sector it falls in. These are the true boundaries; tergite-tuner’s,
 where each state’s score is 0, are the same for as many shots of each state, as here. The device file
 does not measure three states: qrace-control thresholds one line.</p>
-<h2 id="how-it-fails-16"><a class="header" href="#how-it-fails-16">How it fails</a></h2>
+<h2 id="how-it-fails-22"><a class="header" href="#how-it-fails-22">How it fails</a></h2>
 <p>Shots read as their states half the time or less, where chance is a third, are <code>AnalysisFailed</code>. Fewer than
 10 shots of each state, shots that are not finite or that do not spread over the IQ plane are <code>InvalidInput</code>
 or <code>AnalysisFailed</code>.</p>
@@ -20089,7 +20149,7 @@ decay of a long-lived qubit ends. A longer sequence is <code>InvalidInput</code>
 </tbody>
 </table>
 </div>
-<h2 id="what-it-finds-23"><a class="header" href="#what-it-finds-23">What it finds</a></h2>
+<h2 id="what-it-finds-24"><a class="header" href="#what-it-finds-24">What it finds</a></h2>
 <p>Each shot is read as 0, 1 or 2 by the boundaries the dataset keeps, as tergite-tuner’s <code>assign_state</code>.
 The share in 0 at each length is averaged over the seeds, and <code>A p^m + B</code> is fitted to it over the lengths
 <code>m</code>, <code>p</code> from 0 to 1 and <code>B</code> at least 0; tergite-tuner’s <code>p</code> has no upper bound. The fit starts from
@@ -20108,7 +20168,7 @@ length, and keeps the best: from 0.95, a fit to long sequences finds nothing pas
 </tbody>
 </table>
 </div>
-<h2 id="how-it-fails-17"><a class="header" href="#how-it-fails-17">How it fails</a></h2>
+<h2 id="how-it-fails-23"><a class="header" href="#how-it-fails-23">How it fails</a></h2>
 <p>A dataset that keeps no boundaries is <code>InvalidInput</code>. A fit of the share in 0 that does not converge, or
 whose <code>p</code> is not known to within <code>1 - p</code>, is <code>AnalysisFailed</code>: sequences that end before the decay does
 cannot tell its end from its rate, and the message gives the lengths to reach, about <code>2 / (1 - p)</code>; a decay
@@ -20159,13 +20219,13 @@ is played.</p>
 </tbody>
 </table>
 </div>
-<h2 id="what-it-finds-24"><a class="header" href="#what-it-finds-24">What it finds</a></h2>
+<h2 id="what-it-finds-25"><a class="header" href="#what-it-finds-25">What it finds</a></h2>
 <p>The purity after each length, <code>x² + y² + z²</code> of the Bloch vector, each component <code>2 P(1) - 1</code>, averaged
 over the seeds; then <code>A p^m + B</code> fitted to it, as tergite-tuner’s, from several first guesses of <code>p</code> as
 <code>randomized_benchmarking</code>’s. <code>purity_fidelity</code>, stored under that
 name, is <code>p</code>: the unitarity of a Clifford, 1 for an error that is wholly coherent, and the square of
 <code>randomized_benchmarking</code>’s <code>p</code> for an error that is wholly incoherent.</p>
-<h2 id="how-it-fails-18"><a class="header" href="#how-it-fails-18">How it fails</a></h2>
+<h2 id="how-it-fails-24"><a class="header" href="#how-it-fails-24">How it fails</a></h2>
 <p>S21 that is not finite, a qubit that reads the same in 0 and in 1, and a fit that does not converge are
 <code>AnalysisFailed</code>; so is one whose <code>p</code> is not known to within <code>1 - p</code>, as <code>randomized_benchmarking</code>’s.</p>
 <h2 id="on-the-twin-24"><a class="header" href="#on-the-twin-24">On the twin</a></h2>
@@ -20259,7 +20319,7 @@ that crosses its resonators weakly, or not at all, gives <code>fit</code> too li
 measures about as much as <code>coarse</code>, most of the grid. A qubit’s peak moves by whole
 steps of its frequencies, too coarse to fit the coupler’s curve from, so the qubit nodes search coarsely; a
 qubit’s spectroscopy at a current takes longer than a resonator’s, so the ramp of <code>coarse</code>‘s second pass
-costs less of what it saves, which a chip must show. <code>cz_parametrization</code> searches coarsely:
+costs less of what it saves. <code>cz_parametrization</code> searches coarsely:
 on tergite_v8a the searches’ points may be 0.5 to 1.5 MHz from the grid’s, and at the next amplitude, in
 the shots’ noise.</p>
 <p>The coupler pushes a level, a qubit or through it its resonator, by its coupling squared over their
@@ -20270,7 +20330,7 @@ is such a jump, as near the coupler’s top, which may cross a level twice betwe
 counts if it is more than a quarter of the jump the analysis looks for over the neighbours’ distance in
 steps of the grid: a crossing whose jump between neighbouring currents the analysis finds changes the
 frequency across a wider interval around it by at least that jump over its width.</p>
-<p><code>fit</code> fits one over each level’s push, the coupler’s curve scaled and offset, to a SQUID’s,
+<p><code>fit</code> fits a SQUID’s curve, with a scale and an offset, to the reciprocal of each level’s push:
 <code>top · sqrt(|cos φ| sqrt(1 + d² tan² φ))</code> with <code>φ = π (I - centre) / period</code>: over a grid of the centre,
 period and asymmetry <code>d</code>, with the scale and offset of each by linear least squares. The pushes fix the
 curve only up to its scale and offset, which leave its crossings where they are. A crossing the fit does not
@@ -20301,6 +20361,7 @@ for one. Those within 4 steps of the current, tergite-tuner’s 0.3 mA of 80 µA
 </thead>
 <tbody>
 <tr><td><code>control_resonator_crossing_points</code>, <code>target_resonator_crossing_points</code></td><td>the same, in the coupler’s record</td><td>The currents at which each resonator jumps, in amperes.</td></tr>
+<tr><td><code>resonator_sweep_currents</code></td><td>the same, in the coupler’s record</td><td>The lowest and the highest current of the sweep and its step, in amperes, which <code>coupler_dc_spectroscopy</code> reads.</td></tr>
 <tr><td><code>control_qubit_crossing_points</code>, <code>target_qubit_crossing_points</code></td><td>the same, in the coupler’s record</td><td>The currents at which each qubit jumps, in amperes.</td></tr>
 <tr><td><code>control_qubit_currents</code>, <code>control_qubit_frequencies</code>, <code>target_qubit_currents</code>, <code>target_qubit_frequencies</code></td><td>the same, in the coupler’s record</td><td>Each current at which the qubit’s peak is found, in amperes, and its frequency there, in Hz: how far the coupler pulls it, which <code>coupler_dc_spectroscopy</code> fits the coupler’s curve to. tergite-autocalibration keeps them in its dataset only.</td></tr>
 <tr><td><code>control_qubit_frequency_step</code>, <code>target_qubit_frequency_step</code></td><td>the same, in the coupler’s record</td><td>The step of the qubit’s frequencies, in Hz, which each peak is known to.</td></tr>
@@ -20310,7 +20371,7 @@ for one. Those within 4 steps of the current, tergite-tuner’s 0.3 mA of 80 µA
 <p>Each is a list, which may be empty: a fit <code>name[]</code>, its length, and a fit <code>name[i]</code> of each crossing in
 a run’s fits. A coupling too weak to move a resonator past the jump leaves its list empty, and
 <code>coupler_anticrossing</code> finds the crossings by the qubits.</p>
-<h2 id="how-it-fails-19"><a class="header" href="#how-it-fails-19">How it fails</a></h2>
+<h2 id="how-it-fails-25"><a class="header" href="#how-it-fails-25">How it fails</a></h2>
 <p>The coupler pushes a qubit away as it nears, by up to its coupling at the crossing, and to the other side
 past it, so a qubit spectroscopy holds the qubit on both sides of a crossing only if its span is wider than
 about twice the coupling. A qubit lost from the span through to an end of the sweep may have been crossed
@@ -20330,8 +20391,8 @@ crossing within 10 µA, where tergite-tuner’s jump of 2 MHz finds none. On ter
 <code>resonator_spectroscopy_vs_current</code> finds the crossings of both within a step.</p>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="parking"><a class="header" href="#parking">Parking</a></h1>
-<p><code>coupler_dc_spectroscopy</code>, <code>cz_parametrization</code>’s currents and <code>zz_coupling</code> find where a coupler is parked,
-as tergite-autocalibration’s nodes of those names do. A coupler’s <code>parking_current</code> in the device
+<p><code>coupler_dc_spectroscopy</code> and the currents that <code>cz_parametrization</code> sweeps find where a coupler is parked, and
+<code>zz_coupling</code> measures the ZZ there, as tergite-autocalibration’s nodes of those names do. A coupler’s <code>parking_current</code> in the device
 configuration is a first guess, a design value, as tergite-autocalibration’s <code>initial_parking_current</code>:
 the tuner finds the current it parks at.</p>
 <h2 id="the-couplers-curve"><a class="header" href="#the-couplers-curve">The coupler’s curve</a></h2>
@@ -20350,11 +20411,10 @@ the resonator’s qubit, which pushes the qubit and so the resonator: tergite-au
 the resonator’s frequency. Each crossing may be at either, and a curve with a short period may pass the
 same crossings with another top: on two_transmons both readings fit four crossings exactly, the
 resonators’ at a coupler 1.8 GHz higher.</p>
-<p>The fit first scores a grid of curves, by period, from a twelfth of the sweep to 20 sweeps, top current and
-offset: each crossing’s distance, in steps of the sweep, to the nearest level the curve crosses there,
-capped, and each crossing the curve makes within the resonators’ sweep that the sweep did not find. Then it
-fits the best by least squares, each crossing at the level and side of the top the grid gave it. It stores
-the curve only if:</p>
+<p>The fit first scores a grid of curves, by period, top current and offset. The periods go from a twelfth of the sweep to
+20 sweeps. A curve scores worse the further a found crossing is from it, in steps of the sweep and up to a cap, and for
+each crossing it makes within the resonators’ sweep that the sweep did not find. The best curve is then fitted by least
+squares, each crossing at the level and side of the top that the grid gave it. It is stored only if:</p>
 <ul>
 <li>it passes within three steps of each crossing;</li>
 <li>it makes no crossing within the sweep, beyond its errors from the ends, that the sweep did not find;</li>
@@ -20385,11 +20445,10 @@ each, spread over five or more of its steps, the fit uses them too; flatter ones
 the qubit wherever its peak was found, tell nothing of the shape, and noise of two steps either way spreads
 them over four:</p>
 <ul>
-<li>The grid adds to each cell’s score how badly the cell’s shape explains each qubit’s peaks, a tenth of
-their chi-square in steps of the qubit’s spectroscopy, which a peak is known to, as a crossing is to the
-step of its sweep; 100 kHz, about tergite-tuner’s, where the record keeps none: one over the pull is a line in the
-shape, through the qubit’s frequency, fitted at each place along the shape where the coupler would cross
-it, without the peaks it leaves more than 10 steps off, near a crossing or on the coupler’s branch.</li>
+<li>Each cell of the grid also scores worse the less its shape explains each qubit’s peaks: by a tenth of their
+chi-square, in steps of the qubit’s spectroscopy, or of 100 kHz if the record keeps no step. The reciprocal of the pull is a
+line against the shape. It is fitted at each place where the coupler could cross the qubit, without the peaks that it
+leaves more than 10 steps off: those are near a crossing, or on the coupler’s branch.</li>
 <li>The least squares fit each qubit’s peaks too, as the qubit’s branch of its avoided crossing with the
 coupler, with the qubit’s frequency and coupling, again without the peaks left more than 10 steps off,
 each of which then counts as 10 steps off, so that fits that leave out different peaks compare. Its
@@ -20690,7 +20749,7 @@ it. How the parts work today is in the design of each: <a href="#design">SDK</a>
 <tr><th>Packages</th><th>Made and tested</th><th>Not yet</th></tr>
 </thead>
 <tbody>
-<tr><td>Every language</td><td>Linux on x86_64</td><td>On its language’s registry, but for Python</td></tr>
+<tr><td>Every language</td><td>Linux on x86_64</td><td>JavaScript’s on npm</td></tr>
 <tr><td>Python, JavaScript, Java, C#, C++, Go</td><td>macOS on Apple silicon, by hand</td><td>Tested there by CI</td></tr>
 <tr><td>Swift, Ruby, Dart</td><td>Scripts that build them on macOS</td><td>Tested there</td></tr>
 <tr><td>R</td><td>Linux</td><td>macOS</td></tr>
@@ -20699,8 +20758,7 @@ it. How the parts work today is in the design of each: <a href="#design">SDK</a>
 </div>
 <h2 id="1-after-the-first-release"><a class="header" href="#1-after-the-first-release">1. After the first release</a></h2>
 <ul>
-<li>The packages of each language on its registry, after the first release. Python’s are on PyPI, and
-<a href="#registries-of-the-other-languages">the others’ wait for their accounts</a>.</li>
+<li>JavaScript’s packages on npm, as <a href="#registries-of-the-other-languages">the other languages’ are on their registries</a>.</li>
 </ul>
 <h2 id="2-the-languages-and-their-packages"><a class="header" href="#2-the-languages-and-their-packages">2. The languages and their packages</a></h2>
 <ul>
@@ -20770,6 +20828,7 @@ one in 3000 swept over ±3 mA, and one in 200 over ±1.5 mA. Where its junctions
 <p>All notable changes to qrace are listed here. The format follows <a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>,
 and versions are <code>{year}.{month}.{patch}</code>. An entry starts with the component it is about.</p>
 <h2 id="unreleased"><a class="header" href="#unreleased">[Unreleased]</a></h2>
+<h2 id="202710---2027-01-01"><a class="header" href="#202710---2027-01-01">[2027.1.0] - 2027-01-01</a></h2>
 <p>The first release, 2027.1.0. Its candidates up to rc.5 had the servers <code>qrace-backend</code> and <code>qrace-cloud</code> too, which are now the
 application <a href="https://github.com/qrace-org/qrace-cloud">qrace-cloud</a>.</p>
 <h3 id="added"><a class="header" href="#added">Added</a></h3>
@@ -20786,7 +20845,8 @@ time of a project that it names.</li>
 measurement levels, and saves and reads all that the backend kept of the job.</li>
 <li><strong>qrace-control</strong> compiles OpenQASM 3 with OpenPulse for Qblox clusters, runs it and works out its outputs, and sets the
 currents and voltages of Qblox SPI racks.</li>
-<li><strong>qrace-control</strong>: <code>qrace-twin</code> simulates a chip behind emulated instruments, so that all of qrace runs without hardware.</li>
+<li><strong>qrace-control</strong>: <code>qrace-twin</code> is a digital twin of the Qblox instruments, the wiring and the chip, so that all of qrace runs
+without hardware. <code>qrace-instruments-emulator</code> runs a cluster or an SPI rack of it alone, without a chip.</li>
 <li><strong>qrace-tuner</strong> calibrates qubits, readout and couplers up to a CZ gate, from rough values, and writes the seed file that
 <code>qrace-runner</code> starts from.</li>
 <li><strong>qrace-sdk</strong> says in the message of a refused job which circuit is at fault, and in which line and column.</li>
@@ -20815,7 +20875,7 @@ contact@quantum.chalmersnextlabs.se.</p>
 <tr><th>Folder</th><th>What is in it</th></tr>
 </thead>
 <tbody>
-<tr><td><code>qrace-control</code></td><td>The control library: compiles OpenQASM 3 and plays it on instruments. The twin, a simulated chip</td></tr>
+<tr><td><code>qrace-control</code></td><td>The control library: compiles OpenQASM 3 and plays it on instruments. The digital twin of the instruments, the wiring and the chip</td></tr>
 <tr><td><code>qrace-tuner</code></td><td>The tuner: calibrates qubits and couplers through the control library</td></tr>
 <tr><td><code>qrace-sdk</code></td><td>The SDK: builds, draws, simulates and sends circuits. Its Rust crate, <code>qrace</code>, has the other libraries too, each behind a feature</td></tr>
 <tr><td><code>docs</code></td><td>The documentation’s site, with a link to each component’s own pages</td></tr>
@@ -20917,7 +20977,7 @@ uv run --project tools tools/release/publish_to_repository.py qrace-swift-&lt;ve
 Look at it first: once a tag is pushed it can never be moved, as Go’s
 servers and the computers of Swift’s users keep what they were given.</p>
 <ul>
-<li><strong>Go’s tag</strong> of 2027.1.0-rc.6 is <code>v0.2701.0-rc.6</code>: from 2 on, Go wants the first number of a version in every import, and
+<li><strong>Go’s tag</strong> of 2027.1.0 is <code>v0.2701.0</code>: from 2 on, Go wants the first number of a version in every import, and
 with a year there they would all change each January.</li>
 <li><strong>Swift’s C libraries</strong> stay in the release, as <code>&lt;library&gt;-&lt;version&gt;.artifactbundle.zip</code>. The package names them with their
 checksums, which the script compares, so never replace them in a release.</li>
@@ -20991,8 +21051,7 @@ What Cargo makes on the way is in <code>target/build</code>, shared by all.</p>
 <li><strong>In steps that work.</strong> What a step of <a href="#roadmap">the roadmap</a> adds runs end to end and is shown working before the
 next one starts.</li>
 <li><strong>A step is reviewed before the next.</strong> Its automated tests pass, its diff is read once against the rules
-below alone, then someone who did not write it follows an acceptance script that uses it as a user would, and
-what they find is fixed. The scripts are working notes, kept out of the repository.</li>
+below alone, then someone who did not write it uses it as a user would, and what they find is fixed.</li>
 <li><strong>Commit often.</strong> Each logical change is committed as soon as it works, with its changelog entry.</li>
 <li><strong>Document as you go.</strong> A change and the documentation it affects go in the same commit.</li>
 </ul>
@@ -21257,8 +21316,7 @@ updates <a href="#design">the design</a> in the same commit.</p>
 <li><strong>In steps that work.</strong> What a step of <a href="#roadmap">the roadmap</a> adds runs end to end and is shown working before the
 next one starts.</li>
 <li><strong>A step is reviewed before the next.</strong> Its automated tests pass, then someone who did not write it
-follows an acceptance script that uses it as a user would, and what they find is fixed. The scripts are
-working notes, kept out of the repository. <code>main</code> is then pushed to GitLab.</li>
+uses it as a user would, and what they find is fixed.</li>
 <li><strong>Commit often.</strong> Each logical change is committed as soon as it works, with its changelog entry.</li>
 <li><strong>Document as you go.</strong> A change and the documentation it affects go in the same commit.</li>
 </ul>
@@ -21268,7 +21326,7 @@ working notes, kept out of the repository. <code>main</code> is then pushed to G
 cargo clippy --all-targets -- -D warnings
 cargo test
 </code></pre>
-<p>The wrappers have their own, which need the release build of the library and the emulator:</p>
+<p>The wrappers have their own, which need the release build of the library and the twin:</p>
 <pre><code class="language-shell">cargo build --release -p qrace-control-ffi -p qrace-twin-ffi -p qrace-twin
 (cd bindings/python &amp;&amp; uv run pytest)
 bindings/go/scripts/check.sh
@@ -21277,8 +21335,8 @@ bindings/go/scripts/check.sh
 <code>CONTRIBUTING.md</code> at the root says. Each has one script for all its tests:</p>
 <pre><code class="language-shell">../tools/toolchains/image.sh run cpp bindings/cpp/scripts/check.sh
 </code></pre>
-<p>What qrace-control sends to an instrument is guarded by a snapshot: each circuit of tergite-backend’s corpus
-(<code>tests/reference/backend_corpus</code>) compiles to the instructions it compiled to before, or is refused with
+<p>What qrace-control sends to an instrument is guarded by a snapshot: each circuit of the corpus in
+<code>tests/reference/backend_corpus</code>, which is from tergite-backend, compiles to the instructions it compiled to before, or is refused with
 the same error, and <code>cargo test</code> fails when one does not. A change meant to change what is sent writes the
 snapshot again, and says what changed in the changelog:</p>
 <pre><code class="language-shell">QRACE_CONTROL_UPDATE_SNAPSHOTS=1 cargo test -p qrace-control --test snapshots
@@ -21290,7 +21348,7 @@ the baseline was recorded on (an Apple M1 Pro), or record one of your own first 
 <code>QRACE_CONTROL_PERF_BASELINE</code> names, with <code>QRACE_CONTROL_PERF_RECORD=1</code>:</p>
 <pre><code class="language-shell">cargo test --release -p qrace-control --test performance -- --ignored --nocapture
 </code></pre>
-<p>The twin’s benchmarks measure more of it; run one before and after a change to the emulator or the twin,
+<p>The twin’s benchmarks measure more of it; run one before and after a change to the twin,
 with the name of one measurement to run only that one:</p>
 <pre><code class="language-shell">cargo bench -p qrace-twin -- 'CZ chevron'
 </code></pre>
@@ -21375,7 +21433,7 @@ program, or the chip, wiring or configurations beside them, write the fixture ag
 <code>qasm</code> and <code>schedule</code> are the pipeline’s stages that know no instrument, <code>qblox</code> and <code>spirack</code> are an instrument
 each, its compilation and its transport, and <code>gates</code>, <code>dataset</code>, <code>error</code> and <code>timeouts</code> are what those use.
 <code>crates/interface/c</code> is its C ABI, with the wrappers for other languages in <code>bindings/</code>. <code>crates/twin</code> is the
-twin: emulated instruments, a chip behind them, its C ABI. <code>crates/tools</code> holds what is run while developing
+twin: clusters, SPI racks, wiring and chip, and its C ABI. <code>crates/tools</code> holds what is run while developing
 and is in no library: the wrapper generator.</li>
 <li><strong>A crate is what others name, or a file of its own.</strong> A part that nobody outside uses is a folder: crates.io
 takes no crate that needs one that is not published.</li>
@@ -21399,15 +21457,15 @@ design and the reference are in <code>docs/src/</code>; the Python references an
 <tr><td>A statement of OpenQASM or OpenPulse</td><td><code>crates/interface/rust/src/qasm/</code>, then its conversion in <code>crates/interface/rust/src/schedule/convert/</code></td></tr>
 <tr><td>A gate or a timing rule</td><td><code>crates/interface/rust/src/schedule/</code></td></tr>
 <tr><td>A Qblox instruction or setting</td><td><code>crates/interface/rust/src/qblox/compile/</code>; a command sent to the cluster in <code>run.rs</code> beside it</td></tr>
-<tr><td>A function of the C ABI</td><td><code>crates/interface/c</code>, then its header, its <code>abi.json</code> and the Go and Python wrappers</td></tr>
+<tr><td>A function of the C ABI</td><td><code>crates/interface/c</code>, then its header, its <code>abi.json</code> and the generated layers (<a href="#checks-1">Checks</a>), and the wrapper of each language in <code>bindings/</code>. Python binds the Rust API instead, in <code>bindings/python/src</code></td></tr>
 <tr><td>What the wrapper generator infers or writes</td><td><code>crates/tools/bindgen</code>, then <a href="#wrapper-generator">its reference</a></td></tr>
-<tr><td>A behaviour of an emulated instrument</td><td><code>crates/twin/twin/src/emulator/</code></td></tr>
+<tr><td>A behaviour of an instrument of the twin</td><td><code>crates/twin/twin/src/emulator/</code></td></tr>
 <tr><td>A behaviour of the chip</td><td><code>crates/twin/twin</code></td></tr>
 </tbody>
 </table>
 </div>
 <h3 id="code-structure-1"><a class="header" href="#code-structure-1">Code structure</a></h3>
-<p>The conventions are tergite-tuner’s, so the two read alike. Code reads like an article: the overview first, the
+<p>The conventions are those of <code>qrace-tuner</code>, so the two read alike. Code reads like an article: the overview first, the
 detail below it.</p>
 <ol>
 <li><strong>A function is a composition of functions.</strong> A public function’s body is a short sequence of calls, each to a
@@ -21517,8 +21575,7 @@ qrace-control’s, so the two read alike.</p>
 <li><strong>In steps that work.</strong> What a step of <a href="#roadmap">the roadmap</a> adds runs end to end and is shown working before the
 next one starts.</li>
 <li><strong>A step is reviewed before the next.</strong> Its automated tests pass, then someone who did not write it
-follows an acceptance script that uses it as a user would, and what they find is fixed. The scripts are
-working notes, kept out of the repository. <code>main</code> is then pushed to GitLab.</li>
+uses it as a user would, and what they find is fixed.</li>
 <li><strong>Commit often.</strong> Each logical change is committed as soon as it works, with its changelog entry.</li>
 <li><strong>Document as you go.</strong> A change and the documentation it affects go in the same commit.</li>
 <li><strong>qrace-control is used as any caller uses it.</strong> What this library needs and qrace-control lacks is added to
@@ -21834,7 +21891,7 @@ earlier projects, and the people below made those what they are.</p>
 <li>The simpler interface of tergite-tuner, made to be used as a library</li>
 </ul>
 <h2 id="qrace-control"><a class="header" href="#qrace-control">qrace-control</a></h2>
-<p>Its twin of a chip is a port of <a href="https://github.com/tergite/tergite-twin">tergite-twin</a>.</p>
+<p>Its digital twin is a port of <a href="https://github.com/tergite/tergite-twin">tergite-twin</a>.</p>
 <h3 id="martin-ahindura-2"><a class="header" href="#martin-ahindura-2">Martin Ahindura</a></h3>
 <ul>
 <li>Architect of tergite-twin: its first simulator, of a single transmon and the Q1 sequencers, and the integrated twin</li>

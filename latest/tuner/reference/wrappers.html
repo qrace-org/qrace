@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-6d478a22.js";
+            window.path_to_searchindex_js = "../../searchindex-46336b6d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-dc0a4640.js"></script>
@@ -188,8 +188,10 @@ device state is a type of its own, read from its text, a dict or a file and refu
 is wrong, and no call takes text or JSON a caller assembles. What a node measured is numpy arrays in Python
 and slices in Go; what it found is a value and its standard error.</p>
 <h2 id="python"><a class="header" href="#python">Python</a></h2>
-<p><code>bindings/python</code> is the package <code>qrace-tuner</code>, imported as <code>qrace.tuner</code>, which needs Python 3.10, numpy and qrace-control’s own
-Python package, <code>qrace-control</code>, of the same version. uv builds both with maturin:</p>
+<pre><code class="language-shell">pip install "qrace[tuner]"
+</code></pre>
+<p>The package is imported as <code>qrace.tuner</code>. It needs Python 3.10 or later, and brings numpy and the package of qrace-control.
+In a checkout, uv builds both:</p>
 <pre><code class="language-shell">cd bindings/python
 uv run pytest
 uv run examples/tune_qubit.py
@@ -230,12 +232,15 @@ with (
 </code></pre>
 <p>A coupler is tuned as a qubit is, with the SPI rack’s configuration and port: the twin’s rack is
 <code>twin.rack_addresses["spi"]</code>.</p>
-<pre><code class="language-python">session = Session.open(
+<pre><code class="language-python">from qrace.tuner import SpiConfig
+
+session = Session.open(
     qubits=["q06", "q07"],
     couplers=["q06_q07"],
     spi_config=SpiConfig.from_file(chip / "spi_config.toml"),
     spi_port=twin.rack_addresses["spi"],
     device_config=DeviceConfig.from_file(chip / "device_config.toml"),
+    node_config=NodeConfig.from_file(chip / "node_config.toml"),
     hardware_config=HardwareConfig.from_file(chip / "hardware.json"),
     clusters={"cluster0": twin.cluster_address},
 )
@@ -257,7 +262,7 @@ says.</p>
 <tr><td><code>Session.tune(target, on_progress=None)</code></td><td>Runs <code>target</code> and the nodes before it: each node’s <code>NodeRun</code>, by name, in the order they ran.</td></tr>
 <tr><td><code>Session.run_node(node)</code></td><td>Runs one node for every element: its <code>NodeRun</code>.</td></tr>
 <tr><td><code>Session.run_nodes(nodes, on_progress=None)</code></td><td>Runs <code>nodes</code> in that order, for every element, whatever they depend on; one that fails a node is not run for the nodes after it: each node’s <code>NodeRun</code>, in a list, as a node may be named twice.</td></tr>
-<tr><td><code>Session.stop()</code></td><td>Ends a tune before its next node; from any thread, or from <code>on_progress</code>.</td></tr>
+<tr><td><code>Session.stop()</code></td><td>Ends a tune before its next node, and a coupler’s node before its next current; from any thread, or from <code>on_progress</code>.</td></tr>
 <tr><td><code>Session.device_state</code>, <code>Session.device_file</code></td><td>The device state, a <code>DeviceState</code> a later session may <code>start</code> from, and the device file.</td></tr>
 <tr><td><code>Session.close()</code></td><td>Closes it once a call in hand returns; so does the end of a <code>with</code> block.</td></tr>
 <tr><td><code>NodeRun</code></td><td><code>node</code>, <code>dataset</code>, <code>fits</code> of each calibrated element, by name, and <code>failures</code>, a <code>TunerError</code> for each other one.</td></tr>
@@ -343,7 +348,7 @@ fmt.Println(state.Statuses()["q06"]["rabi_oscillations"] == tuner.Calibrated)
 <tr><td><code>(*Session).Tune(target, onProgress)</code></td><td>Runs <code>target</code> and the nodes before it: each node’s <code>*Run</code>, in the order they ran. On failure, those that ended before it.</td></tr>
 <tr><td><code>(*Session).RunNode(node)</code></td><td>Runs one node for every element.</td></tr>
 <tr><td><code>(*Session).RunNodes(nodes, onProgress)</code></td><td>Runs <code>nodes</code> in that order, for every element, whatever they depend on; one that fails a node is not run for the nodes after it. Returns as <code>Tune</code>.</td></tr>
-<tr><td><code>(*Session).Stop()</code></td><td>Ends a tune before its next node; from any goroutine, or from <code>onProgress</code>.</td></tr>
+<tr><td><code>(*Session).Stop()</code></td><td>Ends a tune before its next node, and a coupler’s node before its next current; from any goroutine, or from <code>onProgress</code>.</td></tr>
 <tr><td><code>(*Session).DeviceState()</code>, <code>DeviceFile()</code></td><td>The device state, which a later session’s <code>Config.Start</code> takes, and the device file.</td></tr>
 <tr><td><code>(*Session).Close()</code></td><td>Closes it, once a call in hand returns.</td></tr>
 <tr><td><code>Run</code></td><td><code>Node</code>, <code>Dataset</code>, <code>Fits</code> of each calibrated element, and <code>Failures</code>, an <code>*Error</code> for each other one.</td></tr>

@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-6d478a22.js";
+            window.path_to_searchindex_js = "../../searchindex-46336b6d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-dc0a4640.js"></script>
@@ -218,7 +218,9 @@ s21 = np.load("dataset/q0.npy")  # from a folder
 <p>In Rust:</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>use qrace_control::dataset;
+</span>use std::path::Path;
+
+use qrace_control::dataset;
 
 let recorded = dataset::read_npz(Path::new("dataset.npz"))?;
 dataset::write(&amp;recorded, Path::new("folder"))?;

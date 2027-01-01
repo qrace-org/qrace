@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-6d478a22.js";
+            window.path_to_searchindex_js = "../../searchindex-46336b6d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-dc0a4640.js"></script>
@@ -222,32 +222,12 @@ let schedule = Schedule::from_json(&amp;schedule_text)?;
 let device = QuantumDevice::from_json_or_yaml(&amp;device_text)?;
 let timed = compile_to_device(&amp;schedule, &amp;device)?;
 <span class="boring">}</span></code></pre>
-<p>The same call is <code>qrace.control.compile_to_device</code> in <a href="python.html">Python</a>, <code>schedule.CompileToDevice</code>
-in <a href="go.html">Go</a> and <code>qrace_control_compile_to_device</code> in the <a href="c-abi.html">C ABI</a>. <code>examples/run_schedule</code> in
+<p>Every language has the same call, such as <code>qrace.control.compile_to_device</code> in <a href="python.html">Python</a>,
+<code>schedule.CompileToDevice</code> in <a href="go.html">Go</a> and <code>qrace_control_compile_to_device</code> in the <a href="c-abi.html">C ABI</a>. <code>examples/run_schedule</code> in
 each language compiles a schedule of gates and runs it on a cluster when given a device configuration.</p>
 <p>A schedule or a device configuration that cannot be used fails with <code>InvalidInput</code>, and one that needs
 what is not implemented with <code>Unsupported</code>. The message names the gate, the qubit and the value. No
 number of the timed schedule is infinite: a value too large to compute with is refused.</p>
-<h2 id="acquisitions-of-a-program"><a class="header" href="#acquisitions-of-a-program">Acquisitions of a program</a></h2>
-<p>A schedule converted for a device whose <a href="device-configuration.html#program-rules"><code>program_rules</code></a>
-number the acquisitions has <code>acquisitions</code>: for each, its <code>label</code> and the <code>bit</code> of the program it is
-for, or null. It says nothing to the compiler.</p>
-<h2 id="calibrations-of-a-program"><a class="header" href="#calibrations-of-a-program">Calibrations of a program</a></h2>
-<p>A schedule converted for a device with <code>program_rules</code> also has <code>calibration_blocks</code>: for each
-<code>cal</code>, and each use of a <code>defcal</code>, in the order of the program, the <code>gate</code> and <code>qubits</code> of the
-<code>defcal</code> and the <code>duration</code> its longest frame takes. Each frame plays, waits (<code>delay</code>) and
-captures one thing after the other, and a <code>barrier</code> makes the frames it names, or all, meet. The
-times are as the program writes them, before any grid, and a change of phase or frequency takes
-none. A loop that the instrument runs has its calibrations once; under numbered acquisitions every
-loop is written out, and has them pass by pass. In Python, <code>Schedule.calibration_blocks</code>.</p>
-<h2 id="bits-of-a-program-that-are-assigned"><a class="header" href="#bits-of-a-program-that-are-assigned">Bits of a program that are assigned</a></h2>
-<p>A converted schedule also says which bits the program gives a value other than by measuring into
-them, as its operations and acquisitions do not: <code>assigned_bits</code>, those assigned to (<code>c = 1;</code>,
-<code>c ^= 1;</code>, <code>c = d;</code>, and what a subroutine returns that it did not measure), and
-<code>initialized_bits</code>, those declared with such a value (<code>bit c = 1;</code>). Each is a bit’s label, <code>c</code>
-or <code>c[1]</code>, with aliases resolved, listed once, in the order first given. A statement that is not
-converted, as one after <code>end</code> or in a branch a constant leaves out, gives none. In Python,
-<code>Schedule.assigned_bits</code> and <code>Schedule.initialized_bits</code>.</p>
 <h2 id="placing-an-operation"><a class="header" href="#placing-an-operation">Placing an operation</a></h2>
 <p>An operation starts when the one added before it ends, and the first one at the start of the schedule.
 These fields, on any operation, place it elsewhere:</p>
@@ -555,6 +535,28 @@ operations then end with it.</li>
 <li>What a gate is made of, such as the pulse and the acquisition of a <code>Measure</code>, is placed as it
 always is.</li>
 </ul>
+<h2 id="what-a-converted-program-adds"><a class="header" href="#what-a-converted-program-adds">What a converted program adds</a></h2>
+<p>A schedule that is converted from an OpenQASM program also says what came from where in it. The compiler does not need it.</p>
+<h3 id="acquisitions-of-a-program"><a class="header" href="#acquisitions-of-a-program">Acquisitions of a program</a></h3>
+<p>A schedule converted for a device whose <a href="device-configuration.html#program-rules"><code>program_rules</code></a>
+number the acquisitions has <code>acquisitions</code>: for each, its <code>label</code> and the <code>bit</code> of the program it is
+for, or null.</p>
+<h3 id="calibrations-of-a-program"><a class="header" href="#calibrations-of-a-program">Calibrations of a program</a></h3>
+<p>A schedule converted for a device with <code>program_rules</code> also has <code>calibration_blocks</code>: for each
+<code>cal</code>, and each use of a <code>defcal</code>, in the order of the program, the <code>gate</code> and <code>qubits</code> of the
+<code>defcal</code> and the <code>duration</code> its longest frame takes. Each frame plays, waits (<code>delay</code>) and
+captures one thing after the other, and a <code>barrier</code> makes the frames it names, or all, meet. The
+times are as the program writes them, before any grid, and a change of phase or frequency takes
+none. A loop that the instrument runs has its calibrations once; under numbered acquisitions every
+loop is written out, and has them pass by pass. In Python, <code>Schedule.calibration_blocks</code>.</p>
+<h3 id="bits-of-a-program-that-are-assigned"><a class="header" href="#bits-of-a-program-that-are-assigned">Bits of a program that are assigned</a></h3>
+<p>A converted schedule also says which bits the program gives a value other than by measuring into
+them, as its operations and acquisitions do not: <code>assigned_bits</code>, those assigned to (<code>c = 1;</code>,
+<code>c ^= 1;</code>, <code>c = d;</code>, and what a subroutine returns that it did not measure), and
+<code>initialized_bits</code>, those declared with such a value (<code>bit c = 1;</code>). Each is a bit’s label, <code>c</code>
+or <code>c[1]</code>, with aliases resolved, listed once, in the order first given. A statement that is not
+converted, as one after <code>end</code> or in a branch a constant leaves out, gives none. In Python,
+<code>Schedule.assigned_bits</code> and <code>Schedule.initialized_bits</code>.</p>
 <h2 id="differences-from-qblox-scheduler"><a class="header" href="#differences-from-qblox-scheduler">Differences from qblox-scheduler</a></h2>
 <p>Timed schedules equal those of <code>qblox-scheduler</code> 1.1.1 to the last bit, except that:</p>
 <ul>

@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-6d478a22.js";
+            window.path_to_searchindex_js = "../searchindex-46336b6d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-dc0a4640.js"></script>
@@ -188,8 +188,7 @@
 <li><strong>In steps that work.</strong> What a step of <a href="../roadmap.html">the roadmap</a> adds runs end to end and is shown working before the
 next one starts.</li>
 <li><strong>A step is reviewed before the next.</strong> Its automated tests pass, then someone who did not write it
-follows an acceptance script that uses it as a user would, and what they find is fixed. The scripts are
-working notes, kept out of the repository. <code>main</code> is then pushed to GitLab.</li>
+uses it as a user would, and what they find is fixed.</li>
 <li><strong>Commit often.</strong> Each logical change is committed as soon as it works, with its changelog entry.</li>
 <li><strong>Document as you go.</strong> A change and the documentation it affects go in the same commit.</li>
 </ul>
@@ -199,7 +198,7 @@ working notes, kept out of the repository. <code>main</code> is then pushed to G
 cargo clippy --all-targets -- -D warnings
 cargo test
 </code></pre>
-<p>The wrappers have their own, which need the release build of the library and the emulator:</p>
+<p>The wrappers have their own, which need the release build of the library and the twin:</p>
 <pre><code class="language-shell">cargo build --release -p qrace-control-ffi -p qrace-twin-ffi -p qrace-twin
 (cd bindings/python &amp;&amp; uv run pytest)
 bindings/go/scripts/check.sh
@@ -208,8 +207,8 @@ bindings/go/scripts/check.sh
 <code>CONTRIBUTING.md</code> at the root says. Each has one script for all its tests:</p>
 <pre><code class="language-shell">../tools/toolchains/image.sh run cpp bindings/cpp/scripts/check.sh
 </code></pre>
-<p>What qrace-control sends to an instrument is guarded by a snapshot: each circuit of tergite-backend’s corpus
-(<code>tests/reference/backend_corpus</code>) compiles to the instructions it compiled to before, or is refused with
+<p>What qrace-control sends to an instrument is guarded by a snapshot: each circuit of the corpus in
+<code>tests/reference/backend_corpus</code>, which is from tergite-backend, compiles to the instructions it compiled to before, or is refused with
 the same error, and <code>cargo test</code> fails when one does not. A change meant to change what is sent writes the
 snapshot again, and says what changed in the changelog:</p>
 <pre><code class="language-shell">QRACE_CONTROL_UPDATE_SNAPSHOTS=1 cargo test -p qrace-control --test snapshots
@@ -221,7 +220,7 @@ the baseline was recorded on (an Apple M1 Pro), or record one of your own first 
 <code>QRACE_CONTROL_PERF_BASELINE</code> names, with <code>QRACE_CONTROL_PERF_RECORD=1</code>:</p>
 <pre><code class="language-shell">cargo test --release -p qrace-control --test performance -- --ignored --nocapture
 </code></pre>
-<p>The twin’s benchmarks measure more of it; run one before and after a change to the emulator or the twin,
+<p>The twin’s benchmarks measure more of it; run one before and after a change to the twin,
 with the name of one measurement to run only that one:</p>
 <pre><code class="language-shell">cargo bench -p qrace-twin -- 'CZ chevron'
 </code></pre>
@@ -306,7 +305,7 @@ program, or the chip, wiring or configurations beside them, write the fixture ag
 <code>qasm</code> and <code>schedule</code> are the pipeline’s stages that know no instrument, <code>qblox</code> and <code>spirack</code> are an instrument
 each, its compilation and its transport, and <code>gates</code>, <code>dataset</code>, <code>error</code> and <code>timeouts</code> are what those use.
 <code>crates/interface/c</code> is its C ABI, with the wrappers for other languages in <code>bindings/</code>. <code>crates/twin</code> is the
-twin: emulated instruments, a chip behind them, its C ABI. <code>crates/tools</code> holds what is run while developing
+twin: clusters, SPI racks, wiring and chip, and its C ABI. <code>crates/tools</code> holds what is run while developing
 and is in no library: the wrapper generator.</li>
 <li><strong>A crate is what others name, or a file of its own.</strong> A part that nobody outside uses is a folder: crates.io
 takes no crate that needs one that is not published.</li>
@@ -330,15 +329,15 @@ design and the reference are in <code>docs/src/</code>; the Python references an
 <tr><td>A statement of OpenQASM or OpenPulse</td><td><code>crates/interface/rust/src/qasm/</code>, then its conversion in <code>crates/interface/rust/src/schedule/convert/</code></td></tr>
 <tr><td>A gate or a timing rule</td><td><code>crates/interface/rust/src/schedule/</code></td></tr>
 <tr><td>A Qblox instruction or setting</td><td><code>crates/interface/rust/src/qblox/compile/</code>; a command sent to the cluster in <code>run.rs</code> beside it</td></tr>
-<tr><td>A function of the C ABI</td><td><code>crates/interface/c</code>, then its header, its <code>abi.json</code> and the Go and Python wrappers</td></tr>
+<tr><td>A function of the C ABI</td><td><code>crates/interface/c</code>, then its header, its <code>abi.json</code> and the generated layers (<a href="#checks">Checks</a>), and the wrapper of each language in <code>bindings/</code>. Python binds the Rust API instead, in <code>bindings/python/src</code></td></tr>
 <tr><td>What the wrapper generator infers or writes</td><td><code>crates/tools/bindgen</code>, then <a href="../control/reference/bindgen.html">its reference</a></td></tr>
-<tr><td>A behaviour of an emulated instrument</td><td><code>crates/twin/twin/src/emulator/</code></td></tr>
+<tr><td>A behaviour of an instrument of the twin</td><td><code>crates/twin/twin/src/emulator/</code></td></tr>
 <tr><td>A behaviour of the chip</td><td><code>crates/twin/twin</code></td></tr>
 </tbody>
 </table>
 </div>
 <h3 id="code-structure"><a class="header" href="#code-structure">Code structure</a></h3>
-<p>The conventions are tergite-tuner’s, so the two read alike. Code reads like an article: the overview first, the
+<p>The conventions are those of <code>qrace-tuner</code>, so the two read alike. Code reads like an article: the overview first, the
 detail below it.</p>
 <ol>
 <li><strong>A function is a composition of functions.</strong> A public function’s body is a short sequence of calls, each to a

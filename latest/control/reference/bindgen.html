@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-6d478a22.js";
+            window.path_to_searchindex_js = "../../searchindex-46336b6d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-dc0a4640.js"></script>
@@ -681,7 +681,7 @@ defer schedule.Close()
 <p>qrace-control has no layer of Go checked in, as <a href="go.html">its wrapper</a> is written by hand over the C header.</p>
 <h3 id="what-a-layer-does-not-do-yet"><a class="header" href="#what-a-layer-does-not-do-yet">What a layer does not do yet</a></h3>
 <p>Go takes a parameter of an enum only where the C header declares it as <code>enum Name</code>, as cbindgen does, and not by the
-name of a <code>typedef</code>, as those of <code>QraceControlFormat</code> are: the layer of qrace-control itself does not compile.</p>
+name of a <code>typedef</code>, as those of <code>QraceControlFormat</code> are. So it cannot write a layer of Go for qrace-control.</p>
 <p>A parameter that is an enum’s value passed as a <code>uint32_t</code>, as the strategy of <code>qrace_control_operation_loop</code>,
 stays a number: the source does not say which enum it is. <code>abi.json</code> can say a handle among
 several results, which no ABI has, and which is refused when Dart is written.</p>

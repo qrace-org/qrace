@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-6d478a22.js";
+            window.path_to_searchindex_js = "../searchindex-46336b6d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-dc0a4640.js"></script>
@@ -239,9 +239,8 @@ it into what a controller plays. qrace knows no instrument.</p>
 <path class="line" d="M460 148 L500 148 L500 248 L540 248" />
 <path class="tip" d="M540 248 L531 252.5 L531 243.5Z" />
 </svg>
-<p>What is left to build is in <a href="../roadmap.html">the roadmap</a>.</p>
 <h2 id="scope"><a class="header" href="#scope">Scope</a></h2>
-<p>The first version covers:</p>
+<p>It covers:</p>
 <ul>
 <li><strong>Building a circuit</strong>: registers, the gates of OpenQASM’s <code>stdgates.inc</code>, <code>measure</code>, <code>reset</code>, <code>barrier</code> and
 <code>delay</code>, parameters, and circuits made from circuits.</li>
@@ -267,7 +266,7 @@ chip.</li>
 <pre><code> your language ──► qrace: build, draw, simulate, fit to a device
                        │  a job: OpenQASM 3 text
                        ▼
-                   a cloud and its runner, qrace-runner, which has
+                   a cloud and its runner, or a runner alone, which has
                    qrace-control: compile, run on a cluster or its twin ──► bits ──► qrace: counts, drawings
 </code></pre>
 <p>A program on the computer that has the instruments can also <a href="running-on-hardware.html">give qrace-control the circuit</a>
@@ -373,8 +372,8 @@ is the same, and only the memory differs.</li>
 <li><strong>Random numbers come from a seed</strong> the caller gives, so a test counts the same each time.</li>
 <li><strong>A circuit that measures only at its end is played once</strong>, and every shot is drawn from the state it leaves.</li>
 </ul>
-<p>qrace-control has a twin, and it is no replacement for this: it simulates pulses on a chip of transmons behind
-emulated instruments, and needs a chip, a wiring, a device configuration and a hardware configuration. A circuit
+<p>qrace-control has a twin, and it is no replacement for this: it simulates the instruments and the pulses
+on a chip of transmons, and needs a chip, a wiring, a device configuration and a hardware configuration. A circuit
 is run on it to see what a device would give, and on qrace’s simulator to see what the circuit is.</p>
 <h2 id="crates"><a class="header" href="#crates">Crates</a></h2>
 <p>One Cargo workspace. The folders of <code>crates/</code> say what each crate is for, and a crate is added when
@@ -387,7 +386,7 @@ something needs it:</p>
 <tbody>
 <tr><td><code>interface/rust</code></td><td><code>qrace</code></td><td>The library, and its public Rust API</td></tr>
 <tr><td><code>interface/c</code></td><td><code>qrace-ffi</code></td><td>The C ABI and its generated header</td></tr>
-<tr><td><code>interface/cli</code></td><td><code>qrace-sdk-cli</code></td><td>The <code>qrace</code> command: draw, run, fit and format a program, and start the other components</td></tr>
+<tr><td><code>interface/cli</code></td><td><code>qrace-sdk-cli</code></td><td>The <code>qrace</code> command: draw, run, fit and format a program</td></tr>
 <tr><td><code>remote/stand-in</code></td><td><code>qrace-sdk-stand-in</code></td><td>A stand-in for a server and its backend, for the tests of every language</td></tr>
 </tbody>
 </table>
@@ -459,7 +458,7 @@ handlers, or keep global state. Only the <code>qrace</code> command prints.</li>
 <ul>
 <li><strong>A program written is a program read</strong>: what a circuit writes parses back to the same tree.</li>
 <li><strong>The simulator is checked two ways</strong>: against matrices worked out apart from it for every gate, and against
-Qiskit Aer on fixtures. Python is needed to write the fixtures only.</li>
+Qiskit’s <code>quantum_info</code> on fixtures. Python is needed to write the fixtures only.</li>
 <li><strong>What is written is what qrace-control converts</strong>: its gates give the same unitary, up to a global phase.</li>
 <li><strong>Drawings are compared with text kept in the repository.</strong></li>
 <li><strong>Jobs are sent to a stand-in</strong> for the server and its backend, over HTTP on the computer of the tests. Its private
@@ -472,14 +471,6 @@ key, <code>crates/remote/stand-in/client_key.pem</code>, was made for the tests 
 <li><strong>ureq</strong> (MIT or Apache-2.0) and <strong>rustls</strong> (Apache-2.0, ISC or MIT): HTTP and its encryption. Both are Rust, so a
 package needs no OpenSSL. <strong>AWS-LC</strong> (Apache-2.0 or ISC, and others), which rustls encrypts with, also signs.</li>
 <li><strong>Qiskit</strong> (Apache-2.0): its names and the look of its drawings. No code is derived from it.</li>
-</ul>
-<h2 id="risks"><a class="header" href="#risks">Risks</a></h2>
-<ul>
-<li><strong>Size</strong>: Qiskit is the work of many people over many years. Its most used parts come first.</li>
-<li><strong>Two evaluators</strong>: qrace-control converts a program to a schedule, and qrace evaluates it to instructions.
-They can come to differ on what a program means. Tests run both on the same programs.</li>
-<li><strong>Speed</strong>: a simulator written to be read is slower than one written to be fast. Its inner loops are the one
-place where speed comes first.</li>
 </ul>
 
                     </main>

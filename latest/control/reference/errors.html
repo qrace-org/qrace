@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-6d478a22.js";
+            window.path_to_searchindex_js = "../../searchindex-46336b6d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-dc0a4640.js"></script>
@@ -190,6 +190,8 @@ so that the message need not be read.</p>
 <code>ControlError.reason</code> is the message without the kind and the place.</li>
 <li>Go: <code>Error.Detail</code>, a <code>*control.Detail</code> with a <code>Kind</code>, or nil.</li>
 <li>C: <code>qrace_control_last_error_detail()</code>, a JSON object with its <code>kind</code> and fields, or null.</li>
+<li>C++ <code>detail()</code>, C# <code>Detail</code>, Java <code>getDetail()</code>, and <code>detail</code> in Dart, R, Ruby and Swift: that JSON as text, or nothing.</li>
+<li>JavaScript: <code>detail</code>, that object, or null.</li>
 </ul>
 <p>Not every refusal has one. Messages are not an interface; details are.</p>
 <div class="table-wrapper">

@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-6d478a22.js";
+            window.path_to_searchindex_js = "../../searchindex-46336b6d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-dc0a4640.js"></script>
@@ -220,10 +220,10 @@ has, or on macOS (arm64).</p>
 <p><code>go get</code> fetches it, with <a href="../../control/reference/go.html">control</a> and
 <a href="../../tuner/reference/wrappers.html#go">tuner</a>, which are packages of the same module:</p>
 <pre><code class="language-bash">go mod init program
-go get github.com/qrace-org/qrace-go@v0.2701.0-rc.6
+go get github.com/qrace-org/qrace-go@v0.2701.0
 </code></pre>
 <p>Go writes qrace’s versions in its own way: <code>v0</code>, then two digits for the year and two for the release in it, then the
-fix. So qrace 2027.1.0-rc.6 is <code>v0.2701.0-rc.6</code> there.</p>
+fix. So qrace 2027.1.0 is <code>v0.2701.0</code> there.</p>
 <p>A package of this component alone can be made from the repository, for the system it is made on, with Rust:</p>
 <pre><code class="language-shell">bindings/go/scripts/build-library.sh
 bindings/go/scripts/build-package.sh
@@ -603,7 +603,7 @@ func makeSearch(marked string) (*qrace.QuantumCircuit, error) {
 <tr><td><code>QFT(numQubits)</code>, <code>PhaseEstimation(numEvaluationQubits, unitary)</code></td><td></td></tr>
 <tr><td><code>GroverOracle(markedStates)</code>, <code>GroverOperator(oracle, statePreparation)</code></td><td>The values are texts, as keys of counts. The search starts from every value alike if <code>statePreparation</code> is <code>nil</code></td></tr>
 <tr><td><code>OptimalNumIterations(numSolutions, numQubits)</code></td><td>An <code>int</code></td></tr>
-<tr><td><code>RealAmplitudes(numQubits, entanglement, reps)</code>, <code>EfficientSU2(numQubits, entanglement, reps)</code></td><td><code>EntanglementReverseLinear</code>, <code>EntanglementLinear</code>, <code>EntanglementCircular</code> or <code>EntanglementFull</code>. Qiskit has the first and 3 <code>reps</code> where none are given</td></tr>
+<tr><td><code>RealAmplitudes(numQubits, entanglement, reps)</code>, <code>EfficientSU2(numQubits, entanglement, reps)</code></td><td><code>EntanglementReverseLinear</code>, <code>EntanglementLinear</code>, <code>EntanglementCircular</code> or <code>EntanglementFull</code>. Both are to be given: Qiskit’s defaults are the first, and 3 <code>reps</code></td></tr>
 <tr><td><code>QAOAAnsatz(costOperator, reps)</code></td><td>The cost is a <code>*SparsePauliOp</code></td></tr>
 <tr><td><code>Adder(numStateQubits)</code>, <code>Multiplier(numStateQubits)</code></td><td></td></tr>
 <tr><td><code>PrepareState(amplitudes)</code></td><td>A <code>[]complex128</code>, such as what <code>state.Amplitudes()</code> gives</td></tr>

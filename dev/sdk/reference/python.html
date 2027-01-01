@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-6d478a22.js";
+            window.path_to_searchindex_js = "../../searchindex-46336b6d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-dc0a4640.js"></script>
@@ -420,7 +420,7 @@ print(job.result().get_counts())
 <tr><td><code>backend.booking_rules()</code></td><td>A <code>BookingRules</code>, with lengths in seconds: <a href="provider.html#bookings">what a booking may be</a></td></tr>
 <tr><td><code>backend.bookings()</code>, <code>backend.my_bookings()</code></td><td>The bookings that have not ended, or your own, each a <code>Booking</code></td></tr>
 <tr><td><code>backend.create_booking(starts_at, ends_at)</code>, <code>backend.change_booking(booking_id, starts_at, ends_at)</code>, <code>backend.cancel_booking(booking_id)</code></td><td>Books the backend and gives the booking’s id, moves the booking, or cancels it. The times are <code>datetime</code>s</td></tr>
-<tr><td><code>job.job_id</code>, <code>job.status()</code></td><td>Its id, and how far it is: a <code>JobStatus</code></td></tr>
+<tr><td><code>job.job_id</code>, <code>job.status()</code></td><td>Its id, and how far it is: a <code>JobStatus</code>, of which <code>status.is_final</code> says whether the job has ended</td></tr>
 <tr><td><code>job.wait(timeout=None)</code></td><td>The <code>JobStatus</code> once it has ended, or <code>timeout</code> seconds are over</td></tr>
 <tr><td><code>job.result()</code></td><td>Waits for its end, and gives a <code>JobResult</code></td></tr>
 <tr><td><code>job.data()</code>, <code>job.save_data(path)</code></td><td>Waits for its end, and gives <a href="provider.html#the-data-of-a-job">all that it measured</a> as <code>JobData</code>, or saves it</td></tr>

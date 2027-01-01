@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-6d478a22.js";
+            window.path_to_searchindex_js = "../../searchindex-46336b6d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-dc0a4640.js"></script>
@@ -210,7 +210,7 @@ fn main() -&gt; qrace_control::Result&lt;()&gt; {
 }</code></pre>
 <p><code>examples/run_schedule.rs</code> in the <code>qrace-control</code> crate does this from two files, against the
 emulator or a cluster:</p>
-<pre><code class="language-sh">cargo run -p qrace-twin --bin qrace-control-emulator -- qblox --module 2=qcm-rf --module 4=qrm-rf
+<pre><code class="language-sh">cargo run -p qrace-twin --bin qrace-instruments-emulator -- qblox --module 2=qcm-rf --module 4=qrm-rf
 cargo run --example run_schedule -- 127.0.0.1:5025 \
     crates/interface/rust/examples/data/schedule.json crates/interface/rust/examples/data/hardware_config.json
 </code></pre>
@@ -780,7 +780,7 @@ counted none.</p>
 by <code>compute_outputs</code>: see <a href="openqasm.html#outputs">Outputs</a>.</p>
 <h3 id="the-bits-of-a-register"><a class="header" href="#the-bits-of-a-register">The bits of a register</a></h3>
 <p><code>join_bits(&amp;results, "c")</code> joins the bits of a register of an
-<a href="openqasm.html#bits">OpenQASM program</a> into one number for each repetition: bit <code>k</code> of the number
+<a href="openqasm.html#measured-bits">OpenQASM program</a> into one number for each repetition: bit <code>k</code> of the number
 is what <code>c[k]</code> was measured as, so <code>c[0]</code> is the lowest bit.</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
@@ -796,11 +796,11 @@ has what it was last measured as.</li>
 <li>A bit that is declared alone, <code>bit c;</code>, is a register of one bit.</li>
 <li>A register has at most 64 bits that are joined.</li>
 <li>It is <code>InvalidInput</code> if the results have no bit of the register, if a bit is not 0 or 1 in
-every repetition (the emulator measures nothing, so its bits are NaN), or if a result of that
+every repetition (a cluster that measured nothing gives NaN), or if a result of that
 name is not a bit: it is averaged, or measured with another protocol.</li>
 </ul>
-<p>It is <code>qrace_control_qblox_join_bits(results, count, register, &amp;numbers)</code> in C, <code>qrace.control.qblox.join_bits</code> in
-Python and <code>qblox.JoinBits</code> in Go. All take what <code>get_results</code> returned.</p>
+<p>Every language has it, such as <code>qrace.control.qblox.join_bits</code> in Python, <code>qblox.JoinBits</code> in Go and
+<code>qrace_control_qblox_join_bits(results, count, register, &amp;numbers)</code> in C. All take what <code>get_results</code> returned.</p>
 <h2 id="limits"><a class="header" href="#limits">Limits</a></h2>
 <p>The compiler refuses what a cluster cannot do, with <code>InvalidInput</code>:</p>
 <ul>

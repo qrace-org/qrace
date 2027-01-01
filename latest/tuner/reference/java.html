@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-6d478a22.js";
+            window.path_to_searchindex_js = "../../searchindex-46336b6d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-dc0a4640.js"></script>
@@ -233,7 +233,7 @@ scripts/build-library.sh   # for the system this runs on
 }
 
 dependencies {
-    implementation("io.github.qrace-org:qrace-tuner:2027.1.0-rc.6")
+    implementation("io.github.qrace-org:qrace-tuner:2027.1.0")
 }
 </code></pre>
 <p>Run a program with <code>--enable-native-access=ALL-UNNAMED</code>, or with <code>qrace.tuner</code> in its place where the package is a
@@ -292,7 +292,8 @@ and <code>variables</code> by name. A variable is a <code>ComplexVariable</code>
 Java has no parser of its own.</p>
 <h2 id="without-an-instrument"><a class="header" href="#without-an-instrument">Without an instrument</a></h2>
 <p><code>Recordings.readDataset(folder)</code> reads a dataset that a session with an output recorded, and
-<code>Recordings.analyse(node, folder, element)</code> finds in it what the node would:</p>
+<code>Recordings.analyse(node, folder, element)</code> finds in it what the node would. This reads one of the repository, run from
+<code>qrace-tuner/crates/tuner/tests/chips/two_transmons</code>:</p>
 <pre><code class="language-java">import java.nio.file.Path;
 import qrace.tuner.Recordings;
 

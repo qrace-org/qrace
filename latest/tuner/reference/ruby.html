@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-6d478a22.js";
+            window.path_to_searchindex_js = "../../searchindex-46336b6d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-dc0a4640.js"></script>
@@ -248,7 +248,7 @@ another thread, but for <code>stop</code>. An interrupt, as Ctrl-C, takes effect
 <tr><td><code>tune(target) { |progress| ... }</code></td><td>Runs a node and those it depends on, for each element that is not calibrated for them yet. Gives a <code>NodeRun</code> for each that ran, in order.</td></tr>
 <tr><td><code>run_nodes(nodes) { |progress| ... }</code></td><td>Runs nodes in the order given, whatever they depend on.</td></tr>
 <tr><td><code>run_node(node)</code></td><td>Runs one node, calibrated or not, and gives its <code>NodeRun</code>.</td></tr>
-<tr><td><code>stop</code></td><td>Asks a tune to stop before its next node. Any thread may call it, and the block of <code>tune</code>. The tune then raises an <code>Error</code> of the kind <code>:stopped</code>.</td></tr>
+<tr><td><code>stop</code></td><td>Asks a tune to stop before its next node, and a coupler’s node before its next current. Any thread may call it, and the block of <code>tune</code>. The tune then raises an <code>Error</code> of the kind <code>:stopped</code>.</td></tr>
 <tr><td><code>device_state</code></td><td>Gives what was found so far, to save with <code>to_json</code> or start a later session from. <code>to_calibration_seed</code> writes it as the seed file that qrace-runner starts from.</td></tr>
 <tr><td><code>device_file</code></td><td>Gives the calibrated gates as OpenPulse, for a program of qrace-control to include as <code>device.inc</code>.</td></tr>
 </tbody>
@@ -264,7 +264,8 @@ and <code>variables</code> by name. The <code>values</code> of a <code>Variable<
 fastest; <code>shape</code> is the length of each axis.</p>
 <h2 id="without-an-instrument"><a class="header" href="#without-an-instrument">Without an instrument</a></h2>
 <p><code>read_dataset(folder)</code> reads a dataset that a session with an <code>output</code> recorded, and <code>analyse(node, folder, element)</code>
-finds in it what the node would:</p>
+finds in it what the node would. This reads one of the repository, run from
+<code>qrace-tuner/crates/tuner/tests/chips/two_transmons</code>:</p>
 <pre><code class="language-ruby">require 'qrace/tuner'
 
 folder = '../../data/resonator_spectroscopy/20240904-151511-375'

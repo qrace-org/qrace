@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-6d478a22.js";
+            window.path_to_searchindex_js = "../../searchindex-46336b6d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-dc0a4640.js"></script>
@@ -198,7 +198,7 @@ rack.set_current(2, 0, 1.5e-3)?;                // module 2, dac 0, in amperes
 rack.set_voltage(4, 15, -0.25)?;                // module 4, dac 15, in volts
 println!("{} A", rack.get_current(2, 0)?);
 <span class="boring">}</span></code></pre>
-<p>The same calls are in <a href="python.html#set-an-spi-rack">Python</a>, <a href="go.html#set-an-spi-rack">Go</a> and the
+<p>Every language has the same calls: see its page, such as <a href="python.html#set-an-spi-rack">Python</a>, and the
 <a href="c-abi.html">C ABI</a>. <code>examples/set_spi_rack</code> in each language sets one DAC and reads it back.</p>
 <p>A rack is not part of a schedule or of a hardware configuration: a program sets it before it runs
 what it compiled for a cluster. <code>examples/run_two_qubits</code> in each language does both: it ramps the
@@ -355,12 +355,13 @@ code for it are written and then updated together.</li>
 <li><strong>Each call reads the DAC.</strong> Nothing is kept between calls but the ramps and the modules’ types.</li>
 </ul>
 <h2 id="the-emulator"><a class="header" href="#the-emulator">The emulator</a></h2>
-<p><code>qrace-control-emulator spirack</code> is a rack on a pseudo-terminal, which a program opens as a serial port.
-Only Unix has pseudo-terminals. With <code>--tcp-port</code> the rack is on a local TCP port, which a program
-opens as a <a href="#connecting">socket</a>; that is what it is on without the option on Windows.</p>
-<pre><code class="language-sh">cargo run -p qrace-twin --bin qrace-control-emulator -- spirack --module 2=s4g --module 4=d5a
+<p>An SPI rack of <a href="twin.html">the twin</a> can also run alone, without a cluster or a chip.
+<code>qrace-instruments-emulator spirack</code>, a command of the twin’s crate, is a rack on a pseudo-terminal, which a
+program opens as a serial port. Only Unix has pseudo-terminals. With <code>--tcp-port</code> the rack is on a local TCP
+port, which a program opens as a <a href="#connecting">socket</a>; that is what it is on without the option on Windows.</p>
+<pre><code class="language-sh">cargo run -p qrace-twin --bin qrace-instruments-emulator -- spirack --module 2=s4g --module 4=d5a
 # Emulated SPI rack on serial port /dev/ttys004
-cargo run -p qrace-twin --bin qrace-control-emulator -- spirack --tcp-port 5026
+cargo run -p qrace-twin --bin qrace-instruments-emulator -- spirack --tcp-port 5026
 # Emulated SPI rack on socket://127.0.0.1:5026
 </code></pre>
 <p><code>--tcp-port 0</code> takes a free port. On a socket too the rack takes one connection at a time: it

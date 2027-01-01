@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-6d478a22.js";
+            window.path_to_searchindex_js = "../searchindex-46336b6d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-dc0a4640.js"></script>
@@ -193,7 +193,7 @@ contact@quantum.chalmersnextlabs.se.</p>
 <tr><th>Folder</th><th>What is in it</th></tr>
 </thead>
 <tbody>
-<tr><td><code>qrace-control</code></td><td>The control library: compiles OpenQASM 3 and plays it on instruments. The twin, a simulated chip</td></tr>
+<tr><td><code>qrace-control</code></td><td>The control library: compiles OpenQASM 3 and plays it on instruments. The digital twin of the instruments, the wiring and the chip</td></tr>
 <tr><td><code>qrace-tuner</code></td><td>The tuner: calibrates qubits and couplers through the control library</td></tr>
 <tr><td><code>qrace-sdk</code></td><td>The SDK: builds, draws, simulates and sends circuits. Its Rust crate, <code>qrace</code>, has the other libraries too, each behind a feature</td></tr>
 <tr><td><code>docs</code></td><td>The documentation’s site, with a link to each component’s own pages</td></tr>
@@ -295,7 +295,7 @@ uv run --project tools tools/release/publish_to_repository.py qrace-swift-&lt;ve
 Look at it first: once a tag is pushed it can never be moved, as Go’s
 servers and the computers of Swift’s users keep what they were given.</p>
 <ul>
-<li><strong>Go’s tag</strong> of 2027.1.0-rc.6 is <code>v0.2701.0-rc.6</code>: from 2 on, Go wants the first number of a version in every import, and
+<li><strong>Go’s tag</strong> of 2027.1.0 is <code>v0.2701.0</code>: from 2 on, Go wants the first number of a version in every import, and
 with a year there they would all change each January.</li>
 <li><strong>Swift’s C libraries</strong> stay in the release, as <code>&lt;library&gt;-&lt;version&gt;.artifactbundle.zip</code>. The package names them with their
 checksums, which the script compares, so never replace them in a release.</li>

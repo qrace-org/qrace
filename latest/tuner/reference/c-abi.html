@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-6d478a22.js";
+            window.path_to_searchindex_js = "../../searchindex-46336b6d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-dc0a4640.js"></script>
@@ -192,13 +192,16 @@ run path, as on Linux.</p>
 #include "qrace_tuner.h"
 
 /* Opens a session for one qubit on one cluster. */
-static QraceTunerStatus open_session(const QraceTunerDeviceConfig *device, const QraceTunerHardwareConfig *hardware,
-                                   QraceTunerSession **session) {
+static QraceTunerStatus open_session(const QraceTunerDeviceConfig *device, const QraceTunerNodeConfig *nodes,
+                                   const QraceTunerHardwareConfig *hardware, QraceTunerSession **session) {
     const char *qubits[] = {"q06"};
     QraceTunerSessionConfig *config = NULL;
     QraceTunerStatus status = qrace_tuner_session_config_new(qubits, 1, device, hardware, &amp;config);
     if (status == QRACE_TUNER_OK) {
         status = qrace_tuner_session_config_add_cluster(config, "cluster0", "192.0.2.10");
+    }
+    if (status == QRACE_TUNER_OK) {
+        status = qrace_tuner_session_config_set_node_config(config, nodes);
     }
     if (status == QRACE_TUNER_OK) {
         status = qrace_tuner_open(config, session);
@@ -225,17 +228,21 @@ static QraceTunerStatus tune(const QraceTunerSession *session, const char *targe
     return status;
 }
 
+/* device_toml, node_toml and hardware_json are the texts of your three files. */
 int main(void) {
     QraceTunerDeviceConfig *device = NULL;
+    QraceTunerNodeConfig *nodes = NULL;
     QraceTunerHardwareConfig *hardware = NULL;
     if (qrace_tuner_device_config_read(device_toml, QRACE_CONTROL_FORMAT_TOML, &amp;device) != QRACE_TUNER_OK ||
+        qrace_tuner_node_config_read(node_toml, QRACE_CONTROL_FORMAT_TOML, &amp;nodes) != QRACE_TUNER_OK ||
         qrace_tuner_hardware_config_read(hardware_json, QRACE_CONTROL_FORMAT_JSON, &amp;hardware) != QRACE_TUNER_OK) {
         fprintf(stderr, "%s\n", qrace_tuner_last_error_message());
         return 1;
     }
     QraceTunerSession *session = NULL;
-    QraceTunerStatus status = open_session(device, hardware, &amp;session);
+    QraceTunerStatus status = open_session(device, nodes, hardware, &amp;session);
     qrace_tuner_device_config_free(device);
+    qrace_tuner_node_config_free(nodes);
     qrace_tuner_hardware_config_free(hardware);
     char *device_file = NULL;
     if (status != QRACE_TUNER_OK ||
@@ -361,7 +368,8 @@ node in hand has run. <code>qrace_tuner_tune_free(tune)</code> frees a tune. It 
 wait: the node in hand runs on after it, and the session’s next call waits for that node. A node whose start
 has been told is in hand, and runs.</p>
 <h3 id="runs-and-fits"><a class="header" href="#runs-and-fits">Runs and fits</a></h3>
-<p>A run, <code>QraceTunerRun</code>, is a node’s outcome for each element: <code>qrace_tuner_run_get_count</code> and
+<p>A run, <code>QraceTunerRun</code>, is a node’s outcome for each element. <code>qrace_tuner_run_get_node(run, &amp;node)</code> gives the name of
+the node. <code>qrace_tuner_run_get_count</code> and
 <code>qrace_tuner_run_get(run, index, &amp;outcome)</code> fill a <code>QraceTunerOutcome</code>. Its <code>status</code> is <code>QRACE_TUNER_OK</code>, or that of why
 the element is not calibrated, with its <code>message</code>. <code>qrace_tuner_run_get_fits(run, index, &amp;fits)</code> gives what the analysis
 of a calibrated element found, and <code>qrace_tuner_run_get_dataset(run, &amp;dataset)</code> what the node measured. A run is freed
@@ -380,9 +388,9 @@ order over its axes, the last varying fastest: <code>length</code> is the produc
 variable, of I and Q, has <code>real</code> and <code>imaginary</code>; a real one has <code>imaginary</code> null. The numbers are the
 library’s doubles, NaN and the infinities as they are. A dataset is freed with <code>qrace_tuner_dataset_free</code>.</p>
 <h3 id="the-twin"><a class="header" href="#the-twin">The twin</a></h3>
-<p>Built with the <code>twin</code> feature, the library starts qrace-control’s twin, a chip behind an emulated cluster and SPI
-racks, for a caller to tune with no instrument. The header declares its functions when <code>QRACE_TUNER_TWIN</code> is
-defined.</p>
+<p>Built with the <code>twin</code> feature, the library starts <a href="../../control/reference/twin.html">qrace-control’s twin</a>
+of the instruments, the wiring and the chip, for a caller to tune with no instrument. The header declares its
+functions when <code>QRACE_TUNER_TWIN</code> is defined.</p>
 <div class="table-wrapper">
 <table>
 <thead>

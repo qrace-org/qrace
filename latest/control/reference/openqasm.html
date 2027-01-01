@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-6d478a22.js";
+            window.path_to_searchindex_js = "../../searchindex-46336b6d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-dc0a4640.js"></script>
@@ -220,16 +220,17 @@ let compiled = compile(&amp;program, 1024, &amp;device, &amp;hardware)?;  // run
 </div>
 <p><code>compile_with</code> and <code>convert_to_schedule_with</code> also take the values of the program’s
 <a href="#inputs">inputs</a> and the <a href="#included-files">files it includes</a>.</p>
-<p>The same calls are in <a href="python.html">Python</a>, <a href="go.html">Go</a> and the <a href="c-abi.html">C ABI</a>.
-<code>examples/run_program</code> in each language compiles a program, runs it on a cluster and counts what each
+<p>Every language has the same calls: see its page, such as <a href="python.html">Python</a>, and the <a href="c-abi.html">C ABI</a>.
+<code>examples/run_program</code> in Rust, Python and Go compiles a program, runs it on a cluster and counts what each
 bit measured.</p>
 <p>An error found while a program is parsed or converted names its line and its column, both counted
 from 1. One found later, such as a qubit the device configuration does not have, names the qubit:</p>
 <pre><code class="language-text">invalid input: line 9, column 1: there is no gate named 'hh'
 </code></pre>
 <p>The line and the column are also fields of the error, for a program that shows them its own way:
-<code>position</code> in Rust, <code>line</code> and <code>column</code> in Python, <code>Line</code> and <code>Column</code> in Go, and
-<code>qrace_control_last_error_line()</code> and <code>qrace_control_last_error_column()</code> in C. A column counts characters, not bytes.
+<code>position</code> in Rust, <code>line</code> and <code>column</code> in Python, <code>Line</code> and <code>Column</code> in Go,
+<code>qrace_control_last_error_line()</code> and <code>qrace_control_last_error_column()</code> in C, and those that the page of each other
+language names. A column counts characters, not bytes.
 An error with no place in a program has none: <code>None</code> in Rust and Python, 0 in Go and C.</p>
 <p>A program that does not make sense is <code>InvalidInput</code>; one that has what is not converted yet is
 <code>Unsupported</code>.</p>
@@ -866,7 +867,7 @@ is not read.</li>
 <li>It is <code>InvalidInput</code> to include a file that is not given. One that is given and not included is
 not read.</li>
 </ul>
-<h2 id="bits-1"><a class="header" href="#bits-1">Bits</a></h2>
+<h2 id="measured-bits"><a class="header" href="#measured-bits">Measured bits</a></h2>
 <p>A measurement into a bit is a <code>Measure</code> with the protocol <code>ThresholdedIQIntegration</code> that keeps every
 repetition. Its label is the name of the bit: <code>c</code>, or <code>c[0]</code> in a register. So
 <a href="qblox-compiler.html#results">the results</a> of a run have, under each bit that was measured into, a 0
@@ -1221,7 +1222,7 @@ two of <code>set_frequency</code> and <code>shift_frequency</code>. Shifts of th
 </tbody>
 </table>
 </div>
-<p>What a capture acquires is kept under a label, as <a href="#bits">a bit</a> is: the bit it is assigned to,
+<p>What a capture acquires is kept under a label, as <a href="#measured-bits">a bit</a> is: the bit it is assigned to,
 <code>c = capture_v2(...);</code>, a bit of the calibration that is declared with it,
 <code>bit b = capture_v2(...);</code>, or the bit of the measurement when a <code>defcal measure</code> returns it. A <code>measure</code>
 with no bit keeps it under the name of the qubit, <code>q0</code>, averaged over the repetitions as a <code>measure</code>

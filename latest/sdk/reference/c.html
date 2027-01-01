@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-6d478a22.js";
+            window.path_to_searchindex_js = "../../searchindex-46336b6d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-dc0a4640.js"></script>
@@ -416,6 +416,7 @@ may then be half changed: free it, and use it for nothing else.</li>
 <tr><td><code>qrace_backend_get_target(backend, &amp;target)</code></td><td>Its gates and couplings, to transpile a circuit to.</td></tr>
 <tr><td><code>qrace_circuits_new(&amp;circuits)</code>, <code>qrace_circuits_add(circuits, circuit)</code>, <code>qrace_circuits_free(circuits)</code></td><td>The circuits of one job. Each is copied.</td></tr>
 <tr><td><code>qrace_run_options_new(&amp;options)</code>, <code>qrace_run_options_set_shots(options, shots)</code>, <code>_set_project_id(options, project_id)</code>, <code>qrace_run_options_free(options)</code></td><td>How they are run: 1024 shots unless told otherwise, on the time of <a href="provider.html#projects-and-their-time">the project</a> of the token or of this one.</td></tr>
+<tr><td><code>qrace_run_options_set_meas_level(options, meas_level)</code>, <code>_set_meas_return(options, meas_return)</code></td><td><a href="provider.html#shots-points-and-signals">What is measured</a>: <code>QRACE_MEAS_CLASSIFIED</code> unless told otherwise, <code>_KERNELED</code> or <code>_RAW</code>; and of each shot, <code>QRACE_MEAS_SINGLE</code>, or the mean, <code>QRACE_MEAS_AVERAGE</code>.</td></tr>
 <tr><td><code>qrace_backend_run(backend, circuits, options, &amp;job)</code></td><td>Sends them as a <a href="provider.html#jobs">job</a>, without waiting for it. <code>options</code> may be null.</td></tr>
 <tr><td><code>qrace_backend_get_booking_rules(backend, &amp;rules)</code></td><td><a href="provider.html#bookings">What a booking may be</a>, a <code>QraceBookingRules</code> with lengths in seconds.</td></tr>
 <tr><td><code>qrace_backend_get_bookings(backend, &amp;bookings)</code>, <code>qrace_backend_get_my_bookings(backend, &amp;bookings)</code></td><td>The bookings that have not ended, or those of the token’s user, as a <code>QraceBookings</code>.</td></tr>
@@ -431,12 +432,18 @@ may then be half changed: free it, and use it for nothing else.</li>
 <tr><td><code>qrace_job_get_status(job, &amp;job_status)</code></td><td>How far it is: <code>QRACE_JOB_QUEUED</code>, <code>_RUNNING</code>, <code>_DONE</code>, <code>_CANCELLED</code> or <code>_FAILED</code>.</td></tr>
 <tr><td><code>qrace_job_wait(job, timeout, &amp;job_status)</code></td><td>The same, once it has ended or <code>timeout</code> seconds are over.</td></tr>
 <tr><td><code>qrace_job_get_result(job, &amp;result)</code></td><td>What it measured, as a <code>QraceJobResult</code>. It waits for the end of the job, however long that takes.</td></tr>
+<tr><td><code>qrace_job_get_data(job, &amp;data)</code>, <code>qrace_job_save_data(job, path)</code>, <code>qrace_job_data_read(path, &amp;data)</code></td><td><a href="provider.html#the-data-of-a-job">All that a job measured</a>, a <code>QraceJobData</code>: asked of the server, saved as a <code>.npz</code> file, or read from one.</td></tr>
+<tr><td><code>qrace_job_data_get_info(data, &amp;info)</code>, <code>qrace_job_data_free(data)</code></td><td>How the job was measured, a <code>QraceJobDataInfo</code>.</td></tr>
+<tr><td><code>qrace_job_data_get_measurement(data, index, &amp;measurement)</code>, <code>qrace_job_data_get_points(data, index, &amp;points, &amp;point_count)</code></td><td>What a measurement was of, a <code>QraceMeasurement</code>, and its points, which are the data’s.</td></tr>
 <tr><td><code>qrace_job_cancel(job)</code></td><td>Asks the backend to cancel it.</td></tr>
 <tr><td><code>qrace_job_free(job)</code></td><td>Frees a job, which goes on running.</td></tr>
 <tr><td><code>qrace_job_result_get_shots(result, &amp;shots)</code>, <code>qrace_job_result_get_circuit_count(result, &amp;count)</code></td><td>How many times each circuit was run, and how many circuits there were.</td></tr>
 <tr><td><code>qrace_job_result_get_counts(result, index, &amp;counts)</code></td><td>What a circuit measured, as a <code>QraceCounts</code>.</td></tr>
+<tr><td><code>qrace_job_result_get_memory(result, index, &amp;memory)</code></td><td>The bits of each shot of a circuit, a line each, at <code>QRACE_MEAS_CLASSIFIED</code>. Free the text with <code>qrace_free_string</code>.</td></tr>
+<tr><td><code>qrace_job_result_get_meas_level(result, &amp;meas_level)</code></td><td>How far the backend worked out what it measured.</td></tr>
+<tr><td><code>qrace_job_result_get_measured_bit_count(result, index, &amp;count)</code>, <code>qrace_job_result_get_points(result, index, measured_bit, &amp;points, &amp;point_count)</code></td><td>The points of each measured bit, at the other levels. They are the result’s.</td></tr>
 <tr><td><code>qrace_job_result_free(result)</code></td><td>Frees the result of a job.</td></tr>
-<tr><td><code>qrace_get_version(&amp;version)</code></td><td>The version of the library that is loaded, as <code>2027.1.0-rc.6</code>.</td></tr>
+<tr><td><code>qrace_get_version(&amp;version)</code></td><td>The version of the library that is loaded, as <code>2027.1.0</code>.</td></tr>
 <tr><td><code>qrace_format_qasm(qasm, &amp;formatted)</code></td><td>A program written the one way the library writes OpenQASM 3, with its comments.</td></tr>
 <tr><td><code>qrace_convert_qasm2(qasm, &amp;converted)</code></td><td>An OpenQASM 2 program <a href="circuit.html#openqasm-2">as OpenQASM 3</a>, each statement on the line it was on.</td></tr>
 <tr><td><code>qrace_last_error_message()</code></td><td>The message of the calling thread’s last failure, or an empty text. Never null.</td></tr>

@@ -38,7 +38,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-6d478a22.js";
+            window.path_to_searchindex_js = "searchindex-46336b6d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-dc0a4640.js"></script>
@@ -187,11 +187,29 @@ Debian 12 and RHEL 9 have, and on macOS 13 or later on Apple silicon (Swift: mac
 <pre><code class="language-text">pip install "qrace[all]"
 </code></pre>
 <p>It needs Python 3.10 or later, and on most systems a virtual environment.</p>
-<p><code>qrace</code> alone has the circuits and the command <code>qrace</code>. <code>qrace[control]</code> adds pulses, and the simulated chip as <code>qrace.twin</code>.
+<p><code>qrace</code> alone has the circuits and the command <code>qrace</code>. <code>qrace[control]</code> adds pulses, and the digital
+twin of the instruments and the chip as <code>qrace.twin</code>.
 <code>qrace[tuner]</code> adds calibration.</p>
 <h2 id="other-languages"><a class="header" href="#other-languages">Other languages</a></h2>
-<p>Their packages are files of <a href="https://github.com/qrace-org/qrace/releases">the releases on GitHub</a>. Download those that you need;
-<code>qrace</code> is for circuits, <code>control</code> for pulses and the simulated chip, and <code>tuner</code> for calibration.</p>
+<p><code>qrace</code> is for circuits, <code>qrace-control</code> for pulses and the twin, and <code>qrace-tuner</code> for calibration. Install those that you need:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Language</th><th>Install <code>qrace</code> with</th><th>The other two</th></tr>
+</thead>
+<tbody>
+<tr><td>Rust</td><td><code>cargo add qrace</code></td><td>Features of the same crate: <code>cargo add qrace --features control,twin,tuner</code></td></tr>
+<tr><td>Java</td><td><code>implementation("io.github.qrace-org:qrace:2027.1.0")</code> in Gradle, from Maven Central</td><td><code>…:qrace-control:…</code> and <code>…:qrace-tuner:…</code></td></tr>
+<tr><td>C#</td><td><code>dotnet add package Qrace</code></td><td><code>Qrace.Control</code> and <code>Qrace.Tuner</code></td></tr>
+<tr><td>Ruby</td><td><code>gem install qrace</code></td><td><code>qrace-control</code> and <code>qrace-tuner</code></td></tr>
+<tr><td>Dart</td><td><code>dart pub add qrace</code></td><td><code>qrace_control</code> and <code>qrace_tuner</code></td></tr>
+<tr><td>Go</td><td><code>go get github.com/qrace-org/qrace-go@v0.2701.0</code>, which is <a href="sdk/reference/go.html">Go’s form of 2027.1.0</a></td><td>In the same module</td></tr>
+<tr><td>Swift</td><td><a href="#swift">A <code>Package.swift</code></a> that names <a href="https://github.com/qrace-org/qrace-swift">qrace-swift</a></td><td>In the same package</td></tr>
+</tbody>
+</table>
+</div>
+<p>The packages of these are files of <a href="https://github.com/qrace-org/qrace/releases">the release on GitHub</a>. Download those that you
+need:</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -199,15 +217,8 @@ Debian 12 and RHEL 9 have, and on macOS 13 or later on Apple silicon (Swift: mac
 </thead>
 <tbody>
 <tr><td>JavaScript and TypeScript</td><td><code>qrace-&lt;version&gt;.tgz</code>, <code>qrace-control-….tgz</code>, <code>qrace-tuner-….tgz</code></td><td><code>npm install ./&lt;file&gt;</code></td></tr>
-<tr><td>Java</td><td><code>qrace-java-&lt;version&gt;.tar.gz</code>, a Maven repository with all three</td><td><code>maven { url = uri("&lt;its folder&gt;") }</code> in Gradle, and <code>io.github.qrace-org:qrace:&lt;version&gt;</code>, <code>…:qrace-control:…</code> or <code>…:qrace-tuner:…</code></td></tr>
-<tr><td>C#</td><td><code>Qrace.&lt;version&gt;.nupkg</code>, <code>Qrace.Control.…</code>, <code>Qrace.Tuner.…</code></td><td><code>dotnet add package Qrace --version &lt;version&gt; --source &lt;the files' folder&gt;</code></td></tr>
-<tr><td>C++</td><td><code>qrace-&lt;version&gt;-&lt;system&gt;.tar.gz</code>, <code>qrace-control-…</code>, <code>qrace-tuner-…</code></td><td><code>PKG_CONFIG_PATH</code>, set to its <code>lib/pkgconfig</code>; or <code>CMAKE_PREFIX_PATH</code>, set to its folder (not for <code>tuner</code>)</td></tr>
+<tr><td>C and C++</td><td><code>qrace-&lt;version&gt;-&lt;system&gt;.tar.gz</code>, <code>qrace-control-…</code>, <code>qrace-tuner-…</code></td><td><code>PKG_CONFIG_PATH</code>, set to its <code>lib/pkgconfig</code>; or <code>CMAKE_PREFIX_PATH</code>, set to its folder (not for <code>tuner</code>)</td></tr>
 <tr><td>R (Linux only)</td><td><code>qrace_&lt;version&gt;.tar.gz</code>, <code>qrace.control_…</code>, <code>qrace.tuner_…</code></td><td><code>install.packages("&lt;file&gt;", repos = NULL)</code></td></tr>
-<tr><td>Swift</td><td>None to download: <a href="https://github.com/qrace-org/qrace-swift">qrace-swift</a> has all three</td><td><a href="#swift">A <code>Package.swift</code></a> that names it</td></tr>
-<tr><td>Dart</td><td><code>qrace-dart-&lt;version&gt;.tar.gz</code>, <code>qrace-control-dart-…</code>, <code>qrace-tuner-dart-…</code></td><td><code>path: &lt;its folder&gt;</code> in <code>pubspec.yaml</code></td></tr>
-<tr><td>Ruby</td><td><code>qrace-&lt;version&gt;-&lt;system&gt;.gem</code>, <code>qrace-control-…</code>, <code>qrace-tuner-…</code></td><td><code>gem install --local &lt;file&gt;</code></td></tr>
-<tr><td>Go</td><td>none: Go fetches <a href="https://github.com/qrace-org/qrace-go">the repository with all three</a></td><td><code>go get github.com/qrace-org/qrace-go@v0.2701.0-rc.6</code>, which is <a href="sdk/reference/go.html">Go’s form of 2027.1.0-rc.6</a></td></tr>
-<tr><td>Rust</td><td><a href="https://github.com/qrace-org/qrace">the repository</a></td><td><code>cargo add --git https://github.com/qrace-org/qrace --tag v2027.1.0-rc.6 qrace</code>, with <code>--features control,twin,tuner</code> for those that you need</td></tr>
 </tbody>
 </table>
 </div>
@@ -221,7 +232,7 @@ import PackageDescription
 let package = Package(
     name: "program",
     platforms: [.macOS(.v14)],
-    dependencies: [.package(url: "https://github.com/qrace-org/qrace-swift", exact: "2027.1.0-rc.6")],
+    dependencies: [.package(url: "https://github.com/qrace-org/qrace-swift", exact: "2027.1.0")],
     targets: [
         .executableTarget(
             name: "program",

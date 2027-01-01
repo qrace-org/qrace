@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-6d478a22.js";
+            window.path_to_searchindex_js = "../searchindex-46336b6d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-dc0a4640.js"></script>
@@ -185,14 +185,18 @@
 <a href="running-on-a-backend.html">a job</a>.</p>
 <p>A circuit is an OpenQASM 3 program, and <a href="https://github.com/qrace-org/qrace/tree/main/qrace-control">qrace-control</a> runs one on a
 Qblox cluster, or on its <a href="https://github.com/qrace-org/qrace/blob/main/qrace-control/docs/src/reference/twin.md">twin</a>,
-which simulates the chip and the instruments on this computer. Four steps take a circuit there and back, in Rust:</p>
+which simulates the chip and the instruments on this computer. Four steps take a circuit there and back.</p>
+<p>You need the package of qrace-control beside that of qrace: see <a href="../installing.html">Installing</a>. In Rust it
+is the feature <code>control</code> of the crate <code>qrace</code>. <code>circuit</code> is the circuit to run, and <code>device_config</code> and <code>hardware_config</code>
+are the texts of two files, such as <code>device.json</code> and <code>hardware.json</code> of <a href="https://github.com/qrace-org/qrace/blob/main/qrace-sdk/examples/twin/README.md">the example chip</a>.
+<code>shots</code> is how many times to run it, <code>address</code> is that of the cluster, and <code>timeout</code> the longest to wait for it:</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
 </span>use std::collections::BTreeMap;
 
+use qrace::control::qblox::{AcquisitionValues, Cluster, HardwareConfig};
+use qrace::control::schedule::QuantumDevice;
 use qrace::{Target, TranspileOptions, get_counts_of_shots, transpile};
-use qrace_control::qblox::{AcquisitionValues, Cluster, HardwareConfig};
-use qrace_control::schedule::QuantumDevice;
 
 // 1. Fit the circuit to the device.
 let target = Target::from_device_config(&amp;device_config)?;
@@ -201,7 +205,7 @@ let fitted = transpile(&amp;circuit, &amp;target, &amp;TranspileOptions::default
 // 2. Compile its program for the cluster.
 let device = QuantumDevice::from_json_or_yaml(&amp;device_config)?;
 let hardware = HardwareConfig::from_json_or_yaml(&amp;hardware_config)?;
-let compiled = qrace_control::compile(&amp;fitted.circuit.to_qasm(), shots, &amp;device, &amp;hardware)?;
+let compiled = qrace::control::compile(&amp;fitted.circuit.to_qasm(), shots, &amp;device, &amp;hardware)?;
 let instructions = &amp;compiled.clusters["cluster"];
 
 // 3. Run it.
@@ -219,7 +223,7 @@ for (bit, result) in cluster.get_results(instructions)? {
 }
 let counts = get_counts_of_shots(&amp;fitted.circuit, &amp;measured)?;
 <span class="boring">}</span></code></pre>
-<p>In JavaScript, with the package of qrace-control beside that of qrace, and the twin for a cluster:</p>
+<p>In JavaScript, with the twin for a cluster:</p>
 <pre><code class="language-js">import { readFileSync } from 'node:fs';
 
 import { getCountsOfShots, QuantumCircuit, Target, transpile } from 'qrace';

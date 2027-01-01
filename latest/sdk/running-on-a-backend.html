@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-6d478a22.js";
+            window.path_to_searchindex_js = "../searchindex-46336b6d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-dc0a4640.js"></script>
@@ -187,7 +187,12 @@ turn, and you ask for what it measured. The server can be anywhere, also on this
                                │
                                └──► qrace-runner: compiles the job with qrace-control ──► instruments, or their twin
 </code></pre>
-<p>You need the URL of the server, a token from its page Tokens, and the name of a backend. Each program below
+<p>You need the URL of the server, a token and the name of a backend. The server is a
+<a href="https://qrace-org.github.io/qrace-cloud/latest/">qrace-cloud</a>: make the token on its page Tokens, for the project whose time
+your jobs take. If you have none, <a href="https://qrace-org.github.io/qrace-cloud/latest/tutorial.html">its tutorial</a> starts one on
+your computer, with a simulated chip. A runner without a cloud takes <a href="reference/provider.html#straight-to-a-runner">a key</a>
+in place of a token.</p>
+<p>Each program below
 <a href="reference/transpiler.html">fits</a> a Bell pair to the backend, runs it 1000 times and prints the counts: mostly <code>00</code> and
 <code>11</code>, and a few others as a real device has noise.</p>
 <p>In Rust:</p>

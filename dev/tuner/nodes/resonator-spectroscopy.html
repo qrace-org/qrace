@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-6d478a22.js";
+            window.path_to_searchindex_js = "../../searchindex-46336b6d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-dc0a4640.js"></script>
@@ -208,24 +208,8 @@ frequency set, and it is measured. The qubits are measured together, on one feed
 </div>
 <p>The readout pulse and its acquisition are the device file’s <code>measure</code>: <code>measure:pulse_amp</code>,
 <code>pulse_duration</code>, <code>acq_delay</code> and <code>integration_time</code>, and the qubit waits <code>reset:duration</code> before each point.</p>
-<p>The dataset has an axis <code>ro_frequencies&lt;qubit&gt;</code> and a variable <code>y&lt;qubit&gt;</code> over it for each qubit: S21
-averaged over the repetitions.</p>
-<h2 id="what-it-stores"><a class="header" href="#what-it-stores">What it stores</a></h2>
-<div class="table-wrapper">
-<table>
-<thead>
-<tr><th>Fit</th><th>Field</th></tr>
-</thead>
-<tbody>
-<tr><td><code>frequency</code></td><td><code>clock_freqs:readout</code></td></tr>
-<tr><td><code>Ql</code></td><td><code>Ql</code>, and its error in <code>Ql_error</code></td></tr>
-<tr><td><code>minimum</code></td><td><code>resonator_minimum</code></td></tr>
-</tbody>
-</table>
-</div>
-<h2 id="its-dataset"><a class="header" href="#its-dataset">Its dataset</a></h2>
-<p>Each qubit’s variable is <code>y</code> and the qubit’s name, such as <code>yq06</code>: complex S21 over one axis of frequencies.
-These are tergite-tuner’s names.</p>
+<p>The dataset has an axis <code>ro_frequencies&lt;qubit&gt;</code> for each qubit, and over it a variable <code>y&lt;qubit&gt;</code>, such as <code>yq06</code>: S21,
+complex, averaged over the repetitions. These are tergite-tuner’s names.</p>
 <h2 id="analysis"><a class="header" href="#analysis">Analysis</a></h2>
 <p>The hanger model of Bruno et al. (2015), arXiv:1502.04082, is fitted to S21:</p>
 <pre><code class="language-text">S21(f) = A (1 + alpha (f - fr) / fr) (1 - (Ql / Qe) e^(i theta) / (1 + 2i Ql (f - fr) / fr)) e^(i (phi_v f + phi_0))
@@ -242,16 +226,17 @@ let recorded = dataset::read(Path::new("dataset"))?;
 let fits = nodes::analyse("resonator_spectroscopy", &amp;recorded, "q06")?;
 println!("{} Hz, Ql {}", fits["frequency"].value, fits["Ql"].value);
 <span class="boring">}</span></code></pre>
-<h2 id="fits"><a class="header" href="#fits">Fits</a></h2>
+<h2 id="what-it-finds"><a class="header" href="#what-it-finds">What it finds</a></h2>
 <div class="table-wrapper">
 <table>
 <thead>
-<tr><th>Fit</th><th>Is</th></tr>
+<tr><th>Fit</th><th>Stored as</th><th>Is</th></tr>
 </thead>
 <tbody>
-<tr><td><code>frequency</code></td><td>Where the fitted <code>|S21|</code> is smallest, worked out from <code>fr</code>, <code>Ql</code>, <code>Qe</code> and <code>theta</code>. It has no error, as in tergite-tuner.</td></tr>
-<tr><td><code>minimum</code></td><td>The swept frequency with the smallest <code>|S21|</code>.</td></tr>
-<tr><td><code>fr</code>, <code>Ql</code>, <code>Qe</code>, <code>A</code>, <code>theta</code>, <code>phi_v</code>, <code>phi_0</code>, <code>alpha</code></td><td>The model’s parameters, each with its error.</td></tr>
+<tr><td><code>frequency</code></td><td><code>clock_freqs:readout</code></td><td>Where the fitted <code>|S21|</code> is smallest, worked out from <code>fr</code>, <code>Ql</code>, <code>Qe</code> and <code>theta</code>. It has no error, as in tergite-tuner.</td></tr>
+<tr><td><code>minimum</code></td><td><code>resonator_minimum</code></td><td>The swept frequency with the smallest <code>|S21|</code>.</td></tr>
+<tr><td><code>Ql</code></td><td><code>Ql</code>, and its error in <code>Ql_error</code></td><td>The loaded quality factor of the model.</td></tr>
+<tr><td><code>fr</code>, <code>Qe</code>, <code>A</code>, <code>theta</code>, <code>phi_v</code>, <code>phi_0</code>, <code>alpha</code></td><td></td><td>The other parameters of the model, each with its error.</td></tr>
 </tbody>
 </table>
 </div>

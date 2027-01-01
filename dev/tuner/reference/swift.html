@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-6d478a22.js";
+            window.path_to_searchindex_js = "../../searchindex-46336b6d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-dc0a4640.js"></script>
@@ -249,7 +249,7 @@ configuration also reads YAML, with <code>init(yaml:)</code>, and the others TOM
 <tr><td><code>tune(_:onProgress:)</code></td><td>Runs a node and those it depends on, for each element that is not calibrated for them yet. Gives a <code>NodeRun</code> for each that ran, in order.</td></tr>
 <tr><td><code>runNodes(_:onProgress:)</code></td><td>Runs nodes in the order given, whatever they depend on.</td></tr>
 <tr><td><code>runNode(_:)</code></td><td>Runs one node, calibrated or not, and gives its <code>NodeRun</code>.</td></tr>
-<tr><td><code>stop()</code></td><td>Asks a tune to stop before its next node. The tune then throws a <code>TunerError</code> of the kind <code>.stopped</code>.</td></tr>
+<tr><td><code>stop()</code></td><td>Asks a tune to stop before its next node, and a coupler’s node before its next current. The tune then throws a <code>TunerError</code> of the kind <code>.stopped</code>.</td></tr>
 <tr><td><code>getDeviceState()</code></td><td>Gives what was found so far, to save with <code>toJSON()</code> or start a later session from. <code>toCalibrationSeed()</code> writes it as the seed file that qrace-runner starts from.</td></tr>
 <tr><td><code>getDeviceFile()</code></td><td>Gives the calibrated gates as OpenPulse, for a program of qrace-control to include as <code>device.inc</code>.</td></tr>
 </tbody>
@@ -266,7 +266,8 @@ varying fastest; <code>shape</code> is the length of each axis. Its <code>attrib
 text of a JSON object.</p>
 <h2 id="without-an-instrument"><a class="header" href="#without-an-instrument">Without an instrument</a></h2>
 <p><code>Dataset(contentsOfFolder:)</code> reads a dataset that a session with an <code>output</code> recorded, and <code>analyse(_:folder:element:)</code>
-finds in it what the node would:</p>
+finds in it what the node would. This reads one of the repository, run from
+<code>qrace-tuner/crates/tuner/tests/chips/two_transmons</code>:</p>
 <pre><code class="language-swift">import QraceTuner
 
 let folder = "../../data/resonator_spectroscopy/20240904-151511-375"

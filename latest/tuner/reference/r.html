@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-6d478a22.js";
+            window.path_to_searchindex_js = "../../searchindex-46336b6d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-dc0a4640.js"></script>
@@ -247,7 +247,7 @@ one. The hardware configuration is also read from YAML, and the others from TOML
 <tr><td><code>session_tune(session, target, on_progress)</code></td><td>Runs a node and those it depends on, for each element that is not calibrated for them yet. Gives a list of the runs, in order and by the name of the node.</td></tr>
 <tr><td><code>session_run_nodes(session, nodes, on_progress)</code></td><td>Runs nodes in the order given, whatever they depend on.</td></tr>
 <tr><td><code>session_run_node(session, node)</code></td><td>Runs one node, calibrated or not, and gives its run.</td></tr>
-<tr><td><code>session_stop(session)</code></td><td>Asks a tune to stop before its next node, from <code>on_progress</code>. The tune is then an error of the kind <code>"stopped"</code>.</td></tr>
+<tr><td><code>session_stop(session)</code></td><td>Asks a tune to stop before its next node, and a coupler’s node before its next current, from <code>on_progress</code>. The tune is then an error of the kind <code>"stopped"</code>.</td></tr>
 <tr><td><code>session_device_state(session)</code></td><td>Gives what was found so far, to save with <code>to_json</code> or start a later session from. <code>to_calibration_seed(state)</code> writes it as the seed file that qrace-runner starts from.</td></tr>
 <tr><td><code>session_device_file(session)</code></td><td>Gives the calibrated gates as OpenPulse, for a program of qrace-control to include as <code>device.inc</code>.</td></tr>
 </tbody>
@@ -264,7 +264,8 @@ for each axis if there are several. Its <code>attributes</code>, and those of an
 object.</p>
 <h2 id="without-an-instrument"><a class="header" href="#without-an-instrument">Without an instrument</a></h2>
 <p><code>read_dataset(folder)</code> reads a dataset that a session with an <code>output</code> recorded, and <code>analyse(node, folder, element)</code> finds
-in it what the node would:</p>
+in it what the node would. This reads one of the repository, run from
+<code>qrace-tuner/crates/tuner/tests/chips/two_transmons</code>:</p>
 <pre><code class="language-r">library(qrace.tuner)
 
 folder &lt;- "../../data/resonator_spectroscopy/20240904-151511-375"

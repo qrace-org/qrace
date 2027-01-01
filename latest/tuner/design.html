@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-6d478a22.js";
+            window.path_to_searchindex_js = "../searchindex-46336b6d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-dc0a4640.js"></script>
@@ -188,7 +188,8 @@ C can use it, and no Python runs at any point.</p>
 frequency (RF) controller runs. A calibration node here is such a program, with its pulses in OpenPulse, and
 what it measures is analysed in Rust.</p>
 <p>It replaces <code>tergite-tuner</code>, which does the same in Python on <code>qblox-scheduler</code>, and starts from its nodes,
-its graph, its analyses and its files. Applications such as tergite-backend call it; it knows nothing of them.</p>
+its graph, its analyses and its files. Applications such as
+<a href="https://github.com/qrace-org/qrace-cloud">qrace-runner</a> call it; it knows nothing of them.</p>
 <svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 760 400" width="760" height="400" role="img" aria-label="A session orders the nodes, runs each through the control library, and keeps what it finds. It gives the device&#39;s values, a file of calibrated gates and the backend&#39;s seed file.">
 <style>
 .drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--cloud:#fbdfe7;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
@@ -257,9 +258,8 @@ its graph, its analyses and its files. Applications such as tergite-backend call
 <path class="line" d="M466 287 L621 287 L621 336" />
 <path class="tip" d="M621 336 L616.5 327 L625.5 327Z" />
 </svg>
-<p>What is left to build is in <a href="../roadmap.html">the roadmap</a>.</p>
 <h2 id="scope"><a class="header" href="#scope">Scope</a></h2>
-<p>The first version covers:</p>
+<p>It covers:</p>
 <ul>
 <li><strong>The nodes of tergite-tuner</strong>: readout, qubit control, characterisation and couplers, listed
 <a href="#the-nodes">below</a>.</li>
@@ -371,7 +371,7 @@ for int point in [0:points - 1] {
     }
 }
 </code></pre>
-<p>qrace-control compiles this today, with <code>drive</code>, <code>reset</code> and <code>measure</code> from a device file as above. The qubits
+<p>qrace-control compiles this, with <code>drive</code>, <code>reset</code> and <code>measure</code> from a device file as above. The qubits
 are driven and read together: what is done to one does not wait for another.</p>
 <p>A sweep is one of three kinds:</p>
 <ul>
@@ -384,8 +384,8 @@ of one point, so that the same program serves a sweep in it or outer.</li>
 set through qrace-control before each run and put back after the last, however the node ends.</li>
 </ul>
 <p>Each outer or external sweep is a further axis of the dataset.</p>
-<p>A caller may add a node, with its own program and analysis, and may change what a node runs after. A
-node of the library’s is not replaced: a caller’s node of another name is.</p>
+<p>A caller may add a node, with its own program and analysis, and may change what a node runs after. It cannot
+replace a node of the library: its own needs a new name.</p>
 <p><strong>No number about a chip is written into a program or an analysis.</strong> tergite-tuner fixes such numbers in its
 code, as the 61 points and the amplitude of 0.9 that its Rabi oscillation sweeps to, and it was tested on one
 kind of chip. So each number a node takes from it is sorted as the node is ported: a sweep’s range and its
@@ -406,10 +406,10 @@ which it dropped, are tergite-autocalibration’s.</p>
 <tr><th>Group</th><th>Nodes</th></tr>
 </thead>
 <tbody>
-<tr><td>Readout</td><td><code>punchout</code>, <code>resonator_spectroscopy</code> and the same with the qubit in 1 and in 2, the readout frequency and amplitude for two and for three states, <code>three_state_discrimination</code></td></tr>
-<tr><td>Qubit control</td><td><code>qubit_bring_up_spectroscopy</code>, <code>qubit_01_spectroscopy</code>, <code>rabi_oscillations</code>, <code>ramsey_correction</code>, <code>motzoi_parameter</code>, <code>n_rabi_oscillations</code>, and each of these on the transition from 1 to 2</td></tr>
-<tr><td>Characterisation</td><td><code>t1</code>, <code>t2</code>, <code>t2_echo</code>, <code>all_xy</code>, <code>randomized_benchmarking</code>, <code>purity_benchmarking</code></td></tr>
-<tr><td>Coupler</td><td><code>resonator_spectroscopy_vs_current</code>, <code>qubit_spectroscopy_vs_current</code>, <code>coupler_anticrossing</code>, <code>coupler_dc_spectroscopy</code>, <code>cz_chevron</code>, <code>cz_calibration</code>, <code>cz_local_phases</code>, <code>cz_parametrization</code>, <code>cz_rb</code>, <code>zz_coupling</code></td></tr>
+<tr><td>Readout</td><td><a href="nodes/punchout.html"><code>punchout</code></a>, <a href="nodes/resonator-spectroscopy.html"><code>resonator_spectroscopy</code></a> and the same with the qubit <a href="nodes/resonator-spectroscopy-1.html">in 1</a> and <a href="nodes/resonator-spectroscopy-2.html">in 2</a>, the readout <a href="nodes/ro-frequency-two-state-optimization.html">frequency</a> and <a href="nodes/ro-amplitude-two-state-optimization.html">amplitude</a> for two states, and the <a href="nodes/ro-frequency-three-state-optimization.html">frequency</a> and <a href="nodes/ro-amplitude-three-state-optimization.html">amplitude</a> for three, <a href="nodes/three-state-discrimination.html"><code>three_state_discrimination</code></a></td></tr>
+<tr><td>Qubit control</td><td><a href="nodes/qubit-bring-up-spectroscopy.html"><code>qubit_bring_up_spectroscopy</code></a>, <a href="nodes/qubit-01-spectroscopy.html"><code>qubit_01_spectroscopy</code></a>, <a href="nodes/rabi-oscillations.html"><code>rabi_oscillations</code></a>, <a href="nodes/ramsey-correction.html"><code>ramsey_correction</code></a>, <a href="nodes/motzoi-parameter.html"><code>motzoi_parameter</code></a>, <a href="nodes/n-rabi-oscillations.html"><code>n_rabi_oscillations</code></a>, and all but the first of these on the transition from 1 to 2</td></tr>
+<tr><td>Characterisation</td><td><a href="nodes/t1.html"><code>t1</code></a>, <a href="nodes/t2.html"><code>t2</code></a>, <a href="nodes/t2-echo.html"><code>t2_echo</code></a>, <a href="nodes/all-xy.html"><code>all_xy</code></a>, <a href="nodes/randomized-benchmarking.html"><code>randomized_benchmarking</code></a>, <a href="nodes/purity-benchmarking.html"><code>purity_benchmarking</code></a></td></tr>
+<tr><td>Coupler</td><td><a href="nodes/coupler-spectroscopy.html"><code>resonator_spectroscopy_vs_current</code></a>, <a href="nodes/coupler-spectroscopy.html"><code>qubit_spectroscopy_vs_current</code></a>, <a href="nodes/coupler-spectroscopy.html"><code>coupler_anticrossing</code></a>, <a href="nodes/parking.html"><code>coupler_dc_spectroscopy</code></a>, <a href="nodes/parking.html"><code>zz_coupling</code></a>, <a href="nodes/cz.html"><code>cz_chevron</code></a>, <a href="nodes/cz.html"><code>cz_calibration</code></a>, <a href="nodes/cz.html"><code>cz_local_phases</code></a>, <a href="nodes/cz.html"><code>cz_parametrization</code></a>, <a href="nodes/cz.html"><code>cz_rb</code></a></td></tr>
 </tbody>
 </table>
 </div>
@@ -428,8 +428,8 @@ calibrated: it never stores a number it does not trust.</li>
 <li><strong>The fitting layer</strong> is one module, <code>fit</code>, usable alone: a model (a function, its parameters, their first guess
 from the data and their bounds), least squares by Levenberg-Marquardt, and each parameter’s error from the
 covariance. This is the part of <code>lmfit</code> the nodes use. Unlike lmfit, a fit is restarted where it stopped
-until its chi-square stops falling, since MINPACK stops short of the minimum in a flat valley. The models are tergite-tuner’s: a resonator’s dip, a
-Lorentzian, a cosine, a decaying cosine, an exponential decay, a benchmarking decay.</li>
+until its chi-square stops falling, since MINPACK stops short of the minimum in a flat valley. The models are
+tergite-tuner’s: a resonator’s dip, a cosine, a decaying cosine, an exponential decay and a benchmarking decay.</li>
 <li><strong>Discrimination</strong> of two and of three states is linear discriminant analysis, which gives the rotation and
 the threshold a thresholded acquisition takes.</li>
 <li><strong>Benchmarking</strong> needs the Clifford group on one and on two qubits, and the gate that inverts a sequence.</li>
@@ -511,11 +511,10 @@ holds cannot be lent across the two libraries, since each is built with its own 
 one can be.</li>
 <li><strong><code>libqrace_tuner_ffi</code> is its own library</strong>, beside <code>libqrace_control_ffi</code>. A caller that needs both loads both.</li>
 </ul>
-<p>Wrappers follow qrace-control’s: Python with PyO3, Go with cgo, adding their language’s idioms and no behaviour.
-Python’s binds the Rust crate, Go’s the C ABI. A configuration is a type of each language, which Rust reads
-and checks as it is made; a dataset is numpy arrays in Python and slices in Go, a fit a value and its error.
-Both take qrace-control’s own hardware configuration and use qrace-control’s own twin, from its package for the language.
-In Go it reaches the tuner’s library as JSON, since the two libraries share no memory.</p>
+<p>Wrappers add their language’s idioms and no behaviour. Python’s binds the Rust crate with PyO3; those of C++, C#, Dart,
+Go, Java, JavaScript and TypeScript, R, Ruby and Swift are built on the C ABI. A configuration is a type of each language,
+which Rust reads and checks as it is made. A dataset has arrays of the language, and a fit is a value and its error.
+Each takes qrace-control’s own hardware configuration and uses its twin, from its package for the language.</p>
 <h2 id="behaviour-as-a-library"><a class="header" href="#behaviour-as-a-library">Behaviour as a library</a></h2>
 <ul>
 <li><strong>Calls block.</strong> A session is used by one thread at a time; <code>stop</code> is the one exception.</li>
@@ -529,8 +528,8 @@ global state, or write anywhere the caller did not name.</li>
 <ul>
 <li><strong>Each analysis is compared with tergite-tuner’s</strong> on the same recorded data: its reanalysis fixtures,
 turned into this library’s dataset files by a script. Python is needed for these tests only.</li>
-<li><strong>Each node is run on the twin</strong>, <code>qrace-twin</code>, a chip of known parameters behind emulated
-instruments, and must find those parameters. It is a dependency of the tests only.</li>
+<li><strong>Each node is run on the twin</strong>, <code>qrace-twin</code>, a digital twin of the instruments and a chip of known
+parameters, and must find those parameters. It is a dependency of the tests only.</li>
 <li><strong>On several chips, not one.</strong> <code>tests/chips/</code> holds a fixture for each: the chip’s true parameters and
 wiring for the twin, and the device and node configurations a user of that chip would write. One mirrors
 the chip tergite-tuner was tested on. The others differ from it in frequencies and their spacing,
@@ -549,19 +548,6 @@ modified from.</li>
 <li><strong>qrace-control</strong> (Apache-2.0): everything from a program to its results.</li>
 <li><strong><code>levenberg-marquardt</code></strong>, MINPACK’s least squares, on <strong><code>nalgebra</code></strong> for linear algebra; <strong><code>npyz</code></strong> for
 <code>.npy</code> files.</li>
-</ul>
-<h2 id="risks"><a class="header" href="#risks">Risks</a></h2>
-<ul>
-<li><strong>Fits that differ from lmfit’s</strong>: a different least squares finds a different minimum on noisy data. The
-comparison with recorded data shows where.</li>
-<li><strong>Size</strong>: tergite-tuner’s nodes are about 8,500 lines of Python, and the two-qubit ones are the long tail.</li>
-<li><strong>Programs written out</strong>: a loop of a program is one acquisition after another, so a long sweep is many
-short runs. If that is too slow on hardware, qrace-control needs a loop the instrument runs over a sweep.</li>
-<li><strong>Nodes that fit one chip</strong>: tergite-tuner’s nodes were tested on one kind of chip, and may hold its values
-where a setting or an argument belongs: in a sweep, in a schedule, or in an analysis that guesses or judges
-by them. A port would carry these over, so each node is tested on several chips as it is ported. A chip
-unlike any of the fixtures can still show one.</li>
-<li><strong>Drift from tergite-tuner</strong>, which is still changing. Its nodes are the reference for these.</li>
 </ul>
 
                     </main>

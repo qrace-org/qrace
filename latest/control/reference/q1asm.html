@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-6d478a22.js";
+            window.path_to_searchindex_js = "../../searchindex-46336b6d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-dc0a4640.js"></script>
@@ -182,13 +182,13 @@
                     <main>
                         <h1 id="q1-assembler"><a class="header" href="#q1-assembler">Q1 assembler</a></h1>
 <p>A sequencer of a Qblox cluster runs a Q1 program. The cluster assembles the text of one when it is
-uploaded, and refuses a program it cannot assemble. <code>qrace-control-emulator</code> assembles as the assembler
+uploaded, and refuses a program it cannot assemble. <code>qrace-instruments-emulator</code> assembles as the assembler
 that <code>qblox-instruments</code> 1.4.2 ships does: the two take and refuse the same programs, make the same
 instructions of them, and name the same errors at the same places.</p>
 <p>This page says what that assembler takes. It was learned from the assembler itself, which is closed:
 <code>tests/reference/q1asm_table.py</code> asks it for its instructions, and the comparison runs on every
 program the Qblox compiler’s fixtures hold and on a set of wrong ones, logs and all.</p>
-<pre><code class="language-sh">cargo run -p qrace-twin --bin qrace-control-emulator -- q1asm program.q1asm
+<pre><code class="language-sh">cargo run -p qrace-twin --bin qrace-instruments-emulator -- q1asm program.q1asm
 </code></pre>
 <pre><code class="language-text">0: move 0xa, R0
 1: play 0x0, 0x1, 0x4
@@ -282,8 +282,7 @@ character that is not ASCII before it is sent.</p>
 <p>The assembler sees the program only. A waveform, a weight or an acquisition that was never uploaded
 is found when the program runs, not here.</p>
 <p>A sequencer holds 16,384 instructions, counted after they are assembled. The emulator holds a QRM
-and a QRM-RF to 12,288, as the documentation of Qblox says; the assembler that <code>qblox-instruments</code> ships
-does not know the module’s type, so that limit has not been compared with anything.</p>
+and a QRM-RF to 12,288, as the documentation of Qblox says.</p>
 
                     </main>
 

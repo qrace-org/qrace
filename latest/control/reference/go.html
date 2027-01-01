@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-6d478a22.js";
+            window.path_to_searchindex_js = "../../searchindex-46336b6d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-dc0a4640.js"></script>
@@ -181,7 +181,9 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="go"><a class="header" href="#go">Go</a></h1>
-<p>The Go wrapper is in <code>bindings/go</code>. It binds the <a href="c-abi.html">C ABI</a> with cgo.</p>
+<p>The Go packages compile OpenQASM 3 programs and schedules for a Qblox cluster and run them, run sequences written by hand,
+set SPI racks and start <a href="twin.html">the twin</a>. They call the <a href="c-abi.html">C ABI</a> with cgo. This runs a sequence on one
+sequencer:</p>
 <pre><code class="language-go">package main
 
 import (
@@ -226,11 +228,13 @@ func main() {
 }
 </code></pre>
 <h2 id="install"><a class="header" href="#install">Install</a></h2>
-<pre><code class="language-sh">go get github.com/qrace-org/qrace-go@v0.2701.0-rc.6
+<pre><code class="language-sh">go get github.com/qrace-org/qrace-go@v0.2701.0
 </code></pre>
+<p>It needs Go 1.24 or later and a C compiler, on Linux (x86_64 or arm64) with glibc 2.34 or later, or on macOS 13 or later
+on Apple silicon.</p>
 <p>All components are packages of that module, which holds their libraries. The SDK’s page says
 <a href="../../sdk/reference/go.html">what its versions mean</a>.</p>
-<p>In a checkout, build the libraries for the system that you are on first. That needs a Rust toolchain, Go 1.24 or later and a C compiler:</p>
+<p>In a checkout, build the libraries for the system that you are on first. That needs a Rust toolchain too:</p>
 <pre><code class="language-sh">cd bindings/go
 scripts/build-library.sh
 go run ./examples/run_sequence &lt;address&gt; &lt;slot&gt; &lt;sequencer&gt; &lt;sequence file&gt;
@@ -508,8 +512,7 @@ compiled, err := qblox.Compile(timed, hardware)
 <p><code>examples/run_schedule</code> compiles and runs a schedule file and prints what it measured. With a device
 configuration as its last argument, the schedule is one of gates.</p>
 <h2 id="start-a-twin"><a class="header" href="#start-a-twin">Start a twin</a></h2>
-<p>Package <code>twin</code> starts the <a href="twin.html">twin</a>, a chip behind an emulated cluster and SPI racks, for
-tests:</p>
+<p>Package <code>twin</code> starts a <a href="twin.html">digital twin</a> of the instruments, the wiring and the chip, for tests:</p>
 <pre><code class="language-go">import "github.com/qrace-org/qrace-go/control/twin"
 
 chip, err := twin.ReadChip("chip.toml") // or ParseChip(text, control.TOML), or a twin.Chip of its own

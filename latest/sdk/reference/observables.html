@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-6d478a22.js";
+            window.path_to_searchindex_js = "../../searchindex-46336b6d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-dc0a4640.js"></script>
@@ -288,7 +288,7 @@ Such a circuit is refused; the mean of its shots is <a href="#on-noisy-qubits">a
     NoiseModel, QuantumCircuit, SimulationOptions, SparsePauliOp, estimate_expectation_value,
 };
 
-let mut circuit = QuantumCircuit::new(1, 0);
+let mut circuit = QuantumCircuit::new(1, 0)?;
 circuit.h(0)?;
 
 let noise = NoiseModel { phase_flip: 0.1, ..NoiseModel::default() };

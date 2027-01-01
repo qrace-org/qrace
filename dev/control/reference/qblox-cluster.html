@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-6d478a22.js";
+            window.path_to_searchindex_js = "../../searchindex-46336b6d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-dc0a4640.js"></script>
@@ -238,7 +238,7 @@ prints what was acquired:</p>
 </thead>
 <tbody>
 <tr><td><code>set_reference_source(is_internal)</code></td><td>Picks the cluster’s 10 MHz reference.</td></tr>
-<tr><td><code>set_module_parameter(slot, parameter, value)</code>, <code>get_module_parameter(slot, parameter)</code></td><td>One number of a module. <code>ModuleParameter</code> is <code>OutputAttenuation(n)</code>, <code>InputAttenuation(n)</code>, <code>InputGain(n)</code>, <code>DacOffset(n)</code>, <code>OutputAmplifierOffset(n)</code>, <code>InputOffset(n)</code>, <code>LoFrequency(n)</code> or <code>LoEnabled(n)</code>; <code>ModuleParameter::from_name("output_attenuation", n)</code> makes one from a name, as the C ABI does; Python has the enum <code>ModuleParameter</code>, and Go the type of its own. A QCM-RF has local oscillator 0 for output 0 and 1 for output 1; a QRM-RF has only oscillator 1.</td></tr>
+<tr><td><code>set_module_parameter(slot, parameter, value)</code>, <code>get_module_parameter(slot, parameter)</code></td><td>One number of a module. <code>ModuleParameter</code> is <code>OutputAttenuation(n)</code>, <code>InputAttenuation(n)</code>, <code>InputGain(n)</code>, <code>DacOffset(n)</code>, <code>OutputAmplifierOffset(n)</code>, <code>InputOffset(n)</code>, <code>LoFrequency(n)</code> or <code>LoEnabled(n)</code>; <code>ModuleParameter::from_name("output_attenuation", n)</code> makes one from a name, as the C ABI does; Python takes <code>n</code> apart, as <code>set_module_parameter(slot, parameter, index, value)</code> with the enum <code>ModuleParameter</code>, and Go has a type of its own. A QCM-RF has local oscillator 0 for output 0 and 1 for output 1; a QRM-RF has only oscillator 1.</td></tr>
 <tr><td><code>calibrate_lo(slot, index)</code>, <code>calibrate_sidebands(slot, sequencer)</code></td><td>Has an RF module calibrate the leakage of a local oscillator, or the unwanted sideband of a sequencer, and set the corrections itself. Rust only; <a href="qblox-compiler.html#automatic-mixer-calibration"><code>prepare</code></a> does both where the hardware options ask for it.</td></tr>
 <tr><td><code>get_sequencer_config(slot, sequencer)</code>, <code>update_sequencer_config(slot, sequencer, &amp;changes)</code></td><td>A sequencer’s settings, as the JSON the cluster keeps. A change is a JSON pointer and a value, such as <code>("/awg/0/nco/freq_hz", json!(50e6))</code>; the rest is kept.</td></tr>
 <tr><td><code>get_channel_map</code>, <code>set_channel_map</code>, <code>get_acquisition_channel_map</code>, <code>set_acquisition_channel_map</code></td><td>Which outputs, or inputs, each of a sequencer’s two paths is connected to.</td></tr>
@@ -302,11 +302,13 @@ its releases from 1.1.0 up. A cluster is taken or refused by the SCPI version it
 settings it already has. <code>prepare</code> sets what was compiled.</li>
 </ul>
 <h2 id="the-emulator"><a class="header" href="#the-emulator">The emulator</a></h2>
-<p><code>qrace-control-emulator</code> answers SCPI on a local port as a cluster does. It assembles a program as a
+<p><a href="twin.html">The twin</a> emulates the clusters, the SPI racks, the wiring and the chip. One of its clusters can also run
+alone, with no chip, to test what is sent to it. The command for that, <code>qrace-instruments-emulator</code>, is in the twin’s crate.
+It answers SCPI on a local port as a cluster does. It assembles a program as a
 cluster does, and refuses what one refuses with the same log: see the <a href="q1asm.html">Q1 assembler</a>.
 It keeps what is uploaded and set, plays what is started, and measures what comes back. Its error
 queue answers as the dummy cluster of qblox-instruments does: <code>0,&lt;message&gt;</code>.</p>
-<pre><code class="language-sh">cargo run -p qrace-twin --bin qrace-control-emulator -- qblox --port 5025 --module 2=qcm --module 4=qrm --cable 4.0=4.0 --cable 4.1=4.1
+<pre><code class="language-sh">cargo run -p qrace-twin --bin qrace-instruments-emulator -- qblox --port 5025 --module 2=qcm --module 4=qrm --cable 4.0=4.0 --cable 4.1=4.1
 </code></pre>
 <p>A cable, <code>SLOT.OUTPUT=SLOT.INPUT[:GAIN[:DELAY]]</code>, takes what an output plays to an input, times the
 gain, and later by the delay in nanoseconds. On an RF module an output and an input are its RF
@@ -389,7 +391,7 @@ channels and two quads, and keeps the configuration of each channel and quad.</p
 <p>The <code>Cluster</code> driver of <code>qblox-instruments</code> opens a connection of its own to each module, on port 25000
 plus its slot at the address of the cluster. <code>--module-ports</code> listens on those ports too, as does
 <code>ClusterEmulator::open_module_ports</code> in Rust:</p>
-<pre><code class="language-sh">cargo run -p qrace-twin --bin qrace-control-emulator -- qblox --port 5025 --module-ports --module 2=qcm --module 4=qrm
+<pre><code class="language-sh">cargo run -p qrace-twin --bin qrace-instruments-emulator -- qblox --port 5025 --module-ports --module 2=qcm --module 4=qrm
 </code></pre>
 <pre><code class="language-python">from qblox_instruments import Cluster
 

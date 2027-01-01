@@ -38,7 +38,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-6d478a22.js";
+            window.path_to_searchindex_js = "searchindex-46336b6d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-dc0a4640.js"></script>
@@ -184,6 +184,7 @@
 <p>All notable changes to qrace are listed here. The format follows <a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>,
 and versions are <code>{year}.{month}.{patch}</code>. An entry starts with the component it is about.</p>
 <h2 id="unreleased"><a class="header" href="#unreleased">[Unreleased]</a></h2>
+<h2 id="202710---2027-01-01"><a class="header" href="#202710---2027-01-01">[2027.1.0] - 2027-01-01</a></h2>
 <p>The first release, 2027.1.0. Its candidates up to rc.5 had the servers <code>qrace-backend</code> and <code>qrace-cloud</code> too, which are now the
 application <a href="https://github.com/qrace-org/qrace-cloud">qrace-cloud</a>.</p>
 <h3 id="added"><a class="header" href="#added">Added</a></h3>
@@ -200,7 +201,8 @@ time of a project that it names.</li>
 measurement levels, and saves and reads all that the backend kept of the job.</li>
 <li><strong>qrace-control</strong> compiles OpenQASM 3 with OpenPulse for Qblox clusters, runs it and works out its outputs, and sets the
 currents and voltages of Qblox SPI racks.</li>
-<li><strong>qrace-control</strong>: <code>qrace-twin</code> simulates a chip behind emulated instruments, so that all of qrace runs without hardware.</li>
+<li><strong>qrace-control</strong>: <code>qrace-twin</code> is a digital twin of the Qblox instruments, the wiring and the chip, so that all of qrace runs
+without hardware. <code>qrace-instruments-emulator</code> runs a cluster or an SPI rack of it alone, without a chip.</li>
 <li><strong>qrace-tuner</strong> calibrates qubits, readout and couplers up to a CZ gate, from rough values, and writes the seed file that
 <code>qrace-runner</code> starts from.</li>
 <li><strong>qrace-sdk</strong> says in the message of a refused job which circuit is at fault, and in which line and column.</li>

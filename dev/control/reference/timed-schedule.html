@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-6d478a22.js";
+            window.path_to_searchindex_js = "../../searchindex-46336b6d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-dc0a4640.js"></script>
@@ -278,6 +278,9 @@ needed and otherwise refused.</li>
 <li><code>fine_start_delay</code> and <code>fine_end_delay</code> move the start and the end of the window, or of a
 <code>MarkerPulse</code>, by seconds finer than a nanosecond. They are zero or more.</li>
 </ul>
+<p>The five acquisitions that count triggers and record their times are compiled for a device, which
+leaves them as they are. A QRM <a href="qblox-compiler.html#counting-triggers">counts triggers</a>, and a
+<a href="qblox-compiler.html#the-qtm">QTM</a> counts them and records their times.</p>
 <p>A <code>ConditionalOperation</code> holds the operations it plays, each with its <code>time</code> from the start of the
 schedule, as every other has:</p>
 <pre><code class="language-json">{"time": 1.464e-6, "name": "ConditionalOperation", "feedback_trigger_label": "q0", "duration": 24e-9,
@@ -346,9 +349,6 @@ the loop lasts what its passes take together. Nothing else of the loop is during
 <li>The times in the loop are those of its first pass.</li>
 <li>A loop with the strategy <code>unrolled</code> writes out the values of each pass.</li>
 </ul>
-<p>The five acquisitions that count triggers and record their times are compiled for a device, which
-leaves them as they are. A QRM <a href="qblox-compiler.html#counting-triggers">counts triggers</a>, and a
-<a href="qblox-compiler.html#the-qtm">QTM</a> counts them and records their times.</p>
 <h2 id="what-is-checked"><a class="header" href="#what-is-checked">What is checked</a></h2>
 <p><code>TimedSchedule::from_json</code>, and compiling, fail with <code>InvalidInput</code> unless every time and duration
 is a number that is not negative, there is at least one repetition, and every clock an operation

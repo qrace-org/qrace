@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-6d478a22.js";
+            window.path_to_searchindex_js = "../../searchindex-46336b6d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-dc0a4640.js"></script>
@@ -181,12 +181,27 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="twin"><a class="header" href="#twin">Twin</a></h1>
-<p><code>qrace-twin</code> puts a chip behind emulated Qblox clusters and SPI racks, for tests. A program
-connects to them as to real ones; what it measures is what the chip’s physics gives. A calibration can then be
-run against it, and what it finds checked against the values the chip was given.</p>
-<p>It is not part of the library, and is built from the same reading of Qblox’s documentation as
-qrace-control: the two can share a misreading. The chip is ported from
-<a href="https://github.com/tergite/tergite-twin">tergite-twin</a>.</p>
+<p><code>qrace-twin</code> is a digital twin of the whole setup: the Qblox clusters, the SPI racks, the
+wiring and the chip. A program connects to it as to the real instruments, and what it measures is what the physics of
+the chip gives. So a program can be tried without hardware, and a calibration can be checked: what it finds is compared
+with the values the chip was given.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Part of the setup</th><th>In the twin</th></tr>
+</thead>
+<tbody>
+<tr><td>Qblox clusters</td><td>They take what a real one takes, play the programs and measure, each on a local port</td></tr>
+<tr><td>SPI racks</td><td>They keep the currents and voltages that are set, each on a local port</td></tr>
+<tr><td>The wiring</td><td>A file that says which output and input reaches which line of the chip</td></tr>
+<tr><td>The chip</td><td>A file with the true values of its transmons, resonators and couplers</td></tr>
+</tbody>
+</table>
+</div>
+<p>The instruments can also run alone, without a chip, to test what is sent to them: see
+<a href="qblox-cluster.html#the-emulator">a cluster</a> and <a href="spi-rack.html#the-emulator">an SPI rack</a>.</p>
+<p>It is a crate of its own, ported from <a href="https://github.com/tergite/tergite-twin">tergite-twin</a>. It is built from the same
+reading of Qblox’s documentation as qrace-control, so the two can share a misreading.</p>
 <h2 id="start-one"><a class="header" href="#start-one">Start one</a></h2>
 <p>From a shell, with a chip and its wiring:</p>
 <pre><code class="language-sh">cargo run -p qrace-twin -- --chip chip.toml --wiring wiring.toml --port 5025
@@ -203,7 +218,8 @@ qrace-control: the two can share a misreading. The chip is ported from
 <tr><td><code>--port PORT</code></td><td>The local port; 0 picks a free one. 5025 if left out.</td></tr>
 <tr><td><code>--module-ports</code></td><td>Also listen on port 25000 plus its slot for each module of the first cluster, for <a href="qblox-cluster.html#the-driver-of-qblox-instruments">the driver of <code>qblox-instruments</code></a>, and <a href="qblox-cluster.html#qblox-scheduler"><code>qblox-scheduler</code></a> on top of it.</td></tr>
 <tr><td><code>--other-cluster NAME=PORT</code></td><td>Another cluster the wiring names, and its local port; 0 picks a free one. May be repeated.</td></tr>
-<tr><td><code>--module [NAME:]SLOT=TYPE</code></td><td>A module, as for <code>qrace-control-emulator</code>, of the cluster NAME, or of <code>--cluster</code>’s. Each other slot the wiring names is a QRM-RF if a feedline reaches it, a QCM if a flux line without a mixer does, and a QCM-RF if not.</td></tr>
+<tr><td><code>--module [NAME:]SLOT=TYPE</code></td><td>A module, as for <code>qrace-instruments-emulator</code>, of the cluster NAME, or of <code>--cluster</code>’s. Each other slot the wiring names is a QRM-RF if a feedline reaches it, a QCM if a flux line without a mixer does, and a QCM-RF if not.</td></tr>
+<tr><td><code>--idn TEXT</code></td><td>What the cluster answers to <code>*IDN?</code>.</td></tr>
 <tr><td><code>--rack NAME=PORT</code></td><td>The local port of an SPI rack the wiring names, which it must name; a free one if not given. May be repeated, once for each rack.</td></tr>
 </tbody>
 </table>
@@ -213,14 +229,14 @@ for a bias through a resistance, at each address its biases name. A program conn
 <code>socket://127.0.0.1:PORT</code>, which <code>SpiRack::connect</code> takes.</p>
 <p>It prints the addresses it listens on and runs until stopped. A chip or wiring that is refused, or that does
 not match the cluster, ends it with exit code 2 and the reason.</p>
-<p>In Rust, <code>Twin::start(chip, wiring, cluster, &amp;config)</code> starts the cluster and the racks the wiring
-needs, the twin behind them, and gives their <code>Emulators</code>. <code>Twin::new</code> gives the twin, a <code>Link</code>, to
+<p>In Rust, <code>Twin::start(chip, wiring, cluster, &amp;config)</code> starts the twin: the cluster and the racks that the
+wiring needs, and the chip. It gives their <code>Emulators</code>. <code>Twin::new</code> gives the twin, a <code>Link</code>, to
 set on a cluster with <code>ClusterEmulator::set_link</code>, given each rack as an <code>SpiRack</code>: its modules and
 what reads its DACs, an <code>Arc</code> of a <code>TcpRackEmulator</code> or a <code>RackEmulator</code>. <code>Chip::read</code> and
 <code>Wiring::read</code> read the files. <code>Twin::start_clusters</code> and <code>Twin::new_with_clusters</code> take several
 clusters, each a name and a <code>ClusterConfig</code>; <code>Emulators::others</code> holds all but the first.</p>
 <h3 id="from-another-language"><a class="header" href="#from-another-language">From another language</a></h3>
-<p>Python and Go start a twin from a typed chip and a typed wiring, on free local ports, and give the
+<p>Every package starts a twin from a typed chip and a typed wiring, on free local ports, and gives the
 address of its cluster and of each SPI rack, which a test connects to as to real ones. Each has
 classes with the attributes of the chip and the wiring below, checked where they are made or read:
 a name that is not an attribute, or a value of the wrong type, never gets as far as a twin. <code>seed</code>
@@ -251,8 +267,8 @@ from text, each checked, into handles, which <code>qrace_twin_start</code> takes
 <p>A wiring may put lines on modules of more than one cluster, each by its own name, and each cluster
 is an emulator of its own, on its own port, with its own modules. Besides <code>cluster</code>, whose name
 <code>--cluster</code> or <code>Options.cluster</code> gives, each is named to the twin: <code>--other-cluster</code> of the command,
-<code>other_clusters</code> of <code>Twin.start</code> in Python (<code>OtherCluster</code>), <code>OtherClusters</code> of the <code>Options</code> in Go,
-and of <code>QraceTwinOptions</code> in C. A line on a cluster that was not named is refused.</p>
+<code>other_clusters</code> of <code>Twin.start</code> in Python (<code>OtherCluster</code>), <code>OtherClusters</code> of the <code>Options</code> in Go
+and of <code>QraceTwinOptions</code> in C, and the option of that name in each other language. A line on a cluster that was not named is refused.</p>
 <pre><code class="language-toml"># The clusters daisy-chained with SYNQ cables, with one 10 MHz reference.
 synq = ["drive", "readout"]
 
