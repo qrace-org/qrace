@@ -20,8 +20,9 @@ result$counts
 cat(circuit$to_qasm())
 ```
 
-It needs R 4.3 or later and a C compiler, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9 has. R
-writes the lines of a drawing as codes, such as `<U+2500>`, where the locale is not one of UTF-8: `LC_ALL=C.UTF-8` is.
+It needs R 4.3 or later and a C compiler, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9 has,
+or on macOS 13 or later on Apple silicon. R writes the lines of a drawing as codes, such as `<U+2500>`, where the locale
+is not one of UTF-8: `LC_ALL=C.UTF-8` is.
 
 A package can be made from the repository too, for the system it is made on, with Rust:
 

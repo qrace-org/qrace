@@ -43,10 +43,8 @@ build_cpp_packages() {
 build_libraries() {
     tools/release/clear-libraries.sh
     for script in qrace-*/bindings/*/scripts/build-*.sh; do
-        case "$(uname -s) $script" in
+        case "$script" in
         *build-package.sh | *build-emulator.sh | */python/*) ;;
-        # The R packages are for Linux only.
-        "Darwin "*/r/*) ;;
         *) "$script" ;;
         esac
     done

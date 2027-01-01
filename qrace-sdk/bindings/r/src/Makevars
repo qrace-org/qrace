@@ -11,5 +11,7 @@
 # that they have been altered from the originals.
 
 # The library is beside the package's own once it is installed, where src/install.libs.R puts it.
-NATIVE = ../tools/native/linux-`uname -m`
-PKG_LIBS = -L$(NATIVE) -lqrace_ffi -Wl,-rpath,'$$ORIGIN'
+# What the linker calls the folder of the package's own library.
+HERE = `[ $$(uname -s) = Darwin ] && echo @loader_path || echo '$$ORIGIN'`
+NATIVE = ../tools/native/`uname -s | tr A-Z a-z`-`uname -m`
+PKG_LIBS = -L$(NATIVE) -lqrace_ffi -Wl,-rpath,$(HERE)

@@ -11,8 +11,9 @@
 # that they have been altered from the originals.
 
 # Installs the package's own library, and beside it that of qrace for this system.
-native <- file.path("..", "tools", "native", paste0("linux-", Sys.info()[["machine"]]))
-libraries <- c(Sys.glob("*.so"), Sys.glob(file.path(native, "*.so")))
+system <- paste(tolower(Sys.info()[["sysname"]]), Sys.info()[["machine"]], sep = "-")
+native <- file.path("..", "tools", "native", system, c("*.so", "*.dylib"))
+libraries <- Sys.glob(c("*.so", native))
 target <- file.path(R_PACKAGE_DIR, paste0("libs", R_ARCH))
 dir.create(target, recursive = TRUE, showWarnings = FALSE)
 stopifnot(file.copy(libraries, target, overwrite = TRUE))

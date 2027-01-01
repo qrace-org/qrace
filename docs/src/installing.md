@@ -36,7 +36,7 @@ need:
 | --- | --- | --- |
 | JavaScript and TypeScript | `qrace-<version>.tgz`, `qrace-control-….tgz`, `qrace-tuner-….tgz` | `npm install ./<file>` |
 | C and C++ | `qrace-<version>-<system>.tar.gz`, `qrace-control-…`, `qrace-tuner-…` | `PKG_CONFIG_PATH`, set to its `lib/pkgconfig`; or `CMAKE_PREFIX_PATH`, set to its folder (not for `tuner`) |
-| R (Linux only) | `qrace_<version>.tar.gz`, `qrace.control_…`, `qrace.tuner_…` | `install.packages("<file>", repos = NULL)` |
+| R | `qrace_<version>.tar.gz`, `qrace.control_…`, `qrace.tuner_…` | `install.packages("<file>", repos = NULL)` |
 
 The reference of each language, under each component in the menu, shows a first program.
 

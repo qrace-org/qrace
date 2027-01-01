@@ -17,11 +17,12 @@ set -eu
 
 r_dir=$(cd "$(dirname "$0")/.." && pwd)
 case "$(uname -s) $(uname -m)" in
-"Linux aarch64" | "Linux x86_64") system="linux-$(uname -m)" ;;
+"Linux aarch64" | "Linux x86_64") system="linux-$(uname -m)" && extension=so ;;
+"Darwin arm64") system=darwin-arm64 && extension=dylib ;;
 *)
     echo "The package is not built for $(uname -s) on $(uname -m)" >&2
     exit 1
     ;;
 esac
 
-"$r_dir/../scripts/build-library.sh" qrace-ffi "$r_dir/native/$system/libqrace_ffi.so"
+"$r_dir/../scripts/build-library.sh" qrace-ffi "$r_dir/native/$system/libqrace_ffi.$extension"

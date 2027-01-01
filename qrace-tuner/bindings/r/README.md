@@ -36,7 +36,7 @@ The files are in `crates/tuner/tests/chips/two_transmons` of qrace-tuner. The re
 | `generated/` | The low layer, from qrace-control's wrapper generator. Do not edit it: `CONTRIBUTING.md` says how it is made |
 | `native/` | The library built for each system, by `scripts/build-library.sh` |
 
-Build and test it on Linux, with a Rust toolchain, R and a C compiler. The tests build qrace-control's package too, for its
+Build and test it with a Rust toolchain, R and a C compiler. The tests build qrace-control's package too, for its
 twin:
 
 ```sh

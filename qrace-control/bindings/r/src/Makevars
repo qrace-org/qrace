@@ -12,5 +12,7 @@
 
 # The libraries are beside the package's own once it is installed, where src/install.libs.R puts them.
 PKG_CFLAGS = -pthread
-NATIVE = ../tools/native/linux-`uname -m`
-PKG_LIBS = -L$(NATIVE) -lqrace_control_ffi -lqrace_twin_ffi -Wl,-rpath,'$$ORIGIN' -pthread
+# What the linker calls the folder of the package's own library.
+HERE = `[ $$(uname -s) = Darwin ] && echo @loader_path || echo '$$ORIGIN'`
+NATIVE = ../tools/native/`uname -s | tr A-Z a-z`-`uname -m`
+PKG_LIBS = -L$(NATIVE) -lqrace_control_ffi -lqrace_twin_ffi -Wl,-rpath,$(HERE) -pthread

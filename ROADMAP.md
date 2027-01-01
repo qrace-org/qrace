@@ -10,8 +10,7 @@ it. How the parts work today is in the design of each: [SDK](./qrace-sdk/docs/sr
 | --- | --- | --- |
 | Every language | Linux on x86_64 | JavaScript's on npm |
 | Python, C++, Ruby | Linux on arm64 and macOS on Apple silicon, by each release | |
-| JavaScript, Java, C#, Go, Swift, Dart | Built for both by each release | Tested there by CI |
-| R | Built for Linux on arm64 | macOS |
+| JavaScript, Java, C#, Go, Swift, Dart, R | Built for both by each release | Tested there by CI |
 
 ## 1. After the first release
 
@@ -20,7 +19,6 @@ it. How the parts work today is in the design of each: [SDK](./qrace-sdk/docs/sr
 ## 2. The languages and their packages
 
 - Test every language's packages on macOS and on Linux on arm64 in CI. Swift needs Swift 6.2 on the Mac.
-- R: a package on macOS.
 - Dart: a build hook, so that `dart build` puts the libraries beside a program, and a trial in a Flutter app.
 - Linux with musl, as Alpine has.
 - An enum in the C interface wherever a `uint32_t` takes an enum's value or 0 for a default, as the strategy of

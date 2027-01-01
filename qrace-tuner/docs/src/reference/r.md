@@ -44,7 +44,7 @@ Then install the archive, which needs the C compiler too:
 R CMD INSTALL packages/qrace.tuner_*.tar.gz
 ```
 
-It is built for Linux (x86_64 or arm64). Each function has a page of help, as `?session_open`.
+It is built for Linux (x86_64 or arm64) and for macOS (Apple silicon). Each function has a page of help, as `?session_open`.
 
 ## Open a session
 

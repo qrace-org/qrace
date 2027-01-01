@@ -22,7 +22,7 @@ close(twin)
 ```
 
 The files are in qrace-control's `crates/twin/twin/examples/data`. It runs on Linux with glibc 2.34 or later
-(x86_64 or arm64).
+(x86_64 or arm64), and on macOS 13 or later on Apple silicon.
 [The reference](https://qrace-org.github.io/qrace/latest/control/reference/r.html) has the rest.
 
 | Folder | What it is |
@@ -32,7 +32,7 @@ The files are in qrace-control's `crates/twin/twin/examples/data`. It runs on Li
 | `generated/` | The low layers of the library and of its twin, from the wrapper generator. Do not edit them: change the generator |
 | `native/` | The libraries built for each system, by `scripts/build-libraries.sh` |
 
-`scripts/build-package.sh` puts these together as R lays out a package. Build and test it here on Linux, with R and a C
+`scripts/build-package.sh` puts these together as R lays out a package. Build and test it here with R and a C
 compiler, or at the root of the repository in the toolchain image:
 
 ```sh

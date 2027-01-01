@@ -12,7 +12,7 @@ print(circuit)
 simulate(circuit, shots = 1000)$counts
 ```
 
-It runs on Linux with glibc 2.34 or later (x86_64 or arm64).
+It runs on Linux with glibc 2.34 or later (x86_64 or arm64), and on macOS 13 or later on Apple silicon.
 [The reference](https://qrace-org.github.io/qrace/latest/sdk/reference/r.html) has the rest.
 
 | Folder | What it is |
@@ -22,7 +22,7 @@ It runs on Linux with glibc 2.34 or later (x86_64 or arm64).
 | `generated/` | The low layer, from qrace-control's wrapper generator. Do not edit it: change the C ABI, or the generator |
 | `native/` | The library built for each system, by `scripts/build-library.sh` |
 
-`scripts/build-package.sh` puts these together as R lays out a package. Build and test it here on Linux, with Rust, R and
+`scripts/build-package.sh` puts these together as R lays out a package. Build and test it here with Rust, R and
 a C compiler:
 
 ```sh
