@@ -40,7 +40,9 @@ and versions are `{year}.{month}.{patch}`. An entry starts with the component it
 
 ## [2027.1.2] - 2027-01-01
 
-2027.1.1 was tagged and not published. This version has its changes.
+The same code as 2027.1.1, under a new number.
+
+## [2027.1.1] - 2027-01-01
 
 ### Added
 
