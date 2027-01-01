@@ -270,7 +270,7 @@ reads both libraries.
 | `qrace_job_result_get_meas_level(result, &meas_level)` | How far the backend worked out what it measured. |
 | `qrace_job_result_get_measured_bit_count(result, index, &count)`, `qrace_job_result_get_points(result, index, measured_bit, &points, &point_count)` | The points of each measured bit, at the other levels. They are the result's. |
 | `qrace_job_result_free(result)` | Frees the result of a job. |
-| `qrace_get_version(&version)` | The version of the library that is loaded, as `2027.1.0`. |
+| `qrace_get_version(&version)` | The version of the library that is loaded, as `2027.1.1`. |
 | `qrace_format_qasm(qasm, &formatted)` | A program written the one way the library writes OpenQASM 3, with its comments. |
 | `qrace_convert_qasm2(qasm, &converted)` | An OpenQASM 2 program [as OpenQASM 3](./circuit.md#openqasm-2), each statement on the line it was on. |
 | `qrace_last_error_message()` | The message of the calling thread's last failure, or an empty text. Never null. |

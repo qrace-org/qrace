@@ -32,7 +32,7 @@
 namespace qrace_tuner::generated {
 
 /// The version of the library this was generated from.
-inline constexpr const char* version = "2027.1.0";
+inline constexpr const char* version = "2027.1.1";
 
 inline void check(::QraceTunerStatus status) {
     if (status == 0) {

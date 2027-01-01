@@ -3,25 +3,25 @@ resolver = "2"
 members = ["crates/*/*", "bindings/javascript/generated/*/addon"]
 
 [workspace.package]
-version = "2027.1.0"
+version = "2027.1.1"
 edition = "2024"
 license = "Apache-2.0"
 repository = "https://github.com/qrace-org/qrace"
 
 [workspace.dependencies]
-qrace = { path = "crates/interface/rust", version = "2027.1.0" }
+qrace = { path = "crates/interface/rust", version = "2027.1.1" }
 # The C ABI, which the generated addon for JavaScript links.
-qrace-ffi = { path = "crates/interface/c", version = "2027.1.0" }
+qrace-ffi = { path = "crates/interface/c", version = "2027.1.1" }
 # Tests only.
-qrace-sdk-stand-in = { path = "crates/remote/stand-in", version = "2027.1.0" }
-qrace-control = { path = "../qrace-control/crates/interface/rust", version = "2027.1.0" }
-qrace-twin = { path = "../qrace-control/crates/twin/twin", version = "2027.1.0" }
+qrace-sdk-stand-in = { path = "crates/remote/stand-in", version = "2027.1.1" }
+qrace-control = { path = "../qrace-control/crates/interface/rust", version = "2027.1.1" }
+qrace-twin = { path = "../qrace-control/crates/twin/twin", version = "2027.1.1" }
 # Signs requests, and is what rustls encrypts them with already.
 aws-lc-rs = { version = "1.20", default-features = false, features = ["aws-lc-sys", "alloc", "ring-io"] }
 base64 = "0.23"
 cbindgen = { version = "0.29", default-features = false }
 # The generator of wrappers, which only a test uses.
-qrace-control-bindgen = { path = "../qrace-control/crates/tools/bindgen", version = "2027.1.0" }
+qrace-control-bindgen = { path = "../qrace-control/crates/tools/bindgen", version = "2027.1.1" }
 clap = { version = "4", features = ["derive"] }
 clap_complete = "4"
 clap_mangen = "0.3"

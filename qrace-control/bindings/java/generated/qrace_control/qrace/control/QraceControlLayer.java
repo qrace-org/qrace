@@ -2324,10 +2324,10 @@ final class QraceControlLayer {
         }
     }
 
-    /** The functions of qrace_control_ffi, version 2027.1.0. */
+    /** The functions of qrace_control_ffi, version 2027.1.1. */
     public static final class QraceControlApi {
         /** The version of the library this was generated from. */
-        public static final String VERSION = "2027.1.0";
+        public static final String VERSION = "2027.1.1";
 
         /**
          * The most modules an SPI rack holds: they are at the addresses 1 to 15.
@@ -2720,7 +2720,7 @@ final class QraceControlLayer {
         }
 
         /**
-         * Writes the version of the library that is loaded to `*version`, as `2027.1.0`. It may be
+         * Writes the version of the library that is loaded to `*version`, as `2027.1.1`. It may be
          * another than the one a program was compiled with. Free it with `qrace_control_free_string`.
          */
         public static String getVersion() {

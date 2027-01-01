@@ -32,7 +32,7 @@
 namespace qrace_control::generated {
 
 /// The version of the library this was generated from.
-inline constexpr const char* version = "2027.1.0";
+inline constexpr const char* version = "2027.1.1";
 
 /// The most modules an SPI rack holds: they are at the addresses 1 to 15.
 inline constexpr std::size_t spi_max_modules = 15;
@@ -391,7 +391,7 @@ inline std::optional<std::string> device_config_to_json(const DeviceConfig& conf
     return take_text(json_native);
 }
 
-/// Writes the version of the library that is loaded to `*version`, as `2027.1.0`. It may be
+/// Writes the version of the library that is loaded to `*version`, as `2027.1.1`. It may be
 /// another than the one a program was compiled with. Free it with `qrace_control_free_string`.
 inline std::optional<std::string> get_version() {
     char* version_native = nullptr;

@@ -5,6 +5,8 @@ and versions are `{year}.{month}.{patch}`. An entry starts with the component it
 
 ## [Unreleased]
 
+## [2027.1.1] - 2027-01-01
+
 ### Added
 
 - **qrace-control** stops a run while another thread waits for it, by `stop_run` of a cluster, and by Ctrl-C in Python, Ruby and R.

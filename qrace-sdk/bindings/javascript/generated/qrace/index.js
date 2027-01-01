@@ -17,7 +17,7 @@
 const { join } = require('node:path');
 
 /** The version of the library this was generated from. */
-const version = '2027.1.0';
+const version = '2027.1.1';
 
 /**
  * The addon: the file the environment variable QRACE_ADDON names, or else
