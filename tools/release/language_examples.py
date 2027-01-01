@@ -79,5 +79,5 @@ def _write_guide_program(repository: Repository, examples_dir: Path) -> None:
     licence = (ROOT / "qrace-sdk/bindings/go/examples/bell/main.go").read_text().split("//\n\n")[0]
     comment = GUIDE_COMMENT.format(examples=repository.examples)
     file = examples_dir / "run_on_twin" / ("main.go" if repository is GO else "main.swift")
-    file.parent.mkdir(parents=True)
+    file.parent.mkdir(parents=True, exist_ok=True)
     file.write_text(f"{licence}\n{comment}" + ("" if repository is GO else "\n") + program)

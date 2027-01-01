@@ -72,7 +72,7 @@ for bundle in "$folder"/*-"$version".artifactbundle.zip; do
 done
 
 echo "The repository's own tests:"
-for command in "test" "build --package-path Examples"; do
+for command in "test" "test --package-path Examples"; do
     # shellcheck disable=SC2086
     (cd "$work_dir/clone" && swift $command --quiet --cache-path "$work_dir/cache" --security-path "$work_dir/security")
 done

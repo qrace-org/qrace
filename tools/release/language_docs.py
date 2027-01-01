@@ -53,7 +53,7 @@ LINK_DEFINITION = re.compile(r"^\[([^\]]+)\]: \S+\n?", re.MULTILINE)
 def write_docs(repository: Repository, version: str, folder: Path) -> None:
     """Writes the guides, and the reference of each component, into the folder docs."""
     docs_dir = folder / "docs"
-    docs_dir.mkdir()
+    docs_dir.mkdir(exist_ok=True)
     for name, source in list_sources(repository).items():
         text = convert_page((ROOT / source).read_text(), source, repository, version)
         if name in TITLES:

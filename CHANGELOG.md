@@ -5,6 +5,11 @@ and versions are `{year}.{month}.{patch}`. An entry starts with the component it
 
 ## [Unreleased]
 
+### Changed
+
+- Go and Swift: each example in qrace-go and qrace-swift has a test beside it, which runs it. In Swift only two were run, and in Go
+  four were only compiled.
+
 ## [2027.1.4] - 2027-01-01
 
 ### Added
