@@ -75,9 +75,9 @@ write those again.
 `.github/workflows/release.yml` makes a release on GitHub, for the tag `v<version>`:
 
 1. Give all components the version with `tools/version.py`, and its changes a section in the changelog. Merge that to `main`.
-2. On GitHub, "Run workflow" builds the packages, and publishes nothing. It tries those for one system on that system, and
-   those for several on Linux x86_64. GitHub has few Macs, so it leaves macOS out unless you tick it, and
-   the packages for several systems then lack its libraries. Try macOS on a Mac before you push a tag:
+2. On GitHub, "Run workflow" builds the packages, and publishes nothing. It tries each on
+   every system that it is for. GitHub has few Macs, so it leaves macOS out unless you tick it, and the packages for several
+   systems then lack its libraries. Try macOS on a Mac before you push a tag:
    `tools/release/build.sh dist`, then the scripts that `.github/workflows/build.yml` runs after it.
 3. Push the tag. It tests what changed since the last commit that a release tested, and builds for all systems at the same
    time. If no Mac is free, choose "Re-run failed jobs".

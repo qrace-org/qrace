@@ -4,21 +4,12 @@ What is left to do in all of qrace. The commit that finishes an item deletes it 
 it. How the parts work today is in the design of each: [SDK](./qrace-sdk/docs/src/design.md),
 [control](./qrace-control/docs/src/design.md), [tuner](./qrace-tuner/docs/src/design.md).
 
-## Where the packages stand
-
-| Packages | Made and tested | Not yet |
-| --- | --- | --- |
-| Every language | Linux on x86_64 | JavaScript's on npm |
-| Python, C++, Ruby | Linux on arm64 and macOS on Apple silicon, by each release | |
-| JavaScript, Java, C#, Go, Swift, Dart, R | Built for both by each release | Tested there by CI |
-
 ## 1. After the first release
 
 - JavaScript's packages on npm, as [the other languages' are on their registries](./CONTRIBUTING.md#registries-of-the-other-languages).
 
 ## 2. The languages and their packages
 
-- Test every language's packages on macOS and on Linux on arm64 in CI. Swift needs Swift 6.2 on the Mac.
 - Dart: a build hook, so that `dart build` puts the libraries beside a program, and a trial in a Flutter app.
 - Linux with musl, as Alpine has.
 - An enum in the C interface wherever a `uint32_t` takes an enum's value or 0 for a default, as the strategy of

@@ -19,7 +19,8 @@
 #   tools/toolchains/image.sh name <language>
 #
 # Without a language, `build` and `push` take all. `base` is what the languages have in common, which Rust, Python,
-# C++ and the documentation need nothing besides. `push` publishes for the computers of the CI, linux/amd64.
+# C++ and the documentation need nothing besides. `push` publishes for the computers of the CI: linux/amd64, and linux/arm64
+# under a name that ends in -arm64.
 #
 # The command runs in the folder of the repository that this is called from, as the user of the host.
 # Cargo builds into target/toolchains, apart from what the host built, and the libraries of a release
@@ -99,6 +100,7 @@ build | push)
         target=${image#*:} && target=${target%-*}
         if [ "$action" = push ]; then
             docker buildx build --platform linux/amd64 --target "$target" --tag "$image" --push "$toolchains_dir"
+            docker buildx build --platform linux/arm64 --target "$target" --tag "$image-arm64" --push "$toolchains_dir"
         else
             docker build --target "$target" --tag "$image" "$toolchains_dir"
         fi
