@@ -141,7 +141,7 @@ Pushed to GitHub, the tag starts the repository's own workflow, `release.yml`. I
 Linux and macOS, runs a program with it, and then makes the release's page. `tests.yml` runs the repository's tests. If one fails, the package is out all the same:
 mend it with a new version.
 
-- **Go's tag** of 2027.1.3 is `v0.2701.3`: from 2 on, Go wants the first number of a version in every import, and
+- **Go's tag** of 2027.1.4 is `v0.2701.4`: from 2 on, Go wants the first number of a version in every import, and
   with a year there they would all change each January.
 - **Swift's C libraries** stay in the release, as `<library>-<version>.artifactbundle.zip`. The package names them with their
   checksums, which the script compares, so never replace them in a release.

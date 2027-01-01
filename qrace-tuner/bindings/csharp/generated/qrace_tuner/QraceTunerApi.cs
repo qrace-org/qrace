@@ -20,11 +20,11 @@ namespace QraceTuner.Generated;
 using System;
 using System.Runtime.InteropServices;
 
-/// <summary>The functions of qrace_tuner_ffi, version 2027.1.3.</summary>
+/// <summary>The functions of qrace_tuner_ffi, version 2027.1.4.</summary>
 public static unsafe class QraceTunerApi
 {
     /// <summary>The version of the library this was generated from.</summary>
-    public const string Version = "2027.1.3";
+    public const string Version = "2027.1.4";
 
     /// <summary>
     /// Analyses a dataset for one element, with no instrument, and gives what it found: fits the caller frees

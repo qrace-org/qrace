@@ -5,6 +5,8 @@ and versions are `{year}.{month}.{patch}`. An entry starts with the component it
 
 ## [Unreleased]
 
+## [2027.1.4] - 2027-01-01
+
 ### Added
 
 - Go and Swift: [qrace-go](https://github.com/qrace-org/qrace-go) and [qrace-swift](https://github.com/qrace-org/qrace-swift) have

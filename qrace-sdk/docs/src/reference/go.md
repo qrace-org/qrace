@@ -49,11 +49,11 @@ has, or on macOS (arm64).
 
 ```bash
 go mod init program
-go get github.com/qrace-org/qrace-go@v0.2701.3
+go get github.com/qrace-org/qrace-go@v0.2701.4
 ```
 
 Go writes qrace's versions in its own way: `v0`, then two digits for the year and two for the release in it, then the
-fix. So qrace 2027.1.3 is `v0.2701.3` there.
+fix. So qrace 2027.1.4 is `v0.2701.4` there.
 
 ## Where a program finds the library
 

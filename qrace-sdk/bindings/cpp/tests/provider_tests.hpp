@@ -73,7 +73,7 @@ inline std::vector<Test> provider_tests(const std::filesystem::path& repository)
              require(backends[0].is_online() && !backends[1].is_online(), "the wrong one is online");
              require_equal(3, backends[0].num_qubits());
              require(backends[0].is_simulator(), "sim_3q is no simulator");
-             require_equal(std::string("2027.1.3"), backends[0].version());
+             require_equal(std::string("2027.1.4"), backends[0].version());
              require_equal(std::string("Three qubits in a row"), backends[0].description());
          }},
         {"a circuit fitted to a backend is run on it",
