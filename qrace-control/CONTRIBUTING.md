@@ -9,8 +9,7 @@ What the software is and how its parts fit is in [the design](./docs/src/design.
 - **In steps that work.** What a step of [the roadmap](../ROADMAP.md) adds runs end to end and is shown working before the
   next one starts.
 - **A step is reviewed before the next.** Its automated tests pass, then someone who did not write it
-  follows an acceptance script that uses it as a user would, and what they find is fixed. The scripts are
-  working notes, kept out of the repository. `main` is then pushed to GitLab.
+  uses it as a user would, and what they find is fixed.
 - **Commit often.** Each logical change is committed as soon as it works, with its changelog entry.
 - **Document as you go.** A change and the documentation it affects go in the same commit.
 
@@ -24,7 +23,7 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
-The wrappers have their own, which need the release build of the library and the emulator:
+The wrappers have their own, which need the release build of the library and the twin:
 
 ```shell
 cargo build --release -p qrace-control-ffi -p qrace-twin-ffi -p qrace-twin
@@ -39,8 +38,8 @@ Each other language is tested in an image of its own, which `../tools/toolchains
 ../tools/toolchains/image.sh run cpp bindings/cpp/scripts/check.sh
 ```
 
-What qrace-control sends to an instrument is guarded by a snapshot: each circuit of tergite-backend's corpus
-(`tests/reference/backend_corpus`) compiles to the instructions it compiled to before, or is refused with
+What qrace-control sends to an instrument is guarded by a snapshot: each circuit of the corpus in
+`tests/reference/backend_corpus`, which is from tergite-backend, compiles to the instructions it compiled to before, or is refused with
 the same error, and `cargo test` fails when one does not. A change meant to change what is sent writes the
 snapshot again, and says what changed in the changelog:
 
@@ -58,7 +57,7 @@ the baseline was recorded on (an Apple M1 Pro), or record one of your own first 
 cargo test --release -p qrace-control --test performance -- --ignored --nocapture
 ```
 
-The twin's benchmarks measure more of it; run one before and after a change to the emulator or the twin,
+The twin's benchmarks measure more of it; run one before and after a change to the twin,
 with the name of one measurement to run only that one:
 
 ```shell
@@ -182,7 +181,7 @@ The folders show the architecture, so that the path from a program to an instrum
    `qasm` and `schedule` are the pipeline's stages that know no instrument, `qblox` and `spirack` are an instrument
    each, its compilation and its transport, and `gates`, `dataset`, `error` and `timeouts` are what those use.
    `crates/interface/c` is its C ABI, with the wrappers for other languages in `bindings/`. `crates/twin` is the
-   twin: emulated instruments, a chip behind them, its C ABI. `crates/tools` holds what is run while developing
+   twin: clusters, SPI racks, wiring and chip, and its C ABI. `crates/tools` holds what is run while developing
    and is in no library: the wrapper generator.
 2. **A crate is what others name, or a file of its own.** A part that nobody outside uses is a folder: crates.io
    takes no crate that needs one that is not published.
@@ -202,14 +201,14 @@ The folders show the architecture, so that the path from a program to an instrum
 | A statement of OpenQASM or OpenPulse | `crates/interface/rust/src/qasm/`, then its conversion in `crates/interface/rust/src/schedule/convert/` |
 | A gate or a timing rule | `crates/interface/rust/src/schedule/` |
 | A Qblox instruction or setting | `crates/interface/rust/src/qblox/compile/`; a command sent to the cluster in `run.rs` beside it |
-| A function of the C ABI | `crates/interface/c`, then its header, its `abi.json` and the Go and Python wrappers |
+| A function of the C ABI | `crates/interface/c`, then its header, its `abi.json` and the generated layers ([Checks](#checks)), and the wrapper of each language in `bindings/`. Python binds the Rust API instead, in `bindings/python/src` |
 | What the wrapper generator infers or writes | `crates/tools/bindgen`, then [its reference](./docs/src/reference/bindgen.md) |
-| A behaviour of an emulated instrument | `crates/twin/twin/src/emulator/` |
+| A behaviour of an instrument of the twin | `crates/twin/twin/src/emulator/` |
 | A behaviour of the chip | `crates/twin/twin` |
 
 ### Code structure
 
-The conventions are tergite-tuner's, so the two read alike. Code reads like an article: the overview first, the
+The conventions are those of `qrace-tuner`, so the two read alike. Code reads like an article: the overview first, the
 detail below it.
 
 1. **A function is a composition of functions.** A public function's body is a short sequence of calls, each to a

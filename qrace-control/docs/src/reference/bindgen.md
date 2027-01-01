@@ -552,7 +552,7 @@ qrace-control has no layer of Go checked in, as [its wrapper](./go.md) is writte
 ### What a layer does not do yet
 
 Go takes a parameter of an enum only where the C header declares it as `enum Name`, as cbindgen does, and not by the
-name of a `typedef`, as those of `QraceControlFormat` are: the layer of qrace-control itself does not compile.
+name of a `typedef`, as those of `QraceControlFormat` are. So it cannot write a layer of Go for qrace-control.
 
 A parameter that is an enum's value passed as a `uint32_t`, as the strategy of `qrace_control_operation_loop`,
 stays a number: the source does not say which enum it is. `abi.json` can say a handle among

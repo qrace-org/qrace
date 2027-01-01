@@ -1,7 +1,8 @@
 # Python
 
-The Python wrapper is in `bindings/python`. It binds the Rust API with PyO3 and needs no
-`qblox-instruments`.
+The Python package compiles OpenQASM 3 programs and schedules for a Qblox cluster and runs them, runs sequences written by
+hand, sets SPI racks and starts [the twin](./twin.md). It needs no `qblox-instruments`. This runs a sequence on one
+sequencer:
 
 ```python
 from qrace.control import ControlError
@@ -28,6 +29,9 @@ except ControlError as error:
 ```sh
 pip install "qrace[control]"
 ```
+
+It needs Python 3.10 or later, on Linux (x86_64 or arm64) with glibc 2.34 or later, or on macOS 13 or later
+on Apple silicon.
 
 To build it from a checkout takes a Rust toolchain and
 [uv](https://docs.astral.sh/uv/):
@@ -280,8 +284,7 @@ except KeyboardInterrupt:
 
 ## Start a twin
 
-`qrace.twin.Twin` starts the [twin](./twin.md), a chip behind an emulated cluster and SPI
-racks, for tests:
+`qrace.twin.Twin` starts a [digital twin](./twin.md) of the instruments, the wiring and the chip, for tests:
 
 ```python
 from qrace.control.qblox import Cluster

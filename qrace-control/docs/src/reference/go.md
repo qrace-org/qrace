@@ -1,6 +1,8 @@
 # Go
 
-The Go wrapper is in `bindings/go`. It binds the [C ABI](./c-abi.md) with cgo.
+The Go packages compile OpenQASM 3 programs and schedules for a Qblox cluster and run them, run sequences written by hand,
+set SPI racks and start [the twin](./twin.md). They call the [C ABI](./c-abi.md) with cgo. This runs a sequence on one
+sequencer:
 
 ```go
 package main
@@ -53,10 +55,13 @@ func main() {
 go get github.com/qrace-org/qrace-go@v0.2701.0-rc.6
 ```
 
+It needs Go 1.24 or later and a C compiler, on Linux (x86_64 or arm64) with glibc 2.34 or later, or on macOS 13 or later
+on Apple silicon.
+
 All components are packages of that module, which holds their libraries. The SDK's page says
 [what its versions mean](../../../../qrace-sdk/docs/src/reference/go.md).
 
-In a checkout, build the libraries for the system that you are on first. That needs a Rust toolchain, Go 1.24 or later and a C compiler:
+In a checkout, build the libraries for the system that you are on first. That needs a Rust toolchain too:
 
 ```sh
 cd bindings/go
@@ -366,8 +371,7 @@ configuration as its last argument, the schedule is one of gates.
 
 ## Start a twin
 
-Package `twin` starts the [twin](./twin.md), a chip behind an emulated cluster and SPI racks, for
-tests:
+Package `twin` starts a [digital twin](./twin.md) of the instruments, the wiring and the chip, for tests:
 
 ```go
 import "github.com/qrace-org/qrace-go/control/twin"

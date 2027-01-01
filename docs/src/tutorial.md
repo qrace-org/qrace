@@ -1,7 +1,7 @@
 # A quantum computer on your laptop
 
 In a quarter of an hour you draw a circuit, simulate it, play it as pulses on a simulated chip, and calibrate a chip
-yourself. It takes no knowledge of physics, but `git`, Python 3.12 or later, and either a Mac with Apple
+yourself. It takes no knowledge of physics, but `git`, Python 3.10 or later, and either a Mac with Apple
 silicon or Linux with glibc 2.34 or later, as Ubuntu 22.04 and Debian 12 have.
 
 ## 1. Install

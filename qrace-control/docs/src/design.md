@@ -271,7 +271,7 @@ an input. The twin is the third.
   where an acquisition integrates it or a chip needs it.
 - **Each shot is played until the shots settle**, and a stretch between readings that repeats is worked out
   once, as tergite-twin does. A stretch played on populations within 1e-10 of those it was last played on
-  leaves what it left then. Folding shots whose phases differ is [for later](../../../ROADMAP.md#the-control-library-and-the-twin).
+  leaves what it left then.
 - **Noise comes from a seed** the caller gives, so a test measures the same each time.
 - **The wiring is written apart from the hardware configuration**, which the twin never reads: a mistake in
   the hardware configuration then shows, as a tone on the wrong line.
@@ -342,8 +342,8 @@ software are there to find one.
 ## qrace-tuner
 
 A component of its own: a Rust library with a C ABI that tunes up a chip. Its calibration nodes are OpenQASM 3
-programs with OpenPulse calibrations, run through qrace-control, and its analysis is in Rust. Its design and its
-roadmap are in its folder.
+programs with OpenPulse calibrations, run through qrace-control, and its analysis is in Rust. [Its design](../../../qrace-tuner/docs/src/design.md)
+is in its folder.
 
 - **It depends on qrace-control, never the reverse.** Nothing here names it in code.
 - **It uses the public API only**: what any caller of the `qrace-control` crate has. A thing it needs is added

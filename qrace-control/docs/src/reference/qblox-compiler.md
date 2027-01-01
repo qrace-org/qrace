@@ -610,7 +610,7 @@ by `compute_outputs`: see [Outputs](./openqasm.md#outputs).
 ### The bits of a register
 
 `join_bits(&results, "c")` joins the bits of a register of an
-[OpenQASM program](./openqasm.md#bits) into one number for each repetition: bit `k` of the number
+[OpenQASM program](./openqasm.md#measured-bits) into one number for each repetition: bit `k` of the number
 is what `c[k]` was measured as, so `c[0]` is the lowest bit.
 
 ```rust
@@ -626,11 +626,11 @@ for number in join_bits(&results, "c")? {
 - A bit that is declared alone, `bit c;`, is a register of one bit.
 - A register has at most 64 bits that are joined.
 - It is `InvalidInput` if the results have no bit of the register, if a bit is not 0 or 1 in
-  every repetition (the emulator measures nothing, so its bits are NaN), or if a result of that
+  every repetition (a cluster that measured nothing gives NaN), or if a result of that
   name is not a bit: it is averaged, or measured with another protocol.
 
-It is `qrace_control_qblox_join_bits(results, count, register, &numbers)` in C, `qrace.control.qblox.join_bits` in
-Python and `qblox.JoinBits` in Go. All take what `get_results` returned.
+Every language has it, such as `qrace.control.qblox.join_bits` in Python, `qblox.JoinBits` in Go and
+`qrace_control_qblox_join_bits(results, count, register, &numbers)` in C. All take what `get_results` returned.
 
 ## Limits
 

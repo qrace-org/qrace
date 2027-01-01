@@ -117,5 +117,4 @@ The assembler sees the program only. A waveform, a weight or an acquisition that
 is found when the program runs, not here.
 
 A sequencer holds 16,384 instructions, counted after they are assembled. The emulator holds a QRM
-and a QRM-RF to 12,288, as the documentation of Qblox says; the assembler that `qblox-instruments` ships
-does not know the module's type, so that limit has not been compared with anything.
+and a QRM-RF to 12,288, as the documentation of Qblox says.

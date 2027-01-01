@@ -46,6 +46,8 @@ s21 = np.load("dataset/q0.npy")  # from a folder
 In Rust:
 
 ```rust
+use std::path::Path;
+
 use qrace_control::dataset;
 
 let recorded = dataset::read_npz(Path::new("dataset.npz"))?;

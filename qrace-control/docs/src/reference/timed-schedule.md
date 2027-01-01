@@ -94,6 +94,10 @@ Fields in brackets may be left out.
 - `fine_start_delay` and `fine_end_delay` move the start and the end of the window, or of a
   `MarkerPulse`, by seconds finer than a nanosecond. They are zero or more.
 
+The five acquisitions that count triggers and record their times are compiled for a device, which
+leaves them as they are. A QRM [counts triggers](./qblox-compiler.md#counting-triggers), and a
+[QTM](./qblox-compiler.md#the-qtm) counts them and records their times.
+
 A `ConditionalOperation` holds the operations it plays, each with its `time` from the start of the
 schedule, as every other has:
 
@@ -163,10 +167,6 @@ in each pass than in the one before. The `operation` has the value of the first 
   the loop lasts what its passes take together. Nothing else of the loop is during it.
 - The times in the loop are those of its first pass.
 - A loop with the strategy `unrolled` writes out the values of each pass.
-
-The five acquisitions that count triggers and record their times are compiled for a device, which
-leaves them as they are. A QRM [counts triggers](./qblox-compiler.md#counting-triggers), and a
-[QTM](./qblox-compiler.md#the-qtm) counts them and records their times.
 
 ## What is checked
 
