@@ -33,7 +33,6 @@ it. How the parts work today is in the design of each: [SDK](./qrace-sdk/docs/sr
 - An alias (`let`) that joins bits a block declares with bits declared outside every block.
 - Durations in `dt`, `stretch`, `durationof`, and a gate or a `box` with a duration, which depend on the device.
 - Integers of more than 64 bits.
-- A result that takes a server more than 30 seconds to begin to send is given up on, however large it is.
 
 ## Later
 

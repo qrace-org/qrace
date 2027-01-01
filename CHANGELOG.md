@@ -8,6 +8,7 @@ and versions are `{year}.{month}.{patch}`. An entry starts with the component it
 ### Fixed
 
 - **qrace-sdk** downloads what a job measured once. Every language downloaded it twice, and again for each `status()` afterwards.
+- **qrace-sdk** gives up on a download when nothing has come for 30 seconds, and no longer when all of it takes more than 5 minutes.
 
 ## [2027.1.0] - 2027-01-01
 

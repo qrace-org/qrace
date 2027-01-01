@@ -226,7 +226,7 @@ time, or ask for their mean.
 | Kind | When |
 | --- | --- |
 | `Connection` | The server cannot be reached |
-| `Timeout` | It took too long: 30 seconds to begin an answer, 5 minutes to take a job or to send a result |
+| `Timeout` | It was silent for 30 seconds, or took more than 5 minutes to check a job that it was sent. A long download may take longer, as long as more of it keeps coming |
 | `InvalidInput` | It refused what it was asked, and says why: a token or a key it does not know, too many shots, a gate it lacks |
 | `Instrument` | It failed itself, or the job did or was cancelled |
 | `Unsupported` | The provider cannot do it: a runner has no projects, requests and bookings, and only a provider with a key has `for_user` |

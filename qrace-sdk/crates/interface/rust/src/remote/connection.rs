@@ -26,9 +26,10 @@ use crate::remote::key::{ClientKey, Question};
 use crate::remote::messages::{Fault, JobFile, Page, Refusal};
 
 const UPLOAD: &str = "the job could not be sent to the backend";
-const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
-/// How long the server may take over a job, and what it measured to download.
-const TRANSFER_TIMEOUT: Duration = Duration::from_secs(300);
+/// How long a server may be silent. A long answer may take longer, as long as more of it keeps coming.
+const MAX_SILENCE: Duration = Duration::from_secs(30);
+/// How long the server may take to check a job that it was sent.
+const MAX_CHECK: Duration = Duration::from_secs(300);
 /// The points of some 40 million shots as JSON: an answer without an end would fill the memory.
 const MAX_ANSWER_BYTES: u64 = 2 << 30;
 /// How many of a list a cloud gives at once, at most.
@@ -39,6 +40,7 @@ const PAGE_LENGTH: usize = 200;
 pub(crate) struct Connection {
     url: String,
     account: Account,
+    max_silence: Duration,
     // ureq shares the open connections between the copies of an agent.
     agent: Agent,
 }
@@ -56,7 +58,8 @@ pub(crate) enum Account {
 struct Content {
     content_type: String,
     body: String,
-    timeout: Duration,
+    /// How long the server may take to answer, if that is longer than it may else be silent.
+    max_check: Option<Duration>,
 }
 
 type Headers = Vec<(&'static str, String)>;
@@ -79,6 +82,7 @@ impl Connection {
         Ok(Self {
             url: url.to_owned(),
             account,
+            max_silence: MAX_SILENCE,
             agent: get_agent(),
         })
     }
@@ -231,24 +235,26 @@ impl Connection {
         let answer = match content {
             Some(content) => {
                 let request = request.header("Content-Type", content.content_type);
-                self.run(request.body(content.body), content.timeout)
+                self.run(request.body(content.body), content.max_check)
             }
-            None => self.run(request.body(()), REQUEST_TIMEOUT),
+            None => self.run(request.body(()), None),
         };
         check_answer(answer, action)
     }
 
-    /// Sends a request. The server has until `timeout` to begin its answer, and longer to end it.
+    /// Sends a request. The server has `max_check` to begin its answer, or as long as it may be silent.
     // `impl AsSendBody` is whatever ureq can send: here a text, or `()` for nothing.
     fn run(
         &self,
         request: ureq::http::Result<Request<impl AsSendBody>>,
-        timeout: Duration,
+        max_check: Option<Duration>,
     ) -> Answer {
+        let max_silence = max_check.unwrap_or(self.max_silence);
         let request = self.agent.configure_request(request?);
         let request = request
-            .timeout_recv_response(Some(timeout))
-            .timeout_global(Some(TRANSFER_TIMEOUT));
+            .timeout_recv_response(Some(max_silence))
+            .timeout_per_read(Some(max_silence))
+            .timeout_per_write(Some(self.max_silence));
         self.agent.run(request.build())
     }
 
@@ -262,7 +268,7 @@ impl Content {
         Ok(Self {
             content_type: "application/json".to_owned(),
             body: get_json(message)?,
-            timeout: REQUEST_TIMEOUT,
+            max_check: None,
         })
     }
 
@@ -281,7 +287,7 @@ impl Content {
         Ok(Self {
             content_type: format!("multipart/form-data; boundary={boundary}"),
             body,
-            timeout: TRANSFER_TIMEOUT,
+            max_check: Some(MAX_CHECK),
         })
     }
 }
@@ -296,7 +302,7 @@ fn get_agent() -> Agent {
         .root_certs(RootCerts::PlatformVerifier)
         .build();
     let config = Agent::config_builder()
-        .timeout_connect(Some(REQUEST_TIMEOUT))
+        .timeout_connect(Some(MAX_SILENCE))
         // Another address would be sent what proves who asks, and could use it.
         .max_redirects(0)
         // A refusal is an answer to read, since the server says in it what is wrong.
@@ -389,4 +395,62 @@ fn get_failure(error: ureq::Error, action: &str) -> Error {
         _ => ErrorKind::Connection,
     };
     Error::new(kind, format!("{action}: {error}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::thread;
+
+    use super::*;
+
+    const MAX_SILENCE: Duration = Duration::from_millis(300);
+    const PAUSE: Duration = Duration::from_millis(100);
+    const PIECES: [&str; 6] = ["[1", ",2", ",3", ",4", ",5", ",6]"];
+
+    /// Starts a server that sends the first pieces of its answer with a pause before each, and then
+    /// says nothing more. The connection to it does not wait for long.
+    fn connect_to_slow_server(piece_count: usize) -> Connection {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let _ = stream.read(&mut [0; 4096]).unwrap();
+            let length = PIECES.concat().len();
+            write!(
+                stream,
+                "HTTP/1.1 200 OK\r\nContent-Length: {length}\r\n\r\n"
+            )
+            .unwrap();
+            for piece in &PIECES[..piece_count] {
+                thread::sleep(PAUSE);
+                stream.write_all(piece.as_bytes()).unwrap();
+            }
+            thread::sleep(10 * MAX_SILENCE);
+        });
+        let account = Account::Token("token".to_owned());
+        Connection {
+            max_silence: MAX_SILENCE,
+            ..Connection::new(&url, account).unwrap()
+        }
+    }
+
+    #[test]
+    fn a_long_answer_is_read_to_its_end_while_more_of_it_comes() {
+        let connection = connect_to_slow_server(PIECES.len());
+
+        let numbers: Vec<u32> = connection.get("/", "the list could not be read").unwrap();
+
+        assert_eq!(numbers, [1, 2, 3, 4, 5, 6]);
+    }
+
+    #[test]
+    fn an_answer_that_stops_halfway_is_a_timeout() {
+        let answer = connect_to_slow_server(3).get::<Vec<u32>>("/", "the list could not be read");
+        let file = connect_to_slow_server(3).get_file("/", "the file could not be read");
+
+        assert_eq!(answer.unwrap_err().kind, ErrorKind::Timeout);
+        assert_eq!(file.unwrap_err().kind, ErrorKind::Timeout);
+    }
 }
