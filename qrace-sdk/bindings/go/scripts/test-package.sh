@@ -53,6 +53,8 @@ for page in bindings/go/README.md docs/src/getting-started.md docs/src/tutorial.
         unformatted=$(gofmt -l "$example")
         [ -z "$unformatted" ] || { echo "gofmt would change an example of $page" >&2; exit 1; }
         mv "$example" main.go
+        # Go takes a file of the same name, size and time for the one it knows.
+        touch main.go
         go vet .
         output=$(go run .)
         [ -n "$output" ] || { echo "an example of $page prints nothing" >&2; exit 1; }
