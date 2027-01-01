@@ -13,6 +13,7 @@
 
 mod utils;
 
+use std::thread;
 use std::time::Instant;
 
 use qrace_tuner::{NodeRun, Session, SessionConfig};
@@ -34,9 +35,9 @@ fn get_config(chip: &TestChip, qubits: &[&str], couplers: &[&str]) -> SessionCon
     config
 }
 
-/// Runs `node` by the whole grid, then by each strategy, each from the state `after`, its dependency, leaves,
-/// and prints how many points of `axis` each measured and how long it took. Each runs on a twin of its own,
-/// which has cached nothing.
+/// Runs `node` by the whole grid and by each strategy, all side by side, each from the state `after`, its
+/// dependency, leaves, and prints how many points of `axis` each measured and how long it took. Each runs on a
+/// twin of its own, which has cached nothing.
 fn compare(
     chip: &str,
     qubits: &[&str],
@@ -59,7 +60,7 @@ fn compare_with(
     after: &str,
     node: &str,
     axis: &str,
-    change: &dyn Fn(&mut SessionConfig),
+    change: &(dyn Fn(&mut SessionConfig) + Sync),
     edit: fn(String) -> String,
 ) -> Compared {
     let name = chip;
@@ -74,7 +75,7 @@ fn compare_with(
     let start = session.get_state().clone();
     drop(session);
     drop(first);
-    let run = |strategy: &str| {
+    let run = &|strategy: &str| {
         let chip = start_chip_with(name, edit);
         let mut config = get_config(&chip);
         config.start = Some(start.clone());
@@ -98,13 +99,16 @@ fn compare_with(
         eprintln!("{name}, {node}, {strategy}: {count} points in {elapsed:.1?}");
         run
     };
-    Compared {
-        grid: run("grid"),
-        searches: STRATEGIES
-            .iter()
-            .map(|strategy| (*strategy, run(strategy)))
-            .collect(),
-    }
+    thread::scope(|scope| {
+        let grid = scope.spawn(|| run("grid"));
+        let searches = STRATEGIES.map(|strategy| (strategy, scope.spawn(move || run(strategy))));
+        Compared {
+            grid: grid.join().unwrap(),
+            searches: searches
+                .map(|(strategy, search)| (strategy, search.join().unwrap()))
+                .into(),
+        }
+    })
 }
 
 /// Each strategy's fits of each coupler are the grid's, each number within its `tolerance`, and each fails

@@ -38,7 +38,12 @@ LONG_JOBS = (
     (
         "qrace-tuner tune-ups",
         "qrace-tuner",
-        "cargo test --locked -p qrace-tuner --test cz --test parking --test searches --test tune",
+        "cargo test --release --locked -p qrace-tuner --test cz --test searches --test tune",
+    ),
+    (
+        "qrace-tuner parking",
+        "qrace-tuner",
+        "cargo test --release --locked -p qrace-tuner --test parking",
     ),
     (
         "qrace-tuner long",

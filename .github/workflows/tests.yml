@@ -80,4 +80,7 @@ jobs:
           COMMANDS: ${{ matrix.commands }}
           # GitHub gives a container another home than the image's, which has the tools' downloads.
           HOME: /home/toolchains
-        run: bash -euxo pipefail -c "$COMMANDS"
+        run: |
+          # The components build the crates that they share with the same settings, and so once.
+          . tools/installed/build-settings.sh
+          bash -euxo pipefail -c "$COMMANDS"

@@ -20,6 +20,8 @@ workflow:
   timeout: 90m
   before_script:
     - df -h / "$CI_PROJECT_DIR"
+    # The components build the crates that they share with the same settings, and so once.
+    - . tools/installed/build-settings.sh
   after_script:
     - df -h / "$CI_PROJECT_DIR"
     # The runner keeps the project's folder when a job ends.

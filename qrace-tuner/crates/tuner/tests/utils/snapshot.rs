@@ -76,9 +76,15 @@ pub fn check_snapshot(name: &str, state: &DeviceState) {
     );
 }
 
-/// The operating system and processor, such as `macos aarch64`
+/// The operating system and processor, such as `macos aarch64`, and whether the code is optimized, which changes
+/// the last bits as another platform does
 fn get_platform() -> String {
-    format!("{} {}", std::env::consts::OS, std::env::consts::ARCH)
+    let platform = format!("{} {}", std::env::consts::OS, std::env::consts::ARCH);
+    if cfg!(debug_assertions) {
+        platform
+    } else {
+        platform + ", optimized"
+    }
 }
 
 /// Adds to `differences` each place where the state differs from its snapshot by more than allowed.

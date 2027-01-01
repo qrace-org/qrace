@@ -22,6 +22,7 @@ export QRACE_SKIPS_TESTS=1
 
 folder=$(cd "$1" && pwd)
 cd "$(dirname "$0")/../.."
+. tools/installed/build-settings.sh
 case "$(uname -s) $(uname -m)" in
 "Darwin arm64") system=macos-arm64 ;;
 "Linux aarch64") system=linux-arm64 ;;
