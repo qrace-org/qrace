@@ -10,10 +10,10 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! Lengths of time: how a program writes them, and `delay`.
+//! Lengths of time: how a program writes them, `delay`, and how long a gate or a box is played.
 
-use qrace_control::Result;
 use qrace_control::qasm::ast::{Expression, Operand, Span, TimeUnit};
+use qrace_control::{ErrorKind, Result};
 
 use crate::evaluator::errors::get_invalid;
 use crate::evaluator::evaluate::{Evaluator, refuse};
@@ -31,17 +31,30 @@ impl Evaluator<'_> {
         operands: &[Operand],
     ) -> Result<()> {
         self.check_is_outside_gates(span, "a delay is")?;
+        let seconds = self.get_seconds(duration)?;
+        let qubits = self.select_each_once(operands)?;
+        self.perform(span, Instruction::Delay { qubits, seconds })
+    }
+
+    /// Refuses what is no duration for a gate or a box. One that depends on the device is taken: how
+    /// long they are played changes nothing of what they do.
+    pub(super) fn check_duration(&mut self, duration: &Expression) -> Result<()> {
+        match self.get_seconds(duration) {
+            Err(error) if error.kind != ErrorKind::Unsupported => Err(error),
+            _ => Ok(()),
+        }
+    }
+
+    fn get_seconds(&mut self, duration: &Expression) -> Result<f64> {
         let Value::Duration(nanoseconds) = self.get_value(duration)? else {
             let message = "a duration is needed here, as 100ns is";
             return Err(get_invalid(duration.span, message));
         };
         if nanoseconds < 0.0 {
-            let message = "a delay lasts no less than no time";
+            let message = "nothing lasts less than no time";
             return Err(get_invalid(duration.span, message));
         }
-        let seconds = nanoseconds / NANOSECONDS_IN_SECOND;
-        let qubits = self.select_each_once(operands)?;
-        self.perform(span, Instruction::Delay { qubits, seconds })
+        Ok(nanoseconds / NANOSECONDS_IN_SECOND)
     }
 }
 

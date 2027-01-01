@@ -498,7 +498,12 @@ fn what_a_program_may_not_say_is_invalid() {
         ),
         (
             "qubit q; delay[10ns - 20ns] q;",
-            "a delay lasts no less than no time",
+            "nothing lasts less than no time",
+        ),
+        ("qubit q; x[1] q;", "a duration is needed here, as 100ns is"),
+        (
+            "qubit q; box[unknown] { x q; }",
+            "there is no variable named 'unknown'",
         ),
         (
             "qubit q; duration d = 10ns; rx(d) q;",
@@ -1185,6 +1190,20 @@ fn the_size_of_a_cast_that_bits_are_counted_in_is_worked_out_once() {
     ";
 
     assert_eq!(run(program), ["x 0"]);
+}
+
+#[test]
+fn a_gate_or_a_box_does_the_same_in_any_duration() {
+    let program = "
+        qubit[2] q;
+        duration wait = 100ns;
+        x[wait] q[0];
+        ctrl @ rx(pi)[20dt] q[0], q[1];
+        box[2 * wait] { h[40ns] q; }
+    ";
+    let without = "qubit[2] q; x q[0]; ctrl @ rx(pi) q[0], q[1]; h q;";
+
+    assert_eq!(run(program), run(without));
 }
 
 #[test]

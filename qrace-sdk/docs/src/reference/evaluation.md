@@ -31,7 +31,8 @@ let evaluation = qrace::evaluator::evaluate(&program)?;
   among its numbers: `[0:2]` is 0, 1 and 2.
 - **Conditions are decided**: an `if`, a `while` and a `switch` on constants, variables and bits the program
   gave a value.
-- **A `box` is the statements in it.** Its duration, as in `box[100us] { x q; }`, is not kept.
+- **A `box` is the statements in it.** Its duration, as in `box[100us] { x q; }`, is not kept, nor is that of a gate,
+  `x[40ns] q;`: they say how long it is played, and not what it does.
 - **Values are worked out**: `int`, `uint`, `float`, `angle`, `complex` and `bool`, their operators, casts, `pi`, `tau`,
   `euler`, and the functions `sin`, `cos`, `tan`, `arcsin`, `arccos`, `arctan`, `exp`, `log`, `sqrt`, `floor`,
   `ceiling`, `mod`, `pow`, `real` and `imag`. A `complex` has `+`, `-`, `*`, `/`, `**`, `exp` and `sqrt`. Two
@@ -187,7 +188,7 @@ them named as another is refused. The gates of `stdgates.inc` are not among them
 
 Not evaluated yet, and listed in [the roadmap](../../../../ROADMAP.md):
 
-- A duration in `dt`, a `stretch`, `durationof`, and a gate with a duration.
+- A duration in `dt`, a `stretch` and `durationof`, but for that of a gate or a `box`.
 
 An `extern` is refused as `Unsupported`: a program says how it is called, and not what it does.
 

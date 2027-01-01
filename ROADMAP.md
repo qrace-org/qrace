@@ -28,7 +28,7 @@ it. How the parts work today is in the design of each: [SDK](./qrace-sdk/docs/sr
 
 ## 3. The SDK
 
-- Durations in `dt`, `stretch`, `durationof`, and a gate or a `box` with a duration, which depend on the device.
+- Durations in `dt`, `stretch` and `durationof`, which depend on the device, but for those of a gate or a `box`.
 - Integers of more than 64 bits.
 
 ## Later

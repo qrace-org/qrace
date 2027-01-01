@@ -11,6 +11,7 @@ and versions are `{year}.{month}.{patch}`. An entry starts with the component it
   its limit: `add_couplers`, `set_coupler_current` and `get_coupler_current` of an SPI rack.
 - **qrace-sdk** evaluates an alias (`let`) that joins bits a block declares with bits declared outside every block. It was
   refused.
+- **qrace-sdk** evaluates a gate with a duration, `x[40ns] q;`, as the gate without it. It was refused.
 - **qrace-sdk**: `qrace tuner` calibrates a chip, or a twin of it, from a terminal. It is stopped with Ctrl+C and goes on with `--resume`.
 
 ### Changed

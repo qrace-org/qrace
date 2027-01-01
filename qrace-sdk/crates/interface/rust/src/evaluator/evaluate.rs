@@ -499,8 +499,8 @@ impl<'device> Evaluator<'device> {
                 qubits,
                 duration,
             } => {
-                if duration.is_some() {
-                    return refuse(span, "a gate with a duration");
+                if let Some(duration) = duration {
+                    self.check_duration(duration)?;
                 }
                 self.apply_gate(span, modifiers, name, arguments, qubits)?;
             }
@@ -518,7 +518,12 @@ impl<'device> Evaluator<'device> {
                 self.run_expression(expression)?;
             }
             StatementKind::CompoundStatement { statements } => return self.run_block(statements),
-            StatementKind::Box { body, .. } => return self.run_block(body),
+            StatementKind::Box { duration, body } => {
+                if let Some(duration) = duration {
+                    self.check_duration(duration)?;
+                }
+                return self.run_block(body);
+            }
             StatementKind::BranchingStatement {
                 condition,
                 if_block,
