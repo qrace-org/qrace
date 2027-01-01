@@ -39,10 +39,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-46336b6d.js";
+            window.path_to_searchindex_js = "searchindex-4ddad642.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-dc0a4640.js"></script>
+        <script src="toc-56ae02a3.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -282,8 +282,8 @@ to the pulses on the chip, and back to the counts. It is libraries, and each can
 </thead>
 <tbody>
 <tr><td>Write quantum programs, and run them on this computer or on a real device</td><td><code>qrace-sdk</code></td><td><a href="#getting-started">Getting started</a></td></tr>
-<tr><td>Learn what quantum programs are, with no physics</td><td><code>qrace-sdk</code></td><td><a href="#tutorial">Five small programs</a></td></tr>
-<tr><td>Try all of it on one computer</td><td>all of it</td><td><a href="#a-quantum-computer-on-your-laptop">The tutorial</a></td></tr>
+<tr><td>Learn what quantum programs are, with no physics</td><td><code>qrace-sdk</code></td><td><a href="#tutorial-1">Five small programs</a></td></tr>
+<tr><td>Try all of it on one computer</td><td>all of it</td><td><a href="#tutorial">The tutorial</a></td></tr>
 <tr><td>Calibrate a chip</td><td><code>qrace-tuner</code></td><td><a href="#session">A tuning session</a></td></tr>
 <tr><td>Drive Qblox instruments from any language</td><td><code>qrace-control</code></td><td><a href="#design-1">Its design</a></td></tr>
 <tr><td>Write software for a chip you do not have</td><td><code>qrace-twin</code>, which simulates the instruments and the chip</td><td><a href="#twin">The twin</a></td></tr>
@@ -297,7 +297,7 @@ to the pulses on the chip, and back to the counts. It is libraries, and each can
 and C. The functions have the same names in each. <a href="#what-each-language-can-do">What each can do</a> compares them.</p>
 <p><code>qrace</code> is also a command: <code>qrace run bell.qasm</code> runs a circuit, and <code>qrace help</code> lists
 the rest.</p>
-<p>You need no quantum computer to try qrace: <a href="#a-quantum-computer-on-your-laptop">the tutorial</a> runs all of it on one computer, with a simulated chip.</p>
+<p>You need no quantum computer to try qrace: <a href="#tutorial">the tutorial</a> runs all of it on one computer, with a simulated chip.</p>
 <h2 id="what-comes-next"><a class="header" href="#what-comes-next">What comes next</a></h2>
 <p><a href="#roadmap">The roadmap</a> has it.</p>
 <p>qrace is made by Chalmers Next Labs AB, with <a href="#credits">the work of many others</a> in it, under the Apache License 2.0.
@@ -643,7 +643,7 @@ calibrate again by itself: at set times, or when an administrator asks.</p>
 a key that the administrator of a runner has registered.
 <a href="https://qrace-org.github.io/qrace-cloud/latest/how-it-works.html">How qrace-cloud works</a> has both, with a drawing each.</p>
 <div style="break-before: page; page-break-before: always;"></div>
-<h1 id="a-quantum-computer-on-your-laptop"><a class="header" href="#a-quantum-computer-on-your-laptop">A quantum computer on your laptop</a></h1>
+<h1 id="tutorial"><a class="header" href="#tutorial">Tutorial</a></h1>
 <p>In a quarter of an hour you draw a circuit, simulate it, play it as pulses on a simulated chip, and calibrate a chip
 yourself. It takes no knowledge of physics, but <code>git</code>, Python 3.10 or later, and either a Mac with Apple
 silicon or Linux with glibc 2.34 or later, as Ubuntu 22.04 and Debian 12 have.</p>
@@ -764,7 +764,7 @@ next for the frequency of the qubit itself, and <code>rabi_oscillations</code> f
 <a href="#rabi_oscillations">the nodes</a> explain each.</p>
 <h2 id="where-to-go-next"><a class="header" href="#where-to-go-next">Where to go next</a></h2>
 <ul>
-<li><a href="#tutorial">Five small programs</a> end with a search that needs one look where you would need three.</li>
+<li><a href="#tutorial-1">Five small programs</a> end with a search that needs one look where you would need three.</li>
 <li><a href="#running-on-hardware">Running on hardware</a> has step 3 in every language.</li>
 <li><a href="#running-on-a-backend">Running on a backend</a> sends a circuit to a quantum computer that others use too.</li>
 <li><a href="https://qrace-org.github.io/qrace-cloud/latest/tutorial.html">qrace-cloud</a> makes your chip, or the simulated one, a
@@ -1384,14 +1384,14 @@ func main() {
 <p><a href="#go">Go</a> says how to get the package and what else it has.</p>
 <h2 id="next"><a class="header" href="#next">Next</a></h2>
 <ul>
-<li><a href="#tutorial">Tutorial</a>: what qubits are good for, in five small programs. It needs no physics.</li>
+<li><a href="#tutorial-1">Tutorial</a>: what qubits are good for, in five small programs. It needs no physics.</li>
 <li><a href="#circuits">Circuits</a>: every gate and method.</li>
 <li><a href="#simulating">Simulating</a>: shots, seeds, counts and memory.</li>
 <li><a href="#drawing">Drawing</a>: what each mark of a drawing means.</li>
 <li><a href="#what-a-program-comes-to">What a program comes to</a>: the OpenQASM 3 that is understood so far.</li>
 </ul>
 <div style="break-before: page; page-break-before: always;"></div>
-<h1 id="tutorial"><a class="header" href="#tutorial">Tutorial</a></h1>
+<h1 id="tutorial-1"><a class="header" href="#tutorial-1">Tutorial</a></h1>
 <p>Here you write five small quantum programs, in the language you like. You need no physics, and no more mathematics
 than adding and squaring numbers. The last programs find a prize behind one of four doors with a single look, first on
 a perfect computer and then on one that errs, as real ones do.</p>
