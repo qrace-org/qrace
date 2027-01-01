@@ -12,7 +12,7 @@
 
 //! The `qrace` command is run as a user runs it, on the Bell pair of the examples.
 
-use std::io::Write;
+use std::io::{ErrorKind, Write};
 use std::process::{Command, Output, Stdio};
 
 const BELL: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../examples/bell.qasm");
@@ -36,7 +36,10 @@ fn pipe_into_qrace(arguments: &[&str], program: &str) -> Output {
         .spawn()
         .expect("qrace to start");
     let mut stdin = child.stdin.take().expect("a pipe into qrace");
-    stdin.write_all(program.as_bytes()).expect("qrace to read");
+    if let Err(error) = stdin.write_all(program.as_bytes()) {
+        // qrace ends without reading when it refuses its options.
+        assert_eq!(error.kind(), ErrorKind::BrokenPipe, "{error}");
+    }
     // Closing the pipe tells qrace that the program has ended.
     drop(stdin);
     child.wait_with_output().expect("qrace to end")
