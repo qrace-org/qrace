@@ -17,8 +17,6 @@
 
 use std::collections::BTreeMap;
 
-use num_complex::Complex64;
-
 use super::network::{ADDRESS_COUNT, Counting};
 use crate::emulator::qblox::module::ModuleType;
 use crate::emulator::qblox::q1asm::Program;
@@ -44,8 +42,6 @@ pub(crate) struct SequencerSetup {
     pub(crate) is_demodulated: bool,
     pub(crate) gains: [f64; 2],
     pub(crate) offsets: [f64; 2],
-    /// What path 1 is multiplied by, after the NCO, to make up for a mixer that treats the paths unequally.
-    pub(crate) correction: Option<Complex64>,
     /// Of an acquisition without weights, in ns.
     pub(crate) integration_length: usize,
     /// The first row of the matrix that turns an integration before it is thresholded.

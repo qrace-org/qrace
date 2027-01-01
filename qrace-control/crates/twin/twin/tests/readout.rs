@@ -15,7 +15,8 @@
 mod pair;
 
 use num_complex::Complex64;
-use pair::{RESET, run, start};
+use pair::{RESET, read, run, run_with_hardware, start};
+use serde_json::{Value, json};
 
 const SHOTS: u32 = 200;
 /// Between the dips of each transmon's |0> and |1>.
@@ -64,6 +65,25 @@ cal {{
         first_amplitude = amplitudes[0],
         second_amplitude = amplitudes[1],
     )
+}
+
+// As far as the east is from the west, so far has he removed our transgressions from us.
+// (Psalms 103:12)
+
+/// The mixer corrections of a laboratory make up for its mixers, and so leave one sideband.
+#[test]
+fn mixer_corrections_change_nothing_that_is_read() {
+    let mut hardware: Value = serde_json::from_str(&read("pair_hardware_config.json")).unwrap();
+    let correction = json!({
+        "dc_offset_i": -0.0109, "dc_offset_q": -0.0022, "amp_ratio": 0.9712, "phase_error": -21.4
+    });
+    hardware["hardware_options"]["mixer_corrections"] =
+        json!({"q0:mw-q0.01": correction, "q0:res-q0.ro": correction});
+    let program = get_program([0.25, 0.25], 0);
+
+    let corrected = run_with_hardware(&start(), &program, SHOTS, &hardware.to_string());
+
+    assert_eq!(corrected, run(&start(), &program, SHOTS));
 }
 
 /// A tone at one resonator leaves the transmon of another on its feedline unmeasured: two half

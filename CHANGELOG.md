@@ -5,6 +5,11 @@ and versions are `{year}.{month}.{patch}`. An entry starts with the component it
 
 ## [Unreleased]
 
+### Fixed
+
+- **qrace-control**: the twin no longer plays the mixer corrections of a sequencer. In 2027.1.3 they put a second sideband out,
+  which made a calibration take several times as long and moved what was read.
+
 ## [2027.1.3] - 2027-01-01
 
 ### Added

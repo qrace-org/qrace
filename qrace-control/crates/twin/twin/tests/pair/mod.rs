@@ -63,12 +63,31 @@ pub fn set_current(emulators: &Emulators, current: f64) {
     rack.set_current(1, 0, current).unwrap();
 }
 
+/// The text of a file of the tests' data.
+pub fn read(name: &str) -> String {
+    std::fs::read_to_string(Path::new(DATA).join(name)).unwrap()
+}
+
 /// Runs a program of captures `c[0]`, `c[1]` and so on, and gives the mean of each over its
 /// shots.
 pub fn run(emulators: &Emulators, program: &str, shots: u32) -> Vec<Complex64> {
-    let read = |name: &str| std::fs::read_to_string(Path::new(DATA).join(name)).unwrap();
+    run_with_hardware(
+        emulators,
+        program,
+        shots,
+        &read("pair_hardware_config.json"),
+    )
+}
+
+/// As [`run`], with the text of another hardware configuration.
+pub fn run_with_hardware(
+    emulators: &Emulators,
+    program: &str,
+    shots: u32,
+    hardware: &str,
+) -> Vec<Complex64> {
     let device = QuantumDevice::from_json_or_yaml(&read("device_config.yaml")).unwrap();
-    let hardware = HardwareConfig::from_json_or_yaml(&read("pair_hardware_config.json")).unwrap();
+    let hardware = HardwareConfig::from_json_or_yaml(hardware).unwrap();
     let compiled = qrace_control::compile(program, shots, &device, &hardware).unwrap();
     let instructions = &compiled.clusters["cluster"];
     let mut cluster = Cluster::connect(&emulators.cluster.get_address(), RUN_TIMEOUT).unwrap();

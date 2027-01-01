@@ -210,8 +210,8 @@ input offsets, `lo_enabled` and the output offsets of an RF module are kept and 
 An output of a QCM or QRM holds its offset through a run, as a fraction of the 2.5 V or 0.5 V of full scale, whether a
 sequencer plays on it or not.
 
-The mixer of an RF output is ideal. A mixer correction of its sequencer, which makes up for one that is not, therefore
-lets a part of the other sideband through: with a gain ratio of 0.9, a twentieth of the amplitude.
+The twin does not play the mixer corrections of a sequencer: it takes each to make up for its mixer exactly, so one
+sideband comes out.
 
 A waveform or a weight with a sample outside -1 to 1, or that would take the waveforms or the
 weights of a sequencer past 16,384 samples, is refused with an error in the queue.
