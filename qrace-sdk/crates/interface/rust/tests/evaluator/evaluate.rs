@@ -717,10 +717,6 @@ fn what_is_not_evaluated_yet_is_unsupported_and_says_so() {
             "durationof is not evaluated yet",
         ),
         (
-            "bit[2] c; if (true) { bit[2] d; let e = c ++ d; }",
-            "an alias of bits of a block and others together is not evaluated yet",
-        ),
-        (
             "array[int, 70000] a;",
             "an array has 1 to 65536 values, and one of this size not",
         ),
@@ -1135,6 +1131,49 @@ fn an_alias_of_the_bits_of_a_block_reads_and_changes_them() {
     "#;
 
     assert_eq!(run(program), ["x 5", "x 1", "x 1", "x 13", "x 1", "x 14"]);
+}
+
+#[test]
+fn an_alias_joins_the_bits_of_a_block_with_those_of_the_program() {
+    let program = r#"
+        qubit[16] q; bit[2] c = "01";
+        if (true) {
+            bit[2] b = "10";
+            let all = c ++ b;
+            x q[int(all)];
+            all[{1, 2}] = 3;
+            x q[int(all)];
+            x q[b];
+            let ends = all[{0, 3}];
+            ends = 0;
+            x q[int(all)];
+        }
+        x q[c];
+    "#;
+
+    // What the program declares is set at its start, and what the block declares is no part of the circuit.
+    let expected = [
+        "set 0 = 1",
+        "set 1 = 0",
+        "x 9",
+        "set 1 = 1",
+        "x 15",
+        "x 3",
+        "set 0 = 0",
+        "x 6",
+        "x 2",
+    ];
+    assert_eq!(run(program), expected);
+}
+
+#[test]
+fn an_alias_gives_a_measured_bit_another_value() {
+    let program = "
+        qubit q; bit c; c = measure q;
+        if (true) { bit b; let both = b ++ c; both = 2; }
+    ";
+
+    assert_eq!(run(program), ["measure 0 -> 0", "set 0 = 1"]);
 }
 
 #[test]

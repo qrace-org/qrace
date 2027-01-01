@@ -187,12 +187,17 @@ impl Evaluator<'_> {
         }
         let mut number = 0;
         for (place, clbit) in clbits.iter().enumerate() {
-            let Some(is_one) = self.clbits[*clbit] else {
-                return Err(self.refuse_measured_bit(span, *clbit));
-            };
-            number |= i128::from(is_one) << place;
+            number |= i128::from(self.read_clbit(span, *clbit)?) << place;
         }
         Ok(Value::from_bits(number, clbits.len() as u32))
+    }
+
+    /// Whether a bit is 1. An error if only a run knows.
+    pub(super) fn read_clbit(&mut self, span: Span, clbit: usize) -> Result<bool> {
+        match self.clbits[clbit] {
+            Some(is_one) => Ok(is_one),
+            None => Err(self.refuse_measured_bit(span, clbit)),
+        }
     }
 
     /// Gives some bits the bits of a number, the first of them its lowest bit.
@@ -205,14 +210,16 @@ impl Evaluator<'_> {
         let number = get_bits_number(span, value, clbits.len())?;
         for (place, clbit) in clbits.iter().enumerate() {
             let is_one = number >> place.min(MAX_BITS_IN_NUMBER) & 1 == 1;
-            self.clbits[*clbit] = Some(is_one);
-            let instruction = Instruction::SetClbit {
-                clbit: *clbit,
-                value: is_one,
-            };
-            self.perform(span, instruction)?;
+            self.write_clbit(span, *clbit, is_one)?;
         }
         Ok(())
+    }
+
+    /// Gives one bit a value.
+    pub(super) fn write_clbit(&mut self, span: Span, clbit: usize, is_one: bool) -> Result<()> {
+        self.clbits[clbit] = Some(is_one);
+        let value = is_one;
+        self.perform(span, Instruction::SetClbit { clbit, value })
     }
 
     /// `reset qubits;`

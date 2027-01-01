@@ -35,8 +35,8 @@ pub(crate) enum Binding {
     },
     Qubits(Members),
     Clbits(Members),
-    /// An alias of bits that blocks declare.
-    BitAlias(Vec<VariableBit>),
+    /// An alias of bits of which blocks declare some or all.
+    BitAlias(Vec<NamedBit>),
     /// An array, and the type of each of its values.
     Array {
         value_type: ValueType,
@@ -55,6 +55,15 @@ pub(crate) struct Members {
     pub(crate) indices: Vec<usize>,
     /// Whether they are picked with an index, as `q[0]`. One qubit declared alone is not.
     pub(crate) is_indexed: bool,
+}
+
+/// One bit that an alias is of.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum NamedBit {
+    /// A bit of the program, by its number in it.
+    Clbit(usize),
+    /// A bit of a variable, such as the bits that a block declares.
+    OfVariable(VariableBit),
 }
 
 /// One bit of a variable.

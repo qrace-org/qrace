@@ -10,8 +10,8 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The bits of a variable: `b` and `b[0]`, where `b` is bits that a block declares, or an
-//! integer of a size.
+//! The bits of a variable: `b` and `b[0]`, where `b` is bits that a block declares, an integer of
+//! a size, or an alias of bits of which blocks declare some.
 
 use std::collections::BTreeSet;
 
@@ -25,13 +25,13 @@ use crate::evaluator::evaluate::declarations::combine;
 use crate::evaluator::evaluate::quantum::{get_bits_number, get_operand, split_operand};
 use crate::evaluator::evaluate::ranges::get_place;
 use crate::evaluator::evaluate::{Evaluator, refuse};
-use crate::evaluator::scopes::{Binding, VariableBit};
+use crate::evaluator::scopes::{Binding, NamedBit, VariableBit};
 use crate::evaluator::values::{self, MAX_BITS, Value, ValueType, pick_bits};
 
-/// Some bits of variables: of one, or of several that an alias joins.
+/// Some bits of a variable, or of what an alias joins.
 pub(super) struct VariableBits {
     name: Identifier,
-    bits: Vec<VariableBit>,
+    bits: Vec<NamedBit>,
 }
 
 impl VariableBits {
@@ -54,11 +54,17 @@ impl Evaluator<'_> {
     }
 
     /// Some bits of a variable as a number, the first its lowest bit.
-    pub(super) fn read_variable_bits(&self, bits: &VariableBits) -> Result<i128> {
+    pub(super) fn read_variable_bits(&mut self, bits: &VariableBits) -> Result<i128> {
         let mut number = 0;
         for (place, bit) in bits.bits.iter().enumerate() {
-            let held = self.get_variable_number(&bits.name, bit)?;
-            number |= pick_bits(held, &[bit.place]) << place;
+            let is_one = match bit {
+                NamedBit::Clbit(clbit) => self.read_clbit(bits.name.span, *clbit)?,
+                NamedBit::OfVariable(bit) => {
+                    let held = self.get_variable_number(&bits.name, bit)?;
+                    pick_bits(held, &[bit.place]) == 1
+                }
+            };
+            number |= i128::from(is_one) << place;
         }
         Ok(number)
     }
@@ -77,11 +83,15 @@ impl Evaluator<'_> {
         }
         let bits = self.select_variable_bits(name, indices)?;
         let given = self.get_value(value)?;
-        let old = self.read_variable_bits(&bits)?;
+        // Only `+=` and the like read the bits: what is measured is known only in a run.
+        let old = match op {
+            AssignmentOperator::Assign => None,
+            _ => Some(Value::integer(self.read_variable_bits(&bits)?)),
+        };
         let value_type = ValueType::Bits {
             count: bits.count() as u32,
         };
-        let new = combine(name, Some(Value::integer(old)), op, given, value_type)?;
+        let new = combine(name, old, op, given, value_type)?;
         self.set_variable_bits(value.span, &bits, new)
     }
 
@@ -136,19 +146,23 @@ impl Evaluator<'_> {
         let given = get_bits_number(span, value, bits.count())?;
         for (place, bit) in bits.bits.iter().enumerate() {
             let is_one = given >> place & 1 == 1;
-            self.set_bit(span, &bits.name, bit, is_one)?;
+            match bit {
+                NamedBit::Clbit(clbit) => self.write_clbit(span, *clbit, is_one)?,
+                NamedBit::OfVariable(bit) => self.set_bit(span, &bits.name, bit, is_one)?,
+            }
         }
         Ok(())
     }
 
-    /// `let name = value;` of bits that blocks declare, or of several of them joined by `++`.
+    /// `let name = value;` of bits that blocks declare, or of several joined by `++` of which
+    /// blocks declare some.
     pub(super) fn declare_bit_alias(
         &mut self,
         name: &Identifier,
         value: &Expression,
     ) -> Result<()> {
         let bits = self.select_aliased_bits(value)?;
-        let distinct: BTreeSet<&VariableBit> = bits.iter().collect();
+        let distinct: BTreeSet<&NamedBit> = bits.iter().collect();
         if distinct.len() < bits.len() {
             let message = format!("the alias '{}' has the same bit twice", name.name);
             return Err(get_invalid(value.span, message));
@@ -177,7 +191,7 @@ impl Evaluator<'_> {
         }
     }
 
-    /// Whether a name is another name for bits that blocks declare.
+    /// Whether a name is another name for bits of which blocks declare some.
     pub(super) fn is_bit_alias(&self, name: &Identifier) -> bool {
         matches!(self.scopes.get(&name.name), Some(Binding::BitAlias(_)))
     }
@@ -210,7 +224,7 @@ impl Evaluator<'_> {
     }
 
     /// Every bit a name has: those of a variable or a constant, or those an alias is of.
-    fn get_all_bits(&self, name: &Identifier) -> Result<Vec<VariableBit>> {
+    fn get_all_bits(&self, name: &Identifier) -> Result<Vec<NamedBit>> {
         if let Some(Binding::BitAlias(bits)) = self.scopes.get(&name.name) {
             return Ok(bits.clone());
         }
@@ -221,16 +235,18 @@ impl Evaluator<'_> {
         };
         // The name was just found, so it has a scope.
         let scope = self.scopes.find_scope(&name.name).unwrap_or_default();
-        let bits = (0..size).map(|place| VariableBit {
-            scope,
-            name: name.name.clone(),
-            place,
+        let bits = (0..size).map(|place| {
+            NamedBit::OfVariable(VariableBit {
+                scope,
+                name: name.name.clone(),
+                place,
+            })
         });
         Ok(bits.collect())
     }
 
-    /// The bits of blocks that an alias names.
-    fn select_aliased_bits(&mut self, value: &Expression) -> Result<Vec<VariableBit>> {
+    /// The bits that an alias names, of blocks and of the program.
+    fn select_aliased_bits(&mut self, value: &Expression) -> Result<Vec<NamedBit>> {
         if let ExpressionKind::Concatenation { lhs, rhs } = &value.kind {
             let mut bits = self.select_aliased_bits(lhs)?;
             bits.extend(self.select_aliased_bits(rhs)?);
@@ -240,13 +256,11 @@ impl Evaluator<'_> {
             let message = "an alias is of qubits or bits by their names: let pair = q[0:1];";
             return Err(get_invalid(value.span, message));
         };
-        let (name, indices) = split_operand(&operand);
         if !self.is_of_block_bits(value) {
-            return refuse(
-                value.span,
-                "an alias of bits of a block and others together",
-            );
+            let clbits = self.select_clbits(&operand)?;
+            return Ok(clbits.into_iter().map(NamedBit::Clbit).collect());
         }
+        let (name, indices) = split_operand(&operand);
         let indices: Vec<&IndexElement> = indices.iter().collect();
         Ok(self.select_variable_bits(name, &indices)?.bits)
     }

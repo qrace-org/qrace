@@ -22,8 +22,7 @@ let evaluation = qrace::evaluator::evaluate(&program)?;
   out. A qubit is measured into them only in a run: see [below](#what-depends-on-a-measurement).
 - An index below zero counts from the end, also in a range: `q[-1]` is the last qubit and `q[0:-2]` all but it.
 - An alias is another name for qubits or bits: `let ends = q[{0, 2}];`, or several joined, `let all = q ++ a;`.
-  It has each of them once. One of bits a block declares changes those bits. It cannot join them with bits
-  declared outside every block.
+  It has each of them once, and what is given to it, or measured into it, is given to them.
 - `get_registers` reads the declarations alone, and so works on a program that `evaluate` refuses.
 
 ## What is done to get there
@@ -188,7 +187,6 @@ them named as another is refused. The gates of `stdgates.inc` are not among them
 
 Not evaluated yet, and listed in [the roadmap](../../../../ROADMAP.md):
 
-- An alias (`let`) that joins bits a block declares with bits declared outside every block.
 - A duration in `dt`, a `stretch`, `durationof`, and a gate with a duration.
 
 An `extern` is refused as `Unsupported`: a program says how it is called, and not what it does.

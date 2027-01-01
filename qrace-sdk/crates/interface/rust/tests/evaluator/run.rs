@@ -269,6 +269,24 @@ fn a_bit_of_a_block_has_what_is_measured_into_it() {
 }
 
 #[test]
+fn an_alias_of_bits_of_a_block_and_of_the_program_has_what_is_measured_into_it() {
+    let program = "
+        qubit[2] q; bit c;
+        if (true) {
+            bit seen;
+            let both = seen ++ c;
+            both = measure q;
+            if (seen) { x q[0]; }
+        }
+    ";
+
+    let (done, bits) = run_on_device(program, &[true, true]);
+
+    assert_eq!(done, ["measure 0", "measure 1", "x [0]"]);
+    assert_eq!(bits, [true]);
+}
+
+#[test]
 fn measuring_into_a_bit_of_a_block_needs_a_run() {
     let program = "qubit q; if (true) { bit seen = measure q; }";
 
