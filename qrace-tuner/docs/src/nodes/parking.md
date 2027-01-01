@@ -99,8 +99,8 @@ errors.
 
 It fails with fewer than 4 crossings, or 2 with the pulls. Given each crossing to its sweep's step, over
 couplers of many tops, periods and currents, swept over ±3 mA, it stores each one's curve, or none: from
-the crossings alone, 100 of 150; with the qubits' peaks, within tergite-tuner's 6 MHz around their `f01`
-at 0 A, 133, and 126 with the peaks moved by up to two steps, none wrong: a curve is right within two of its
+the crossings alone, 100 of 150; with the qubits' peaks, as a sweep of tergite-tuner's 6 MHz that
+[follows them](coupler-spectroscopy.md#following-a-qubit) finds them, 141, and 135 with the peaks moved by up to two steps, none wrong: a curve is right within two of its
 errors, or four with the moved peaks. On the twin, a coupler of a
 period of 2.5 mA, whose crossings near each top are a few steps apart, and one whose junctions are unequal
 by 0.3, fitted with a `max_asymmetry` of 0.6, swept over ±3 mA, store their curve or none. tergite_v8a's resonators swept over

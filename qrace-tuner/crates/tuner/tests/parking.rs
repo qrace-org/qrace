@@ -251,6 +251,16 @@ fn check_park(chip: &str) {
         .or_default();
     parametrization.insert("current_span".into(), json!(91e-6));
     parametrization.insert("current_points".into(), json!(14));
+    // Where the CZ is good, the decay has not ended after the 64 Cliffords of the node's own lengths.
+    let benchmarking = (config.nodes.nodes)
+        .entry("cz_rb".into())
+        .or_default()
+        .entry("q06_q07".into())
+        .or_default();
+    benchmarking.insert(
+        "number_of_cliffords".into(),
+        json!([0, 1, 2, 4, 8, 16, 32, 64, 128, 192]),
+    );
     let mut session = Session::open(config).unwrap();
 
     let mut runs = Vec::new();

@@ -22,6 +22,10 @@ use super::{Crossing, MAX_ASYMMETRY, Sweep};
 /// A chip's qubits and resonators, in GHz.
 const TWO_TRANSMONS: [(f64, f64); 2] = [(4.8, 6.5), (5.1, 6.81)];
 const TERGITE_V8A: [(f64, f64); 2] = [(4.6362, 6.8323), (5.0655, 7.0805)];
+/// The qubits' coupling to the coupler, in GHz.
+const COUPLING: f64 = 0.07;
+/// The span of a qubit's sweep, in GHz: tergite-tuner's.
+const SPAN: f64 = 6e-3;
 /// What the peaks' noise is drawn from.
 const SEED: u64 = 0x2545_f491_4f6c_dd1d;
 
@@ -87,9 +91,9 @@ fn get_sweeps(
 }
 
 /// What each qubit's spectroscopy finds at `points` currents over `range`: its peak, the qubit's branch of
-/// its avoided crossing with the coupler, coupled by 70 MHz, to tergite-tuner's step of 6 MHz over 71,
-/// where it is within the 6 MHz around the qubit's `f01` as calibrated at 0 A; each moved by up to `jitter`
-/// steps either way, as noise or drift would, drawn from `seed`.
+/// its avoided crossing with the coupler, coupled by 70 MHz, to tergite-tuner's step of 6 MHz over 71, where
+/// the sweep that follows it finds it; each moved by up to `jitter` steps either way, as noise or drift would,
+/// drawn from `seed`.
 fn get_pulls(
     chip: &[(f64, f64)],
     truth: [f64; 3],
@@ -104,28 +108,59 @@ fn get_pulls(
         seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
         ((seed >> 33) % (2 * jitter as u64 + 1)) as i64 - jitter
     };
-    let (coupling, span, frequency_step) = (0.07, 6e-3, 6e-3 / 70.0);
+    let frequency_step = SPAN / 70.0;
     let step = (range[1] - range[0]) / (points - 1) as f64;
     (chip.iter())
         .map(|(qubit, _)| {
-            let parked = get_branch(*qubit, get_frequency(top, centre, period, 0.0), coupling);
-            let (currents, frequencies) = (0..points)
+            let get_peak = |current: f64| {
+                get_branch(
+                    *qubit,
+                    get_frequency(top, centre, period, current),
+                    COUPLING,
+                )
+            };
+            let parked = get_peak(0.0);
+            let currents: Vec<f64> = (0..points)
                 .map(|index| range[0] + step * index as f64)
-                .map(|current| {
-                    let coupler = get_frequency(top, centre, period, current);
-                    let peak = get_branch(*qubit, coupler, coupling);
-                    let steps = ((peak - parked) / frequency_step).round() + draw() as f64;
-                    (current, parked + steps * frequency_step)
-                })
-                .filter(|(_, peak)| (peak - parked).abs() <= span / 2.0)
-                .unzip();
-            Pull {
-                currents,
-                frequencies,
+                .collect();
+            let peaks: Vec<f64> = currents.iter().map(|current| get_peak(*current)).collect();
+            let mut pull = Pull {
+                currents: Vec::new(),
+                frequencies: Vec::new(),
                 step: frequency_step,
+            };
+            for (index, is_found) in follow(&peaks, parked, SPAN / 2.0).iter().enumerate() {
+                let steps = ((peaks[index] - parked) / frequency_step).round() + draw() as f64;
+                if *is_found {
+                    pull.currents.push(currents[index]);
+                    pull.frequencies.push(parked + steps * frequency_step);
+                }
             }
+            pull
         })
         .collect()
+}
+
+/// Which of the `peaks` a sweep finds that reaches `reach` either way of `parked`, or of the peak found at the
+/// current before or after.
+fn follow(peaks: &[f64], parked: f64, reach: f64) -> Vec<bool> {
+    let is_near = |peak: f64, other: f64| (peak - other).abs() <= reach;
+    let mut is_found: Vec<bool> = peaks.iter().map(|peak| is_near(*peak, parked)).collect();
+    for index in 1..peaks.len() {
+        is_found[index] |= is_found[index - 1] && is_near(peaks[index], peaks[index - 1]);
+    }
+    for index in (1..peaks.len()).rev() {
+        is_found[index - 1] |= is_found[index] && is_near(peaks[index - 1], peaks[index]);
+    }
+    is_found
+}
+
+/// Keeps the peaks that a sweep around `parked` finds.
+fn keep_near(pull: &mut Pull, parked: f64) {
+    let found = pull.currents.iter().zip(&pull.frequencies);
+    (pull.currents, pull.frequencies) = found
+        .filter(|(_, frequency)| (*frequency - parked).abs() <= SPAN / 2.0)
+        .unzip();
 }
 
 /// Whether the curve is the coupler's, within twice its errors and the sweep's step.
@@ -250,12 +285,17 @@ fn a_curve_that_fits_exactly_keeps_its_errors() {
 }
 
 /// Four crossings fit the qubits below a top of 5.5 GHz and the resonators below one of 7.4 GHz, and the noise of the
-/// peaks makes the wrong one fit slightly better.
+/// peaks makes the wrong one fit slightly better. The peaks are those of a sweep that does not follow the qubits, as
+/// `coupler_anticrossing`'s: followed further, they tell the two apart.
 #[test]
 fn a_curve_that_only_noise_tells_from_another_fails() {
     let (truth, range) = ([5.5, 0.5, 10.0], [-3.0, 3.0]);
     let (crossings, sweeps) = get_sweeps(&TERGITE_V8A, truth, range, 61);
-    let pulls = get_pulls(&TERGITE_V8A, truth, range, 61, 2, 87);
+    let mut pulls = get_pulls(&TERGITE_V8A, truth, range, 61, 2, 87);
+    for (pull, (qubit, _)) in pulls.iter_mut().zip(&TERGITE_V8A) {
+        let coupler = get_frequency(truth[0], truth[1], truth[2], 0.0);
+        keep_near(pull, get_branch(*qubit, coupler, COUPLING));
+    }
 
     let error = fit_curve(&crossings, &sweeps, &pulls, MAX_ASYMMETRY).unwrap_err();
 

@@ -283,7 +283,7 @@ fn read_stride(
 }
 
 /// The step between the points of a grid, which are evenly spaced.
-fn get_grid_step(points: &[f64]) -> f64 {
+pub(super) fn get_grid_step(points: &[f64]) -> f64 {
     (points[points.len() - 1] - points[0]) / (points.len() - 1).max(1) as f64
 }
 

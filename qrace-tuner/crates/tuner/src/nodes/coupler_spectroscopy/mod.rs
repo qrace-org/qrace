@@ -16,6 +16,8 @@
 //! `coupler_anticrossing` and `qubit_spectroscopy_vs_current`. Where the coupler crosses a qubit, the qubit's
 //! frequency, and its resonator's, jump.
 
+use std::ops::Range;
+
 use num_complex::Complex64;
 use serde_json::Value;
 
@@ -59,6 +61,8 @@ const STRIDE: usize = 4;
 /// crossing whose jump between neighbouring currents of the grid the analysis finds pushes an end of an
 /// interval around it, `w` steps wide, by at least half that jump over `w`. Half of that leaves room for noise.
 pub const PUSH: f64 = 0.25;
+/// The least part of a change that the changes on either side of it must be to be its trend.
+const MIN_TREND: f64 = 0.25;
 /// The narrowest interval between currents a search looks into, in steps of the grid: a narrower one has no
 /// current of the grid inside it.
 const MIN_UNSETTLED_WIDTH: f64 = 1.5;
@@ -86,6 +90,7 @@ pub const RESONATOR_SPECTROSCOPY_VS_CURRENT: Node = Node {
             predict: predict_resonators,
             get_levels: get_resonator_levels,
             find_current: None,
+            follows: None,
         }),
     },
     keeps_fields: &[],
@@ -114,6 +119,20 @@ pub const RESONATOR_SPECTROSCOPY_VS_CURRENT: Node = Node {
     ],
 };
 
+/// How the spectroscopies of the qubits search the currents.
+const QUBIT_SEARCH: Search = Search {
+    axis: SearchAxis::Currents,
+    stride: STRIDE,
+    // A qubit's peak moves by whole steps of frequency, too coarse to show the push far from a
+    // crossing that `fit` needs.
+    strategy: Strategy::Coarse,
+    refine: refine_qubits,
+    predict: predict_qubits,
+    get_levels: get_qubit_levels,
+    find_current: None,
+    follows: None,
+};
+
 pub const COUPLER_ANTICROSSING: Node = Node {
     name: "coupler_anticrossing",
     program: include_str!("../qubit_01_spectroscopy/program.qasm"),
@@ -131,17 +150,7 @@ pub const COUPLER_ANTICROSSING: Node = Node {
     keeps_shots: false,
     element: Element::Coupler {
         get_currents: get_qubit_currents,
-        search: Some(Search {
-            axis: SearchAxis::Currents,
-            stride: STRIDE,
-            // A qubit's peak moves by whole steps of frequency, too coarse to show the push far from a
-            // crossing that `fit` needs.
-            strategy: Strategy::Coarse,
-            refine: refine_qubits,
-            predict: predict_qubits,
-            get_levels: get_qubit_levels,
-            find_current: None,
-        }),
+        search: Some(QUBIT_SEARCH),
     },
     keeps_fields: &[],
     get_inputs: None,
@@ -177,10 +186,18 @@ pub const COUPLER_ANTICROSSING: Node = Node {
     ],
 };
 
-/// `coupler_anticrossing` by another name, after `resonator_spectroscopy_vs_current`, as tergite-tuner's.
+/// `coupler_anticrossing` after `resonator_spectroscopy_vs_current`, as tergite-tuner's, but that its frequencies
+/// follow each qubit: `coupler_dc_spectroscopy` fits how far the coupler pulls it.
 pub const QUBIT_SPECTROSCOPY_VS_CURRENT: Node = Node {
     name: "qubit_spectroscopy_vs_current",
     depends_on: &["resonator_spectroscopy_vs_current", "qubit_01_spectroscopy"],
+    element: Element::Coupler {
+        get_currents: get_qubit_currents,
+        search: Some(Search {
+            follows: Some("clock_freqs:f01"),
+            ..QUBIT_SEARCH
+        }),
+    },
     ..COUPLER_ANTICROSSING
 };
 
@@ -346,12 +363,16 @@ pub fn get_sides_crossed(
         return Vec::new();
     }
     let median = get_median(&finite);
+    let changes: Vec<f64> = (points.windows(2))
+        .map(|pair| pair[1].frequency - pair[0].frequency)
+        .collect();
     let mut crossings: Vec<Vec<f64>> = Vec::new();
-    for pair in points.windows(2) {
+    for (index, pair) in points.windows(2).enumerate() {
         let (before, after) = (&pair[0], &pair[1]);
         if is_neighbour(currents, grid_step, before.place, after.place)
             && (before.frequency - median) * (after.frequency - median) < 0.0
-            && (after.frequency - before.frequency).abs() > threshold
+            && changes[index].abs() > threshold
+            && !is_drift(&changes, index)
         {
             let middle = (before.current + after.current) / 2.0;
             match crossings.last_mut() {
@@ -361,6 +382,17 @@ pub fn get_sides_crossed(
         }
     }
     crossings.iter().map(|group| get_mean(group)).collect()
+}
+
+/// Whether a change goes on from the one before it to the one after it, as a pull that grows does: a crossing
+/// throws the frequency back against its trend.
+fn is_drift(changes: &[f64], index: usize) -> bool {
+    if index == 0 || index + 1 == changes.len() {
+        return false;
+    }
+    let change = changes[index];
+    let goes_on = |other: f64| other * change > 0.0 && other.abs() > MIN_TREND * change.abs();
+    goes_on(changes[index - 1]) && goes_on(changes[index + 1])
 }
 
 /// The currents at which the frequency jumps between neighbouring currents. `thresholds` are how far it must
@@ -524,26 +556,21 @@ fn get_qubit_fits(dataset: &Dataset, element: &str, role: &str) -> Result<Fits, 
     );
     fits.insert(
         format!("{role}_qubit_frequency_step"),
-        get_fit_without_error(rows.get_frequency_step()),
+        get_fit_without_error(rows.frequency_step),
     );
     Ok(fits)
 }
 
-/// A qubit's sweep: its currents, its frequencies, a row of values of each current, and the span of
-/// frequency and step of current.
+/// A qubit's sweep: its currents, its frequencies, a row of values of each current, the step of current, and the
+/// step of frequency and the span of it measured at each current.
 struct Rows {
     currents: Vec<f64>,
     frequencies: Vec<f64>,
+    /// NaN at a frequency not measured at the row's current, where the sweep followed the qubit away from it.
     rows: Vec<Vec<Complex64>>,
-    span: f64,
     step: f64,
-}
-
-impl Rows {
-    /// The step between its frequencies.
-    fn get_frequency_step(&self) -> f64 {
-        self.span / (self.frequencies.len() - 1) as f64
-    }
+    frequency_step: f64,
+    span: f64,
 }
 
 /// A qubit's sweep, from its variable over `count` axes, the first of them the currents, the last the
@@ -552,17 +579,19 @@ fn get_rows(dataset: &Dataset, element: &str, count: usize) -> Result<Rows, Erro
     let (values, axes) = get_variable(dataset, element)?;
     check_rows_axes(element, &axes, count)?;
     let (currents, frequencies) = (axes[0].to_vec(), axes[count - 1].to_vec());
-    let span = frequencies[frequencies.len() - 1] - frequencies[0];
-    let step = get_grid_step(&currents);
-    let rows = (values.chunks(values.len() / currents.len()))
+    let rows: Vec<Vec<Complex64>> = (values.chunks(values.len() / currents.len()))
         .map(|row| row.to_vec())
         .collect();
+    let frequency_step =
+        (frequencies[frequencies.len() - 1] - frequencies[0]) / (frequencies.len() - 1) as f64;
+    let measured = get_measured(&rows[0]).len();
     Ok(Rows {
+        step: get_grid_step(&currents),
         currents,
         frequencies,
         rows,
-        span,
-        step,
+        frequency_step,
+        span: frequency_step * measured.saturating_sub(1) as f64,
     })
 }
 
@@ -610,16 +639,24 @@ fn get_resonances(rows: &Rows) -> Vec<f64> {
 /// crossing.
 fn get_peaks(rows: &Rows) -> (Vec<f64>, f64) {
     let found = (rows.rows.iter())
-        .map(|row| match get_peak(row) {
-            (index, height) if height >= MIN_PEAK => rows.frequencies[index],
-            _ => f64::NAN,
+        .map(|row| {
+            let measured = get_measured(row);
+            match get_peak(&row[measured.clone()]) {
+                (index, height) if height >= MIN_PEAK => rows.frequencies[measured.start + index],
+                _ => f64::NAN,
+            }
         })
         .collect();
     let [part, steps, _] = QUBIT_JUMP;
-    (
-        found,
-        (part * rows.span).max(steps * rows.get_frequency_step()),
-    )
+    (found, (part * rows.span).max(steps * rows.frequency_step))
+}
+
+/// The places of a row's frequencies that were measured, which are next to each other.
+fn get_measured(row: &[Complex64]) -> Range<usize> {
+    let is_measured = |value: &Complex64| !value.is_nan();
+    let start = row.iter().position(is_measured).unwrap_or(0);
+    let stop = row.iter().rposition(is_measured).map_or(0, |last| last + 1);
+    start..stop
 }
 
 /// A current of the sweep and the frequency found there.

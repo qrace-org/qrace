@@ -82,6 +82,7 @@ pub const CZ_PARAMETRIZATION: Node = Node {
             predict: predict_parametrization,
             get_levels: |_, _| Ok(Vec::new()),
             find_current: Some(find_parametrization_current),
+            follows: None,
         }),
     },
     keeps_fields: &SECTORS,

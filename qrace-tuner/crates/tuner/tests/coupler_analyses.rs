@@ -222,6 +222,20 @@ fn a_qubit_the_coupler_does_not_cross_has_no_crossing() {
     assert!(get_list(&fits, "target_qubit_crossing_points").is_empty());
 }
 
+/// A strong pull moves the qubit by more than a crossing's jump from one current to the next, always the same way.
+#[test]
+fn a_pull_that_grows_is_no_crossing() {
+    let mut dataset = Dataset::default();
+    insert_qubit(&mut dataset, "c_q1", "control", &|current| {
+        QUBIT + 12.5e9 * (current - 1.44e-3)
+    });
+    insert_qubit(&mut dataset, "c_q2", "target", &|_| QUBIT);
+
+    let fits = analyse_qubits(&dataset, "c").unwrap();
+
+    assert!(get_list(&fits, "control_qubit_crossing_points").is_empty());
+}
+
 /// A sweep of 401 frequencies, finer than tergite-tuner's 71, does not take the drift of a qubit's tails
 /// across its median for crossings.
 #[test]

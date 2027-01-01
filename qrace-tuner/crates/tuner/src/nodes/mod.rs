@@ -160,6 +160,9 @@ pub struct Search {
     /// For a search of the outer sweep: of a dataset over a part of the currents, the one the analysis would
     /// keep. A sweep of many currents then measures every `stride`-th first, and goes on near that one.
     pub find_current: Option<FindCurrent>,
+    /// For a search of the currents that follows each qubit: the field of its record that its last sweep is
+    /// around. At each current the sweep is moved to where `get_levels` found the qubit at the nearest current.
+    pub follows: Option<&'static str>,
 }
 
 /// The current a node's analysis would keep, of those in a dataset.

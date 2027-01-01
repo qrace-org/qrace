@@ -44,19 +44,22 @@ pub(super) type Blocks = BTreeMap<usize, Vec<Complex64>>;
 /// A round of couplers being measured, point by point of the searched axis.
 // `'a`: the round borrows the caller's plans rather than copying them, so it cannot outlive them.
 pub(super) struct Round<'a> {
-    node: &'static Node,
+    pub(super) node: &'static Node,
     pub(super) plans: &'a [&'a Plan],
     /// The node's search, or `None` where the round measures its whole grid.
     pub(super) search: Option<Search>,
     /// Each qubit's record, two to a coupler: its control's, then its target's.
-    records: Vec<(String, Record)>,
-    couplers: Vec<(String, Record)>,
-    sweeps: Vec<Sweeps>,
+    pub(super) records: Vec<(String, Record)>,
+    pub(super) couplers: Vec<(String, Record)>,
+    pub(super) sweeps: Vec<Sweeps>,
     /// The programs, where every point runs the same ones: then they are compiled once.
     prepared: Option<Prepared>,
     pub(super) blocks: Vec<Blocks>,
+    /// How far each element's frequencies were moved at each point measured, in steps of them. Empty where the
+    /// search does not follow the qubits.
+    pub(super) shifts: Vec<BTreeMap<usize, isize>>,
     /// The first run's.
-    device_file: Option<String>,
+    pub(super) device_file: Option<String>,
 }
 
 impl<'a> Round<'a> {
@@ -81,11 +84,12 @@ impl<'a> Round<'a> {
             couplers,
             sweeps,
             prepared: None,
+            shifts: vec![BTreeMap::new(); blocks.len()],
             blocks,
             device_file: None,
         };
-        // A search of the currents runs the same programs at each.
-        if !round.is_outer_search() {
+        // A search of the currents runs the same programs at each, unless it follows the qubits.
+        if !round.is_outer_search() && round.get_followed_field().is_none() {
             round.prepared = Some(session.prepare(node, &round.records, &round.couplers, None)?);
         }
         Ok(round)
@@ -116,6 +120,9 @@ impl<'a> Round<'a> {
         session: &mut Session,
         indices: &[usize],
     ) -> Result<(), Error> {
+        if let Some(field) = self.get_followed_field() {
+            return self.measure_following(session, field, indices);
+        }
         let measured = self.run_at(session, indices)?;
         self.device_file.get_or_insert(measured.device_file);
         self.keep_blocks(indices, measured.values);
@@ -136,6 +143,11 @@ impl<'a> Round<'a> {
         (parts, device_file)
     }
 
+    /// The field of a qubit's record that its frequencies are around, if the search follows the qubits.
+    pub(super) fn get_followed_field(&self) -> Option<&'static str> {
+        self.search?.follows
+    }
+
     /// Whether the round searches its outer sweep, and measures each point of it at every current.
     fn is_outer_search(&self) -> bool {
         matches!(self.search, Some(search) if search.axis == SearchAxis::Outer)
@@ -152,7 +164,7 @@ impl<'a> Round<'a> {
     }
 
     /// Each coupler's DAC with the currents a run at `indices` steps it through.
-    fn get_biases(&self, indices: &[usize]) -> Vec<(SpiDac, Vec<f64>)> {
+    pub(super) fn get_biases(&self, indices: &[usize]) -> Vec<(SpiDac, Vec<f64>)> {
         let mut biases = Vec::new();
         for plan in self.plans {
             let currents = if self.is_outer_search() {
@@ -167,7 +179,7 @@ impl<'a> Round<'a> {
 
     /// Sorts what a run measured into the block of each point. The runs go current by current: a point of the
     /// outer sweep keeps its values at each current, in their order.
-    fn keep_blocks(&mut self, indices: &[usize], values: Vec<Vec<Complex64>>) {
+    pub(super) fn keep_blocks(&mut self, indices: &[usize], values: Vec<Vec<Complex64>>) {
         let steps = self.get_block_steps(self.plans[0]);
         for (element, values) in values.into_iter().enumerate() {
             let size = values.len() / (indices.len() * steps);
@@ -204,6 +216,9 @@ impl<'a> Round<'a> {
     /// One qubit's points, its searched axis cut to those measured, and its values over them.
     fn get_measured_values(&self, position: usize) -> (Vec<Vec<f64>>, Vec<Complex64>) {
         let plan = self.plans[position / 2];
+        if self.get_followed_field().is_some() {
+            return self.get_followed_values(position);
+        }
         let blocks = &self.blocks[position];
         let mut points = vec![plan.currents.clone()];
         points.extend_from_slice(&self.sweeps[position].1);

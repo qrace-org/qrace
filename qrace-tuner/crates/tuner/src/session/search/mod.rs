@@ -13,6 +13,7 @@
 //! Measuring a round of couplers: the whole grid, or the part a node's search picks. `round` measures the
 //! points it is told to and holds what was measured; `strategies` picks which points those are.
 
+mod following;
 mod round;
 mod strategies;
 
@@ -57,6 +58,9 @@ impl Session {
                 let first = round.get_coarse_points();
                 round.search_in_passes(self, search, &first)?;
             }
+        }
+        if let Some(field) = round.get_followed_field() {
+            round.search_lost(self, field)?;
         }
         Ok(round.finish())
     }

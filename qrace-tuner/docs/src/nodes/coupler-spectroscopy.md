@@ -13,8 +13,9 @@ calibrated frequency, at each current. It runs once both qubits are calibrated f
 `coupler_anticrossing` is `qubit_01_spectroscopy` of each qubit at its `spec:spec_ampl_optimal`, around its
 calibrated frequency, at each current. It runs once both are calibrated for `qubit_01_spectroscopy`.
 `qubit_spectroscopy_vs_current` is the same after `resonator_spectroscopy_vs_current`, as in
-tergite-tuner. The spectroscopy pulse lasts `spec:spec_duration`, which the device configuration gives so
-that both nodes play it.
+tergite-tuner, but follows each qubit as the coupler pulls it: see [below](#following-a-qubit). The
+spectroscopy pulse lasts `spec:spec_duration`, which the device configuration gives so that both nodes play
+it.
 
 The dataset names each qubit by its coupler and itself, `yq06_q07_q06`, over `dc_currents` and the node's
 sweeps; its attributes give its `coupler`, `qubit` and `role`, `control` or `target`.
@@ -98,6 +99,19 @@ curve only up to its scale and offset, which leave its crossings where they are.
 predict is not measured, so a chip whose coupler is not a SQUID's, or a first pass too coarse to show its
 curve, may lose one.
 
+### Following a qubit
+
+Near a crossing the coupler pulls a qubit further than half of 6 MHz. `qubit_spectroscopy_vs_current` therefore
+centres its frequencies, at each current, on the qubit's peak at the nearest current measured, or on its
+calibrated frequency where it was lost there. Past a crossing the qubit is on the other side, where only the
+currents after it lead: once the search is done, each current at which a qubit was lost is measured again around
+the peak of the current before it or after it, if that is somewhere new. A current whose peak is at an end of its
+frequencies is measured again around that end, as the peak may be the tail of one outside them.
+
+The span and the step at each current stay as they are set. The dataset's frequencies are all those measured at
+any current, and its values are NaN at those that their own current did not measure. With `search` at `grid` the
+frequencies follow no qubit.
+
 ## What they find
 
 Each current's frequency: the resonator's fitted dip, as `resonator_spectroscopy`'s, or the qubit's peak,
@@ -118,7 +132,8 @@ they are coarser, between neighbouring currents where it is found: the coupler p
 it nears, and the other way past it. tergite-tuner's jump of a third of the span misses a crossing that
 pulls each side by less, as a weakly coupled coupler's does, or one whose qubit is lost at the crossing
 itself. A finer sweep keeps the jump, so the drift of the qubit's tails across its median is not taken
-for one. Those within 4 steps of the current, tergite-tuner's 0.3 mA of 80 µA, are one crossing.
+for one, and neither is a change that goes on from one current to the next, as a growing pull's does: a crossing
+throws the qubit back. Those within 4 steps of the current, tergite-tuner's 0.3 mA of 80 µA, are one crossing.
 
 | Fit | Stored as | Is |
 | --- | --- | --- |

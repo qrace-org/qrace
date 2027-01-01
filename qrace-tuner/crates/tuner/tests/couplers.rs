@@ -17,9 +17,10 @@ use std::f64::consts::PI;
 use std::time::Duration;
 
 use qrace_control::spirack::{ModuleType, SpiRack};
-use qrace_tuner::fit::Fit;
+use qrace_tuner::fit::{Dataset, Fit, Values};
 use qrace_tuner::nodes::coupler_dc_spectroscopy::NODE as COUPLER_DC_SPECTROSCOPY;
 use qrace_tuner::nodes::{Graph, Node};
+use qrace_tuner::state::get_value;
 use qrace_tuner::{DeviceState, ErrorKind, Session, SessionConfig, Status};
 use serde_json::Value;
 use utils::{TestChip, start_chip};
@@ -76,6 +77,23 @@ fn get_current(chip: &TestChip, module: u8, dac: u8) -> f64 {
     let mut rack = SpiRack::connect(&racks["spi"], Duration::from_secs(10)).unwrap();
     rack.add_spi_module(module, ModuleType::S4g).unwrap();
     rack.get_current(module, dac).unwrap()
+}
+
+/// Each current of an element's sweep, with the lowest and the highest frequency measured at it.
+fn get_measured_ends(dataset: &Dataset, element: &str) -> Vec<(f64, [f64; 2])> {
+    let variable = &dataset.variables[&format!("y{element}")];
+    let Values::Complex(values) = &variable.values else {
+        panic!("{element} has no complex values");
+    };
+    let currents = &dataset.axes[&variable.axes[0]].values;
+    let frequencies = &dataset.axes[&variable.axes[variable.axes.len() - 1]].values;
+    let mut ends = Vec::new();
+    for (current, row) in currents.iter().zip(values.chunks(frequencies.len())) {
+        let first = row.iter().position(|value| !value.is_nan()).unwrap();
+        let last = row.iter().rposition(|value| !value.is_nan()).unwrap();
+        ends.push((*current, [frequencies[first], frequencies[last]]));
+    }
+    ends
 }
 
 /// Each found crossing is within `tolerance` of a true one, and each true one is found.
@@ -249,6 +267,61 @@ fn coupler_anticrossing_keeps_the_peaks_of_a_qubit_the_coupling_pushes_out_of_it
             get(&format!("{role}_qubit_currents")),
             get(&format!("{role}_qubit_frequencies"))
         );
+    }
+}
+
+/// The same coupling, and frequencies that follow the qubits: they are found further away than half the span, which
+/// is where `coupler_anticrossing` loses them. None is taken at an end of its frequencies, where the tail of a qubit
+/// outside them shows.
+#[test]
+fn qubit_spectroscopy_vs_current_follows_the_qubits_out_of_its_span() {
+    let chip = start_chip("two_transmons");
+    let mut config = get_session_config(&chip, &["q06", "q07"], &["q06_q07"]);
+    let sections = [
+        ("all", "frequency_points = 31\nrepetitions = 200"),
+        (
+            "q06_q07",
+            "current_start = 0.07e-3\ncurrent_stop = 1.02e-3\ncurrent_points = 20",
+        ),
+    ];
+    let node = (config.nodes.nodes)
+        .entry("qubit_spectroscopy_vs_current".into())
+        .or_default();
+    for (name, text) in sections {
+        node.insert(name.into(), toml::from_str(text).unwrap());
+    }
+    let mut session = Session::open(config).unwrap();
+    session.tune("qubit_01_spectroscopy").unwrap();
+
+    let run = session.run_node("qubit_spectroscopy_vs_current").unwrap();
+
+    let state = session.get_state();
+    let coupler = &state.couplers["q06_q07"];
+    for (qubit, role) in [("q06", "target"), ("q07", "control")] {
+        let f01 = get_value(&state.transmons[qubit], "clock_freqs:f01").and_then(Value::as_f64);
+        let found = coupler[&format!("{role}_qubit_frequencies")]
+            .as_array()
+            .unwrap();
+        let furthest = (found.iter())
+            .map(|frequency| (frequency.as_f64().unwrap() - f01.unwrap()).abs())
+            .fold(0.0, f64::max);
+        assert!(
+            furthest > 3e6,
+            "{qubit} was found within {furthest} Hz: {found:?}"
+        );
+        let currents = coupler[&format!("{role}_qubit_currents")]
+            .as_array()
+            .unwrap();
+        let ends = get_measured_ends(&run.dataset, &format!("q06_q07_{qubit}"));
+        for (current, frequency) in currents.iter().zip(found) {
+            let (_, ends) = (ends.iter())
+                .find(|(other, _)| Some(*other) == current.as_f64())
+                .unwrap();
+            assert!(
+                !ends.contains(&frequency.as_f64().unwrap()),
+                "{qubit} at {current} A is taken at an end of {ends:?}"
+            );
+        }
     }
 }
 
