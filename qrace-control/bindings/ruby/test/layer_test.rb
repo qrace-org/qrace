@@ -38,26 +38,19 @@ class LayerTest < Minitest::Test
   def test_calls_on_one_handle_are_done_one_after_the_other
     options = QraceControlLayer.conversion_options_new
     done = Thread::Queue.new
+    first = hold(options) { done << :first }
 
-    threads = [LONG, TwoQubits::ONE].map do |program|
-      Thread.new do
-        QraceControlLayer.convert_to_schedule(program, options)
-        done << program.length
-      end.tap { sleep(0.003) }
-    end
-    threads.each(&:join)
+    QraceControlLayer.convert_to_schedule(TwoQubits::ONE, options)
+    done << :second
 
-    assert_equal [LONG.length, TwoQubits::ONE.length], Array.new(2) { done.pop }
+    first.join
+    assert_equal [:first, :second], Array.new(2) { done.pop }
   end
 
   def test_a_handle_is_closed_once_the_call_that_uses_it_is_done
     options = QraceControlLayer.conversion_options_new
     done = Thread::Queue.new
-    user = Thread.new do
-      QraceControlLayer.convert_to_schedule(LONG, options)
-      done << :used
-    end
-    sleep(0.003)
+    user = hold(options) { done << :used }
     waiter = Thread.new { assert_raises(IOError) { QraceControlLayer.convert_to_schedule(LONG, options) } }
     sleep(0.003)
 
@@ -153,6 +146,21 @@ class LayerTest < Minitest::Test
   end
 
   private
+
+  # Starts a call on another thread that uses the handle for a while, and does the block before it lets go of it. Returns
+  # the thread once the handle is taken.
+  def hold(handle)
+    taken = Thread::Queue.new
+    thread = Thread.new do
+      QraceControlLayer.call([handle]) do
+        taken << true
+        sleep(0.05)
+        yield
+      end
+    end
+    taken.pop
+    thread
+  end
 
   # Reads a device over and over, which leaves memory behind each time it is not freed.
   def make_many
