@@ -41,6 +41,7 @@ Each of the ten languages does all of the following, and a test in each language
 - Build a schedule in code
 - Say where a mistake in a program is
 - Run a program on a cluster, and get its results
+- Stop a run that is waited for
 - Work out a program's outputs from what was measured
 - Upload a sequence to one sequencer and run it
 - Change a sequencer's settings

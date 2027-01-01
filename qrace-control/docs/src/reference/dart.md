@@ -108,6 +108,7 @@ made in. A timeout is a `Duration`, and 10 seconds if left out.
 | `getModules()` | Each `ClusterModule` by its slot: its `model` and `isRf`. |
 | `prepare(instructions)`, `start(instructions)` | Nothing. Sets the cluster up, and starts all its sequencers together. |
 | `waitUntilDone(instructions, timeout:)` | Nothing, once every sequencer has stopped. |
+| `stopRun()` | Nothing, at once. Stops the run that is waited for: see [Stopping a run](./qblox-compiler.md#stopping-a-run). |
 | `getResults(instructions)` | The [results](#results). |
 | `run(instructions, timeout:)` | The results, after the four steps above with no other call between them. The timeout is that of `waitUntilDone`. |
 | `close()` | Nothing. Closes the connection, once the calls before it are done. It is closed too when nothing holds the cluster any more. |

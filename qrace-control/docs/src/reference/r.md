@@ -133,8 +133,9 @@ print(names(compiled$clusters))
 | `cluster_run(cluster, instructions, timeout)` | The results, after the four steps above. The timeout is that of `cluster_wait`. |
 | `close(cluster)` | Nothing. Closes the connection, which R does too once nothing holds it any more. |
 
-A timeout is in seconds, and 10 if left out. R waits while a call does, and cannot be interrupted until the call is
-done or its timeout is over.
+A timeout is in seconds, and 10 if left out. R waits while a call does. Ctrl+C
+[stops the run](./qblox-compiler.md#stopping-a-run) that `cluster_wait`, `cluster_run` or `cluster_wait_for_sequencer` waits
+for; any other call is done first.
 
 ## Sequencers
 

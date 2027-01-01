@@ -92,6 +92,7 @@ are done one after the other, in the order they are made. Timeouts are in second
 | `getModules()` | A `Map` from a slot to the `slot`, the `model` and whether it `isRf`. |
 | `prepare(instructions)`, `start(instructions)` | Nothing. Sets the cluster up, and starts all its sequencers together. |
 | `waitDone(instructions, timeout = 10)` | Nothing, once every sequencer has stopped. |
+| `stopRun()` | Nothing, at once. Stops the run that is waited for: see [Stopping a run](./qblox-compiler.md#stopping-a-run). |
 | `getResults(instructions)` | The [results](#results). |
 | `run(instructions, timeout = 10)` | The results, after the four steps above with no other call between them, so that several may be asked for at one time. The timeout is that of `waitDone`. |
 | `close()` | Nothing, and no promise. Closing twice does nothing. |

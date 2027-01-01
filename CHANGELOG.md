@@ -7,7 +7,12 @@ and versions are `{year}.{month}.{patch}`. An entry starts with the component it
 
 ### Added
 
+- **qrace-control** stops a run while another thread waits for it, by `stop_run` of a cluster, and by Ctrl-C in Python, Ruby and R.
 - **qrace-control** says of each calibration of a converted program which frames it uses, also those that it only waits on.
+
+### Changed
+
+- **qrace-control** in Go: `WaitDone` and `WaitForSequencer` take a `context.Context` first, and stop the run once it is done.
 
 ### Fixed
 

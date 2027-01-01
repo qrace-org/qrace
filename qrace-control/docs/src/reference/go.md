@@ -41,7 +41,7 @@ func main() {
 	if err := cluster.StartSequencer(2, 0); err != nil {
 		log.Fatal(err)
 	}
-	status, err := cluster.WaitForSequencer(2, 0, 10*time.Second)
+	status, err := cluster.WaitForSequencer(context.Background(), 2, 0, 10*time.Second)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -81,6 +81,8 @@ Package `qblox` has the calls of the [Rust API](./qblox-cluster.md#the-api) as m
 `SetAcquisitionChannelMap`, `GetScopeConfig`, `UpdateScopeConfig`, and for a channel of a
 [QTM](./qblox-compiler.md#the-qtm) `GetIOChannelConfig`, `UpdateIOChannelConfig` and
 `GetIOChannelScopeData`. `qblox.Compile` is a function.
+`WaitDone` and `WaitForSequencer` take a `context.Context` first. Once it is done, they
+[stop the run](./qblox-compiler.md#stopping-a-run) and return its error.
 `calibrate_lo` and `calibrate_sidebands` are of Rust alone: `Prepare` calibrates the mixers that the
 [hardware configuration](./qblox-compiler.md#automatic-mixer-calibration) asks for.
 
@@ -302,7 +304,7 @@ if err := cluster.Prepare(instructions); err != nil { // settings, programs, wav
 if err := cluster.Start(instructions); err != nil { // all sequencers together
 	return err
 }
-if err := cluster.WaitDone(instructions, 10*time.Second); err != nil {
+if err := cluster.WaitDone(ctx, instructions, 10*time.Second); err != nil {
 	return err
 }
 results, err := cluster.GetResults(instructions) // by acquisition label

@@ -139,6 +139,16 @@ struct FreeResults {
 /// What a run measured, by acquisition label, from `qrace_control_qblox_get_results`.
 using Results = std::unique_ptr<::QraceControlResults, FreeResults>;
 
+struct FreeRunControl {
+    void operator()(::QraceControlRunControl* pointer) const {
+        ::qrace_control_run_control_free(pointer);
+    }
+};
+
+/// What stops the run of a cluster. It may be used from any thread, also while another uses the
+/// cluster, and after the cluster is closed.
+using RunControl = std::unique_ptr<::QraceControlRunControl, FreeRunControl>;
+
 struct FreeSchedule {
     void operator()(::QraceControlSchedule* pointer) const {
         ::qrace_control_schedule_free(pointer);

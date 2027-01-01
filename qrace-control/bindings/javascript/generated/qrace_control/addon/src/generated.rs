@@ -902,6 +902,7 @@ mod library {
         pub fn qrace_control_qblox_get_module_count(cluster: *mut c_void, count: *mut usize) -> i32;
         pub fn qrace_control_qblox_get_module_parameter(cluster: *mut c_void, slot: u32, parameter: i32, index: u32, value: *mut f64) -> i32;
         pub fn qrace_control_qblox_get_results(cluster: *mut c_void, instructions: *mut c_void, results: *mut *mut c_void) -> i32;
+        pub fn qrace_control_qblox_get_run_control(cluster: *mut c_void, control: *mut *mut c_void) -> i32;
         pub fn qrace_control_qblox_get_scope_config(cluster: *mut c_void, slot: u32, json: *mut *mut c_char) -> i32;
         pub fn qrace_control_qblox_get_sequencer_config(cluster: *mut c_void, slot: u32, sequencer: u32, json: *mut *mut c_char) -> i32;
         pub fn qrace_control_qblox_get_sequencer_status(cluster: *mut c_void, slot: u32, sequencer: u32, report: *mut *mut c_void) -> i32;
@@ -929,6 +930,8 @@ mod library {
         pub fn qrace_control_results_free(results: *mut c_void);
         pub fn qrace_control_results_get(results: *mut c_void, index: usize, result: *mut QraceControlAcquisitionResultNative) -> i32;
         pub fn qrace_control_results_get_count(results: *mut c_void, count: *mut usize) -> i32;
+        pub fn qrace_control_run_control_free(control: *mut c_void);
+        pub fn qrace_control_run_control_stop(control: *mut c_void) -> i32;
         pub fn qrace_control_schedule_builder_add(builder: *mut c_void, operation: *mut c_void, placement: *const QraceControlPlacementNative, constraints: *const QraceControlTimingConstraintNative, constraint_count: usize) -> i32;
         pub fn qrace_control_schedule_builder_build(builder: *mut c_void, schedule: *mut *mut c_void) -> i32;
         pub fn qrace_control_schedule_builder_free(builder: *mut c_void);
@@ -3888,6 +3891,24 @@ fn call_qrace_control_qblox_get_results(cluster: Option<Arc<Handle>>, instructio
     Ok(results_read)
 }
 
+#[napi(js_name = "qraceControlQbloxGetRunControl")]
+pub fn qrace_control_qblox_get_run_control<'env>(env: &'env Env, cluster: Option<&NativeHandle>) -> Result<Object<'env>> {
+    let cluster = share(cluster);
+    let handles = vec![cluster.clone()];
+    LongCall::start(env, handles, move || call_qrace_control_qblox_get_run_control(cluster, true))
+}
+
+fn call_qrace_control_qblox_get_run_control(cluster: Option<Arc<Handle>>, is_waiting: bool) -> Result<NativeHandle> {
+    let holds = Holds::new(&[(&cluster, "QraceControlQbloxCluster")], is_waiting)?;
+    let cluster_native = holds.get_pointer(&cluster);
+    let mut control_native: *mut c_void = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::qrace_control_qblox_get_run_control(cluster_native, &mut control_native) };
+    check(status)?;
+    let control_read = make_handle(control_native, library::qrace_control_run_control_free, "QraceControlRunControl", false, None);
+    Ok(control_read)
+}
+
 #[napi(js_name = "qraceControlQbloxGetScopeConfig")]
 pub fn qrace_control_qblox_get_scope_config<'env>(env: &'env Env, cluster: Option<&NativeHandle>, slot: f64) -> Result<Object<'env>> {
     let cluster = share(cluster);
@@ -4360,6 +4381,21 @@ fn call_qrace_control_results_get_count(results: Option<Arc<Handle>>, is_waiting
     check(status)?;
     let count_read = from_usize(count_native);
     Ok(count_read)
+}
+
+#[napi(js_name = "qraceControlRunControlStop")]
+pub fn qrace_control_run_control_stop(control: Option<&NativeHandle>) -> Result<()> {
+    let control = share(control);
+    call_qrace_control_run_control_stop(control, false)
+}
+
+fn call_qrace_control_run_control_stop(control: Option<Arc<Handle>>, is_waiting: bool) -> Result<()> {
+    let holds = Holds::new(&[(&control, "QraceControlRunControl")], is_waiting)?;
+    let control_native = holds.get_pointer(&control);
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::qrace_control_run_control_stop(control_native) };
+    check(status)?;
+    Ok(())
 }
 
 #[napi(js_name = "qraceControlScheduleBuilderAdd")]

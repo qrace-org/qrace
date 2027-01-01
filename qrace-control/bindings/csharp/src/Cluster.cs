@@ -22,6 +22,7 @@ namespace Qrace.Control;
 public sealed partial class Cluster : IDisposable
 {
     private readonly QraceControlQbloxCluster handle;
+    private readonly QraceControlRunControl runControl;
 
     /// <summary>Held by the call that has the cluster. A thread that holds it may take it again.</summary>
     private readonly object turn = new();
@@ -29,6 +30,7 @@ public sealed partial class Cluster : IDisposable
     private Cluster(QraceControlQbloxCluster handle)
     {
         this.handle = handle;
+        runControl = QraceControlApi.QbloxGetRunControl(handle);
     }
 
     /// <summary>
@@ -104,6 +106,15 @@ public sealed partial class Cluster : IDisposable
         {
             QraceControlApi.QbloxWaitDone(handle, instructions.Handle, milliseconds);
         }
+    }
+
+    /// <summary>
+    /// Stops the run that another thread waits for: every sequencer of the cluster stops, and the call that waits
+    /// is a <see cref="ControlException"/> of the kind <see cref="ErrorKind.Stopped"/>. The next run is not stopped.
+    /// </summary>
+    public void StopRun()
+    {
+        QraceControlApi.RunControlStop(runControl);
     }
 
     /// <summary>

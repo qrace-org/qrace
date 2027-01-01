@@ -2273,7 +2273,10 @@ class Cluster:
         before any is started."""
     def wait_done(self, instructions: ClusterInstructions, timeout: float = 10.0) -> None:
         """Waits until every sequencer of the instructions has stopped. Raises if one is still
-        running after `timeout` seconds, or stopped on an error."""
+        running after `timeout` seconds, or stopped on an error. Ctrl-C stops the run."""
+    def stop_run(self) -> None:
+        """Stops the run that another thread waits for: every sequencer of the cluster stops, and
+        the call that waits raises with kind `STOPPED`. The next run is not stopped."""
     def get_results(self, instructions: ClusterInstructions) -> dict[str, AcquisitionResult]:
         """What a run of the instructions measured, by acquisition label. Call it after
         `wait_done`."""

@@ -16,6 +16,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"maps"
 	"os"
@@ -107,7 +108,7 @@ func runSequence(
 	if err := cluster.StartSequencer(slot, sequencer); err != nil {
 		return none, err
 	}
-	return cluster.WaitForSequencer(slot, sequencer, timeout)
+	return cluster.WaitForSequencer(context.Background(), slot, sequencer, timeout)
 }
 
 // printStatus prints a sequencer's state and flags.

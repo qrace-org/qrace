@@ -111,7 +111,7 @@ func TestAProgramRunsOnATwin(t *testing.T) {
 	if err := cluster.StartSequencer(qrmSlot, sequencer); err != nil {
 		t.Fatalf("StartSequencer: %v", err)
 	}
-	if _, err := cluster.WaitForSequencer(qrmSlot, sequencer, timeout); err != nil {
+	if _, err := cluster.WaitForSequencer(t.Context(), qrmSlot, sequencer, timeout); err != nil {
 		t.Fatalf("WaitForSequencer: %v", err)
 	}
 	acquisitions, err := cluster.GetAcquisitions(qrmSlot, sequencer)

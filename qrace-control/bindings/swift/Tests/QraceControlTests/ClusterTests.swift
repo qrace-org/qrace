@@ -58,6 +58,26 @@ struct ClusterTests {
         #expect(result.values == .thresholded(Array(repeating: 1, count: 50)))
     }
 
+    @Test("A run is stopped while it is waited for")
+    func stopsRun() async throws {
+        let instructions = try TwoQubits.compile(TwoQubits.one)
+        let twin = try TwoQubits.startTwin()
+        defer { twin.stop() }
+        let cluster = try await Cluster.connect(to: twin.clusterAddress)
+        try await cluster.prepare(instructions)
+        try await cluster.arm(instructions)
+        // It runs until the sequencer that it synchronizes with, which is not started.
+        try await cluster.startSequencer(slot: 2, sequencer: 0)
+        let waiting = Task { try await cluster.waitUntilDone(instructions) }
+        try await Task.sleep(for: .milliseconds(50))
+
+        try cluster.stopRun()
+
+        let error = await #expect(throws: ControlError.self) { try await waiting.value }
+        #expect(error?.kind == .stopped)
+        #expect(try await cluster.run(instructions).count == 1)
+    }
+
     @Test("Two entangled qubits measure the same nearly always")
     func entanglesQubits() async throws {
         let program = try String(contentsOfFile: TwoQubits.getPath("bell.qasm"), encoding: .utf8)

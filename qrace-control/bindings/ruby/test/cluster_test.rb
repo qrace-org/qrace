@@ -50,6 +50,32 @@ class ClusterTest < Minitest::Test
     assert_equal [1.0] * 50, result.values.bits
   end
 
+  def test_a_run_is_stopped_while_it_is_waited_for
+    TwoQubits.connect do |cluster|
+      instructions = start_run_that_waits(cluster)
+      stopper = Thread.new { sleep(0.05) && cluster.stop_run }
+
+      error = assert_raises(Qrace::Control::Error) { cluster.wait_until_done(instructions) }
+      stopper.join
+
+      assert_equal :stopped, error.kind
+      assert_equal ['c'], cluster.run(instructions).keys
+    end
+  end
+
+  def test_an_interrupt_stops_a_run_and_is_raised
+    TwoQubits.connect do |cluster|
+      instructions = start_run_that_waits(cluster)
+      interrupted = Thread.current
+      stopper = Thread.new { sleep(0.05) && interrupted.raise(Interrupt) }
+
+      assert_raises(Interrupt) { cluster.wait_until_done(instructions) }
+      stopper.join
+
+      assert_equal :stopped, cluster.get_sequencer_status(2, 0).state
+    end
+  end
+
   def test_two_entangled_qubits_measure_the_same_nearly_always
     results = TwoQubits.run(File.read(TwoQubits.get_path('bell.qasm')), 200)
 
@@ -179,5 +205,16 @@ class ClusterTest < Minitest::Test
         assert_equal 'Qblox', cluster.identity.manufacturer
       end
     end
+  end
+
+  private
+
+  # Starts a run that goes on until the sequencer that it synchronizes with, which is not started.
+  def start_run_that_waits(cluster)
+    instructions = TwoQubits.compile(TwoQubits::ONE)
+    cluster.prepare(instructions)
+    cluster.arm(instructions)
+    cluster.start_sequencer(2, 0)
+    instructions
   end
 end

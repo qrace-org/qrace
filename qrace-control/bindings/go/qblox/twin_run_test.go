@@ -118,7 +118,7 @@ func TestTheCostOfAHeavyRunOnTheTwin(t *testing.T) {
 	instructions := compiled.Clusters["cluster"]
 	timeStep("prepare", func() error { return cluster.Prepare(instructions) })
 	timeStep("start", func() error { return cluster.Start(instructions) })
-	timeStep("wait done", func() error { return cluster.WaitDone(instructions, 10*time.Minute) })
+	timeStep("wait done", func() error { return cluster.WaitDone(t.Context(), instructions, 10*time.Minute) })
 	var results map[string]qblox.AcquisitionResult
 	timeStep("get results", func() (err error) { results, err = cluster.GetResults(instructions); return err })
 	if m := results["m"]; len(m.IQ) != repetitions*readouts || m.Repetitions != repetitions {

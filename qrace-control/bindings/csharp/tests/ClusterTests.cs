@@ -60,6 +60,27 @@ public class ClusterTests
     }
 
     [Fact]
+    public async Task A_run_is_stopped_while_it_is_waited_for()
+    {
+        using var compiled = TwoQubits.Compile(TwoQubits.One);
+        var instructions = compiled.Clusters["cluster"];
+        using var twin = TwoQubits.StartTwin();
+        using var cluster = Cluster.Connect(twin.ClusterAddress);
+        cluster.Prepare(instructions);
+        cluster.Arm(instructions);
+        // It runs until the sequencer that it synchronizes with, which is not started.
+        cluster.StartSequencer(2, 0);
+        var waiting = Task.Run(() => cluster.WaitDone(instructions), TestContext.Current.CancellationToken);
+        await Task.Delay(50, TestContext.Current.CancellationToken);
+
+        cluster.StopRun();
+
+        var error = await Assert.ThrowsAsync<ControlException>(() => waiting);
+        Assert.Equal(ErrorKind.Stopped, error.Kind);
+        Assert.Single(cluster.Run(instructions));
+    }
+
+    [Fact]
     public void Two_entangled_qubits_measure_the_same_nearly_always()
     {
         var results = RunOnTwin(File.ReadAllText(TwoQubits.GetPath("bell.qasm")), 200);

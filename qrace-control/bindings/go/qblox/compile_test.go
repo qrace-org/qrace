@@ -13,11 +13,14 @@
 package qblox_test
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"maps"
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/qrace-org/qrace-go/control"
 	"github.com/qrace-org/qrace-go/control/qblox"
@@ -236,8 +239,41 @@ func TestInstructionsArmedWaitToBeStarted(t *testing.T) {
 	if err := cluster.StartAllSequencers(); err != nil {
 		t.Fatalf("StartAllSequencers: %v", err)
 	}
-	if err := cluster.WaitDone(instructions, timeout); err != nil {
+	if err := cluster.WaitDone(t.Context(), instructions, timeout); err != nil {
 		t.Fatalf("WaitDone: %v", err)
+	}
+}
+
+func TestARunIsStoppedWhileItIsWaitedFor(t *testing.T) {
+	cluster := connect(t)
+	instructions := compile(t)
+	if err := cluster.Prepare(instructions); err != nil {
+		t.Fatalf("Prepare: %v", err)
+	}
+	if err := cluster.Arm(instructions); err != nil {
+		t.Fatalf("Arm: %v", err)
+	}
+	// It runs until the sequencer that it synchronizes with, which is not started.
+	if err := cluster.StartSequencer(qcmSlot, sequencer); err != nil {
+		t.Fatalf("StartSequencer: %v", err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+
+	err := cluster.WaitDone(ctx, instructions, timeout)
+
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("WaitDone: %v", err)
+	}
+	status, err := cluster.GetSequencerStatus(qcmSlot, sequencer)
+	if err != nil || status.State != qblox.StateStopped {
+		t.Errorf("state %q, error %v", status.State, err)
+	}
+	if err := cluster.Start(instructions); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	if err := cluster.WaitDone(t.Context(), instructions, timeout); err != nil {
+		t.Errorf("WaitDone: %v", err)
 	}
 }
 
@@ -251,7 +287,7 @@ func TestCompiledInstructionsArePreparedStartedAndAcquired(t *testing.T) {
 	if err := cluster.Start(instructions); err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	if err := cluster.WaitDone(instructions, timeout); err != nil {
+	if err := cluster.WaitDone(t.Context(), instructions, timeout); err != nil {
 		t.Fatalf("WaitDone: %v", err)
 	}
 
@@ -392,7 +428,7 @@ func TestInstructionsAfterCloseAreInvalidInput(t *testing.T) {
 	for name, err := range map[string]error{
 		"Prepare":  cluster.Prepare(instructions),
 		"Start":    cluster.Start(instructions),
-		"WaitDone": cluster.WaitDone(instructions, timeout),
+		"WaitDone": cluster.WaitDone(t.Context(), instructions, timeout),
 	} {
 		controlError := requireKind(t, err, control.InvalidInput)
 		if !strings.Contains(controlError.Message, "closed") {

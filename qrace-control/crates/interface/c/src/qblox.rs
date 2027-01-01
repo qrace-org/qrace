@@ -16,7 +16,7 @@ use std::ffi::c_char;
 use std::panic::AssertUnwindSafe;
 use std::time::Duration;
 
-use qrace_control::qblox::{ChannelMap, Cluster, ModuleParameter, compile};
+use qrace_control::qblox::{ChannelMap, Cluster, ModuleParameter, RunControl, compile};
 use qrace_control::{Error, ErrorKind, Result};
 
 use serde_json::{Map, Value};
@@ -38,6 +38,12 @@ use crate::text::{get_array, get_null_error, get_text, set_json};
 pub struct QraceControlQbloxCluster {
     cluster: Cluster,
     answers: Answers,
+}
+
+/// What stops the run of a cluster. It may be used from any thread, also while another uses the
+/// cluster, and after the cluster is closed.
+pub struct QraceControlRunControl {
+    control: RunControl,
 }
 
 /// A setting of a module that is one number. The index says which output, input or oscillator.
@@ -351,7 +357,7 @@ pub unsafe extern "C" fn qrace_control_qblox_get_sequencer_status(
 
 /// Waits until a sequencer is no longer running, then writes its status to `*report` as
 /// `qrace_control_qblox_get_sequencer_status` does. Fails with `QRACE_CONTROL_TIMEOUT` if it is still running after
-/// `timeout_ms`.
+/// `timeout_ms`, and with `QRACE_CONTROL_STOPPED` if `qrace_control_run_control_stop` stopped the run.
 ///
 /// # Safety
 ///
@@ -483,8 +489,8 @@ pub unsafe extern "C" fn qrace_control_qblox_arm(
 }
 
 /// Waits until every sequencer of the instructions has stopped. Fails with `QRACE_CONTROL_TIMEOUT`
-/// if one is still running after `timeout_ms`, and with `QRACE_CONTROL_INSTRUMENT_ERROR` if one stopped
-/// on an error.
+/// if one is still running after `timeout_ms`, with `QRACE_CONTROL_INSTRUMENT_ERROR` if one stopped on an
+/// error, and with `QRACE_CONTROL_STOPPED` if `qrace_control_run_control_stop` stopped the run.
 ///
 /// # Safety
 ///
@@ -501,6 +507,59 @@ pub unsafe extern "C" fn qrace_control_qblox_wait_done(
         // SAFETY: the caller guarantees `cluster` is an open handle.
         unsafe { get_cluster_mut(cluster) }?.wait_done(instructions, get_duration(timeout_ms))
     }))
+}
+
+/// Writes to `*control` a handle to what stops the run of the cluster. Free it with
+/// `qrace_control_run_control_free`; on failure it is null.
+///
+/// Ask for it before the run is waited for: the cluster is used by one thread at a time. The
+/// control is then used from another thread.
+///
+/// # Safety
+///
+/// `cluster` must be an open handle. `control` must point to memory a pointer can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn qrace_control_qblox_get_run_control(
+    cluster: *mut QraceControlQbloxCluster,
+    control: *mut *mut QraceControlRunControl,
+) -> QraceControlStatus {
+    // SAFETY: the caller guarantees `control` can be written to, and `cluster` is an open handle.
+    unsafe {
+        put(control, "control", || {
+            let control = get_cluster_mut(cluster)?.get_run_control();
+            Ok(QraceControlRunControl { control })
+        })
+    }
+}
+
+/// Stops the run that was armed last: the call that waits for it stops every sequencer of the
+/// cluster and returns `QRACE_CONTROL_STOPPED`, and so does one that waits for it later. The next run is
+/// not stopped.
+///
+/// # Safety
+///
+/// `control` must be a handle from `qrace_control_qblox_get_run_control` that was not freed.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn qrace_control_run_control_stop(
+    control: *const QraceControlRunControl,
+) -> QraceControlStatus {
+    run(AssertUnwindSafe(|| {
+        // SAFETY: the caller guarantees `control` is a handle that is not freed.
+        unsafe { get(control, "control") }?.control.stop();
+        Ok(())
+    }))
+}
+
+/// Frees a handle from `qrace_control_qblox_get_run_control`. Passing null does nothing.
+///
+/// # Safety
+///
+/// `control` must be null or a handle from `qrace_control_qblox_get_run_control` that was not freed
+/// before, and that no other thread is using.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn qrace_control_run_control_free(control: *mut QraceControlRunControl) {
+    // SAFETY: the caller guarantees `control` is null or a handle that is not freed or in use.
+    unsafe { free(control) }
 }
 
 /// Writes to `*results` a handle of what a run of the instructions measured, by acquisition

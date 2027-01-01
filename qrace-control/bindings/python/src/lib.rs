@@ -25,6 +25,7 @@ mod documents;
 mod enums;
 mod error;
 mod inspect;
+mod interrupts;
 mod operations;
 mod outputs;
 mod qasm;

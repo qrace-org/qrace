@@ -42,6 +42,10 @@ go = "results come back by acquisition label"
 python = "a program runs and its outputs are worked out from the bits of each shot"
 
 [[qrace-control]]
+does = "Stop a run that is waited for"
+test = "a run is stopped while it is waited for"
+
+[[qrace-control]]
 does = "Work out a program's outputs from what was measured"
 test = "the outputs are worked out from the bits of each shot"
 [qrace-control.named]

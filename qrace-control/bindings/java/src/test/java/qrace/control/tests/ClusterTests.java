@@ -85,6 +85,28 @@ class ClusterTests {
     }
 
     @Test
+    void a_run_is_stopped_while_it_is_waited_for() throws Exception {
+        ClusterInstructions instructions = TwoQubits.compile(TwoQubits.ONE).clusters().get("cluster");
+        ExecutorService threads = Executors.newSingleThreadExecutor();
+        try (var twin = TwoQubits.startTwin(); var cluster = Cluster.connect(twin.clusterAddress())) {
+            cluster.prepare(instructions);
+            cluster.arm(instructions);
+            // It runs until the sequencer that it synchronizes with, which is not started.
+            cluster.startSequencer(2, 0);
+            Future<?> waiting = threads.submit(() -> cluster.waitDone(instructions));
+            Thread.sleep(50);
+
+            cluster.stopRun();
+
+            Throwable error = assertThrows(ExecutionException.class, waiting::get).getCause();
+            assertEquals(ErrorKind.STOPPED, ((ControlException) error).getKind());
+            assertEquals(Set.of("c"), cluster.run(instructions).keySet());
+        } finally {
+            threads.shutdown();
+        }
+    }
+
+    @Test
     void two_entangled_qubits_measure_the_same_nearly_always() throws IOException {
         var results = runOnTwin(Files.readString(TwoQubits.FOLDER.resolve("bell.qasm")), 200);
 

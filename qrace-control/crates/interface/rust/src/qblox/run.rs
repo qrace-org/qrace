@@ -71,12 +71,13 @@ impl Cluster {
     /// sequencer waits at its `wait_sync` for those that are armed.
     pub fn arm(&mut self, instructions: &ClusterInstructions) -> Result<()> {
         self.stop_all_sequencers()?;
+        self.run_control.reset();
         for (slot, module) in &instructions.modules {
             for (index, sequencer) in &module.sequencers {
                 if !sequencer.sequence.acquisitions.is_empty() {
                     self.delete_acquisition_data(*slot, *index)?;
                 }
-                self.arm_sequencer(*slot, *index)?;
+                self.send_arm(*slot, *index)?;
             }
         }
         Ok(())
@@ -85,8 +86,8 @@ impl Cluster {
     /// Waits until every sequencer of the instructions has stopped, then moves a recorded trace
     /// to where [`Cluster::get_acquisitions`] finds it.
     ///
-    /// Fails with `Timeout` if one is still running after `timeout`, and with `Instrument` if one
-    /// stopped on an error.
+    /// Fails with `Timeout` if one is still running after `timeout`, with `Instrument` if one
+    /// stopped on an error, and with `Stopped` if the run was [stopped](crate::qblox::RunControl::stop).
     pub fn wait_done(
         &mut self,
         instructions: &ClusterInstructions,

@@ -2077,6 +2077,28 @@ int _qbloxGetResults(int clusterAddress, int instructionsAddress) {
   }
 }
 
+/// Writes to `*control` a handle to what stops the run of the cluster. Free it with
+/// `qrace_control_run_control_free`; on failure it is null.
+///
+/// Ask for it before the run is waited for: the cluster is used by one thread at a time. The
+/// control is then used from another thread.
+Future<RunControl> qbloxGetRunControl(QbloxCluster? cluster) async {
+  final clusterAddress = getAddress(cluster);
+  return RunControl(await runApart([cluster], () => _qbloxGetRunControl(clusterAddress)));
+}
+
+int _qbloxGetRunControl(int clusterAddress) {
+  final arena = Arena();
+  try {
+    final clusterNative = Pointer<Void>.fromAddress(clusterAddress);
+    final controlNative = arena<Pointer<Void>>();
+    check(native.qbloxGetRunControl(clusterNative, controlNative));
+    return controlNative.value.address;
+  } finally {
+    arena.freeAll();
+  }
+}
+
 /// Writes to `*json` the configuration of a readout module's scope, which records raw input.
 /// Free it with `qrace_control_free_string`. Fails with `QRACE_CONTROL_INVALID_INPUT` on a module that does not
 /// acquire.
@@ -2436,8 +2458,8 @@ void _qbloxUploadSequence(int clusterAddress, int slot, int sequencer, int seque
 }
 
 /// Waits until every sequencer of the instructions has stopped. Fails with `QRACE_CONTROL_TIMEOUT`
-/// if one is still running after `timeout_ms`, and with `QRACE_CONTROL_INSTRUMENT_ERROR` if one stopped
-/// on an error.
+/// if one is still running after `timeout_ms`, with `QRACE_CONTROL_INSTRUMENT_ERROR` if one stopped on an
+/// error, and with `QRACE_CONTROL_STOPPED` if `qrace_control_run_control_stop` stopped the run.
 Future<void> qbloxWaitDone(QbloxCluster? cluster, ClusterInstructions? instructions, int timeoutMs) async {
   final clusterAddress = getAddress(cluster);
   final instructionsAddress = getAddress(instructions);
@@ -2453,7 +2475,7 @@ void _qbloxWaitDone(int clusterAddress, int instructionsAddress, int timeoutMs) 
 
 /// Waits until a sequencer is no longer running, then writes its status to `*report` as
 /// `qrace_control_qblox_get_sequencer_status` does. Fails with `QRACE_CONTROL_TIMEOUT` if it is still running after
-/// `timeout_ms`.
+/// `timeout_ms`, and with `QRACE_CONTROL_STOPPED` if `qrace_control_run_control_stop` stopped the run.
 Future<SequencerReport> qbloxWaitForSequencer(
   QbloxCluster? cluster,
   int slot,
@@ -2547,6 +2569,19 @@ int _resultsGetCount(int resultsAddress) {
   } finally {
     arena.freeAll();
   }
+}
+
+/// Stops the run that was armed last: the call that waits for it stops every sequencer of the
+/// cluster and returns `QRACE_CONTROL_STOPPED`, and so does one that waits for it later. The next run is
+/// not stopped.
+void runControlStop(RunControl? control) {
+  final controlAddress = getAddress(control);
+  return runNow([control], () => _runControlStop(controlAddress));
+}
+
+void _runControlStop(int controlAddress) {
+  final controlNative = Pointer<Void>.fromAddress(controlAddress);
+  check(native.runControlStop(controlNative));
 }
 
 /// Adds an operation where `placement` says, or, if it is null, where the one before it ends.

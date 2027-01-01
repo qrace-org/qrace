@@ -70,6 +70,22 @@ test('a program runs from its start to its bits', async () => {
   assert.deepEqual(result.values, Array(50).fill(1));
 });
 
+test('a run is stopped while it is waited for', async () => {
+  const instructions = await compileForCluster(ONE);
+  using twin = await Twin.start(chip, wiring);
+  using cluster = await Cluster.connect(twin.clusterAddress);
+  await cluster.prepare(instructions);
+  await cluster.arm(instructions);
+  // It runs until the sequencer that it synchronizes with, which is not started.
+  await cluster.startSequencer(2, 0);
+  const waiting = cluster.waitDone(instructions);
+  setTimeout(() => cluster.stopRun(), 50);
+
+  await assert.rejects(waiting, (error) => error instanceof ControlError && error.kind === 'stopped');
+
+  assert.deepEqual([...(await cluster.run(instructions)).keys()], ['c']);
+});
+
 test('two entangled qubits measure the same nearly always', async () => {
   const results = await runOnTwin(readFileSync(PROGRAM_PATH, 'utf8'), 200, { seed: 7 });
 

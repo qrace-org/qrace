@@ -13,7 +13,6 @@
 //! Qblox SPI racks, as the class `qrace.control.spirack.SpiRack`.
 
 use std::collections::BTreeMap;
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::sync::{Mutex, MutexGuard, PoisonError, TryLockError};
 use std::thread;
 use std::time::Duration;
@@ -25,11 +24,10 @@ use qrace_control::spirack::{
 };
 
 use crate::error::{get_invalid_input_err, to_py_err};
+use crate::interrupts::{SIGNAL_INTERVAL, run_interruptibly};
 use crate::record::{Field, get_argument, record};
 
 const DEFAULT_TIMEOUT: f64 = 1.0;
-/// How often a call that ramps, or that waits for one, looks for Ctrl-C.
-const SIGNAL_INTERVAL: Duration = Duration::from_millis(50);
 /// How often a call that waits for a ramp of another thread looks whether the rack is free.
 const LOCK_INTERVAL: Duration = Duration::from_millis(1);
 
@@ -250,32 +248,15 @@ impl SpiRack {
         }
     }
 
-    /// Runs a call that may ramp, and stops the ramp if Python is interrupted meanwhile, as by
-    /// Ctrl-C: the interrupt is then raised, and the DAC stays at the step it is on.
-    ///
-    /// Python handles signals on its main thread, between calls into it. So the call runs on
-    /// a thread of its own, and this one looks for signals until it is done.
+    /// Runs a call that may ramp. If Python is interrupted meanwhile, as by Ctrl-C, the ramp is
+    /// stopped, and the DAC stays at the step it is on.
     fn run_ramp(
         &self,
         py: Python<'_>,
         action: impl FnOnce(&mut RustSpiRack) -> Result<()> + Send,
     ) -> PyResult<()> {
-        let (result, interrupt) = py.detach(|| {
-            // A scope waits for its thread before it ends, so the thread may borrow `self`.
-            thread::scope(|scope| {
-                // A channel, unlike joining the thread, can be waited on a while at a time.
-                let (sender, receiver) = mpsc::channel();
-                scope.spawn(move || {
-                    // The receiver waits until this is sent.
-                    let _ = sender.send(self.run_locked(action));
-                });
-                self.wait_for_ramp(&receiver)
-            })
-        });
-        if let Some(interrupt) = interrupt {
-            return Err(interrupt);
-        }
-        Ok(result?)
+        let stop = || self.ramp_control.stop();
+        Ok(run_interruptibly(py, stop, || self.run_locked(action))??)
     }
 
     /// Runs a call on the rack once no other call holds it.
@@ -286,31 +267,6 @@ impl SpiRack {
         let mut rack = self.lock();
         let rack = rack.as_mut().ok_or(Failure::Closed)?;
         action(rack).map_err(Failure::Rack)
-    }
-
-    /// Waits for the result of a ramp on another thread, and stops the ramp if Python is
-    /// interrupted meanwhile. Returns the result, and the interrupt if one came.
-    fn wait_for_ramp(
-        &self,
-        receiver: &Receiver<std::result::Result<(), Failure>>,
-    ) -> (std::result::Result<(), Failure>, Option<PyErr>) {
-        let mut interrupt = None;
-        loop {
-            match receiver.recv_timeout(SIGNAL_INTERVAL) {
-                Ok(result) => return (result, interrupt),
-                Err(RecvTimeoutError::Disconnected) => return (Ok(()), interrupt),
-                Err(RecvTimeoutError::Timeout) => {}
-            }
-            if interrupt.is_none()
-                && let Err(error) = Python::attach(|py| py.check_signals())
-            {
-                interrupt = Some(error);
-            }
-            if interrupt.is_some() {
-                // Again each time: the ramp may not have started when the first came.
-                self.ramp_control.stop();
-            }
-        }
     }
 
     /// A call that panicked mid-exchange leaves the connection usable or broken, not locked.

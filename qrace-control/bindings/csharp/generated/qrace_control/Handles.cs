@@ -231,6 +231,23 @@ internal sealed class QraceControlResults : QraceControlHandle
 }
 
 /// <summary>
+/// What stops the run of a cluster. It may be used from any thread, also while another uses the
+/// cluster, and after the cluster is closed.
+/// </summary>
+internal sealed class QraceControlRunControl : QraceControlHandle
+{
+    internal QraceControlRunControl(nint pointer)
+        : base(pointer, isShared: false)
+    {
+    }
+
+    private protected override void Free(nint pointer)
+    {
+        Native.qrace_control_run_control_free(pointer);
+    }
+}
+
+/// <summary>
 /// A schedule of gates and pulse-level operations, checked.
 /// </summary>
 internal sealed class QraceControlSchedule : QraceControlHandle

@@ -14,6 +14,7 @@ import type {
   QraceControlChannelMap,
   QraceControlModuleParameter,
   QraceControlQbloxCluster,
+  QraceControlRunControl,
 } from '../generated/qrace_control/index.js';
 import {
   checkHandle,
@@ -96,18 +97,21 @@ export interface Module {
  */
 export class Cluster implements Disposable {
   readonly #handle: QraceControlQbloxCluster;
+  readonly #runControl: QraceControlRunControl;
   /** Fulfilled once every call made so far has ended. */
   #lastCall: Promise<unknown> = Promise.resolve();
 
-  private constructor(handle: QraceControlQbloxCluster) {
+  private constructor(handle: QraceControlQbloxCluster, runControl: QraceControlRunControl) {
     this.#handle = checkHandle(handle, native.QraceControlQbloxCluster, 'Cluster', 'Cluster.connect');
+    this.#runControl = runControl;
   }
 
   /** Connects to the cluster at an address: `'192.168.0.2'`, or with a port, `'localhost:5025'`. */
   static async connect(address: string, options: ConnectOptions = {}): Promise<Cluster> {
     checkText(address, 'address');
     checkOptions(options, 'options', OPTION_NAMES);
-    return new Cluster(await native.qbloxConnect(address, toMilliseconds(options.timeout)));
+    const handle = await native.qbloxConnect(address, toMilliseconds(options.timeout));
+    return new Cluster(handle, await native.qbloxGetRunControl(handle));
   }
 
   /** What the cluster says it is. */
@@ -156,6 +160,15 @@ export class Cluster implements Disposable {
     const handle = getHandle(instructions);
     const milliseconds = toMilliseconds(timeout);
     await this.#enqueue(() => native.qbloxWaitDone(this.#openHandle, handle, milliseconds));
+  }
+
+  /**
+   * Stops the run that is waited for: every sequencer of the cluster stops, and the call that waits is a
+   * `ControlError` of the kind `'stopped'`. It does not wait for the calls before it, and the next run is not
+   * stopped.
+   */
+  stopRun(): void {
+    native.runControlStop(this.#runControl);
   }
 
   /** What a run of the instructions measured, once it is done. */

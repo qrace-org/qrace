@@ -64,7 +64,7 @@ func runOnQTM(t *testing.T, cluster *qblox.Cluster, operations string) map[strin
 	if err := cluster.Start(instructions); err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	if err := cluster.WaitDone(instructions, timeout); err != nil {
+	if err := cluster.WaitDone(t.Context(), instructions, timeout); err != nil {
 		t.Fatalf("WaitDone: %v", err)
 	}
 	results := getResults(t, cluster, instructions)

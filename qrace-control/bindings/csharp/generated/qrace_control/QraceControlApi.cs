@@ -1203,6 +1203,22 @@ internal static unsafe class QraceControlApi
     }
 
     /// <summary>
+    /// Writes to `*control` a handle to what stops the run of the cluster. Free it with
+    /// `qrace_control_run_control_free`; on failure it is null.
+    ///
+    /// Ask for it before the run is waited for: the cluster is used by one thread at a time. The
+    /// control is then used from another thread.
+    /// </summary>
+    public static QraceControlRunControl QbloxGetRunControl(QraceControlQbloxCluster? cluster)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(cluster);
+        nint controlNative = default;
+        Check(Native.qrace_control_qblox_get_run_control(uses.GetPointer(cluster), &controlNative));
+        return new QraceControlRunControl(controlNative);
+    }
+
+    /// <summary>
     /// Writes to `*json` the configuration of a readout module's scope, which records raw input.
     /// Free it with `qrace_control_free_string`. Fails with `QRACE_CONTROL_INVALID_INPUT` on a module that does not
     /// acquire.
@@ -1435,8 +1451,8 @@ internal static unsafe class QraceControlApi
 
     /// <summary>
     /// Waits until every sequencer of the instructions has stopped. Fails with `QRACE_CONTROL_TIMEOUT`
-    /// if one is still running after `timeout_ms`, and with `QRACE_CONTROL_INSTRUMENT_ERROR` if one stopped
-    /// on an error.
+    /// if one is still running after `timeout_ms`, with `QRACE_CONTROL_INSTRUMENT_ERROR` if one stopped on an
+    /// error, and with `QRACE_CONTROL_STOPPED` if `qrace_control_run_control_stop` stopped the run.
     /// </summary>
     public static void QbloxWaitDone(QraceControlQbloxCluster? cluster, QraceControlClusterInstructions? instructions, uint timeoutMs)
     {
@@ -1448,7 +1464,7 @@ internal static unsafe class QraceControlApi
     /// <summary>
     /// Waits until a sequencer is no longer running, then writes its status to `*report` as
     /// `qrace_control_qblox_get_sequencer_status` does. Fails with `QRACE_CONTROL_TIMEOUT` if it is still running after
-    /// `timeout_ms`.
+    /// `timeout_ms`, and with `QRACE_CONTROL_STOPPED` if `qrace_control_run_control_stop` stopped the run.
     /// </summary>
     public static QraceControlSequencerReport QbloxWaitForSequencer(QraceControlQbloxCluster? cluster, uint slot, uint sequencer, uint timeoutMs)
     {
@@ -1507,6 +1523,18 @@ internal static unsafe class QraceControlApi
         nuint countNative = default;
         Check(Native.qrace_control_results_get_count(uses.GetPointer(results), &countNative));
         return countNative;
+    }
+
+    /// <summary>
+    /// Stops the run that was armed last: the call that waits for it stops every sequencer of the
+    /// cluster and returns `QRACE_CONTROL_STOPPED`, and so does one that waits for it later. The next run is
+    /// not stopped.
+    /// </summary>
+    public static void RunControlStop(QraceControlRunControl? control)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(control);
+        Check(Native.qrace_control_run_control_stop(uses.GetPointer(control)));
     }
 
     /// <summary>

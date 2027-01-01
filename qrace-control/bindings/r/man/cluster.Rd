@@ -46,7 +46,8 @@ cluster_results(cluster, instructions)
   \item{instructions}{What the cluster is to run, one of the \code{clusters} that \code{\link{compile_program}} gave.}
 }
 \details{
-  R waits while a call does, and cannot be interrupted until it is done or its timeout is over.
+  R waits while a call does. An interrupt, such as Ctrl+C, while \code{cluster_wait} waits stops every sequencer of the
+  cluster. Any other call ends before the interrupt is heeded.
 }
 \value{
   \code{cluster_connect} gives a connection. \code{cluster_identity} gives a list of the \code{manufacturer}, the

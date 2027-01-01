@@ -190,6 +190,11 @@ qrace_control_results_free <- function(handle) {
 }
 
 # Frees it now, and not once R finds that nothing holds it. A second time does nothing.
+qrace_control_run_control_free <- function(handle) {
+  invisible(.Call(C_qrace_control_run_control_free, handle))
+}
+
+# Frees it now, and not once R finds that nothing holds it. A second time does nothing.
 qrace_control_schedule_free <- function(handle) {
   invisible(.Call(C_qrace_control_schedule_free, handle))
 }
@@ -984,6 +989,15 @@ qrace_control_qblox_get_results <- function(cluster, instructions) {
   qrace_control_check(.Call(C_qrace_control_qblox_get_results, cluster, instructions))
 }
 
+# Writes to `*control` a handle to what stops the run of the cluster. Free it with
+# `qrace_control_run_control_free`; on failure it is null.
+#
+# Ask for it before the run is waited for: the cluster is used by one thread at a time. The
+# control is then used from another thread.
+qrace_control_qblox_get_run_control <- function(cluster) {
+  qrace_control_check(.Call(C_qrace_control_qblox_get_run_control, cluster))
+}
+
 # Writes to `*json` the configuration of a readout module's scope, which records raw input.
 # Free it with `qrace_control_free_string`. Fails with `QRACE_CONTROL_INVALID_INPUT` on a module that does not
 # acquire.
@@ -1116,15 +1130,15 @@ qrace_control_qblox_upload_sequence <- function(cluster, slot, sequencer, sequen
 }
 
 # Waits until every sequencer of the instructions has stopped. Fails with `QRACE_CONTROL_TIMEOUT`
-# if one is still running after `timeout_ms`, and with `QRACE_CONTROL_INSTRUMENT_ERROR` if one stopped
-# on an error.
+# if one is still running after `timeout_ms`, with `QRACE_CONTROL_INSTRUMENT_ERROR` if one stopped on an
+# error, and with `QRACE_CONTROL_STOPPED` if `qrace_control_run_control_stop` stopped the run.
 qrace_control_qblox_wait_done <- function(cluster, instructions, timeout_ms) {
   qrace_control_check(.Call(C_qrace_control_qblox_wait_done, cluster, instructions, timeout_ms))
 }
 
 # Waits until a sequencer is no longer running, then writes its status to `*report` as
 # `qrace_control_qblox_get_sequencer_status` does. Fails with `QRACE_CONTROL_TIMEOUT` if it is still running after
-# `timeout_ms`.
+# `timeout_ms`, and with `QRACE_CONTROL_STOPPED` if `qrace_control_run_control_stop` stopped the run.
 qrace_control_qblox_wait_for_sequencer <- function(cluster, slot, sequencer, timeout_ms) {
   qrace_control_check(.Call(C_qrace_control_qblox_wait_for_sequencer, cluster, slot, sequencer, timeout_ms))
 }
@@ -1151,6 +1165,13 @@ qrace_control_results_get <- function(results, index) {
 # Writes to `*count` how many acquisition labels the results hold.
 qrace_control_results_get_count <- function(results) {
   qrace_control_check(.Call(C_qrace_control_results_get_count, results))
+}
+
+# Stops the run that was armed last: the call that waits for it stops every sequencer of the
+# cluster and returns `QRACE_CONTROL_STOPPED`, and so does one that waits for it later. The next run is
+# not stopped.
+qrace_control_run_control_stop <- function(control) {
+  qrace_control_check(.Call(C_qrace_control_run_control_stop, control))
 }
 
 # Adds an operation where `placement` says, or, if it is null, where the one before it ends.

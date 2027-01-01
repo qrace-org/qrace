@@ -1526,6 +1526,12 @@
       "is_shared": false
     },
     {
+      "name": "QraceControlRunControl",
+      "docs": "What stops the run of a cluster. It may be used from any thread, also while another uses the\ncluster, and after the cluster is closed.",
+      "free": "qrace_control_run_control_free",
+      "is_shared": false
+    },
+    {
       "name": "QraceControlSchedule",
       "docs": "A schedule of gates and pulse-level operations, checked.",
       "free": "qrace_control_schedule_free",
@@ -4567,6 +4573,28 @@
       ]
     },
     {
+      "name": "qrace_control_qblox_get_run_control",
+      "docs": "Writes to `*control` a handle to what stops the run of the cluster. Free it with\n`qrace_control_run_control_free`; on failure it is null.\n\nAsk for it before the run is waited for: the cluster is used by one thread at a time. The\ncontrol is then used from another thread.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "cluster",
+          "type": {
+            "handle": "QraceControlQbloxCluster"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "control",
+          "type": {
+            "handle": "QraceControlRunControl"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
       "name": "qrace_control_qblox_get_scope_config",
       "docs": "Writes to `*json` the configuration of a readout module's scope, which records raw input.\nFree it with `qrace_control_free_string`. Fails with `QRACE_CONTROL_INVALID_INPUT` on a module that does not\nacquire.",
       "is_long": true,
@@ -5083,7 +5111,7 @@
     },
     {
       "name": "qrace_control_qblox_wait_done",
-      "docs": "Waits until every sequencer of the instructions has stopped. Fails with `QRACE_CONTROL_TIMEOUT`\nif one is still running after `timeout_ms`, and with `QRACE_CONTROL_INSTRUMENT_ERROR` if one stopped\non an error.",
+      "docs": "Waits until every sequencer of the instructions has stopped. Fails with `QRACE_CONTROL_TIMEOUT`\nif one is still running after `timeout_ms`, with `QRACE_CONTROL_INSTRUMENT_ERROR` if one stopped on an\nerror, and with `QRACE_CONTROL_STOPPED` if `qrace_control_run_control_stop` stopped the run.",
       "is_long": true,
       "returns": "status",
       "parameters": [
@@ -5110,7 +5138,7 @@
     },
     {
       "name": "qrace_control_qblox_wait_for_sequencer",
-      "docs": "Waits until a sequencer is no longer running, then writes its status to `*report` as\n`qrace_control_qblox_get_sequencer_status` does. Fails with `QRACE_CONTROL_TIMEOUT` if it is still running after\n`timeout_ms`.",
+      "docs": "Waits until a sequencer is no longer running, then writes its status to `*report` as\n`qrace_control_qblox_get_sequencer_status` does. Fails with `QRACE_CONTROL_TIMEOUT` if it is still running after\n`timeout_ms`, and with `QRACE_CONTROL_STOPPED` if `qrace_control_run_control_stop` stopped the run.",
       "is_long": true,
       "returns": "status",
       "parameters": [
@@ -5254,6 +5282,36 @@
           "name": "count",
           "type": "usize",
           "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "qrace_control_run_control_free",
+      "docs": "Frees a handle from `qrace_control_qblox_get_run_control`. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "control",
+          "type": {
+            "handle": "QraceControlRunControl"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "qrace_control_run_control_stop",
+      "docs": "Stops the run that was armed last: the call that waits for it stops every sequencer of the\ncluster and returns `QRACE_CONTROL_STOPPED`, and so does one that waits for it later. The next run is\nnot stopped.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "control",
+          "type": {
+            "handle": "QraceControlRunControl"
+          },
+          "pass": "value"
         }
       ]
     },

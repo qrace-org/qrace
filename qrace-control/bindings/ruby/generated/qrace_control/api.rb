@@ -1206,6 +1206,20 @@ module QraceControlLayer
     end
   end
 
+  # Writes to `*control` a handle to what stops the run of the cluster. Free it with
+  # `qrace_control_run_control_free`; on failure it is null.
+  #
+  # Ask for it before the run is waited for: the cluster is used by one thread at a time. The
+  # control is then used from another thread.
+  def self.qblox_get_run_control(cluster)
+    call([check_handle(cluster, QbloxCluster)]) do |arena|
+      cluster_native = (cluster&.address || 0)
+      control_native = arena.allocate(8)
+      check(Native::QBLOX_GET_RUN_CONTROL.call(cluster_native, control_native))
+      RunControl.new(read_numbers(control_native, 1, 8, 'J').first)
+    end
+  end
+
   # Writes to `*json` the configuration of a readout module's scope, which records raw input.
   # Free it with `qrace_control_free_string`. Fails with `QRACE_CONTROL_INVALID_INPUT` on a module that does not
   # acquire.
@@ -1444,8 +1458,8 @@ module QraceControlLayer
   end
 
   # Waits until every sequencer of the instructions has stopped. Fails with `QRACE_CONTROL_TIMEOUT`
-  # if one is still running after `timeout_ms`, and with `QRACE_CONTROL_INSTRUMENT_ERROR` if one stopped
-  # on an error.
+  # if one is still running after `timeout_ms`, with `QRACE_CONTROL_INSTRUMENT_ERROR` if one stopped on an
+  # error, and with `QRACE_CONTROL_STOPPED` if `qrace_control_run_control_stop` stopped the run.
   def self.qblox_wait_done(cluster, instructions, timeout_ms)
     call([check_handle(cluster, QbloxCluster), check_handle(instructions, ClusterInstructions)]) do
       cluster_native = (cluster&.address || 0)
@@ -1458,7 +1472,7 @@ module QraceControlLayer
 
   # Waits until a sequencer is no longer running, then writes its status to `*report` as
   # `qrace_control_qblox_get_sequencer_status` does. Fails with `QRACE_CONTROL_TIMEOUT` if it is still running after
-  # `timeout_ms`.
+  # `timeout_ms`, and with `QRACE_CONTROL_STOPPED` if `qrace_control_run_control_stop` stopped the run.
   def self.qblox_wait_for_sequencer(cluster, slot, sequencer, timeout_ms)
     call([check_handle(cluster, QbloxCluster)]) do |arena|
       cluster_native = (cluster&.address || 0)
@@ -1512,6 +1526,17 @@ module QraceControlLayer
       count_native = arena.allocate(8)
       check(Native::RESULTS_GET_COUNT.call(results_native, count_native))
       read_numbers(count_native, 1, 8, 'J').first
+    end
+  end
+
+  # Stops the run that was armed last: the call that waits for it stops every sequencer of the
+  # cluster and returns `QRACE_CONTROL_STOPPED`, and so does one that waits for it later. The next run is
+  # not stopped.
+  def self.run_control_stop(control)
+    call([check_handle(control, RunControl)]) do
+      control_native = (control&.address || 0)
+      check(Native::RUN_CONTROL_STOP.call(control_native))
+      nil
     end
   end
 

@@ -31,3 +31,8 @@ get_error <- function(call) {
 is_control_error <- function(error, kind) {
   inherits(error, "control_error") && error$kind == kind
 }
+
+# Sends this program, in a moment, what Ctrl+C sends it.
+interrupt_soon <- function() {
+  system(sprintf("(sleep 0.2; kill -INT %d)", Sys.getpid()), wait = FALSE)
+}

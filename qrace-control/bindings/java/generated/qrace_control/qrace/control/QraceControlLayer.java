@@ -1519,6 +1519,18 @@ final class QraceControlLayer {
             }
         }
 
+        private static final MethodHandle qrace_control_qblox_get_run_control_handle = find("qrace_control_qblox_get_run_control", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS));
+
+        static int qrace_control_qblox_get_run_control(MemorySegment cluster, MemorySegment control) {
+            try {
+                return (int) qrace_control_qblox_get_run_control_handle.invokeExact(cluster, control);
+            } catch (RuntimeException | Error error) {
+                throw error;
+            } catch (Throwable error) {
+                throw new IllegalStateException(error);
+            }
+        }
+
         private static final MethodHandle qrace_control_qblox_get_scope_config_handle = find("qrace_control_qblox_get_scope_config", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, ADDRESS));
 
         static int qrace_control_qblox_get_scope_config(MemorySegment cluster, int slot, MemorySegment json) {
@@ -1836,6 +1848,30 @@ final class QraceControlLayer {
         static int qrace_control_results_get_count(MemorySegment results, MemorySegment count) {
             try {
                 return (int) qrace_control_results_get_count_handle.invokeExact(results, count);
+            } catch (RuntimeException | Error error) {
+                throw error;
+            } catch (Throwable error) {
+                throw new IllegalStateException(error);
+            }
+        }
+
+        private static final MethodHandle qrace_control_run_control_free_handle = find("qrace_control_run_control_free", FunctionDescriptor.ofVoid(ADDRESS));
+
+        static void qrace_control_run_control_free(MemorySegment control) {
+            try {
+                qrace_control_run_control_free_handle.invokeExact(control);
+            } catch (RuntimeException | Error error) {
+                throw error;
+            } catch (Throwable error) {
+                throw new IllegalStateException(error);
+            }
+        }
+
+        private static final MethodHandle qrace_control_run_control_stop_handle = find("qrace_control_run_control_stop", FunctionDescriptor.of(JAVA_INT, ADDRESS));
+
+        static int qrace_control_run_control_stop(MemorySegment control) {
+            try {
+                return (int) qrace_control_run_control_stop_handle.invokeExact(control);
             } catch (RuntimeException | Error error) {
                 throw error;
             } catch (Throwable error) {
@@ -3586,6 +3622,22 @@ final class QraceControlLayer {
         }
 
         /**
+         * Writes to `*control` a handle to what stops the run of the cluster. Free it with
+         * `qrace_control_run_control_free`; on failure it is null.
+         *
+         * Ask for it before the run is waited for: the cluster is used by one thread at a time. The
+         * control is then used from another thread.
+         */
+        public static QraceControlRunControl qbloxGetRunControl(QraceControlQbloxCluster cluster) {
+            try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(cluster)) {
+                MemorySegment clusterNative = uses.getPointer(cluster);
+                MemorySegment controlNative = arena.allocate(8L, 8L);
+                check(Native.qrace_control_qblox_get_run_control(clusterNative, controlNative));
+                return new QraceControlRunControl(controlNative.get(ADDRESS, 0));
+            }
+        }
+
+        /**
          * Writes to `*json` the configuration of a readout module's scope, which records raw input.
          * Free it with `qrace_control_free_string`. Fails with `QRACE_CONTROL_INVALID_INPUT` on a module that does not
          * acquire.
@@ -3820,8 +3872,8 @@ final class QraceControlLayer {
 
         /**
          * Waits until every sequencer of the instructions has stopped. Fails with `QRACE_CONTROL_TIMEOUT`
-         * if one is still running after `timeout_ms`, and with `QRACE_CONTROL_INSTRUMENT_ERROR` if one stopped
-         * on an error.
+         * if one is still running after `timeout_ms`, with `QRACE_CONTROL_INSTRUMENT_ERROR` if one stopped on an
+         * error, and with `QRACE_CONTROL_STOPPED` if `qrace_control_run_control_stop` stopped the run.
          */
         public static void qbloxWaitDone(QraceControlQbloxCluster cluster, QraceControlClusterInstructions instructions, long timeoutMs) {
             try (Memory.Uses uses = new Memory.Uses(cluster, instructions)) {
@@ -3834,7 +3886,7 @@ final class QraceControlLayer {
         /**
          * Waits until a sequencer is no longer running, then writes its status to `*report` as
          * `qrace_control_qblox_get_sequencer_status` does. Fails with `QRACE_CONTROL_TIMEOUT` if it is still running after
-         * `timeout_ms`.
+         * `timeout_ms`, and with `QRACE_CONTROL_STOPPED` if `qrace_control_run_control_stop` stopped the run.
          */
         public static QraceControlSequencerReport qbloxWaitForSequencer(QraceControlQbloxCluster cluster, long slot, long sequencer, long timeoutMs) {
             try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(cluster)) {
@@ -3892,6 +3944,18 @@ final class QraceControlLayer {
                 MemorySegment countNative = arena.allocate(8L, 8L);
                 check(Native.qrace_control_results_get_count(resultsNative, countNative));
                 return countNative.get(JAVA_LONG, 0);
+            }
+        }
+
+        /**
+         * Stops the run that was armed last: the call that waits for it stops every sequencer of the
+         * cluster and returns `QRACE_CONTROL_STOPPED`, and so does one that waits for it later. The next run is
+         * not stopped.
+         */
+        public static void runControlStop(QraceControlRunControl control) {
+            try (Memory.Uses uses = new Memory.Uses(control)) {
+                MemorySegment controlNative = uses.getPointer(control);
+                check(Native.qrace_control_run_control_stop(controlNative));
             }
         }
 
@@ -5156,6 +5220,16 @@ final class QraceControlLayer {
     public static final class QraceControlResults extends QraceControlHandle {
         QraceControlResults(MemorySegment pointer) {
             super(pointer, Native::qrace_control_results_free, false);
+        }
+    }
+
+    /**
+     * What stops the run of a cluster. It may be used from any thread, also while another uses the
+     * cluster, and after the cluster is closed.
+     */
+    public static final class QraceControlRunControl extends QraceControlHandle {
+        QraceControlRunControl(MemorySegment pointer) {
+            super(pointer, Native::qrace_control_run_control_free, false);
         }
     }
 

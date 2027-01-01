@@ -126,7 +126,7 @@ func TestASequenceRunsAndItsAcquisitionsComeBack(t *testing.T) {
 	if err := cluster.StartSequencer(qrmSlot, sequencer); err != nil {
 		t.Fatalf("StartSequencer: %v", err)
 	}
-	stopped, err := cluster.WaitForSequencer(qrmSlot, sequencer, timeout)
+	stopped, err := cluster.WaitForSequencer(t.Context(), qrmSlot, sequencer, timeout)
 	if err != nil {
 		t.Fatalf("WaitForSequencer: %v", err)
 	}
@@ -175,7 +175,7 @@ func TestEverySequencerIsStartedAndStoppedAndAScopeKept(t *testing.T) {
 	if err := cluster.StartAllSequencers(); err != nil {
 		t.Fatalf("StartAllSequencers: %v", err)
 	}
-	if _, err := cluster.WaitForSequencer(qrmSlot, sequencer, timeout); err != nil {
+	if _, err := cluster.WaitForSequencer(t.Context(), qrmSlot, sequencer, timeout); err != nil {
 		t.Fatalf("WaitForSequencer: %v", err)
 	}
 	if err := cluster.StoreScopeAcquisition(qrmSlot, sequencer, "single"); err != nil {

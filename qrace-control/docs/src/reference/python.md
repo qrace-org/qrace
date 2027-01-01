@@ -74,6 +74,7 @@ Timeouts are seconds, as floats, and default to 10.
 | `set_channel_map(slot, sequencer, channel_map)`, `set_acquisition_channel_map(slot, sequencer, channel_map)` | Nothing. `channel_map` is two sequences of whole numbers, `([0], [1])`. |
 | `prepare(instructions)`, `start(instructions)` | Nothing. `instructions` is a `ClusterInstructions`: one cluster's entry of what `compile` returned. |
 | `wait_done(instructions, timeout=10.0)` | Nothing; raises if a sequencer is still running, or stopped on an error. |
+| `stop_run()` | Nothing. Stops the run from another thread: see [Stopping a run](./qblox-compiler.md#stopping-a-run). |
 | `get_results(instructions)` | A mapping by acquisition label to an `AcquisitionResult`: `protocol` (an `AcquisitionProtocol`), `bin_mode` (a `BinMode`), `repetitions` and `values`: a tuple of `complex`, of `float` for a thresholded acquisition, a count of triggers or a `Timetag` (nanoseconds), of tuples of `float` for a `TimetagTrace`, or a `Distribution` of `counts` and `occurrences` for a distribution of counts. See [Results](./qblox-compiler.md#results). |
 
 ## Types

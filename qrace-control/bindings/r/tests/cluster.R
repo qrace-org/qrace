@@ -59,6 +59,24 @@ test("A program runs from its start to its bits", {
   )
 })
 
+test("A run is stopped while it is waited for", {
+  instructions <- compile_two_qubits(one)
+  twin <- start_two_qubits()
+  cluster <- cluster_connect(twin$cluster_address)
+  cluster_prepare(cluster, instructions)
+  cluster_arm(cluster, instructions)
+  # It runs until the sequencer that it synchronizes with, which is not started.
+  cluster_start_sequencer(cluster, 2, 0)
+  interrupt_soon()
+
+  waited <- tryCatch(cluster_wait(cluster, instructions), interrupt = function(interrupt) "interrupted")
+
+  stopifnot(identical(waited, "interrupted"), cluster_sequencer_status(cluster, 2, 0)$state == "stopped")
+  stopifnot(identical(names(cluster_run(cluster, instructions)), "c"))
+  close(cluster)
+  close(twin)
+})
+
 test("Two entangled qubits measure the same nearly always", {
   program <- paste(readLines(get_path("bell.qasm")), collapse = "\n")
 

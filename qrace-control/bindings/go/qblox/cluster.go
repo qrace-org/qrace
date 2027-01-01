@@ -14,10 +14,13 @@
 package qblox
 
 import (
+	"context"
+	"errors"
 	"math"
 	"sync"
 	"time"
 
+	"github.com/qrace-org/qrace-go/control"
 	"github.com/qrace-org/qrace-go/control/internal/ffi"
 	"github.com/qrace-org/qrace-go/control/internal/input"
 )
@@ -25,8 +28,9 @@ import (
 // Cluster is an open connection to a cluster. It is safe for use by several goroutines; calls
 // run one at a time.
 type Cluster struct {
-	mutex  sync.Mutex
-	handle *ffi.QbloxCluster
+	mutex      sync.Mutex
+	handle     *ffi.QbloxCluster
+	runControl *ffi.RunControl
 }
 
 // Connect connects to the cluster at address: a host, or a host:port (the port defaults to
@@ -39,7 +43,12 @@ func Connect(address string, timeout time.Duration) (*Cluster, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Cluster{handle: handle}, nil
+	runControl, err := handle.GetRunControl()
+	if err != nil {
+		handle.Close()
+		return nil, err
+	}
+	return &Cluster{handle: handle, runControl: runControl}, nil
 }
 
 // Close closes the connection. Closing twice does nothing; any other call after it fails.
@@ -48,6 +57,7 @@ func (c *Cluster) Close() {
 	defer c.mutex.Unlock()
 	if c.handle != nil {
 		c.handle.Close()
+		c.runControl.Free()
 		c.handle = nil
 	}
 }
@@ -142,10 +152,18 @@ func (c *Cluster) GetSequencerStatus(slot, sequencer uint32) (SequencerStatus, e
 }
 
 // WaitForSequencer waits until a sequencer is no longer running, and returns its status then.
-// It fails with control.Timeout if the sequencer is still running after timeout.
-func (c *Cluster) WaitForSequencer(slot, sequencer uint32, timeout time.Duration) (SequencerStatus, error) {
-	status, err := get(c, func(handle *ffi.QbloxCluster) (ffi.SequencerStatus, error) {
-		return handle.WaitForSequencer(slot, sequencer, toMilliseconds(timeout))
+// It fails with control.Timeout if the sequencer is still running after timeout. If ctx is done first, it
+// stops every sequencer of the cluster and returns the error of ctx.
+func (c *Cluster) WaitForSequencer(
+	ctx context.Context, slot, sequencer uint32, timeout time.Duration,
+) (SequencerStatus, error) {
+	var status ffi.SequencerStatus
+	err := c.run(func(handle *ffi.QbloxCluster) error {
+		return c.stopWhenDone(ctx, func() error {
+			var err error
+			status, err = handle.WaitForSequencer(slot, sequencer, toMilliseconds(timeout))
+			return err
+		})
 	})
 	return newStatus(status), err
 }
@@ -226,10 +244,11 @@ func (c *Cluster) Arm(instructions ClusterInstructions) error {
 
 // WaitDone waits until every sequencer of the instructions has stopped. It fails with
 // control.Timeout if one is still running after timeout, and with control.Instrument if one
-// stopped on an error.
-func (c *Cluster) WaitDone(instructions ClusterInstructions, timeout time.Duration) error {
+// stopped on an error. If ctx is done first, it stops every sequencer of the cluster and returns the
+// error of ctx.
+func (c *Cluster) WaitDone(ctx context.Context, instructions ClusterInstructions, timeout time.Duration) error {
 	return c.runInstructions(instructions, func(handle *ffi.QbloxCluster, document ffi.Document[ffi.ClusterInstructions]) error {
-		return handle.WaitDone(document, toMilliseconds(timeout))
+		return c.stopWhenDone(ctx, func() error { return handle.WaitDone(document, toMilliseconds(timeout)) })
 	})
 }
 
@@ -267,6 +286,34 @@ func (c *Cluster) run(action func(handle *ffi.QbloxCluster) error) error {
 		return closedError()
 	}
 	return action(c.handle)
+}
+
+// stopWhenDone makes a call that waits for a run, and stops the run once ctx is done. It is called
+// while nothing else uses the cluster.
+func (c *Cluster) stopWhenDone(ctx context.Context, wait func() error) error {
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	ended := make(chan struct{})
+	var watcher sync.WaitGroup
+	watcher.Add(1)
+	go func() {
+		defer watcher.Done()
+		select {
+		case <-ctx.Done():
+			// It fails only without a handle.
+			_ = c.runControl.Stop()
+		case <-ended:
+		}
+	}()
+	err := wait()
+	close(ended)
+	watcher.Wait()
+	var stopped *control.Error
+	if errors.As(err, &stopped) && stopped.Kind == control.Stopped {
+		return ctx.Err()
+	}
+	return err
 }
 
 // get runs a call of the cluster that returns a value.

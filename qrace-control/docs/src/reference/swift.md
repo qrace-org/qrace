@@ -90,6 +90,7 @@ left out.
 | `getModules()` | Each `ClusterModule` by its slot: `slot`, `model` and `isRF`. |
 | `prepare(_:)`, `start(_:)` | Nothing. Sets the cluster up, and starts all its sequencers together. |
 | `waitUntilDone(_:timeout:)` | Nothing, once every sequencer has stopped. |
+| `stopRun()` | Nothing, at once. Stops the run that is waited for: see [Stopping a run](./qblox-compiler.md#stopping-a-run). |
 | `getResults(_:)` | The [results](#results). |
 | `run(_:timeout:)` | The results, after the four steps above with no other call between them. The timeout is that of `waitUntilDone`. |
 | `close()` | Nothing. Closes the connection, once the calls before it are done. A call after it is an [error](#errors) of the kind `.connection`. It is closed too when nothing holds the cluster any more. |

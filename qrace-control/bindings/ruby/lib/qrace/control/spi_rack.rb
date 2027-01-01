@@ -144,23 +144,9 @@ module Qrace::Control
       raise
     end
 
-    # Does a call that ramps on a thread of its own, as nothing interrupts a thread that is in the library.
+    # Does a call that ramps, which an Interrupt stops.
     def ramping(&)
-      in_turn do
-        call = Thread.new do
-          Thread.current.report_on_exception = false
-          yield
-        end
-        begin
-          call.value
-        ensure
-          if call.alive?
-            stop_ramp
-            # The call is then an Error, which the Interrupt goes before.
-            call.join rescue nil # rubocop:disable Style/RescueModifier
-          end
-        end
-      end
+      in_turn { StoppableCall.wait_for(method(:stop_ramp), &) }
     end
   end
 end

@@ -110,6 +110,14 @@ final class Results extends NativeHandle {
   static final _finalizer = NativeFinalizer(library.lookup('qrace_control_results_free'));
 }
 
+/// What stops the run of a cluster. It may be used from any thread, also while another uses the
+/// cluster, and after the cluster is closed.
+final class RunControl extends NativeHandle {
+  RunControl(int address) : super(address, _finalizer, native.runControlFree, isShared: false);
+
+  static final _finalizer = NativeFinalizer(library.lookup('qrace_control_run_control_free'));
+}
+
 /// A schedule of gates and pulse-level operations, checked.
 final class Schedule extends NativeHandle {
   Schedule(int address) : super(address, _finalizer, native.scheduleFree, isShared: false);

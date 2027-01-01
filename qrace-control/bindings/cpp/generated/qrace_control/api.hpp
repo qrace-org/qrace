@@ -1326,6 +1326,18 @@ inline Results qblox_get_results(const QbloxCluster& cluster, const ClusterInstr
     return Results(results_native);
 }
 
+/// Writes to `*control` a handle to what stops the run of the cluster. Free it with
+/// `qrace_control_run_control_free`; on failure it is null.
+///
+/// Ask for it before the run is waited for: the cluster is used by one thread at a time. The
+/// control is then used from another thread.
+inline RunControl qblox_get_run_control(const QbloxCluster& cluster) {
+    auto* cluster_native = cluster.get();
+    ::QraceControlRunControl* control_native = nullptr;
+    check(::qrace_control_qblox_get_run_control(cluster_native, &control_native));
+    return RunControl(control_native);
+}
+
 /// Writes to `*json` the configuration of a readout module's scope, which records raw input.
 /// Free it with `qrace_control_free_string`. Fails with `QRACE_CONTROL_INVALID_INPUT` on a module that does not
 /// acquire.
@@ -1577,8 +1589,8 @@ inline void qblox_upload_sequence(
 }
 
 /// Waits until every sequencer of the instructions has stopped. Fails with `QRACE_CONTROL_TIMEOUT`
-/// if one is still running after `timeout_ms`, and with `QRACE_CONTROL_INSTRUMENT_ERROR` if one stopped
-/// on an error.
+/// if one is still running after `timeout_ms`, with `QRACE_CONTROL_INSTRUMENT_ERROR` if one stopped on an
+/// error, and with `QRACE_CONTROL_STOPPED` if `qrace_control_run_control_stop` stopped the run.
 inline void qblox_wait_done(
     const QbloxCluster& cluster,
     const ClusterInstructions& instructions,
@@ -1593,7 +1605,7 @@ inline void qblox_wait_done(
 
 /// Waits until a sequencer is no longer running, then writes its status to `*report` as
 /// `qrace_control_qblox_get_sequencer_status` does. Fails with `QRACE_CONTROL_TIMEOUT` if it is still running after
-/// `timeout_ms`.
+/// `timeout_ms`, and with `QRACE_CONTROL_STOPPED` if `qrace_control_run_control_stop` stopped the run.
 inline SequencerReport qblox_wait_for_sequencer(
     const QbloxCluster& cluster,
     std::uint32_t slot,
@@ -1644,6 +1656,14 @@ inline std::size_t results_get_count(const Results& results) {
     Native<std::size_t> count_native{};
     check(::qrace_control_results_get_count(results_native, &count_native));
     return from_native<std::size_t>(count_native);
+}
+
+/// Stops the run that was armed last: the call that waits for it stops every sequencer of the
+/// cluster and returns `QRACE_CONTROL_STOPPED`, and so does one that waits for it later. The next run is
+/// not stopped.
+inline void run_control_stop(const RunControl& control) {
+    auto* control_native = control.get();
+    check(::qrace_control_run_control_stop(control_native));
 }
 
 /// Adds an operation where `placement` says, or, if it is null, where the one before it ends.

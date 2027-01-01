@@ -1324,6 +1324,20 @@ static SEXP C_qrace_control_results_free(SEXP handle) {
     return R_NilValue;
 }
 
+static void free_QraceControlRunControl(SEXP owner) {
+    QraceControlRunControl *content = (QraceControlRunControl *)R_ExternalPtrAddr(owner);
+    R_ClearExternalPtr(owner);
+    qrace_control_run_control_free(content);
+}
+
+static SEXP C_qrace_control_run_control_free(SEXP handle) {
+    if (TYPEOF(handle) != EXTPTRSXP || R_ExternalPtrTag(handle) != Rf_install("QraceControlRunControl")) {
+        Rf_error("it must be a handle of the type QraceControlRunControl");
+    }
+    free_QraceControlRunControl(handle);
+    return R_NilValue;
+}
+
 static void free_QraceControlSchedule(SEXP owner) {
     QraceControlSchedule *content = (QraceControlSchedule *)R_ExternalPtrAddr(owner);
     R_ClearExternalPtr(owner);
@@ -2816,6 +2830,21 @@ static SEXP C_qrace_control_qblox_get_results(SEXP cluster_value, SEXP instructi
     return result;
 }
 
+static SEXP C_qrace_control_qblox_get_run_control(SEXP cluster_value) {
+    QraceControlQbloxCluster *cluster_native = read_handle(cluster_value, "cluster", "QraceControlQbloxCluster");
+    QraceControlRunControl *control_native = NULL;
+    SEXP control_owner = PROTECT(make_owner("QraceControlRunControl", free_QraceControlRunControl));
+    QraceControlStatus status = qrace_control_qblox_get_run_control(cluster_native, &control_native);
+    R_SetExternalPtrAddr(control_owner, control_native);
+    if (status != 0) {
+        UNPROTECT(1);
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(control_owner);
+    UNPROTECT(2);
+    return result;
+}
+
 static SEXP C_qrace_control_qblox_get_scope_config(SEXP cluster_value, SEXP slot_value) {
     QraceControlQbloxCluster *cluster_native = read_handle(cluster_value, "cluster", "QraceControlQbloxCluster");
     uint32_t slot_native = (uint32_t)read_whole(get_only(slot_value, "slot"), 0, "slot", 0, UINT32_MAX);
@@ -3126,6 +3155,15 @@ static SEXP C_qrace_control_results_get_count(SEXP results_value) {
     SEXP result = PROTECT(Rf_ScalarReal(get_exact((double)count_native)));
     UNPROTECT(1);
     return result;
+}
+
+static SEXP C_qrace_control_run_control_stop(SEXP control_value) {
+    QraceControlRunControl *control_native = read_handle(control_value, "control", "QraceControlRunControl");
+    QraceControlStatus status = qrace_control_run_control_stop(control_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    return R_NilValue;
 }
 
 static SEXP C_qrace_control_schedule_builder_add(SEXP builder_value, SEXP operation_value, SEXP placement_value, SEXP constraints_value) {
@@ -3583,6 +3621,7 @@ const R_CallMethodDef qrace_control_functions[] = {
     {"C_qrace_control_qblox_close", (DL_FUNC)&C_qrace_control_qblox_close, 1},
     {"C_qrace_control_ramp_control_free", (DL_FUNC)&C_qrace_control_ramp_control_free, 1},
     {"C_qrace_control_results_free", (DL_FUNC)&C_qrace_control_results_free, 1},
+    {"C_qrace_control_run_control_free", (DL_FUNC)&C_qrace_control_run_control_free, 1},
     {"C_qrace_control_schedule_free", (DL_FUNC)&C_qrace_control_schedule_free, 1},
     {"C_qrace_control_schedule_builder_free", (DL_FUNC)&C_qrace_control_schedule_builder_free, 1},
     {"C_qrace_control_sequence_free", (DL_FUNC)&C_qrace_control_sequence_free, 1},
@@ -3675,6 +3714,7 @@ const R_CallMethodDef qrace_control_functions[] = {
     {"C_qrace_control_qblox_get_module_count", (DL_FUNC)&C_qrace_control_qblox_get_module_count, 1},
     {"C_qrace_control_qblox_get_module_parameter", (DL_FUNC)&C_qrace_control_qblox_get_module_parameter, 4},
     {"C_qrace_control_qblox_get_results", (DL_FUNC)&C_qrace_control_qblox_get_results, 2},
+    {"C_qrace_control_qblox_get_run_control", (DL_FUNC)&C_qrace_control_qblox_get_run_control, 1},
     {"C_qrace_control_qblox_get_scope_config", (DL_FUNC)&C_qrace_control_qblox_get_scope_config, 2},
     {"C_qrace_control_qblox_get_sequencer_config", (DL_FUNC)&C_qrace_control_qblox_get_sequencer_config, 3},
     {"C_qrace_control_qblox_get_sequencer_status", (DL_FUNC)&C_qrace_control_qblox_get_sequencer_status, 3},
@@ -3700,6 +3740,7 @@ const R_CallMethodDef qrace_control_functions[] = {
     {"C_qrace_control_ramp_control_stop", (DL_FUNC)&C_qrace_control_ramp_control_stop, 1},
     {"C_qrace_control_results_get", (DL_FUNC)&C_qrace_control_results_get, 2},
     {"C_qrace_control_results_get_count", (DL_FUNC)&C_qrace_control_results_get_count, 1},
+    {"C_qrace_control_run_control_stop", (DL_FUNC)&C_qrace_control_run_control_stop, 1},
     {"C_qrace_control_schedule_builder_add", (DL_FUNC)&C_qrace_control_schedule_builder_add, 4},
     {"C_qrace_control_schedule_builder_build", (DL_FUNC)&C_qrace_control_schedule_builder_build, 1},
     {"C_qrace_control_schedule_builder_new", (DL_FUNC)&C_qrace_control_schedule_builder_new, 2},

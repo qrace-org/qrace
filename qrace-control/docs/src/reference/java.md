@@ -132,6 +132,7 @@ seconds if left out.
 | `getModules()` | Each `ClusterModule` by its slot: `slot`, `model` and `isRf`. |
 | `prepare(instructions)`, `start(instructions)` | Nothing. Sets the cluster up, and starts all its sequencers together. |
 | `waitDone(instructions, timeout)` | Nothing, once every sequencer has stopped. |
+| `stopRun()` | Nothing. Stops the run from another thread: see [Stopping a run](./qblox-compiler.md#stopping-a-run). |
 | `getResults(instructions)` | The [results](#results). |
 | `run(instructions, timeout)` | The results, after the four steps above with no other call between them. The timeout is that of `waitDone`. |
 | `close()` | Nothing. Closes the connection. A run under way on another thread fails at its next step. |

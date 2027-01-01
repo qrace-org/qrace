@@ -13,6 +13,8 @@
 import copy
 import json
 import math
+import signal
+import threading
 
 import pytest
 
@@ -206,6 +208,34 @@ def test_instructions_armed_wait_to_be_started(address):
     assert len(acquisitions["0"].acquisition.bins.avg_cnt) == 1
 
 
+def test_a_run_is_stopped_while_it_is_waited_for(address):
+    with Cluster.connect(address, timeout=TIMEOUT) as cluster:
+        instructions = start_run_that_waits(cluster)
+        stopper = threading.Timer(0.05, cluster.stop_run)
+        stopper.start()
+        with pytest.raises(ControlError) as raised:
+            cluster.wait_done(instructions, timeout=TIMEOUT)
+        stopper.join()
+
+        assert raised.value.kind == ErrorKind.STOPPED
+        assert cluster.get_sequencer_status(QCM_SLOT, SEQUENCER).state.value == "STOPPED"
+        cluster.start(instructions)
+        cluster.wait_done(instructions, timeout=TIMEOUT)
+
+
+def test_an_interrupt_stops_a_run_and_is_raised(address):
+    with Cluster.connect(address, timeout=TIMEOUT) as cluster:
+        instructions = start_run_that_waits(cluster)
+        # What Ctrl-C does: the signal reaches the main thread, which waits for the run.
+        interrupt = threading.Timer(0.05, signal.raise_signal, [signal.SIGINT])
+        interrupt.start()
+        with pytest.raises(KeyboardInterrupt):
+            cluster.wait_done(instructions, timeout=TIMEOUT)
+        interrupt.join()
+
+        assert cluster.get_sequencer_status(QCM_SLOT, SEQUENCER).state.value == "STOPPED"
+
+
 def test_results_come_back_by_acquisition_label(address):
     instructions = build(SCHEDULE, HARDWARE_CONFIG).clusters["cluster0"]
 
@@ -380,6 +410,15 @@ def test_a_marker_pulse_sets_the_marker_of_its_digital_output(address):
     with pytest.raises(ControlError, match="a MarkerPulse is for a port on a digital output") as raised:
         build(schedule, config)
     assert raised.value.kind == ErrorKind.INVALID_INPUT
+
+
+def start_run_that_waits(cluster):
+    """Starts a run that goes on until the sequencer that it synchronizes with, which is not started."""
+    instructions = build(SCHEDULE, HARDWARE_CONFIG).clusters["cluster0"]
+    cluster.prepare(instructions)
+    cluster.arm(instructions)
+    cluster.start_sequencer(QCM_SLOT, SEQUENCER)
+    return instructions
 
 
 def get_bit(values, repetitions):

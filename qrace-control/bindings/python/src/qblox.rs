@@ -26,7 +26,7 @@ use qrace_control::qblox::{
     Acquisition as RustAcquisition, AcquisitionData as RustAcquisitionData,
     AcquisitionResult as RustAcquisitionResult, AcquisitionSpec as RustAcquisitionSpec,
     AcquisitionValues, Bins as RustBins, ChannelMap, Cluster as RustCluster,
-    Identity as RustIdentity, Integration as RustIntegration, Module as RustModule,
+    Identity as RustIdentity, Integration as RustIntegration, Module as RustModule, RunControl,
     Scope as RustScope, ScopePath as RustScopePath, ScpiVersion as RustScpiVersion,
     Sequence as RustSequence, SequencerStatus as RustSequencerStatus, Waveform as RustWaveform,
     compile as compile_schedule, join_bits as join_register_bits,
@@ -37,6 +37,7 @@ use serde_json::{Map, Value};
 use crate::documents::{ClusterInstructions, CompiledInstructions, HardwareConfig, TimedSchedule};
 use crate::enums::ModuleParameter;
 use crate::error::{get_invalid_input_err, to_py_err};
+use crate::interrupts::run_interruptibly;
 use crate::record::{Field, Place, get_argument, record};
 
 const DEFAULT_TIMEOUT: f64 = 10.0;
@@ -313,6 +314,7 @@ pub(crate) struct Cluster {
     // Python shares the object between threads, so the connection is behind a `Mutex`, a lock
     // that owns what it guards. None once it is closed.
     cluster: Mutex<Option<RustCluster>>,
+    run_control: RunControl,
 }
 
 #[pymethods]
@@ -328,6 +330,7 @@ impl Cluster {
             .detach(|| RustCluster::connect(address, timeout))
             .map_err(|error| to_py_err(&error))?;
         Ok(Self {
+            run_control: cluster.get_run_control(),
             cluster: Mutex::new(Some(cluster)),
         })
     }
@@ -455,7 +458,7 @@ impl Cluster {
     ) -> PyResult<Bound<'py, PyAny>> {
         let (slot, sequencer) = get_sequencer_address(slot, sequencer)?;
         let timeout = get_duration(timeout)?;
-        self.run(py, |cluster| {
+        self.run_until_stopped(py, |cluster| {
             cluster.wait_for_sequencer(slot, sequencer, timeout)
         })?
         .to_object(py)
@@ -502,7 +505,7 @@ impl Cluster {
     }
 
     /// Waits until every sequencer of the instructions has stopped. Raises if one is still
-    /// running after `timeout` seconds, or stopped on an error.
+    /// running after `timeout` seconds, or stopped on an error. Ctrl-C stops the run.
     #[pyo3(signature = (instructions, timeout=DEFAULT_TIMEOUT))]
     fn wait_done(
         &self,
@@ -512,7 +515,13 @@ impl Cluster {
     ) -> PyResult<()> {
         let instructions = &instructions.get().inner;
         let timeout = get_duration(timeout)?;
-        self.run(py, |cluster| cluster.wait_done(instructions, timeout))
+        self.run_until_stopped(py, |cluster| cluster.wait_done(instructions, timeout))
+    }
+
+    /// Stops the run that another thread waits for: every sequencer of the cluster stops, and
+    /// the call that waits raises with kind `STOPPED`. The next run is not stopped.
+    fn stop_run(&self) {
+        self.run_control.stop();
     }
 
     /// What a run of the instructions measured, by acquisition label. Call it after `wait_done`.
@@ -768,22 +777,40 @@ impl Cluster {
         py: Python<'_>,
         action: impl FnOnce(&mut RustCluster) -> Result<T> + Send,
     ) -> PyResult<T> {
-        // None if the cluster is closed, else what the action came to.
-        let outcome = py.detach(|| {
-            let mut cluster = self.lock();
-            let cluster = cluster.as_mut()?;
-            Some(action(cluster))
-        });
-        match outcome {
-            Some(Ok(value)) => Ok(value),
-            Some(Err(error)) => Err(to_py_err(&error)),
-            None => Err(get_invalid_input_err("the cluster is closed")),
-        }
+        get_outcome(py.detach(|| self.run_locked(action)))
+    }
+
+    /// Runs an `action` that waits for the run of the cluster, which Ctrl-C stops.
+    fn run_until_stopped<T: Send>(
+        &self,
+        py: Python<'_>,
+        action: impl FnOnce(&mut RustCluster) -> Result<T> + Send,
+    ) -> PyResult<T> {
+        let stop = || self.run_control.stop();
+        get_outcome(run_interruptibly(py, stop, || self.run_locked(action))?)
+    }
+
+    /// Runs `action` once no other call has the cluster. Returns `None` if it is closed.
+    fn run_locked<T>(
+        &self,
+        action: impl FnOnce(&mut RustCluster) -> Result<T>,
+    ) -> Option<Result<T>> {
+        let mut cluster = self.lock();
+        Some(action(cluster.as_mut()?))
     }
 
     /// A call that panicked mid-exchange leaves the connection usable or broken, not locked.
     fn lock(&self) -> MutexGuard<'_, Option<RustCluster>> {
         self.cluster.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// What an action on a cluster came to, as Python takes it.
+fn get_outcome<T>(outcome: Option<Result<T>>) -> PyResult<T> {
+    match outcome {
+        Some(Ok(value)) => Ok(value),
+        Some(Err(error)) => Err(to_py_err(&error)),
+        None => Err(get_invalid_input_err("the cluster is closed")),
     }
 }
 

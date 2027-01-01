@@ -11,7 +11,8 @@
 # that they have been altered from the originals.
 
 cluster_connect <- function(address, timeout = 10) {
-  new_object("cluster", qrace_control_qblox_connect(address, get_milliseconds(timeout)))
+  handle <- qrace_control_qblox_connect(address, get_milliseconds(timeout))
+  new_object("cluster", handle, run_control = qrace_control_qblox_get_run_control(handle))
 }
 
 cluster_identity <- function(cluster) {
@@ -40,11 +41,9 @@ cluster_start <- function(cluster, instructions) {
 }
 
 cluster_wait <- function(cluster, instructions, timeout = 10) {
-  qrace_control_qblox_wait_done(
-    get_cluster_handle(cluster),
-    get_instructions_handle(instructions),
-    get_milliseconds(timeout)
-  )
+  handle <- get_cluster_handle(cluster)
+  milliseconds <- get_milliseconds(timeout)
+  wait_for_run(cluster, qrace_control_qblox_wait_done(handle, get_instructions_handle(instructions), milliseconds))
   invisible(cluster)
 }
 
@@ -63,6 +62,11 @@ cluster_run <- function(cluster, instructions, timeout = 10) {
 
 close.qrace_control_cluster <- function(con, ...) {
   qrace_control_qblox_close(con$handle)
+}
+
+# Gives what a call that waits for a run gives. An interrupt meanwhile stops the run.
+wait_for_run <- function(cluster, call) {
+  call_until_interrupted(C_watch_run, cluster$run_control, call)
 }
 
 # The handle of a cluster, which must be one.

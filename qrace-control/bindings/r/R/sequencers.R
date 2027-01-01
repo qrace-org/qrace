@@ -86,7 +86,8 @@ cluster_sequencer_status <- function(cluster, slot, sequencer) {
 
 cluster_wait_for_sequencer <- function(cluster, slot, sequencer, timeout = 10) {
   milliseconds <- get_milliseconds(timeout)
-  read_status(qrace_control_qblox_wait_for_sequencer(get_cluster_handle(cluster), slot, sequencer, milliseconds))
+  handle <- get_cluster_handle(cluster)
+  read_status(wait_for_run(cluster, qrace_control_qblox_wait_for_sequencer(handle, slot, sequencer, milliseconds)))
 }
 
 cluster_acquisitions <- function(cluster, slot, sequencer) {

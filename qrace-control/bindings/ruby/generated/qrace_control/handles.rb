@@ -109,6 +109,14 @@ module QraceControlLayer
     IS_SHARED = false
   end
 
+  # What stops the run of a cluster. It may be used from any thread, also while another uses the
+  # cluster, and after the cluster is closed.
+  class RunControl < NativeHandle
+    FREE = Native::RUN_CONTROL_FREE
+    # Whether several threads may read one at the same time.
+    IS_SHARED = false
+  end
+
   # A schedule of gates and pulse-level operations, checked.
   class Schedule < NativeHandle
     FREE = Native::SCHEDULE_FREE

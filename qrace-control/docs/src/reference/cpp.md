@@ -131,6 +131,7 @@ work to do meanwhile gives the cluster to one thread. A timeout is of `std::chro
 | `get_modules()` | Each `ClusterModule` by its slot: `slot`, `model` and `is_rf`. |
 | `prepare(instructions)`, `start(instructions)` | Nothing. Sets the cluster up, and starts all its sequencers together. |
 | `wait_done(instructions, timeout)` | Nothing, once every sequencer has stopped. |
+| `stop_run()` | Nothing. Stops the run from another thread: see [Stopping a run](./qblox-compiler.md#stopping-a-run). |
 | `get_results(instructions)` | The [results](#results). |
 | `run(instructions, timeout)` | The results, after the four steps above. The timeout is that of `wait_done`. |
 

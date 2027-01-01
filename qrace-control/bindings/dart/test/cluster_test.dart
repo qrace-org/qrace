@@ -60,6 +60,25 @@ Future<void> main() async {
     expect(bits.length == 50 && bits.every((bit) => bit == 1), bits);
   });
 
+  await test('A run is stopped while it is waited for', () async {
+    final instructions = await compileTwoQubits(one);
+    final twin = await startTwoQubits();
+    final cluster = await Cluster.connect(twin.clusterAddress);
+    await cluster.prepare(instructions);
+    await cluster.arm(instructions);
+    // It runs until the sequencer that it synchronizes with, which is not started.
+    await cluster.startSequencer(2, 0);
+    final waiting = getThrown<ControlException>(() => cluster.waitUntilDone(instructions));
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+
+    cluster.stopRun();
+
+    expect((await waiting).kind == ErrorKind.stopped);
+    expect((await cluster.run(instructions)).keys.single == 'c');
+    await cluster.close();
+    await twin.stop();
+  });
+
   await test('Two entangled qubits measure the same nearly always', () async {
     final results = await runOnTwin(File(getPath('bell.qasm')).readAsStringSync(), 200);
 

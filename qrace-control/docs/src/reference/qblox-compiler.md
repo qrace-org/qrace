@@ -47,10 +47,27 @@ cargo run --example run_schedule -- 127.0.0.1:5025 \
 | `compile(&schedule, &config)` | Returns `CompiledInstructions`: `clusters`, by cluster name. Touches no instrument. |
 | `cluster.prepare(&instructions)` | Sets the reference source, the module and sequencer settings, the channel maps and the scope, uploads each sequence, then has the modules [calibrate the mixers](#automatic-mixer-calibration) that call for it. Fails with `InvalidInput` if the cluster lacks a module that was compiled for. |
 | `cluster.start(&instructions)` | Stops everything on the cluster, clears what the sequencers acquired, arms them and starts them together. |
-| `cluster.wait_done(&instructions, timeout)` | Waits for every sequencer. Fails with `Timeout`, or with `Instrument` if one stopped on an error. Stores a recorded trace with its acquisition. |
+| `cluster.wait_done(&instructions, timeout)` | Waits for every sequencer. Fails with `Timeout`, with `Instrument` if one stopped on an error, or with `Stopped` if the run was [stopped](#stopping-a-run). Stores a recorded trace with its acquisition. |
 | `cluster.get_results(&instructions)` | Returns what was measured, by acquisition label: see [Results](#results). |
 
 To run again, call `start` and `wait_done` again; `prepare` is needed once per set of instructions.
+
+### Stopping a run
+
+A run is stopped from another thread, through what `get_run_control` gives:
+
+```rust
+let control = cluster.get_run_control();    // before the wait, which holds the cluster until it is done
+let waiting = thread::spawn(move || cluster.wait_done(&instructions, timeout));
+// ...
+control.stop();
+let result = waiting.join().unwrap();    // Err, of the kind Stopped
+```
+
+- `stop()` stops every sequencer of the cluster, and `wait_done` or `wait_for_sequencer` fails with `Stopped`.
+- It is of the run that was armed last: the next `start`, `arm` or `arm_sequencer` is not stopped.
+- In Python, Ruby and R an interrupt, such as Ctrl-C, stops the run too. In Go the `context.Context` of the call does. In C,
+  `qrace_control_qblox_get_run_control` gives the handle that `qrace_control_run_control_stop` takes.
 
 On a cluster each repetition starts with 4 ns in which the clock phases are reset, so it lasts
 4 ns longer than the schedule.

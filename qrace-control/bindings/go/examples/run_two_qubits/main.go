@@ -24,6 +24,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"maps"
@@ -134,7 +135,7 @@ func runOnCluster(
 	if err := cluster.Start(instructions); err != nil {
 		return nil, err
 	}
-	if err := cluster.WaitDone(instructions, clusterTimeout); err != nil {
+	if err := cluster.WaitDone(context.Background(), instructions, clusterTimeout); err != nil {
 		return nil, err
 	}
 	return cluster.GetResults(instructions)

@@ -631,6 +631,12 @@ module QraceControlLayer
       Fiddle::TYPE_INT
     )
 
+    QBLOX_GET_RUN_CONTROL = Fiddle::Function.new(
+      LIBRARY['qrace_control_qblox_get_run_control'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
     QBLOX_GET_SCOPE_CONFIG = Fiddle::Function.new(
       LIBRARY['qrace_control_qblox_get_scope_config'],
       [Fiddle::TYPE_VOIDP, -Fiddle::TYPE_INT, Fiddle::TYPE_VOIDP],
@@ -790,6 +796,18 @@ module QraceControlLayer
     RESULTS_GET_COUNT = Fiddle::Function.new(
       LIBRARY['qrace_control_results_get_count'],
       [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    RUN_CONTROL_FREE = Fiddle::Function.new(
+      LIBRARY['qrace_control_run_control_free'],
+      [Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_VOID
+    )
+
+    RUN_CONTROL_STOP = Fiddle::Function.new(
+      LIBRARY['qrace_control_run_control_stop'],
+      [Fiddle::TYPE_VOIDP],
       Fiddle::TYPE_INT
     )
 

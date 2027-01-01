@@ -713,6 +713,11 @@ final qbloxGetResults = library.lookupFunction<
   int Function(Pointer<Void>, Pointer<Void>, Pointer<Pointer<Void>>)
 >('qrace_control_qblox_get_results');
 
+final qbloxGetRunControl = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, Pointer<Pointer<Void>>)
+>('qrace_control_qblox_get_run_control');
+
 final qbloxGetScopeConfig = library.lookupFunction<
   Int32 Function(Pointer<Void>, Uint32, Pointer<Pointer<Char>>),
   int Function(Pointer<Void>, int, Pointer<Pointer<Char>>)
@@ -847,6 +852,16 @@ final resultsGetCount = library.lookupFunction<
   Int32 Function(Pointer<Void>, Pointer<Size>),
   int Function(Pointer<Void>, Pointer<Size>)
 >('qrace_control_results_get_count');
+
+final runControlFree = library.lookupFunction<
+  Void Function(Pointer<Void>),
+  void Function(Pointer<Void>)
+>('qrace_control_run_control_free');
+
+final runControlStop = library.lookupFunction<
+  Int32 Function(Pointer<Void>),
+  int Function(Pointer<Void>)
+>('qrace_control_run_control_stop');
 
 final scheduleBuilderAdd = library.lookupFunction<
   Int32 Function(Pointer<Void>, Pointer<Void>, Pointer<Placement>, Pointer<TimingConstraint>, Size),

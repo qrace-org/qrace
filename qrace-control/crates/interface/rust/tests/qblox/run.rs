@@ -25,6 +25,8 @@ use qrace_control::qblox::{
 };
 use qrace_control::schedule::TimedSchedule;
 use serde_json::{Value, json};
+use std::thread;
+use std::time::Duration;
 
 #[test]
 fn a_compiled_schedule_is_prepared_started_and_acquired() {
@@ -47,6 +49,50 @@ fn a_compiled_schedule_is_prepared_started_and_acquired() {
     let acquisitions = cluster.get_acquisitions(QRM_SLOT, SEQUENCER).unwrap();
     assert_eq!(acquisitions.keys().collect::<Vec<_>>(), ["0"]);
     assert_eq!(acquisitions["0"].acquisition.bins.avg_cnt.len(), 1);
+}
+
+#[test]
+fn a_run_is_stopped_while_it_is_waited_for() {
+    let test_cluster = start_cluster();
+    let mut cluster = connect(&test_cluster);
+    let instructions = compile_for(READOUT, QCM_SLOT, "{}");
+    cluster.prepare(&instructions).unwrap();
+    cluster.arm(&instructions).unwrap();
+    // It runs until the sequencer of the other module, which it synchronizes with, is started.
+    cluster.start_sequencer(QCM_SLOT, SEQUENCER).unwrap();
+    let run_control = cluster.get_run_control();
+
+    let stopping = thread::spawn(move || {
+        thread::sleep(Duration::from_millis(50));
+        run_control.stop();
+    });
+    let error = cluster.wait_done(&instructions, TIMEOUT).unwrap_err();
+    stopping.join().unwrap();
+
+    assert_eq!(error.kind, ErrorKind::Stopped, "{error}");
+    for slot in [QCM_SLOT, QRM_SLOT] {
+        let status = cluster.get_sequencer_status(slot, SEQUENCER).unwrap();
+        assert_eq!(status.state, SequencerStates::Stopped, "slot {slot}");
+    }
+    cluster.start(&instructions).unwrap();
+    cluster.wait_done(&instructions, TIMEOUT).unwrap();
+}
+
+#[test]
+fn a_sequencer_that_is_armed_after_a_stop_runs_to_its_end() {
+    let test_cluster = start_cluster();
+    let mut cluster = connect(&test_cluster);
+    let instructions = compile_for(READOUT, QCM_SLOT, "{}");
+    cluster.prepare(&instructions).unwrap();
+    cluster.get_run_control().stop();
+
+    for slot in [QCM_SLOT, QRM_SLOT] {
+        cluster.arm_sequencer(slot, SEQUENCER).unwrap();
+    }
+    cluster.start_all_sequencers().unwrap();
+
+    let status = cluster.wait_for_sequencer(QRM_SLOT, SEQUENCER, TIMEOUT);
+    assert_eq!(status.unwrap().state, SequencerStates::Stopped);
 }
 
 #[test]

@@ -279,6 +279,8 @@ class QraceControlRampControl extends QraceControlHandle {}
 
 class QraceControlResults extends QraceControlHandle {}
 
+class QraceControlRunControl extends QraceControlHandle {}
+
 class QraceControlSchedule extends QraceControlHandle {}
 
 class QraceControlScheduleBuilder extends QraceControlHandle {}
@@ -979,6 +981,14 @@ async function qbloxGetResults(cluster, instructions) {
   }
 }
 
+async function qbloxGetRunControl(cluster) {
+  try {
+    return new QraceControlRunControl(await addon.qraceControlQbloxGetRunControl(unwrap(cluster, QraceControlQbloxCluster, 'cluster')));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
 async function qbloxGetScopeConfig(cluster, slot) {
   try {
     return await addon.qraceControlQbloxGetScopeConfig(unwrap(cluster, QraceControlQbloxCluster, 'cluster'), slot);
@@ -1174,6 +1184,14 @@ function resultsGet(results, index) {
 function resultsGetCount(results) {
   try {
     return addon.qraceControlResultsGetCount(unwrap(results, QraceControlResults, 'results'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function runControlStop(control) {
+  try {
+    return addon.qraceControlRunControlStop(unwrap(control, QraceControlRunControl, 'control'));
   } catch (error) {
     throw convert(error);
   }
@@ -1464,6 +1482,7 @@ module.exports = {
   QraceControlQbloxCluster,
   QraceControlRampControl,
   QraceControlResults,
+  QraceControlRunControl,
   QraceControlSchedule,
   QraceControlScheduleBuilder,
   QraceControlSequence,
@@ -1556,6 +1575,7 @@ module.exports = {
   qbloxGetModuleCount,
   qbloxGetModuleParameter,
   qbloxGetResults,
+  qbloxGetRunControl,
   qbloxGetScopeConfig,
   qbloxGetSequencerConfig,
   qbloxGetSequencerStatus,
@@ -1581,6 +1601,7 @@ module.exports = {
   rampControlStop,
   resultsGet,
   resultsGetCount,
+  runControlStop,
   scheduleBuilderAdd,
   scheduleBuilderBuild,
   scheduleBuilderNew,

@@ -25,6 +25,7 @@ use super::identity::{
     Identity, Module, check_is_supported, has_acquisitions, has_waveforms, is_timetag,
     parse_identity, parse_modules,
 };
+use super::run_control::RunControl;
 use super::scpi::ScpiConnection;
 use super::sequence::{
     AcquisitionSpec, Sequence, Waveform, check_name, get_clean_program, get_sample_bytes,
@@ -44,6 +45,7 @@ pub struct Cluster {
     /// The frequencies this connection set last, in hertz: a mixer is calibrated by itself
     /// when one is set to another.
     pub(crate) frequencies: BTreeMap<Oscillator, f64>,
+    pub(crate) run_control: RunControl,
 }
 
 /// An oscillator whose frequency is set: a local oscillator of the module in a slot, or the
@@ -70,7 +72,13 @@ impl Cluster {
             identity,
             modules,
             frequencies: BTreeMap::new(),
+            run_control: RunControl::default(),
         })
+    }
+
+    /// What stops the run of this cluster from another thread, while one waits for it.
+    pub fn get_run_control(&self) -> RunControl {
+        self.run_control.clone()
     }
 
     pub fn get_identity(&self) -> &Identity {
@@ -122,6 +130,12 @@ impl Cluster {
 
     /// Readies a sequencer to start. What it acquired before is kept until `delete_acquisition_data`.
     pub fn arm_sequencer(&mut self, slot: u32, sequencer: u32) -> Result<()> {
+        self.run_control.reset();
+        self.send_arm(slot, sequencer)
+    }
+
+    /// Readies one of the sequencers of a run, without forgetting that the run was stopped meanwhile.
+    pub(crate) fn send_arm(&mut self, slot: u32, sequencer: u32) -> Result<()> {
         self.run_sequencer_command(slot, sequencer, "ARM")
     }
 
@@ -173,7 +187,8 @@ impl Cluster {
 
     /// Waits until a sequencer is no longer running, and returns its status then.
     ///
-    /// Fails with `Timeout` if it is still running after `timeout`.
+    /// Fails with `Timeout` if it is still running after `timeout`, and with `Stopped` if the run
+    /// was [stopped](RunControl::stop).
     pub fn wait_for_sequencer(
         &mut self,
         slot: u32,
@@ -182,6 +197,15 @@ impl Cluster {
     ) -> Result<SequencerStatus> {
         let deadline = Instant::now() + timeout;
         loop {
+            if self.run_control.is_stopping() {
+                // "Come to me, all you who labor and are heavily burdened, and I will give you
+                // rest." (Matthew 11:28)
+                self.stop_all_sequencers()?;
+                return Err(Error::new(
+                    ErrorKind::Stopped,
+                    "the run was stopped before it was done",
+                ));
+            }
             let status = self.get_sequencer_status(slot, sequencer)?;
             if !is_running(status.state) {
                 return Ok(status);

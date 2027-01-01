@@ -26,13 +26,14 @@ import qrace.control.QraceControlLayer.QraceControlModule;
 import qrace.control.QraceControlLayer.QraceControlModuleParameter;
 import qrace.control.QraceControlLayer.QraceControlQbloxCluster;
 import qrace.control.QraceControlLayer.QraceControlResults;
+import qrace.control.QraceControlLayer.QraceControlRunControl;
 
 /**
  * A connection to a Qblox cluster, which {@link #close} closes.
  *
  * <p>Every call waits for the cluster: a program that has other work to do meanwhile makes it on another
  * thread. A call from another thread waits for the one before it, a {@link #run(ClusterInstructions)} as a
- * whole; only {@link #close} does not wait.
+ * whole; only {@link #stopRun} and {@link #close} do not wait.
  */
 public final class Cluster implements AutoCloseable {
     static {
@@ -40,9 +41,11 @@ public final class Cluster implements AutoCloseable {
     }
 
     private final QraceControlQbloxCluster handle;
+    private final QraceControlRunControl runControl;
 
     private Cluster(QraceControlQbloxCluster handle) {
         this.handle = handle;
+        runControl = QraceControlApi.qbloxGetRunControl(handle);
     }
 
     /**
@@ -100,6 +103,14 @@ public final class Cluster implements AutoCloseable {
     public synchronized void waitDone(ClusterInstructions instructions, Duration timeout) {
         long milliseconds = Arguments.checkTimeout(timeout);
         QraceControlApi.qbloxWaitDone(getHandle(), getHandle(instructions), milliseconds);
+    }
+
+    /**
+     * Stops the run that another thread waits for: every sequencer of the cluster stops, and the call that
+     * waits is a {@link ControlException} of the kind {@link ErrorKind#STOPPED}. The next run is not stopped.
+     */
+    public void stopRun() {
+        QraceControlApi.runControlStop(runControl);
     }
 
     /**

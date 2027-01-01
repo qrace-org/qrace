@@ -26,6 +26,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -147,7 +148,7 @@ func runOnCluster(address string, instructions qblox.ClusterInstructions) (map[s
 	if err := cluster.Start(instructions); err != nil {
 		return nil, err
 	}
-	if err := cluster.WaitDone(instructions, timeout); err != nil {
+	if err := cluster.WaitDone(context.Background(), instructions, timeout); err != nil {
 		return nil, err
 	}
 	return cluster.GetResults(instructions)

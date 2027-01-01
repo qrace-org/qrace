@@ -70,7 +70,8 @@ public:
     /// Connects to the cluster at an address: `192.168.0.2`, or with a port, `localhost:5025`.
     /// `timeout` is how long to wait for the connection, and for each answer after it.
     explicit Cluster(const std::string& address, std::chrono::milliseconds timeout = detail::default_timeout)
-        : handle_(generated::qblox_connect(address, detail::check_timeout(timeout))) {}
+        : handle_(generated::qblox_connect(address, detail::check_timeout(timeout))),
+          run_control_(generated::qblox_get_run_control(handle_)) {}
 
     /// Asks the cluster what it is.
     Identity get_identity() {
@@ -112,6 +113,12 @@ public:
         std::chrono::milliseconds timeout = detail::default_timeout
     ) {
         generated::qblox_wait_done(handle_, instructions.handle(), detail::check_timeout(timeout));
+    }
+
+    /// Stops the run that another thread waits for: every sequencer of the cluster stops, and the
+    /// call that waits throws an `Error` of the kind `stopped`. The next run is not stopped.
+    void stop_run() const {
+        generated::run_control_stop(run_control_);
     }
 
     /// Gives what a run of the instructions measured, once it is done, by the label of the
@@ -278,6 +285,8 @@ private:
     }
 
     generated::QbloxCluster handle_;
+    /// What stops a run, which the library lets any thread use.
+    generated::RunControl run_control_;
 };
 
 }  // namespace qrace::control

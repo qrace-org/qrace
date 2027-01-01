@@ -37,15 +37,17 @@ typedef ClusterModule = ({String model, bool isRf});
 /// It waits for the instrument off the event loop. Its calls are done one after the other, in the order they are
 /// made in. One that takes a timeout waits 10 seconds if it is given none.
 final class Cluster {
-  Cluster._(this._handle);
+  Cluster._(this._handle, this._runControl);
 
   /// Connects to the cluster at an address: `192.168.0.2`, or with a port, `localhost:5025`. [timeout] is how
   /// long to wait for the connection, and for each answer after it.
   static Future<Cluster> connect(String address, {Duration timeout = _defaultTimeout}) async {
-    return Cluster._(await layer.qbloxConnect(address, _getMilliseconds(timeout)));
+    final handle = await layer.qbloxConnect(address, _getMilliseconds(timeout));
+    return Cluster._(handle, await layer.qbloxGetRunControl(handle));
   }
 
   final layer.QbloxCluster _handle;
+  final handles.RunControl _runControl;
 
   /// When the last call that was made is done.
   Future<void> _last = Future.value();
@@ -92,6 +94,11 @@ final class Cluster {
     final milliseconds = _getMilliseconds(timeout);
     await _doInTurn(() => layer.qbloxWaitDone(_handle, getInstructionsHandle(instructions), milliseconds));
   }
+
+  /// Stops the run that is waited for: every sequencer of the cluster stops, and the call that waits is a
+  /// `ControlException` of the kind `stopped`. It does not wait for the calls before it, and the next run is not
+  /// stopped.
+  void stopRun() => layer.runControlStop(_runControl);
 
   /// Gives what a run of the instructions measured, once it is done, by the label of the acquisition: a bit of
   /// the program, as `c[0]`.

@@ -34,7 +34,7 @@ func TestResultsComeBackByAcquisitionLabel(t *testing.T) {
 	if err := cluster.Start(instructions); err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	if err := cluster.WaitDone(instructions, timeout); err != nil {
+	if err := cluster.WaitDone(t.Context(), instructions, timeout); err != nil {
 		t.Fatalf("WaitDone: %v", err)
 	}
 
@@ -188,7 +188,7 @@ func TestCountsOfTriggersAreCompiledRunAndComeBack(t *testing.T) {
 	if err := cluster.Start(instructions); err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	if err := cluster.WaitDone(instructions, timeout); err != nil {
+	if err := cluster.WaitDone(t.Context(), instructions, timeout); err != nil {
 		t.Fatalf("WaitDone: %v", err)
 	}
 

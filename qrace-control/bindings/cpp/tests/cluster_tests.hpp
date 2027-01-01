@@ -15,10 +15,12 @@
 #include <algorithm>
 #include <chrono>
 #include <complex>
+#include <future>
 #include <map>
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <variant>
 #include <vector>
 
@@ -76,6 +78,24 @@ inline std::vector<Test> cluster_tests() {
             require(bits.bin_mode == BinMode::append, "the bin mode is another");
             require_equal(50u, bits.repetitions);
             require(bits.values == std::vector<double>(50, 1.0), "a run gave no 1");
+        }},
+        {"a run is stopped while it is waited for", [] {
+            const auto compiled = two_qubits::compile(two_qubits::one);
+            const auto& instructions = compiled.clusters.at("cluster");
+            const auto twin = two_qubits::start_twin();
+            Cluster cluster(twin.cluster_address());
+            cluster.prepare(instructions);
+            cluster.arm(instructions);
+            // It runs until the sequencer that it synchronizes with, which is not started.
+            cluster.start_sequencer(2, 0);
+            auto waiting = std::async(std::launch::async, [&] { cluster.wait_done(instructions); });
+            std::this_thread::sleep_for(std::chrono::milliseconds(50));
+
+            cluster.stop_run();
+
+            const auto error = require_throws<Error>([&] { waiting.get(); });
+            require(error.kind() == ErrorKind::stopped, error.what());
+            require_equal(1u, cluster.run(instructions).size());
         }},
         {"two entangled qubits measure the same nearly always", [] {
             CompileOptions options;

@@ -60,6 +60,7 @@ module Qrace::Control
 
     def initialize(handle) # :nodoc:
       @handle = handle
+      @run_control = QraceControlLayer.qblox_get_run_control(handle)
       @turn = Monitor.new
     end
 
@@ -90,11 +91,15 @@ module Qrace::Control
     end
 
     # Waits until every sequencer of the instructions has stopped. One that still runs after the timeout, or that
-    # stopped on an error, is an Error.
+    # stopped on an error, is an Error. An Interrupt meanwhile, such as Ctrl-C, stops the run.
     def wait_until_done(instructions, timeout: DEFAULT_TIMEOUT)
       milliseconds = Cluster.get_milliseconds(timeout)
-      in_turn { QraceControlLayer.qblox_wait_done(@handle, instructions.handle, milliseconds) }
+      wait_in_turn { QraceControlLayer.qblox_wait_done(@handle, instructions.handle, milliseconds) }
     end
+
+    # Stops the run that another thread waits for: every sequencer of the cluster stops, and the call that waits is an
+    # Error of the kind `:stopped`. The next run is not stopped.
+    def stop_run = QraceControlLayer.run_control_stop(@run_control)
 
     # Gives what a run of the instructions measured, once it is done: each AcquisitionResult by the label of the
     # acquisition, a bit of the program, as `c[0]`.
@@ -128,5 +133,10 @@ module Qrace::Control
 
     # Does calls with none of another thread between them.
     def in_turn(&) = @turn.synchronize(&)
+
+    # Does a call that waits for a run, which an Interrupt stops.
+    def wait_in_turn(&)
+      in_turn { StoppableCall.wait_for(method(:stop_run), &) }
+    end
   end
 end

@@ -66,7 +66,7 @@ module Qrace::Control
     # Waits until a sequencer no longer runs, and gives its SequencerStatus.
     def wait_for_sequencer(slot, sequencer, timeout: DEFAULT_TIMEOUT)
       milliseconds = Cluster.get_milliseconds(timeout)
-      read_status(in_turn { QraceControlLayer.qblox_wait_for_sequencer(@handle, slot, sequencer, milliseconds) })
+      read_status(wait_in_turn { QraceControlLayer.qblox_wait_for_sequencer(@handle, slot, sequencer, milliseconds) })
     end
 
     # Gives each Acquisition a sequencer made, by its name.

@@ -88,13 +88,14 @@ A timeout is in seconds, and 10 if left out.
 | `modules` | Each `ClusterModule` by its slot: its `model`, and `rf?`. |
 | `prepare(instructions)`, `start(instructions)` | nil. Sets the cluster up, and starts all its sequencers together. |
 | `wait_until_done(instructions, timeout:)` | nil, once every sequencer has stopped. |
+| `stop_run` | nil. Stops the run from another thread: see [Stopping a run](./qblox-compiler.md#stopping-a-run). |
 | `get_results(instructions)` | The [results](#results). |
 | `run(instructions, timeout:)` | The results, after the four steps above with no call of another thread between them. The timeout is that of `wait_until_done`. |
 | `close` | nil. Closes the connection, once the calls of other threads are done. It is closed too when nothing holds the cluster any more. |
 
 Other threads run while one compiles a program or waits for a cluster, and several may use one cluster. What interrupts
-a thread, such as Ctrl-C, `Timeout.timeout` or `Thread#kill`, does so once the call it is in is done, so give the call a
-timeout of its own. A block of `trap` can make no call: Ruby lets it wait for nothing. Have it tell a thread to.
+a thread, such as Ctrl-C, `Timeout.timeout` or `Thread#kill`, stops a run that it waits for. Any other call is done first,
+so give that a timeout of its own. A block of `trap` can make no call: Ruby lets it wait for nothing. Have it tell a thread to.
 
 ## Results
 

@@ -331,6 +331,9 @@ internal static unsafe class Native
     internal static extern int qrace_control_qblox_get_results(nint @cluster, nint @instructions, nint* @results);
 
     [DllImport(Library, ExactSpelling = true)]
+    internal static extern int qrace_control_qblox_get_run_control(nint @cluster, nint* @control);
+
+    [DllImport(Library, ExactSpelling = true)]
     internal static extern int qrace_control_qblox_get_scope_config(nint @cluster, uint @slot, byte** @json);
 
     [DllImport(Library, ExactSpelling = true)]
@@ -410,6 +413,12 @@ internal static unsafe class Native
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern int qrace_control_results_get_count(nint @results, nuint* @count);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern void qrace_control_run_control_free(nint @control);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int qrace_control_run_control_stop(nint @control);
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern int qrace_control_schedule_builder_add(nint @builder, nint @operation, QraceControlPlacementNative* @placement, QraceControlTimingConstraintNative* @constraints, nuint @constraint_count);
