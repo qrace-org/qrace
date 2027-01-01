@@ -117,6 +117,8 @@ and the workflow `release.yml`: it then takes packages from that workflow, and t
 
 npm has no job yet.
 
+### The repositories of Go and Swift
+
 Go and Swift fetch a package from a repository with nothing else in it: [qrace-go](https://github.com/qrace-org/qrace-go) and
 [qrace-swift](https://github.com/qrace-org/qrace-swift). A release makes all that they hold, so change it here and never there:
 
@@ -126,20 +128,24 @@ Go and Swift fetch a package from a repository with nothing else in it: [qrace-g
   languages, by the words it starts with, is left out.
 
 To see what they will hold, run `uv run --project tools tools/release/write_repository.py go|swift <empty folder>`.
-After a release or a candidate, download its files into one folder, and put the two archives into clones:
 
-```bash
-uv run --project tools tools/release/publish_to_repository.py qrace-go-<version>.tar.gz <clone of qrace-go>
-uv run --project tools tools/release/publish_to_repository.py qrace-swift-<version>.tar.gz <clone of qrace-swift>
-```
+Once the variable `SHOULD_PUBLISH_TO_REPOSITORIES` is `true`, each release and candidate commits it to both, with a signed tag.
+"Run workflow" of `repositories.yml` does it for the latest, if it is out already. It pushes to GitHub only. It needs
+three SSH keys without a passphrase, made for this alone, as secrets:
 
-That commits and tags each, and says how to push it. Tags are signed: set `git config tag.gpgsign true` in the clones before.
-Look at it first: once a tag is pushed it can never be moved, as Go's
-servers and the computers of Swift's users keep what they were given.
+| Secret | Its public half |
+| --- | --- |
+| `QRACE_GO_DEPLOY_KEY` | A deploy key of qrace-go that may write |
+| `QRACE_SWIFT_DEPLOY_KEY` | A deploy key of qrace-swift that may write |
+| `REPOSITORIES_SIGNING_KEY` | A signing key of the GitHub account that has the email of the release's commit, or GitHub shows the tags as unverified |
 
-Pushed to GitHub, the tag starts the repository's own workflow, `release.yml`. It fetches the package by its public address on
-Linux and macOS, runs a program with it, and then makes the release's page. `tests.yml` runs the repository's tests. If one fails, the package is out all the same:
-mend it with a new version.
+To do it by hand, download the release's files into one folder, and give each archive to
+`uv run --project tools tools/release/publish_to_repository.py <archive> <clone>`. It commits and tags, and says how to push.
+
+A tag that is pushed can never be moved, as Go's servers and the computers of Swift's users keep what they were given. It starts
+the repository's own `release.yml`, which fetches the package by its public address on Linux and macOS, runs a program with it,
+and then makes the release's page. `tests.yml` runs the repository's tests. If one fails, the package is out all the same: mend it
+with a new version.
 
 - **Go's tag** of 2027.1.4 is `v0.2701.4`: from 2 on, Go wants the first number of a version in every import, and
   with a year there they would all change each January.

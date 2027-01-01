@@ -5,9 +5,9 @@
 #
 # Python's packages go to TestPyPI if the variable SHOULD_PUBLISH_TO_STAGING is "true", and to PyPI if
 # SHOULD_PUBLISH_TO_PROD is, also those of a candidate, v<version>-rc.<number>. Those of C#, Dart, Java, Ruby and Rust go to
-# their registries if SHOULD_PUBLISH_TO_NUGET, _PUB_DEV, _MAVEN, _RUBYGEMS and _CRATES are, but for a candidate's. All
-# packages but Rust's are attached to the release on GitHub. CONTRIBUTING.md says what each registry has
-# to be told first.
+# their registries if SHOULD_PUBLISH_TO_NUGET, _PUB_DEV, _MAVEN, _RUBYGEMS and _CRATES are, but for a candidate's. Those of Go
+# and Swift go to their repositories if SHOULD_PUBLISH_TO_REPOSITORIES is. All packages but Rust's are attached to the release
+# on GitHub. CONTRIBUTING.md says what each registry has to be told first.
 name: Release
 
 on:
@@ -396,6 +396,18 @@ jobs:
               dart pub publish --force --directory "$folder"
             fi
           done
+
+  repositories:
+    name: Publish to qrace-go and qrace-swift
+    if: vars.SHOULD_PUBLISH_TO_REPOSITORIES == 'true'
+    needs: github
+    uses: ./.github/workflows/repositories.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets:
+      QRACE_GO_DEPLOY_KEY: ${{ secrets.QRACE_GO_DEPLOY_KEY }}
+      QRACE_SWIFT_DEPLOY_KEY: ${{ secrets.QRACE_SWIFT_DEPLOY_KEY }}
+      REPOSITORIES_SIGNING_KEY: ${{ secrets.REPOSITORIES_SIGNING_KEY }}
 
   documentation:
     if: ${{ !contains(github.ref_name, '-rc.') }}

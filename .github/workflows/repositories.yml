@@ -1,0 +1,82 @@
+# Puts a release into qrace-go and qrace-swift, as a signed commit and tag on the main of each. Their own workflows then try the
+# package and make the release's page. CONTRIBUTING.md says which keys it needs.
+#
+# release.yml calls it once the files are on GitHub. "Run workflow" does it for a release that is out already. A repository
+# that has the tag stays as it is.
+name: Repositories
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+    secrets:
+      QRACE_GO_DEPLOY_KEY:
+        required: true
+      QRACE_SWIFT_DEPLOY_KEY:
+        required: true
+      REPOSITORIES_SIGNING_KEY:
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release of qrace, such as v2027.1.4
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: repositories
+
+jobs:
+  update:
+    name: Update ${{ matrix.repository }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - repository: qrace-go
+            key: QRACE_GO_DEPLOY_KEY
+          - repository: qrace-swift
+            key: QRACE_SWIFT_DEPLOY_KEY
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag }}
+      - uses: astral-sh/setup-uv@v7
+      # Before the keys are there, which the tools' own dependencies need not see.
+      - run: uv sync --project tools
+      - name: Download the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: >-
+          gh release download "$TAG" --dir "$RUNNER_TEMP/files"
+          --pattern '${{ matrix.repository }}-*.tar.gz' --pattern '*.artifactbundle.zip'
+      - uses: actions/checkout@v7
+        with:
+          repository: qrace-org/${{ matrix.repository }}
+          ref: main
+          path: clone
+          fetch-depth: 0
+          ssh-key: ${{ secrets[matrix.key] }}
+      - name: Commit, tag and push
+        env:
+          SIGNING_KEY: ${{ secrets.REPOSITORIES_SIGNING_KEY }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          (umask 077 && printf '%s\n' "$SIGNING_KEY" > "$RUNNER_TEMP/signing-key")
+          # Who made the release signs it here too.
+          git -C clone config user.name "$(git log -1 --format=%an)"
+          git -C clone config user.email "$(git log -1 --format=%ae)"
+          git -C clone config gpg.format ssh
+          git -C clone config user.signingkey "$RUNNER_TEMP/signing-key"
+          git -C clone config commit.gpgsign true
+          git -C clone config tag.gpgsign true
+          uv run --project tools tools/release/publish_to_repository.py \
+            "$RUNNER_TEMP/files/${{ matrix.repository }}-${TAG#v}.tar.gz" clone
+          git -C clone push --atomic --follow-tags origin HEAD:main
