@@ -12,7 +12,7 @@
 # that they have been altered from the originals.
 #
 # Unpacks the package beside a new program that depends on it, as a user does, and runs the example there, as it
-# is and compiled, and the examples of the docs. The package is the archive given, or else one made now.
+# is and built, and the examples of the docs. The package is the archive given, or else one made now.
 #
 #   scripts/test-package.sh [archive]
 
@@ -28,12 +28,12 @@ cd "$work_dir/program"
 cat > pubspec.yaml <<END
 name: program
 environment:
-  sdk: ^3.8.0
+  sdk: ^3.10.0
 dependencies:
   qrace:
     path: ../qrace
 END
-dart pub get --offline
+dart pub get > /dev/null
 
 echo "The example:"
 cp "$dart_dir/example/bell.dart" bin
@@ -41,15 +41,10 @@ dart run bin/bell.dart > output.txt
 diff "$dart_dir/example/bell.txt" output.txt
 echo "ok"
 
-echo "The example, compiled:"
-mkdir compiled
-# The package may have the library of several systems.
-echo "import 'dart:ffi'; void main() => print(Abi.current());" > bin/system.dart
-system=$(dart run bin/system.dart)
-dart compile exe bin/bell.dart -o compiled/bell
-cp "$work_dir"/qrace/lib/src/native/$system/* compiled
+echo "The example, built:"
+dart build cli --target bin/bell.dart --output built > /dev/null
 rm -rf "$work_dir/qrace/lib"
-compiled/bell > output.txt
+built/bundle/bin/bell > output.txt
 diff "$dart_dir/example/bell.txt" output.txt
 echo "ok"
 tar -xzf "$archive" -C "$work_dir"

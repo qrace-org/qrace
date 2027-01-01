@@ -105,7 +105,7 @@ scripts/test-package.sh   # installs the gem, and runs the examples with it
 scripts/test-on-twin.sh   # circuits on qrace-control's twin, with its gem
 ```
 
-A change to the C ABI or to `bindings/dart` passes those of the Dart package, with Dart 3.8 or later:
+A change to the C ABI or to `bindings/dart` passes those of the Dart package, with Dart 3.10 or later:
 
 ```shell
 cd bindings/dart

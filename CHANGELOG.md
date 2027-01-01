@@ -21,6 +21,8 @@ and versions are `{year}.{month}.{patch}`. An entry starts with the component it
 
 ### Changed
 
+- Dart: the packages need Dart 3.10, and give `dart build`, and Flutter on Linux, their libraries, which had to be copied beside
+  a compiled program. `dart compile exe` refuses such packages: use `dart build cli`.
 - **qrace-sdk** draws a gate in SVG in the colour of its kind, and a delay in grey. Every gate was blue.
 - **qrace-tuner**: `cz_parametrization` searches its currents as it does its frequencies, so a broad sweep takes half to a
   third of the time. `search = "grid"` still measures them all.

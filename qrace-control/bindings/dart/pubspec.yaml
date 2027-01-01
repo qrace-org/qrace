@@ -17,4 +17,8 @@ homepage: https://qrace-org.github.io/qrace
 repository: https://github.com/qrace-org/qrace
 
 environment:
-  sdk: ^3.8.0
+  sdk: ^3.10.0
+
+dependencies:
+  code_assets: ^2.2.0
+  hooks: ^2.2.0

@@ -22,7 +22,7 @@ Future<void> main() async {
 }
 ```
 
-It needs Dart 3.8 or later, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9 has, or on macOS
+It needs Dart 3.10 or later, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9 has, or on macOS
 (arm64). It has no library for Android, iOS or the web.
 
 A package can be made from the repository too, for the system it is made on, with Rust:
@@ -39,9 +39,8 @@ dependencies:
     path: /path/to/qrace
 ```
 
-A program that is compiled, by `dart compile exe`, looks for the library beside itself: copy
-`lib/src/native/<system>/libqrace_ffi.so`, or `.dylib` on macOS, there. No Flutter app has been tried with the
-package, which does not have Flutter bundle the library.
+`dart build cli` builds a program into a folder, with the library in it. Flutter puts it into an app for Linux too.
+`dart compile exe` cannot, and refuses.
 
 The program above is `bindings/dart/example/bell.dart`.
 

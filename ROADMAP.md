@@ -10,7 +10,7 @@ it. How the parts work today is in the design of each: [SDK](./qrace-sdk/docs/sr
 
 ## 2. The languages and their packages
 
-- Dart: a build hook, so that `dart build` puts the libraries beside a program, and a trial in a Flutter app.
+- Dart: Flutter apps for macOS, where Flutter keeps the libraries as frameworks.
 - Linux with musl, as Alpine has.
 - An enum in the C interface wherever a `uint32_t` takes an enum's value or 0 for a default, as the strategy of
   `qrace_control_operation_loop` does.

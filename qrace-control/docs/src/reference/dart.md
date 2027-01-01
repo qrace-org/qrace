@@ -1,6 +1,6 @@
 # Dart
 
-The package is in `bindings/dart`, for Dart 3.8 or later. It is written by hand over the [generated low
+The package is in `bindings/dart`, for Dart 3.10 or later. It is written by hand over the [generated low
 layer](./bindgen.md#dart) of the [C ABI](./c-abi.md). It compiles programs and schedules,
 runs them on a cluster, sets an SPI rack and starts a [twin](./twin.md). The examples are in `bindings/dart/example`.
 
@@ -47,8 +47,8 @@ dependencies:
     path: ../qrace_control
 ```
 
-A program that `dart compile exe` makes does not know where its packages were: copy the two libraries from
-`lib/src/native/<system>` to beside it.
+`dart build cli` builds a program into a folder, with the two libraries in it. Flutter puts them into an app for Linux too.
+`dart compile exe` cannot, and refuses.
 
 It runs on Linux with glibc 2.34 or later (x86_64 or arm64) and on macOS (arm64).
 

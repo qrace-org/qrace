@@ -36,14 +36,14 @@ cd "$work_dir/program"
 cat > pubspec.yaml <<END
 name: program
 environment:
-  sdk: ^3.8.0
+  sdk: ^3.10.0
 dependencies:
   qrace:
     path: ../qrace
   qrace_control:
     path: ../qrace_control
 END
-dart pub get --offline
+dart pub get > /dev/null
 dart analyze --fatal-infos
 
 cp "$repository_dir"/examples/twin/* .

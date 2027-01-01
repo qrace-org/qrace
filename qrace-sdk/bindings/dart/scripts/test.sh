@@ -17,9 +17,9 @@ set -eu
 
 cd "$(dirname "$0")/.."
 scripts/build-library.sh
-dart pub get --offline
+dart pub get > /dev/null
 dart analyze --fatal-infos
-dart format --output none --set-exit-if-changed lib/*.dart lib/src/*.dart example test test-on-twin
+dart format --output none --set-exit-if-changed hook lib/*.dart lib/src/*.dart example test test-on-twin
 for test in test/*_test.dart; do
     echo "$test:"
     dart run "$test"

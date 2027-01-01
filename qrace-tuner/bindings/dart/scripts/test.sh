@@ -22,8 +22,8 @@ set -eu
 dart_dir=$(cd "$(dirname "$0")/.." && pwd)
 repository_dir=$(cd "$dart_dir/../.." && pwd)
 cd "$dart_dir"
-dart pub get --offline
-dart format --output none --set-exit-if-changed lib/*.dart lib/src/*.dart example test \
+dart pub get > /dev/null
+dart format --output none --set-exit-if-changed hook lib/*.dart lib/src/*.dart example test \
     "$repository_dir/examples/minimal-backend/dart"
 
 archive=${1:-$(scripts/build-package.sh)}
@@ -39,7 +39,7 @@ cd "$work_dir/program"
 cat > pubspec.yaml <<END
 name: program
 environment:
-  sdk: ^3.8.0
+  sdk: ^3.10.0
 dependencies:
   qrace_control:
     path: ../qrace_control
@@ -62,7 +62,7 @@ copy_examples() {
 
 copy_examples "$dart_dir/README.md" readme
 copy_examples "$repository_dir/docs/src/reference/dart.md" reference
-dart pub get --offline
+dart pub get > /dev/null
 dart analyze --fatal-infos
 
 # The files that the tests and the examples read, where the page of the docs looks for them.
@@ -79,14 +79,9 @@ if [ -z "${QRACE_SKIPS_TESTS:-}" ]; then
     done
 fi
 
-echo "The example, compiled:"
-mkdir "$program_dir/compiled"
-# The package may have the library of several systems.
-echo "import 'dart:ffi'; void main() => print(Abi.current());" > "$program_dir/bin/system.dart"
-system=$(dart run "$program_dir/bin/system.dart")
-dart compile exe "$program_dir/bin/tune_qubit.dart" -o "$program_dir/compiled/tune_qubit"
-cp "$work_dir"/qrace_control*/lib/src/native/"$system"/* "$program_dir/compiled"
-"$program_dir/compiled/tune_qubit" > "$work_dir/output.txt"
+echo "The example, built:"
+(cd "$program_dir" && dart build cli --target bin/tune_qubit.dart --output built) > /dev/null
+"$program_dir/built/bundle/bin/tune_qubit" > "$work_dir/output.txt"
 grep -q '^rabi_oscillations: amp180 = ' "$work_dir/output.txt"
 echo "ok"
 

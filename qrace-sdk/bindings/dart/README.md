@@ -1,6 +1,6 @@
 # qrace for Dart
 
-Quantum circuits on OpenQASM 3: built with Qiskit's names, drawn, simulated and fitted to a device, in Dart 3.8 or
+Quantum circuits on OpenQASM 3: built with Qiskit's names, drawn, simulated and fitted to a device, in Dart 3.10 or
 later.
 
 > Every release has this package: [Installing](https://qrace-org.github.io/qrace/latest/installing.html) says how to get it.

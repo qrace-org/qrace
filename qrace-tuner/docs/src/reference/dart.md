@@ -1,6 +1,6 @@
 # Dart
 
-The package is in `bindings/dart`, for Dart 3.8 or later. It is written by hand over a low layer that qrace-control's
+The package is in `bindings/dart`, for Dart 3.10 or later. It is written by hand over a low layer that qrace-control's
 generator makes from the [C ABI](c-abi.md), and does what [the session](session.md) does in Rust.
 
 ```dart
@@ -51,8 +51,8 @@ dependencies:
     path: ../qrace_tuner
 ```
 
-A program that `dart compile exe` makes does not know where its packages were: copy the library from
-`lib/src/native/<system>` to beside it.
+`dart build cli` builds a program into a folder, with the library in it. Flutter puts it into an app for Linux too.
+`dart compile exe` cannot, and refuses.
 
 It is built for Linux (x86_64 or arm64) and macOS (arm64).
 

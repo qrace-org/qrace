@@ -14,21 +14,22 @@ import 'dart:ffi';
 import 'dart:io';
 import 'dart:isolate';
 
-/// Opens a shared library of the package: the one beside a program that is compiled, or else the one for this
-/// system in the package.
+/// Opens a shared library of the package: the one that `dart build` or Flutter put beside the program, or else the
+/// one for this system in the package.
 DynamicLibrary openLibrary(String name) {
   final file = Platform.isMacOS ? 'lib$name.dylib' : 'lib$name.so';
-  final besideProgram = File.fromUri(File(Platform.resolvedExecutable).uri.resolve(file));
-  if (besideProgram.existsSync()) {
-    return DynamicLibrary.open(besideProgram.path);
+  for (final place in [..._listPlacesBesideProgram(file), _findInPackage(file)]) {
+    if (place != null && place.existsSync()) {
+      return DynamicLibrary.open(place.path);
+    }
   }
-  final inPackage = _findInPackage(file);
-  if (inPackage != null && inPackage.existsSync()) {
-    return DynamicLibrary.open(inPackage.path);
-  }
-  throw UnsupportedError(
-    'there is no $file for ${Abi.current()} in qrace-control, nor at ${besideProgram.path}',
-  );
+  throw UnsupportedError('there is no $file for ${Abi.current()} in qrace_control, nor beside the program');
+}
+
+/// Where `dart build` and Flutter put a library.
+List<File> _listPlacesBesideProgram(String file) {
+  final program = File(Platform.resolvedExecutable).uri;
+  return [File.fromUri(program.resolve('../lib/$file')), File.fromUri(program.resolve('lib/$file'))];
 }
 
 File? _findInPackage(String file) {

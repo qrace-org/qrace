@@ -19,9 +19,9 @@ cd "$(dirname "$0")/.."
 scripts/build-libraries.sh
 # The tests of sequencers and SPI racks run it.
 cargo build --release --locked --package qrace-twin --bin qrace-instruments-emulator --manifest-path ../../Cargo.toml
-dart pub get --offline
+dart pub get > /dev/null
 dart analyze --fatal-infos
-dart format --output none --set-exit-if-changed lib/*.dart lib/src/*.dart example test
+dart format --output none --set-exit-if-changed hook lib/*.dart lib/src/*.dart example test
 for test in test/*_test.dart; do
     echo "$test:"
     dart run "$test"

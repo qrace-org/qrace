@@ -13,7 +13,7 @@ that language does: exceptions in Java, promises in JavaScript, errors as values
 | Go | 1.24 | [Reference](sdk/reference/go.md) | [Reference](control/reference/go.md) | [Reference](tuner/reference/wrappers.md) |
 | R | 4.3 | [Reference](sdk/reference/r.md) | [Reference](control/reference/r.md) | [Reference](tuner/reference/r.md) |
 | Swift | 6.2 | [Reference](sdk/reference/swift.md) | [Reference](control/reference/swift.md) | [Reference](tuner/reference/swift.md) |
-| Dart | 3.8 | [Reference](sdk/reference/dart.md) | [Reference](control/reference/dart.md) | [Reference](tuner/reference/dart.md) |
+| Dart | 3.10 | [Reference](sdk/reference/dart.md) | [Reference](control/reference/dart.md) | [Reference](tuner/reference/dart.md) |
 | Ruby | 3.2 | [Reference](sdk/reference/ruby.md) | [Reference](control/reference/ruby.md) | [Reference](tuner/reference/ruby.md) |
 | C | C99 | [Reference](sdk/reference/c.md) | [Reference](control/reference/c-abi.md) | [Reference](tuner/reference/c-abi.md) |
 

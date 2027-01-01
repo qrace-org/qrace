@@ -470,7 +470,7 @@ tryCatch(qrace_control_qasm_parse("qubit q;\n\n  \u00a4"), control_error = funct
 
 ### Dart
 
-For Dart 3.8 or later, over `dart:ffi` and with no other package: `api.dart`, a function for each of the C ABI, and
+For Dart 3.10 or later, over `dart:ffi` and with no other package: `api.dart`, a function for each of the C ABI, and
 beside it the enums, structs and handles, which it exports. It stands under `lib/src/generated/<name>` of the wrapper's
 package, in whose `lib/src/library.dart` there must be a function `openLibrary(String name)` that finds the shared
 library and gives its `DynamicLibrary`: each isolate asks for it. A handle is freed by a `NativeFinalizer`, or by

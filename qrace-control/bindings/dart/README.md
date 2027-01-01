@@ -1,6 +1,6 @@
 # qrace-control for Dart
 
-OpenQASM 3 programs compiled for Qblox clusters and run on them, in Dart 3.8 or later, with no Python. A digital twin of
+OpenQASM 3 programs compiled for Qblox clusters and run on them, in Dart 3.10 or later, with no Python. A digital twin of
 the instruments and the chip stands in where there is no hardware.
 
 > Every release has this package: [Installing](https://qrace-org.github.io/qrace/latest/installing.html) says how to get it.

@@ -1,6 +1,6 @@
 # qrace-tuner for Dart
 
-Superconducting qubits tuned up through qrace-control, in Dart 3.8 or later, with no Python: on real instruments, or on the
+Superconducting qubits tuned up through qrace-control, in Dart 3.10 or later, with no Python: on real instruments, or on the
 twin of qrace-control's own package.
 
 > Every release has this package: [Installing](https://qrace-org.github.io/qrace/latest/installing.html) says how to get it.
