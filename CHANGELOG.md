@@ -14,6 +14,8 @@ and versions are `{year}.{month}.{patch}`. An entry starts with the component it
 
 - **qrace-control**: the twin no longer plays the mixer corrections of a sequencer. In 2027.1.3 they put a second sideband out,
   which made a calibration take several times as long and moved what was read.
+- **qrace-tuner**: the NOTICE of every package names tergite-tuner, tergite-autocalibration and quantify-core, whose code it is
+  partly a port of, with their authors and licences. It left them out.
 
 ## [2027.1.3] - 2027-01-01
 

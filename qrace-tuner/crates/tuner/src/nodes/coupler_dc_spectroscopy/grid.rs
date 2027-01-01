@@ -1,5 +1,7 @@
 // This code is part of qrace.
 //
+// (C) Copyright Eleftherios Moschandreou 2023, 2024, 2025, 2026
+// (C) Copyright Michele Faucci Giannelli 2024, 2025
 // (C) Copyright Chalmers Next Labs AB 2026
 //
 // This code is licensed under the Apache License, Version 2.0. You may
