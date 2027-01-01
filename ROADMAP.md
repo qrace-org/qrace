@@ -9,9 +9,9 @@ it. How the parts work today is in the design of each: [SDK](./qrace-sdk/docs/sr
 | Packages | Made and tested | Not yet |
 | --- | --- | --- |
 | Every language | Linux on x86_64 | JavaScript's on npm |
-| Python, JavaScript, Java, C#, C++, Go | macOS on Apple silicon, by hand | Tested there by CI |
-| Swift, Ruby, Dart | Scripts that build them on macOS | Tested there |
-| R | Linux | macOS |
+| Python, C++, Ruby | Linux on arm64 and macOS on Apple silicon, by each release | |
+| JavaScript, Java, C#, Go, Swift, Dart | Built for both by each release | Tested there by CI |
+| R | Built for Linux on arm64 | macOS |
 
 ## 1. After the first release
 
@@ -23,7 +23,7 @@ it. How the parts work today is in the design of each: [SDK](./qrace-sdk/docs/sr
 - `inspect_program` in C++, Java and R, and stopping a ramp in R, as Python has them.
 - Every language downloads the result of a finished job twice.
 - Go: calls take no `context` but for the two that wait for a job.
-- R: a package on macOS, and a maintainer's address, which R demands; it has one of `example.org`.
+- R: a package on macOS.
 - Dart: a build hook, so that `dart build` puts the libraries beside a program, and a trial in a Flutter app.
 - Linux with musl, as Alpine has.
 - An enum in the C interface wherever a `uint32_t` takes an enum's value or 0 for a default, as the strategy of
@@ -76,7 +76,5 @@ it. How the parts work today is in the design of each: [SDK](./qrace-sdk/docs/sr
 - `coupler_dc_spectroscopy` stores a wrong curve for a few couplers whose qubits' peaks are off by up to two steps: about
   one in 3000 swept over ±3 mA, and one in 200 over ±1.5 mA. Where its junctions are unequal by 0.3, about one in 60.
 - A node that measures how far the currents of couplers reach each other's SQUIDs.
-- What `tof`, the time of flight, measures: tergite-tuner names the node and does not implement it.
-- The faster searches in tergite-tuner itself, whose nodes these follow.
 - A plot of each node, outside the library.
 - Other elements than a fixed-frequency transmon with a tunable coupler.
